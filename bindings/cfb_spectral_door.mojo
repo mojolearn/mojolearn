@@ -4,6 +4,8 @@
 # Arrays and provider images remain boundary pins. Normalized scalar fields
 # retain archive/attribute compatibility; execution consumes native config.
 from providers.python.function_device_boundary_door import function_device_admit
+from providers.python.device_route_boundary_door import device_request
+from core.function_device_fitted import function_device_fitted
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from core.function_device import function_device_default
 from std.math import isinf
@@ -1784,16 +1786,22 @@ def _dpt_index(value: PythonObject, name: String, context: PythonObject) raises 
 
 
 def cfb_dpt_operation(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`DiffusionMap.pseudotime(root, ...)` and `manifold.diffusion_pseudotime(map, root, ...)`: args =
-    (the DiffusionMap class, map, root, n_dcs, n_branchings)."""
+    """`DiffusionMap.pseudotime(root, ...)` and `manifold.diffusion_pseudotime(map, root, ..., device)`: args =
+    (the DiffusionMap class, map, root, n_dcs, n_branchings, device; None for the method)."""
     classical_connect_numpy(context)
     var b = _builtins()
-    if py_type(args) is not b.tuple or len(args) != 5:
-        raise Error("TypeError: diffusion_pseudotime public arguments require an exact tuple of five")
+    if py_type(args) is not b.tuple or len(args) != 6:
+        raise Error("TypeError: diffusion_pseudotime public arguments require an exact tuple of six")
     var dm = args[1]
     if not Bool(py=family_call(b.isinstance, dm, args[0])):
         raise Error("TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got "
                     + family_repr(py_type(dm)))
+    if args[5] is not None:
+        # A query of a fitted map runs where the map lives (its own route, below); an explicit `device` only
+        # states the side the caller expects, and a disagreement is refused before any work
+        # (core/function_device_fitted.mojo, as hdbscan.approximate_predict). None is one identity compare.
+        var device = function_device_admit(args[5], "diffusion_pseudotime", True, True, context, b)
+        function_device_fitted(device, device_request(py_fields(dm), b), "diffusion_pseudotime", "DiffusionMap")
     # n_branchings first: branch detection (Scanpy's n_branchings > 0) is another algorithm
     var n_branchings = _dpt_index(args[4], "n_branchings", context)
     if n_branchings < 0:

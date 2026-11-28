@@ -916,11 +916,11 @@ class DiffusionMap(ParamsMixin):
         >>> float(t[0])
         0.0
         """
-        return _NATIVE(None, "family_cfb_dm_pseudotime", (DiffusionMap, self, root, n_dcs, n_branchings),
+        return _NATIVE(None, "family_cfb_dm_pseudotime", (DiffusionMap, self, root, n_dcs, n_branchings, None),
                        _NATIVE_CONTEXT)
 
 
-def diffusion_pseudotime(diffmap, root, *, n_dcs=None, n_branchings=0):
+def diffusion_pseudotime(diffmap, root, *, n_dcs=None, n_branchings=0, device=None):
     """Diffusion pseudotime of every node of a fitted diffusion map.
 
     Equivalent to ``diffmap.pseudotime(root, n_dcs=n_dcs,
@@ -937,6 +937,9 @@ def diffusion_pseudotime(diffmap, root, *, n_dcs=None, n_branchings=0):
         Number of diffusion components to use; None uses all of them.
     n_branchings : int, default 0
         Only 0 is supported.
+    device : {None, 'gpu', 'cpu'}, default None
+        The computation runs where ``diffmap`` was fitted. None uses that
+        device; an explicit value must name it, otherwise ValueError.
 
     Returns
     -------
@@ -957,7 +960,7 @@ def diffusion_pseudotime(diffmap, root, *, n_dcs=None, n_branchings=0):
     >>> dm = mojolearn.manifold.DiffusionMap(n_comps=10).fit(mojolearn.shared_neighbors_graph(knn))
     >>> t = mojolearn.manifold.diffusion_pseudotime(dm, 0, n_dcs=5)
     """
-    return _NATIVE(None, "family_cfb_dm_pseudotime", (DiffusionMap, diffmap, root, n_dcs, n_branchings),
+    return _NATIVE(None, "family_cfb_dm_pseudotime", (DiffusionMap, diffmap, root, n_dcs, n_branchings, device),
                    _NATIVE_CONTEXT)
 
 

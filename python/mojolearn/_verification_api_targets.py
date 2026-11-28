@@ -290,3 +290,11 @@ TARGETS += [
      'reason': 'table output added 2026-11-28 (lane frame-output-1)'}
     for _name in ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'PolynomialCountSketch', 'SkewedChi2Sampler')
 ]
+# sc-dpt-1 (2026-11-28): the diffusion pseudotime, rows of the payload's form (the payload is regenerated with them
+# folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.DiffusionMap.pseudotime', 'public': 'mojolearn.DiffusionMap', 'op': 'pseudotime',
+     'reason': 'diffusion pseudotime added 2026-11-28 (lane sc-dpt-1)'},
+    {'endpoint': 'mojolearn.manifold.diffusion_pseudotime.call', 'public': 'mojolearn.manifold.diffusion_pseudotime',
+     'op': 'call', 'reason': 'diffusion pseudotime added 2026-11-28 (lane sc-dpt-1)'},
+]

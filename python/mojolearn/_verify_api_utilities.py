@@ -11,7 +11,8 @@ CLASSES = frozenset(('Array','ConstantKernel','RBF','Matern','WhiteKernel',
     'StepLR','ExponentialLR','OneCycleLR','Generator','BootstrapResult',
     'MonteCarloResult','PermutationTestResult'))
 FUNCTIONS = frozenset(('gpu_arch_how','numeric_profile','numeric_profile_measured',
-                      'numeric_profiles','set_numeric_mode','set_numeric_profile','require_identical'))
+                      'numeric_profiles','set_numeric_mode','set_numeric_profile','require_identical',
+                      'diffusion_pseudotime'))
 
 
 def applicable(public, method):
@@ -128,6 +129,10 @@ def check(public, method):
             return ml.numeric_profile()
         finally:cls(before)
     if name=='numeric_profile_measured':return cls(ml.numeric_profile())
+    if name=='diffusion_pseudotime':
+        # lane sc-dpt-1: the path map of the DiffusionMap.pseudotime endpoint, from the other end, one component
+        from ._verify_api_estimators import dpt_path_map
+        return cls(dpt_path_map(resolve('mojolearn.manifold.DiffusionMap')(n_comps=2)),3,n_dcs=1)
     if name in FUNCTIONS:return cls()
     raise ValueError('unimplemented utility fixture: '+public+'.'+method)
 
