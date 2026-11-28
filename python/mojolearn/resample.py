@@ -396,12 +396,18 @@ def _fast_defines(numeric_mode=None):
     """The FAST + Apple candidate defines the resample binding was built
     with (`-D MOJOLEARN_RESAMPLE_FAST_*`, `-D MOJOLEARN_CV_FAST_*`), as the
     binding's bit mask; 0 off the FAST tier, on a build without the
-    function, or when the binding cannot be loaded. No environment read."""
+    function, or when this install has no FAST resample binding: the two
+    refusals `_backend.binding` gives for that, ImportError (the tier or the
+    binding is not built) and ValueError (no FAST tier here, as on a CPU-only
+    install). Any other failure of the load raises: a binding that reports
+    the wrong tier (RuntimeError) or does not open is a broken install, and
+    was read as mask 0 here (lane host-glue-finish-1, audit finding 12). No
+    environment read."""
     if (numeric_mode or _backend.default_mode()) != "fast":
         return 0
     try:
         mod = _extension(numeric_mode)
-    except Exception:
+    except (ImportError, ValueError):
         return 0
     fn = getattr(mod, "resample_fast_defines", None)
     return 0 if fn is None else int(fn())
