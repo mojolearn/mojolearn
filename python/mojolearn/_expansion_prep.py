@@ -103,13 +103,7 @@ def __dir__():
     return sorted(_DIR)  # glue: module attribute names for dir
 
 
-# `_families.load_all()` (verify, the worker processes) imports this door to
-# load every prep estimator, as this module's import did before the split; it
-# loads the modules in the order their owners connected here before.
-from . import _families as _load_state  # noqa: E402
-if _load_state._SUSPENDED[0]:
-    from importlib import import_module as _import_module
-    for _where in ("_prep_common", "_prep_maxabs", "_prep_robust", "_prep_stateless", "_prep_encode",
-                   "_prep_classify"):  # glue: the fixed module inventory, once
-        _import_module(f"{__package__}.{_where}")
+# `_families.load_all()` (verify, the worker processes) loads every prep
+# estimator through `_families.EAGER_BEFORE`, which names the six `_prep_*`
+# modules (lane py-tables-1); this door loads none of them itself.
 
