@@ -113,6 +113,13 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 |---|---|---|---|---|---|---|---|---|
 | `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
 
+## Sparse (CSR) PCA and TruncatedSVD (2026-11-28, lane sc-sparse-pca-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `PCA.fit` / `fit_transform` / `transform` on a SciPy CSR X (exact covariance solver: 'auto' up to d*d <= 2^26, 'covariance_eigh', 'jacobi'; randomized: 'randomized', 'auto' past the bound) | decomp (sc-sparse-pca-1) | x-decomp-pca-csr (RECORD OWED) | existing (`PCA.fit`, `PCA.transform`) | `coverage-x_decomp-csr-cov-shift-{cpu,gpu}`, `coverage-x_decomp-csr-rsvd-centre-{cpu,gpu}` | none | csr_pca_check (host, sparse vs dense), csr_pca_columns (device == host bytes) | test_decomp_csr_boundary | csr_pca_columns on the L40S; the lane's GPU side |
+| `TruncatedSVD.fit` / `fit_transform` (algorithm='randomized') and `transform` on a SciPy CSR X | decomp (sc-sparse-pca-1) | x-decomp-pca-csr (RECORD OWED) | existing | `coverage-x_decomp-csr-rsvd-centre-*` do not move it (uncentred): owed, a product arm on `csr_dot_cell` | none | csr_pca_check case 2, csr_pca_columns case 2 | test_decomp_csr_boundary | as above |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.

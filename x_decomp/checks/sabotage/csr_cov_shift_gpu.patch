@@ -1,0 +1,11 @@
+diff --git a/x_decomp/csr_cells.mojo b/x_decomp/csr_cells.mojo
+--- a/x_decomp/csr_cells.mojo
++++ b/x_decomp/csr_cells.mojo
+@@ -111,4 +111,7 @@ def csr_cov_cell(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, rows: Int, inv: Float32, a: Int,
+     for blk in range(blocks):
+         acc = add(acc, part.unsafe_load((blk * cols + a) * cols + b))
+     var shift = mul(Float32(rows), mul(mean.unsafe_load(a), mean.unsafe_load(b)))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE csr-cov-gpu (lane sc-sparse-pca-1): the centring is dropped
++        shift = Float32(0)
+     return mul(sub(acc, shift), inv)

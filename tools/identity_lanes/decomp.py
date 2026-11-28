@@ -451,6 +451,91 @@ def _(ml, X, yc, yr, Xh=None):
 _batch_decl(_rows_calls("transform", sl=slice(0, 256)), "x-decomp-pca-randomized")
 
 
+# ---------------------------------------------------------------- sparse (CSR) PCA and TruncatedSVD
+# Lane sc-sparse-pca-1 (2026-11-28; RECORD OWED: the lane has no reference yet, the next release records it).
+# The doors take the sparse route for an exact SciPy CSR container (bindings/host_sparse_native_door.mojo
+# `host_sparse_format`, which recognizes the container by its loaded module and reads its instance storage:
+# `_shape`, `data`, `indices`, `indptr`). Verification installs no SciPy, so when `scipy.sparse` is not loaded
+# the lane builds a stand-in of that storage layout under the module names the admission recognizes, for the
+# lane's own calls only, and removes it afterwards; when SciPy is loaded its own `csr_matrix` is used. Both hand
+# the doors the same words, so the same digests.
+
+class _decomp_csr_stand_in:
+    """`with _decomp_csr_stand_in() as csr:` gives `csr(A)`, the CSR form of the dense float32 block A (row order,
+    zeros dropped): SciPy's `csr_matrix` when SciPy is loaded, else the storage stand-in described above."""
+
+    def __enter__(self):
+        import sys
+        import types
+        self._added = []
+        real = sys.modules.get("scipy.sparse")
+        if real is not None and hasattr(real, "csr_matrix"):
+            self._cls = None
+            self._real = real
+            return self._make
+        parent = types.ModuleType("scipy.sparse")
+        child = types.ModuleType("scipy.sparse._csr")
+        cls = type("csr_matrix", (), {"__module__": "scipy.sparse._csr"})
+        child.csr_matrix = cls
+        for name, module in (("scipy.sparse", parent), ("scipy.sparse._csr", child)):  # glue: two module names
+            if name not in sys.modules:
+                sys.modules[name] = module
+                self._added.append(name)
+        self._cls = cls
+        self._real = None
+        return self._make
+
+    def _make(self, A, index_dtype=np.int32):
+        A = np.ascontiguousarray(A, dtype=np.float32)
+        nz = A != 0
+        indptr = np.concatenate([[0], np.cumsum(nz.sum(axis=1))]).astype(index_dtype)
+        indices = np.nonzero(nz)[1].astype(index_dtype)
+        data = A[nz].astype(np.float32)
+        if self._real is not None:
+            return self._real.csr_matrix((data, indices, indptr), shape=A.shape)
+        m = object.__new__(self._cls)
+        m._shape = (int(A.shape[0]), int(A.shape[1]))
+        m.data, m.indices, m.indptr = data, indices, indptr
+        return m
+
+    def __exit__(self, *exc):
+        import sys
+        for name in self._added:  # glue: the names this lane added
+            sys.modules.pop(name, None)
+        return False
+
+
+@lane("x-decomp-pca-csr")
+def _(ml, X, yc, yr, Xh=None):
+    """PCA and TruncatedSVD on a CSR X without densifying: the exact covariance solver ('auto' and
+    'covariance_eigh'), the randomized solver (tall, wide: the sketch on X^T), TruncatedSVD's randomized solver,
+    fit_transform and the sparse transform, and int64 index buffers (narrowed: the same words). 3000 rows of
+    the fixture with the entries |x| <= 0.8 dropped (about 42% stored)."""
+    A = np.where(np.abs(X[:3000]) > np.float32(0.8), X[:3000], np.float32(0)).astype(np.float32)
+    Q = np.where(np.abs(X[3000:3256]) > np.float32(0.8), X[3000:3256], np.float32(0)).astype(np.float32)
+    with _decomp_csr_stand_in() as csr:
+        S, T = csr(A), csr(Q)
+        c = ml.PCA(n_components=5).fit(S)
+        parts = dict(cc=_h(c.components_, c.explained_variance_, c.explained_variance_ratio_, c.singular_values_,
+                           c.mean_), cnv=_h(np.float64(c.noise_variance_)), cT=_h(c.transform(T)))
+        e = ml.PCA(n_components=4, svd_solver="covariance_eigh")
+        parts.update(eF=_h(e.fit_transform(S)), ec=_h(e.components_, e.explained_variance_))
+        r = ml.PCA(n_components=4, svd_solver="randomized", random_state=3).fit(S)
+        parts.update(rc=_h(r.components_, r.explained_variance_, r.explained_variance_ratio_, r.singular_values_,
+                           r.mean_), rnv=_h(np.float64(r.noise_variance_)), rT=_h(r.transform(T)))
+        w = ml.PCA(n_components=3, svd_solver="randomized", iterated_power=2, random_state=1).fit(csr(A[:10]))
+        parts["wc"] = _h(w.components_, w.singular_values_)
+        t = ml.TruncatedSVD(n_components=5, algorithm="randomized", random_state=1)
+        parts.update(tF=_h(t.fit_transform(S)), tc=_h(t.components_, t.singular_values_, t.explained_variance_,
+                                                       t.explained_variance_ratio_), tT=_h(t.transform(T)))
+        i64 = ml.PCA(n_components=5).fit(csr(A, np.int64))
+        parts["i64"] = _h(i64.components_)
+    return _fit(parts, c, lambda m: (m.transform(Xh[:256]),))
+
+
+_batch_decl(_rows_calls("transform", sl=slice(0, 256)), "x-decomp-pca-csr")
+
+
 @lane("x-decomp-umap-options")
 def _(ml, X, yc, yr, Xh=None):
     """UMAP option parity (lane/algos-decomp, 2026-09-27): init 'random',
