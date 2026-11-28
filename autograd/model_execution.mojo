@@ -290,16 +290,13 @@ def model_predict_native[E: Exec](
     if labels:
         if addrs[2] == 0 or addrs[3] == 0:
             raise Error("model_gather_labels: null buffer address")
-        model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
-                      FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths)
+        _ = model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
+                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths)
         return n
-    model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1], ip[2],
-                  0, 0, 0, lengths)
-    if ip[2] == 3:
-        return n * 2
-    if ip[2] == 4 or ip[2] == 5:
-        return n
-    return n * spec.out_features()
+    # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
+    # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
+    return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1],
+                         ip[2], 0, 0, 0, lengths)
 
 
 def model_class_count(k: Int, outputs: Int, target: Int) raises -> Int:

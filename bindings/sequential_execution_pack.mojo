@@ -18,6 +18,8 @@ from bindings.sequential_keys_unpack import sequential_keys
 from bindings.sequential_route_door import sequential_route_entries
 from bindings.py_balanced import py_item
 from autograd.model import FIT_STATE_WORDS
+from autograd.model import LAYER_CONV1D, LAYER_CONV2D, OUT_SEG_ARGMAX  # lane small-fixes-1
+from bindings.sequential_arrays_door import sequential_array_native  # lane small-fixes-1
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 # lane stream-fits: Sequential.fit(source=)
 from autograd.batch_source import BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_fit_words
@@ -756,3 +758,75 @@ def sequential_predict(mut mods: NativeModules, model: PythonObject, source: Pyt
         mods.released()
         return windowed_result14^
     return result
+
+
+# lane small-fixes-1 begin
+def sequential_predict_seg_labels(mut mods: NativeModules, model: PythonObject, source: PythonObject,
+                                  context: PythonObject) raises -> PythonObject:
+    """`Sequential._predict_labels(X)` (medimage.predict_labels): the (n_samples, *spatial) int32 label map of a
+    fitted model ending in a convolution over (channels, *spatial) samples whose output keeps the input's spatial
+    shape (UNet): at every pixel the channel of the largest logit, the lowest channel on ties. One native predict
+    with OUT_SEG_ARGMAX (autograd/model.mojo): the logits stay on the executor and only the labels come down. The
+    door's own operation (SEQUENTIAL_OPN_PREDICT_SEG_LABELS, its last branch): no other call reaches this. X is
+    admitted as sequential_forward admits it."""
+    var nk = sequential_keys()
+    var fields = sequential_fields(model)
+    if not py_contains(fields, nk[].k_params_):
+        raise Error("call fit before predict")
+    var refusal = String("predict_labels needs a segmentation model: input_shape (channels, *spatial) and a final ")
+    refusal += "convolution whose output keeps the input's spatial shape"
+    var sample = py_get(fields, nk[].k__sample_shape)
+    var layers = py_item(fields, nk[].k__layers)
+    if sample is None or len(sample) < 2 or len(layers) < 1:
+        raise Error(refusal)
+    var last = layers[len(layers) - 1]
+    var code = Int(py=last[0])
+    if code != LAYER_CONV2D and code != LAYER_CONV1D:
+        raise Error(refusal)
+    # the final convolution's out_channels (the layer record's first argument) over the pixels of the sample;
+    # the native predict refuses any spec whose output is not (channels, *spatial) (_seg_label_dims)
+    var channels = Int(py=last[1])
+    var dims = List[Int]()
+    var pixels = 1
+    for k in range(1, len(sample)):  # driver-loop: over the sample's spatial axes (model structure)
+        var d = Int(py=sample[k])
+        dims.append(d)
+        pixels *= d
+    if Int(py=py_item(fields, nk[].k_n_outputs_)) != channels * pixels:
+        raise Error(refusal)
+    var x_snapshot = sequential_x_snapshot(mods, source, "X", context)
+    var x = x_snapshot.keep
+    var rank = len(x_snapshot.shape)
+    if rank > 2:
+        var actual = Python.list()
+        for k in range(1, rank):  # driver-loop: over the prediction input sample rank
+            _ = py_call(actual.append, PythonObject(x_snapshot.shape[k]))
+        if not Bool(py=py_call(native_loaded_module("builtins").tuple, actual) == sample):
+            mods.released()
+            raise Error("X samples have a different shape from the fitted model")
+        mods.released()
+    if not Bool(py=PythonObject(x_snapshot.source.cols) == py_item(fields, nk[].k_n_features_in_)):
+        raise Error("X has a different feature count from the fitted model")
+    var entries = sequential_entries(model, context)
+    mods.released()
+    var params = py_item(fields, nk[].k_params_)
+    var description_owner = sequential_native_description(mods, model, py_item(fields, nk[].k_n_features_in_), sample)
+    var description = description_owner.downcast_value_ptr[SequentialDescription]()
+    ref native_program = description[].program
+    ref native_table = description[].scalars
+    var sources: List[CastIn] = [x_snapshot.source]
+    var provider = py_item(entries, nk[].k_native_model_provider)
+    var shape: List[Int] = [x_snapshot.source.rows]
+    for k in range(len(dims)):  # driver-loop: over the sample's spatial axes (model structure)
+        shape.append(dims[k])
+    var out = sequential_array_native(mods, shape, py_item(context, nk[].k_int32), context)
+    var addresses: List[Int] = [0, Int(py=sequential_address(params)), Int(py=sequential_address(out))]
+    var options: List[Int] = [x_snapshot.source.rows, 4096, OUT_SEG_ARGMAX]
+    var words = model_descriptor_words(native_program, options, sources)
+    _ = neural_descriptor_execute(provider, MODEL_PREDICT, addresses, words, native_table)
+    mods.released()
+    _ = description_owner^
+    _ = x^
+    _ = params^
+    return out
+# lane small-fixes-1 end

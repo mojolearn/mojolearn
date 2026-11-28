@@ -12,8 +12,8 @@
 # and makes it C-contiguous float32 for the convolution layers (`numpy.ascontiguousarray`, a layout copy), and
 # writes results back through the same libraries. The two steps that are arithmetic on data are made by
 # public Mojolearn calls, never here: label map -> one channel per class (`one_hot`: `ops.Session.take` of
-# identity rows, then `permute`) and logits -> label map (`predict_labels`: `ops.Session.argmax`, first maximum
-# wins). The loops below run over files, slices of a series being written, volumes of a training set, and axes
+# identity rows, then `permute`) and logits -> label map (`predict_labels`: the model's own predict with the
+# argmax over the class channels on its executor, first maximum wins). The loops below run over files, slices of a series being written, volumes of a training set, and axes
 # (model structure), never over voxel values.
 #
 # WHAT A PIPELINE ALSO NEEDS, AND WHERE IT IS (none of it is written here; each is computation):
@@ -345,7 +345,7 @@ def predict_labels(model, X, *, device=None):
     X : array, shape (n_samples, channels, *spatial)
         The images, as :func:`read_image` returns them.
     device : str or None, default None
-        Device for the argmax, as for :class:`mojolearn.ops.Session`.
+        Not used: the labels are computed on the device the model runs on.
 
     Returns
     -------
@@ -353,10 +353,9 @@ def predict_labels(model, X, *, device=None):
         ``(n_samples, *spatial)`` int32 labels. Among equal logits the
         lowest class wins.
     """
-    logits = model.predict(X)
-    with _ops.Session(device=device) as s:
-        grid = s.reshape(s.tensor(logits), (X.shape[0], -1) + tuple(X.shape[2:]))
-        return s.numpy(s.argmax(grid, axis=1, int32=True)).view(_np.int32)
+    # one estimator call: the model's own predict with the argmax over the class channels on its executor; only
+    # the labels come back (lane small-fixes-1: the logits no longer come down to be uploaded again)
+    return model._predict_labels(X)
 
 
 def read_pairs(images, masks, classes, *, slice_axis=2, device=None):

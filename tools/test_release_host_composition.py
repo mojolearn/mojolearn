@@ -537,3 +537,99 @@ def test_a_bincache_hit_from_an_earlier_commit_is_a_witnessed_host(tmp_path):
     bad['proof']=_text_witness(json.dumps(p2))
     with pytest.raises(ValueError, match='Missing original successful host compiler/cache witness'):
         hc._record(bad,COMPILER)
+
+
+# ---------------------------------------------------------------- 2026-11-28: a leg that borrows its host groups
+# tools/release_github_build.py --host-groups-from: cuda-sm_80 compiles no host group of its own; its assemble job
+# restores the owner leg's archive, so inspect_build(root, lenders) binds the hot hit to a lender leg's shard.
+ARCHIVE_A, ARCHIVE_B = 'a' * 64, 'c' * 64
+BORROWER = 2   # LEGS[2] is cuda/sm_80
+
+
+def _lend_shard(gha, filename, key_text, cache_key, archive):
+    """One lender shard that compiled the host group `filename`, with the receipts validate_shard_origin reads."""
+    shard = gha / 'shards' / 'host-0'
+    outcome = 'miss+built-uploaded'
+    (shard / 'bincache/keys').mkdir(parents=True)
+    (shard / 'shard.tsv').write_text(f'host:merged_build.sh:{filename[:-3]}\tok\t{outcome}\t1.0\t{cache_key}\n')
+    (shard / 'bincache/keys' / (cache_key + '.json')).write_text(key_text)
+    (shard / 'bincache/provenance.tsv').write_text(f'date\tbindings/merged_build.sh\t{outcome}\t{cache_key}\t1.0\t'
+                                                    f'python/mojolearn/host/{filename}=' + 'e' * 64 + '\n')
+    (shard / 'hot_sha256.tsv').write_text(f'{cache_key}\t{archive}\n')
+    return shard
+
+
+def _borrowing(tmp_path, lent, restored):
+    """Three legs (LEGS) with GHA receipts beside each build; cuda/sm_80 hot-hits HOST_FILES[0] and compiled no
+    host shard. `lent` = {leg index: archive hash} of the legs whose shard compiled that group; `restored` = the
+    archive hash in sm_80's assemble/hot_sha256.tsv row for its key (None: no row)."""
+    source = _source(tmp_path)
+    builds = [build(tmp_path / str(i), v, a, b'host-' + a.encode(), source, code_format=None)
+              for i, (v, a) in enumerate(LEGS)]
+    filename = HOST_FILES[0]
+    path = builds[BORROWER] / 'build-provenance.json'
+    proof = json.loads(path.read_text())
+    cache = proof['bincache']['mojolearn/cuda/sm_80/host/' + filename]
+    cache['outcome'] = 'hot-hit'
+    write(path, proof)
+    key_text = (builds[BORROWER] / 'bincache/keys' / (cache['key'] + '.json')).read_text()
+    shards = {}
+    for i, root in enumerate(builds):
+        gha = root / 'GHA'
+        (gha / 'assemble').mkdir(parents=True)
+        (gha / 'shards').mkdir()
+        rows = f"{cache['key']}\t{restored}\n" if i == BORROWER and restored else ''
+        (gha / 'assemble/hot_sha256.tsv').write_text(rows)
+        if i in lent:
+            shards[i] = _lend_shard(gha, filename, key_text, cache['key'], lent[i])
+    # the borrower's own shards compiled only device groups
+    other = builds[BORROWER] / 'GHA/shards/device-0'
+    other.mkdir()
+    (other / 'shard.tsv').write_text(f"identical:merged_build.sh:device\tok\tmiss+built-uploaded\t1.0\t{'f' * 64}\n")
+    return source, builds, filename, shards
+
+
+def _origin(doc, filename):
+    sm80 = next(s for s in doc['sources'] if s['leg'] == 'cuda/sm_80')
+    assert set(sm80['host_shard_origins']) == {filename}
+    return sm80['host_shard_origins'][filename]
+
+
+def test_a_borrowing_leg_takes_its_host_origin_from_the_one_lender_that_compiled_it(tmp_path):
+    # Before 4f4aed78eb inspect_build searched only sm_80's own shards (device-0 here) and refused
+    # 'Missing or ambiguous original host shard'.
+    source, builds, filename, shards = _borrowing(tmp_path, {0: ARCHIVE_A}, ARCHIVE_A)
+    doc = hc.prepare(builds, 'cuda/sm_89', COMPILER, None, source)   # validate_document -> validate_shard_origin
+    origin = _origin(doc, filename)
+    assert origin['shard']['utf8'] == (shards[0] / 'shard.tsv').read_text()
+    assert origin['archive']['utf8'] == (shards[0] / 'hot_sha256.tsv').read_text()
+    assert origin['assembly_archive']['utf8'] == (builds[BORROWER] / 'GHA/assemble/hot_sha256.tsv').read_text()
+
+
+@pytest.mark.parametrize('restored,lender', [(ARCHIVE_A, 0), (ARCHIVE_B, 1)])
+def test_with_two_lenders_the_origin_is_the_one_whose_archive_the_assembly_restored(tmp_path, restored, lender):
+    # Before f3f023a826 two lender shards for one group were 'Missing or ambiguous original host shard'.
+    source, builds, filename, shards = _borrowing(tmp_path, {0: ARCHIVE_A, 1: ARCHIVE_B}, restored)
+    doc = hc.prepare(builds, 'cuda/sm_89', COMPILER, None, source)
+    origin = _origin(doc, filename)
+    assert origin['shard']['utf8'] == (shards[lender] / 'shard.tsv').read_text()
+    proof = json.loads((builds[BORROWER] / 'build-provenance.json').read_text())
+    key = proof['bincache']['mojolearn/cuda/sm_80/host/' + filename]['key']
+    assert origin['archive']['utf8'] == key + '\t' + restored + '\n'
+
+
+def test_a_borrowing_leg_without_lenders_is_refused(tmp_path):
+    _source_dir, builds, _f, _s = _borrowing(tmp_path, {0: ARCHIVE_A}, ARCHIVE_A)
+    with pytest.raises(ValueError, match='Missing or ambiguous original host shard'):
+        hc.inspect_build(builds[BORROWER])
+
+
+@pytest.mark.parametrize('lent,restored', [
+    ({0: ARCHIVE_A, 1: ARCHIVE_A}, ARCHIVE_A),     # both lenders hold the restored archive: ambiguous
+    ({0: ARCHIVE_A, 1: ARCHIVE_B}, 'f' * 64),      # neither holds it
+    ({0: ARCHIVE_A, 1: ARCHIVE_B}, None),          # the assembly recorded no archive for the key
+])
+def test_two_lenders_without_exactly_one_restored_archive_are_refused(tmp_path, lent, restored):
+    source, builds, _f, _s = _borrowing(tmp_path, lent, restored)
+    with pytest.raises(ValueError, match='Missing or ambiguous original host shard'):
+        hc.prepare(builds, 'cuda/sm_89', COMPILER, None, source)

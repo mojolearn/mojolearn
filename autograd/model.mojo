@@ -31,7 +31,7 @@ from autograd.layers import NeuralRules, layer_norm
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_GATHER_EPOCH_OFF.expdel2-24-neural.patch
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
-from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD
+from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
@@ -246,6 +246,9 @@ comptime OUT_SIGMOID = 2
 comptime OUT_PROBA2 = 3          # one output: sigmoid p, written as the (N, 2) [1 - p, p]
 comptime OUT_ARGMAX = 4          # the row argmax of the raw outputs, N float32 class codes
 comptime OUT_THRESHOLD = 5       # one output: sigmoid p > 0.5, N float32 class codes (0/1)
+# lane small-fixes-1 (2026-11-28): a model ending in a convolution over (C, *spatial) samples: the channel of the
+# largest logit at each of the S pixels, N * S int32 labels (medimage.predict_labels)
+comptime OUT_SEG_ARGMAX = 6
 
 # Row indices travel as float32 words (the shuffle and the gather), exact
 # below 2^24; the parameter counter of the initialisation is an Int32 slot.
@@ -2336,6 +2339,17 @@ def _check_seg_fit(spec: ModelSpec, cfg: FitConfig) raises:
 # nn-unet-2 end
 
 
+def _seg_label_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
+    """(C, S) of a model_predict OUT_SEG_ARGMAX output (lane small-fixes-1): C class channels over S pixels of a
+    final convolution's (C, *spatial) logits; refuses every other model."""
+    var last = spec.n_layers() - 1
+    if spec.version != SPEC2_VERSION or not model_seg_output(spec.kinds[last], spec.out_shape[last]):
+        raise Error("model predict: per-pixel labels need a segmentation model, one ending in a convolution over "
+                    + "(channels, height, width) samples")
+    var o = spec.out_shape[last]
+    return (o.d[0], o.count() // o.d[0])
+
+
 def model_sequence_steps(spec: ModelSpec, operation: String) raises -> Int:
     """The padded sequence length T the model's recurrent layers (and multihead_attention's key_padding_mask) read,
     or 0 when it has none; refuses a model whose layers read sequences of different lengths. (Split out of
@@ -2437,14 +2451,16 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
 def model_predict[E: Exec](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
-) raises:
+) raises -> Int:
     """dst (N, out) = the model's output on X (N, n_inputs), optionally
     through a row softmax (OUT_SOFTMAX) or an elementwise sigmoid
     (OUT_SIGMOID); OUT_PROBA2 (one output) writes the (N, 2) [1 - p, p] of
     the sigmoid p into dst instead; OUT_ARGMAX (the first-max-wins row
     argmax) and OUT_THRESHOLD (one output, sigmoid p > 0.5) write N float32
-    class codes. Dropout is the identity. Rows run in chunks of `chunk`
-    so the tape's scratch stays bounded.
+    class codes; OUT_SEG_ARGMAX (a final convolution's (C, *spatial)
+    logits) writes the N * S int32 labels, the channel of the largest logit
+    at each pixel. Dropout is the identity. Rows run in chunks of `chunk`
+    so the tape's scratch stays bounded. Returns the words written to dst.
 
     With `classes_addr` (OUT_ARGMAX / OUT_THRESHOLD; lane migrate-neural-2)
     the codes stay on the executor and `gather_labels_device` writes the
@@ -2456,7 +2472,11 @@ def model_predict[E: Exec](
     if N < 1 or N >= MODEL_MAX_ROWS or chunk < 1:
         raise Error("model predict: the number of samples must be between 1 and 2^24 - 1 and chunk >= 1")
     if transform < OUT_RAW or transform > OUT_THRESHOLD:
-        raise Error("model predict: unknown output transform " + String(transform))
+        # lane small-fixes-1: OUT_SEG_ARGMAX is admitted on this refusal's path only, so the transforms of before
+        # pay nothing new; it needs a segmentation output
+        if transform != OUT_SEG_ARGMAX:
+            raise Error("model predict: unknown output transform " + String(transform))
+        _ = _seg_label_dims(spec)
     if (transform == OUT_PROBA2 or transform == OUT_THRESHOLD) and spec.out_features() != 1:
         raise Error("model predict: binary probabilities and labels need a model with one output")
     var D = spec.n_inputs
@@ -2491,6 +2511,11 @@ def model_predict[E: Exec](
             out = tape.sigmoid(ex, out)
         _copy(ex, dout + b0 * O, tape.value(out), B * O)
         b0 += B
+    # lane small-fixes-1: the words written to dst are returned from the branch that wrote them (model_predict_native
+    # read them back through a compare chain after the call). The code tests are ordered so that no transform of
+    # before makes more compares than it did (PROBA2 1, ARGMAX 3, THRESHOLD 4, the raw outputs 2 where they made 3);
+    # OUT_SEG_ARGMAX is the last branch.
+    var count: Int
     if transform == OUT_PROBA2:
         var two = ex.alloc(N * 2)
         var q = Args()
@@ -2499,23 +2524,57 @@ def model_predict[E: Exec](
         ex.launch[OP_PROBA2](q, N * 2)
         ex.sync()
         ex.download(dst, two, N * 2)
-    elif transform == OUT_ARGMAX or transform == OUT_THRESHOLD:
-        var codes = ex.alloc(N)
-        var q = Args()
-        q.p0 = dout
-        q.p1 = codes
-        q.i0 = O
-        q.f0 = Float32(0.5)
+        count = N * 2
+    elif transform >= OUT_ARGMAX:
         if transform == OUT_ARGMAX:
+            var codes = ex.alloc(N)
+            var q = Args()
+            q.p0 = dout
+            q.p1 = codes
+            q.i0 = O
+            q.f0 = Float32(0.5)
             ex.launch[OP_AGM_ROW_ARGMAX](q, N)
-        else:
+            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            count = N
+        elif transform == OUT_THRESHOLD:
+            var codes = ex.alloc(N)
+            var q = Args()
+            q.p0 = dout
+            q.p1 = codes
+            q.i0 = O
+            q.f0 = Float32(0.5)
             ex.launch[OP_AGM_THRESHOLD](q, N)
-        if classes_addr != 0:
-            gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, Int(dst))
+            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            count = N
         else:
+            # OUT_SEG_ARGMAX (admitted above): one thread a pixel over the logits on the executor; only the N * S
+            # int32 labels come down
+            var cs = _seg_label_dims(spec)
+            var pixels = N * cs[1]
+            var labels = ex.alloc(pixels)
+            var q = Args()
+            q.p0 = dout
+            q.p1 = labels
+            q.i0 = cs[0]
+            q.i1 = cs[1]
+            ex.launch[OP_AGM_SEG_ARGMAX](q, pixels)
             ex.sync()
-            ex.download(dst, codes, N)
+            ex.download(dst, labels, pixels)
+            count = pixels
     else:
         ex.sync()
         ex.download(dst, dout, N * O)
+        count = N * O
     tape.release(ex)
+    return count
+
+
+@always_inline
+def _codes_down[E: Exec](mut ex: E, codes: FP, N: Int, classes_addr: Int, n_classes: Int, class_itemsize: Int,
+                         dst: FP) raises:
+    """model_predict's N class codes: gathered on the executor into classes[code] (classes_addr) or downloaded."""
+    if classes_addr != 0:
+        gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, Int(dst))
+    else:
+        ex.sync()
+        ex.download(dst, codes, N)

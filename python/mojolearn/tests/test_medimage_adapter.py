@@ -186,13 +186,38 @@ def test_one_hot_refuses_labels_it_cannot_place():
         medimage.one_hot(np.array([[[0, 3]]], dtype=np.int16), 3)
 
 
-def test_predict_labels_takes_the_largest_logit_lowest_class_on_ties():
-    class Logits:
+def test_predict_labels_is_one_call_of_the_models_native_label_predict():
+    # the adapter computes nothing: one call of the model's per-pixel label predict, its result returned as is
+    # (the argmax itself, first maximum wins, is the native OUT_SEG_ARGMAX predict of autograd/model.mojo)
+    calls = []
+    labels = np.array([[[1, 0, 0]]], dtype=np.int32)
+
+    class Model:
+        def _predict_labels(self, X):
+            calls.append(X)
+            return labels
+
         def predict(self, X):
-            # (1, 2 classes * 1 * 3 pixels): class 1 wins pixel 0, class 0 pixel 1, a tie at pixel 2
-            return np.array([[0.0, 5.0, 1.0, 2.0, 4.0, 1.0]], dtype=np.float32)
-    labels = medimage.predict_labels(Logits(), np.zeros((1, 1, 1, 3), dtype=np.float32))
-    assert labels.dtype == np.int32 and np.array_equal(labels, np.array([[[1, 0, 0]]], dtype=np.int32))
+            raise AssertionError("predict_labels must not download the logits")
+    X = np.zeros((1, 1, 1, 3), dtype=np.float32)
+    assert medimage.predict_labels(Model(), X) is labels
+    assert len(calls) == 1 and calls[0] is X
+
+
+def test_predict_labels_of_a_fitted_unet_takes_the_largest_logit():
+    import mojolearn
+    X = np.random.default_rng(0).standard_normal((2, 1, 8, 8)).astype(np.float32)
+    masks = medimage.one_hot((X[:, 0] > 0).astype(np.int32), 2)
+    model = mojolearn.UNet(1, 2, 8, depth=1, base_channels=4).fit(X, masks, epochs=1, batch_size=2, seed=0)
+    labels = medimage.predict_labels(model, X)
+    logits = model.predict(X).reshape(2, 2, 8, 8)  # the test's oracle only
+    assert labels.dtype == np.int32 and labels.shape == (2, 8, 8)
+    assert np.array_equal(labels, np.argmax(logits, axis=1).astype(np.int32))
+    rows = np.zeros((4, 3), dtype=np.float32)
+    mlp = mojolearn.Sequential().linear(2).compile(loss="mse").fit(rows, np.zeros((4, 2), dtype=np.float32),
+                                                                     epochs=1, batch_size=4, seed=0)
+    with pytest.raises(ValueError, match="segmentation model"):
+        medimage.predict_labels(mlp, rows)
 
 
 def test_read_pairs_gives_the_fit_arrays(tmp_path):
