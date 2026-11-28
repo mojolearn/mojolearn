@@ -9399,6 +9399,58 @@
     "shared"
    ],
    [
+    "_host_common.py",
+    "shared"
+   ],
+   [
+    "_host_series.py",
+    "series"
+   ],
+   [
+    "_host_linalg.py",
+    "linalg"
+   ],
+   [
+    "_host_neural.py",
+    "neural"
+   ],
+   [
+    "_host_manifold.py",
+    "shared"
+   ],
+   [
+    "_host_trees.py",
+    "shared"
+   ],
+   [
+    "_host_linear.py",
+    "shared"
+   ],
+   [
+    "_host_solver.py",
+    "shared"
+   ],
+   [
+    "_host_decomp.py",
+    "shared"
+   ],
+   [
+    "_host_cluster.py",
+    "shared"
+   ],
+   [
+    "_host_kernel.py",
+    "shared"
+   ],
+   [
+    "_host_neighbors.py",
+    "shared"
+   ],
+   [
+    "_host_prep.py",
+    "shared"
+   ],
+   [
     "_device_table.py",
     "shared"
    ],
