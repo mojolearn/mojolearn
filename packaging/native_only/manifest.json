@@ -542,6 +542,7 @@
       "DiffusionMap",
       "SpectralEmbedding",
       "UMAP",
+      "diffusion_pseudotime",
       "spectral_embedding"
     ],
     "python/mojolearn/parallel_training.py": [
@@ -5233,6 +5234,15 @@
       "canonical_algorithm": "mojolearn.UMAP",
       "symbol_origin": "mojolearn._umap_impl.UMAP",
       "alias_of": "mojolearn.UMAP"
+    },
+    {
+      "algorithm": "mojolearn.manifold.diffusion_pseudotime",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/manifold.py",
+      "canonical_algorithm": "mojolearn.manifold.diffusion_pseudotime",
+      "symbol_origin": "mojolearn._spectral_impl.diffusion_pseudotime"
     },
     {
       "algorithm": "mojolearn.manifold.spectral_embedding",

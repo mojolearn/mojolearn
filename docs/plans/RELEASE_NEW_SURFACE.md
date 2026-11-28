@@ -113,6 +113,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 |---|---|---|---|---|---|---|---|---|
 | `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
 
+## Diffusion pseudotime (2026-11-28, lane sc-dpt-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `DiffusionMap.pseudotime(root, n_dcs=, n_branchings=0)`, `manifold.diffusion_pseudotime(map, root, n_dcs=, n_branchings=0, device=)` (Scanpy `tl.dpt`, n_branchings 0) | spectral (sc-dpt-1) | spectral-dpt (RECORD OWED) | yes (`DiffusionMap.pseudotime`, `manifold.diffusion_pseudotime.call`) | `coverage-spectral-dpt-components-{cpu,gpu}` | none | spectral_dpt_check | diffusion_pseudotime | spectral_dpt_check device column (device words == host words); spectral-dpt on the L40S |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.
