@@ -1954,8 +1954,8 @@ def _semantic_r11(lane, param, arm, ours, theirs, library):
     # read-back"). cuML _thirdparty/sklearn/preprocessing/_discretization.py: __init__ takes only
     # n_bins/encode/strategy (line 140); fit keeps X's float dtype (check_inputs dtype=FLOAT_DTYPES,
     # line 171) and takes quantile edges from every row with cupy's np.percentile (lines 203-205;
-    # `import cupy as np`, line 21), whose default method is 'linear'. Ours _expansion_prep.py
-    # KBinsDiscretizer: quantile_method 'linear' is method 2 (lines 2460-2462), subsample None fits
+    # `import cupy as np`, line 21), whose default method is 'linear'. Ours _prep_encode.py
+    # KBinsDiscretizer: quantile_method 'linear' is method 2, subsample None fits
     # every row (lines 2473, 2478: no resample), dtype is accepted only (output always float32,
     # line 2407-2408) and the lane times fit (bin edges), which dtype never reaches.
     if algo == "kbins" and lacks_theirs and ours.get("strategy") == "quantile" \
@@ -1970,7 +1970,7 @@ def _semantic_r11(lane, param, arm, ours, theirs, library):
     # smoke-fixes (2026-10-14; robust-scaler: "unit_variance missing from cuml-gpu read-back").
     # cuML _thirdparty/sklearn/preprocessing/_data.py RobustScaler: __init__ has no unit_variance
     # (lines 1270-1271) and scale_ is the plain interquantile range (lines 1341-1347). Ours
-    # _expansion_prep.py:877 rescales by the normal ppf only when unit_variance is True.
+    # _prep_robust.py RobustScaler rescales by the normal ppf only when unit_variance is True.
     if algo == "robust-scaler" and param == "unit_variance" and lacks_theirs and ours.get(param) is False:
         return "scale = the plain interquantile range on both (ours unit_variance False; cuML has no option)"
     # smoke-fixes (2026-10-14; sparse-rp: "compute_inverse_components missing from cuml-gpu
@@ -1982,7 +1982,7 @@ def _semantic_r11(lane, param, arm, ours, theirs, library):
         return "no pseudo-inverse of the components on either arm; cuML has no inverse option"
     # smoke-fixes (2026-10-14; label-encoder: "handle_unknown missing from ours read-back"). cuML
     # preprocessing/_label.py LabelEncoder: handle_unknown='error' raises ValueError on a label not
-    # seen in fit (transform, lines 181-184; inverse_transform 210-215). Ours _expansion_prep.py
+    # seen in fit (transform, lines 181-184; inverse_transform 210-215). Ours _prep_encode.py
     # LabelEncoder takes no handle_unknown and always raises ValueError on an unseen label
     # (docstring and transform, lines 5450, 5521, 5530).
     if algo == "label-encoder" and param == "handle_unknown" and lacks_ours and theirs.get(param) == "error":
@@ -1992,8 +1992,8 @@ def _semantic_r11(lane, param, arm, ours, theirs, library):
     # cuML preprocessing/encoders.py OneHotEncoder: drop None keeps every category (drop_idx_ None,
     # _compute_drop_idx lines 240-243) and must be None with handle_unknown='ignore' (lines
     # 228-231); __init__ (lines 189-206) has no infrequent grouping and no feature-name option.
-    # Ours _expansion_prep.py OneHotEncoder: drop None drops nothing (_set_drop_idx), grouping is
-    # on only when min_frequency or max_categories is set (_check_infrequent_params, line 1174),
+    # Ours _prep_encode.py OneHotEncoder: drop None drops nothing (_set_drop_idx), grouping is
+    # on only when min_frequency or max_categories is set (_check_infrequent_params),
     # feature_name_combiner is read only by get_feature_names_out (docstring line 1511).
     if algo == "onehot":
         both_ignore = ours.get("handle_unknown") == "ignore" and theirs.get("handle_unknown") == "ignore"
@@ -2210,8 +2210,8 @@ def semantic_exception(lane, param, arm, ours, theirs, library):
     # read-back"). Source: cuML 26.08 python/cuml/cuml/naive_bayes/naive_bayes.py
     # (_update_class_log_prior, lines 591-608; partial_fit alpha check, line 661;
     # _update_feature_log_prob adds self.alpha unclipped, lines 876, 1018, 1146, 1388) against
-    # python/mojolearn/_expansion_prep.py (_DiscreteNB._prior_stages, lines 3560-3568; CategoricalNB
-    # lines 7432-7435; _check_alpha, line 3140: alpha used as given, force_alpha only stored).
+    # python/mojolearn/_prep_classify.py (_DiscreteNB._prior_stages; CategoricalNB;
+    # _check_alpha: alpha used as given, force_alpha only stored).
     if algo in ("bernoulli-nb", "categorical-nb", "multinomial-nb", "complement-nb"):
         if (param == "class_prior" and param in ours and param in theirs and ours[param] is None
                 and theirs[param] is None and ours.get("fit_prior") is True
@@ -2232,7 +2232,7 @@ def semantic_exception(lane, param, arm, ours, theirs, library):
                     "(the driver refuses the cuML arm when a query code exceeds the fit maximum)")
     # smoke-fixes (2026-10-14; gaussian-nb: "priors is unset on ours and unset on cuml-gpu").
     # cuML 26.08 naive_bayes.py GaussianNB.fit lines 387-388 (priors None: class_count_ / sum);
-    # ours _expansion_prep.py:3166-3168 (None uses the training class frequencies) and 3222-3228.
+    # ours _prep_classify.py GaussianNB (None uses the training class frequencies).
     if (algo == "gaussian-nb" and param == "priors" and param in ours and param in theirs
             and ours[param] is None and theirs[param] is None):
         return "priors None means the fit rows' class frequencies on both; var_smoothing remains compared"
@@ -2253,7 +2253,7 @@ def semantic_exception(lane, param, arm, ours, theirs, library):
     # _thirdparty/sklearn/preprocessing/_imputation.py: transform drops columns whose statistic is
     # NaN unless strategy='constant' (lines 448-463); fill_value None means 0 for numeric input
     # (lines 336-344) and is read only by strategy='constant' (_dense_fit, lines 424-426). Ours
-    # _expansion_prep.py:2226-2234: keep_empty_features False drops them; fill_value None means 0.
+    # _prep_encode.py SimpleImputer: keep_empty_features False drops them; fill_value None means 0.
     if algo == "simple-imputer":
         same_stat = (ours.get("strategy") == theirs.get("strategy")
                      and ours.get("strategy") in ("mean", "median", "most_frequent"))
@@ -2268,8 +2268,8 @@ def semantic_exception(lane, param, arm, ours, theirs, library):
     # (lines 326-330); multi_feature_mode='independent' encodes each column alone over all fit
     # rows and never reads the fold column (_fit_transform_independent, lines 421-470,
     # _compute_single_feature_encoding lines 472-487: (sum + smooth * mean) / (count + smooth)).
-    # Ours _expansion_prep.py:1901-1960 (TargetEncoder): categories 'auto' from the fit rows,
-    # fit() (line 2099) builds no folds. The race times fit() then transform(); the driver refuses
+    # Ours _prep_encode.py TargetEncoder: categories 'auto' from the fit rows,
+    # fit() builds no folds. The race times fit() then transform(); the driver refuses
     # the cuML arm for a timed fit_transform or a target that is not 0/1
     # (tools/bench_board_algos.py _est_factory, target-encoder).
     if algo == "target-encoder" and theirs.get("multi_feature_mode") == "independent":

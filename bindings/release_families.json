@@ -8039,6 +8039,22 @@
     "neural"
    ],
    [
+    "_cnn_common.py",
+    "neural"
+   ],
+   [
+    "_cnn_layers.py",
+    "neural"
+   ],
+   [
+    "_cnn_classifier.py",
+    "neural"
+   ],
+   [
+    "_cnn_graph.py",
+    "neural"
+   ],
+   [
     "_native_xcnn_bridge.py",
     "neural"
    ],
@@ -8283,11 +8299,75 @@
     "decomp"
    ],
    [
+    "_decomp_common.py",
+    "shared"
+   ],
+   [
+    "_decomp_ipca.py",
+    "decomp"
+   ],
+   [
+    "_decomp_jl.py",
+    "decomp"
+   ],
+   [
+    "_decomp_owner.py",
+    "decomp"
+   ],
+   [
+    "_decomp_linalg.py",
+    "decomp"
+   ],
+   [
+    "_decomp_pls.py",
+    "shared"
+   ],
+   [
+    "_decomp_dl.py",
+    "decomp"
+   ],
+   [
+    "_decomp_manifold.py",
+    "decomp"
+   ],
+   [
+    "_decomp_mcd.py",
+    "decomp"
+   ],
+   [
+    "_decomp_als.py",
+    "decomp"
+   ],
+   [
     "_surface_metrics.py",
     "metrics"
    ],
    [
     "_surface_prep.py",
+    "prep"
+   ],
+   [
+    "_prep_common.py",
+    "prep"
+   ],
+   [
+    "_prep_maxabs.py",
+    "prep"
+   ],
+   [
+    "_prep_robust.py",
+    "prep"
+   ],
+   [
+    "_prep_stateless.py",
+    "prep"
+   ],
+   [
+    "_prep_classify.py",
+    "prep"
+   ],
+   [
+    "_prep_encode.py",
     "prep"
    ],
    [
@@ -8575,6 +8655,10 @@
     "shared"
    ],
    [
+    "_umap_impl.py",
+    "shared"
+   ],
+   [
     "_*_impl.py",
     "shared"
    ],
@@ -8800,11 +8884,11 @@
    ],
    [
     "covariance.py",
-    "shared"
+    "decomp"
    ],
    [
     "cross_decomposition.py",
-    "shared"
+    "decomp"
    ],
    [
     "decomposition.py",
@@ -8816,7 +8900,7 @@
    ],
    [
     "discriminant_analysis.py",
-    "shared"
+    "prep"
    ],
    [
     "embedding.py",
@@ -8836,7 +8920,7 @@
    ],
    [
     "feature_selection.py",
-    "shared"
+    "prep"
    ],
    [
     "gaussian_process.py",
@@ -8916,7 +9000,7 @@
    ],
    [
     "naive_bayes.py",
-    "shared"
+    "prep"
    ],
    [
     "neighbors.py",
@@ -8932,7 +9016,7 @@
    ],
    [
     "random_projection.py",
-    "shared"
+    "decomp"
    ],
    [
     "randomforest.py",

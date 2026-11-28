@@ -9,8 +9,11 @@ import pathlib
 
 import pytest
 
-_SRC = pathlib.Path(__file__).resolve().parents[1] / "_expansion_prep.py"
-_TREE = ast.parse(_SRC.read_text())
+# The prep classes live one module per native owner (lane py-algo-b, 2026-11-28): the source is all of them.
+_SRC = pathlib.Path(__file__).resolve().parents[1] / "_prep_encode.py"
+_TREE = ast.Module(body=[node for name in ("_prep_common.py", "_prep_maxabs.py", "_prep_robust.py",
+                                           "_prep_stateless.py", "_prep_classify.py", "_prep_encode.py")
+                         for node in ast.parse((_SRC.parent / name).read_text()).body], type_ignores=[])
 _ORACLE_NAMES = ("_x2d", "encode_labels", "_Prog", "_cls", "_cs", "_mode", "_blocked", "_idn_fam",
                  "_IDN_SELECT_BLOCKED", "_XB", "_NONE", "as_f32_c")
 

@@ -206,11 +206,18 @@ def connect():
 
 
 def register(**tables):
-    """Connect the layer module's classes and switches (`xcnn_*` names the
-    owner reads) at its definition."""
+    """Connect a CNN module's classes and switches (`xcnn_*` names the
+    owner reads) at its definition. Each CNN module (`_cnn_common`,
+    `_cnn_layers`, `_cnn_classifier`, `_cnn_graph`) registers its own; their
+    `xcnn_device_cpu` rows join one table, which the compiled constructor
+    check reads per call (bindings/xcnn_common_door.mojo `xcnn_device_init`)."""
     _, context = connect()
     if "xcnn_unavailable" not in context:
+        rows = tables.pop("xcnn_device_cpu", None)
         context.update(tables)
+        if rows is not None:
+            # glue: once per CNN module import, the module's own classes
+            context.setdefault("xcnn_device_cpu", {}).update(rows)
         cls = tables.get("xcnn_tensor_class")
         if cls is not None:
             context["xcnn_tensor_slots"] = {

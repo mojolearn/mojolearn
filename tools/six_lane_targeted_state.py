@@ -19,11 +19,20 @@ import sys
 # the stale hub pin did.
 LINEAR = 'mojolearn._linear_cv'
 LINEAR_RIDGE = 'mojolearn._linear_ridge'
-PREP = 'mojolearn._expansion_prep'
+# The prep classes live one module per native owner (lane py-algo-b, 2026-11-28):
+# the classifiers in `_prep_classify`, VarianceThreshold in `_prep_stateless`,
+# SelectKBest and the score functions in `_prep_encode`. The reviewed source pins
+# of the three files are re-taken by the orchestrator (`shasum -a 256`); until
+# then a contract answers UNAVAILABLE, as the stale hub pin did.
+PREP = 'mojolearn._prep_classify'
+PREP_STATELESS = 'mojolearn._prep_stateless'
+PREP_ENCODE = 'mojolearn._prep_encode'
 SOURCES = {
     LINEAR: dict(path='python/mojolearn/_linear_cv.py', sha256='RUN-OWED'),
     LINEAR_RIDGE: dict(path='python/mojolearn/_linear_ridge.py', sha256='RUN-OWED'),
-    PREP: dict(path='python/mojolearn/_expansion_prep.py', sha256='57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e'),
+    PREP: dict(path='python/mojolearn/_prep_classify.py', sha256='RUN-OWED'),
+    PREP_STATELESS: dict(path='python/mojolearn/_prep_stateless.py', sha256='RUN-OWED'),
+    PREP_ENCODE: dict(path='python/mojolearn/_prep_encode.py', sha256='RUN-OWED'),
 }
 
 CONTRACTS = {
@@ -46,8 +55,8 @@ CONTRACTS = {
     'CategoricalNB': (PREP, ('classes_', 'class_count_', 'class_log_prior_', 'category_count_',
                             'n_categories_', 'feature_log_prob_', '_cc', '_flp', '_cmax',
                             'numeric_mode_', 'n_features_in_'), ()),
-    'VarianceThreshold': (PREP, ('variances_', '_mask', 'numeric_mode_', 'n_features_in_'), ()),
-    'SelectKBest': (PREP, ('scores_', 'pvalues_', '_mask', 'numeric_mode_', 'n_features_in_'), ()),
+    'VarianceThreshold': (PREP_STATELESS, ('variances_', '_mask', 'numeric_mode_', 'n_features_in_'), ()),
+    'SelectKBest': (PREP_ENCODE, ('scores_', 'pvalues_', '_mask', 'numeric_mode_', 'n_features_in_'), ()),
 }
 
 
@@ -67,7 +76,7 @@ def _copy(value):
         if array.dtype.hasobject:
             raise ValueError('Opaque/object-valued fitted state is not qualified')
         return array.copy(order='C')
-    if inspect.isfunction(value) and value.__module__ == PREP and value.__name__ in ('f_classif', 'f_regression', 'chi2'):
+    if inspect.isfunction(value) and value.__module__ == PREP_ENCODE and value.__name__ in ('f_classif', 'f_regression', 'chi2'):
         return {'native_score_function': value.__module__ + '.' + value.__name__}
     raise ValueError('Unsupported retained state type: ' + type(value).__module__ + '.' + type(value).__name__)
 

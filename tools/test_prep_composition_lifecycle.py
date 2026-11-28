@@ -43,7 +43,7 @@ class CompositionDoors(unittest.TestCase):
         classes_from(ROOT / 'python/mojolearn/_mode.py',
                      {'CheckMixin', 'PublicOutputsMixin', 'SklearnTagsMixin'}, ns, {'__init_subclass__', 'check'})
         ns['_PrepBase'] = ns['_SelectorMixin'] = ns['SklearnTagsMixin']
-        classes_from(ROOT / 'python/mojolearn/_expansion_prep.py', {'RFE', 'IterativeImputer'}, ns)
+        classes_from(ROOT / 'python/mojolearn/_prep_encode.py', {'RFE', 'IterativeImputer'}, ns)
         self.models = dict(RFE=ns['RFE'](object()), IterativeImputer=ns['IterativeImputer']())
         self.owner_classes = {type(model) for model in self.models.values()}
 

@@ -17,7 +17,7 @@ def connect(context, package):
         return sys.modules.get(package.__name__ + '.' + name)
 
     linear_model, decomposition = loaded('linear_model'), loaded('decomposition')
-    preprocessing, _expansion_prep = loaded('preprocessing'), loaded('_expansion_prep')
+    preprocessing, maxabs, robust = loaded('preprocessing'), loaded('_prep_maxabs'), loaded('_prep_robust')
     resample = loaded('resample')
     _backend.default_mode()  # glue: settle the shared default before native metadata reads
     # The CV's FAST define masks (bindings/msel_cv_door.mojo:232 reads the
@@ -111,13 +111,14 @@ def connect(context, package):
                  })
     scalers = ()
     if preprocessing is not None:
-        scalers += ((preprocessing.StandardScaler, 'STANDARD', ('copy', 'with_mean', 'with_std', 'numeric_mode', 'device'), (arg(0), const(False), const(None))),
-                    (preprocessing.MinMaxScaler, 'MINMAX', ('feature_range', 'copy', 'clip', 'numeric_mode', 'device'), (arg(0), const(False))))
-    if _expansion_prep is not None:
-        scalers += ((_expansion_prep.MaxAbsScaler, 'MAXABS', ('copy', 'numeric_mode', 'device'), (arg(0),)),
-                    (_expansion_prep.RobustScaler, 'ROBUST', ('with_centering', 'with_scaling', 'quantile_range', 'copy', 'unit_variance', 'numeric_mode', 'device'), (arg(0),)))
-    for cls, owner, names, transform in scalers:  # glue: fixed native scaler schemas
-        module = preprocessing if owner in ('STANDARD', 'MINMAX') else _expansion_prep
+        scalers += ((preprocessing.StandardScaler, 'STANDARD', ('copy', 'with_mean', 'with_std', 'numeric_mode', 'device'), (arg(0), const(False), const(None)), preprocessing),
+                    (preprocessing.MinMaxScaler, 'MINMAX', ('feature_range', 'copy', 'clip', 'numeric_mode', 'device'), (arg(0), const(False)), preprocessing))
+    # MaxAbsScaler and RobustScaler each live in their owner's module (lane py-algo-b, 2026-11-28).
+    if maxabs is not None:
+        scalers += ((maxabs.MaxAbsScaler, 'MAXABS', ('copy', 'numeric_mode', 'device'), (arg(0),), maxabs),)
+    if robust is not None:
+        scalers += ((robust.RobustScaler, 'ROBUST', ('with_centering', 'with_scaling', 'quantile_range', 'copy', 'unit_variance', 'numeric_mode', 'device'), (arg(0),), robust),)
+    for cls, owner, names, transform, module in scalers:  # glue: fixed native scaler schemas
         register(cls, vars(module)['_' + owner + '_CALL'], vars(module)['_' + owner + '_CONTEXT'], names, 'init', {
             'fit': ('fit', (arg(0), arg(1))), 'transform': ('transform', transform),
             'get_params': ('get_params', (const(False),)),

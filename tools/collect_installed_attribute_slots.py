@@ -26,8 +26,8 @@ LATER_INSTALLERS = {
     "mojolearn.linear_model.LogisticRegression": (
         "mojolearn.linear_model", "LogisticRegression", "_LR_CONTEXT",
         "python/mojolearn/_native_logistic_bridge.py:connect_public"),
-    "mojolearn._expansion_prep.LinearDiscriminantAnalysis": (
-        "mojolearn._expansion_prep", "LinearDiscriminantAnalysis", "_CLS_CONTEXT",
+    "mojolearn._prep_classify.LinearDiscriminantAnalysis": (
+        "mojolearn._prep_classify", "LinearDiscriminantAnalysis", "_CLS_CONTEXT",
         "python/mojolearn/_native_msel_extra.py:connect"),
 }
 

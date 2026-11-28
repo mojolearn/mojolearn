@@ -5,10 +5,11 @@ from types import FunctionType
 _ENTRY = None
 
 _LIFECYCLE_METHODS = {
-    ("mojolearn._expansion_decomp", "Isomap"): ("fit", "fit_transform", "transform"),
-    ("mojolearn._expansion_decomp", "ClassicalMDS"): ("fit", "fit_transform"),
-    ("mojolearn._expansion_decomp", "MDS"): ("fit", "fit_transform"),
-    ("mojolearn._expansion_decomp", "LocallyLinearEmbedding"): ("fit", "fit_transform", "transform"),
+    # the defining module of each method (lane py-algo-b3 moved these classes out of `_expansion_decomp`)
+    ("mojolearn._decomp_manifold", "Isomap"): ("fit", "fit_transform", "transform"),
+    ("mojolearn._decomp_manifold", "ClassicalMDS"): ("fit", "fit_transform"),
+    ("mojolearn._decomp_manifold", "MDS"): ("fit", "fit_transform"),
+    ("mojolearn._decomp_manifold", "LocallyLinearEmbedding"): ("fit", "fit_transform", "transform"),
     ("mojolearn._manifold_tsne", "TSNE"): ("fit", "fit_transform"),
 }
 

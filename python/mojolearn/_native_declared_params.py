@@ -33,23 +33,34 @@ def connect(package, estimator_context, parameter_metadata):
 
     plans = CONTEXT['plans']  # filled in place; native callers keep reading this table
     hooks = ('set_params', '__setattr__', '__getattribute__', '__getattr__', '__dict__', '_parameters')
-    prep = sys.modules.get(__package__ + '._expansion_prep')
-    decomp = sys.modules.get(__package__ + '._expansion_decomp')
-    families = tuple((module, base, style) for module, base, style in (
-        (prep, '_PrepBase', 'prep'), (decomp, '_Base', 'decomp')) if module is not None)
-    for module, base, style in families:  # glue: two explicit shallow-assignment contracts
-        base = vars(module)[base]
-        for name in module.__all__:  # glue: public built-in class connection
-            cls = vars(module)[name]
-            if type(cls) is not type or cls in plans or resolved(cls, 'set_params') is not vars(base)['set_params']:
+    # The prep family's classes live one module per native owner over the base
+    # module `_prep_common` (lane py-algo-b, 2026-11-28): each loaded module's
+    # public classes, as the door's `__all__` listed them before. The
+    # decomposition family likewise, over `_decomp_common` (lane py-algo-b3).
+    families = (('_prep_common', '_PrepBase', 'prep',
+                 ('_prep_maxabs', '_prep_robust', '_prep_stateless', '_prep_classify', '_prep_encode')),
+                ('_decomp_common', '_Base', 'decomp',
+                 ('_decomp_ipca', '_decomp_owner', '_decomp_pls', '_decomp_dl', '_decomp_manifold', '_decomp_mcd',
+                  '_decomp_als')))
+    for base_module, base, style, class_modules in families:  # glue: two explicit shallow-assignment contracts
+        base_module = sys.modules.get(__package__ + '.' + base_module)
+        if base_module is None:
+            continue
+        base = vars(base_module)[base]
+        for module in (sys.modules.get(__package__ + '.' + name) for name in class_modules):  # glue: the family's fixed class modules
+            if module is None:
                 continue
-            metadata = parameter_metadata['plans'][cls]
-            if metadata['kind'] != 'declared' or metadata['recurse']:
-                raise TypeError('shallow parameter assignment requires a declared native schema')
-            if resolved(cls, '__setattr__') is not object.__setattr__:
-                raise TypeError('shallow parameter assignment requires ordinary native instance storage')
-            plans[cls] = dict(names=metadata['names'], style=style,
-                              pinned=tuple((key, resolved(cls, key)) for key in hooks))  # glue: exact setter/storage identities
+            for name in module.__all__:  # glue: public built-in class connection
+                cls = vars(module)[name]
+                if type(cls) is not type or cls in plans or resolved(cls, 'set_params') is not vars(base)['set_params']:
+                    continue
+                metadata = parameter_metadata['plans'][cls]
+                if metadata['kind'] != 'declared' or metadata['recurse']:
+                    raise TypeError('shallow parameter assignment requires a declared native schema')
+                if resolved(cls, '__setattr__') is not object.__setattr__:
+                    raise TypeError('shallow parameter assignment requires ordinary native instance storage')
+                plans[cls] = dict(names=metadata['names'], style=style,
+                                  pinned=tuple((key, resolved(cls, key)) for key in hooks))  # glue: exact setter/storage identities
 
     ownership = CONTEXT.get('ownership')
     if ownership is None:
@@ -73,8 +84,9 @@ def connect(package, estimator_context, parameter_metadata):
     # This includes native resident binding modules and the connected score
     # functions already supported by SelectKBest, not arbitrary user callbacks.
     retained = tuple(value for value in tuple(sys.modules.values()) if type(value) is ModuleType)  # glue: loaded native module identities
-    if prep is not None:
-        retained += tuple(prep._ENCODE_CONTEXT['prep_encode_scores'])
+    encode = sys.modules.get(__package__ + '._prep_encode')
+    if encode is not None:
+        retained += tuple(encode._ENCODE_CONTEXT['prep_encode_scores'])
     retained += tuple(estimator_context['family_msel_estimators'])
     CONTEXT.update(plans=plans, parameter_metadata=parameter_metadata,
                    ownership=ownership, release_plans=release_plans,

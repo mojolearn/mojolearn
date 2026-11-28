@@ -18,7 +18,9 @@ def manifold_declarations():
     namespace = mode_declarations()
     namespace["_native_runtime_manifold_bridge"] = types.SimpleNamespace(native_lifecycle=declaration)
     classes = {}
-    for filename, names in (("_expansion_decomp.py", {"_Base", "Isomap", "ClassicalMDS", "MDS", "LocallyLinearEmbedding"}),
+    # The decomposition base and the manifold classes live in their own modules (lane py-algo-b3).
+    for filename, names in (("_decomp_common.py", {"_Base"}),
+                            ("_decomp_manifold.py", {"Isomap", "ClassicalMDS", "MDS", "LocallyLinearEmbedding"}),
                             ("_manifold_tsne.py", {"TSNE"})):  # TSNE's own module (lane py-algo-a)
         namespace["__name__"] = "mojolearn." + filename[:-3]
         nodes = [node for node in ast.parse((PACKAGE / filename).read_text()).body
@@ -86,7 +88,7 @@ class ManifoldSetup(unittest.TestCase):
             self.bridge["native_lifecycle"](object())
 
     def test_no_late_lifecycle_repair_remains(self):
-        for name in ("_native_runtime_manifold_bridge.py", "_expansion_decomp.py", "_expansion_ann.py",
+        for name in ("_native_runtime_manifold_bridge.py", "_decomp_manifold.py", "_expansion_ann.py",
                      "_manifold_tsne.py"):
             parsed = ast.parse((PACKAGE / name).read_text())
             for node in ast.walk(parsed):

@@ -20,7 +20,7 @@ __all__ = ["LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "
            "StepLR", "ExponentialLR", "OneCycleLR", "LayerNorm", "layer_norm_forward",
            "layer_norm_backward", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta",
            "AutoTheta", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "ETS", "DampedETS", "GARCH", "ProphetForecaster", "MoEBlock",
-           "Sequential"]
+           "Sequential", "UNet"]
 
 # Keep the public registry importable without NumPy. Implementations load only
 # when their public symbol is requested; the core/verifier CLI stays usable.
@@ -29,6 +29,7 @@ _LAZY_EXPORTS = {
     'MLPClassifier': ('_x_sequence_mlp', 'MLPClassifier'),
     'MLPRegressor': ('_x_sequence_mlp', 'MLPRegressor'),
     'Sequential': ('_x_sequence_model', 'Sequential'),
+    'UNet': ('_x_sequence_unet', 'UNet'),
     'LAMB': ('_x_sequence_optim', 'LAMB'),
     'Adafactor': ('_x_sequence_optim', 'Adafactor'),
     'Adagrad': ('_x_sequence_optim', 'Adagrad'),

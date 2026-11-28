@@ -7,7 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boundary_keys_plain import plain  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-SHELL = ROOT / "python/mojolearn/_expansion_decomp.py"
+# The PLS classes' module and the decomposition base's (lane py-algo-b3 split `_expansion_decomp`).
+SHELL = ROOT / "python/mojolearn/_decomp_pls.py"
+COMMON = ROOT / "python/mojolearn/_decomp_common.py"
 
 
 def _owner():
@@ -83,8 +85,8 @@ def test_kit_retains_snapshot_owner_and_drops_address_when_device_writes():
 
 
 def test_public_lifecycle_replaces_decorators_only_for_pls_family():
-    tree = ast.parse(SHELL.read_text())
-    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+    classes = {node.name: node for source in (COMMON, SHELL) for node in ast.parse(source.read_text()).body
+               if isinstance(node, ast.ClassDef)}
     flags = [node for node in classes["_PLS"].body if isinstance(node, ast.Assign)
              and any(isinstance(target, ast.Name) and target.id == "_mojolearn_native_public" for target in node.targets)]
     assert len(flags) == 1 and ast.literal_eval(flags[0].value) is True

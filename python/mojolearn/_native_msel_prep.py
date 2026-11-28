@@ -19,7 +19,9 @@ def connect(context, register, registry):
     gp, km, neighbors, linear_model = loaded('_gp_impl'), loaded('kernel_methods'), loaded('neighbors'), loaded('linear_model')
     trees, ms, metrics = loaded('_expansion_trees'), loaded('model_selection'), loaded('_metrics_impl')
     cluster, mixture, decomposition = loaded('cluster'), loaded('mixture'), loaded('decomposition')
-    xcluster, xdecomp, spectral = loaded('_expansion_cluster'), loaded('_expansion_decomp'), loaded('_spectral_impl')
+    xcluster, spectral = loaded('_expansion_cluster'), loaded('_spectral_impl')
+    # The decomposition classes live one module per native owner (lane py-algo-b3, 2026-11-28).
+    ipca, downer, dl, mani = loaded('_decomp_ipca'), loaded('_decomp_owner'), loaded('_decomp_dl'), loaded('_decomp_manifold')
 
     arg = lambda n: ('arg', n)
     constant = lambda value: ('constant', value)
@@ -298,28 +300,30 @@ def connect(context, register, registry):
             'fit': ('fit', (arg(0), arg(1))),
             'transform': ('transform', (arg(0),)),
         })
-    if xdecomp is not None:
-        add(xdecomp.IncrementalPCA, xdecomp._IPCA_CALL, xdecomp._IPCA_CONTEXT, {
+    if ipca is not None:
+        add(ipca.IncrementalPCA, ipca._IPCA_CALL, ipca._IPCA_CONTEXT, {
             'fit': ('fit', (arg(0),)),
             'transform': ('transform', (arg(0),)),
         })
-        for cls, score in ((xdecomp.FactorAnalysis, True), (xdecomp.LatentDirichletAllocation, True),  # glue: fixed ABI metadata connected once during package import
-                           (xdecomp.FastICA, False)):
-            methods = {'fit': ('fit', (arg(0),)), 'transform': ('transform', (arg(0),) if cls is not xdecomp.LatentDirichletAllocation
+    if downer is not None:
+        for cls, score in ((downer.FactorAnalysis, True), (downer.LatentDirichletAllocation, True),  # glue: fixed ABI metadata connected once during package import
+                           (downer.FastICA, False)):
+            methods = {'fit': ('fit', (arg(0),)), 'transform': ('transform', (arg(0),) if cls is not downer.LatentDirichletAllocation
                                                                 else (arg(0), constant(True)))}
             if score:
                 methods['score'] = ('score', (arg(0),))
-            add(cls, xdecomp._DECOMP_CALL, xdecomp._DECOMP_CONTEXT, methods)
+            add(cls, downer._DECOMP_CALL, downer._DECOMP_CONTEXT, methods)
 
     # Lane a8d: NMF, SparsePCA, OPTICS and the manifold family's fixed owner
     # ABIs (they were pending migration), the same recipes as their public
     # methods pass. NMF.fit's keyword dictionary is empty (no W / H).
-    if xdecomp is not None:
-        add(xdecomp.NMF, xdecomp._DECOMP_CALL, xdecomp._DECOMP_CONTEXT, {
+    if downer is not None:
+        add(downer.NMF, downer._DECOMP_CALL, downer._DECOMP_CONTEXT, {
             'fit': ('fit', (arg(0), constant({}))),
             'transform': ('transform', (arg(0),)),
         })
-        add(xdecomp.SparsePCA, xdecomp._DL_CALL, xdecomp._DL_CONTEXT, {
+    if dl is not None:
+        add(dl.SparsePCA, dl._DL_CALL, dl._DL_CONTEXT, {
             'fit': ('spca_fit', (arg(0),)),
             'transform': ('spca_transform', (arg(0),)),
         })
@@ -327,14 +331,14 @@ def connect(context, register, registry):
         add(xcluster.OPTICS, xcluster._NATIVE, xcluster._NATIVE_CONTEXT, {
             'fit': ('family_cfa_optics_fit', (native, arg(0), arg(1))),
         })
-    if xdecomp is not None:
-        for cls, prefix, query in ((xdecomp.Isomap, 'iso', True), (xdecomp.LocallyLinearEmbedding, 'lle', True),  # glue: fixed ABI metadata connected once during package import
-                                   (xdecomp.MDS, 'mds', False)):
+    if mani is not None:
+        for cls, prefix, query in ((mani.Isomap, 'iso', True), (mani.LocallyLinearEmbedding, 'lle', True),  # glue: fixed ABI metadata connected once during package import
+                                   (mani.MDS, 'mds', False)):
             fit_args = (native, native, arg(0), constant(None), arg(1)) if prefix == 'mds' else (native, native, arg(0), arg(1))
             methods = {'fit': ('family_mani_' + prefix + '_fit', fit_args)}
             if query:
                 methods['transform'] = ('family_mani_' + prefix + '_transform', (native, native, arg(0)))
-            add(cls, xdecomp._NATIVE, xdecomp._NATIVE_CONTEXT, methods)
+            add(cls, mani._NATIVE, mani._NATIVE_CONTEXT, methods)
     if spectral is not None:
         add(spectral.SpectralEmbedding, spectral._NATIVE, spectral._NATIVE_CONTEXT, {
             'fit': ('family_cfb_se_fit', (arg(0), arg(1))),
@@ -491,7 +495,7 @@ def _connect_device_rows(registry):
     # which gather a fold's rows out of the host base and test them in the gather.
     opted = (
         ('linear_model', ('LinearRegression', 'Ridge', 'LogisticRegression', 'QNRegressor')),
-        ('_expansion_prep', ('MaxAbsScaler', 'RobustScaler')),
+        ('_prep_maxabs', ('MaxAbsScaler',)), ('_prep_robust', ('RobustScaler',)),
         ('decomposition', ('PCA', 'TruncatedSVD')),
         ('_svm_impl', ('SVC', 'SVR')), ('svm', ('LinearSVC', 'LinearSVR')),
         ('_gp_impl', ('GaussianProcessRegressor',)), ('_gpc_impl', ('GaussianProcessClassifier',)),
@@ -500,8 +504,10 @@ def _connect_device_rows(registry):
         ('_expansion_cluster', ('MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'AffinityPropagation',
                                 'BayesianGaussianMixture', 'OPTICS')),
         ('mixture', ('GaussianMixture',)),
-        ('_expansion_decomp', ('IncrementalPCA', 'FactorAnalysis', 'LatentDirichletAllocation', 'FastICA',
-                               'NMF', 'SparsePCA', 'Isomap', 'LocallyLinearEmbedding', 'MDS')),
+        # the decomposition classes, each in its owner's module (lane py-algo-b3, 2026-11-28)
+        ('_decomp_ipca', ('IncrementalPCA',)),
+        ('_decomp_owner', ('FactorAnalysis', 'LatentDirichletAllocation', 'FastICA', 'NMF')),
+        ('_decomp_dl', ('SparsePCA',)), ('_decomp_manifold', ('Isomap', 'LocallyLinearEmbedding', 'MDS')),
         ('_spectral_impl', ('SpectralEmbedding',)),
         ('_expansion_linear', xl),
     )

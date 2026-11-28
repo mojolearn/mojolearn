@@ -3,8 +3,16 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'python/mojolearn/_expansion_prep.py'
+SOURCE = ROOT / 'python/mojolearn/_prep_common.py'
+# The door (its `__all__`, read first) and the prep modules the classes live in (lane py-algo-b, 2026-11-28).
+SOURCES = tuple(ROOT / 'python/mojolearn' / name for name in (
+    '_expansion_prep.py', '_prep_common.py', '_prep_maxabs.py', '_prep_robust.py', '_prep_stateless.py',
+    '_prep_classify.py', '_prep_encode.py'))
 RUNTIME_TEST = ROOT / 'python/mojolearn/tests/test_native_prep_params.py'
+
+
+def _prep_tree():
+    return ast.Module(body=[node for path in SOURCES for node in ast.parse(path.read_text()).body], type_ignores=[])
 
 
 def getter():
@@ -21,11 +29,11 @@ def test_public_prep_getter_is_one_existing_native_call():
     schema = ast.parse((ROOT / 'python/mojolearn/_native_params_metadata.py').read_text())
     sources = next(ast.literal_eval(node.value) for node in schema.body if isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == '_SCHEMA_SOURCES' for t in node.targets))
-    assert ('_expansion_prep', '_PrepBase', 'declared', False) in sources
+    assert ('_prep_common', '_PrepBase', 'declared', False) in sources
 
 
 def test_all_inherited_public_getters_have_runtime_probes():
-    tree = ast.parse(SOURCE.read_text())
+    tree = _prep_tree()
     classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
     public = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
                   and any(isinstance(target, ast.Name) and target.id == '__all__' for target in node.targets))

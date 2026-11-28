@@ -10,7 +10,7 @@ def connect(context, register, registry):
     from types import BuiltinFunctionType, MethodType
     from ._native_host_owner import _binding
     from ._labels import ClassLabels
-    prep = sys.modules.get(__package__ + '._expansion_prep')
+    prep = sys.modules.get(__package__ + '._prep_classify')  # the classifier owner's module (lane py-algo-b)
     if prep is not None and prep.LinearDiscriminantAnalysis not in registry:
         _connect_lda(prep, register, _layout, BuiltinFunctionType, MethodType, _binding, ClassLabels)
     linear_model = sys.modules.get(__package__ + '.linear_model')

@@ -50,19 +50,39 @@ def _prep_availability(package, missing):
     # available_if callback or other predicate is admitted by this schema.
     import sys
     result = {}
-    for module_name, base_name, predicates in (  # glue: two fixed import-time class families
-            ('_expansion_prep', '_PrepBase', ('_Classifier',)),
-            ('_expansion_decomp', '_Base', ('MinCovDet', 'AlternatingLeastSquares'))):
+    # (base module, base, ((class module, predicate classes declared IN that
+    # module), ...)): the prep classes live one module per native owner over
+    # `_prep_common` (lane py-algo-b, 2026-11-28). Each class module carries the
+    # predicates of its own classes, so what a class gets never depends on which
+    # other modules are loaded or in what order. Every class with an
+    # `available_if` fit_transform inherits it from a predicate class of its own
+    # module (prep: `_Classifier`, base of the five naive Bayes kinds, LDA, QDA);
+    # this table answers exactly the checks the single hub module answered for it.
+    families = (('_prep_common', '_PrepBase', (
+                    ('_prep_maxabs', ()), ('_prep_robust', ()), ('_prep_stateless', ()),
+                    ('_prep_classify', ('_Classifier',)), ('_prep_encode', ()))),
+                # the decomposition classes likewise, over `_decomp_common` (lane
+                # py-algo-b3): the two predicate classes are MinCovDet (base of
+                # EllipticEnvelope) and AlternatingLeastSquares, each in its module
+                ('_decomp_common', '_Base', (
+                    ('_decomp_ipca', ()), ('_decomp_owner', ()), ('_decomp_pls', ()), ('_decomp_dl', ()),
+                    ('_decomp_manifold', ()), ('_decomp_mcd', ('MinCovDet',)),
+                    ('_decomp_als', ('AlternatingLeastSquares',)))))
+    for module_name, base_name, class_modules in families:  # glue: two fixed import-time class families
         module = sys.modules.get(package.__name__ + '.' + module_name)
         if type(module) is not ModuleType:
             continue
-        declarations = vars(module)
-        getter = vars(declarations[base_name])['get_params']
-        checks = tuple(vars(vars(declarations[name])['fit_transform'])['check']  # glue: exact built-in predicate identities
-                       for name in predicates)  # glue: fixed import-time predicate declarations
-        result.update({declarations[name]: checks for name in declarations['__all__']  # glue: exact public class schema
-                       if type(declarations[name]) is type
-                       and _resolved(declarations[name], 'get_params', missing) is getter})
+        getter = vars(vars(module)[base_name])['get_params']
+        for source_name, predicates in class_modules:  # glue: the family's fixed class modules
+            source = sys.modules.get(package.__name__ + '.' + source_name)
+            if type(source) is not ModuleType:
+                continue
+            declarations = vars(source)
+            checks = tuple(vars(vars(declarations[name])['fit_transform'])['check']  # glue: exact built-in predicate identities
+                           for name in predicates)  # glue: fixed import-time predicate declarations of this module
+            result.update({declarations[name]: checks for name in declarations['__all__']  # glue: exact public class schema
+                           if type(declarations[name]) is type
+                           and _resolved(declarations[name], 'get_params', missing) is getter})
     return result
 
 

@@ -925,7 +925,7 @@ for _slug, _cls, _kw, _blk, _cu in (
                                            random_state=SEED), "raw", True),
         # smoke-fixes (2026-10-14; onehot: "dtype is unset on ours and 'float32' on cuml-gpu"): the
         # output dtype pinned on every arm, float32 (cuML 26.08 preprocessing/encoders.py default,
-        # line 195; ours writes float32 whatever dtype says, _expansion_prep.py:1499-1500)
+        # line 195; ours writes float32 whatever dtype says, _prep_encode.py OneHotEncoder)
         ("onehot", "OneHotEncoder", dict(handle_unknown="ignore", sparse_output=False, dtype="float32"),
          "cat", True),
         ("ordinal", "OrdinalEncoder", dict(handle_unknown="use_encoded_value", unknown_value=-1),
@@ -981,7 +981,7 @@ _add("target-encoder", xlane="prep", ours="TargetEncoder", task="transform", blo
      cuml_params=dict(n_folds=4, smooth=0.0, seed=42, split_method="interleaved",
                       multi_feature_mode="independent"),
      # smoke-fixes (2026-10-14; target-encoder): the race times fit() then transform(Xq); no arm
-     # cross-fits in fit() (ours _expansion_prep.py:2099, scikit-learn TargetEncoder.fit, cuML
+     # cross-fits in fit() (ours _prep_encode.py TargetEncoder.fit, scikit-learn TargetEncoder.fit, cuML
      # 26.08 _target_encoder.py _fit_transform_independent ignores its fold column), so the fold
      # settings (cv/n_folds, shuffle, seed, split_method) do not reach the work. A timed_op of
      # fit_transform here is refused for cuML (_est_factory).
@@ -3692,7 +3692,7 @@ def _est_factory(lane, arm, D):
             # missing from read-back"): the mappings in bench_board_params.semantic_exception hold
             # only for fit() then transform() (cuML 26.08 preprocessing/_target_encoder.py
             # _fit_transform_independent, lines 421-470, never reads the fold column; ours'
-            # fit, python/mojolearn/_expansion_prep.py:2099, builds no folds) and for a 0/1
+            # fit, python/mojolearn/_prep_encode.py TargetEncoder.fit, builds no folds) and for a 0/1
             # target (cuML's stat='mean' of y is then ours' binary positive-class rate). Refuse
             # the cuML arm otherwise.
             np = _np()

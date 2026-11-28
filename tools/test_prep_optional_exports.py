@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def _probe():
-    path = Path(__file__).resolve().parents[1] / 'python/mojolearn/_expansion_prep.py'
+    path = Path(__file__).resolve().parents[1] / 'python/mojolearn/_prep_common.py'
     tree = ast.parse(path.read_text())
     body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_optional_prep_entry']
     scope = {}
