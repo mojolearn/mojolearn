@@ -1714,6 +1714,10 @@ LANE_REVISIONS = {
     "x-decomp-eigh-wide-rotation": "verify-light-20261128-2",
     "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-2",
     "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-2",
+    # lane verify-strength-1, 2026-11-28: one more hashed part from the same fit (NON_SIZE_REVISIONS)
+    "m-robust-cov-methods": "verify-strength-20261128-1",
+    "x-sgd-clf-w": "verify-strength-20261128-1",
+    "x-sgd-reg-sw": "verify-strength-20261128-1",
     "x-decomp-umap-options": "verify-light-20261128-2",
     "x-decomp-manifold": "verify-light-20261128-2",
     "x-decomp-factor-analysis": "verify-light-20261128-2",
@@ -1994,6 +1998,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-05 lane/slow-verification-lanes: the widths move from 72/128 to 72/65 and FastICA max_iter "
         "from 8 to 4; every iteration still runs the decorrelation eigh."),
     "x-decomp-eigh-wide-rotation": (
+        "2026-11-28, lane/verify-strength-1: the input is `_decomp_rotation_coupled` (the simple-structure input with each column also carried, times 1/256, into the next), so the loadings are a dense rotation away from near-simple structure and the rotation takes real steps on non-diagonal matrices (on the simple input it was the identity up to rounding); varimax 64 on every cell and quartimax 64 dealt to `base` and one other fixture (no lane reached a wide quartimax); width 64, 16d rows and EM 2 unchanged; before that: "
         "2026-11-28, lane/verify-light-1: ONE varimax fit at n_components 64 (was varimax 72 and quartimax 65; 283.7 s a cell on the 0.9.0 Apple record) on simple-structure input (`_decomp_rotation_simple`: disjoint column supports in exact +x/-x pairs, so the unrotated loadings are the axes and the rotation stops after its second eigh), 16d rows, EM 2 (was 3); quartimax is x-decomp-factor-analysis's, 65's exact panel x-decomp-eigh-wide-linalg's; before that: "
         "2026-11-05 lane/slow-verification-lanes: quartimax n_components moves from 128 to 65, rows from 4d "
         "to 2d and EM max_iter from 5 to 3; varimax stays at 72."),
@@ -2003,6 +2008,7 @@ NON_SIZE_REVISIONS = {
         "width - 1, and EM max_iter from 10 to 4; 2026-11-28 lane/verify-speed-2: EM max_iter from 4 to 2 "
         "(each step the same d x d eigh, about 0.7 s on Metal)."),
     "x-decomp-eigh-wide-mincovdet": (
+        "2026-11-28, lane/verify-strength-1: the singular fit at d 64 is kept on every cell; a second fit is dealt to `base` and one other fixture, 384 x 64 rows at support_fraction 72/384 on `_decomp_mcd_breaker` (hashed uniform rows, the last column a copy of the first except in one breaker row), on which the ten kept candidates start singular and each takes one wide full-rank C-step with a finite log determinant (no lane reached a wide non-singular C-step); before that: "
         "2026-11-28, lane/verify-light-1: ONE fit at d 64 (was 72 and 65; 267.5 s a cell on the 0.9.0 Apple record) whose last column repeats the first (`_decomp_mcd_singular`), so every candidate's log determinant is -inf, no C-step loop runs and the wide pinvh runs about a dozen times; the held-out probe at 64; before that: "
         "2026-11-05 lane/slow-verification-lanes: the MinCovDet widths move from 72/128 to 72/65; rows stay "
         "at 3d and every hashed part is kept."),
@@ -2271,6 +2277,12 @@ NON_SIZE_REVISIONS = {
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
+    "x-sgd-clf-w": (
+        "2026-11-28, lane/verify-strength-1: a new part `stop`, a second fit on 256 rows (log_loss, max_iter 40, tol 1e6, n_iter_no_change 3) that reaches the objective stop no x-sgd lane reached (they all fit at tol=None); the first fit and its 2000 rows unchanged"),
+    "x-sgd-reg-sw": (
+        "2026-11-28, lane/verify-strength-1: a new part `adaptive`, a second fit on 256 rows (learning_rate adaptive, eta0 0.001, max_iter 40, tol 1e6, n_iter_no_change 1) that reaches the adaptive rate divide and its stop, which no lane reached; the first fit and its 2000 rows unchanged"),
+    "m-robust-cov-methods": (
+        "2026-11-28, lane/verify-strength-1: a new part mcd_state hashes the whole fitted state of the default-support MinCovDet (location, covariance, the raw pair, support, distances, mahalanobis), which had been read through get_precision alone since x-decomp-robust-cov dropped its default-support search; no fit added, the 400 x 6 rows unchanged"),
     "x-decomp-robust-cov": (
         "2026-11-28, lane/verify-light-1: one multivariate search (was two): the MinCovDet parts are read from the EllipticEnvelope fit, a MinCovDet subclass, on the same 400 x 6 rows (49.3 s a cell on the 0.9.0 Apple record); the d = 1 MinCovDet and every option unchanged"),
     "x-decomp-pls": (

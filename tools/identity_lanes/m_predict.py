@@ -422,7 +422,15 @@ def _(ml, X, yc, yr, Xh=None):
     S = np.ascontiguousarray(X[:400, :6])
     m = ml.MinCovDet(random_state=0).fit(S)
     e = ml.EllipticEnvelope(contamination=0.05, random_state=1, support_fraction=0.7).fit(S)
+    # lane verify-strength-1, 2026-11-28: `mcd_state`, the whole fitted state of the default-support MinCovDet search
+    # (h from n and p, not from support_fraction). lane verify-light-1 removed that search from x-decomp-robust-cov
+    # (one search there now, the envelope at support_fraction 0.7), which left this fit the only multivariate
+    # default-support search of any lane, read through get_precision alone. No fit is added: the same model, more
+    # of it hashed.
     return _fit(dict(mcd_precision=_m_predict_h(m.get_precision()), ee_precision=_m_predict_h(e.get_precision()),
+                     mcd_state=_m_predict_h(m.location_, m.covariance_, m.raw_location_, m.raw_covariance_,
+                                            np.asarray(m.support_, dtype=np.int8), m.dist_,
+                                            m.mahalanobis(S[:128])),
                      ee_score_samples=_m_predict_h(e.score_samples(S[:128]))),
                 e, lambda est: (np.asarray(est.score_samples(np.ascontiguousarray(Xh[:256, :6]))),))
 
