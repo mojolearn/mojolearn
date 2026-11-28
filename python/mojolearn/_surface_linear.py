@@ -190,6 +190,7 @@ TRAINING_LANE_NAMES = {
 PUBLIC_PENDING_LANES = {
     "x-huber-outliers": "unwatched",
     "x-sgd-clf-proba": "unwatched",
-    "x-logistic-cv-proba": "unwatched",
+    # fixture moved to verify-light-20261128-2 (lane verify-strength-1) past the shipped reference
+    "x-logistic-cv-proba": "stale reference",
     "x-ridge-cv-kfold": "unwatched",
     }

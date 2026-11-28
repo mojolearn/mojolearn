@@ -5169,7 +5169,9 @@ PUBLIC_PENDING_LANES = {
     # CPU execution and caught negative controls are still pending; no hash or
     # release admission is created here. Keep existing GPU references usable.
     "gbdt-pair-logit-pointwise": "unwatched",
-    "gbdt-yeti-rank-pointwise": "unwatched",
+    # Its fixture moved to verify-light-20261128-2 (lane verify-strength-1, tools/identity_break.py
+    # LANE_REVISIONS) past the shipped reference: stale until it is re-recorded.
+    "gbdt-yeti-rank-pointwise": "stale reference",
     # New configuration-specific lane. The existing gbdt-query-rmse lane
     # remains the greedy-searcher reference and is unchanged. Its "no reference"
     # (2026-10-28) is gone: the 2026-11-05 records admitted it on every column
