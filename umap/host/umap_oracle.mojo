@@ -832,13 +832,17 @@ def _host_fitted_graph(
     target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, fit_out: UmapFitOut,
 ) raises -> SparseFuzzySimplicialGraph:
     """`_fitted_graph`, `sparse_estimator.mojo`, on the host: the one body
-    of the fit and of `host_umap_fit_graph`."""
-    var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
+    of the fit and of `host_umap_fit_graph`. A fit that asks no graph runs
+    the release's statements plus the one `indptr` test (lane
+    zero-cost-existing-1)."""
     if target_kind != 0:
+        var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         graph = host_supervise_graph(
             graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
         )
-    umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tk), fit_out)
+    if fit_out.indptr != 0:
+        var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
+        umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tkp), fit_out)
     return graph^
 
 

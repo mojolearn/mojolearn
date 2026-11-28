@@ -114,36 +114,11 @@ def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
 
 def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
                         f: UmapFloatPtr) raises -> Int:
-    if operation == UMAP_OP_GRAPH:
-        # `mojolearn.neighbors_graph` (lane sc-ann-1-umap): the rows go up once (or a store slot), UMAP's own
-        # graph body, the two CSRs into the caller's arrays.
-        var gconfig = umap_graph_config(p, f)
-        var gn = p[0]
-        var gd = p[1]
-        var gctx = process_ctx[UMAP_DEVCTX_SLOT]()
-        var gx = _rows_buffer(gctx, a[0], gn * gd)
-        var edges = umap_neighbors_graph_device(gctx, gx, gn, gd, gconfig, a[1], a[2], a[3],
-                                                UmapFitOut(a[4], a[5], a[6], 0))
-        _ = gx^
-        return edges
-    if operation == UMAP_OP_FIT_GRAPH:
-        # `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the fit's words.
-        if a[0] < 0:
-            raise Error("umap ops: the fitted graph reads host rows only (a store slot word was sent)")
-        var fgconfig = umap_fit_graph_config(a, p, np, f)
-        var fgn = p[0]
-        var fgd = p[1]
-        var fgkind = p[8]
-        var fgdims = p[9]
-        var fgx = _load(a[0], fgn * fgd)
-        var fgtarget = List[Float32]()
-        if fgkind != 0:
-            fgtarget = _load(a[1], fgn * fgdims)
-        var fgedges = 0
-        with process_ctx[UMAP_DEVCTX_SLOT]() as fgctx:
-            fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
-                                     UmapFitOut(a[2], a[3], a[4], 0))
-        return fgedges
+    # THE DISPATCH ORDER (lane zero-cost-existing-1, 2026-11-28): the released operations are tested first, in the
+    # release's order (FIT 1 compare, FIT_EX 2, the transform 3 as its fall-through). The two new operations
+    # (ids 4 and 5) share the rows read's test as one range (`>= UMAP_OP_ROWS_READ`, the layout check admitted
+    # only ids 0 .. 5): the fits and the transform pay the release's compares, the rows read (once per
+    # fold-fitted state) one more, and only the graph operations pay their own.
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
         var n = p[0]
@@ -210,20 +185,51 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
             raise Error("UMAP returned a non-finite embedding")
         _store(output, embedding)
         return config.n_components
-    if operation == UMAP_OP_ROWS_READ:
-        # a metrics-store row slot into host words (a fold-fitted state's first export of its rows)
-        if a[0] >= 0:
-            raise Error("umap ops: a rows read takes a store slot word")
-        var count = p[0]
-        if count > 0:
-            var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
-            var held = metrics_store_buffer(fold_x_slot(a[0]), count)
-            var head = held.create_sub_buffer[DType.float32](0, count)
-            ctx.enqueue_copy(dst_ptr=f32_ptr(a[1]), src_buf=head)
-            ctx.synchronize()
-            _ = head^
-            _ = held^
-        return count
+    if operation >= UMAP_OP_ROWS_READ:
+        if operation == UMAP_OP_ROWS_READ:
+            # a metrics-store row slot into host words (a fold-fitted state's first export of its rows)
+            if a[0] >= 0:
+                raise Error("umap ops: a rows read takes a store slot word")
+            var count = p[0]
+            if count > 0:
+                var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
+                var held = metrics_store_buffer(fold_x_slot(a[0]), count)
+                var head = held.create_sub_buffer[DType.float32](0, count)
+                ctx.enqueue_copy(dst_ptr=f32_ptr(a[1]), src_buf=head)
+                ctx.synchronize()
+                _ = head^
+                _ = held^
+            return count
+        if operation == UMAP_OP_GRAPH:
+            # `mojolearn.neighbors_graph` (lane sc-ann-1-umap): the rows go up once (or a store slot), UMAP's own
+            # graph body, the two CSRs into the caller's arrays.
+            var gconfig = umap_graph_config(p, f)
+            var gn = p[0]
+            var gd = p[1]
+            var gctx = process_ctx[UMAP_DEVCTX_SLOT]()
+            var gx = _rows_buffer(gctx, a[0], gn * gd)
+            var edges = umap_neighbors_graph_device(gctx, gx, gn, gd, gconfig, a[1], a[2], a[3],
+                                                    UmapFitOut(a[4], a[5], a[6], 0))
+            _ = gx^
+            return edges
+        # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
+        # fit's words.
+        if a[0] < 0:
+            raise Error("umap ops: the fitted graph reads host rows only (a store slot word was sent)")
+        var fgconfig = umap_fit_graph_config(a, p, np, f)
+        var fgn = p[0]
+        var fgd = p[1]
+        var fgkind = p[8]
+        var fgdims = p[9]
+        var fgx = _load(a[0], fgn * fgd)
+        var fgtarget = List[Float32]()
+        if fgkind != 0:
+            fgtarget = _load(a[1], fgn * fgdims)
+        var fgedges = 0
+        with process_ctx[UMAP_DEVCTX_SLOT]() as fgctx:
+            fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
+                                     UmapFitOut(a[2], a[3], a[4], 0))
+        return fgedges
     # UMAP_OP_TRANSFORM (the layout check refused any other id)
     var config = umap_transform_config(p, np, f)
     var n = p[0]
