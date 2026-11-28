@@ -364,12 +364,14 @@ def db_bin(v: Float32, lo: Float32, hi: Float32) -> Int:
     """The histogram bin of v in [lo, hi]: floor((v - lo) * DB_BINS / (hi - lo)), the top edge in the last bin.
     Called only when hi > lo."""
     var t = div(mul(sub(v, lo), Float32(DB_BINS)), sub(hi, lo))
-    var b = Int(t)
-    if b < 0:
+    # audit-9: the float bounds are tested before the conversion, so it only ever sees a value in (0, DB_BINS):
+    # Int() of a NaN, an infinity or an out-of-range float is vendor-defined (the host's cvttss2si, PTX cvt.rzi
+    # and AMD's v_cvt_i32_f32 give different words), and a score of 0 / 0 or x / 0 makes one. NaN goes to bin 0.
+    if not (t > Float32(0)):
         return 0
-    if b >= DB_BINS:
+    if not (t < Float32(DB_BINS)):
         return DB_BINS - 1
-    return b
+    return Int(t)
 
 
 @always_inline
