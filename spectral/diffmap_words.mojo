@@ -121,9 +121,13 @@ def dpt_max_pair(a: Float32, b: Float32) -> Float32:
 @always_inline
 def dpt_scale(d: Float32, m: Float32) -> Float32:
     """The pseudotime of distance `d` under scale `m` (> 0 or 0; a caller refuses DPT_NO_SCALE): d / m, flushed.
-    A non-finite `d` is returned as its own word (inf / m = inf, NaN / m = NaN), and with m = 0 (every finite
-    distance is 0) a finite `d` gives the one quiet NaN word (0 / 0), so no vendor's NaN spelling reaches it."""
+    A non-finite `d` is +inf (returned as its word: inf / m = inf) or NaN, which comes back as the one quiet NaN
+    word (audit-8, 2026-11-28: a NaN distance, from a non-finite eigenvector word of a map whose `embedding_`
+    was set by hand, carried the sign and payload each vendor's arithmetic gave it), and with m = 0 (every
+    finite distance is 0) a finite `d` gives that same word (0 / 0), so no vendor's NaN spelling reaches it."""
     if not dpt_finite(d):
+        if (bitcast[DType.uint32](d) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):  # NaN, by its bits
+            return bitcast[DType.float32](UInt32(0x7FC00000))
         return d
     if m == Float32(0):
         return bitcast[DType.float32](UInt32(0x7FC00000))

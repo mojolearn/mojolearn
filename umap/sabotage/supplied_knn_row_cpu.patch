@@ -1,7 +1,7 @@
 diff --git a/umap/supplied_graph_cells.mojo b/umap/supplied_graph_cells.mojo
 --- a/umap/supplied_graph_cells.mojo
 +++ b/umap/supplied_graph_cells.mojo
-@@ -111,4 +111,7 @@ def umap_knn_csr_row(indptr: SG_I64P, cols: SG_I32P, vals: SG_F32P, knn_i: SG_U32P, knn_d: SG_F32P,
+@@ -116,4 +116,7 @@ def umap_knn_csr_row(indptr: SG_I64P, cols: SG_I32P, vals: SG_F32P, knn_i: SG_U32P, knn_d: SG_F32P,
          knn_i.unsafe_store(base + j, UInt32(best_c))
          knn_d.unsafe_store(base + j, best_d)
 +        from std.sys import is_defined

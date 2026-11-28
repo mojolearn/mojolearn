@@ -186,7 +186,7 @@ def dpt_scale_kernel(
     n_in: Int32,
 ):
     """`dist[x]` = `dpt_scale(dist[x], scale[0])` in place (the scale was checked by nobody here: a
-    DPT_NO_SCALE scale leaves only non-finite distances, which `dpt_scale` returns unchanged)."""
+    DPT_NO_SCALE scale leaves only non-finite distances, which `dpt_scale` returns as +inf or the one NaN word)."""
     var x = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if x >= Int(n_in):
         return
