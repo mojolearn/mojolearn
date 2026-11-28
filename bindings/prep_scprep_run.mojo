@@ -122,7 +122,19 @@ def _row_sum(mut prog: EncProgram, x: SpInput, at: SpPlaced, excl: Int, sums: In
                        sums)
 
 
-def rowtotal_fit_stage(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitPlan:
+@fieldwise_init
+struct RowTotalFitParts(Copyable, Movable):
+    """The fit's stages as recorded: the host words EXCL and MEDIAN, X's arena offsets `at`, and (`has_sums`: the
+    target is the median) SUMS, the work words of the row totals over the final EXCL. `sums` is an offset: only
+    `has_sums` says whether it is one."""
+    var excl: Int
+    var median: Int
+    var at: SpPlaced
+    var sums: Int
+    var has_sums: Bool
+
+
+def rowtotal_fit_parts(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitParts:
     var x = r.x.copy()
     var at = sp_input(prog, x)
     var excl = prog.alloc(x.d)
@@ -146,13 +158,49 @@ def rowtotal_fit_stage(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitPlan:
         prep_program_stage(prog.program, SP_EXCL_RULE, x.n, at.mode, at.values, at.indptr, at.indices, x.n, x.d,
                            first, frac, excl)
     var med = prog.alloc(1)
+    var sums = -1
     if r.median:
-        var sums = prog.work(x.n)
+        sums = prog.work(x.n)
         _row_sum(prog, x, at, excl, sums)
         var srt = prog.work(x.n)
         prep_program_stage(prog.program, OP_SORT_COLS, 1, sums, x.n, 1, srt, 0)
         prep_program_stage(prog.program, SP_MEDIAN_POS, 1, srt, x.n, med)
-    return RowTotalFitPlan(excl, med)
+    return RowTotalFitParts(excl, med, at, sums, r.median)
+
+
+def rowtotal_fit_stage(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitPlan:
+    var parts = rowtotal_fit_parts(prog, r)
+    return RowTotalFitPlan(parts.excl, parts.median)
+
+
+@fieldwise_init
+struct RowTotalBothPlan(Copyable, Movable):
+    """The fit's host words (`RowTotalFitPlan`) and OUT of the transform chained in the same program."""
+    var excl: Int
+    var median: Int
+    var out: Int
+
+
+def rowtotal_fit_transform_stage(mut prog: EncProgram, r: RowTotalFit, target: Float64,
+                                 region: Bool) raises -> RowTotalBothPlan:
+    """fit_transform as ONE program (lane sc-kernels-fix-1; before, the fit's program and the transform's each
+    sent X to the device): the fit's stages, then the transform's on the X, the EXCL words and (target_sum None)
+    the row totals and the median word the fit left in the arena. `target` is the given target_sum; with
+    `r.median` the divisor's word is the fitted median itself, the word the transform would have been given.
+    The same units on the same words as the two programs: no bit moves."""
+    var parts = rowtotal_fit_parts(prog, r)
+    var x = r.x.copy()
+    var sums = parts.sums
+    var tw = parts.median
+    if not parts.has_sums:
+        # a given target_sum: the fit took no row totals of the final EXCL
+        sums = prog.work(x.n)
+        _row_sum(prog, x, parts.at, parts.excl, sums)
+        tw = prog.put_floats([target])
+    var o = prog.output(x.nnz if x.csr else x.n * x.d, region)
+    prep_program_stage(prog.program, SP_SCALE_ROWS, x.n, parts.at.mode, parts.at.values, parts.at.indptr, x.n, x.d,
+                       sums, tw, o)
+    return RowTotalBothPlan(parts.excl, parts.median, o)
 
 
 @fieldwise_init
@@ -647,6 +695,14 @@ def scale_apply_stage(mut prog: EncProgram, r: ScaleApply) raises -> Int:
     var at = sp_input(prog, x)
     var mean = enc_input(prog, x.d, r.mean)
     var std = enc_input(prog, x.d, r.std)
+    return scale_apply_at(prog, x, at, mean, std, r)
+
+
+def scale_apply_at(mut prog: EncProgram, x: SpInput, at: SpPlaced, mean: Int, std: Int,
+                   r: ScaleApply) raises -> Int:
+    """The transform's stage on words this program already holds: X at `at`, the d fitted means and deviations
+    at the arena offsets `mean` and `std` (the transform's own inputs, or, for fit_transform as one program, the
+    words the fit's stages just wrote; `r.mean` and `r.std` are not read here)."""
     var mv = prog.put_floats([r.max_value]) if r.clip else -1
     var count = x.nnz if x.csr else x.n * x.d
     var o = prog.output(count, r.region)
