@@ -3,7 +3,7 @@
 """The framework adapters' smoke against an INSTALLED mojolearn wheel. A test controller, never product code.
 
     python3 tools/adapter_wheel_smoke.py --python VENV/bin/python --out DIR [--device cuda:0|mps]
-                                         [--install torch,max] [--require torch,max]
+                                         [--install torch,max,medimage] [--require torch,max,medimage]
 
 VENV holds the installed mojolearn wheel (and on Linux its vendor wheel). The
 smoke asks that interpreter what is installed, then runs the adapters' own
@@ -23,6 +23,10 @@ checkers against the SHIPPED files (mojolearn/.../_adapters/), never this tree's
                      (mojolearn.adapters.mudata, over the AnnData front-end): per-modality and joint calls
                      write the slots with the bytes of the AnnData front-end on that modality. Under `frontends`;
                      mudata comes with the same `anndata` extra (--install anndata installs both).
+    medimage         tools/check_medimage_adapter.py (when nibabel and pydicom import): the medical image
+                     front-end (mojolearn.adapters.medimage, pure Python glue over the readers, UNet and
+                     the operations): NIfTI and DICOM read, fit, predict and write back with the source's
+                     geometry. Recorded under `frontends`, not `frameworks`: it ships no compiled adapter file.
 
 The adapters are whole-model only (Andrew, 2026-10-24): there is no per-operation
 phase, because there is no per-operation surface.
@@ -71,12 +75,13 @@ def version(name):
     except md.PackageNotFoundError:
         return None
 for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "max", "numpy", "anndata",
-             "mudata"):
+             "mudata", "nibabel", "pydicom"):
     out[dist] = version(dist)
 out["torch_importable"] = iu.find_spec("torch") is not None
 out["max_importable"] = iu.find_spec("max") is not None
 out["anndata_importable"] = iu.find_spec("anndata") is not None
 out["mudata_importable"] = iu.find_spec("mudata") is not None
+out["medimage_importable"] = iu.find_spec("nibabel") is not None and iu.find_spec("pydicom") is not None
 try:
     from mojolearn.adapters import _shipped
     m = _shipped.manifest()
@@ -172,7 +177,7 @@ def install_commands(python, adapters, wanted, extras, test_deps=None):
     torch = adapters.get("torch") or {}
     test_deps = test_deps or {}
     cmds = {}
-    for w in ("torch", "max", "anndata"):
+    for w in ("torch", "max", "anndata", "medimage"):
         if w not in wanted:
             continue
         listed = list((extras or {}).get(w) or [])
@@ -204,19 +209,19 @@ def main(argv=None):
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--device", default="mps" if sys.platform == "darwin" else "cuda:0")
     ap.add_argument("--install", default="",
-                    help="comma list of torch,max,anndata to pip-install first (anndata installs mudata too)")
+                    help="comma list of torch,max,anndata,medimage to pip-install first (anndata installs mudata too)")
     ap.add_argument("--require", default="",
-                    help="comma list of torch,max,anndata,mudata that must be present and run")
+                    help="comma list of torch,max,anndata,mudata,medimage that must be present and run")
     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
     a = ap.parse_args(argv)
     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
     install, require = words(a.install), words(a.require)
     for w in install:
-        if w not in ("torch", "max", "anndata"):
+        if w not in ("torch", "max", "anndata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     for w in require:
-        if w not in ("torch", "max", "anndata", "mudata"):
+        if w not in ("torch", "max", "anndata", "mudata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -293,8 +298,17 @@ def main(argv=None):
             report["frontends"]["mudata"] = "ran" if r["exit"] == 0 else "failed"
             if r["exit"] != 0:
                 report["problems"].append(f"MuData front-end check failed (exit {r['exit']}, {r['log']})")
+        if not facts.get("medimage_importable"):
+            report["frontends"]["medimage"] = "absent"
+        else:
+            r = run("medimage", [a.python, HERE / "check_medimage_adapter.py", "--out", out / "medimage"], out,
+                    a.seconds)
+            report["phases"]["medimage"] = r
+            report["frontends"]["medimage"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"medical image front-end check failed (exit {r['exit']}, {r['log']})")
         for w in require:
-            state = report["frontends" if w in ("anndata", "mudata") else "frameworks"].get(w)
+            state = report["frontends" if w in ("anndata", "mudata", "medimage") else "frameworks"].get(w)
             if state != "ran":
                 report["problems"].append(f"--require {w}: {state}")
     ran = [w for w, state in {**report["frameworks"], **report["frontends"]}.items() if state == "ran"]

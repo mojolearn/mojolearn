@@ -181,10 +181,13 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
 # The MuData front-end (adapters/mudata.py) imports mudata (installed by the same `mojolearn[anndata]` extra) inside
 # `_import_mudata`, which refuses naming that extra, and then the AnnData front-end; adapters/anndata.py never imports
 # mudata.
+# The medical image front-end (adapters/medimage.py) imports nibabel and pydicom the same way: inside
+# `_import_readers`, which refuses naming `mojolearn[medimage]`; NumPy through _optional_numpy.require_numpy.
 ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/torch.py": {"torch"}, "mojolearn/adapters/_torch_compile.py": {"torch"},
                         "mojolearn/adapters/max.py": {"max"}, "mojolearn/importers/_program.py": {"torch"},
                         "mojolearn/adapters/anndata.py": {"anndata", "pandas", "scipy"},
-                        "mojolearn/adapters/mudata.py": {"mudata"}}
+                        "mojolearn/adapters/mudata.py": {"mudata"},
+                        "mojolearn/adapters/medimage.py": {"nibabel", "pydicom"}}
 
 
 def sparse_output_adapter_imports(tree, relative):

@@ -8183,6 +8183,10 @@
     "shared"
    ],
    [
+    "adapters/medimage.py",
+    "neural"
+   ],
+   [
     "models/_catalog.py",
     "neural"
    ],

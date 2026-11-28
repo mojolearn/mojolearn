@@ -172,7 +172,7 @@ def test_the_anndata_front_end_runs_as_its_own_phase(tmp_path):
                                           anndata_importable=True), "--require", "anndata")
     assert (code, report["status"]) == (0, "PASSED")
     assert report["frameworks"] == dict(torch="absent", max="absent")
-    assert report["frontends"] == dict(anndata="ran", mudata="absent")
+    assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent")
     argv = json.loads((tmp_path / "out" / "anndata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_anndata_adapter.py")
 
@@ -181,7 +181,7 @@ def test_a_required_absent_anndata_fails(tmp_path):
     code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
                            "--require", "anndata")
     assert (code, report["status"]) == (1, "FAILED")
-    assert report["frontends"] == dict(anndata="absent", mudata="absent")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent")
     assert "--require anndata: absent" in report["problems"]
 
 
@@ -196,7 +196,7 @@ def test_the_mudata_front_end_runs_as_its_own_phase(tmp_path):
                                           anndata_importable=True, mudata_importable=True), "--require", "mudata")
     assert (code, report["status"]) == (0, "PASSED")
     assert report["frameworks"] == dict(torch="absent", max="absent")
-    assert report["frontends"] == dict(anndata="ran", mudata="ran")
+    assert report["frontends"] == dict(anndata="ran", mudata="ran", medimage="absent")
     argv = json.loads((tmp_path / "out" / "mudata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_mudata_adapter.py")
 
@@ -205,7 +205,7 @@ def test_a_required_absent_mudata_fails(tmp_path):
     code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
                                           anndata_importable=True), "--require", "mudata")
     assert (code, report["status"]) == (1, "FAILED")
-    assert report["frontends"] == dict(anndata="ran", mudata="absent")
+    assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent")
     assert "--require mudata: absent" in report["problems"]
 
 
@@ -219,3 +219,29 @@ def test_the_anndata_extra_installs_mudata_too():
 def test_mudata_is_not_an_install_word(tmp_path):
     with pytest.raises(SystemExit):
         smoke.main(["--python", "/py", "--out", str(tmp_path / "o"), "--install", "mudata"])
+
+
+def test_the_medimage_front_end_runs_as_its_own_phase(tmp_path):
+    # med-image-io-1: the medical image front-end is a phase of its own when nibabel and pydicom import, recorded
+    # under `frontends` so the frameworks' verdict (torch, max) is the same with or without it
+    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+                                          medimage_importable=True), "--require", "medimage")
+    assert (code, report["status"]) == (0, "PASSED")
+    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="ran")
+    argv = json.loads((tmp_path / "out" / "medimage.log").read_text().splitlines()[0][len("argv: "):])
+    assert argv[1].endswith("check_medimage_adapter.py")
+
+
+def test_a_required_absent_medimage_fails(tmp_path):
+    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
+                           "--require", "medimage")
+    assert (code, report["status"]) == (1, "FAILED")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent")
+    assert "--require medimage: absent" in report["problems"]
+
+
+def test_the_medimage_extra_installs_from_the_wheel_metadata():
+    cmds = smoke.install_commands("py", ADAPTERS, ["medimage"], dict(medimage=["nibabel>=5.3", "pydicom>=3.0"]))
+    assert cmds == {"install-medimage": ["py", "-m", "pip", "install", "--disable-pip-version-check",
+                                         "nibabel>=5.3", "pydicom>=3.0"]}

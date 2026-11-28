@@ -112,11 +112,11 @@ class AdapterWheels(unittest.TestCase):
     def test_the_core_carries_the_python_package_and_the_extras_not_the_files(self):
         wheels, _ = self.pack()
         core = members(wheels["mojolearn_core"])
-        for leaf in ("__init__.py", "_shipped.py", "torch.py", "max.py", "anndata.py", "mudata.py"):
+        for leaf in ("__init__.py", "_shipped.py", "torch.py", "max.py", "anndata.py", "mudata.py", "medimage.py"):
             self.assertIn(f"mojolearn/adapters/{leaf}", core)
         self.assertFalse([n for n in core if f"/{manifest.DIRECTORY}/" in n])
         m = meta(wheels["mojolearn_core"])
-        self.assertEqual(m.get_all("Provides-Extra"), ["numpy", "verify", "torch", "max", "anndata"])
+        self.assertEqual(m.get_all("Provides-Extra"), ["numpy", "verify", "torch", "max", "anndata", "medimage"])
         # the anndata extra installs both front-ends' containers (adapters/anndata.py, adapters/mudata.py)
         for requirement in ("anndata>=0.10", "mudata>=0.2"):
             self.assertIn(f'{requirement}; extra == "anndata"', m.get_all("Requires-Dist"))
