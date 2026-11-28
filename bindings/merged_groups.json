@@ -31,6 +31,11 @@
   "_orchestration_host; _x_linear_host, _x_decomp_host and _x_prep_host left _mojolearn_native_x_host). Small groups of",
   "one family (the prep host groups, the linear host groups) may be combined again once a build has recorded their",
   "peaks; a group never spans families.",
+  "2026-11-28 (docs/build/HOT_GROUPS.md section 8, lane host-split-1): _mojolearn_native_composition_host holds the one binding",
+  "_mojolearn_runtime_composition_host: the estimators that hold a member of any family and the archive readers, moved out",
+  "of _mojolearn_runtime_trees_host and _mojolearn_runtime_prep_host (which then compile their own family only). Its sources",
+  "are a subset of what those two hosts compiled before (the old trees host closure plus IterativeImputer and RFE), so its",
+  "peak is bounded by the trees host group's plus the prep host group's until a build records it. Release family: shared.",
   "dirs.<dir>.optional: member -> {group, platforms}: it joins that group on those platforms when MOJOLEARN_PACKAGE_BYTE_LM=1.",
   "darwin_metal1: members whose per-binding script passes --target-accelerator metal:1 on macOS;",
   "on macOS they compile into <stem>_m1 so every member keeps its own compile flags.",
@@ -188,6 +193,9 @@
     ],
     "_mojolearn_native_classical_host": [
      "_mojolearn_runtime_classical_host"
+    ],
+    "_mojolearn_native_composition_host": [
+     "_mojolearn_runtime_composition_host"
     ],
     "_mojolearn_native_classical_trees_host": [
      "_mojolearn_runtime_trees_host"

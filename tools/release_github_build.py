@@ -288,6 +288,10 @@ UNIT_PEAK_GIB = {
     # from that measurement.
     ("host", "_mojolearn_native_classical_host", "cuda"): 14, ("host", "_mojolearn_native_classical_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_trees_host", "cuda"): 14, ("host", "_mojolearn_native_classical_trees_host", "hip"): 13,
+    # lane host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 8): the composition host starts at the trees
+    # host group's row (it compiles what that group compiled before the split, plus IterativeImputer and RFE); it has
+    # no RECORDED_UNIT_PEAK_GIB row, so it gets a runner of its own until its first build records a peak.
+    ("host", "_mojolearn_native_composition_host", "cuda"): 14, ("host", "_mojolearn_native_composition_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 14, ("host", "_mojolearn_native_classical_family_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_prep_host", "cuda"): 14, ("host", "_mojolearn_native_classical_prep_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_decomp_host", "cuda"): 14, ("host", "_mojolearn_native_classical_decomp_host", "hip"): 13,
@@ -625,6 +629,7 @@ def split(builds, shards, weights=None):
 #: 10 identical + 10 fast + 29 host compiles + the adapters + the assemble job = 51, and five to spare; each
 #: job is 80 presigned PUTs (SLOTS_PER_JOB), nothing else. Units share runners where their recorded peaks fit
 #: (pack_units), so the runner jobs are fewer than the compiles.
+#: Lane host-split-1 (2026-11-28, section 8) adds one host compile (the composition host): 52, and four to spare.
 MERGED_JOBS_PER_SET = 56
 
 

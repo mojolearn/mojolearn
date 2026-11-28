@@ -256,6 +256,9 @@
       "runtime_trees": [
         "_mojolearn_runtime_trees_host"
       ],
+      "runtime_composition": [
+        "_mojolearn_runtime_composition_host"
+      ],
       "runtime_family": [
         "_mojolearn_runtime_family_host"
       ],

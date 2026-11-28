@@ -248,7 +248,8 @@ def test_no_merged_file_of_this_checkout_holds_two_families():
     # the regroup moved no member in or out of a directory set and kept every module name
     names = {d: sorted(m for k, ms in RF.merged_files(f.merged) if k.startswith(d + "/") for m in ms)
              for d in ("fast", "identical", "host")}
-    assert len(names["host"]) == len(set(names["host"])) == 56
+    # 57 since lane host-split-1 (2026-11-28): the composition host, one new member in its own group
+    assert len(names["host"]) == len(set(names["host"])) == 57
     assert names["fast"] == names["identical"] and len(names["identical"]) == len(set(names["identical"])) == 34
     assert "_mojolearn_byte_lm" in names["identical"]
 

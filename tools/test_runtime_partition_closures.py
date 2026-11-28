@@ -70,7 +70,10 @@ def test_shared_host_allocator_has_no_archive_or_tree_training_dependency():
 #: meta-ensembles) admits a nested member of ANY family through one family door each,
 #: providers/python/member_<family>_boundary_door.mojo. Those doors import their family's own binding doors, so a
 #: META host's closure holds every family it can nest. These are the development units that host META families.
-META_UNITS = {('host', 'runtime_model_selection'), ('host', 'runtime_prep'), ('host', 'runtime_trees')}
+#: Lane host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 8): the trees host's meta-ensembles and prep's
+#: IterativeImputer / RFE moved whole to the composition host, so the prep and trees units hold their own family
+#: only and the META units are model selection and composition.
+META_UNITS = {('host', 'runtime_model_selection'), ('host', 'runtime_composition')}
 
 
 def member_family_doors():
@@ -139,9 +142,10 @@ def test_storage_only_imports_use_the_leaf_instead_of_the_archive_facade():
 
 
 def test_model_selection_edits_invalidate_only_the_meta_development_owners():
-    """A splitter edit rebuilds model selection and the two other META hosts, no other unit: prep reaches
-    msel_split_door through member_ensemble_boundary_door (a nested ensemble's cv), the trees host through
-    trees_public_meta_door -> msel_split_spec_unpack (its meta-ensembles' cv)."""
+    """A splitter edit rebuilds model selection and the other META host, no other unit: the composition host
+    reaches msel_split_door through member_ensemble_boundary_door (a nested ensemble's cv) and through
+    trees_public_meta_door -> msel_split_spec_unpack (the meta-ensembles' cv). The prep and trees hosts no longer
+    do (lane host-split-1)."""
     owners = group_owners(['bindings/msel_split_door.mojo'])['bindings/msel_split_door.mojo']
     assert owners == META_UNITS, owners
 
@@ -234,8 +238,10 @@ def test_sequential_adds_no_registered_type_and_existing_types_each_keep_one_own
 
 
 #: The twelve development units the classical and tokenizer owners became
-#: (2026-11-07 host split, docs/build/HOT_GROUPS.md section 6).
-SPLIT_UNITS = ('runtime_classical', 'runtime_trees', 'runtime_family', 'runtime_prep', 'runtime_decomp',
+#: (2026-11-07 host split, docs/build/HOT_GROUPS.md section 6), and the composition unit split out of the trees
+#: and prep units (lane host-split-1, 2026-11-28, section 8), in the order HOST_IMPORT_ALIASES connects them.
+SPLIT_UNITS = ('runtime_classical', 'runtime_trees', 'runtime_composition', 'runtime_family', 'runtime_prep',
+               'runtime_decomp',
                'runtime_linear', 'tokenizer', 'runtime_catalog', 'runtime_xseq', 'runtime_byte_trainer',
                'runtime_parallel', 'runtime_neural')
 
@@ -248,6 +254,10 @@ def test_classical_resident_allocation_and_lifetime_are_owned_by_one_development
     expected = {'bindings/classical_native_pack.mojo': {('host', 'runtime_classical')},
                 'bindings/classical_trees_door.mojo': {('host', 'runtime_trees')},
                 'bindings/trees_public_native_door.mojo': {('host', 'runtime_trees')},
+                'bindings/classical_composition_door.mojo': {('host', 'runtime_composition')},
+                'bindings/trees_composition_native_door.mojo': {('host', 'runtime_composition')},
+                'bindings/prep_composition_native_door.mojo': {('host', 'runtime_composition')},
+                'bindings/prep_owner_native_door.mojo': {('host', 'runtime_prep'), ('host', 'runtime_composition')},
                 'bindings/classical_family_door.mojo': {('host', 'runtime_family')},
                 'bindings/family_native_door.mojo': {('host', 'runtime_family')}}
     owners = {path: set() for path in expected}
@@ -280,7 +290,9 @@ def test_classical_resident_allocation_and_lifetime_are_owned_by_one_development
             assert closure is not None, (unit, name)
             if any(node[1] == 'bindings/trees_lifetime_door.mojo' for node in closure):
                 reached.add((unit, name))
-            if unit != 'runtime_trees':
+            # The composition unit serves the archive readers themselves (lane host-split-1); the trees unit
+            # still reads the archive door's GBDT state and allocation helpers.
+            if unit not in ('runtime_trees', 'runtime_composition'):
                 archive = {node[2] for node in closure if node[1] == 'bindings/host_archive_native_door.mojo'}
                 assert archive <= helpers, (unit, name, archive - helpers)
     # runtime_classical registers the TreesResident types (the registration check below) and its saved-model load
@@ -292,8 +304,12 @@ def test_classical_resident_allocation_and_lifetime_are_owned_by_one_development
     # member_isolation_forest_boundary_door.isolation_forest_member_state ->
     # trees_public_iforest_door.iforest_export_forest -> trees_lifetime_door.trees_resident_new), so its call
     # reaches the allocator as well. No other unit does.
+    # Lane host-split-1 (2026-11-28): IterativeImputer's call is the composition unit's
+    # prep_composition_native_call now, and the meta-ensembles' (a nested forest member's resident) its
+    # composition_native_call; the prep unit's prep_encode_native_call no longer reaches the allocator.
     assert reached == {('runtime_trees', 'trees_native_call'), ('runtime_classical', 'classical_native_call'),
-                       ('runtime_prep', 'prep_encode_native_call')}, reached
+                       ('runtime_composition', 'composition_native_call'),
+                       ('runtime_composition', 'prep_composition_native_call')}, reached
 
 
 #: owner entries added after the host split, never exported by the legacy tokenizer host module

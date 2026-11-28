@@ -402,12 +402,15 @@ DEBT = {
     'bindings/prep_iterimp_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_labels_native_door.mojo': {'cpython': 4, 'native_loaded_module': 2},
     'bindings/prep_lda_admission_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
+    # lane host-split-1 (2026-11-28): mutual information moved whole out of prep_select_native_door.mojo with
+    # `_call` and `_attr`; the debt moved with the functions (that file 2 cpython, 3 of its native_loaded_module).
+    'bindings/prep_mutual_info_native_door.mojo': {'cpython': 2, 'native_loaded_module': 2},
     'bindings/prep_native_estimator_door.mojo': {'cpython': 1, 'native_loaded_module': 4},
     'bindings/prep_normalizer_fit_pack.mojo': {'native_loaded_module': 2},
     'bindings/prep_normalizer_fit_unpack.mojo': {'native_loaded_module': 2},
     'bindings/prep_normalizer_lifecycle_pack.mojo': {'cpython': 1, 'native_loaded_module': 4},
     'bindings/prep_normalizer_lifecycle_unpack.mojo': {'native_loaded_module': 4},
-    'bindings/prep_select_native_door.mojo': {'cpython': 2, 'native_loaded_module': 6},
+    'bindings/prep_select_native_door.mojo': {'native_loaded_module': 3},
     'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 22},
     'bindings/prep_support_native_pack.mojo': {'native_loaded_module': 1},
     'bindings/public_lifecycle_owner_door.mojo': {'cpython': 1, 'native_loaded_module': 5},

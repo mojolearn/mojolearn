@@ -105,6 +105,7 @@
     "build_core_host",
     "build_runtime_model_selection_host",
     "build_runtime_trees_host",
+    "build_runtime_composition_host",
     "build_x_trees_host",
     "build_x_trees"
    ],
@@ -191,7 +192,8 @@
    "builds": [
     "build",
     "build_core_host",
-    "build_runtime_prep_host"
+    "build_runtime_prep_host",
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -253,7 +255,8 @@
     "build",
     "build_core_host",
     "build_runtime_model_selection_host",
-    "build_runtime_prep_host"
+    "build_runtime_prep_host",
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6304,8 +6307,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6361,8 +6363,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6410,8 +6411,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6443,8 +6443,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6476,8 +6475,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6509,8 +6507,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6542,8 +6539,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
@@ -6575,8 +6571,7 @@
     "build_x_trees_host",
     "build_x_trees",
     "build_runtime_model_selection_host",
-    "build_runtime_trees_host",
-    "build_runtime_prep_host"
+    "build_runtime_composition_host"
    ],
    "columns": [
     "cpu",
