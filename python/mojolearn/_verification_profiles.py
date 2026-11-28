@@ -54,6 +54,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-conv3d begin
                           'sequence-composed-conv3d', 'sequence-composed-pool3d',
                           # nn-conv3d end
+                          # nn-unet-2: UNet under dice and dice_ce, one seeded step per model
+                          'sequence-composed-unet',
                           # nn-blocks-scatter begin: ops.Session scatter_add and segment reductions, one seeded backward
                           'ops-scatter-segment',
                           # nn-blocks-scatter end

@@ -60,6 +60,7 @@ from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis
 from autograd.nn_ctc import ctc_loss, ctc_blank_of, ctc_zero_infinity_of, ctc_admit, ctc_pack_targets
+from autograd.nn_seg_losses import seg_dice_loss, seg_dice_ce_loss  # nn-unet-2
 from core.cast_in import CAST_KIND_FLOAT
 # nn-losses-2 end
 from autograd.ssm_ops import OP_SSM_S4D_INIT
@@ -216,8 +217,15 @@ comptime LOSS_WORD_REDUCTION = 256
 # word is the blank index, or -1 - blank with zero_infinity (nn_ctc.ctc_blank_word); targets (N, S) labels plus the
 # fit's target lengths, packed once per fit into (N, 2 + S) rows [input length, target length, labels]
 comptime LOSS_CTC = 9
-comptime LOSS_LAST = LOSS_CTC
 # nn-losses-2 end
+# nn-unet-2 begin: the segmentation losses of autograd/nn_seg_losses.mojo (MONAI's DiceLoss and DiceCELoss) on the
+# (C, *spatial) logits of a model ending in a convolution (model_seg_output), dense mask targets of the output's
+# shape (TARGET_DENSE). Codes above LOSS_CTC: check_fit admits them inside its range test, and the batch loss
+# reaches them at the end of model_loss's code chain, so no older loss makes a new compare per batch.
+comptime LOSS_DICE = 10
+comptime LOSS_DICE_CE = 11
+comptime LOSS_LAST = LOSS_DICE_CE
+# nn-unet-2 end
 
 comptime TARGET_DENSE = 0        # Y is (N, out) float32
 comptime TARGET_CODES = 1        # Y is N int32 class codes; one-hot built on the executor
@@ -670,7 +678,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
         s.param_off.append(p_off)
         cur = nxt
     if not has_linear:
-        raise Error("model: add at least one Linear layer")
+        # nn-unet-2: a model ending in a convolution over (channels, *spatial) samples projects with it (a
+        # segmentation network's final 1 x 1 convolution, UNet); tested only on this refusal's path
+        if not model_seg_output(s.kinds[len(s.kinds) - 1], cur):
+            raise Error("model: add at least one Linear layer")
     # lm_head (lane neural-blocks-3-lm): a final lm_head gives every position's logits, (length, vocab) per
     # sample; the outputs are that sample flat (n_samples, length * vocab), in the layer's row-major order
     var head_last = s.kinds[len(s.kinds) - 1] == LAYER_LM_HEAD
@@ -682,8 +693,14 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     if head_last:
         s.out_width[len(s.out_width) - 1] = cur.count()
     elif cur.ndim != 1:
-        raise Error("model: the output must be one vector per sample; add flatten() before the last "
-                    + "linear layer")
+        # nn-unet-2: a final convolution's (C, *spatial) logits are the output, that sample flat (n_samples,
+        # C * S) in the layer's row-major order, like lm_head's: the dice losses' input (model_seg_dims). Tested
+        # only on this refusal's path, so a model with a vector output does the same work as before. A fit under
+        # any other loss is refused by check_fit with this refusal's words.
+        if not model_seg_output(s.kinds[len(s.kinds) - 1], cur):
+            raise Error("model: the output must be one vector per sample; add flatten() before the last "
+                        + "linear layer")
+        s.out_width[len(s.out_width) - 1] = cur.count()
     s.n_params = off
     return s^
 
@@ -772,10 +789,21 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     """User-facing refusals of a fit's options against its model."""
     var O = spec.out_features()
     var last = spec.kinds[spec.n_layers() - 1]
+    # nn-unet-2: parse_model_v2 admits a model ending in a convolution (its (C, *spatial) output flat) for the dice
+    # losses only; under every other loss the fit is refused here, first, with the words parse gave it before. Two
+    # Int compares per fit for every other model (a version-1 model has no convolution, so its out_shape is not read).
+    if (last == LAYER_CONV2D or last == LAYER_CONV1D) and cfg.loss <= LOSS_CTC:
+        if not _model_has_projection(spec):
+            raise Error("model: add at least one Linear layer")
+        raise Error("model: the output must be one vector per sample; add flatten() before the last "
+                    + "linear layer")
     if N < 1 or N >= MODEL_MAX_ROWS:
         raise Error("model fit: the number of samples must be between 1 and 2^24 - 1")
-    if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
-        raise Error("model fit: unknown loss code " + String(cfg.loss))
+    # nn-unet-2: the range test of every older code (LOSS_CTC was LOSS_LAST); the dice codes are admitted inside it
+    if cfg.loss < LOSS_MSE or cfg.loss > LOSS_CTC:
+        if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
+            raise Error("model fit: unknown loss code " + String(cfg.loss))
+        _check_seg_fit(spec, cfg)
     # nn-losses begin
     if cfg.reduction != REDUCTION_MEAN and cfg.reduction != REDUCTION_SUM and cfg.reduction != REDUCTION_BATCHMEAN:
         raise Error("model fit: reduction must be 'mean', 'sum' or 'batchmean'")
@@ -1256,6 +1284,7 @@ def _fit_loss[E: Exec](
         return ctc_loss(tape, ex, y_out, target, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta), cfg.reduction,
                         ctc_zero_infinity_of(cfg.huber_delta))
     # nn-losses-2 end
+    # nn-unet-2: dice and dice_ce are dispatched at the end of model_loss's code chain, past every older loss's test
     return model_loss(tape, ex, cfg, y_out, target)
 
 
@@ -1297,29 +1326,50 @@ def model_loss[E: Exec](
         if cfg.reduction == REDUCTION_SUM:
             return tape.scale(ex, ce, Float32(tape.rows(pred)))
         return ce
-    var kind = model_loss_kind(cfg.loss)
+    # nn-losses: the elementwise loss kind of the code. nn-unet-2: this chain was model_loss_kind (its only caller
+    # was this line); it is inlined so the dice codes take its final branch, where the refusal of a code with no
+    # elementwise kind was: every older loss makes the same compares in the same order as before (and no call).
+    var kind: Int
+    if cfg.loss == LOSS_MSE:
+        kind = LS_MSE
+    elif cfg.loss == LOSS_BCE_WITH_LOGITS:
+        kind = LS_BCE_LOGITS
+    elif cfg.loss == LOSS_HUBER:
+        kind = LS_HUBER
+    elif cfg.loss == LOSS_L1:
+        kind = LS_MAE
+    elif cfg.loss == LOSS_SMOOTH_L1:
+        kind = LS_SMOOTH_L1
+    elif cfg.loss == LOSS_NLL:
+        kind = LS_NLL
+    elif cfg.loss == LOSS_KL_DIV:
+        kind = LS_KL_DIV
+    else:
+        return _seg_model_loss(tape, ex, cfg, pred, target)
     var averaged = cfg.reduction != REDUCTION_SUM
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
 
 
+# nn-unet-2 begin
+def _seg_model_loss[E: Exec](
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
+) raises -> Tensor:
+    """dice or dice_ce on the model's (B, C, *spatial) output (check_fit admitted the model and the target): C is
+    the output's second axis, S the pixels of a sample, read from the output's rank-N shape (no spec, no data)."""
+    if cfg.loss != LOSS_DICE and cfg.loss != LOSS_DICE_CE:
+        raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+    var sh = tape.shape_of(pred)
+    if sh.ndim < 3:
+        raise Error("model fit: dice and dice_ce take (channels, height, width) logits per sample")
+    var C = sh.d[1]
+    var S = sh.count() // (sh.d[0] * C)
+    if cfg.loss == LOSS_DICE:
+        return seg_dice_loss(tape, ex, pred, target, C, S, cfg.reduction)
+    return seg_dice_ce_loss(tape, ex, pred, target, C, S, cfg.reduction)
+# nn-unet-2 end
+
+
 # nn-losses begin
-def model_loss_kind(loss: Int) raises -> Int:
-    """The elementwise loss kind of a Sequential loss code."""
-    if loss == LOSS_MSE:
-        return LS_MSE
-    if loss == LOSS_BCE_WITH_LOGITS:
-        return LS_BCE_LOGITS
-    if loss == LOSS_HUBER:
-        return LS_HUBER
-    if loss == LOSS_L1:
-        return LS_MAE
-    if loss == LOSS_SMOOTH_L1:
-        return LS_SMOOTH_L1
-    if loss == LOSS_NLL:
-        return LS_NLL
-    if loss == LOSS_KL_DIV:
-        return LS_KL_DIV
-    raise Error("model: loss code " + String(loss) + " is not an elementwise loss")
 
 
 def model_curve_factor(cfg: FitConfig, rows: Int) -> Float32:
@@ -2245,6 +2295,46 @@ def model_ctc_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
         raise Error("model fit: ctc needs at least two classes (the blank and one label)")
     return (o.d[0], o.d[1])
 # nn-losses-2 end
+
+
+# nn-unet-2 begin
+def model_seg_output(kind: Int, shape: ShapeN) -> Bool:
+    """True for a model output that is a convolution's (C, *spatial) logits: the final layer is a conv1d or conv2d
+    (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial axes."""
+    return (kind == LAYER_CONV2D or kind == LAYER_CONV1D) and shape.ndim >= 2
+
+
+def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
+    """(C, S) of a dice model's output: C class channels (the sample's first axis) over S = the product of the
+    other axes (the pixels)."""
+    var last = spec.n_layers() - 1
+    if spec.version != SPEC2_VERSION or not model_seg_output(spec.kinds[last], spec.out_shape[last]):
+        raise Error("model fit: dice and dice_ce take (channels, height, width) logits per sample, one channel a "
+                    + "class: give input_shape and end the model on a convolution (no flatten, no final Softmax or "
+                    + "Sigmoid)")
+    var o = spec.out_shape[last]
+    return (o.d[0], o.count() // o.d[0])
+
+
+def _model_has_projection(spec: ModelSpec) -> Bool:
+    """parse_model_v2's has_linear, recomputed on a refusal's path only: a Linear, an lm_head or a transposed
+    convolution layer."""
+    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, refusal path only)
+        var k = spec.kinds[i]
+        if k == LAYER_LINEAR or k == LAYER_LM_HEAD or nnc_is_projection(k):
+            return True
+    return False
+
+
+def _check_seg_fit(spec: ModelSpec, cfg: FitConfig) raises:
+    """The refusals of the dice and dice_ce losses, once per fit (check_fit)."""
+    _ = model_seg_dims(spec)
+    if cfg.target != TARGET_DENSE:
+        raise Error("model fit: dice and dice_ce take masks of the output's shape (one channel a class), not "
+                    + "class labels")
+    if cfg.reduction == REDUCTION_BATCHMEAN:
+        raise Error("model fit: dice and dice_ce take reduction='mean' or 'sum'")
+# nn-unet-2 end
 
 
 def model_sequence_steps(spec: ModelSpec, operation: String) raises -> Int:

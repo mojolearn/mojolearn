@@ -54,6 +54,9 @@ _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_
          # nn-losses-2 begin
          "ctc": 9,
          # nn-losses-2 end
+         # nn-unet-2 begin (autograd/model.mojo LOSS_DICE, LOSS_DICE_CE)
+         "dice": 10, "dice_ce": 11,
+         # nn-unet-2 end
          }
 _REDUCTION = {"mean": 0, "sum": 1, "batchmean": 2}
 # nn-losses end
@@ -103,7 +106,10 @@ class Sequential(_CheckMixin):
 
     A ``linear`` layer acts on the last axis of each sample. The model's
     output must be one vector per sample: end a model on images or
-    sequences with :meth:`flatten` and a ``linear`` layer.
+    sequences with :meth:`flatten` and a ``linear`` layer. A model that
+    ends in a ``conv1d`` or ``conv2d`` layer (a segmentation model such as
+    :func:`UNet`) outputs that layer's ``(channels, *spatial)`` values,
+    flat per sample in row-major order.
 
     Attributes
     ----------
@@ -1636,7 +1642,7 @@ class Sequential(_CheckMixin):
         Parameters
         ----------
         loss : {'mse', 'l1', 'smooth_l1', 'huber', 'cross_entropy', 'nll', 'bce_with_logits', 'kl_div', \
-'ctc', 'token_cross_entropy'}, default 'mse'
+'ctc', 'dice', 'dice_ce', 'token_cross_entropy'}, default 'mse'
             The loss of PyTorch's module of the same name: ``mse``
             (``MSELoss``), ``l1`` (``L1Loss``, the absolute error),
             ``smooth_l1`` (``SmoothL1Loss``: ``0.5 d**2 / beta`` where
@@ -1655,6 +1661,17 @@ class Sequential(_CheckMixin):
             :meth:`log_softmax`, and label sequences with their
             ``target_lengths`` (:meth:`fit`): the negative log-likelihood
             of the labels over every alignment of the sample's steps;
+            ``dice`` (MONAI's ``DiceLoss`` with ``softmax=True``) and
+            ``dice_ce`` (MONAI's ``DiceCELoss``: ``dice`` plus the
+            cross-entropy over the channels at every pixel) train a
+            segmentation model ending in a convolution, whose samples are
+            ``(classes, height, width)`` logits (:func:`UNet`), on masks of
+            that shape, one channel a class (one-hot or soft;
+            ``(n_samples, classes, height, width)`` or the same values flat
+            per sample): ``1 - (2 sum p y + 1e-5) / (sum p + sum y + 1e-5)``
+            for every sample and class, ``p`` the softmax over the classes
+            (the sigmoid for one class), averaged over the samples and
+            classes; one class takes the binary cross-entropy with logits;
             ``token_cross_entropy`` trains a model ending in
             :meth:`lm_head` on ``(n_samples, length)`` int32 token ids.
         optimizer : {'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor'}, default 'adam'
@@ -1718,7 +1735,9 @@ class Sequential(_CheckMixin):
             How a batch's terms become its loss, as in PyTorch: ``'mean'``
             averages over the elements (over the samples for
             ``cross_entropy`` and ``nll``; for ``ctc``, each sample's loss
-            divided by its target length, then averaged over the samples),
+            divided by its target length, then averaged over the samples;
+            for ``dice``, over the samples and classes, and ``dice_ce`` adds
+            that to the cross-entropy averaged over the pixels),
             ``'sum'`` adds them, and
             ``'batchmean'`` (``kl_div`` only) sums and divides by the
             samples, the divergence per sample. ``loss_curve_`` holds each
@@ -2386,7 +2405,8 @@ def _connect_sequential_bindings():
         "version": __version__, "uname": os.uname, "class_dtypes": class_dtypes,
         "loss_names": ("mse", "cross_entropy", "bce_with_logits", "huber", "token_cross_entropy",
                        "l1", "smooth_l1", "nll", "kl_div",  # nn-losses: l1 .. kl_div
-                       "ctc"),  # nn-losses-2
+                       "ctc",  # nn-losses-2
+                       "dice", "dice_ce"),  # nn-unet-2
         "bindings": entries, "sequential_cpu_bindings": cpu_entries,
         "backend_fields": vars(_backend), "vendor": _backend.vendor(),
         "ndarray": np.ndarray, "array_type": array, "array_class": Array,

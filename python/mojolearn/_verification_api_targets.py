@@ -273,3 +273,13 @@ _PAYLOAD = (
 )
 TARGETS = json.loads(zlib.decompress(base64.b85decode(_PAYLOAD)))
 del _PAYLOAD
+# nn-unet-2 (2026-11-28): the segmentation losses and UNet, rows of the payload's form (the payload is regenerated
+# with them folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.Sequential.compile:loss=dice', 'public': 'mojolearn.Sequential', 'op': 'compile:loss=dice',
+     'reason': 'Sequential loss added 2026-11-28 (lane nn-unet-2)'},
+    {'endpoint': 'mojolearn.Sequential.compile:loss=dice_ce', 'public': 'mojolearn.Sequential',
+     'op': 'compile:loss=dice_ce', 'reason': 'Sequential loss added 2026-11-28 (lane nn-unet-2)'},
+    {'endpoint': 'mojolearn.UNet.call', 'public': 'mojolearn.UNet', 'op': 'call',
+     'reason': 'segmentation model added 2026-11-28 (lane nn-unet-2)'},
+]

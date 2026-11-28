@@ -31,6 +31,8 @@ comptime SEQUENTIAL_OPN_VENDOR_USED = 16
 # named_parameters (one export, three result forms) and to(device, dtype)
 comptime SEQUENTIAL_OPN_EXPORT_WEIGHTS = 17
 comptime SEQUENTIAL_OPN_TO = 18
+# lane nn-unet-2 (2026-11-28): UNet(...), a new Sequential holding the U-Net's layers (bindings/sequential_unet_unpack.mojo)
+comptime SEQUENTIAL_OPN_UNET = 19
 
 
 struct SequentialKeys(Defaultable, Movable):
@@ -225,7 +227,8 @@ struct SequentialKeys(Defaultable, Movable):
         # nn-losses end
 
 
-comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV1"]
+# V2 (lane nn-unet-2, 2026-11-28): the ops dict gained "unet"; a binary built from older sources fills V1 only.
+comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV2"]
 
 
 def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises:
@@ -342,6 +345,7 @@ def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin])
     py_op_add(ops, "vendor_used", SEQUENTIAL_OPN_VENDOR_USED)
     py_op_add(ops, "export_weights", SEQUENTIAL_OPN_EXPORT_WEIGHTS)
     py_op_add(ops, "to", SEQUENTIAL_OPN_TO)
+    py_op_add(ops, "unet", SEQUENTIAL_OPN_UNET)  # lane nn-unet-2
     nk[].ops = ops
     nk[].ready = True
 
