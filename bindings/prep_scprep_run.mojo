@@ -206,7 +206,7 @@ def log1p_stage(mut prog: EncProgram, x: SpInput, base: Float64, has_base: Bool,
 @fieldwise_init
 struct GeneBlocks(Copyable, Movable):
     """The gene-major block of one program, recorded once (`gene_blocks_begin`): X and its arena offsets `at`,
-    `groups` row groups with START (groups + 1 int host words) and PERM (n int words), and the reused block G
+    `groups` row groups with START (groups + 1 int work words) and PERM (n int words), and the reused block G
     (`width` x n words: for the block of genes [c0, c0 + dc), G[c*n + pos] = pre(X[PERM[pos], c0 + c]))."""
     var x: SpInput
     var at: SpPlaced
@@ -244,7 +244,7 @@ def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups
     once for every gene block of this program; G is one work block the gene blocks reuse in turn. One builder for
     the column statistics here and for rank_genes_groups (bindings/prep_markers_run.mojo)."""
     var n = x.n
-    var start = prog.alloc(groups + 1)
+    var start = prog.work(groups + 1)
     var perm = prog.work(n)
     row_order_stage(prog, n, codes_owner, groups, start, perm)
     var at = sp_input(prog, x)

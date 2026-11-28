@@ -16,7 +16,8 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem
-from bindings.classical_arrays_door import classical_typed
+from bindings.classical_arrays_door import classical_typed, classical_address
+from core.code_counts import codes_first_small_group
 from bindings.scaler_native_door import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.classical_labels_door import classical_encode_labels
@@ -86,6 +87,12 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
                     + String(labels.n) + " labels")
     if d < 1:
         raise Error("ValueError: rank_genes_groups: X must have at least one gene (column)")
+    # the group sizes, counted from the codes before any program is built or run (core/code_counts.mojo, one
+    # pass split across the host cores): the refusal comes before the work
+    var small = codes_first_small_group(Int(py=classical_address(labels.codes)), n, k, 2)
+    if small >= 0:
+        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
+                    + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var ko = marker_rows_out(k, reference)
     # RUN: ONE program (bindings/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
     # the gene blocks (a memory bound, `sp_chunk_width`) are its stages over one reused device block and their
@@ -96,14 +103,6 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     var final_plan = marker_stage(fin.prog, MarkerRun(xin^, k, reference, codes_owner, method, tie_correct,
                                                       corr == "bonferroni"))
     var ran_final = fin.run(entries, context)
-    # the group sizes, from the device's group starts (k + 1 int words). The refusal is raised after the run (the
-    # starts are the program's): a refused call has run its stages on groups of one cell, whose units divide by
-    # zero in float32 only and index nothing by it.
-    var starts = _I32P(unsafe_from_address=_arena(ran_final) + 4 * final_plan.start)
-    for g in range(k):  # small-loop(groups: the group sizes, one refusal)
-        if Int(starts[g + 1]) - Int(starts[g]) < 2:
-            raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
-                        + String(py_call(b.str, classes[g])) + " since it holds fewer than two cells")
     # PACK
     var names = Python.list()
     for j in range(ko):  # small-loop(rows: the group labels of the result rows)

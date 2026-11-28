@@ -57,11 +57,10 @@ struct MarkerRun(Copyable, Movable):
 
 @fieldwise_init
 struct MarkerPlan(Copyable, Movable):
-    """Arena offsets, all host words: START (groups + 1 int words: the door reads the group sizes from them),
-    and the sorted result: `names` (rows x d int words, each group's genes by score descending, a tie by the lower
-    index) and `values` (four row-major rows x d blocks in that order: scores, p-values, adjusted p-values, log
-    fold changes)."""
-    var start: Int
+    """Arena offsets of the sorted result, the program's only host words: `names` (rows x d int words, each
+    group's genes by score descending, a tie by the lower index) and `values` (four row-major rows x d blocks in
+    that order: scores, p-values, adjusted p-values, log fold changes). The group sizes are the door's, counted
+    from the codes before the program is built (core/code_counts.mojo)."""
     var names: Int
     var values: Int
 
@@ -129,4 +128,4 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     prep_program_stage(prog.program, SC_RANK_KEYS, total, sc, keys, d)
     prep_program_stage(prog.program, SC_RANK_SORT, ko * sp_rank_chunks(d), keys, d)
     prep_program_stage(prog.program, SC_RANK_GATHER, total, keys, d, sc, pv, adj, lf, names, values, total)
-    return MarkerPlan(start, names, values)
+    return MarkerPlan(names, values)
