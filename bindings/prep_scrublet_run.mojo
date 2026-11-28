@@ -65,6 +65,21 @@ def scrublet_mask_genes(mask: Int, genes_all: Int, dst: Int) -> Int:
     return total
 
 
+def scrublet_every_gene(dst: Int, genes_all: Int):
+    """`gene_mask=None`: the indices 0 .. G - 1 at `dst`, split across the host cores."""
+    var dp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=dst)
+    var tasks = host_predict_task_count(genes_all)
+    var chunk = host_predict_chunk(genes_all, tasks)
+
+    def fill(t: Int) {imm dp, imm chunk, imm genes_all}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, genes_all)
+        for j in range(lo, hi):
+            dp[j] = Int32(j)
+
+    host_parallelize(fill, tasks)
+
+
 @fieldwise_init
 struct ScrubletRequest(Copyable, Movable):
     """The admitted input and settings of one fit (addresses are the caller's live buffers)."""
