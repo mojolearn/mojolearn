@@ -1148,6 +1148,259 @@ def test_pandas_gate_refuses_parameter_and_local_shadowing():
         assert got[1] == {"through", "kept"}, (before, got)
         assert not any("pandas-gated" in label for label in got[0]), got
 
+# ------------------------------------------------ the classical doors by operation name (tools/door_routes.py)
+import boundary_keys_plain as bkp                               # noqa: E402
+import door_routes as dr                                        # noqa: E402
+
+_DOOR_ENTRY = {"trees": "trees_native_call", "family": "family_native_call",
+               "composition": "composition_native_call", "cluster": "family_cluster_native_call",
+               "metrics": "family_metrics_native_call", "linalg": "family_linalg_native_call",
+               "parallel": "family_parallel_native_call"}
+
+
+def _door_state(read=None, files=lambda: []):
+    """A door state of its own (not the selector's memo): the model, the walk and the rewrites."""
+    return dr._State(read or ls._door_raw, files)
+
+
+def _door_ops(path, *names):
+    return ls.OperationSet(set(names), ls._vocab_triple(*ls._file_vocabulary(path)))
+
+
+def _door_of(model, name):
+    """The door `classical_c` forwards the operation NAME to, from the product's own functions: read here from
+    the source of `classical_c` once more, independently of the walk."""
+    ns = model.ns
+
+    def family_door(word):
+        return {ns["OP_DOOR_FAMILY"]: "family", ns["OP_DOOR_CLUSTER"]: "cluster", ns["OP_DOOR_METRICS"]: "metrics",
+                ns["OP_DOOR_LINALG"]: "linalg"}.get(word, "parallel")
+    leaf = ns["classical_operation_leaf"](dr._Name(name))
+    if leaf == ns["CLASSICAL_LEAF_COMPOSITION_DOOR"] or ns["classical_composition_classical_leaf"](leaf):
+        return "composition"
+    if leaf == ns["CLASSICAL_LEAF_TREES_DOOR"] or leaf >= ns["CLASSICAL_TREES_FIRST"]:
+        return "trees"
+    if leaf == ns["CLASSICAL_LEAF_FAMILY_DOOR"]:
+        return "family"
+    if leaf <= ns["CLASSICAL_LEAF_CLUSTER_DOOR"]:
+        return family_door(ns["CLASSICAL_LEAF_TREES_DOOR"] - leaf)
+    if leaf == ns["OP_LEAF_NONE"]:
+        if ns["classical_composition_operation"](name):
+            return "composition"
+        if ns["classical_trees_operation"](name):
+            return "trees"
+        if ns["classical_family_operation"](name):
+            return family_door(ns["family_route_door"](ns["family_route"](name)))
+    return "own"
+
+
+def _doors_kept(ops):
+    """The doors `classical_c` keeps for the operations `ops`: the entries its view names, and those of
+    `classical_family_door_call` when the view still calls it."""
+    defs = ls._mojo_defs_for(dr.PACK)[0]
+    text = ls.dispatch_view(defs["classical_c"], ops)[0]
+    if "classical_family_door_call" in _idents(text):
+        text += "\n" + ls.dispatch_view(defs["classical_family_door_call"], ops)[0]
+    return {door for door, entry in _DOOR_ENTRY.items() if entry in _idents(text)}
+
+
+def _cond_holds(cond, value):
+    tree = ls._cond_parse(cond, dr.DOOR_VAR)
+    assert tree is not None, cond
+    return ls._cond_value(tree, value)
+
+
+def test_a_door_condition_is_exact_or_a_superset_and_never_a_subset():
+    exact = {"fam_a_fit", "fam_a_predict", "fam_b_fit", "load", "save"}
+    prefixes = {"fam_", "fam_a_"}
+    # a class of unnamed strings and its names: the prefix
+    cond = dr.condition({"fam_a_fit", "fam_a_predict", "fam_a_\0"}, exact, prefixes)
+    assert cond == '%s.startswith("fam_a_")' % dr.DOOR_VAR
+    assert _cond_holds(cond, "fam_a_fit") and _cond_holds(cond, "fam_a_other")
+    assert _cond_holds(cond, "fam_b_fit") is False and _cond_holds(cond, "load") is False
+    assert _cond_holds(cond, "\0") is False
+    # names only (an integer code names a table name): the prefix most of whose names enter, a superset
+    cond = dr.condition({"fam_a_fit", "fam_a_predict"}, exact, prefixes)
+    assert _cond_holds(cond, "fam_a_fit") and _cond_holds(cond, "fam_b_fit") is False
+    # one name
+    assert dr.condition({"load"}, exact, prefixes) == '%s == "load"' % dr.DOOR_VAR
+    # everything but one name: every class, and the name left out
+    cond = dr.condition({"\0", "fam_\0", "fam_a_\0", "fam_a_fit", "fam_a_predict", "fam_b_fit", "save"}, exact, prefixes)
+    assert _cond_holds(cond, "\0") and _cond_holds(cond, "anything") and _cond_holds(cond, "fam_b_fit")
+    assert _cond_holds(cond, "load") is False
+    # a prefix with an inner prefix that does not enter
+    cond = dr.condition({"fam_\0", "fam_b_fit"}, exact, prefixes)
+    assert _cond_holds(cond, "fam_zzz") and _cond_holds(cond, "fam_b_fit")
+    assert _cond_holds(cond, "fam_a_fit") is False and _cond_holds(cond, "fam_a_zzz") is False
+    # over the cap the names left out are dropped (a superset); never a subset, never a guess
+    cond = dr.condition({"fam_\0", "fam_a_\0", "fam_a_fit"}, exact, prefixes, cap=2)
+    assert cond == '%s.startswith("fam_")' % dr.DOOR_VAR
+    # constant, too long, or a literal that cannot be written: no condition (the branch is kept as written)
+    assert dr.condition(set(), exact, prefixes) is None
+    assert dr.condition({"\0", "fam_\0", "fam_a_\0"} | exact, exact, prefixes) is None
+    assert dr.condition({"load", "save"}, exact, prefixes, cap=1) is None
+    assert dr.condition({'a"b'}, {'a"b'}, set()) is None
+
+
+def test_the_door_model_is_the_products_own_table_and_tests():
+    state = _door_state()
+    assert state.refusal is None, state.refusal
+    m = state.model
+    assert len(m.index) > 100 and m.table.names[m.index["ridge_fit"]] == "ridge_fit"
+    assert len(m.table.names) == len(m.table.routes) == len(m.table.leaves) == len(m.table.family_routes)
+    leaf = m.ns["classical_operation_leaf"]
+    assert leaf(dr._Name("ridge_fit")) == m.ns["CLASSICAL_OPN_RIDGE_FIT"]
+    assert leaf(dr._Name("not_an_operation")) == m.ns["OP_LEAF_NONE"]
+    # no number is copied: the sources are the tracked files the table is filled from
+    assert dr.CODES in m.sources and "bindings/operation_names_trees.mojo" in m.sources
+    assert all(ls._door_raw(p) is not None for p in m.sources)
+    assert set(ls.door_route_sources()) == set(m.sources) or ls.door_route_report()[0].startswith("DOOR-ROUTES REFUSED")
+    assert state.counts["heads"] > 20 and state.counts["guards"] > 0
+
+
+def test_a_lane_is_charged_with_the_one_classical_door_its_operations_enter():
+    state = _door_state()
+    assert state.refusal is None, state.refusal
+    m = state.model
+    doors = {}
+    for name in m.table.names:
+        doors.setdefault(_door_of(m, name), []).append(name)
+    assert all(doors.get(k) for k in list(_DOOR_ENTRY) + ["own"]), sorted(doors)
+    assert ls.door_route_report()[0].startswith("DOOR-ROUTES ok"), ls.door_route_report()
+    defs = ls._mojo_defs_for(dr.PACK)[0]
+    assert dr.DOOR_VAR in defs["classical_c"] and dr.DOOR_VAR in defs["classical_family_door_call"]
+    for door, names in sorted(doors.items()):
+        for name in sorted({names[0], names[len(names) // 2], names[-1]}):
+            kept = _doors_kept(_door_ops(dr.PACK, name))
+            assert kept == ({door} if door in _DOOR_ENTRY else set()), (name, door, kept)
+    # a name the table does not hold goes by its prefix, like the product's `classical_family_operation`
+    assert _doors_kept(_door_ops(dr.PACK, "family_not_in_the_table")) == {_door_of(m, "family_not_in_the_table")}
+    assert _door_of(m, "family_not_in_the_table") == "family"
+    # a stem (`"trees_" + name`) keeps every door a longer string could enter
+    assert {"trees", "composition"} <= _doors_kept(_door_ops(dr.PACK, "trees_"))
+    assert len(_doors_kept(_door_ops(dr.PACK, "family_"))) >= 5
+    # a lane that passes no door operation is charged with none of the hosts behind the door
+    assert _doors_kept(_door_ops(dr.PACK, "an_unrelated_name")) == set()
+    ops = _door_ops(dr.PACK, "ridge_fit", "vendor_used", "archive_save")
+    assert _doors_kept(ops) == set()
+    assert "classical_ridge_fit" in _idents(ls.dispatch_view(defs["classical_c"], ops)[0])
+
+
+def test_a_family_door_keeps_the_owner_of_the_operation_only():
+    state = _door_state()
+    assert state.refusal is None, state.refusal
+    m = state.model
+    owner_of = lambda name: m.ns["family_route_owner"](m.ns["family_route"](name))
+    by_owner = {}
+    for name in m.table.names:
+        if name.startswith("family_"):
+            by_owner.setdefault(owner_of(name), []).append(name)
+    kmeans, mix, km, svm, par = (m.ns[k] for k in ("FR_KMEANS", "FR_MIX", "FR_KM", "FR_SVM", "FR_PAR_RUN"))
+    assert all(by_owner.get(k) for k in (kmeans, mix, km, svm, par))
+    # the kernel door (bindings/family_native_door.mojo)
+    first = ls._mojo_defs_for(dr.FAMILY_DOOR)[0]["_family_owner_first"]
+    assert dr.DOOR_VAR in first
+    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[km][0]))
+    assert "kernel_methods_operation" in _idents(text) and "svm_mixture_operation" not in _idents(text)
+    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[svm][0]))
+    assert "svm_mixture_operation" in _idents(text) and "kernel_methods_operation" not in _idents(text)
+    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, "ridge_fit"))
+    assert not ({"kernel_methods_operation", "svm_mixture_operation"} & _idents(text))
+    # the cluster door (bindings/classical_cluster_door.mojo)
+    owner = ls._mojo_defs_for(dr.CLUSTER_C)[0]["_cluster_owner"]
+    assert dr.DOOR_VAR in owner
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, by_owner[kmeans][0]))
+    assert "kmeans_operation" in _idents(text)
+    assert not ({"mixture_operation", "density_public_operation", "neighbors_operation"} & _idents(text))
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, by_owner[mix][0]))
+    assert "mixture_operation" in _idents(text) and "kmeans_operation" not in _idents(text)
+    # the parallel driver runs another owner's operation, named by an argument this walk does not hold: every owner
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, by_owner[par][0]))
+    assert {"kmeans_operation", "mixture_operation", "density_public_operation"} <= _idents(text)
+    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[par][0]))
+    assert {"kernel_methods_operation", "svm_mixture_operation"} <= _idents(text)
+    # a lane with no family operation enters no owner
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, "ridge_fit"))
+    assert not ({"kmeans_operation", "mixture_operation", "density_public_operation"} & _idents(text))
+
+
+def test_the_door_view_refuses_what_it_cannot_read_and_keeps_every_branch():
+    plain = bkp.plain(dr.PACK, ls._door_raw(dr.PACK))
+    # a model file is missing: no view, the text as it was
+    gone = _door_state(read=lambda path: None if path == dr.CODES else ls._door_raw(path))
+    assert gone.refusal and gone.view(dr.PACK, plain) == plain
+    # a `comptime assert` of the product fails on the numbers read: no view
+    def moved(path):
+        text = ls._door_raw(path)
+        if path == dr.ROUTES:
+            text = text.replace("comptime assert TREES_END_PUBLIC_META == TREES_FIRST_EXPLAINER",
+                                "comptime assert TREES_END_PUBLIC_META == TREES_FIRST_EXPLAINER + 1")
+        return text
+    assert moved(dr.ROUTES) != ls._door_raw(dr.ROUTES)
+    broken = _door_state(read=moved)
+    assert broken.refusal and "comptime assert" in broken.refusal, broken.refusal
+    # another compiled file references a walked definition: it may run with values the walk never saw, so it
+    # and everything it calls is kept whole
+    def with_caller(path):
+        if path == "x/caller.mojo":
+            return "def elsewhere(a: Int):\n    return family_operation(a, b, c, d)\n"
+        return ls._door_raw(path)
+    wild = _door_state(read=with_caller, files=lambda: ["x/caller.mojo"])
+    assert wild.refusal is None and any("family_operation" in note for note in wild.notes), wild.notes
+    family = bkp.plain(dr.FAMILY_DOOR, ls._door_raw(dr.FAMILY_DOOR))
+    assert wild.view(dr.FAMILY_DOOR, family) == family
+    assert _door_state().view(dr.FAMILY_DOOR, family) != family
+    # a text that is not the one the walk read, line for line, is kept as written
+    assert _door_state().view(dr.PACK, plain + "\n# one more line\n") == plain + "\n# one more line\n"
+    # only door files are viewed
+    assert dr.view("cluster/kmeans.mojo", "text", ls._door_raw, lambda: []) == "text"
+
+
+def test_a_name_followed_through_a_door_answers_only_the_two_tests_the_doors_make():
+    name = dr._Name("family_kmeans_fit")
+    assert name.startswith("family_") and name == "family_kmeans_fit" and name != "x"
+    for use in (lambda: name[0], lambda: len(name), lambda: name.endswith("fit"), lambda: name + "x",
+                lambda: name < "z", lambda: "fam" in name, lambda: name == 3):
+        try:
+            use()
+        except dr._Unknown:
+            continue
+        raise AssertionError("a use of the text was answered")
+
+
+def test_import_time_called_names_are_calls_not_stored_entries():
+    files = {"python/mojolearn/_door_probe.py": ("", _d('''
+        _DOORS = (("classical_trees_door", "trees_native_call"),)
+
+        def _doors(binding):
+            fields = vars(binding()._module)
+            return {key: fields.get(name) for key, name in _DOORS}
+
+        def _codes(binding):
+            return binding()._module.classical_native_call(None, "operation_codes", (), {})
+
+        def _later(binding):
+            return binding()._module.family_native_call(None, "family_kmeans_fit", (), {})
+
+        entry = _backend.load().labels_native_call
+        CODES = _codes(_backend.load)
+        DOORS = _doors(_backend.load)
+        READY = entry(None, "x", (), {})
+        '''))}
+    with _Seeded(files):
+        got = ls._import_time_called("python/mojolearn/_door_probe.py")
+    assert {"classical_native_call", "labels_native_call"} <= got
+    assert "trees_native_call" not in got            # stored in a table, never called at import
+    assert "family_native_call" not in got           # in a function import-time code does not run
+    opaque = {"python/mojolearn/_door_probe.py": ("", _d('''
+        _DOORS = ("trees_native_call",)
+        for _name in _DOORS:
+            getattr(_module, _name)()
+        '''))}
+    with _Seeded(opaque):
+        assert "trees_native_call" in ls._import_time_called("python/mojolearn/_door_probe.py")
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

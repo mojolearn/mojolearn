@@ -6774,6 +6774,14 @@ class Release(release_identity_wheels.IdentityOnWheels):
                       Path(self.src) / "bindings" / "merged_groups.json") \
             if (Path(self.src) / "bindings" / "release_families.json").is_file() else RF.load()
         fams, owed = RF.by_name(fplan), set(record)
+        # WHY EACH LANE RECORDS (RF.lane_reasons: a family of its set, a changed shared item it loads, unknown
+        # loads, or the harness), so a selection can be explained from the plan; one note per group.
+        try:
+            why_of = {lane: (group, why) for lane, group, why in RF.lane_reasons(fplan, lanes, fam)}
+            notes.extend("identity: " + line for line in RF.selection_lines(fplan, lanes, fam))
+        except SystemExit as exc:
+            why_of = {}
+            notes.append(f"identity: the lanes' reasons are not listed ({exc})")
         for col in columns:
             if col not in self.PLAN_COLUMN_DEVICE:
                 notes.append(f"identity column {col}: unknown (columns: {', '.join(self.PLAN_COLUMN_DEVICE)})")
@@ -6783,7 +6791,10 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 # a lane of several families (RF.Families.lane_families) is explained by the one that records
                 mine = [fams.get(n) or {} for n in (fam.lane_families(lane) or ())]
                 f = next((x for x in mine if x.get("record")), mine[0] if mine else {})
-                if lane in owed:
+                if lane in owed and why_of.get(lane, ("kept", ""))[0] not in ("kept", "family"):
+                    by_lane[lane] = dict(owed=True, device=self.PLAN_COLUMN_DEVICE.get(col),
+                                         reason="%s: %s" % why_of[lane])
+                elif lane in owed:
                     by_lane[lane] = dict(owed=True, device=self.PLAN_COLUMN_DEVICE.get(col),
                                          reason="family %s records: %s" % (f.get("family"), f.get("record_reason")))
                 else:
