@@ -1,5 +1,5 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
-index 43c0e4ce58..f4e31cc8d8 100644
+index 4f05554424..ca6b746e78 100644
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
 @@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
@@ -10,9 +10,9 @@ index 43c0e4ce58..f4e31cc8d8 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -1293,7 +1294,10 @@ def model_loss[E: Exec](
-         return ce
-     var kind = model_loss_kind(cfg.loss)
+@@ -1347,7 +1348,10 @@ def model_loss[E: Exec](
+     else:
+         return _seg_model_loss(tape, ex, cfg, pred, target)
      var averaged = cfg.reduction != REDUCTION_SUM
 -    return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
 +    var sab_scalar = cfg.huber_delta  # SABOTAGE coverage (sab-arms-67): the loss's scalar
@@ -21,4 +21,4 @@ index 43c0e4ce58..f4e31cc8d8 100644
 +    return tape.loss_reduced(ex, pred, target, kind, sab_scalar, averaged, ls_per_row(kind, cfg.reduction))
  
  
- # nn-losses begin
+ # nn-unet-2 begin
