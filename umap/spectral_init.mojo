@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """UMAP spectral initialization over the shipped cuVS/Lanczos path."""
 
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.atomic import Atomic
 from core.cc_label_bodies import cc_hook_edge, cc_jump_node
 from max.gpu import block_dim, block_idx, thread_idx
@@ -23,7 +23,6 @@ from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.checks.device_io import download_i32
 from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
-from std.sys import stderr
 from umap.spectral_components_math import (
     SC_MAX_RESTARTS,
     SC_SABOTAGE_SOLVE,
@@ -307,6 +306,16 @@ def sc_label_jump_kernel(labels: _SC_I32P, n_in: Int32):
     cc_jump_node(labels, i)
 
 
+def sc_root_count_kernel(labels: _SC_I32P, word: _SC_I32P, n_in: Int32):
+    """`word[1]` += 1 per root (`labels[i] == i`): the component count, an
+    integer sum (order-free). One thread per vertex; only roots write."""
+    var i = _sc_gid()
+    if i >= Int(n_in):
+        return
+    if labels.unsafe_load(i) == Int32(i):
+        _ = Atomic.fetch_add(word.unsafe_offset(1), Int32(1))
+
+
 def sc_root_flag_kernel(labels: _SC_I32P, flag: _SC_I32P, n_in: Int32):
     var i = _sc_gid()
     if i >= Int(n_in):
@@ -421,26 +430,31 @@ def sc_random_layout_kernel(
     dst.unsafe_store(i, sc_random_cell(h, data_range.unsafe_load(c), meta.unsafe_load(c * dim + d)))
 
 
-def sc_peak_kernel(emb: _SC_F32P, ws: _SC_I32P, total_in: Int32):
-    """`ws[0]` = the largest magnitude bits of a component's embedding,
-    `ws[1] = 1` on a non-finite cell (integer maxima: order-free)."""
+def sc_peak_kernel(emb: _SC_F32P, ws: _SC_I32P, gs: _SC_I32P, total_in: Int32, comp_in: Int32):
+    """`ws[comp]` = the largest magnitude bits of component `comp`'s
+    embedding; `gs[0] = 1` on a non-finite cell of any component (integer
+    maxima: order-free). `ws` is one word per component and `gs` two words
+    for the whole layout, so no component is read back on its own."""
     var i = _sc_gid()
     if i >= Int(total_in):
         return
     var v = emb.unsafe_load(i)
     if sc_nonfinite(v):
-        _ = Atomic.max(ws.unsafe_offset(1), Int32(1))
+        _ = Atomic.max(gs, Int32(1))
         return
-    _ = Atomic.max(ws, sc_mag_bits(v))
+    _ = Atomic.max(ws.unsafe_offset(Int(comp_in)), sc_mag_bits(v))
 
 
 def sc_place_kernel(
-    emb: _SC_F32P, dst: _SC_F32P, perm: _SC_U32P, ws: _SC_I32P, meta: _SC_F32P, data_range: _SC_F32P,
-    first_in: Int32, comp_in: Int32, size_in: Int32, dim_in: Int32,
+    emb: _SC_F32P, dst: _SC_F32P, perm: _SC_U32P, ws: _SC_I32P, gs: _SC_I32P, meta: _SC_F32P,
+    data_range: _SC_F32P, first_in: Int32, comp_in: Int32, size_in: Int32, dim_in: Int32,
 ):
     """A solved component's rows: local row `p` is vertex
     `perm[first + p]`; each cell is its eigenvector entry times
-    `data_range / peak`, plus the centroid."""
+    `data_range / peak`, plus the centroid. The peak is the component's word
+    `ws[comp]` (written by `sc_peak_kernel`, launched before this one). A
+    zero peak sets `gs[1]` and places nothing: the caller raises on it after
+    the one read of `gs`."""
     var i = _sc_gid()
     var dim = Int(dim_in)
     if i >= Int(size_in) * dim:
@@ -448,8 +462,13 @@ def sc_place_kernel(
     var p = i // dim
     var d = i - p * dim
     var c = Int(comp_in)
+    var peak_bits = ws.unsafe_load(c)
+    if peak_bits == Int32(0):
+        if i == 0:
+            _ = Atomic.max(gs.unsafe_offset(1), Int32(1))
+        return
     var v = Int(perm.unsafe_load(Int(first_in) + p))
-    var expansion = sc_expansion(data_range.unsafe_load(c), bitcast[DType.float32](ws.unsafe_load(0)))
+    var expansion = sc_expansion(data_range.unsafe_load(c), bitcast[DType.float32](peak_bits))
     dst.unsafe_store(v * dim + d, sc_spectral_cell(emb.unsafe_load(i), expansion, meta.unsafe_load(c * dim + d)))
 
 
@@ -465,33 +484,81 @@ def _sc_solve(
     mut d_emb: DeviceBuffer[DType.float32],
     mut restarts: Int,
 ) raises -> Bool:
-    """One graph's spectral embedding (`n x n_components` into `d_emb`):
-    the Laplacian (its input refusals RAISE), then the bounded eigen solve.
-    Returns False when the solve failed: it raised (a restart breakdown, a
-    projected-solve failure), returned the wrong shape, or stopped at
-    `SC_MAX_RESTARTS` with a residual above `SC_ACCEPT_RESIDUAL`."""
+    """One COMPONENT's spectral embedding (`n x n_components` into `d_emb`),
+    of a graph with more than one component: the Laplacian, then the eigen
+    solve bounded at `SC_MAX_RESTARTS`. Every error RAISES, as the
+    whole-graph route's do: an input refusal of the Laplacian, a solver
+    error (a restart breakdown, a projected-solve failure) and "UMAP
+    spectral solver returned the wrong shape". Returns False only for
+    umap-learn's stated fallback: the solve stopped at `SC_MAX_RESTARTS`
+    with a residual above `SC_ACCEPT_RESIDUAL` (`sc_accept`). The drain
+    after the diagonal is the Laplacian route's own (`transform_device_coo_device`)."""
     var trace = IdentityTrace.disabled()
     var diagonal = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.synchronize()
     var lap = laplacian_device_coo(ctx, cp, n, nnz, rows^, cols^, vals^, diagonal, trace)
-    var ok = False
-    try:
-        var status = LanczosStatus.empty()
-        var state = SpectralPredictionState()
-        var n_out = compute_eigenpairs_status_device(
-            ctx, cp, n, lap, diagonal, d_emb, state, False, trace, SC_MAX_RESTARTS, status,
-        )
-        restarts = status.restarts
-        ok = n_out == n_components and len(d_emb) == n * n_components and sc_accept(
-            status.converged, status.residual
-        )
-    except:
-        ok = False
-    comptime if SC_SABOTAGE_SOLVE:
-        ok = False
+    var status = LanczosStatus.empty()
+    var state = SpectralPredictionState()
+    var n_out = compute_eigenpairs_status_device(
+        ctx, cp, n, lap, diagonal, d_emb, state, False, trace, SC_MAX_RESTARTS, status,
+    )
+    restarts = status.restarts
     _ = diagonal^
     _ = lap^
+    if n_out != n_components or len(d_emb) != n * n_components:
+        raise Error("UMAP spectral solver returned the wrong shape")
+    var ok = sc_accept(status.converged, status.residual)
+    comptime if SC_SABOTAGE_SOLVE:
+        ok = False
     return ok
+
+
+comptime SC_CC_ROUNDS = 8
+"""Label-propagation rounds enqueued per status read of the components
+(`_sc_enqueue_rounds`). A round is two launches (one thread per edge, one
+per vertex) and no read. The FIRST batch's status rides the drain the
+whole-graph Laplacian route always made (after its diagonal), so a graph
+that settles inside it pays launches only; a graph that needs more rounds
+pays one read per further batch. A spare round after the fixed point
+changes nothing (core/cc_label_bodies.mojo). x_neighbors/iter_device.mojo
+`CC_BATCH` is 4 with a read after every batch; twice that here because the
+first read is not this code's own. From the launch/read cost ratio, not
+from any dataset; UNMEASURED (no A/B of the batch size exists)."""
+
+
+def _sc_enqueue_rounds(
+    ctx: DeviceContext,
+    mut rows: DeviceBuffer[DType.int32],
+    mut cols: DeviceBuffer[DType.int32],
+    mut labels: DeviceBuffer[DType.int32],
+    mut word: DeviceBuffer[DType.int32],
+    mut h_word: HostBuffer[DType.int32],
+    n: Int,
+    nnz: Int,
+) raises:
+    """Enqueue `SC_CC_ROUNDS` rounds of min-label hooking and pointer
+    jumping, the root count and the copy of the two status words to
+    `h_word`. NOTHING IS DRAINED HERE: the caller's next `synchronize`
+    delivers `h_word[0]` (1 when the LAST round still lowered a label: not
+    yet the fixed point) and `h_word[1]` (the number of roots after it: the
+    component count when `h_word[0] == 0`). `word` is zeroed before the last
+    round, so the earlier rounds' writes to it do not count."""
+    var g_n = _sc_grid(n)
+    var g_e = _sc_grid(nnz)
+    for r in range(SC_CC_ROUNDS):  # driver-loop: over label-propagation rounds (launches only: no read, no drain)
+        if r == SC_CC_ROUNDS - 1:
+            ctx.enqueue_memset(word, Int32(0))
+        ctx.enqueue_function[sc_label_hook_kernel](
+            rows.unsafe_ptr(), cols.unsafe_ptr(), labels.unsafe_ptr(), word.unsafe_ptr(), Int32(nnz),
+            grid_dim=(g_e, 1, 1), block_dim=(SC_TPB, 1, 1),
+        )
+        ctx.enqueue_function[sc_label_jump_kernel](
+            labels.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
+        )
+    ctx.enqueue_function[sc_root_count_kernel](
+        labels.unsafe_ptr(), word.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
+    )
+    ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=word)
 
 
 def _sc_params(n_components: Int, n_neighbors: Int, seed: UInt64) -> SpectralEmbeddingParams:
@@ -528,29 +595,45 @@ def spectral_initialize_device_coo_report(
     2026-11-27; arithmetic in `umap/spectral_components_math.mojo`).
 
     1. The connected components, on the device: min-label propagation with
-       pointer jumping until no edge joins two labels (a driver loop over
-       rounds, one status word each). Every vertex ends labelled with the
-       smallest index of its component; components are numbered in that
-       order.
-    2. ONE component: the spectral embedding of the whole graph, as before,
-       with the Lanczos bounded at `SC_MAX_RESTARTS` thick restarts.
+       pointer jumping (`_sc_enqueue_rounds`). The first batch of rounds,
+       the root count and the copy of the two status words are ENQUEUED
+       ONLY; they are delivered by the drain the whole-graph route always
+       made after allocating its diagonal. A graph that settles in that
+       batch (lane sc-hotpath-fix-1, 2026-11-28) adds no read and no drain
+       to the route below; one that does not takes further batches, one read
+       each. Every vertex ends labelled with the smallest index of its
+       component; components are numbered in that order.
+    2. ONE component: the whole graph's route as it was before the
+       components (`transform_device_coo_device`'s steps in its order: the
+       diagonal, the drain, the Laplacian, the eigen solve at cuVS's own
+       iteration bound, "UMAP spectral solver returned the wrong shape",
+       the post-pass). Every error raises; there is no fallback here.
     3. MORE THAN ONE: the vertices and edges are grouped by component with a
        stable radix sort (component, then input order) and relabelled to
        local indices; the centroids and `data_range`s are formed; every
        cell takes its uniform draw around its centroid; then each component
-       big enough for a solve (`sc_component_solved`; a driver loop over
-       components) gets its own spectral embedding, scaled to its
-       `data_range` and centred, over its rows.
+       big enough for a solve (`sc_component_solved`) gets its own spectral
+       embedding (`_sc_solve`, bounded at `SC_MAX_RESTARTS`), scaled to its
+       `data_range` and centred, over its rows. The solves read the grouped
+       edges through views (no copy) and nothing is read back per component:
+       the peaks stay on the device (`sc_peak_kernel` / `sc_place_kernel`)
+       and two status words are read once after the last component.
+       STILL A HOST LOOP OVER THE COMPONENTS: each solve is its own Lanczos
+       (which drains the queue at every restart). One launch sequence for
+       all components needs a Lanczos whose dots, norms and projected solves
+       are segmented by component; that solver does not exist yet.
     4. The ordered post-pass (largest magnitude positive, max magnitude 10
        per column) over the whole embedding.
 
-    FALLBACK, STATED: a failed eigen solve (see `_sc_solve`) leaves that
-    component's rows at the uniform draw (the whole graph: umap-learn's
-    `uniform(-10, 10)`), counted in `n_fallback` with `message` set.
-    Refusals of the input (shape, too few samples, a non-finite or negative
-    weight, an out-of-range index) still raise. Memory is linear in
-    `n + nnz`: the component buffers are O(n + nnz) and each solve's Krylov
-    basis is `ncv x n_c` with `ncv = min(n_c - k, max(2k + 1, 20))`."""
+    FALLBACK, STATED, MULTI-COMPONENT ONLY: a component whose solve stopped
+    at `SC_MAX_RESTARTS` above `SC_ACCEPT_RESIDUAL` keeps its uniform draw,
+    counted in `n_fallback` with `message` set (umap-learn warns and does
+    the same); the caller raises the warning at its Python boundary. Solver
+    errors, a wrong shape, a non-finite value and a zero component RAISE, as
+    do the refusals of the input (shape, too few samples, a non-finite or
+    negative weight, an out-of-range index). Memory is linear in `n + nnz`:
+    the component buffers are O(n + nnz) and each solve's Krylov basis is
+    `ncv x n_c` with `ncv = min(n_c - k, max(2k + 1, 20))`."""
     if n_components < 1:
         raise Error("UMAP spectral initialization needs n_components >= 1")
     if n_samples < 2 * n_components + 4:
@@ -564,69 +647,54 @@ def spectral_initialize_device_coo_report(
     var seed_hi = sc_seed_hi(seed)
     var g_n = _sc_grid(n)
     var g_e = _sc_grid(nnz)
-    # 1. connected components
+    # 1. connected components: enqueued here, delivered by the drain below
     var labels = ctx.enqueue_create_buffer[DType.int32](n)
-    var changed = ctx.enqueue_create_buffer[DType.int32](1)
-    var h_word = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var word = ctx.enqueue_create_buffer[DType.int32](2)
+    var h_word = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_function[sc_label_init_kernel](
         labels.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
     )
-    for _ in range(n + 1):  # driver-loop: over label-propagation rounds (one status word each; at most n, each changing round lowers a label)
-        if nnz == 0:
-            break
-        ctx.enqueue_memset(changed, Int32(0))
-        ctx.enqueue_function[sc_label_hook_kernel](
-            rows.unsafe_ptr(), cols.unsafe_ptr(), labels.unsafe_ptr(), changed.unsafe_ptr(), Int32(nnz),
-            grid_dim=(g_e, 1, 1), block_dim=(SC_TPB, 1, 1),
-        )
-        ctx.enqueue_function[sc_label_jump_kernel](
-            labels.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
-        )
-        ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=changed)
-        ctx.synchronize()
+    _sc_enqueue_rounds(ctx, rows, cols, labels, word, h_word, n, nnz)
+    # The whole-graph route's first two steps, where they always were
+    # (`transform_device_coo_device`): its diagonal, then its drain. That
+    # drain also delivers the two component status words.
+    var diagonal = ctx.enqueue_create_buffer[DType.float32](n)
+    ctx.synchronize()
+    for _ in range(n + 1):  # driver-loop: over FURTHER batches of rounds, one read each (none when the first batch settled; each unsettled batch lowered a label)
         if h_word.unsafe_ptr().unsafe_load(0) == Int32(0):
             break
+        _sc_enqueue_rounds(ctx, rows, cols, labels, word, h_word, n, nnz)
+        ctx.synchronize()
+    if h_word.unsafe_ptr().unsafe_load(0) != Int32(0):
+        raise Error("UMAP spectral initialization: the graph's components did not settle")
+    var n_comp = Int(h_word.unsafe_ptr().unsafe_load(1))
+    _ = word^
+    _ = h_word^
+    if n_comp <= 1:
+        # 2. one component: the whole graph's route, its steps and its errors
+        _ = labels^
+        var trace1 = IdentityTrace.disabled()
+        var lap1 = laplacian_device_coo(ctx, cp, n, nnz, rows^, cols^, vals^, diagonal, trace1)
+        var state1 = SpectralPredictionState()
+        var status1 = LanczosStatus.empty()
+        var d_emb1 = ctx.enqueue_create_buffer[DType.float32](1)
+        # max_restarts 0: cuVS's own bound, the call `compute_eigenpairs_keep_device` makes
+        var n_out1 = compute_eigenpairs_status_device(
+            ctx, cp, n, lap1, diagonal, d_emb1, state1, False, trace1, 0, status1,
+        )
+        _ = diagonal^
+        _ = lap1^
+        if n_out1 != dim or len(d_emb1) != n * dim:
+            raise Error("UMAP spectral solver returned the wrong shape")
+        var out1 = _spectral_post_pass_device(ctx, d_emb1, n, dim)
+        return SpectralInitReport(out1^, 1, 1, 0, 0, status1.restarts, String(""))
+    _ = diagonal^
     var flag = ctx.enqueue_create_buffer[DType.int32](n)
     var rank = ctx.enqueue_create_buffer[DType.int32](n + 1)
     ctx.enqueue_function[sc_root_flag_kernel](
         labels.unsafe_ptr(), flag.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
     )
     device_exclusive_scan_total_from(ctx, flag, rank, n)
-    var rank_tail = rank.create_sub_buffer[DType.int32](n, 1)
-    var n_comp_w = download_i32(ctx, rank_tail, 1)
-    var n_comp = Int(n_comp_w[0])
-    _ = rank_tail^
-    _ = flag^
-    _ = changed^
-    _ = h_word^
-    if n_comp <= 1:
-        # 2. one component: the whole graph's embedding
-        _ = rank^
-        _ = labels^
-        var d_emb1 = ctx.enqueue_create_buffer[DType.float32](1)
-        var restarts1 = 0
-        var ok1 = _sc_solve(ctx, cp, n, nnz, rows^, cols^, vals^, dim, d_emb1, restarts1)
-        if ok1:
-            try:
-                var out1 = _spectral_post_pass_device(ctx, d_emb1, n, dim)
-                return SpectralInitReport(out1^, 1, 1, 0, 0, restarts1, String(""))
-            except:
-                ok1 = False
-        var d_rand = ctx.enqueue_create_buffer[DType.float32](n * dim)
-        var no_comp = ctx.enqueue_create_buffer[DType.int32](1)
-        var no_f = ctx.enqueue_create_buffer[DType.float32](1)
-        ctx.enqueue_function[sc_random_layout_kernel](
-            d_rand.unsafe_ptr(), no_comp.unsafe_ptr(), no_f.unsafe_ptr(), no_f.unsafe_ptr(),
-            Int32(n), Int32(dim), seed_lo, seed_hi, Int32(1),
-            grid_dim=(_sc_grid(n * dim), 1, 1), block_dim=(SC_TPB, 1, 1),
-        )
-        var outr = _spectral_post_pass_device(ctx, d_rand, n, dim)
-        _ = no_comp^
-        _ = no_f^
-        _ = d_rand^
-        _ = d_emb1^
-        var msg1 = sc_fallback_message(1, 1)
-        return SpectralInitReport(outr^, 1, 0, 0, 1, restarts1, msg1^)
     # 3. more than one component
     var bad = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(bad, Int32(0))
@@ -702,62 +770,69 @@ def spectral_initialize_device_coo_report(
         Int32(n), Int32(dim), seed_lo, seed_hi, Int32(0),
         grid_dim=(_sc_grid(n * dim), 1, 1), block_dim=(SC_TPB, 1, 1),
     )
-    # the component structure the driver loop walks (model structure)
+    # the component structure the loop below walks
     var vs = download_i32(ctx, vstart, n_comp + 1)
     var es = download_i32(ctx, estart, n_comp + 1)
-    var ws = ctx.enqueue_create_buffer[DType.int32](2)
+    # one peak word per component and two status words for the whole layout
+    # (gs[0]: a non-finite cell; gs[1]: a zero peak), read ONCE after the loop
+    var ws = ctx.enqueue_create_buffer[DType.int32](n_comp)
+    var gs = ctx.enqueue_create_buffer[DType.int32](2)
+    ctx.enqueue_memset(ws, Int32(0))
+    ctx.enqueue_memset(gs, Int32(0))
+    # the solved components' embeddings, held until the queued peak and
+    # place launches that read them have run (the drain of the read below)
+    var held = List[DeviceBuffer[DType.float32]]()
     var n_solved = 0
     var n_small = 0
     var n_fallback = 0
     var max_restarts = 0
-    for c in range(n_comp):  # driver-loop: over connected components (each solved one is its own spectral solve)
+    for c in range(n_comp):  # host loop over connected components: each solved one is its own Lanczos (docstring, step 3); nothing else is read or drained per component
         var size = Int(vs[c + 1] - vs[c])
         if not sc_component_solved(size, dim):
             n_small += 1
             continue
         var e0 = Int(es[c])
         var nnz_c = Int(es[c + 1]) - e0
-        var ok = False
+        if nnz_c <= 0:
+            n_fallback += 1
+            continue
         var restarts_c = 0
         var d_emb = ctx.enqueue_create_buffer[DType.float32](1)
-        if nnz_c > 0:
-            var r_c = ctx.enqueue_create_buffer[DType.int32](nnz_c)
-            var c_c = ctx.enqueue_create_buffer[DType.int32](nnz_c)
-            var v_c = ctx.enqueue_create_buffer[DType.float32](nnz_c)
-            var r_view = srows.create_sub_buffer[DType.int32](e0, nnz_c)
-            var c_view = scols.create_sub_buffer[DType.int32](e0, nnz_c)
-            var v_view = svals.create_sub_buffer[DType.float32](e0, nnz_c)
-            ctx.enqueue_copy(dst_buf=r_c, src_buf=r_view)
-            ctx.enqueue_copy(dst_buf=c_c, src_buf=c_view)
-            ctx.enqueue_copy(dst_buf=v_c, src_buf=v_view)
-            ctx.synchronize()
-            _ = r_view^
-            _ = c_view^
-            _ = v_view^
-            ok = _sc_solve(ctx, cp, size, nnz_c, r_c^, c_c^, v_c^, dim, d_emb, restarts_c)
+        # views of the grouped edges (no copy): the Laplacian reads them and
+        # builds its own arrays
+        var r_view = srows.create_sub_buffer[DType.int32](e0, nnz_c)
+        var c_view = scols.create_sub_buffer[DType.int32](e0, nnz_c)
+        var v_view = svals.create_sub_buffer[DType.float32](e0, nnz_c)
+        var ok = _sc_solve(ctx, cp, size, nnz_c, r_view^, c_view^, v_view^, dim, d_emb, restarts_c)
         if restarts_c > max_restarts:
             max_restarts = restarts_c
-        if ok:
-            ctx.enqueue_memset(ws, Int32(0))
-            ctx.enqueue_function[sc_peak_kernel](
-                d_emb.unsafe_ptr(), ws.unsafe_ptr(), Int32(size * dim),
-                grid_dim=(_sc_grid(size * dim), 1, 1), block_dim=(SC_TPB, 1, 1),
-            )
-            var peak = download_i32(ctx, ws, 2)
-            ok = peak[1] == Int32(0) and peak[0] != Int32(0)
-        if ok:
-            ctx.enqueue_function[sc_place_kernel](
-                d_emb.unsafe_ptr(), d_out.unsafe_ptr(), perm.unsafe_ptr(), ws.unsafe_ptr(), meta.unsafe_ptr(),
-                drange.unsafe_ptr(), Int32(Int(vs[c])), Int32(c), Int32(size), Int32(dim),
-                grid_dim=(_sc_grid(size * dim), 1, 1), block_dim=(SC_TPB, 1, 1),
-            )
-            ctx.synchronize()
-            n_solved += 1
-        else:
+        if not ok:
             n_fallback += 1
-        _ = d_emb^
+            _ = d_emb^
+            continue
+        ctx.enqueue_function[sc_peak_kernel](
+            d_emb.unsafe_ptr(), ws.unsafe_ptr(), gs.unsafe_ptr(), Int32(size * dim), Int32(c),
+            grid_dim=(_sc_grid(size * dim), 1, 1), block_dim=(SC_TPB, 1, 1),
+        )
+        ctx.enqueue_function[sc_place_kernel](
+            d_emb.unsafe_ptr(), d_out.unsafe_ptr(), perm.unsafe_ptr(), ws.unsafe_ptr(), gs.unsafe_ptr(),
+            meta.unsafe_ptr(), drange.unsafe_ptr(), Int32(Int(vs[c])), Int32(c), Int32(size), Int32(dim),
+            grid_dim=(_sc_grid(size * dim), 1, 1), block_dim=(SC_TPB, 1, 1),
+        )
+        held.append(d_emb^)
+        n_solved += 1
+    # the one read of the solved components' status (it drains every queued
+    # peak and place launch); the post-pass's own two errors, in its order
+    var gs_w = download_i32(ctx, gs, 2)
+    _ = len(held)  # the embeddings outlive the launches drained above
+    if gs_w[0] != Int32(0):
+        raise Error("UMAP spectral solver returned a non-finite value")
+    if gs_w[1] != Int32(0):
+        raise Error("UMAP spectral solver returned a zero component")
     # 4. the ordered post-pass over the whole embedding
     var out = _spectral_post_pass_device(ctx, d_out, n, dim)
+    _ = flag^
+    _ = gs^
     _ = rows^
     _ = cols^
     _ = vals^
@@ -802,16 +877,18 @@ def spectral_initialize_device_coo(
     n_neighbors: Int,
     seed: UInt64,
 ) raises -> List[Float32]:
-    """`spectral_initialize_device_coo_report`'s embedding. A fallback (a
-    failed eigen solve, its rows the uniform draw) is REPORTED: its message
-    goes to stderr as a warning here; a caller that can raise a Python
-    warning takes the report form instead."""
+    """`spectral_initialize_device_coo_report`'s embedding alone, for the
+    callers with no Python boundary to warn at (the dense adapter
+    `spectral_initialize_weights` and the checks). Native code prints
+    nothing: the fit takes the report form and publishes the fallback count
+    for its door to raise as a UserWarning (umap/graph_out.mojo
+    `umap_publish_init_notice`)."""
     var report = spectral_initialize_device_coo_report(
         ctx, n_samples, nnz, rows^, cols^, vals^, n_components, n_neighbors, seed,
     )
-    if report.n_fallback > 0:
-        print("UserWarning: " + report.message, file=stderr)
-    return report.embedding^
+    var embedding = List[Float32]()
+    swap(embedding, report.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+    return embedding^
 
 
 def spectral_initialize(

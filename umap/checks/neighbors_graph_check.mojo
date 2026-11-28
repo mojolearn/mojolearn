@@ -165,7 +165,7 @@ def _fit_graph_checks(mut failed: Int) raises:
         var kind = 1 if supervised == 1 else 0
         var cap = umap_graph_capacity(n, k, kind, k)
         var fitted = NgCsr(n, cap)
-        var ab = List[Float32](length=2, fill=Float32(0.0))
+        var ab = List[Float32](length=4, fill=Float32(0.0))  # the curve, then the start's two notice words (umap/graph_out.mojo)
         var fo = fitted.dst()
         _ = host_umap_fit_transform(x, n, d, params, List[Float32](), target, kind, 1, 0, Float32(0.5),
                                     fo.indptr, fo.indices, fo.data, Int(ab.unsafe_ptr()))
