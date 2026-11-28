@@ -8343,6 +8343,10 @@
     "shared"
    ],
    [
+    "_umap_impl.py",
+    "shared"
+   ],
+   [
     "_*_impl.py",
     "shared"
    ],
