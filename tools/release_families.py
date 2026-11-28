@@ -708,6 +708,9 @@ HUB_PART_CALLS = frozenset((
     "_native_decomp_bridge.connect_public", "_native_runtime_manifold_bridge.connect", "_connect_native_init",
     "_connect_explainers", "_enter_cluster_class",
 ))
+#: The class decorators a listed part may put on its own top-level classes: each marks that class only
+#: (`_forest_protocol.forest_estimator`: the forest protocol's estimator kind on DecisionTreeClassifier/Regressor).
+HUB_PART_DECORATORS = frozenset(("forest_estimator",))
 #: builtins a literal value may be built with (no code of the package runs)
 _HUB_LITERAL_CALLS = frozenset(("dict", "frozenset", "tuple", "set", "list"))
 
@@ -744,8 +747,11 @@ def _hub_call_name(call):
 def _hub_part_statement(top):
     """None when one top-level statement of a listed part is allowed, else why not."""
     if isinstance(top, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        if getattr(top, "decorator_list", None):
-            return "a decorated top-level definition (`%s`)" % top.name
+        for deco in getattr(top, "decorator_list", ()):
+            head = deco.func if isinstance(deco, ast.Call) else deco
+            if not (isinstance(top, ast.ClassDef) and isinstance(head, ast.Name) and head.id in HUB_PART_DECORATORS
+                    and (not isinstance(deco, ast.Call) or all(_hub_literal(a) for a in deco.args))):
+                return "a decorated top-level definition (`%s`)" % top.name
         if isinstance(top, ast.ClassDef) and (top.keywords or not all(_hub_literal(b) for b in top.bases)):
             return "a class statement with a metaclass, keywords or computed bases (`%s`)" % top.name
         return None
