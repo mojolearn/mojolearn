@@ -23,7 +23,8 @@ A chunk program (bindings/prep_markers_run.mojo) covers the genes [c0, c0 + dc):
   rg_ranksum    the Wilcoxon rank sums by a merge of the sorted segments: the values are walked once in
                 ascending order; a run of t equal values over the pooled cells takes the average rank, so a
                 group holding r of them adds r * (2 * below + t + 1) to TWICE its rank sum, an exact integer.
-                The tie term sum(t^3 - t) comes out of the same walk. With reference "rest" one thread per
+                The tie term sum(t^3 - t), asked only with the tie correction, comes out of the same walk as
+                a float fold in that order. With reference "rest" one thread per
                 gene merges all K segments (every group's sum in one pass); with a reference group one
                 thread per (group, gene) merges the two segments.
   rg_score      t = j*dc + c the score, the two-sided p-value and the log fold change.
@@ -33,11 +34,35 @@ Benjamini-Hochberg adjustment per group (the sort_cols stage, rg_bh_part, rg_bh_
 group's genes by score descending, a tie by the lower gene index (rg_rank_keys, rg_rank_sort, rg_rank_gather),
 with the gene indices beside the four sorted value rows.
 
-The rank sums and the tie sums are 64-bit integers (two int words each in the arena), so they carry no rounding;
-the statistic is formed from them in float32 through the portable operations (x_prep/prims.mojo), the p-value
+The rank sums are 64-bit integers (two int words each in the arena), so they carry no rounding; the tie sum is a
+float32 fold in the walk's fixed order; the statistic is formed from them in float32 through the portable
+operations (x_prep/prims.mojo) and the integer-to-float32 seam `_f32`, the p-value
 tails are the univariate scores' `gammaincc` and `betainc` (x_prep/stats.mojo): Q(1/2, z^2 / 2) is the normal
 two-sided p-value erfc(|z| / sqrt 2), and I_{dof / (dof + t^2)}(dof / 2, 1/2) the Student two-sided one.
 """
+# WHICH OUTPUTS ARE THE SAME BITS ON EVERY GPU, AND WHY (lane sc-rank-identity-1, 2026-11-28).
+# In `identical` mode every output of rank_genes_groups is bitwise identical on Apple, NVIDIA and AMD GPUs and the
+# host column: `names`, `scores`, `pvals`, `pvals_adj` and `logfoldchanges`, for both tests, both references,
+# both corrections, dense and CSR input. Why, output by output:
+#   ranks and rank sums  exact integers: the tied values of the pooled cells take the average rank, kept as twice
+#                        the rank sum in a 64-bit integer, so no rounding exists to differ.
+#   means, variances     each (group, gene) is one unit folding its cells in one fixed order (the stable group
+#                        order, then ascending value for Wilcoxon), never a device-sized parallel reduce.
+#   tie correction       the sum of (t - 1) t (t + 1) over the runs of tied values, a float fold in ascending value
+#                        order inside one unit, divided once by (N - 1) N (N + 1).
+#   scores, p-values,    every add, multiply, divide, square root, exp and log goes through the project's own
+#   fold changes         forms (x_prep/prims.mojo: correctly rounded divide and square root, the portable exp and
+#                        log, multiplies pinned so no target fuses them into an FMA, subnormals flushed alike);
+#                        the normal and Student tails are the project's own series (x_prep/stats.mojo); every
+#                        integer count becomes a float32 through `_f32` (round to nearest even by construction).
+#   pvals_adj            the p-values sorted under one total order on the words (the device's bitonic or radix
+#                        sort and the host's sort give the same words), then an exact running minimum.
+#   names (the top-N)    each group's genes ordered by score descending, an exact tie by the lower gene index: a
+#                        total order, so there is one answer whatever sort reaches it; nearly tied genes cannot
+#                        swap, because their scores are already the same bits on every column.
+# The claim that marker-gene ranks are exact but the statistics "change in their last bits with the machine" is
+# true of a library that sums with a device's parallel reduce and calls the vendor's math library; it is not true
+# here, where both are replaced by fixed forms that are the same function on every column.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, key, heap_sort
 from x_prep.sc_prep import seg_sum, seg_ss, expm1f, sp_rank_chunks, sp_rank_chunk_len
@@ -92,6 +117,37 @@ def _ld64(f: FP, i: Int) -> Int:
 
 
 @always_inline
+def _f32(v: Int) -> Float32:
+    """An integer count or rank-sum term as the float32 nearest to it, ties to even, by construction (lane
+    sc-rank-identity-1; the spelling of checks/numerics_int15.mojo `i64_to_f32_pinned`, DEVIATION 2970, kept
+    here so x_prep loads no GEMM file). Below 2^24 one exact Int32 conversion. Above it no 64-bit conversion is
+    asked of any backend: two exact 24-bit Int32 conversions, one exact scaling by 2^24 and ONE float32 add, so
+    the only rounding is that add's (a fused form rounds the same exact product); at and above 2^48 the low
+    sixteen bits become a sticky bit first and the result is scaled back by 2^16, exactly."""
+    if v >= 0 and v < (1 << 24):
+        return Float32(Int32(v))
+    var neg = v < 0
+    var mag = bitcast[DType.uint64](Int64(v))
+    if neg:
+        mag = UInt64(0) - mag
+    var reduced = False
+    if mag >= (UInt64(1) << UInt64(48)):
+        var lost = mag & UInt64(0xFFFF)
+        mag = mag >> UInt64(16)
+        if lost != UInt64(0):
+            mag = mag | UInt64(1)
+        reduced = True
+    var hi = Float32(Int32(mag >> UInt64(24)))
+    var lo = Float32(Int32(mag & UInt64(0xFFFFFF)))
+    var r = hi * Float32(16777216.0) + lo
+    if reduced:
+        r = r * Float32(65536.0)
+    if neg:
+        return -r
+    return r
+
+
+@always_inline
 def _group_of(j: Int, ref_group: Int) -> Int:
     """Output row j's group: every group with reference "rest" (ref < 0), else every group but the reference."""
     if ref_group < 0 or j < ref_group:
@@ -143,9 +199,9 @@ def rg_stats_unit(t: Int, f: FP, q: IP):
     var mean = Float32(0)
     var var_ = Float32(0)
     if m > 0:
-        mean = div(seg_sum(f, col, lo, hi, Float32(0)), Float32(m))
+        mean = div(seg_sum(f, col, lo, hi, Float32(0)), _f32(m))
     if m > 1:
-        var_ = div(seg_ss(f, col, lo, hi, mean, Float32(0)), Float32(m - 1))
+        var_ = div(seg_ss(f, col, lo, hi, mean, Float32(0)), _f32(m - 1))
     var rmean = Float32(0)
     var rvar = Float32(0)
     var rm: Int
@@ -154,19 +210,19 @@ def rg_stats_unit(t: Int, f: FP, q: IP):
         var rhi = ldi(f, start + ref_group + 1)
         rm = rhi - rlo
         if rm > 0:
-            rmean = div(seg_sum(f, col, rlo, rhi, Float32(0)), Float32(rm))
+            rmean = div(seg_sum(f, col, rlo, rhi, Float32(0)), _f32(rm))
         if rm > 1:
-            rvar = div(seg_ss(f, col, rlo, rhi, rmean, Float32(0)), Float32(rm - 1))
+            rvar = div(seg_ss(f, col, rlo, rhi, rmean, Float32(0)), _f32(rm - 1))
     else:
         rm = n - m
         if rm > 0:
             var s = seg_sum(f, col, 0, lo, Float32(0))
             s = seg_sum(f, col, hi, n, s)
-            rmean = div(s, Float32(rm))
+            rmean = div(s, _f32(rm))
         if rm > 1:
             var ss = seg_ss(f, col, 0, lo, rmean, Float32(0))
             ss = seg_ss(f, col, hi, n, rmean, ss)
-            rvar = div(ss, Float32(rm - 1))
+            rvar = div(ss, _f32(rm - 1))
     var block = ko * dc
     st(f, stats + t, mean)
     st(f, stats + block + t, var_)
@@ -186,16 +242,20 @@ def _member(a: Int, rest: Bool, g: Int, ref_group: Int) -> Int:
 
 
 def rg_ranksum_unit(t: Int, f: FP, q: IP):
-    """q = [G, n, K, dc, START, REF, CUR, R2T]. Reference "rest" (REF < 0): t = c, one merge of all K segments
-    of gene c; else t = j*dc + c, the merge of group g's and the reference's segments. CUR: 2 int words per
-    merged segment per unit (its position and its count of the current value), at CUR + 2*K*c (rest) or
-    CUR + 4*t. R2T: four int words per (j, c) at R2T + 4*(j*dc + c): twice the rank sum of row j's group, then
-    the tie sum T = sum(t^3 - t) over the pooled values, each a 64-bit integer (`_st64`).
+    """q = [G, n, K, dc, START, REF, CUR, R2T, TIES]. Reference "rest" (REF < 0): t = c, one merge of all K
+    segments of gene c; else t = j*dc + c, the merge of group g's and the reference's segments. CUR: 2 int words
+    per merged segment per unit (its position and its count of the current value), at CUR + 2*K*c (rest) or
+    CUR + 4*t. R2T: four words per (j, c) at R2T + 4*(j*dc + c): twice the rank sum of row j's group as a 64-bit
+    integer (`_st64`, two int words), then, only when TIES != 0 (the tie correction asked), the tie sum
+    T = sum (t - 1) t (t + 1) over the runs of t tied pooled values as one float word (the fourth word unused).
 
     The walk: the smallest head value v over the segments (sort keys compared; after `canon` a key is the
     value), the r_a cells of v in each segment counted and passed, t = sum r_a; a segment's group adds
     r_a * (2 * below + t + 1), `below` the pooled cells passed before v. Every segment is sorted by the one
-    order, so the walk visits each pooled value once in ascending order on every column."""
+    order, so the walk visits each pooled value once in ascending order on every column, and T is folded in
+    that order (lane sc-rank-identity-1: before, T = sum(t^3 - t) and N^3 - N were 64-bit integers, which wrap
+    once a run or the pool passes 2,097,151 cells, an all-zero gene of a large atlas; a float32 term per run
+    holds them to 2^31 cells, and one division in rg_score forms the fraction)."""
     var base = p(q, 0)
     var n = p(q, 1)
     var k = p(q, 2)
@@ -204,6 +264,7 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
     var ref_group = p(q, 5)
     var cur = p(q, 6)
     var r2t = p(q, 7)
+    var tie = p(q, 8) != 0
     var rest = ref_group < 0
     var c: Int
     var j = 0
@@ -230,7 +291,7 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
             _st64(f, r2t + 4 * (a * dc + c), 0)
     var own = 0
     var below = 0
-    var ties = 0
+    var ties = Float32(0)
     while True:
         var found = False
         var best = UInt32(0)
@@ -264,14 +325,18 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
                     _st64(f, at, _ld64(f, at) + r * step)
         else:
             own += ldi(f, cb + 1) * step
-        ties += run * run * run - run
+        if tie and run > 1:
+            var ft = _f32(run)
+            ties = add(ties, mul(mul(sub(ft, Float32(1)), ft), add(ft, Float32(1))))
         below += run
     if rest:
-        for a in range(members):
-            _st64(f, r2t + 4 * (a * dc + c) + 2, ties)
+        if tie:
+            for a in range(members):
+                st(f, r2t + 4 * (a * dc + c) + 2, ties)
     else:
         _st64(f, r2t + 4 * t, own)
-        _st64(f, r2t + 4 * t + 2, ties)
+        if tie:
+            st(f, r2t + 4 * t + 2, ties)
 
 
 # ---------------------------------------------------------------- scores, p-values, fold changes
@@ -323,22 +388,23 @@ def rg_score_unit(t: Int, f: FP, q: IP):
     if (flags & RG_WILCOXON) != 0:
         var big_n = ng + nr
         var num2 = _ld64(f, r2t + 4 * t) - ng * (big_n + 1)
-        var var_ = div(mul(mul(Float32(ng), Float32(nr)), Float32(big_n + 1)), Float32(12))
-        if (flags & RG_TIE_CORRECT) != 0:
-            var span = big_n * big_n * big_n - big_n
-            if span > 0:
-                var_ = mul(var_, sub(Float32(1), div(Float32(_ld64(f, r2t + 4 * t + 2)), Float32(span))))
+        var var_ = div(mul(mul(_f32(ng), _f32(nr)), _f32(big_n + 1)), Float32(12))
+        if (flags & RG_TIE_CORRECT) != 0 and big_n > 1:
+            # 1 - T / ((N - 1) N (N + 1)), T the unit's float tie sum (rg_ranksum_unit)
+            var fn_ = _f32(big_n)
+            var span = mul(mul(sub(fn_, Float32(1)), fn_), add(fn_, Float32(1)))
+            var_ = mul(var_, sub(Float32(1), div(ld(f, r2t + 4 * t + 2), span)))
         if var_ > Float32(0):
             var sd2 = mul(Float32(2), sqrtf(var_))
-            score = div(Float32(num2), sd2)
+            score = div(_f32(num2), sd2)
             pv = gammaincc(Float32(0.5), mul(Float32(0.5), mul(score, score)))
     else:
-        var eg = div(vg, Float32(ng))
-        var er = div(vr, Float32(nr))
+        var eg = div(vg, _f32(ng))
+        var er = div(vr, _f32(nr))
         var s = add(eg, er)
         if s > Float32(0):
             score = div(sub(mg, mr), sqrtf(s))
-            var den = add(div(mul(eg, eg), Float32(ng - 1)), div(mul(er, er), Float32(nr - 1)))
+            var den = add(div(mul(eg, eg), _f32(ng - 1)), div(mul(er, er), _f32(nr - 1)))
             if den > Float32(0):
                 var dof = div(mul(s, s), den)
                 pv = betainc(mul(Float32(0.5), dof), Float32(0.5), div(dof, add(dof, mul(score, score))))
@@ -379,9 +445,10 @@ def rg_bh_blocks(d: Int) -> Int:
 
 
 @always_inline
-def _bh_term(f: FP, s: Int, l: Int, d: Int) -> Float32:
-    """statsmodels' fdr_bh term of sorted position l: p * d / (l + 1)."""
-    return div(mul(ld(f, s + l), Float32(d)), Float32(l + 1))
+def _bh_term(f: FP, s: Int, l: Int, fd: Float32) -> Float32:
+    """statsmodels' fdr_bh term of sorted position l: p * d / (l + 1); `fd` is d as a float32 (`_f32`, formed
+    once per unit by the caller)."""
+    return div(mul(ld(f, s + l), fd), _f32(l + 1))
 
 
 def rg_bh_part_unit(t: Int, f: FP, q: IP):
@@ -394,10 +461,11 @@ def rg_bh_part_unit(t: Int, f: FP, q: IP):
     var s = p(q, 0) + j * d
     var lo = b * RG_BH_BLOCK
     var hi = min(d, lo + RG_BH_BLOCK)
+    var fd = _f32(d)
     var running = Float32(1)
     var l = hi - 1
     while l >= lo:
-        var v = _bh_term(f, s, l, d)
+        var v = _bh_term(f, s, l, fd)
         if v < running:
             running = v
         l -= 1
@@ -424,9 +492,10 @@ def rg_bh_scan_unit(t: Int, f: FP, q: IP):
         above -= 1
     var lo = b * RG_BH_BLOCK
     var hi = min(d, lo + RG_BH_BLOCK)
+    var fd = _f32(d)
     var l = hi - 1
     while l >= lo:
-        var v = _bh_term(f, s, l, d)
+        var v = _bh_term(f, s, l, fd)
         if v < running:
             running = v
         st(f, o + l, running)
@@ -442,7 +511,7 @@ def rg_adjust_unit(t: Int, f: FP, q: IP):
     var v = ld(f, p(q, 0) + t)
     var adj: Float32
     if p(q, 4) == RG_ADJ_BONFERRONI:
-        adj = mul(v, Float32(d))
+        adj = mul(v, _f32(d))
         if adj > Float32(1):
             adj = Float32(1)
     else:

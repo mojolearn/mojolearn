@@ -113,6 +113,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 |---|---|---|---|---|---|---|---|---|
 | `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
 
+## Marker genes (2026-11-28, lanes sc-stats-1, sc-rank-identity-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `rank_genes_groups(X, groups, method=, reference=, tie_correct=, corr_method=)` | x_prep (sc-stats-1; identity sc-rank-identity-1) | fn-rank-genes-groups (exactly and nearly tied genes, unequal groups; RECORD OWED) | not checked by this lane | `coverage-x_prep-rank-genes-expected-{cpu,gpu}`, `coverage-x_prep-rank-genes-ranksum-bit-{cpu,gpu}` | none | x_prep_markers_check (the top-N total order on a tied fixture) | test_rank_genes_groups.py | every GPU column |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.

@@ -411,15 +411,27 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("fn-rank-genes-groups")
 def _(ml, X, yc, yr, Xh=None):
-    """mojolearn.rank_genes_groups (lane sc-stats-1, 2026-11-28; RECORD OWED): 900 cells x 12 genes of
-    log1p-like values rounded to tenths (so ranks tie), 4 groups; Wilcoxon against the rest without and with
+    """mojolearn.rank_genes_groups (lane sc-stats-1, 2026-11-28; RECORD OWED): 900 cells x 15 genes of
+    log1p-like values rounded to tenths (so ranks tie), three of them built to tie: one gene repeated (exactly
+    tied scores), one with a single cell moved (nearly tied Wilcoxon scores), one scaled by 1 + 2**-20 (tied
+    ranks, t statistics a rounding apart); 4 groups of unequal size; Wilcoxon against the rest without and with
     the tie correction, Wilcoxon against reference group 2, Welch's t-test with Bonferroni; the same matrix as CSR buffers
     (indptr, indices, data, shape on a plain namespace, no SciPy) must give the dense words."""
     # log1p in float64, rounded to tenths, then one cast (lane verify-strength-1, 2026-11-28): NumPy's float32 log1p
     # is a per-platform routine, and a value one ulp apart at a rounding edge would hand two boxes different inputs
-    Xg = np.round(np.log1p(np.abs(np.asarray(_functions_mat(X, 900, 12, "fn-rank-genes:x"), dtype=np.float64)) * 4.0),
+    Xb = np.round(np.log1p(np.abs(np.asarray(_functions_mat(X, 900, 12, "fn-rank-genes:x"), dtype=np.float64)) * 4.0),
                   1).astype(np.float32)
-    g = _functions_classes(X, 900, 4, "fn-rank-genes:g")
+    # lane sc-rank-identity-1 (2026-11-28): genes whose scores tie, so a score one ulp off on one column reorders
+    # `names` or moves a word. Gene 12 is gene 3 again (exactly tied scores in every test: the lower index first);
+    # gene 13 is gene 5 with its first cell raised by a tenth (rank sums one or two apart); gene 14 is gene 7 times
+    # 1 + 2**-20 in float32 (the same ranks, so tied Wilcoxon scores; Welch's t a rounding apart). Float32
+    # arithmetic in NumPy is IEEE on every box, so every box gets the same input words.
+    near = Xb[:, 5].copy()
+    near[0] += np.float32(0.1)
+    scaled = Xb[:, 7] * np.float32(1.0 + 2.0 ** -20)
+    Xg = np.ascontiguousarray(np.column_stack([Xb, Xb[:, 3], near, scaled]).astype(np.float32))
+    # groups of unequal size (about 360, 270, 180 and 90 cells): ten fixture classes folded four, three, two, one
+    g = np.array([0, 0, 0, 0, 1, 1, 1, 2, 2, 3], dtype=np.int32)[_functions_classes(X, 900, 10, "fn-rank-genes:g")]
 
     def parts(r):
         return _functions_d(r["names"], r["scores"], r["pvals"], r["pvals_adj"], r["logfoldchanges"])

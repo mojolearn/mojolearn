@@ -242,7 +242,7 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
         prep_program_stage(prog.program, SC_STATS, ko * dc, g, n, k, dc, start, r.reference, stats)
         if wilcoxon:
             prep_program_stage(prog.program, SC_RANKSUM, dc if rest else ko * dc, g, n, k, dc, start, r.reference,
-                               cur, r2t)
+                               cur, r2t, 1 if r.tie_correct else 0)
         prep_program_stage(prog.program, SC_SCORE, ko * dc, stats, start, k, dc, r.reference, flags, r2t, n, sg, c0,
                            d)
         c0 += dc
