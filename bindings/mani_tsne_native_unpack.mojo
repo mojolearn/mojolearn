@@ -115,7 +115,8 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var b = native_loaded_module("builtins")
     var op = native_loaded_module("operator")
     var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_x_ann", context) if args[0] is None else args[0]
-    var estimators = estimator_binding_routed(model, settings.mode, "_mojolearn_estimators", context) if args[1] is None else args[1]
+    # lane binding-split-2: the PCA start's table key is the decomp binding's (out of the estimators binding).
+    var estimators = estimator_binding_routed(model, settings.mode, "_mojolearn_decomp", context) if args[1] is None else args[1]
     var fields = settings.values
     # TSNE's public input refusal for every init mode, tested on the device
     # (lane a8d): the PCA start's pca_fit_owned returns X's finite status

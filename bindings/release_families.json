@@ -164,6 +164,8 @@
   "decomp": [
    "_mojolearn_x_decomp",
    "_mojolearn_x_decomp_host",
+   "_mojolearn_decomp",
+   "_mojolearn_decomp_host",
    "_mojolearn_runtime_decomp_host",
    "_mojolearn_runtime_manifold_host"
   ],

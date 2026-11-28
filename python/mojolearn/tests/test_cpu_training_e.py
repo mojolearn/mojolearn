@@ -34,6 +34,9 @@ def test_host_fits_run_and_repeat_on_a_cpu_only_install():
         return
     m = _backend.load_host_module("_mojolearn_estimators_host")
     assert bool(m.estimators_host_sabotage()) is False
+    # lane binding-split-2: pca_fit and tsvd_fit are the decomp host binding's.
+    dm = _backend.load_host_module("_mojolearn_decomp_host")
+    assert bool(dm.decomp_host_sabotage()) is False
     rng = np.random.default_rng(7)
     n, d, k = 512, 5, 2
     x = rng.standard_normal((n, d)).astype(np.float32)
@@ -48,10 +51,10 @@ def test_host_fits_run_and_repeat_on_a_cpu_only_install():
         ev = np.empty(k, np.float32)
         ratio = np.empty(k, np.float32)
         sv = np.empty(k, np.float32)
-        noise = float(m.pca_fit(addr(x), addr(comp), addr(mu), addr(ev), addr(ratio), addr(sv), [n, d, k]))
+        noise = float(dm.pca_fit(addr(x), addr(comp), addr(mu), addr(ev), addr(ratio), addr(sv), [n, d, k]))
         tcomp = np.empty((k, d), np.float32)
         tsv = np.empty(k, np.float32)
-        m.tsvd_fit(addr(x), addr(tcomp), addr(tsv), [n, d, k])
+        dm.tsvd_fit(addr(x), addr(tcomp), addr(tsv), [n, d, k])
         w = np.empty(d, np.float32)
         m.ols_fit(addr(x), addr(y), addr(w), [n, d])
         r = np.empty(d, np.float32)

@@ -2,8 +2,9 @@
 """CPU inference for saved TruncatedSVD and PCA models: the decomposition
 family's host classes (moved whole from `_classical_host.py` by lane
 host-glue-split-1, 2026-11-28; the shared base is `_host_common.py`). They
-bind `mojolearn/host/_mojolearn_estimators_host.so`. This module holds no
-arithmetic.
+bind `mojolearn/host/_mojolearn_decomp_host.so` (the PCA and TruncatedSVD
+entries left `_mojolearn_estimators_host.so` for it with lane binding-split-2,
+2026-11-28). This module holds no arithmetic.
 """
 from . import _host_common as _c
 from ._host_common import _CLASSICAL, _native_classical, _native_host_inference_method
@@ -12,7 +13,7 @@ from .decomposition import PCA, TruncatedSVD, _PCA_FORMAT, _TSVD_CONTEXT, _TSVD_
 #: GPU family -> the host binding a host subclass of that family binds
 #: (this family's rows of `_host_common._HOST_BASENAMES`).
 _HOST_BASENAMES = {
-    "_mojolearn_estimators": "_mojolearn_estimators_host",
+    "_mojolearn_decomp": "_mojolearn_decomp_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
@@ -95,9 +96,11 @@ _c.register_formats({
 
 # Import-time connection of this family's complete explicit CPU prediction owner.
 _entries = _c._CLASSICAL["host_inference_context"]["host_inference_entries"]
-_c.host_entries("_mojolearn_estimators_host", (  # glue: fixed CPU prediction ABI
+# lane binding-split-2: this family's binary only. `py2mojo_rows` and `py2mojo_linear_flags` (the
+# estimators host's) are recorded by `_host_linear`; no compiled owner reads them from this table.
+_c.host_entries("_mojolearn_decomp_host", (  # glue: fixed CPU prediction ABI
     "tsvd_transform", "tsvd_native_api_v1", "pca_transform", "inverse_transform", "pca_whiten_transform",
-    "pca_whiten_inverse_transform", "py2mojo_rows", "py2mojo_linear_flags"))
+    "pca_whiten_inverse_transform"))
 # Import connection only: the compiled TSVD owner uses this CPU image
 # directly; fitting no longer calls the Python _HostBound._bind method.
 if _entries.get("tsvd_native_api_v1") is not None:

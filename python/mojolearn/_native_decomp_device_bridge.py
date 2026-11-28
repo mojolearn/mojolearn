@@ -7,6 +7,9 @@ decomposition estimators (the family-local form of
 #: The host binaries that hold the decomposition families' CPU descriptors.
 X_DECOMP_HOST = "_mojolearn_x_decomp_host"
 ESTIMATORS_HOST = "_mojolearn_estimators_host"
+#: PCA and TruncatedSVD's CPU descriptors (lane binding-split-2, 2026-11-28: out
+#: of the estimators host binary, which the two bridges read before).
+DECOMP_HOST = "_mojolearn_decomp_host"
 
 
 def connect_fold_bases(context, export):

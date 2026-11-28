@@ -26,6 +26,9 @@
       "estimators": [
         "_mojolearn_estimators"
       ],
+      "decomp": [
+        "_mojolearn_decomp"
+      ],
       "svm": [
         "_mojolearn_svm"
       ],
@@ -141,6 +144,9 @@
       ],
       "estimators": [
         "_mojolearn_estimators_host"
+      ],
+      "decomp": [
+        "_mojolearn_decomp_host"
       ],
       "solver": [
         "_mojolearn_solver_host"

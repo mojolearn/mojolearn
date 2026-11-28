@@ -1,11 +1,12 @@
-"""CPython boundary for the verified DBSCAN, PCA, tSVD, OLS, Ridge and logistic kernels.
+"""CPython boundary for the verified DBSCAN, OLS, Ridge and logistic kernels.
+
+PCA and tSVD left for `bindings/_mojolearn_decomp.mojo` (release family decomp)
+with lane binding-split-2, 2026-11-28.
 
 Kept in a separate extension so the independently changing primary binding
 does not become a merge point. Arrays cross as borrowed NumPy addresses; all
 device buffers and contexts live for one call and no pointer is retained.
 """
-from bindings.native_owner_registry_unpack import register_native_owner_type
-from bindings.native_owner_registry_run import native_owner_no_pins
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from glm.linear_predict_device import LINEAR_PREDICT_DEVICE_API, linear_predict_device
 from core.linear_boundary_types import LinearPredictRequest
@@ -16,7 +17,7 @@ from core.logistic_native_api import (
 from glm.logistic_native_device import QnDeviceKernels, LOGISTIC_DEVICE_API
 from glm.linear_fit_device import LINEAR_FIT_DEVICE_API
 from glm.mojolearn_estimators_run import (
-    _DEVCTX_SLOT, _f32_ptr, _i32_ptr, _f64_ptr, _pca_whiten_pointer, _pca_whiten_dims, _pca_whiten_device,
+    _DEVCTX_SLOT, _f32_ptr, _i32_ptr, _f64_ptr,
     _publish_linear_entry_table, _publish_estimators_qn_table,
 )
 from glm.linear_svc_native_device import LINEAR_SVC_DEVICE_API
@@ -26,8 +27,6 @@ from core.dbscan_native_api import DBSCANFitRequest
 from kde.kde_native_device import KDE_DEVICE_API, KDEDeviceKernels
 from glm.estimators_store import ESTIMATORS_STORE_API
 from core.kde_native_api import KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_IMMUTABLE
-from decomposition.pca_native_device import PCA_DEVICE_API
-from decomposition.tsvd_native_device import TSVD_DEVICE_API
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -66,40 +65,17 @@ from dbscan.labeled_reference_resident import (
     labeled_reference_release,
     labeled_reference_predict_resident,
 )
-from decomposition.estimator import (
-    inverse_transform_host,
-    pca_fit_host,
-    pca_fit_full_host,
-    pca_transform_host,
-    tsvd_explained_host,
-    tsvd_fit_explained_host,
-    tsvd_fit_host,
-    tsvd_transform_host,
-)
-# Device-resident TruncatedSVD components (lane ne1-a-decomp-resident, N351).
-from decomposition.tsvd_resident_state import (
-    TsvdResidentLease,
-    tsvd_resident_lease_open,
-    tsvd_resident_stats_words,
-    tsvd_transform_resident_device,
-    tsvd_inverse_resident_device,
-)
+# Lane binding-split-2 (2026-11-28): the decomposition imports (decomposition.estimator,
+# tsvd_resident_state, svd_full, pca_owner, pca_ops_entry_device, core.decomp_entry_table_pca,
+# core.neighbors_entry_table, py_setattr, core.estimators_impl) went with the PCA and
+# TruncatedSVD entries to bindings/_mojolearn_decomp.mojo.
 from glm.estimator import (
     ols_fit_host,
     ridge_fit_host,
 )
-from decomposition.impl.linalg.detail.svd_full import pca_full_validate
 from glm.impl.center_device import scale_rows_device
-from decomposition.impl.pca_owner import pca_randomized_owned
-from decomposition.pca_ops_entry_device import PCA_OPS_DEVICE_API, pca_ops_device_v1, pca_fit_owned_device_run
-from core.decomp_entry_table_pca import pca_ops_publish
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
-from bindings.py_balanced import py_setattr
 from glm.linear_multi_device import (
     lm_col_sums_run, lm_means_finish_run, lm_center_run, publish_ridge_multi,
-)
-from core.estimators_impl import (
-    pca_whiten_overlap_check,
 )
 
 
@@ -301,366 +277,8 @@ def _dbscan_fit_run(
     return PythonObject(passes)
 
 
-def pca_fit_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Fit PCA and write its five public arrays; return noise variance."""
-    if len(params) != 3:
-        raise Error("pca_fit: params must contain n_rows, n_features, n_components")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var mp = _f32_ptr(Int(py=mean_addr))
-    var ep = _f32_ptr(Int(py=explained_addr))
-    var rp = _f32_ptr(Int(py=ratio_addr))
-    var sp = _f32_ptr(Int(py=singular_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        noise = pca_fit_host(
-            ctx, xp, cp, mp, ep, rp, sp, nr, nf, nc
-        )
-        ctx.synchronize()
-    return PythonObject(noise)
-
-
 # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_estimators.patch
-
-
-def pca_fit_full_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Additive R-SVD fit export; same five outputs as pca_fit.
-
-    This exposes existing arithmetic, not a new numerical certificate.
-    Validate its tall-matrix contract before creating a device context.
-    """
-    if len(params) != 3:
-        raise Error("pca_fit_full: params must contain n_rows, n_features, n_components")
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    pca_full_validate(nr, nf, nc)
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var mp = _f32_ptr(Int(py=mean_addr))
-    var ep = _f32_ptr(Int(py=explained_addr))
-    var rp = _f32_ptr(Int(py=ratio_addr))
-    var sp = _f32_ptr(Int(py=singular_addr))
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        noise = pca_fit_full_host(ctx, xp, cp, mp, ep, rp, sp, nr, nf, nc)
-        ctx.synchronize()
-    return PythonObject(noise)
-
-
-def pca_transform_binding(
-    x_addr: PythonObject,
-    mean_addr: PythonObject,
-    components_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    if len(params) != 3:
-        raise Error("pca_transform: params must contain 3 values")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var mp = _f32_ptr(Int(py=mean_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var op = _f32_ptr(Int(py=out_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    # Returns X's finite status word (0 = finite), tested on the device after
-    # the upload (lane a6; the door defers its finite scan to this entry).
-    var status: Int32
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        status = pca_transform_host(ctx, xp, mp, cp, op, nr, nf, nc)
-    return PythonObject(Int(status))
-
-
-def _pca_whiten_apply(
-    input_addr: PythonObject,
-    mean_addr: PythonObject,
-    components_addr: PythonObject,
-    singular_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-    inverse: Bool,
-) raises -> PythonObject:
-    # Additive ABI only: the unwhitened transform exports keep their arity
-    # and arithmetic. All host input checks precede the DeviceContext.
-    if len(params) != 4:
-        raise Error("PCA whitening params require rows, features, components, fit_rows")
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var nfit = Int(py=params[3])
-    _pca_whiten_dims(nr, nf, nc, nfit)
-    var input_count = nr * (nc if inverse else nf)
-    var output_count = nr * (nf if inverse else nc)
-    var xa = Int(py=input_addr)
-    var ma = Int(py=mean_addr)
-    var ca = Int(py=components_addr)
-    var sa = Int(py=singular_addr)
-    var oa = Int(py=out_addr)
-    var xp = _pca_whiten_pointer(xa, input_count)
-    var mp = _pca_whiten_pointer(ma, nf)
-    var cp = _pca_whiten_pointer(ca, nc * nf)
-    var sp = _pca_whiten_pointer(sa, nc)
-    var op = _pca_whiten_pointer(oa, output_count)
-    pca_whiten_overlap_check(xa, ma, ca, sa, oa, input_count, nf, nc, output_count)
-    # cpu2-l6-bindings: the finiteness and sign refusals of every input
-    # and of the output run as device scans of the resident buffers
-    # (`device_checks=True`), never as host walks of the caller's arrays.
-    with GILReleased(Python()):
-        _pca_whiten_device(xp, mp, cp, sp, op, nr, nf, nc, nfit, inverse)
-    return PythonObject(0)
-
-
-def pca_whiten_transform_binding(
-    x_addr: PythonObject, mean_addr: PythonObject,
-    components_addr: PythonObject, singular_addr: PythonObject,
-    out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    return _pca_whiten_apply(
-        x_addr, mean_addr, components_addr, singular_addr, out_addr, params, False)
-
-
-def pca_whiten_inverse_transform_binding(
-    scores_addr: PythonObject, components_addr: PythonObject,
-    singular_addr: PythonObject, mean_addr: PythonObject,
-    out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    return _pca_whiten_apply(
-        scores_addr, mean_addr, components_addr, singular_addr, out_addr, params, True)
-
-
-def tsvd_fit_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    singular_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Fit tSVD. Only components and singular values are claimed.
-    An OPTIONAL last param (lane a7d) of 1 asks for X's finite status word over the entry's own upload, returned instead of 0 (the door refuses a nonzero word)."""
-    if len(params) != 3 and len(params) != 4:
-        raise Error("tsvd_fit: params must contain 3 values")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var sp = _f32_ptr(Int(py=singular_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var test = len(params) == 4 and Int(py=params[3]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var word_addr = Int(word.unsafe_ptr()) if test else 0
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        tsvd_fit_host(ctx, xp, cp, sp, nr, nf, nc, word_addr)
-        ctx.synchronize()
-    return PythonObject(Int(word[0]) if test else 0)
-
-
-def tsvd_explained_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """TruncatedSVD's explained_variance_ and explained_variance_ratio_
-    (`tsvd_explained_host`): params `n_rows, n_features, n_components`."""
-    if len(params) != 3:
-        raise Error("tsvd_explained: params must contain 3 values")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var ep = _f32_ptr(Int(py=explained_addr))
-    var rp = _f32_ptr(Int(py=ratio_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        tsvd_explained_host(ctx, xp, cp, ep, rp, nr, nf, nc)
-        ctx.synchronize()
-    return PythonObject(0)
-
-
-def tsvd_fit_explained_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    singular_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`tsvd_fit` then `tsvd_explained` in one call (`tsvd_fit_explained_host`,
-    lane fg-pca T1: one upload of X under the IDENTICAL default; the two
-    calls in order under -D MOJOLEARN_IDN_TSVD_ONE_UPLOAD_OFF): params
-    `n_rows, n_features, n_components`. An OPTIONAL last param (lane a7d) of 1 asks for X's finite status word over the entry's own upload, returned instead of 0 (the door refuses a nonzero word)."""
-    if len(params) != 3 and len(params) != 4:
-        raise Error("tsvd_fit_explained: params must contain 3 values")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var sp = _f32_ptr(Int(py=singular_addr))
-    var ep = _f32_ptr(Int(py=explained_addr))
-    var rp = _f32_ptr(Int(py=ratio_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var test = len(params) == 4 and Int(py=params[3]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var word_addr = Int(word.unsafe_ptr()) if test else 0
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        tsvd_fit_explained_host(ctx, xp, cp, sp, ep, rp, nr, nf, nc, word_addr)
-        ctx.synchronize()
-    return PythonObject(Int(word[0]) if test else 0)
-
-
-def tsvd_transform_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`TruncatedSVD.transform`: params n_rows, n_features, n_components.
-    An OPTIONAL last param (lane a7d) of 1 asks for X's finite status word over the entry's own upload, returned instead of 0 (the door refuses a nonzero word)."""
-    if len(params) != 3 and len(params) != 4:
-        raise Error("tsvd_transform: params must contain 3 values")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var op = _f32_ptr(Int(py=out_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var test = len(params) == 4 and Int(py=params[3]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var word_addr = Int(word.unsafe_ptr()) if test else 0
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        tsvd_transform_host(ctx, xp, cp, op, nr, nf, nc, word_addr)
-        ctx.synchronize()
-    return PythonObject(Int(word[0]) if test else 0)
-
-
-def tsvd_resident_lease_binding() raises -> PythonObject:
-    """A new lease of this binding's TruncatedSVD store: `(owner, lease)`.
-    `owner` is the native object whose destruction frees the device copy the
-    lease holds; the caller keeps it as long as the copy may be used
-    (bindings/fitted_resident_door.mojo)."""
-    var lease = tsvd_resident_lease_open()
-    var owner = PythonObject(alloc=TsvdResidentLease(lease))
-    return Python.tuple(owner, PythonObject(lease))
-
-
-def tsvd_resident_stats_binding() raises -> PythonObject:
-    """`(live leases, kept entries, kept bytes, uploads, cap bytes)` of this
-    binding's TruncatedSVD store: a test-only readout."""
-    var words = tsvd_resident_stats_words()
-    return Python.tuple(PythonObject(words[0]), PythonObject(words[1]), PythonObject(words[2]),
-                        PythonObject(words[3]), PythonObject(words[4]))
-
-
-def _tsvd_resident_params(params: PythonObject, who: String) raises -> Tuple[Int, Int, Int, Int]:
-    # Lane a7d: a fifth value is the optional finite flag (read by the caller).
-    if len(params) != 4 and len(params) != 5:
-        raise Error(who + ": params must contain 4 values (n_rows, n_features, n_components, lease), got "
-                    + String(len(params)))
-    var lease = Int(py=params[3])
-    if lease < 0:
-        raise Error(who + ": the lease must be 0 or a lease, got " + String(lease))
-    return (Int(py=params[0]), Int(py=params[1]), Int(py=params[2]), lease)
-
-
-def tsvd_transform_resident_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`tsvd_transform` with `params` = its 3 values followed by the lease
-    (`tsvd_resident_lease`; 0 uploads the components for this call only).
-    The components are read from the lease's device copy. Returns 0, or
-    with a fifth param of 1 (lane a7d) X's finite status word over the
-    entry's own upload."""
-    var words = _tsvd_resident_params(params, "tsvd_transform_resident")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var c_address = Int(py=components_addr)
-    var op = _f32_ptr(Int(py=out_addr))
-    var test = len(params) == 5 and Int(py=params[4]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var word_addr = Int(word.unsafe_ptr()) if test else 0
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        tsvd_transform_resident_device(ctx, words[3], xp, c_address, op, words[0], words[1], words[2], word_addr)
-        ctx.synchronize()
-    return PythonObject(Int(word[0]) if test else 0)
-
-
-def tsvd_inverse_transform_resident_binding(
-    scores_addr: PythonObject,
-    components_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """TruncatedSVD's `inverse_transform` (scores @ components, no mean) with
-    `params` = (n_rows, n_features, n_components, lease); the components are
-    read from the lease's device copy. Returns 0."""
-    var words = _tsvd_resident_params(params, "tsvd_inverse_transform_resident")
-    var zp = _f32_ptr(Int(py=scores_addr))
-    var c_address = Int(py=components_addr)
-    var op = _f32_ptr(Int(py=out_addr))
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        tsvd_inverse_resident_device(ctx, words[3], zp, c_address, op, words[0], words[1], words[2])
-        ctx.synchronize()
-    return PythonObject(0)
-
-
-def inverse_transform_binding(
-    scores_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Reconstruct scores @ components, optionally adding a PCA mean.
-
-    params: n_rows, n_features, n_components, add_mean.
-    """
-    if len(params) != 4:
-        raise Error("inverse_transform: params must contain 4 values")
-    var zp = _f32_ptr(Int(py=scores_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var mp = _f32_ptr(Int(py=mean_addr))
-    var op = _f32_ptr(Int(py=out_addr))
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var add_mean = Int(py=params[3]) != 0
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        inverse_transform_host(ctx, zp, cp, mp, op, nr, nf, nc, add_mean)
-        ctx.synchronize()
-    return PythonObject(0)
 
 
 def ols_fit_binding(
@@ -727,104 +345,6 @@ def lm_means_finish_binding(
     return PythonObject(0)
 
 
-def pca_fit_owned_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.fit` / `fit_transform` for the exact solvers in one call
-    (decomposition/impl/pca_owner.mojo):
-    the five public arrays written at n_components, the kept count chosen,
-    and with an output address (0: none) X projected onto the kept
-    components. params: n_rows, n_features, n_components, dense (1:
-    svd_solver='full'), keep mode (0: every component, 1: the fraction, 2:
-    "mle"), whiten, the fraction, and OPTIONALLY (lane a7d) a finite flag: 1
-    asks for X's finite status word. Returns (kept count, noise variance),
-    with the status word third when asked (0 = finite; the door refuses
-    otherwise).
-    UNPACK and PACK only: the body is decomposition/pca_ops_entry_device.mojo `pca_fit_owned_device_run`, which
-    the PCA owned-fit table (core/decomp_entry_table_pca.mojo) also calls.
-    The export remains for bindings/pca_fit_native_door.mojo,
-    bindings/msel_device.mojo and python/mojolearn/host_surface.py."""
-    if len(params) != 7 and len(params) != 8:
-        raise Error("pca_fit_owned: params must contain n_rows, n_features, n_components, dense, keep mode, whiten, fraction")
-    var test = len(params) == 8 and Int(py=params[7]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var a: List[Int] = [Int(py=x_addr), Int(py=components_addr), Int(py=mean_addr), Int(py=explained_addr),
-                        Int(py=ratio_addr), Int(py=singular_addr), Int(py=out_addr), 0,
-                        Int(word.unsafe_ptr()) if test else 0]
-    var p: List[Int] = [Int(py=params[0]), Int(py=params[1]), Int(py=params[2]), Int(py=params[3]),
-                        Int(py=params[4]), Int(py=params[5])]
-    var fraction = Float64(py=params[6])
-    var kept = 0
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        var fitted = pca_fit_owned_device_run(a, p, fraction)
-        kept = fitted[0]
-        noise = fitted[1]
-    var status = Int(word[0])
-    _ = word^  # the body wrote it through its address; keep it alive past the read
-    if test:
-        return Python.tuple(PythonObject(kept), PythonObject(noise), PythonObject(status))
-    return Python.tuple(PythonObject(kept), PythonObject(noise))
-
-
-def pca_fit_randomized_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA(svd_solver='randomized').fit` / `fit_transform` in one call
-    (decomposition/impl/pca_owner.mojo `pca_randomized_owned`). params:
-    n_rows, n_features, n_components, n_oversamples, power iterations, auto
-    (1: iterated_power='auto'), whiten, the Philox seed mod 2^32.
-    With an output address (0: none) X is projected. Returns the noise
-    variance."""
-    # Lane a8d: an optional ninth value, the finite flag: 1 asks for X's
-    # finite status word (returned as [noise, word]; a flagged X is not fit).
-    if len(params) != 8 and len(params) != 9:
-        raise Error("pca_fit_randomized: params must contain rows, features, components, oversamples, iterations, auto, whiten, seed")
-    var xp = _f32_ptr(Int(py=x_addr))
-    var cp = _f32_ptr(Int(py=components_addr))
-    var mp = _f32_ptr(Int(py=mean_addr))
-    var ep = _f32_ptr(Int(py=explained_addr))
-    var rp = _f32_ptr(Int(py=ratio_addr))
-    var sp = _f32_ptr(Int(py=singular_addr))
-    var oa = Int(py=out_addr)
-    var op = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=oa)  # read only when oa != 0
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var oversamples = Int(py=params[3])
-    var iterations = Int(py=params[4])
-    var auto = Int(py=params[5]) != 0
-    var whiten = Int(py=params[6]) != 0
-    var s = Int(py=params[7])
-    var test = len(params) == 9 and Int(py=params[8]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var word_addr = Int(word.unsafe_ptr()) if test else 0
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        noise = pca_randomized_owned(
-            ctx, xp, cp, mp, ep, rp, sp, nr, nf, nc, oversamples, iterations, auto, s, op, oa != 0, whiten,
-            word_addr,
-        )
-    if test:
-        return Python.list(PythonObject(noise), PythonObject(Int(word[0])))
-    return PythonObject(noise)
-
-
 def lm_center_binding(x_addr: PythonObject, mu_addr: PythonObject, out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
     """Lane hr-small-passes: out = x - mu per column in float32 on the
     device, subnormals flushed. params: rows, cols. Returns 0."""
@@ -856,11 +376,6 @@ def lm_scale_rows_binding(x_addr: PythonObject, w_addr: PythonObject, out_addr: 
     return PythonObject(0)
 
 
-def tsvd_native_api_v1_binding() raises -> PythonObject:
-    var api = TSVD_DEVICE_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
-
-
 def dbscan_native_api_v1_binding() raises -> PythonObject:
     var api = DBSCAN_DEVICE_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
@@ -876,11 +391,6 @@ def estimators_store_v1_binding() raises -> PythonObject:
     vdf-scope-cluster2b): the KernelDensity member boundary connects it once and hands it to the member in
     `route.second`."""
     var api = ESTIMATORS_STORE_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def pca_native_api_v1_binding() raises -> PythonObject:
-    var api = PCA_DEVICE_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
 
 
@@ -1229,21 +739,6 @@ def dbscan_core_arrays_binding(
 # writes from bindings/merged_groups.json (one shared file per directory set).
 
 
-def _publish_decomp_pca_ops(module: PythonObject) raises:
-    # The device column of the PCA owned-fit table
-    # (core/decomp_entry_table_pca.mojo): the TSNE owner's 'pca' start
-    # (bindings/mani_tsne_native.mojo) calls this entry with plain values and
-    # reads the key from the module attribute `decomp_pca_native_key`. The
-    # `pca_fit_owned` export remains for its other callers. A build with no
-    # GPU vendor ("none") publishes nothing and records no key.
-    var word = neighbors_vendor_word(COMPILED_VENDOR)
-    if word < 0:
-        return
-    var api = PCA_OPS_DEVICE_API.get_or_create_ptr()
-    pca_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(api[].entries.unsafe_ptr()),
-                    pca_ops_device_v1)
-    py_setattr(module, "decomp_pca_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
-
 def build__mojolearn_estimators() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
@@ -1271,24 +766,13 @@ def build__mojolearn_estimators() -> PythonObject:
         m.def_function[kde_fast_immutable_fit_binding]("kde_fast_immutable_fit")
         m.def_function[kde_fit_release_binding]("kde_fit_release")
         m.def_function[kde_score_samples_resident_binding]("kde_score_samples_resident")
-        m.def_function[pca_fit_binding]("pca_fit")
         # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_estimators.patch
-        m.def_function[pca_fit_full_binding]("pca_fit_full")
-        m.def_function[pca_transform_binding]("pca_transform")
-        m.def_function[pca_whiten_transform_binding]("pca_whiten_transform")
-        m.def_function[pca_whiten_inverse_transform_binding]("pca_whiten_inverse_transform")
-        m.def_function[tsvd_fit_binding]("tsvd_fit")
-        m.def_function[tsvd_transform_binding]("tsvd_transform")
-        m.def_function[tsvd_explained_binding]("tsvd_explained")
-        m.def_function[tsvd_fit_explained_binding]("tsvd_fit_explained")
-        m.def_function[inverse_transform_binding]("inverse_transform")
-        # Device-resident TruncatedSVD components (lane ne1-a-decomp-resident).
-        _ = m.add_type[TsvdResidentLease]("_TsvdResidentLease")
-        m.def_function[tsvd_resident_lease_binding]("tsvd_resident_lease")
-        m.def_function[tsvd_resident_stats_binding]("tsvd_resident_stats")
-        m.def_function[tsvd_transform_resident_binding]("tsvd_transform_resident")
-        m.def_function[tsvd_inverse_transform_resident_binding]("tsvd_inverse_transform_resident")
+        # Lane binding-split-2 (2026-11-28): pca_fit, pca_fit_full, pca_transform, pca_whiten_transform,
+        # pca_whiten_inverse_transform, tsvd_fit, tsvd_transform, tsvd_explained, tsvd_fit_explained,
+        # inverse_transform, the _TsvdResidentLease type and its four resident entries, pca_fit_owned,
+        # pca_fit_randomized, pca_native_api_v1, tsvd_native_api_v1, the decomp_pca_native_key publication
+        # and the decomposition member moved with their bodies to bindings/_mojolearn_decomp.mojo.
         m.def_function[ols_fit_binding]("ols_fit")
         # TOMBSTONE: dead Python exports linear_gram_fit, linear_gram_solve_default, lm_classical_stats, lm_col_sums_pair, lm_intercept, lm_ols_prep, ols_fit_resident, ols_normal_eq_default, ols_predict_wide, ridge_fit_resident (no caller: the linear owner reaches these routes through the published native entry table, core/linear_entry_table.mojo; their last retention, the classical connection cells, went with lane pilot-ridge-device) deleted 2026-11-20 by lane pilot-ridge-device; code recoverable at 7051aa1897.
         # Restore: git apply experiments/removed/dead_entries_estimators_linear_cells.patch
@@ -1296,16 +780,12 @@ def build__mojolearn_estimators() -> PythonObject:
         m.def_function[lm_means_finish_binding]("lm_means_finish")
         # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_estimators.patch
-        m.def_function[pca_fit_owned_binding]("pca_fit_owned")
-        m.def_function[pca_fit_randomized_binding]("pca_fit_randomized")
         m.def_function[lm_center_binding]("lm_center")
         m.def_function[lm_scale_rows_binding]("lm_scale_rows")
         m.def_function[linear_predict_native_api_v1_binding]("linear_predict_native_api_v1")
-        m.def_function[pca_native_api_v1_binding]("pca_native_api_v1")
         m.def_function[kde_native_api_v1_binding]("kde_native_api_v1")
         m.def_function[estimators_store_v1_binding]("estimators_store_v1")
         m.def_function[dbscan_native_api_v1_binding]("dbscan_native_api_v1")
-        m.def_function[tsvd_native_api_v1_binding]("tsvd_native_api_v1")
         m.def_function[logistic_native_api_v1_binding]("logistic_native_api_v1")
         m.def_function[linear_svc_native_api_v1_binding]("linear_svc_native_api_v1")
         m.def_function[linear_fit_native_api_v1_binding]("linear_fit_native_api_v1")
@@ -1317,9 +797,8 @@ def build__mojolearn_estimators() -> PythonObject:
         # calltable-base-helpers (see above); code recoverable at 17b0a91b04.
         m.def_function[qn_decision_function_binding]("qn_decision_function")
         var published_module = m.finalize()
-        # The owner identity needs the finalized type object (Mojo 1.2 creates
-        # it in finalize(); see bindings/native_owner_registry.mojo).
-        register_native_owner_type[TsvdResidentLease](published_module, native_owner_no_pins)
+        # Lane binding-split-2: the _TsvdResidentLease owner registration moved with
+        # the type to bindings/_mojolearn_decomp.mojo.
         _publish_linear_entry_table()
         _publish_estimators_qn_table()
         # DBSCAN's member entry (dbscan/density_member.mojo) beside its kernel table.
@@ -1329,7 +808,6 @@ def build__mojolearn_estimators() -> PythonObject:
         hierarchy_member_publish(Int(GLOBAL_NUMERIC_MODE), device_vendor_code(String(COMPILED_VENDOR)), Int(DBSCAN_DEVICE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
         # The ridge multi table (core/linear_entry_table_multi.mojo).
         publish_ridge_multi()
-        _publish_decomp_pca_ops(published_module)
         return published_module
     except e:
         abort(String("failed to create _mojolearn_estimators: ", e))

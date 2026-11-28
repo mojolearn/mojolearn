@@ -18,7 +18,7 @@ def connect(tsvd_class):
     decomp = {}
     selected = _backend.default_mode()
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: fixed native provider images
-        for basename, name, table in (("_mojolearn_estimators", "tsvd_native_api_v1", connected),
+        for basename, name, table in (("_mojolearn_decomp", "tsvd_native_api_v1", connected),  # lane binding-split-2
                                       ("_mojolearn_x_decomp", "tsvd_decomp_native_api_v1", decomp)):  # glue: fixed descriptor factories
             try:
                 factory = getattr(_backend.binding(basename, mode), name)
@@ -56,8 +56,8 @@ def connect(tsvd_class):
     context.update(tsvd_class=tsvd_class, tsvd_bindings=connected, tsvd_decomp=decomp,
                    tsvd_host_factory="ImportError: Mojolearn host TruncatedSVD provider is unavailable")
     # glue: the CPU images of `device="cpu"`, registered now and loaded at the first device="cpu" admission (fx-host-import)
-    from ._native_decomp_device_bridge import connect_cpu_device, ESTIMATORS_HOST, X_DECOMP_HOST
-    connect_cpu_device(context, ESTIMATORS_HOST, {"tsvd_native_api_v1": "tsvd_cpu_bindings"})
+    from ._native_decomp_device_bridge import connect_cpu_device, DECOMP_HOST, X_DECOMP_HOST
+    connect_cpu_device(context, DECOMP_HOST, {"tsvd_native_api_v1": "tsvd_cpu_bindings"})
     connect_cpu_device(context, X_DECOMP_HOST, {"tsvd_decomp_native_api_v1": "tsvd_cpu_decomp"})
     from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
     connect_owners("_mojolearn_runtime_decomp_host")

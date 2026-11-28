@@ -31,7 +31,7 @@ def test_tsvd_uses_descriptors_without_legacy_python_dispatch(algorithm, method,
         raise AssertionError("legacy Python TSVD dispatch executed")
 
     for basename, names in (
-        ("_mojolearn_estimators", ("tsvd_fit", "tsvd_fit_explained", "tsvd_explained", "tsvd_transform",
+        ("_mojolearn_decomp", ("tsvd_fit", "tsvd_fit_explained", "tsvd_explained", "tsvd_transform",
                                     "inverse_transform", "tsvd_resident_lease", "tsvd_transform_resident",
                                     "tsvd_inverse_transform_resident")),
         ("_mojolearn_x_decomp", ("x_decomp_qfix_flags", "x_decomp_tsvd_randomized", "x_decomp_tsvd_tsqr")),
@@ -213,7 +213,7 @@ def test_resident_owner_stays_out_of_serialization_and_does_not_retain_model(cop
 def test_resident_lease_reuses_then_releases_on_failed_refit():
     from mojolearn import _backend
 
-    binding = _backend.binding("_mojolearn_estimators", "identical")
+    binding = _backend.binding("_mojolearn_decomp", "identical")  # lane binding-split-2
     if not hasattr(binding, "tsvd_resident_stats"):
         pytest.skip("CPU provider has no device-resident TSVD store")
     gc.collect()

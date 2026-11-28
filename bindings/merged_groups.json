@@ -117,7 +117,8 @@
      "_mojolearn_x_tokenizer"
     ],
     "_mojolearn_native_decomp": [
-     "_mojolearn_x_decomp"
+     "_mojolearn_x_decomp",
+     "_mojolearn_decomp"
     ]
    },
    "optional": {
@@ -189,7 +190,8 @@
      "_mojolearn_x_tokenizer"
     ],
     "_mojolearn_native_decomp": [
-     "_mojolearn_x_decomp"
+     "_mojolearn_x_decomp",
+     "_mojolearn_decomp"
     ]
    },
    "optional": {
@@ -330,7 +332,8 @@
      "_mojolearn_x_ann_host"
     ],
     "_mojolearn_native_x_decomp_host": [
-     "_mojolearn_x_decomp_host"
+     "_mojolearn_x_decomp_host",
+     "_mojolearn_decomp_host"
     ],
     "_mojolearn_native_x_prep_host": [
      "_mojolearn_x_prep_host"
@@ -348,6 +351,7 @@
   "_mojolearn_x_cluster",
   "_mojolearn_x_neighbors",
   "_mojolearn_x_decomp",
+  "_mojolearn_decomp",
   "_mojolearn_x_prep",
   "_mojolearn_x_sequence",
   "_mojolearn_x_trees",

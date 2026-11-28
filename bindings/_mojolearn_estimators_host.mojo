@@ -1,4 +1,8 @@
-"""CPU binding for the `_mojolearn_estimators` family: KernelDensity (the
+"""(Lane binding-split-2, 2026-11-28: the PCA and TruncatedSVD entries named
+below left for `bindings/_mojolearn_decomp_host.mojo`, release family decomp;
+the rest of this description is as it stood.)
+
+CPU binding for the `_mojolearn_estimators` family: KernelDensity (the
 CPU training lane, phase 1, 2026-09-13) and, since the classical host
 inference lane the same day, the INFERENCE entries of LinearRegression,
 Ridge, TruncatedSVD, LogisticRegression and PCA.
@@ -61,7 +65,7 @@ from core.logistic_native_api import (
 )
 from glm.host.logistic_native_host import QnHostKernels, LOGISTIC_HOST_API
 from glm.mojolearn_estimators_host_run import (
-    _pp_load, _pp_out, tsvd_transform_host_words, inverse_transform_host_words,
+    _pp_load, _pp_out,
     _publish_linear_entry_table, _publish_estimators_qn_table,
 )
 from glm.host.linear_svc_native_host import LINEAR_SVC_HOST_API
@@ -72,8 +76,6 @@ from hierarchy.hierarchy_member import hierarchy_member_publish
 from core.dbscan_native_api import DBSCANFitRequest
 from kde.kde_native_host import KDE_HOST_API, KDEHostKernels
 from core.kde_native_api import KDEQueryRequest
-from decomposition.pca_native_host import PCA_HOST_API
-from decomposition.tsvd_native_host import TSVD_HOST_API
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -82,9 +84,9 @@ from glm.impl.lm_finish import lm_means_finish
 from std.math import isfinite
 from std.os import abort
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call as _balanced_call
-from bindings.py_balanced import py_type as _balanced_type
+# `_index` (an int argument of a host entry): moved whole to the leaf below by
+# lane binding-split-2, which the decomp and density host bindings import too.
+from bindings.host_estimators_index_unpack import _index
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py2mojo_cluster_est_pack import dbscan_core_arrays_host_binding
@@ -99,16 +101,7 @@ from checks.kernel_matrix import (
     column_name,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, ftz
-from decomposition.pca_ops_entry_host import PCA_OPS_HOST_API, pca_ops_host_v1, pca_fit_owned_host_run_words
-from core.decomp_entry_table_pca import pca_ops_publish
-from core.neighbors_entry_table import NeighborsEntryKey
-from bindings.py_balanced import py_setattr
-from core.classical_host_predict import (
-    CLASSICAL_HOST_SABOTAGE,
-    host_pca_transform_into,
-    host_pca_whiten_inverse_transform_into,
-    host_pca_whiten_transform_into,
-)
+from core.classical_host_predict import CLASSICAL_HOST_SABOTAGE
 from dbscan.labeled_reference_host_predict import (
     LABELED_PREDICT_HOST_SABOTAGE,
     host_labeled_reference_predict,
@@ -118,17 +111,6 @@ from dbscan.labeled_reference_host_predict import (
 from dbscan.host.dbscan_oracle import (
     DBSCAN_ORACLE_HOST_SABOTAGE,
     host_dbscan_fit,
-)
-from decomposition.host.pca_oracle import (
-    PCA_ORACLE_HOST_SABOTAGE,
-    host_pca_fit,
-    host_pca_validate,
-    host_tsvd_explained,
-    host_tsvd_fit,
-)
-from decomposition.host.pca_full_oracle import (
-    host_pca_fit_full,
-    host_pca_full_validate,
 )
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE, OP_TN, gemm_oracle
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
@@ -153,42 +135,21 @@ from preprocessing.host.scaler_oracle import (
     host_standard_transform,
 )
 from glm.estimators_host_impl import (
-    _positive,
     cd_predict_host_run,
-    host_pca_validate_first,
     kernel_ridge_predict_host_run,
     labeled_reference_predict_host_run,
     minmax_transform_host_run,
     nystroem_transform_host_run,
     ols_fit_host_run,
-    pca_fit_full_host_run,
-    pca_fit_host_run,
-    pca_randomized_owned_host_run,
-    pca_whiten_check_host,
-    pca_whiten_host_run,
     rbf_sampler_transform_host_run,
     ridge_fit_host_run,
     standard_transform_host_run,
-    tsvd_fit_explained_host_run,
-    tsvd_fit_host_run,
 )
+# Lane binding-split-2: the PCA and TruncatedSVD imports (decomposition host oracles and
+# APIs, the PCA ops table, the classical transforms, the host bodies) went with their
+# entries to bindings/_mojolearn_decomp_host.mojo.
 
 
-def _index(value: PythonObject) raises -> Int:
-    # Exact Python int (every buffer address and size the owners pass): one
-    # type-pointer compare and a native integer read; no class-name strings,
-    # module lookup or operator.index call. bool is its own class, so it
-    # never takes this path. Anything else keeps the full admission below.
-    if _balanced_type(value) is _balanced_type(PythonObject(0)):
-        return Int(py=value)
-    var type_name = String(py=value.__class__.__name__)
-    if type_name == "bool" or type_name == "bool_":
-        raise Error("estimators host: integers expected, not booleans")
-    var operator_module = native_loaded_module("operator")
-    # operator.index through the balanced call: PythonObject.__call__ keeps one
-    # reference on each argument (bindings/py_balanced.mojo), which leaked every
-    # buffer address passed to a host entry.
-    return Int(py=_balanced_call(operator_module.index, value))
 
 
 def estimators_host_numeric_mode_binding() raises -> PythonObject:
@@ -223,10 +184,12 @@ def estimators_host_sabotage_binding() raises -> PythonObject:
     increments the first final DBSCAN label on purpose
     (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control; one define,
     every arithmetic this binding carries)."""
+    # Lane binding-split-2: PCA_ORACLE_HOST_SABOTAGE left with the PCA entries
+    # (bindings/_mojolearn_decomp_host.mojo answers for it); every arm reads the
+    # one define, so the answer is unchanged.
     return PythonObject(
         KDE_ORACLE_HOST_SABOTAGE
         or CLASSICAL_HOST_SABOTAGE
-        or PCA_ORACLE_HOST_SABOTAGE
         or DBSCAN_ORACLE_HOST_SABOTAGE
         or QN_ORACLE_HOST_SABOTAGE
         or LABELED_PREDICT_HOST_SABOTAGE
@@ -315,158 +278,6 @@ def kde_score_samples_binding(
 # ===========================================================================
 
 
-def pca_fit_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.fit` (svd_solver 'auto', 'covariance_eigh', 'jacobi') on the
-    host by `host_pca_fit`: the GPU binding's contract, params `n_rows,
-    n_features, n_components`, the five public arrays written, the noise
-    variance returned. The shape refusals are `pca_validate`'s, raised
-    BEFORE anything is read."""
-    if len(params) != 3:
-        raise Error("pca_fit: params must contain n_rows, n_features, n_components")
-    var x_address = _index(x_addr)
-    var cp = f32_ptr(_index(components_addr))
-    var mp = f32_ptr(_index(mean_addr))
-    var ep = f32_ptr(_index(explained_addr))
-    var rp = f32_ptr(_index(ratio_addr))
-    var sp = f32_ptr(_index(singular_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        noise = pca_fit_host_run(x_address, cp, mp, ep, rp, sp, nr, nf, nc)
-    return PythonObject(noise)
-
-
-def pca_fit_full_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.fit` with svd_solver='full' on the host by `host_pca_fit_full`
-    (decomposition/host/pca_full_oracle.mojo, the pca-full-whiten lane): the
-    GPU binding's contract, params `n_rows, n_features, n_components`, the
-    five public arrays written, the noise variance returned. The shape
-    refusals are `pca_full_validate`'s, raised BEFORE anything is read; a
-    wide matrix is refused by name (the host carries the tall route only)."""
-    if len(params) != 3:
-        raise Error("pca_fit_full: params must contain n_rows, n_features, n_components")
-    var x_address = _index(x_addr)
-    var cp = f32_ptr(_index(components_addr))
-    var mp = f32_ptr(_index(mean_addr))
-    var ep = f32_ptr(_index(explained_addr))
-    var rp = f32_ptr(_index(ratio_addr))
-    var sp = f32_ptr(_index(singular_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    host_pca_full_validate(nr, nf, nc)
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        noise = pca_fit_full_host_run(x_address, cp, mp, ep, rp, sp, nr, nf, nc)
-    return PythonObject(noise)
-
-
-def tsvd_fit_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    singular_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`TruncatedSVD.fit` on the host by `host_tsvd_fit`: params `n_rows,
-    n_features, n_components`; components and singular values written.
-    Returns 0. An OPTIONAL last param (lane a7d) of 1 asks for X's finite status word over the entry's own upload, returned instead of 0 (the door refuses a nonzero word)."""
-    if len(params) != 3 and len(params) != 4:
-        raise Error("tsvd_fit: params must contain 3 values")
-    var x_address = _index(x_addr)
-    var cp = f32_ptr(_index(components_addr))
-    var sp = f32_ptr(_index(singular_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    var test = len(params) == 4 and _index(params[3]) != 0
-    var status = 0
-    with GILReleased(Python()):
-        if test and nr >= 1 and nf >= 1:
-            # parallel: the deferred finite test of X (SIMD scan across the host's cores)
-            status = Int(host_finite_status(x_address, nr * nf))
-        if status == 0:
-            tsvd_fit_host_run(x_address, cp, sp, nr, nf, nc)
-    return PythonObject(status)
-
-
-def tsvd_explained_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`TruncatedSVD`'s explained variance on the host by
-    `host_tsvd_explained`: params `n_rows, n_features, n_components`;
-    `n_components` values written to each output. Returns 0."""
-    if len(params) != 3:
-        raise Error("tsvd_explained: params must contain 3 values")
-    var x_address = _index(x_addr)
-    var c_address = _index(components_addr)
-    var ep = f32_ptr(_index(explained_addr))
-    var rp = f32_ptr(_index(ratio_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    with GILReleased(Python()):
-        host_pca_validate_first(nr, nf, nc)
-        host_tsvd_explained(f32_ptr(x_address), f32_ptr(c_address), ep, rp, nr, nf, nc)
-    return PythonObject(0)
-
-
-
-def tsvd_fit_explained_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    singular_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """The GPU binding's `tsvd_fit_explained` (lane fg-pca T1) on the host:
-    `host_tsvd_fit` then `host_tsvd_explained` on the components just
-    written, exactly the two calls above in order (the host column has no
-    upload to save). Returns 0. An OPTIONAL last param (lane a7d) of 1 asks for X's finite status word over the entry's own upload, returned instead of 0 (the door refuses a nonzero word)."""
-    if len(params) != 3 and len(params) != 4:
-        raise Error("tsvd_fit_explained: params must contain 3 values")
-    var x_address = _index(x_addr)
-    var c_address = _index(components_addr)
-    var cp = f32_ptr(c_address)
-    var sp = f32_ptr(_index(singular_addr))
-    var ep = f32_ptr(_index(explained_addr))
-    var rp = f32_ptr(_index(ratio_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    var test = len(params) == 4 and _index(params[3]) != 0
-    var status = 0
-    with GILReleased(Python()):
-        if test and nr >= 1 and nf >= 1:
-            # parallel: the deferred finite test of X (SIMD scan across the host's cores)
-            status = Int(host_finite_status(x_address, nr * nf))
-        if status == 0:
-            tsvd_fit_explained_host_run(x_address, c_address, cp, sp, ep, rp, nr, nf, nc)
-    return PythonObject(status)
-
-
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C02_LINEAR_PAIR (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at d61f68e1ea.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C02_LINEAR_PAIR.expdel2-01-base.patch
 
@@ -510,102 +321,6 @@ def lm_means_finish_binding(
 
 # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_estimators.patch
-
-
-def pca_fit_owned_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.fit` / `fit_transform` for the exact solvers in one call on the
-    host (core/estimators_host_impl.mojo `pca_fit_owned_host_run`):
-    the five public arrays written at n_components, the kept count chosen,
-    and with an output address (0: none) X projected onto the kept
-    components. params: n_rows, n_features, n_components, dense (1:
-    svd_solver='full'), keep mode (0: every component, 1: the fraction, 2:
-    "mle"), whiten, the fraction, and OPTIONALLY (lane a7d) a finite flag: 1
-    asks for X's finite status word. Returns (kept count, noise variance),
-    with the status word third when asked (0 = finite; the door refuses
-    otherwise).
-    UNPACK and PACK only: the body is decomposition/pca_ops_entry_host.mojo `pca_fit_owned_host_run_words`, which
-    the PCA owned-fit table (core/decomp_entry_table_pca.mojo) also calls.
-    The export remains for bindings/pca_fit_native_door.mojo,
-    bindings/msel_device.mojo and python/mojolearn/host_surface.py."""
-    if len(params) != 7 and len(params) != 8:
-        raise Error("pca_fit_owned: params must contain n_rows, n_features, n_components, dense, keep mode, whiten, fraction")
-    var test = len(params) == 8 and Int(py=params[7]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var a: List[Int] = [Int(py=x_addr), Int(py=components_addr), Int(py=mean_addr), Int(py=explained_addr),
-                        Int(py=ratio_addr), Int(py=singular_addr), Int(py=out_addr), 0,
-                        Int(word.unsafe_ptr()) if test else 0]
-    var p: List[Int] = [Int(py=params[0]), Int(py=params[1]), Int(py=params[2]), Int(py=params[3]),
-                        Int(py=params[4]), Int(py=params[5])]
-    var fraction = Float64(py=params[6])
-    var kept = 0
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        var fitted = pca_fit_owned_host_run_words(a, p, fraction)
-        kept = fitted[0]
-        noise = fitted[1]
-    var status = Int(word[0])
-    _ = word^  # the body wrote it through its address; keep it alive past the read
-    if test:
-        return Python.tuple(PythonObject(kept), PythonObject(noise), PythonObject(status))
-    return Python.tuple(PythonObject(kept), PythonObject(noise))
-
-
-def pca_fit_randomized_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    explained_addr: PythonObject,
-    ratio_addr: PythonObject,
-    singular_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA(svd_solver='randomized').fit` / `fit_transform` in one call on
-    the host (core/estimators_host_impl.mojo `pca_randomized_owned_host_run`):
-    the GPU binding's contract. params: n_rows, n_features, n_components,
-    n_oversamples, power iterations, auto (1: iterated_power='auto'),
-    whiten, the Philox seed mod 2^32. Returns the noise variance."""
-    # Lane a8d: an optional ninth value, the finite flag: 1 asks for X's
-    # finite status word (returned as [noise, word]; a flagged X is not fit).
-    if len(params) != 8 and len(params) != 9:
-        raise Error("pca_fit_randomized: params must contain rows, features, components, oversamples, iterations, auto, whiten, seed")
-    var x_address = Int(py=x_addr)
-    var cp = f32_ptr(Int(py=components_addr))
-    var mp = f32_ptr(Int(py=mean_addr))
-    var ep = f32_ptr(Int(py=explained_addr))
-    var rp = f32_ptr(Int(py=ratio_addr))
-    var sp = f32_ptr(Int(py=singular_addr))
-    var oa = Int(py=out_addr)
-    var op = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=oa)  # read only when oa != 0
-    var nr = Int(py=params[0])
-    var nf = Int(py=params[1])
-    var nc = Int(py=params[2])
-    var oversamples = Int(py=params[3])
-    var iterations = Int(py=params[4])
-    var auto = Int(py=params[5]) != 0
-    var whiten = Int(py=params[6]) != 0
-    var s = Int(py=params[7])
-    var test = len(params) == 9 and Int(py=params[8]) != 0
-    var word = List[Int32](length=1, fill=Int32(0))
-    var word_addr = Int(word.unsafe_ptr()) if test else 0
-    var noise = Float64(0.0)
-    with GILReleased(Python()):
-        noise = pca_randomized_owned_host_run(
-            x_address, cp, mp, ep, rp, sp, nr, nf, nc, oversamples, iterations, auto, s, op, oa != 0, whiten,
-            word_addr,
-        )
-    if test:
-        return Python.list(PythonObject(noise), PythonObject(Int(word[0])))
-    return PythonObject(noise)
 
 
 def lm_center_binding(x_addr: PythonObject, mu_addr: PythonObject, out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -792,11 +507,6 @@ def _dbscan_fit_run(
 
 
 
-def tsvd_native_api_v1_binding() raises -> PythonObject:
-    var api = TSVD_HOST_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
-
-
 def dbscan_native_api_v1_binding() raises -> PythonObject:
     var api = DBSCAN_HOST_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
@@ -804,11 +514,6 @@ def dbscan_native_api_v1_binding() raises -> PythonObject:
 
 def kde_native_api_v1_binding() raises -> PythonObject:
     var api = KDE_HOST_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def pca_native_api_v1_binding() raises -> PythonObject:
-    var api = PCA_HOST_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
 
 
@@ -846,165 +551,6 @@ def ols_predict_binding(
     with GILReleased(Python()):
         _ = linear_predict_host(request)
     return PythonObject(0)
-
-
-def tsvd_transform_binding(
-    x_addr: PythonObject,
-    components_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`TruncatedSVD.transform` on the host: `out[n_rows x n_components] =
-    X . components^T` by `host_tsvd_transform`. params: n_rows, n_features,
-    n_components. Returns 0. An OPTIONAL last param (lane a7d) of 1 asks for X's finite status word over the entry's own upload, returned instead of 0 (the door refuses a nonzero word)."""
-    if len(params) != 3 and len(params) != 4:
-        raise Error("tsvd_transform: params must contain 3 values")
-    var x_address = _index(x_addr)
-    var c_address = _index(components_addr)
-    var op = f32_ptr(_index(out_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    var test = len(params) == 4 and _index(params[3]) != 0
-    var status = 0
-    with GILReleased(Python()):
-        status = tsvd_transform_host_words(x_address, c_address, op, nr, nf, nc, test)
-    return PythonObject(status)
-
-
-def pca_transform_binding(
-    x_addr: PythonObject,
-    mean_addr: PythonObject,
-    components_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.transform` (whiten=False) on the host: center by `mean_`, then
-    `out = (X - mean) . components^T` by `host_pca_transform`. params:
-    n_rows, n_features, n_components. Returns X's finite status word (0 =
-    every word finite: the door's deferred finite test, lane a6; a non-zero
-    word means the door refuses and discards `out`). The whitened pair is
-    `pca_whiten_transform` and `pca_whiten_inverse_transform` below."""
-    if len(params) != 3:
-        raise Error("pca_transform: params must contain 3 values")
-    var x_address = _index(x_addr)
-    var m_address = _index(mean_addr)
-    var c_address = _index(components_addr)
-    var op = f32_ptr(_index(out_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    with GILReleased(Python()):
-        _positive(nr, "n_rows")
-        _positive(nf, "n_features")
-        _positive(nc, "n_components")
-    # parallel: the deferred finite test of X (SIMD scan across the host's cores)
-    var status = Int(host_finite_status(x_address, nr * nf))
-    if status == 0:
-        with GILReleased(Python()):
-            host_pca_transform_into(
-                f32_ptr(x_address), f32_ptr(m_address), f32_ptr(c_address),
-                op, nr, nf, nc, host_predict_task_count(nr),
-            )
-    return PythonObject(status)
-
-
-def inverse_transform_binding(
-    scores_addr: PythonObject,
-    components_addr: PythonObject,
-    mean_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.inverse_transform` (whiten=False) and
-    `TruncatedSVD.inverse_transform` on the host, the GPU binding's arity,
-    argument order and params (n_rows, n_features, n_components, add_mean):
-    `out = scores . components`, plus `mean_` when add_mean, by
-    `host_inverse_transform`. The mean is read only when add_mean is set
-    (TruncatedSVD passes its components as the unused mean address, as it
-    does on the GPU). Returns 0."""
-    if len(params) != 4:
-        raise Error("inverse_transform: params must contain 4 values")
-    var z_address = _index(scores_addr)
-    var c_address = _index(components_addr)
-    var m_address = _index(mean_addr)
-    var op = f32_ptr(_index(out_addr))
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    var add_mean = _index(params[3]) != 0
-    with GILReleased(Python()):
-        inverse_transform_host_words(z_address, c_address, m_address, op, nr, nf, nc, add_mean)
-    return PythonObject(0)
-
-
-def _pca_whiten_apply(
-    input_addr: PythonObject,
-    mean_addr: PythonObject,
-    components_addr: PythonObject,
-    singular_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-    inverse: Bool,
-) raises -> PythonObject:
-    """`bindings/_mojolearn_estimators.mojo::_pca_whiten_apply` without the
-    DeviceContext: the same params check, the same dimension refusals in the
-    same words, the same overlap refusal, the same finiteness and sign
-    refusals BEFORE anything is computed, the same finiteness refusal of the
-    output after, and the arithmetic by `host_pca_whiten_transform` or
-    `host_pca_whiten_inverse_transform`. params: n_rows, n_features,
-    n_components, n_fit_rows (the FIT's row count, DEVIATION 580)."""
-    if len(params) != 4:
-        raise Error("PCA whitening params require rows, features, components, fit_rows")
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var nc = _index(params[2])
-    var nfit = _index(params[3])
-    if nr < 1 or nf < 1 or nc < 1 or nc > nf or nfit < 2:
-        # one feature admitted with the one-column PCA fit (lane sk-kernels)
-        raise Error("PCA whitening requires positive rows/features/components and fit_rows>=2")
-    if nr > 2147483647 or nf > 2147483647 or nc > 2147483647 or nfit > 2147483647:
-        raise Error("PCA whitening dimensions exceed Int32")
-    if nr > 2147483647 // nf or nc > 2147483647 // nf:
-        raise Error("PCA whitening matrix cell count exceeds Int32")
-    var input_count = nr * (nc if inverse else nf)
-    var output_count = nr * (nf if inverse else nc)
-    var xa = _index(input_addr)
-    var ma = _index(mean_addr)
-    var ca = _index(components_addr)
-    var sa = _index(singular_addr)
-    var oa = _index(out_addr)
-    pca_whiten_check_host(xa, ma, ca, sa, oa, input_count, nf, nc, output_count)
-    var op = f32_ptr(oa)
-    with GILReleased(Python()):
-        pca_whiten_host_run(
-            xa, ma, ca, sa, op, nr, nf, nc, nfit, input_count, output_count, inverse
-        )
-    return PythonObject(0)
-
-
-def pca_whiten_transform_binding(
-    x_addr: PythonObject, mean_addr: PythonObject,
-    components_addr: PythonObject, singular_addr: PythonObject,
-    out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.transform` (whiten=True) on the host, the GPU binding's arity
-    and argument order (x, mean, components, singular_values, out, params).
-    Returns 0."""
-    return _pca_whiten_apply(
-        x_addr, mean_addr, components_addr, singular_addr, out_addr, params, False)
-
-
-def pca_whiten_inverse_transform_binding(
-    scores_addr: PythonObject, components_addr: PythonObject,
-    singular_addr: PythonObject, mean_addr: PythonObject,
-    out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`PCA.inverse_transform` (whiten=True) on the host, the GPU binding's
-    arity and argument order (scores, components, singular_values, mean, out,
-    params). Returns 0."""
-    return _pca_whiten_apply(
-        scores_addr, mean_addr, components_addr, singular_addr, out_addr, params, True)
 
 
 def qn_decision_function_binding(
@@ -1370,17 +916,6 @@ def rbf_sampler_transform_binding(
 # writes from bindings/merged_groups.json (one shared file per directory set).
 
 
-def _publish_decomp_pca_ops(module: PythonObject) raises:
-    # The CPU column of the PCA owned-fit table
-    # (core/decomp_entry_table_pca.mojo): the TSNE owner's 'pca' start calls
-    # this entry with plain values and reads the key from the module
-    # attribute `decomp_pca_native_key`. The `pca_fit_owned` export remains
-    # for its other callers.
-    var api = PCA_OPS_HOST_API.get_or_create_ptr()
-    pca_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
-                    pca_ops_host_v1)
-    py_setattr(module, "decomp_pca_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
-
 def build__mojolearn_estimators_host() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
@@ -1394,11 +929,11 @@ def build__mojolearn_estimators_host() -> PythonObject:
         module.def_function[estimators_vendor_binding]("estimators_vendor")
         module.def_function[estimators_numeric_mode_binding]("estimators_numeric_mode")
         module.def_function[kde_score_samples_binding]("kde_score_samples")
-        module.def_function[pca_fit_binding]("pca_fit")
-        module.def_function[pca_fit_full_binding]("pca_fit_full")
-        module.def_function[tsvd_fit_binding]("tsvd_fit")
-        module.def_function[tsvd_explained_binding]("tsvd_explained")
-        module.def_function[tsvd_fit_explained_binding]("tsvd_fit_explained")
+        # Lane binding-split-2 (2026-11-28): pca_fit, pca_fit_full, tsvd_fit, tsvd_explained,
+        # tsvd_fit_explained, pca_fit_owned, pca_fit_randomized, pca_native_api_v1, tsvd_native_api_v1,
+        # tsvd_transform, pca_transform, pca_whiten_transform, pca_whiten_inverse_transform,
+        # inverse_transform, the decomp_pca_native_key publication and the decomposition member moved
+        # with their bodies to bindings/_mojolearn_decomp_host.mojo.
         module.def_function[ols_fit_binding]("ols_fit")
         module.def_function[lm_col_sums_binding]("lm_col_sums")
         # TOMBSTONE: dead Python exports linear_gram_fit, linear_gram_solve_default, lm_classical_stats, lm_col_sums_pair, lm_intercept, lm_ols_prep, ols_predict_wide (no caller: the linear owner reaches these routes through the published native entry table, core/linear_entry_table.mojo; their last retention, the classical connection cells, went with lane pilot-ridge-device) deleted 2026-11-20 by lane pilot-ridge-device; code recoverable at 7051aa1897.
@@ -1406,8 +941,6 @@ def build__mojolearn_estimators_host() -> PythonObject:
         module.def_function[lm_means_finish_binding]("lm_means_finish")
         # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_estimators.patch
-        module.def_function[pca_fit_owned_binding]("pca_fit_owned")
-        module.def_function[pca_fit_randomized_binding]("pca_fit_randomized")
         module.def_function[lm_center_binding]("lm_center")
         module.def_function[lm_scale_rows_binding]("lm_scale_rows")
         module.def_function[ridge_fit_binding]("ridge_fit")
@@ -1418,20 +951,13 @@ def build__mojolearn_estimators_host() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_estimators.patch
         module.def_function[labeled_reference_predict_binding]("labeled_reference_predict")
         module.def_function[linear_predict_native_api_v1_binding]("linear_predict_native_api_v1")
-        module.def_function[pca_native_api_v1_binding]("pca_native_api_v1")
         module.def_function[kde_native_api_v1_binding]("kde_native_api_v1")
         module.def_function[dbscan_native_api_v1_binding]("dbscan_native_api_v1")
-        module.def_function[tsvd_native_api_v1_binding]("tsvd_native_api_v1")
         module.def_function[logistic_native_api_v1_binding]("logistic_native_api_v1")
         module.def_function[linear_svc_native_api_v1_binding]("linear_svc_native_api_v1")
         module.def_function[linear_fit_native_api_v1_binding]("linear_fit_native_api_v1")
         module.def_function[ols_predict_binding]("ols_predict")
         module.def_function[qn_proba_binding]("qn_proba")
-        module.def_function[tsvd_transform_binding]("tsvd_transform")
-        module.def_function[pca_transform_binding]("pca_transform")
-        module.def_function[pca_whiten_transform_binding]("pca_whiten_transform")
-        module.def_function[pca_whiten_inverse_transform_binding]("pca_whiten_inverse_transform")
-        module.def_function[inverse_transform_binding]("inverse_transform")
         module.def_function[qn_decision_function_binding]("qn_decision_function")
         module.def_function[qn_predict_binary_binding]("qn_predict_binary")
         module.def_function[qn_sigmoid_binding]("qn_sigmoid")
@@ -1450,7 +976,6 @@ def build__mojolearn_estimators_host() -> PythonObject:
         # AgglomerativeClustering's member entry (hierarchy/hierarchy_member.mojo): its predict runs on
         # this image's labeled-reference queries.
         hierarchy_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(DBSCAN_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        _publish_decomp_pca_ops(published_module)
         return published_module
     except error:
         abort(String("failed to create _mojolearn_estimators_host: ", error))

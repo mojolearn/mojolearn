@@ -386,7 +386,9 @@ RECORDED_UNIT_PEAK_GIB = {
     ("identical", "_mojolearn_native_kernel", "cuda"): 11.5,
     ("identical", "_mojolearn_native_series", "cuda"): 11.5,
     ("identical", "_mojolearn_native_tokenizer", "cuda"): 11.0,
-    ("identical", "_mojolearn_native_decomp", "cuda"): 11.0,
+    # lane binding-split-2 (2026-11-28): the decomp group's recorded 11.0 is withdrawn for the same reason as the
+    # trees group's (it now also compiles `_mojolearn_decomp`, PCA and TruncatedSVD out of `_mojolearn_estimators`
+    # in the linear group); it gets a runner of its own until a build records its peak.
     ("host", "_mojolearn_native_linear_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_prep_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_classical_linear_host", "cuda"): 9.0,
@@ -398,6 +400,8 @@ RECORDED_UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_byte_lm_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_manifold_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_linear_host", "cuda"): 9.0,
+    # lane binding-split-2: kept although the group gains `_mojolearn_decomp_host` (the host PCA and TruncatedSVD,
+    # out of the linear host group, recorded at 6.0), as for the forest host group above. DOUBT: a build records it.
     ("host", "_mojolearn_native_x_decomp_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_prep_host", "cuda"): 9.0,
     # 2026-11-28 (lane lane-loads-2): metrics and linalg, at their parents' figures until their own jobs record one
