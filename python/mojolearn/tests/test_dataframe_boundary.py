@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """DataFrame boundary: pyarrow and Polars tables and columns admitted where a
-pandas frame is (bindings/arrow_table_unpack.mojo), and the opt-in output
-adapter (mojolearn.adapters.dataframe).
+pandas frame is (bindings/arrow_table_unpack.mojo), and table output on
+request, `set_output(transform=...)` (bindings/frame_output_pack.mojo).
 
 Every reference is the SAME estimator called on the equivalent NumPy array:
-an Arrow input must reach the kernels as the same words, so the results are
-compared byte for byte. No reference is computed with NumPy math.
+an Arrow input must reach the kernels as the same words, and a table output
+holds the array output's words, so the results are compared byte for byte.
+No reference is computed with NumPy math.
 """
+import copy
+import pickle
 import subprocess
 import sys
 
@@ -246,79 +249,173 @@ def test_numpy_and_pandas_inputs_are_unchanged():
 # ----------------------------------------------------------------- output
 
 
-def test_import_mojolearn_never_imports_the_adapter_or_a_frame_library():
-    code = ("import sys; import mojolearn; before = {m for m in ('pandas', 'polars', 'pyarrow') if m in sys.modules}; "
+#: The transformers with `get_feature_names_out`, so with `set_output`; each
+#: maker returns an unfitted instance with fixed settings.
+NAMED = {
+    "KNNImputer": lambda: ml.KNNImputer(n_neighbors=3),
+    "KernelPCA": lambda: ml.KernelPCA(n_components=2),
+    "PolynomialCountSketch": lambda: ml.PolynomialCountSketch(n_components=6, random_state=0),
+    "AdditiveChi2Sampler": lambda: ml.AdditiveChi2Sampler(),
+    "SkewedChi2Sampler": lambda: ml.SkewedChi2Sampler(n_components=5, random_state=0),
+}
+OUTPUTS = ["pandas", "polars", "arrow"]
+_LIBRARY = {"pandas": "pandas", "polars": "polars", "arrow": "pyarrow"}
+
+
+def _positive(rows=30, cols=4, seed=5):
+    # The chi2 samplers take non-negative X; the others take it too.
+    return np.abs(_x(rows, cols, seed)) + np.float32(0.25)
+
+
+def _values(kind, out):
+    """The table's values as one float32 matrix (data layout only)."""
+    if kind == "arrow":
+        return np.column_stack([c.to_numpy() for c in out.columns]).astype(np.float32)
+    return np.asarray(out.to_numpy(), dtype=np.float32)
+
+
+def _columns(kind, out):
+    return list(out.column_names) if kind == "arrow" else list(out.columns)
+
+
+def _table_type(kind):
+    lib = pytest.importorskip(_LIBRARY[kind])
+    return lib.Table if kind == "arrow" else lib.DataFrame
+
+
+def test_import_mojolearn_never_imports_a_frame_library():
+    code = ("import sys; import mojolearn; "
+            "assert not {m for m in ('pandas', 'polars', 'pyarrow') if m in sys.modules}; "
             "assert 'mojolearn.adapters.dataframe' not in sys.modules; "
-            "import mojolearn.adapters.dataframe; "
-            "after = {m for m in ('pandas', 'polars', 'pyarrow') if m in sys.modules}; "
-            "assert after == before, (before, after)")
+            "t = mojolearn.KernelPCA(n_components=2); t.set_output(transform='default'); "
+            "assert not {m for m in ('pandas', 'polars', 'pyarrow') if m in sys.modules}")
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-@pytest.mark.parametrize("kind", ["pd_frame", "pa_table", "pa_batch", "pl_frame"])
-def test_transform_returns_the_callers_kind_with_its_names(kind):
-    from mojolearn.adapters import dataframe
-    x = _x()
-    frame = _table(kind, x)
-    scaler = ml.StandardScaler().fit(frame)
-    out = dataframe.transform(scaler, frame)
-    assert type(out) is type(frame)
-    names = list(out.columns) if kind in ("pd_frame", "pl_frame") else list(out.column_names)
-    assert names == _names(x.shape[1])
-    values = out.to_numpy() if kind != "pa_batch" and kind != "pa_table" else np.column_stack(
-        [c.to_numpy() for c in out.columns])
-    assert _bits(values.astype(np.float32)) == _bits(scaler.transform(x))
-    if kind == "pd_frame":
-        assert out.index.equals(frame.index)
+@pytest.mark.parametrize("name", sorted(NAMED))
+@pytest.mark.parametrize("kind", OUTPUTS)
+def test_set_output_returns_the_table_with_the_arrays_words_and_names(name, kind):
+    table_type = _table_type(kind)
+    x = _positive()
+    reference = NAMED[name]().fit(x)
+    expected = reference.transform(x)
+    model = NAMED[name]()
+    assert model.set_output(transform=kind) is model
+    out = model.fit(x).transform(x)
+    assert type(out) is table_type
+    assert _columns(kind, out) == list(model.get_feature_names_out())
+    assert _bits(_values(kind, out)) == _bits(expected)
+    fitted = NAMED[name]().set_output(transform=kind).fit_transform(x)
+    assert type(fitted) is table_type
+    assert _bits(_values(kind, fitted)) == _bits(NAMED[name]().fit_transform(x))
 
 
-def test_output_names_follow_the_estimator():
-    from mojolearn.adapters import dataframe
+def test_default_restores_arrays_and_none_changes_nothing():
+    pytest.importorskip("pandas")
+    x = _positive()
+    model = ml.KNNImputer(n_neighbors=3).fit(x)
+    expected = model.transform(x)
+    assert type(expected) is np.ndarray
+    assert "transform" not in vars(model) and "_sklearn_output_config" not in vars(model)
+    model.set_output(transform="pandas")
+    model.set_output()  # None: unchanged
+    assert type(model.transform(x)).__name__ == "DataFrame"
+    assert model._sklearn_output_config == {"transform": "pandas"}
+    model.set_output(transform="default")
+    assert "transform" not in vars(model) and "fit_transform" not in vars(model)
+    assert model._sklearn_output_config == {"transform": "default"}
+    out = model.transform(x)
+    assert type(out) is np.ndarray and _bits(out) == _bits(expected)
+
+
+def test_a_default_estimator_holds_nothing_new():
+    # The zero-cost form: without set_output the instance dictionary has no
+    # entry, so `transform` is the class method, as before.
+    x = _positive()
+    model = ml.KernelPCA(n_components=2).fit(x)
+    assert "transform" not in vars(model) and "fit_transform" not in vars(model)
+    assert model.transform.__func__ is type(model).transform
+
+
+def test_pandas_output_keeps_the_input_index():
     pd = pytest.importorskip("pandas")
-    x = _x(cols=5)
-    frame = pd.DataFrame(x, columns=_names(5), index=np.arange(100, 100 + x.shape[0]))
-    reduced = dataframe.fit_transform(ml.PCA(n_components=2), frame)
-    assert list(reduced.columns) == ["pca0", "pca1"]
-    assert list(reduced.index) == list(frame.index)
-    named = dataframe.fit_transform(ml.PCA(n_components=2), frame, columns=["p", "q"])
-    assert list(named.columns) == ["p", "q"]
-    with pytest.raises(ValueError, match="column names"):
-        dataframe.fit_transform(ml.PCA(n_components=2), frame, columns=["p"])
+    x = _positive()
+    frame = pd.DataFrame(x, columns=_names(x.shape[1]), index=np.arange(100, 100 + x.shape[0]))
+    model = ml.KNNImputer(n_neighbors=3).set_output(transform="pandas")
+    out = model.fit_transform(frame)
+    assert out.index.equals(frame.index)
+    assert list(out.columns) == list(model.get_feature_names_out())
+    assert _bits(out.to_numpy()) == _bits(ml.KNNImputer(n_neighbors=3).fit_transform(x))
+    # An array input: the default index.
+    assert list(model.transform(x).index) == list(range(x.shape[0]))
 
 
-@pytest.mark.parametrize("kind", ["pd_frame", "pa_table", "pl_frame"])
-def test_predictions_are_a_column_of_the_callers_kind(kind):
-    from mojolearn.adapters import dataframe
-    x, y = _x(), _y()
-    frame = _table(kind, x)
-    model = ml.Ridge().fit(frame, y)
-    out = dataframe.predict(model, frame, name="target")
-    reference = model.predict(x)
-    if kind == "pd_frame":
-        pd = sys.modules["pandas"]
-        assert type(out) is pd.Series and out.name == "target" and out.index.equals(frame.index)
-    elif kind == "pl_frame":
-        pl = sys.modules["polars"]
-        assert type(out) is pl.Series and out.name == "target"
-    else:
-        pa = sys.modules["pyarrow"]
-        assert isinstance(out, pa.Array)
-    assert _bits(out.to_numpy()) == _bits(reference)
+def test_set_output_refuses_an_unknown_value_and_a_missing_library(monkeypatch):
+    model = ml.KernelPCA(n_components=2)
+    with pytest.raises(ValueError, match="transform must be"):
+        model.set_output(transform="xarray")
+    with pytest.raises(ValueError, match="transform must be"):
+        model.set_output(transform=1)
+    code = ("import sys; sys.modules['polars'] = None; import mojolearn; "
+            "m = mojolearn.KernelPCA(n_components=2)\n"
+            "try:\n    m.set_output(transform='polars')\nexcept ImportError as e:\n    assert 'polars' in str(e)\n"
+            "else:\n    raise SystemExit('not refused')\n"
+            "assert 'transform' not in vars(m)")
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def test_class_probabilities_name_their_classes():
-    from mojolearn.adapters import dataframe
-    pl = pytest.importorskip("polars")
-    x = _x()
-    labels = np.where(np.arange(x.shape[0]) % 2 == 0, 3, 7).astype(np.int64)
-    frame = _table("pl_frame", x)
-    model = ml.LogisticRegression().fit(frame, pl.Series("y", labels))
-    out = dataframe.predict_proba(model, frame)
-    assert out.columns == ["3", "7"]
-    assert _bits(out.to_numpy()) == _bits(model.predict_proba(x))
+def test_errors_of_the_wrapped_method_are_its_own():
+    pytest.importorskip("pandas")
+    model = ml.KernelPCA(n_components=2).set_output(transform="pandas")
+    with pytest.raises(Exception) as configured:
+        model.transform(_positive())
+    with pytest.raises(type(configured.value)) as plain:
+        ml.KernelPCA(n_components=2).transform(_positive())
+    assert str(configured.value) == str(plain.value)
 
 
-def test_as_frame_refuses_what_is_not_a_frame():
-    from mojolearn.adapters import dataframe
-    with pytest.raises(TypeError, match="pandas, Polars or pyarrow"):
-        dataframe.as_frame(np.zeros((2, 2), np.float32), np.zeros((2, 2), np.float32))
+def test_pickle_and_deepcopy_keep_the_setting():
+    pytest.importorskip("pandas")
+    x = _positive()
+    model = ml.KNNImputer(n_neighbors=3).set_output(transform="pandas").fit(x)
+    for twin in (pickle.loads(pickle.dumps(model)), copy.deepcopy(model)):
+        out = twin.transform(x)
+        assert type(out).__name__ == "DataFrame"
+        assert _bits(out.to_numpy()) == _bits(model.transform(x).to_numpy())
+
+
+def test_set_params_returns_to_array_output():
+    # set_params rebuilds the estimator from its parameters (fitted state and
+    # the output setting included).
+    pytest.importorskip("pandas")
+    x = _positive()
+    model = ml.KNNImputer(n_neighbors=3).set_output(transform="pandas")
+    model.set_params(n_neighbors=2)
+    assert "transform" not in vars(model)
+    assert type(model.fit(x).transform(x)) is np.ndarray
+
+
+def test_scikit_learn_pipeline_and_column_transformer_pass_the_setting_on():
+    pd = pytest.importorskip("pandas")
+    sklearn = pytest.importorskip("sklearn")
+    from sklearn.compose import ColumnTransformer
+    from sklearn.pipeline import make_pipeline
+    x = _positive()
+    frame = pd.DataFrame(x, columns=_names(x.shape[1]))
+    pipe = make_pipeline(ml.KNNImputer(n_neighbors=3), ml.KernelPCA(n_components=2)).set_output(transform="pandas")
+    out = pipe.fit_transform(frame)
+    assert type(out) is pd.DataFrame and list(out.columns) == ["kernelpca0", "kernelpca1"]
+    columns = ColumnTransformer([("a", ml.KNNImputer(n_neighbors=3), ["f0", "f1"]),
+                                 ("b", ml.SkewedChi2Sampler(n_components=2, random_state=0), ["f2", "f3"])])
+    out = columns.set_output(transform="pandas").fit_transform(frame)
+    assert type(out) is pd.DataFrame and out.shape == (x.shape[0], 4)
+    del sklearn
+
+
+def test_transformers_without_output_names_have_no_set_output():
+    # set_output exists where get_feature_names_out does; the others are listed
+    # in docs-site/user_guide/dataframes.md.
+    assert not hasattr(ml.StandardScaler(), "set_output")
+    assert not hasattr(ml.PCA(), "set_output")
+    for name in NAMED:
+        assert hasattr(getattr(ml, name)(), "set_output")
