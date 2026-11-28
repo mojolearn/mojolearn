@@ -176,7 +176,7 @@ def _arrow_bit(address: Int, at: Int) -> Bool:
     return ((Int(p[at >> 3]) >> (at & 7)) & 1) != 0
 
 
-def arrow_piece_write(piece: ArrowPiece, destination: Int, cols: Int, target_kind: Int, width: Int) -> Bool:
+def arrow_piece_write(piece: ArrowPiece, destination: Int, cols: Int, target_kind: Int, width: Int) raises -> Bool:
     """Write one piece into its destination column (`cols` columns, C order;
     1 for a one-column result) as items of `target_kind` and `width` bytes
     (core/sequential_input_plan.mojo `_sequence_store`, the store of a list or
