@@ -28,7 +28,7 @@ from . import _native_archive_bridge, _native_family_bridge
 from ._mode import ParamsMixin, available_if
 from . import _native_spectral_umap_bridge
 
-__all__ = ["SpectralClustering", "SpectralEmbedding", "spectral_embedding", "DiffusionMap"]
+__all__ = ["SpectralClustering", "SpectralEmbedding", "spectral_embedding", "DiffusionMap", "diffusion_pseudotime"]
 
 #: `SpectralClustering.save`'s format tag (lane/spectral-predict,
 #: 2026-09-15): the prediction data of a `prediction_data=True` fit.
@@ -868,6 +868,97 @@ class DiffusionMap(ParamsMixin):
             Same as ``embedding_``.
         """
         return _NATIVE(self, "family_cfb_dm_fit_transform", (X, y), _NATIVE_CONTEXT)
+
+    def pseudotime(self, root, *, n_dcs=None, n_branchings=0):
+        """Diffusion pseudotime of every node relative to a root node.
+
+        Follows Scanpy's ``tl.dpt`` without branching (Haghverdi et al.,
+        2016). The distance of node ``x`` to the root ``r`` is the square
+        root of the sum, over the first ``n_dcs`` components, of
+        ``((lambda / (1 - lambda)) * (psi(r) - psi(x)))**2`` for each
+        component with eigenvalue ``lambda`` below 0.9994, plus the
+        unweighted ``(psi(r) - psi(x))**2`` of each component at or above
+        it (the stationary ones). The pseudotime is that distance divided
+        by the largest finite distance, so the root is 0 and the farthest
+        node is 1.
+
+        Parameters
+        ----------
+        root : int
+            Index of the root node (Scanpy's ``uns['iroot']``).
+        n_dcs : int or None, default None
+            Number of diffusion components to use, from 1 to ``n_comps``;
+            None uses all of them. Scanpy's ``tl.dpt`` uses 10.
+        n_branchings : int, default 0
+            Only 0 is supported; a positive value raises
+            ``NotImplementedError``.
+
+        Returns
+        -------
+        pseudotime : Array of shape (n_nodes,), float32
+            The pseudotime of each node (Scanpy's ``obs['dpt_pseudotime']``).
+
+        Raises
+        ------
+        NotFittedError
+            If the map is not fitted.
+        ValueError
+            If ``root`` is not a node of the graph, ``n_dcs`` is out of
+            range, or no node has a finite distance to the root.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> X = np.random.default_rng(0).normal(size=(500, 10)).astype(np.float32)
+        >>> knn = mojolearn.NearestNeighbors(n_neighbors=15).fit(X).kneighbors(X, return_distance=False)
+        >>> dm = mojolearn.manifold.DiffusionMap(n_comps=10).fit(mojolearn.shared_neighbors_graph(knn))
+        >>> t = dm.pseudotime(0)
+        >>> float(t[0])
+        0.0
+        """
+        return _NATIVE(None, "family_cfb_dm_pseudotime", (DiffusionMap, self, root, n_dcs, n_branchings),
+                       _NATIVE_CONTEXT)
+
+
+def diffusion_pseudotime(diffmap, root, *, n_dcs=None, n_branchings=0):
+    """Diffusion pseudotime of every node of a fitted diffusion map.
+
+    Equivalent to ``diffmap.pseudotime(root, n_dcs=n_dcs,
+    n_branchings=n_branchings)``; see :meth:`DiffusionMap.pseudotime`.
+    Follows Scanpy's ``tl.dpt`` without branching.
+
+    Parameters
+    ----------
+    diffmap : DiffusionMap
+        A fitted :class:`DiffusionMap`.
+    root : int
+        Index of the root node.
+    n_dcs : int or None, default None
+        Number of diffusion components to use; None uses all of them.
+    n_branchings : int, default 0
+        Only 0 is supported.
+
+    Returns
+    -------
+    pseudotime : Array of shape (n_nodes,), float32
+        The pseudotime of each node, 0 at the root and 1 at the farthest
+        node.
+
+    Raises
+    ------
+    TypeError
+        If ``diffmap`` is not a :class:`DiffusionMap`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> X = np.random.default_rng(0).normal(size=(500, 10)).astype(np.float32)
+    >>> knn = mojolearn.NearestNeighbors(n_neighbors=15).fit(X).kneighbors(X, return_distance=False)
+    >>> dm = mojolearn.manifold.DiffusionMap(n_comps=10).fit(mojolearn.shared_neighbors_graph(knn))
+    >>> t = mojolearn.manifold.diffusion_pseudotime(dm, 0, n_dcs=5)
+    """
+    return _NATIVE(None, "family_cfb_dm_pseudotime", (DiffusionMap, diffmap, root, n_dcs, n_branchings),
+                   _NATIVE_CONTEXT)
 
 
 # Import-only constructor schemas; native owners preserve the public signatures.
