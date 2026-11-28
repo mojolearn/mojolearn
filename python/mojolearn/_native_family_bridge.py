@@ -218,8 +218,10 @@ def _cpu_routes():
     # (tools/test_lane_select_narrowing.py).
     global _CPU_ROUTES
     if _CPU_ROUTES is None:
-        from . import host_surface
-        _CPU_ROUTES = host_surface.routed_modules()
+        # The generated table (lane host-surface-1): the same value as
+        # host_surface.routed_modules(), without executing the manifest.
+        from . import _host_routes
+        _CPU_ROUTES = _host_routes.routed_modules()
     return _CPU_ROUTES
 
 
