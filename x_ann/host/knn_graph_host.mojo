@@ -18,15 +18,16 @@ columns' bits under IDENTICAL:
   * a row's neighbors are the k nearest other rows of its probe pool under
     (distance, index): the selection is a function of the candidate SET, so
     the device's offer order does not matter.
-Parallel: every sample, row and list is its own unit (`ann_tasks`); the one
-serial pass per step is the stable counting placement of rows into lists
-(a prefix scan, O(n))."""
+Parallel: every sample, row and list is its own unit (`ann_tasks`), and the
+stable placement of rows into lists is the split counting sort of
+core/sparse_coo_csr_impl.mojo (`_kg_buckets`)."""
 
 from checks.numerics import ftz, identical_div, identical_sqrt
 from x_ann.tsne_core import F32P, I32P, ts_sqdist2, ts_knn_offer
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.host.cagra_host import knn_rows_host
 from x_ann.host.ivf_pq_host import fp, ip
+from core.sparse_coo_csr_impl import sparse_coo_to_csr
 from x_ann.knn_graph_plan import KnnGraphPlan, KG_METHOD_EXACT, KG_METHOD_IVF, IVFG_SAMPLE, IVFG_ITERS
 
 
@@ -50,21 +51,77 @@ def _kg_nearest(q: F32P, nq: Int, c: F32P, nc: Int, d: Int, mut lab: List[Int32]
     ann_tasks(task, tasks)
 
 
-def _kg_buckets(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut members: List[Int]):
-    """The stable placement of 0..n-1 by label: list c's members are
-    members[start[c] : start[c + 1]], ascending (a prefix scan, serial by
-    nature: O(n + nlist))."""
+def _kg_buckets_serial(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut members: List[Int]):
+    """`_kg_buckets` as one serial counting placement: the form it had, kept
+    for the inputs the split form does not take (no rows)."""
     for c in range(nlist + 1):  # driver-loop: over lists (clear the counts)
         start[c] = 0
-    for i in range(n):  # serial by nature: the counting pass of a stable placement
+    for i in range(n):  # the counting pass of a stable placement
         start[Int(lab[i]) + 1] += 1
-    for c in range(nlist):  # serial by nature: the prefix scan of the counts
+    for c in range(nlist):  # the prefix scan of the counts
         start[c + 1] += start[c]
     var fill = List[Int](length=nlist, fill=0)
-    for i in range(n):  # serial by nature: the stable scatter (rows ascending in each list)
+    for i in range(n):  # the stable scatter (rows ascending in each list)
         var c = Int(lab[i])
         members[start[c] + fill[c]] = i
         fill[c] += 1
+
+
+def _kg_buckets(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut members: List[Int]):
+    """The stable placement of 0..n-1 by label: list c's members are
+    members[start[c] : start[c + 1]], ascending. SPLIT ACROSS THE HOST CORES
+    (lane sc-hotpath-fix-1, 2026-11-28; before, one serial counting pass and
+    one serial scatter over the rows): core/sparse_coo_csr_impl.mojo's stable
+    counting sort with the label as its row key and the row index as its
+    column (per-task counts, their prefix over the tasks, a scatter per task:
+    the same members in the same order), then the offsets and members widened
+    to the callers' words, each over its own tasks."""
+    if n < 1 or nlist < 1:
+        _kg_buckets_serial(lab, n, nlist, start, members)
+        return
+    var idx = List[Int32](length=n, fill=Int32(0))
+    var start32 = List[Int32](length=nlist + 1, fill=Int32(0))
+    var members32 = List[Int32](length=n, fill=Int32(0))
+    var xp = ip(idx)
+    var sp32 = ip(start32)
+    var mp32 = ip(members32)
+    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(start.unsafe_ptr()))
+    var mp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(members.unsafe_ptr()))
+    var tasks = ann_task_count(n, 1)
+
+    def iota(t: Int) {imm}:
+        var span = ann_span(t, tasks, n)
+        for i in range(span[0], span[1]):  # this task's rows
+            xp.unsafe_store(i, Int32(i))
+
+    ann_tasks(iota, tasks)
+    if sparse_coo_to_csr(
+        nlist, n, n, Int(lab.unsafe_ptr()), Int(idx.unsafe_ptr()), 0,
+        Int(start32.unsafe_ptr()), Int(members32.unsafe_ptr()), 0,
+    ) != 0:
+        # a label outside [0, nlist): not reachable from `_kg_nearest`; the serial form's words
+        _kg_buckets_serial(lab, n, nlist, start, members)
+        return
+
+    def widen(t: Int) {imm}:
+        var span = ann_span(t, tasks, n)
+        for i in range(span[0], span[1]):  # this task's member slots
+            mp.unsafe_store(i, Int(mp32.unsafe_load(i)))
+
+    ann_tasks(widen, tasks)
+    var ltasks = ann_task_count(nlist + 1, 1)
+
+    def offsets(t: Int) {imm}:
+        var span = ann_span(t, ltasks, nlist + 1)
+        for c in range(span[0], span[1]):  # this task's list offsets
+            sp.unsafe_store(c, Int(sp32.unsafe_load(c)))
+
+    ann_tasks(offsets, ltasks)
+    _ = len(idx)  # the lists the tasks read through pointers outlive them
+    _ = len(start32)
+    _ = len(members32)
+    _ = len(start)
+    _ = len(members)
 
 
 def _kg_lloyd(xs: F32P, ns: Int, d: Int, mut cent: List[Float32], nlist: Int, start: List[Int],
@@ -95,11 +152,21 @@ def _kg_lloyd(xs: F32P, ns: Int, d: Int, mut cent: List[Float32], nlist: Int, st
 
 
 def _kg_stride(x: F32P, n: Int, d: Int, m: Int, off: Int, mut dst: List[Float32]):
-    """dst row r = x row ((r n) / m + off) mod n (`cg_gather_stride_kernel`)."""
-    for r in range(m):  # driver-loop: over sample rows (a copy, O(m d))
-        var row = ((r * n) // m + off) % n
-        for c in range(d):
-            dst[r * d + c] = x.unsafe_load(row * d + c)
+    """dst row r = x row ((r n) / m + off) mod n (`cg_gather_stride_kernel`,
+    `cg_gather_stride_off_kernel`: the same rows). One task per span of
+    sample rows (lane sc-hotpath-fix-1: a serial loop over the rows before)."""
+    var dp = fp(dst)
+    var tasks = ann_task_count(m, d)
+
+    def task(t: Int) {imm}:
+        var span = ann_span(t, tasks, m)
+        for r in range(span[0], span[1]):  # this task's sample rows (a copy)
+            var row = ((r * n) // m + off) % n
+            for c in range(d):
+                dp.unsafe_store(r * d + c, x.unsafe_load(row * d + c))
+
+    ann_tasks(task, tasks)
+    _ = len(dst)
 
 
 def ivf_graph_host(x: F32P, n: Int, d: Int, k: Int, nlist: Int, n_probes: Int, seed_off: Int,
