@@ -12,13 +12,20 @@ ROOT=Path(__file__).resolve().parents[1]
 CONNECTOR=ROOT/'python/mojolearn/_native_linear_constructors.py'
 
 
+def _linear_source():
+    """The linear classes' source as one module body: they are defined one module per algorithm
+    (`_linear_common.py` and `_linear_<algorithm>.py`, lane py-algo-a) behind `_expansion_linear.py`."""
+    paths=sorted((ROOT/'python/mojolearn').glob('_linear_*.py'))
+    return ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body],type_ignores=[])
+
+
 def selected():
     tree=ast.parse((ROOT/'python/mojolearn/_native_params_setter.py').read_text())
     return next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and ast.unparse(n.targets[0])=='_CLASSES')
 
 
 def fixture():
-    source=ast.parse((ROOT/'python/mojolearn/_expansion_linear.py').read_text())
+    source=_linear_source()
     helpers=[n for n in source.body if isinstance(n,ast.FunctionDef) and n.name=='_glm_init']
     namespace={}
     exec(compile(ast.Module(body=helpers,type_ignores=[]),'<constructor oracle>','exec'),namespace)
@@ -109,7 +116,7 @@ def test_constructor_has_one_native_call_and_no_python_lifecycle_fallback():
 
 def test_field_order_matches_each_original_constructor_body():
     ns,_,_=fixture();ns['install']()
-    tree=ast.parse((ROOT/'python/mojolearn/_expansion_linear.py').read_text())
+    tree=_linear_source()
     glm=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_glm_init')
     def fields(function):
         found=[]

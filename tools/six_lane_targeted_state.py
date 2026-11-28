@@ -12,15 +12,22 @@ import inspect
 from pathlib import Path
 import sys
 
-LINEAR = 'mojolearn._expansion_linear'
+# The linear CV classes live in their algorithm modules (lane py-algo-a,
+# 2026-11-28): RidgeCV in `_linear_ridge`, LassoCV and ElasticNetCV in
+# `_linear_cv`. The reviewed source pins of the two files are re-taken by the
+# orchestrator (`shasum -a 256`); until then a contract answers UNAVAILABLE, as
+# the stale hub pin did.
+LINEAR = 'mojolearn._linear_cv'
+LINEAR_RIDGE = 'mojolearn._linear_ridge'
 PREP = 'mojolearn._expansion_prep'
 SOURCES = {
-    LINEAR: dict(path='python/mojolearn/_expansion_linear.py', sha256='06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957'),
+    LINEAR: dict(path='python/mojolearn/_linear_cv.py', sha256='RUN-OWED'),
+    LINEAR_RIDGE: dict(path='python/mojolearn/_linear_ridge.py', sha256='RUN-OWED'),
     PREP: dict(path='python/mojolearn/_expansion_prep.py', sha256='57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e'),
 }
 
 CONTRACTS = {
-    'RidgeCV': (LINEAR, ('coef_', 'intercept_', 'alpha_', 'best_score_', 'n_features_in_'), ('cv_results_',)),
+    'RidgeCV': (LINEAR_RIDGE, ('coef_', 'intercept_', 'alpha_', 'best_score_', 'n_features_in_'), ('cv_results_',)),
     'LassoCV': (LINEAR, ('coef_', 'intercept_', 'alpha_', 'n_iter_', 'alphas_', 'mse_path_', 'n_features_in_'), ()),
     'ElasticNetCV': (LINEAR, ('coef_', 'intercept_', 'alpha_', 'l1_ratio_', 'n_iter_', 'alphas_', 'mse_path_', 'n_features_in_'), ()),
     'GaussianNB': (PREP, ('classes_', 'theta_', 'var_', 'class_count_', 'class_prior_', 'epsilon_',
@@ -95,7 +102,7 @@ def targeted_fitted_state(model):
             value = fields[key]
             if not isinstance(value, np.ndarray) or value.dtype.str != dtype or value.shape != shape:
                 raise ValueError(key + ': fitted dtype/shape differs from reviewed contract')
-        if module_name == LINEAR:
+        if module_name in (LINEAR, LINEAR_RIDGE):
             array_shape('coef_', (nf,))
             if name != 'RidgeCV':
                 alphas, mse = fields['alphas_'], fields['mse_path_']
