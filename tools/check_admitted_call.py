@@ -86,7 +86,6 @@ DEBT = {
     'bindings/_mojolearn_preprocessing_host.mojo': {'native_loaded_module': 2},
     'bindings/_mojolearn_rf_host.mojo': {'native_loaded_module': 1},
     'bindings/_mojolearn_solver_host.mojo': {'native_loaded_module': 1},
-    'bindings/_mojolearn_svm_host.mojo': {'native_loaded_module': 2},
     'bindings/_mojolearn_tokenizer_fast.mojo': {'native_loaded_module': 1},
     'bindings/_mojolearn_tokenizer_host.mojo': {'native_loaded_module': 17},
     'bindings/_mojolearn_training.mojo': {'cpython': 1},
@@ -212,6 +211,8 @@ DEBT = {
     'bindings/host_iforest_fit_native_door.mojo': {'cpython': 2},
     'bindings/host_iforest_native_door.mojo': {'native_loaded_module': 5},
     'bindings/host_iforest_scalar_repr_unpack.mojo': {'cpython': 2},
+    # lane binding-split-1: the svm host binding's `_index` moved whole here (its 2 left that file's row).
+    'bindings/host_index_unpack.mojo': {'native_loaded_module': 2},
     'bindings/host_inference_features_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/host_inference_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/host_inference_preparation_unpack.mojo': {'native_loaded_module': 1},

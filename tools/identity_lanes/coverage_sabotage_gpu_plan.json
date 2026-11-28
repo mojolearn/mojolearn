@@ -2511,7 +2511,7 @@
     "coverage-gate-isolation_forest-score_label-gpu"
    ],
    "builds": [
-    "build_svm"
+    "build_iforest"
    ],
    "columns": [
     "device"

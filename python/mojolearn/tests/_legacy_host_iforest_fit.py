@@ -176,7 +176,7 @@ def fit(model, X, y=None):
     try:
         parameters(model)
         x, model.input_copied_ = as_f32_c(args[0], ndim=2, name="X")
-        binding = model._bind("_mojolearn_svm")
+        binding = model._bind("_mojolearn_iforest")
         scans = [getattr(binding, name, None) for name in ("iforest_device_scan", "iforest_device_finite_scan")]
         assert not any(entry is not None and int(entry()) == 1 for entry in scans), "reference requires the explicit CPU numerical entry"
         if not all_finite(x):

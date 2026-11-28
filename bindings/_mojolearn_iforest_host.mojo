@@ -25,8 +25,9 @@ host binding answered beside its SMO arm until this split.
 from core.experiment_guards_trees import TREES_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call as _balanced_call, py_type as _iforest_host_type
+# `_index`: the svm host binding's helper, now the leaf both host bindings
+# import (the body and its error text unchanged; lane binding-split-1).
+from bindings.host_index_unpack import _index
 from std.python.bindings import PythonModuleBuilder
 from core.shared_slot import SharedSlot
 from isolation_forest.isolation_forest_member import isolation_forest_member_publish
@@ -69,25 +70,6 @@ from isolation_forest.forest_io_host import (
     if_host_imported_if_empty,
     if_host_resident_fit_if_empty,
 )
-
-
-# The svm host binding's `_index`, copied with its body unchanged (each host
-# binding keeps its own copy; its error text is the one IsolationForest's
-# release raised before the split).
-def _index(value: PythonObject) raises -> Int:
-    # An exact int (every address and count the owners pass) is read
-    # directly (lane p3-svm-gp-kernel, row 469): no class-name build, module
-    # lookup or operator.index call. Anything else keeps the full path.
-    if _iforest_host_type(value) is native_loaded_module("builtins").int:
-        return Int(py=value)
-    var type_name = String(py=value.__class__.__name__)
-    if type_name == "bool" or type_name == "bool_":
-        raise Error("svm host: integers expected, not booleans")
-    var operator_module = native_loaded_module("operator")
-    # operator.index through the balanced call: PythonObject.__call__ keeps one
-    # reference on each argument (bindings/py_balanced.mojo), which leaked every
-    # buffer address passed to a host entry.
-    return Int(py=_balanced_call(operator_module.index, value))
 
 
 def iforest_host_numeric_mode_binding() raises -> PythonObject:

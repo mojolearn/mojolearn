@@ -1,8 +1,7 @@
-diff --git a/svm/host/svm_host_impl.mojo b/svm/host/svm_host_impl.mojo
-index 9f34a5be93..759f9b8b81 100644
---- a/svm/host/svm_host_impl.mojo
-+++ b/svm/host/svm_host_impl.mojo
-@@ -472,12 +472,22 @@ def _iforest_host_query(
+diff --git a/isolation_forest/iforest_host_impl.mojo b/isolation_forest/iforest_host_impl.mojo
+--- a/isolation_forest/iforest_host_impl.mojo
++++ b/isolation_forest/iforest_host_impl.mojo
+@@ -203,12 +203,22 @@ def _iforest_host_query(
      for i in range(n_query * n_features):
          query[i] = ftz(query[i])
      var paper = _iforest_host_scores(fitted.forest, query, n_query, n_features)
