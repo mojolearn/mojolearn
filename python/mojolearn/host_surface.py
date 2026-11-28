@@ -2380,15 +2380,18 @@ FAMILIES = (
         routes="_mojolearn_estimators",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        # PCA and TruncatedSVD left for the `decomp` family, KernelDensity,
+        # DBSCAN and the labeled reference for the `density` family (both
+        # below), and the six saved-model copies (scalers, lasso and
+        # elasticnet, kernel methods) were deleted: the preprocessing, solver
+        # and kernel_methods bindings serve them (lane binding-split-2,
+        # 2026-11-28).
         training_lanes=(
-            "kde", "pca", "pca-whiten", "tsvd", "ols", "ridge", "dbscan", "logistic",
-            "x-ols-square", "x-ridge-rank-deficient", "dbscan-brute-l1", "kde-tophat-sqeuclidean", "kde-epanechnikov-l1",
-            "kde-exponential-chebyshev", "kde-linear-cosine", "kde-cosine-minkowski",
-            "kde-weighted", "ols-no-intercept", "ols-weighted", "ridge-no-intercept",
-            "logistic-unpenalized-no-intercept", "dbscan-weighted", "logistic-l1",
-            "logistic-elasticnet", "logistic-multiclass", "pca-full-whiten",
-            # lane cpu (2026-09-27)
-            "pca-inverse", "pca-whiten-inverse", "tsvd-inverse",
+            "ols", "ridge", "logistic",
+            "x-ols-square", "x-ridge-rank-deficient",
+            "ols-no-intercept", "ols-weighted", "ridge-no-intercept",
+            "logistic-unpenalized-no-intercept", "logistic-l1",
+            "logistic-elasticnet", "logistic-multiclass",
             # lane/expose-qn-objectives (2026-09-20)
             "linear-svc", "linear-svc-squared-hinge", "linear-svr",
             "linear-svr-squared", "qn-squared", "qn-absolute",
@@ -2398,62 +2401,29 @@ FAMILIES = (
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
                         "check-function",
-                        "dbscan-fit-predict",
                         "fn-msel-scorers",
-                        "kde-score",
                         "linear-svc-score",
                         "linear-svr-score",
                         "m-linear-ridge-score",
-                        "psd-queries-kde",
                         "qn-absolute-score",
-                        "tsvd-inverse-fit-transform",
         ),
         # lane/inference-linear-svm (2026-09-15): the option variants of
-        # ols, ridge and logistic load through the same formats; the
-        # scalers, lasso and elasticnet and the three kernel methods load
-        # through formats of their own, and their transform and predict
-        # entries are served here (the reference-only preprocessing, solver
-        # and kernel_methods bindings keep the fits).
+        # ols, ridge and logistic load through the same formats.
         inference_lanes=(
-            "ols", "ridge", "tsvd", "logistic", "logistic-multiclass", "pca", "pca-whiten", "kde",
+            "ols", "ridge", "logistic", "logistic-multiclass",
             "ols-no-intercept", "ols-weighted", "ridge-no-intercept", "logistic-l1",
             "logistic-elasticnet", "logistic-unpenalized-no-intercept",
-            "standard-scaler", "standard-scaler-no-mean", "standard-scaler-no-std",
-            "minmax-scaler", "minmax-scaler-clip", "lasso", "elasticnet",
-            "elasticnet-l2end-no-intercept", "kernel-ridge", "nystroem", "rbf-sampler", "pca-full-whiten",
-            "kernel-ridge-poly", "kernel-ridge-sigmoid", "kernel-ridge-laplacian",
-            "nystroem-poly", "nystroem-sigmoid", "nystroem-laplacian",
-            "kde-tophat-sqeuclidean", "kde-epanechnikov-l1", "kde-exponential-chebyshev",
-            "kde-linear-cosine", "kde-cosine-minkowski", "kde-weighted",
-            # lane/saved-model-reference-gaps (2026-09-16): DBSCAN.predict and
-            # AgglomerativeClustering.predict from a saved model, both through
-            # `labeled_reference_predict` on this binding (DEVIATION 2740).
-            "dbscan", "agglomerative",
         ),
         forest_kinds=(),
         classes=(
-            "LinearRegression", "Ridge", "TruncatedSVD", "LogisticRegression",
-            "PCA", "KernelDensity", "DBSCAN", "StandardScaler", "MinMaxScaler",
-            "Lasso", "ElasticNet", "KernelRidge", "Nystroem", "RBFSampler",
-            "AgglomerativeClustering", "LinearSVC", "LinearSVR", "QNRegressor",
+            "LinearRegression", "Ridge", "LogisticRegression",
+            "LinearSVC", "LinearSVR", "QNRegressor",
         ),
-        display="linear regression, ridge, truncated SVD, logistic regression, PCA with and without whitening (either solver), kernel density on every kernel, metric and weighting, the standard and min-max scalers, lasso, elasticnet, kernel ridge, the Nystroem approximation and random Fourier features, linear SVC and SVR and quasi-Newton regression on the squared and absolute losses",
-        # lane/inference-transductive-predict (2026-09-15): `dbscan_fit_core`
-        # (the fit's core mask for DBSCAN(prediction_data=True)) and
-        # `labeled_reference_predict`, the out-of-sample labels of DBSCAN
-        # and AgglomerativeClustering (DEVIATION 2740). The agglomerative FIT
-        # stays in the solver family, which does not ship; its predict entry
-        # is here so a saved model predicts from the inference wheel.
+        display="linear regression, ridge, logistic regression, linear SVC and SVR and quasi-Newton regression on the squared and absolute losses",
         host_modules=(
-            "kde/host/kde_oracle.mojo", "core/classical_host_predict.mojo",
-            "decomposition/host/pca_oracle.mojo", "glm/host/glm_oracle.mojo",
+            "core/classical_host_predict.mojo", "glm/host/glm_oracle.mojo",
             "glm/host/center_host.mojo", "glm/impl/center_items.mojo",
-            "dbscan/host/dbscan_oracle.mojo", "glm/host/qn_oracle.mojo",
-            "decomposition/host/pca_full_oracle.mojo",
-            "dbscan/labeled_reference_host_predict.mojo",
-            "preprocessing/host/scaler_oracle.mojo",
-            "kernel_methods/host/km_host_oracle.mojo",
-            "kernel_methods/checks/random_features.mojo",
+            "glm/host/qn_oracle.mojo",
             "cholesky/host/chol_oracle.mojo",
             "gemm/host/gemm_oracle.mojo",
         ),
@@ -2462,39 +2432,135 @@ FAMILIES = (
             "linear_svc_native_api_v1", "logistic_native_api_v1",
             "estimators_host_numeric_mode", "estimators_host_vendor",
             "estimators_host_column", "estimators_host_sabotage",
-            "estimators_vendor", "estimators_numeric_mode", "kde_score_samples",
-            "pca_native_api_v1", "tsvd_native_api_v1", "kde_native_api_v1", "dbscan_native_api_v1",
-            "pca_fit", "pca_fit_full", "tsvd_fit", "ols_fit", "ridge_fit", "dbscan_fit",
+            "estimators_vendor", "estimators_numeric_mode",
+            "ols_fit", "ridge_fit",
             # lane hr-small-passes (2026-10-02): the linear models' centering
             "lm_col_sums", "lm_center", "lm_scale_rows",
-            "tsvd_explained",
-            # lane fg-pca T1 (2026-10-09): tsvd_fit + tsvd_explained in one call
-            "tsvd_fit_explained",
-            "dbscan_fit_core", "labeled_reference_predict",
-            "dbscan_core_arrays",
-            "ols_predict", "tsvd_transform", "pca_transform",
+            "ols_predict",
             # perf lanes: the linear native tables and the fused QN probability
             # epilogue (one native call per predict_proba). The Python exports
             # ols_predict_wide and lm_ols_prep left with lane pilot-ridge-device
             # (2026-11-20): the linear owner calls the native table.
             "linear_predict_native_api_v1", "linear_fit_native_api_v1", "qn_proba",
+            "qn_decision_function", "qn_predict_binary", "qn_sigmoid", "qn_softmax",
+            # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
+            "py2mojo_rows", "py2mojo_linear_flags", "lm_means_finish",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the saved-model inference of the linear and logistic classes, ten lanes."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-2 (2026-11-28): PCA and TruncatedSVD on their own
+        # host binding, split from the estimators family's
+        # (bindings/_mojolearn_decomp_host.mojo); it routes `_mojolearn_decomp`
+        # on a CPU-only install.
+        family="decomp",
+        binding="_mojolearn_decomp_host",
+        routes="_mojolearn_decomp",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            "pca", "pca-whiten", "tsvd", "pca-full-whiten",
+            # lane cpu (2026-09-27)
+            "pca-inverse", "pca-whiten-inverse", "tsvd-inverse",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "tsvd-inverse-fit-transform",
+        ),
+        inference_lanes=("tsvd", "pca", "pca-whiten", "pca-full-whiten"),
+        forest_kinds=(),
+        classes=("TruncatedSVD", "PCA"),
+        display="truncated SVD and PCA with and without whitening (either solver)",
+        host_modules=(
+            "core/classical_host_predict.mojo",
+            "decomposition/host/pca_oracle.mojo",
+            "decomposition/host/pca_full_oracle.mojo",
+        ),
+        exports=(
+            "decomp_host_numeric_mode", "decomp_host_vendor",
+            "decomp_host_column", "decomp_host_sabotage",
+            "decomp_vendor", "decomp_numeric_mode",
+            # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
+            "pca_native_api_v1", "tsvd_native_api_v1",
+            "pca_fit", "pca_fit_full", "tsvd_fit",
+            "tsvd_explained",
+            # lane fg-pca T1 (2026-10-09): tsvd_fit + tsvd_explained in one call
+            "tsvd_fit_explained",
+            "tsvd_transform", "pca_transform",
             "pca_whiten_transform", "pca_whiten_inverse_transform",
             # lane cpu (2026-09-27): PCA (whiten=False) and TruncatedSVD
             # inverse_transform refused on a CPU-only install; the
             # pca-inverse and tsvd-inverse lanes hash them
             "inverse_transform",
-            "qn_decision_function", "qn_predict_binary", "qn_sigmoid", "qn_softmax",
-            "standard_transform", "minmax_transform", "cd_predict",
-            "kernel_ridge_predict", "nystroem_transform", "rbf_sampler_transform",
-            # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "py2mojo_rows", "py2mojo_linear_flags", "lm_means_finish",
             # lane activate-pca-owner (2026-10-21): PCA.fit / fit_transform in one call
             "pca_fit_owned", "pca_fit_randomized",
         ),
         gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the largest saved-model inference surface, thirty-two lanes (the linear, "
-            "logistic, decomposition, density, scaler, coordinate-descent and kernel-method classes)."
+            "Ships: the PCA and truncated SVD fits, and the transform and inverse transform of a "
+            "saved PCA or TruncatedSVD, four inference lanes."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-2 (2026-11-28): KernelDensity, DBSCAN and the
+        # labeled reference on their own host binding, split from the
+        # estimators family's (bindings/_mojolearn_density_host.mojo); it
+        # routes `_mojolearn_density` on a CPU-only install.
+        family="density",
+        binding="_mojolearn_density_host",
+        routes="_mojolearn_density",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            "kde", "dbscan", "dbscan-brute-l1", "kde-tophat-sqeuclidean", "kde-epanechnikov-l1",
+            "kde-exponential-chebyshev", "kde-linear-cosine", "kde-cosine-minkowski",
+            "kde-weighted", "dbscan-weighted",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "dbscan-fit-predict",
+                        "kde-score",
+                        "psd-queries-kde",
+        ),
+        inference_lanes=(
+            "kde",
+            "kde-tophat-sqeuclidean", "kde-epanechnikov-l1", "kde-exponential-chebyshev",
+            "kde-linear-cosine", "kde-cosine-minkowski", "kde-weighted",
+            # lane/saved-model-reference-gaps (2026-09-16): DBSCAN.predict and
+            # AgglomerativeClustering.predict from a saved model, both through
+            # `labeled_reference_predict` on this binding (DEVIATION 2740).
+            "dbscan", "agglomerative",
+        ),
+        forest_kinds=(),
+        classes=("KernelDensity", "DBSCAN", "AgglomerativeClustering"),
+        display="kernel density on every kernel, metric and weighting",
+        # lane/inference-transductive-predict (2026-09-15): `dbscan_fit_core`
+        # (the fit's core mask for DBSCAN(prediction_data=True)) and
+        # `labeled_reference_predict`, the out-of-sample labels of DBSCAN
+        # and AgglomerativeClustering (DEVIATION 2740). The agglomerative FIT
+        # is the linkage family's; its predict entry is here.
+        host_modules=(
+            "kde/host/kde_oracle.mojo",
+            "dbscan/host/dbscan_oracle.mojo",
+            "dbscan/labeled_reference_host_predict.mojo",
+        ),
+        exports=(
+            "density_host_numeric_mode", "density_host_vendor",
+            "density_host_column", "density_host_sabotage",
+            "density_vendor", "density_numeric_mode", "kde_score_samples",
+            # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
+            "kde_native_api_v1", "dbscan_native_api_v1",
+            "dbscan_fit",
+            "dbscan_fit_core", "labeled_reference_predict",
+            "dbscan_core_arrays",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the kernel density and DBSCAN fits, and the scores of a saved KernelDensity and "
+            "the labels of a saved DBSCAN or AgglomerativeClustering, nine inference lanes."
         ),
         ships_in_wheel=True,
     ),
