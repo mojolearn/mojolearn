@@ -1,16 +1,16 @@
 diff --git a/x_ann/host/knn_graph_host.mojo b/x_ann/host/knn_graph_host.mojo
-index 644c1691c8..058cf024c6 100644
+index 974f47b1b4..5b08622338 100644
 --- a/x_ann/host/knn_graph_host.mojo
 +++ b/x_ann/host/knn_graph_host.mojo
-@@ -23,6 +23,7 @@ serial pass per step is the stable counting placement of rows into lists
- (a prefix scan, O(n))."""
+@@ -23,6 +23,7 @@ stable placement of rows into lists is the split counting sort of
+ core/sparse_coo_csr_impl.mojo (`_kg_buckets`)."""
  
  from checks.numerics import ftz, identical_div, identical_sqrt
 +from std.memory import bitcast
  from x_ann.tsne_core import F32P, I32P, ts_sqdist2, ts_knn_offer
  from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
  from x_ann.host.cagra_host import knn_rows_host
-@@ -213,4 +214,8 @@ def knn_graph_host(x: F32P, n: Int, d: Int, k: Int, plan: KnnGraphPlan, nn_d: F3
+@@ -280,4 +281,8 @@ def knn_graph_host(x: F32P, n: Int, d: Int, k: Int, plan: KnnGraphPlan, nn_d: F3
                  nn_d.unsafe_store(e, identical_sqrt(nn_d.unsafe_load(e)))
  
          ann_tasks(root_task, tasks)
