@@ -11,7 +11,7 @@ from core.host_predict_threads import host_predict_task_count, host_predict_chun
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from x_prep.scrublet_table import DB_OP_EMBED, DB_OP_PROJECT, DB_OP_SCORE, db_ops_check_spans
+from x_prep.scrublet_table import DB_OP_EMBED, DB_OP_PROJECT, DB_OP_SCORE, DB_OP_FIT, db_ops_check_spans
 from x_prep.scrublet import (
     DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
     db_scale, db_value_dense, db_colmap_clear, db_colmap_set, db_row_csr, db_mean_part, db_dev_part, db_gene_mean,
@@ -336,6 +336,9 @@ def scrublet_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                                 p[7] != 0)
         elif operation == DB_OP_PROJECT:
             scrublet_project_host(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
+        elif operation == DB_OP_FIT:
+            raise Error("scrublet ops: the CPU column runs the fit as its three host-word operations (DB_OP_FIT is "
+                        "the device column's)")
         else:
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             value = scrublet_score_host(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0,

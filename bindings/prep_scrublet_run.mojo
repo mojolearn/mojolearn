@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""RUN of `Scrublet.fit` (lane sc-scrublet-1, 2026-11-28): typed values only, no Python object. Five native table
-calls on one device in one mode (one key), made by the caller with the GIL released, no CPython between them:
+"""RUN of `Scrublet.fit` (lane sc-scrublet-1, 2026-11-28; the device form lane sc-scrublet-2): typed values only,
+no Python object, made by the caller with the GIL released, no CPython between the calls.
+
+A DEVICE KEY: one call of the Scrublet table's DB_OP_FIT (x_prep/scrublet_device.mojo): the whole fit on the
+device, the PCA and the k-NN through their tables' device-view ops over that call's device buffers; the only
+host-device transfers are the input upload, the result download and the PCA body's own eigen step (that file's
+docstring lists them).
+
+THE CPU COLUMN: five native table calls on the host column in one mode (one key):
   1. the Scrublet table's DB_OP_EMBED (x_prep/scrublet_table.mojo): totals, doublets, normalisation, the selected
      genes and the observed cells' z-score of every cell (N x g);
   2. the PCA owned-fit table (core/decomp_entry_table_pca.mojo, the project's PCA: the covariance arm, no
@@ -9,16 +16,18 @@ calls on one device in one mode (one key), made by the caller with the GIL relea
   4. the neighbors table's exact search (core/neighbors_entry_table.mojo NB_OP_SEARCH, squared euclidean, the
      table's default query tile) of all N cells against all N, k_adj + 1 neighbours;
   5. DB_OP_SCORE: the scores, their errors, the threshold and the counts above it.
-Each table operation uploads its inputs and downloads its outputs (the PCA and k-NN tables take host words); the
-host buffers between the calls are Mojo lists owned here. The k-NN table must be published by the image that owns
+On the CPU column every word is a host word; the buffers between the calls are Mojo lists owned here. The k-NN
+table must be published by the image that owns
 it (the base binding or its CPU column) and the PCA table by the decomposition binding: the class's import
 connects both (python/mojolearn/_prep_scrublet.py)."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count, host_predict_chunk
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_entry, nb_search_call
-from core.decomp_entry_table_pca import pca_ops_entry, pca_fit_owned_call
-from x_prep.scrublet_table import db_ops_entry, db_embed_call, db_project_call, db_score_call
+from core.neighbors_entry_table import NeighborsEntryKey, nb_search_call
+from core.decomp_entry_table_pca import pca_fit_owned_call
+from x_prep.scrublet_table import (
+    db_ops_entry, db_embed_call, db_project_call, db_score_call, db_fit_call, db_pca_entry, db_knn_entry,
+)
 
 #: The neighbors table's squared euclidean metric word (cuVS `DistanceType.L2Expanded`,
 #: neighbors/neighbors_knn_run.mojo `KNN_DIST_L2_EXPANDED`): the same ranks as euclidean, no root.
@@ -117,27 +126,22 @@ struct ScrubletOutputs(Copyable, Movable):
     var predicted: Int
 
 
-def _pca_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
-    try:
-        return pca_ops_entry(key)
-    except error:
-        raise Error("ImportError: mojolearn Scrublet: the decomposition binding's PCA table is not published for this "
-                    "device (" + String(error) + "); import the class as mojolearn.Scrublet, which connects it")
-
-
-def _knn_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
-    try:
-        return neighbors_ops_entry(key)
-    except error:
-        raise Error("ImportError: mojolearn Scrublet: the base binding's neighbors table is not published for this "
-                    "device (" + String(error) + "); import the class as mojolearn.Scrublet, which connects it")
-
-
 def scrublet_run(key: NeighborsEntryKey, r: ScrubletRequest, o: ScrubletOutputs) raises -> Int:
-    """The five calls; returns the threshold's outcome word (x_prep/scrublet.mojo DB_THRESHOLD_*)."""
+    """The fit; returns the threshold's outcome word (x_prep/scrublet.mojo DB_THRESHOLD_*). A device key (vendor
+    word above 0): ONE call of DB_OP_FIT, the whole fit on the device. The CPU column: the five host-word calls."""
     var scrublet = db_ops_entry(key)
-    var pca = _pca_entry(key)
-    var knn = _knn_entry(key)
+    if key.vendor != 0:
+        return db_fit_call(scrublet, key, r.x, r.indptr, r.indices, r.genes, o.pairs, o.scores, o.errors, o.z,
+                           o.threshold, o.above, o.predicted, r.n, r.genes_all, r.nnz, r.csr, r.g, r.m, r.seed,
+                           r.log_transform, r.components, r.k_adj, r.k_adj + 1, r.automatic, r.rho, r.se_rho)
+    return _scrublet_run_host(scrublet, key, r, o)
+
+
+def _scrublet_run_host(scrublet: NativeDescriptorCall, key: NeighborsEntryKey, r: ScrubletRequest,
+                       o: ScrubletOutputs) raises -> Int:
+    """The CPU column's five calls over host words (the Mojo lists below hold the stages' words)."""
+    var pca = db_pca_entry(key)
+    var knn = db_knn_entry(key)
     var cells = r.n + r.m
     var g = r.g
     var c = r.components

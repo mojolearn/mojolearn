@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The Scrublet operations table (lane sc-scrublet-1, 2026-11-28): the doublet detector's three x_prep entries of
-the GPU binding `_mojolearn_x_prep` (x_prep/scrublet_device.mojo) and of its CPU column `_mojolearn_x_prep_host`
-(x_prep/host/scrublet_host.mojo) as one `NativeDescriptorCall` per image. The doublet detector's door
-(bindings/prep_scrublet_run.mojo) calls them with plain values, between its calls of the PCA owned-fit table
-(core/decomp_entry_table_pca.mojo) and the neighbors table's exact search (core/neighbors_entry_table.mojo).
+"""The Scrublet operations table (lane sc-scrublet-1, 2026-11-28; DB_OP_FIT lane sc-scrublet-2): the doublet
+detector's x_prep entries of the GPU binding `_mojolearn_x_prep` (x_prep/scrublet_device.mojo) and of its CPU column
+`_mojolearn_x_prep_host` (x_prep/host/scrublet_host.mojo) as one `NativeDescriptorCall` per image. The doublet
+detector's door (bindings/prep_scrublet_run.mojo) calls them with plain values.
+
+THE TWO COLUMNS. The CPU column answers DB_OP_EMBED, DB_OP_PROJECT and DB_OP_SCORE over host words; the RUN calls
+them between its calls of the PCA owned-fit table (core/decomp_entry_table_pca.mojo) and the neighbors table's
+exact search (core/neighbors_entry_table.mojo) of the CPU column, and it refuses DB_OP_FIT. The device column
+answers DB_OP_FIT only: the whole fit in one call, X and the settings uploaded once, every stage on the x_prep
+context (the PCA and the k-NN through their tables' device-view ops PCA_OP_FIT_DEVICE_X and NB_OP_SEARCH_DEVICE,
+over this call's device buffers), the results downloaded once; it refuses the three host-word ids.
 
 The same core/entry_table.mojo publication and lookup as the PCA table, separate slot names per tier and vendor,
 and the same key: the `(mode, vendor)` an image records as its module attribute `x_prep_scrublet_native_key` when
@@ -23,6 +29,13 @@ m simulated doublets, N = n + m, c components, kq = k + 1 neighbours per cell:
                  p [n, m, k, kq, automatic]  f [expected_doublet_rate, stdev_doublet_rate]
                  -> DB_THRESHOLD_OK, or DB_THRESHOLD_NO_MODES (the automatic threshold found no two modes; the
                     scores and errors are written, z, above and predicted are not)
+  DB_OP_FIT      a [x, indptr, indices, genes (as DB_OP_EMBED), pairs (int32 2m, out), then DB_OP_SCORE's six
+                    outputs: scores, errors, z, threshold, above, predicted]
+                 p [n, G, nnz, csr, g, m, seed, log_transform, c, k, kq, automatic, key mode, key vendor]
+                 f [expected_doublet_rate, stdev_doublet_rate]
+                 -> DB_OP_SCORE's outcome word (on DB_THRESHOLD_NO_MODES the words of z, above and predicted are
+                    unspecified; the door refuses the fit). The key words name the PCA and neighbors tables the
+                    call reads (the RUN's key: the same device and mode).
 Every call is synchronous; the caller keeps every addressed buffer alive until it returns and calls with the GIL
 released. Publication and lookup are metadata operations with no independent numerical work to split.
 A leaf of the prep family (no device import), so both x_prep bindings and the door read the one layout.
@@ -30,13 +43,33 @@ A leaf of the prep family (no device import), so both x_prep bindings and the do
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NeighborsEntryKey
+from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_entry
+from core.decomp_entry_table_pca import pca_ops_entry
 
 comptime PREP_SCRUBLET_ABI = "mojolearn.preprocessing.scrublet.v1"
 comptime DB_OP_EMBED = 0
 comptime DB_OP_PROJECT = 1
 comptime DB_OP_SCORE = 2
-comptime DB_OPERATION_COUNT = 3
+comptime DB_OP_FIT = 3
+comptime DB_OPERATION_COUNT = 4
+
+
+def db_pca_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
+    """The PCA table of `key`, refused in the class's words when no image published it."""
+    try:
+        return pca_ops_entry(key)
+    except error:
+        raise Error("ImportError: mojolearn Scrublet: the decomposition binding's PCA table is not published for this "
+                    "device (" + String(error) + "); import the class as mojolearn.Scrublet, which connects it")
+
+
+def db_knn_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
+    """The neighbors table of `key`, refused in the class's words when no image published it."""
+    try:
+        return neighbors_ops_entry(key)
+    except error:
+        raise Error("ImportError: mojolearn Scrublet: the base binding's neighbors table is not published for this "
+                    "device (" + String(error) + "); import the class as mojolearn.Scrublet, which connects it")
 
 
 def db_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
@@ -54,6 +87,9 @@ def db_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     elif operation == DB_OP_SCORE:
         if na != 7 or np != 5 or nf != 2:
             raise Error("scrublet ops: score takes 7 addresses, 5 integers and 2 floats")
+    elif operation == DB_OP_FIT:
+        if na != 11 or np != 14 or nf != 2:
+            raise Error("scrublet ops: fit takes 11 addresses, 14 integers and 2 floats")
     else:
         raise Error("scrublet ops: unknown operation " + String(operation))
 
@@ -130,3 +166,15 @@ def db_score_call(entry: NativeDescriptorCall, ids: Int, scores: Int, errors: In
     var ints: List[Int] = [n, m, k, kq, Int(automatic)]
     var floats: List[Float64] = [rho, se_rho]
     return native_descriptor_call(entry, DB_OP_SCORE, addresses, ints, floats)
+
+
+def db_fit_call(entry: NativeDescriptorCall, key: NeighborsEntryKey, x: Int, indptr: Int, indices: Int, genes: Int,
+                pairs: Int, scores: Int, errors: Int, z: Int, threshold: Int, above: Int, predicted: Int, n: Int,
+                genes_all: Int, nnz: Int, csr: Bool, g: Int, m: Int, seed: Int, log_transform: Bool, c: Int, k: Int,
+                kq: Int, automatic: Bool, rho: Float64, se_rho: Float64) raises -> Int:
+    """DB_OP_FIT (the device column): every address a host address; returns the threshold's outcome word."""
+    var addresses: List[Int] = [x, indptr, indices, genes, pairs, scores, errors, z, threshold, above, predicted]
+    var ints: List[Int] = [n, genes_all, nnz, Int(csr), g, m, seed, Int(log_transform), c, k, kq, Int(automatic),
+                           key.mode, key.vendor]
+    var floats: List[Float64] = [rho, se_rho]
+    return native_descriptor_call(entry, DB_OP_FIT, addresses, ints, floats)

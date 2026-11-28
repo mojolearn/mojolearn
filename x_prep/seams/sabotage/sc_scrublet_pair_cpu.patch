@@ -1,7 +1,7 @@
 diff --git a/x_prep/scrublet.mojo b/x_prep/scrublet.mojo
 --- a/x_prep/scrublet.mojo
 +++ b/x_prep/scrublet.mojo
-@@ -100,6 +100,9 @@ def db_pair(seed: UInt64, n: Int, i: Int, pairs: DbI32P, tot: DbF32P):
+@@ -101,6 +101,9 @@ def db_pair(seed: UInt64, n: Int, i: Int, pairs: DbI32P, tot: DbF32P):
      tot[n + i] = tot[p1] + tot[p2] (the observed totals are written by an earlier stage)."""
      var p1 = db_draw(seed, 2 * i, n)
      var p2 = db_draw(seed, 2 * i + 1, n)

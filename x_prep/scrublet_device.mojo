@@ -1,10 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The device column of the doublet detector (lane sc-scrublet-1, 2026-11-28): one kernel per stage of
-x_prep/scrublet.mojo, one thread per work item of its body, and the table entry `scrublet_ops_device_v1`
-(x_prep/scrublet_table.mojo layouts). Each operation uploads its inputs once, runs its stages in stream order on
-the x_prep image's one context (x_prep/store_slot.mojo `x_prep_ctx`) and downloads its outputs once. No host step
-between the stages: the host only plans sizes and reads the downloaded results. The CPU column is
+"""The device column of the doublet detector (lane sc-scrublet-1, 2026-11-28; one call since lane sc-scrublet-2):
+one kernel per stage of x_prep/scrublet.mojo, one thread per work item of its body, and the table entry
+`scrublet_ops_device_v1` (x_prep/scrublet_table.mojo DB_OP_FIT).
+
+THE WHOLE FIT ON THE DEVICE. One call: X, its CSR index words, the selected genes, the given threshold and the
+status word are uploaded once; every stage runs in stream order on the x_prep image's one context
+(x_prep/store_slot.mojo `x_prep_ctx`): the embedding, the PCA (the PCA table's PCA_OP_FIT_DEVICE_X over the
+observed rows of this call's z buffer), the projection, the k-NN (the neighbors table's NB_OP_SEARCH_DEVICE over
+this call's projection, the neighbours left in this call's buffers), the scores, the histogram, the threshold, the
+counts and the calls; the results are downloaded once. The threshold's outcome word stays on the device: the
+counting and calling kernels read it and do nothing on DB_THRESHOLD_NO_MODES, so no word is read back between
+stages. The transfers of one fit are therefore: the input uploads above, the result downloads (pairs, scores,
+errors, z, predicted, above, threshold, status), and inside the PCA table's body its own eigen step's download of
+the g x g solve and its upload of the fitted c x g components and g mean (decomposition/pca_ops_entry_device.mojo
+`pca_fit_device_x_run`: model-sized, independent of the cell count). The CPU column is
 x_prep/host/scrublet_host.mojo, the same bodies."""
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -12,8 +22,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
+from core.neighbors_entry_table import NeighborsEntryKey, nb_search_device_call
+from core.decomp_entry_table_pca import pca_fit_device_x_call
 from x_prep.store_slot import x_prep_ctx
-from x_prep.scrublet_table import DB_OP_EMBED, DB_OP_PROJECT, DB_OP_SCORE, db_ops_check_spans
+from x_prep.scrublet_table import DB_OP_FIT, db_ops_check_spans, db_pca_entry, db_knn_entry
 from x_prep.scrublet import (
     DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
     db_scale, db_value_dense, db_colmap_clear, db_colmap_set, db_row_csr, db_mean_part, db_dev_part, db_gene_mean,
@@ -171,31 +183,43 @@ def db_hist_fold_kernel(hparts: DbI32P, np: Int32, hist: DbI32P):
 
 def db_threshold_kernel(hist: DbI32P, range_in: DbF32P, h: DbF32P, nh: DbF32P, first_two: DbI32P,
                         threshold: DbF32P, status: DbI32P):
-    """One thread: `db_threshold_minimum` is serial by nature over DB_BINS words (its docstring)."""
+    """ONE launch of ONE thread over the folded DB_BINS-word histogram (`db_threshold_minimum`): a fixed-size
+    serial unit inside a single launch, its cost independent of the number of cells (at most DB_MAX_ITER rounds of
+    DB_BINS words). Every pass over cells (the scores, the min / max, the per-chunk histograms) ran in parallel
+    before it. It writes the outcome word the later kernels read on the device."""
     if _tid() == 0:
         status.unsafe_store(0, Int32(db_threshold_minimum(hist, range_in, h, nh, first_two, threshold)))
 
 
-def db_above_part_kernel(scores: DbF32P, total: Int32, threshold: DbF32P, np: Int32, parts: DbI32P):
+@always_inline
+def _db_ok(status: DbI32P) -> Bool:
+    """The threshold's outcome word, read on the device: the counting and calling kernels run only on OK."""
+    return status.unsafe_load(0) == Int32(DB_THRESHOLD_OK)
+
+
+def db_above_part_kernel(scores: DbF32P, total: Int32, threshold: DbF32P, np: Int32, parts: DbI32P,
+                         status: DbI32P):
     var b = _tid()
-    if b < Int(np):
+    if b < Int(np) and _db_ok(status):
         parts.unsafe_store(b, db_above_part(scores, Int(total), threshold, b))
 
 
-def db_count_fold_kernel(parts: DbI32P, np_obs: Int32, sim_parts: DbI32P, np_sim: Int32, above: DbI32P):
+def db_count_fold_kernel(parts: DbI32P, np_obs: Int32, sim_parts: DbI32P, np_sim: Int32, above: DbI32P,
+                         status: DbI32P):
     """One thread folds the chunk counts (a fold over chunks, not cells)."""
-    if _tid() == 0:
+    if _tid() == 0 and _db_ok(status):
         above.unsafe_store(0, db_count_fold(parts, Int(np_obs)))
         above.unsafe_store(1, db_count_fold(sim_parts, Int(np_sim)))
 
 
-def db_call_kernel(scores: DbF32P, errors: DbF32P, threshold: DbF32P, n: Int32, z: DbF32P, predicted: DbU8P):
+def db_call_kernel(scores: DbF32P, errors: DbF32P, threshold: DbF32P, n: Int32, z: DbF32P, predicted: DbU8P,
+                   status: DbI32P):
     var r = _tid()
-    if r < Int(n):
+    if r < Int(n) and _db_ok(status):
         db_call(scores, errors, threshold, r, z, predicted)
 
 
-# ---------------------------------------------------------------- the three operations
+# ---------------------------------------------------------------- the fit (DB_OP_FIT)
 
 
 @always_inline
@@ -208,10 +232,38 @@ def _i(address: Int) -> DbI32P:
     return DbI32P(unsafe_from_address=address)
 
 
-def scrublet_embed_device(x: Int, indptr: Int, indices: Int, genes: Int, z_out: Int, pairs_out: Int, n: Int,
-                          genes_all: Int, nnz: Int, csr: Bool, g: Int, m: Int, seed: Int,
-                          log_transform: Bool) raises:
-    """DB_OP_EMBED: steps 1 to 5 (x_prep/scrublet.mojo) into the caller's z (N x g) and pairs (2m)."""
+def scrublet_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                        rho: Float32, se_rho: Float32) raises -> Int:
+    """DB_OP_FIT: steps 1 to 9 (x_prep/scrublet.mojo) on the device, every buffer this call's, on the x_prep
+    context (module docstring: the transfers). a, p: the layout of x_prep/scrublet_table.mojo; returns the
+    threshold's outcome word."""
+    var x = a[0]
+    var indptr = a[1]
+    var indices = a[2]
+    var genes = a[3]
+    var pairs_out = a[4]
+    var scores_out = a[5]
+    var errors_out = a[6]
+    var z_out = a[7]
+    var threshold_io = a[8]
+    var above_out = a[9]
+    var predicted_out = a[10]
+    var n = p[0]
+    var genes_all = p[1]
+    var nnz = p[2]
+    var csr = p[3] != 0
+    var g = p[4]
+    var m = p[5]
+    var seed = p[6]
+    var log_transform = p[7] != 0
+    var c = p[8]
+    var k = p[9]
+    var kq = p[10]
+    var automatic = p[11] != 0
+    var key = NeighborsEntryKey(p[12], p[13])
+    # the two tables, read once per fit (metadata; refused in the class's words when not published)
+    var pca = db_pca_entry(key)
+    var knn = db_knn_entry(key)
     var ctx = x_prep_ctx()
     var cells = n + m
     var xw = nnz if csr else n * genes_all
@@ -280,10 +332,28 @@ def scrublet_embed_device(x: Int, indptr: Int, indices: Int, genes: Int, z_out: 
                                              grid_dim=_grid(g), block_dim=DB_TPB)
     ctx.enqueue_function[db_zscore_kernel](dz.unsafe_ptr(), dmean.unsafe_ptr(), dstd.unsafe_ptr(), Int32(g),
                                            Int32(cells * g), grid_dim=_grid(cells * g), block_dim=DB_TPB)
-    ctx.enqueue_copy(dst_ptr=_f(z_out), src_buf=dz)
+    # 6. the PCA on the observed cells (the first n rows of z), every component kept, on this context: the PCA
+    # table's device-view op reads z in place and writes the fitted components and mean into these buffers
+    var dcomp = ctx.enqueue_create_buffer[DType.float32](c * g)
+    var dpmean = ctx.enqueue_create_buffer[DType.float32](g)
+    _ = pca_fit_device_x_call(pca, Int(dz.unsafe_ptr()), Int(dcomp.unsafe_ptr()), Int(dpmean.unsafe_ptr()), n, g, c)
+    #    every cell projected with the fitted mean and components
+    var dy = ctx.enqueue_create_buffer[DType.float32](cells * c)
+    ctx.enqueue_function[db_project_kernel](dz.unsafe_ptr(), dpmean.unsafe_ptr(), dcomp.unsafe_ptr(), Int32(g),
+                                            Int32(c), Int32(cells * c), dy.unsafe_ptr(), grid_dim=_grid(cells * c),
+                                            block_dim=DB_TPB)
+    # 7. the exact squared-euclidean k-NN of all N cells against all N (kq = k_adj + 1, the cell itself among
+    # them), the neighbours left in this call's buffers
+    var ddist = ctx.enqueue_create_buffer[DType.float32](cells * kq)
+    var dids = ctx.enqueue_create_buffer[DType.uint32](cells * kq)
+    _ = nb_search_device_call(knn, Int(dy.unsafe_ptr()), Int(dy.unsafe_ptr()), Int(ddist.unsafe_ptr()),
+                              Int(dids.unsafe_ptr()), cells, cells, c, kq, False)
+    # the parents' download is queued here; the score stages' one synchronize drains it with the results
     ctx.enqueue_copy(dst_ptr=_i(pairs_out), src_buf=dpairs)
-    ctx.synchronize()
-    # every buffer above outlives every launch and copy (the synchronize drains the queue)
+    # 8, 9. the scores, the threshold (given: uploaded; automatic: on the device) and the calls
+    var status = scrublet_score_stages(ctx, dids, scores_out, errors_out, z_out, threshold_io, above_out,
+                                       predicted_out, n, m, k, kq, automatic, rho, se_rho)
+    # every buffer above outlives every launch and copy (the score stages' synchronize drained the queue)
     _ = dx^
     _ = dgenes^
     _ = dptr^
@@ -297,37 +367,23 @@ def scrublet_embed_device(x: Int, indptr: Int, indices: Int, genes: Int, z_out: 
     _ = dparts^
     _ = dmean^
     _ = dstd^
-
-
-def scrublet_project_device(z: Int, mean: Int, comp: Int, y_out: Int, cells: Int, g: Int, c: Int) raises:
-    """DB_OP_PROJECT: every cell's PCA coordinates into the caller's y (N x c)."""
-    var ctx = x_prep_ctx()
-    var dz = ctx.enqueue_create_buffer[DType.float32](cells * g)
-    ctx.enqueue_copy(dst_buf=dz, src_ptr=_f(z))
-    var dmean = ctx.enqueue_create_buffer[DType.float32](g)
-    ctx.enqueue_copy(dst_buf=dmean, src_ptr=_f(mean))
-    var dcomp = ctx.enqueue_create_buffer[DType.float32](c * g)
-    ctx.enqueue_copy(dst_buf=dcomp, src_ptr=_f(comp))
-    var dy = ctx.enqueue_create_buffer[DType.float32](cells * c)
-    ctx.enqueue_function[db_project_kernel](dz.unsafe_ptr(), dmean.unsafe_ptr(), dcomp.unsafe_ptr(), Int32(g),
-                                            Int32(c), Int32(cells * c), dy.unsafe_ptr(), grid_dim=_grid(cells * c),
-                                            block_dim=DB_TPB)
-    ctx.enqueue_copy(dst_ptr=_f(y_out), src_buf=dy)
-    ctx.synchronize()
-    _ = dz^
-    _ = dmean^
     _ = dcomp^
+    _ = dpmean^
     _ = dy^
+    _ = ddist^
+    _ = dids^
+    return status
 
 
-def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int, threshold_io: Int, above_out: Int,
-                          predicted_out: Int, n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float32,
-                          se_rho: Float32) raises -> Int:
-    """DB_OP_SCORE: steps 8 and 9 (x_prep/scrublet.mojo); the threshold's outcome word."""
-    var ctx = x_prep_ctx()
+def scrublet_score_stages(ctx: DeviceContext, mut dids: DeviceBuffer[DType.uint32], scores_out: Int, errors_out: Int,
+                          z_out: Int, threshold_io: Int, above_out: Int, predicted_out: Int, n: Int, m: Int, k: Int,
+                          kq: Int, automatic: Bool, rho: Float32, se_rho: Float32) raises -> Int:
+    """Steps 8 and 9 (x_prep/scrublet.mojo) over the neighbours `dids` (N x kq, on `ctx`): the given threshold and
+    the status word are uploaded, the outcome word stays on the device (the counting and calling kernels read it),
+    and every result with the outcome word is downloaded at the end, one synchronize. Returns the outcome word."""
     var cells = n + m
-    var dids = ctx.enqueue_create_buffer[DType.uint32](cells * kq)
-    ctx.enqueue_copy(dst_buf=dids, src_ptr=DbU32P(unsafe_from_address=ids))
+    var status_in: List[Int32] = [Int32(DB_THRESHOLD_OK)]
+    var status_out = List[Int32](length=1, fill=Int32(DB_THRESHOLD_OK))
     var dscores = ctx.enqueue_create_buffer[DType.float32](cells)
     var derrors = ctx.enqueue_create_buffer[DType.float32](cells)
     var dzv = ctx.enqueue_create_buffer[DType.float32](n)
@@ -348,10 +404,13 @@ def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int
     var dabove = ctx.enqueue_create_buffer[DType.int32](2)
     # the simulated cells' scores: words n .. n + m of the scores (a view, held named for the launches)
     var dsim = dscores.create_sub_buffer[DType.float32](n, m)
+    # the inputs of these stages: the outcome word OK and the threshold word (the given value; overwritten on the
+    # device by the automatic threshold)
+    ctx.enqueue_copy(dst_buf=dstatus, src_ptr=_i(Int(status_in.unsafe_ptr())))
+    ctx.enqueue_copy(dst_buf=dthr, src_ptr=_f(threshold_io))
     ctx.enqueue_function[db_score_kernel](dids.unsafe_ptr(), Int32(kq), Int32(k), Int32(n), Int32(m), rho, se_rho,
                                           dscores.unsafe_ptr(), derrors.unsafe_ptr(), grid_dim=_grid(cells),
                                           block_dim=DB_TPB)
-    var status = DB_THRESHOLD_OK
     if automatic:
         ctx.enqueue_function[db_minmax_part_kernel](dscores.unsafe_ptr(), Int32(n), Int32(m), Int32(npm),
                                                     dmm.unsafe_ptr(), grid_dim=_grid(npm), block_dim=DB_TPB)
@@ -365,32 +424,33 @@ def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int
         ctx.enqueue_function[db_threshold_kernel](dhist.unsafe_ptr(), drange.unsafe_ptr(), dh.unsafe_ptr(),
                                                   dnh.unsafe_ptr(), dtwo.unsafe_ptr(), dthr.unsafe_ptr(),
                                                   dstatus.unsafe_ptr(), grid_dim=1, block_dim=1)
-        # the outcome word decides whether the counting stages run: one read of one word
-        var word = List[Int32](length=1, fill=Int32(0))
-        ctx.enqueue_copy(dst_ptr=_i(Int(word.unsafe_ptr())), src_buf=dstatus)
-        ctx.synchronize()
-        status = Int(word[0])
-        _ = word^
-    else:
-        ctx.enqueue_copy(dst_buf=dthr, src_ptr=_f(threshold_io))
-    if status == DB_THRESHOLD_OK:
-        ctx.enqueue_function[db_above_part_kernel](dscores.unsafe_ptr(), Int32(n), dthr.unsafe_ptr(), Int32(npo),
-                                                   dcount_obs.unsafe_ptr(), grid_dim=_grid(npo), block_dim=DB_TPB)
-        ctx.enqueue_function[db_above_part_kernel](dsim.unsafe_ptr(), Int32(m), dthr.unsafe_ptr(), Int32(npm),
-                                                   dcount_sim.unsafe_ptr(), grid_dim=_grid(npm), block_dim=DB_TPB)
-        ctx.enqueue_function[db_count_fold_kernel](dcount_obs.unsafe_ptr(), Int32(npo), dcount_sim.unsafe_ptr(),
-                                                   Int32(npm), dabove.unsafe_ptr(), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[db_call_kernel](dscores.unsafe_ptr(), derrors.unsafe_ptr(), dthr.unsafe_ptr(),
-                                             Int32(n), dzv.unsafe_ptr(), dpred.unsafe_ptr(), grid_dim=_grid(n),
-                                             block_dim=DB_TPB)
-        ctx.enqueue_copy(dst_ptr=_f(z_out), src_buf=dzv)
-        ctx.enqueue_copy(dst_ptr=DbU8P(unsafe_from_address=predicted_out), src_buf=dpred)
-        ctx.enqueue_copy(dst_ptr=_i(above_out), src_buf=dabove)
-        ctx.enqueue_copy(dst_ptr=_f(threshold_io), src_buf=dthr)
+    # the counts and the calls: each kernel reads the outcome word on the device and does nothing unless it is OK
+    ctx.enqueue_function[db_above_part_kernel](dscores.unsafe_ptr(), Int32(n), dthr.unsafe_ptr(), Int32(npo),
+                                               dcount_obs.unsafe_ptr(), dstatus.unsafe_ptr(), grid_dim=_grid(npo),
+                                               block_dim=DB_TPB)
+    ctx.enqueue_function[db_above_part_kernel](dsim.unsafe_ptr(), Int32(m), dthr.unsafe_ptr(), Int32(npm),
+                                               dcount_sim.unsafe_ptr(), dstatus.unsafe_ptr(), grid_dim=_grid(npm),
+                                               block_dim=DB_TPB)
+    ctx.enqueue_function[db_count_fold_kernel](dcount_obs.unsafe_ptr(), Int32(npo), dcount_sim.unsafe_ptr(),
+                                               Int32(npm), dabove.unsafe_ptr(), dstatus.unsafe_ptr(), grid_dim=1,
+                                               block_dim=1)
+    ctx.enqueue_function[db_call_kernel](dscores.unsafe_ptr(), derrors.unsafe_ptr(), dthr.unsafe_ptr(),
+                                         Int32(n), dzv.unsafe_ptr(), dpred.unsafe_ptr(), dstatus.unsafe_ptr(),
+                                         grid_dim=_grid(n), block_dim=DB_TPB)
+    # the results, one synchronize (on DB_THRESHOLD_NO_MODES the words of z, predicted and above are unspecified:
+    # the door refuses the fit and reads none of them)
+    ctx.enqueue_copy(dst_ptr=_f(z_out), src_buf=dzv)
+    ctx.enqueue_copy(dst_ptr=DbU8P(unsafe_from_address=predicted_out), src_buf=dpred)
+    ctx.enqueue_copy(dst_ptr=_i(above_out), src_buf=dabove)
+    ctx.enqueue_copy(dst_ptr=_f(threshold_io), src_buf=dthr)
     ctx.enqueue_copy(dst_ptr=_f(scores_out), src_buf=dscores)
     ctx.enqueue_copy(dst_ptr=_f(errors_out), src_buf=derrors)
+    ctx.enqueue_copy(dst_ptr=_i(Int(status_out.unsafe_ptr())), src_buf=dstatus)
     ctx.synchronize()
-    _ = dids^
+    var status = Int(status_out[0])
+    _ = status_in^
+    _ = status_out^
+    _ = dids.unsafe_ptr()  # the caller's neighbours outlive the score launch
     _ = dscores^
     _ = derrors^
     _ = dzv^
@@ -418,18 +478,13 @@ def scrublet_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
                            context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         db_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
+        if operation != DB_OP_FIT:
+            raise Error("scrublet ops: the device column runs the whole fit as DB_OP_FIT (operation "
+                        + String(operation) + " is the CPU column's host-word form)")
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var value = 0
-        if operation == DB_OP_EMBED:
-            scrublet_embed_device(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3] != 0, p[4], p[5], p[6],
-                                  p[7] != 0)
-        elif operation == DB_OP_PROJECT:
-            scrublet_project_device(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
-        else:
-            var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            value = scrublet_score_device(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0,
-                                          Float32(f[0]), Float32(f[1]))
+        var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+        var value = scrublet_fit_device(a, p, Float32(f[0]), Float32(f[1]))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

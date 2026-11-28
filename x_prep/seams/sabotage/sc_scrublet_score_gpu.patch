@@ -1,7 +1,7 @@
 diff --git a/x_prep/scrublet.mojo b/x_prep/scrublet.mojo
 --- a/x_prep/scrublet.mojo
 +++ b/x_prep/scrublet.mojo
-@@ -309,6 +309,9 @@ def db_score(ids: DbU32P, kq: Int, k: Int, n: Int, m: Int, rho: Float32, se_rho: Float32, r: Int,
+@@ -310,6 +310,9 @@ def db_score(ids: DbU32P, kq: Int, k: Int, n: Int, m: Int, rho: Float32, se_rho: Float32, r: Int,
              taken += 1
              if cell >= n:
                  sim += 1

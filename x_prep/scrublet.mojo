@@ -22,10 +22,11 @@ sim_doublet_ratio) simulated doublets, N = n + m):
   4. genes: the caller's boolean mask (None: every gene); Scrublet's own count / variability filter is not run.
   5. z-score: each gene's mean and standard deviation (ddof 0) over the OBSERVED cells, applied to every cell; a
      zero deviation scales by one.
-  6. PCA: fitted on the observed cells' z-scores (the project's PCA, through its native table), every cell
-     projected with the fitted mean and components (`db_project`).
+  6. PCA: fitted on the observed cells' z-scores (the project's PCA, through its native table: on the device its
+     device-view op over the fit's own buffers), every cell projected with the fitted mean and components
+     (`db_project`).
   7. k-NN: the project's exact k-NN over all N cells in PCA space (squared euclidean), k_adj + 1 neighbours, the
-     cell itself left out (`db_score`).
+     cell itself left out (`db_score`; on the device the neighbors table's device-view search).
   8. scores: Scrublet's Bayesian score from the fraction of simulated neighbours, with its standard error.
   9. threshold: given, or THE AUTOMATIC THRESHOLD (`db_threshold_minimum`, below).
 
@@ -435,10 +436,12 @@ def db_threshold_minimum(hist: DbI32P, range_in: DbF32P, h: DbF32P, nh: DbF32P, 
     DB_THRESHOLD_NO_MODES (one value, not two maxima, or the round cap reached, scikit-image's two refusals).
     `h`, `nh` are DB_BINS words of scratch, `first_two` two.
 
-    SERIAL BY NATURE: each smoothing round reads the whole previous round, and the rounds run until the maxima
-    count settles; the work is DB_BINS words per round, independent of the number of cells. The device runs this
-    body on one thread (one launch, after the histogram's parallel stages), the host on the calling thread: the
-    same body, the same words."""
+    A FIXED-SIZE SERIAL UNIT, NOT A PASS OVER CELLS: each smoothing round reads the whole previous round and the
+    rounds run until the maxima count settles, over the DB_BINS-word histogram only (at most DB_MAX_ITER rounds of
+    DB_BINS words), so its cost is independent of the number of cells. Every pass over cells before it (the
+    scores, their range, the per-chunk histograms and their fold) is parallel. The device runs this body as ONE
+    launch of ONE thread inside the fit (x_prep/scrublet_device.mojo `db_threshold_kernel`; its outcome word stays
+    on the device), the host on the calling thread: the same body, the same words."""
     var lo = range_in.unsafe_load(0)
     var hi = range_in.unsafe_load(1)
     if not (hi > lo):
