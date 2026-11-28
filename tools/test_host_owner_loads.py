@@ -19,7 +19,12 @@ CONNECT_CALLS = ("connect_owners", "_connect_owners")
 #: reader file -> the file that connects the owner for it: the reader passes the entry NAME to that file's
 #: connection function, which connects the owner and then reads the entry by that name.
 CONNECTED_THROUGH = {
-    "_expansion_decomp.py": "_native_decomp_kit_bridge.py",
+    # the decomposition kit owners, one module each (lane py-algo-b3 split `_expansion_decomp.py`)
+    "_decomp_dl.py": "_native_decomp_kit_bridge.py",
+    "_decomp_pls.py": "_native_decomp_kit_bridge.py",
+    "_decomp_mcd.py": "_native_decomp_kit_bridge.py",
+    "_decomp_als.py": "_native_decomp_kit_bridge.py",
+    "_decomp_linalg.py": "_native_decomp_kit_bridge.py",
 }
 
 #: Module attributes that hold the shared host owner after another module connected the owner: an entry read

@@ -25,7 +25,7 @@ def _resolver(context):
 # a class's getter comes from its own ancestry, so its module is loaded then.
 _SCHEMA_SOURCES = (
     ('_mode', 'ParamsMixin', 'signature', True),
-    ('_expansion_decomp', '_Base', 'declared', False),
+    ('_decomp_common', '_Base', 'declared', False),
     ('_prep_common', '_PrepBase', 'declared', False),
     ('preprocessing', '_ScalerProtocol', 'declared', False),
     ('preprocessing', 'StandardScaler', 'native_declared', False),

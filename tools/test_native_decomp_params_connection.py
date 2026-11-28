@@ -3,7 +3,12 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'python/mojolearn/_expansion_decomp.py'
+SOURCE = ROOT / 'python/mojolearn/_decomp_common.py'
+# The decomposition classes live one module per native owner over `_decomp_common`
+# (lane py-algo-b3); the door `_expansion_decomp` keeps the public `__all__`.
+DOOR = ROOT / 'python/mojolearn/_expansion_decomp.py'
+CLASS_SOURCES = tuple(ROOT / f'python/mojolearn/_decomp_{name}.py'
+                      for name in ('common', 'ipca', 'owner', 'pls', 'dl', 'manifold', 'mcd', 'als'))
 RUNTIME_TEST = ROOT / 'python/mojolearn/tests/test_native_decomp_params.py'
 
 
@@ -19,12 +24,13 @@ def test_public_getter_delegates_once_to_existing_native_schema():
     assert ast.unparse(body[0].value) == '_PARAMS_METADATA(self, False, _PARAMS_METADATA_CONTEXT)'
     schema = (ROOT / 'python/mojolearn/_native_params_metadata.py').read_text()
     # 26f25577dd: the schemas are one table of (module, class, kind, recurse) rows joined as modules load
-    assert "('_expansion_decomp', '_Base', 'declared', False)," in schema
+    assert "('_decomp_common', '_Base', 'declared', False)," in schema
 
 
 def test_all_inherited_public_getters_have_runtime_probes():
-    tree = ast.parse(SOURCE.read_text())
-    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+    classes = {node.name: node for source in CLASS_SOURCES for node in ast.parse(source.read_text()).body
+               if isinstance(node, ast.ClassDef)}
+    tree = ast.parse(DOOR.read_text())
     public = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
                   and any(isinstance(target, ast.Name) and target.id == '__all__' for target in node.targets))
 

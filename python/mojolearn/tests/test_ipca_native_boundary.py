@@ -47,7 +47,8 @@ def _hook(calls, kind="object"):
 
 @pytest.mark.parametrize("whiten", [False, True])
 def test_ipca_public_methods_do_not_call_legacy_python_entries(whiten, monkeypatch):
-    from mojolearn import _backend, _expansion_decomp, _native_ipca_bridge
+    # IncrementalPCA reads its context from its own module (lane py-algo-b3 split `_expansion_decomp`)
+    from mojolearn import _backend, _decomp_ipca, _native_ipca_bridge
 
     calls = []
 
@@ -63,7 +64,7 @@ def test_ipca_public_methods_do_not_call_legacy_python_entries(whiten, monkeypat
     # Reconnect after replacing exports, so an old import-time function map
     # cannot silently keep its original compiled entries and pass this seam.
     _, context = _native_ipca_bridge.connect(ml.IncrementalPCA)
-    monkeypatch.setattr(_expansion_decomp, "_IPCA_CONTEXT", context)
+    monkeypatch.setattr(_decomp_ipca, "_IPCA_CONTEXT", context)
     model = _model(whiten=whiten)
     scores = model.fit_transform(_data())
     assert np.asarray(scores).shape == (6, 2)

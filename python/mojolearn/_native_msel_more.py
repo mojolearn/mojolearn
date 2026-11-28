@@ -102,7 +102,7 @@ def _mlp_methods(cls):
 
 
 def _pls_methods(cls):
-    # glue: the PLS owner's fixed operation names (python/mojolearn/_expansion_decomp.py)
+    # glue: the PLS owner's fixed operation names (python/mojolearn/_decomp_pls.py)
     return {'fit': ('fit', (('arg', 0), ('arg', 1), ('constant', None))),
             'predict': ('predict', (('arg', 0),)),
             'transform': ('transform', (('arg', 0), ('constant', None), ('constant', None))),

@@ -139,7 +139,8 @@ def connect(door, **classes):
     else:
         cpu_scope_later(context)
     # Every `door` this kit is connected with is an entry of the decomposition
-    # owner (dict_learning, pls, mcd, als, linalg_decomp: _expansion_decomp.py).
+    # owner (dict_learning, pls, mcd, als, linalg_decomp: _decomp_dl.py, _decomp_pls.py,
+    # _decomp_mcd.py, _decomp_als.py, _decomp_linalg.py).
     from ._host_import_aliases import connect_owners  # at its family's import (lane host-owner-load-1)
     connect_owners("_mojolearn_runtime_decomp_host")
     entry = getattr(_binding()._module, door)

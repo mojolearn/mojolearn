@@ -21,9 +21,11 @@ def families():
     # py-algo-b, 2026-11-28).
     prep_files = ('_expansion_prep', '_prep_common', '_prep_maxabs', '_prep_robust', '_prep_stateless',
                   '_prep_classify', '_prep_encode')
+    # The decomposition classes likewise, over `_decomp_common` (lane py-algo-b3).
+    decomp_files = ('_expansion_decomp', '_decomp_common', '_decomp_ipca', '_decomp_owner', '_decomp_pls',
+                    '_decomp_dl', '_decomp_manifold', '_decomp_mcd', '_decomp_als')
     return (('_prep_common', '_PrepBase', names['PREP_CLASSES'], 'prep', prep_files, '_prep_encode'),
-            ('_expansion_decomp', '_Base', names['DECOMP_CLASSES'], 'decomp', ('_expansion_decomp',),
-             '_expansion_decomp'))
+            ('_decomp_common', '_Base', names['DECOMP_CLASSES'], 'decomp', decomp_files, '_decomp_ipca'))
 
 
 def setter(module_name, base_name):

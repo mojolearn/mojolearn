@@ -61,8 +61,13 @@ def _prep_availability(package, missing):
     families = (('_prep_common', '_PrepBase', (
                     ('_prep_maxabs', ()), ('_prep_robust', ()), ('_prep_stateless', ()),
                     ('_prep_classify', ('_Classifier',)), ('_prep_encode', ()))),
-                ('_expansion_decomp', '_Base', (
-                    ('_expansion_decomp', ('MinCovDet', 'AlternatingLeastSquares')),)))
+                # the decomposition classes likewise, over `_decomp_common` (lane
+                # py-algo-b3): the two predicate classes are MinCovDet (base of
+                # EllipticEnvelope) and AlternatingLeastSquares, each in its module
+                ('_decomp_common', '_Base', (
+                    ('_decomp_ipca', ()), ('_decomp_owner', ()), ('_decomp_pls', ()), ('_decomp_dl', ()),
+                    ('_decomp_manifold', ()), ('_decomp_mcd', ('MinCovDet',)),
+                    ('_decomp_als', ('AlternatingLeastSquares',)))))
     for module_name, base_name, class_modules in families:  # glue: two fixed import-time class families
         module = sys.modules.get(package.__name__ + '.' + module_name)
         if type(module) is not ModuleType:

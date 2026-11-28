@@ -38,7 +38,9 @@ FAMILIES = [
      ("mojolearn.cluster", "mojolearn.hdbscan", "mojolearn.mixture", "mojolearn._expansion_cluster",
       "mojolearn._spectral_impl", "mojolearn._hierarchy_impl", "mojolearn.kmeans", "mojolearn.dbscan"), {"hdbscan", "mixture", "DBSCAN"}),
     ("decomposition", "Decomposition and manifold learning", "PCA, SVD, matrix factorizations and embeddings for visualization.",
-     ("mojolearn.decomposition", "mojolearn._expansion_decomp", "mojolearn.umap", "mojolearn._umap_impl", "mojolearn.manifold"),
+     # `mojolearn._decomp`: the decomposition classes' own modules (`_decomp_ipca`, `_decomp_pls`, ...; lane py-algo-b3)
+     ("mojolearn.decomposition", "mojolearn._expansion_decomp", "mojolearn._decomp", "mojolearn.umap", "mojolearn._umap_impl",
+      "mojolearn.manifold"),
      {"umap", "manifold"}),
     ("preprocessing", "Preprocessing", "Scalers, encoders, imputers and discretizers.",
      # `mojolearn._prep`: the prep classes' own modules (`_prep_robust`, `_prep_encode`, ...; lane py-algo-b)

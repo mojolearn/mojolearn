@@ -8283,6 +8283,46 @@
     "decomp"
    ],
    [
+    "_decomp_common.py",
+    "shared"
+   ],
+   [
+    "_decomp_ipca.py",
+    "decomp"
+   ],
+   [
+    "_decomp_jl.py",
+    "decomp"
+   ],
+   [
+    "_decomp_owner.py",
+    "decomp"
+   ],
+   [
+    "_decomp_linalg.py",
+    "decomp"
+   ],
+   [
+    "_decomp_pls.py",
+    "shared"
+   ],
+   [
+    "_decomp_dl.py",
+    "decomp"
+   ],
+   [
+    "_decomp_manifold.py",
+    "decomp"
+   ],
+   [
+    "_decomp_mcd.py",
+    "decomp"
+   ],
+   [
+    "_decomp_als.py",
+    "decomp"
+   ],
+   [
     "_surface_metrics.py",
     "metrics"
    ],
@@ -8568,11 +8608,11 @@
    ],
    [
     "covariance.py",
-    "shared"
+    "decomp"
    ],
    [
     "cross_decomposition.py",
-    "shared"
+    "decomp"
    ],
    [
     "decomposition.py",
@@ -8700,7 +8740,7 @@
    ],
    [
     "random_projection.py",
-    "shared"
+    "decomp"
    ],
    [
     "randomforest.py",

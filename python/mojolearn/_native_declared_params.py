@@ -35,10 +35,13 @@ def connect(package, estimator_context, parameter_metadata):
     hooks = ('set_params', '__setattr__', '__getattribute__', '__getattr__', '__dict__', '_parameters')
     # The prep family's classes live one module per native owner over the base
     # module `_prep_common` (lane py-algo-b, 2026-11-28): each loaded module's
-    # public classes, as the door's `__all__` listed them before.
+    # public classes, as the door's `__all__` listed them before. The
+    # decomposition family likewise, over `_decomp_common` (lane py-algo-b3).
     families = (('_prep_common', '_PrepBase', 'prep',
                  ('_prep_maxabs', '_prep_robust', '_prep_stateless', '_prep_classify', '_prep_encode')),
-                ('_expansion_decomp', '_Base', 'decomp', ('_expansion_decomp',)))
+                ('_decomp_common', '_Base', 'decomp',
+                 ('_decomp_ipca', '_decomp_owner', '_decomp_pls', '_decomp_dl', '_decomp_manifold', '_decomp_mcd',
+                  '_decomp_als')))
     for base_module, base, style, class_modules in families:  # glue: two explicit shallow-assignment contracts
         base_module = sys.modules.get(__package__ + '.' + base_module)
         if base_module is None:
