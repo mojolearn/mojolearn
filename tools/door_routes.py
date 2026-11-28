@@ -674,6 +674,10 @@ class _Walk:
             got = eval(code, self.model.ns, env)  # noqa: S307 - product source in a namespace with no builtins
         except _Halt:
             raise
+        except AssertionError as exc:
+            # the product's own check of its leaf numbering (a `comptime assert` in a route test) does not hold
+            # for the numbers read: nothing here may be trusted
+            raise _Refuse("a `comptime assert` of the product fails on the constants read (%s)" % exc)
         except Exception:  # noqa: BLE001 - anything this model does not hold is unknown
             raise _Unknown()
         if got is _POISON:
@@ -851,7 +855,7 @@ def condition(entered, exact, prefixes, cap=ATOM_CAP):
     `entered` holds exact names (of `exact`) and, for a class of other strings, its representative (`prefix + "\\0"`;
     `"\\0"` alone: a string with none of `prefixes`). None when the condition would be constant (always or never
     true), too long, or a literal cannot be written. A prefix most of whose own names enter is written as the
-    prefix (a superset, never a subset)."""
+    prefix, and a condition over `cap` loses the names it leaves out: a superset in both cases, never a subset."""
     prefixes = sorted(p for p in prefixes if p)
     if any(c in lit for lit in list(exact) + prefixes for c in '"\\\n\0'):
         return None
@@ -882,7 +886,7 @@ def condition(entered, exact, prefixes, cap=ATOM_CAP):
 
     def lit(text):
         return '"%s"' % text
-    terms, constant = [], []
+    terms = []
 
     def emit(p):
         if cls[p]:
@@ -896,22 +900,25 @@ def condition(entered, exact, prefixes, cap=ATOM_CAP):
                     excluded.append(c)
             atoms = ["%s.startswith(%s)" % (DOOR_VAR, lit(p))] if p else []
             atoms += ["not %s.startswith(%s)" % (DOOR_VAR, lit(c)) for c in sorted(excluded)]
-            atoms += ["%s != %s" % (DOOR_VAR, lit(name)) for q in sorted(region) for name in own[q]
-                      if name not in entered]
-            if not atoms:
-                constant.append(True)
-                return
-            terms.append(atoms)
+            names_out = ["%s != %s" % (DOOR_VAR, lit(name)) for q in sorted(region) for name in own[q]
+                         if name not in entered]
+            terms.append((atoms, names_out))
             for c in sorted(excluded):
                 emit(c)
         else:
-            terms.extend([["%s == %s" % (DOOR_VAR, lit(name))] for name in own[p] if name in entered])
+            terms.extend([(["%s == %s" % (DOOR_VAR, lit(name))], []) for name in own[p] if name in entered])
             for c in sorted(children[p]):
                 emit(c)
     emit("")
-    if constant or not terms or sum(len(t) for t in terms) > cap:
-        return None
-    return _balanced("or", [_balanced("and", atoms) for atoms in terms])
+    # TOO LONG: the names a term leaves out (`!=`) are dropped, longest list first. The term then also holds for
+    # those names: a superset, never a subset.
+    while sum(len(a) + len(n) for a, n in terms) > cap and any(n for _a, n in terms):
+        longest = max(range(len(terms)), key=lambda k: len(terms[k][1]))
+        terms[longest] = (terms[longest][0], [])
+    joined = [atoms + names_out for atoms, names_out in terms]
+    if not joined or any(not atoms for atoms in joined) or sum(len(atoms) for atoms in joined) > cap:
+        return None                         # never true, always true (a term with no test), or still too long
+    return _balanced("or", [_balanced("and", atoms) for atoms in joined])
 
 
 # ------------------------------------------------------------------ the state: model, walk, rewrites
