@@ -415,7 +415,10 @@ def _(ml, X, yc, yr, Xh=None):
     log1p-like values rounded to tenths (so ranks tie), 4 groups; Wilcoxon against the rest without and with
     the tie correction, Wilcoxon against reference group 2, Welch's t-test with Bonferroni; the same matrix as CSR buffers
     (indptr, indices, data, shape on a plain namespace, no SciPy) must give the dense words."""
-    Xg = np.round(np.log1p(np.abs(_functions_mat(X, 900, 12, "fn-rank-genes:x")) * 4.0), 1).astype(np.float32)
+    # log1p in float64, rounded to tenths, then one cast (lane verify-strength-1, 2026-11-28): NumPy's float32 log1p
+    # is a per-platform routine, and a value one ulp apart at a rounding edge would hand two boxes different inputs
+    Xg = np.round(np.log1p(np.abs(np.asarray(_functions_mat(X, 900, 12, "fn-rank-genes:x"), dtype=np.float64)) * 4.0),
+                  1).astype(np.float32)
     g = _functions_classes(X, 900, 4, "fn-rank-genes:g")
 
     def parts(r):
