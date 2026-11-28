@@ -487,6 +487,12 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
             # published, so a warnings-as-errors filter leaves the model
             # unfitted. The released layouts (the legacy arm above) never
             # reach this test.
+            # THE EMBEDDING CHECK FIRST: an invalid embedding raises its
+            # error, never this warning. The check below the two arms runs
+            # again for this fit (one more finite scan of n x n_components
+            # words, paid by the opt-in fit alone), so that no other fit
+            # makes a test for the warning's place.
+            umap_check_embedding(columns == nc, embedding_address, n * nc)
             var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address + 4 * _UMAP_CURVE_WORDS)
             var init_fallback = Int(notice[0])
             var init_components = Int(notice[1])

@@ -40,10 +40,11 @@ MEMBER_OP_NEW parameters (33 Float64 words):
       sends zeros): [21 .. 23] the state's FIT NOTICE, one triple of
       core/member_notices.mojo (`MEMBER_NOTICE_UMAP_INIT`, the components
       that kept their uniform draw, the graph's components), written by a
-      fit whose start fell back and zero in [22] otherwise; [24] the address
-      of the embedding that fit made (the notice is answered only while the
-      state still holds that embedding, so an import that replaces it drops
-      the notice without any other state paying for a reset)
+      fit whose start fell back and zero in [22] otherwise; [24] 1 while
+      that fit's notice has not been read, 0 before the fit's call and after
+      the first read (`_export_notices`: the notice is tied to the fit and
+      answered once, so nothing an import does can bring it back, and no
+      other state pays for a reset)
   [24 .. 26] 'random' / 'pca': the 'identical' x_decomp image's capability,
       ordered-LLE and key words (its entry is `route.second`); [27 .. 29]
       the default mode's x_decomp image (its entry is `route.third`), the
@@ -152,9 +153,9 @@ comptime MANIFOLD_INIT_ARRAY = 3
 comptime MANIFOLD_INIT_COMPONENTS = -1
 #: `_start`'s answer for 'multi_component' (no start address is -1: 0 is 'spectral', the others are addresses).
 comptime MF_START_COMPONENTS = -1
-#: A 'multi_component' state's notice triple and the embedding it belongs to (module docstring, words 21 .. 24).
+#: A 'multi_component' state's notice triple and its pending word (module docstring, words 21 .. 24).
 comptime MF_NOTICE_WORD = 21
-comptime MF_NOTICE_TAG_WORD = 24
+comptime MF_NOTICE_PENDING_WORD = 24
 comptime MF_INIT_WORD = 20
 comptime MF_EXACT_WORD = 30
 comptime MF_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
@@ -499,6 +500,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         # (umap/graph_out.mojo `umap_publish_init_notice`). The door raises a fallback as a UserWarning; a member
         # keeps it as its FIT NOTICE (module docstring, words 21 .. 24), raised by whoever takes the unit's notices.
         slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
+        slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
         var fit_words = List[Int32](length=4, fill=Int32(0))
         var ab_address = Int(fit_words.unsafe_ptr())
         columns = umap_fit_ex_call(entry, x_word, embedding_address, 0, n, d, cfg, target, UMAP_FIT_WORD_COMPONENTS,
@@ -508,7 +510,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
             slot[].params[MF_NOTICE_WORD] = Float64(MEMBER_NOTICE_UMAP_INIT)
             slot[].params[MF_NOTICE_WORD + 1] = Float64(Int(notice[2]))
             slot[].params[MF_NOTICE_WORD + 2] = Float64(Int(notice[3]))
-            slot[].params[MF_NOTICE_TAG_WORD] = Float64(embedding_address)
+            slot[].params[MF_NOTICE_PENDING_WORD] = 1.0   # this fit's notice, not yet read (`_export_notices`)
         _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     umap_check_embedding(columns == nc, embedding_address, n * nc)
@@ -647,15 +649,19 @@ def _notices_asked(call: _CallPtr) -> Bool:
 
 def _export_notices(slot: _SlotPtr, call: _CallPtr, fitted: Bool):
     """`MEMBER_BLOCK_NOTICES` of a UMAP state: float64, `MEMBER_NOTICE_WORDS` columns, one row when the state is
-    'multi_component', its last fit's spectral start fell back and the state still holds the embedding that fit
-    made (module docstring, words 21 .. 24); otherwise no row. The view is the state's own parameter words, which
-    live until its next fit, import or free. Reached only through `_export`'s refusal paths (a plan without
-    `MEMBER_CAN_NOTICES` is never asked: `member_notices_take`)."""
+    'multi_component' and its last fit's spectral start fell back (module docstring, words 21 .. 24); otherwise
+    no row. ANSWERED ONCE, TIED TO THE FIT: the fit that falls back sets the pending word (24) to 1 and every
+    'multi_component' fit clears it at its start; the first read after that fit clears it here, so a later
+    read (after an import, or a second take) answers no row whatever address the allocator reuses. The triple's
+    own words (21 .. 23) stay as written until the state's next fit or free, so the view handed out stays valid
+    while the caller copies it. Reached only through `_export`'s refusal paths (a plan without
+    `MEMBER_CAN_NOTICES` is never asked: `member_notices_take`), so only an opt-in state pays for any of it."""
     var rows = 0
     if (fitted and Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_COMPONENTS
-            and slot[].params[MF_NOTICE_WORD + 1] > 0.0
-            and Int(slot[].params[MF_NOTICE_TAG_WORD]) == Int(slot[].embedding.unsafe_ptr())):
+            and slot[].params[MF_NOTICE_PENDING_WORD] == 1.0
+            and slot[].params[MF_NOTICE_WORD + 1] > 0.0):
         rows = 1
+        slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
     call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_NOTICE_WORD * size_of[Float64](), rows,
                               MEMBER_NOTICE_WORDS, MEMBER_F64)
 
