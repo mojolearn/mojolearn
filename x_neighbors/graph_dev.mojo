@@ -80,6 +80,12 @@ struct GraphDev(GExec):
     def run(mut self, stage: Int, count: Int, g: GA) raises:
         if count <= 0:
             return
+        # THE CHAIN LEAVES AT ITS MATCH (lane sc-hotpath-fix-1, 2026-11-28):
+        # it ran to its end for every launch, so PageRank and Louvain (ids 0
+        # to 49, the 50 stages they had) paid the 24 Leiden, SNN, PAGA and
+        # relabel ids on each. Stage s now costs s + 1 compares: never more
+        # than the 50 of before those stages existed; the new ids come after
+        # every old one and are reached only by their own launches.
         comptime for s in range(GP_NST):
             if stage == s:
                 self.ctx.enqueue_function[gp_kernel[s]](
@@ -90,6 +96,7 @@ struct GraphDev(GExec):
                     Int64(g.n7), g.x0, g.x1, Int64(count),
                     grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
                 )
+                return
 
     def get_i(mut self, slot: Int, idx: Int) raises -> Int:
         var h = List[Int32](unsafe_uninit_length=1)

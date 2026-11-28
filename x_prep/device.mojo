@@ -811,36 +811,52 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
-        comptime for k in range(N_OPS):
-            if op == k:
-                ctx.enqueue_function[prep_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-        comptime for k in range(P2M_BASE, P2M_BASE + P2M_N):
-            if op == k:
-                ctx.enqueue_function[p2m_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-        comptime for k in range(F2_BASE, F2_BASE + F2_N):
-            if op == k:
-                ctx.enqueue_function[f2_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-        comptime for k in range(SC_BASE, SC_BASE + SC_N):
-            if op == k:
-                ctx.enqueue_function[sc_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-        comptime for k in range(SP_BASE, SP_BASE + SP_N):
-            if op == k:
-                ctx.enqueue_function[sp_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
+        # THE KIND RANGES ARE PARTITIONED (lane sc-hotpath-fix-1, 2026-11-28):
+        # one chain per family ran after another, so every stage of every
+        # program paid every family's compares, and the two single-cell
+        # families (SC, SP: 57 kinds) were added to each. A stage now takes at
+        # most four range tests and its own family's chain: a base, P2M or F2
+        # stage does fewer compares than before those families existed. The
+        # ranges are disjoint and ascending (asserted).
+        comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
+        comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
+        comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
+        comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+        if op < P2M_BASE:
+            comptime for k in range(N_OPS):
+                if op == k:
+                    ctx.enqueue_function[prep_kernel[k]](
+                        df.unsafe_ptr(), qp, Int32(total),
+                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
+        elif op < F2_BASE:
+            comptime for k in range(P2M_BASE, P2M_BASE + P2M_N):
+                if op == k:
+                    ctx.enqueue_function[p2m_kernel[k]](
+                        df.unsafe_ptr(), qp, Int32(total),
+                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
+        elif op < SC_BASE:
+            comptime for k in range(F2_BASE, F2_BASE + F2_N):
+                if op == k:
+                    ctx.enqueue_function[f2_kernel[k]](
+                        df.unsafe_ptr(), qp, Int32(total),
+                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
+        elif op < SP_BASE:
+            comptime for k in range(SC_BASE, SC_BASE + SC_N):
+                if op == k:
+                    ctx.enqueue_function[sc_kernel[k]](
+                        df.unsafe_ptr(), qp, Int32(total),
+                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
+        else:
+            comptime for k in range(SP_BASE, SP_BASE + SP_N):
+                if op == k:
+                    ctx.enqueue_function[sp_kernel[k]](
+                        df.unsafe_ptr(), qp, Int32(total),
+                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
     if prof and stages > 0:
         ctx.synchronize()
         var now = perf_counter_ns()
