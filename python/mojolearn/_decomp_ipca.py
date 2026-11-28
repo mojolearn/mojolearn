@@ -6,6 +6,7 @@ Moved whole out of `_expansion_decomp.py` (lane py-algo-b3, 2026-11-28); `_expan
 `mojolearn.IncrementalPCA` still name this class.
 """
 from ._decomp_common import _Base, _DeviceDoor, _DEVICE_DOORS
+from ._feature_names import names_rule, PREFIXED
 
 __all__ = ["IncrementalPCA"]
 
@@ -130,6 +131,10 @@ class IncrementalPCA(_DeviceDoor, _Base):
             range for this batch.
         """
         return _IPCA_CALL(self, "partial_fit", (X,), _IPCA_CONTEXT)
+
+    #: Output names `incrementalpca0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
 
     def transform(self, X):
         """Project X onto the fitted components.

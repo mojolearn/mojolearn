@@ -8,6 +8,7 @@ Moved whole out of `_expansion_decomp.py` (lane py-algo-b3, 2026-11-28); `_expan
 """
 from . import _native_family_bridge, _native_runtime_manifold_bridge
 from ._decomp_common import _Base
+from ._feature_names import names_rule, PREFIXED
 
 __all__ = ["Isomap", "MDS", "ClassicalMDS", "LocallyLinearEmbedding"]
 
@@ -153,6 +154,10 @@ class Isomap(_Base):
         """
         return _NATIVE(self, "family_mani_iso_fit_transform",
                        (None, None, X, y), _NATIVE_CONTEXT)
+
+    #: Output names `isomap0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the class has
+    #: `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "embedding_", 1)
 
     @_native_runtime_manifold_bridge.native_lifecycle
     def transform(self, X):
@@ -549,6 +554,10 @@ class LocallyLinearEmbedding(_Base):
         """
         return _NATIVE(self, "family_mani_lle_fit_transform",
                        (None, None, X, y), _NATIVE_CONTEXT)
+
+    #: Output names `locallylinearembedding0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it
+    #: the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "embedding_", 1)
 
     @_native_runtime_manifold_bridge.native_lifecycle
     def transform(self, X):
