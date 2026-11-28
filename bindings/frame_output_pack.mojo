@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: Apache-2.0
+"""PACK of `set_output(transform=...)`: a transformer's `transform` and
+`fit_transform` results as a pandas DataFrame, a Polars DataFrame or a
+pyarrow Table (lane frame-output-1, 2026-11-28).
+
+Andrew, 2026-11-28: DataFrames are not an adapter, "it should just be in the
+python boundary". Two entries, registered in the shared host owner
+(`_mojolearn_tokenizer_host`):
+
+- `frame_output_set_native_call(model, transform, context)` is the whole body
+  of `set_output`. It refuses a value it does not know, imports the chosen
+  library once (a missing one is refused here, by name, not at `transform`),
+  and writes into the instance dictionary: `_sklearn_output_config`
+  (scikit-learn's attribute, `{"transform": <value>}`) and, for a table
+  value, one `FrameOutputMethod` (python/mojolearn/_frame_output.py) per
+  method the class defines, under the method's own name. `"default"` removes
+  them again. Nothing else changes.
+- `frame_output_call_native_call(method, args, kwargs, context)` is the body of
+  a `FrameOutputMethod` call: the class's own method on the same arguments
+  (its result exactly as a caller outside the package gets it), then the
+  table built around that array by the library's constructor, with the column
+  names of `get_feature_names_out()` and, for pandas, the row index of a pandas
+  input.
+
+WHY THE INSTANCE DICTIONARY (the zero-cost form). Every attribute door of the
+package (bindings/classical_attributes_door.mojo `_classical_getattribute_impl`,
+bindings/public_attributes_native_door.mojo `_lookup_impl`, CPython's generic
+lookup behind `public_attribute_generic_slot_c`) already probes the instance
+dictionary for `transform` before it binds the class function, exactly as
+Python's own lookup does for a method. An estimator that never called
+`set_output` misses that probe as it always did and gets the class method: no
+new lookup, read, compare or branch on its calls. Only an estimator that asked
+for a table finds the `FrameOutputMethod` there.
+
+Module state: none. The libraries' constructors are cached in the context
+dictionary `_frame_output.py` owns (`libraries`), written only by the set entry.
+"""
+from std.python import Python, PythonObject
+from std.python._cpython import PyObjectPtr
+from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_balanced import py_call, py_type, py_get, py_item, py_setitem, py_contains, py_fields
+from bindings.py_cpython_table import cpython_table
+from bindings.native_loaded_module_door import native_loaded_module
+from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error
+
+
+def _frame_error(error: Error) -> PyObjectPtr:
+    """Raise the Python class an error names; a caller's own pending exception
+    (the wrapped method's, a library constructor's) is restored unchanged."""
+    var message = String(error)
+    if message.startswith("ImportError: "):
+        return raise_python_exception(Error(message[byte=13:]), ExceptionType("PyExc_ImportError"))
+    return optimizer_python_error(error)
+
+
+def _call_kept(callable: PythonObject, args: PythonObject, kwargs: PythonObject) raises -> PythonObject:
+    """`callable(*args, **kwargs)`; a failure keeps its Python exception (class,
+    message, traceback) for `_frame_error` to restore. `kwargs` None: no keywords."""
+    ref cpy = Python().cpython()
+    var keywords = PyObjectPtr() if kwargs is None else kwargs._obj_ptr
+    var raw = cpy.PyObject_Call(callable._obj_ptr, args._obj_ptr, keywords)
+    _ = args
+    _ = kwargs
+    if not raw:
+        var failure = stash_python_error()
+        raise failure^
+    return PythonObject(from_owned=raw)
+
+
+def _class_function(model: PythonObject, name: PythonObject) raises -> PythonObject:
+    """The class's own member `name` (the instance dictionary skipped): the
+    first class of the MRO whose namespace holds it; None when none does."""
+    var b = native_loaded_module("builtins")
+    var mro = py_call(py_item(b.type.__dict__, PythonObject("__mro__")).__get__, py_type(model))
+    for k in range(len(mro)):  # driver-loop: over the class ancestry (model structure), not data
+        var fields = py_fields(mro[k])
+        if py_contains(fields, name):
+            return py_item(fields, name)
+    return PythonObject(None)
+
+
+def _library(kind: String, context: PythonObject) raises -> PythonObject:
+    """(numpy.ndarray, constructors...) of one table kind, imported once:
+    pandas (ndarray, pandas.DataFrame); polars (ndarray, polars.DataFrame);
+    arrow (ndarray, pyarrow.array, pyarrow.Table.from_arrays)."""
+    var libraries = py_item(context, PythonObject("libraries"))
+    var key = PythonObject(kind)
+    var held = py_get(libraries, key)
+    if held is not None:
+        return held
+    var name = String("pyarrow") if kind == "arrow" else kind
+    var numpy = PythonObject(None)
+    var library = PythonObject(None)
+    try:
+        numpy = Python.import_module("numpy")
+        library = Python.import_module(name)
+    except error:
+        raise Error("ImportError: set_output(transform='" + kind + "') needs " + name
+                    + " and NumPy installed (pip install " + name + "): " + String(error))
+    var entry = PythonObject(None)
+    if kind == "arrow":
+        entry = Python.tuple(numpy.ndarray, library.array, library.Table.from_arrays)
+    else:
+        entry = Python.tuple(numpy.ndarray, library.DataFrame)
+    py_setitem(libraries, key, entry)
+    return entry
+
+
+def _frame_set(model: PythonObject, transform: PythonObject, context: PythonObject) raises -> PythonObject:
+    if transform is None:
+        # scikit-learn: None leaves the configuration unchanged.
+        return model
+    var b = native_loaded_module("builtins")
+    var kind = String("")
+    if py_type(transform) is b.str:
+        kind = String(transform)
+    if kind != "default" and kind != "pandas" and kind != "polars" and kind != "arrow":
+        raise Error("ValueError: set_output: transform must be 'default', 'pandas', 'polars', 'arrow' or None, got "
+                    + String(py_call(b.repr, transform)))
+    if kind != "default":
+        # A missing library is refused here, before anything is written.
+        _ = _library(kind, context)
+    var method_type = py_item(context, PythonObject("method_type"))
+    var function_type = native_loaded_module("types").FunctionType
+    var fields = py_fields(model)
+    var names = Python.tuple("transform", "fit_transform")
+    # First pass: refuse before any write.
+    for i in range(2):  # driver-loop: over the two methods set_output configures
+        var name = names[i]
+        var current = py_get(fields, name)
+        if current is not None and py_type(current) is not method_type:
+            raise Error("TypeError: set_output: this estimator's instance attribute '" + String(name)
+                        + "' replaces its method; set_output cannot configure it")
+        if kind != "default":
+            var function = _class_function(model, name)
+            if function is not None and py_type(function) is not function_type:
+                raise Error("TypeError: set_output: " + String(name) + " of this class is not a plain method")
+    if _class_function(model, names[0]) is None:
+        raise Error("TypeError: set_output: this estimator has no transform method")
+    # Second pass: write.
+    for i in range(2):  # driver-loop: over the two methods set_output configures
+        var name = names[i]
+        if kind == "default":
+            if py_get(fields, name) is not None:
+                _ = py_call(fields.pop, name)
+            continue
+        if _class_function(model, name) is None:
+            continue
+        py_setitem(fields, name, py_call(method_type, Python.tuple(model, name, transform)))
+    var config = Python.dict()
+    py_setitem(config, PythonObject("transform"), transform)
+    py_setitem(fields, PythonObject("_sklearn_output_config"), config)
+    return model
+
+
+def _input_x(args: PythonObject, kwargs: PythonObject) raises -> PythonObject:
+    """The X the caller passed: the first positional argument, else `X=`."""
+    if len(args) > 0:
+        return args[0]
+    return py_get(kwargs, PythonObject("X"))
+
+
+def _table(model: PythonObject, data: PythonObject, x: PythonObject, kind: String,
+           library: PythonObject) raises -> PythonObject:
+    """The table around the finished 2-D array `data`; the array is not
+    copied for pandas (`copy=False`, as scikit-learn builds it)."""
+    var b = native_loaded_module("builtins")
+    var names_method = py_call(b.getattr, model, PythonObject("get_feature_names_out"))
+    var names = py_call(b.list, _call_kept(names_method, py_call(b.tuple), PythonObject(None)))
+    var keywords = Python.dict()
+    if kind == "pandas":
+        var index = PythonObject(None)
+        if x is not None and py_type(x) is library[1]:
+            # scikit-learn keeps the row index of a pandas input.
+            index = x.index
+        py_setitem(keywords, PythonObject("index"), index)
+        py_setitem(keywords, PythonObject("columns"), names)
+        py_setitem(keywords, PythonObject("copy"), PythonObject(False))
+        return _call_kept(library[1], Python.tuple(data), keywords)
+    if kind == "polars":
+        # scikit-learn's Polars container: schema = the names, row orientation.
+        py_setitem(keywords, PythonObject("schema"), names)
+        py_setitem(keywords, PythonObject("orient"), PythonObject("row"))
+        return _call_kept(library[1], Python.tuple(data), keywords)
+    # Arrow stores a table by column: one pyarrow array per output column.
+    var arrays = Python.list()
+    var everything = py_call(b.slice, PythonObject(None))
+    var columns = Int(py=data.shape[1])
+    for j in range(columns):  # driver-loop: over the output columns (Arrow's layout is one array per column)
+        var column = py_item(data, Python.tuple(everything, j))
+        _ = py_call(arrays.append, _call_kept(library[1], Python.tuple(column), PythonObject(None)))
+    py_setitem(keywords, PythonObject("names"), names)
+    return _call_kept(library[2], Python.tuple(arrays), keywords)
+
+
+def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
+                context: PythonObject) raises -> PythonObject:
+    var model = method[0]
+    var name = method[1]
+    var kind = String(method[2])
+    var function = _class_function(model, name)
+    if function is None or py_type(function) is not native_loaded_module("types").FunctionType:
+        raise Error("TypeError: set_output: " + String(name) + " of this class is no longer a plain method")
+    ref cpy = Python().cpython()
+    var bound_ptr = cpython_table()[].PyMethod_New(function._obj_ptr, model._obj_ptr)
+    if not bound_ptr:
+        raise cpy.unsafe_get_error()
+    var bound = PythonObject(from_owned=bound_ptr)
+    var result = _call_kept(bound, args, kwargs)
+    _ = bound
+    var library = _library(kind, context)
+    var b = native_loaded_module("builtins")
+    var first = result
+    var wrapped = py_type(result) is b.tuple
+    if wrapped:
+        if len(result) == 0:
+            return result
+        first = result[0]
+    # Only a 2-D array becomes a table (scikit-learn wraps the array result,
+    # and the first member of a tuple result); anything else is returned as the
+    # method gave it.
+    if py_type(first) is not library[0] or Int(py=first.ndim) != 2:
+        return result
+    var table = _table(model, first, _input_x(args, kwargs), kind, library)
+    if not wrapped:
+        return table
+    var parts = py_call(b.list, result)
+    py_setitem(parts, PythonObject(0), table)
+    return py_call(b.tuple, parts)
+
+
+def frame_output_set_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """`set_output`'s body: (model, transform, context) -> model."""
+    try:
+        var args = PythonObject(from_borrowed=args_ptr)
+        var result = _frame_set(args[0], args[1], args[2])
+        return result.steal_data()
+    except error:
+        return _frame_error(error)
+
+
+def frame_output_call_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """A `FrameOutputMethod` call: (method, args, kwargs, context) -> the table."""
+    try:
+        var args = PythonObject(from_borrowed=args_ptr)
+        var result = _frame_call(args[0], args[1], args[2], args[3])
+        return result.steal_data()
+    except error:
+        return _frame_error(error)

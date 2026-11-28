@@ -129,17 +129,6 @@ def test_the_phases_are_the_whole_model_ones(tmp_path):
     assert argv[1].endswith("check_native_adapters.py") and "--installed" in argv
 
 
-def test_the_dataframe_frontend_runs_when_a_frame_library_imports(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
-                                          dataframe_importable=True))
-    assert (code, report["status"]) == (0, "PASSED")
-    assert report["frontends"] == dict(dataframe="ran")
-    argv = json.loads((tmp_path / "out" / "dataframe.log").read_text().splitlines()[0][len("argv: "):])
-    assert argv[1].endswith("check_dataframe_adapter.py")
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False))
-    assert report["frontends"] == dict(dataframe="absent") and "dataframe" not in report["phases"]
-
-
 def test_no_per_operation_phase_or_checker_remains():
     text = Path(smoke.__file__).read_text()
     assert "check_max_native_adapters" not in text

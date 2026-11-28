@@ -19,11 +19,6 @@ Importing ``mojolearn`` never imports PyTorch or MAX: each adapter loads only
 when its module is imported, and refuses with an install hint when its
 framework is missing (``pip install "mojolearn[torch]"``,
 ``pip install "mojolearn[max]"``).
-
-``mojolearn.adapters.dataframe`` returns a transformer's or predictor's
-result as the pandas, Polars or pyarrow table or column kind of its input,
-with column names. It needs no extra: it works with the library the input
-came from, and imports none of them itself.
 """
 
 __all__ = []

@@ -15,9 +15,6 @@ checkers against the SHIPPED files (mojolearn/.../_adapters/), never this tree's
     torch-training   tools/check_native_training_adapters.py --extension <shipped registration> --smoke
     max-training     tools/check_max_training_adapters.py --library <shipped .mojoc> ... --smoke
                      (when max imports, after torch-training passed: it compares with its results)
-    dataframe        tools/check_dataframe_adapter.py (when pandas, Polars or pyarrow imports): tables admitted
-                     natively give the bytes of their NumPy arrays, and mojolearn.adapters.dataframe returns the
-                     input's container kind. Recorded under `frontends`: it ships no compiled adapter file.
 
 The adapters are whole-model only (Andrew, 2026-10-24): there is no per-operation
 phase, because there is no per-operation surface.
@@ -69,8 +66,6 @@ for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd",
     out[dist] = version(dist)
 out["torch_importable"] = iu.find_spec("torch") is not None
 out["max_importable"] = iu.find_spec("max") is not None
-out["dataframe_importable"] = iu.find_spec("numpy") is not None and any(
-    iu.find_spec(m) is not None for m in ("pandas", "polars", "pyarrow"))
 try:
     from mojolearn.adapters import _shipped
     m = _shipped.manifest()
@@ -209,8 +204,7 @@ def main(argv=None):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    report = dict(schema=SCHEMA, python=a.python, device=a.device, phases={}, problems=[], frameworks={},
-                  frontends={})
+    report = dict(schema=SCHEMA, python=a.python, device=a.device, phases={}, problems=[], frameworks={})
     facts = probe(a.python, out)
     report["installed"] = facts
     adapters = facts.get("adapters")
@@ -269,19 +263,10 @@ def main(argv=None):
         for w in require:
             if report["frameworks"].get(w) != "ran":
                 report["problems"].append(f"--require {w}: {report['frameworks'].get(w)}")
-    # The DataFrame front-end ships no compiled file: it runs whatever the wheel's adapters directory holds.
-    if not facts.get("dataframe_importable"):
-        report["frontends"]["dataframe"] = "absent"
-    else:
-        r = run("dataframe", [a.python, HERE / "check_dataframe_adapter.py", "--out", out / "dataframe"], out, a.seconds)
-        report["phases"]["dataframe"] = r
-        report["frontends"]["dataframe"] = "ran" if r["exit"] == 0 else "failed"
-        if r["exit"] != 0:
-            report["problems"].append(f"DataFrame front-end check failed (exit {r['exit']}, {r['log']})")
-    ran = [w for w, state in {**report["frameworks"], **report["frontends"]}.items() if state == "ran"]
+    ran = [w for w, state in report["frameworks"].items() if state == "ran"]
     report["status"] = "FAILED" if report["problems"] else "PASSED" if ran else "NO_FRAMEWORK"
     (out / "adapter-smoke.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n")
-    print(f"adapter smoke: {report['status']} frameworks={report['frameworks']} frontends={report['frontends']} "
+    print(f"adapter smoke: {report['status']} frameworks={report['frameworks']} "
           f"phases={ {n: p['exit'] for n, p in report['phases'].items()} }"
           + ("" if not report["problems"] else " problems: " + "; ".join(report["problems"])))
     return 1 if report["status"] == "FAILED" else 0

@@ -8159,10 +8159,6 @@
     "neural"
    ],
    [
-    "adapters/dataframe.py",
-    "-"
-   ],
-   [
     "models/_catalog.py",
     "neural"
    ],
