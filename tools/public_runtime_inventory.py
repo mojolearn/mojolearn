@@ -197,6 +197,20 @@ class Mod:
                                 continue
                             if isinstance(value, dict):
                                 self.lazy.update({k: (target.id, v) for k, v in value.items()})
+            elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+                # The declared hub part load (python/mojolearn/_hub_parts.py): a door's
+                # `_hub_parts.load(__name__, {name: '_module'})`, a literal; each name is
+                # the package module's own, resolved like a `_LAZY_NAMES` row.
+                call, func = node.value, node.value.func
+                if (isinstance(func, ast.Attribute) and func.attr == "load" and isinstance(func.value, ast.Name)
+                        and func.value.id == "_hub_parts" and len(call.args) == 2):
+                    try:
+                        value = ast.literal_eval(call.args[1])
+                    except (ValueError, TypeError):
+                        value = None
+                    if isinstance(value, dict):
+                        self.lazy.update({k: ("_HUB_PARTS", "." + v) for k, v in value.items()
+                                          if isinstance(k, str) and isinstance(v, str)})
         _collect_imports(self, self.tree.body, self.imports, self.np_names, top=True)
         # `from . import _mojolearn_solver`: a compiled extension module, a binding
         self.binding_globals = {local for local, entry in self.imports.items()
@@ -399,7 +413,7 @@ class Index:
             kind, target = mod.lazy[name]
             if kind == "_LAZY_EXPORTS" and isinstance(target, (tuple, list)) and len(target) == 2:
                 return self.resolve_name(self.package + "." + target[0].lstrip("."), target[1], depth + 1)
-            if kind in ("_CPU_INFERENCE", "_LAZY_NAMES"):  # name -> ".module" or None (a submodule)
+            if kind in ("_CPU_INFERENCE", "_LAZY_NAMES", "_HUB_PARTS"):  # name -> ".module" or None (a submodule)
                 if target is None:
                     return ("module", modname + "." + name)
                 return self.resolve_name(_relative(modname, mod.is_pkg, target), name, depth + 1)

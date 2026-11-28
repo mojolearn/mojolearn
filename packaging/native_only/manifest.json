@@ -1670,7 +1670,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.ARDRegression",
-      "symbol_origin": "mojolearn._expansion_linear.ARDRegression"
+      "symbol_origin": "mojolearn._linear_bayes.ARDRegression"
     },
     {
       "algorithm": "mojolearn.ARIMA",
@@ -1688,7 +1688,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.AdaBoostClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.AdaBoostClassifier"
+      "symbol_origin": "mojolearn._trees_adaboost.AdaBoostClassifier"
     },
     {
       "algorithm": "mojolearn.AdaBoostRegressor",
@@ -1697,7 +1697,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.AdaBoostRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.AdaBoostRegressor"
+      "symbol_origin": "mojolearn._trees_adaboost.AdaBoostRegressor"
     },
     {
       "algorithm": "mojolearn.Adafactor",
@@ -1783,7 +1783,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.AdditiveChi2Sampler",
-      "symbol_origin": "mojolearn._expansion_neighbors.AdditiveChi2Sampler"
+      "symbol_origin": "mojolearn._neighbors_chi2_samplers.AdditiveChi2Sampler"
     },
     {
       "algorithm": "mojolearn.AffinityPropagation",
@@ -1792,7 +1792,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.AffinityPropagation",
-      "symbol_origin": "mojolearn._expansion_cluster.AffinityPropagation"
+      "symbol_origin": "mojolearn._cluster_affinity.AffinityPropagation"
     },
     {
       "algorithm": "mojolearn.AgglomerativeClustering",
@@ -1866,7 +1866,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.BaggingClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.BaggingClassifier"
+      "symbol_origin": "mojolearn._trees_bagging.BaggingClassifier"
     },
     {
       "algorithm": "mojolearn.BaggingRegressor",
@@ -1875,7 +1875,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.BaggingRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.BaggingRegressor"
+      "symbol_origin": "mojolearn._trees_bagging.BaggingRegressor"
     },
     {
       "algorithm": "mojolearn.BasicBlock",
@@ -1911,7 +1911,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.BayesianGaussianMixture",
-      "symbol_origin": "mojolearn._expansion_cluster.BayesianGaussianMixture"
+      "symbol_origin": "mojolearn._cluster_bayesian_mixture.BayesianGaussianMixture"
     },
     {
       "algorithm": "mojolearn.BayesianRidge",
@@ -1920,7 +1920,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.BayesianRidge",
-      "symbol_origin": "mojolearn._expansion_linear.BayesianRidge"
+      "symbol_origin": "mojolearn._linear_bayes.BayesianRidge"
     },
     {
       "algorithm": "mojolearn.BernoulliNB",
@@ -1947,7 +1947,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.BisectingKMeans",
-      "symbol_origin": "mojolearn._expansion_cluster.BisectingKMeans"
+      "symbol_origin": "mojolearn._cluster_bisecting_kmeans.BisectingKMeans"
     },
     {
       "algorithm": "mojolearn.BpeTokenizer",
@@ -1995,7 +1995,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_ann.py",
       "canonical_algorithm": "mojolearn.CagraIndex",
-      "symbol_origin": "mojolearn._expansion_ann.CagraIndex"
+      "symbol_origin": "mojolearn._ann_cagra.CagraIndex"
     },
     {
       "algorithm": "mojolearn.CalibratedClassifierCV",
@@ -2004,7 +2004,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.CalibratedClassifierCV",
-      "symbol_origin": "mojolearn._expansion_trees.CalibratedClassifierCV"
+      "symbol_origin": "mojolearn._trees_calibration.CalibratedClassifierCV"
     },
     {
       "algorithm": "mojolearn.CategoricalNB",
@@ -2114,7 +2114,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.DARTClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.DARTClassifier"
+      "symbol_origin": "mojolearn._trees_dart.DARTClassifier"
     },
     {
       "algorithm": "mojolearn.DARTRegressor",
@@ -2123,7 +2123,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.DARTRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.DARTRegressor"
+      "symbol_origin": "mojolearn._trees_dart.DARTRegressor"
     },
     {
       "algorithm": "mojolearn.DBSCAN",
@@ -2152,7 +2152,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.DecisionTreeClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.DecisionTreeClassifier"
+      "symbol_origin": "mojolearn._trees_decision_tree.DecisionTreeClassifier"
     },
     {
       "algorithm": "mojolearn.DecisionTreeRegressor",
@@ -2161,7 +2161,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.DecisionTreeRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.DecisionTreeRegressor"
+      "symbol_origin": "mojolearn._trees_decision_tree.DecisionTreeRegressor"
     },
     {
       "algorithm": "mojolearn.DictionaryLearning",
@@ -2233,7 +2233,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.ElasticNetCV",
-      "symbol_origin": "mojolearn._expansion_linear.ElasticNetCV"
+      "symbol_origin": "mojolearn._linear_cv.ElasticNetCV"
     },
     {
       "algorithm": "mojolearn.EllipticEnvelope",
@@ -2374,7 +2374,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.GammaRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.GammaRegressor"
+      "symbol_origin": "mojolearn._linear_glm.GammaRegressor"
     },
     {
       "algorithm": "mojolearn.GaussianMixture",
@@ -2497,7 +2497,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.HuberRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.HuberRegressor"
+      "symbol_origin": "mojolearn._linear_huber.HuberRegressor"
     },
     {
       "algorithm": "mojolearn.IVFIndex",
@@ -2517,7 +2517,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_ann.py",
       "canonical_algorithm": "mojolearn.IVFPQIndex",
-      "symbol_origin": "mojolearn._expansion_ann.IVFPQIndex"
+      "symbol_origin": "mojolearn._ann_ivf_pq.IVFPQIndex"
     },
     {
       "algorithm": "mojolearn.IVFRaBitQIndex",
@@ -2526,7 +2526,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_ann.py",
       "canonical_algorithm": "mojolearn.IVFRaBitQIndex",
-      "symbol_origin": "mojolearn._expansion_ann.IVFRaBitQIndex"
+      "symbol_origin": "mojolearn._ann_ivf_rabitq.IVFRaBitQIndex"
     },
     {
       "algorithm": "mojolearn.IVFSQIndex",
@@ -2535,7 +2535,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_ann.py",
       "canonical_algorithm": "mojolearn.IVFSQIndex",
-      "symbol_origin": "mojolearn._expansion_ann.IVFSQIndex"
+      "symbol_origin": "mojolearn._ann_ivf_sq.IVFSQIndex"
     },
     {
       "algorithm": "mojolearn.IncrementalPCA",
@@ -2573,7 +2573,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.IsotonicRegression",
-      "symbol_origin": "mojolearn._expansion_linear.IsotonicRegression"
+      "symbol_origin": "mojolearn._linear_isotonic.IsotonicRegression"
     },
     {
       "algorithm": "mojolearn.IterativeImputer",
@@ -2611,7 +2611,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.KNNImputer",
-      "symbol_origin": "mojolearn._expansion_neighbors.KNNImputer"
+      "symbol_origin": "mojolearn._neighbors_knn_imputer.KNNImputer"
     },
     {
       "algorithm": "mojolearn.KNeighborsClassifier",
@@ -2653,7 +2653,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.KernelExplainer",
-      "symbol_origin": "mojolearn._expansion_trees.KernelExplainer"
+      "symbol_origin": "mojolearn._trees_explainers.KernelExplainer"
     },
     {
       "algorithm": "mojolearn.KernelPCA",
@@ -2662,7 +2662,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.KernelPCA",
-      "symbol_origin": "mojolearn._expansion_neighbors.KernelPCA"
+      "symbol_origin": "mojolearn._decomp_kernel_pca.KernelPCA"
     },
     {
       "algorithm": "mojolearn.KernelRidge",
@@ -2727,7 +2727,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.LabelPropagation",
-      "symbol_origin": "mojolearn._expansion_neighbors.LabelPropagation"
+      "symbol_origin": "mojolearn._neighbors_label_propagation.LabelPropagation"
     },
     {
       "algorithm": "mojolearn.LabelSpreading",
@@ -2736,7 +2736,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.LabelSpreading",
-      "symbol_origin": "mojolearn._expansion_neighbors.LabelSpreading"
+      "symbol_origin": "mojolearn._neighbors_label_propagation.LabelSpreading"
     },
     {
       "algorithm": "mojolearn.LanguageModelConfig",
@@ -2772,7 +2772,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.Lars",
-      "symbol_origin": "mojolearn._expansion_linear.Lars"
+      "symbol_origin": "mojolearn._linear_lars.Lars"
     },
     {
       "algorithm": "mojolearn.Lasso",
@@ -2790,7 +2790,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.LassoCV",
-      "symbol_origin": "mojolearn._expansion_linear.LassoCV"
+      "symbol_origin": "mojolearn._linear_cv.LassoCV"
     },
     {
       "algorithm": "mojolearn.LassoLars",
@@ -2799,7 +2799,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.LassoLars",
-      "symbol_origin": "mojolearn._expansion_linear.LassoLars"
+      "symbol_origin": "mojolearn._linear_lars.LassoLars"
     },
     {
       "algorithm": "mojolearn.LatentDirichletAllocation",
@@ -2877,7 +2877,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.LocalOutlierFactor",
-      "symbol_origin": "mojolearn._expansion_neighbors.LocalOutlierFactor"
+      "symbol_origin": "mojolearn._neighbors_local_outlier.LocalOutlierFactor"
     },
     {
       "algorithm": "mojolearn.LocallyLinearEmbedding",
@@ -2915,7 +2915,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.LogisticRegressionCV",
-      "symbol_origin": "mojolearn._expansion_linear.LogisticRegressionCV"
+      "symbol_origin": "mojolearn._linear_logistic_cv.LogisticRegressionCV"
     },
     {
       "algorithm": "mojolearn.Leiden",
@@ -2924,7 +2924,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.Leiden",
-      "symbol_origin": "mojolearn._expansion_neighbors.Leiden"
+      "symbol_origin": "mojolearn._neighbors_community.Leiden"
     },
     {
       "algorithm": "mojolearn.Louvain",
@@ -2933,7 +2933,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.Louvain",
-      "symbol_origin": "mojolearn._expansion_neighbors.Louvain"
+      "symbol_origin": "mojolearn._neighbors_community.Louvain"
     },
     {
       "algorithm": "mojolearn.MDS",
@@ -3068,7 +3068,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.MeanShift",
-      "symbol_origin": "mojolearn._expansion_cluster.MeanShift"
+      "symbol_origin": "mojolearn._cluster_mean_shift.MeanShift"
     },
     {
       "algorithm": "mojolearn.Harmony",
@@ -3077,7 +3077,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.Harmony",
-      "symbol_origin": "mojolearn._expansion_cluster.Harmony"
+      "symbol_origin": "mojolearn._cluster_harmony.Harmony"
     },
     {
       "algorithm": "mojolearn.MinCovDet",
@@ -3115,7 +3115,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.MiniBatchKMeans",
-      "symbol_origin": "mojolearn._expansion_cluster.MiniBatchKMeans"
+      "symbol_origin": "mojolearn._cluster_minibatch_kmeans.MiniBatchKMeans"
     },
     {
       "algorithm": "mojolearn.MiniBatchSparsePCA",
@@ -3151,7 +3151,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.MultiOutputClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.MultiOutputClassifier"
+      "symbol_origin": "mojolearn._trees_multioutput.MultiOutputClassifier"
     },
     {
       "algorithm": "mojolearn.MultiOutputRegressor",
@@ -3160,7 +3160,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.MultiOutputRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.MultiOutputRegressor"
+      "symbol_origin": "mojolearn._trees_multioutput.MultiOutputRegressor"
     },
     {
       "algorithm": "mojolearn.MultinomialNB",
@@ -3200,7 +3200,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.NearestCentroid",
-      "symbol_origin": "mojolearn._expansion_neighbors.NearestCentroid"
+      "symbol_origin": "mojolearn._neighbors_nearest_centroid.NearestCentroid"
     },
     {
       "algorithm": "mojolearn.NearestNeighbors",
@@ -3240,7 +3240,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.OPTICS",
-      "symbol_origin": "mojolearn._expansion_cluster.OPTICS"
+      "symbol_origin": "mojolearn._cluster_optics.OPTICS"
     },
     {
       "algorithm": "mojolearn.OneClassSVM",
@@ -3249,7 +3249,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.OneClassSVM",
-      "symbol_origin": "mojolearn._expansion_neighbors.OneClassSVM"
+      "symbol_origin": "mojolearn._svm_one_class.OneClassSVM"
     },
     {
       "algorithm": "mojolearn.OneCycleLR",
@@ -3276,7 +3276,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.OneVsRestClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.OneVsRestClassifier"
+      "symbol_origin": "mojolearn._trees_one_vs_rest.OneVsRestClassifier"
     },
     {
       "algorithm": "mojolearn.OptimizedTheta",
@@ -3312,7 +3312,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.PAGA",
-      "symbol_origin": "mojolearn._expansion_neighbors.PAGA"
+      "symbol_origin": "mojolearn._neighbors_paga.PAGA"
     },
     {
       "algorithm": "mojolearn.PCA",
@@ -3350,7 +3350,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.PageRank",
-      "symbol_origin": "mojolearn._expansion_neighbors.PageRank"
+      "symbol_origin": "mojolearn._neighbors_pagerank.PageRank"
     },
     {
       "algorithm": "mojolearn.ParallelByteLanguageModelTrainer",
@@ -3377,7 +3377,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.PassiveAggressiveClassifier",
-      "symbol_origin": "mojolearn._expansion_linear.PassiveAggressiveClassifier"
+      "symbol_origin": "mojolearn._linear_sgd.PassiveAggressiveClassifier"
     },
     {
       "algorithm": "mojolearn.PassiveAggressiveRegressor",
@@ -3386,7 +3386,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.PassiveAggressiveRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.PassiveAggressiveRegressor"
+      "symbol_origin": "mojolearn._linear_sgd.PassiveAggressiveRegressor"
     },
     {
       "algorithm": "mojolearn.Perceptron",
@@ -3395,7 +3395,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.Perceptron",
-      "symbol_origin": "mojolearn._expansion_linear.Perceptron"
+      "symbol_origin": "mojolearn._linear_sgd.Perceptron"
     },
     {
       "algorithm": "mojolearn.PermutationExplainer",
@@ -3404,7 +3404,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.PermutationExplainer",
-      "symbol_origin": "mojolearn._expansion_trees.PermutationExplainer"
+      "symbol_origin": "mojolearn._trees_explainers.PermutationExplainer"
     },
     {
       "algorithm": "mojolearn.PoissonRegressor",
@@ -3413,7 +3413,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.PoissonRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.PoissonRegressor"
+      "symbol_origin": "mojolearn._linear_glm.PoissonRegressor"
     },
     {
       "algorithm": "mojolearn.PolynomialCountSketch",
@@ -3422,7 +3422,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.PolynomialCountSketch",
-      "symbol_origin": "mojolearn._expansion_neighbors.PolynomialCountSketch"
+      "symbol_origin": "mojolearn._neighbors_count_sketch.PolynomialCountSketch"
     },
     {
       "algorithm": "mojolearn.PolynomialFeatures",
@@ -3476,7 +3476,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.QuantileRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.QuantileRegressor"
+      "symbol_origin": "mojolearn._linear_quantile.QuantileRegressor"
     },
     {
       "algorithm": "mojolearn.QuantileTransformer",
@@ -3583,7 +3583,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.RandomTreesEmbedding",
-      "symbol_origin": "mojolearn._expansion_trees.RandomTreesEmbedding"
+      "symbol_origin": "mojolearn._trees_embedding.RandomTreesEmbedding"
     },
     {
       "algorithm": "mojolearn.RegressOut",
@@ -3612,7 +3612,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.RidgeCV",
-      "symbol_origin": "mojolearn._expansion_linear.RidgeCV"
+      "symbol_origin": "mojolearn._linear_ridge.RidgeCV"
     },
     {
       "algorithm": "mojolearn.RidgeClassifier",
@@ -3621,7 +3621,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.RidgeClassifier",
-      "symbol_origin": "mojolearn._expansion_linear.RidgeClassifier"
+      "symbol_origin": "mojolearn._linear_ridge.RidgeClassifier"
     },
     {
       "algorithm": "mojolearn.RobustScaler",
@@ -3660,7 +3660,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.SGDClassifier",
-      "symbol_origin": "mojolearn._expansion_linear.SGDClassifier"
+      "symbol_origin": "mojolearn._linear_sgd.SGDClassifier"
     },
     {
       "algorithm": "mojolearn.SGDOneClassSVM",
@@ -3669,7 +3669,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.SGDOneClassSVM",
-      "symbol_origin": "mojolearn._expansion_linear.SGDOneClassSVM"
+      "symbol_origin": "mojolearn._linear_sgd.SGDOneClassSVM"
     },
     {
       "algorithm": "mojolearn.SGDRegressor",
@@ -3678,7 +3678,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.SGDRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.SGDRegressor"
+      "symbol_origin": "mojolearn._linear_sgd.SGDRegressor"
     },
     {
       "algorithm": "mojolearn.STL",
@@ -3708,7 +3708,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.SVGP",
-      "symbol_origin": "mojolearn._expansion_neighbors.SVGP"
+      "symbol_origin": "mojolearn._neighbors_svgp.SVGP"
     },
     {
       "algorithm": "mojolearn.SVR",
@@ -3787,7 +3787,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.SkewedChi2Sampler",
-      "symbol_origin": "mojolearn._expansion_neighbors.SkewedChi2Sampler"
+      "symbol_origin": "mojolearn._neighbors_chi2_samplers.SkewedChi2Sampler"
     },
     {
       "algorithm": "mojolearn.SmallByteLanguageModelTrainer",
@@ -3871,7 +3871,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.StackingClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.StackingClassifier"
+      "symbol_origin": "mojolearn._trees_stacking.StackingClassifier"
     },
     {
       "algorithm": "mojolearn.StackingRegressor",
@@ -3880,7 +3880,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.StackingRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.StackingRegressor"
+      "symbol_origin": "mojolearn._trees_stacking.StackingRegressor"
     },
     {
       "algorithm": "mojolearn.StandardScaler",
@@ -3909,7 +3909,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_ann.py",
       "canonical_algorithm": "mojolearn.TSNE",
-      "symbol_origin": "mojolearn._expansion_ann.TSNE"
+      "symbol_origin": "mojolearn._manifold_tsne.TSNE"
     },
     {
       "algorithm": "mojolearn.TargetEncoder",
@@ -3963,7 +3963,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.TreeExplainer",
-      "symbol_origin": "mojolearn._expansion_trees.TreeExplainer"
+      "symbol_origin": "mojolearn._trees_explainers.TreeExplainer"
     },
     {
       "algorithm": "mojolearn.TruncatedSVD",
@@ -3983,7 +3983,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_linear.py",
       "canonical_algorithm": "mojolearn.TweedieRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.TweedieRegressor"
+      "symbol_origin": "mojolearn._linear_glm.TweedieRegressor"
     },
     {
       "algorithm": "mojolearn.UMAP",
@@ -4021,7 +4021,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.VotingClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.VotingClassifier"
+      "symbol_origin": "mojolearn._trees_voting.VotingClassifier"
     },
     {
       "algorithm": "mojolearn.VotingRegressor",
@@ -4030,7 +4030,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.VotingRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.VotingRegressor"
+      "symbol_origin": "mojolearn._trees_voting.VotingRegressor"
     },
     {
       "algorithm": "mojolearn.WhiteKernel",
@@ -4087,7 +4087,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.AffinityPropagation",
-      "symbol_origin": "mojolearn._expansion_cluster.AffinityPropagation",
+      "symbol_origin": "mojolearn._cluster_affinity.AffinityPropagation",
       "alias_of": "mojolearn.AffinityPropagation"
     },
     {
@@ -4109,7 +4109,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.BisectingKMeans",
-      "symbol_origin": "mojolearn._expansion_cluster.BisectingKMeans",
+      "symbol_origin": "mojolearn._cluster_bisecting_kmeans.BisectingKMeans",
       "alias_of": "mojolearn.BisectingKMeans"
     },
     {
@@ -4143,7 +4143,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.MeanShift",
-      "symbol_origin": "mojolearn._expansion_cluster.MeanShift",
+      "symbol_origin": "mojolearn._cluster_mean_shift.MeanShift",
       "alias_of": "mojolearn.MeanShift"
     },
     {
@@ -4153,7 +4153,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.MiniBatchKMeans",
-      "symbol_origin": "mojolearn._expansion_cluster.MiniBatchKMeans",
+      "symbol_origin": "mojolearn._cluster_minibatch_kmeans.MiniBatchKMeans",
       "alias_of": "mojolearn.MiniBatchKMeans"
     },
     {
@@ -4163,7 +4163,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.OPTICS",
-      "symbol_origin": "mojolearn._expansion_cluster.OPTICS",
+      "symbol_origin": "mojolearn._cluster_optics.OPTICS",
       "alias_of": "mojolearn.OPTICS"
     },
     {
@@ -4185,7 +4185,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.connected_components",
-      "symbol_origin": "mojolearn._expansion_neighbors.connected_components"
+      "symbol_origin": "mojolearn._neighbors_components.connected_components"
     },
     {
       "algorithm": "mojolearn.cross_entropy",
@@ -4252,7 +4252,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.KernelPCA",
-      "symbol_origin": "mojolearn._expansion_neighbors.KernelPCA",
+      "symbol_origin": "mojolearn._decomp_kernel_pca.KernelPCA",
       "alias_of": "mojolearn.KernelPCA"
     },
     {
@@ -4331,7 +4331,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.AdaBoostClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.AdaBoostClassifier",
+      "symbol_origin": "mojolearn._trees_adaboost.AdaBoostClassifier",
       "alias_of": "mojolearn.AdaBoostClassifier"
     },
     {
@@ -4341,7 +4341,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.AdaBoostRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.AdaBoostRegressor",
+      "symbol_origin": "mojolearn._trees_adaboost.AdaBoostRegressor",
       "alias_of": "mojolearn.AdaBoostRegressor"
     },
     {
@@ -4351,7 +4351,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.BaggingClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.BaggingClassifier",
+      "symbol_origin": "mojolearn._trees_bagging.BaggingClassifier",
       "alias_of": "mojolearn.BaggingClassifier"
     },
     {
@@ -4361,7 +4361,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.BaggingRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.BaggingRegressor",
+      "symbol_origin": "mojolearn._trees_bagging.BaggingRegressor",
       "alias_of": "mojolearn.BaggingRegressor"
     },
     {
@@ -4427,7 +4427,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.RandomTreesEmbedding",
-      "symbol_origin": "mojolearn._expansion_trees.RandomTreesEmbedding",
+      "symbol_origin": "mojolearn._trees_embedding.RandomTreesEmbedding",
       "alias_of": "mojolearn.RandomTreesEmbedding"
     },
     {
@@ -4437,7 +4437,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.StackingClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.StackingClassifier",
+      "symbol_origin": "mojolearn._trees_stacking.StackingClassifier",
       "alias_of": "mojolearn.StackingClassifier"
     },
     {
@@ -4447,7 +4447,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.StackingRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.StackingRegressor",
+      "symbol_origin": "mojolearn._trees_stacking.StackingRegressor",
       "alias_of": "mojolearn.StackingRegressor"
     },
     {
@@ -4457,7 +4457,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.VotingClassifier",
-      "symbol_origin": "mojolearn._expansion_trees.VotingClassifier",
+      "symbol_origin": "mojolearn._trees_voting.VotingClassifier",
       "alias_of": "mojolearn.VotingClassifier"
     },
     {
@@ -4467,7 +4467,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.VotingRegressor",
-      "symbol_origin": "mojolearn._expansion_trees.VotingRegressor",
+      "symbol_origin": "mojolearn._trees_voting.VotingRegressor",
       "alias_of": "mojolearn.VotingRegressor"
     },
     {
@@ -4877,7 +4877,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.ARDRegression",
-      "symbol_origin": "mojolearn._expansion_linear.ARDRegression",
+      "symbol_origin": "mojolearn._linear_bayes.ARDRegression",
       "alias_of": "mojolearn.ARDRegression"
     },
     {
@@ -4887,7 +4887,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.BayesianRidge",
-      "symbol_origin": "mojolearn._expansion_linear.BayesianRidge",
+      "symbol_origin": "mojolearn._linear_bayes.BayesianRidge",
       "alias_of": "mojolearn.BayesianRidge"
     },
     {
@@ -4907,7 +4907,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.ElasticNetCV",
-      "symbol_origin": "mojolearn._expansion_linear.ElasticNetCV",
+      "symbol_origin": "mojolearn._linear_cv.ElasticNetCV",
       "alias_of": "mojolearn.ElasticNetCV"
     },
     {
@@ -4917,7 +4917,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.GammaRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.GammaRegressor",
+      "symbol_origin": "mojolearn._linear_glm.GammaRegressor",
       "alias_of": "mojolearn.GammaRegressor"
     },
     {
@@ -4927,7 +4927,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.HuberRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.HuberRegressor",
+      "symbol_origin": "mojolearn._linear_huber.HuberRegressor",
       "alias_of": "mojolearn.HuberRegressor"
     },
     {
@@ -4937,7 +4937,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.Lars",
-      "symbol_origin": "mojolearn._expansion_linear.Lars",
+      "symbol_origin": "mojolearn._linear_lars.Lars",
       "alias_of": "mojolearn.Lars"
     },
     {
@@ -4957,7 +4957,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.LassoCV",
-      "symbol_origin": "mojolearn._expansion_linear.LassoCV",
+      "symbol_origin": "mojolearn._linear_cv.LassoCV",
       "alias_of": "mojolearn.LassoCV"
     },
     {
@@ -4967,7 +4967,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.LassoLars",
-      "symbol_origin": "mojolearn._expansion_linear.LassoLars",
+      "symbol_origin": "mojolearn._linear_lars.LassoLars",
       "alias_of": "mojolearn.LassoLars"
     },
     {
@@ -4977,7 +4977,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.LogisticRegressionCV",
-      "symbol_origin": "mojolearn._expansion_linear.LogisticRegressionCV",
+      "symbol_origin": "mojolearn._linear_logistic_cv.LogisticRegressionCV",
       "alias_of": "mojolearn.LogisticRegressionCV"
     },
     {
@@ -4987,7 +4987,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.PassiveAggressiveClassifier",
-      "symbol_origin": "mojolearn._expansion_linear.PassiveAggressiveClassifier",
+      "symbol_origin": "mojolearn._linear_sgd.PassiveAggressiveClassifier",
       "alias_of": "mojolearn.PassiveAggressiveClassifier"
     },
     {
@@ -4997,7 +4997,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.PassiveAggressiveRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.PassiveAggressiveRegressor",
+      "symbol_origin": "mojolearn._linear_sgd.PassiveAggressiveRegressor",
       "alias_of": "mojolearn.PassiveAggressiveRegressor"
     },
     {
@@ -5007,7 +5007,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.Perceptron",
-      "symbol_origin": "mojolearn._expansion_linear.Perceptron",
+      "symbol_origin": "mojolearn._linear_sgd.Perceptron",
       "alias_of": "mojolearn.Perceptron"
     },
     {
@@ -5017,7 +5017,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.PoissonRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.PoissonRegressor",
+      "symbol_origin": "mojolearn._linear_glm.PoissonRegressor",
       "alias_of": "mojolearn.PoissonRegressor"
     },
     {
@@ -5027,7 +5027,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.QuantileRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.QuantileRegressor",
+      "symbol_origin": "mojolearn._linear_quantile.QuantileRegressor",
       "alias_of": "mojolearn.QuantileRegressor"
     },
     {
@@ -5037,7 +5037,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.RidgeCV",
-      "symbol_origin": "mojolearn._expansion_linear.RidgeCV",
+      "symbol_origin": "mojolearn._linear_ridge.RidgeCV",
       "alias_of": "mojolearn.RidgeCV"
     },
     {
@@ -5047,7 +5047,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.RidgeClassifier",
-      "symbol_origin": "mojolearn._expansion_linear.RidgeClassifier",
+      "symbol_origin": "mojolearn._linear_ridge.RidgeClassifier",
       "alias_of": "mojolearn.RidgeClassifier"
     },
     {
@@ -5057,7 +5057,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.SGDClassifier",
-      "symbol_origin": "mojolearn._expansion_linear.SGDClassifier",
+      "symbol_origin": "mojolearn._linear_sgd.SGDClassifier",
       "alias_of": "mojolearn.SGDClassifier"
     },
     {
@@ -5067,7 +5067,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.SGDOneClassSVM",
-      "symbol_origin": "mojolearn._expansion_linear.SGDOneClassSVM",
+      "symbol_origin": "mojolearn._linear_sgd.SGDOneClassSVM",
       "alias_of": "mojolearn.SGDOneClassSVM"
     },
     {
@@ -5077,7 +5077,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.SGDRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.SGDRegressor",
+      "symbol_origin": "mojolearn._linear_sgd.SGDRegressor",
       "alias_of": "mojolearn.SGDRegressor"
     },
     {
@@ -5087,7 +5087,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.TweedieRegressor",
-      "symbol_origin": "mojolearn._expansion_linear.TweedieRegressor",
+      "symbol_origin": "mojolearn._linear_glm.TweedieRegressor",
       "alias_of": "mojolearn.TweedieRegressor"
     },
     {
@@ -5219,7 +5219,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.TSNE",
-      "symbol_origin": "mojolearn._expansion_ann.TSNE",
+      "symbol_origin": "mojolearn._manifold_tsne.TSNE",
       "alias_of": "mojolearn.TSNE"
     },
     {
@@ -5898,7 +5898,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.BayesianGaussianMixture",
-      "symbol_origin": "mojolearn._expansion_cluster.BayesianGaussianMixture",
+      "symbol_origin": "mojolearn._cluster_bayesian_mixture.BayesianGaussianMixture",
       "alias_of": "mojolearn.BayesianGaussianMixture"
     },
     {
@@ -6380,7 +6380,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.LocalOutlierFactor",
-      "symbol_origin": "mojolearn._expansion_neighbors.LocalOutlierFactor",
+      "symbol_origin": "mojolearn._neighbors_local_outlier.LocalOutlierFactor",
       "alias_of": "mojolearn.LocalOutlierFactor"
     },
     {
@@ -6390,7 +6390,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.NearestCentroid",
-      "symbol_origin": "mojolearn._expansion_neighbors.NearestCentroid",
+      "symbol_origin": "mojolearn._neighbors_nearest_centroid.NearestCentroid",
       "alias_of": "mojolearn.NearestCentroid"
     },
     {
@@ -7235,7 +7235,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_ann.py",
       "canonical_algorithm": "mojolearn.refine",
-      "symbol_origin": "mojolearn._expansion_ann.refine"
+      "symbol_origin": "mojolearn._ann_refine.refine"
     },
     {
       "algorithm": "mojolearn.resample",
@@ -7397,7 +7397,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.shared_neighbors_graph",
-      "symbol_origin": "mojolearn._expansion_neighbors.shared_neighbors_graph"
+      "symbol_origin": "mojolearn._neighbors_snn.shared_neighbors_graph"
     },
     {
       "algorithm": "mojolearn.solve",
@@ -7433,7 +7433,7 @@
       "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
       "source": "python/mojolearn/_sklearn_modules.py",
       "canonical_algorithm": "mojolearn.OneClassSVM",
-      "symbol_origin": "mojolearn._expansion_neighbors.OneClassSVM",
+      "symbol_origin": "mojolearn._svm_one_class.OneClassSVM",
       "alias_of": "mojolearn.OneClassSVM"
     },
     {
