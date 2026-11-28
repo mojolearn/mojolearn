@@ -1086,6 +1086,23 @@ def test_pandas_free_process_refuses_a_harness_or_mojo_pandas_name():
             assert (ls._pandas_free_mojo(probe) is not None) is bad, text
 
 
+def test_set_output_is_a_token_only_where_the_harness_names_it():
+    # lane frame-output-1: set_output's two files are the package's table path. While no
+    # harness file names `set_output`, a package file's bare `set_output` is not a token;
+    # a table name still is, "arrow" included.
+    probe = "ns_gate/installer.py"
+    for text, bad in (('cls.set_output = _frame_set_output\n', False),
+                      ('model.set_output(transform="pandas")\n', True),
+                      ('model.set_output(transform="arrow")\n', True)):
+        with _Seeded({probe: (text, text)}):
+            assert (ls._pandas_free_python(probe, ls._FRAME_FREE_TOKENS_RE) is not None) is bad, text
+            assert ls._pandas_free_python(probe) is not None, text
+            assert ls._names_set_output(probe)
+    assert os.path.join("python", "mojolearn", "_frame_output.py") in ls._FRAME_OUTPUT_FILES
+    assert os.path.join("bindings", "frame_output_pack.mojo") in ls._FRAME_OUTPUT_FILES
+    assert not ls._names_set_output(ls.HARNESS)
+
+
 def test_pandas_mojo_import_proof_checks_the_argument_not_other_literals():
     probe = "ns_gate/computed_import.mojo"
     refused = (
