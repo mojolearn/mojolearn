@@ -178,8 +178,14 @@ def gbdt_host_tree_context() raises -> PythonObject:
     `host_tree_context`), connected on first use and held in this door's
     slot: later calls are one flag test.
 
-    The first call imports `mojolearn._classical_host`, whose import connects
-    the context (the import-time glue `ensemble.py` ran on every
+    The first call imports `mojolearn._forest_host`, the module that owns the
+    tree twins: its import connects the context (through the family-neutral
+    `_host_common`) and registers the forest and gradient-boosting rows this
+    door needs, and it holds the classical context under the name `_CLASSICAL`.
+    Until lane host-glue-finish-1 (2026-11-28) the door imported
+    `mojolearn._classical_host`, which had to import `_forest_host` for this
+    read and so loaded the trees glue with every host family. (The connection
+    is the import-time glue `ensemble.py` ran on every
     `import mojolearn` before, about 0.25 s; cfd5db273f, removed here). Only a
     device='cpu' model with CTR records reaches this, so `import mojolearn`
     no longer pays for it. Thread safety: every step runs with the GIL held;
@@ -194,7 +200,7 @@ def gbdt_host_tree_context() raises -> PythonObject:
     var nk = trees_keys()
     var module = PythonObject(None)
     try:
-        module = Python.import_module("mojolearn._classical_host")
+        module = Python.import_module("mojolearn._forest_host")
     except e:
         raise Error("ImportError: mojolearn: the CPU tree owner is not connected (" + String(e) + ")")
     var classical = py_get(py_fields(module), nk[].k__CLASSICAL)

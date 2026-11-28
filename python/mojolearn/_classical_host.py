@@ -16,11 +16,8 @@ This module stays because the classes are still known by its path: each keeps
 `__module__ == "mojolearn._classical_host"` (pickles, reprs), the class
 connections scan this module's namespace for them
 (`_native_full_reset_params`, `_native_mode_reconstruction`,
-`_native_public_attributes`, `_native_mode_metadata`) and two compiled doors
-read it by name (bindings/tsa_admission_door.mojo `tsa_hw_class` reads
-`HostExponentialSmoothing` from its fields; bindings/trees_public_gbdt_door.mojo
-`gbdt_host_tree_context` imports it for the CPU tree owner's context). It
-imports NO family at its top:
+`_native_public_attributes`, `_native_mode_metadata`). It imports NO family
+at its top:
 
 - a family's module enters its classes here at its own import
   (`_host_common.publish`), so the namespace holds exactly the loaded families;
@@ -28,10 +25,12 @@ imports NO family at its top:
   family's module (the module `__getattr__` below), once;
 - `load_all()` imports every family, as the old top of this module did.
 
-`_forest_host` is imported here (the tree twins `HostForest` and `HostGBDT`):
-the compiled gradient-boosting door reads the CPU tree owner's context right
-after importing this module, and the tree twins' registration is what writes
-the forest and gradient-boosting rows of that context.
+`_forest_host` (the tree twins `HostForest` and `HostGBDT`) is NOT imported
+here any more (lane host-glue-finish-1, 2026-11-28): the compiled
+gradient-boosting door imports `mojolearn._forest_host` itself for the CPU
+tree owner's context, and the series door reads `HostExponentialSmoothing`
+from `mojolearn._host_series`, so neither compiled door reads this module.
+`load_all()` still imports the tree twins, as this module's import did.
 
 This module holds no arithmetic.
 """
@@ -45,9 +44,6 @@ from ._host_common import (  # noqa: F401 - the family-neutral names this module
     _native_host_inference_method, _native_host_initializer, _register_host_inference_class,
     host_classical_model as host_model,
 )
-# The tree twins register the forest and gradient-boosting rows of the CPU tree
-# owner's context (`_forest_host._register_tree_twins`); see the docstring.
-from . import _forest_host as _tree_twins  # noqa: F401,E402
 
 #: name -> the family module that defines it. Module NAMES only: a family is
 #: imported when one of its names is first asked for here.
@@ -122,6 +118,8 @@ def load_all():
     the complete registry (`_FORMATS`)."""
     for family in _host_common.FAMILY_MODULES:  # glue: the fixed family module names
         importlib.import_module(f"{__package__}.{family}")
+    # the tree twins, which this module's own import loaded until lane host-glue-finish-1
+    importlib.import_module(f"{__package__}._forest_host")
     _host_common.merge_expansion_doors()
     return _FORMATS
 

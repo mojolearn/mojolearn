@@ -46,10 +46,11 @@ from .linear_model import _CLASSICAL, _native_classical
 #: The module path the host classes are known by: `cls.__module__`, the name
 #: pickles and reprs carry, the module the class connections scan
 #: (`_native_full_reset_params`, `_native_mode_reconstruction`,
-#: `_native_public_attributes`, `_native_mode_metadata`) and the module two
-#: compiled doors read by name (bindings/tsa_admission_door.mojo `tsa_hw_class`,
-#: bindings/trees_public_gbdt_door.mojo `gbdt_host_tree_context`). Every family
-#: module publishes its classes into that module's namespace (`publish`).
+#: `_native_public_attributes`, `_native_mode_metadata`). Every family module
+#: publishes its classes into that module's namespace (`publish`). No compiled
+#: door reads that module any more (lane host-glue-finish-1: the series door
+#: reads `mojolearn._host_series`, the gradient-boosting door imports
+#: `mojolearn._forest_host`).
 _FACADE = __package__ + "._classical_host"
 
 #: GPU family -> the host binding a host subclass of that family binds. Each

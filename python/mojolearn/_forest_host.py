@@ -237,6 +237,13 @@ class HostForest:
 
 # Fixed public archive owner connected at import, after host classes exist.
 from .linear_model import _native_classical as _native_host_archive, _CLASSICAL as _ARCHIVE_CONTEXT
+#: The classical context under the name the compiled gradient-boosting door
+#: reads from this module's fields (bindings/trees_public_gbdt_door.mojo
+#: `gbdt_host_tree_context`, held key `_CLASSICAL`): the door imports THIS
+#: module, whose import registers the tree rows of `host_tree_context` below
+#: (lane host-glue-finish-1; it read them from `_classical_host`, which
+#: imported this module for that and so loaded it with every host family).
+_CLASSICAL = _ARCHIVE_CONTEXT
 # Lane ne1-h-labels: operations pass as integer codes from the one native
 # table (bindings/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
