@@ -24,7 +24,7 @@ from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op, run_p2m_unit
 from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
 from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
-from x_prep.host.sort import sort_cols_host_unit
+from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
 from x_prep.kbins import kbins_edges
@@ -198,6 +198,13 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
         if not grouped:
             tasks = host_grain_cap(tasks, items * _unit_work[K]())
     if tasks <= 1:
+        comptime if K == OP_SORT_COLS:
+            # lane sc-leftovers-2: a sort stage the pool cannot split by columns (one column) splits each
+            # column's sort instead (x_prep/host/sort.mojo `sort_cols_host_column`: the same words, the proof
+            # there; a column under its size floor runs `sort_cols_host_unit` as before)
+            for t in range(items):
+                sort_cols_host_column(t, f, q)
+            return
         for t in range(items):
             _host_item[K](t, grouped, total, f, q)
         return
