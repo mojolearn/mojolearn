@@ -1455,8 +1455,9 @@ _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("metrics")
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
 _native_family_bridge.tables(family_mcls_labels=_label_entries())
-# `connect_bindings("_mojolearn_metrics")` stood here; `_metrics_common.py`
-# makes it once, at the `_expansion_metrics` import above (lane hub-reach-2).
+# `connect_bindings("_mojolearn_metrics")` stood here; `_metrics_door.py`
+# makes it once, at the `_expansion_metrics` import above (lane hub-reach-2;
+# `_metrics_common.py` made it until lane metrics-split-1).
 
 from ._native_owner_lifetime import connect_owner_context as _connect_metric_owners
 _connect_metric_owners(_NATIVE_CONTEXT)

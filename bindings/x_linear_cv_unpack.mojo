@@ -307,7 +307,8 @@ struct XlRidgeCv(Movable):
 
 def _xl_r2_entry(entries: XLinearOps, context: PythonObject) raises -> NativeDescriptorCall:
     """The typed R^2 entry of the metrics image the fold scores run on
-    (core/metrics_entry_table.mojo): the `_mojolearn_metrics` image of the
+    (core/metrics_entry_table.mojo): the `_mojolearn_score` image (the
+    metrics binding's until lane metrics-split-1) of the
     process default mode in the scope of the estimator's device, which is
     the image `metrics.r2_score(..., numeric_mode=None)` selected per fold
     and alpha through its Python entries. Read once per fit; an image that
@@ -318,7 +319,7 @@ def _xl_r2_entry(entries: XLinearOps, context: PythonObject) raises -> NativeDes
     var scope = _xl_scope(entries, context)
     var default_mode = py_item(py_item(scope, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
     var selected = String(py=py_call(py_call(default_mode.strip).lower))
-    _ = labels_table(scope, selected, "_mojolearn_metrics")
+    _ = labels_table(scope, selected, "_mojolearn_score")
     var vendor = device_vendor_code(String(py=py_item(scope, PythonObject("vendor"))))
     return metrics_r2_entry(MetricsEntryKey(device_mode_code(selected), vendor))
 

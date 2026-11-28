@@ -26,12 +26,13 @@ _PUBLIC_FOREST_KINDS = ("rf_classifier", "rf_regressor", "et_classifier", "et_re
                         "dt_classifier", "dt_regressor")
 
 #: The tree bindings the owner launches, by numeric mode, for every tree
-#: class: the tree family's images and the metrics image every tree `score`
+#: class: the tree family's images and the score image every tree `score`
 #: reads (bindings/trees_public_score_door.mojo:215,
-#: trees_public_mixin_score_unpack.mojo:37). `_mojolearn_x_neighbors`: no
-#: `trees_table` reader in bindings/ (kept; a reader by another form is not
-#: ruled out, lane py-tables-1).
-_TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_x_trees", "_mojolearn_metrics",
+#: trees_public_mixin_score_unpack.mojo:37; the metrics image until lane
+#: metrics-split-1, 2026-11-28, which carried the same four entries).
+#: `_mojolearn_x_neighbors`: no `trees_table` reader in bindings/ (kept; a
+#: reader by another form is not ruled out, lane py-tables-1).
+_TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_x_trees", "_mojolearn_score",
                   "_mojolearn_gbdt", "_mojolearn_x_neighbors")
 #: The bindings of one kind of tree class only, connected into the same tables
 #: when the first class of that kind registers (lane py-tables-1, 2026-11-28;

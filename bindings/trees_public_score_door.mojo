@@ -212,8 +212,8 @@ def trees_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyth
         raise Error("mojolearn metrics: y_true has " + String(y.rows) + " entries and "
                     + "y_pred has " + String(yh.rows) + "; they must be the same length")
     var selected = _metrics_mode(mode, context)
-    var metrics = trees_table(context, selected, "_mojolearn_metrics")
-    var read_mode = trees_entry(metrics, "metrics_numeric_mode")
+    var metrics = trees_table(context, selected, "_mojolearn_score")
+    var read_mode = trees_entry(metrics, "score_numeric_mode")
     if read_mode is None:
         read_mode = trees_entry(metrics, "umap_numeric_mode")
     if read_mode is not None:

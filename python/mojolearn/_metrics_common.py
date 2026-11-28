@@ -4,7 +4,7 @@
 import-time connection of the shared x_metrics program runner
 (`_PROG_CONTEXT`), with the shared-context tables every estimator's `score`
 reads (`family_metrics_prog_context`, `family_metrics_undefined`, the
-`_mojolearn_metrics` binding connection).
+`_mojolearn_score` binding connection).
 
 An estimator's `score` (R^2, accuracy) runs inside its own family's compiled
 owner: the label door reads `_PROG_CONTEXT` from this module
@@ -45,9 +45,14 @@ _native_family_bridge.tables(family_metrics_prog_context=_PROG_CONTEXT,
                              family_metrics_undefined=UndefinedMetricWarning)
 # TOMBSTONE: family_metrics_real, family_mexp_integral (dead context entries: no native owner read them) deleted 2026-11-09 by cb99d1b18c; code recoverable at cb99d1b18c^.
 # Restore: git apply experiments/removed/dead_code_p5_20261109.patch
-# The metrics binding's connection in the shared context (its device and CPU
-# images by mode, `family_binding_connections`), which estimator doors resolve
-# by name (`estimator_binding*("_mojolearn_metrics", ...)`). It was connected
-# by `_metrics_impl`'s import, which the estimator hub ran for every estimator
-# family; connected here, at the same point, so every family reads what it read.
-_native_family_bridge.connect_bindings("_mojolearn_metrics")
+# The score binding's connection in the shared context (its device and CPU
+# images by mode, `family_binding_connections`), at import: the image that
+# publishes the native R^2 table (core/metrics_entry_table.mojo) the x_linear
+# fold scores, the sequence scores, the members and the search RUN read, and
+# whose R^2 and accuracy entries the score tables hold
+# (bindings/_mojolearn_score.mojo). Lane metrics-split-1 (2026-11-28): this
+# connected the whole metrics binding (`_mojolearn_metrics`, every metric
+# function's kernels), which published that table; the metric functions'
+# owner (`_metrics_door.py`) now connects `_mojolearn_metrics` itself, at the
+# same point of its import, so an estimator lane no longer loads it.
+_native_family_bridge.connect_bindings("_mojolearn_score")
