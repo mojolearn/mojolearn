@@ -12,8 +12,8 @@ for the array admission and the NotFittedError class.
 
 The kinds, with scikit-learn's names for each:
 
-- ONE_TO_ONE: the input names (`feature_names_in_` when fit saw a named
-  table, else `x0`, `x1`, ...), scikit-learn's `OneToOneFeatureMixin`.
+- ONE_TO_ONE: the input names (`feature_names_in_` when fit stored it, else
+  `x0`, `x1`, ...), scikit-learn's `OneToOneFeatureMixin`.
 - PREFIXED: `<class name lowercased><i>` for i in range(n), scikit-learn's
   `ClassNamePrefixFeaturesOutMixin`. n is the fitted `attribute`: its value
   when it is an int, else its shape[axis]; axis -2: n is 1 and `attribute`
@@ -39,7 +39,7 @@ The kinds, with scikit-learn's names for each:
 - TREES_EMBEDDING: RandomTreesEmbedding's `randomtreesembedding_<tree>_<leaf>`.
 
 `input_features` is checked as scikit-learn's `_check_feature_names_in` does:
-it must equal `feature_names_in_` when fit saw names, and have
+it must equal `feature_names_in_` when fit stored it, and have
 `n_features_in_` entries (ValueError otherwise). An estimator that is not
 fitted raises NotFittedError. The result is a NumPy array of str objects when
 NumPy is loaded (scikit-learn's type), a list of str otherwise.
@@ -47,7 +47,8 @@ NumPy is loaded (scikit-learn's type), a list of str otherwise.
 Nothing here runs on any existing call: only `get_feature_names_out` (and a
 `set_output` table, which calls it) enters this file. Every loop is over
 finished feature-name metadata (columns, categories, output names), never over
-rows or values of the data.
+rows or values of the data. The builtins module is resolved once per call
+(`feature_names_out`) and passed down.
 
 Module state: none.
 """
@@ -85,33 +86,34 @@ comptime NAMES_TREES_EMBEDDING = 11
 # PREFIXED axis: the count is 1 and the attribute only marks the fit.
 comptime NAMES_AXIS_ONE = -2
 
+# NumPy's scalar notation (no legacy print mode) for archive_float_text / sequence_float_text.
+comptime _PRINT_MODE = 2147483647
+
 
 # ---------------------------------------------------------------- fitted state
 
 
-def _class_name(model: PythonObject) raises -> String:
-    var b = native_loaded_module("builtins")
+def _class_name(model: PythonObject, b: PythonObject) raises -> String:
     var name = py_call(b.type.__dict__["__name__"].__get__, py_type(model))
     return String(name)
 
 
-def _not_fitted(model: PythonObject) raises:
-    raise Error("NotFittedError: This " + _class_name(model) + " instance is not fitted yet. Call 'fit' with "
+def _not_fitted(model: PythonObject, b: PythonObject) raises:
+    raise Error("NotFittedError: This " + _class_name(model, b) + " instance is not fitted yet. Call 'fit' with "
                 + "appropriate arguments before using this estimator.")
 
 
-def _fitted(model: PythonObject, fields: PythonObject, name: String) raises -> PythonObject:
+def _fitted(model: PythonObject, fields: PythonObject, name: String, b: PythonObject) raises -> PythonObject:
     """The fitted field `name` of the instance dictionary; NotFittedError when
     fit has not stored it (scikit-learn's `check_is_fitted(self, name)`)."""
     var key = PythonObject(name)
     var value = py_get(fields, key)
     if value is None and not py_contains(fields, key):
-        _not_fitted(model)
+        _not_fitted(model, b)
     return value
 
 
-def _is_str(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+def _is_str(value: PythonObject, b: PythonObject) raises -> Bool:
     var mro = _type_mro(py_type(value))
     for i in range(len(mro)):  # driver-loop: over native class ancestry metadata
         if mro[i] is b.str:
@@ -119,24 +121,22 @@ def _is_str(value: PythonObject) raises -> Bool:
     return False
 
 
-def _int_value(value: PythonObject, name: String) raises -> Int:
+def _int_value(value: PythonObject, name: String, b: PythonObject) raises -> Int:
     """An exact int field (bool refused, as it is not a count)."""
-    var b = native_loaded_module("builtins")
     if py_type(value) is not b.int:
         raise Error("TypeError: " + name + " must be the int fit stored")
     return Int(py=value)
 
 
-def _truth(value: PythonObject, name: String) raises -> Bool:
+def _truth(value: PythonObject, name: String, b: PythonObject) raises -> Bool:
     """An exact bool parameter or field."""
-    var b = native_loaded_module("builtins")
     if py_type(value) is not b.bool:
         raise Error("TypeError: " + name + " must be True or False")
     return Bool(py=value)
 
 
-def _text(value: PythonObject, name: String) raises -> String:
-    if not _is_str(value):
+def _text(value: PythonObject, name: String, b: PythonObject) raises -> String:
+    if not _is_str(value, b):
         raise Error("TypeError: " + name + " must be a str")
     return String(py=value)
 
@@ -149,18 +149,17 @@ def _count(view: PythonObject, context: PythonObject) raises -> Int:
     return count
 
 
-def _int_items(value: PythonObject, name: String, context: PythonObject) raises -> List[Int]:
+def _int_items(value: PythonObject, name: String, b: PythonObject, context: PythonObject) raises -> List[Int]:
     """The integer (or boolean) items of a fitted list, tuple or array, in C
     order: exact ints and bools of a list or tuple, or the words of an
     integer or boolean array read in place."""
-    var b = native_loaded_module("builtins")
     var out = List[Int]()
     var cls = py_type(value)
     if cls is b.list or cls is b.tuple:
         for i in range(len(value)):  # driver-loop: over finished feature metadata (one item per column)
             var item = value[i]
             if py_type(item) is b.bool:
-                out.append(1 if Bool(py=item) else 0)
+                out.append(Int(1) if Bool(py=item) else Int(0))
             elif py_type(item) is b.int:
                 out.append(Int(py=item))
             else:
@@ -211,24 +210,23 @@ def _f32_bits(value: PythonObject, name: String, context: PythonObject) raises -
     return out^
 
 
-def _label_texts(value: PythonObject, name: String, context: PythonObject) raises -> List[String]:
+def _label_texts(value: PythonObject, name: String, b: PythonObject, context: PythonObject) raises -> List[String]:
     """`str(label)` of each fitted class label, as scikit-learn spells it in a
     name: a str as it is, an int in decimal, a float in NumPy's scalar notation
     (float32 labels in float32's). Labels of any other type are refused; no
     label's own `__str__` is called."""
-    var b = native_loaded_module("builtins")
     var out = List[String]()
     var cls = py_type(value)
     var items = value
     if cls is not b.list and cls is not b.tuple:
         var ndarray = py_get(context, PythonObject("ndarray"))
         if ndarray is not None and cls is ndarray:
-            var dtype = classical_dtype_str(value, context)
-            if dtype == "<f4":
+            if classical_dtype_str(value, context) == "<f4":
                 var bits = _f32_bits(value, name, context)
                 for i in range(len(bits)):  # driver-loop: over the fitted classes (metadata)
-                    out.append(sequence_float_text(bits[i]))
+                    out.append(sequence_float_text(bits[i], _PRINT_MODE))
                 return out^
+            # Other dtypes as Python values (NumPy's native `tolist` slot): float64 as Python floats.
             items = py_call(cls.__dict__["tolist"], value)
         else:
             var view = admit_c_view(value, name, context)
@@ -236,16 +234,16 @@ def _label_texts(value: PythonObject, name: String, context: PythonObject) raise
             if dtype == "<f4":
                 var bits = _f32_bits(view, name, context)
                 for i in range(len(bits)):  # driver-loop: over the fitted classes (metadata)
-                    out.append(sequence_float_text(bits[i]))
+                    out.append(sequence_float_text(bits[i], _PRINT_MODE))
                 return out^
             if dtype == "<f8":
                 var count = _count(view, context)
                 var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(view)))
                 for i in range(count):  # driver-loop: over the fitted classes (metadata)
-                    out.append(archive_float_text(words[i], 8, 2147483647))
+                    out.append(archive_float_text(words[i], 8, _PRINT_MODE))
                 _ = view  # the words above were read through its address
                 return out^
-            var codes = _int_items(view, name, context)
+            var codes = _int_items(view, name, b, context)
             for i in range(len(codes)):  # driver-loop: over the fitted classes (metadata)
                 out.append(String(codes[i]))
             return out^
@@ -255,12 +253,12 @@ def _label_texts(value: PythonObject, name: String, context: PythonObject) raise
         var item = items[i]
         var kind = py_type(item)
         if kind is b.bool:
-            out.append("True" if Bool(py=item) else "False")
+            out.append(String("True") if Bool(py=item) else String("False"))
         elif kind is b.int:
             out.append(String(Int(py=item)))
         elif kind is b.float:
-            out.append(archive_float_text(bitcast[DType.uint64](Float64(py=item)), 8, 2147483647))
-        elif _is_str(item):
+            out.append(archive_float_text(bitcast[DType.uint64](Float64(py=item)), 8, _PRINT_MODE))
+        elif _is_str(item, b):
             out.append(String(py=item))
         else:
             raise Error("TypeError: " + name + " labels must be str, int or float to be named")
@@ -270,12 +268,12 @@ def _label_texts(value: PythonObject, name: String, context: PythonObject) raise
 # ---------------------------------------------------------------- input names
 
 
-def _admit_names(source: PythonObject, what: String, context: PythonObject, mut all_str: Bool) raises -> List[String]:
+def _admit_names(source: PythonObject, what: String, b: PythonObject, context: PythonObject,
+                 mut all_str: Bool) raises -> List[String]:
     """A one-dimensional list, tuple or NumPy array of names (its native
     `tolist` slot), holding str values (read from their unicode storage) or
     exact ints (formatted as `str(int)` formats them). `all_str` is set to
     whether every entry was a str."""
-    var b = native_loaded_module("builtins")
     var cls = py_type(source)
     var items = source
     var ndarray = py_get(context, PythonObject("ndarray"))
@@ -292,14 +290,14 @@ def _admit_names(source: PythonObject, what: String, context: PythonObject, mut 
         if py_type(item) is b.int:
             names.append(String(Int(py=item)))
             all_str = False
-        elif _is_str(item):
+        elif _is_str(item, b):
             names.append(String(py=item))
         else:
             raise Error("TypeError: " + what + " entries must be str")
     return names^
 
 
-def _input_names(model: PythonObject, fields: PythonObject, source: PythonObject, generate: Bool,
+def _input_names(fields: PythonObject, source: PythonObject, generate: Bool, b: PythonObject,
                  context: PythonObject) raises -> List[String]:
     """scikit-learn's `_check_feature_names_in(self, input_features,
     generate_names=generate)`: the given names (checked against
@@ -310,9 +308,9 @@ def _input_names(model: PythonObject, fields: PythonObject, source: PythonObject
     var all_str = True
     var known_str = True
     if source is not None:
-        var given = _admit_names(source, "input_features", context, all_str)
+        var given = _admit_names(source, "input_features", b, context, all_str)
         if fitted is not None:
-            var known = _admit_names(fitted, "feature_names_in_", context, known_str)
+            var known = _admit_names(fitted, "feature_names_in_", b, context, known_str)
             var equal = all_str and len(known) == len(given)
             if equal:
                 for i in range(len(given)):  # driver-loop: finished public feature-name metadata
@@ -322,20 +320,20 @@ def _input_names(model: PythonObject, fields: PythonObject, source: PythonObject
             if not equal:
                 raise Error("ValueError: input_features is not equal to feature_names_in_")
         if width is not None:
-            var d = _int_value(width, "n_features_in_")
+            var d = _int_value(width, "n_features_in_", b)
             if len(given) != d:
                 raise Error("ValueError: input_features should have length equal to number of features ("
                             + String(d) + "), got " + String(len(given)))
         return given^
     if fitted is not None:
-        var known = _admit_names(fitted, "feature_names_in_", context, known_str)
+        var known = _admit_names(fitted, "feature_names_in_", b, context, known_str)
         return known^
     var names = List[String]()
     if not generate:
         return names^
     if width is None:
         raise Error("ValueError: Unable to generate feature names without n_features_in_")
-    var d = _int_value(width, "n_features_in_")
+    var d = _int_value(width, "n_features_in_", b)
     for i in range(d):  # driver-loop: finished public feature-name metadata over the d columns
         names.append("x" + String(i))
     return names^
@@ -345,20 +343,20 @@ def _input_names(model: PythonObject, fields: PythonObject, source: PythonObject
 
 
 def _prefixed(model: PythonObject, fields: PythonObject, source: PythonObject, attribute: String, axis: Int,
-              context: PythonObject) raises -> List[String]:
-    var held = _fitted(model, fields, attribute)
+              b: PythonObject, context: PythonObject) raises -> List[String]:
+    var held = _fitted(model, fields, attribute, b)
     var count = 1
     if axis != NAMES_AXIS_ONE:
-        var b = native_loaded_module("builtins")
         if py_type(held) is b.int:
             count = Int(py=held)
         else:
-            var shape = array_shape_once(admit_c_view(held, attribute, context), context)
+            var view = admit_c_view(held, attribute, context)
+            var shape = array_shape_once(view, context)
             if axis < 0 or axis >= len(shape):
                 raise Error("IndexError: tuple index out of range")
             count = shape[axis]
-    _ = _input_names(model, fields, source, False, context)
-    var base = _class_name(model).lower()
+    _ = _input_names(fields, source, False, b, context)
+    var base = _class_name(model, b).lower()
     var out = List[String](capacity=max(count, 0))
     for i in range(max(count, 0)):  # driver-loop: finished public feature-name metadata over the outputs
         out.append(base + String(i))
@@ -366,10 +364,10 @@ def _prefixed(model: PythonObject, fields: PythonObject, source: PythonObject, a
 
 
 def _masked(model: PythonObject, fields: PythonObject, source: PythonObject, attribute: String,
-            context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var mask = _int_items(_fitted(model, fields, attribute), attribute, context)
-    var names = _input_names(model, fields, source, True, context)
+            b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var mask = _int_items(_fitted(model, fields, attribute, b), attribute, b, context)
+    var names = _input_names(fields, source, True, b, context)
     if len(mask) != len(names):
         raise Error("IndexError: boolean index did not match indexed array along axis 0; size of axis is "
                     + String(len(names)) + " but size of corresponding boolean axis is " + String(len(mask)))
@@ -381,13 +379,12 @@ def _masked(model: PythonObject, fields: PythonObject, source: PythonObject, att
 
 
 def _onehot(model: PythonObject, fields: PythonObject, source: PythonObject,
-            context: PythonObject) raises -> List[String]:
-    var b = native_loaded_module("builtins")
-    _ = _fitted(model, fields, "n_features_in_")
-    var categories = _fitted(model, fields, "categories_")
-    var names = _input_names(model, fields, source, True, context)
+            b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var categories = _fitted(model, fields, "categories_", b)
+    var names = _input_names(fields, source, True, b, context)
     var combiner = py_get(fields, PythonObject("feature_name_combiner"), PythonObject("concat"))
-    if not _is_str(combiner) or String(py=combiner) != "concat":
+    if not _is_str(combiner, b) or String(py=combiner) != "concat":
         raise Error("NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'")
     if py_type(categories) is not b.list or len(categories) != len(names):
         raise Error("TypeError: categories_ must be the list of one array per column fit stored")
@@ -402,7 +399,7 @@ def _onehot(model: PythonObject, fields: PythonObject, source: PythonObject,
         var bits = _f32_bits(categories[i], "categories_", context)
         var rare = List[Int]()
         if infrequent is not None and infrequent[i] is not None:
-            rare = _int_items(infrequent[i], "the infrequent categories", context)
+            rare = _int_items(infrequent[i], "the infrequent categories", b, context)
         var labels = List[String]()
         for j in range(len(bits)):  # driver-loop: over one column's fitted categories (metadata)
             var grouped = False
@@ -411,12 +408,12 @@ def _onehot(model: PythonObject, fields: PythonObject, source: PythonObject,
                     grouped = True
                     break
             if not grouped:
-                labels.append(sequence_float_text(bits[j]))
+                labels.append(sequence_float_text(bits[j], _PRINT_MODE))
         if len(rare) > 0:
             labels.append("infrequent_sklearn")
         var dropped = -1
         if drops is not None and drops[i] is not None:
-            dropped = _int_value(drops[i], "the dropped category")
+            dropped = _int_value(drops[i], "the dropped category", b)
         for j in range(len(labels)):  # driver-loop: over one column's output categories (metadata)
             if j != dropped:
                 out.append(names[i] + "_" + labels[j])
@@ -424,11 +421,11 @@ def _onehot(model: PythonObject, fields: PythonObject, source: PythonObject,
 
 
 def _polynomial(model: PythonObject, fields: PythonObject, source: PythonObject,
-                context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var count = _int_value(_fitted(model, fields, "n_output_features_"), "n_output_features_")
-    var powers = _int_items(_fitted(model, fields, "powers_"), "powers_", context)
-    var names = _input_names(model, fields, source, True, context)
+                b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var count = _int_value(_fitted(model, fields, "n_output_features_", b), "n_output_features_", b)
+    var powers = _int_items(_fitted(model, fields, "powers_", b), "powers_", b, context)
+    var names = _input_names(fields, source, True, b, context)
     var d = len(names)
     if count < 0 or count * d > len(powers):
         raise Error("ValueError: powers_ does not hold n_output_features_ rows of n_features_in_ powers")
@@ -452,11 +449,13 @@ def _polynomial(model: PythonObject, fields: PythonObject, source: PythonObject,
 
 
 def _spline(model: PythonObject, fields: PythonObject, source: PythonObject,
-            context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var total = _int_value(_fitted(model, fields, "n_features_out_"), "n_features_out_")
-    var names = _input_names(model, fields, source, True, context)
-    var per = total // len(names) if len(names) > 0 else 0
+            b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var total = _int_value(_fitted(model, fields, "n_features_out_", b), "n_features_out_", b)
+    var names = _input_names(fields, source, True, b, context)
+    var per = 0
+    if len(names) > 0:
+        per = total // len(names)
     var out = List[String](capacity=max(total, 0))
     for i in range(len(names)):  # driver-loop: finished public feature-name metadata over the d columns
         for j in range(per):  # driver-loop: over one column's splines (metadata)
@@ -465,11 +464,11 @@ def _spline(model: PythonObject, fields: PythonObject, source: PythonObject,
 
 
 def _kbins(model: PythonObject, fields: PythonObject, source: PythonObject,
-           context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var bins = _int_items(_fitted(model, fields, "n_bins_"), "n_bins_", context)
-    var names = _input_names(model, fields, source, True, context)
-    var encode = _text(py_get(fields, PythonObject("encode"), PythonObject("onehot")), "encode")
+           b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var bins = _int_items(_fitted(model, fields, "n_bins_", b), "n_bins_", b, context)
+    var names = _input_names(fields, source, True, b, context)
+    var encode = _text(py_get(fields, PythonObject("encode"), PythonObject("onehot")), "encode", b)
     if encode == "ordinal":
         return names^
     if len(bins) != len(names):
@@ -483,14 +482,14 @@ def _kbins(model: PythonObject, fields: PythonObject, source: PythonObject,
 
 
 def _keep_indicator(model: PythonObject, fields: PythonObject, source: PythonObject,
-                    context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var keep = _int_items(_fitted(model, fields, "_keep"), "_keep", context)
+                    b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var keep = _int_items(_fitted(model, fields, "_keep", b), "_keep", b, context)
     var held = py_get(fields, PythonObject("_indicator"))
     var indicator = List[Int]()
     if held is not None:
-        indicator = _int_items(held, "_indicator", context)
-    var names = _input_names(model, fields, source, True, context)
+        indicator = _int_items(held, "_indicator", b, context)
+    var names = _input_names(fields, source, True, b, context)
     var out = List[String](capacity=len(keep) + len(indicator))
     for i in range(len(keep)):  # driver-loop: finished public feature-name metadata over the kept columns
         if keep[i] < 0 or keep[i] >= len(names):
@@ -504,13 +503,13 @@ def _keep_indicator(model: PythonObject, fields: PythonObject, source: PythonObj
 
 
 def _target(model: PythonObject, fields: PythonObject, source: PythonObject,
-            context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var names = _input_names(model, fields, source, True, context)
+            b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var names = _input_names(fields, source, True, b, context)
     var kind = py_get(fields, PythonObject("target_type_"))
-    if kind is None or not _is_str(kind) or String(py=kind) != "multiclass":
+    if kind is None or not _is_str(kind, b) or String(py=kind) != "multiclass":
         return names^
-    var labels = _label_texts(_fitted(model, fields, "classes_"), "classes_", context)
+    var labels = _label_texts(_fitted(model, fields, "classes_", b), "classes_", b, context)
     var out = List[String](capacity=len(names) * len(labels))
     for i in range(len(names)):  # driver-loop: finished public feature-name metadata over the d columns
         for j in range(len(labels)):  # driver-loop: over the fitted classes (metadata)
@@ -518,9 +517,8 @@ def _target(model: PythonObject, fields: PythonObject, source: PythonObject,
     return out^
 
 
-def _active_members(fields: PythonObject) raises -> List[String]:
+def _active_members(fields: PythonObject, b: PythonObject) raises -> List[String]:
     """The names of the `estimators` parameter's entries that are not "drop"."""
-    var b = native_loaded_module("builtins")
     var members = py_get(fields, PythonObject("estimators"))
     if members is None or (py_type(members) is not b.list and py_type(members) is not b.tuple):
         raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
@@ -530,22 +528,22 @@ def _active_members(fields: PythonObject) raises -> List[String]:
         if (py_type(pair) is not b.tuple and py_type(pair) is not b.list) or len(pair) != 2:
             raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
         var member = pair[1]
-        if _is_str(member) and String(py=member) == "drop":
+        if _is_str(member, b) and String(py=member) == "drop":
             continue
-        out.append(_text(pair[0], "an estimator's name"))
+        out.append(_text(pair[0], "an estimator's name", b))
     return out^
 
 
 def _voting(model: PythonObject, fields: PythonObject, source: PythonObject, classifier: Bool,
-            context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "estimators_")
-    _ = _input_names(model, fields, source, False, context)
-    var base = _class_name(model).lower()
-    var members = _active_members(fields)
+            b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "estimators_", b)
+    _ = _input_names(fields, source, False, b, context)
+    var base = _class_name(model, b).lower()
+    var members = _active_members(fields, b)
     var classes = 0
-    if classifier and _text(py_get(fields, PythonObject("voting"), PythonObject("hard")), "voting") == "soft":
+    if classifier and _text(py_get(fields, PythonObject("voting"), PythonObject("hard")), "voting", b) == "soft":
         # transform always flattens the soft vote: every member's probabilities, member after member.
-        classes = len(_fitted(model, fields, "classes_"))
+        classes = len(_fitted(model, fields, "classes_", b))
     var out = List[String]()
     for i in range(len(members)):  # driver-loop: over the ensemble's members (model structure)
         if classes == 0:
@@ -557,13 +555,13 @@ def _voting(model: PythonObject, fields: PythonObject, source: PythonObject, cla
 
 
 def _stacking(model: PythonObject, fields: PythonObject, source: PythonObject,
-              context: PythonObject) raises -> List[String]:
-    _ = _fitted(model, fields, "n_features_in_")
-    var widths = _int_items(_fitted(model, fields, "_widths_"), "_widths_", context)
-    var passthrough = _truth(py_get(fields, PythonObject("passthrough"), PythonObject(False)), "passthrough")
-    var names = _input_names(model, fields, source, passthrough, context)
-    var base = _class_name(model).lower()
-    var members = _active_members(fields)
+              b: PythonObject, context: PythonObject) raises -> List[String]:
+    _ = _fitted(model, fields, "n_features_in_", b)
+    var widths = _int_items(_fitted(model, fields, "_widths_", b), "_widths_", b, context)
+    var passthrough = _truth(py_get(fields, PythonObject("passthrough"), PythonObject(False)), "passthrough", b)
+    var names = _input_names(fields, source, passthrough, b, context)
+    var base = _class_name(model, b).lower()
+    var members = _active_members(fields, b)
     if len(widths) != len(members):
         raise Error("ValueError: the fitted member widths must be one per active estimator")
     var out = List[String]()
@@ -580,11 +578,11 @@ def _stacking(model: PythonObject, fields: PythonObject, source: PythonObject,
 
 
 def _trees_embedding(model: PythonObject, fields: PythonObject, source: PythonObject,
-                     context: PythonObject) raises -> List[String]:
-    var width = _int_value(_fitted(model, fields, "n_output_features_"), "n_output_features_")
-    var bases = _int_items(_fitted(model, fields, "_tree_base"), "_tree_base", context)
-    var columns = _int_items(_fitted(model, fields, "_node_col"), "_node_col", context)
-    _ = _input_names(model, fields, source, False, context)
+                     b: PythonObject, context: PythonObject) raises -> List[String]:
+    var width = _int_value(_fitted(model, fields, "n_output_features_", b), "n_output_features_", b)
+    var bases = _int_items(_fitted(model, fields, "_tree_base", b), "_tree_base", b, context)
+    var columns = _int_items(_fitted(model, fields, "_node_col", b), "_node_col", b, context)
+    _ = _input_names(fields, source, False, b, context)
     # `_node_col[g]` is the output column of leaf node g (nodes of all trees in order), -1 for a split node;
     # tree t's nodes start at `_tree_base[t]`, and a leaf's name carries its node id within its tree (`apply`).
     var out = List[String](length=max(width, 0), fill=String(""))
@@ -624,36 +622,36 @@ def feature_names_out(model: PythonObject, rule: PythonObject, source: PythonObj
     if py_type(rule) is not b.tuple or len(rule) != 3:
         raise Error("TypeError: get_feature_names_out requires its class's names rule")
     classical_connect_numpy(context)
-    var kind = _int_value(rule[0], "the names rule")
-    var attribute = String("") if rule[1] is None else _text(rule[1], "the names rule")
-    var axis = _int_value(rule[2], "the names rule")
+    var kind = _int_value(rule[0], "the names rule", b)
+    var attribute = String("") if rule[1] is None else _text(rule[1], "the names rule", b)
+    var axis = _int_value(rule[2], "the names rule", b)
     var fields = py_fields(model)
     var names = List[String]()
     if kind == NAMES_ONE_TO_ONE:
-        _ = _fitted(model, fields, "n_features_in_")
-        names = _input_names(model, fields, source, True, context)
+        _ = _fitted(model, fields, "n_features_in_", b)
+        names = _input_names(fields, source, True, b, context)
     elif kind == NAMES_PREFIXED:
-        names = _prefixed(model, fields, source, attribute, axis, context)
+        names = _prefixed(model, fields, source, attribute, axis, b, context)
     elif kind == NAMES_MASKED:
-        names = _masked(model, fields, source, attribute, context)
+        names = _masked(model, fields, source, attribute, b, context)
     elif kind == NAMES_ONEHOT:
-        names = _onehot(model, fields, source, context)
+        names = _onehot(model, fields, source, b, context)
     elif kind == NAMES_POLYNOMIAL:
-        names = _polynomial(model, fields, source, context)
+        names = _polynomial(model, fields, source, b, context)
     elif kind == NAMES_SPLINE:
-        names = _spline(model, fields, source, context)
+        names = _spline(model, fields, source, b, context)
     elif kind == NAMES_KBINS:
-        names = _kbins(model, fields, source, context)
+        names = _kbins(model, fields, source, b, context)
     elif kind == NAMES_KEEP_INDICATOR:
-        names = _keep_indicator(model, fields, source, context)
+        names = _keep_indicator(model, fields, source, b, context)
     elif kind == NAMES_TARGET:
-        names = _target(model, fields, source, context)
+        names = _target(model, fields, source, b, context)
     elif kind == NAMES_VOTING:
-        names = _voting(model, fields, source, axis == 1, context)
+        names = _voting(model, fields, source, axis == 1, b, context)
     elif kind == NAMES_STACKING:
-        names = _stacking(model, fields, source, context)
+        names = _stacking(model, fields, source, b, context)
     elif kind == NAMES_TREES_EMBEDDING:
-        names = _trees_embedding(model, fields, source, context)
+        names = _trees_embedding(model, fields, source, b, context)
     else:
         raise Error("TypeError: unknown names rule " + String(kind))
     var result = _pack(names, context)
