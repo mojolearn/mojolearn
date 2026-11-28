@@ -3,8 +3,9 @@
 which holds the mechanism and says what each table means): the MLPs, the
 recurrent models and Sequential. Entered once, at the import of the first of
 `_x_sequence_mlp`, `_x_sequence_rnn`, `_x_sequence_model`; moved verbatim from
-`_digest_fields.py` (lane py-tables-1, 2026-11-28)."""
-from . import _digest_fields
+`_digest_fields.py` (lane py-tables-1, 2026-11-28). The MLPs' validation row
+(`_sk_validate`: the X finiteness scan runs there) is entered here too."""
+from . import _digest_fields, _sk_validate
 
 EXTRA_BY_NAME = {
     "_BaseMLP": ("_y_1d",),
@@ -52,3 +53,4 @@ TRAINING_EXTRA_BY_NAME = {
 
 _digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, PARAMS_BY_NAME=PARAMS_BY_NAME,
                     TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME)
+_sk_validate.rows(scans_x_here=("MLPClassifier", "MLPRegressor"))
