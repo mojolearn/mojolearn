@@ -64,7 +64,7 @@ on:
         description: "the frozen source commit (40 hex)"
         required: true
       sets:
-        description: "space separated: sm_89 sm_80 gfx942 host (sm_80 is the PTX slot; sm_90a also accepted)"
+        description: "space separated: sm_89 sm_80 gfx942 host (sm_80 is the PTX slot; sm_90a and the opt-in gfx950 also accepted)"
         required: true
         default: "sm_89 sm_80 gfx942"
       shards:
@@ -487,7 +487,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: release-${{ matrix.arch == 'gfx942' && 'hip' || 'cuda' }}-${{ matrix.arch }}
+          name: release-${{ startsWith(matrix.arch, 'gfx') && 'hip' || 'cuda' }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/w/art
           # the runtime closure is sets/<vendor>/<arch>/.libs/
           include-hidden-files: true
@@ -499,7 +499,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: release-${{ matrix.arch == 'gfx942' && 'hip' || 'cuda' }}-${{ matrix.arch }}-gha
+          name: release-${{ startsWith(matrix.arch, 'gfx') && 'hip' || 'cuda' }}-${{ matrix.arch }}-gha
           path: ${{ runner.temp }}/w/art/leg/GHA
           retention-days: 14
           if-no-files-found: warn
@@ -543,7 +543,7 @@ jobs:
         if: needs.plan.outputs.host_donor != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: release-${{ fromJSON(needs.plan.outputs.sets)[0] == 'gfx942' && 'hip' || 'cuda' }}-${{ fromJSON(needs.plan.outputs.sets)[0] }}
+          name: release-${{ startsWith(fromJSON(needs.plan.outputs.sets)[0], 'gfx') && 'hip' || 'cuda' }}-${{ fromJSON(needs.plan.outputs.sets)[0] }}
           path: ${{ runner.temp }}/donor-art
       - name: The donor build and its revision
         env:

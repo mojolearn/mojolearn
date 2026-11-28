@@ -113,7 +113,9 @@ IMAGE_DECL = "runpod-cpu:" + IMAGE
 #: sm_80 is the PTX slot of mojolearn-nvidia (gpu_plugins.PTX_ARCH), built by the
 #: same route; release061_remote_build.sh gives it the ptx code format
 #: (Andrew 2026-10-10: PTX is a normal target; no flag).
-ARCHS = {"sm_90a": "cuda", "sm_89": "cuda", "sm_80": "cuda", "gfx942": "hip"}
+#: gfx950 (MI350X/MI355X) is the opt-in AMD set (release_reuse.OPTIONAL_LINUX_SETS): the same route as gfx942,
+#: dispatched only when a measurement build names it; no workflow default carries it.
+ARCHS = {"sm_90a": "cuda", "sm_89": "cuda", "sm_80": "cuda", "gfx942": "hip", "gfx950": "hip"}
 #: THE ONE LEG WHOSE VENDOR-NEUTRAL HOST GROUPS GO TO THE BINDING CACHE
 #: (2026-11-05, finding 3 of docs/release/0.8.66-release-state.md). Every leg
 #: compiles the host groups under ONE key (no GPU input is keyed), and the hip
@@ -1672,8 +1674,9 @@ def cmd_run(a):
             if a.host_donor:
                 raise SystemExit(f"--host-donor goes to the run through R2 and needs credentials ({exc})")
             raise SystemExit(f"no R2 credentials for the binding cache ({exc}); --no-bincache builds without it")
-    if a.no_bincache and a.arch == "gfx942" and not a.allow_cold_amd:
-        raise SystemExit("gfx942 without the binding cache would ship bytes no later build reproduces "
+    # every AMD set (gfx942, the opt-in gfx950): the same compiler's AMDGPU codegen, not shown reproducible
+    if a.no_bincache and vendor == "hip" and not a.allow_cold_amd:
+        raise SystemExit(f"{a.arch} without the binding cache would ship bytes no later build reproduces "
                          "(gfx942 codegen varies run to run); pass --allow-cold-amd to build it anyway")
     cleanup = []
     if a.run_id:

@@ -355,7 +355,8 @@ class Workflows(unittest.TestCase):
     def test_release_linux_build_uploads_the_records_artifact(self):
         text = (ROOT / ".github" / "workflows" / "release-linux-build.yml").read_text()
         assemble = text.split("\n  assemble:", 1)[1].split("\n  host:", 1)[0]
-        name = G.RECORDS_ARTIFACT.format(name="${{ matrix.arch == 'gfx942' && 'hip' || 'cuda' }}-${{ matrix.arch }}")
+        # every gfx arch (gfx942, the opt-in gfx950) is hip, as release_github_build.ARCHS says
+        name = G.RECORDS_ARTIFACT.format(name="${{ startsWith(matrix.arch, 'gfx') && 'hip' || 'cuda' }}-${{ matrix.arch }}")
         self.assertIn(f"name: {name}", assemble)
         self.assertIn("path: ${{ runner.temp }}/w/art/leg/GHA", assemble)
 

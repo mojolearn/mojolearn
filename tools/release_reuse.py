@@ -147,6 +147,12 @@ PTX_WITNESSES = {"proof": "build/build-provenance.json",
 HOST_LEG = ("cuda", "sm_89")
 #: Every Linux set a release builds; LINUX_SETS is this unless a measurement build scoped it (scope_linux_sets).
 ALL_LINUX_SETS = LINUX_SETS
+#: OPT-IN LINUX SETS (lane amd-gfx950-1, 2026-11-28): built only when a measurement build names them in --targets
+#: (scope_linux_sets), never by default, never by a release (Release refuses a scoped LINUX_SETS). hip/gfx950 is
+#: the MI350X/MI355X: a registered optional mojolearn-amd architecture (python/mojolearn/gpu_plugins.py), packed in
+#: the same wheel beside gfx942 (whose slot it needs: a vendor is built whole). No gfx950 device has run a set yet,
+#: so no default includes it; it becomes a default only after an installed run and the verify on an MI350.
+OPTIONAL_LINUX_SETS = (("hip", "gfx950"),)
 #: The vendor wheel each vendor's sets pack into (python/mojolearn/gpu_plugins.py PLUGINS).
 SET_WHEELS = {"cuda": "nvidia", "hip": "amd"}
 
@@ -160,13 +166,15 @@ def scope_linux_sets(targets):
     A vendor is built whole or not at all: the nvidia wheel refuses to import, on an sm_89 device too, without its
     PTX slot (python/mojolearn/_backend.py "is missing its PTX set" / "PTX slot metadata"), so sm_89,sm_80 is the
     smallest NVIDIA set. The host-owner leg (HOST_LEG) is always in: it builds the core's host bindings.
+    An OPTIONAL_LINUX_SETS arch (gfx950) is accepted only by name and needs its vendor's whole required set
+    (gfx942): `--targets sm_89,sm_80,gfx942,gfx950`; it is placed after the required sets.
     A release never calls this (Release refuses a scoped LINUX_SETS without a candidate version)."""
     global LINUX_SETS
     arches = [t.strip() for t in (targets or "").split(",") if t.strip()]
     if not arches:
         LINUX_SETS = ALL_LINUX_SETS
         return LINUX_SETS
-    by_arch = {arch: (vendor, arch) for vendor, arch in ALL_LINUX_SETS}
+    by_arch = {arch: (vendor, arch) for vendor, arch in ALL_LINUX_SETS + OPTIONAL_LINUX_SETS}
     unknown = [a for a in arches if a not in by_arch]
     if unknown or len(set(arches)) != len(arches):
         raise SystemExit(f"--targets is a comma list of {', '.join(by_arch)}, each once; not {targets!r}")
@@ -181,7 +189,7 @@ def scope_linux_sets(targets):
     if HOST_LEG not in chosen:
         raise SystemExit(f"--targets {targets}: the host-owner set {HOST_LEG[1]} builds the core's host bindings "
                          "and must be in")
-    LINUX_SETS = tuple(s for s in ALL_LINUX_SETS if s in chosen)
+    LINUX_SETS = tuple(s for s in ALL_LINUX_SETS + OPTIONAL_LINUX_SETS if s in chosen)
     return LINUX_SETS
 
 
@@ -1408,7 +1416,7 @@ def timed_sets(arches):
     names = [a.strip() for a in (arches or "").split(",") if a.strip()] if isinstance(arches, str) else list(arches or [])
     if not names:
         return None
-    by_arch = {arch: (vendor, arch) for vendor, arch in ALL_LINUX_SETS}
+    by_arch = {arch: (vendor, arch) for vendor, arch in ALL_LINUX_SETS + OPTIONAL_LINUX_SETS}
     unknown = [a for a in names if a not in by_arch]
     if unknown:
         raise SystemExit(f"--timed-on is a comma list of {', '.join(by_arch)}; not {','.join(unknown)}")
