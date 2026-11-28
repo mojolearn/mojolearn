@@ -5,10 +5,8 @@
 Its public name is held by `_expansion_cluster.py`, which imports this
 module; `_cluster_common.py` holds the bases and the family owner.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_cluster` as its
-# module (`_cluster_common`).
-globals()["__name__"] = __package__ + "._expansion_cluster"
-from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _CentersMixin
+from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _CentersMixin, _enter_cluster_class
+from . import _native_family_bridge
 
 # Reference: scikit-learn `cluster/_kmeans.py` (MiniBatchKMeans),
 # `_k_means_minibatch.pyx::update_center_dense`. The batch assignment runs on
@@ -179,5 +177,9 @@ class MiniBatchKMeans(_CentersMixin, _XCluster):
 # glue: once at import. The cluster door holds this class's public name and
 # the family's fixed tables; imported first, this module imports it, and it
 # imports every cluster algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_cluster")
+# The fixed table the native fits read (bindings/cluster_fit_public_native_pack.mojo):
+# the class whose centers fit_predict/fit_transform fit.
+_native_family_bridge.tables(family_cfa_minibatch=MiniBatchKMeans)
+# Fixed fields replaced by the existing native fit owners, for callback-free release.
+_enter_cluster_class(MiniBatchKMeans, ('_partial_batch', '_partial_init', '_partial_state', 'cluster_centers_', 'counts_', 'inertia_', 'labels_', 'n_features_in_', 'n_iter_', 'n_steps_'))
+from . import _expansion_cluster  # noqa: E402,F401

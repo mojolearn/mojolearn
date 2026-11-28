@@ -5,10 +5,7 @@
 Its public name is held by `_expansion_cluster.py`, which imports this
 module; `_cluster_common.py` holds the base and the family owner.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_cluster` as its
-# module (`_cluster_common`).
-globals()["__name__"] = __package__ + "._expansion_cluster"
-from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster
+from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _enter_cluster_class
 
 # Reference: scikit-learn `cluster/_mean_shift.py`. Every seed's shift loop is
 # one device thread over all rows in order; the default bandwidth is
@@ -149,5 +146,6 @@ class MeanShift(_XCluster):
 # glue: once at import. The cluster door holds this class's public name and
 # the family's fixed tables; imported first, this module imports it, and it
 # imports every cluster algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_cluster")
+# Fixed fields replaced by the existing native fit owners, for callback-free release.
+_enter_cluster_class(MeanShift, ('bandwidth_', 'cluster_centers_', 'labels_', 'n_features_in_', 'n_iter_'))
+from . import _expansion_cluster  # noqa: E402,F401

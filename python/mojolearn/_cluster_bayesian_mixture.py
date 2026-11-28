@@ -5,10 +5,7 @@
 Its public name is held by `_expansion_cluster.py`, which imports this
 module; `_cluster_common.py` holds the base and the family owner.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_cluster` as its
-# module (`_cluster_common`).
-globals()["__name__"] = __package__ + "._expansion_cluster"
-from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster
+from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _enter_cluster_class
 
 # Reference: scikit-learn `mixture/_bayesian_mixture.py` with `_base.py`'s EM
 # loop. The n-sized work (the Mahalanobis squares, the E-step log-sum-exp, the
@@ -268,5 +265,6 @@ class BayesianGaussianMixture(_XCluster):
 # glue: once at import. The cluster door holds this class's public name and
 # the family's fixed tables; imported first, this module imports it, and it
 # imports every cluster algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_cluster")
+# Fixed fields replaced by the existing native fit owners, for callback-free release.
+_enter_cluster_class(BayesianGaussianMixture, ('_full_pchol', '_log_consts', '_score_words', '_warm', 'converged_', 'covariance_prior_', 'covariances_', 'degrees_of_freedom_', 'degrees_of_freedom_prior_', 'lower_bound_', 'mean_precision_', 'mean_precision_prior_', 'mean_prior_', 'means_', 'n_features_in_', 'n_iter_', 'precisions_cholesky_', 'weight_concentration_', 'weight_concentration_prior_', 'weights_'))
+from . import _expansion_cluster  # noqa: E402,F401

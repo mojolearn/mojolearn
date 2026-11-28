@@ -5,10 +5,8 @@
 Its public name is held by `_expansion_cluster.py`, which imports this
 module; `_cluster_common.py` holds the base and the family owner.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_cluster` as its
-# module (`_cluster_common`).
-globals()["__name__"] = __package__ + "._expansion_cluster"
-from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster
+from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _enter_cluster_class
+from . import _native_family_bridge
 
 # Reference: scikit-learn `cluster/_optics.py`. The n x n distances and the
 # core distances are the device's; the ordering loop is the reference's
@@ -154,5 +152,12 @@ class OPTICS(_XCluster):
 # glue: once at import. The cluster door holds this class's public name and
 # the family's fixed tables; imported first, this module imports it, and it
 # imports every cluster algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_cluster")
+# The fixed table the native fit reads (bindings/cluster_fit_public_native_unpack.mojo):
+# OPTICS' metric codes (x_cluster/optics.mojo; minkowski is resolved by its `p`).
+_native_family_bridge.tables(
+    family_cfa_optics_metrics={"euclidean": 0, "l2": 0, "manhattan": 1, "cityblock": 1, "l1": 1, "chebyshev": 2,
+                               "infinity": 2, "cosine": 4, "precomputed": 5},
+)
+# Fixed fields replaced by the existing native fit owners, for callback-free release.
+_enter_cluster_class(OPTICS, ('cluster_hierarchy_', 'core_distances_', 'labels_', 'n_features_in_', 'ordering_', 'predecessor_', 'reachability_'))
+from . import _expansion_cluster  # noqa: E402,F401

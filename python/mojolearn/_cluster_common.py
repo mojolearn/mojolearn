@@ -8,11 +8,6 @@
 family's fixed tables; each algorithm's class lives in its own module
 (`_cluster_<algorithm>.py`).
 """
-# glue: once at import. The classes defined below keep
-# `mojolearn._expansion_cluster` as their module, as when they were defined in
-# that file: pickles, the device table rows, `_native_*` recipe keys and the
-# generated API pages all name them there.
-globals()["__name__"] = __package__ + "._expansion_cluster"
 from . import _backend, _buffer
 from ._array import Array
 from ._mode import NumericModeMixin
@@ -160,4 +155,34 @@ class _CentersMixin:
             If the model is not fitted.
         """
         return _NATIVE(self, "family_xc_variants_score", (None, X), _NATIVE_CONTEXT)
+
+
+# Fixed binding connections belong to package setup, never a model operation.
+# (These ran in the cluster door after BayesianGaussianMixture's class
+# statement; they read no class, so they run here, once, before any algorithm
+# module's classes, with the same result.)
+_native_family_bridge.connect_bindings("_mojolearn_x_cluster")
+from ._native_owner_lifetime import connect_owner_context as _connect_cluster_owner_context  # noqa: E402
+_connect_cluster_owner_context(_NATIVE_CONTEXT)
+# Import-time schema only; runtime reads each admitted parameter natively.
+_native_family_bridge.tables(
+    cluster_public_array_parameters=("init", "seeds", "preference", "mean_prior", "covariance_prior", "metric_params"),
+)
+
+
+def _enter_cluster_class(cls, replaced):
+    """Enter one cluster class in the family's fixed tables, once, at the end of
+    the module that defines it: its constructor's parameter names
+    (`cluster_public_parameters`, read by
+    providers/python/cluster_constructor_pyapi_pack.mojo and the lifecycle
+    unpack through the class's ancestry) and the fields its native fit owner
+    replaces (`cluster_public_replaced_fields`, for callback-free release).
+    Both tables are keyed by the class; the cluster door built them whole,
+    after every class, with the same entries."""
+    # glue: import-time schema only, once per class; runtime reads each admitted parameter natively
+    from inspect import signature
+    context = _native_family_bridge.shared_context()
+    context.setdefault("cluster_public_parameters", {})[cls] = tuple(
+        name for name in signature(cls.__init__).parameters if name != "self")
+    context.setdefault("cluster_public_replaced_fields", {})[cls] = replaced
 
