@@ -16,7 +16,6 @@ from bindings.decomp_device_route_door import (
 )
 from bindings.py_balanced import py_get, py_type
 from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_factory, tsvd_run_fit
-from core.admitted_refusals import admitted_finite_refuse
 from core.pca_native_api import PCAFoldStore
 from core.tsvd_native_api import TSVDFitRequest
 from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
@@ -66,7 +65,12 @@ def decomp_csr_fit(connection: Int, mut x: DecompCsr, center: Bool, exact: Bool,
         PCAFoldStore())
     var result = tsvd_run_fit(connection, request)
     x.keep_alive()
-    admitted_finite_refuse(result.finite, est)
+    # audit-9: the densified fit this route replaces (decomp_admit's sparse branch, admit_x(dense, 2, "X", ...))
+    # refused a non-finite sparse X in admit_x's plain words, without the estimator suffix; an existing sparse
+    # caller gets the same refusal text from the CSR route
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+    _ = est
     return noise[0]
 
 
