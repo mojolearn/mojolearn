@@ -14,7 +14,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.decomp_entry_table_pca import (
-    PCA_OP_FIT_DEVICE_X, pca_ops_check_spans, pca_device_x_check_spans, pca_status_word,
+    PCA_OP_FIT_DEVICE_X, PCA_OP_FIT_OWNED, pca_ops_check_spans, pca_owned_check_spans, pca_device_x_check_spans,
+    pca_status_word,
 )
 from decomposition.impl.pca_owner import pca_fit_owned
 # lane sc-scrublet-2: the device-view fit (PCA_OP_FIT_DEVICE_X) reads the caller's buffers on the x_prep context
@@ -109,15 +110,19 @@ def pca_fit_device_x_run(x_dev: Int, comp_dev: Int, mean_dev: Int, n_rows: Int, 
 def pca_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        if operation == PCA_OP_FIT_DEVICE_X:
-            # lane sc-scrublet-2: the device-view fit (the owned fit pays this one integer test per call)
-            pca_device_x_check_spans(aa, na, pp, np, ff, nf, result)
-            var dw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-            var dp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = pca_fit_device_x_run(
-                dw[0], dw[1], dw[2], dp[0], dp[1], dp[2])
-            return 0
-        pca_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
+        if operation != PCA_OP_FIT_OWNED:
+            # audit-9: every id but the owned fit leaves here, so the owned fit makes the one id compare it made
+            # before (the test pca_ops_check_spans made); the device-view fit (lane sc-scrublet-2) is decided on
+            # this path, and any other id is refused by pca_ops_check_spans in its words and order
+            if operation == PCA_OP_FIT_DEVICE_X:
+                pca_device_x_check_spans(aa, na, pp, np, ff, nf, result)
+                var dw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+                var dp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = pca_fit_device_x_run(
+                    dw[0], dw[1], dw[2], dp[0], dp[1], dp[2])
+                return 0
+            pca_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
+        pca_owned_check_spans(aa, na, pp, np, ff, nf, result)
         var pa = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var pw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var pf = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)

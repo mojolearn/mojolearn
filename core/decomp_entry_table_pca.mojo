@@ -65,6 +65,19 @@ def pca_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         raise Error("pca_fit_owned: params must contain n_rows, n_features, n_components, dense, keep mode, whiten, fraction")
 
 
+@always_inline
+def pca_owned_check_spans(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
+    """`pca_ops_check_spans` for a request the caller already knows is PCA_OP_FIT_OWNED (audit-9: the device
+    entry tests the id once, so the owned fit makes the one id compare it made before the device-view op): the
+    same null and layout refusals, in the same order and words."""
+    if not result:
+        raise Error("pca ops: null result word")
+    if (na > 0 and not aa) or (np > 0 and not pp) or (nf > 0 and not ff) or na < 0 or np < 0 or nf < 0:
+        raise Error("pca ops: null or invalid request span")
+    if na != 9 or np != 6 or nf != 1:
+        raise Error("pca_fit_owned: params must contain n_rows, n_features, n_components, dense, keep mode, whiten, fraction")
+
+
 def pca_device_x_check_spans(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
     """PCA_OP_FIT_DEVICE_X's layout, refused before any word is read (the device entry tests the id first, so
     `pca_ops_check_spans` and the owned fit's path are unchanged)."""
