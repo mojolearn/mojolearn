@@ -41,6 +41,11 @@ class _DARTBase(_TreesEnsembleBase):
     _mojolearn_device = True
     vendor_used = _native_trees_bridge.device_vendor_used
     _KIND = 0
+    #: DART's own binding (the DART entry and the DART member entry,
+    #: bindings/_mojolearn_dart.mojo; the x_trees binding's until lane
+    #: binding-split-e-1, 2026-11-28): `numeric_mode_used` reads its tier. The
+    #: glue steps of the round still run on the x_trees image (the door's `_xt`).
+    _BINDING = "_mojolearn_dart"
 
     # -------------------------------------------- lane/apple-fast-dart
     # The boosting round on the device (xtrees/dart_device.mojo): FAST on

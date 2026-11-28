@@ -92,7 +92,8 @@
      "_mojolearn_rf",
      "_mojolearn_trees",
      "_mojolearn_x_trees",
-     "_mojolearn_iforest"
+     "_mojolearn_iforest",
+     "_mojolearn_dart"
     ],
     "_mojolearn_native_kernel": [
      "_mojolearn_svm",
@@ -171,7 +172,8 @@
      "_mojolearn_rf",
      "_mojolearn_trees",
      "_mojolearn_x_trees",
-     "_mojolearn_iforest"
+     "_mojolearn_iforest",
+     "_mojolearn_dart"
     ],
     "_mojolearn_native_kernel": [
      "_mojolearn_svm",
@@ -317,7 +319,8 @@
      "_mojolearn_rf_host",
      "_mojolearn_gbdt_host",
      "_mojolearn_x_trees_host",
-     "_mojolearn_iforest_host"
+     "_mojolearn_iforest_host",
+     "_mojolearn_dart_host"
     ],
     "_mojolearn_native_kernel_host": [
      "_mojolearn_svm_host",
@@ -382,6 +385,7 @@
   "_mojolearn_x_prep",
   "_mojolearn_x_sequence",
   "_mojolearn_x_trees",
+  "_mojolearn_dart",
   "_mojolearn_x_cnn",
   "_mojolearn_x_ann",
   "_mojolearn_x_metrics"

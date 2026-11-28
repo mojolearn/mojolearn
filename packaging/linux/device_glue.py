@@ -19,6 +19,14 @@ DEVICE_GLUE = {
     (tier, "_mojolearn_x_trees"): ("_mojolearn_rf", "_mojolearn_gbdt")
     for tier in ("fast", "identical")
 }
+# The DART entry left the x_trees binding for bindings/_mojolearn_dart.mojo (lane
+# binding-split-e-1, 2026-11-28): the same code under the same flags, so its own
+# per-binding file reads back as x_trees did. Consulted only for a binary whose
+# architecture read-back names none (`classify`); one that names an image is unaffected.
+DEVICE_GLUE.update({
+    (tier, "_mojolearn_dart"): ("_mojolearn_rf", "_mojolearn_gbdt")
+    for tier in ("fast", "identical")
+})
 ARCH = re.compile(rb"\b(?:sm_[0-9]+[a-z]*|compute_[0-9]+[a-z]*|gfx[0-9a-f]+)\b")
 
 

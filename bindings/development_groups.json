@@ -23,6 +23,9 @@
       "x_trees": [
         "_mojolearn_x_trees"
       ],
+      "dart": [
+        "_mojolearn_dart"
+      ],
       "estimators": [
         "_mojolearn_estimators"
       ],
@@ -150,6 +153,9 @@
       ],
       "x_trees": [
         "_mojolearn_x_trees_host"
+      ],
+      "dart": [
+        "_mojolearn_dart_host"
       ],
       "linalg": [
         "_mojolearn_linalg_host"

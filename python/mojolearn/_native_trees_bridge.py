@@ -590,6 +590,12 @@ def register_boost(cls, kind, **tables):
     context["trees_boost_classes"][cls] = kind
     for key, value in tables.items():  # glue: the class's fixed lookup tables, once at definition
         context.setdefault(key, value)
+    if kind.startswith("dart_"):
+        # The DART entry and the DART member entry (bindings/_mojolearn_dart.mojo;
+        # the x_trees image's until lane binding-split-e-1, 2026-11-28): loaded,
+        # so published, when the first DART class registers, before any of its
+        # operations; the door resolves them by (tier, vendor), never by name.
+        _connect_kind(context, ("_mojolearn_dart",))
 
 
 def register_meta(cls, kind):
