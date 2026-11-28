@@ -126,10 +126,6 @@ def member_fit_notices_raise_with(words: List[Float64], context: PythonObject,
                               _km_warning_location())
         elif code == MEMBER_NOTICE_GP_RIDGE:
             _gp_ridge_notices(a, b, context)
-        elif code == MEMBER_NOTICE_UMAP_INIT:
-            # the UMAP door's warning (bindings/mani_umap_native_door.mojo `_umap_fit`), the same words
-            metric_warn(umap_init_fallback_words(Int(a), Int(b)),
-                        native_loaded_module("builtins").UserWarning, context)
         elif code == MEMBER_NOTICE_PLS_RESIDUAL:
             # `pls_fit_pack`.
             metric_warn("y residual is constant at iteration " + String(Int(a)),
@@ -166,5 +162,11 @@ def member_fit_notices_raise_with(words: List[Float64], context: PythonObject,
         elif code == MEMBER_NOTICE_BAG_NO_BOOTSTRAP:
             # Bagging's own fit warning (lane w3f3-h, `BaseBagging.fit`).
             metric_warn(member_bag_bootstrap_warning(a != 0.0), native_loaded_module("builtins").UserWarning, context)
+        elif code == MEMBER_NOTICE_UMAP_INIT:
+            # UMAP(init='multi_component') only: the UMAP door's warning (bindings/mani_umap_native_door.mojo
+            # `_umap_fit`), the same words. LAST in the chain (lane umap-optin-1, 2026-11-28): every other
+            # family's notice makes the compares it made before this code existed.
+            metric_warn(umap_init_fallback_words(Int(a), Int(b)),
+                        native_loaded_module("builtins").UserWarning, context)
         else:
             raise Error("member ABI: unknown fit notice code " + String(code))
