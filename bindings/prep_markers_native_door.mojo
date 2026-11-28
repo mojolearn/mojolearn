@@ -5,10 +5,10 @@ sc-stats-1, 2026-11-28), reached from bindings/prep_owner_native_door.mojo.
 UNPACK: the method words, the group labels as int32 codes (`classical_encode_labels`, f_classif's encoder: the
 group labels sorted as `classes`), the reference group's code, X as dense float32 rows (`xprep_values`) or as CSR
 (any object holding CSR buffers `indptr`, `indices`, `data` and `shape`, read as attributes; nothing of SciPy is
-imported or called). RUN: one x_prep chunk program per block of genes
-(bindings/prep_markers_run.mojo `marker_chunk_stage`, the units of x_prep/markers.mojo), each block's three
-gene-major results copied into the door's three host blocks by one memcpy each, then one program over the whole
-result (`marker_final_stage`: the row-major results and the adjusted p-values). PACK: a dict with Scanpy's
+imported or called). RUN: ONE x_prep program (bindings/prep_markers_run.mojo `marker_stage`, the units of
+x_prep/markers.mojo): X and the codes go to the device once, the blocks of genes are stages over one reused
+device block, and the stages over the whole result (the row-major results, the adjusted p-values, the sorted
+layout) read the blocks' results on the device. PACK: a dict with Scanpy's
 `rank_genes_groups` result names: per result row (group) the genes by score descending, a tie by the lower gene index (`names`, the gene
 indices), with the scores, p-values, adjusted p-values and log fold changes in that order.
 """
@@ -25,10 +25,7 @@ from bindings.prep_scprep_run import sp_chunk_width
 from bindings.prep_encode_native_door import EncProg, _take2, _default_mode
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
-from bindings.prep_markers_run import (
-    MarkerChunk, MarkerFinal, marker_chunk_stage, marker_final_stage, marker_rows_out,
-    MARKER_WILCOXON, MARKER_T_TEST,
-)
+from bindings.prep_markers_run import MarkerRun, marker_stage, marker_rows_out, MARKER_WILCOXON, MARKER_T_TEST
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -90,47 +87,23 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     if d < 1:
         raise Error("ValueError: rank_genes_groups: X must have at least one gene (column)")
     var ko = marker_rows_out(k, reference)
-    var out_context = context["output_context"]
-    var scores_g = classical_typed(Python.tuple(ko * d), "<f4", out_context)
-    var pvalues_g = classical_typed(Python.tuple(ko * d), "<f4", out_context)
-    var lfc_g = classical_typed(Python.tuple(ko * d), "<f4", out_context)
-    var sp = _ptr(scores_g)
-    var pp = _ptr(pvalues_g)
-    var lp = _ptr(lfc_g)
-    # RUN: the chunk programs (a memory bound, bindings/prep_scprep_run.mojo `sp_chunk_width`)
-    var width = sp_chunk_width(n, d)
-    var c0 = 0
-    while c0 < d:  # driver-loop: over the gene blocks of the group-ordered copy's memory bound
-        var dc = min(width, d - c0)
-        var p = EncProg()
-        var xin = x.own(p)
-        var codes_owner = p.own(labels.codes, n)
-        var request = MarkerChunk(xin^, k, reference, c0, dc, codes_owner, method, tie_correct)
-        var plan = marker_chunk_stage(p.prog, request)
-        var ran = p.run(entries, context)
-        var arena = _arena(ran)
-        if c0 == 0:
-            # the group sizes, from the device's group starts (k + 1 int words)
-            var starts = _I32P(unsafe_from_address=arena + 4 * plan.start)
-            for g in range(k):  # small-loop(groups: the group sizes, one refusal)
-                if Int(starts[g + 1]) - Int(starts[g]) < 2:
-                    raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
-                                + String(py_call(b.str, classes[g])) + " since it holds fewer than two cells")
-        var block = dc * ko
-        var src = _F32P(unsafe_from_address=arena + 4 * plan.out)
-        unsafe_memcpy(dest=sp + c0 * ko, src=src, count=block)
-        unsafe_memcpy(dest=pp + c0 * ko, src=src + block, count=block)
-        unsafe_memcpy(dest=lp + c0 * ko, src=src + 2 * block, count=block)
-        _ = ran
-        _ = p^
-        c0 += dc
-    # RUN: the whole result
+    # RUN: ONE program (bindings/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
+    # the gene blocks (a memory bound, `sp_chunk_width`) are its stages over one reused device block and their
+    # results stay on the device until the sorted result below is read.
     var fin = EncProg()
-    var so = fin.own(scores_g, ko * d)
-    var po = fin.own(pvalues_g, ko * d)
-    var lo = fin.own(lfc_g, ko * d)
-    var final_plan = marker_final_stage(fin.prog, MarkerFinal(ko, d, so, po, lo, corr == "bonferroni"))
+    var xin = x.own(fin)
+    var codes_owner = fin.own(labels.codes, n)
+    var final_plan = marker_stage(fin.prog, MarkerRun(xin^, k, reference, codes_owner, method, tie_correct,
+                                                      corr == "bonferroni"))
     var ran_final = fin.run(entries, context)
+    # the group sizes, from the device's group starts (k + 1 int words). The refusal is raised after the run (the
+    # starts are the program's): a refused call has run its stages on groups of one cell, whose units divide by
+    # zero in float32 only and index nothing by it.
+    var starts = _I32P(unsafe_from_address=_arena(ran_final) + 4 * final_plan.start)
+    for g in range(k):  # small-loop(groups: the group sizes, one refusal)
+        if Int(starts[g + 1]) - Int(starts[g]) < 2:
+            raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
+                        + String(py_call(b.str, classes[g])) + " since it holds fewer than two cells")
     # PACK
     var names = Python.list()
     for j in range(ko):  # small-loop(rows: the group labels of the result rows)
@@ -148,10 +121,8 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     py_setitem(result, "pvals_adj", _take2(ran_final, final_plan.values + 2 * total, ko, d, context))
     py_setitem(result, "logfoldchanges", _take2(ran_final, final_plan.values + 3 * total, ko, d, context))
     _ = ran_final
+    _ = fin^
     _ = x^
-    _ = scores_g^
-    _ = pvalues_g^
-    _ = lfc_g^
     _ = labels^
     return result
 

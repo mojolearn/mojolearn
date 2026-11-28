@@ -15,7 +15,7 @@ A chunk program (bindings/prep_markers_run.mojo) covers the genes [c0, c0 + dc):
 
   the block     the group starts START (K + 1 int words), the row order PERM and the chunk's values in group
                 order, gene-major, G[c * n + pos] = canon(X[PERM[pos], c0 + c]): the count-data lane's block
-                (bindings/prep_scprep_run.mojo `gene_block_stage`, x_prep/sc_prep.mojo SP_ORDER, SP_GATHER_*
+                (bindings/prep_scprep_run.mojo `gene_blocks_begin`, x_prep/sc_prep.mojo SP_ORDER, SP_GATHER_*
                 with SP_PRE_CANON, so equal values have equal sort keys).
   rg_seg_sort   t = g*dc + c each group's segment of gene c sorted (`heap_sort`, the lane's one sort order).
   rg_stats      t = j*dc + c two-pass mean and variance (ddof 1) of the group and of its rest (the other
@@ -29,7 +29,7 @@ A chunk program (bindings/prep_markers_run.mojo) covers the genes [c0, c0 + dc):
   rg_score      t = j*dc + c the score, the two-sided p-value and the log fold change.
 
 then one program over the whole n_out x n_genes result: the transpose (x_prep/py2mojo.mojo, gene-major chunks -> row-major), the
-Benjamini-Hochberg adjustment per group (rg_bh_sort, rg_bh_scan, rg_adjust), and Scanpy's sorted layout: each
+Benjamini-Hochberg adjustment per group (the sort_cols stage, rg_bh_part, rg_bh_scan, rg_adjust), and Scanpy's sorted layout: each
 group's genes by score descending, a tie by the lower gene index (rg_rank_keys, rg_rank_sort, rg_rank_gather),
 with the gene indices beside the four sorted value rows.
 
@@ -40,7 +40,7 @@ two-sided p-value erfc(|z| / sqrt 2), and I_{dof / (dof + t^2)}(dof / 2, 1/2) th
 """
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, key, heap_sort
-from x_prep.sc_prep import seg_sum, seg_ss, expm1f
+from x_prep.sc_prep import seg_sum, seg_ss, expm1f, sp_rank_chunks, sp_rank_chunk_len
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 from x_prep.stats import betainc, gammaincc
 
@@ -52,7 +52,7 @@ comptime SC_SEG_SORT = SC_BASE + 0
 comptime SC_STATS = SC_BASE + 1
 comptime SC_RANKSUM = SC_BASE + 2
 comptime SC_SCORE = SC_BASE + 3
-comptime SC_BH_SORT = SC_BASE + 4
+comptime SC_BH_PART = SC_BASE + 4
 comptime SC_BH_SCAN = SC_BASE + 5
 comptime SC_ADJUST = SC_BASE + 6
 comptime SC_RANK_KEYS = SC_BASE + 7
@@ -286,8 +286,9 @@ def _log2_fold(mg: Float32, mr: Float32) -> Float32:
 
 
 def rg_score_unit(t: Int, f: FP, q: IP):
-    """q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT]; t = j*dc + c. OUT gene-major for the chunk: the score
-    at OUT[c*KO + j], the p-value KO*dc words on, the log fold change 2*KO*dc on.
+    """q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT, c0, d]; t = j*dc + c. OUT is the WHOLE result, gene-major
+    (three blocks of d x KO words, written by every gene block of one program in place): the score at
+    OUT[(c0 + c)*KO + j], the p-value KO*d words on, the log fold change 2*KO*d on.
 
     Wilcoxon (FLAGS & RG_WILCOXON): z = (R - n_g (N + 1) / 2) / sqrt(n_g n_r (N + 1) / 12 [* (1 - T / (N^3 - N))
     with RG_TIE_CORRECT]), from the exact 2R; p = Q(1/2, z^2 / 2). Welch's t: (m_g - m_r) / sqrt(v_g / n_g +
@@ -343,36 +344,89 @@ def rg_score_unit(t: Int, f: FP, q: IP):
                 pv = betainc(mul(Float32(0.5), dof), Float32(0.5), div(dof, add(dof, mul(score, score))))
     if pv > Float32(1):
         pv = Float32(1)
-    var at = out + c * ko + j
+    var whole = ko * p(q, 10)  # one whole gene-major block: d genes x KO rows
+    var at = out + (p(q, 9) + c) * ko + j
     st(f, at, score)
-    st(f, at + block, pv)
-    st(f, at + 2 * block, _log2_fold(mg, mr))
+    st(f, at + whole, pv)
+    st(f, at + 2 * whole, _log2_fold(mg, mr))
 
 
 # ---------------------------------------------------------------- the whole result
 
 
-def rg_bh_sort_unit(t: Int, f: FP, q: IP):
-    """q = [PV, d, S]; t = row j. S[j] = row j of PV sorted ascending (`heap_sort`). One thread per output row:
-    the sort is d log d steps of a row whose length is the gene count, against the n x d work before it."""
+# THE BENJAMINI-HOCHBERG ROWS (lane sc-kernels-fix-1, 2026-11-28). Before, one thread per output row heap-sorted
+# its d p-values (rg_bh_sort_unit) and one more walked the d sorted values for the cumulative minimum
+# (recoverable at this lane's parent sha). Now:
+#   the sort     the lane's `sort_cols` stage over the gene-major p-values (d rows x KO columns: its column j
+#                is output row j), which the device runs as its bitonic sort over every thread and the host
+#                one column per task (x_prep/dsort.mojo, x_prep/host/sort.mojo): S[j*d ..] = row j sorted by
+#                `word_order`, the order `heap_sort` used, so the same words;
+#   rg_bh_part   one unit per (row, block of RG_BH_BLOCK sorted positions): the block's own cumulative
+#                minimum from 1;
+#   rg_bh_scan   one unit per (row, block): the minimum carried in from the blocks above (their PART words,
+#                highest block first), then the block's positions from its top down.
+# The running minimum only ever takes a value strictly below it, in the one order (positions descending), so a
+# block's PART is what the serial walk holds on leaving that block had it entered with 1, and folding the later
+# blocks' PART words highest first is what it held on entering: Q is the serial walk's, word for word.
+comptime RG_BH_BLOCK = 1024
+
+
+@always_inline
+def rg_bh_blocks(d: Int) -> Int:
+    """Blocks of sorted positions of one row (at least one)."""
+    var b = (d + RG_BH_BLOCK - 1) // RG_BH_BLOCK
+    return b if b > 1 else 1
+
+
+@always_inline
+def _bh_term(f: FP, s: Int, l: Int, d: Int) -> Float32:
+    """statsmodels' fdr_bh term of sorted position l: p * d / (l + 1)."""
+    return div(mul(ld(f, s + l), Float32(d)), Float32(l + 1))
+
+
+def rg_bh_part_unit(t: Int, f: FP, q: IP):
+    """q = [S, d, PART]; t = j*NB + b (NB = `rg_bh_blocks(d)`). PART[t] = the cumulative minimum of block b of
+    row j's terms, from 1, positions descending (the word as it is, not flushed: it is a carried value)."""
     var d = p(q, 1)
-    var src = p(q, 0) + t * d
-    var dst = p(q, 2) + t * d
-    for c in range(d):
-        f.unsafe_store(dst + c, raw(f, src + c))
-    heap_sort(f, dst, d)
+    var nb = rg_bh_blocks(d)
+    var j = t // nb
+    var b = t - j * nb
+    var s = p(q, 0) + j * d
+    var lo = b * RG_BH_BLOCK
+    var hi = min(d, lo + RG_BH_BLOCK)
+    var running = Float32(1)
+    var l = hi - 1
+    while l >= lo:
+        var v = _bh_term(f, s, l, d)
+        if v < running:
+            running = v
+        l -= 1
+    f.unsafe_store(p(q, 2) + t, running)
 
 
 def rg_bh_scan_unit(t: Int, f: FP, q: IP):
-    """q = [S, d, Q]; t = row j. Q[j, l] = min(1, min over l' >= l of S[j, l'] * d / (l' + 1)): statsmodels'
-    fdr_bh cumulative minimum from the largest p-value down."""
+    """q = [S, d, Q, PART]; t = j*NB + b. Q[j, l] = min(1, min over l' >= l of S[j, l'] * d / (l' + 1)) for the
+    positions l of block b: statsmodels' fdr_bh cumulative minimum from the largest p-value down, entered with
+    the minimum of the blocks above (THE BENJAMINI-HOCHBERG ROWS)."""
     var d = p(q, 1)
-    var s = p(q, 0) + t * d
-    var o = p(q, 2) + t * d
+    var nb = rg_bh_blocks(d)
+    var j = t // nb
+    var b = t - j * nb
+    var s = p(q, 0) + j * d
+    var o = p(q, 2) + j * d
+    var part = p(q, 3) + j * nb
     var running = Float32(1)
-    var l = d - 1
-    while l >= 0:
-        var v = div(mul(ld(f, s + l), Float32(d)), Float32(l + 1))
+    var above = nb - 1
+    while above > b:  # small-loop(the row's blocks above this one: d / RG_BH_BLOCK words)
+        var m = raw(f, part + above)
+        if m < running:
+            running = m
+        above -= 1
+    var lo = b * RG_BH_BLOCK
+    var hi = min(d, lo + RG_BH_BLOCK)
+    var l = hi - 1
+    while l >= lo:
+        var v = _bh_term(f, s, l, d)
         if v < running:
             running = v
         st(f, o + l, running)
@@ -452,39 +506,80 @@ def rg_rank_keys_unit(t: Int, f: FP, q: IP):
     w.unsafe_store(p(q, 1) + 2 * t + 1, UInt32(c))
 
 
+# THE SORTED LAYOUT (lane sc-kernels-fix-1, 2026-11-28). Before, one thread per output row heap-sorted its d
+# (key, gene) pairs (recoverable at this lane's parent sha). Now the count-data lane's sort-based rank
+# (x_prep/sc_prep.mojo THE RANK), on these 64-bit pairs:
+#   rg_rank_sort    one unit per chunk of a row (`sp_rank_chunks(d)` chunks of `sp_rank_chunk_len(d)` pairs):
+#                   the chunk heap-sorted ascending;
+#   rg_rank_gather  one unit per pair: its rank in the row = the pairs before it, summed over the row's sorted
+#                   chunks (a binary search each), and its gene and values written at that rank.
+# The pairs of a row are distinct (each holds its gene), so the order is total: the rank is the pair's place in
+# the row's one sorted order and every rank is written once. The same words as the whole-row sort.
+
+
 def rg_rank_sort_unit(t: Int, f: FP, q: IP):
-    """q = [KEYS, d]; t = row j. Row j's d (key, gene) pairs heap-sorted ascending as 64-bit words (the lane's
-    heap sort on pairs; one thread per output row, as rg_bh_sort)."""
+    """q = [KEYS, d]; t = j*C + c (C = `sp_rank_chunks(d)`). Chunk c of row j's (key, gene) pairs heap-sorted
+    ascending as 64-bit words (THE SORTED LAYOUT)."""
     var d = p(q, 1)
-    var base = p(q, 0) + 2 * t * d
-    if d < 2:
+    var nc = sp_rank_chunks(d)
+    var j = t // nc
+    var c = t - j * nc
+    var cl = sp_rank_chunk_len(d)
+    var lo = c * cl
+    var n = min(d - lo, cl)
+    if n < 2:
         return
-    var start = d // 2 - 1
+    var base = p(q, 0) + 2 * (j * d + lo)
+    var start = n // 2 - 1
     while start >= 0:
-        _sift64(f, base, start, d)
+        _sift64(f, base, start, n)
         start -= 1
-    var end = d - 1
+    var end = n - 1
     while end > 0:
         _swap64(f, base, base + 2 * end)
         _sift64(f, base, 0, end)
         end -= 1
 
 
+@always_inline
+def _lower64(f: FP, base: Int, n: Int, word: UInt64) -> Int:
+    """The pairs of a sorted chunk (n at word `base`) below `word`: a binary search."""
+    var lo = 0
+    var hi = n
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if _k64(f, base + 2 * mid) < word:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
 def rg_rank_gather_unit(t: Int, f: FP, q: IP):
-    """q = [KEYS, d, SC, PV, ADJ, LFC, NAMES, OUT, TOTAL]; t = j*d + r (TOTAL = rows * d). Rank r of row j: NAMES[t] = its gene (an int
-    word) and OUT's four row-major blocks (scores, p-values, adjusted p-values, log fold changes) its values, bit
-    for bit."""
+    """q = [KEYS, d, SC, PV, ADJ, LFC, NAMES, OUT, TOTAL]; t = j*d + i (TOTAL = rows * d). The pair at place i of
+    row j's sorted chunks: its rank r in the row (THE SORTED LAYOUT), then NAMES[j*d + r] = its gene (an int
+    word) and OUT's four row-major blocks (scores, p-values, adjusted p-values, log fold changes) its values at
+    j*d + r, bit for bit."""
     var d = p(q, 1)
     var j = t // d
-    var c = Int(f.bitcast[UInt32]().unsafe_load(p(q, 0) + 2 * t + 1))
+    var keys = p(q, 0)
+    var word = _k64(f, keys + 2 * t)
+    var c = Int(f.bitcast[UInt32]().unsafe_load(keys + 2 * t + 1))
+    var nc = sp_rank_chunks(d)
+    var cl = sp_rank_chunk_len(d)
+    var r = 0
+    for ch in range(nc):  # small-loop(the row's sorted chunks, at most SP_RANK_CHUNKS_MAX)
+        var lo = ch * cl
+        r += _lower64(f, keys + 2 * (j * d + lo), min(d - lo, cl), word)
     var src = j * d + c
+    var dst = j * d + r
     var total = p(q, 8)
-    sti(f, p(q, 6) + t, c)
+    sti(f, p(q, 6) + dst, c)
     var o = p(q, 7)
-    f.unsafe_store(o + t, raw(f, p(q, 2) + src))
-    f.unsafe_store(o + total + t, raw(f, p(q, 3) + src))
-    f.unsafe_store(o + 2 * total + t, raw(f, p(q, 4) + src))
-    f.unsafe_store(o + 3 * total + t, raw(f, p(q, 5) + src))
+    f.unsafe_store(o + dst, raw(f, p(q, 2) + src))
+    f.unsafe_store(o + total + dst, raw(f, p(q, 3) + src))
+    f.unsafe_store(o + 2 * total + dst, raw(f, p(q, 4) + src))
+    f.unsafe_store(o + 3 * total + dst, raw(f, p(q, 5) + src))
 
 
 @always_inline
@@ -497,8 +592,8 @@ def run_sc_unit[OP: Int](t: Int, f: FP, q: IP):
         rg_ranksum_unit(t, f, q)
     comptime if OP == SC_SCORE:
         rg_score_unit(t, f, q)
-    comptime if OP == SC_BH_SORT:
-        rg_bh_sort_unit(t, f, q)
+    comptime if OP == SC_BH_PART:
+        rg_bh_part_unit(t, f, q)
     comptime if OP == SC_BH_SCAN:
         rg_bh_scan_unit(t, f, q)
     comptime if OP == SC_ADJUST:

@@ -25,11 +25,13 @@ from core.preprocessing_program import prep_program_stage
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from x_prep.markers import (
-    SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE, SC_BH_SORT, SC_BH_SCAN,
+    SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE, SC_BH_PART, SC_BH_SCAN,
     SC_ADJUST, SC_RANK_KEYS, SC_RANK_SORT, SC_RANK_GATHER, RG_WILCOXON, RG_TIE_CORRECT, RG_ADJ_BH, RG_ADJ_BONFERRONI,
 )
 # the block (group order, gather) and the transpose are the shared units (lane sc-consolidate-1)
-from x_prep.sc_prep import SP_ORDER, SP_GATHER_DENSE, SP_PRE_CANON
+from x_prep.sc_prep import (
+    SP_ORDER, SP_ORDER_COUNT, SP_ORDER_FOLD, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_GATHER_DENSE, SP_PRE_CANON,
+)
 from x_prep.py2mojo import P2M_BASE
 
 
@@ -58,7 +60,12 @@ struct _Case(Movable):
         var r2t = stats + 4 * ko * d
         var cur = r2t + 4 * ko * d
         var o = cur + 4 * k * d
-        var total = o + 3 * ko * d
+        # the row order's work words (x_prep/sc_prep.mojo THE ROW ORDER): one block of rows (n < 1024), so k block
+        # counters, the k group sizes and the int scan's two block words
+        var cnt = o + 3 * ko * d
+        var tot = cnt + k
+        var part = tot + k
+        var total = part + 2
         var arena = List[Float32](length=total, fill=Float32(0))
         var values: List[Float32] = [1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 3.0, 4.0, 2.0, 3.0, 4.0, 6.0]
         for i in range(n):  # small-loop: the six cells' codes (int words) and values
@@ -66,7 +73,13 @@ struct _Case(Movable):
             for c in range(d):
                 arena[x + i * d + c] = values[i * d + c]
         var program = List[Int32]()
-        prep_program_stage(program, SP_ORDER, k, codes, n, k, start, perm)
+        # the stages of bindings/prep_scprep_run.mojo `row_order_stage` (one block of rows, one scan block)
+        prep_program_stage(program, SP_ORDER_COUNT, 1, codes, n, k, cnt)
+        prep_program_stage(program, SP_ORDER_FOLD, k, cnt, 1, k, tot)
+        prep_program_stage(program, SP_SCAN_PART, 1, tot, k, part)
+        prep_program_stage(program, SP_SCAN_TOP, 1, part, 1)
+        prep_program_stage(program, SP_SCAN_FILL, 1, tot, k, part, start)
+        prep_program_stage(program, SP_ORDER, 1, codes, n, k, start, perm, cnt)
         prep_program_stage(program, SP_GATHER_DENSE, n * d, x, n, d, 0, perm, g, SP_PRE_CANON)
         prep_program_stage(program, SC_SEG_SORT, k * d, g, n, d, start)
         prep_program_stage(program, SC_STATS, ko * d, g, n, k, d, start, reference, stats)
@@ -74,11 +87,12 @@ struct _Case(Movable):
             prep_program_stage(program, SC_RANKSUM, d, g, n, k, d, start, reference, cur, r2t)
         else:
             prep_program_stage(program, SC_RANKSUM, ko * d, g, n, k, d, start, reference, cur, r2t)
-        prep_program_stage(program, SC_SCORE, ko * d, stats, start, k, d, reference, flags, r2t, n, o)
+        # one block of all d genes at gene 0 of the whole gene-major result (c0 = 0, the whole gene count d)
+        prep_program_stage(program, SC_SCORE, ko * d, stats, start, k, d, reference, flags, r2t, n, o, 0, d)
         self.arena = arena^
         self.program = program^
         self.out = o
-        self.stages = 6
+        self.stages = 11
 
     def run(mut self) raises:
         run_program_host_ptr(FP(unsafe_from_address=Int(self.arena.unsafe_ptr())), len(self.arena),
@@ -127,17 +141,21 @@ def _adjust(method: Int) raises -> List[Float32]:
     var srt = pv + d
     var q = srt + d
     var adj = q + d
-    var arena = List[Float32](length=adj + d, fill=Float32(0))
+    var part = adj + d  # the one block's cumulative minimum (d < RG_BH_BLOCK: one block a row)
+    var arena = List[Float32](length=part + 1, fill=Float32(0))
     var p: List[Float32] = [0.01, 0.04, 0.03, 0.2]
     for i in range(d):  # small-loop: the four p-values (one group, gene-major = row-major)
         arena[pv_g + i] = p[i]
     var program = List[Int32]()
     prep_program_stage(program, P2M_BASE + 9, d, pv_g, d, 1, pv)
-    prep_program_stage(program, SC_BH_SORT, 1, pv, d, srt)
-    prep_program_stage(program, SC_BH_SCAN, 1, srt, d, q)
+    # the stages of bindings/prep_markers_run.mojo `marker_stage`: `sort_cols` (op 0) over the gene-major
+    # p-values (d rows x one column), then the blocked cumulative minimum
+    prep_program_stage(program, 0, 1, pv_g, d, 1, srt, 0)
+    prep_program_stage(program, SC_BH_PART, 1, srt, d, part)
+    prep_program_stage(program, SC_BH_SCAN, 1, srt, d, q, part)
     prep_program_stage(program, SC_ADJUST, d, pv, srt, q, d, method, adj)
     run_program_host_ptr(FP(unsafe_from_address=Int(arena.unsafe_ptr())), len(arena),
-                         IP(unsafe_from_address=Int(program.unsafe_ptr())), 4)
+                         IP(unsafe_from_address=Int(program.unsafe_ptr())), 5)
     var out_values = List[Float32]()
     for i in range(d):  # small-loop: the adjusted values
         out_values.append(arena[adj + i])
