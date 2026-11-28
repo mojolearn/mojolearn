@@ -279,11 +279,13 @@ def sp_scale_rows_unit(t: Int, f: FP, q: IP):
 
 
 def sp_log1p_unit(t: Int, f: FP, q: IP):
-    """q = [X, BASE, OUT]; t = value (dense: every value; CSR: the stored values, so log1p(0) = 0 keeps the
-    structure). OUT = log1p(x), divided by log(BASE) when BASE (a float word offset) is not -1."""
+    """q = [X, LOGBASE, OUT]; t = value (dense: every value; CSR: the stored values, so log1p(0) = 0 keeps the
+    structure). OUT = log1p(x), divided by the word LOGBASE (a float word offset) when it is not -1: the program
+    builder writes logf(base) there once (bindings/prep_scprep_run.mojo `log1p_stage`; lane loop-audit-10, the
+    unit took the logarithm of the same word once per value), so every column divides by the same word."""
     var y = _log1p(ld(f, p(q, 0) + t))
     if p(q, 1) >= 0:
-        y = div(y, logf(ld(f, p(q, 1))))
+        y = div(y, ld(f, p(q, 1)))
     st(f, p(q, 2) + t, y)
 
 

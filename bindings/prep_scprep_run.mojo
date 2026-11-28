@@ -16,6 +16,7 @@ every n and d take the same formula, and the blocks change no bit (each gene's u
 from core.preprocessing_program import prep_program_stage
 from bindings.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.py2mojo import P2M_BASE
+from x_prep.prims import logf
 from x_prep.sc_prep import (
     SP_ZERO, SP_INCLUDE, SP_ROW_SUM, SP_EXCL_RULE, SP_MEDIAN_POS, SP_SCALE_ROWS, SP_LOG1P, SP_ORDER,
     SP_GATHER_DENSE, SP_GATHER_CSR, SP_SEG_STATS, SP_SEG_CLIP, SP_DISP, SP_MINMAX, SP_BIN_SEURAT, SP_PERCENTILES,
@@ -232,7 +233,9 @@ def log1p_stage(mut prog: EncProgram, x: SpInput, base: Float64, has_base: Bool,
     """OUT = log1p of every value (dense) or of the stored values (CSR), over log(base) when given."""
     var at = sp_input(prog, x)
     var count = x.nnz if x.csr else x.n * x.d
-    var bw = prog.put_floats([base]) if has_base else -1
+    # the stage divides by log(base): taken here once (`logf`, the units' own spelling, flushed in and out),
+    # never once per value in the unit (lane loop-audit-10); every column reads this one word
+    var bw = prog.put_floats([Float64(logf(Float32(base)))]) if has_base else -1
     var o = prog.output(count, region)
     if count > 0:
         prep_program_stage(prog.program, SP_LOG1P, count, at.values, bw, o)
