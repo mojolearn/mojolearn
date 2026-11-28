@@ -3685,7 +3685,7 @@ from . import _metrics_impl as _pls_metrics  # noqa: E402,F401
 _native_family_bridge.connect_bindings("_mojolearn_metrics")
 _PLS_CALL, _PLS_CONTEXT = _connect_decomp_kit("pls_native_call", pls_regression_class=PLSRegression,
                                               pls_canonical_class=PLSCanonical, pls_cca_class=CCA,
-                                              pls_metric_owner=_native_family_bridge.connect())
+                                              pls_metric_owner=_native_family_bridge.connect("metrics"))
 
 
 # The native MinCovDet owner (bindings/mcd_native_door.mojo): MinCovDet, EllipticEnvelope.
