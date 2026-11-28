@@ -100,6 +100,13 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `compile(loss="ctc", blank=, zero_infinity=)`, `fit(target_lengths=)` | losses (nn-losses-2) | sequence-composed-log-softmax-ctc | yes (`compile:loss=ctc`) | `MOJOLEARN_NN_LOSSES_SABOTAGE_CTC_REPEAT` | seq-ctc | nn_losses_2 | sequential_ctc | nn_losses_2 device column |
 | `compile(loss="l1" / "smooth_l1" / "nll" / "kl_div" / "bce_with_logits")`, `pos_weight=`, `beta=`, `reduction=` | losses (nn-losses) | sequence-composed-losses (and -log-softmax-ctc for nll, kl_div) | yes (`compile:loss=<name>`, added by nn-losses-2) | `MOJOLEARN_NN_LOSSES_SABOTAGE_SMOOTH_L1_HALF` | seq-l1, seq-smooth-l1, seq-nll-log-softmax | nn_losses, nn_losses_2 | sequential_losses | nn_losses device column |
 
+- nn-unet-2 (2026-11-28): loss codes 10 (dice), 11 (dice_ce); Sequential door operation 19 (unet). Rows:
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `compile(loss="dice")`, `compile(loss="dice_ce")` | losses (nn-unet-2) | sequence-composed-unet | yes (`compile:loss=dice`, `compile:loss=dice_ce`) | `coverage-autograd-nn_seg_dice_double_{cpu,gpu}` | none | nn_seg_losses | sequential_unet | nn_seg_losses device column |
+| `UNet(in_channels, out_channels, size, ...)` | models (nn-unet-2) | sequence-composed-unet | yes (`UNet.call`) | `coverage-autograd-nn_seg_dice_double_{cpu,gpu}` | none | nn_seg_losses (its losses; the layers' own suites) | sequential_unet | sequence-composed-unet GPU side |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.
