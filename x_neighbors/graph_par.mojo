@@ -2459,7 +2459,7 @@ def _ld_layout(mut lb: Lay, n: Int, nnz: Int):
     lb.l(L_KUS, n)
 
 
-def _lv_dense_load[E: GExec](mut ex: E, n: Int, leiden: Bool, mut nnz: Int) raises -> GA:
+def _lv_dense_load[E: GExec, //, LD: Bool](mut ex: E, n: Int, mut nnz: Int) raises -> GA:
     """Graph slot G0 from the dense symmetric n x n input (both methods):
     the rows counted, the arenas sized from the entry count (Leiden's with
     the refinement slots), the rows filled. nnz receives the entry count."""
@@ -2474,7 +2474,7 @@ def _lv_dense_load[E: GExec](mut ex: E, n: Int, leiden: Bool, mut nnz: Int) rais
     gp_scan(ex, g, L_G0, L_PART, n)
     nnz = ex.get_i(L_G0, n)
     var lb = Lay(L_NSLOT)
-    if leiden:
+    comptime if LD:
         _ld_layout(lb, n, nnz)
     else:
         _lv_layout(lb, n, nnz)
@@ -2493,21 +2493,29 @@ def lv_drive[E: GExec](
     """Louvain on the dense symmetric n x n input (module note). labels[u]
     ends as original node u's community; info = [modularity, levels]."""
     var nnz = 0
-    var g = _lv_dense_load(ex, n, False, nnz)
+    var g = _lv_dense_load[False](ex, n, nnz)
     _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info)
 
 
-def _lv_csr_load[E: GExec](
-    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int, leiden: Bool, who: String,
+def _lv_who[LD: Bool]() -> String:
+    """The method's name for a refusal (built only where one is raised)."""
+    comptime if LD:
+        return String("Leiden")
+    else:
+        return String("Louvain")
+
+
+def _lv_csr_load[E: GExec, //, LD: Bool](
+    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
 ) raises -> GA:
-    """Graph slot G0 from the caller's CSR (both methods; `who` names the
-    method in the refusals): indptr, indices and the weights (1.0 each when
-    has_vals is 0) fill G0 directly (no dense matrix, no `graph_symmetry`
-    pass, one arena allocation); the rows are checked on the executor
-    (`_lv_csrchk`: columns strictly ascending, every entry mirrored with
-    its weight, an edge somewhere)."""
+    """Graph slot G0 from the caller's CSR (both methods; LD: Leiden's
+    arenas and name in the refusals, `_lv_who`): indptr, indices and the
+    weights (1.0 each when has_vals is 0) fill G0 directly (no dense matrix,
+    no `graph_symmetry` pass, one arena allocation); the rows are checked on
+    the executor (`_lv_csrchk`: columns strictly ascending, every entry
+    mirrored with its weight, an edge somewhere)."""
     var lb = Lay(L_NSLOT)
-    if leiden:
+    comptime if LD:
         _ld_layout(lb, n, nnz)
     else:
         _lv_layout(lb, n, nnz)
@@ -2525,14 +2533,14 @@ def _lv_csr_load[E: GExec](
     ex.run(LV_CSRCHK, n, q)
     var ic = ex.get_is(L_IC, 8)
     if Int(ic[3]) != 0:
-        raise Error(who + ": a column index of the CSR adjacency is outside [0, n)")
+        raise Error(_lv_who[LD]() + ": a column index of the CSR adjacency is outside [0, n)")
     if Int(ic[4]) != 0:
-        raise Error(who + ": the CSR adjacency's columns must be strictly ascending within every row "
+        raise Error(_lv_who[LD]() + ": the CSR adjacency's columns must be strictly ascending within every row "
                     "(scipy: A.sort_indices(), and no duplicate entries)")
     if Int(ic[5]) != 0:
-        raise Error(who + ": the adjacency matrix must be symmetric (an undirected graph)")
+        raise Error(_lv_who[LD]() + ": the adjacency matrix must be symmetric (an undirected graph)")
     if Int(ic[6]) == 0:
-        raise Error(who + ": the graph has no edges")
+        raise Error(_lv_who[LD]() + ": the graph has no edges")
     return g
 
 
@@ -2546,7 +2554,7 @@ def lv_drive_csr[E: GExec](
     lists (it colours as an adjacency and moves nothing: `lv_move_item` and
     the aggregation skip zero weights), so a CSR with explicit zeros can
     colour differently from its dense twin; one without is the same graph."""
-    var g = _lv_csr_load(ex, n, nnz, indptr, indices, vals, has_vals, False, String("Louvain"))
+    var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals)
     _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info)
 
 
@@ -2645,14 +2653,14 @@ def _lv_renumber[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises -> Int:
     return nc
 
 
-def _lv_aggregate[E: GExec](
-    mut ex: E, g: GA, gcur: Int, gnext: Int, nnzc: Int, nc: Int, who: String,
+def _lv_aggregate[E: GExec, //, LD: Bool](
+    mut ex: E, g: GA, gcur: Int, gnext: Int, nnzc: Int, nc: Int,
 ) raises -> Int:
     """Graph gnext from graph gcur under comm (renumbered, nc communities):
     (pair, entry) keys sorted, each pair's weights folded in that order.
-    Returns the new entry count."""
+    Returns the new entry count. LD names Leiden in the refusal."""
     if nc > 0 and nc * nc + 1 > ((Int(1) << 62) // max(nnzc, 1)):
-        raise Error(who + ": the graph is too large for the aggregation keys")
+        raise Error(_lv_who[LD]() + ": the graph is too large for the aggregation keys")
     var qa = g
     qa.n0 = nnzc
     qa.n1 = nc
@@ -2717,7 +2725,7 @@ def _lv_run[E: GExec](
             break
         mod = qprev
         # ---- aggregate
-        var nnz2 = _lv_aggregate(ex, g, gcur, gnext, nnzc, nc, String("Louvain"))
+        var nnz2 = _lv_aggregate[False](ex, g, gcur, gnext, nnzc, nc)
         var tg = gnext
         gnext = L_GB if tg == L_GA else L_GA
         gcur = tg
@@ -2747,7 +2755,7 @@ def ld_drive[E: GExec](
     labels[u] ends as original node u's community; info = [quality,
     iterations]."""
     var nnz = 0
-    var g = _lv_dense_load(ex, n, True, nnz)
+    var g = _lv_dense_load[True](ex, n, nnz)
     _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info)
 
 
@@ -2756,7 +2764,7 @@ def ld_drive_csr[E: GExec](
     n_iterations: Int, quality: Int, seed: Int, res: Float32, labels: Int, info: Int,
 ) raises:
     """Leiden from the caller's CSR (Louvain's loader and checks)."""
-    var g = _lv_csr_load(ex, n, nnz, indptr, indices, vals, has_vals, True, String("Leiden"))
+    var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals)
     _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info)
 
 
@@ -2845,7 +2853,7 @@ def _ld_pass[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: In
         z.n4 = L_SZN
         ex.run(GP_IZERO, ncr, z)
         ex.run(LD_PNEXT, nn, q)
-        var nnz2 = _lv_aggregate(ex, g, gcur, gnext, nnzc, ncr, String("Leiden"))
+        var nnz2 = _lv_aggregate[True](ex, g, gcur, gnext, nnzc, ncr)
         var tg = gnext
         gnext = L_GB if tg == L_GA else L_GA
         gcur = tg
