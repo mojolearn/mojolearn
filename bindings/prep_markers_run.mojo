@@ -18,12 +18,15 @@ from core.preprocessing_program import prep_program_stage
 from bindings.prep_encode_prog_run import EncProgram, enc_input
 from bindings.prep_scprep_run import SpInput, gene_blocks_begin, gene_gather_stage
 from x_prep.py2mojo import P2M_BASE
-from x_prep.sc_prep import SP_PRE_CANON
+from x_prep.sc_prep import SP_PRE_CANON, sp_rank_chunks
 from x_prep.markers import (
     SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE,
-    SC_BH_SORT, SC_BH_SCAN, SC_ADJUST, SC_RANK_KEYS, SC_RANK_SORT, SC_RANK_GATHER, RG_WILCOXON, RG_TIE_CORRECT,
-    RG_ADJ_BH, RG_ADJ_BONFERRONI,
+    SC_BH_PART, SC_BH_SCAN, SC_ADJUST, SC_RANK_KEYS, SC_RANK_SORT, SC_RANK_GATHER, RG_WILCOXON, RG_TIE_CORRECT,
+    RG_ADJ_BH, RG_ADJ_BONFERRONI, rg_bh_blocks,
 )
+
+#: x_prep/units.mojo `sort_cols`: q = [X, n, d, S, canon], S[c*n ..] = column c of the n x d row-major X sorted.
+comptime OP_SORT_COLS = 0
 
 #: x_prep/py2mojo.mojo `p2m_transpose_unit`: q = [SRC, n, w, DST], DST[j*n + i] = SRC[i*w + j], the word as it is.
 comptime OP_TRANSPOSE = P2M_BASE + 9
@@ -111,14 +114,19 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     var srt = prog.work(total)
     var q = prog.work(total)
     if not r.bonferroni:
-        prep_program_stage(prog.program, SC_BH_SORT, ko, pv, d, srt)
-        prep_program_stage(prog.program, SC_BH_SCAN, ko, srt, d, q)
+        # each row's p-values sorted: the gene-major block is d rows x KO columns to `sort_cols` (the device's
+        # sort over every thread; column j, sorted, lands at srt + j*d), then the blocked cumulative minimum
+        var bh_blocks = rg_bh_blocks(d)
+        var part = prog.work(ko * bh_blocks)
+        prep_program_stage(prog.program, OP_SORT_COLS, ko, pg, d, ko, srt, 0)
+        prep_program_stage(prog.program, SC_BH_PART, ko * bh_blocks, srt, d, part)
+        prep_program_stage(prog.program, SC_BH_SCAN, ko * bh_blocks, srt, d, q, part)
     prep_program_stage(prog.program, SC_ADJUST, total, pv, srt, q, d,
                        RG_ADJ_BONFERRONI if r.bonferroni else RG_ADJ_BH, adj)
     var keys = prog.work(2 * total)
     var names = prog.alloc(total)
     var values = prog.alloc(4 * total)
     prep_program_stage(prog.program, SC_RANK_KEYS, total, sc, keys, d)
-    prep_program_stage(prog.program, SC_RANK_SORT, ko, keys, d)
+    prep_program_stage(prog.program, SC_RANK_SORT, ko * sp_rank_chunks(d), keys, d)
     prep_program_stage(prog.program, SC_RANK_GATHER, total, keys, d, sc, pv, adj, lf, names, values, total)
     return MarkerPlan(start, names, values)

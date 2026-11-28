@@ -29,7 +29,7 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 47
+comptime SP_N = 51
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -79,6 +79,12 @@ comptime SP_RESID = SP_BASE + 44
 #: The rank's pairs and chunk sorts (lane sc-leftovers-1; THE RANK, below).
 comptime SP_RANK_KEYS = SP_BASE + 45
 comptime SP_RANK_SORT = SP_BASE + 46
+#: The row order's block counts and their fold (lane sc-kernels-fix-1; THE ROW ORDER, below).
+comptime SP_ORDER_COUNT = SP_BASE + 47
+comptime SP_ORDER_FOLD = SP_BASE + 48
+#: The sort keys of the two top-n choices that order by two words (lane sc-kernels-fix-1; THE TOP-N CHOICES).
+comptime SP_HVB_KEYS = SP_BASE + 49
+comptime SP_V3_KEYS = SP_BASE + 50
 
 #: Input layout words.
 comptime SP_DENSE = 0
@@ -278,33 +284,97 @@ def sp_log1p_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- the gene-major block
 
 
+# THE ROW ORDER (lane sc-kernels-fix-1, 2026-11-28). START[b] = the rows whose code is below b (START[B] = n) and
+# PERM[START[b] ..] = the rows of batch b ascending: a stable counting sort of the rows by their batch code.
+# Before, one unit per batch walked all n rows twice (B threads, n B steps, and one thread over every row when
+# there is one batch; recoverable at this lane's parent sha). Now the rows are cut into blocks and every stage is
+# one unit per block or per batch (`row_order_stage`, bindings/prep_scprep_run.mojo):
+#   SP_ORDER_COUNT  one unit per block of rows: its rows counted per batch, CNT[blk*B + b];
+#   SP_ORDER_FOLD   one unit per batch: CNT's column b turned into its exclusive prefix over the blocks (the
+#                   batch's rows in earlier blocks), TOT[b] the batch's rows;
+#   the int scan    START = the exclusive prefix of TOT (SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, below);
+#   SP_ORDER        one unit per block: each of its rows written at START[b] + CNT[blk*B + b], counting on.
+# A row's place is START[its batch] + the rows of its batch before it: one answer, the old units' words. One
+# batch (CODES < 0): SP_ORDER alone, one unit per block of rows writing the identity.
+# A block is `sp_order_block_len` rows: at least SP_SCAN_BLOCK and at least B, so the counters (blocks x B int
+# words) stay within n + B words (a memory rule over the sizes of the input, every n and B alike).
+
+
+@always_inline
+def sp_order_block_len(groups: Int) -> Int:
+    """Rows per block of the row order (THE ROW ORDER)."""
+    return groups if groups > SP_SCAN_BLOCK else SP_SCAN_BLOCK
+
+
+@always_inline
+def sp_order_blocks(n: Int, groups: Int) -> Int:
+    """Blocks of rows of the row order (at least one)."""
+    var l = sp_order_block_len(groups)
+    var b = (n + l - 1) // l
+    return b if b > 1 else 1
+
+
+def sp_order_count_unit(t: Int, f: FP, q: IP):
+    """q = [CODES, n, B, CNT]; t = block of rows. CNT[t*B + b] = the block's rows whose code is b (int words; a
+    code outside [0, B) is counted nowhere, as the old units placed no such row)."""
+    var codes = p(q, 0)
+    var n = p(q, 1)
+    var k = p(q, 2)
+    var cnt = p(q, 3) + t * k
+    var l = sp_order_block_len(k)
+    for b in range(k):
+        sti(f, cnt + b, 0)
+    var lo = t * l
+    var hi = min(n, lo + l)
+    for i in range(lo, hi):
+        var c = ldi(f, codes + i)
+        if c >= 0 and c < k:
+            sti(f, cnt + c, ldi(f, cnt + c) + 1)
+
+
+def sp_order_fold_unit(t: Int, f: FP, q: IP):
+    """q = [CNT, NBLK, B, TOT]; t = batch b. CNT[blk*B + b] becomes the batch's rows in the blocks before blk
+    (blocks ascending: a short pass over the block counts, the scan's middle step), TOT[b] = the batch's rows."""
+    var cnt = p(q, 0)
+    var nblk = p(q, 1)
+    var k = p(q, 2)
+    var acc = 0
+    for blk in range(nblk):
+        var at = cnt + blk * k + t
+        var v = ldi(f, at)
+        sti(f, at, acc)
+        acc += v
+    sti(f, p(q, 3) + t, acc)
+
+
 def sp_order_unit(t: Int, f: FP, q: IP):
-    """q = [CODES, n, B, START, PERM]; t = batch b. START[b] = the rows whose code is below b (thread B - 1 also
-    writes START[B] = n), PERM[START[b] ..] = the rows of batch b ascending. CODES < 0: one batch, PERM the
-    identity (the rows in order)."""
+    """q = [CODES, n, B, START, PERM, CNT]; t = block of rows. Each row i of the block, ascending:
+    PERM[START[b] + CNT[t*B + b]] = i for its batch b, CNT counting on (the block's own counters). CODES < 0: one
+    batch, PERM the identity over the block (blocks of SP_SCAN_BLOCK rows); block 0 also writes START = [0, n]."""
     var codes = p(q, 0)
     var n = p(q, 1)
     var k = p(q, 2)
     var start = p(q, 3)
     var perm = p(q, 4)
     if codes < 0:
-        sti(f, start, 0)
-        sti(f, start + 1, n)
-        for i in range(n):
+        if t == 0:
+            sti(f, start, 0)
+            sti(f, start + 1, n)
+        var ilo = t * SP_SCAN_BLOCK
+        var ihi = min(n, ilo + SP_SCAN_BLOCK)
+        for i in range(ilo, ihi):
             sti(f, perm + i, i)
         return
-    var lo = 0
-    for i in range(n):
-        if ldi(f, codes + i) < t:
-            lo += 1
-    sti(f, start + t, lo)
-    if t == k - 1:
-        sti(f, start + k, n)
-    var w = lo
-    for i in range(n):
-        if ldi(f, codes + i) == t:
-            sti(f, perm + w, i)
-            w += 1
+    var cnt = p(q, 5) + t * k
+    var l = sp_order_block_len(k)
+    var lo = t * l
+    var hi = min(n, lo + l)
+    for i in range(lo, hi):
+        var c = ldi(f, codes + i)
+        if c >= 0 and c < k:
+            var seen = ldi(f, cnt + c)
+            sti(f, perm + ldi(f, start + c) + seen, i)
+            sti(f, cnt + c, seen + 1)
 
 
 @always_inline
@@ -1362,6 +1432,10 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_log1p_unit(t, f, q)
     comptime if OP == SP_ORDER:
         sp_order_unit(t, f, q)
+    comptime if OP == SP_ORDER_COUNT:
+        sp_order_count_unit(t, f, q)
+    comptime if OP == SP_ORDER_FOLD:
+        sp_order_fold_unit(t, f, q)
     comptime if OP == SP_GATHER_DENSE:
         sp_gather_dense_unit(t, f, q)
     comptime if OP == SP_GATHER_CSR:

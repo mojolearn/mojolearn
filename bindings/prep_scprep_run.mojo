@@ -22,6 +22,7 @@ from x_prep.sc_prep import (
     SP_HV_CUT, SP_COMBINE, SP_HV_BATCH, SP_V3_KEY, SP_LOESS, SP_COUNT, SP_V3_CLIPVAL, SP_V3_NORMVAR,
     SP_V3_SELECT, SP_V3_HV, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_COMPACT, SP_COL_SELECT, SP_CSR_SELECT,
     SP_SCALE_APPLY, SP_SCALE_CSR, SP_PINV, SP_DENSIFY, SP_RESID, SP_RANK_KEYS, SP_RANK_SORT, sp_rank_chunks,
+    SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
     SP_CR_EDGES,
 )
@@ -206,15 +207,36 @@ struct GeneBlocks(Copyable, Movable):
     var width: Int
 
 
+def row_order_stage(mut prog: EncProgram, n: Int, codes_owner: Int, groups: Int, start: Int, perm: Int):
+    """START (groups + 1 int words) and PERM (n int words) of the rows ordered by group code, a stable counting
+    sort split over blocks of rows (x_prep/sc_prep.mojo THE ROW ORDER): every stage is one unit per block of
+    rows, per group or per scan block. `codes_owner` < 0: one group, PERM the identity (one stage)."""
+    if codes_owner < 0:
+        prep_program_stage(prog.program, SP_ORDER, max(_blocks(n), 1), -1, n, 1, start, perm, -1)
+        return
+    var codes = enc_input(prog, n, codes_owner)
+    var nblk = sp_order_blocks(n, groups)
+    var cnt = prog.work(nblk * groups)
+    var tot = prog.work(groups)
+    prep_program_stage(prog.program, SP_ORDER_COUNT, nblk, codes, n, groups, cnt)
+    prep_program_stage(prog.program, SP_ORDER_FOLD, groups, cnt, nblk, groups, tot)
+    # START = the exclusive prefix of the group sizes, START[groups] = n (the int scan `keep_stage` uses)
+    var sblk = _blocks(groups)
+    var part = prog.work(sblk + 1)
+    prep_program_stage(prog.program, SP_SCAN_PART, sblk, tot, groups, part)
+    prep_program_stage(prog.program, SP_SCAN_TOP, 1, part, sblk)
+    prep_program_stage(prog.program, SP_SCAN_FILL, sblk, tot, groups, part, start)
+    prep_program_stage(prog.program, SP_ORDER, nblk, codes, n, groups, start, perm, cnt)
+
+
 def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int) -> GeneBlocks:
     """X, the group codes (`codes_owner` < 0: one group, the rows in order) and the row order, each recorded
     once for every gene block of this program; G is one work block the gene blocks reuse in turn. One builder for
     the column statistics here and for rank_genes_groups (bindings/prep_markers_run.mojo)."""
     var n = x.n
-    var codes = enc_input(prog, n, codes_owner) if codes_owner >= 0 else -1
     var start = prog.alloc(groups + 1)
     var perm = prog.work(n)
-    prep_program_stage(prog.program, SP_ORDER, groups if codes_owner >= 0 else 1, codes, n, groups, start, perm)
+    row_order_stage(prog, n, codes_owner, groups, start, perm)
     var at = sp_input(prog, x)
     var width = sp_chunk_width(n, x.d)
     var g = prog.work(n * width)
