@@ -13,26 +13,23 @@
 # `context["classical_parallel_door"]`, no Python frame); the family admission
 # and the error mapping are the ones bindings/classical_family_door.mojo runs.
 #
-# `family_par_run` and a family owner (owner entry None). The driver called
-# the family owner by a static call inside the one dispatcher. The owners are
-# now compiled in their families' host bindings, so the driver hands the
-# owner's operation to that family's compiled door, the one
-# `classical_native_call` would forward it to: `context[<door key>]`, a held
-# key, called with (model, owner operation, owner args, context). This is the
-# call the driver already makes for an owner with its own compiled entry
-# (`family_call(owner_entry, ...)`): one argument tuple and one PyObject_Call
-# per driver call, once per driver call and never per row or per device. The
-# owner's door repeats the family admission of the model and maps the owner's
-# error itself (the same mapping, on the same model and context), and this
-# door restores that exception unchanged.
+# `family_par_run` and a family owner (owner entry None). The driver calls
+# the family owner by a STATIC call, as it did inside the one dispatcher: the
+# four family dispatchers (bindings/family_native_door.mojo,
+# classical_cluster_door.mojo, classical_metrics_door.mojo,
+# classical_linalg_door.mojo) are imported here and the owner's door word
+# (the table's `doors` column) picks one. No crossing, tuple, admission or
+# lookup is added to a driver call. This is why the binding that registers
+# this door is the shared parallel host: like the composition host, a binding
+# that can run an owner of any family compiles every family; the four family
+# hosts each still compile their own family only.
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.classical_error_boundary_pack import classical_python_error
-from bindings.py_balanced import py_type, py_get
+from bindings.py_balanced import py_type
 from bindings.admitted_call_door import AdmittedCall
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
 from bindings.classical_door_routes import classical_family_operation
-from bindings.classical_keys_unpack import classical_keys
 from bindings.family_common_pack import family_call
 from bindings.parallel_public_native_door import parallel_public_operation
 from bindings.parallel_plan_door import plan_devices, plan_enter_all, plan_exit_all
@@ -40,39 +37,37 @@ from bindings.parallel_plan_specs import par_spec_families, par_spec_rebuild, pa
 from bindings.parallel_keys_unpack import parallel_keys
 from bindings.py_keys import py_op_code
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
+from bindings.family_native_door import family_operation_routed
+from bindings.classical_cluster_door import family_cluster_operation_routed
+from bindings.classical_metrics_door import family_metrics_operation_routed
+from bindings.classical_linalg_door import family_linalg_operation_routed
 from bindings.native_operation_codes import (
-    operation_table, OP_ROUTE_FAMILY, family_route, family_route_owner, family_owner_door,
-    FAMILY_DOOR_CLUSTER, FAMILY_DOOR_METRICS, FAMILY_DOOR_LINALG, FAMILY_DOOR_PARALLEL,
+    operation_table, OP_ROUTE_FAMILY, OP_LEAF_NONE, family_route, family_route_owner, family_route_door,
+    OP_DOOR_CLUSTER, OP_DOOR_METRICS, OP_DOOR_LINALG, OP_DOOR_PARALLEL,
     FR_PAR_PUBLIC, FR_PAR_RUN)
 
 
-def _family_par_owner_door(route: Int, operation: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The compiled family door that serves the owner with this route word:
-    the entry import setup retained in the connection context under the
-    door's held key (python/mojolearn/_native_classical_bridge.py
-    `_CLASSICAL_DOORS`). Integer compares on the owner word; no table."""
-    var door = family_owner_door(family_route_owner(route))
-    if door == FAMILY_DOOR_PARALLEL:
+def _family_par_owner(model: PythonObject, door: Int, route: Int, leaf: Int, operation: String,
+                      owner_args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A driver's family owner by a static call of its family's dispatcher,
+    picked by the owner's door word (`OP_DOOR_*`): at most three integer
+    compares, then the steps `_family_owner_call` ran (the estimator-argument
+    step, the cluster refusal, the owner). Non-recursive: no dispatcher here
+    reaches a driver."""
+    if door == OP_DOOR_CLUSTER:
+        return family_cluster_operation_routed(model, route, leaf, operation, owner_args, context)
+    if door == OP_DOOR_METRICS:
+        return family_metrics_operation_routed(model, route, leaf, operation, owner_args, context)
+    if door == OP_DOOR_LINALG:
+        return family_linalg_operation_routed(model, route, leaf, operation, owner_args, context)
+    if door == OP_DOOR_PARALLEL:
         # No driver spec admits a driver as its owner
         # (bindings/parallel_plan_specs.mojo); refused as the dispatcher
         # refused an owner it did not hold.
-        raise Error("RuntimeError: unknown family operation " + String(operation))
-    var nk = classical_keys()
-    var entry = PythonObject(None)
-    if door == FAMILY_DOOR_CLUSTER:
-        entry = py_get(context, nk[].k_classical_cluster_door)
-    elif door == FAMILY_DOOR_METRICS:
-        entry = py_get(context, nk[].k_classical_metrics_door)
-    elif door == FAMILY_DOOR_LINALG:
-        entry = py_get(context, nk[].k_classical_linalg_door)
-    else:
-        entry = py_get(context, nk[].k_classical_family_door)
-    if entry is None:
-        raise Error("ImportError: the compiled family door of " + String(operation) + " is not connected; build the complete host layout and start a fresh process")
-    # As `classical_door_call` (bindings/classical_native_pack.mojo): import
-    # setup stored only a compiled entry under a door key, and the door is
-    # not type-checked again per call.
-    return entry
+        raise Error("RuntimeError: unknown family operation " + operation)
+    # The kernel owners, the model-selection and manifold forwards, and an
+    # unknown owner (refused there with the same text).
+    return family_operation_routed(model, route, leaf, operation, owner_args, context)
 
 
 def _family_par_run(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -86,9 +81,8 @@ def _family_par_run(model: PythonObject, args: PythonObject, context: PythonObje
     one the driver's spec names (bindings/parallel_plan_specs.mojo), the plan
     binds the devices to this thread in every binding the plain owner
     reaches, for the families the old worker's environment enabled, and the
-    plain owner runs: a family operation through its family's compiled door
-    (owner entry None), any other through the plain method's own compiled
-    entry and context. The plans are released in a `finally`."""
+    plain owner runs: a family operation here (owner entry None), any other
+    through the plain method's own compiled entry and context. The plans are released in a `finally`."""
     # bw2-parallel: the driver and its owner operation are one lookup each of
     # the caller's own str in the parallel key table (it built two Strings
     # and walked the specs' name chains per call). Only a refusal builds the
@@ -110,20 +104,25 @@ def _family_par_run(model: PythonObject, args: PythonObject, context: PythonObje
     plan_enter_all(bindings, devices, String(par_spec_rebuild(driver)), par_spec_families(driver))
     try:
         if owner_entry is None:
-            # The owner's route word is one lookup of the driver's own str in
-            # the operation table (bw2-core); a name the table does not hold
-            # keeps the prefix chain. The owner runs through its family's
-            # compiled door (header): never back into this driver, since no
-            # driver spec admits `family_par_run` as its owner.
+            # No recursion back into a driver (lane ne-fix-hang3): the owner
+            # runs through `_family_par_owner`, which never reaches this
+            # function. Same steps: no driver spec in
+            # bindings/parallel_plan_specs.mojo admits `family_par_run` as its
+            # owner, so the owner is never the driver itself.
+            # bw2-core: the owner's route word and leaf code are one lookup
+            # of the driver's own str in the operation table. A name the
+            # table does not hold keeps the prefix chain.
             var table = operation_lookup()
             var code = operation_code(table, args[2])
-            var route = 0
             if code >= 0:
-                route = table[].table.family_routes[code]
+                result = _family_par_owner(model, table[].table.doors[code], table[].table.family_routes[code],
+                                           table[].table.leaves[code], table[].table.names[code], owner_args,
+                                           context)
             else:
-                route = family_route(String(args[2]))
-            var door = _family_par_owner_door(route, args[2], context)
-            result = family_call(door, model, args[2], owner_args, context)
+                var owner = String(args[2])
+                var word = family_route(owner)
+                result = _family_par_owner(model, family_route_door(word), word, OP_LEAF_NONE, owner, owner_args,
+                                           context)
         else:
             # The owner name is the caller's own str (it was a str built
             # from the String copy of it).

@@ -355,7 +355,10 @@ RECORDED_UNIT_PEAK_GIB = {
     ("identical", "_mojolearn_native", "cuda"): 12.5, ("identical", "_mojolearn_native_trees", "cuda"): 11.5,
     ("identical", "_mojolearn_native_cluster", "cuda"): 11.0, ("identical", "_mojolearn_native_sequence", "cuda"): 10.0,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 11.0,
-    ("host", "_mojolearn_native_neural_host", "cuda"): 10.5, ("host", "_mojolearn_native_parallel_host", "cuda"): 10.5,
+    ("host", "_mojolearn_native_neural_host", "cuda"): 10.5,
+    # lane family-host-split-1 (2026-11-28, section 9): the parallel host's recorded 10.5 is withdrawn. It now also
+    # compiles the parallel drivers and the four family dispatchers they call statically (what the family host group
+    # compiled before the split, recorded 11.0), so it is not packed beside another unit until a build records its peak.
     ("host", "_mojolearn_native_classical_trees_host", "cuda"): 10.0,
     ("host", "_mojolearn_native_tokenizer_host", "cuda"): 10.0,
     ("host", "_mojolearn_native_classical_prep_host", "cuda"): 9.0,

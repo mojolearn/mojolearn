@@ -262,12 +262,12 @@ def test_classical_resident_allocation_and_lifetime_are_owned_by_one_development
                 'bindings/prep_composition_native_door.mojo': {('host', 'runtime_composition')},
                 'bindings/prep_owner_native_door.mojo': {('host', 'runtime_prep'), ('host', 'runtime_composition')},
                 'bindings/classical_family_door.mojo': {('host', 'runtime_family')},
-                'bindings/family_native_door.mojo': {('host', 'runtime_family')},
-                # lane family-host-split-1: each family's door is compiled by its own unit only; the parallel
-                # drivers' by the parallel unit
-                'bindings/classical_cluster_door.mojo': {('host', 'runtime_cluster')},
-                'bindings/classical_metrics_door.mojo': {('host', 'runtime_metrics')},
-                'bindings/classical_linalg_door.mojo': {('host', 'runtime_linalg')},
+                # lane family-host-split-1: each family's dispatcher is compiled by its own unit and by the
+                # shared parallel unit, whose drivers (family_par_run) call a family owner statically
+                'bindings/family_native_door.mojo': {('host', 'runtime_family'), ('host', 'runtime_parallel')},
+                'bindings/classical_cluster_door.mojo': {('host', 'runtime_cluster'), ('host', 'runtime_parallel')},
+                'bindings/classical_metrics_door.mojo': {('host', 'runtime_metrics'), ('host', 'runtime_parallel')},
+                'bindings/classical_linalg_door.mojo': {('host', 'runtime_linalg'), ('host', 'runtime_parallel')},
                 'bindings/classical_parallel_door.mojo': {('host', 'runtime_parallel')}}
     owners = {path: set() for path in expected}
     for mode, partitions in groups.items():

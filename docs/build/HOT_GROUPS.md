@@ -355,15 +355,15 @@ estimator-argument step and the cluster refusal are the text that ran in the one
 | `family_parallel_native_call` | `_mojolearn_runtime_parallel_host` (`_mojolearn_native_parallel_host`, shared) | `bindings/classical_parallel_door.mojo` | FR_PAR_PUBLIC, FR_PAR_RUN |
 
 `classical_native_call` forwards a `family_*` operation to `context["classical_<family>_door"]` exactly as it forwards
-the tree and composition operations. The door is chosen from the owner word the operation table already holds
-(`bindings/native_operation_codes.mojo` `family_owner_door`): integer compares, no table, no name compare, no indirect
-call. A `family_*` name the table does not hold goes to the door its prefix names, for that owner's own
-unknown-operation text.
+the tree and composition operations. The door of every operation is resolved once per process, when the operation
+table is filled, into its `doors` column (`bindings/native_operation_codes.mojo` `OP_DOOR_*`, `family_route_door`); a
+call reads that one word, which replaces the route read and compares and the tree leaf's range tests. A `family_*`
+name the table does not hold goes to the door its prefix names, for that owner's own unknown-operation text.
 
-The parallel drivers run an owner of any family, so they are in the shared parallel host. `family_par_run` with a
-family owner (owner entry None) called that owner by a static call inside the one dispatcher; it now hands the owner's
-operation to that family's compiled door from the connection context, the call it already makes for an owner with its
-own compiled entry: one argument tuple and one `PyObject_Call` per driver call, never per row or per device.
+The parallel drivers run an owner of any family, so they are in the shared parallel host, and that host compiles the
+four family dispatchers: `family_par_run` with a family owner (owner entry None) calls the owner by a static call, as
+it did inside the one dispatcher. Nothing is added to a driver call. The four family hosts each compile their own
+family only; the parallel host, like the composition host, holds every family.
 
 The boundary owner types moved with the entry that allocates them: KMeans, KernelDensity, DBSCAN, agglomerative and
 HDBSCAN query records to the cluster host, the pooled forest owner to the parallel host; the GP and SVR prepared types
