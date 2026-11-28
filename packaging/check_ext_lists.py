@@ -246,7 +246,7 @@ CLASSICAL_MIRRORS = [
 #: together to _MODULES as the running library sees it. No reader may spell
 #: an expansion binding by hand (EXPANSION_LITERAL).
 #: `_backend` reads the manifest's generated route table (python/mojolearn/_host_routes.py,
-#: lane host-surface-1, 2026-11-28), which `routes_table_problems` below holds to the manifest.
+#: lane host-surface-1, 2026-11-28), which `routes_table_problems` holds to the manifest.
 EXPANSION_READERS = [
     ("python/mojolearn/_backend.py", "_host_routes.expansion_gpu_bindings()"),
     ("python/mojolearn/_backend.py", '_host_routes.expansion_gpu_bindings("classical")'),
