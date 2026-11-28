@@ -99,7 +99,8 @@ comptime MEMBER_NOTICE_BAG_NO_BOOTSTRAP = 17
 #: "Scoring failed. ..." UserWarning (sklearn 1.9 model_selection/
 #: _validation.py `_score`) with those words, in the unit's order.
 comptime MEMBER_NOTICE_SCORE_FAILED = 18
-#: UMAP (core/manifold_member.mojo): the spectral start fell back to the uniform draw for a of the graph's b
+#: UMAP with init='multi_component' only (core/manifold_member.mojo; every other UMAP plan has no notice and does
+#: not advertise `MEMBER_CAN_NOTICES`): the spectral start fell back to the uniform draw for a of the graph's b
 #: connected components (umap/spectral_init.mojo; the door's UserWarning, umap/spectral_init_notice.mojo).
 comptime MEMBER_NOTICE_UMAP_INIT = 19
 

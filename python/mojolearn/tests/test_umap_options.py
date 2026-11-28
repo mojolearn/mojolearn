@@ -14,6 +14,7 @@ from mojolearn._umap_impl import UMAP
     dict(metric="manhattan"), dict(metric="cosine"), dict(metric="chebyshev"), dict(metric="sqeuclidean"),
     dict(metric="minkowski", metric_kwds={"p": 3.0}), dict(local_connectivity=2.5), dict(n_components=1),
     dict(n_components=12), dict(init="random"), dict(init="pca"), dict(a=1.5, b=0.8),
+    dict(init="multi_component"),
 ])
 def test_accepted(kw):
     UMAP(**kw)

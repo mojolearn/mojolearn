@@ -29,10 +29,21 @@ MEMBER_OP_NEW parameters (33 Float64 words):
   [18] target_weight
   [19] the numeric-mode word of the settings (0 fast, 1 identical; the
       fitted mode the transform compares, written by the PACK)
-  [20] init (lane mf-nbr6): 0 'spectral', 1 'random', 2 'pca', 3 an array
+  [20] init (lane mf-nbr6): 0 'spectral', 1 'random', 2 'pca', 3 an array,
+      -1 'multi_component' (lane umap-optin-1: the spectral start by
+      connected component; -1 so that 'random' / 'pca' stay one compare
+      apart from the two spectral starts)
   [21] the array: the address of the admitted float32 matrix (pinned by the
       plan), [22] its rows, [23] its columns (checked against (n,
       n_components) at fit in the door's words, then its finite test)
+      'multi_component' ONLY (the state's own copy of the words; the plan
+      sends zeros): [21 .. 23] the state's FIT NOTICE, one triple of
+      core/member_notices.mojo (`MEMBER_NOTICE_UMAP_INIT`, the components
+      that kept their uniform draw, the graph's components), written by a
+      fit whose start fell back and zero in [22] otherwise; [24] the address
+      of the embedding that fit made (the notice is answered only while the
+      state still holds that embedding, so an import that replaces it drops
+      the notice without any other state paying for a reset)
   [24 .. 26] 'random' / 'pca': the 'identical' x_decomp image's capability,
       ordered-LLE and key words (its entry is `route.second`); [27 .. 29]
       the default mode's x_decomp image (its entry is `route.third`), the
@@ -101,13 +112,13 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR
 from core.member_families import MEMBER_FAMILY_MANIFOLD
-from core.member_notices import member_notice_add, MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS
+from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
-    UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS,
+    UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
 )
 from x_ann.mani_umap_run import (
     umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_continuous_target_dims,
@@ -136,6 +147,14 @@ comptime MANIFOLD_INIT_SPECTRAL = 0
 comptime MANIFOLD_INIT_RANDOM = 1
 comptime MANIFOLD_INIT_PCA = 2
 comptime MANIFOLD_INIT_ARRAY = 3
+#: 'multi_component' (module docstring, word 20). Its route carries `MEMBER_CAN_NOTICES` in `route.flags`
+#: (providers/python/member_manifold_boundary_door.mojo): the capability answer of such a plan alone.
+comptime MANIFOLD_INIT_COMPONENTS = -1
+#: `_start`'s answer for 'multi_component' (no start address is -1: 0 is 'spectral', the others are addresses).
+comptime MF_START_COMPONENTS = -1
+#: A 'multi_component' state's notice triple and the embedding it belongs to (module docstring, words 21 .. 24).
+comptime MF_NOTICE_WORD = 21
+comptime MF_NOTICE_TAG_WORD = 24
 comptime MF_INIT_WORD = 20
 comptime MF_EXACT_WORD = 30
 comptime MF_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
@@ -145,8 +164,12 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+# No MEMBER_CAN_NOTICES here (lane umap-optin-1, 2026-11-28): only a plan with init='multi_component' can have a
+# fit notice, and its route says so (`route.flags`, read in MEMBER_OP_CAPABILITIES). Every other UMAP plan answers
+# the 0f0842675b mask, so its callers make no notices call per fitted unit (core/member_notices.mojo
+# `member_notices_take` returns at its mask test).
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES)
+    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX)
 comptime _EST = "UMAP"
 
 
@@ -163,7 +186,6 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var embedding_rows: Int     # rows of the embedding block an import gave (checked at DONE)
     var rows_slot: Int          # THE FITTED-ROWS SLOT of a fold fit on the metrics store (-1: none)
     var rows_store: EntryRef    # the store that slot is in
-    var notices: List[Float64]  # FIT NOTICES (core/member_notices.mojo): the spectral start's fallback; set by FIT, cleared by fit, import, free
 
     def __init__(out self):
         self.generation = 0
@@ -178,7 +200,6 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.embedding_rows = 0
         self.rows_slot = -1
         self.rows_store = entry_ref_unresolved()
-        self.notices = List[Float64]()
 
 
 struct ManifoldMemberStore(Defaultable, Movable):
@@ -195,7 +216,10 @@ struct ManifoldMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV3", 2]
+# V4 (lane umap-optin-1, 2026-11-28): the slot no longer holds a notices list (V3's layout, lane sc-hotpath-fix-1);
+# a 'multi_component' state keeps its one notice in its own parameter words. The layout is V2's again, under a
+# new name so that no image built from another layout shares the slot.
+comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV4", 2]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -225,7 +249,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].fitted = False
-        slot[].notices = List[Float64]()
         var params = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(params: the thirty-three NEW words)
             params[i] = words[i]
@@ -260,7 +283,6 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].rows_addr = 0
             slot[].rows_slot = -1
             slot[].rows = List[Float32]()
-            slot[].notices = List[Float64]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
             store[].free.append(index)
@@ -340,7 +362,14 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     into `words` (the door's `mk_out2` host copy) and answer its address; an
     array is the pinned matrix, after the door's shape refusal and finite
     test (lane mf-nbr6). `x_word`: the host rows of the fit (pca reads them;
-    a resident fit never runs pca, `_store`)."""
+    a resident fit never runs pca, `_store`).
+
+    'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
+    door's spectral-sample refusal (made here, where the door makes it: the
+    caller's own test below is skipped for it, as for every start that is
+    not 'spectral'). Its test sits behind the refusal that only a start
+    without the two x_decomp images reaches, so 'spectral', an array,
+    'random' and 'pca' make the tests they made."""
     var code = Int(slot[].params[MF_INIT_WORD])
     if code == MANIFOLD_INIT_SPECTRAL:
         return 0
@@ -354,6 +383,9 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         umap_check_init_finite(address, rows * cols)
         return address
     if not call[].route.has_second or not call[].route.has_third:
+        if code == MANIFOLD_INIT_COMPONENTS:
+            umap_check_spectral_samples(False, n, nc)
+            return MF_START_COMPONENTS
         raise Error("member ABI: a UMAP member's random or pca start needs the route's x_decomp images "
             + "(second, third)")
     ref w = slot[].params
@@ -432,6 +464,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         umap_check_input(x_word, n * d)
     umap_check_neighbors(cfg.n_neighbors, n)
     # The start (lane mf-nbr6): `_umap_initial`, then the spectral-sample check with its answer.
+    # ('multi_component' counts as `initial` here: `_start` made its sample check, and it never takes the legacy layout.)
     var start_words = List[Float32]()
     var start = _start(slot, call, x_word, d, n, nc, start_words)
     var initial = Int(slot[].params[MF_INIT_WORD]) != MANIFOLD_INIT_SPECTRAL
@@ -447,28 +480,36 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
         target = UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
     slot[].fitted = False
-    slot[].notices = List[Float64]()
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
     var entry = call[].route.entry.call
     var columns = 0
-    # The curve's two words and the spectral start's two notice words (umap/graph_out.mojo `umap_publish_init_notice`),
-    # zero here: the fit writes the notice only when a component of a multi-component graph kept its uniform draw.
-    # The door raises that as a UserWarning; a member keeps it as a FIT NOTICE (core/member_notices.mojo), raised by
-    # whoever takes the unit's notices (lane sc-hotpath-fix-1: the member route had no words for it).
-    var fit_words = List[Int32](length=4, fill=Int32(0))
-    var ab_address = Int(fit_words.unsafe_ptr())
+    # The two released calls, as at 0f0842675b (lane umap-optin-1, 2026-11-28: lane sc-hotpath-fix-1 had every fit
+    # hand over four output addresses and read two notice words). The legacy layout pays nothing for the option; the
+    # extended layout pays the one integer compare that tells it from 'multi_component' (which is never legacy: its
+    # `initial` is True).
     if umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
-        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates(),
-                                out_ab=ab_address)
+        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates())
+    elif start != MF_START_COMPONENTS:
+        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target)
     else:
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target,
+        # init='multi_component': the spectral start by connected component (the fit's option word), no start
+        # address. The fit is handed the curve's two words and two notice words, which that start always writes
+        # (umap/graph_out.mojo `umap_publish_init_notice`). The door raises a fallback as a UserWarning; a member
+        # keeps it as its FIT NOTICE (module docstring, words 21 .. 24), raised by whoever takes the unit's notices.
+        slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
+        var fit_words = List[Int32](length=4, fill=Int32(0))
+        var ab_address = Int(fit_words.unsafe_ptr())
+        columns = umap_fit_ex_call(entry, x_word, embedding_address, 0, n, d, cfg, target, UMAP_FIT_WORD_COMPONENTS,
                                    out_ab=ab_address)
-    var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address)  # the words the fit wrote
-    if notice[2] > Int32(0):
-        member_notice_add(slot[].notices, MEMBER_NOTICE_UMAP_INIT, Float64(Int(notice[2])), Float64(Int(notice[3])))
-    _ = len(fit_words)
+        var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address)  # the words the fit wrote
+        if notice[2] > Int32(0):
+            slot[].params[MF_NOTICE_WORD] = Float64(MEMBER_NOTICE_UMAP_INIT)
+            slot[].params[MF_NOTICE_WORD + 1] = Float64(Int(notice[2]))
+            slot[].params[MF_NOTICE_WORD + 2] = Float64(Int(notice[3]))
+            slot[].params[MF_NOTICE_TAG_WORD] = Float64(embedding_address)
+        _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     umap_check_embedding(columns == nc, embedding_address, n * nc)
     # The whole X is borrowed, never copied (LIFETIME in the module docstring); a fold's rows are the state's
@@ -571,6 +612,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block (the borrowed rows are copied here once);
     the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
+        if _notices_asked(call):
+            _export_notices(slot, call, False)   # no fit, no notice (rows 0), as every family answers
+            return
         raise Error("NotFittedError: this UMAP member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered.
@@ -586,10 +630,34 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rows.unsafe_ptr()), slot[].n, slot[].features)
     elif block == MF_BLOCK_EMBEDDING:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].n, Int(slot[].params[2]))
+    elif _notices_asked(call):
+        # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
+        _export_notices(slot, call, True)
+        return
     else:
         raise Error("member ABI: a UMAP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 2
+
+
+def _notices_asked(call: _CallPtr) -> Bool:
+    """The FIT NOTICES by name (core/member_notices.mojo): never part of a block-by-index walk."""
+    return call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+
+
+def _export_notices(slot: _SlotPtr, call: _CallPtr, fitted: Bool):
+    """`MEMBER_BLOCK_NOTICES` of a UMAP state: float64, `MEMBER_NOTICE_WORDS` columns, one row when the state is
+    'multi_component', its last fit's spectral start fell back and the state still holds the embedding that fit
+    made (module docstring, words 21 .. 24); otherwise no row. The view is the state's own parameter words, which
+    live until its next fit, import or free. Reached only through `_export`'s refusal paths (a plan without
+    `MEMBER_CAN_NOTICES` is never asked: `member_notices_take`)."""
+    var rows = 0
+    if (fitted and Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_COMPONENTS
+            and slot[].params[MF_NOTICE_WORD + 1] > 0.0
+            and Int(slot[].params[MF_NOTICE_TAG_WORD]) == Int(slot[].embedding.unsafe_ptr())):
+        rows = 1
+    call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_NOTICE_WORD * size_of[Float64](), rows,
+                              MEMBER_NOTICE_WORDS, MEMBER_F64)
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
@@ -601,7 +669,6 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if count > 0:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
-        slot[].notices = List[Float64]()
         if call[].block == MF_BLOCK_ROWS:
             _drop_rows_slot(slot)
             slot[].rows = words^
@@ -650,7 +717,10 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         # (`umap_fit_call`, `umap_fit_ex_call`, `umap_transform_call`); the
         # `umap_check_*` helpers read the call's own words; the store has
         # its own lock. NOT `MEMBER_GIL_FREE` (the image is not traced).
-        var caps = _CAPABILITIES | borrows | MEMBER_GIL_DOOR
+        # MEMBER_CAN_NOTICES (lane umap-optin-1): the route's own word, set only for init='multi_component'
+        # (the family resolver's `route.flags`, 0 for every other plan): one AND and one OR on the capability
+        # question, which is asked once per member class at UNPACK, never per fit.
+        var caps = _CAPABILITIES | borrows | MEMBER_GIL_DOOR | (call[].route.flags & MEMBER_CAN_NOTICES)
         if metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
             caps |= MEMBER_CAN_SCOPE
         return caps
@@ -690,12 +760,8 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         _fit(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
         _transform(slot, call)
-    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
-            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # the fit notices by name (core/member_notices.mojo): never part of a block-by-index walk
-        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
-                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
+        # (the fit notices by name are answered inside `_export`, behind its two refusals: no test before a block export)
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)

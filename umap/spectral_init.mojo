@@ -17,6 +17,7 @@ from spectral.impl.preprocessing.detail.spectral_embedding import (
     SpectralEmbeddingParams,
     compute_eigenpairs_status_device,
     laplacian_device_coo,
+    transform_device_coo_device,
 )
 from spectral.impl.spectral_predict_common import SpectralPredictionState
 from spectral.impl.sparse.linalg.detail.laplacian import _refuse_out_of_range_at
@@ -618,7 +619,11 @@ def spectral_initialize_device_coo_report(
     n_neighbors: Int,
     seed: UInt64,
 ) raises -> SpectralInitReport:
-    """UMAP's spectral initialization over a positive row-major COO already
+    """THE OPT-IN SPECTRAL START (UMAP_SPECTRAL_COMPONENTS, the public
+    `init="multi_component"`; lane umap-optin-1, 2026-11-28: no fit reaches
+    this function unless it asks for it; the default is
+    `spectral_initialize_device_coo`, the released whole-graph route).
+    UMAP's spectral initialization over a positive row-major COO already
     on the device, umap-learn's `spectral_layout` (lane sc-ann-1-spectral,
     2026-11-27; arithmetic in `umap/spectral_components_math.mojo`).
 
@@ -913,18 +918,31 @@ def spectral_initialize_device_coo(
     n_neighbors: Int,
     seed: UInt64,
 ) raises -> List[Float32]:
-    """`spectral_initialize_device_coo_report`'s embedding alone, for the
-    callers with no Python boundary to warn at (the dense adapter
-    `spectral_initialize_weights` and the checks). Native code prints
-    nothing: the fit takes the report form and publishes the fallback count
-    for its door to raise as a UserWarning (umap/graph_out.mojo
-    `umap_publish_init_notice`)."""
-    var report = spectral_initialize_device_coo_report(
-        ctx, n_samples, nnz, rows^, cols^, vals^, n_components, n_neighbors, seed,
+    """THE DEFAULT SPECTRAL START (UMAP_SPECTRAL_WHOLE): one eigen solve of
+    the whole graph over a positive row-major COO already on the device
+    (lane cpu3-neighbors, 2026-10-04), the released route statement for
+    statement (lane umap-optin-1, 2026-11-28: restored from 0f0842675b): the
+    two refusals, the solver configuration and tolerance (`_sc_params`),
+    `transform_device_coo_device` (its diagonal, its drain, the Laplacian,
+    the eigen solve at cuVS's own iteration bound), the wrong-shape error,
+    the post-pass. NO connected-component test, no label round, no status
+    word, no added check: a graph of several components is solved as one
+    graph, as cuML's spectral start does. The component layout is the
+    opt-in route `spectral_initialize_device_coo_report`
+    (UMAP_SPECTRAL_COMPONENTS, the public `init="multi_component"`)."""
+    if n_components < 1:
+        raise Error("UMAP spectral initialization needs n_components >= 1")
+    if n_samples < 2 * n_components + 4:
+        raise Error("UMAP spectral initialization has too few samples")
+    var trace = IdentityTrace.disabled()
+    var cp = _sc_params(n_components, n_neighbors, seed)
+    var d_emb = ctx.enqueue_create_buffer[DType.float32](1)
+    var n_out = transform_device_coo_device(
+        ctx, cp, n_samples, nnz, rows^, cols^, vals^, d_emb, trace
     )
-    var embedding = List[Float32]()
-    swap(embedding, report.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
-    return embedding^
+    if n_out != n_components or len(d_emb) != n_samples * n_components:
+        raise Error("UMAP spectral solver returned the wrong shape")
+    return _spectral_post_pass_device(ctx, d_emb, n_samples, n_components)
 
 
 def spectral_initialize(
