@@ -6,6 +6,7 @@ Moved whole out of `_expansion_prep.py` (lane py-algo-b, 2026-11-28); `_expansio
 `mojolearn.MaxAbsScaler` still name this class.
 """
 from ._prep_common import _PrepBase, _sklearn_tags
+from ._feature_names import names_rule, ONE_TO_ONE
 
 __all__ = ["MaxAbsScaler"]
 
@@ -61,6 +62,9 @@ class MaxAbsScaler(_PrepBase):
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         _register_maxabs_scaler(cls, _MAXABS_CONTEXT)
+
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, *, copy=True, numeric_mode=None, device=None):
         # `device` alone is checked here: an unknown value, and 'gpu' on a CPU-only installation,

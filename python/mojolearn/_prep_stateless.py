@@ -9,6 +9,7 @@ Moved whole out of `_expansion_prep.py` (lane py-algo-b, 2026-11-28); `_expansio
 public names still name these classes.
 """
 from ._prep_common import _PrepBase, _native_robust_method
+from ._feature_names import names_rule, ONE_TO_ONE, MASKED, POLYNOMIAL
 
 __all__ = ["QuantileTransformer", "PowerTransformer", "Normalizer", "PolynomialFeatures", "Binarizer",
            "VarianceThreshold", "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler",
@@ -97,6 +98,9 @@ class QuantileTransformer(_PrepBase):
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 5)
 
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
+
     def __init__(self, *, n_quantiles=1000, output_distribution="uniform", ignore_implicit_zeros=False,
                  subsample=10_000, random_state=None, copy=True, device=None):
         self.n_quantiles = n_quantiles
@@ -184,6 +188,9 @@ class PowerTransformer(_PrepBase):
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 6)
 
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
+
     def __init__(self, method="yeo-johnson", *, standardize=True, copy=True, device=None):
         self.method = method
         self.standardize = standardize
@@ -247,6 +254,9 @@ class Normalizer(_PrepBase):
     #: meta-estimators run this class through its native member entry
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 3)
+
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, norm="l2", *, copy=True, device=None):
         self.norm = norm
@@ -334,6 +344,10 @@ class PolynomialFeatures(_PrepBase):
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 4)
 
+    #: Output names: the power strings, scikit-learn's (bindings/feature_names_pack.mojo); with it the class
+    #: has `set_output`.
+    get_feature_names_out = names_rule(POLYNOMIAL)
+
     def __init__(self, degree=2, *, interaction_only=False, include_bias=True, order="C", device=None):
         self.degree = degree
         self.interaction_only = interaction_only
@@ -399,6 +413,9 @@ class Binarizer(_PrepBase):
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 2)
 
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
+
     def __init__(self, *, threshold=0.0, copy=True, device=None):
         self.threshold = threshold
         self.copy = copy
@@ -427,6 +444,10 @@ class _SelectorMixin(_PrepBase):
     # Every subclass is a one-call native public class: the owner runs the
     # whole lifecycle (bindings/public_lifecycle_owner_door.mojo), so no `_mode` wrappers.
     _mojolearn_native_public = True
+    #: Output names: the selected input names, scikit-learn's (bindings/feature_names_pack.mojo, the
+    #: fitted `_mask` every selector stores); with it every selector has `set_output`.
+    get_feature_names_out = names_rule(MASKED, "_mask")
+
     def get_support(self, indices=False):
         """Return the selected features.
 
@@ -603,6 +624,9 @@ class TotalCountNormalizer(_CountTransformer):
     """
     _parameters = ("target_sum", "columns", "exclude_highly_expressed", "max_fraction", "device")
 
+    #: Output names: the input names (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
+
     def __init__(self, target_sum=None, *, columns=None, exclude_highly_expressed=False, max_fraction=0.05,
                  device=None):
         self.target_sum = target_sum
@@ -640,6 +664,9 @@ class Log1pTransformer(_CountTransformer):
     >>> mojolearn.Log1pTransformer(base=2).fit_transform(X)
     """
     _parameters = ("base", "device")
+
+    #: Output names: the input names (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, *, base=None, device=None):
         self.base = base
@@ -689,6 +716,9 @@ class ClippedStandardScaler(_CountTransformer):
     >>> mojolearn.ClippedStandardScaler(max_value=10).fit_transform(X)
     """
     _parameters = ("zero_center", "max_value", "device")
+
+    #: Output names: the input names (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, *, zero_center=True, max_value=None, device=None):
         self.zero_center = zero_center
@@ -753,6 +783,10 @@ class HighlyVariableGenes(_CountTransformer):
     _parameters = ("flavor", "n_top_genes", "min_mean", "max_mean", "min_disp", "max_disp", "span", "n_bins",
                    "device")
 
+    #: Output names: the selected genes' input names (bindings/feature_names_pack.mojo, the fitted
+    #: `highly_variable_` mask); with it the class has `set_output`.
+    get_feature_names_out = names_rule(MASKED, "highly_variable_")
+
     def __init__(self, *, flavor="seurat", n_top_genes=None, min_mean=0.0125, max_mean=3.0, min_disp=0.5,
                  max_disp=float("inf"), span=0.3, n_bins=20, device=None):
         self.flavor = flavor
@@ -804,6 +838,9 @@ class RegressOut(_CountTransformer):
     >>> residuals = mojolearn.RegressOut().fit_transform(X, C)
     """
     _parameters = ("device",)
+
+    #: Output names: the input names (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, *, device=None):
         self.device = device
