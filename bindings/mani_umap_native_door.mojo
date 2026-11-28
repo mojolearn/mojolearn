@@ -27,11 +27,13 @@ from bindings.operation_names_mani import (
 )
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from bindings.classical_validate_unpack import classical_view
-from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_code, umap_scalar as _umap_scalar, umap_integer as _umap_integer
+from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_validated_code, umap_scalar as _umap_scalar, umap_integer as _umap_integer
 from bindings.native_array_storage_door import native_array_unfilled
 from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
 from core.native_array_layout import native_array_code
 from umap.graph_out import umap_graph_capacity
+from umap.spectral_init_notice import umap_init_fallback_words
+from bindings.metrics_native_support_door import metric_warn
 from x_ann.mani_umap_run import (
     umap_finite, umap_mode_code, umap_check_input, umap_check_neighbors, umap_check_spectral_samples,
     umap_init_shape_matches,
@@ -404,7 +406,10 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var cfg = _umap_config_words(config, extras)
     # the neighbor search, resolved once (lane sc-ann-1-umap): 'ivf' takes the
     # extended layout (its twelfth word); 'exact' keeps the words it had
-    var neighbors = umap_neighbors_code(settings.values, cfg.metric)
+    # (`umap_parameters_fields` above already validated the field with the
+    # other parameters; lane sc-hotpath-fix-1: it was validated a second time
+    # here, under a key built per fit)
+    var neighbors = umap_neighbors_validated_code(py_get(settings.values, nk[].k_neighbors, nk[].k_exact))
     var legacy = umap_legacy_abi(True if initial else False, not (target is None), cfg.default_extras(), nc)
     if neighbors != 0:
         legacy = False
@@ -415,11 +420,18 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     # (`umap_graph_attribute`, UMAP_OP_FIT_GRAPH) from the record below.
     # Before, every fit sized three arrays by the edge bound 2 n (k - 1),
     # memcpy'd the CSR into them and trimmed them.
-    var g_ab = native_array_unfilled(native_array_code("<f4"), 2)
+    # Four words of 4 bytes: the curve's two float32, then the spectral
+    # start's two Int32 notice words (umap/graph_out.mojo
+    # `umap_publish_init_notice`), zeroed here; the native fit writes them
+    # only when a component of a multi-component graph kept its uniform draw.
+    var g_ab = native_array_unfilled(native_array_code("<f4"), 4)
     var ptr_address = 0
     var idx_address = 0
     var val_address = 0
     var ab_address = umap_store_address(g_ab)
+    var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address + 8)
+    notice[0] = Int32(0)
+    notice[1] = Int32(0)
     var graph_record = _umap_graph_record(config, extras, neighbors, target, n, mode, context)
     var entry = umap_ops_entry(key)
     var x_address = x.source.addr
@@ -454,7 +466,15 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var abp = FAMILY_F32P(unsafe_from_address=ab_address)
     var curve_a = Float64(abp[0])
     var curve_b = Float64(abp[1])
-    _ = g_ab^  # the curve's two words were read above
+    var init_fallback = Int(notice[0])
+    var init_components = Int(notice[1])
+    _ = g_ab^  # the curve's and the notice's words were read above
+    if init_fallback > 0:
+        # umap-learn's warning for a spectral start that fell back (PACK:
+        # the native fit printed this to stderr before lane sc-hotpath-fix-1).
+        # Raised before the fit is published, so a warnings-as-errors filter
+        # leaves the model unfitted.
+        metric_warn(umap_init_fallback_words(init_fallback, init_components), b.UserWarning, context)
     # Prepare all retained state before publishing a successful fit. Copies
     # prevent caller edits of X or embedding_ from changing transform's model.
     var training = _umap_copy(array_python_shape(x), x.source.addr, x.count, context)
@@ -471,10 +491,10 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     # `graph_` is the class's attribute (python/mojolearn/_umap_impl.py), one
     # native call when read: this fit's record replaces the last fit's, and
     # its built graph is dropped.
-    py_setitem(settings.fields, PythonObject(_UMAP_GRAPH_RECORD), graph_record)
-    py_setitem(settings.fields, PythonObject(_UMAP_GRAPH_CACHE), PythonObject(None))
-    py_setitem(settings.fields, PythonObject("a_"), PythonObject(curve_a))
-    py_setitem(settings.fields, PythonObject("b_"), PythonObject(curve_b))
+    py_setitem(settings.fields, nk[].k__umap_graph_record, graph_record)
+    py_setitem(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
+    py_setitem(settings.fields, nk[].k_a_, PythonObject(curve_a))
+    py_setitem(settings.fields, nk[].k_b_, PythonObject(curve_b))
     return embedding
 
 
@@ -511,13 +531,13 @@ def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, contex
     graph arrays. AttributeError before a fit (and on a loaded model:
     `graph_` is not saved)."""
     classical_connect_numpy(context)
-    var cached = py_get(settings.fields, PythonObject(_UMAP_GRAPH_CACHE), PythonObject(None))
+    var nk = mani_keys()
+    var cached = py_get(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
     if cached is not None:
         return cached
-    var record = py_get(settings.fields, PythonObject(_UMAP_GRAPH_RECORD), PythonObject(None))
+    var record = py_get(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
     if record is None:
         raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
-    var nk = mani_keys()
     var fitted_mode = record[4]
     var mode = String(py=fitted_mode)
     var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_metrics", context, False)
@@ -554,7 +574,7 @@ def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, contex
     _ = training_pin^  # the pin held the training copy through RUN
     var graph = umap_graph_pack(g_stores, n, cap, context)
     _ = edges  # the pack reads the count from indptr[n] and refuses one past the capacity
-    py_setitem(settings.fields, PythonObject(_UMAP_GRAPH_CACHE), graph)
+    py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
     return graph
 
 
