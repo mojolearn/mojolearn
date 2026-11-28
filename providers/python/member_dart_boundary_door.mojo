@@ -31,9 +31,12 @@ from bindings.trees_route_boundary_door import trees_route_context
 from bindings.trees_side_records_unpack import trees_side_drop
 from bindings.py_trees_resident import trees_resident_forget
 from bindings.py_model_records import model_identity_key
-from bindings.trees_public_boost_door import (
-    dart_words, dart_first_request, dart_pack_rounds, _xt, _xk, _DART_SLOT, dart_member_shape,
+# Lane family-host-split-1 (2026-11-28): read from the files that define them since bindings/trees_public_boost_door.mojo
+# was cut in three; this member door no longer imports the Bagging / AdaBoost door.
+from bindings.trees_public_dart_door import (
+    dart_words, dart_first_request, dart_pack_rounds, _DART_SLOT, dart_member_shape,
 )
+from bindings.trees_public_boost_common_door import _xt, _xk
 from bindings.trees_public_forest_door import forest_key
 from bindings.trees_dart_rounds_run import (
     DartRounds, DART_M_WORDS, DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES,

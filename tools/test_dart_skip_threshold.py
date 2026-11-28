@@ -13,7 +13,8 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).parents[1]
-DOOR = ROOT / 'bindings/trees_public_boost_door.mojo'
+# lane family-host-split-1 (2026-11-28): the DART door moved whole out of bindings/trees_public_boost_door.mojo
+DOOR = ROOT / 'bindings/trees_public_dart_door.mojo'
 MOJO = ROOT / 'xtrees/trees_boost_run.mojo'
 PY = ROOT / 'python/mojolearn/_expansion_trees.py'
 
