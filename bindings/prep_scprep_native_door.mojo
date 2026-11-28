@@ -24,6 +24,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_arrays_door import classical_address, classical_dtype_str, classical_typed, classical_c_order
 from bindings.prep_encode_prog_run import enc_input
 from core.preprocessing_program import prep_program_stage
+from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from bindings.admitted_input_unpack import classical_view
 from bindings.family_common_pack import family_array
 from bindings.scaler_native_door import _ptr
@@ -179,6 +180,14 @@ struct _SpX(Movable):
             # rank_genes_groups' own admission made before it shared this one)
             if self.nnz > 0 and Int(py=py_call(b.len, self.data)) != self.nnz:
                 raise Error("ValueError: a CSR input's data and indices differ in length")
+            # THE STRUCTURE, ONCE, HERE (lane sc-hotpath-fix-1; core/csr_structure_check.mojo, split across the
+            # host cores): the offsets start at 0, end at nnz and never decrease, and every column is in
+            # [0, n_features). The kernels index DATA and the columns by these words and do not test them.
+            var indices_address = Int(py=classical_address(self.indices)) if self.nnz > 0 else 0
+            var structure = csr_structure_code(Int(py=classical_address(self.indptr)), indices_address, self.n,
+                                               self.d, self.nnz)
+            if structure != CSR_STRUCTURE_OK:
+                raise Error("ValueError: " + csr_structure_words(structure, self.n, self.d, self.nnz))
         else:
             self.values = xprep_values(source, entries, context)
             self.n = Int(py=self.values[3])
