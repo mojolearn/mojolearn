@@ -119,7 +119,11 @@ def seg_channel_cross_entropy[E: Exec](
         raise Error("dice_ce: reduction must be 'mean' or 'sum'")
     var B = _seg_batch(tape, logits, target, C, S, "dice_ce")
     if C == 1:
-        return tape.loss_reduced(ex, logits, target, LS_BCE_LOGITS, Float32(1), reduction != REDUCTION_SUM, False)
+        # nn-unet-2: both as (B, S) matrices: the model's output arrives as its (B, 1, *spatial) view, whose matrix
+        # view is not the target's (B, S), and loss_reduced reads the two matrices word for word (free views)
+        var flat = ShapeN.matrix(B, S)
+        return tape.loss_reduced(ex, rn_as_shape(tape, ex, logits, flat), rn_as_shape(tape, ex, target, flat),
+                                 LS_BCE_LOGITS, Float32(1), reduction != REDUCTION_SUM, False)
     var s3 = _shape3(B, C, S)
     var lp = rankn_softmax(tape, ex, rn_as_shape(tape, ex, logits, s3), 1, True)
     var y = rn_as_shape(tape, ex, target, s3)
