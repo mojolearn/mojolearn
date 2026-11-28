@@ -34,9 +34,10 @@ The values' finite test is the upload's own (`device_tested`) on a GPU
 binding and the parallel host scan on the host binding: a NaN or an
 infinity anywhere in the stored values refuses the fit before any work."""
 from core.host_finite_scan import host_finite_status
-from core.tsvd_native_api import (
+from core.tsvd_native_api import TSVDFitRequest, TSVDFitResult
+from core.tsvd_csr_api import (
     TSVD_CSR_CENTER, TSVD_CSR_IDX, TSVD_CSR_MEAN, TSVD_CSR_NNZ, TSVD_CSR_NOISE, TSVD_CSR_PROJECT,
-    TSVD_CSR_PROJECTION, TSVD_CSR_PTR, TSVD_CSR_VAL, TSVDFitRequest, TSVDFitResult,
+    TSVD_CSR_PROJECTION, TSVD_CSR_PTR, TSVD_CSR_VAL,
 )
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec

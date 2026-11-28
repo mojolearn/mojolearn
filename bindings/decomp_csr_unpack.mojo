@@ -24,8 +24,10 @@ from bindings.py_balanced import py_call, py_get, py_type, py_item
 from bindings.classical_pandas_door import _pd_type_fields
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.host_sparse_native_door import (
-    host_sparse_format, _sparse_fields, _sparse_array, _sparse_indices, _SparseArraySnapshot,
+    host_sparse_format, host_sparse_dense, _sparse_fields, _sparse_array, _sparse_indices, _SparseArraySnapshot,
 )
+from bindings.classical_arrays_door import classical_address
+from bindings.admitted_input_unpack import AdmittedX, admit_x
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
 from core.csr_structure_check import (
     csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK, CSR_STRUCTURE_OFFSETS, CSR_STRUCTURE_COLUMN,
@@ -33,12 +35,29 @@ from core.csr_structure_check import (
 from core.decomp_csr_impl import csr_index_words
 from core.host_sparse_impl import host_sparse_uint64_bound
 from core.scaler_fit_impl import scaler_cast
-from core.tsvd_native_api import (
+from core.tsvd_csr_api import (
     TSVD_CSR_CENTER, TSVD_CSR_IDX, TSVD_CSR_MEAN, TSVD_CSR_NNZ, TSVD_CSR_NOISE, TSVD_CSR_PROJECTION, TSVD_CSR_PTR,
     TSVD_CSR_VAL, TSVD_CSR_WORDS,
 )
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+def decomp_admit_densified(source: PythonObject, format: String, context: PythonObject) raises -> AdmittedX:
+    """`decomp_admit`'s sparse branch (bindings/decomp_inputs_unpack.mojo, the
+    SAME statements: densify the SciPy container `format`, admit the dense
+    array) for a door that read the format itself to choose its CSR route
+    first. Its dense X then takes `admit_x_unrecorded` directly, the same one
+    format read and one test `decomp_admit` made. Kept here, not in
+    decomp_inputs_unpack.mojo, so that file's many importers keep their
+    source closure; a change to either branch changes both."""
+    var dense = host_sparse_dense(source, format, context)
+    var array = admit_x(dense, 2, "X", context)
+    var address = Int(py=classical_address(array))
+    var borrowed = address == Int(py=classical_address(dense))
+    var x = AdmittedX(array, source, address, Int(py=array.shape[0]), Int(py=array.shape[1]), 2, borrowed)
+    _ = dense^
+    return x^
 
 
 struct DecompCsr(Movable):

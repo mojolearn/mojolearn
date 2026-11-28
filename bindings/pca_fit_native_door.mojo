@@ -14,7 +14,7 @@ from core.pca_native_api import (
     PCAFitRequest, PCAFitResult, PCAFoldStore, PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_RANDOMIZED,
 )
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from bindings.decomp_inputs_unpack import decomp_admit_densified
+from bindings.decomp_csr_unpack import decomp_admit_densified
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.pca_csr_fit_door import pca_csr_eligible, pca_csr_connection, pca_csr_fit
 from bindings.admitted_input_unpack import admitted_finite_refuse, admit_x_unrecorded, AdmittedX

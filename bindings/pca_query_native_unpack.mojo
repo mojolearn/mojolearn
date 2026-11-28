@@ -18,10 +18,9 @@ from core.pca_native_api import PCAQueryRequest, PCAFoldStore
 from providers.python.pca_model_pyapi_unpack import pca_query_admitted
 from providers.python.pca_input_pyapi_unpack import pca_state_snapshot
 from providers.python.array_metadata_pyapi_door import ArrayPin
-from bindings.decomp_inputs_unpack import decomp_admit_densified
 from bindings.admitted_input_unpack import admit_x_unrecorded, AdmittedX
 from bindings.host_sparse_native_door import host_sparse_format
-from bindings.decomp_csr_unpack import DecompCsr
+from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
 from bindings.decomp_csr_door import decomp_csr_project
 from bindings.pca_csr_fit_door import pca_csr_query_connection
 from bindings.pca_keys_unpack import pca_keys

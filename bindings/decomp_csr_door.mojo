@@ -18,7 +18,8 @@ from bindings.py_balanced import py_get, py_type
 from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_factory, tsvd_run_fit
 from core.admitted_refusals import admitted_finite_refuse
 from core.pca_native_api import PCAFoldStore
-from core.tsvd_native_api import TSVD_CAP_CSR, TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVDFitRequest
+from core.tsvd_native_api import TSVDFitRequest
+from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_FIT, TSVD_CSR_PROJECT
 from x_decomp.tsvd_descriptor_boundary_run import tsvd_capabilities
 
 

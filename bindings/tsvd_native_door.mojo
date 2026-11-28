@@ -27,9 +27,9 @@ from bindings.classical_arrays_door import classical_typed
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.admitted_input_unpack import admit_x, AdmittedX, admitted_finite_refuse, admit_x_unrecorded
 from bindings.device_rows_door import door_rows_refuse
-from bindings.decomp_inputs_unpack import decomp_admit, decomp_admit_densified, decomp_input_copied
+from bindings.decomp_inputs_unpack import decomp_admit, decomp_input_copied
 from bindings.host_sparse_native_door import host_sparse_format
-from bindings.decomp_csr_unpack import DecompCsr
+from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
 from bindings.decomp_csr_door import decomp_csr_capable, decomp_csr_fit, decomp_csr_project
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
