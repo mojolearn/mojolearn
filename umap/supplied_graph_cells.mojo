@@ -62,21 +62,24 @@ def umap_knn_csr_row(indptr: SG_I64P, cols: SG_I32P, vals: SG_F32P, knn_i: SG_U3
     """Row `row` of the supplied distance CSR into slots row * k .. row * k
     + k - 1 of the self-first k-NN (module docstring). Returns SG_ROW_OK or
     the refusal: SG_ROW_OFFSETS (the row's offsets out of order or past
-    nnz), SG_ROW_COLUMNS (a column out of [0, n) or not strictly ascending:
-    the canonical CSR form), SG_ROW_DISTANCE (an off-diagonal distance that
+    nnz), SG_ROW_COLUMNS (a column out of [0, n) or stored twice in the
+    row; any order is taken), SG_ROW_DISTANCE (an off-diagonal distance that
     is not finite or is negative), SG_ROW_TOO_FEW (fewer than k - 1
     off-diagonal entries). Nothing is written for a refused row."""
     var begin = Int(indptr.unsafe_load(row))
     var end = Int(indptr.unsafe_load(row + 1))
     if begin < 0 or end < begin or end > nnz:
         return SG_ROW_OFFSETS
-    var previous = -1
     var count = 0
     for e in range(begin, end):  # the row's stored entries: the checks
         var col = Int(cols.unsafe_load(e))
-        if col <= previous or col >= n:
+        if col < 0 or col >= n:
             return SG_ROW_COLUMNS
-        previous = col
+        # a column stored twice in the row (the entries need not be in column order: a k-NN graph is often
+        # stored in distance order, as `neighbors_graph` and Scanpy store theirs)
+        for f in range(begin, e):  # the row's earlier entries
+            if Int(cols.unsafe_load(f)) == col:
+                return SG_ROW_COLUMNS
         if col != row:
             var w = ftz(vals.unsafe_load(e))
             if not _sg_finite(w) or w < Float32(0.0):
@@ -155,7 +158,7 @@ def umap_knn_csr_refusal(key: Int32, k: Int) raises:
                     + " are out of order or out of range")
     if kind == SG_ROW_COLUMNS:
         raise Error("ValueError: UMAP precomputed distance graph: row " + String(row)
-                    + " needs unique ascending columns in [0, n_samples)")
+                    + " needs unique columns in [0, n_samples)")
     if kind == SG_ROW_DISTANCE:
         raise Error("ValueError: UMAP precomputed distance graph: row " + String(row)
                     + " holds a distance that is negative or not finite")
