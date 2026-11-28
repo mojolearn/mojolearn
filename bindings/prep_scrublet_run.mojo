@@ -117,11 +117,27 @@ struct ScrubletOutputs(Copyable, Movable):
     var predicted: Int
 
 
+def _pca_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
+    try:
+        return pca_ops_entry(key)
+    except error:
+        raise Error("ImportError: mojolearn Scrublet: the decomposition binding's PCA table is not published for this "
+                    "device (" + String(error) + "); import the class as mojolearn.Scrublet, which connects it")
+
+
+def _knn_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
+    try:
+        return neighbors_ops_entry(key)
+    except error:
+        raise Error("ImportError: mojolearn Scrublet: the base binding's neighbors table is not published for this "
+                    "device (" + String(error) + "); import the class as mojolearn.Scrublet, which connects it")
+
+
 def scrublet_run(key: NeighborsEntryKey, r: ScrubletRequest, o: ScrubletOutputs) raises -> Int:
     """The five calls; returns the threshold's outcome word (x_prep/scrublet.mojo DB_THRESHOLD_*)."""
     var scrublet = db_ops_entry(key)
-    var pca = pca_ops_entry(key)
-    var knn = neighbors_ops_entry(key)
+    var pca = _pca_entry(key)
+    var knn = _knn_entry(key)
     var cells = r.n + r.m
     var g = r.g
     var c = r.components

@@ -951,7 +951,7 @@ def _scrublet_fit(model: PythonObject, args: PythonObject, predict: Bool, b: Pyt
     var status = DB_THRESHOLD_OK
     with GILReleased(Python()):
         status = scrublet_run(key, request, outputs)
-    _ = x  # X's buffers outlive the native calls above
+    _ = x^  # X's buffers outlive the native calls above
     _ = genes
     if status != DB_THRESHOLD_OK:
         raise Error("RuntimeError: mojolearn Scrublet: the automatic threshold found no two modes in the simulated "
