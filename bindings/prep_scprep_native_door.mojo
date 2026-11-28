@@ -39,6 +39,7 @@ from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.prep_scprep_run import (
     SpInput, RowTotalFit, RowTotalApply, HvgDispersion, HvgV3Loess, HvgV3Select, ScaleApply,
     RegressFit, RegressApply, rowtotal_fit_stage, rowtotal_apply_stage, log1p_stage, gene_blocks_begin,
+    rowtotal_fit_transform_stage, scale_apply_at,
     col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
     select_csr_stage, scale_apply_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
 )
@@ -312,7 +313,24 @@ def _column_indices(value: PythonObject, d: Int, context: PythonObject) raises -
     return Python.tuple(out, count)
 
 
-def _rowtotal_fit(model: PythonObject, args: PythonObject, b: PythonObject, context: PythonObject) raises -> _SpX:
+struct _Fit(Movable):
+    """A fit's X (kept for the transform of a fit_transform) and, when the fit chained the transform into its own
+    program (`chained`: X went to the device once, the transform's stages ran on the words the fit left there),
+    that transform's result."""
+    var x: _SpX
+    var result: PythonObject
+    var chained: Bool
+
+    def __init__(out self, var x: _SpX, result: PythonObject, chained: Bool):
+        self.x = x^
+        self.result = result
+        self.chained = chained
+
+
+def _rowtotal_fit(model: PythonObject, args: PythonObject, chain: Bool, b: PythonObject,
+                  context: PythonObject) raises -> _Fit:
+    """The fit; with `chain` (fit_transform) the transform's stages follow the fit's in the same program
+    (bindings/prep_scprep_run.mojo `rowtotal_fit_transform_stage`)."""
     var fields = py_fields(model)
     var mode = _mode(context)
     var entries = stateless_entries(model, mode, context)
@@ -339,11 +357,23 @@ def _rowtotal_fit(model: PythonObject, args: PythonObject, b: PythonObject, cont
     var xin = x.own(p)
     # n_idx -1: `idx` is the mask's d EXCL words (`_column_indices`), else n_idx column indices
     var owner = p.own(idx, max(x.d if n_idx < 0 else n_idx, 1)) if columns is not None else -1
-    var plan = rowtotal_fit_stage(p.prog, RowTotalFit(xin^, owner, n_idx, rule, frac, median))
+    var request = RowTotalFit(xin^, owner, n_idx, rule, frac, median)
+    var excl_at = 0
+    var median_at = 0
+    var out_at = 0
+    if chain:
+        var both = rowtotal_fit_transform_stage(p.prog, request, target_value, _region(entries))
+        excl_at = both.excl
+        median_at = both.median
+        out_at = both.out
+    else:
+        var plan = rowtotal_fit_stage(p.prog, request)
+        excl_at = plan.excl
+        median_at = plan.median
     var ran = p.run(entries, context, model)
-    var excl = _take1(ran, plan.excl, x.d, context)
+    var excl = _take1(ran, excl_at, x.d, context)
     if median:
-        var med = _word(ran, plan.median)
+        var med = _word(ran, median_at)
         if med != med:
             raise Error("ValueError: target_sum=None takes the median of the positive row totals, and every row "
                         "total is zero")
@@ -352,10 +382,13 @@ def _rowtotal_fit(model: PythonObject, args: PythonObject, b: PythonObject, cont
     py_setitem(fields, "excluded_", excl)
     py_setitem(fields, "n_features_in_", x.d)
     py_setitem(fields, "numeric_mode_", mode)
+    var result = PythonObject(None)
+    if chain:
+        result = _dense_or_csr(x, ran, out_at, context)
     _ = ran
     _ = p^
     _ = idx
-    return x^
+    return _Fit(x^, result, chain)
 
 
 def _rowtotal_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -425,14 +458,21 @@ def _scale_options(fields: PythonObject, b: PythonObject) raises -> Tuple[Bool, 
     return (zc, True, v)
 
 
-def _scale_fit(model: PythonObject, args: PythonObject, b: PythonObject, context: PythonObject) raises -> _SpX:
+def _scale_fit(model: PythonObject, args: PythonObject, chain: Bool, b: PythonObject,
+               context: PythonObject) raises -> _Fit:
+    """The fit; with `chain` (fit_transform) the transform's stage follows in the same program, on X and on the
+    means and deviations the fit's stages wrote (bindings/prep_scprep_run.mojo `scale_apply_at`)."""
     var fields = py_fields(model)
     var mode = _mode(context)
     var entries = stateless_entries(model, mode, context)
-    _ = _scale_options(fields, b)
+    var opts = _scale_options(fields, b)
     var x = _SpX(args[0], entries, b, context)
     if x.n < 2:
         raise Error("ValueError: ClippedStandardScaler needs at least two rows (the variance has ddof 1)")
+    if chain and x.csr and opts[0]:
+        # the transform's refusal (`_scale_transform`), before the one program that would run both
+        raise Error("ValueError: zero_center=True makes a sparse X dense (every zero becomes -mean / std); pass "
+                    "zero_center=False to keep it sparse, or a dense X")
     # one program: X once, the moments of every gene block, then scale_ = sqrt(var_) (a zero deviation counting
     # as one) from the variances where they are
     var p = EncProg()
@@ -440,6 +480,10 @@ def _scale_fit(model: PythonObject, args: PythonObject, b: PythonObject, context
     var blk = gene_blocks_begin(p.prog, xin, -1, 1)
     var mo = col_moments_stage(p.prog, blk, SP_PRE_NONE, False)
     var sc = _scale_of(p, mo + x.d, x.d)
+    var out_at = 0
+    if chain:
+        out_at = scale_apply_at(p.prog, blk.x, blk.at, mo, sc,
+                                ScaleApply(blk.x.copy(), -1, -1, opts[0], opts[1], opts[2], _region(entries)))
     var ran = p.run(entries, context, model)
     py_setitem(fields, "mean_", _take1(ran, mo, x.d, context))
     py_setitem(fields, "var_", _take1(ran, mo + x.d, x.d, context))
@@ -450,8 +494,11 @@ def _scale_fit(model: PythonObject, args: PythonObject, b: PythonObject, context
     py_setitem(fields, "n_samples_seen_", x.n)
     py_setitem(fields, "n_features_in_", x.d)
     py_setitem(fields, "numeric_mode_", mode)
+    var result = PythonObject(None)
+    if chain:
+        result = _dense_or_csr(x, ran, out_at, context)
     _ = p^
-    return x^
+    return _Fit(x^, result, chain)
 
 
 def _scale_of(mut p: EncProg, variances: Int, d: Int) raises -> Int:
@@ -723,29 +770,38 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
             return _regress_transform(model, args, b, context)
         raise Error("unknown native count-data operation")
     if operation == "fit" or operation == "fit_transform":
-        var x: _SpX
+        # fit_transform: the row normalizer and the scaler run the transform's stages in the fit's own program
+        # (`_Fit.chained`: X goes to the device once). The log transform's fit runs no program. The variable-gene
+        # fit cannot chain: its transform's size is the kept-column count, which only the fit's result holds.
+        var chain = operation == "fit_transform"
+        var fit: _Fit
         if kind == "sc_rowtotal":
-            x = _rowtotal_fit(model, args, b, context)
+            fit = _rowtotal_fit(model, args, chain, b, context)
         elif kind == "sc_scale":
-            x = _scale_fit(model, args, b, context)
+            fit = _scale_fit(model, args, chain, b, context)
         elif kind == "sc_hvg":
-            x = _hvg_fit(model, args, b, context)
+            fit = _Fit(_hvg_fit(model, args, b, context), PythonObject(None), False)
         elif kind == "sc_log":
             var mode = _mode(context)
             _ = _log_base(fields, b)
-            x = _SpX(args[0], stateless_entries(model, mode, context), b, context)
-            py_setitem(fields, "n_features_in_", x.d)
+            var seen = _SpX(args[0], stateless_entries(model, mode, context), b, context)
+            py_setitem(fields, "n_features_in_", seen.d)
             py_setitem(fields, "numeric_mode_", mode)
+            fit = _Fit(seen^, PythonObject(None), False)
         else:
             raise Error("unknown native count-data transformer")
         if operation == "fit":
-            _ = x^
+            _ = fit^
             return model
-        var entries = x.entries  # the selection the fit resolved (same model, same mode, same context)
+        if fit.chained:
+            var chained = fit.result
+            _ = fit^
+            return chained
+        var entries = fit.x.entries  # the selection the fit resolved (same model, same mode, same context)
         mods.released()  # the fit above ran its programs (a GIL window): re-check on this request
         b = mods.module("builtins")
-        var result = _transform(model, kind, x, entries, b, context)
-        _ = x^
+        var result = _transform(model, kind, fit.x, entries, b, context)
+        _ = fit^
         return result
     if operation == "transform":
         _not_fitted(model, fields)
