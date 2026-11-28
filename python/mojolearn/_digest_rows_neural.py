@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The neural estimators' rows of the digest field tables (`_digest_fields`,
+which holds the mechanism and says what each table means): the MLPs, the
+recurrent models and Sequential. Entered once, at the import of the first of
+`_x_sequence_mlp`, `_x_sequence_rnn`, `_x_sequence_model`; moved verbatim from
+`_digest_fields.py` (lane py-tables-1, 2026-11-28)."""
+from . import _digest_fields
+
+EXTRA_BY_NAME = {
+    "_BaseMLP": ("_y_1d",),
+    # recurrent models: the weights are the public flat block `params_` (bindings/xseq_neural_native_door.mojo)
+    "_RecurrentBase": ("_y_1d",),
+    # Sequential: the weights are the public flat block `params_`; the layer list decides what they mean
+    # (bindings/sequential_description_unpack.mojo: one tuple of codes and sizes per layer); predict and
+    # predict_proba also read the loss the model was fitted with (`_fit_loss`: logits -> labels or
+    # probabilities) and whether y was 1-D (`_y_1d`: the answer's shape), bindings/sequential_admission_door.mojo
+    # `_read_fields_full`. Not listed: the optimizer and row-order state (`_fit_state`, `_curve`, `_fit_batch`,
+    # `_fit_shuffle`, `_target`), which only `fit(..., resume=True)` reads (TRAINING_EXTRA_BY_NAME).
+    "Sequential": ("_layers", "_sample_shape", "_fit_loss", "_y_1d"),
+}
+
+PARAMS_BY_NAME = {
+    # the hidden layers' activation (the fitted weights do not say which one predict applies)
+    "_BaseMLP": ("activation",),
+    # the recurrent network the flat `params_` block belongs to (its length alone does not say), and the
+    # plain RNN's activation (bindings/xseq_neural_native_door.mojo); `predict_chunk` only tiles predict
+    # and (lane rnn-parity) the head's reading of it: `output` (final state or every step) and `bidirectional`
+    "_RecurrentBase": ("hidden_size", "num_layers", "output", "bidirectional"),
+    "RNNClassifier": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
+    "RNNRegressor": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
+}
+
+#: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
+#: buffers and counters partial_fit continues from, and the batch source part a streamed partial_fit continues at
+#: (the consumed position with the source's binding words). Only a resumed fit reads either.
+#: class name -> private training fields: state that only a resumed fit reads.
+TRAINING_EXTRA_BY_NAME = {
+    # bindings/sequential_execution_pack.mojo: the optimizer and row-order counters, the curve buffer, the
+    # batch size, shuffle flag and target code of the fit (sequential_checkpoint_door.mojo writes them)
+    "Sequential": ("_fit_state", "_curve", "_fit_batch", "_fit_shuffle", "_target",
+                   # nn-blocks-pgseq: compile's parameter groups as the fit resolved them (per-tensor table)
+                   "_param_groups"),
+    "MLPRegressor": ("_optimizer_state_",),
+    "MLPClassifier": ("_optimizer_state_",),
+    "LSTMRegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    "LSTMClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    "GRURegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    "GRUClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    "RNNRegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    "RNNClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+}
+
+_digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, PARAMS_BY_NAME=PARAMS_BY_NAME,
+                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME)

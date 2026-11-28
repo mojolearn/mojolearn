@@ -21,6 +21,7 @@ and hidden_sequence. Refused by name (sequence/NOT_IMPLEMENTED.tsv):
 proj_size, float16 / bfloat16.
 """
 from ._mode import ParamsMixin
+from . import _digest_rows_neural  # noqa: F401 - the neural estimators' digest rows (lane py-tables-1)
 
 from collections import OrderedDict
 from . import _native_xseq_bridge

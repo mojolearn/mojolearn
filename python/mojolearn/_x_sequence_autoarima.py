@@ -4,6 +4,7 @@
 ``AutoARIMA``."""
 from ._optional_numpy import require_numpy
 from ._mode import ParamsMixin
+from . import _digest_rows_series  # noqa: F401 - the forecasters' digest rows (lane py-tables-1)
 from ._arima_impl import _TSA, _TSA_CONTEXT
 
 # Import-time ndarray connection for the native finished-result provider.

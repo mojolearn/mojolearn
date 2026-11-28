@@ -8323,6 +8323,10 @@
     "shared"
    ],
    [
+    "_digest_rows_*.py",
+    "shared"
+   ],
+   [
     "_*_impl.py",
     "shared"
    ],
