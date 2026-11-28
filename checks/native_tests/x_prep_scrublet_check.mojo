@@ -9,10 +9,22 @@ x_prep/host/scrublet_host.mojo, the same bodies the device kernels run one threa
         z-score (to float32 rounding) and a doublet's row is its parents' rows added, then normalised
     the score: a cell whose k neighbours are all simulated against one with none, Scrublet's formula by hand
     the automatic threshold: two separated bumps give a centre between them; one bump is refused
+    the table layouts (lane sc-scrublet-2): DB_OP_FIT's spans and the host column's refusal of it; the device-view
+        ops appended at the END of the PCA and neighbors tables (the existing ids unchanged) and their spans
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.epoch_schedule import splitmix64
+from core.decomp_entry_table_pca import (
+    PCA_OP_FIT_OWNED, PCA_OP_FIT_DEVICE_X, PCA_OPERATION_COUNT, pca_ops_check_spans, pca_device_x_check_spans,
+)
+from core.neighbors_entry_table import (
+    NB_OP_SEARCH, NB_OP_INDEX_PREPARE_FOLD, NB_OP_SEARCH_DEVICE, NB_OPERATION_COUNT, nb_ops_check_spans,
+)
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.native_descriptor_call import native_descriptor_call
+from x_prep.scrublet_table import DB_OP_EMBED, DB_OP_PROJECT, DB_OP_SCORE, DB_OP_FIT, DB_OPERATION_COUNT, db_ops_check_spans
+from x_prep.host.scrublet_host import scrublet_ops_host_v1
 from x_prep.scrublet import (
     DbF32P, DbI32P, DbU32P, DB_BINS, DB_THRESHOLD_OK, DB_THRESHOLD_NO_MODES, db_draw, db_round_half_even, db_score,
     db_threshold_minimum,
@@ -142,6 +154,64 @@ def test_threshold_two_modes() raises:
     _ = nh^
     _ = two^
     _ = out^
+
+
+def _refused(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, rr: Int, which: Int) -> Bool:
+    """Whether the span check `which` (0 scrublet, 1 pca owned, 2 pca device-view, 3 neighbors) refuses."""
+    try:
+        if which == 0:
+            db_ops_check_spans(op, aa, na, pp, np, ff, nf, rr)
+        elif which == 1:
+            pca_ops_check_spans(op, aa, na, pp, np, ff, nf, rr)
+        elif which == 2:
+            pca_device_x_check_spans(aa, na, pp, np, ff, nf, rr)
+        else:
+            nb_ops_check_spans(op, aa, na, pp, np, ff, nf, rr)
+        return False
+    except:
+        return True
+
+
+def test_table_layouts() raises:
+    var words = List[Int](length=16, fill=0)
+    var reals = List[Float64](length=2, fill=0.0)
+    var result = List[Int](length=1, fill=0)
+    var aa = Int(words.unsafe_ptr())
+    var ff = Int(reals.unsafe_ptr())
+    var rr = Int(result.unsafe_ptr())
+    # the Scrublet table: the three host-word ids keep their spans, DB_OP_FIT is the fourth
+    require(DB_OP_EMBED == 0 and DB_OP_PROJECT == 1 and DB_OP_SCORE == 2 and DB_OP_FIT == 3
+            and DB_OPERATION_COUNT == 4, "scrublet operation ids")
+    require(not _refused(DB_OP_FIT, aa, 11, aa, 14, ff, 2, rr, 0), "DB_OP_FIT's spans refused")
+    require(_refused(DB_OP_FIT, aa, 7, aa, 5, ff, 2, rr, 0), "DB_OP_FIT with the score's spans accepted")
+    require(not _refused(DB_OP_SCORE, aa, 7, aa, 5, ff, 2, rr, 0), "DB_OP_SCORE's spans refused")
+    # the PCA table: the owned fit keeps id 0 and its spans; the device-view fit is id 1 with its own check, and the
+    # owned fit's check refuses id 1 (the CPU column's refusal)
+    require(PCA_OP_FIT_OWNED == 0 and PCA_OP_FIT_DEVICE_X == 1 and PCA_OPERATION_COUNT == 2, "pca operation ids")
+    require(not _refused(PCA_OP_FIT_OWNED, aa, 9, aa, 6, ff, 1, rr, 1), "the owned fit's spans refused")
+    require(_refused(PCA_OP_FIT_DEVICE_X, aa, 3, aa, 3, ff, 0, rr, 1), "the owned check accepted the device-view id")
+    require(not _refused(PCA_OP_FIT_DEVICE_X, aa, 3, aa, 3, ff, 0, rr, 2), "the device-view spans refused")
+    require(_refused(PCA_OP_FIT_DEVICE_X, aa, 9, aa, 6, ff, 1, rr, 2), "the device-view check accepted 9 addresses")
+    # the neighbors table: SEARCH and the fold prepare keep their ids; the device-view search is the last id
+    require(NB_OP_SEARCH == 9 and NB_OP_INDEX_PREPARE_FOLD == 14 and NB_OP_SEARCH_DEVICE == 15
+            and NB_OPERATION_COUNT == 16, "neighbors operation ids")
+    require(not _refused(NB_OP_SEARCH, aa, 4, aa, 7, ff, 1, rr, 3), "SEARCH's spans refused")
+    require(not _refused(NB_OP_SEARCH_DEVICE, aa, 4, aa, 5, ff, 0, rr, 3), "SEARCH_DEVICE's spans refused")
+    require(_refused(NB_OP_SEARCH_DEVICE, aa, 4, aa, 7, ff, 1, rr, 3), "SEARCH_DEVICE with SEARCH's spans accepted")
+    # the CPU column refuses DB_OP_FIT before it reads any word
+    var entry: NativeDescriptorCall = scrublet_ops_host_v1
+    var addrs = List[Int](length=11, fill=8)
+    var ints = List[Int](length=14, fill=1)
+    var floats = List[Float64](length=2, fill=0.1)
+    var refused = False
+    try:
+        _ = native_descriptor_call(entry, DB_OP_FIT, addrs, ints, floats)
+    except:
+        refused = True
+    require(refused, "the CPU column ran DB_OP_FIT")
+    _ = words^
+    _ = reals^
+    _ = result^
 
 
 def main() raises:
