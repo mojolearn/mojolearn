@@ -8156,7 +8156,7 @@
    ],
    [
     "adapters/__init__.py",
-    "neural"
+    "shared"
    ],
    [
     "adapters/_shipped.py",
@@ -8296,7 +8296,7 @@
    ],
    [
     "_expansion_ann.py",
-    "cluster"
+    "shared"
    ],
    [
     "_surface_ann.py",
