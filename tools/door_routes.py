@@ -1116,6 +1116,7 @@ _STATE = []
 def reset():
     """Forget the model and the walk (the selector's `reset_caches`)."""
     del _STATE[:]
+    del _GLUE[:]
 
 
 def _state(read, files):
@@ -1145,6 +1146,32 @@ def sources(read, files):
     whole), or () when the model was refused (no condition was rewritten)."""
     state = _state(read, files)
     return () if state.refusal or state.model is None else tuple(state.model.sources)
+
+
+_GLUE = []
+
+
+def glue_doors(read, family):
+    """The door numbers (`OP_DOOR_*`) of glue family `family`, read from the product's own table
+    (bindings/native_operation_codes.mojo `classical_glue_doors`, lane family-door-1, 2026-11-28; executed like the
+    rest of the model), or None when the table is not read or does not hold the family: the caller then charges
+    every door. Only the model is built (no door walk)."""
+    if not _GLUE:
+        try:
+            _GLUE.append(Model(read))
+        except Exception:  # noqa: BLE001 - an unread table answers None (every door)
+            _GLUE.append(None)
+    model = _GLUE[0]
+    if model is None or not isinstance(family, str):
+        return None
+    try:
+        mask = model.ns["classical_glue_doors"](family)
+        count = model.ns["OP_DOOR_COUNT"]
+    except Exception:  # noqa: BLE001
+        return None
+    if type(mask) is not int or mask < 0 or type(count) is not int:
+        return None
+    return frozenset(door for door in range(count) if (mask >> door) & 1)
 
 
 def report(read, files):
