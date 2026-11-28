@@ -667,7 +667,8 @@ def tsvd_transform(model: PythonObject, source: PythonObject, context: PythonObj
     var format = host_sparse_format(source)
     var admitted: AdmittedX
     if format.byte_length() > 0:
-        if format == "csr":
+        # an explicit host inference class keeps its densified projection (its saved-model contract)
+        if format == "csr" and not _host_only(model):
             var route = _route(model, fields, context)
             if decomp_csr_capable(route.extra):
                 return _csr_transform(model, fields, source, route.extra, context)

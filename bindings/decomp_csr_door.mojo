@@ -71,10 +71,16 @@ def decomp_csr_fit(connection: Int, mut x: DecompCsr, center: Bool, count: Int, 
 def decomp_csr_project(connection: Int, mut x: DecompCsr, components: Int, mean: Int, dst: Int, count: Int,
                        est: String) raises:
     """dst (rows x count) = X components^T, minus the fitted mean's
-    projection when `mean` is nonzero (PCA), for the admitted CSR."""
+    projection when `mean` is nonzero (PCA), for the admitted CSR. The
+    stored values are NOT tested finite: the densified sparse transform
+    these doors ran before carried a NaN or an infinity into the projection
+    (the host projection's contract, python/mojolearn/tests/
+    test_host_projection_native.py `test_sparse_nonfinite_values_keep_existing_kernel_contract`),
+    and the sparse projection keeps that, so no sparse transform that ran
+    before is now refused."""
     var block = x.request_block(False, mean, dst, 0)
-    var request = TSVDFitRequest(block, components, 0, 0, 0, x.rows, x.cols, count, 0, 0, False, 0, True,
+    var request = TSVDFitRequest(block, components, 0, 0, 0, x.rows, x.cols, count, 0, 0, False, 0, False,
         TSVD_CSR_PROJECT, PCAFoldStore())
-    var result = tsvd_run_fit(connection, request)
+    _ = tsvd_run_fit(connection, request)
     x.keep_alive()
-    admitted_finite_refuse(result.finite, est)
+    _ = est

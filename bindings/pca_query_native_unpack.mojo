@@ -23,6 +23,7 @@ from bindings.host_sparse_native_door import host_sparse_format
 from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
 from bindings.decomp_csr_door import decomp_csr_project
 from bindings.pca_csr_fit_door import pca_csr_query_connection
+from providers.python.pca_fit_model_pyapi_unpack import pca_fit_host_only
 from bindings.pca_keys_unpack import pca_keys
 from bindings.py_balanced import py_item
 
@@ -121,7 +122,8 @@ def pca_query_operation(model: PythonObject, source: PythonObject, inverse: Bool
     var format = host_sparse_format(source)
     var x: AdmittedX
     if format.byte_length() > 0:
-        if format == "csr" and not inverse and not whiten:
+        # an explicit host inference class (HostPCA) keeps its densified projection (its saved-model contract)
+        if format == "csr" and not inverse and not whiten and not pca_fit_host_only(model):
             var sparse = _pca_csr_query(fields, source, features, count, connection, context)
             if sparse.taken:
                 return sparse.result
