@@ -413,8 +413,7 @@ def test_scikit_learn_pipeline_and_column_transformer_pass_the_setting_on():
 
 
 def test_transformers_without_output_names_have_no_set_output():
-    # set_output exists where get_feature_names_out does; the others are listed
-    # in docs-site/user_guide/dataframes.md.
+    # set_output exists where get_feature_names_out does, and only there.
     assert not hasattr(ml.StandardScaler(), "set_output")
     assert not hasattr(ml.PCA(), "set_output")
     for name in NAMED:

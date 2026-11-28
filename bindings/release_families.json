@@ -8491,6 +8491,10 @@
     "shared"
    ],
    [
+    "_frame_output.py",
+    "shared"
+   ],
+   [
     "_numeric_profile.py",
     "shared"
    ],

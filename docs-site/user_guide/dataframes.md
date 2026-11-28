@@ -1,4 +1,9 @@
-# DataFrames: pandas, Polars and pyarrow
+# pandas, Polars and Arrow tables
+
+Tables are part of Mojolearn's interface: every estimator takes one as input, and transformers can return
+one with `set_output`.
+
+## Tables as input
 
 Mojolearn estimators take a table wherever they take an array: a pandas `DataFrame` or `Series`, a Polars
 `DataFrame` or `Series`, and a pyarrow `Table`, `RecordBatch`, `ChunkedArray` or numeric `Array`. Pass it to
@@ -18,7 +23,7 @@ model = ml.Ridge().fit(X, y)
 model.predict(X)
 ```
 
-## How a table is read
+### How a table is read
 
 - A table is read in its column order. Its columns are copied once into one matrix of the common type of
   its columns, the same type an array of those columns would have: integer and floating columns together
@@ -33,31 +38,37 @@ model.predict(X)
 - A pandas column of an Arrow type (`float64[pyarrow]`, `int64[pyarrow]`, `bool[pyarrow]`) is read as its
   values.
 
-## Results as tables
+## Tables as output: `set_output`
 
-Estimators return arrays. To get the result back as the same kind of table as the input, with column names,
-use `mojolearn.adapters.dataframe`:
+Estimators return arrays. A transformer that names its output columns (`get_feature_names_out`) also has
+`set_output`, with scikit-learn's meaning: after `set_output(transform=...)`, its `transform` and
+`fit_transform` return a table.
 
 ```python
-from mojolearn.adapters import dataframe
+import pandas as pd
+import mojolearn as ml
 
-scaled = dataframe.fit_transform(ml.StandardScaler(), X)        # a Polars DataFrame: area, rooms
-reduced = dataframe.fit_transform(ml.PCA(n_components=1), X)     # a Polars DataFrame: pca0
-prices = dataframe.predict(model, X, name="price")               # a Polars Series named price
+X = pd.DataFrame({"a": [1.0, None, 3.0, 4.0], "b": [2.0, 2.5, None, 4.5]}, index=[10, 11, 12, 13])
+
+imputer = ml.KNNImputer(n_neighbors=2).set_output(transform="pandas")
+imputer.fit_transform(X)        # a pandas DataFrame with the columns of get_feature_names_out(), index 10 to 13
 ```
 
-| Function | Returns |
+| `transform=` | `transform` and `fit_transform` return |
 | --- | --- |
-| `transform(estimator, X, columns=None)` | `estimator.transform(X)` as a table |
-| `fit_transform(estimator, X, y=None, columns=None, **fit_params)` | `estimator.fit_transform(X, y)` as a table |
-| `predict(estimator, X, name=None, columns=None)` | a pandas or Polars `Series`, or a pyarrow `Array` |
-| `predict_proba(estimator, X)` | a table with one column per class |
-| `as_frame(values, like, columns=None, name=None, estimator=None)` | any result, as the kind of `like` |
+| `"pandas"` | a `pandas.DataFrame`; the rows keep the index of a pandas input |
+| `"polars"` | a `polars.DataFrame` |
+| `"arrow"` | a `pyarrow.Table` |
+| `"default"` | arrays again |
+| `None` | (the setting is left as it is) |
 
-A pandas result keeps the input's index. Output columns are named, in order of preference, by the `columns`
-you pass, by the estimator's `get_feature_names_out()`, by the input's own names for an estimator that maps
-each input column to one output column (the scalers, `Normalizer`, `Binarizer`, `PowerTransformer`,
-`QuantileTransformer`, `OrdinalEncoder` and the imputers) when the widths agree, and otherwise as
-`<estimator>0`, `<estimator>1`, and so on.
-
-Importing `mojolearn` never imports this module, pandas, Polars or pyarrow.
+- The columns are named by `get_feature_names_out()`, and the values are the array output's, bit for bit.
+- The library is imported when you call `set_output`; if it is not installed, `set_output` raises
+  `ImportError` naming it. Importing `mojolearn` never imports pandas, Polars or pyarrow.
+- scikit-learn's `Pipeline` and `ColumnTransformer` pass their own `set_output` setting on to Mojolearn
+  transformers.
+- The setting belongs to the estimator: it is kept by `pickle` and `copy.deepcopy`. `set_params` rebuilds the
+  estimator from its parameters, and `sklearn.base.clone` builds a new one from them; call `set_output` on the
+  result to get tables from it.
+- The transformers with `set_output`: `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`,
+  `AdditiveChi2Sampler` and `SkewedChi2Sampler`.
