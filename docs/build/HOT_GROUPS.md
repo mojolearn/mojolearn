@@ -335,3 +335,41 @@ attribute read, now `bindings/classical_public_attribute_door.mojo`).
 
 Import closures (text pass over import lines): trees host 1,499 -> 481 files, prep host 1,449 -> 392, composition host
 1,499; no member door is reachable from the trees or prep host. Files in two or more non-shared families: 1,708 -> 902.
+
+## 9. The 2026-11-28 family host split: one release family per family door
+
+`_mojolearn_runtime_family_host` (release family `kernel`) registered `family_native_call`, whose one dispatcher
+(`bindings/family_native_door.mojo`) routed twenty-two owners of five release families by the owner word of the
+operation table (`family_route`). Its closure therefore held clustering, kernel methods, linalg and metrics together,
+and a change in any of them changed the one binary.
+
+Each owner now compiles in the host binding of its release family. The owners moved whole: every branch, the
+estimator-argument step and the cluster refusal are the text that ran in the one dispatcher, in the same order.
+
+| entry | binding (merged file, release family) | door | owners |
+|---|---|---|---|
+| `family_native_call` | `_mojolearn_runtime_family_host` (`_mojolearn_native_classical_family_host`, kernel) | `bindings/classical_family_door.mojo`, `bindings/family_native_door.mojo` | FR_KM, FR_SVM, FR_SVC, FR_GP; the context forwards FR_MSEL and FR_MANI |
+| `family_cluster_native_call` | `_mojolearn_runtime_cluster_host` (`_mojolearn_native_classical_cluster_host`, cluster) | `bindings/classical_cluster_door.mojo` | FR_DENSITY, FR_KMEANS, FR_XC, FR_XN, FR_HDBSCAN_PUBLIC, FR_CFA, FR_CFB, FR_MIX |
+| `family_metrics_native_call` | `_mojolearn_runtime_metrics_host` (`_mojolearn_native_classical_metrics_host`, metrics) | `bindings/classical_metrics_door.mojo` | FR_METRIC, FR_MCLS, FR_MEXP |
+| `family_linalg_native_call` | `_mojolearn_runtime_linalg_host` (`_mojolearn_native_classical_linalg_host`, linalg) | `bindings/classical_linalg_door.mojo` | FR_CHOL, FR_LOW, FR_LINALG_OPS |
+| `family_parallel_native_call` | `_mojolearn_runtime_parallel_host` (`_mojolearn_native_parallel_host`, shared) | `bindings/classical_parallel_door.mojo` | FR_PAR_PUBLIC, FR_PAR_RUN |
+
+`classical_native_call` forwards a `family_*` operation to `context["classical_<family>_door"]` exactly as it forwards
+the tree and composition operations. The door of every operation is resolved once per process, when the operation
+table is filled, into its `doors` column (`bindings/native_operation_codes.mojo` `OP_DOOR_*`, `family_route_door`); a
+call reads that one word, which replaces the route read and compares and the tree leaf's range tests. A `family_*`
+name the table does not hold goes to the door its prefix names, for that owner's own unknown-operation text.
+
+The parallel drivers run an owner of any family, so they are in the shared parallel host, and that host compiles the
+four family dispatchers: `family_par_run` with a family owner (owner entry None) calls the owner by a static call, as
+it did inside the one dispatcher. Nothing is added to a driver call. The four family hosts each compile their own
+family only; the parallel host, like the composition host, holds every family.
+
+The boundary owner types moved with the entry that allocates them: KMeans, KernelDensity, DBSCAN, agglomerative and
+HDBSCAN query records to the cluster host, the pooled forest owner to the parallel host; the GP and SVR prepared types
+stay in the family host. Each is still registered by one binding.
+
+Left in the kernel host by file: `bindings/svm_mixture_native_door.mojo` (FR_SVM) serves LinearSVC and LinearSVR's
+queries (linear family) and `GaussianMixture.sample` (cluster) from one file. Left in the linalg host by file:
+`family_rs_*` (resampling) and `family_pg_*` (parallel graph) share `bindings/linalg_ops_native_unpack.mojo` with the
+linalg functions.

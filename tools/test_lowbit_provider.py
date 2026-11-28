@@ -34,11 +34,12 @@ def test_lowbit_uses_existing_numerical_provider_not_public_python_wrappers():
     assert 'if binding is None:' in source
     assert 'low_admit(native_instance_item(fields' in source
     assert 'native_storage_allocate(context[' in source
-    # 83f9f8918f: family_low_* resolve to FR_LOW in the one operation table; the family door routes FR_LOW here
+    # 83f9f8918f: family_low_* resolve to FR_LOW in the one operation table; the linalg family door (lane
+    # family-host-split-1: FR_LOW moved whole out of bindings/family_native_door.mojo) routes FR_LOW here
     # (bw2-linalg: by its leaf code; a name the table lacks gets the owner's unknown-operation text).
     assert 'elif operation.startswith("family_low_"):\n        owner = FR_LOW' in (ROOT/'bindings/native_operation_codes.mojo').read_text()
     assert ('if owner == FR_LOW:\n        if leaf == OP_LEAF_NONE:\n            lowbit_weight_unknown_operation(operation)\n'
-            '        return lowbit_weight_operation(model, leaf, args, context)') in (ROOT/'bindings/family_native_door.mojo').read_text()
+            '        return lowbit_weight_operation(model, leaf, args, context)') in (ROOT/'bindings/classical_linalg_door.mojo').read_text()
 
 
 def test_once_captured_foreign_metadata_retains_zero_copy_owner():

@@ -10,7 +10,7 @@ from bindings.family_common_unpack import family_min
 from bindings.family_common_pack import family_call
 from bindings.classical_arrays_door import classical_address, classical_wrap_array
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.host_archive_native_door import host_archive_neighbor_metric
+from bindings.host_archive_helpers_door import host_archive_neighbor_metric
 from bindings.host_array_native_pack import host_archive_typed
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
 from bindings.host_rest_keys_unpack import host_rest_keys
