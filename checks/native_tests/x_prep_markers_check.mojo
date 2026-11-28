@@ -22,7 +22,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.preprocessing_program import prep_program_stage
-from x_prep.common import FP, IP
+from x_prep.common import FP, IP, key
 from x_prep.host.program import run_program_host_ptr
 from x_prep.markers import (
     SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE, SC_BH_PART, SC_BH_SCAN,
@@ -31,6 +31,7 @@ from x_prep.markers import (
 # the block (group order, gather) and the transpose are the shared units (lane sc-consolidate-1)
 from x_prep.sc_prep import (
     SP_ORDER, SP_ORDER_COUNT, SP_ORDER_FOLD, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_GATHER_DENSE, SP_PRE_CANON,
+    sp_rank_chunks,
 )
 from x_prep.py2mojo import P2M_BASE
 
@@ -83,10 +84,12 @@ struct _Case(Movable):
         prep_program_stage(program, SP_GATHER_DENSE, n * d, x, n, d, 0, perm, g, SP_PRE_CANON)
         prep_program_stage(program, SC_SEG_SORT, k * d, g, n, d, start)
         prep_program_stage(program, SC_STATS, ko * d, g, n, k, d, start, reference, stats)
+        # TIES (q[8]): the tie sum is folded only when the tie correction is asked (bindings/prep_markers_run.mojo)
+        var ties = 1 if (flags & RG_TIE_CORRECT) != 0 else 0
         if reference < 0:
-            prep_program_stage(program, SC_RANKSUM, d, g, n, k, d, start, reference, cur, r2t)
+            prep_program_stage(program, SC_RANKSUM, d, g, n, k, d, start, reference, cur, r2t, ties)
         else:
-            prep_program_stage(program, SC_RANKSUM, ko * d, g, n, k, d, start, reference, cur, r2t)
+            prep_program_stage(program, SC_RANKSUM, ko * d, g, n, k, d, start, reference, cur, r2t, ties)
         # one block of all d genes at gene 0 of the whole gene-major result (c0 = 0, the whole gene count d)
         prep_program_stage(program, SC_SCORE, ko * d, stats, start, k, d, reference, flags, r2t, n, o, 0, d)
         self.arena = arena^
@@ -203,6 +206,70 @@ def test_sorted_layout() raises:
         require(arena[vals + r] == scores[want[r]], "sorted score at rank " + String(r))
         require(arena[vals + d + r] == Float32(10 + want[r]), "sorted p-value at rank " + String(r))
         require(arena[vals + 3 * d + r] == Float32(30 + want[r]), "sorted fold change at rank " + String(r))
+    _ = program^
+    _ = arena^
+
+
+def test_sorted_layout_total_order_on_ties() raises:
+    """Lane sc-rank-identity-1: the top-N order is the total order on a tied fixture. Two rows of 2500 genes
+    (three sorted chunks a row, `sp_rank_chunks`), scores from seventeen values on a quarter grid, so each value
+    is held by about 147 genes of a row (exact ties), and every fiftieth gene one ulp above its value (near ties).
+    Every rank must hold a distinct gene, its score and its tagged p-value gathered bit for bit, and each pair of
+    neighbours must be in the order: the score's word order descending, an exact tie by the lower gene index."""
+    var d = 2500
+    var rows = 2
+    var total = rows * d
+    var sc = 0
+    var pv = sc + total
+    var adj = pv + total
+    var lf = adj + total
+    var keys = lf + total
+    var names = keys + 2 * total
+    var vals = names + total
+    var arena = List[Float32](length=vals + 4 * total, fill=Float32(0))
+    for t in range(total):  # small-loop: the fixture's scores; the p-value block tags the pair
+        var j = t // d
+        var i = t - j * d
+        var v = Float32((i * 37 + j * 11) % 17) * Float32(0.25) - Float32(2.125)
+        if i % 50 == 7:
+            v = bitcast[DType.float32](bitcast[DType.uint32](v) + UInt32(1))
+        arena[sc + t] = v
+        arena[pv + t] = Float32(t)
+    var program = List[Int32]()
+    prep_program_stage(program, SC_RANK_KEYS, total, sc, keys, d)
+    prep_program_stage(program, SC_RANK_SORT, rows * sp_rank_chunks(d), keys, d)
+    prep_program_stage(program, SC_RANK_GATHER, total, keys, d, sc, pv, adj, lf, names, vals, total)
+    run_program_host_ptr(FP(unsafe_from_address=Int(arena.unsafe_ptr())), len(arena),
+                         IP(unsafe_from_address=Int(program.unsafe_ptr())), 3)
+    var exact_ties = 0
+    var near_ties = 0
+    for j in range(rows):  # small-loop: the two rows
+        var seen = List[Bool](length=d, fill=False)
+        var prev = -1
+        for r in range(d):  # small-loop: the ranks of one row
+            var gene = Int(bitcast[DType.int32](arena[names + j * d + r]))
+            require(gene >= 0 and gene < d, "row " + String(j) + " rank " + String(r) + " holds no gene")
+            require(not seen[gene], "row " + String(j) + " holds gene " + String(gene) + " twice")
+            seen[gene] = True
+            var want = arena[sc + j * d + gene]
+            require(bitcast[DType.uint32](arena[vals + j * d + r]) == bitcast[DType.uint32](want),
+                    "row " + String(j) + " rank " + String(r) + ": the score is not its gene's")
+            require(arena[vals + total + j * d + r] == Float32(j * d + gene),
+                    "row " + String(j) + " rank " + String(r) + ": the p-value is not its gene's")
+            if prev >= 0:
+                var kp = key(arena[sc + j * d + prev])
+                var kc = key(want)
+                require(kp > kc or (kp == kc and prev < gene),
+                        "row " + String(j) + " ranks " + String(r - 1) + ", " + String(r) + ": genes " + String(prev)
+                        + ", " + String(gene) + " out of the total order")
+                if kp == kc:
+                    exact_ties += 1
+                elif kp == kc + UInt32(1):
+                    near_ties += 1
+            prev = gene
+    # the fixture really holds both kinds (a check of the check)
+    require(exact_ties > 1000, "the fixture holds " + String(exact_ties) + " exact ties")
+    require(near_ties > 10, "the fixture holds " + String(near_ties) + " neighbours one ulp apart")
     _ = program^
     _ = arena^
 
