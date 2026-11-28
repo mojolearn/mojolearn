@@ -17,6 +17,7 @@ from checks.native_tests.testsuite_cases import require
 from x_cluster.host.host_ops import HostOps
 from x_cluster.harmony import HarmonyParams, harmony_fit, harmony_blocks, _block_order, _gcd
 from x_cluster.bodies import SplitMix64
+from x_cluster.harmony_bodies import hm_parts_words
 
 
 def test_ridge_correction_by_hand() raises:
@@ -36,7 +37,8 @@ def test_ridge_correction_by_hand() raises:
     var rhs = ops.zeros(b1)
     var w = ops.zeros(b1)
     var dst = ops.zeros(n)
-    ops.hm_ridge(rs, zs, cs, ls, n, 1, 1, 1, b1, am, rhs)
+    var parts = ops.empty(hm_parts_words(n, 1, 1, b1 - 1))
+    ops.hm_ridge(rs, zs, cs, ls, n, 1, 1, 1, b1, am, rhs, parts)
     var a_words = ops.get(am, 9)
     var expected_a: List[Float64] = [6.0, 3.0, 3.0, 3.0, 4.0, 0.0, 3.0, 0.0, 4.0]
     for i in range(9):  # small-loop: the 3 x 3 system

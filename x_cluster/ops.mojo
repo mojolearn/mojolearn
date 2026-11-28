@@ -173,23 +173,26 @@ trait ClusterOps(Movable):
         """dst rows = src rows over their L2 norms (`hm_rownorm_row`); in place allowed."""
         ...
 
-    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int) raises:
-        """dst (nb floats) = the cells at each batch level of the int slot `codes` (n x c) (`hm_count_cell`)."""
+    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int, parts: Int) raises:
+        """dst (nb floats) = the cells at each batch level of the int slot `codes` (n x c) (`hm_count_part`, then
+        `hm_count_fold`). `parts`: a float slot of `hm_parts_words` words, scratch (here and below)."""
         ...
 
     def hm_scale(mut self, dist: Int, n: Int, k: Int, sigma: Float32, dst: Int, normalize: Bool) raises:
         """dst (n x k) = exp(-dist / sigma - row max), row-normalized with `normalize` (`hm_scale_row`)."""
         ...
 
-    def hm_eo(mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int) raises:
-        """E, O (k x nb) of the soft assignments R (`hm_eo_cell`)."""
+    def hm_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int, parts: Int
+    ) raises:
+        """E, O (k x nb) of the soft assignments R (`hm_eo_part`, then `hm_eo_fold`)."""
         ...
 
     def hm_block_eo(
         mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int, lo: Int, hi: Int,
-        sign: Float32, e: Int, o: Int,
+        sign: Float32, e: Int, o: Int, parts: Int,
     ) raises:
-        """E, O += sign times one update block's share (`hm_block_eo_cell`)."""
+        """E, O += sign times one update block's share (`hm_eo_part`, then `hm_block_eo_fold`)."""
         ...
 
     def hm_block_r(
@@ -206,16 +209,16 @@ trait ClusterOps(Movable):
         """dst (n) = each cell's share of the objective (`hm_objective_row`)."""
         ...
 
-    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int) raises:
-        """y (k x d) = R^T Zc (`hm_centroid_cell`)."""
+    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int, parts: Int) raises:
+        """y (k x d) = R^T Zc (`hm_centroid_part`, then `hm_centroid_fold`)."""
         ...
 
     def hm_ridge(
         mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
-        rhs: Int,
+        rhs: Int, parts: Int,
     ) raises:
-        """The per-cluster ridge systems: am (k x b1 x b1), rhs (k x b1 x d) (`hm_ridge_a_cell`,
-        `hm_ridge_rhs_cell`)."""
+        """The per-cluster ridge systems: am (k x b1 x b1), rhs (k x b1 x d) (`hm_ridge_a_part` / `_fold`,
+        `hm_ridge_rhs_part` / `_fold`)."""
         ...
 
     def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int) raises:
