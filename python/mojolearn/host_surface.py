@@ -2572,15 +2572,17 @@ FAMILIES = (
         # share their integer kernels; the spectral entries joined in the
         # same batch and the UMAP entries on lane/cpu-training-umap-b
         # (umap_fit_transform, umap_transform, umap_numeric_mode); the
-        # remaining metric entries stay absent and refuse by name.
+        # remaining metric entries stay absent and refuse by name. The
+        # spectral and UMAP entries left for the `spectral` and `umap`
+        # families below (lane binding-split-3, 2026-11-28);
+        # `umap_numeric_mode` stays here too (the score doors fall back to it).
         family="metrics",
         binding="_mojolearn_metrics_host",
         routes="_mojolearn_metrics",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("metrics", "spectral", "spectral-precomputed", "umap", "metrics-classification",
+        training_lanes=("metrics", "metrics-classification",
                         "metrics-fowlkes-mallows", "metrics-homogeneity-completeness",
-                        "spectral-embedding",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
                         "fn-metrics-accuracy-score",
@@ -2607,30 +2609,10 @@ FAMILIES = (
                         "fn-metrics-silhouette-samples",
                         "fn-metrics-silhouette-score",
                         "fn-metrics-trustworthiness",
-                        "fn-metrics-v-measure-score",
-                        "fn-spectral-embedding",
-                        "spectral-embedding-fit-transform",
-                        # lane sc-graph-1 (2026-11-28): DiffusionMap; RECORD OWED (the next release record)
-                        "spectral-diffmap",
-                        "spectral-fit-predict",
-                        "umap-fit-transform",
-                        # lane sc-leftovers-1 (2026-11-28): neighbors_graph and UMAP.graph_; RECORD OWED
-                        "umap-neighbors-graph", "umap-neighbors-graph-ivf",),
-        # UMAP.transform from a saved embedding (lane/inference-forecast-
-        # umap-pca, 2026-09-15). Its answer depended on the query batch by the
-        # transform's contract until lane/umap-batch-fix (2026-09-16) made all
-        # four couplings per row, so the claim is now the GPU's bytes for a
-        # row whatever else is asked with it; `inference_display` says so in
-        # the README sentence.
-        # SpectralClustering.predict joins it (lane/saved-model-reference-gaps,
-        # 2026-09-16, DEVIATION 2860): the Nystrom extension from a saved
-        # `prediction_data=True` fit, through `spectral_predict` on this
-        # binding, for both affinities the estimator accepts.
-        inference_lanes=("umap", "spectral", "spectral-precomputed"),
-        inference_display="UMAP transform of a saved embedding (the GPU's bytes for a row, whatever else is asked in the same batch)",
+                        "fn-metrics-v-measure-score",),
+        inference_lanes=(),
         forest_kinds=(),
         classes=(
-            "SpectralClustering", "SpectralEmbedding", "manifold.spectral_embedding", "manifold.DiffusionMap", "UMAP",
             "metrics.accuracy_score", "metrics.adjusted_rand_score",
             "metrics.entropy", "metrics.mutual_info_score",
             "metrics.homogeneity_score", "metrics.completeness_score",
@@ -2643,19 +2625,10 @@ FAMILIES = (
             "metrics.root_mean_squared_error", "metrics.kl_divergence",
             "metrics.trustworthiness", "metrics.fowlkes_mallows_score",
         ),
-        display="the label, classification, ranking, regression, r2, KL, silhouette and trustworthiness metrics, spectral clustering and UMAP",
+        display="the label, classification, ranking, regression, r2, KL, silhouette and trustworthiness metrics",
         host_modules=(
             "metrics/host/metrics_oracle.mojo",
             "metrics/host/classification_oracle.mojo",
-            "spectral/host/spectral_oracle.mojo",
-            "spectral/host/spectral_predict_host.mojo",
-            "cluster/host/kmeans_oracle.mojo",
-            "core/knn_host_predict.mojo",
-            "umap/host/umap_oracle.mojo",
-            "umap/sparse_graph_cells.mojo",
-            "umap/graph.mojo",
-            "umap/curve.mojo",
-            "umap/params.mojo",
         ),
         exports=(
             "metrics_host_numeric_mode", "metrics_host_vendor",
@@ -2665,9 +2638,7 @@ FAMILIES = (
             "completeness_score", "v_measure_score", "r2_score", "silhouette",
             # manifest sync (ne-fix-tests-b, 2026-11-07): registered in the binding source
             "homogeneity_completeness_v_measure",
-            "spectral_native_api_v1",
-            "umap_fit_transform", "umap_transform", "umap_numeric_mode",
-            "umap_fit_transform_ex",
+            "umap_numeric_mode",
             "rand_score", "mean_squared_error", "mean_absolute_error",
             "root_mean_squared_error", "roc_auc_score", "precision_recall_curve",
             "log_loss", "confusion_matrix", "precision_recall_fscore",
@@ -2676,7 +2647,100 @@ FAMILIES = (
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the metric functions, and the transform of a saved UMAP embedding."
+            "Ships: the metric functions."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-3 (2026-11-28): spectral clustering, spectral
+        # embedding and the diffusion map on their own host binding, split
+        # from the metrics family's (bindings/_mojolearn_spectral_host.mojo);
+        # it routes `_mojolearn_spectral` on a CPU-only install.
+        family="spectral",
+        binding="_mojolearn_spectral_host",
+        routes="_mojolearn_spectral",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("spectral", "spectral-precomputed",
+                        "spectral-embedding",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "fn-spectral-embedding",
+                        "spectral-embedding-fit-transform",
+                        # lane sc-graph-1 (2026-11-28): DiffusionMap; RECORD OWED (the next release record)
+                        "spectral-diffmap",
+                        "spectral-fit-predict",),
+        # SpectralClustering.predict (lane/saved-model-reference-gaps,
+        # 2026-09-16, DEVIATION 2860): the Nystrom extension from a saved
+        # `prediction_data=True` fit, through `spectral_predict` on this
+        # binding, for both affinities the estimator accepts.
+        inference_lanes=("spectral", "spectral-precomputed"),
+        forest_kinds=(),
+        classes=("SpectralClustering", "SpectralEmbedding", "manifold.spectral_embedding", "manifold.DiffusionMap"),
+        display="spectral clustering",
+        host_modules=(
+            "spectral/host/spectral_oracle.mojo",
+            "spectral/host/spectral_predict_host.mojo",
+            "cluster/host/kmeans_oracle.mojo",
+            "core/knn_host_predict.mojo",
+        ),
+        exports=(
+            "spectral_host_numeric_mode", "spectral_host_vendor",
+            "spectral_host_column", "spectral_host_sabotage",
+            "spectral_vendor", "spectral_numeric_mode",
+            "spectral_native_api_v1",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: spectral clustering, spectral embedding and the diffusion map, and the predict "
+            "of a saved SpectralClustering."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-3 (2026-11-28): UMAP on its own host binding,
+        # split from the metrics family's (bindings/_mojolearn_umap_host.mojo);
+        # it routes `_mojolearn_umap` on a CPU-only install.
+        family="umap",
+        binding="_mojolearn_umap_host",
+        routes="_mojolearn_umap",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("umap",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "umap-fit-transform",
+                        # lane sc-leftovers-1 (2026-11-28): neighbors_graph and UMAP.graph_; RECORD OWED
+                        "umap-neighbors-graph", "umap-neighbors-graph-ivf",),
+        # UMAP.transform from a saved embedding (lane/inference-forecast-
+        # umap-pca, 2026-09-15). Its answer depended on the query batch by the
+        # transform's contract until lane/umap-batch-fix (2026-09-16) made all
+        # four couplings per row, so the claim is now the GPU's bytes for a
+        # row whatever else is asked with it; `inference_display` says so in
+        # the README sentence.
+        inference_lanes=("umap",),
+        inference_display="UMAP transform of a saved embedding (the GPU's bytes for a row, whatever else is asked in the same batch)",
+        forest_kinds=(),
+        classes=("UMAP",),
+        display="UMAP",
+        host_modules=(
+            "umap/host/umap_oracle.mojo",
+            "umap/sparse_graph_cells.mojo",
+            "umap/graph.mojo",
+            "umap/curve.mojo",
+            "umap/params.mojo",
+            "core/knn_host_predict.mojo",
+        ),
+        exports=(
+            "umap_host_numeric_mode", "umap_host_vendor",
+            "umap_host_column", "umap_host_sabotage",
+            "umap_vendor", "umap_numeric_mode",
+            "umap_fit_transform", "umap_transform",
+            "umap_fit_transform_ex",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the transform of a saved UMAP embedding."
         ),
         ships_in_wheel=True,
     ),
