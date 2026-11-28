@@ -165,7 +165,7 @@ def rowtotal_fit_parts(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitParts
         var srt = prog.work(x.n)
         prep_program_stage(prog.program, OP_SORT_COLS, 1, sums, x.n, 1, srt, 0)
         prep_program_stage(prog.program, SP_MEDIAN_POS, 1, srt, x.n, med)
-    return RowTotalFitParts(excl, med, at, sums, r.median)
+    return RowTotalFitParts(excl, med, at.copy(), sums, r.median)
 
 
 def rowtotal_fit_stage(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitPlan:
@@ -330,7 +330,7 @@ def gene_blocks_begin_width(mut prog: EncProgram, x: SpInput, codes_owner: Int, 
     row_order_stage(prog, n, codes_owner, groups, start, perm)
     var at = sp_input(prog, x)
     var g = prog.work(n * width)
-    return GeneBlocks(x.copy(), at, groups, start, perm, g, width)
+    return GeneBlocks(x.copy(), at.copy(), groups, start, perm, g, width)
 
 
 def gene_gather_stage(mut prog: EncProgram, blk: GeneBlocks, c0: Int, dc: Int, pre: Int):
