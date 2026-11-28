@@ -340,7 +340,15 @@ comptime SR_SIZE = 70
 comptime SR_KEY = 71
 comptime SR_RANK = 72
 comptime SR_APPLY = 73
-comptime GP_NST = 74
+# lane zero-cost-existing-1 (2026-11-28): Leiden's instantiations of the
+# Louvain items that read the quality word (n7) or the seed word (n2).
+# LV_DEG, LV_COLR, LV_MOVE and LV_QV are the release's bodies again; the
+# Leiden drivers launch these ids instead, so only Leiden pays the reads.
+comptime LD_DEG = 74
+comptime LD_COLR = 75
+comptime LD_MOVE = 76
+comptime LD_QV = 77
+comptime GP_NST = 78
 
 
 # ------------------------------------------------------------------ generic stages
@@ -979,26 +987,39 @@ def _lv_mrow(t: Int, g: GA):
 
 
 @always_inline
-def _lv_deg(t: Int, g: GA):
+def _lv_deg_sum(t: Int, g: GA) -> Float32:
+    """Node t's degree on graph n3: its row ascending, then its self-loop
+    once more (networkx's degree)."""
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var val = _gval(g, g.n3)
+    var dg = Float32(0)
+    var self_w = Float32(0)
+    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
+        var wv = val.unsafe_load(e)
+        dg = _add(dg, wv)
+        if Int(col.unsafe_load(e)) == t:
+            self_w = wv
+    return _add(dg, self_w)
+
+
+@always_inline
+def _lv_deg[LD: Bool](t: Int, g: GA):
     """Node t's degree on graph n3 (its row ascending, then its self-loop
     once more, networkx's degree); when n1: its own community (comm = t,
-    stot = the degree). Leiden with the CPM quality (n7 == LD_CPM): the
-    node weight is its size (the original nodes it holds, slot SZ) instead
-    of its degree."""
-    var dg = Float32(0)
-    if g.n7 == LD_CPM:
-        dg = Float32(Int(_is(g, L_SZ).unsafe_load(t)))
+    stot = the degree). LD (Leiden's instantiation, stage LD_DEG) with the
+    CPM quality (n7 == LD_CPM): the node weight is its size (the original
+    nodes it holds, slot SZ) instead of its degree. LD = False (Louvain's
+    LV_DEG) is the release body: no quality word read (lane
+    zero-cost-existing-1, 2026-11-28)."""
+    var dg: Float32
+    comptime if LD:
+        if g.n7 == LD_CPM:
+            dg = Float32(Int(_is(g, L_SZ).unsafe_load(t)))
+        else:
+            dg = _lv_deg_sum(t, g)
     else:
-        var ip = _gip(g, g.n3)
-        var col = _gcol(g, g.n3)
-        var val = _gval(g, g.n3)
-        var self_w = Float32(0)
-        for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-            var wv = val.unsafe_load(e)
-            dg = _add(dg, wv)
-            if Int(col.unsafe_load(e)) == t:
-                self_w = wv
-        dg = _add(dg, self_w)
+        dg = _lv_deg_sum(t, g)
     _fs(g, L_DEG).unsafe_store(t, dg)
     if g.n1 != 0:
         _is(g, L_COMM).unsafe_store(t, Int32(t))
@@ -1006,11 +1027,10 @@ def _lv_deg(t: Int, g: GA):
 
 
 @always_inline
-def _prio(u: Int, mix: Int) -> UInt32:
-    """The colouring's fixed priority of node u (an integer hash) under the
-    seed word `mix` (0: Louvain's priority, `_prio(u, 0)` = the hash of u;
-    Leiden's `random_state` gives a different fixed colouring)."""
-    var x = UInt32(u) ^ UInt32(mix & 0xFFFFFFFF)
+def _prio(u: Int) -> UInt32:
+    """The colouring's fixed priority of node u (an integer hash): Louvain's
+    priority, the release body."""
+    var x = UInt32(u)
     x ^= x >> 16
     x *= UInt32(0x7FEB352D)
     x ^= x >> 15
@@ -1020,9 +1040,24 @@ def _prio(u: Int, mix: Int) -> UInt32:
 
 
 @always_inline
-def _beats(v: Int, u: Int, mix: Int) -> Bool:
-    var pv = _prio(v, mix)
-    var pu = _prio(u, mix)
+def _prio_mix(u: Int, mix: Int) -> UInt32:
+    """`_prio` under the seed word `mix` (Leiden's `random_state` gives a
+    different fixed colouring; `_prio_mix(u, 0)` = `_prio(u)`, so seed 0 is
+    Louvain's colouring)."""
+    return _prio(Int(UInt32(u) ^ UInt32(mix & 0xFFFFFFFF)))
+
+
+@always_inline
+def _beats(v: Int, u: Int) -> Bool:
+    var pv = _prio(v)
+    var pu = _prio(u)
+    return pv > pu or (pv == pu and v > u)
+
+
+@always_inline
+def _beats_mix(v: Int, u: Int, mix: Int) -> Bool:
+    var pv = _prio_mix(v, mix)
+    var pu = _prio_mix(u, mix)
     return pv > pu or (pv == pu and v > u)
 
 
@@ -1032,12 +1067,13 @@ def _lv_col0(t: Int, g: GA):
 
 
 @always_inline
-def _lv_colr(t: Int, g: GA):
+def _lv_colr[LD: Bool](t: Int, g: GA):
     """Colouring round n1 on graph n3: an uncoloured node whose priority
     beats every neighbour uncoloured at the round's start takes colour n1.
     A neighbour coloured in this same round reads as uncoloured (its colour
-    is n1), so the decision is the same whichever value is seen. n2 the
-    seed word of `_prio` (0 on every Louvain launch)."""
+    is n1), so the decision is the same whichever value is seen. LD
+    (Leiden's LD_COLR): n2 the seed word of `_prio_mix`; LD = False
+    (Louvain's LV_COLR) is the release body, `_prio` with no seed word."""
     var color = _is(g, L_COLOR)
     if Int(color.unsafe_load(t)) != -1:
         return
@@ -1049,8 +1085,12 @@ def _lv_colr(t: Int, g: GA):
         if v == t:
             continue
         var cv = Int(color.unsafe_load(v))
-        if (cv == -1 or cv == r) and _beats(v, t, g.n2):
-            return
+        comptime if LD:
+            if (cv == -1 or cv == r) and _beats_mix(v, t, g.n2):
+                return
+        else:
+            if (cv == -1 or cv == r) and _beats(v, t):
+                return
     color.unsafe_store(t, Int32(r))
 
 
@@ -1145,7 +1185,7 @@ def _heap_sort(k: LP, lo: Int, cnt: Int):
 
 
 @always_inline
-def lv_move_item(t: Int, g: GA):
+def lv_move_item[LD: Bool](t: Int, g: GA):
     """One node of the current colour moves (networkx `_one_level`'s step
     for one node): n0 nodes, n1 the colour's first position in ORD, n3 the
     graph, x0 the resolution; m in FV[0]. Its neighbours' (community,
@@ -1180,8 +1220,14 @@ def lv_move_item(t: Int, g: GA):
     var m = _fs(g, L_FV).unsafe_load(0)
     var res = g.x0
     # the gain's null-model denominator: 2m^2 for modularity; m for CPM
-    # (n7 == LD_CPM: gain = (k_i,c - res * n_i * N_c) / m, igraph's CPM)
-    var two_m2 = _ld_denominator(m, g)
+    # (LD, Leiden's LD_MOVE, with n7 == LD_CPM: gain = (k_i,c - res * n_i
+    # * N_c) / m, igraph's CPM). LD = False (Louvain's LV_MOVE): the
+    # release's 2m^2, no quality word read.
+    var two_m2: Float32
+    comptime if LD:
+        two_m2 = _ld_denominator(m, g)
+    else:
+        two_m2 = ftz(identical_mul(Float32(2), ftz(identical_mul(m, m))))
     var du = _fs(g, L_DEG).unsafe_load(u)
     var stot_cu = _sub(_lv_totf(g, cu), du)
     # k_i,in of u's own community
@@ -1316,12 +1362,13 @@ def _lv_csrchk(t: Int, g: GA):
 
 
 @always_inline
-def _lv_qv(t: Int, g: GA):
+def _lv_qv[LD: Bool](t: Int, g: GA):
     """Index t's modularity term on graph n3 (x0 the resolution, m in
     FV[0]): node t's weight inside its community (its self-loop once, its
     edges to larger ids in its community, ascending) over m, minus the
     resolution times community t's (stot / 2m)^2. Their blocked fold is the
-    modularity."""
+    modularity. LD (Leiden's LD_QV) reads the quality word n7 for CPM;
+    LD = False (Louvain's LV_QV) is the release body."""
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
@@ -1335,12 +1382,13 @@ def _lv_qv(t: Int, g: GA):
     var m = _fs(g, L_FV).unsafe_load(0)
     var two_m = ftz(identical_mul(Float32(2), m))
     var lc = ftz(identical_div(inner, m))
-    if g.n7 == LD_CPM:
-        # CPM (igraph's `community_leiden` quality): e_c / m - res * N_c^2 / (2m)
-        var nc = _lv_totf(g, t)
-        var pen = ftz(identical_div(ftz(identical_mul(nc, nc)), two_m))
-        _fs(g, L_VQ).unsafe_store(t, _sub(lc, ftz(identical_mul(g.x0, pen))))
-        return
+    comptime if LD:
+        if g.n7 == LD_CPM:
+            # CPM (igraph's `community_leiden` quality): e_c / m - res * N_c^2 / (2m)
+            var nc = _lv_totf(g, t)
+            var pen = ftz(identical_div(ftz(identical_mul(nc, nc)), two_m))
+            _fs(g, L_VQ).unsafe_store(t, _sub(lc, ftz(identical_mul(g.x0, pen))))
+            return
     var fr = ftz(identical_div(_lv_totf(g, t), two_m))
     _fs(g, L_VQ).unsafe_store(t, _sub(lc, ftz(identical_mul(g.x0, ftz(identical_mul(fr, fr))))))
 
@@ -1974,11 +2022,11 @@ def gp_item[S: Int](t: Int, g: GA):
     elif S == LV_MROW:
         _lv_mrow(t, g)
     elif S == LV_DEG:
-        _lv_deg(t, g)
+        _lv_deg[False](t, g)
     elif S == LV_COL0:
         _lv_col0(t, g)
     elif S == LV_COLR:
-        _lv_colr(t, g)
+        _lv_colr[False](t, g)
     elif S == LV_ICZ:
         _lv_icz(t, g)
     elif S == LV_UNCOL:
@@ -1992,13 +2040,13 @@ def gp_item[S: Int](t: Int, g: GA):
     elif S == LV_SAVE:
         _lv_save(t, g)
     elif S == LV_MOVE:
-        lv_move_item(t, g)
+        lv_move_item[False](t, g)
     elif S == LV_APPLY:
         _lv_apply(t, g)
     elif S == LV_TZERO:
         _lv_tzero(t, g)
     elif S == LV_QV:
-        _lv_qv(t, g)
+        _lv_qv[False](t, g)
     elif S == LV_RESTORE:
         _lv_restore(t, g)
     elif S == LV_FLAGZ:
@@ -2089,6 +2137,14 @@ def gp_item[S: Int](t: Int, g: GA):
         _sr_rank(t, g)
     elif S == SR_APPLY:
         _sr_apply(t, g)
+    elif S == LD_DEG:
+        _lv_deg[True](t, g)
+    elif S == LD_COLR:
+        _lv_colr[True](t, g)
+    elif S == LD_MOVE:
+        lv_move_item[True](t, g)
+    elif S == LD_QV:
+        _lv_qv[True](t, g)
 
 
 # ------------------------------------------------------------------ drivers (shared by both columns)
@@ -2330,13 +2386,14 @@ def pr_drive_csr[E: GExec](
     _pr_iterate(ex, g, n, max_iter, thr, alpha, x, info)
 
 
-def _lv_modularity[E: GExec](mut ex: E, g: GA, gb: Int, nn: Int, res: Float32) raises -> Float32:
-    """The modularity of comm on graph gb (stot current) into FV[1], read."""
+def _lv_modularity[E: GExec, //, LD: Bool](mut ex: E, g: GA, gb: Int, nn: Int, res: Float32) raises -> Float32:
+    """The modularity of comm on graph gb (stot current) into FV[1], read.
+    LD: Leiden's quality stage (LD_QV), else Louvain's (LV_QV)."""
     var q = g
     q.n0 = nn
     q.n3 = gb
     q.x0 = res
-    ex.run(LV_QV, nn, q)
+    ex.run(LD_QV if LD else LV_QV, nn, q)
     gp_fold(ex, g, L_VQ, L_FP, nn, L_FV, 1)
     return ex.get_f(L_FV, 1)
 
@@ -2504,9 +2561,10 @@ def _lv_m_shift[E: GExec](mut ex: E, g: GA, n: Int) raises -> Float32:
     return ex.get_f(L_FV, 0)
 
 
-def _lv_colour[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises -> List[Int32]:
+def _lv_colour[E: GExec, //, LD: Bool](mut ex: E, g: GA, q: GA, nn: Int) raises -> List[Int32]:
     """The level's distance-1 colouring of graph q.n3 (Jones-Plassmann
-    rounds in chunks of LV_COLOR_CHUNK, the seed word in q.n2) and the
+    rounds in chunks of LV_COLOR_CHUNK; LD: Leiden's LD_COLR, the seed word
+    in q.n2; else Louvain's LV_COLR) and the
     nodes sorted by (colour, node) into ORD. Returns the colours' first
     positions (rounds + 1 entries)."""
     ex.run(LV_COL0, nn, q)
@@ -2515,7 +2573,7 @@ def _lv_colour[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises -> List[Int32]
         for _ in range(LV_COLOR_CHUNK):
             var c = q
             c.n1 = rounds
-            ex.run(LV_COLR, nn, c)
+            ex.run(LD_COLR if LD else LV_COLR, nn, c)
             rounds += 1
         var z = q
         z.n1 = 1
@@ -2531,7 +2589,7 @@ def _lv_colour[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises -> List[Int32]
     return ex.get_is(L_COFF, rounds + 1)
 
 
-def _lv_sweeps[E: GExec](
+def _lv_sweeps[E: GExec, //, LD: Bool](
     mut ex: E, g: GA, q: GA, nn: Int, coff: List[Int32], qprev_in: Float32, thr: Float32,
 ) raises -> Tuple[Float32, Bool]:
     """Local moving, one colour at a time (per colour one move launch and
@@ -2553,12 +2611,12 @@ def _lv_sweeps[E: GExec](
                 continue
             var mv = q
             mv.n1 = Int(coff[k])
-            ex.run(LV_MOVE, bk, mv)
+            ex.run(LD_MOVE if LD else LV_MOVE, bk, mv)
             ex.run(LV_APPLY, bk, mv)
         # the move flag and the quality in one read: FV[1] the quality
         # (`_lv_modularity`'s stages), FV[2] the flag
         ex.run(LV_FLAGF, 1, q)
-        ex.run(LV_QV, nn, q)
+        ex.run(LD_QV if LD else LV_QV, nn, q)
         gp_fold(ex, g, L_VQ, L_FP, nn, L_FV, 1)
         var fv = ex.get_fs(L_FV, 3)
         if fv[2] == Float32(0):
@@ -2639,13 +2697,13 @@ def _lv_run[E: GExec](
         q.n3 = gcur
         q.x0 = res
         ex.run(LV_DEG, nn, q)
-        var qprev = _lv_modularity(ex, g, gcur, nn, res)
+        var qprev = _lv_modularity[False](ex, g, gcur, nn, res)
         if first:
             mod = qprev
             first = False
         # ---- colouring, then local moving one colour at a time
-        var coff = _lv_colour(ex, g, q, nn)
-        var swept = _lv_sweeps(ex, g, q, nn, coff, qprev, thr)
+        var coff = _lv_colour[False](ex, g, q, nn)
+        var swept = _lv_sweeps[False](ex, g, q, nn, coff, qprev, thr)
         qprev = swept[0]
         if levels > 0 and not swept[1]:
             break
@@ -2674,7 +2732,7 @@ def _lv_run[E: GExec](
     ex.run(LV_DEG, n, q)
     ex.run(LV_COPYI, n, q)
     _lv_rebuild(ex, g, n)
-    var qf = _lv_modularity(ex, g, L_G0, n, res)
+    var qf = _lv_modularity[False](ex, g, L_G0, n, res)
     ex.down_i(L_LAB, labels, n)
     var inf = FP(unsafe_from_address=info)
     inf.unsafe_store(0, qf)
@@ -2705,7 +2763,7 @@ def ld_drive_csr[E: GExec](
 def ld_seed_word(seed: Int) -> Int:
     """The colouring's seed word from `random_state` (its low 32 bits
     hashed: 0 stays 0, Louvain's colouring)."""
-    return Int(_prio(seed & 0xFFFFFFFF, 0))
+    return Int(_prio(seed & 0xFFFFFFFF))
 
 
 def _ld_quality[E: GExec](mut ex: E, g: GA, n: Int, res: Float32, labels_slot: Int) raises -> Float32:
@@ -2718,13 +2776,13 @@ def _ld_quality[E: GExec](mut ex: E, g: GA, n: Int, res: Float32, labels_slot: I
     q.n3 = L_G0
     q.x0 = res
     ex.run(LD_SZ1, n, q)
-    ex.run(LV_DEG, n, q)
+    ex.run(LD_DEG, n, q)
     if labels_slot == L_LAB:
         ex.run(LV_COPYI, n, q)
     else:
         ex.run(LD_COPYB, n, q)
     _lv_rebuild(ex, g, n)
-    return _lv_modularity(ex, g, L_G0, n, res)
+    return _lv_modularity[True](ex, g, L_G0, n, res)
 
 
 def _ld_pass[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: Int) raises:
@@ -2753,13 +2811,13 @@ def _ld_pass[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: In
         q.n1 = 0
         q.n3 = gcur
         q.x0 = res
-        ex.run(LV_DEG, nn, q)
+        ex.run(LD_DEG, nn, q)
         _lv_rebuild(ex, g, nn)
-        var qprev = _lv_modularity(ex, g, gcur, nn, res)
+        var qprev = _lv_modularity[True](ex, g, gcur, nn, res)
         var cq = q
         cq.n2 = mix
-        var coff = _lv_colour(ex, g, cq, nn)
-        _ = _lv_sweeps(ex, g, q, nn, coff, qprev, Float32(0))
+        var coff = _lv_colour[True](ex, g, cq, nn)
+        _ = _lv_sweeps[True](ex, g, q, nn, coff, qprev, Float32(0))
         # ---- refinement (the totals of the moved partition are current)
         ex.run(LD_RINIT, nn, q)
         var rounds = len(coff) - 1
