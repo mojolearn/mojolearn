@@ -478,6 +478,8 @@ class Model:
                 raise _Refuse("the model holds no `%s`" % needed)
         try:
             table = self.ns["OperationTable"]()
+        except AssertionError as exc:
+            raise _Refuse("a `comptime assert` of the product fails while the operation table fills (%s)" % exc)
         except Exception as exc:  # noqa: BLE001 - any failure of the product's own fill is a refusal
             raise _Refuse("the operation table did not fill: %s: %s" % (type(exc).__name__, exc))
         sizes = {len(table.names), len(table.routes), len(table.leaves), len(table.family_routes)}
