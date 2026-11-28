@@ -45,7 +45,11 @@ EAGER_BEFORE = (
     "parallel_forecasting", "parallel_gaussian_process", "parallel_graph", "parallel_ivf",
     "parallel_model_selection", "parallel_neighbors", "parallel_neighbors_reference",
     "parallel_preprocessing", "_expansion_linear", "_expansion_cluster", "_expansion_neighbors",
-    "_expansion_decomp", "_expansion_prep", "_expansion_sequence", "_expansion_trees",
+    "_expansion_decomp", "_expansion_prep",
+    # the modules `_expansion_prep` was split into (lane py-algo-b), in its
+    # owners' connection order: the door resolves names lazily
+    "_prep_common", "_prep_maxabs", "_prep_robust", "_prep_stateless", "_prep_encode", "_prep_classify",
+    "_expansion_sequence", "_expansion_trees",
     "_expansion_cnn", "_expansion_ann", "_expansion_metrics",
     # imported by the package's class connections before this lane
     "tree", "_gbdt_adapters", "_forest_protocol", "_classical_host", "_umap_impl",
@@ -360,7 +364,10 @@ def _connect_pass(package):
         # The prep owners (RFE, IterativeImputer, TargetEncoder's cv splitter)
         # reach a wrapped estimator or splitter through the same compiled
         # model-selection entry and plan table (bindings/prep_native_estimator_door.mojo).
-        prep = loaded("_expansion_prep")
+        # `_ENCODE_CONTEXT` is `_prep_encode`'s (lane py-algo-b split the prep
+        # door): read only when that module is loaded; through the door it
+        # would import encode, classify and stateless here.
+        prep = loaded("_prep_encode")
         trees = loaded("_expansion_trees")
         # Lane w3f2-rfe (failures row C): a META estimator's admission hands its own plan context down the
         # work-list (providers/python/member_ensemble_boundary_door.mojo: a search's is model selection's,
