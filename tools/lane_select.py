@@ -681,12 +681,14 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
             if callable(val) and hasattr(val, "__code__") and id(val) not in seen:
                 seen.add(id(val))
                 out |= _code_names(val, module_globals, seen, funcs)
+    own = set()
     while stack:
         code = stack.pop()
-        out |= set(code.co_names)
+        own |= set(code.co_names)
         for const in code.co_consts:
             if hasattr(const, "co_names"):
                 stack.append(const)
+    out |= own
     # A HELPER IS FOLLOWED ONLY WHEN THE FUNCTION NAMES IT (2026-10-21).
     # `co_names` holds attribute names too, so `program.run(x)` in the
     # sequence-tape-program lane left `run` there, `run` is also the harness's
@@ -713,7 +715,7 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
     # base lane's function, followed like a helper. A key that is not a literal (or a source that cannot be
     # read) can be any lane, so it follows every lane: never narrower than what can run.
     registry = module_globals.get("LANES")
-    if "LANES" in out and isinstance(registry, dict) and (bare is None or "LANES" in bare):
+    if "LANES" in own and isinstance(registry, dict) and (bare is None or "LANES" in bare):
         keys = _lane_subscripts(fn)
         for key in (registry if keys is None else sorted(keys)):
             base = registry.get(key)
