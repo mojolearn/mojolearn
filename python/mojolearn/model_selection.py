@@ -1273,7 +1273,9 @@ def _scorer_table():
     # glue: the fixed scorer table, built once at import (below) and read
     # natively by `get_scorer` and `get_scorer_names`.
     from . import _metrics_impl as m
-    from . import _expansion_metrics as x
+    # the two scorer metrics `mojolearn.metrics` does not re-export, named
+    # (python/mojolearn/_metrics_classification.py), not read off the door
+    from ._metrics_classification import positive_likelihood_ratio, negative_likelihood_ratio
     def s(fn, sign=1, rm='predict', name=None, **kw):
         return _Scorer(fn, sign, kw, rm, name)
     t = {
@@ -1296,8 +1298,8 @@ def _scorer_table():
         'neg_max_error': s(m.max_error, -1), 'neg_median_absolute_error': s(m.median_absolute_error, -1),
         'd2_log_loss_score': s(m.d2_log_loss_score, rm='predict_proba'),
         'd2_brier_score': s(m.d2_brier_score, rm='predict_proba'),
-        'positive_likelihood_ratio': s(x.positive_likelihood_ratio),
-        'neg_negative_likelihood_ratio': s(x.negative_likelihood_ratio, -1),
+        'positive_likelihood_ratio': s(positive_likelihood_ratio),
+        'neg_negative_likelihood_ratio': s(negative_likelihood_ratio, -1),
         'neg_mean_absolute_error': s(m.mean_absolute_error, -1),
         'neg_mean_absolute_percentage_error': s(m.mean_absolute_percentage_error, -1),
         'neg_mean_squared_error': s(m.mean_squared_error, -1),

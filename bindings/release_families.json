@@ -8523,6 +8523,34 @@
     "shared"
    ],
    [
+    "_metrics_common.py",
+    "shared"
+   ],
+   [
+    "_metrics_classification.py",
+    "shared"
+   ],
+   [
+    "_metrics_regression.py",
+    "shared"
+   ],
+   [
+    "_metrics_curves.py",
+    "shared"
+   ],
+   [
+    "_metrics_ranking.py",
+    "shared"
+   ],
+   [
+    "_metrics_cluster.py",
+    "shared"
+   ],
+   [
+    "_metrics_reports.py",
+    "shared"
+   ],
+   [
     "_native_*.py",
     "shared"
    ],
