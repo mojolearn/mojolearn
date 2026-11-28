@@ -34,17 +34,30 @@ def native_lifecycle(method):
     return method
 
 
-def connect():
-    """Return the retained native entry and shared family context."""
+#: The binding routes each caller's estimators read (`estimator_binding_routed`):
+#: Isomap, MDS, ClassicalMDS and LocallyLinearEmbedding `_mojolearn_x_decomp`
+#: (bindings/mani_decomp_native_door.mojo); TSNE `_mojolearn_x_ann` and
+#: `_mojolearn_estimators` (bindings/mani_tsne_native_unpack.mojo:117-118); UMAP
+#: `_mojolearn_x_decomp` and `_mojolearn_metrics` (bindings/mani_umap_native_door.mojo).
+#: A caller names its own (lane py-tables-1); a caller that names none still
+#: connects all four, as every caller did before.
+_ALL_ROUTES = ("_mojolearn_x_decomp", "_mojolearn_x_ann", "_mojolearn_estimators", "_mojolearn_metrics")
+_CONNECTED = set()
+
+
+def connect(*bindings):
+    """Return the retained native entry and shared family context, after
+    connecting the binding routes `bindings` (each once per process; none
+    named: `_ALL_ROUTES`)."""
     global _ENTRY
     from . import _backend, _native_family_bridge
     from types import BuiltinFunctionType
 
+    names = tuple(name for name in (bindings or _ALL_ROUTES) if name not in _CONNECTED)  # glue: the caller's fixed binding names, at its import
+    if names:
+        _native_family_bridge.connect_bindings(*names)
+        _CONNECTED.update(names)
     if _ENTRY is None:
-        # `_mojolearn_metrics`: UMAP's image, taken from the estimator's
-        # binding route (bindings/mani_umap_native_door.mojo).
-        _native_family_bridge.connect_bindings(
-            "_mojolearn_x_decomp", "_mojolearn_x_ann", "_mojolearn_estimators", "_mojolearn_metrics")
         try:
             # Replaces the same orchestration inside tokenizer._binding().
             # Numerical bindings and their resident stores keep their owners.
