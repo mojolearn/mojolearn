@@ -110,14 +110,27 @@ def spectral_write_embedding(request: SpectralEmbeddingRequest,
     spectral_guard_embedding(result.embedding, request.input.rows, result.columns,
                              request.options.output_components)
     unsafe_memcpy(dest=f32_ptr(request.embedding), src=result.embedding.unsafe_ptr(), count=len(result.embedding))
-    if request.input.route == SPECTRAL_DIFFMAP:
-        if len(result.eigenvalues) != result.columns:
-            raise Error("diffusion map: the kernel returned " + String(len(result.eigenvalues))
-                        + " eigenvalues for " + String(result.columns) + " components")
-        unsafe_memcpy(dest=f32_ptr(request.input.source), src=result.eigenvalues.unsafe_ptr(),
-                      count=len(result.eigenvalues))
+    # SPECTRAL_DIFFMAP's eigenvalues are written in its own branch of
+    # `SpectralKernels.embedding_result`, reached only after every released
+    # route's test (lane zero-cost-existing-1): a released route pays no
+    # route compare here, as at the release.
     _ = result
     return result.columns
+
+
+def spectral_write_diffmap_eigenvalues(request: SpectralEmbeddingRequest,
+                                       result: SpectralEmbeddingResult) raises:
+    """SPECTRAL_DIFFMAP: the embedding's guard (the order of the released
+    refusals: the embedding's shape first), then the eigenvalues, one per
+    column, into the request's `source` words."""
+    spectral_guard_embedding(result.embedding, request.input.rows, result.columns,
+                             request.options.output_components)
+    if len(result.eigenvalues) != result.columns:
+        raise Error("diffusion map: the kernel returned " + String(len(result.eigenvalues))
+                    + " eigenvalues for " + String(result.columns) + " components")
+    unsafe_memcpy(dest=f32_ptr(request.input.source), src=result.eigenvalues.unsafe_ptr(),
+                  count=len(result.eigenvalues))
+    _ = result
 
 
 def spectral_write_prediction(result: SpectralPrediction, labels: Int, embedding: Int,
@@ -278,6 +291,9 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             _ = rows
             _ = columns
             _ = values
+            # its eigenvalues here, behind the released routes' tests (the
+            # embedding itself is written by `spectral_write_embedding`)
+            spectral_write_diffmap_eigenvalues(r, result)
         else:
             raise Error("Spectral native ABI: unknown embedding input route")
         return result^
