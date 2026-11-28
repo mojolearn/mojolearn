@@ -101,6 +101,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR
 from core.member_families import MEMBER_FAMILY_MANIFOLD
+from core.member_notices import member_notice_add, MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -119,6 +120,7 @@ from bindings.mani_kit_run import MRun, MImage
 from bindings.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
+    MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, entry_ref_vendor
 from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
@@ -144,7 +146,7 @@ comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX)
+    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES)
 comptime _EST = "UMAP"
 
 
@@ -161,6 +163,7 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var embedding_rows: Int     # rows of the embedding block an import gave (checked at DONE)
     var rows_slot: Int          # THE FITTED-ROWS SLOT of a fold fit on the metrics store (-1: none)
     var rows_store: EntryRef    # the store that slot is in
+    var notices: List[Float64]  # FIT NOTICES (core/member_notices.mojo): the spectral start's fallback; set by FIT, cleared by fit, import, free
 
     def __init__(out self):
         self.generation = 0
@@ -175,6 +178,7 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.embedding_rows = 0
         self.rows_slot = -1
         self.rows_store = entry_ref_unresolved()
+        self.notices = List[Float64]()
 
 
 struct ManifoldMemberStore(Defaultable, Movable):
@@ -191,7 +195,7 @@ struct ManifoldMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV2", 2]
+comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV3", 2]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -221,6 +225,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].fitted = False
+        slot[].notices = List[Float64]()
         var params = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(params: the thirty-three NEW words)
             params[i] = words[i]
@@ -255,6 +260,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].rows_addr = 0
             slot[].rows_slot = -1
             slot[].rows = List[Float32]()
+            slot[].notices = List[Float64]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
             store[].free.append(index)
@@ -441,15 +447,28 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
         target = UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
     slot[].fitted = False
+    slot[].notices = List[Float64]()
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
     var entry = call[].route.entry.call
     var columns = 0
+    # The curve's two words and the spectral start's two notice words (umap/graph_out.mojo `umap_publish_init_notice`),
+    # zero here: the fit writes the notice only when a component of a multi-component graph kept its uniform draw.
+    # The door raises that as a UserWarning; a member keeps it as a FIT NOTICE (core/member_notices.mojo), raised by
+    # whoever takes the unit's notices (lane sc-hotpath-fix-1: the member route had no words for it).
+    var fit_words = List[Int32](length=4, fill=Int32(0))
+    var ab_address = Int(fit_words.unsafe_ptr())
     if umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
-        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates())
+        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates(),
+                                out_ab=ab_address)
     else:
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target)
+        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target,
+                                   out_ab=ab_address)
+    var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address)  # the words the fit wrote
+    if notice[2] > Int32(0):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_UMAP_INIT, Float64(Int(notice[2])), Float64(Int(notice[3])))
+    _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     umap_check_embedding(columns == nc, embedding_address, n * nc)
     # The whole X is borrowed, never copied (LIFETIME in the module docstring); a fold's rows are the state's
@@ -582,6 +601,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if count > 0:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
+        slot[].notices = List[Float64]()
         if call[].block == MF_BLOCK_ROWS:
             _drop_rows_slot(slot)
             slot[].rows = words^
@@ -670,6 +690,11 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         _fit(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
         _transform(slot, call)
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # the fit notices by name (core/member_notices.mojo): never part of a block-by-index walk
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
