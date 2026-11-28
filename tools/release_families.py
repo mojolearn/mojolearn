@@ -1182,6 +1182,9 @@ def harness_owed(lanes, fam=None, source_root=ROOT, table=None, workers=None):
     table = table if table is not None else read_json(root / TABLE)
     if not table or not lanes:
         return out
+    if not (root / HARNESS).is_file():
+        # a tree that holds no harness records no lane and has no fixture to compare (a synthetic source root)
+        return out
     lane_revs, batch_revs, why = harness_revisions(root)
     if why:
         out["all"] = "the harness revisions are not read (%s): every lane records" % why

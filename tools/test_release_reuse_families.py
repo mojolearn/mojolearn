@@ -16,11 +16,17 @@ import release_families as RF  # noqa: E402
 import release_reuse as RR  # noqa: E402
 
 
-def fam(lanes=None, rules=(), families=None):
+def fam(lanes=None, rules=(), families=None, shared=None, shared_items=None):
+    """The checkout's map with these lanes. `shared` ({lane: [shared item]}) gives lanes a shared set; without it
+    no lane has one (every lane's shared loads are unknown), whatever `derive --write` stored in the checkout."""
     doc = dict(RF.load().doc)
     if families is not None:
         doc["families"] = families
     doc.update(lanes=dict(lanes or {}), lane_rules=[list(r) for r in rules])
+    sets, lane_sets = RF.shared_sets(dict(shared or {}))
+    doc.update(shared_sets=sets, lane_shared=lane_sets)
+    built = RF.Families(dict(doc, shared_items=[]))
+    doc["shared_items"] = sorted(built.current_shared_items()) if shared_items is None else list(shared_items)
     return RF.Families(doc)
 
 
@@ -544,3 +550,323 @@ def test_lane_loads_adds_the_runtime_owners_a_lane_calls_through_the_import_alia
     lanes, problems = RF.derive(fam(), loads)
     # the names alone gave kde `cluster` (a trees-owner rebuild would have kept its columns) and ops `shared`
     assert problems == [] and lanes == {"kde": ["cluster", "trees"], "ops": "neural"}
+
+
+# ---------------------------------------------------------------- shared, per binding (lane selector-shared-1)
+COMP, PAR = "_mojolearn_runtime_composition_host", "_mojolearn_runtime_parallel_host"
+FIVE = {"stack": ["kernel", "trees"], "svc": "kernel", "gbdt-rmse": "trees", "mlp": "neural", "cv": "shared"}
+FIVE_SHARED = {"stack": [COMP, "_mojolearn"], "svc": ["_mojolearn"], "gbdt-rmse": ["_mojolearn"], "mlp": None,
+               "cv": [COMP]}
+ORDER = ["stack", "svc", "gbdt-rmse", "mlp", "cv"]
+
+
+def host(name, decision="REUSE", reason=None):
+    return row(name, decision, vendor="host", arch="", tier="host", reason=reason)
+
+
+def test_the_map_reads_a_lanes_shared_set_and_an_unreadable_one_is_unknown():
+    doc = dict(RF.load().doc, lanes={"a": "trees", "b": "trees", "c": "trees"}, lane_rules=[],
+               shared_sets={"s000": ["_mojolearn"]}, shared_items=["_mojolearn"],
+               lane_shared={"a": "s000", "b": "missing", "c": ["_mojolearn", COMP]})
+    f = RF.Families(doc)
+    assert f.shared_items("a") == {"_mojolearn"} and f.shared_items("c") == {"_mojolearn", COMP}
+    assert f.shared_items("b") is None and f.shared_items("zz") is None       # unknown: records on any shared change
+    assert COMP in f.current_shared_items() and f.base(COMP + "_m1") == COMP and f.base(COMP) == COMP
+    sets, lanes = RF.shared_sets({"x": ["b", "a"], "y": ["a", "b"], "z": None, "w": []})
+    assert lanes["x"] == lanes["y"] and "z" not in lanes and sets[lanes["x"]] == ["a", "b"] and sets[lanes["w"]] == []
+    # check: an item the sets were not written with, a lane loading outside its set, a set with unknown loads
+    problems = RF.check(f, [], ["a", "c"], None, {"a": ["_mojolearn", COMP], "c": None})
+    assert any("not in the map's shared_items" in p for p in problems)
+    assert any(p.startswith("lane a loads shared item(s) outside its shared set: " + COMP) for p in problems)
+    assert any("lane c has a shared set in the map but its shared loads are not known" in p for p in problems)
+    assert RF.check(fam(lanes={"a": "trees"}, shared={"a": ["_mojolearn"]}), [], ["a"], None, {"a": ["_mojolearn"]}) == []
+
+
+def test_a_changed_shared_binding_records_only_the_lanes_that_load_it():
+    f = fam(lanes=FIVE, shared=FIVE_SHARED)
+    rows = [host(COMP, "BUILD", reason="changed: closure (svm/svc_fit.mojo)"), host(PAR), row("_mojolearn"),
+            row("_mojolearn_svm"), row("_mojolearn_gbdt"), row("_mojolearn_training")]
+    out = RF.apply(plan_of(rows), f, merged=NO_MERGED)
+    by = RF.by_name(out)
+    assert by["shared"]["decision"] == "BUILD" and by["shared"]["record"]
+    assert not by["kernel"]["record"] and not by["trees"]["record"] and not by["neural"]["record"]
+    assert out["shared_changed"]["per_item"] and list(out["shared_changed"]["bindings"]) == [COMP]
+    # the other shared bindings ship the bytes their loaders' columns were recorded from
+    assert [r["decision"] for r in rows] == ["BUILD", "REUSE", "REUSE", "REUSE", "REUSE", "REUSE"]
+    # the loaders, the lane with no shared set, and the lane of unknown loads; not the kernel or trees lanes
+    assert RF.lanes_to_record(out, ORDER, f) == ["stack", "mlp", "cv"]
+    why = {lane: (group, text) for lane, group, text in RF.lane_reasons(out, ORDER, f)}
+    assert why["stack"][0] == "shared" and COMP in why["stack"][1]
+    assert why["mlp"][0] == "shared" and "unknown" in why["mlp"][1]
+    assert why["cv"][0] == "unknown" and why["svc"][0] == "kept" and why["gbdt-rmse"][0] == "kept"
+    text = "\n".join(RF.selection_lines(out, ORDER, f))
+    assert "SELECTED 3 of 5 lane(s) record" in text and "svm/svc_fit.mojo" in text
+    assert "SHARED-CHANGED %s: " % COMP in text and "2 lane(s) load it, 1 lane(s) have no shared set" in text
+    assert "shared changed in these items; a lane records when one is in its shared set" in "\n".join(RF.render(out))
+
+
+def test_a_host_and_a_family_changed_by_one_file_record_the_union_and_nothing_more():
+    f = fam(lanes=FIVE, shared=FIVE_SHARED)
+    rows = [host(COMP, "BUILD"), row("_mojolearn"), row("_mojolearn_svm", "BUILD"), row("_mojolearn_gbdt"),
+            row("_mojolearn_training")]
+    out = RF.apply(plan_of(rows), f, merged=NO_MERGED)
+    assert RF.lanes_to_record(out, ORDER, f) == ["stack", "svc", "mlp", "cv"]      # gbdt-rmse keeps its columns
+    # the recorders get the same decision as words, and read it back over the same map
+    tokens = RF.record_tokens(out)
+    assert "kernel" in tokens and "shared" in tokens and "shared." + COMP in tokens
+    assert RF.lanes_to_record(RF.plan_of_tokens(tokens, f), ORDER, f) == ["stack", "svc", "mlp", "cv"]
+    with pytest.raises(SystemExit, match="unknown --record-families entry"):
+        RF.plan_of_tokens(["kernel", "nope.thing"], f)
+    with pytest.raises(SystemExit, match="unknown famil"):
+        RF.plan_of_tokens(["nope"], f)
+
+
+def test_unknown_about_shared_is_every_lane():
+    # an item the sets were not written with: every lane is taken to load it
+    f = fam(lanes=FIVE, shared=FIVE_SHARED, shared_items=["_mojolearn"])
+    out = RF.apply(plan_of([host(COMP, "BUILD"), row("_mojolearn"), row("_mojolearn_svm")]), f, merged=NO_MERGED)
+    assert RF.lanes_to_record(out, ORDER, f) == ORDER
+    assert any(g == "shared" and "not in the map's shared_items" in w for _, g, w in RF.lane_reasons(out, ORDER, f))
+    # the runtime closure: shared changed whole, every family records and shared builds whole, as before
+    f = fam(lanes=FIVE, shared=FIVE_SHARED)
+    rows = [row("_mojolearn"), row("_mojolearn_svm")]
+    out = RF.apply(plan_of(rows, runtime="BUILD"), f, merged=NO_MERGED)
+    assert all(x["record"] for x in out["families"]) and out["shared_changed"]["whole"].startswith("runtime .libs")
+    assert not out["shared_changed"]["per_item"] and rows[0]["decision"] == "BUILD"
+    assert RF.lanes_to_record(out, ORDER, f) == ORDER
+    # a map with no shared set at all: a shared binding records every family (the rule before the sets)
+    out = RF.apply(plan_of([host(COMP, "BUILD"), row("_mojolearn"), row("_mojolearn_svm")]), fam(lanes=FIVE),
+                   merged=NO_MERGED)
+    assert all(x["record"] for x in out["families"]) and not out["shared_changed"]["per_item"]
+
+
+def test_a_merged_file_of_shared_bindings_builds_together():
+    f = fam(lanes=dict(FIVE, par="neural"), shared=dict(FIVE_SHARED, par=[PAR]))
+    merged = {"dirs": {"host": {"path": "host", "groups": {"_mojolearn_native_owner": [COMP, PAR]}, "optional": {}}}}
+    rows = [host(COMP, "BUILD"), host(PAR), row("_mojolearn")]
+    out = RF.apply(plan_of(rows), f, merged=merged)
+    assert sorted(out["shared_changed"]["bindings"]) == [COMP, PAR]
+    assert [r["decision"] for r in rows] == ["BUILD", "BUILD", "REUSE"]
+    assert "shares the merged file host/_mojolearn_native_owner" in rows[1]["reason"]
+    assert RF.lanes_to_record(out, ORDER + ["par"], f) == ["stack", "mlp", "cv", "par"]
+
+
+def test_changed_shared_python_glue_records_the_lanes_that_run_it_when_the_map_names_them():
+    pattern, own = fam().python_rule("_backend.py")
+    assert own == "shared"
+    item = RF.SHARED_PY + pattern
+    lanes = {"svc": "kernel", "gbdt-rmse": "trees", "mlp": "neural"}
+    f = fam(lanes=lanes, shared={"svc": [item], "gbdt-rmse": [], "mlp": None})
+    rows = [row("_mojolearn"), row("_mojolearn_svm"), row("_mojolearn_gbdt")]
+    out = RF.apply(plan_of(rows), f, merged=NO_MERGED, python=dict(changed={"shared": ["_backend.py"]}))
+    by = RF.by_name(out)
+    assert by["shared"]["record"] and not by["kernel"]["record"] and not by["trees"]["record"]
+    assert out["shared_changed"]["python"] == {pattern: ["_backend.py"]}
+    assert all(r["decision"] == "REUSE" for r in rows)
+    assert RF.lanes_to_record(out, ["svc", "gbdt-rmse", "mlp"], f) == ["svc", "mlp"]
+    tokens = RF.record_tokens(out)
+    assert RF.lanes_to_record(RF.plan_of_tokens(tokens, f), ["svc", "gbdt-rmse", "mlp"], f) == ["svc", "mlp"]
+    # glue not known to be unchanged: shared changed whole, every family records
+    out = RF.apply(plan_of(rows), f, merged=NO_MERGED, python=dict(changed={"shared": ["<unknown: no previous>"]}))
+    assert all(x["record"] for x in out["families"]) and out["shared_changed"]["whole"]
+
+
+def test_python_rule_digests_are_per_shared_rule():
+    f = py_fam([("tests/*", "-"), ("_a.py", "trees"), ("_b*.py", "shared"), ("_c.py", "shared")])
+    one = RF.python_rule_digests(f, {"_a.py": "1" * 40, "_b1.py": "2" * 40, "_c.py": "3" * 40, "new.py": "4" * 40})
+    two = RF.python_rule_digests(f, {"_a.py": "9" * 40, "_b1.py": "2" * 40, "_c.py": "8" * 40, "new.py": "4" * 40})
+    assert set(one) == {"py:_b*.py", "py:_c.py", RF.SHARED_PY_UNMATCHED}
+    assert one["py:_b*.py"] == two["py:_b*.py"] and one["py:_c.py"] != two["py:_c.py"]
+    assert one[RF.SHARED_PY_UNMATCHED] == two[RF.SHARED_PY_UNMATCHED]
+
+
+def test_lane_shared_loads_names_the_shared_bindings_and_python_rules_a_lane_runs(monkeypatch):
+    import lane_select
+    f = fam()
+    pattern, own = f.python_rule("_backend.py")
+    assert own == "shared"
+    why = {"kde": dict(bindings=["_mojolearn_x_neighbors", "_mojolearn_tokenizer_host"], declared=[]),
+           "stack": dict(bindings=["_mojolearn_svm"], declared=[])}
+    sources = {"kde": {"python/mojolearn/_backend.py", "cluster/kmeans.mojo"}, "stack": set()}
+    monkeypatch.setattr(lane_select, "lane_sources", lambda: (sources, why))
+    monkeypatch.setattr(lane_select, "lane_called_bindings", lambda: {"stack": {COMP}})
+    monkeypatch.setattr(lane_select, "import_called_bindings", lambda: {"_mojolearn_runtime_classical_host"})
+    monkeypatch.setattr(lane_select, "package_import_time_closure", lambda: frozenset())
+    got = RF.lane_shared_loads(f)
+    assert got["kde"] == sorted(["_mojolearn_tokenizer_host", "_mojolearn_runtime_classical_host",
+                                 RF.SHARED_PY + pattern])
+    assert got["stack"] == sorted([COMP, "_mojolearn_runtime_classical_host"])
+    assert "DERIVED-SHARED %-44s records    1 of 2 lane(s)" % COMP in "\n".join(RF.derive_shared_table(f, got))
+    # a Python file that is shared's because no rule matches it: the lane's shared loads are not known
+    g = py_fam([("_b.py", "shared")])
+    monkeypatch.setattr(lane_select, "lane_sources", lambda: ({"kde": {"python/mojolearn/zzz.py"}}, {"kde": {}}))
+    monkeypatch.setattr(lane_select, "lane_called_bindings", lambda: {})
+    assert RF.lane_shared_loads(g) == {"kde": None}
+
+
+def test_a_kept_lane_rests_on_the_shared_bindings_of_its_set_and_a_shared_owed_lane_does_not_refuse(tmp_path, monkeypatch):
+    f = fam(lanes={"svc": "kernel", "gbdt-rmse": "trees"}, shared={"svc": [COMP], "gbdt-rmse": ["_mojolearn"]})
+    rows = [row("_mojolearn_gbdt", "BUILD"), row("_mojolearn_svm"), host(COMP), row("_mojolearn")]
+    p = dict(plan_of(rows), host_toolchain=None)
+    RF.apply(p, f, merged=NO_MERGED)
+    seen = {}
+
+    def digests(rows_, commit, cache, root, tc):
+        seen["names"] = sorted(r["name"] for r in rows_)
+        return {r["key"]: ("other" if r["name"] == seen.get("moved") else r["identity_digest"]) for r in rows_}
+    monkeypatch.setattr(RF, "_family_digests", digests)
+    assert RF.kept_refusals(p, ["svc", "gbdt-rmse"], f, source_root=world(tmp_path)) == {}
+    assert COMP in seen["names"] and "_mojolearn_svm" in seen["names"]       # shared rows are compared too
+    # the shared binding of svc's set had another identity where its cells were recorded: kernel is not kept
+    seen["moved"] = COMP
+    why = RF.kept_refusals(p, ["svc", "gbdt-rmse"], f, source_root=world(tmp_path / "b"))
+    assert set(why) == {"kernel"} and "had another identity" in why["kernel"]
+    # a shared binding outside its set may have moved: that is the per-binding rule
+    seen["moved"] = "_mojolearn"
+    assert RF.kept_refusals(p, ["svc", "gbdt-rmse"], f, source_root=world(tmp_path / "c")) == {}
+    # the lane records for a changed shared item of its set: its old cells are not what keeps kernel
+    rows = [row("_mojolearn_svm"), host(COMP, "BUILD"), row("_mojolearn"), row("_mojolearn_gbdt")]
+    p = dict(plan_of(rows), host_toolchain=None)
+    RF.apply(p, f, merged=NO_MERGED)
+    seen["moved"] = COMP
+    f2 = fam(lanes={"svc": "kernel", "svr": "kernel", "gbdt-rmse": "trees"},
+             shared={"svc": [COMP], "svr": [], "gbdt-rmse": ["_mojolearn"]})
+    src = world(tmp_path / "d")
+    doc = json.loads((src / RF.TABLE).read_text())
+    doc["cells"]["svr/base"] = doc["cells"]["svc/base"]
+    doc["cells"]["gbdt-rmse/base"] = doc["cells"]["svc/base"]
+    (src / RF.TABLE).write_text(json.dumps(doc))
+    assert RF.kept_refusals(p, ["svc", "svr", "gbdt-rmse"], f2, source_root=src) == {}
+    assert RF.settle(p, ["svc", "svr", "gbdt-rmse"], f2, source_root=src) == ["svc"]
+
+
+# ---------------------------------------------------------------- the harness is in the decision (audit finding 3)
+HARNESS_TEXT = '''"""A stand-in harness."""
+LANE_REVISIONS = {
+    "svc": "rows-1500-1",
+}
+BATCH_REVISIONS = {}
+
+
+def _batch_decl(spec, *names, revision=None):
+    for n in names:
+        if revision is not None:
+            BATCH_REVISIONS[n] = revision
+
+
+def _shared_helper(x):
+    return x + 1
+
+
+_batch_decl(None, "svr", revision="batch-1")
+_batch_decl(None, "gbdt-rmse")
+'''
+
+
+def harness_world(tmp_path):
+    """A git clone with a harness, whose reference table holds one cell per lane recorded at its first commit."""
+    src = tmp_path / "src"
+    (src / "tools" / "identity_lanes").mkdir(parents=True)
+    (src / "python" / "mojolearn").mkdir(parents=True)
+    git = lambda *a: subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                    check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    (src / RF.HARNESS).write_text(HARNESS_TEXT)
+    (src / "tools" / "identity_lanes" / "extra.py").write_text("X = 1\n")
+    (src / "python" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
+    (src / "python" / "mojolearn" / "_other.py").write_text("Z = 1\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "one")
+    first = git("rev-parse", "HEAD")
+    table = src / RF.TABLE
+    table.parent.mkdir(parents=True)
+    cell = {"train": dict(ref="h", cols={"amd": 0})}
+    table.write_text(json.dumps(dict(
+        records=[dict(dir="d", file="f.json", commit=first, vendor="amd", **{"class": "amd"})],
+        lane_revisions={"svc": "rows-1500-1"}, batch_revisions={"svr": "batch-1"},
+        cells={"svc/base": cell, "svr/base": cell, "gbdt-rmse/base": cell})))
+    return src
+
+
+def test_harness_revisions_are_read_from_the_source_and_refuse_what_is_not_literal(tmp_path):
+    src = harness_world(tmp_path)
+    assert RF.harness_revisions(src) == ({"svc": "rows-1500-1"}, {"svr": "batch-1"}, None)
+    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
+    assert "changed by code" in RF.harness_revisions(src)[2]
+    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'NAME = "svr"\n_batch_decl(None, NAME, revision="r")\n')
+    assert "not a string constant" in RF.harness_revisions(src)[2]
+    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace('{\n    "svc": "rows-1500-1",\n}', "dict(svc='r')"))
+    assert "not a literal" in RF.harness_revisions(src)[2]
+    # the lanes fragments are read too
+    (src / RF.HARNESS).write_text(HARNESS_TEXT)
+    (src / "tools" / "identity_lanes" / "extra.py").write_text('_batch_decl(None, "knn", revision="b2")\n')
+    assert RF.harness_revisions(src)[1] == {"svr": "batch-1", "knn": "b2"}
+
+
+def test_harness_code_ignores_comments_docstrings_and_revision_values_only():
+    base = RF._harness_code(HARNESS_TEXT)
+    assert RF._harness_code(HARNESS_TEXT.replace("rows-1500-1", "rows-9").replace("batch-1", "batch-2")
+                            + "# a comment\n") == base
+    assert RF._harness_code(HARNESS_TEXT.replace("A stand-in harness.", "Another docstring.")) == base
+    assert RF._harness_code(HARNESS_TEXT.replace("x + 1", "x + 2")) != base
+    assert RF._harness_code(HARNESS_TEXT + '_batch_decl(None, "new-lane")\n') != base
+
+
+def test_a_lane_records_when_its_fixture_revision_or_the_harness_code_differs_from_its_recorded_cells(tmp_path):
+    f = fam(lanes={"svc": "kernel", "svr": "kernel", "gbdt-rmse": "trees"})
+    lanes = ["svc", "svr", "gbdt-rmse"]
+    src = harness_world(tmp_path)
+    assert RF.harness_owed(lanes, f, source_root=src, workers=1) == dict(all="", lanes={})
+    assert RF.harness_lines(dict(all="", lanes={}))[0].startswith("HARNESS ok")
+    # a per-lane revision (the audit's example): that lane, whatever its family's verdict; a comment moves nothing
+    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("rows-1500-1", "rows-1500-verify-light-20261128-1")
+                                  + "# why the fixture shrank\n")
+    owed = RF.harness_owed(lanes, f, source_root=src, workers=1)
+    assert set(owed["lanes"]) == {"svc"} and "fixture revision changed" in owed["lanes"]["svc"] and not owed["all"]
+    assert "rows-1500-verify-light-20261128-1" in owed["lanes"]["svc"] and "'rows-1500-1'" in owed["lanes"]["svc"]
+    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("batch-1", "batch-2"))
+    assert set(RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"]) == {"svr"}
+    # harness code that is not a per-lane revision: every lane whose cells were recorded with the old code
+    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("x + 1", "x + 2"))
+    owed = RF.harness_owed(lanes, f, source_root=src, workers=1)
+    assert set(owed["lanes"]) == set(lanes) and all("harness code differs" in w for w in owed["lanes"].values())
+    assert RF.HARNESS in owed["lanes"]["svc"]
+    # the verifier modules and the lane fragments are harness; other package files are not
+    (src / RF.HARNESS).write_text(HARNESS_TEXT)
+    (src / "python" / "mojolearn" / "_other.py").write_text("Z = 2\n")
+    assert RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"] == {}
+    (src / "python" / "mojolearn" / "_verify_all.py").write_text("Y = 2\n")
+    assert set(RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"]) == set(lanes)
+    (src / "python" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
+    # revisions that cannot be read: every lane
+    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
+    owed = RF.harness_owed(lanes, f, source_root=src, workers=1)
+    assert owed["all"] and RF.harness_lines(owed)[0].startswith("HARNESS every lane records")
+
+
+def test_settle_adds_the_lanes_the_harness_owes_and_the_recorders_are_told(tmp_path, monkeypatch):
+    f = fam(lanes={"svc": "kernel", "svr": "kernel", "gbdt-rmse": "trees"})
+    lanes = ["svc", "svr", "gbdt-rmse"]
+    src = harness_world(tmp_path)
+    rec = src / RF.RECORDS / "d"
+    rec.mkdir(parents=True)
+    (rec / "f.json").write_text(json.dumps(dict(run=dict(wheels=[dict(name="w.whl", sha256="a" * 64)]))))
+    monkeypatch.setattr(RF, "_family_digests", lambda rows, commit, cache, root, tc: {r["key"]: r["identity_digest"]
+                                                                                     for r in rows})
+    monkeypatch.setattr(RF, "python_tree", lambda commit, root, py_root: {})
+    p = kept_plan()                                     # trees builds, kernel is kept
+    assert RF.settle(p, lanes, f, source_root=src) == ["gbdt-rmse"]
+    assert "harness_owed" not in p["families"]
+    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("rows-1500-1", "rows-1500-2"))
+    p = kept_plan()
+    assert RF.settle(p, lanes, f, source_root=src) == ["svc", "gbdt-rmse"]         # kernel is still kept; svc records
+    assert not RF.by_name(p["families"])["kernel"]["record"]
+    assert [g for _, g, _ in RF.lane_reasons(p["families"], lanes, f)] == ["harness", "kept", "family"]
+    tokens = RF.record_tokens(p["families"])
+    assert "lane.svc" in tokens and "trees" in tokens
+    assert RF.lanes_to_record(RF.plan_of_tokens(tokens, f), lanes, f) == ["svc", "gbdt-rmse"]
+    assert any(line.strip().startswith("HARNESS 1 lane(s) record: fixture revision changed") for line in RF.render(p["families"]))
+    # unreadable revisions: every lane, and the recorders get `all`
+    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
+    p = kept_plan()
+    assert RF.settle(p, lanes, f, source_root=src) == lanes and RF.record_tokens(p["families"]) == ["all"]
