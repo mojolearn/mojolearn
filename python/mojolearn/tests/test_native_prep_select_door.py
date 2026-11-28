@@ -287,12 +287,18 @@ def _former_clone(self):
 
 
 # ---------------------------------------------------------------- structure (no bindings)
-_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_expansion_prep.py")
+# The prep classes live one module per native owner (lane py-algo-b, 2026-11-28): the source is all of them.
+_SRCS = tuple(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name)
+              for name in ("_prep_common.py", "_prep_maxabs.py", "_prep_robust.py", "_prep_stateless.py",
+                           "_prep_classify.py", "_prep_encode.py"))
 
 
 def _tree():
-    with open(_SRC) as fh:
-        return ast.parse(fh.read())
+    body = []
+    for path in _SRCS:  # glue: test helper reading the prep sources
+        with open(path) as fh:
+            body += ast.parse(fh.read()).body
+    return ast.Module(body=body, type_ignores=[])
 
 
 def _defs(tree):
