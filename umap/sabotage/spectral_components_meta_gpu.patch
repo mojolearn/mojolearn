@@ -1,0 +1,11 @@
+diff --git a/umap/spectral_init.mojo b/umap/spectral_init.mojo
+--- a/umap/spectral_init.mojo
++++ b/umap/spectral_init.mojo
+@@ -416,6 +416,6 @@ def sc_meta_kernel(meta: _SC_F32P, n_comp_in: Int32, dim_in: Int32, seed_lo: UIn
+     var n_comp = Int(n_comp_in)
+     if i >= n_comp * dim:
+         return
+-    meta.unsafe_store(i, sc_meta_coord(i // dim, i % dim, n_comp, dim, seed_lo, seed_hi))
++    meta.unsafe_store(i, sc_meta_coord(i // dim, i % dim, n_comp, dim, seed_lo, seed_hi) + Float32(0.25) * Float32(i + 1))  # SABOTAGE spectral-components-meta-gpu (lane umap-optin-1): every component centroid moved, the device kernel only
+
+

@@ -1718,7 +1718,8 @@ LANE_REVISIONS = {
     "m-robust-cov-methods": "verify-strength-20261128-1",
     "x-sgd-clf-w": "verify-strength-20261128-1",
     "x-sgd-reg-sw": "verify-strength-20261128-1",
-    "x-decomp-umap-options": "verify-light-20261128-2",
+    # lane umap-optin-1, 2026-11-28: two more hashed parts (`mc`, `dsc`) on `base`, `denormal` and `denormal_ftz`
+    "x-decomp-umap-options": "umap-optin-20261128-1",
     "x-decomp-manifold": "verify-light-20261128-2",
     "x-decomp-factor-analysis": "verify-light-20261128-2",
     "trees-calibrated": "light-fixture-20261105-1",
@@ -2013,6 +2014,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-05 lane/slow-verification-lanes: the MinCovDet widths move from 72/128 to 72/65; rows stay "
         "at 3d and every hashed part is kept."),
     "x-decomp-umap-options": (
+        "2026-11-28, lane/umap-optin-1: two units appended, the spectral start on a disconnected neighbor graph (48 rows of the fixture in three groups of 16, a ninth column holding the group gap; n_neighbors 5, 4 epochs, 2 dimensions): `mc` fits init='multi_component', `dsc` the default start on the same rows; they take option slots 11 and 12 (`base`, and `denormal` / `denormal_ftz`), every earlier unit keeps its option, size, epoch count and dealt fixture; before that: "
         "2026-11-28, lane/verify-light-1: the n_components 5 fit runs on every cell, the eleven other option fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`); every option, size and epoch count unchanged; before that: "
         "2026-11-05 lane/slow-verification-lanes: the rows move from 384 to 192 and the epochs from 8 to 4 "
         "(the array-init pre-fit from 4 to 2); every option arm is kept."),

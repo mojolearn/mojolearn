@@ -458,7 +458,9 @@ def _(ml, X, yc, yr, Xh=None):
     local_connectivity != 1 (DEVIATION 5323); n_components 1 and 5 (the
     run-time-dimension optimizer, DEVIATION 5322); a and b given; supervised
     categorical and continuous targets (DEVIATION 5324). 192 rows of eight
-    columns, four epochs."""
+    columns, four epochs. The spectral start on a disconnected neighbor graph
+    (lane umap-optin-1, 2026-11-28): init 'multi_component' and the default,
+    on 48 rows in three groups with no neighbor in common."""
     # 2026-11-05 lane/slow-verification-lanes: 192 rows (was 384) and 4 epochs
     # (was 8). Every option is a per-fit setting with no row threshold in
     # umap/: spectral init needs n >= 2 n_components + 4 = 14
@@ -469,7 +471,17 @@ def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_spread`): the n_components 5 fit is the anchor on every cell (it answers the
     # infer and batch columns); the eleven other option fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1)
     # (30 s on the worst 0.9.0 Apple cell). Every option, size and epoch count is unchanged.
+    # Lane umap-optin-1 appended two units (`mc`, `dsc`, option slots 11 and 12: `base`, and `denormal` / `denormal_ftz`).
     u = dict(n_neighbors=8, n_epochs=4, random_state=3)
+    # The disconnected fixture (lane umap-optin-1): 48 rows in three groups of 16. The eight fixture columns are
+    # kept word for word (so each fixture's own values, ties and denormals reach the neighbor search) and a ninth
+    # column holds the group number times a gap sixteen times the largest magnitude of those rows (plus one), so no
+    # row has a neighbor outside its group at n_neighbors 5: the neighbor graph has at least three connected
+    # components on every fixture. 48 x 9 rows, 4 epochs, 2 dimensions: two fits of a fraction of the 192-row ones.
+    D = np.zeros((48, 9), dtype=np.float32)
+    D[:, :8] = Z[:48]
+    D[:, 8] = np.repeat(np.arange(3, dtype=np.float32), 16) * np.float32(16.0 * (float(np.abs(D[:, :8]).max()) + 1.0))
+    v = dict(n_neighbors=5, n_epochs=4, random_state=3)
     fits = dict(
         c5=lambda: ml.UMAP(n_components=5, **u).fit(Z),
         rnd=lambda: ml.UMAP(init="random", **u).fit(Z),
@@ -484,6 +496,12 @@ def _(ml, X, yc, yr, Xh=None):
         ab=lambda: ml.UMAP(a=1.2, b=0.9, **u).fit(Z),
         cat=lambda: ml.UMAP(**u).fit(Z, lab),
         cont=lambda: ml.UMAP(target_metric="l2", target_weight=0.3, **u).fit(Z, yr[:192].astype(np.float32)),
+        # lane umap-optin-1, 2026-11-28: the spectral start on a DISCONNECTED neighbor graph, both forms, appended
+        # so that every unit above keeps its dealt fixture. `mc`: init='multi_component' (the connected
+        # components, then a layout per component). `dsc`: the default start on the same rows (the released
+        # whole-graph solve of a graph that is not connected stays covered).
+        mc=lambda: ml.UMAP(init="multi_component", **v).fit(D),
+        dsc=lambda: ml.UMAP(**v).fit(D),
     )
     runs = {k: fits[k]() for k in _spread(list(fits))}
     parts = {k: _h(v.embedding_) for k, v in runs.items()}
