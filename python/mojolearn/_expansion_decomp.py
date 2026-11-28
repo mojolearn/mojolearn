@@ -3045,7 +3045,7 @@ class LocallyLinearEmbedding(_Base):
 # of Isomap, ClassicalMDS, MDS and LocallyLinearEmbedding is one native call
 # (bindings/mani_decomp_native_door.mojo). Its table: the metric kinds (the native
 # kit, bindings/mani_kit_door.mojo, never reads the Python _M / _DevBuf classes).
-_NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect("_mojolearn_x_decomp")
 _native_family_bridge.tables(family_mani_pd_kind=dict(_PD_KIND))
 
 
