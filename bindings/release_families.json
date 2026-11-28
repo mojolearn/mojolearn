@@ -8179,6 +8179,10 @@
     "shared"
    ],
    [
+    "adapters/mudata.py",
+    "shared"
+   ],
+   [
     "models/_catalog.py",
     "neural"
    ],

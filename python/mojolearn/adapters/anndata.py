@@ -32,8 +32,9 @@
 # QUALIFICATION. Like the Torch and MAX adapters: no identity lanes, verifier rows or sabotage arms of its own (the
 # estimators' lanes are the identity evidence). Its tests are Python boundary tests
 # (python/mojolearn/tests/test_anndata_adapter.py) and the installed-wheel smoke phase `anndata` of
-# tools/adapter_wheel_smoke.py (tools/check_anndata_adapter.py). Nothing in the package imports this module, and
-# `python -m mojolearn verify` (`_families.load_all`) does not load it.
+# tools/adapter_wheel_smoke.py (tools/check_anndata_adapter.py). Nothing in the package imports this module except
+# the MuData front-end (adapters/mudata.py, itself opt-in), and `python -m mojolearn verify` (`_families.load_all`)
+# does not load either.
 """Run Mojolearn on AnnData objects, with Scanpy's function and slot names.
 
 ``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same
@@ -850,8 +851,9 @@ def _api(name):
     return found
 
 
-def _run(row, args):
-    adata = _admit(args["adata"], args.get("copy", False))
+def _run(row, args, admit=_admit):
+    # `admit`: mojolearn.adapters.mudata passes its own, to run a graph or representation row on a MuData object.
+    adata = admit(args["adata"], args.get("copy", False))
     args["adata"] = adata
     meta = _neighbors_meta(adata, args).get("params", {}) if any(p.inherit for p in row.params) else {}
     keywords = dict(row.fixed or {})

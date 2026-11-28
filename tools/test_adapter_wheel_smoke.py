@@ -172,7 +172,7 @@ def test_the_anndata_front_end_runs_as_its_own_phase(tmp_path):
                                           anndata_importable=True), "--require", "anndata")
     assert (code, report["status"]) == (0, "PASSED")
     assert report["frameworks"] == dict(torch="absent", max="absent")
-    assert report["frontends"] == dict(anndata="ran")
+    assert report["frontends"] == dict(anndata="ran", mudata="absent")
     argv = json.loads((tmp_path / "out" / "anndata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_anndata_adapter.py")
 
@@ -181,10 +181,41 @@ def test_a_required_absent_anndata_fails(tmp_path):
     code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
                            "--require", "anndata")
     assert (code, report["status"]) == (1, "FAILED")
-    assert report["frontends"] == dict(anndata="absent")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent")
     assert "--require anndata: absent" in report["problems"]
 
 
 def test_the_anndata_extra_installs_from_the_wheel_metadata():
     cmds = smoke.install_commands("py", ADAPTERS, ["anndata"], dict(anndata=["anndata>=0.10"]))
     assert cmds == {"install-anndata": ["py", "-m", "pip", "install", "--disable-pip-version-check", "anndata>=0.10"]}
+
+
+def test_the_mudata_front_end_runs_as_its_own_phase(tmp_path):
+    # mudata-1: the MuData front-end is a phase of its own when mudata imports (mudata brings anndata, so both run)
+    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+                                          anndata_importable=True, mudata_importable=True), "--require", "mudata")
+    assert (code, report["status"]) == (0, "PASSED")
+    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frontends"] == dict(anndata="ran", mudata="ran")
+    argv = json.loads((tmp_path / "out" / "mudata.log").read_text().splitlines()[0][len("argv: "):])
+    assert argv[1].endswith("check_mudata_adapter.py")
+
+
+def test_a_required_absent_mudata_fails(tmp_path):
+    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+                                          anndata_importable=True), "--require", "mudata")
+    assert (code, report["status"]) == (1, "FAILED")
+    assert report["frontends"] == dict(anndata="ran", mudata="absent")
+    assert "--require mudata: absent" in report["problems"]
+
+
+def test_the_anndata_extra_installs_mudata_too():
+    # one extra for both front-ends: --install anndata installs what the wheel's [anndata] extra lists
+    cmds = smoke.install_commands("py", ADAPTERS, ["anndata"], dict(anndata=["anndata>=0.10", "mudata>=0.2"]))
+    assert cmds == {"install-anndata": ["py", "-m", "pip", "install", "--disable-pip-version-check", "anndata>=0.10",
+                                        "mudata>=0.2"]}
+
+
+def test_mudata_is_not_an_install_word(tmp_path):
+    with pytest.raises(SystemExit):
+        smoke.main(["--python", "/py", "--out", str(tmp_path / "o"), "--install", "mudata"])

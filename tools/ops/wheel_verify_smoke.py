@@ -96,8 +96,8 @@ CRASH_RERUN_TIMEOUT = 600.0
 #: ENVIRONMENT, not a fault (smoke-triage 2026-11-15): public modules that cannot import on this CPU-only Linux
 #: install by design, each with the EXACT refusal its log must carry. A unit is marked `env` (listed in SUMMARY.txt,
 #: not failed) only when it exits nonzero AND its log matches; any other failure of the same module stays a failure.
-#: - adapters.max / adapters.torch / adapters.anndata: optional dependencies (`mojolearn[max]`, `mojolearn[torch]`,
-#:   `mojolearn[anndata]`) that the smoke
+#: - adapters.max / adapters.torch / adapters.anndata / adapters.mudata: optional dependencies (`mojolearn[max]`,
+#:   `mojolearn[torch]`, `mojolearn[anndata]`, which installs anndata and mudata) that the smoke
 #:   venv does not install; the adapter refuses by name.
 #: (linalg_fast left this table 2026-11-24, vdf2-public: its BF16 entries resolve at first access and the host
 #: binding answers fast_bf16_available False, so the module imports on a CPU-only install.)
@@ -108,6 +108,9 @@ IMPORT_ENVIRONMENT = {
     # the AnnData front-end (sc-anndata-1, 2026-11-28): optional `mojolearn[anndata]`, refused by name
     "mojolearn.adapters.anndata": (r"ImportError: mojolearn\.adapters\.anndata needs anndata\.",
                                    "optional dependency anndata absent"),
+    # the MuData front-end (mudata-1, 2026-11-28): mudata comes with optional `mojolearn[anndata]`, refused by name
+    "mojolearn.adapters.mudata": (r"ImportError: mojolearn\.adapters\.mudata needs mudata\.",
+                                  "optional dependency mudata absent"),
 }
 
 

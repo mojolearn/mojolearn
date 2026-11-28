@@ -380,7 +380,8 @@ if [ "$ADAPTERS" = 1 ]; then
     ADAPTER_BUNDLE="$TMPD/adapter-smoke.tgz"
     tar czf "$ADAPTER_BUNDLE" -C "$ROOT" tools/adapter_wheel_smoke.py tools/check_native_adapters.py \
         tools/check_native_training_adapters.py tools/native_training_fixtures.py \
-        tools/check_max_training_adapters.py tools/check_anndata_adapter.py || die "could not pack the adapter smoke tools"
+        tools/check_max_training_adapters.py tools/check_anndata_adapter.py tools/check_mudata_adapter.py \
+        || die "could not pack the adapter smoke tools"
     ADAPTER_BUNDLE_SHA=$(shasum -a 256 "$ADAPTER_BUNDLE" | cut -d' ' -f1)
     FETCH_EXTRA="$FETCH_EXTRA adapters adapter_smoke.log adapter_smoke.exit adapter_venv.log"
 elif [ -n "$ADAPTER_INSTALL" ]; then

@@ -19,6 +19,10 @@ checkers against the SHIPPED files (mojolearn/.../_adapters/), never this tree's
                      (mojolearn.adapters.anndata, pure Python glue over the public estimators): every live
                      row writes Scanpy's slots with the bytes of the estimator called directly. Recorded
                      under `frontends`, not `frameworks`: it ships no compiled adapter file.
+    mudata           tools/check_mudata_adapter.py (when mudata imports): the MuData front-end
+                     (mojolearn.adapters.mudata, over the AnnData front-end): per-modality and joint calls
+                     write the slots with the bytes of the AnnData front-end on that modality. Under `frontends`;
+                     mudata comes with the same `anndata` extra (--install anndata installs both).
 
 The adapters are whole-model only (Andrew, 2026-10-24): there is no per-operation
 phase, because there is no per-operation surface.
@@ -66,11 +70,13 @@ def version(name):
         return md.version(name)
     except md.PackageNotFoundError:
         return None
-for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "max", "numpy", "anndata"):
+for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "max", "numpy", "anndata",
+             "mudata"):
     out[dist] = version(dist)
 out["torch_importable"] = iu.find_spec("torch") is not None
 out["max_importable"] = iu.find_spec("max") is not None
 out["anndata_importable"] = iu.find_spec("anndata") is not None
+out["mudata_importable"] = iu.find_spec("mudata") is not None
 try:
     from mojolearn.adapters import _shipped
     m = _shipped.manifest()
@@ -197,15 +203,20 @@ def main(argv=None):
     ap.add_argument("--python", required=True, help="the interpreter of the venv holding the installed wheel")
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--device", default="mps" if sys.platform == "darwin" else "cuda:0")
-    ap.add_argument("--install", default="", help="comma list of torch,max,anndata to pip-install first")
-    ap.add_argument("--require", default="", help="comma list of torch,max,anndata that must be present and run")
+    ap.add_argument("--install", default="",
+                    help="comma list of torch,max,anndata to pip-install first (anndata installs mudata too)")
+    ap.add_argument("--require", default="",
+                    help="comma list of torch,max,anndata,mudata that must be present and run")
     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
     a = ap.parse_args(argv)
     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
     install, require = words(a.install), words(a.require)
-    for w in install + require:
+    for w in install:
         if w not in ("torch", "max", "anndata"):
+            ap.error(f"unknown framework {w!r}")
+    for w in require:
+        if w not in ("torch", "max", "anndata", "mudata"):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -274,8 +285,16 @@ def main(argv=None):
             report["frontends"]["anndata"] = "ran" if r["exit"] == 0 else "failed"
             if r["exit"] != 0:
                 report["problems"].append(f"AnnData front-end check failed (exit {r['exit']}, {r['log']})")
+        if not facts.get("mudata_importable"):
+            report["frontends"]["mudata"] = "absent"
+        else:
+            r = run("mudata", [a.python, HERE / "check_mudata_adapter.py", "--out", out / "mudata"], out, a.seconds)
+            report["phases"]["mudata"] = r
+            report["frontends"]["mudata"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"MuData front-end check failed (exit {r['exit']}, {r['log']})")
         for w in require:
-            state = report["frontends" if w == "anndata" else "frameworks"].get(w)
+            state = report["frontends" if w in ("anndata", "mudata") else "frameworks"].get(w)
             if state != "ran":
                 report["problems"].append(f"--require {w}: {state}")
     ran = [w for w, state in {**report["frameworks"], **report["frontends"]}.items() if state == "ran"]
