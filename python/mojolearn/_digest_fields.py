@@ -429,7 +429,9 @@ def connect(base):
     ModuleNotFoundError in words, as `save` does there."""
     if CONNECTION["context"] is not None:
         return CONNECTION["entry"], CONNECTION["context"]
-    from ._native_archive_bridge import connect as connect_archive
+    # The saved-model owner's context without the composition door: `digest_`
+    # is the classical owner's `fitted_digest` (lane hub-reach-2).
+    from ._native_archive_context import connect as connect_archive
     entry, context = connect_archive()
     if "archive_unavailable" not in context:
         # `digest_skip`: the public names `digest_` never hashes; `digest_training`: the public names

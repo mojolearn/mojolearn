@@ -267,7 +267,7 @@ def _install(classes):
     import sys
     from ._mode import ParamsMixin
     from ._native_public_attributes import _resolved
-    from ._native_archive_bridge import connect as archive_connection
+    from ._native_archive_context import connect as archive_connection  # the context only, no door (lane hub-reach-2)
     archive = archive_connection()[1].get('host_archive_context')
     for cls in classes:  # glue: exact source-vetted full-reset constructor contracts
         if _resolved(cls, 'set_params', _CONTEXT['missing']) is not ParamsMixin.set_params:
