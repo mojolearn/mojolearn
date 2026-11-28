@@ -18,7 +18,7 @@ MODES = {'fast': 0, 'identical': 1}
 # Every binding of _backend._MODULES except the byte LM, which expected_bindings
 # adds when packaged. packaging/check_ext_lists.py holds this set to _MODULES.
 BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
-            '_svm', '_iforest', '_solver', '_linkage', '_metrics', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
+            '_svm', '_iforest', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
             '_mamba', '_transformer', '_kernel_methods', '_mixture', '_hdbscan', '_resample', '_ivf',
             '_embedding')}
 CORPUS_CASES = ('base_b2_l4_d8', 'mamba2/m2_base_b2_l4_d32',
@@ -204,7 +204,7 @@ TIERED = frozenset({'_mojolearn_gbdt', '_mojolearn_rf', '_mojolearn_trees'})
 # Classical ML ships the fast tier too (2026-09-25).
 # packaging/check_ext_lists.py holds this to _backend._CLASSICAL_FAST.
 CLASSICAL_FAST = frozenset({'_mojolearn' + suffix for suffix in (
-    '', '_estimators', '_decomp', '_density','_svm', '_iforest', '_solver', '_linkage', '_metrics', '_preprocessing', '_tsa',
+    '', '_estimators', '_decomp', '_density','_svm', '_iforest', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_preprocessing', '_tsa',
     '_linalg', '_arima', '_gp', '_kernel_methods', '_mixture', '_hdbscan',
     '_resample', '_ivf',
     # the neural blocks (lane neural, 2026-09-27)
@@ -555,7 +555,7 @@ def verify(root, out):
                 require(row['mode_code'] == MODES[mode], 'Incorrect mode readback')
         if surface == 'umap-quality':
             check_quality(json.loads((out / (name + '.json')).read_text()), mode,
-                          bindings['_mojolearn_metrics']['sha256'])
+                          bindings['_mojolearn_umap']['sha256'])
         if surface == 'byte-lm':
             check_byte_lm(out, record)
             check_byte_lm_host(record, audit)
@@ -736,7 +736,7 @@ def retained(out, allowed=frozenset()):
     require(installed.get('vendor') == record['vendor'] and installed.get('mode') == 'identical'
             and installed.get('wheel_sha256') == record['wheel_sha256'], 'Retained provenance mismatch')
     quality = json.loads((out / 'umap-quality-identical.json').read_text())
-    check_quality(quality, 'identical', installed['installed_bindings']['_mojolearn_metrics']['sha256'])
+    check_quality(quality, 'identical', installed['installed_bindings']['_mojolearn_umap']['sha256'])
     if ('byte-lm', 'identical') in expected:
         check_byte_lm(out, json.loads((out / 'byte-lm-identical.installed.json').read_text()))
     return record, quality

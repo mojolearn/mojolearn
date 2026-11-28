@@ -129,7 +129,7 @@ def worker(args):
         import mojolearn
         from mojolearn import _backend
         model = mojolearn.UMAP(**PARAMETERS, numeric_mode=args.worker)
-        binding = model._bind('_mojolearn_metrics')
+        binding = model._bind('_mojolearn_umap')
         witness = int(binding.umap_numeric_mode())
         vendor = _backend.read_vendor(binding)
         record.update(implementation='mojolearn NVIDIA', version=mojolearn.__version__,

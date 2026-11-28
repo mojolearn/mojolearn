@@ -161,6 +161,8 @@
    "_mojolearn_linkage_host",
    "_mojolearn_density",
    "_mojolearn_density_host",
+   "_mojolearn_spectral",
+   "_mojolearn_spectral_host",
    "_mojolearn_runtime_cluster_host"
   ],
   "decomp": [
@@ -168,6 +170,8 @@
    "_mojolearn_x_decomp_host",
    "_mojolearn_decomp",
    "_mojolearn_decomp_host",
+   "_mojolearn_umap",
+   "_mojolearn_umap_host",
    "_mojolearn_runtime_decomp_host",
    "_mojolearn_runtime_manifold_host"
   ],
@@ -8412,7 +8416,7 @@
    ],
    [
     "_host_manifold.py",
-    "metrics"
+    "decomp"
    ],
    [
     "_host_trees.py",

@@ -9,7 +9,8 @@ binding (the estimators host binding's entries until lane binding-split-2,
 2026-11-28), KMeans the core host binding, GaussianMixture and HDBSCAN their
 inference-only bindings (the binding a wheel ships, never the reference one,
 so a GPU box checks the binary a CPU-only install runs) and
-SpectralClustering the metrics host binding. This module holds no arithmetic.
+SpectralClustering the spectral host binding (the metrics host binding's
+entry until lane binding-split-3, 2026-11-28). This module holds no arithmetic.
 """
 from . import _host_common as _c
 from . import _hierarchy_impl, _spectral_impl, density, mixture
@@ -34,7 +35,7 @@ _HOST_BASENAMES = {
     # a GPU box checks the binary a CPU-only install runs.
     "_mojolearn_mixture": "_mojolearn_mixture_infer_host",
     "_mojolearn_hdbscan": "_mojolearn_hdbscan_infer_host",
-    "_mojolearn_metrics": "_mojolearn_metrics_host",
+    "_mojolearn_spectral": "_mojolearn_spectral_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
@@ -282,10 +283,10 @@ class HostHDBSCAN(_c._NativeArchiveLoad, _c._HostBound, HDBSCAN):
 
 class HostSpectralClustering(_c._NativeArchiveLoad, _c._HostBound, SpectralClustering):
     """`SpectralClustering.predict` from a saved `prediction_data=True`
-    model through `_mojolearn_metrics_host.spectral_predict`, which runs no
+    model through `_mojolearn_spectral_host.spectral_predict`, which runs no
     fit (lane/spectral-predict, 2026-09-15, DEVIATION 2860)."""
     __module__ = _c._FACADE
-    _BINDING = "_mojolearn_metrics"
+    _BINDING = "_mojolearn_spectral"
     _HOST_ARRAYS = ("_pd_eigenvalues", "_pd_eigenvectors", "_pd_diag", "_pd_centroids", "_fit_X", "labels_")
     # Its own member mark and the HOST-ONLY word (lane mf-iterimp3b, 2026-11-23, the pattern of lane
     # mf-cal3b): a meta-estimator (IterativeImputer, CalibratedClassifierCV, SHAP) fits and predicts it as a
@@ -362,5 +363,5 @@ from ._native_host_archive_predict import connect_host_routes as _connect_host_r
 _connect_host_routes(_CLASSICAL, (  # glue: three fixed CPU owner connections at import
     (HostDBSCAN, "_mojolearn_density", _estimators_host, "density_numeric_mode"),
     (HostAgglomerativeClustering, "_mojolearn_density", _estimators_host, "density_numeric_mode"),
-    (HostSpectralClustering, "_mojolearn_metrics", _spectral_host, "metrics_numeric_mode")))
+    (HostSpectralClustering, "_mojolearn_spectral", _spectral_host, "spectral_numeric_mode")))
 del _mixture_host, _estimators_host, _spectral_host, _connect_host_routes

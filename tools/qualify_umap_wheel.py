@@ -49,7 +49,7 @@ if mode != 'identical':
         refusal = str(exc)
     else:
         raise AssertionError('UMAP accepted numeric_mode=' + mode + '; it is IDENTICAL only (DEVIATION 2490)')
-    assert '_mojolearn_metrics' in refusal and 'IDENTICAL only' in refusal, refusal
+    assert '_mojolearn_umap' in refusal and 'IDENTICAL only' in refusal, refusal
     record = {'package': str(package), 'version': mojolearn.__version__,
               'wrapper': str(wrapper), 'wrapper_sha256': wrapper_sha,
               'mode': mode, 'refused': True, 'refusal': refusal, 'python': sys.version}

@@ -436,7 +436,7 @@ def check_vendor(directory, vendor, wheel_sha, inventory, extensions, sets, arch
                             'Installed native mode readback mismatch')
             if surface_name == 'umap-quality':
                 surface.check_quality(json.loads((directory / (name + '.json')).read_text()),
-                                      mode, bindings['_mojolearn_metrics']['sha256'])
+                                      mode, bindings['_mojolearn_umap']['sha256'])
     return qualification
 
 

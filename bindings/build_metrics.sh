@@ -1,8 +1,11 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
-# Build the metrics + spectral-clustering CPython extension into
+# Build the metrics CPython extension into
 # python/mojolearn/_mojolearn_metrics.so. Run from anywhere; requires pixi.
+# SpectralClustering / SpectralEmbedding left it for `build_spectral.sh`, UMAP
+# for `build_umap.sh` (lane binding-split-3, 2026-11-28); the spectral notes
+# below are kept as they stood.
 #
 # This script is bindings/build_estimators.sh's structure, on purpose. Every
 # non-obvious line in it is there because a build without it shipped a broken
@@ -296,7 +299,6 @@ sys.path.insert(0, tmp)
 import numpy as np
 
 from mojolearn import _metrics_impl as M
-from mojolearn import _spectral_impl as S
 
 rng = np.random.default_rng(0)
 n = 96
@@ -347,14 +349,8 @@ M.silhouette_samples(X, lt)                    # group C, per-sample
 M.trustworthiness(X, X[:, :2], n_neighbors=5)  # group D, ranks + knn_search
 print("  smoke: metrics groups A, B, C and D each launched")
 
-# spectral: the kNN graph, the Laplacian, the Lanczos and the k-means, on the
-# dataset path. A FAILURE HERE IS A REAL FINDING, not flakiness -- a restart
-# breakdown or a disconnected graph is refused BY NAME by the Mojo code, so
-# a raise names what went wrong.
-sc = S.SpectralClustering(n_clusters=3, n_neighbors=10, random_state=0).fit(X)
-assert sc.labels_.shape == (n,), sc.labels_.shape
-print("  smoke: spectral clustering launched (%d columns of embedding)"
-      % sc.embedding_.shape[1])
+# The spectral row moved to build_spectral.sh with its kernels (lane
+# binding-split-3, 2026-11-28).
 shutil.rmtree(tmp, ignore_errors=True)
 PY
 

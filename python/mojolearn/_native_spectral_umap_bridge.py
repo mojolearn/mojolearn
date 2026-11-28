@@ -4,13 +4,17 @@ from types import BuiltinFunctionType, ModuleType
 
 _CONNECTED = None
 _SYMBOLS = {
-    "metrics": ("_mojolearn_metrics", (
-        "spectral_native_api_v1", "metrics_numeric_mode", "umap_numeric_mode", "umap_fit_transform", "umap_fit_transform_ex", "umap_transform",
+    # lane binding-split-3 (2026-11-28): the spectral entries left the metrics
+    # binding for `_mojolearn_spectral` (group "metrics" -> "spectral"); the
+    # UMAP entries this list also captured went to `_mojolearn_umap`, whose
+    # owner reads them from the estimator's binding route, never from here.
+    "spectral": ("_mojolearn_spectral", (
+        "spectral_native_api_v1", "spectral_numeric_mode",
         # The image's vendor word: spectral_embedding's resident-store slot
         # (bindings/cfb_spectral_door.mojo `_se_scope_slot`) names the store by
         # it; uncaptured, every call inside resident() raised AttributeError
         # (fn-spectral-embedding, L40S smoke of main 3cd641b37e; lane gs-fix).
-        "metrics_vendor",
+        "spectral_vendor",
         # The by-name spectral fit, embedding and predict entries were deleted
         # 2026-11-23 (no caller: the doors take spectral_native_api_v1).
     )),
@@ -82,7 +86,6 @@ def connect():
     if _CONNECTED is not None:
         return _CONNECTED
     from . import _backend
-    from ._metrics_impl import _get_binding
 
     _backend.default_mode()  # initialize its live dictionary entry once
     routes = {}
@@ -92,7 +95,11 @@ def connect():
             if group == "base" and mode != "identical":
                 continue
             try:
-                binding = _get_binding(mode) if group == "metrics" else _backend.binding(binding_name, mode)
+                # lane binding-split-3: the spectral binding is read like the
+                # others; `_backend.binding` reads back its compiled tier
+                # (`spectral_numeric_mode`) as `_metrics_impl._get_binding` read
+                # the metrics binding's, and refuses a mismatch.
+                binding = _backend.binding(binding_name, mode)
                 if group == "decomp":
                     binding = _host_owner(binding)
                 if group == "decomp" and _exact_owner(binding):

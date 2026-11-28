@@ -1,19 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""CPython boundary for the verified metrics kernels and for spectral clustering.
+"""CPython boundary for the verified metrics kernels.
 
 Kept in a SEPARATE extension, like `_mojolearn_estimators.mojo`, so an
 independently changing binding does not become a merge point. Arrays cross
 as borrowed NumPy addresses; every device buffer and context lives for one
 call and no pointer is retained past the call that was handed it.
 
-`metrics/` and `spectral/` both got
-their Python surface in the same round and neither is large enough to earn a
-build script of its own. They share nothing but this file and
-`bindings/build_metrics.sh`.
-UMAP shares this extension because its pipeline uses the same neighbor and
-spectral primitives. Its source fixture evidence is recorded in umap/README.md;
-its Python surface is gated separately by tests/test_umap_surface.py.
+SpectralClustering / SpectralEmbedding and UMAP shared this extension until
+lane binding-split-3 (2026-11-28) gave them their own bindings,
+`bindings/_mojolearn_spectral.mojo` (release family cluster) and
+`bindings/_mojolearn_umap.mojo` (release family decomp), so a metrics edit no
+longer rebuilds and re-records their lanes and the reverse. The spectral
+paragraphs below are kept as they stood; they describe the spectral binding.
 
 WHY THE SCALARS ARRIVE AS ONE LIST. `PythonModuleBuilder.def_function`
 infers its signature from arity and stops working above roughly nine
@@ -59,13 +58,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 # This binding's ONE process-lifetime DeviceContext slot
 # ("MojolearnMetricsContext*V3", core/neural_context.mojo) is now named by
 # its users: umap/ops_entry_device.mojo, metrics/estimator.mojo and the
-# spectral modules.
+# spectral modules (the UMAP and spectral modules now in their own bindings,
+# bindings/_mojolearn_umap.mojo and _mojolearn_spectral.mojo, lane
+# binding-split-3: one named slot per process whichever binary creates it).
 from metrics.r2_entry_device import _r2_value, _r2_weighted_value, publish_metrics_r2_device
 
 from std.memory import unsafe_memcpy
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
-from core.neighbors_entry_table_umap import UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, umap_ops_publish
-from umap.ops_entry_device import UMAP_OPS_DEVICE_API, umap_ops_device_v1, umap_ops_device_words
+from core.neighbors_entry_table import neighbors_vendor_word
 from bindings.py_balanced import py_setattr
 from metrics.cluster_entry_device import METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1
 from core.metrics_cluster_table import (
@@ -96,7 +95,6 @@ from metrics.estimator import (
     v_measure_score_host,
     homogeneity_completeness_v_measure_host,
 )
-from spectral.impl.spectral_predict_resident import spectral_resident_count
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_HCV
 from metrics.slot_inputs import metric_slot_create
@@ -700,114 +698,10 @@ def metric_slot_create_binding(n_words: PythonObject) raises -> PythonObject:
 # bridge captured these names and nothing read them). Code recoverable at 4519097d38.
 
 
-def spectral_predict_count_binding() raises -> PythonObject:
-    """The number of live resident spectral handles (tests only)."""
-    return PythonObject(spectral_resident_count())
-
-
-# The UMAP exports below are UNPACK + the typed body of the UMAP operations
-# table (umap/ops_entry_device.mojo `umap_ops_device_words`) + PACK. UMAP's
-# owner (bindings/mani_umap_native.mojo) calls the table entry instead; the
-# exports remain for the unconverted callers tools/qualify_umap_wheel.py,
-# tools/umap_transform_quality_check.py and the host surface list
-# python/mojolearn/host_surface.py.
-
-
-def _umap_ints(params: PythonObject, positions: List[Int]) raises -> List[Int]:
-    var words = List[Int](capacity=len(positions))
-    for i in range(len(positions)):  # small-loop(no: the UMAP parameter words, at most 11): UNPACK
-        words.append(Int(py=params[positions[i]]))
-    return words^
-
-
-def _umap_floats(params: PythonObject, positions: List[Int]) raises -> List[Float64]:
-    var words = List[Float64](capacity=len(positions))
-    for i in range(len(positions)):  # small-loop(no: the UMAP parameter words, at most 10): UNPACK
-        words.append(Float64(py=params[positions[i]]))
-    return words^
-
-
-def umap_fit_transform_binding(
-    x_addr: PythonObject,
-    embedding_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Borrow input/output buffers for the supported UMAP slice.
-
-    params order (mirrored in _umap_impl.py): n_samples, n_features,
-    n_neighbors, n_components, n_epochs, min_dist, spread,
-    set_op_mix_ratio, local_connectivity, random_state, then optional
-    learning_rate, repulsion_strength, negative_sample_rate.
-    """
-    if len(params) != 10:
-        _want(String("umap_fit_transform"), params, 13)
-    var int_at: List[Int] = [0, 1, 2, 3, 4, 9]
-    var float_at: List[Int] = [5, 6, 7, 8]
-    if len(params) == 13:
-        int_at.append(12)
-        float_at.append(10)
-        float_at.append(11)
-    var addresses: List[Int] = [Int(py=x_addr), Int(py=embedding_addr)]
-    var ints = _umap_ints(params, int_at)
-    var floats = _umap_floats(params, float_at)
-    var columns = 0
-    with GILReleased(Python()):
-        columns = umap_ops_device_words(UMAP_OP_FIT, addresses, ints, floats)
-    return PythonObject(columns)
-
-
-def umap_fit_transform_ex_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """UMAP fit with the option-parity controls (lane/algos-decomp,
-    2026-09-27). Addresses: X, embedding (out), initial embedding (0: the
-    spectral initialization), supervised target (0: none). Scalars: the 13
-    of `umap_fit_transform`, then 13 metric (a cuVS DistanceType, -1
-    euclidean), 14 metric_arg (minkowski p), 15 a, 16 b (0, 0: fitted), 17
-    target_kind (0 none, 1 categorical, 2 continuous euclidean), 18
-    target_dims, 19 target_n_neighbors (0: n_neighbors), 20 target_weight."""
-    _want(String("umap_fit_transform_ex addresses"), addrs, 4)
-    _want(String("umap_fit_transform_ex"), params, 21)
-    var int_at: List[Int] = [0, 1, 2, 3, 4, 9, 12, 13, 17, 18, 19]
-    var float_at: List[Int] = [5, 6, 7, 8, 10, 11, 14, 15, 16, 20]
-    var addr_at: List[Int] = [0, 1, 2, 3]
-    var addresses = _umap_ints(addrs, addr_at)
-    var ints = _umap_ints(params, int_at)
-    var floats = _umap_floats(params, float_at)
-    var columns = 0
-    with GILReleased(Python()):
-        columns = umap_ops_device_words(UMAP_OP_FIT_EX, addresses, ints, floats)
-    return PythonObject(columns)
-
-
-def umap_transform_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """Addresses: training X, frozen embedding, query X, output.
-
-    Scalars: n_train, n_queries, n_features, then the eight legacy fit parameters
-    and optional learning_rate, repulsion_strength, negative_sample_rate.
-    The training arrays are read-only; only output is written.
-    """
-    _want(String("umap_transform addresses"), addrs, 4)
-    if len(params) != 11 and len(params) != 18:
-        _want(String("umap_transform parameters"), params, 14)
-    var int_at: List[Int] = [0, 1, 2, 3, 4, 5, 10]
-    var float_at: List[Int] = [6, 7, 8, 9]
-    if len(params) >= 14:
-        int_at.append(13)
-        float_at.append(11)
-        float_at.append(12)
-    if len(params) == 18:
-        # lane/algos-decomp option parity: metric, metric_arg, a, b
-        int_at.append(14)
-        float_at.append(15)
-        float_at.append(16)
-        float_at.append(17)
-    var addr_at: List[Int] = [0, 1, 2, 3]
-    var addresses = _umap_ints(addrs, addr_at)
-    var ints = _umap_ints(params, int_at)
-    var floats = _umap_floats(params, float_at)
-    var columns = 0
-    with GILReleased(Python()):
-        columns = umap_ops_device_words(UMAP_OP_TRANSFORM, addresses, ints, floats)
-    return PythonObject(columns)
+# lane binding-split-3 (2026-11-28): `spectral_predict_count` moved verbatim to
+# bindings/_mojolearn_spectral.mojo, the UMAP exports (`_umap_ints`, `_umap_floats`,
+# `umap_fit_transform`, `umap_fit_transform_ex`, `umap_transform`) to bindings/_mojolearn_umap.mojo.
+# `umap_numeric_mode_binding` stays: it answers `metrics_numeric_mode` too.
 
 
 def umap_numeric_mode_binding() raises -> PythonObject:
@@ -828,45 +722,23 @@ def metrics_vendor_binding() raises -> PythonObject:
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_metrics.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
-from core.shared_slot import SharedSlot
-from spectral.spectral_native_provider import SpectralProviderAPI
-from spectral.spectral_member import spectral_member_publish
-from core.manifold_member import manifold_member_publish
-from spectral.spectral_native_device import SpectralDeviceKernels
-from metrics.metrics_store import METRICS_STORE_API, metrics_store_v1
-from core.metrics_store_ref import metrics_store_publish
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from checks.numerics import NUMERIC_IDENTICAL as _SPECTRAL_IDENTICAL
-
-comptime _SPECTRAL_API_SLOT = "MojolearnSpectralDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == _SPECTRAL_IDENTICAL else "MojolearnSpectralDeviceFastV1"
-comptime SPECTRAL_API = SharedSlot[SpectralProviderAPI[SpectralDeviceKernels], _SPECTRAL_API_SLOT]
-
-
-def spectral_native_api_v1_binding() raises -> PythonObject:
-    var api = SPECTRAL_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
+# lane binding-split-3 (2026-11-28): `spectral_native_api_v1` (its imports, the SPECTRAL_API slot) and the
+# resident store's publication moved verbatim to bindings/_mojolearn_spectral.mojo; the store's publication is
+# also made by bindings/_mojolearn_umap.mojo.
 
 
 # TOMBSTONE: metrics_store_v1 export (dead export: no caller since the members resolve the store in process, core/metrics_store_ref.mojo) deleted 2026-11-24 by lane vdf2-native; code recoverable at 2da8727c02.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/dead_export_metrics_store_v1.patch; record in docs/TOMBSTONES.md.
 
 
-def _publish_umap_ops(module: PythonObject) raises:
-    # The device column of the UMAP operations table
-    # (core/neighbors_entry_table_umap.mojo): UMAP's owner
-    # (bindings/mani_umap_native.mojo) calls this entry with plain values,
-    # reads the key from the module attribute `umap_native_key` and compares
-    # its mode with the requested one. A build with no GPU vendor ("none")
-    # publishes nothing and records no key.
+def _publish_cluster_ops(module: PythonObject) raises:
+    # lane binding-split-3: the UMAP half of this function (the device column of the UMAP
+    # operations table, `umap_native_key`, UMAP's member entry) moved to bindings/_mojolearn_umap.mojo
+    # `_publish_umap_ops`; this half keeps the early return of a build with no GPU vendor ("none"),
+    # which publishes nothing and records no key.
     var word = neighbors_vendor_word(COMPILED_VENDOR)
     if word < 0:
         return
-    var api = UMAP_OPS_DEVICE_API.get_or_create_ptr()
-    umap_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(api[].entries.unsafe_ptr()),
-                     umap_ops_device_v1)
-    py_setattr(module, "umap_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
-    # UMAP's member entry (core/manifold_member.mojo, family 33): its fit and transform run on this table.
-    manifold_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(api[].entries.unsafe_ptr()))
     # THE CLUSTER LABEL-PAIR METRICS TABLE (lane mf-cluster5, core/metrics_cluster_table.mojo):
     # rand / adjusted rand / mutual information / homogeneity / completeness / v-measure /
     # Fowlkes-Mallows, the bodies the exports above run; the public doors and the search scorers'
@@ -883,7 +755,6 @@ def build__mojolearn_metrics() -> PythonObject:
         # R^2 for native callers in other modules (core/metrics_entry_table.mojo);
         # the Python r2_score entries below stay for mojolearn.metrics.
         publish_metrics_r2_device()
-        m.def_function[spectral_native_api_v1_binding]("spectral_native_api_v1")
         # TOMBSTONE: metrics_store_v1 export (dead export: no caller since the members resolve the store in process, core/metrics_store_ref.mojo) deleted 2026-11-24 by lane vdf2-native; code recoverable at 2da8727c02.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/dead_export_metrics_store_v1.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
@@ -892,9 +763,9 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[metrics_vendor_binding]("metrics_vendor")
-        m.def_function[umap_fit_transform_binding]("umap_fit_transform")
-        m.def_function[umap_transform_binding]("umap_transform")
-        m.def_function[umap_fit_transform_ex_binding]("umap_fit_transform_ex")
+        # `umap_numeric_mode` stays registered here as the tier read-back the score doors fall back to
+        # (bindings/classical_labels_door.mojo, trees_public_score_door.mojo); the UMAP entries left with
+        # their bodies for bindings/_mojolearn_umap.mojo (lane binding-split-3).
         m.def_function[umap_numeric_mode_binding]("umap_numeric_mode")
         m.def_function[accuracy_score_binding]("accuracy_score")
         m.def_function[rand_score_binding]("rand_score")
@@ -921,20 +792,13 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[kl_divergence_binding]("kl_divergence")
         m.def_function[silhouette_binding]("silhouette")
         m.def_function[trustworthiness_binding]("trustworthiness")
-        m.def_function[spectral_predict_count_binding]("spectral_predict_count")
         m.def_function[metric_slots_binding]("metric_slots")
         m.def_function[metric_slot_create_binding]("metric_slot_create")
         var published_module = m.finalize()
-        _publish_umap_ops(published_module)
-        # SpectralClustering's member entry (spectral/spectral_member.mojo): its predict runs on this
-        # image's spectral queries. A build with no GPU vendor ("none") publishes nothing.
-        spectral_member_publish(Int(GLOBAL_NUMERIC_MODE), neighbors_vendor_word(COMPILED_VENDOR),
-                                Int(SPECTRAL_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        # The image's resident store (metrics/metrics_store.mojo, lane vdf-scope-cluster4), published where the
-        # SpectralClustering and UMAP members resolve it by their route's (mode, vendor)
-        # (core/metrics_store_ref.mojo). A build with no GPU vendor publishes nothing.
-        metrics_store_publish(Int(GLOBAL_NUMERIC_MODE), neighbors_vendor_word(COMPILED_VENDOR),
-                              Int(METRICS_STORE_API.get_or_create_ptr()[].entries.unsafe_ptr()), metrics_store_v1)
+        _publish_cluster_ops(published_module)
+        # lane binding-split-3: SpectralClustering's member entry and the resident store are published by
+        # the spectral binding (bindings/_mojolearn_spectral.mojo), UMAP's table, key and member entry by the
+        # UMAP binding (bindings/_mojolearn_umap.mojo), with their entries.
         return published_module
     except e:
         abort(String("failed to create _mojolearn_metrics: ", e))

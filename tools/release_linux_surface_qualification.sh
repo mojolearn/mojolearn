@@ -118,6 +118,8 @@ if release_profile:
 # Older bindings expose vendor but no tier getter; report that gap explicitly.
 getters = {'_mojolearn': 'mojolearn_numeric_mode', '_mojolearn_gbdt': 'gbdt_numeric_mode',
            '_mojolearn_svm': 'svm_numeric_mode', '_mojolearn_metrics': 'umap_numeric_mode',
+           # lane binding-split-3: the spectral and UMAP entries left the metrics binding.
+           '_mojolearn_spectral': 'spectral_numeric_mode', '_mojolearn_umap': 'umap_numeric_mode',
            '_mojolearn_linalg': 'linalg_numeric_mode', '_mojolearn_arima': 'arima_numeric_mode',
            '_mojolearn_training': 'training_numeric_mode', '_mojolearn_gp': 'gp_numeric_mode',
            '_mojolearn_mamba': 'mamba_numeric_mode', '_mojolearn_transformer': 'transformer_numeric_mode',

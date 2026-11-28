@@ -388,7 +388,7 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     # The estimator's metrics image (its binding route: the module of its
     # device, resolved once per estimator and mode object). The compiled tier
     # is compared below through the UMAP table key the image published.
-    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_metrics", context, False)
+    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_umap", context, False)
     var source = args[0]
     var y = args[1]
     var validated = umap_parameters_fields(settings.values, context)
@@ -575,7 +575,7 @@ def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, contex
         raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
     var fitted_mode = record[4]
     var mode = String(py=fitted_mode)
-    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_metrics", context, False)
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", context, False)
     var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with fitted mode")
     var training_pin = ArrayPin()
     var training = _umap_state(mani_field(settings.fields, nk[].k__transform_training, "_transform_training"),
@@ -638,7 +638,7 @@ def _umap_transform(model: PythonObject, settings: ManifoldSettings, args: Pytho
         raise Error("UMAP parameters or numeric mode changed after fit; refit before transform")
     # The fitted route is selected only after the live-mode/refit refusal,
     # so changing a fitted identical model to unavailable fast still says refit.
-    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_metrics", context, False)
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", context, False)
     var x_pin = ArrayPin()
     var training_pin = ArrayPin()
     var fitted_pin = ArrayPin()

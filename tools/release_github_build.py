@@ -399,12 +399,18 @@ RECORDED_UNIT_PEAK_GIB = {
     # lane binding-split-2: it also gains `_mojolearn_density_host` (KernelDensity, DBSCAN, the labeled
     # reference, out of the linear host group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device
     # cluster group (no recorded peak since binding-split-1) also gains `_mojolearn_density`.
+    # lane binding-split-3: it also gains `_mojolearn_spectral_host` (the spectral host oracle, out of the metrics
+    # host group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device cluster group also gains
+    # `_mojolearn_spectral`.
     ("host", "_mojolearn_native_cluster_host", "cuda"): 6.5,
     ("host", "_mojolearn_native_byte_lm_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_manifold_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_linear_host", "cuda"): 9.0,
     # lane binding-split-2: kept although the group gains `_mojolearn_decomp_host` (the host PCA and TruncatedSVD,
     # out of the linear host group, recorded at 6.0), as for the forest host group above. DOUBT: a build records it.
+    # lane binding-split-3: it also gains `_mojolearn_umap_host` (the UMAP host oracle, out of the metrics host
+    # group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device decomp group (no recorded peak
+    # since binding-split-2) also gains `_mojolearn_umap`.
     ("host", "_mojolearn_native_x_decomp_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_prep_host", "cuda"): 9.0,
     # 2026-11-28 (lane lane-loads-2): metrics and linalg, at their parents' figures until their own jobs record one

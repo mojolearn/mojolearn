@@ -236,7 +236,7 @@ def _routes(model: PythonObject, clustering: Bool, context: PythonObject) raises
         var nk = cluster_keys()
         cluster = _routed(model, "cluster", "_mojolearn_x_cluster", py_get(py_fields(model), nk[].k_numeric_mode), context)
     return SpectralRoutePins(
-        _routed(model, "metrics", "_mojolearn_metrics", PythonObject(None), context),
+        _routed(model, "spectral", "_mojolearn_spectral", PythonObject(None), context),
         _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context),
         _routed(model, "base", "_mojolearn", identical, context), cluster)
 
@@ -1372,7 +1372,7 @@ def _se_scope_slot(connection: SpectralConnection, metrics: PythonObject, source
     if not scope.active() or (connection.capabilities & SPECTRAL_CAP_DEV_STORE) == 0:
         return -1
     var store = metrics_store_find(connection.driver.metadata(SPECTRAL_MODE),
-                                   device_vendor_code(String(py_call(metrics.metrics_vendor))))
+                                   device_vendor_code(String(py_call(metrics.spectral_vendor))))
     if not store:
         return -1
     return scope.put(store.value(), String(METRICS_STORE_PREFIX), source, x, Int(py=classical_address(x)), words)
@@ -1498,18 +1498,18 @@ def _cfb_spectral_algorithm_operation(model: PythonObject, operation: Int, args:
         var mode = py_get(py_fields(model), nk[].k_numeric_mode)
         var binding = supplied_binding
         if binding is None:
-            binding = host_estimator_binding(model, "_mojolearn_metrics", mode, context)
+            binding = host_estimator_binding(model, "_mojolearn_spectral", mode, context)
         if binding is None:
-            binding = _routed(model, "metrics", "_mojolearn_metrics", mode, context)
+            binding = _routed(model, "spectral", "_mojolearn_spectral", mode, context)
         var result = _sc_predict(model, binding, source, context)
         return result.labels
     if operation == CFB_OPN_FAMILY_CFB_SC_PREDICT_EMBEDDING:
         var mode = py_get(py_fields(model), nk[].k_numeric_mode)
         var binding = supplied_binding
         if binding is None:
-            binding = host_estimator_binding(model, "_mojolearn_metrics", mode, context)
+            binding = host_estimator_binding(model, "_mojolearn_spectral", mode, context)
         if binding is None:
-            binding = _routed(model, "metrics", "_mojolearn_metrics", mode, context)
+            binding = _routed(model, "spectral", "_mojolearn_spectral", mode, context)
         var result = _sc_predict(model, binding, source, context)
         return Python.tuple(result.labels, result.embedding)
     if operation == CFB_OPN_FAMILY_CFB_SE_VALIDATE:
@@ -1533,7 +1533,7 @@ def _cfb_spectral_algorithm_operation(model: PythonObject, operation: Int, args:
         # args[8] is the call's `device` (lane vdf-misc), admitted first in the
         # shared words. The function has the device images and the CPU
         # identical images of its three groups connected beside a GPU set
-        # (`_mojolearn_metrics`, `_mojolearn_x_decomp`, `_mojolearn`:
+        # (`_mojolearn_spectral`, `_mojolearn_x_decomp`, `_mojolearn`:
         # python/mojolearn/_spectral_impl.py `connect_bindings`), so "cpu"
         # beside a GPU set selects those (estimator_binding_device); every
         # other admitted value runs today's process connection.
@@ -1543,13 +1543,13 @@ def _cfb_spectral_algorithm_operation(model: PythonObject, operation: Int, args:
         var routed: SpectralRoutePins
         if device.host_beside:
             routed = SpectralRoutePins(
-                estimator_binding_device(device, PythonObject(None), "_mojolearn_metrics", context, False),
+                estimator_binding_device(device, PythonObject(None), "_mojolearn_spectral", context, False),
                 estimator_binding_device(device, PythonObject(None), "_mojolearn_x_decomp", context, False),
                 estimator_binding_device(device, PythonObject("identical"), "_mojolearn", context, False),
                 PythonObject(None))
         else:
             routed = SpectralRoutePins(
-                spectral_umap_route(context, "metrics", PythonObject(None)),
+                spectral_umap_route(context, "spectral", PythonObject(None)),
                 spectral_umap_route(context, "decomp", PythonObject(None)),
                 spectral_umap_route(context, "base", PythonObject("identical")), PythonObject(None))
         return _spectral_embedding(args, routed, context)

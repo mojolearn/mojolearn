@@ -18,10 +18,10 @@ image's spectral entry, the base image's preparation entry for
 the dense capability, the x_decomp image for 'rbf'); `_se_pack` publishes what
 `_se_execute` publishes for the affinity.
 
-Route: `route.entry` = the class's fit binding (`_mojolearn_metrics`, the
+Route: `route.entry` = the class's fit binding (`_mojolearn_spectral`, the
 process default mode) `spectral_native_api_v1` entry; `route.second` = its
 predict binding (the host binding of the estimator's route, else
-`_mojolearn_metrics` in the estimator's mode), whose mode and vendor are the
+`_mojolearn_spectral` in the estimator's mode), whose mode and vendor are the
 route's and whose capability word is `route.flags`; `route.third` = the
 x_cluster image's `spectral_assign_native_api_v1` entry (the estimator's
 mode); `route.fourth` = the base image's `spectral_preparation_native_api_v1`
@@ -80,9 +80,9 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def _vendor(binding: PythonObject) raises -> Int:
-    var vendor = device_vendor_code(String(py_call(binding.metrics_vendor)))
+    var vendor = device_vendor_code(String(py_call(binding.spectral_vendor)))
     if vendor < 0:
-        raise Error("ImportError: mojolearn: the metrics binding names no vendor")
+        raise Error("ImportError: mojolearn: the spectral binding names no vendor")
     return vendor
 
 
@@ -113,15 +113,15 @@ def spectral_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     # own host-only word, lane mf-iterimp3b): its import-connected host image for every binding of the route
     # (`estimator_member_binding`, `estimator_binding_host`), never a device one beside it.
     var host_class = member_host_only(model)
-    var fit_binding = (estimator_member_binding(model, "_mojolearn_metrics", context) if host_class
-                       else _routed(model, "metrics", "_mojolearn_metrics", PythonObject(None), context))
+    var fit_binding = (estimator_member_binding(model, "_mojolearn_spectral", context) if host_class
+                       else _routed(model, "spectral", "_mojolearn_spectral", PythonObject(None), context))
     var fit = SpectralConnection(fit_binding, context)
     var fit_mode = fit.driver.metadata(SPECTRAL_MODE)
     var fit_vendor = _vendor(fit_binding)
     # The predict binding, as the class's predict door asks it.
-    var predict_binding = host_estimator_binding(model, "_mojolearn_metrics", mode_word, context)
+    var predict_binding = host_estimator_binding(model, "_mojolearn_spectral", mode_word, context)
     if predict_binding is None:
-        predict_binding = _routed(model, "metrics", "_mojolearn_metrics", mode_word, context)
+        predict_binding = _routed(model, "spectral", "_mojolearn_spectral", mode_word, context)
     var query = SpectralConnection(predict_binding, context)
     var mode = query.driver.metadata(SPECTRAL_MODE)
     var vendor = _vendor(predict_binding)
@@ -192,8 +192,8 @@ def _se_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
     var norm_laplacian = Bool(py=py_call(builtins.bool, family_raw_get(model, "_norm_laplacian")))
     var affinity_code = _affinity_code(config.affinity)
     var host_class = member_host_only(model)
-    var fit_binding = (estimator_member_binding(model, "_mojolearn_metrics", context) if host_class
-                       else _routed(model, "metrics", "_mojolearn_metrics", PythonObject(None), context))
+    var fit_binding = (estimator_member_binding(model, "_mojolearn_spectral", context) if host_class
+                       else _routed(model, "spectral", "_mojolearn_spectral", PythonObject(None), context))
     var fit = SpectralConnection(fit_binding, context)
     var mode = fit.driver.metadata(SPECTRAL_MODE)
     var vendor = _vendor(fit_binding)

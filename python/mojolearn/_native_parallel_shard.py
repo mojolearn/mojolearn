@@ -126,7 +126,9 @@ PLAN_BINDINGS = ('_mojolearn', '_mojolearn_estimators', '_mojolearn_gbdt', '_moj
                  '_mojolearn_gp', '_mojolearn_svm', '_mojolearn_iforest',
                  # lane binding-split-2: the bindings split out of the estimators and solver bindings
                  # register the same three exports.
-                 '_mojolearn_decomp', '_mojolearn_density', '_mojolearn_linkage')
+                 '_mojolearn_decomp', '_mojolearn_density', '_mojolearn_linkage',
+                 # lane binding-split-3: the bindings split out of the metrics binding.
+                 '_mojolearn_spectral', '_mojolearn_umap')
 
 
 def register(**fixed):

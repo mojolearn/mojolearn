@@ -80,7 +80,6 @@ DEBT = {
     'bindings/_mojolearn_forest_host.mojo': {'native_loaded_module': 1},
     'bindings/_mojolearn_linalg_host.mojo': {'native_loaded_module': 1},
     'bindings/_mojolearn_mamba.mojo': {'cpython': 1},
-    'bindings/_mojolearn_metrics_host.mojo': {'native_loaded_module': 1},
     'bindings/_mojolearn_neural_host.mojo': {'native_loaded_module': 1},
     'bindings/_mojolearn_preprocessing_host.mojo': {'native_loaded_module': 2},
     'bindings/_mojolearn_rf_host.mojo': {'native_loaded_module': 1},
@@ -213,6 +212,8 @@ DEBT = {
     'bindings/host_index_unpack.mojo': {'native_loaded_module': 2},
     # lane binding-split-2: the estimators host binding's `_index` moved whole here (its 1 left that file's row).
     'bindings/host_estimators_index_unpack.mojo': {'native_loaded_module': 1},
+    # lane binding-split-3: the metrics host binding's `_index` moved whole here (its 1 left that file's row).
+    'bindings/host_metrics_index_unpack.mojo': {'native_loaded_module': 1},
     'bindings/host_inference_features_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/host_inference_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/host_inference_preparation_unpack.mojo': {'native_loaded_module': 1},

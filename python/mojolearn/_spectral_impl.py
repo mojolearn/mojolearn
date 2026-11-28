@@ -19,8 +19,9 @@ has no card in either leg-11 vendor directory, and
 below says what the profile PINS; a pinned convention is not a measured
 result, and nothing in this module claims one.
 
-The binding lives in `bindings/_mojolearn_metrics.mojo` alongside the
-metrics functions and is loaded through `_metrics_impl._get_binding`.
+The binding lives in `bindings/_mojolearn_spectral.mojo` (it shared
+`bindings/_mojolearn_metrics.mojo` with the metrics functions until lane
+binding-split-3, 2026-11-28) and is connected by `_native_spectral_umap_bridge`.
 """
 
 from . import _native_archive_bridge, _native_family_bridge
@@ -73,7 +74,7 @@ _native_family_bridge.tables(family_cfb_sc_affinities=_CLUSTER_AFFINITIES,
                              family_cfb_identical="identical")
 # An estimator's operation takes its four modules from its own binding route
 # (its device); these are their import-time connections, the CPU ones beside.
-_native_family_bridge.connect_bindings("_mojolearn_metrics", "_mojolearn_x_decomp", "_mojolearn",
+_native_family_bridge.connect_bindings("_mojolearn_spectral", "_mojolearn_x_decomp", "_mojolearn",
                                        "_mojolearn_x_cluster")
 
 
@@ -299,9 +300,9 @@ class SpectralClustering(ParamsMixin):
         self.n_jobs = n_jobs
         self.verbose = verbose
 
-    #: The binding `predict` asks; a host subclass answers the metrics host
+    #: The binding `predict` asks; a host subclass answers the spectral host
     #: binding, which ships in the inference wheel.
-    _BINDING = "_mojolearn_metrics"
+    _BINDING = "_mojolearn_spectral"
     #: Member ABI family 30 (Spectral), kind 0 (spectral/spectral_member.mojo):
     #: the affinity='nearest_neighbors', prediction_data=True form.
     _mojolearn_member = (30, 0)
@@ -445,7 +446,7 @@ class SpectralClustering(ParamsMixin):
     # 'nearest_neighbors' only), affinity, numeric_mode, eigen_tol <f8, meta <i8
     # [n_clusters, n_components_, n_neighbors, n_init, seed,
     # random_state_is_none, n_train, n_features_in_ (0 for precomputed)]. On a
-    # CPU-only install predict runs through _mojolearn_metrics_host.spectral_predict.
+    # CPU-only install predict runs through _mojolearn_spectral_host.spectral_predict.
     def save(self, path):
         """Save a model fitted with ``prediction_data=True`` to ``path`` (npz).
 

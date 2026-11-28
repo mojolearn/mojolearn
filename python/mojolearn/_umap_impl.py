@@ -185,7 +185,7 @@ class UMAP(NumericModeMixin):
     >>> Y = model.transform(X[:10])
     """
 
-    _BINDING = "_mojolearn_metrics"
+    _BINDING = "_mojolearn_umap"
 
     #: Every public operation is one native call: the constructor and
     #: set_params are the full-reset native constructor, which validates the
