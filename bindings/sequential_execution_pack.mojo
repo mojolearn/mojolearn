@@ -53,6 +53,18 @@ def sequential_entries(model: PythonObject, context: PythonObject) raises -> Pyt
     return sequential_route_entries(model, context)
 
 
+# nn-unet-2 begin
+def _dice_mask_rows(y: PythonObject, rows: Int, loss: String, message: String) raises -> PythonObject:
+    """The masks of a dice or dice_ce fit given as (n_samples, classes, *spatial), as their (n_samples, values)
+    rows (a view of C-ordered values, else one copy, NumPy's reshape); any other target raises `message`, the
+    refusal its caller was making. Called only on that refusal's path."""
+    if Int(py=y.ndim) > 2 and (loss == "dice" or loss == "dice_ce") and Int(py=y.shape[0]) == rows:
+        var masks = py_call(y.reshape, PythonObject(rows), PythonObject(-1))
+        return masks
+    raise Error(message)
+# nn-unet-2 end
+
+
 def sequential_targets(mut mods: NativeModules, model: PythonObject, source: PythonObject, n: Int, n_out: Int,
                        loss: String, entries: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = sequential_keys()
@@ -61,7 +73,10 @@ def sequential_targets(mut mods: NativeModules, model: PythonObject, source: Pyt
     var fields = sequential_fields(model)
     var classification = loss == "cross_entropy" or loss == "bce_with_logits" or loss == "nll"
     if nd < 1 or nd > 2 or Int(py=y.shape[0]) != n or (classification and nd != 1):
-        raise Error("y must hold one target row per input sample")
+        # nn-unet-2: dice and dice_ce also take the masks as (n_samples, classes, *spatial); the width check
+        # below admits their rows. Only reached on the refusal path, so every other target pays nothing new.
+        y = _dice_mask_rows(y, n, loss, "y must hold one target row per input sample")
+        nd = 2
     var descriptor = sequential_descriptor(y, "y")
     # lm_head (lane neural-blocks-3-lm): the (n_samples, length) int32 token ids as they are (target code 0,
     # no labels sort); the native fit checks their count and dtype against the head
@@ -222,7 +237,9 @@ def sequential_fit(mut mods: NativeModules, model: PythonObject, args: PythonObj
         if not Bool(py=sequential_sample_shape(mods, model, vx_snapshot.shape) == sample) or vx_snapshot.source.cols != d:
             raise Error("validation inputs must have the training sample shape")
         if vnd < 1 or vnd > 2 or Int(py=vy.shape[0]) != vx_snapshot.source.rows:
-            raise Error("validation targets must match the validation rows")
+            # nn-unet-2: the dice masks as (n_samples, classes, *spatial), on the refusal path only
+            vy = _dice_mask_rows(vy, vx_snapshot.source.rows, String(py_item(options, nk[].k_loss)),
+                                 "validation targets must match the validation rows")
         if target != 0 and vnd != 1:
             raise Error("validation classification targets must be a vector")
         # the classes buffer as allocated (n slots); the fit entry cuts the
@@ -533,7 +550,9 @@ def sequential_fit_source(mut mods: NativeModules, model: PythonObject, args: Py
             raise Error("validation inputs must have the training sample shape (records padded to the source's "
                         + "max_length)")
         if vnd < 1 or vnd > 2 or Int(py=vy.shape[0]) != vx_snapshot.source.rows:
-            raise Error("validation targets must match the validation rows")
+            # nn-unet-2: the dice masks as (n_samples, classes, *spatial), on the refusal path only
+            vy = _dice_mask_rows(vy, vx_snapshot.source.rows, String(py_item(options, nk[].k_loss)),
+                                 "validation targets must match the validation rows")
         if target != 0 and vnd != 1:
             raise Error("validation classification targets must be a vector")
         val_curve = sequential_array(mods, Python.tuple(epochs), py_item(context, nk[].k_float32), context)
