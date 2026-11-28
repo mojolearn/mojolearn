@@ -119,6 +119,7 @@ ORDER of the set, which is a different property from WHICH set.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.sync import barrier
 from std.memory import bitcast
+from std.sys.compile import is_defined
 from core.identity_trace import IdentityTrace
 from core.device_fold import device_sum_i32
 from core.device_plan import DevicePlan
@@ -295,17 +296,39 @@ a measured one.
 """
 
 
-comptime BOUNDED_WORKSPACE_CAP_BYTES = 3 * 1024 * 1024 * 1024
-"""Ceiling on the per-request workspace at the default query tile, for the
-bounded-budget rule in `plan_query_tile`. A policy number (under a fifth of a
-16 GB device), not a measured one.
+comptime KNN_ALLOCATED_TILE_PLAN = is_defined["MOJOLEARN_KNN_FAST_ALLOCATED_TILE_PLAN"]()
+"""EXPERIMENT, DEFAULT OFF (docs/apple-fast/EXPERIMENTS.md): lane sc-ann-1's
+query-tile planner (2026-11-28, commit d7f56da0ea), which sizes a query row
+by what it allocates (`knn_workspace_bytes_per_query_row`) and not by
+`n_index x 4` bytes. It was made the plan of every exact k-NN request with no
+measurement; lane sc-hotpath-fix-1 (2026-11-28) put the plan of 0f0842675b
+back as the default and kept this one as the arm:
 
-The workspace is counted as ALLOCATED (`knn_workspace_bytes_per_query_row`):
-on a build that tiles the index axis (NVIDIA and AMD IDENTICAL, index tile
-65,536) a k <= 64 request holds 65,536 distance cells and k radix pairs per
-query row whatever `n_index` is, so the default tile is admitted at every
-index size; a k > 64 request also holds `n_index // 8` radix pairs per row and
-is admitted up to about 262,144 index rows, then halves.
+- where the build tiles the index axis and k <= 64 it plans a LARGER tile at
+  a large index (1e6 rows, NVIDIA IDENTICAL: 4096 instead of 128; 245 query
+  tiles instead of 7,813) and allocates more for it (4096 x 65,536 cells);
+- where the index axis is not tiled, or k > 64, it charges the radix scratch
+  the default plan leaves out, so its tile is the default plan's or SMALLER.
+
+Query tiling moves no bit on either plan. A/B OWED on the NVIDIA L40S before
+it may be a default: exact k-NN at index sizes on both sides of the default
+plan's first halving, k <= 64 and k > 64, a non-board dataset among them."""
+
+
+comptime BOUNDED_WORKSPACE_CAP_BYTES = 3 * 1024 * 1024 * 1024
+"""Ceiling on the WORST-CASE per-request workspace at the default query tile,
+for the bounded-budget rule in `plan_query_tile`.
+
+Per query row the tiled arm holds `identical_index_tile(n_index)` float32
+distance cells plus, at worst (k above the small-k selector, so no radix
+scratch shrink), `2 x n_index // 8` float32 radix pairs: `4 x index_tile +
+n_index` bytes. A policy number (under a fifth of a 16 GB device), not a
+measured one. On NVIDIA IDENTICAL (tile 4096, index tile 65,536) it admits
+every index up to 524,288 rows; larger indices take the historical halving.
+
+Under `KNN_ALLOCATED_TILE_PLAN` the workspace is counted as ALLOCATED
+(`knn_workspace_bytes_per_query_row`): a k <= 64 request on an index-tiling
+build is admitted at every index size, a k > 64 one up to about 262,144 rows.
 """
 
 
@@ -317,16 +340,21 @@ def knn_workspace_bytes_per_query_row(n_index: Int, k: Int) -> Int:
     `2 x tiled_radix_scratch_len(n_index, k)` float32 values and as many
     uint32 indices. The fused one-cell launch (DEVIATION 2667) allocates less;
     counting it as the full tile only plans a smaller tile, never a larger
-    allocation than the budget."""
+    allocation than the budget. The row cost of `KNN_ALLOCATED_TILE_PLAN`;
+    the default plan does not call it."""
     return identical_index_tile(n_index) * 4 + 16 * tiled_radix_scratch_len(n_index, k)
 
 
 def query_tile_bounded_budget_applies(n_index: Int, k: Int) -> Bool:
-    """Whether the default query tile's allocated workspace fits
-    `BOUNDED_WORKSPACE_CAP_BYTES`. Size-derived: continuous in `n_index` and
-    `k`, no exact-shape keys. Query tiling never moves bits (each query's chain
-    and merge do not depend on its tile; `query_batch_check` asserts it)."""
-    return DEFAULT_QUERY_TILE * knn_workspace_bytes_per_query_row(n_index, k) <= BOUNDED_WORKSPACE_CAP_BYTES
+    """Whether the default query tile's worst-case workspace fits
+    `BOUNDED_WORKSPACE_CAP_BYTES`. Size-derived: continuous in `n_index`,
+    no exact-shape keys. Query tiling never moves bits (each query's chain
+    and merge do not depend on its tile; `query_batch_check` asserts it).
+    `k` enters only under `KNN_ALLOCATED_TILE_PLAN` (the allocated row cost)."""
+    var per_row = identical_index_tile(n_index) * 4 + n_index
+    comptime if KNN_ALLOCATED_TILE_PLAN:
+        per_row = knn_workspace_bytes_per_query_row(n_index, k)
+    return DEFAULT_QUERY_TILE * per_row <= BOUNDED_WORKSPACE_CAP_BYTES
 
 
 def plan_query_tile(n_index: Int, n_queries: Int, requested_tile: Int, k: Int) -> Int:
@@ -336,29 +364,32 @@ def plan_query_tile(n_index: Int, n_queries: Int, requested_tile: Int, k: Int) -
     for it, and so a check can assert both rules fire where they should
     without allocating anything.
 
-    PLANNER FIX (lane sc-ann-1, 2026-11-28): the row cost is what one query
-    row ALLOCATES (`knn_workspace_bytes_per_query_row`), not `n_index x 4`
-    bytes. The old rule charged a full index row per query even on builds that
-    tile the index axis, so at 1e6 index rows it halved the NVIDIA IDENTICAL
-    tile from 4096 to 128 although the tile it then allocated was 128 x 65,536
-    cells (32 MiB): 7,813 query tiles instead of 245. It also left out the
-    radix scratch (2 x n_index // 8 pairs per row) where that scratch is
-    allocated. Query tiling never moves a bit, so no column changes bits.
+    THE DEFAULT PLAN is the one every exact k-NN request had at 0f0842675b
+    (a row costs `n_index x 4` bytes; inside the bounded-budget scope the
+    index tile's cells): lane sc-hotpath-fix-1, 2026-11-28, put it back after
+    lane sc-ann-1 replaced it for every caller without a measurement. That
+    lane's planner is the arm `KNN_ALLOCATED_TILE_PLAN` (its note above says
+    where it plans a larger tile and where a smaller one). `k` is read only
+    by the arm.
     """
     var tile = requested_tile
     if tile < 1:
         tile = DEFAULT_QUERY_TILE
 
-    var per_row_bytes = knn_workspace_bytes_per_query_row(n_index, k)
+    var per_row_bytes = n_index * 4
+    comptime if KNN_ALLOCATED_TILE_PLAN:
+        per_row_bytes = knn_workspace_bytes_per_query_row(n_index, k)
     var budget = WORKSPACE_BUDGET_BYTES
     comptime if QUERY_TILE_512_CANDIDATE:
         # DEVIATION 2631: the scope's tile ceiling is the default tile, and
-        # the budget admits that tile's allocated workspace (2048 x 65,536
+        # the budget admits that tile's bounded distance tile (2048 x 65,536
         # cells is 512 MiB, 4096 is 1 GiB) so the row's tile is not halved.
         # The scope is a workspace bound, not an index size: see
         # `query_tile_bounded_budget_applies` (it replaced an
         # `n_index <= 400000` cut at the benchmark's index, 2026-10-04).
         if tile <= DEFAULT_QUERY_TILE and query_tile_bounded_budget_applies(n_index, k):
+            comptime if not KNN_ALLOCATED_TILE_PLAN:
+                per_row_bytes = identical_index_tile(n_index) * 4
             if DEFAULT_QUERY_TILE * per_row_bytes > budget:
                 budget = DEFAULT_QUERY_TILE * per_row_bytes
     if per_row_bytes > 0:

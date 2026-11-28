@@ -110,13 +110,14 @@ def check_plan_query_tile() raises:
             + String(bench_tile)
         )
 
-    # 2. The cap counts what is ALLOCATED (lane sc-ann-1, 2026-11-28). A
-    #    build that tiles the index axis holds 65,536 distance cells and k
-    #    radix pairs per query row at k <= 64 whatever n_index is, so a
-    #    million-row index keeps the default tile (the old rule charged
-    #    n_index x 4 bytes a row and planned 128 for a 128 x 65,536 tile).
-    #    An untiled build (one full index row per query, plus 2 x n_index // 8
-    #    radix pairs) halves: 1,000,000 x 6 bytes x 128 is 768 MB.
+    # 2. The cap fires, and halves rather than collapsing. 1,000,000 x 4 x 256
+    #    is 1024 MB, over budget; 128 gives 512 MB, under it.
+    #    A build whose bounded workspace admits a million rows keeps the
+    #    default tile there instead (the rule is a workspace bound, not a
+    #    row count); the neighbors of the benchmark index plan like it.
+    #    (Under the arm `KNN_ALLOCATED_TILE_PLAN`, lane sc-ann-1, the bound
+    #    counts what is allocated and an index-tiling build admits a million
+    #    rows at k <= 64: `query_tile_bounded_budget_applies` says which.)
     var capped = plan_query_tile(1000000, 4000, DEFAULT_QUERY_TILE, 15)
     var capped_want = 128
     if QUERY_TILE_512_CANDIDATE and query_tile_bounded_budget_applies(1000000, 15):
