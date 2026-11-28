@@ -2694,32 +2694,66 @@ FAMILIES = (
         routes="_mojolearn_solver",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("lasso", "elasticnet", "agglomerative", "elasticnet-l2end-no-intercept", "x-lasso-short",
+        # The linkage left for its own `linkage` family below (lane
+        # binding-split-1, 2026-11-28).
+        training_lanes=("lasso", "elasticnet", "elasticnet-l2end-no-intercept", "x-lasso-short",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
-                        "agglomerative-fit-predict",
                         "elasticnet-score",
                         "lasso-score",),
-        inference_lanes=(),
+        # Lasso and ElasticNet from a saved model (lane binding-split-2,
+        # 2026-11-28): `cd_predict` is this binding's; the estimators host's
+        # copy is deleted.
+        inference_lanes=("lasso", "elasticnet", "elasticnet-l2end-no-intercept"),
         forest_kinds=(),
-        classes=("Lasso", "ElasticNet", "AgglomerativeClustering"),
-        display="lasso, elasticnet and agglomerative clustering",
+        classes=("Lasso", "ElasticNet"),
+        display="lasso and elasticnet",
         host_modules=(
             "solver/host/cd_oracle.mojo", "gemm/host/gemm_oracle.mojo",
-            "hierarchy/checks/linkage_oracle.mojo",
         ),
         exports=(
             "solver_host_numeric_mode", "solver_host_vendor", "solver_host_column",
             "solver_host_sabotage", "solver_vendor", "cd_fit", "cd_predict",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the coordinate descent, so the lasso and elasticnet lanes can be checked on an "
+            "installed CPU, and the predict of a saved Lasso or ElasticNet."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-1 (2026-11-28): single linkage's own host
+        # binding, split from the solver family's (bindings/_mojolearn_linkage_host.mojo);
+        # it routes `_mojolearn_linkage` on a CPU-only install. A saved
+        # AgglomerativeClustering predicts through the density family's
+        # `labeled_reference_predict`.
+        family="linkage",
+        binding="_mojolearn_linkage_host",
+        routes="_mojolearn_linkage",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("agglomerative",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "agglomerative-fit-predict",),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("AgglomerativeClustering",),
+        display="agglomerative clustering",
+        host_modules=(
+            "hierarchy/checks/linkage_oracle.mojo",
+        ),
+        exports=(
+            "linkage_host_numeric_mode", "linkage_host_vendor", "linkage_host_column",
+            "linkage_host_sabotage", "linkage_vendor", "linkage_numeric_mode",
             "linkage_fit",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "hierarchy_solver_native_api_v1",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the coordinate descent and the linkage, so the lasso, elasticnet and "
-            "agglomerative lanes can be checked on an installed CPU. Saved Lasso and ElasticNet "
-            "models still predict through the shipped estimators binding."
+            "Ships: the linkage, so the agglomerative lanes can be checked on an installed CPU."
         ),
         ships_in_wheel=True,
     ),
