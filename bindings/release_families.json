@@ -8039,6 +8039,22 @@
     "neural"
    ],
    [
+    "_cnn_common.py",
+    "neural"
+   ],
+   [
+    "_cnn_layers.py",
+    "neural"
+   ],
+   [
+    "_cnn_classifier.py",
+    "neural"
+   ],
+   [
+    "_cnn_graph.py",
+    "neural"
+   ],
+   [
     "_native_xcnn_bridge.py",
     "neural"
    ],
