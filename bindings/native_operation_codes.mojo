@@ -694,7 +694,8 @@ struct OperationTable(Defaultable, Movable):
 # OP_ROUTE_CLASSICAL names at the end; the integrator bumps once per wave.)
 # V5 (lane family-host-split-1): the `doors` column.
 # V6 (lane sc-hotpath-fix-1): the `sent` column.
-# V7 (lane family-door-1): the classical name "door_sets" (bindings/operation_names_classical.mojo).
+# V7 (lane family-door-1): bumped for the classical name "door_sets"; wave5-audit (2026-11-28) took that name out
+# of the table again (it is routed as an unlisted name in bindings/classical_native_pack.mojo), the bump is kept.
 comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV7"]
 
 

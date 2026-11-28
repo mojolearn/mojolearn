@@ -54,7 +54,7 @@ from bindings.operation_names_classical import (
     CLASSICAL_OPN_PARAM_NAMES, CLASSICAL_OPN_PREDICT, CLASSICAL_OPN_PREDICT_PUBLIC, CLASSICAL_OPN_PREDICT_SCORE,
     CLASSICAL_OPN_REDUCE_NOT_FITTED, CLASSICAL_OPN_RESTORE_NOT_FITTED, CLASSICAL_OPN_RIDGE_FIT, CLASSICAL_OPN_SAVE,
     CLASSICAL_OPN_SCORE, CLASSICAL_OPN_SCORE_PUBLIC, CLASSICAL_OPN_SET_PARAMS, CLASSICAL_OPN_VALIDATE_PARAMS,
-    CLASSICAL_OPN_VENDOR_USED, CLASSICAL_OPN_DOOR_SETS,
+    CLASSICAL_OPN_VENDOR_USED,
 )
 from bindings.py_balanced import py_item, py_setitem
 
@@ -249,20 +249,24 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
                 if door == OP_DOOR_FAMILY:
                     return classical_door_call(nk[].door_table, nk[].k_family_native_call, "family_native_call", args_ptr)
                 return classical_family_door_call(door, nk, args_ptr)
+            if name == "door_sets":
+                # Lane family-door-1: once per process, at the first family import
+                # that connects a door (python/mojolearn/_native_classical_bridge.py
+                # `connect_doors`): the shared host owner's namespace becomes the
+                # door table, and the glue families' door sets are returned.
+                # wave5-audit (2026-11-28): not a table name, so it is tested only
+                # here, on the path of a name the table does not hold (which
+                # raises below for every other caller); as a table leaf it was
+                # one more compare on every Ridge/LinearRegression string call.
+                if len(args) != 1 or py_type(args[0]) is not b.dict:
+                    raise Error("TypeError: door_sets requires the shared host owner's namespace dictionary")
+                nk[].door_table = args[0]
+                var sets = classical_door_sets()
+                return sets.steal_data()
         if operation == CLASSICAL_OPN_OPERATION_CODES:
             # Read once at import by python/mojolearn/_native_ops.py.
             var names = operation_code_names()
             return names.steal_data()
-        if operation == CLASSICAL_OPN_DOOR_SETS:
-            # Lane family-door-1: once per process, at the first family import
-            # that connects a door (python/mojolearn/_native_classical_bridge.py
-            # `connect_doors`): the shared host owner's namespace becomes the
-            # door table, and the glue families' door sets are returned.
-            if len(args) != 1 or py_type(args[0]) is not b.dict:
-                raise Error("TypeError: door_sets requires the shared host owner's namespace dictionary")
-            nk[].door_table = args[0]
-            var sets = classical_door_sets()
-            return sets.steal_data()
         if operation == CLASSICAL_OPN_RESTORE_NOT_FITTED:
             var error = classical_error_restore(args, context)
             return error.steal_data()
