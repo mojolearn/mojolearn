@@ -29,6 +29,9 @@ from x_decomp.device import xd_ctx
 from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS, dev_orth_ws_run
 from x_decomp.select_dev import dev_order_f_run, dev_order_small_run, dev_reduce_run
 from x_decomp.member_store import xd_store_words
+from x_decomp.csr_device import (
+    dev_csr_mm_run, dev_csr_segment_css_run, dev_csr_segment_sums_run, dev_csr_transpose_run,
+)
 
 
 struct DevRDev(RDev):
@@ -130,3 +133,21 @@ struct DevRDev(RDev):
     @staticmethod
     def held_words(id: Int) raises -> Int:
         return xd_store_words(id)
+
+    # The sparse (CSR) entries (lane sc-sparse-pca-1): x_decomp/csr_device.mojo, enqueued, no sync.
+    @staticmethod
+    def csr_mm(ptr: Int, idx: Int, val: Int, q: Int, dst: Int, rows: Int, inner: Int, l: Int, nnz: Int) raises:
+        dev_csr_mm_run(ptr, idx, val, q, dst, rows, inner, l, nnz)
+
+    @staticmethod
+    def csr_transpose(ptr: Int, idx: Int, val: Int, tptr: Int, trow: Int, tval: Int, rows: Int, cols: Int,
+                      nnz: Int) raises:
+        dev_csr_transpose_run(ptr, idx, val, tptr, trow, tval, rows, cols, nnz)
+
+    @staticmethod
+    def csr_segment_sums(ptr: Int, val: Int, dst: Int, segments: Int, nnz: Int) raises:
+        dev_csr_segment_sums_run(ptr, val, dst, segments, nnz)
+
+    @staticmethod
+    def csr_segment_css(ptr: Int, val: Int, mean: Int, dst: Int, segments: Int, rows: Int, nnz: Int) raises:
+        dev_csr_segment_css_run(ptr, val, mean, dst, segments, rows, nnz)
