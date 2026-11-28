@@ -305,3 +305,33 @@ index does not name exactly the plan's files and members, and `packaging/linux/m
 `packaging/check_ext_lists.py` compare the members with the packing lists. Each member already loads from a file
 of its own in the development layout (`bindings/development_groups.json`, one member per unit), so a member does
 not depend on sharing a file with its former neighbours.
+
+## 8. The 2026-11-28 composition split: a family host holds its own family
+
+A member's door (`providers/python/member_<family>_boundary_door.mojo`) imports its family's own doors, so a binding
+that can nest a member of any family compiles every family. Three hosts did: the model selection host (`shared`), the
+trees host (Voting, Stacking, MultiOutput, OneVsRest, CalibratedClassifierCV, Bagging, AdaBoost, the model-agnostic
+explainers, and the archive readers that restore any estimator) and the prep host (IterativeImputer, RFE). A change in
+any family therefore changed the trees and prep binaries.
+
+`_mojolearn_runtime_composition_host` (merged file `_mojolearn_native_composition_host`, release family `shared`) now
+carries those estimators. The split is static: the owners moved whole, the member calls inside them are the same
+compiled calls, and nothing is looked up at run time that was not before.
+
+| entry | door | what it serves |
+|---|---|---|
+| `composition_native_call` | `bindings/classical_composition_door.mojo`, `bindings/trees_composition_native_door.mojo` | the `trees_public_meta_*`, `trees_meta_*`, `trees_public_boost_*`, `trees_boost_*`, `trees_agnostic_*` and bagging-member operations, and `host_archive_predict[_proba]`, `host_archive_model`, `host_archive_load`, `host_archive_classical_model` |
+| `prep_composition_native_call` | `bindings/prep_composition_native_door.mojo` | IterativeImputer and RFE |
+
+`classical_native_call` forwards a composition operation to `context["classical_composition_door"]` exactly as it
+forwards the tree and family operations; which operation is one is a range test on its leaf code
+(`bindings/classical_door_routes.mojo`). IterativeImputer and RFE call `prep_composition_native_call`, resolved once at
+import (`python/mojolearn/_native_prep_encode_bridge.py` `connect_composition`). DART and RandomTreesEmbedding share
+the boost owner's file and operation names with Bagging and AdaBoost, so they are served there too.
+
+Two general entries left the prep host for the shared classical host in the same change, because every classical
+family calls them: `labels_native_call` (label encoding) and `standard_scaler_attribute_call` (the generic public
+attribute read, now `bindings/classical_public_attribute_door.mojo`).
+
+Import closures (text pass over import lines): trees host 1,499 -> 481 files, prep host 1,449 -> 392, composition host
+1,499; no member door is reachable from the trees or prep host. Files in two or more non-shared families: 1,708 -> 902.
