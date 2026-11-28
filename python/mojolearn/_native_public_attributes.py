@@ -50,19 +50,30 @@ def _prep_availability(package, missing):
     # available_if callback or other predicate is admitted by this schema.
     import sys
     result = {}
-    for module_name, base_name, predicates in (  # glue: two fixed import-time class families
-            ('_expansion_prep', '_PrepBase', ('_Classifier',)),
-            ('_expansion_decomp', '_Base', ('MinCovDet', 'AlternatingLeastSquares'))):
+    # (base module, base, (predicate module, predicate class), class modules): the
+    # prep classes live one module per native owner over `_prep_common` (lane
+    # py-algo-b, 2026-11-28); a predicate whose module is not loaded has no class
+    # that inherits it loaded either.
+    families = (('_prep_common', '_PrepBase', (('_prep_classify', '_Classifier'),),
+                 ('_prep_maxabs', '_prep_robust', '_prep_stateless', '_prep_classify', '_prep_encode')),
+                ('_expansion_decomp', '_Base',
+                 (('_expansion_decomp', 'MinCovDet'), ('_expansion_decomp', 'AlternatingLeastSquares')),
+                 ('_expansion_decomp',)))
+    for module_name, base_name, predicates, class_modules in families:  # glue: two fixed import-time class families
         module = sys.modules.get(package.__name__ + '.' + module_name)
         if type(module) is not ModuleType:
             continue
-        declarations = vars(module)
-        getter = vars(declarations[base_name])['get_params']
-        checks = tuple(vars(vars(declarations[name])['fit_transform'])['check']  # glue: exact built-in predicate identities
-                       for name in predicates)  # glue: fixed import-time predicate declarations
-        result.update({declarations[name]: checks for name in declarations['__all__']  # glue: exact public class schema
-                       if type(declarations[name]) is type
-                       and _resolved(declarations[name], 'get_params', missing) is getter})
+        getter = vars(vars(module)[base_name])['get_params']
+        owners = ((sys.modules.get(package.__name__ + '.' + owner), name) for owner, name in predicates)  # glue: fixed predicate declarations
+        checks = tuple(vars(vars(vars(owner)[name])['fit_transform'])['check']  # glue: exact built-in predicate identities
+                       for owner, name in owners if type(owner) is ModuleType)  # glue: fixed import-time predicate declarations
+        for source in (sys.modules.get(package.__name__ + '.' + name) for name in class_modules):  # glue: the family's fixed class modules
+            if type(source) is not ModuleType:
+                continue
+            declarations = vars(source)
+            result.update({declarations[name]: checks for name in declarations['__all__']  # glue: exact public class schema
+                           if type(declarations[name]) is type
+                           and _resolved(declarations[name], 'get_params', missing) is getter})
     return result
 
 

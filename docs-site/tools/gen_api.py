@@ -41,7 +41,8 @@ FAMILIES = [
      ("mojolearn.decomposition", "mojolearn._expansion_decomp", "mojolearn.umap", "mojolearn._umap_impl", "mojolearn.manifold"),
      {"umap", "manifold"}),
     ("preprocessing", "Preprocessing", "Scalers, encoders, imputers and discretizers.",
-     ("mojolearn.preprocessing", "mojolearn._expansion_prep"), {"preprocessing"}),
+     # `mojolearn._prep`: the prep classes' own modules (`_prep_robust`, `_prep_encode`, ...; lane py-algo-b)
+     ("mojolearn.preprocessing", "mojolearn._expansion_prep", "mojolearn._prep"), {"preprocessing"}),
     ("density", "Density estimation", "Kernel density estimation.", ("mojolearn.density",), set()),
     ("time_series", "Time series", "ARIMA, exponential smoothing, decomposition and statistical forecasting models.",
      ("mojolearn._tsa_impl", "mojolearn._x_sequence_theta", "mojolearn._x_sequence_croston", "mojolearn._x_sequence_ets",

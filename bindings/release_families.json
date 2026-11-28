@@ -8291,6 +8291,30 @@
     "prep"
    ],
    [
+    "_prep_common.py",
+    "prep"
+   ],
+   [
+    "_prep_maxabs.py",
+    "prep"
+   ],
+   [
+    "_prep_robust.py",
+    "prep"
+   ],
+   [
+    "_prep_stateless.py",
+    "prep"
+   ],
+   [
+    "_prep_classify.py",
+    "prep"
+   ],
+   [
+    "_prep_encode.py",
+    "prep"
+   ],
+   [
     "_surface_trees.py",
     "trees"
    ],
@@ -8556,7 +8580,7 @@
    ],
    [
     "discriminant_analysis.py",
-    "shared"
+    "prep"
    ],
    [
     "embedding.py",
@@ -8576,7 +8600,7 @@
    ],
    [
     "feature_selection.py",
-    "shared"
+    "prep"
    ],
    [
     "gaussian_process.py",
@@ -8656,7 +8680,7 @@
    ],
    [
     "naive_bayes.py",
-    "shared"
+    "prep"
    ],
    [
     "neighbors.py",

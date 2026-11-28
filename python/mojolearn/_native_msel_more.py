@@ -8,7 +8,7 @@ def connect(context, register, registry):
     import sys
     from ._native_classical_bridge import _layout
     boosting = sys.modules.get(__package__ + '._gbdt_adapters')
-    prep = sys.modules.get(__package__ + '._expansion_prep')
+    prep = sys.modules.get(__package__ + '._prep_classify')  # the classifier owner's module (lane py-algo-b)
 
     def owner_for(cls, source, names, consumed, reset):
         # glue: private context copy leaves other families' owner metadata intact

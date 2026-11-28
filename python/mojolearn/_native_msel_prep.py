@@ -489,7 +489,7 @@ def _connect_device_rows(registry):
     # which gather a fold's rows out of the host base and test them in the gather.
     opted = (
         ('linear_model', ('LinearRegression', 'Ridge', 'LogisticRegression', 'QNRegressor')),
-        ('_expansion_prep', ('MaxAbsScaler', 'RobustScaler')),
+        ('_prep_maxabs', ('MaxAbsScaler',)), ('_prep_robust', ('RobustScaler',)),
         ('decomposition', ('PCA', 'TruncatedSVD')),
         ('_svm_impl', ('SVC', 'SVR')), ('svm', ('LinearSVC', 'LinearSVR')),
         ('_gp_impl', ('GaussianProcessRegressor',)), ('_gpc_impl', ('GaussianProcessClassifier',)),
