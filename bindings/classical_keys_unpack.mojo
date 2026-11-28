@@ -194,6 +194,7 @@ struct ClassicalKeys(Defaultable, Movable):
     var k_classical_fields: PythonObject
     var k_classical_trees_door: PythonObject
     var k_classical_family_door: PythonObject
+    var k_classical_composition_door: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -377,9 +378,10 @@ struct ClassicalKeys(Defaultable, Movable):
         self.k_classical_fields = PythonObject(None)
         self.k_classical_trees_door = PythonObject(None)
         self.k_classical_family_door = PythonObject(None)
+        self.k_classical_composition_door = PythonObject(None)
 
 
-comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV1"]
+comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV2"]
 
 
 def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) raises:
@@ -564,6 +566,7 @@ def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) r
     nk[].k_classical_fields = py_key("classical_fields")
     nk[].k_classical_trees_door = py_key("classical_trees_door")
     nk[].k_classical_family_door = py_key("classical_family_door")
+    nk[].k_classical_composition_door = py_key("classical_composition_door")
     var ops = Python.dict()
     nk[].ops = ops
     nk[].ready = True

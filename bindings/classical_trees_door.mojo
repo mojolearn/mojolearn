@@ -10,8 +10,6 @@ from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.classical_caller_unpack import classical_caller_outside
-from bindings.host_archive_native_door import host_archive_build
-from bindings.host_archive_predict_native_pack import host_archive_predict
 from bindings.host_knn_predict_native_pack import host_knn_predict
 from bindings.native_operation_codes import operation_table, OP_ROUTE_TREES, OP_ROUTE_HOST_TREE, OP_ROUTE_CLASSICAL, OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
@@ -44,7 +42,6 @@ from bindings.operation_names_classical import (
     CLASSICAL_OPN_HOST_IFOREST_FIT, CLASSICAL_OPN_HOST_KDE_FIT,
 )
 from bindings.py_balanced import py_item
-from providers.python.device_route_boundary_door import archive_load_device
 
 
 # ---- from bindings/host_density_hash_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -133,24 +130,12 @@ def _trees_leaf(model: PythonObject, operation: Int, name: String, args: PythonO
     if operation == CLASSICAL_OPN_ARCHIVE_KNN_CLASSIFIER or operation == CLASSICAL_OPN_ARCHIVE_KNN_REGRESSOR:
         return host_knn_predict(model, args[0], operation == CLASSICAL_OPN_ARCHIVE_KNN_CLASSIFIER, Bool(py=args[1]),
                                 py_item(context, nk[].k_host_archive_predict_context))
-    if operation == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT or operation == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA:
-        var predict_context = py_get(context, nk[].k_host_archive_predict_context)
-        if predict_context is None:
-            raise Error("RuntimeError: native host archive schemas are not connected")
-        return host_archive_predict(args[0], args[1], operation == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA, predict_context)
-    if (operation == CLASSICAL_OPN_HOST_ARCHIVE_MODEL or operation == CLASSICAL_OPN_HOST_ARCHIVE_LOAD
-            or operation == CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL):
-        var archive_context = py_get(context, nk[].k_host_archive_context)
-        if archive_context is None:
-            raise Error("RuntimeError: native host archive schemas are not connected")
-        # Checkpoint input admission belongs to the archive reader: its
-        # exact native file descriptors and standard path layouts include
-        # BytesIO/FileIO/buffered streams, which numeric-array admission
-        # correctly refuses for unrelated estimator operations.
-        var loaded = host_archive_build(args[0], archive_context, model if operation == CLASSICAL_OPN_HOST_ARCHIVE_LOAD else PythonObject(None), operation == CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL)
-        if operation == CLASSICAL_OPN_HOST_ARCHIVE_LOAD and len(args) > 1:
-            archive_load_device(loaded, args[1], context)
-        return loaded
+    # Lane host-split-1 (2026-11-28): the archive readers that restore any
+    # estimator (`host_archive_predict`, `host_archive_predict_proba`,
+    # `host_archive_model`, `host_archive_load`, `host_archive_classical_model`)
+    # are served by bindings/classical_composition_door.mojo `_composition_leaf`
+    # in the composition host; the classical door forwards them there
+    # (bindings/classical_door_routes.mojo). One reaching this door is refused.
     raise Error("RuntimeError: unknown native tree operation " + name)
 
 

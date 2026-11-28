@@ -85,6 +85,9 @@ comptime CLASSICAL_INFER_FIRST = CLASSICAL_OPN_HOST_INFER_PREDICT
 #: `trees_*` / `host_tree_*` name (the tree door) or a `family_*` name.
 comptime CLASSICAL_LEAF_TREES_DOOR = -2
 comptime CLASSICAL_LEAF_FAMILY_DOOR = -3
+#: A `trees_*` table name of the composition door (bindings/classical_door_routes.mojo
+#: `classical_composition_trees_leaf`; lane host-split-1, 2026-11-28).
+comptime CLASSICAL_LEAF_COMPOSITION_DOOR = -4
 
 
 def operation_names_classical(mut names: List[String], mut leaves: List[Int]):

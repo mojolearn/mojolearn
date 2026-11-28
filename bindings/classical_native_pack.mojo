@@ -18,10 +18,13 @@ from bindings.classical_archive_read_door import classical_archive_load, classic
 from bindings.archive_schema_native_door import archive_schema_save
 from bindings.archive_npz_door import archive_npz_call
 from bindings.fitted_digest_door import fitted_digest_call
-from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL, OP_ROUTE_FAMILY
+from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL, OP_ROUTE_FAMILY, OP_ROUTE_TREES
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
-from bindings.classical_native_run import classical_coded_trees
-from bindings.classical_door_routes import classical_trees_operation, classical_family_operation
+from bindings.classical_native_run import classical_coded_door, CLASSICAL_DOOR_TREES, CLASSICAL_DOOR_COMPOSITION
+from bindings.classical_door_routes import (
+    classical_trees_operation, classical_family_operation, classical_composition_operation,
+    classical_composition_trees_leaf, classical_composition_classical_leaf,
+)
 from bindings.classical_exceptions_door import classical_require_fitted, classical_error_restore, classical_error_reduce
 from bindings.classical_pandas_door import classical_admit_value, classical_admit_fields
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
@@ -35,7 +38,7 @@ from providers.python.linear_route_boundary_door import linear_route_call, linea
 from providers.python.device_route_boundary_door import device_route_clear
 from bindings.classical_keys_unpack import classical_keys
 from bindings.operation_names_classical import (
-    CLASSICAL_TREES_FIRST, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR,
+    CLASSICAL_TREES_FIRST, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
     CLASSICAL_OPN_ARCHIVE_NPZ, CLASSICAL_OPN_ARCHIVE_SAVE, CLASSICAL_OPN_FITTED_DIGEST,
     CLASSICAL_OPN_GETATTRIBUTE, CLASSICAL_OPN_GET_PARAMS,
     CLASSICAL_OPN_HOST_MODEL, CLASSICAL_OPN_INITIALIZE, CLASSICAL_OPN_IS_FITTED,
@@ -76,7 +79,10 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
     door or its tree door gives its `CLASSICAL_OPN_*` code; a `trees_*` /
     `host_tree_*` table name gives CLASSICAL_LEAF_TREES_DOOR, a `family_*`
     table name CLASSICAL_LEAF_FAMILY_DOOR; a name the table does not hold
-    gives OP_LEAF_NONE."""
+    gives OP_LEAF_NONE. A `trees_*` table name of an estimator that holds any
+    member (bindings/classical_door_routes.mojo, lane host-split-1) gives
+    CLASSICAL_LEAF_COMPOSITION_DOOR: the leaf read and its range tests, for a
+    tree route only."""
     var names = operation_lookup()
     var code = operation_code(names, name)
     if code < 0:
@@ -86,6 +92,8 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
         return names[].table.leaves[code]
     if route == OP_ROUTE_FAMILY:
         return CLASSICAL_LEAF_FAMILY_DOOR
+    if route == OP_ROUTE_TREES and classical_composition_trees_leaf(names[].table.leaves[code]):
+        return CLASSICAL_LEAF_COMPOSITION_DOOR
     return CLASSICAL_LEAF_TREES_DOOR
 
 
@@ -128,9 +136,13 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
             # Lane ne1-h-labels: an integer operation code from the one table
             # (bindings/native_operation_codes.mojo): no String copy of the
             # operation and no match chain before the owner, which is a tree
-            # or family door (host split, above).
-            if classical_coded_trees(Int(py=request[1])):
+            # or family door (host split, above), or the composition door
+            # (lane host-split-1: the estimators that hold any member).
+            var door = classical_coded_door(Int(py=request[1]))
+            if door == CLASSICAL_DOOR_TREES:
                 return classical_door_call(request[3], nk[].k_classical_trees_door, "trees_native_call", args_ptr)
+            if door == CLASSICAL_DOOR_COMPOSITION:
+                return classical_door_call(request[3], nk[].k_classical_composition_door, "composition_native_call", args_ptr)
             return classical_door_call(request[3], nk[].k_classical_family_door, "family_native_call", args_ptr)
         if py_type(request[1]) is not b.str or py_type(request[3]) is not b.dict:
             raise Error("TypeError: native classical operations require an exact operation string and context dictionary")
@@ -146,12 +158,19 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         var operation = classical_operation_leaf(request[1])
         var args = request[2]
         var context = request[3]
+        if operation == CLASSICAL_LEAF_COMPOSITION_DOOR or classical_composition_classical_leaf(operation):
+            # Lane host-split-1: the estimators that hold a member of any
+            # family and the archive readers that restore any estimator are
+            # compiled in the composition host (bindings/classical_composition_door.mojo).
+            return classical_door_call(context, nk[].k_classical_composition_door, "composition_native_call", args_ptr)
         if operation == CLASSICAL_LEAF_TREES_DOOR or operation >= CLASSICAL_TREES_FIRST:
             return classical_door_call(context, nk[].k_classical_trees_door, "trees_native_call", args_ptr)
         if operation == CLASSICAL_LEAF_FAMILY_DOOR:
             return classical_door_call(context, nk[].k_classical_family_door, "family_native_call", args_ptr)
         if operation == OP_LEAF_NONE:
             var name = String(request[1])
+            if classical_composition_operation(name):
+                return classical_door_call(context, nk[].k_classical_composition_door, "composition_native_call", args_ptr)
             if classical_trees_operation(name):
                 return classical_door_call(context, nk[].k_classical_trees_door, "trees_native_call", args_ptr)
             if classical_family_operation(name):

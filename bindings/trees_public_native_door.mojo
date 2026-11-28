@@ -17,19 +17,12 @@ from bindings.trees_public_score_door import forest_score
 from bindings.trees_public_iforest_door import iforest_operation
 from bindings.iforest_public_lifecycle_pack import iforest_public_operation
 from bindings.trees_public_iforest_door import iforest_getstate
-from bindings.trees_bagging_members_native_pack import bagging_members, bagging_members_set
-from bindings.trees_public_boost_door import boost_operation
-from providers.python.tree_boost_public_lifecycle_pyapi_pack import tree_boost_public_operation
 from bindings.trees_public_auxiliary_door import tree_export_state
 from bindings.trees_gbdt_adapter_lifecycle_door import gbdt_adapter_public_operation, gbdt_model_public_operation
 from bindings.trees_gbdt_parameters_pack import gbdt_adapter_construct, gbdt_adapter_set_params
 from bindings.trees_gbdt_parameter_names_unpack import gbdt_init_arguments
-from bindings.trees_public_meta_door import meta_operation
-from bindings.trees_public_meta_lifecycle_pack import meta_public_operation
 from bindings.trees_public_mixin_score_unpack import gbdt_adapter_score
-from bindings.trees_public_mixin_score_pack import boost_score
 from bindings.trees_explainer_native_door import trees_explainer_operation
-from bindings.trees_agnostic_native_door import trees_agnostic_operation
 from bindings.trees_public_gbdt_fit_door import (
     gbdt_fit, catboost_auto_learning_rate_op, gbdt_inspect, gbdt_initialize, adapter_classifier_fit,
     adapter_regressor_fit, gbdt_ordered_construct, gbdt_feature_freq_construct,
@@ -135,11 +128,17 @@ def trees_public_operation(model: PythonObject, operation: Int, name: String, ar
             return gbdt_adapter_public_operation(model, name, args, context)
         if operation < TREES_END_PUBLIC_GBDT_MODEL:
             return gbdt_model_public_operation(model, name, args, context)
-        if operation < TREES_END_PUBLIC_META:
-            return meta_public_operation(model, name, args, context)
+        # Lane host-split-1 (2026-11-28): the public meta lifecycle
+        # (Voting*, Stacking*, MultiOutput*, OneVsRest, CalibratedClassifierCV)
+        # and the model-agnostic explainers hold members of any family; their
+        # leaves are served by bindings/trees_composition_native_door.mojo in
+        # the composition host (the classical door forwards them there:
+        # bindings/classical_door_routes.mojo). One reaching this door is refused.
+        if operation >= TREES_END_PUBLIC_GBDT_MODEL and operation < TREES_END_PUBLIC_META:
+            raise Error("unknown tree ensemble operation " + name)
         if operation < TREES_END_EXPLAINER:
             return trees_explainer_operation(model, operation, args, context)
-        return trees_agnostic_operation(model, operation, name, args, context)
+        raise Error("unknown tree ensemble operation " + name)
     var nk = trees_keys()
     if py_get(context, nk[].k_cv_fixed_owner) is not None:
         context = fixed_owner_context(context)
@@ -162,16 +161,11 @@ def trees_public_operation(model: PythonObject, operation: Int, name: String, ar
         return forest_score(model, args, context)
     if operation >= TREES_FIRST_IFOREST and operation < TREES_END_IFOREST:
         return iforest_operation(model, name, args, context)
-    if operation == TREES_OPN_TREES_BAGGING_MEMBERS:
-        return bagging_members(model, context)
-    if operation == TREES_OPN_TREES_BAGGING_MEMBERS_SET:
-        return bagging_members_set(model, args[0], context)
-    if operation >= TREES_FIRST_PUBLIC_BOOST and operation < TREES_END_PUBLIC_BOOST:
-        return tree_boost_public_operation(model, name, args, context)
-    if operation == TREES_OPN_TREES_BOOST_SCORE:
-        return boost_score(model, args, context)
-    if operation >= TREES_FIRST_BOOST and operation < TREES_END_BOOST:
-        return boost_operation(model, name, args, context)
+    # Lane host-split-1 (2026-11-28): the bagging members, the public boost
+    # lifecycle, the boost score, the boost operations (Bagging*, AdaBoost*,
+    # DART*, RandomTreesEmbedding: one owner file) and the meta operations
+    # are served by bindings/trees_composition_native_door.mojo in the
+    # composition host. Their leaves fall through to the refusal below.
     if operation == TREES_OPN_TREES_GBDT_ADAPTER_SCORE:
         return gbdt_adapter_score(model, args, context)
     if operation == TREES_OPN_TREES_GBDT_FEATURE_IMPORTANCES:
@@ -181,9 +175,6 @@ def trees_public_operation(model: PythonObject, operation: Int, name: String, ar
         # `trees_gbdt_adapter_set_params` without a fixed owner reached the
         # GBDT chain by its prefix and was refused there.
         return _gbdt_operation(model, operation, name, args, context)
-    if operation >= TREES_FIRST_META and operation < TREES_END_META:
-        # Voting*, Stacking*, MultiOutput*, OneVsRest, CalibratedClassifierCV
-        return meta_operation(model, name, args, context)
     raise Error("unknown tree ensemble operation " + name)
 
 
@@ -204,12 +195,12 @@ def _trees_prefixed(model: PythonObject, operation: String, args: PythonObject,
         return gbdt_adapter_public_operation(model, operation, args, context)
     if operation.startswith("trees_public_gbdt_model_"):
         return gbdt_model_public_operation(model, operation, args, context)
-    if operation.startswith("trees_public_meta_"):
-        return meta_public_operation(model, operation, args, context)
+    # Lane host-split-1: the `trees_public_meta_`, `trees_agnostic_`,
+    # `trees_public_boost_`, `trees_boost_` and `trees_meta_` prefixes are the
+    # composition door's (bindings/trees_composition_native_door.mojo
+    # `_composition_prefixed`); the classical door forwards them there.
     if operation.startswith("trees_explainer_"):
         return trees_explainer_operation(model, OP_LEAF_NONE, args, context)
-    if operation.startswith("trees_agnostic_"):
-        return trees_agnostic_operation(model, OP_LEAF_NONE, operation, args, context)
     var nk = trees_keys()
     if py_get(context, nk[].k_cv_fixed_owner) is not None:
         context = fixed_owner_context(context)
@@ -217,14 +208,8 @@ def _trees_prefixed(model: PythonObject, operation: String, args: PythonObject,
         classical_admit_value(args, context)
     if operation.startswith("trees_iforest_"):
         return iforest_operation(model, operation, args, context)
-    if operation.startswith("trees_public_boost_"):
-        return tree_boost_public_operation(model, operation, args, context)
-    if operation.startswith("trees_boost_"):
-        return boost_operation(model, operation, args, context)
     if operation.startswith("trees_gbdt_"):
         raise Error("unknown gradient boosting operation " + operation)
-    if operation.startswith("trees_meta_"):
-        return meta_operation(model, operation, args, context)
     raise Error("unknown tree ensemble operation " + operation)
 
 
