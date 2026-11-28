@@ -1154,13 +1154,6 @@ def neighbors_ann_operation(model: PythonObject, operation: String, var args: Py
         args = estimator_arguments(model, name, args, context)
     if operation == "family_xn_ann_refine":
         return _refine(args, context)
-    if operation == "family_xn_ann_knn_graph" or operation == "family_xn_ann_neighbors_graph":
-        # The one builtins admission of a graph call, passed to its helpers
-        # (tools/check_admitted_call.py). Other operations do not pay for it.
-        var graph_b = native_loaded_module("builtins")
-        if operation == "family_xn_ann_knn_graph":
-            return _knn_graph(args, graph_b, context)
-        return _neighbors_graph(args, graph_b, context)
     if operation == "family_xn_ann_pq_search":
         return neighbors_ann_search(model, 0, args, context)
     if operation == "family_xn_ann_sq_search":
@@ -1170,6 +1163,17 @@ def neighbors_ann_operation(model: PythonObject, operation: String, var args: Py
     if operation == "family_xn_ann_cagra_search":
         return neighbors_ann_search(model, 3, args, context)
     if not operation.endswith("_fit"):
+        # The graph operations (lane sc-ann-1) are tested HERE, after every
+        # operation this door had (lane sc-hotpath-fix-1: their two string
+        # compares ran before each pq / sq / rabitq / cagra search dispatch
+        # and each fit). A search or a fit never reaches them.
+        if operation == "family_xn_ann_knn_graph" or operation == "family_xn_ann_neighbors_graph":
+            # The one builtins admission of a graph call, passed to its helpers
+            # (tools/check_admitted_call.py). Other operations do not pay for it.
+            var graph_b = native_loaded_module("builtins")
+            if operation == "family_xn_ann_knn_graph":
+                return _knn_graph(args, graph_b, context)
+            return _neighbors_graph(args, graph_b, context)
         raise Error("RuntimeError: unknown neighbors operation " + operation)
     # The fit envelope owns the former _mode fitted/input/output decorators.
     # The original input descriptor and storage owners survive the whole fit;

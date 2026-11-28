@@ -18,7 +18,7 @@ def _door_host():
 # converts the trainer's inputs natively. Nothing is loaded until a helper is
 # missed.
 from . import _buffer  # noqa: E402 - beside the loader it registers
-_buffer.register_host_native(_door_host, _buffer._HOST_NATIVE_KEYS, first=True)
+_buffer.register_host_native(_door_host, _buffer._HOST_NATIVE_KEYS, first=True, name=HOST_BASENAME)
 
 
 def binding():

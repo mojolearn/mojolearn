@@ -60,7 +60,7 @@ def _load():
 # its own binary. The offer is made here, by the door, so the shared buffer
 # helpers name no neural binary. Nothing is loaded until a helper is missed.
 from . import _buffer  # noqa: E402 - beside the loader it registers
-_buffer.register_host_native(_load, _buffer._HOST_NATIVE_KEYS, first=True)
+_buffer.register_host_native(_load, _buffer._HOST_NATIVE_KEYS, first=True, name=_EXTENSION)
 
 
 # The shape, thread-count and parameter-dict admission (`_native_shape`,

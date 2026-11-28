@@ -35,6 +35,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from umap.spectral_init_notice import umap_init_fallback_words
 
 
 comptime SC_SABOTAGE_SOLVE = is_defined["MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE"]()
@@ -201,10 +202,5 @@ struct SpectralInitReport(Movable):
 
 
 def sc_fallback_message(n_fallback: Int, n_graph_components: Int) -> String:
-    """umap-learn's warning text, with the count."""
-    return (
-        "UMAP spectral initialisation failed for " + String(n_fallback) + " of "
-        + String(n_graph_components) + " connected component(s): the eigenvector solver"
-        + " failed (likely too small an eigengap); consider adding some noise or jitter"
-        + " to the data. Falling back to random initialisation for those rows."
-    )
+    """umap-learn's warning text, with the count (umap/spectral_init_notice.mojo: the one text, the door's too)."""
+    return umap_init_fallback_words(n_fallback, n_graph_components)

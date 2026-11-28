@@ -241,10 +241,27 @@ def cg_mean_kernel(x: F32P, n: Int32, d: Int32, m: Int32, mu: F32P):
         mu.unsafe_store(c, acc / Float32(mm))
 
 
-def cg_gather_stride_kernel(src: F32P, n_src: Int32, d: Int32, dst: F32P, n_dst: Int32, off: Int32):
-    """dst row r = src row ((r n_src) / n_dst + off) mod n_src; one thread per
-    word. `off` is 0 on FAST (the stride rows) and random_state's offset on
-    the `identical` graph (lane sc-ann-1)."""
+def cg_gather_stride_kernel(src: F32P, n_src: Int32, d: Int32, dst: F32P, n_dst: Int32):
+    """dst row r = src row (r n_src) / n_dst; one thread per word. The form
+    this kernel had and was measured in (lane sc-hotpath-fix-1, 2026-11-28:
+    lane sc-ann-1 added an offset and an integer modulo per word to it for
+    every caller; the offset form is `cg_gather_stride_off_kernel`, launched
+    only for a non-zero offset)."""
+    var e = _gid()
+    var dd = Int(d)
+    var nd = Int(n_dst)
+    if e < nd * dd:
+        var r = e // dd
+        var c = e - r * dd
+        dst.unsafe_store(e, src.unsafe_load(((r * Int(n_src)) // nd) * dd + c))
+
+
+def cg_gather_stride_off_kernel(src: F32P, n_src: Int32, d: Int32, dst: F32P, n_dst: Int32, off: Int32):
+    """dst row r = src row ((r n_src) / n_dst + off) mod n_src, for
+    0 < off < n_src (random_state's offset, lane sc-ann-1); one thread per
+    word. The stride row is below n_src and so is `off`, so the sum is below
+    2 n_src and the modulo is one compare and subtract (the same row as `%`,
+    no integer division per word)."""
     var e = _gid()
     var dd = Int(d)
     var nd = Int(n_dst)
@@ -252,7 +269,9 @@ def cg_gather_stride_kernel(src: F32P, n_src: Int32, d: Int32, dst: F32P, n_dst:
     if e < nd * dd:
         var r = e // dd
         var c = e - r * dd
-        var row = ((r * ns) // nd + Int(off)) % ns
+        var row = (r * ns) // nd + Int(off)
+        if row >= ns:
+            row -= ns
         dst.unsafe_store(e, src.unsafe_load(row * dd + c))
 
 
@@ -516,10 +535,17 @@ def ivf_graph_enqueue(
     comptime if not IVFG_IDN:
         # the expanded form's centring mean (the difference form reads none)
         cg_mu_enqueue(ctx, x, n, d, mu)
-    ctx.enqueue_function[cg_gather_stride_kernel](x, Int32(n), Int32(d), _f32p(xsamp), Int32(ns), Int32(off),
-                                                  grid_dim=(ns * d + ETPB - 1) // ETPB, block_dim=ETPB)
-    ctx.enqueue_function[cg_gather_stride_kernel](x, Int32(n), Int32(d), _f32p(cent), Int32(nlist), Int32(off),
-                                                  grid_dim=(nlist * d + ETPB - 1) // ETPB, block_dim=ETPB)
+    if off == 0:
+        # the stride rows: the kernel as it was (no offset, no modulo)
+        ctx.enqueue_function[cg_gather_stride_kernel](x, Int32(n), Int32(d), _f32p(xsamp), Int32(ns),
+                                                      grid_dim=(ns * d + ETPB - 1) // ETPB, block_dim=ETPB)
+        ctx.enqueue_function[cg_gather_stride_kernel](x, Int32(n), Int32(d), _f32p(cent), Int32(nlist),
+                                                      grid_dim=(nlist * d + ETPB - 1) // ETPB, block_dim=ETPB)
+    else:
+        ctx.enqueue_function[cg_gather_stride_off_kernel](x, Int32(n), Int32(d), _f32p(xsamp), Int32(ns), Int32(off),
+                                                          grid_dim=(ns * d + ETPB - 1) // ETPB, block_dim=ETPB)
+        ctx.enqueue_function[cg_gather_stride_off_kernel](x, Int32(n), Int32(d), _f32p(cent), Int32(nlist), Int32(off),
+                                                          grid_dim=(nlist * d + ETPB - 1) // ETPB, block_dim=ETPB)
     comptime if not IVFG_IDN:
         _norms(ctx, _f32p(xsamp), ns, d, _f32p(mu), _f32p(sn))
     var big = n if n > ns else ns

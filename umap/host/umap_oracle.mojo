@@ -101,7 +101,9 @@ from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
 from umap.graph import canonicalize_self_neighbors
 from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF, umap_ivf_plan_seed
-from umap.graph_out import UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_strip_row
+from umap.graph_out import (
+    UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
+)
 from x_ann.host.knn_graph_host import ivf_graph_host
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
@@ -112,7 +114,7 @@ from umap.host.sparse_graph_host import (
     sparse_fuzzy_simplicial_graph,
 )
 from umap.host.spectral_components_host import host_spectral_initialize_report
-from std.sys import stderr
+from umap.spectral_components_math import SpectralInitReport
 from umap.transform_rows import (
     TR_F32P,
     TR_FLAGS,
@@ -267,8 +269,9 @@ def host_umap_self_knn(
     lists (`sparse_fuzzy_graph_knn_device`'s buffers on return): the IVF
     graph when asked and planned (`host_umap_ivf_self_knn`), else the host
     k-NN restatement; the self-first adapter after either (a no-op on the IVF
-    form, as the device's canonicalize pass is)."""
-    params.validate(n_samples)
+    form, as the device's canonicalize pass is). `params.validate` is the
+    CALLER'S (both callers run it first, before they size these lists: one
+    validation per graph, as before this function was split out)."""
     if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
         raise Error("UMAP input does not match its declared shape")
     for i in range(len(x_rowmajor)):
@@ -367,9 +370,21 @@ def host_validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Fl
 def host_umap_spectral_initialize(
     graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
 ) raises -> List[Float32]:
-    """`sparse_spectral_initialize`, `sparse_estimator.mojo:67-88`, then
-    `spectral_initialize_coo`, `spectral_init.mojo:72-125`, over the host
-    `transform_graph` (`oracle_embedding` at cuVS's default tolerance)."""
+    """`host_umap_spectral_initialize_report`'s embedding alone."""
+    var report = host_umap_spectral_initialize_report(graph, n_components, seed)
+    var embedding = List[Float32]()
+    swap(embedding, report.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+    return embedding^
+
+
+def host_umap_spectral_initialize_report(
+    graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
+) raises -> SpectralInitReport:
+    """`sparse_spectral_initialize_report`, `sparse_estimator.mojo`, on the
+    host: the graph's refusals and positive COO, then the device route's
+    host column (`host_spectral_initialize_report`: one component is the
+    host `transform_graph`, `oracle_embedding` at cuVS's default tolerance,
+    with its errors)."""
     _ = host_validate_sparse_weights(graph)
     var rows = List[Int32]()
     var cols = List[Int32]()
@@ -408,10 +423,9 @@ def host_umap_spectral_initialize(
     # layout, bounded solves and the stated fallback: the device route's
     # host column (umap/host/spectral_components_host.mojo, lane
     # sc-ann-1-spectral 2026-11-27).
-    var report = host_spectral_initialize_report(coo, n_components, seed)
-    if report.n_fallback > 0:
-        print("UserWarning: " + report.message, file=stderr)
-    return report.embedding^
+    # Nothing is printed from native code: the fit publishes the fallback
+    # count for its door's UserWarning (umap/graph_out.mojo).
+    return host_spectral_initialize_report(coo, n_components, seed)
 
 
 # ---------------------------------------------------------------------------
@@ -852,7 +866,10 @@ def host_umap_fit_transform(
     if given:
         initial = initial_given.copy()
     else:
-        initial = host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed)
+        var start = host_umap_spectral_initialize_report(graph.copy(), params.n_components, params.random_seed)
+        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
+        initial = List[Float32]()
+        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
     var epochs = params.n_epochs
     if epochs == 0:
         epochs = 200

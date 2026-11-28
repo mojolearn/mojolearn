@@ -544,16 +544,28 @@ _FOREST_HOST_NATIVE_KEYS = _HOST_NATIVE_KEYS | frozenset(
 #: returning the loaded and read-back binary. Nothing is loaded by registering.
 _HOST_NATIVE_DOORS = []
 
+#: The binaries already offered, by name (lane sc-hotpath-fix-1, 2026-11-28):
+#: the byte LM inference door and the CPU trainer's connection both offer
+#: `_mojolearn_byte_lm_host`, and with both imported a missed helper asked
+#: that one binary twice. Read and written at registration only.
+_HOST_NATIVE_NAMES = set()
 
-def register_host_native(load, keys, first=False):
+
+def register_host_native(load, keys, first=False, name=None):
     """Offer the base helpers `keys` from a host door's own binary. `load()`
     returns that binary, loaded and read back (`_backend.load_door_host`). It
     is asked only when the shared binding does not serve the helper
     (`_host_native`); registering loads nothing. `first` puts the offer ahead
     of the others: the byte LM binary is asked first for the three it
     carries, then the forest binary for its seven, as before the doors made
-    the offers."""
-    # glue: one insert per door module import; never on a call path
+    the offers. `name` is the binary's name: a second offer of a binary
+    already offered under that name is dropped, whichever module made the
+    first, so a binary is asked once per missed helper."""
+    # glue: one set test and one insert per door module import; never on a call path
+    if name is not None:
+        if name in _HOST_NATIVE_NAMES:
+            return
+        _HOST_NATIVE_NAMES.add(name)
     _HOST_NATIVE_DOORS.insert(0 if first else len(_HOST_NATIVE_DOORS), (load, frozenset(keys)))
 
 
