@@ -182,75 +182,92 @@ def log1p_stage(mut prog: EncProgram, x: SpInput, base: Float64, has_base: Bool,
 # ---------------------------------------------------------------- the gene-major block programs
 
 
+# ONE PROGRAM PER CALL (lane sc-kernels-fix-1, 2026-11-28). Before, every block of genes was its own program: X
+# (and the codes) went to the device once per block, the row order was computed once per block, and each block's
+# results came back to the host to be copied segment by segment into the whole-gene arrays (and, for
+# rank_genes_groups, sent up again for the final program). Now X, the codes and the row order are recorded ONCE in
+# the caller's program (`gene_blocks_begin`); the gene blocks are stages of that same program over ONE reused
+# device block G (the memory bound is unchanged: n x `width` words), and every block's units write their genes'
+# words of the whole-gene result in place. The stages after them (the dispersions, the loess, the selection, the
+# marker result) read those words on the device. Same units, same order within a gene: no bit moves.
+
+
 @fieldwise_init
-struct ColBlock(Copyable, Movable):
-    """One block program: genes [c0, c0 + dc). `codes` the owner of the n int32 batch codes in [0, batches)
-    (-1: one batch); `pre` SP_PRE_NONE or SP_PRE_EXPM1; `all_rows` adds the whole-data segment after the batches;
-    `clip` (>= 0, the owner of batches x d clip values) runs seurat_v3's clipped sums instead of the moments."""
+struct GeneBlocks(Copyable, Movable):
+    """The gene-major block of one program, recorded once (`gene_blocks_begin`): X and its arena offsets `at`,
+    `groups` row groups with START (groups + 1 int host words) and PERM (n int words), and the reused block G
+    (`width` x n words: for the block of genes [c0, c0 + dc), G[c*n + pos] = pre(X[PERM[pos], c0 + c]))."""
     var x: SpInput
-    var codes: Int
-    var batches: Int
-    var c0: Int
-    var dc: Int
-    var pre: Int
-    var all_rows: Bool
-    var clip: Int
-
-
-@fieldwise_init
-struct ColBlockPlan(Copyable, Movable):
-    """Host words: START (batches + 1 int words) and OUT (two segment-major blocks of segments x dc words: the
-    means and variances, or the clipped sums and sums of squares)."""
-    var start: Int
-    var out: Int
-    var segments: Int
-
-
-@fieldwise_init
-struct GeneBlock(Copyable, Movable):
-    """The gene-major block of one program: START (groups + 1 int host words), PERM (n int words) and G (dc x n
-    words, G[c*n + pos] = pre(X[PERM[pos], c0 + c]))."""
+    var at: SpPlaced
+    var groups: Int
     var start: Int
     var perm: Int
     var g: Int
+    var width: Int
 
 
-def gene_block_stage(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int, c0: Int, dc: Int,
-                     pre: Int) -> GeneBlock:
-    """The rows ordered by group code (`codes_owner` < 0: one group, the rows in order) and the genes
-    [c0, c0 + dc) gathered in that order, dense or CSR. One builder for the column statistics here and for
-    rank_genes_groups (bindings/prep_markers_run.mojo)."""
+def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int) -> GeneBlocks:
+    """X, the group codes (`codes_owner` < 0: one group, the rows in order) and the row order, each recorded
+    once for every gene block of this program; G is one work block the gene blocks reuse in turn. One builder for
+    the column statistics here and for rank_genes_groups (bindings/prep_markers_run.mojo)."""
     var n = x.n
     var codes = enc_input(prog, n, codes_owner) if codes_owner >= 0 else -1
     var start = prog.alloc(groups + 1)
     var perm = prog.work(n)
     prep_program_stage(prog.program, SP_ORDER, groups if codes_owner >= 0 else 1, codes, n, groups, start, perm)
-    var g = prog.work(n * dc)
     var at = sp_input(prog, x)
-    if x.csr:
-        prep_program_stage(prog.program, SP_GATHER_CSR, n, at.indptr, at.indices, at.values, n, c0, dc, perm, g, pre)
+    var width = sp_chunk_width(n, x.d)
+    var g = prog.work(n * width)
+    return GeneBlocks(x.copy(), at, groups, start, perm, g, width)
+
+
+def gene_gather_stage(mut prog: EncProgram, blk: GeneBlocks, c0: Int, dc: Int, pre: Int):
+    """The genes [c0, c0 + dc) of X gathered into G in the row order, dense or CSR (one stage)."""
+    var n = blk.x.n
+    if blk.x.csr:
+        prep_program_stage(prog.program, SP_GATHER_CSR, n, blk.at.indptr, blk.at.indices, blk.at.values, n, c0, dc,
+                           blk.perm, blk.g, pre)
     else:
-        prep_program_stage(prog.program, SP_GATHER_DENSE, n * dc, at.values, n, x.d, c0, perm, g, pre)
-    return GeneBlock(start, perm, g)
+        prep_program_stage(prog.program, SP_GATHER_DENSE, n * dc, blk.at.values, n, blk.x.d, c0, blk.perm, blk.g,
+                           pre)
 
 
-def col_block_stage(mut prog: EncProgram, r: ColBlock) -> ColBlockPlan:
-    var x = r.x.copy()
-    var n = x.n
-    var dc = r.dc
-    var block = gene_block_stage(prog, x, r.codes, r.batches, r.c0, dc, r.pre)
-    var start = block.start
-    var g = block.g
-    var segments = r.batches + (1 if r.all_rows and r.clip < 0 else 0)
-    var o = prog.alloc(2 * segments * dc)
-    if r.clip >= 0:
-        var clip = enc_input(prog, r.batches * x.d, r.clip)
-        prep_program_stage(prog.program, SP_SEG_CLIP, r.batches * dc, g, n, dc, start, r.batches, clip, r.c0, x.d,
+def col_moments_stage(mut prog: EncProgram, blk: GeneBlocks, pre: Int, all_rows: Bool) -> Int:
+    """The per-segment column moments of every gene, in this program. Returns OUT (host words): two
+    segment-major blocks of segments x d words, the means, then the variances (ddof 1); segments = the batches,
+    plus the whole-data segment when `all_rows`."""
+    var n = blk.x.n
+    var d = blk.x.d
+    var batches = blk.groups
+    var segments = batches + (1 if all_rows else 0)
+    var o = prog.alloc(2 * segments * d)
+    var c0 = 0
+    while c0 < d:  # driver-loop: over the gene blocks of the block copy's memory bound (sizes only)
+        var dc = min(blk.width, d - c0)
+        gene_gather_stage(prog, blk, c0, dc, pre)
+        prep_program_stage(prog.program, SP_SEG_STATS, segments * dc, blk.g, n, dc, blk.start, batches,
+                           1 if all_rows else 0, o, c0, d)
+        c0 += dc
+    return o
+
+
+def col_clipped_stage(mut prog: EncProgram, blk: GeneBlocks, clip: Int) -> Int:
+    """seurat_v3's clipped sums of every gene, in this program: `clip` is the arena offset of the batches x d
+    clip values the program holds (a work block of `hvg_v3_loess_stage`; an offset, so its sign says nothing).
+    Returns OUT (work words, read by `hvg_v3_select_stage`): two blocks of batches x d words, the clipped sums,
+    then the sums of squares."""
+    var n = blk.x.n
+    var d = blk.x.d
+    var batches = blk.groups
+    var o = prog.work(2 * batches * d)
+    var c0 = 0
+    while c0 < d:  # driver-loop: over the gene blocks of the block copy's memory bound (sizes only)
+        var dc = min(blk.width, d - c0)
+        gene_gather_stage(prog, blk, c0, dc, SP_PRE_NONE)
+        prep_program_stage(prog.program, SP_SEG_CLIP, batches * dc, blk.g, n, dc, blk.start, batches, clip, c0, d,
                            o)
-    else:
-        prep_program_stage(prog.program, SP_SEG_STATS, segments * dc, g, n, dc, start, r.batches,
-                           1 if r.all_rows else 0, o)
-    return ColBlockPlan(start, o, segments)
+        c0 += dc
+    return o
 
 
 # ---------------------------------------------------------------- seurat and cell_ranger
@@ -258,8 +275,9 @@ def col_block_stage(mut prog: EncProgram, r: ColBlock) -> ColBlockPlan:
 
 @fieldwise_init
 struct HvgDispersion(Copyable, Movable):
-    """The whole-gene program of seurat and cell_ranger: `mean`, `var` the owners of batches x d words; `n_top`
-    (-1: the cutoffs `cuts` = min_mean, max_mean, min_disp, max_disp)."""
+    """The whole-gene stages of seurat and cell_ranger: `mean`, `var_` the arena offsets of the batches x d moments
+    this program computed (`col_moments_stage`); `n_top` (-1: the cutoffs `cuts` = min_mean, max_mean, min_disp,
+    max_disp)."""
     var d: Int
     var batches: Int
     var flavor: Int
@@ -296,8 +314,8 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
     var d = r.d
     var nb = r.batches
     var total = nb * d
-    var mean = enc_input(prog, total, r.mean)
-    var var_ = enc_input(prog, total, r.var_)
+    var mean = r.mean
+    var var_ = r.var_
     var single = nb == 1
     var m = prog.alloc(total) if single else prog.work(total)
     var disp = prog.alloc(total) if single else prog.work(total)
@@ -363,8 +381,8 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
 
 @fieldwise_init
 struct HvgV3Loess(Copyable, Movable):
-    """seurat_v3's first whole-gene program: `mean`, `var` the owners of batches x d moments, `start` the owner of
-    the batches + 1 row starts; `span` the loess span."""
+    """seurat_v3's first whole-gene stages: `mean`, `var_` the arena offsets of the batches x d moments and `start`
+    of the batches + 1 row starts, all computed by this program; `span` the loess span."""
     var d: Int
     var batches: Int
     var mean: Int
@@ -375,7 +393,8 @@ struct HvgV3Loess(Copyable, Movable):
 
 @fieldwise_init
 struct HvgV3LoessPlan(Copyable, Movable):
-    """Host words: REGSTD and CLIP (batches x d words each) and NCNT (batches int words)."""
+    """Work words (read by the stages that follow in the same program, never by the host): REGSTD and CLIP
+    (batches x d words each) and NCNT (batches int words)."""
     var regstd: Int
     var clip: Int
     var ncnt: Int
@@ -385,9 +404,9 @@ def hvg_v3_loess_stage(mut prog: EncProgram, r: HvgV3Loess) -> HvgV3LoessPlan:
     var d = r.d
     var nb = r.batches
     var total = nb * d
-    var mean = enc_input(prog, total, r.mean)
-    var var_ = enc_input(prog, total, r.var_)
-    var start = enc_input(prog, nb + 1, r.start)
+    var mean = r.mean
+    var var_ = r.var_
+    var start = r.start
     var lx = prog.work(total)
     var ly = prog.work(total)
     prep_program_stage(prog.program, SP_V3_KEY, total, mean, var_, lx, ly)
@@ -397,18 +416,18 @@ def hvg_v3_loess_stage(mut prog: EncProgram, r: HvgV3Loess) -> HvgV3LoessPlan:
     var span = prog.put_floats([r.span])
     var est = prog.work(total)
     prep_program_stage(prog.program, SP_LOESS, total, lx, ly, sx, d, span, est)
-    var ncnt = prog.alloc(nb)
+    var ncnt = prog.work(nb)
     prep_program_stage(prog.program, SP_COUNT, nb, start, ncnt)
-    var reg = prog.alloc(total)
-    var clip = prog.alloc(total)
+    var reg = prog.work(total)
+    var clip = prog.work(total)
     prep_program_stage(prog.program, SP_V3_CLIPVAL, total, mean, est, ncnt, d, reg, clip)
     return HvgV3LoessPlan(reg, clip, ncnt)
 
 
 @fieldwise_init
 struct HvgV3Select(Copyable, Movable):
-    """seurat_v3's choice: the owners of the batch means, REGSTD, the clipped SUM and SQ (batches x d each) and
-    NCNT (batches int words)."""
+    """seurat_v3's choice: the arena offsets (this program's own words) of the batch means, REGSTD, the clipped
+    SUM and SQ (batches x d each) and NCNT (batches int words)."""
     var d: Int
     var batches: Int
     var mean: Int
@@ -433,11 +452,11 @@ def hvg_v3_select_stage(mut prog: EncProgram, r: HvgV3Select) -> HvgV3SelectPlan
     var d = r.d
     var nb = r.batches
     var total = nb * d
-    var mean = enc_input(prog, total, r.mean)
-    var reg = enc_input(prog, total, r.regstd)
-    var sm = enc_input(prog, total, r.sums)
-    var sq = enc_input(prog, total, r.squares)
-    var ncnt = enc_input(prog, nb, r.ncnt)
+    var mean = r.mean
+    var reg = r.regstd
+    var sm = r.sums
+    var sq = r.squares
+    var ncnt = r.ncnt
     var nv = prog.work(total)
     prep_program_stage(prog.program, SP_V3_NORMVAR, total, mean, reg, sm, sq, ncnt, d, nv)
     var rank = prog.work(total)

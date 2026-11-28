@@ -74,7 +74,8 @@ struct _Case(Movable):
             prep_program_stage(program, SC_RANKSUM, d, g, n, k, d, start, reference, cur, r2t)
         else:
             prep_program_stage(program, SC_RANKSUM, ko * d, g, n, k, d, start, reference, cur, r2t)
-        prep_program_stage(program, SC_SCORE, ko * d, stats, start, k, d, reference, flags, r2t, n, o)
+        # one block of all d genes at gene 0 of the whole gene-major result (c0 = 0, the whole gene count d)
+        prep_program_stage(program, SC_SCORE, ko * d, stats, start, k, d, reference, flags, r2t, n, o, 0, d)
         self.arena = arena^
         self.program = program^
         self.out = o

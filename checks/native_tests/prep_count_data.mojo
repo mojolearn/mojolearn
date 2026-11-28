@@ -22,8 +22,9 @@ from std.math import isnan, log, sqrt
 from std.memory import bitcast
 from bindings.prep_encode_prog_run import EncProgram, enc_input
 from bindings.prep_scprep_run import (
-    SpInput, RowTotalFit, RowTotalApply, ColBlock, ScaleApply, RegressFit, rowtotal_fit_stage, rowtotal_apply_stage,
-    log1p_stage, col_block_stage, scale_apply_stage, regress_fit_stage, keep_stage, select_csr_stage,
+    SpInput, RowTotalFit, RowTotalApply, ScaleApply, RegressFit, rowtotal_fit_stage, rowtotal_apply_stage,
+    log1p_stage, gene_blocks_begin, col_moments_stage, scale_apply_stage, regress_fit_stage, keep_stage,
+    select_csr_stage,
     sp_rank_stages,
 )
 from core.preprocessing_program import prep_program_stage
@@ -154,10 +155,11 @@ def scale_unit(unit: Int) raises:
     var x: List[Float32] = [1, 2, 3, 4]
     owners.append(x.copy())
     var prog = EncProgram(True)
-    var plan = col_block_stage(prog, ColBlock(_dense(4, 1), -1, 1, 0, 1, SP_PRE_NONE, False, -1))
+    var blk = gene_blocks_begin(prog, _dense(4, 1), -1, 1)
+    var moments = col_moments_stage(prog, blk, SP_PRE_NONE, False)
     var arena = enc_host_run(prog, owners)
-    all_close(arena[plan.out], 2.5, 1e-7, 1e-7, "mean")
-    all_close(arena[plan.out + 1], 5.0 / 3.0, 1e-6, 1e-6, "variance ddof 1")
+    all_close(arena[moments], 2.5, 1e-7, 1e-7, "mean")
+    all_close(arena[moments + 1], 5.0 / 3.0, 1e-6, 1e-6, "variance ddof 1")
     var std: List[Float32] = [Float32(sqrt(Float64(5.0) / Float64(3.0)))]
     var mean: List[Float32] = [2.5]
     owners.append(mean^)

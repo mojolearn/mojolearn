@@ -15,7 +15,7 @@ A chunk program (bindings/prep_markers_run.mojo) covers the genes [c0, c0 + dc):
 
   the block     the group starts START (K + 1 int words), the row order PERM and the chunk's values in group
                 order, gene-major, G[c * n + pos] = canon(X[PERM[pos], c0 + c]): the count-data lane's block
-                (bindings/prep_scprep_run.mojo `gene_block_stage`, x_prep/sc_prep.mojo SP_ORDER, SP_GATHER_*
+                (bindings/prep_scprep_run.mojo `gene_blocks_begin`, x_prep/sc_prep.mojo SP_ORDER, SP_GATHER_*
                 with SP_PRE_CANON, so equal values have equal sort keys).
   rg_seg_sort   t = g*dc + c each group's segment of gene c sorted (`heap_sort`, the lane's one sort order).
   rg_stats      t = j*dc + c two-pass mean and variance (ddof 1) of the group and of its rest (the other
@@ -286,8 +286,9 @@ def _log2_fold(mg: Float32, mr: Float32) -> Float32:
 
 
 def rg_score_unit(t: Int, f: FP, q: IP):
-    """q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT]; t = j*dc + c. OUT gene-major for the chunk: the score
-    at OUT[c*KO + j], the p-value KO*dc words on, the log fold change 2*KO*dc on.
+    """q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT, c0, d]; t = j*dc + c. OUT is the WHOLE result, gene-major
+    (three blocks of d x KO words, written by every gene block of one program in place): the score at
+    OUT[(c0 + c)*KO + j], the p-value KO*d words on, the log fold change 2*KO*d on.
 
     Wilcoxon (FLAGS & RG_WILCOXON): z = (R - n_g (N + 1) / 2) / sqrt(n_g n_r (N + 1) / 12 [* (1 - T / (N^3 - N))
     with RG_TIE_CORRECT]), from the exact 2R; p = Q(1/2, z^2 / 2). Welch's t: (m_g - m_r) / sqrt(v_g / n_g +
@@ -343,10 +344,11 @@ def rg_score_unit(t: Int, f: FP, q: IP):
                 pv = betainc(mul(Float32(0.5), dof), Float32(0.5), div(dof, add(dof, mul(score, score))))
     if pv > Float32(1):
         pv = Float32(1)
-    var at = out + c * ko + j
+    var whole = ko * p(q, 10)  # one whole gene-major block: d genes x KO rows
+    var at = out + (p(q, 9) + c) * ko + j
     st(f, at, score)
-    st(f, at + block, pv)
-    st(f, at + 2 * block, _log2_fold(mg, mr))
+    st(f, at + whole, pv)
+    st(f, at + 2 * whole, _log2_fold(mg, mr))
 
 
 # ---------------------------------------------------------------- the whole result

@@ -372,10 +372,12 @@ def seg_ss(f: FP, base: Int, lo: Int, hi: Int, mean: Float32, s_in: Float32) -> 
 
 
 def sp_seg_stats_unit(t: Int, f: FP, q: IP):
-    """q = [G, n, dc, START, NSEG, ALL, OUT]; t = s*dc + c, s < NSEG + ALL. Segment s < NSEG is batch s's rows
-    [START[s], START[s + 1]); s == NSEG (ALL = 1) is every row. Two passes (the mean, then the squared deviations,
-    rows in batch order): OUT[s*dc + c] the mean, OUT[NS*dc + s*dc + c] the variance with ddof 1 (Scanpy's
-    `_get_mean_var`); no row: both NaN, one row: the variance NaN."""
+    """q = [G, n, dc, START, NSEG, ALL, OUT, c0, d]; t = s*dc + c, s < NSEG + ALL. Segment s < NSEG is batch s's
+    rows [START[s], START[s + 1]); s == NSEG (ALL = 1) is every row. Two passes (the mean, then the squared
+    deviations, rows in batch order). OUT is the WHOLE-gene result (two segment-major blocks of NS x d words, NS =
+    NSEG + ALL), written by every gene block of one program in place: OUT[s*d + c0 + c] the mean,
+    OUT[NS*d + s*d + c0 + c] the variance with ddof 1 (Scanpy's `_get_mean_var`); no row: both NaN, one row: the
+    variance NaN."""
     var G = p(q, 0)
     var n = p(q, 1)
     var dc = p(q, 2)
@@ -390,24 +392,27 @@ def sp_seg_stats_unit(t: Int, f: FP, q: IP):
         lo = ldi(f, start + s)
         hi = ldi(f, start + s + 1)
     var base = G + c * n
-    var o = p(q, 6)
+    var w = p(q, 8)  # the whole gene count: the stride of a segment's row in OUT
+    var o = p(q, 6) + p(q, 7)  # OUT at this block's first gene
     var cnt = hi - lo
     if cnt <= 0:
-        f.unsafe_store(o + s * dc + c, _nan())
-        f.unsafe_store(o + ns * dc + s * dc + c, _nan())
+        f.unsafe_store(o + s * w + c, _nan())
+        f.unsafe_store(o + ns * w + s * w + c, _nan())
         return
     var mean = div(seg_sum(f, base, lo, hi, Float32(0)), Float32(cnt))
-    st(f, o + s * dc + c, mean)
+    st(f, o + s * w + c, mean)
     if cnt < 2:
-        f.unsafe_store(o + ns * dc + s * dc + c, _nan())
+        f.unsafe_store(o + ns * w + s * w + c, _nan())
         return
     var ss = seg_ss(f, base, lo, hi, mean, Float32(0))
-    st(f, o + ns * dc + s * dc + c, div(ss, Float32(cnt - 1)))
+    st(f, o + ns * w + s * w + c, div(ss, Float32(cnt - 1)))
 
 
 def sp_seg_clip_unit(t: Int, f: FP, q: IP):
     """q = [G, n, dc, START, NSEG, CLIP, c0, d, OUT]; t = s*dc + c. Seurat v3's clipped sums over batch s's rows:
-    x clipped at CLIP[s*d + c0 + c]; OUT[s*dc + c] the sum, OUT[NSEG*dc + s*dc + c] the sum of squares."""
+    x clipped at CLIP[s*d + c0 + c]. OUT is the whole-gene result (two blocks of NSEG x d words, written by every
+    gene block of one program in place): OUT[s*d + c0 + c] the sum, OUT[NSEG*d + s*d + c0 + c] the sum of
+    squares."""
     var G = p(q, 0)
     var n = p(q, 1)
     var dc = p(q, 2)
@@ -415,7 +420,8 @@ def sp_seg_clip_unit(t: Int, f: FP, q: IP):
     var nseg = p(q, 4)
     var s = t // dc
     var c = t - s * dc
-    var clip = ld(f, p(q, 5) + s * p(q, 7) + p(q, 6) + c)
+    var at = s * p(q, 7) + p(q, 6) + c  # the gene's word in a segment-major block of d
+    var clip = ld(f, p(q, 5) + at)
     var lo = ldi(f, start + s)
     var hi = ldi(f, start + s + 1)
     var base = G + c * n
@@ -427,8 +433,8 @@ def sp_seg_clip_unit(t: Int, f: FP, q: IP):
             v = clip
         sm = add(sm, v)
         sq = add(sq, mul(v, v))
-    st(f, p(q, 8) + s * dc + c, sm)
-    st(f, p(q, 8) + nseg * dc + s * dc + c, sq)
+    st(f, p(q, 8) + at, sm)
+    st(f, p(q, 8) + nseg * p(q, 7) + at, sq)
 
 
 # ---------------------------------------------------------------- seurat and cell_ranger
