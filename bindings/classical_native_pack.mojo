@@ -18,12 +18,11 @@ from bindings.classical_archive_read_door import classical_archive_load, classic
 from bindings.archive_schema_native_door import archive_schema_save
 from bindings.archive_npz_door import archive_npz_call
 from bindings.fitted_digest_door import fitted_digest_call
-from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL, OP_ROUTE_FAMILY, OP_ROUTE_TREES
+from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.classical_native_run import classical_coded_door, CLASSICAL_DOOR_TREES, CLASSICAL_DOOR_COMPOSITION
 from bindings.classical_door_routes import (
     classical_trees_operation, classical_family_operation, classical_composition_operation,
-    classical_composition_trees_leaf, classical_composition_classical_leaf,
 )
 from bindings.classical_exceptions_door import classical_require_fitted, classical_error_restore, classical_error_reduce
 from bindings.classical_pandas_door import classical_admit_value, classical_admit_fields
@@ -39,6 +38,7 @@ from providers.python.device_route_boundary_door import device_route_clear
 from bindings.classical_keys_unpack import classical_keys
 from bindings.operation_names_classical import (
     CLASSICAL_TREES_FIRST, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
+    CLASSICAL_LEAF_COMPOSITION_ARCHIVE,
     CLASSICAL_OPN_ARCHIVE_NPZ, CLASSICAL_OPN_ARCHIVE_SAVE, CLASSICAL_OPN_FITTED_DIGEST,
     CLASSICAL_OPN_GETATTRIBUTE, CLASSICAL_OPN_GET_PARAMS,
     CLASSICAL_OPN_HOST_MODEL, CLASSICAL_OPN_INITIALIZE, CLASSICAL_OPN_IS_FITTED,
@@ -81,20 +81,15 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
     table name CLASSICAL_LEAF_FAMILY_DOOR; a name the table does not hold
     gives OP_LEAF_NONE. A `trees_*` table name of an estimator that holds any
     member (bindings/classical_door_routes.mojo, lane host-split-1) gives
-    CLASSICAL_LEAF_COMPOSITION_DOOR: the leaf read and its range tests, for a
-    tree route only."""
+    CLASSICAL_LEAF_COMPOSITION_DOOR, a host archive reader of this door
+    CLASSICAL_LEAF_COMPOSITION_ARCHIVE. Every answer is the table's `doors`
+    word, decided when the table was built (lane composition-state-1): one
+    indexed read, no route chain and no range test per call."""
     var names = operation_lookup()
     var code = operation_code(names, name)
     if code < 0:
         return OP_LEAF_NONE
-    var route = names[].table.routes[code]
-    if route == OP_ROUTE_CLASSICAL:
-        return names[].table.leaves[code]
-    if route == OP_ROUTE_FAMILY:
-        return CLASSICAL_LEAF_FAMILY_DOOR
-    if route == OP_ROUTE_TREES and classical_composition_trees_leaf(names[].table.leaves[code]):
-        return CLASSICAL_LEAF_COMPOSITION_DOOR
-    return CLASSICAL_LEAF_TREES_DOOR
+    return names[].table.doors[code]
 
 
 # The 2026-11-07 host split (docs/build/HOT_GROUPS.md section 6): the tree,
@@ -158,16 +153,24 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         var operation = classical_operation_leaf(request[1])
         var args = request[2]
         var context = request[3]
-        if operation == CLASSICAL_LEAF_COMPOSITION_DOOR or classical_composition_classical_leaf(operation):
-            # Lane host-split-1: the estimators that hold a member of any
-            # family and the archive readers that restore any estimator are
-            # compiled in the composition host (bindings/classical_composition_door.mojo).
-            return classical_door_call(context, nk[].k_classical_composition_door, "composition_native_call", args_ptr)
         if operation == CLASSICAL_LEAF_TREES_DOOR or operation >= CLASSICAL_TREES_FIRST:
             return classical_door_call(context, nk[].k_classical_trees_door, "trees_native_call", args_ptr)
         if operation == CLASSICAL_LEAF_FAMILY_DOOR:
             return classical_door_call(context, nk[].k_classical_family_door, "family_native_call", args_ptr)
-        if operation == OP_LEAF_NONE:
+        if operation < 0:
+            # What is left below zero: the table's two composition words, or
+            # OP_LEAF_NONE (a name the table does not hold). This one compare
+            # stands where `operation == OP_LEAF_NONE` stood, so a tree, a
+            # family and an own-leaf caller run the tests they ran before the
+            # composition door existed (lane composition-state-1).
+            comptime assert OP_LEAF_NONE == -1 and CLASSICAL_LEAF_COMPOSITION_DOOR < OP_LEAF_NONE and CLASSICAL_LEAF_COMPOSITION_ARCHIVE < OP_LEAF_NONE, (
+                "classical leaves: OP_LEAF_NONE is the one negative word that is not a door"
+            )
+            if operation != OP_LEAF_NONE:
+                # Lane host-split-1: the estimators that hold a member of any
+                # family and the archive readers that restore any estimator are
+                # compiled in the composition host (bindings/classical_composition_door.mojo).
+                return classical_door_call(context, nk[].k_classical_composition_door, "composition_native_call", args_ptr)
             var name = String(request[1])
             if classical_composition_operation(name):
                 return classical_door_call(context, nk[].k_classical_composition_door, "composition_native_call", args_ptr)

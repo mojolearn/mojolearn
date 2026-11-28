@@ -48,7 +48,13 @@ def classical_family_operation(operation: String) -> Bool:
 # "classical_composition_door"): the same owners, moved whole. Which
 # operation is one of them is decided here from its leaf code, by range tests
 # on the constants of bindings/operation_names_trees.mojo and
-# bindings/operation_names_classical.mojo (no table, no name compare).
+# bindings/operation_names_classical.mojo (no name compare).
+# WHEN THEY RUN (lane composition-state-1, 2026-11-28): once per process, when
+# the operation table is built (bindings/native_operation_codes.mojo
+# `OperationTable.doors`). The classical door and the composition door read
+# that stored word; neither runs a range test on a call. The two functions
+# below stay the one definition of the split (and the comptime asserts now
+# guard the table build); the boundary compile tests call them directly.
 # DART* and RandomTreesEmbedding share the boost owner's file and operation
 # names with Bagging* and AdaBoost* (the kind is read inside `boost_operation`),
 # so their operations are composition operations too.

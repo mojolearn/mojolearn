@@ -17,8 +17,12 @@ from bindings.operation_names_mix import operation_names_mix
 from bindings.operation_names_mani import operation_names_mani
 from bindings.operation_names_low import operation_names_low
 from bindings.operation_names_linops import operation_names_linops
-from bindings.operation_names_classical import operation_names_classical
+from bindings.operation_names_classical import (
+    operation_names_classical, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR,
+    CLASSICAL_LEAF_COMPOSITION_DOOR, CLASSICAL_LEAF_COMPOSITION_ARCHIVE,
+)
 from bindings.operation_names_trees import operation_names_trees
+from bindings.classical_door_routes import classical_composition_trees_leaf, classical_composition_classical_leaf
 
 
 # ---- from bindings/operation_names_xn.mojo (inlined: its one importer is this file) ----
@@ -466,6 +470,18 @@ struct OperationTable(Defaultable, Movable):
     var routes: List[Int]
     var family_routes: List[Int]
     var leaves: List[Int]
+    # The door of each operation as the classical door reads it (lane
+    # composition-state-1, 2026-11-28), decided HERE, once, from the leaf
+    # range predicates of bindings/classical_door_routes.mojo, which ran on
+    # every tree public call before (sender and receiver):
+    #   a `trees_*` name      CLASSICAL_LEAF_COMPOSITION_DOOR (an estimator that
+    #                         holds any member) or CLASSICAL_LEAF_TREES_DOOR
+    #   a `host_tree_*` name  CLASSICAL_LEAF_TREES_DOOR
+    #   a `family_*` name     CLASSICAL_LEAF_FAMILY_DOOR
+    #   a classical name      CLASSICAL_LEAF_COMPOSITION_ARCHIVE (the host
+    #                         archive readers) or its own leaf, unchanged
+    # A caller reads `doors[code]`: one indexed read, no range test.
+    var doors: List[Int]
 
     def __init__(out self):
         var names = List[String]()
@@ -480,26 +496,34 @@ struct OperationTable(Defaultable, Movable):
         self.leaves = leaves^
         self.routes = List[Int]()
         self.family_routes = List[Int]()
+        self.doors = List[Int]()
         for i in range(len(self.names)):  # driver-loop: over the fixed operation names, once per process
             if i >= first_classical:
                 self.routes.append(OP_ROUTE_CLASSICAL)
                 self.family_routes.append(FR_UNKNOWN)
+                self.doors.append(CLASSICAL_LEAF_COMPOSITION_ARCHIVE
+                                  if classical_composition_classical_leaf(self.leaves[i]) else self.leaves[i])
             elif self.names[i].startswith("trees_"):
                 self.routes.append(OP_ROUTE_TREES)
                 self.family_routes.append(FR_UNKNOWN)
+                self.doors.append(CLASSICAL_LEAF_COMPOSITION_DOOR
+                                  if classical_composition_trees_leaf(self.leaves[i]) else CLASSICAL_LEAF_TREES_DOOR)
             elif self.names[i].startswith("host_tree_"):
                 self.routes.append(OP_ROUTE_HOST_TREE)
                 self.family_routes.append(FR_UNKNOWN)
+                self.doors.append(CLASSICAL_LEAF_TREES_DOOR)
             else:
                 self.routes.append(OP_ROUTE_FAMILY)
                 self.family_routes.append(family_route(self.names[i]))
+                self.doors.append(CLASSICAL_LEAF_FAMILY_DOOR)
 
 
 # Shared by every Mojo extension in the process; bump the version whenever a
 # name is added, removed or reordered (the codes are indices) or a field
 # changes. V4: the leaf column and every family name. (bw2-classical adds the
 # OP_ROUTE_CLASSICAL names at the end; the integrator bumps once per wave.)
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV4"]
+# V5 (lane composition-state-1, 2026-11-28): the `doors` column.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV5"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:
