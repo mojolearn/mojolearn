@@ -317,6 +317,19 @@ def _connect_pass(package):
         # import used to connect it (once; `_native_arena_rows.connect`).
         from ._native_arena_rows import connect as _connect_arena_rows
         _connect_arena_rows()
+        # wave5-audit (2026-11-28): the shared label steps' context (the GPU
+        # base binding, the metrics tables, the label type metadata:
+        # `_native_labels_bridge.label_context`), which model selection's
+        # import merged into this shared context (`_native_msel_inputs.connect`)
+        # when it was the hub. Without it a family on this context that does
+        # not import model selection or neighbors (LinearSVC's labels,
+        # bindings/svc_linear_boundary_unpack.mojo; Harmony's covariates) took
+        # the label input step instead of the native buffer encode
+        # (bindings/classical_labels_door.mojo `classical_encode_labels`), and
+        # `labels_table` found no `labels_bindings`. Once, at the first pass.
+        if type(hub_context) is dict and "labels_base_binding" not in hub_context:
+            from ._native_labels_bridge import label_context as _label_context
+            hub_context.update(_label_context())
 
     # CPU categorical GradientBoosting prediction is a native tree operation
     # too; connect its fixed host metadata once the tree owner is loaded.
