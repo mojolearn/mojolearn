@@ -101,8 +101,10 @@ import mojolearn as _ml  # noqa: E402  (after the refusal above, so a missing an
 #: True for a parameter that, when None, takes the value `pp.neighbors` recorded in `uns[neighbors_key]['params']`
 #: (as Scanpy's `tl.umap` reads its neighbor settings), and is left out of the estimator call when neither gives one
 #: (the estimator's own default applies), and `admit`: a function (adata, args, value) -> the value the estimator
-#: takes, for a value named by the AnnData object (an obs category name given as its code), or None.
-P = _namedtuple("P", "name default target inherit admit", defaults=(None, False, None))
+#: takes, for a value named by the AnnData object (an obs category name given as its code), or None; `pos`: True for
+#: a parameter Scanpy also takes by position after `adata` (`pp.regress_out(adata, keys)`); such parameters lead the
+#: row's list.
+P = _namedtuple("P", "name default target inherit admit pos", defaults=(None, False, None, False))
 
 #: One output: the AnnData slot ('obsm', 'varm', 'obsp', 'obs', 'var', 'uns', or 'X' for the matrix the input was
 #: read from: X or `layer`), its key (a format string over the call's arguments; 'uns' keys are paths 'a/b'), the
@@ -228,7 +230,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("pp.regress_out", "RegressOut", "fit_transform", "X+covariates",
-        (P("keys", None), _LAYER, _COPY),
+        (P("keys", None, pos=True), _LAYER, _COPY),
         (O("X", "", None, ("result", None)),),
         "main",
         """Replace each gene by its residuals on ``obs`` covariates, as Scanpy's ``pp.regress_out``.
@@ -273,7 +275,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("pp.pca", "PCA", "fit_transform", "X",
-        (P("n_comps", 50, "n_components"), P("svd_solver", "auto", "svd_solver"),
+        (P("n_comps", 50, "n_components", pos=True), P("svd_solver", "auto", "svd_solver"),
          P("random_state", 0, "random_state"), _LAYER, _KEY_ADDED, _COPY),
         (O("obsm", "X_pca", "{key_added}", ("result", None)),
          O("varm", "PCs", "{key_added}", ("attr_T", "components_")),
@@ -306,7 +308,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("pp.neighbors", "neighbors_graph", None, "rep",
-        (P("n_neighbors", 15, "n_neighbors"), P("n_pcs", None), P("use_rep", None),
+        (P("n_neighbors", 15, "n_neighbors", pos=True), P("n_pcs", None, pos=True), P("use_rep", None),
          P("method", "exact", "method"), P("random_state", 0, "random_state"), _KEY_ADDED, _COPY),
         (O("obsp", "distances", "{key_added}_distances", ("csr_item", 0)),
          O("obsp", "connectivities", "{key_added}_connectivities", ("csr_item", 1)),
@@ -370,7 +372,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("pp.harmony_integrate", "Harmony", "fit_transform", "rep+batch",
-        (P("key", None), P("basis", "X_pca"), P("adjusted_basis", "X_pca_harmony"), P("theta", 2.0, "theta"),
+        (P("key", None, pos=True), P("basis", "X_pca"), P("adjusted_basis", "X_pca_harmony"), P("theta", 2.0, "theta"),
          P("sigma", 0.1, "sigma"), P("nclust", None, "n_clusters"), P("max_iter_harmony", 10, "max_iter_harmony"),
          P("lamb", 1.0, "lamb"), P("random_state", 0, "random_state"), _COPY),
         (O("obsm", "{adjusted_basis}", None, ("result", None)),),
@@ -447,7 +449,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("tl.tsne", "TSNE", "fit_transform", "rep",
-        (P("use_rep", None), P("n_pcs", None), P("perplexity", 30.0, "perplexity"),
+        (P("n_pcs", None, pos=True), P("use_rep", None), P("perplexity", 30.0, "perplexity"),
          P("early_exaggeration", 12.0, "early_exaggeration"), P("learning_rate", 1000.0, "learning_rate"),
          P("random_state", 0, "random_state"), _KEY_ADDED, _COPY),
         (O("obsm", "X_tsne", "{key_added}", ("result", None)),
@@ -474,7 +476,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("tl.leiden", "Leiden", "fit", "graph",
-        (P("resolution", 1.0, "resolution"), P("random_state", 0, "random_state"),
+        (P("resolution", 1.0, "resolution", pos=True), P("random_state", 0, "random_state"),
          P("n_iterations", -1, "n_iterations"), P("objective_function", "modularity", "objective_function"),
          P("use_weights", True), _ADJACENCY, _NEIGHBORS_KEY, P("key_added", "leiden"), _COPY),
         (O("obs", "{key_added}", None, ("labels", None)),
@@ -510,7 +512,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """, _BY_SIZE),
     Row("tl.louvain", "Louvain", "fit", "graph",
-        (P("resolution", 1.0, "resolution"), P("random_state", 0, "seed"), P("use_weights", False),
+        (P("resolution", 1.0, "resolution", pos=True), P("random_state", 0, "seed"), P("use_weights", False),
          _ADJACENCY, _NEIGHBORS_KEY, P("key_added", "louvain"), _COPY),
         (O("obs", "{key_added}", None, ("labels", None)),
          O("uns", "{key_added}/params", None, ("args", ("resolution", "random_state")))),
@@ -540,7 +542,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """, _BY_SIZE),
     Row("tl.rank_genes_groups", "rank_genes_groups", None, "X+groups",
-        (P("groupby", None), P("method", "t-test", "method"),
+        (P("groupby", None, pos=True), P("method", "t-test", "method"),
          P("reference", "rest", "reference", False, _reference_code),
          P("tie_correct", False, "tie_correct"), P("corr_method", "benjamini-hochberg", "corr_method"),
          _LAYER, P("key_added", "rank_genes_groups"), _COPY),
@@ -575,7 +577,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("tl.diffmap", "DiffusionMap", "fit", "graph",
-        (P("n_comps", 15, "n_comps"), P("random_state", 0, "random_state"), _NEIGHBORS_KEY, _COPY),
+        (P("n_comps", 15, "n_comps", pos=True), P("random_state", 0, "random_state"), _NEIGHBORS_KEY, _COPY),
         (O("obsm", "X_diffmap", None, ("attr", "embedding_")),
          O("uns", "diffmap_evals", None, ("attr", "eigenvalues_"))),
         "main",
@@ -598,7 +600,7 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("tl.paga", "PAGA", "fit", "knn+groups",
-        (P("groups", None), P("model", "v1.2", "model"), _NEIGHBORS_KEY, _COPY),
+        (P("groups", None, pos=True), P("model", "v1.2", "model"), _NEIGHBORS_KEY, _COPY),
         (O("uns", "paga/connectivities", None, ("csr_attr", "connectivities_")),
          O("uns", "paga/connectivities_tree", None, ("csr_attr", "connectivities_tree_")),
          O("uns", "paga/groups", None, ("args1", "groups")),
@@ -778,7 +780,9 @@ def _rank_genes(adata, args, result, names):
 def _pack(adata, args, model, result, value):
     kind, what = value
     if kind == "result":
-        return _np.asarray(result)
+        # A CSR result (the count transformers on a CSR X) is already the caller's own sparse class; an array
+        # result is a zero-copy view.
+        return result if hasattr(result, "indptr") else _np.asarray(result)
     if kind in ("attr", "attr?"):
         item = getattr(model, what, None) if kind == "attr?" else getattr(model, what)
         return None if item is None else _np.asarray(item)
@@ -878,7 +882,8 @@ def _run(row, args):
 
 def _function(row):
     parameters = [_inspect.Parameter("adata", _inspect.Parameter.POSITIONAL_OR_KEYWORD)]
-    parameters += [_inspect.Parameter(p.name, _inspect.Parameter.KEYWORD_ONLY, default=p.default)
+    parameters += [_inspect.Parameter(p.name, _inspect.Parameter.POSITIONAL_OR_KEYWORD if p.pos
+                                      else _inspect.Parameter.KEYWORD_ONLY, default=p.default)
                    for p in row.params]  # over the row's parameters
     signature = _inspect.Signature(parameters)
 

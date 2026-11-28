@@ -108,6 +108,9 @@ def test_the_table_is_well_formed():
         assert row.lane and row.doc.strip(), row.name
         params = [p.name for p in row.params]
         assert len(params) == len(set(params)) and "copy" in params, row.name
+        # the parameters Scanpy also takes by position lead the list
+        flags = [p.pos for p in row.params]
+        assert flags == sorted(flags, reverse=True), row.name
         for output in row.outputs:
             assert output.slot in ("obsm", "varm", "obsp", "obs", "var", "uns", "X"), row.name
             assert output.value[0] in packers, (row.name, output.value)
@@ -146,6 +149,16 @@ def test_live_rows_resolve(row):
 def test_an_unknown_keyword_is_a_type_error():
     with pytest.raises(TypeError):
         mla.pp.pca(_adata(), zero_center=False)
+
+
+def test_scanpys_positional_parameters_are_positional():
+    assert list(inspect.signature(mla.pp.pca).parameters)[:2] == ["adata", "n_comps"]
+    kinds = {n: p.kind for n, p in inspect.signature(mla.pp.neighbors).parameters.items()}
+    assert kinds["n_pcs"] == inspect.Parameter.POSITIONAL_OR_KEYWORD
+    assert kinds["use_rep"] == inspect.Parameter.KEYWORD_ONLY
+    adata = _adata()
+    mla.pp.pca(adata, 4)
+    assert adata.obsm["X_pca"].shape == (adata.n_obs, 4)
 
 
 def test_not_an_anndata_is_refused():
