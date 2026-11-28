@@ -8303,6 +8303,10 @@
     "tokenizer"
    ],
    [
+    "_hub_parts.py",
+    "shared"
+   ],
+   [
     "_linear_common.py",
     "shared"
    ],
