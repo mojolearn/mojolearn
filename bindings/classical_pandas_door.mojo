@@ -22,6 +22,9 @@ from bindings.py_cpython_table import cpython_table
 from bindings.p3_labels_metrics_native_door import p3_type_word, p3_item
 from bindings.classical_keys_unpack import classical_keys
 from bindings.py_balanced import py_item
+from bindings.arrow_table_unpack import (
+    arrow_table_kind, arrow_table_refuse_lazy, arrow_table_ndarray, ARROW_NONE, ARROW_LAZY, ARROW_STREAM_COLUMN,
+)
 
 
 def _pd_native_metaclass(cls: PythonObject) raises -> Bool:
@@ -191,7 +194,20 @@ def _classical_admit(mut mods: NativeModules, seq: _SequentialValueTypes, mut ki
         # check resolves it (bindings/device_rows_door.mojo).
         return
     elif not kinds.pandas_exact(cls):
-        _sequential_admit_value(mods, value, context, seq, depth)
+        try:
+            _sequential_admit_value(mods, value, context, seq, depth)
+        except error:
+            # Lane dataframe-1: a pyarrow or Polars table or column is
+            # admitted where the walk refused it, after every exact-type test
+            # above failed (an admitted value never reaches this handler: the
+            # same compares as before). Its values are read by the array
+            # readers (bindings/arrow_table_unpack.mojo). Any other refused
+            # value keeps its refusal.
+            var arrow = arrow_table_kind(value)
+            if arrow == ARROW_NONE:
+                raise error^
+            if arrow == ARROW_LAZY:
+                arrow_table_refuse_lazy("input")
 
 
 def classical_admit_value(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
@@ -345,6 +361,25 @@ def _pd_values_native(values: PythonObject, series: Bool, context: PythonObject)
         return (values, False)
     var cls = py_type(values)
     if cls is not _pd_class("pandas.core.arrays.integer", "IntegerArray") and cls is not _pd_class("pandas.core.arrays.floating", "FloatingArray") and cls is not _pd_class("pandas.core.arrays.boolean", "BooleanArray"):
+        # Lane dataframe-1: a numeric Arrow-backed column (`float64[pyarrow]`,
+        # `int64[pyarrow]`, `bool[pyarrow]`: an exact ArrowExtensionArray over
+        # an exact pyarrow ChunkedArray), read where this storage was refused:
+        # one 1-D ndarray copy of its own dtype through the Arrow C stream
+        # (bindings/arrow_table_unpack.mojo; a float null is NaN, as pandas
+        # exports it; an integer or boolean null is refused, as a nullable
+        # column's missing value is). Ordinary and nullable blocks never reach
+        # this test. A column the Arrow reader refuses (text, temporal,
+        # dictionary, an integer null) keeps the refusal below, word for word.
+        if cls is _pd_class("pandas.core.arrays.arrow.array", "ArrowExtensionArray"):
+            var chunked = py_get(_pd_fields(values), "_pa_array")
+            var column = PythonObject(None)
+            if chunked is not None and arrow_table_kind(chunked) == ARROW_STREAM_COLUMN:
+                try:
+                    column = arrow_table_ndarray(chunked, ARROW_STREAM_COLUMN, context, "pandas column")
+                except:
+                    column = PythonObject(None)
+            if column is not None:
+                return (column, False)
         raise Error("TypeError: pandas input requires ordinary numeric storage without extension callbacks")
     var fields = _pd_fields(values)
     var data = py_get(fields, nk[].k__data)

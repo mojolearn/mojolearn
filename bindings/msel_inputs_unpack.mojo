@@ -21,6 +21,7 @@ from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.arena_array_metadata_pack import arena_array_metadata
 from bindings.arena_materialize_native_door import _prepare, _owned, _empty, _cast, _slot
 from bindings.pandas_arrow_native_unpack import pandas_arrow_exact, pandas_arrow_length, pandas_arrow_ndarray
+from bindings.arrow_table_unpack import arrow_table_kind, arrow_table_rows, ARROW_NONE
 
 
 from bindings.msel_inputs_pack import (
@@ -252,4 +253,11 @@ def msel_input_count(value: PythonObject, context: PythonObject) raises -> Int:
         return Int(py=data.shape[Int(py=data.ndim) - 1])
     if native_torch_exact(cls):
         return msel_input_count(native_torch_numpy(value), context)
+    # Lane dataframe-1: a pyarrow or Polars table or column, where this
+    # refused it (every container above returned first): its rows, read off
+    # its Arrow export with no value copied (bindings/arrow_table_unpack.mojo).
+    # msel_input above reads its values through classical_input.
+    var arrow = arrow_table_kind(value)
+    if arrow != ARROW_NONE:
+        return arrow_table_rows(value, arrow, "input")
     raise Error("TypeError: model selection requires an ordinary sample container; Python protocols cannot execute")

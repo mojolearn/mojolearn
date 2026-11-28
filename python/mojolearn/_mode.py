@@ -643,6 +643,11 @@ class PublicOutputsMixin(CheckMixin):
 
     def __init_subclass__(cls, **kw):
         super().__init_subclass__(**kw)
+        # `set_output` (tables from transform, _frame_output.py) for a class that
+        # names its output columns, once at class creation; subclasses inherit it.
+        # One namespace probe per class definition; nothing per call.
+        if "get_feature_names_out" in cls.__dict__ and "set_output" not in cls.__dict__:
+            cls.set_output = _frame_set_output
         # Resolved once, at class creation: a package class's public methods
         # are one-call native doors whose packs return the public result
         # (bindings/classical_caller_unpack.mojo reads the caller natively), so
@@ -995,6 +1000,9 @@ _GENERIC_ATTRIBUTE, _GENERIC_ATTRIBUTE_CONTEXT = _connect_generic_attributes()
 PublicOutputsMixin.__getattribute__ = _GENERIC_ATTRIBUTE
 from ._native_mode_metadata import connect_generic_params as _connect_generic_params
 _GENERIC_PARAMS, _GENERIC_PARAMS_CONTEXT = _connect_generic_params()
+# `set_output` (PublicOutputsMixin.__init_subclass__ installs it): its two
+# compiled entries of the shared host owner, connected once here.
+from ._frame_output import set_output as _frame_set_output
 
 
 def _connect_native_init(cls, entry, operation, names, owner):

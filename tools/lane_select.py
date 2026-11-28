@@ -4433,7 +4433,23 @@ _CACHES.append(_PANDAS_FREE)
 MOJO_GATED_WHY = {}
 
 
-def _pandas_free_python(rel):
+#: set_output's own files (pandas_free_identity_process) and the tokens of the
+#: other package files while no harness file names `set_output`.
+_FRAME_OUTPUT_FILES = {os.path.join(PKG, "_frame_output.py"), os.path.join("bindings", "frame_output_pack.mojo")}
+_FRAME_FREE_TOKENS_RE = re.compile(r"\b(pandas|pyarrow|polars|DataFrame|as_frame|transform_output|arrow)\b")
+_SET_OUTPUT_RE = re.compile(r"\bset_output\b")
+
+
+def _names_set_output(rel):
+    """True when `rel` names `set_output` in code, or cannot be read as Python."""
+    try:
+        tree = ast.parse(_read(rel))
+    except (OSError, SyntaxError, ValueError):
+        return True
+    return bool(_SET_OUTPUT_RE.search(ast.unparse(_strip_docstrings(tree))))
+
+
+def _pandas_free_python(rel, tokens=_PANDAS_TOKENS_RE):
     """None for token-free code with locally known import module names,
     else the reason. Unparsed code or computed imports cannot prove absence."""
     try:
@@ -4441,7 +4457,7 @@ def _pandas_free_python(rel):
     except (OSError, SyntaxError, ValueError):
         return f"{rel} cannot be read as Python"
     tree = _strip_docstrings(tree)
-    m = _PANDAS_TOKENS_RE.search(ast.unparse(tree))
+    m = tokens.search(ast.unparse(tree))
     if m:
         return f"{rel} names `{m.group(1)}` in code"
     # A missing token is not proof about a computed import name. Include
@@ -4530,10 +4546,22 @@ def pandas_free_identity_process():
                          if n.endswith(".py"))
     except OSError:
         pass
+    harness = list(python)
     python += sorted(_python_files())
+    # set_output (lane frame-output-1) is the one package path that imports a table
+    # library and builds a table: `_frame_output.py` and its PACK, which runs only
+    # from a method `set_output(transform=<table name>)` stored on the instance. When
+    # no harness file names `set_output` in code, no identity lane makes that call:
+    # those two files are passed over, and another package file's bare `set_output`
+    # (the installer in _mode.py, verify's default-container fixture) is not a token.
+    # A table name in code ("pandas", "polars", and here "arrow") still is.
+    frame_free = not any(_names_set_output(rel) for rel in harness)
     answer = None
     for rel in python:
-        why = _pandas_free_python(rel)
+        if frame_free and rel in _FRAME_OUTPUT_FILES:
+            continue
+        why = _pandas_free_python(rel, _FRAME_FREE_TOKENS_RE if frame_free and rel not in harness
+                                  else _PANDAS_TOKENS_RE)
         if why:
             answer = (False, why)
             break
@@ -4541,6 +4569,8 @@ def pandas_free_identity_process():
         mojo = sorted({p for p in tracked_files() if p.endswith(".mojo")}
                       | {p for p in _read.cache if p.endswith(".mojo")})
         for rel in mojo:
+            if frame_free and rel in _FRAME_OUTPUT_FILES:
+                continue
             why = _pandas_free_mojo(rel)
             if why:
                 answer = (False, why)

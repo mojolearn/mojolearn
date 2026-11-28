@@ -283,3 +283,10 @@ TARGETS += [
     {'endpoint': 'mojolearn.UNet.call', 'public': 'mojolearn.UNet', 'op': 'call',
      'reason': 'segmentation model added 2026-11-28 (lane nn-unet-2)'},
 ]
+# frame-output-1 (2026-11-28): set_output on the transformers that define get_feature_names_out, rows of the
+# payload's form (the payload is regenerated with them folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.' + _name + '.set_output', 'public': 'mojolearn.' + _name, 'op': 'set_output',
+     'reason': 'table output added 2026-11-28 (lane frame-output-1)'}
+    for _name in ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'PolynomialCountSketch', 'SkewedChi2Sampler')
+]

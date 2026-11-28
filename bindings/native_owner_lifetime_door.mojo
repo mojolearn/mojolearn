@@ -229,6 +229,18 @@ def _retained_entry(value: PythonObject, cls: PythonObject, b: PythonObject, con
     return _retained_module(module, py_type(module), b, context)
 
 
+def _frame_output_method(cls: PythonObject) raises -> Bool:
+    """True for `mojolearn._frame_output.FrameOutputMethod`: its own namespace
+    names that module and holds the marker True (class metadata only; no
+    instance protocol runs)."""
+    var b = native_loaded_module("builtins")
+    var namespace = py_call(py_item(b.type.__dict__, PythonObject("__dict__")).__get__, cls)
+    var module = py_call(namespace.get, PythonObject("__module__"))
+    if py_type(module) is not b.str or String(module) != "mojolearn._frame_output":
+        return False
+    return py_call(namespace.get, PythonObject("_mojolearn_frame_output")) is PythonObject(True)
+
+
 def native_release_admit(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
     # Reinitialization decrements the previous fields' references. Admit the
     # complete owners that could be destroyed before replacing any field.
@@ -358,6 +370,11 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
         return
     var capsule_class = py_get(context, nk[].k_owner_capsule_class)
     if capsule_class is not None and cls is capsule_class and resident_capsule_owned(value):
+        return
+    # set_output's stored method (python/mojolearn/_frame_output.py FrameOutputMethod, a tuple subclass of
+    # the estimator being reset and two names) owns nothing to release: set_params after set_output drops it.
+    # Refusal path only (lane frame-output-1): no value admitted before reaches this test.
+    if _frame_output_method(cls):
         return
     # The refused value's class leads the words (lane gs-fix-2: GaussianProcessClassifier.set_params on the GPU
     # install was refused with no hint of which fitted field held it). Refusal path only.

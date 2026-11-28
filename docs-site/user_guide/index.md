@@ -5,6 +5,7 @@
 :glob:
 
 quickstart
+dataframes
 choosing_an_estimator
 trees
 linear

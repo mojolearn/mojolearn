@@ -34,7 +34,8 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_typed_call import py_call_typed, typed_python_error
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.native_f32_view_pack import native_f32_view_array
-from bindings.classical_arrays_door import classical_wrap_array, _store_code, _buffer_typestr
+from bindings.classical_arrays_door import classical_wrap_array, _store_code, _buffer_typestr, classical_input
+from bindings.arrow_table_unpack import arrow_table_kind, ARROW_NONE, ARROW_LAZY
 from bindings.classical_pandas_door import native_pandas_exact, native_pandas_f32, _pd_fields, _pd_get, classical_admit_value
 from bindings.sequential_admission_door import _ordinary_torch
 from bindings.native_torch_admission_door import native_torch_numpy
@@ -437,6 +438,14 @@ def _label_list(var y: PythonObject, context: PythonObject) raises -> PythonObje
     # would run inside PyMemoryView_FromObject.
     var owners = py_get(context, nk[].k_buffer_owner_types)
     if cls is not b.memoryview and (owners is None or not _labels_one_of(cls, owners)):
+        # Lane dataframe-1: a pyarrow or Polars column (or table, for a
+        # multi-output target), where this refused it (every container above
+        # returned first): its one array copy (bindings/arrow_table_unpack.mojo,
+        # through the array reader), then that array's labels, as a pandas
+        # Series' labels are read from its values.
+        var arrow = arrow_table_kind(y)
+        if arrow != ARROW_NONE and arrow != ARROW_LAZY:
+            return _label_list(classical_input(y, context, "y"), context)
         raise Error("TypeError: mojolearn: y must be a list, tuple, array or native buffer of labels, not "
                     + labels_type_name(cls))
     return py_call(native_buffer_view(y).tolist)

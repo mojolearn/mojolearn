@@ -28,8 +28,9 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # removed (1216); + the 27 Sequential layer methods of 2026-11-22 + log_softmax and the six `compile:loss=`
     # rows of lanes nn-losses and nn-losses-2 (2026-11-23); less the 3 Mamba3Block owned-weights methods
     # lane/owned-weights-deletion removed (2026-11-25) = 1247; + compile:loss=dice, compile:loss=dice_ce and
-    # UNet.call of lane nn-unet-2 (2026-11-28) = 1250
-    assert len(expected)==1250
+    # UNet.call of lane nn-unet-2 (2026-11-28) = 1250; + the five <transformer>.set_output rows of lane
+    # frame-output-1 (2026-11-28) = 1255
+    assert len(expected)==1255
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS
     assert set(FAULTS.values())<=expected

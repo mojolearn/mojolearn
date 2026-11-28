@@ -107,6 +107,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `compile(loss="dice")`, `compile(loss="dice_ce")` | losses (nn-unet-2) | sequence-composed-unet | yes (`compile:loss=dice`, `compile:loss=dice_ce`) | `coverage-autograd-nn_seg_dice_double_{cpu,gpu}` | none | nn_seg_losses | sequential_unet | nn_seg_losses device column |
 | `UNet(in_channels, out_channels, size, ...)` | models (nn-unet-2) | sequence-composed-unet | yes (`UNet.call`) | `coverage-autograd-nn_seg_dice_double_{cpu,gpu}` | none | nn_seg_losses (its losses; the layers' own suites) | sequential_unet | sequence-composed-unet GPU side |
 
+## Table output (2026-11-28, lane frame-output-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.

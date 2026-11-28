@@ -11,7 +11,7 @@ METHODS = frozenset(('score', 'fit_transform', 'fit_predict', 'inverse_transform
     'partial_fit', '__getstate__', '__setstate__', 'apply', 'get_leaf_values',
     'get_tree_leaf_counts', 'predict_with_leaves', 'staged_predict', 'predict_classes',
     'get_depth', 'classes_:get', 'n_candidate_distances_', 'used_query_tile_',
-    'estimators_:get', 'estimators_:set', 'fit', 'transform'))
+    'estimators_:get', 'estimators_:set', 'fit', 'transform', 'set_output'))
 
 # Neural/stateful programs and raw arrays have their own tiny shape contracts.
 SEPARATE = ('Adam', 'SGD', 'Adagrad', 'Adamax', 'Adafactor', 'Lion', 'LAMB', 'RMSprop',
@@ -294,6 +294,11 @@ def estimator_checks(recorder, public, methods):
             return value() if callable(value) else value
         if method=='log_marginal_likelihood':
             return m.log_marginal_likelihood()
+        if method=='set_output':
+            # frame-output-1: the array container (the tables wrap these same words and need a
+            # table library, which verify does not install); set_output returns the estimator.
+            assert m.set_output(transform='default') is m
+            return m.transform(x)
         return getattr(m,method)()
 
     # Fit-returning methods execute once and provide state for read-only doors.
