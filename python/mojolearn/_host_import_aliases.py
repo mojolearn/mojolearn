@@ -26,7 +26,9 @@ names are spelled as literals at every call.
 import os
 from types import BuiltinFunctionType, ModuleType
 
-from . import host_surface
+# The generated copy of the manifest's alias tables (tools/host_routes_table.py),
+# so the package import never reads host_surface.py (lane host-surface-1).
+from . import _host_routes
 
 #: The shared host owner the runtime owners are connected into.
 _HUB = "_mojolearn_tokenizer_host"
@@ -40,7 +42,7 @@ _CONNECTED = set()
 def _at_load(basename):
     """The owner bindings connected when `basename` itself loads; None is
     every owner (a manifest that does not name the split)."""
-    table = getattr(host_surface, "HOST_IMPORT_ALIASES_AT_LOAD", None)
+    table = getattr(_host_routes, "HOST_IMPORT_ALIASES_AT_LOAD", None)
     if table is None:
         return None
     return table.get(basename, ())
@@ -53,7 +55,7 @@ def _publish(basename, module, wanted):
 
     fields = vars(module)
     pending, missing, done = {}, [], []
-    for spec in host_surface.HOST_IMPORT_ALIASES.get(basename, ()):  # glue: fixed import-time native ABI metadata
+    for spec in _host_routes.HOST_IMPORT_ALIASES.get(basename, ()):  # glue: fixed import-time native ABI metadata
         owner_name = spec["binding"]
         if (basename, owner_name) in _CONNECTED or (wanted is not None and owner_name not in wanted):
             continue
@@ -93,7 +95,7 @@ def connect(basename, module):
     if type(module) is not ModuleType:
         raise ImportError("native import aliases require an exact extension module")
     fields = vars(module)
-    for spec in host_surface.HOST_IMPORT_ALIASES.get(basename, ()):  # glue: fixed import-time native ABI metadata
+    for spec in _host_routes.HOST_IMPORT_ALIASES.get(basename, ()):  # glue: fixed import-time native ABI metadata
         marker = fields.get(spec["marker"])
         if type(marker) is not BuiltinFunctionType or marker() != spec["abi"]:
             # An older tokenizer registers TreesResident itself. Refuse before
@@ -117,7 +119,7 @@ def connect_owners(*owners):
     else:
         return
     from . import _backend
-    known = {spec["binding"] for spec in host_surface.HOST_IMPORT_ALIASES.get(_HUB, ())}  # glue: fixed owner inventory
+    known = {spec["binding"] for spec in _host_routes.HOST_IMPORT_ALIASES.get(_HUB, ())}  # glue: fixed owner inventory
     for owner_name in owners:  # glue: the fixed owner names of one family module, at its import
         if owner_name not in known:
             raise ImportError(f"mojolearn: {owner_name} is not a runtime owner of {_HUB} (host_surface.HOST_IMPORT_ALIASES)")

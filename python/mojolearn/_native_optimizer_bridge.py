@@ -305,9 +305,9 @@ def _sequence_cpu_cells(_backend, names):
     raises."""
     # glue: one host-image load and its fixed entry names, at the first device="cpu" admission
     from types import BuiltinFunctionType
-    from . import host_surface
+    from . import _host_routes
     try:
-        binding = _backend.load_host_module(host_surface.routed_modules()["_mojolearn_x_sequence"])
+        binding = _backend.load_host_module(_host_routes.routed_modules()["_mojolearn_x_sequence"])
         cells = {"module": binding}
         _sequence_native_key(cells, binding)
         if "native_key" not in cells:

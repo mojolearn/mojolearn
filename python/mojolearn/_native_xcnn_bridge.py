@@ -152,15 +152,15 @@ def _load_cpu_device(context):
     # glue: once, at the first device="cpu" admission beside a GPU set. An
     # image that does not load records why, and the layer that asks for it
     # says so. The route table is the manifest's
-    # (`host_surface.routed_modules()`, read once here): `_backend._HOST_MODULES`
+    # (`_host_routes.routed_modules()`, read once here): `_backend._HOST_MODULES`
     # is read only by the CPU-only selector (tools/test_lane_select_narrowing.py).
-    from . import _backend, host_surface
+    from . import _backend, _host_routes
     if "xcnn_cpu_bindings" in context:
         return
     bindings = {}
     try:
         bindings["identical"] = _connect_mode(
-            _backend.load_host_module(host_surface.routed_modules()["_mojolearn_x_cnn"]))  # import-time: the CPU image
+            _backend.load_host_module(_host_routes.routed_modules()["_mojolearn_x_cnn"]))  # import-time: the CPU image
     except (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError, KeyError) as error:
         bindings["identical"] = type(error).__name__ + ": " + str(error)
     context.update(xcnn_cpu_bindings=bindings)
@@ -249,7 +249,7 @@ def connect_classifier():
         return
     import os
     from types import BuiltinFunctionType
-    from . import _backend, host_surface
+    from . import _backend, _host_routes
     from ._buffer import _native
     labels = {}
     for mode in ("identical", "fast"):  # glue: the two numeric modes, connected once
@@ -280,11 +280,11 @@ def _load_cpu_labels(context):
     # the layer table's load runs or after it: the route reads it only after
     # `xcnn_cpu_bindings`, and both load inside the one `connect_cpu`.
     from types import BuiltinFunctionType
-    from . import _backend, host_surface
+    from . import _backend, _host_routes
     if "xcnn_cpu_label_bindings" in context:
         return
     try:
-        module = _backend.load_host_module(host_surface.routed_modules()["_mojolearn_x_sequence"])
+        module = _backend.load_host_module(_host_routes.routed_modules()["_mojolearn_x_sequence"])
         entry = getattr(module, "model_labels")
         provider = getattr(module, "model_native_api_v1")
         if not isinstance(entry, BuiltinFunctionType) or not isinstance(provider, BuiltinFunctionType):
