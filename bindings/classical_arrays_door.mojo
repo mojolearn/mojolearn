@@ -27,6 +27,11 @@ from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from providers.python.array_layout_boundary_pack import native_shape_pack
 from bindings.classical_keys_unpack import classical_keys
 from bindings.py_balanced import py_item
+from bindings.native_array_storage_door import native_array_unfilled
+from bindings.arrow_table_unpack import (
+    arrow_table_kind, arrow_table_read, arrow_table_fill, arrow_table_shape, arrow_array_typestr,
+    ArrowTableCapture, ARROW_NONE,
+)
 
 
 def classical_numpy(context: PythonObject) raises -> Bool:
@@ -203,10 +208,49 @@ def classical_input(value: PythonObject, context: PythonObject, name: String = "
         # memoryview.tobytes packs any strides in C order, in C.
         var store = native_array_from_bytes(String(_store_code(typestr)), py_call(view.tobytes, "C"))
         return classical_wrap_array(store, view.shape, typestr, "C", context)
+    try:
+        return _classical_sequence_input(value, context, name)
+    except error:
+        # Lane dataframe-1: a pyarrow or Polars table or column, where the
+        # sequence reader refused it (an Array, buffer or list caller never
+        # reaches this handler): one C-order copy as a mojolearn Array.
+        var arrow = arrow_table_kind(value)
+        if arrow == ARROW_NONE:
+            raise error^
+        return _classical_arrow_input(value, arrow, context, name)
+
+
+@always_inline
+def _classical_sequence_input(value: PythonObject, context: PythonObject, name: String) raises -> PythonObject:
+    """`classical_input`'s nested-sequence form without NumPy: one packed
+    copy as a mojolearn Array."""
     var packed = sequential_sequence_native(value, context)
     var typestr = sequence_array_typestr(packed.kind, packed.itemsize, name)
     var layout = NativeArrayLayout(packed.shape.copy(), packed.itemsize)
     return classical_wrap_layout(packed.storage, layout, typestr, context)
+
+
+def _classical_arrow_input(value: PythonObject, kind: Int, context: PythonObject, name: String) raises -> PythonObject:
+    """An Arrow input (bindings/arrow_table_unpack.mojo) without NumPy: ONE
+    fresh C-order mojolearn Array of its columns' promoted dtype (the nearest
+    Array dtype, `arrow_array_typestr`), rows x cols for a table, rows for a
+    column."""
+    var capture = ArrowTableCapture()
+    var result = PythonObject(None)
+    try:
+        arrow_table_read(capture, value, kind, name)
+        var typestr = arrow_array_typestr(capture.plan.letter, capture.plan.itemsize)
+        var width = native_array_itemsize(typestr)
+        var letter = String(typestr[byte=1:2])
+        var count = capture.plan.count()
+        var store = native_array_unfilled(String(_store_code(typestr)), count)
+        var destination = native_buffer_address(store) if count > 0 else 0
+        arrow_table_fill(capture, destination, letter, width, name)
+        var layout = NativeArrayLayout(arrow_table_shape(capture), width)
+        result = classical_wrap_layout(store, layout, typestr, context)
+    finally:
+        capture.release()
+    return result
 
 
 def classical_kind(value: PythonObject, context: PythonObject) raises -> String:
