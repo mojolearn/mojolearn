@@ -180,6 +180,8 @@ def _fit_graph_checks(mut failed: Int) raises:
                                           Int(dist.indptr.unsafe_ptr()), Int(dist.indices.unsafe_ptr()),
                                           Int(dist.data.unsafe_ptr()), conn.dst())
             report("fit_graph.unsupervised.is_neighbors_graph", _same_csr(built, conn), failed)
+            # `dist` was read through raw addresses by the call above: keep it alive past it.
+            _ = dist^
         _ = ab^
     _ = x^
 
