@@ -2380,15 +2380,18 @@ FAMILIES = (
         routes="_mojolearn_estimators",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        # PCA and TruncatedSVD left for the `decomp` family, KernelDensity,
+        # DBSCAN and the labeled reference for the `density` family (both
+        # below), and the six saved-model copies (scalers, lasso and
+        # elasticnet, kernel methods) were deleted: the preprocessing, solver
+        # and kernel_methods bindings serve them (lane binding-split-2,
+        # 2026-11-28).
         training_lanes=(
-            "kde", "pca", "pca-whiten", "tsvd", "ols", "ridge", "dbscan", "logistic",
-            "x-ols-square", "x-ridge-rank-deficient", "dbscan-brute-l1", "kde-tophat-sqeuclidean", "kde-epanechnikov-l1",
-            "kde-exponential-chebyshev", "kde-linear-cosine", "kde-cosine-minkowski",
-            "kde-weighted", "ols-no-intercept", "ols-weighted", "ridge-no-intercept",
-            "logistic-unpenalized-no-intercept", "dbscan-weighted", "logistic-l1",
-            "logistic-elasticnet", "logistic-multiclass", "pca-full-whiten",
-            # lane cpu (2026-09-27)
-            "pca-inverse", "pca-whiten-inverse", "tsvd-inverse",
+            "ols", "ridge", "logistic",
+            "x-ols-square", "x-ridge-rank-deficient",
+            "ols-no-intercept", "ols-weighted", "ridge-no-intercept",
+            "logistic-unpenalized-no-intercept", "logistic-l1",
+            "logistic-elasticnet", "logistic-multiclass",
             # lane/expose-qn-objectives (2026-09-20)
             "linear-svc", "linear-svc-squared-hinge", "linear-svr",
             "linear-svr-squared", "qn-squared", "qn-absolute",
@@ -2398,62 +2401,29 @@ FAMILIES = (
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
                         "check-function",
-                        "dbscan-fit-predict",
                         "fn-msel-scorers",
-                        "kde-score",
                         "linear-svc-score",
                         "linear-svr-score",
                         "m-linear-ridge-score",
-                        "psd-queries-kde",
                         "qn-absolute-score",
-                        "tsvd-inverse-fit-transform",
         ),
         # lane/inference-linear-svm (2026-09-15): the option variants of
-        # ols, ridge and logistic load through the same formats; the
-        # scalers, lasso and elasticnet and the three kernel methods load
-        # through formats of their own, and their transform and predict
-        # entries are served here (the reference-only preprocessing, solver
-        # and kernel_methods bindings keep the fits).
+        # ols, ridge and logistic load through the same formats.
         inference_lanes=(
-            "ols", "ridge", "tsvd", "logistic", "logistic-multiclass", "pca", "pca-whiten", "kde",
+            "ols", "ridge", "logistic", "logistic-multiclass",
             "ols-no-intercept", "ols-weighted", "ridge-no-intercept", "logistic-l1",
             "logistic-elasticnet", "logistic-unpenalized-no-intercept",
-            "standard-scaler", "standard-scaler-no-mean", "standard-scaler-no-std",
-            "minmax-scaler", "minmax-scaler-clip", "lasso", "elasticnet",
-            "elasticnet-l2end-no-intercept", "kernel-ridge", "nystroem", "rbf-sampler", "pca-full-whiten",
-            "kernel-ridge-poly", "kernel-ridge-sigmoid", "kernel-ridge-laplacian",
-            "nystroem-poly", "nystroem-sigmoid", "nystroem-laplacian",
-            "kde-tophat-sqeuclidean", "kde-epanechnikov-l1", "kde-exponential-chebyshev",
-            "kde-linear-cosine", "kde-cosine-minkowski", "kde-weighted",
-            # lane/saved-model-reference-gaps (2026-09-16): DBSCAN.predict and
-            # AgglomerativeClustering.predict from a saved model, both through
-            # `labeled_reference_predict` on this binding (DEVIATION 2740).
-            "dbscan", "agglomerative",
         ),
         forest_kinds=(),
         classes=(
-            "LinearRegression", "Ridge", "TruncatedSVD", "LogisticRegression",
-            "PCA", "KernelDensity", "DBSCAN", "StandardScaler", "MinMaxScaler",
-            "Lasso", "ElasticNet", "KernelRidge", "Nystroem", "RBFSampler",
-            "AgglomerativeClustering", "LinearSVC", "LinearSVR", "QNRegressor",
+            "LinearRegression", "Ridge", "LogisticRegression",
+            "LinearSVC", "LinearSVR", "QNRegressor",
         ),
-        display="linear regression, ridge, truncated SVD, logistic regression, PCA with and without whitening (either solver), kernel density on every kernel, metric and weighting, the standard and min-max scalers, lasso, elasticnet, kernel ridge, the Nystroem approximation and random Fourier features, linear SVC and SVR and quasi-Newton regression on the squared and absolute losses",
-        # lane/inference-transductive-predict (2026-09-15): `dbscan_fit_core`
-        # (the fit's core mask for DBSCAN(prediction_data=True)) and
-        # `labeled_reference_predict`, the out-of-sample labels of DBSCAN
-        # and AgglomerativeClustering (DEVIATION 2740). The agglomerative FIT
-        # stays in the solver family, which does not ship; its predict entry
-        # is here so a saved model predicts from the inference wheel.
+        display="linear regression, ridge, logistic regression, linear SVC and SVR and quasi-Newton regression on the squared and absolute losses",
         host_modules=(
-            "kde/host/kde_oracle.mojo", "core/classical_host_predict.mojo",
-            "decomposition/host/pca_oracle.mojo", "glm/host/glm_oracle.mojo",
+            "core/classical_host_predict.mojo", "glm/host/glm_oracle.mojo",
             "glm/host/center_host.mojo", "glm/impl/center_items.mojo",
-            "dbscan/host/dbscan_oracle.mojo", "glm/host/qn_oracle.mojo",
-            "decomposition/host/pca_full_oracle.mojo",
-            "dbscan/labeled_reference_host_predict.mojo",
-            "preprocessing/host/scaler_oracle.mojo",
-            "kernel_methods/host/km_host_oracle.mojo",
-            "kernel_methods/checks/random_features.mojo",
+            "glm/host/qn_oracle.mojo",
             "cholesky/host/chol_oracle.mojo",
             "gemm/host/gemm_oracle.mojo",
         ),
@@ -2462,39 +2432,135 @@ FAMILIES = (
             "linear_svc_native_api_v1", "logistic_native_api_v1",
             "estimators_host_numeric_mode", "estimators_host_vendor",
             "estimators_host_column", "estimators_host_sabotage",
-            "estimators_vendor", "estimators_numeric_mode", "kde_score_samples",
-            "pca_native_api_v1", "tsvd_native_api_v1", "kde_native_api_v1", "dbscan_native_api_v1",
-            "pca_fit", "pca_fit_full", "tsvd_fit", "ols_fit", "ridge_fit", "dbscan_fit",
+            "estimators_vendor", "estimators_numeric_mode",
+            "ols_fit", "ridge_fit",
             # lane hr-small-passes (2026-10-02): the linear models' centering
             "lm_col_sums", "lm_center", "lm_scale_rows",
-            "tsvd_explained",
-            # lane fg-pca T1 (2026-10-09): tsvd_fit + tsvd_explained in one call
-            "tsvd_fit_explained",
-            "dbscan_fit_core", "labeled_reference_predict",
-            "dbscan_core_arrays",
-            "ols_predict", "tsvd_transform", "pca_transform",
+            "ols_predict",
             # perf lanes: the linear native tables and the fused QN probability
             # epilogue (one native call per predict_proba). The Python exports
             # ols_predict_wide and lm_ols_prep left with lane pilot-ridge-device
             # (2026-11-20): the linear owner calls the native table.
             "linear_predict_native_api_v1", "linear_fit_native_api_v1", "qn_proba",
+            "qn_decision_function", "qn_predict_binary", "qn_sigmoid", "qn_softmax",
+            # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
+            "py2mojo_rows", "py2mojo_linear_flags", "lm_means_finish",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the saved-model inference of the linear and logistic classes, ten lanes."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-2 (2026-11-28): PCA and TruncatedSVD on their own
+        # host binding, split from the estimators family's
+        # (bindings/_mojolearn_decomp_host.mojo); it routes `_mojolearn_decomp`
+        # on a CPU-only install.
+        family="decomp",
+        binding="_mojolearn_decomp_host",
+        routes="_mojolearn_decomp",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            "pca", "pca-whiten", "tsvd", "pca-full-whiten",
+            # lane cpu (2026-09-27)
+            "pca-inverse", "pca-whiten-inverse", "tsvd-inverse",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "tsvd-inverse-fit-transform",
+        ),
+        inference_lanes=("tsvd", "pca", "pca-whiten", "pca-full-whiten"),
+        forest_kinds=(),
+        classes=("TruncatedSVD", "PCA"),
+        display="truncated SVD and PCA with and without whitening (either solver)",
+        host_modules=(
+            "core/classical_host_predict.mojo",
+            "decomposition/host/pca_oracle.mojo",
+            "decomposition/host/pca_full_oracle.mojo",
+        ),
+        exports=(
+            "decomp_host_numeric_mode", "decomp_host_vendor",
+            "decomp_host_column", "decomp_host_sabotage",
+            "decomp_vendor", "decomp_numeric_mode",
+            # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
+            "pca_native_api_v1", "tsvd_native_api_v1",
+            "pca_fit", "pca_fit_full", "tsvd_fit",
+            "tsvd_explained",
+            # lane fg-pca T1 (2026-10-09): tsvd_fit + tsvd_explained in one call
+            "tsvd_fit_explained",
+            "tsvd_transform", "pca_transform",
             "pca_whiten_transform", "pca_whiten_inverse_transform",
             # lane cpu (2026-09-27): PCA (whiten=False) and TruncatedSVD
             # inverse_transform refused on a CPU-only install; the
             # pca-inverse and tsvd-inverse lanes hash them
             "inverse_transform",
-            "qn_decision_function", "qn_predict_binary", "qn_sigmoid", "qn_softmax",
-            "standard_transform", "minmax_transform", "cd_predict",
-            "kernel_ridge_predict", "nystroem_transform", "rbf_sampler_transform",
-            # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "py2mojo_rows", "py2mojo_linear_flags", "lm_means_finish",
             # lane activate-pca-owner (2026-10-21): PCA.fit / fit_transform in one call
             "pca_fit_owned", "pca_fit_randomized",
         ),
         gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the largest saved-model inference surface, thirty-two lanes (the linear, "
-            "logistic, decomposition, density, scaler, coordinate-descent and kernel-method classes)."
+            "Ships: the PCA and truncated SVD fits, and the transform and inverse transform of a "
+            "saved PCA or TruncatedSVD, four inference lanes."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-2 (2026-11-28): KernelDensity, DBSCAN and the
+        # labeled reference on their own host binding, split from the
+        # estimators family's (bindings/_mojolearn_density_host.mojo); it
+        # routes `_mojolearn_density` on a CPU-only install.
+        family="density",
+        binding="_mojolearn_density_host",
+        routes="_mojolearn_density",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            "kde", "dbscan", "dbscan-brute-l1", "kde-tophat-sqeuclidean", "kde-epanechnikov-l1",
+            "kde-exponential-chebyshev", "kde-linear-cosine", "kde-cosine-minkowski",
+            "kde-weighted", "dbscan-weighted",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "dbscan-fit-predict",
+                        "kde-score",
+                        "psd-queries-kde",
+        ),
+        inference_lanes=(
+            "kde",
+            "kde-tophat-sqeuclidean", "kde-epanechnikov-l1", "kde-exponential-chebyshev",
+            "kde-linear-cosine", "kde-cosine-minkowski", "kde-weighted",
+            # lane/saved-model-reference-gaps (2026-09-16): DBSCAN.predict and
+            # AgglomerativeClustering.predict from a saved model, both through
+            # `labeled_reference_predict` on this binding (DEVIATION 2740).
+            "dbscan", "agglomerative",
+        ),
+        forest_kinds=(),
+        classes=("KernelDensity", "DBSCAN", "AgglomerativeClustering"),
+        display="kernel density on every kernel, metric and weighting",
+        # lane/inference-transductive-predict (2026-09-15): `dbscan_fit_core`
+        # (the fit's core mask for DBSCAN(prediction_data=True)) and
+        # `labeled_reference_predict`, the out-of-sample labels of DBSCAN
+        # and AgglomerativeClustering (DEVIATION 2740). The agglomerative FIT
+        # is the linkage family's; its predict entry is here.
+        host_modules=(
+            "kde/host/kde_oracle.mojo",
+            "dbscan/host/dbscan_oracle.mojo",
+            "dbscan/labeled_reference_host_predict.mojo",
+        ),
+        exports=(
+            "density_host_numeric_mode", "density_host_vendor",
+            "density_host_column", "density_host_sabotage",
+            "density_vendor", "density_numeric_mode", "kde_score_samples",
+            # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
+            "kde_native_api_v1", "dbscan_native_api_v1",
+            "dbscan_fit",
+            "dbscan_fit_core", "labeled_reference_predict",
+            "dbscan_core_arrays",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the kernel density and DBSCAN fits, and the scores of a saved KernelDensity and "
+            "the labels of a saved DBSCAN or AgglomerativeClustering, nine inference lanes."
         ),
         ships_in_wheel=True,
     ),
@@ -2506,15 +2572,17 @@ FAMILIES = (
         # share their integer kernels; the spectral entries joined in the
         # same batch and the UMAP entries on lane/cpu-training-umap-b
         # (umap_fit_transform, umap_transform, umap_numeric_mode); the
-        # remaining metric entries stay absent and refuse by name.
+        # remaining metric entries stay absent and refuse by name. The
+        # spectral and UMAP entries left for the `spectral` and `umap`
+        # families below (lane binding-split-3, 2026-11-28);
+        # `umap_numeric_mode` stays here too (the score doors fall back to it).
         family="metrics",
         binding="_mojolearn_metrics_host",
         routes="_mojolearn_metrics",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("metrics", "spectral", "spectral-precomputed", "umap", "metrics-classification",
+        training_lanes=("metrics", "metrics-classification",
                         "metrics-fowlkes-mallows", "metrics-homogeneity-completeness",
-                        "spectral-embedding",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
                         "fn-metrics-accuracy-score",
@@ -2541,30 +2609,10 @@ FAMILIES = (
                         "fn-metrics-silhouette-samples",
                         "fn-metrics-silhouette-score",
                         "fn-metrics-trustworthiness",
-                        "fn-metrics-v-measure-score",
-                        "fn-spectral-embedding",
-                        "spectral-embedding-fit-transform",
-                        # lane sc-graph-1 (2026-11-28): DiffusionMap; RECORD OWED (the next release record)
-                        "spectral-diffmap",
-                        "spectral-fit-predict",
-                        "umap-fit-transform",
-                        # lane sc-leftovers-1 (2026-11-28): neighbors_graph and UMAP.graph_; RECORD OWED
-                        "umap-neighbors-graph", "umap-neighbors-graph-ivf",),
-        # UMAP.transform from a saved embedding (lane/inference-forecast-
-        # umap-pca, 2026-09-15). Its answer depended on the query batch by the
-        # transform's contract until lane/umap-batch-fix (2026-09-16) made all
-        # four couplings per row, so the claim is now the GPU's bytes for a
-        # row whatever else is asked with it; `inference_display` says so in
-        # the README sentence.
-        # SpectralClustering.predict joins it (lane/saved-model-reference-gaps,
-        # 2026-09-16, DEVIATION 2860): the Nystrom extension from a saved
-        # `prediction_data=True` fit, through `spectral_predict` on this
-        # binding, for both affinities the estimator accepts.
-        inference_lanes=("umap", "spectral", "spectral-precomputed"),
-        inference_display="UMAP transform of a saved embedding (the GPU's bytes for a row, whatever else is asked in the same batch)",
+                        "fn-metrics-v-measure-score",),
+        inference_lanes=(),
         forest_kinds=(),
         classes=(
-            "SpectralClustering", "SpectralEmbedding", "manifold.spectral_embedding", "manifold.DiffusionMap", "UMAP",
             "metrics.accuracy_score", "metrics.adjusted_rand_score",
             "metrics.entropy", "metrics.mutual_info_score",
             "metrics.homogeneity_score", "metrics.completeness_score",
@@ -2577,19 +2625,10 @@ FAMILIES = (
             "metrics.root_mean_squared_error", "metrics.kl_divergence",
             "metrics.trustworthiness", "metrics.fowlkes_mallows_score",
         ),
-        display="the label, classification, ranking, regression, r2, KL, silhouette and trustworthiness metrics, spectral clustering and UMAP",
+        display="the label, classification, ranking, regression, r2, KL, silhouette and trustworthiness metrics",
         host_modules=(
             "metrics/host/metrics_oracle.mojo",
             "metrics/host/classification_oracle.mojo",
-            "spectral/host/spectral_oracle.mojo",
-            "spectral/host/spectral_predict_host.mojo",
-            "cluster/host/kmeans_oracle.mojo",
-            "core/knn_host_predict.mojo",
-            "umap/host/umap_oracle.mojo",
-            "umap/sparse_graph_cells.mojo",
-            "umap/graph.mojo",
-            "umap/curve.mojo",
-            "umap/params.mojo",
         ),
         exports=(
             "metrics_host_numeric_mode", "metrics_host_vendor",
@@ -2599,9 +2638,7 @@ FAMILIES = (
             "completeness_score", "v_measure_score", "r2_score", "silhouette",
             # manifest sync (ne-fix-tests-b, 2026-11-07): registered in the binding source
             "homogeneity_completeness_v_measure",
-            "spectral_native_api_v1",
-            "umap_fit_transform", "umap_transform", "umap_numeric_mode",
-            "umap_fit_transform_ex",
+            "umap_numeric_mode",
             "rand_score", "mean_squared_error", "mean_absolute_error",
             "root_mean_squared_error", "roc_auc_score", "precision_recall_curve",
             "log_loss", "confusion_matrix", "precision_recall_fscore",
@@ -2610,7 +2647,100 @@ FAMILIES = (
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the metric functions, and the transform of a saved UMAP embedding."
+            "Ships: the metric functions."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-3 (2026-11-28): spectral clustering, spectral
+        # embedding and the diffusion map on their own host binding, split
+        # from the metrics family's (bindings/_mojolearn_spectral_host.mojo);
+        # it routes `_mojolearn_spectral` on a CPU-only install.
+        family="spectral",
+        binding="_mojolearn_spectral_host",
+        routes="_mojolearn_spectral",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("spectral", "spectral-precomputed",
+                        "spectral-embedding",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "fn-spectral-embedding",
+                        "spectral-embedding-fit-transform",
+                        # lane sc-graph-1 (2026-11-28): DiffusionMap; RECORD OWED (the next release record)
+                        "spectral-diffmap",
+                        "spectral-fit-predict",),
+        # SpectralClustering.predict (lane/saved-model-reference-gaps,
+        # 2026-09-16, DEVIATION 2860): the Nystrom extension from a saved
+        # `prediction_data=True` fit, through `spectral_predict` on this
+        # binding, for both affinities the estimator accepts.
+        inference_lanes=("spectral", "spectral-precomputed"),
+        forest_kinds=(),
+        classes=("SpectralClustering", "SpectralEmbedding", "manifold.spectral_embedding", "manifold.DiffusionMap"),
+        display="spectral clustering",
+        host_modules=(
+            "spectral/host/spectral_oracle.mojo",
+            "spectral/host/spectral_predict_host.mojo",
+            "cluster/host/kmeans_oracle.mojo",
+            "core/knn_host_predict.mojo",
+        ),
+        exports=(
+            "spectral_host_numeric_mode", "spectral_host_vendor",
+            "spectral_host_column", "spectral_host_sabotage",
+            "spectral_vendor", "spectral_numeric_mode",
+            "spectral_native_api_v1",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: spectral clustering, spectral embedding and the diffusion map, and the predict "
+            "of a saved SpectralClustering."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-3 (2026-11-28): UMAP on its own host binding,
+        # split from the metrics family's (bindings/_mojolearn_umap_host.mojo);
+        # it routes `_mojolearn_umap` on a CPU-only install.
+        family="umap",
+        binding="_mojolearn_umap_host",
+        routes="_mojolearn_umap",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("umap",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "umap-fit-transform",
+                        # lane sc-leftovers-1 (2026-11-28): neighbors_graph and UMAP.graph_; RECORD OWED
+                        "umap-neighbors-graph", "umap-neighbors-graph-ivf",),
+        # UMAP.transform from a saved embedding (lane/inference-forecast-
+        # umap-pca, 2026-09-15). Its answer depended on the query batch by the
+        # transform's contract until lane/umap-batch-fix (2026-09-16) made all
+        # four couplings per row, so the claim is now the GPU's bytes for a
+        # row whatever else is asked with it; `inference_display` says so in
+        # the README sentence.
+        inference_lanes=("umap",),
+        inference_display="UMAP transform of a saved embedding (the GPU's bytes for a row, whatever else is asked in the same batch)",
+        forest_kinds=(),
+        classes=("UMAP",),
+        display="UMAP",
+        host_modules=(
+            "umap/host/umap_oracle.mojo",
+            "umap/sparse_graph_cells.mojo",
+            "umap/graph.mojo",
+            "umap/curve.mojo",
+            "umap/params.mojo",
+            "core/knn_host_predict.mojo",
+        ),
+        exports=(
+            "umap_host_numeric_mode", "umap_host_vendor",
+            "umap_host_column", "umap_host_sabotage",
+            "umap_vendor", "umap_numeric_mode",
+            "umap_fit_transform", "umap_transform",
+            "umap_fit_transform_ex",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the transform of a saved UMAP embedding."
         ),
         ships_in_wheel=True,
     ),
@@ -2633,7 +2763,13 @@ FAMILIES = (
                         "psd-scaler",
                         "psd-scaler-minmax",
         ),
-        inference_lanes=(),
+        # The scalers from a saved model (lane binding-split-2, 2026-11-28):
+        # `standard_transform` and `minmax_transform` are this binding's; the
+        # estimators host's copies are deleted.
+        inference_lanes=(
+            "standard-scaler", "standard-scaler-no-mean", "standard-scaler-no-std",
+            "minmax-scaler", "minmax-scaler-clip",
+        ),
         forest_kinds=(),
         classes=("StandardScaler", "MinMaxScaler"),
         display="the standard and min-max scalers",
@@ -2645,11 +2781,10 @@ FAMILIES = (
             "preprocessing_numeric_mode", "preprocessing_vendor",
             "standard_fit", "standard_transform", "minmax_fit", "minmax_transform",
         ),
-        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the scaler fits, so the six scaler lanes can be checked on an installed CPU. "
-            "StandardScaler and MinMaxScaler already transformed from a saved model through the "
-            "shipped estimators binding; standard_fit and minmax_fit are only here."
+            "Ships: the scaler fits, so the six scaler lanes can be checked on an installed CPU, "
+            "and the transform of a saved StandardScaler or MinMaxScaler."
         ),
         ships_in_wheel=True,
     ),
@@ -2694,32 +2829,66 @@ FAMILIES = (
         routes="_mojolearn_solver",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("lasso", "elasticnet", "agglomerative", "elasticnet-l2end-no-intercept", "x-lasso-short",
+        # The linkage left for its own `linkage` family below (lane
+        # binding-split-1, 2026-11-28).
+        training_lanes=("lasso", "elasticnet", "elasticnet-l2end-no-intercept", "x-lasso-short",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
-                        "agglomerative-fit-predict",
                         "elasticnet-score",
                         "lasso-score",),
-        inference_lanes=(),
+        # Lasso and ElasticNet from a saved model (lane binding-split-2,
+        # 2026-11-28): `cd_predict` is this binding's; the estimators host's
+        # copy is deleted.
+        inference_lanes=("lasso", "elasticnet", "elasticnet-l2end-no-intercept"),
         forest_kinds=(),
-        classes=("Lasso", "ElasticNet", "AgglomerativeClustering"),
-        display="lasso, elasticnet and agglomerative clustering",
+        classes=("Lasso", "ElasticNet"),
+        display="lasso and elasticnet",
         host_modules=(
             "solver/host/cd_oracle.mojo", "gemm/host/gemm_oracle.mojo",
-            "hierarchy/checks/linkage_oracle.mojo",
         ),
         exports=(
             "solver_host_numeric_mode", "solver_host_vendor", "solver_host_column",
             "solver_host_sabotage", "solver_vendor", "cd_fit", "cd_predict",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the coordinate descent, so the lasso and elasticnet lanes can be checked on an "
+            "installed CPU, and the predict of a saved Lasso or ElasticNet."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-1 (2026-11-28): single linkage's own host
+        # binding, split from the solver family's (bindings/_mojolearn_linkage_host.mojo);
+        # it routes `_mojolearn_linkage` on a CPU-only install. A saved
+        # AgglomerativeClustering predicts through the density family's
+        # `labeled_reference_predict`.
+        family="linkage",
+        binding="_mojolearn_linkage_host",
+        routes="_mojolearn_linkage",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("agglomerative",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "agglomerative-fit-predict",),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("AgglomerativeClustering",),
+        display="agglomerative clustering",
+        host_modules=(
+            "hierarchy/checks/linkage_oracle.mojo",
+        ),
+        exports=(
+            "linkage_host_numeric_mode", "linkage_host_vendor", "linkage_host_column",
+            "linkage_host_sabotage", "linkage_vendor", "linkage_numeric_mode",
             "linkage_fit",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "hierarchy_solver_native_api_v1",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the coordinate descent and the linkage, so the lasso, elasticnet and "
-            "agglomerative lanes can be checked on an installed CPU. Saved Lasso and ElasticNet "
-            "models still predict through the shipped estimators binding."
+            "Ships: the linkage, so the agglomerative lanes can be checked on an installed CPU."
         ),
         ships_in_wheel=True,
     ),
@@ -2729,25 +2898,20 @@ FAMILIES = (
         routes="_mojolearn_svm",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("svc", "iforest", "svc-linear", "iforest-tuned", "svr", "svr-linear", "svc-poly",
+        # The isolation forest left for its own `iforest` family below (lane
+        # binding-split-1, 2026-11-28).
+        training_lanes=("svc", "svc-linear", "svr", "svr-linear", "svc-poly",
                         # lane verify-coverage-20261024: gamma='scale' (scale_gamma_limbs)
                         "svc-gamma-scale",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
-                        "iforest-decision-function",
-                        "iforest-fit-predict",
                         "m-svr-gamma-scale-score",),
-        # The neighbors and density inference lane (2026-09-15): a saved
-        # IsolationForest scores through the native iforest entry
-        # (core/iforest_entry.mojo), the GPU image's contract.
-        inference_lanes=("svc", "svc-linear", "svc-poly", "svr", "svr-linear", "iforest", "iforest-tuned"),
+        inference_lanes=("svc", "svc-linear", "svc-poly", "svr", "svr-linear"),
         forest_kinds=(),
-        classes=("SVC", "IsolationForest", "SVR"),
-        display="SVC and the isolation forest",
+        classes=("SVC", "SVR"),
+        display="SVC",
         host_modules=(
             "svm/host/smo_oracle.mojo", "svm/host/svc_proba.mojo", "gemm/host/gemm_oracle.mojo",
-            "isolation_forest/checks/if_oracle.mojo",
-            "isolation_forest/impl/rng/xorwow.mojo",
         ),
         exports=(
             # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
@@ -2759,18 +2923,53 @@ FAMILIES = (
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
             "scale_gamma_limbs", "py2mojo_linear_flags", "svc_ovo_layout",
             "svc_dual_gemv",
-            # lane perf-trees-misc (2026-11-05): the resident host forest
-            "iforest_resident_release",
-            # lane fix-iforest-save-device-forest (2026-11-13): the saved forest out and in;
-            # round 4 of lane ma-pub-trees (2026-11-21) moved both onto IF_OP_EXPORT /
-            # IF_OP_FOREST_RUN of the native iforest entry (core/iforest_entry.mojo).
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "svm_binary_api_v1",
         ),
         gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: predicts on a CPU from saved SVC, SVR and isolation forest models, seven "
-            "inference lanes."
+            "Ships: predicts on a CPU from saved SVC and SVR models, five inference lanes."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-1 (2026-11-28): IsolationForest's own host
+        # binding, split from the svm family's (bindings/_mojolearn_iforest_host.mojo);
+        # it routes `_mojolearn_iforest` on a CPU-only install.
+        family="iforest",
+        binding="_mojolearn_iforest_host",
+        routes="_mojolearn_iforest",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("iforest", "iforest-tuned",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "iforest-decision-function",
+                        "iforest-fit-predict",),
+        # The neighbors and density inference lane (2026-09-15): a saved
+        # IsolationForest scores through the native iforest entry
+        # (core/iforest_entry.mojo), the GPU image's contract.
+        inference_lanes=("iforest", "iforest-tuned"),
+        forest_kinds=(),
+        classes=("IsolationForest",),
+        display="the isolation forest",
+        host_modules=(
+            "isolation_forest/checks/if_oracle.mojo",
+            "isolation_forest/impl/rng/xorwow.mojo",
+        ),
+        exports=(
+            "iforest_host_numeric_mode", "iforest_host_vendor", "iforest_host_column",
+            "iforest_host_sabotage", "iforest_vendor", "iforest_numeric_mode",
+            # lane perf-trees-misc (2026-11-05): the resident host forest
+            "iforest_resident_release",
+            # lane fix-iforest-save-device-forest (2026-11-13): the saved forest out and in;
+            # round 4 of lane ma-pub-trees (2026-11-21) moved both onto IF_OP_EXPORT /
+            # IF_OP_FOREST_RUN of the native iforest entry (core/iforest_entry.mojo).
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the isolation forest fit, and predicts on a CPU from a saved isolation forest, "
+            "two inference lanes."
         ),
         ships_in_wheel=True,
     ),
@@ -2951,7 +3150,15 @@ FAMILIES = (
                         "kernel-ridge-laplacian-fit-transform",
                         "kernel-ridge-score",
                         "rbf-sampler-fit-transform",),
-        inference_lanes=(),
+        # The three kernel methods from a saved model (lane binding-split-2,
+        # 2026-11-28): `kernel_ridge_predict`, `nystroem_transform` and
+        # `rbf_sampler_transform` are this binding's; the estimators host's
+        # copies are deleted.
+        inference_lanes=(
+            "kernel-ridge", "nystroem", "rbf-sampler",
+            "kernel-ridge-poly", "kernel-ridge-sigmoid", "kernel-ridge-laplacian",
+            "nystroem-poly", "nystroem-sigmoid", "nystroem-laplacian",
+        ),
         forest_kinds=(),
         classes=("KernelRidge", "Nystroem", "RBFSampler"),
         display="kernel ridge, the Nystroem approximation and random Fourier features",
@@ -2973,12 +3180,11 @@ FAMILIES = (
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "kernel_methods_api_v1",
         ),
-        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
             "Ships: the kernel ridge, Nystroem and random Fourier feature fits, plus the "
-            "logical row-sharded Fourier transform. Its parallel lane remains pending "
-            "reference qualification. Saved models still predict and transform "
-            "through the shipped estimators binding."
+            "logical row-sharded Fourier transform, and the predict and transform of the saved "
+            "models. Its parallel lane remains pending reference qualification."
         ),
         ships_in_wheel=True,
     ),
