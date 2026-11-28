@@ -87,6 +87,8 @@ def connect(pca_class):
     # glue: the CPU image of `device="cpu"`, registered now and loaded at the first device="cpu" admission (fx-host-import)
     from ._native_decomp_device_bridge import connect_cpu_device, ESTIMATORS_HOST
     connect_cpu_device(context, ESTIMATORS_HOST, {"pca_native_api_v1": "pca_cpu_bindings"})
+    from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_decomp_host")
     entry = _binding()._module.pca_native_call
     if not isinstance(entry, BuiltinFunctionType):
         raise TypeError("PCA owner requires a compiled pca_native_call")

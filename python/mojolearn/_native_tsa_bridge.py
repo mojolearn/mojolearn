@@ -43,6 +43,8 @@ def connect():
     from . import _backend
     from ._native_host_owner import _binding
     from ._native_classical_bridge import _state_context
+    from ._host_import_aliases import connect_owners  # the parallel owner (forecasting), at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_parallel_host")
     entry = _binding()._module.tsa_native_call
     if not isinstance(entry, BuiltinFunctionType):
         raise TypeError("the stationarity functions require the compiled tsa_native_call entry")

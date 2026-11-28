@@ -34,6 +34,10 @@ def _tokenizer_entry(name):
     fn = _TOKENIZER_ENTRIES.get(name)
     if fn is None:
         from mojolearn.tokenizer import _binding  # oracle subject: the tokenizer host binding's native str-label encoder and user-object reader, no public route
+        # `str_labels_native_call` is the prep owner's entry; an owner is connected by its family's import since
+        # lane host-owner-load-1, and this helper reads the entry with no family module imported.
+        from mojolearn._host_import_aliases import connect_owners
+        connect_owners("_mojolearn_runtime_prep_host")
         fn = _TOKENIZER_ENTRIES[name] = getattr(_binding()._module, name)
     return fn
 

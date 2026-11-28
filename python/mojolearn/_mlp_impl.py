@@ -293,6 +293,10 @@ def _connect():
 
 
 from ._native_host_owner import _binding as _small_mlp_tokenizer_binding
+# The parallel owner (small_mlp_call, small_mlp_finalize), at this module's
+# import (lane host-owner-load-1).
+from ._host_import_aliases import connect_owners as _connect_owners
+_connect_owners("_mojolearn_runtime_parallel_host")
 _SMALL_MLP_MODULE = _small_mlp_tokenizer_binding()._module
 _NATIVE = _SMALL_MLP_MODULE.small_mlp_call
 # glue: native state cleanup must also stay native when a constructed owner is

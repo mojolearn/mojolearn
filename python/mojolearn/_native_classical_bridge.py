@@ -139,6 +139,20 @@ def _classical_doors(binding):
         fields = vars(binding()._module)
     except ImportError:
         return {}
+    # The door owners are connected here, when the first connection context of
+    # a `classical_native_call` family is made (lane host-owner-load-1,
+    # 2026-11-28): the load of the shared host owner connected them at
+    # `import mojolearn` before. All seven together, so every context holds
+    # every door from its creation, as before: a context is copied by the
+    # families that share it and a member of one family is reached through
+    # the context of another (composition, model selection), so a door
+    # connected after a context was made would be missing from its copies.
+    # The names are literals: tools/lane_select.py reads them (`_BINDING_CALLS`).
+    from ._host_import_aliases import connect_owners
+    connect_owners("_mojolearn_runtime_trees_host", "_mojolearn_runtime_composition_host",
+                   "_mojolearn_runtime_family_host", "_mojolearn_runtime_cluster_host",
+                   "_mojolearn_runtime_metrics_host", "_mojolearn_runtime_linalg_host",
+                   "_mojolearn_runtime_parallel_host")
     doors = {}
     for key, name in _CLASSICAL_DOORS:  # glue: fixed door names, connected once at import
         entry = fields.get(name)

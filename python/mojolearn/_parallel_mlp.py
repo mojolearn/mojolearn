@@ -8,6 +8,9 @@ from ._mlp_impl import SmallMLPTrainer
 from ._training_impl import AdamW
 from ._native_host_owner import _binding
 
+# The parallel owner, at this module's import (lane host-owner-load-1).
+from ._host_import_aliases import connect_owners as _connect_owners
+_connect_owners("_mojolearn_runtime_parallel_host")
 _native_parallel_mlp = _binding()._module.parallel_mlp_call
 try:
     _training_binding = _backend.binding('_mojolearn_training', _backend.default_mode())

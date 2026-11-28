@@ -57,6 +57,8 @@ def connect(tsvd_class):
     from ._native_decomp_device_bridge import connect_cpu_device, ESTIMATORS_HOST, X_DECOMP_HOST
     connect_cpu_device(context, ESTIMATORS_HOST, {"tsvd_native_api_v1": "tsvd_cpu_bindings"})
     connect_cpu_device(context, X_DECOMP_HOST, {"tsvd_decomp_native_api_v1": "tsvd_cpu_decomp"})
+    from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_decomp_host")
     entry = _binding()._module.tsvd_native_call
     if not isinstance(entry, BuiltinFunctionType):
         raise TypeError("TruncatedSVD owner requires a compiled tsvd_native_call")

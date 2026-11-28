@@ -401,6 +401,11 @@ def load_all():
     """Import every family `import mojolearn` used to import, load every unit
     the selector used to load, and connect them: the pre-lane loaded set."""
     from . import _backend
+    # Every runtime owner first, in the manifest's order: the connected set of
+    # the shared host owner's load before lane host-owner-load-1 (a family
+    # module now connects its own owner at its import, `connect_owners`).
+    from ._host_import_aliases import connect_all as _connect_all_owners
+    _connect_all_owners()
     _SUSPENDED[0] = True
     try:
         for name in EAGER_BEFORE:  # glue: the fixed pre-lane import order

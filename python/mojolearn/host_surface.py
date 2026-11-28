@@ -1677,6 +1677,23 @@ HOST_IMPORT_ALIASES = {
     ),
 }
 
+#: WHEN each owner above is connected (lane host-owner-load-1, 2026-11-28):
+#: shared host owner -> the owner bindings connected when it loads itself, by
+#: `_host_import_aliases.connect`. Every other owner is connected when the
+#: glue of its own family is first imported: that module calls
+#: `_host_import_aliases.connect_owners("<owner binding>")` at import, before
+#: it reads an entry (tools/test_host_owner_loads.py checks every package
+#: file; tools/lane_select.py `host_routes` charges a lane with the owners
+#: named here and with the owners its own files connect). The classical owner
+#: loads with the shared host owner because the package's own class
+#: connections read its attribute descriptor at `import mojolearn`, and it
+#: registers the Python types the later owners' entries allocate. Until this
+#: lane all fifteen were connected here, so `import mojolearn` opened every
+#: family's host image.
+HOST_IMPORT_ALIASES_AT_LOAD = {
+    "_mojolearn_tokenizer_host": ("_mojolearn_runtime_classical_host",),
+}
+
 #: Families the CPU identity gate's sabotage host set builds with defines of
 #: their own BESIDE -D MOJOLEARN_HOST_SABOTAGE=1 (lane/cpu-verifier-gaps-7,
 #: 2026-09-15), because MOJOLEARN_HOST_SABOTAGE reaches nothing in them and a

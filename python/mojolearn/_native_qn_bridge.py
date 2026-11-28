@@ -59,6 +59,8 @@ def connect(losses):
             metric_bindings[mode] = metric_entries
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
             metric_bindings[mode] = type(error).__name__ + ": " + str(error)
+    from ._host_import_aliases import connect_owners  # the linear owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_linear_host")
     call = _binding()._module.qn_native_call
     if not isinstance(call, BuiltinFunctionType):
         raise TypeError("QNRegressor requires a compiled qn_native_call")

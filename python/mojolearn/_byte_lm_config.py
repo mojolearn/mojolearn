@@ -156,6 +156,8 @@ def _connect_config():
     context = dict(shared_context(), byte_lm_config_class=ByteLanguageModelConfig,
                    byte_lm_config_frozen_error=FrozenInstanceError, byte_lm_default_profile=_DEFAULT_PROFILE)
     try:
+        from ._host_import_aliases import connect_owners  # the byte trainer owner, at this module's import (lane host-owner-load-1)
+        connect_owners("_mojolearn_runtime_byte_trainer_host")
         entry = _binding()._module.byte_lm_trainer_call
     except (ImportError, AttributeError, OSError) as error:
         entry = _unavailable(error)

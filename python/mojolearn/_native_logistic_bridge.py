@@ -53,6 +53,8 @@ def connect():
             x_trees[mode] = table
         except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
             x_trees[mode] = _refusal(error)
+    from ._host_import_aliases import connect_owners  # the linear owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_linear_host")
     call = _binding()._module.logistic_native_call
     if not isinstance(call, BuiltinFunctionType):
         raise TypeError("LogisticRegression requires a compiled logistic_native_call")

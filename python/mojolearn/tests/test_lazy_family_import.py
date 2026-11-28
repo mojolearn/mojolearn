@@ -20,8 +20,10 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parents[1]
 
 # The core: the tokenizer host (it carries the compiled descriptors) and the
-# runtime owners its import aliases publish into it (host_surface.
-# HOST_IMPORT_ALIASES), the identical base binding (Array helpers and the
+# runtime owners connected when it loads (host_surface.
+# HOST_IMPORT_ALIASES_AT_LOAD: the classical owner; every other owner of
+# HOST_IMPORT_ALIASES is connected by its own family's import since lane
+# host-owner-load-1), the identical base binding (Array helpers and the
 # vendor read-back), the optional fast tokenizer, and at most one member of
 # the fast tier (the process metadata's vendor read-back of that tier).
 # `_mojolearn_core_host` is the core `_mojolearn` binding of a CPU-only install (_backend._HOST_MODULES).
@@ -37,6 +39,9 @@ _NOT_FOR_RIDGE_UNITS = {
     "_mojolearn_hdbscan", "_mojolearn_ivf", "_mojolearn_resample", "_mojolearn_neural_host",
     "_mojolearn_training_host", "_mojolearn_mamba_host", "_mojolearn_transformer_host",
     "_mojolearn_forest_host", "_mojolearn_gbdt_host", "_mojolearn_tsa_host", "_mojolearn_arima_host",
+    # the runtime owners of other families (lane host-owner-load-1): each is connected by its own family's import
+    "_mojolearn_runtime_neural_host", "_mojolearn_runtime_xseq_host", "_mojolearn_runtime_byte_trainer_host",
+    "_mojolearn_runtime_catalog_host",
 }
 _NOT_FOR_RIDGE_MODULES = {
     "mamba", "_mamba_impl", "transformer", "_transformer_impl", "training", "_samba_impl", "models",
@@ -76,13 +81,32 @@ def _leaf(member):
     return member.rpartition(".")[2]
 
 
-def _alias_owners():
+def _alias_owners(at_load=True):
+    """The runtime owners connected when the tokenizer host loads (`at_load`), or every runtime owner."""
+    name = "HOST_IMPORT_ALIASES_AT_LOAD" if at_load else "HOST_IMPORT_ALIASES"
     tree = ast.parse((PKG / "host_surface.py").read_text(encoding="utf-8"))
     for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "HOST_IMPORT_ALIASES":
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == name:
             table = ast.literal_eval(node.value)
-            return {spec["binding"] for spec in table.get("_mojolearn_tokenizer_host", ())}
-    raise AssertionError("host_surface.HOST_IMPORT_ALIASES not found")
+            rows = table.get("_mojolearn_tokenizer_host", ())
+            return set(rows) if at_load else {spec["binding"] for spec in rows}
+    raise AssertionError(f"host_surface.{name} not found")
+
+
+def test_a_family_import_connects_its_own_runtime_owner_and_load_all_connects_every_one():
+    # lane host-owner-load-1: `import mojolearn` connects the at-load owners only (the test below); a family's
+    # import connects its own owner before it reads an entry; `load_all` (verify, workers) connects every owner.
+    def owners(seen):
+        return {_leaf(member) for member in seen["units"]} & _alias_owners(at_load=False)
+
+    assert owners(_run("")) == _alias_owners()
+    decomposition = owners(_run("import mojolearn.decomposition"))
+    assert "_mojolearn_runtime_decomp_host" in decomposition, decomposition
+    assert not decomposition & {"_mojolearn_runtime_neural_host", "_mojolearn_runtime_xseq_host",
+                                "_mojolearn_runtime_byte_trainer_host", "_mojolearn_runtime_catalog_host"}, decomposition
+    neural = owners(_run("import mojolearn.models"))
+    assert "_mojolearn_runtime_neural_host" in neural, neural
+    assert owners(_run("_families.load_all()")) == _alias_owners(at_load=False)
 
 
 def _lazy_names():

@@ -380,6 +380,9 @@ import mmap as _corpus_mmap
 from ._array import Array as _CorpusArray
 # The "mmap" module connection is made once in _native_loaded_modules, so the
 # checkpoint reader (models.safetensors) can connect the mmap exporter too.
+# The catalog owner (lm_corpus_public_call), at this module's import (lane host-owner-load-1).
+from ._host_import_aliases import connect_owners as _connect_owners
+_connect_owners("_mojolearn_runtime_catalog_host")
 _NATIVE = _tokenizer._TOKENIZER_NATIVE
 _NATIVE.lm_corpus_public_call("connect", (
     TokenizedCorpus, TokenBatches, _TokenBatchIterator, _CorpusArray, _corpus_mmap.mmap,

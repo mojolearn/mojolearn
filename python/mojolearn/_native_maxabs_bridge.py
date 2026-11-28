@@ -43,6 +43,8 @@ def connect(scaler_class):
             connected[mode] = type(error).__name__ + ": " + str(error)
     base = _backend.binding("_mojolearn", "identical")
     gather, finite32, finite64 = base.gather_rows_bytes, base.all_finite_f32, base.all_finite_f64
+    from ._host_import_aliases import connect_owners  # the prep owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_prep_host")
     door = _binding()._module
     call, attribute = door.maxabs_scaler_native_call, door.standard_scaler_attribute_call
     if any(not isinstance(entry, BuiltinFunctionType) for entry in (call, attribute, gather, finite32, finite64)):  # glue: fixed native ABI identity

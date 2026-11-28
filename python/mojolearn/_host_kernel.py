@@ -398,6 +398,8 @@ def _connect_host_inference():
                            HostSVR: "svr", HostSVC: "svc"},
                           (HostKernelRidge, HostNystroem, HostRBFSampler))
     context = _CLASSICAL["host_inference_context"]
+    from ._host_import_aliases import connect_owners  # the kernel family owner, at this module's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_family_host")
     module = _binding()._module
     # SVR's existing coef_ property is computed natively rather than invoking
     # its Python descriptor. Every other attribute keeps the ordinary schema.
