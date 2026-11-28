@@ -13,6 +13,7 @@
 # A step is a tuple whose first item names its kind:
 #
 #   ("need", field, exc, msg)          raise exc(msg) unless the instance holds field
+#   ("need", field, exc, msg, marker, why)  ... with exc(why) instead when the instance holds marker
 #   ("need_set", field, exc, msg)      ... unless it holds field and field is not None
 #   ("need_true", field, exc, msg)     ... unless it holds field and field is true
 #   ("need_str", field, exc, msg)      ... unless field is a str
@@ -1022,6 +1023,11 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
         var kind = String(step[0])
         if kind == "need":
             if not _schema_has(fields, step[1]):
+                # the refusal's own path (audit-8, 2026-11-28): a six-word step names a marker field whose
+                # presence gives the true reason (UMAP fitted from a graph without X); a save that passes, and
+                # every four-word step, tests nothing more
+                if len(step) == 6 and _schema_has(fields, step[4]):
+                    _schema_fail(step[2], step[5], name)
                 _schema_fail(step[2], step[3], name)
         elif kind == "need_set":
             if not _schema_has(fields, step[1]) or _schema_value(fields, step[1], name) is None:

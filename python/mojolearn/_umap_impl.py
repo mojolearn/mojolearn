@@ -408,7 +408,10 @@ def _config(i):
 
 
 _native_archive_bridge.register(UMAP, _UMAP_FORMAT, (
-    ("need", "_transform_training", "ValueError", "UMAP save requires a successful fit"),
+    # a model fitted from `graph=` without X holds no training rows (the format's `training`): its own reason
+    ("need", "_transform_training", "ValueError", "UMAP save requires a successful fit",
+     "_umap_supplied_graph_no_x", "UMAP save needs the training rows: this model was fitted from a graph "
+     "without X; fit(X, graph=...) keeps X and can be saved"),
     ("format", "format", _UMAP_FORMAT),
     ("estimator", "estimator"),
     ("str", "numeric_mode", "_transform_mode"),

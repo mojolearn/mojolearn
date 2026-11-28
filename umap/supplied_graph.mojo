@@ -25,6 +25,7 @@ from umap.supplied_graph_cells import (
     SG_I64P, SG_I32P, SG_U32P, SG_F32P, SG_ROW_OK, SG_NO_KEY,
     umap_knn_csr_row, umap_knn_csr_key, umap_knn_csr_shape_check, umap_knn_csr_refusal,
     umap_supplied_graph_lists, umap_supplied_fit_checks,
+    umap_conn_csr_row, umap_conn_csr_shape_check, umap_conn_csr_refusal,
 )
 
 comptime _SG_TPB = 256
@@ -38,6 +39,17 @@ def umap_knn_csr_kernel(indptr: SG_I64P, cols: SG_I32P, vals: SG_F32P, knn_i: SG
     if row >= Int(n_in):
         return
     var code = umap_knn_csr_row(indptr, cols, vals, knn_i, knn_d, row, Int(n_in), Int(k_in), Int(nnz_in))
+    if code != SG_ROW_OK:
+        _ = Atomic.min(err, umap_knn_csr_key(row, code))
+
+
+def umap_conn_csr_kernel(indptr: SG_I64P, cols: SG_I32P, vals: SG_F32P, err: SG_I32P, n_in: Int32, nnz_in: Int32):
+    """One thread per row: `umap_conn_csr_row`, a refusal folded into
+    `err[0]` by the integer minimum of its key (audit-8)."""
+    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if row >= Int(n_in):
+        return
+    var code = umap_conn_csr_row(indptr, cols, vals, row, Int(n_in), Int(nnz_in))
     if code != SG_ROW_OK:
         _ = Atomic.min(err, umap_knn_csr_key(row, code))
 
@@ -117,6 +129,34 @@ def umap_fit_from_connectivities(
     fuzzy graph is the layout's graph; no target (the door refuses one)."""
     var n = n_samples
     umap_supplied_fit_checks(n, params, len(initial_given))
+    # THE GRAPH'S REFUSALS BEFORE THE START (audit-8, 2026-11-28): the layout refused an asymmetric graph only
+    # after the spectral start ran on it. One launch, one thread per row (`umap_conn_csr_row`), one word home.
+    umap_conn_csr_shape_check(n, nnz)
+    var c_ptr = ctx.enqueue_create_buffer[DType.int64](n + 1)
+    var c_col = ctx.enqueue_create_buffer[DType.int32](nnz if nnz > 0 else 1)
+    var c_val = ctx.enqueue_create_buffer[DType.float32](nnz if nnz > 0 else 1)
+    ctx.enqueue_copy(dst_buf=c_ptr, src_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=indptr))
+    if nnz > 0:
+        ctx.enqueue_copy(dst_buf=c_col, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=indices))
+        ctx.enqueue_copy(dst_buf=c_val, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data))
+    var c_err = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(c_err, SG_NO_KEY)
+    ctx.enqueue_function[umap_conn_csr_kernel](
+        c_ptr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), c_col.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        c_val.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), c_err.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        Int32(n), Int32(nnz),
+        grid_dim=(n + _SG_TPB - 1) // _SG_TPB, block_dim=_SG_TPB,
+    )
+    var h_err = ctx.enqueue_create_host_buffer[DType.int32](1)
+    ctx.enqueue_copy(dst_buf=h_err, src_buf=c_err)
+    ctx.synchronize()
+    var key = h_err.unsafe_ptr().unsafe_load(0)
+    _ = h_err^
+    _ = c_err^
+    _ = c_ptr^
+    _ = c_col^
+    _ = c_val^
+    umap_conn_csr_refusal(key)
     var graph = umap_supplied_graph_lists(n, params.n_neighbors, indptr, indices, data, nnz)
     return _sparse_fit_layout(ctx, graph^, n, params, initial_given, List[Float32](), 0, 1, 0, Float32(0.5),
                               fit_out)

@@ -20,7 +20,9 @@ Two entries start after the stage the caller supplies:
   fitted model's `graph_`): `umap_supplied_graph_lists` holds it in the CSR
   struct the start and the optimizer take, and the layout runs on it. The
   layout's own refusals (offsets, unique ascending off-diagonal columns,
-  finite nonnegative weights, symmetry) apply to it unchanged.
+  finite nonnegative weights, symmetry) are made first, per row, by
+  `umap_conn_csr_row` before the spectral start (audit-8), and the layout
+  keeps its own, unchanged.
 
 THE SAME WORDS ON EVERY COLUMN. The row body is one `@always_inline`
 function: the device kernel runs it per thread, the CPU column per row in
@@ -47,6 +49,9 @@ comptime SG_ROW_OFFSETS = 1
 comptime SG_ROW_COLUMNS = 2
 comptime SG_ROW_DISTANCE = 3
 comptime SG_ROW_TOO_FEW = 4
+#: The connectivities row body's fourth kind (`umap_conn_csr_row`; the distance rows' SG_ROW_TOO_FEW slot, which
+#: a connectivities graph has no use for): a kept edge whose transposed weight differs.
+comptime SG_ROW_ASYMMETRIC = 4
 #: No refusal (the Int32 maximum, the start of the minimum fold).
 comptime SG_NO_KEY = Int32(0x7FFFFFFF)
 
@@ -164,6 +169,75 @@ def umap_knn_csr_refusal(key: Int32, k: Int) raises:
                     + " holds a distance that is negative or not finite")
     raise Error("ValueError: UMAP metric='precomputed' needs at least n_neighbors - 1 = " + String(k - 1)
                 + " stored neighbours in every row of the distance graph; row " + String(row) + " has fewer")
+
+
+@always_inline
+def umap_conn_csr_row(indptr: SG_I64P, cols: SG_I32P, vals: SG_F32P, row: Int, n: Int, nnz: Int) -> Int:
+    """Row `row` of a supplied CONNECTIVITIES CSR, checked at admission
+    (audit-8, 2026-11-28: the layout's symmetry refusal ran only after the
+    spectral start had run on the graph). The layout's own conditions in its
+    order (`validate_sparse_weights`, then the optimizer's kept-edge
+    symmetry): SG_ROW_OFFSETS, SG_ROW_COLUMNS (columns unique, ascending, off
+    the diagonal, in [0, n)), SG_ROW_DISTANCE (a weight that is negative or
+    not finite), SG_ROW_ASYMMETRIC (a positive weight whose transposed entry,
+    found by binary search in row `col`, differs; an absent one reads 0).
+    Weights are compared flushed (`ftz`, as the distance rows), so every
+    column decides the same; the layout keeps its own checks, unchanged.
+    Writes nothing."""
+    var begin = Int(indptr.unsafe_load(row))
+    var end = Int(indptr.unsafe_load(row + 1))
+    if begin < 0 or end < begin or end > nnz:
+        return SG_ROW_OFFSETS
+    var previous = -1
+    for e in range(begin, end):  # the row's stored entries
+        var col = Int(cols.unsafe_load(e))
+        if col <= previous or col >= n or col == row:
+            return SG_ROW_COLUMNS
+        previous = col
+        var w = ftz(vals.unsafe_load(e))
+        if not _sg_finite(w) or w < Float32(0.0):
+            return SG_ROW_DISTANCE
+        if w > Float32(0.0):
+            var lo = Int(indptr.unsafe_load(col))
+            var hi = Int(indptr.unsafe_load(col + 1))
+            if lo < 0 or hi < lo or hi > nnz:
+                return SG_ROW_ASYMMETRIC  # row `col`'s own offsets are refused by its own thread too
+            while lo < hi:  # binary search of column `row` in row `col`
+                var mid = lo + (hi - lo) // 2
+                if Int(cols.unsafe_load(mid)) < row:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            var mate = Float32(0.0)
+            if lo < Int(indptr.unsafe_load(col + 1)) and Int(cols.unsafe_load(lo)) == row:
+                mate = ftz(vals.unsafe_load(lo))
+            if mate != w:
+                return SG_ROW_ASYMMETRIC
+    return SG_ROW_OK
+
+
+def umap_conn_csr_shape_check(n: Int, nnz: Int) raises:
+    """The connectivities graph's sizes for the Int32 fold keys and the
+    kernel's Int32 entry count."""
+    if 4 * n + 4 >= Int(SG_NO_KEY) or nnz < 0 or nnz > 2147483647:
+        raise Error("ValueError: UMAP graph exceeds the kernel Int32 range")
+
+
+def umap_conn_csr_refusal(key: Int32) raises:
+    """Raise the connectivities refusal a fold key names (SG_NO_KEY: none)."""
+    if key == SG_NO_KEY:
+        return
+    var row = Int(key) // 4
+    var kind = Int(key) % 4 + 1
+    if kind == SG_ROW_OFFSETS:
+        raise Error("ValueError: UMAP graph: the offsets of row " + String(row) + " are out of order or out of range")
+    if kind == SG_ROW_COLUMNS:
+        raise Error("ValueError: UMAP graph: row " + String(row)
+                    + " needs unique ascending columns in [0, n_samples) off the diagonal")
+    if kind == SG_ROW_DISTANCE:
+        raise Error("ValueError: UMAP graph: row " + String(row) + " holds a weight that is negative or not finite")
+    raise Error("ValueError: UMAP graph must be symmetric (a connectivities graph): row " + String(row)
+                + " holds a weight its transposed entry does not")
 
 
 def umap_supplied_graph_lists(n: Int, k: Int, indptr: Int, indices: Int, data: Int,

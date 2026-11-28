@@ -17,6 +17,7 @@ from umap.supplied_graph_cells import (
     SG_I64P, SG_I32P, SG_U32P, SG_F32P, SG_ROW_OK, SG_NO_KEY,
     umap_knn_csr_row, umap_knn_csr_key, umap_knn_csr_shape_check, umap_knn_csr_refusal,
     umap_supplied_graph_lists, umap_supplied_fit_checks,
+    umap_conn_csr_row, umap_conn_csr_shape_check, umap_conn_csr_refusal,
 )
 
 
@@ -91,6 +92,33 @@ def host_umap_fit_from_connectivities(
     layout's graph; no target (the door refuses one)."""
     var n = n_samples
     umap_supplied_fit_checks(n, params, len(initial_given))
+    # THE GRAPH'S REFUSALS BEFORE THE START (audit-8, 2026-11-28): the device's one launch, here per row in
+    # contiguous tasks, the tasks' minima folded in task order (the device's `Atomic.min` key).
+    umap_conn_csr_shape_check(n, nnz)
+    var tasks = ann_task_count(n, nnz // n + 1)
+    var keys = List[Int32](length=tasks, fill=SG_NO_KEY)
+    var ip = SG_I64P(unsafe_from_address=indptr)
+    var cp = SG_I32P(unsafe_from_address=indices)
+    var vp = SG_F32P(unsafe_from_address=data)
+    var kp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(keys.unsafe_ptr()))
+
+    def conn_task(t: Int) {imm}:
+        var span = ann_span(t, tasks, n)
+        var low = SG_NO_KEY
+        for r in range(span[0], span[1]):  # this task's rows (the kernel's thread per row; the one body)
+            var code = umap_conn_csr_row(ip, cp, vp, r, n, nnz)
+            if code != SG_ROW_OK:
+                var key = umap_knn_csr_key(r, code)
+                if key < low:
+                    low = key
+        kp.unsafe_store(t, low)
+
+    ann_tasks(conn_task, tasks)
+    var key = SG_NO_KEY
+    for t in range(tasks):  # driver-loop: over the row tasks' refusal minima
+        if keys[t] < key:
+            key = keys[t]
+    umap_conn_csr_refusal(key)
     var graph = umap_supplied_graph_lists(n, params.n_neighbors, indptr, indices, data, nnz)
     return host_umap_fit_layout(graph^, n, params, len(initial_given) > 0, initial_given, List[Float32](), 0, 1,
                                 0, Float32(0.5), fit_out)
