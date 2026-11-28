@@ -2729,25 +2729,20 @@ FAMILIES = (
         routes="_mojolearn_svm",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("svc", "iforest", "svc-linear", "iforest-tuned", "svr", "svr-linear", "svc-poly",
+        # The isolation forest left for its own `iforest` family below (lane
+        # binding-split-1, 2026-11-28).
+        training_lanes=("svc", "svc-linear", "svr", "svr-linear", "svc-poly",
                         # lane verify-coverage-20261024: gamma='scale' (scale_gamma_limbs)
                         "svc-gamma-scale",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
-                        "iforest-decision-function",
-                        "iforest-fit-predict",
                         "m-svr-gamma-scale-score",),
-        # The neighbors and density inference lane (2026-09-15): a saved
-        # IsolationForest scores through the native iforest entry
-        # (core/iforest_entry.mojo), the GPU image's contract.
-        inference_lanes=("svc", "svc-linear", "svc-poly", "svr", "svr-linear", "iforest", "iforest-tuned"),
+        inference_lanes=("svc", "svc-linear", "svc-poly", "svr", "svr-linear"),
         forest_kinds=(),
-        classes=("SVC", "IsolationForest", "SVR"),
-        display="SVC and the isolation forest",
+        classes=("SVC", "SVR"),
+        display="SVC",
         host_modules=(
             "svm/host/smo_oracle.mojo", "svm/host/svc_proba.mojo", "gemm/host/gemm_oracle.mojo",
-            "isolation_forest/checks/if_oracle.mojo",
-            "isolation_forest/impl/rng/xorwow.mojo",
         ),
         exports=(
             # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
@@ -2759,18 +2754,53 @@ FAMILIES = (
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
             "scale_gamma_limbs", "py2mojo_linear_flags", "svc_ovo_layout",
             "svc_dual_gemv",
-            # lane perf-trees-misc (2026-11-05): the resident host forest
-            "iforest_resident_release",
-            # lane fix-iforest-save-device-forest (2026-11-13): the saved forest out and in;
-            # round 4 of lane ma-pub-trees (2026-11-21) moved both onto IF_OP_EXPORT /
-            # IF_OP_FOREST_RUN of the native iforest entry (core/iforest_entry.mojo).
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "svm_binary_api_v1",
         ),
         gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: predicts on a CPU from saved SVC, SVR and isolation forest models, seven "
-            "inference lanes."
+            "Ships: predicts on a CPU from saved SVC and SVR models, five inference lanes."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane binding-split-1 (2026-11-28): IsolationForest's own host
+        # binding, split from the svm family's (bindings/_mojolearn_iforest_host.mojo);
+        # it routes `_mojolearn_iforest` on a CPU-only install.
+        family="iforest",
+        binding="_mojolearn_iforest_host",
+        routes="_mojolearn_iforest",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("iforest", "iforest-tuned",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "iforest-decision-function",
+                        "iforest-fit-predict",),
+        # The neighbors and density inference lane (2026-09-15): a saved
+        # IsolationForest scores through the native iforest entry
+        # (core/iforest_entry.mojo), the GPU image's contract.
+        inference_lanes=("iforest", "iforest-tuned"),
+        forest_kinds=(),
+        classes=("IsolationForest",),
+        display="the isolation forest",
+        host_modules=(
+            "isolation_forest/checks/if_oracle.mojo",
+            "isolation_forest/impl/rng/xorwow.mojo",
+        ),
+        exports=(
+            "iforest_host_numeric_mode", "iforest_host_vendor", "iforest_host_column",
+            "iforest_host_sabotage", "iforest_vendor", "iforest_numeric_mode",
+            # lane perf-trees-misc (2026-11-05): the resident host forest
+            "iforest_resident_release",
+            # lane fix-iforest-save-device-forest (2026-11-13): the saved forest out and in;
+            # round 4 of lane ma-pub-trees (2026-11-21) moved both onto IF_OP_EXPORT /
+            # IF_OP_FOREST_RUN of the native iforest entry (core/iforest_entry.mojo).
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the isolation forest fit, and predicts on a CPU from a saved isolation forest, "
+            "two inference lanes."
         ),
         ships_in_wheel=True,
     ),
