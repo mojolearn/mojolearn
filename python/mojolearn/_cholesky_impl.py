@@ -56,7 +56,7 @@ _MODE_CODE = {"fast": 0, "identical": 1}
 
 # The compiled family owner (bindings/linalg_native_door.mojo), connected once at
 # import: each public operation selects its binding inside the native owner.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # the linalg door (lane family-door-1)
 from ._native_owner_lifetime import connect_owner_context as _connect_chol_owner_context
 _connect_chol_owner_context(_NATIVE_CONTEXT)
 _native_family_bridge.tables(family_chol_mode_codes=dict(_MODE_CODE))

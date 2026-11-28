@@ -154,7 +154,7 @@ def connect():
     try:
         # the native metrics owner's multi-output R^2, where the install has it
         from . import _native_family_bridge
-        r2_options = _native_family_bridge.connect()
+        r2_options = _native_family_bridge.connect("metrics")  # family_metric_r2_options: the metrics door (lane family-door-1)
     except ImportError:
         r2_options = None
     from ._native_family_bridge import shared_context

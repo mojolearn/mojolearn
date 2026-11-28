@@ -49,7 +49,7 @@ _METRICS = {
 
 # Public operations enter the compiled Agglomerative owner once. The metric
 # dictionary above is retained for the saved-model schema below.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")  # the cluster door (lane family-door-1)
 _native_family_bridge.connect_bindings("_mojolearn_estimators", "_mojolearn_solver", "_mojolearn_x_cluster", "_mojolearn_x_neighbors")
 
 #: scikit-learn's metric names on the x_cluster route (`x_cluster/agglo.mojo`):

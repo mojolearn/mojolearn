@@ -201,12 +201,16 @@ def connect():
     from types import BuiltinFunctionType
     try:
         from ._native_host_owner import _binding
-        from ._native_classical_bridge import _state_context
+        from ._native_classical_bridge import _state_context, connect_doors
         module = _binding()._module
         entry = module.classical_native_call
         if not isinstance(entry, BuiltinFunctionType):
             raise TypeError("the tree ensembles require the compiled classical_native_call entry")
         context = _state_context()
+        # The tree and composition doors (lane family-door-1, 2026-11-28): the
+        # operations passed with this context (bindings/native_operation_codes.mojo
+        # `classical_glue_doors`, "trees").
+        connect_doors("trees")
     except ImportError as error:
         _ENTRY, _CONTEXT = _unavailable(error), {"trees_unavailable": str(error)}
         return _ENTRY, _CONTEXT

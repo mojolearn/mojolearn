@@ -29,7 +29,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 
 
 # DBSCAN option codes and arm admission live in core/dbscan_native_state.mojo.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")  # the cluster door (lane family-door-1)
 
 
 # Maintainer notes (moved from the class docstring). House rule: a parameter that is accepted and

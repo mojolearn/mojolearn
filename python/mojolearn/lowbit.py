@@ -209,5 +209,5 @@ materialize = unpack
 # family owner and uses the existing linalg provider for numerical conversion.
 from . import _linalg_impl as _connected_linalg
 from . import _native_family_bridge
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # the linalg door (lane family-door-1)
 _native_family_bridge.tables(family_low_bf16=BF16Weight, family_low_int8=Int8Weight)

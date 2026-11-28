@@ -27,7 +27,7 @@ _MODE_CODE = {"fast": 0, "identical": 1}
 # and `sample` (bindings/svm_mixture_native_door.mojo) are one native call each,
 # with binding selection owned by native code. The covariance-type and init tables
 # are the option-parity solver's codes (x_cluster/entries.mojo::bgmm_entry).
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")  # the cluster door (lane family-door-1)
 _native_family_bridge.tables(
     family_gmm_mode_codes=dict(_MODE_CODE),
     family_mix_ctypes={"full": 0, "tied": 1, "diag": 2, "spherical": 3},

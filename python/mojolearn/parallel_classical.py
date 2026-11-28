@@ -45,7 +45,7 @@ __all__ = [
 from . import parallel_forecasting as _pf
 from . import _native_family_bridge, _native_parallel_public
 
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect()
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # the parallel door (lane family-door-1)
 _native_parallel_public.connect(_FAMILY_CONTEXT)
 
 

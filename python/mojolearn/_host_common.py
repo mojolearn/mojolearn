@@ -48,6 +48,15 @@ from . import _native_host_archive_bridge, _native_host_archive_predict
 from . import _classical_owner
 from ._classical_owner import _CLASSICAL, _native_classical
 
+# The doors of the operations the host models and the saved-model inference
+# pass (`host_infer_*`, `host_tree_*`: tree door; `host_archive_*`: composition
+# door), connected at this module's import, which every host module imports
+# (lane family-door-1, 2026-11-28: bindings/native_operation_codes.mojo
+# `classical_glue_doors`, "host"). An install without the compiled owner
+# connects nothing: its entry already raises what is missing.
+if "classical_unavailable" not in _CLASSICAL:
+    _native_classical_bridge.connect_doors("host")
+
 #: The module path the host classes are known by: `cls.__module__`, the name
 #: pickles and reprs carry, the module the class connections scan
 #: (`_native_full_reset_params`, `_native_mode_reconstruction`,

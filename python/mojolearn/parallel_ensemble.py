@@ -37,7 +37,7 @@ from ._native_parallel_shard import _native_parallel_shard
 _FORESTS = (_rf.RandomForestClassifier, _rf.RandomForestRegressor,
             _et.ExtraTreesClassifier, _et.ExtraTreesRegressor)
 _shard.register(forest_classes=_FORESTS, trees_context=_rf._TREES_CONTEXT)
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect()
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # the parallel door (lane family-door-1)
 _native_parallel_public.connect(_FAMILY_CONTEXT)
 
 

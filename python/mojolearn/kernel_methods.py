@@ -56,7 +56,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # `fit_transform` are one native call each. The native lifecycle selects the
 # binding and owns fitted checks, feature metadata and finished public results;
 # the fixed tables it reads are connected below `_MODE_CODE`/`_KERNELS`.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("kernel")  # the kernel door (lane family-door-1)
 
 
 #: `checks/numerics.mojo` codes, duplicated on purpose (the GP's reason):
