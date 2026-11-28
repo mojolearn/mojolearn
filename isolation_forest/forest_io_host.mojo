@@ -17,7 +17,7 @@ from isolation_forest.checks.if_oracle import OracleForest, OracleTree
 from isolation_forest.impl.isolation_forest import IF_params, compute_c_normalization
 from isolation_forest.forest_io import IFForestWords, if_forest_check
 from isolation_forest.estimator import IFResidentKey
-from svm.host.svm_host_impl import (
+from isolation_forest.iforest_host_impl import (
     IForestHostEntry,
     IForestHostFitted,
     IForestHostRun,

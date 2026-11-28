@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""RUN half of `bindings/_mojolearn_svm_host.mojo` (wave 8 run split,
-2026-11-12): the IsolationForest host run's output copies and info words.
+"""RUN half of `bindings/_mojolearn_iforest_host.mojo` (wave 8 run split,
+2026-11-12; was the svm host binding's, moved with it by lane binding-split-1,
+2026-11-28): the IsolationForest host run's output copies and info words.
 The door reads its Python addresses and parameters into ints and floats,
 keeps the resident take and put under the GIL and the run with the GIL
 released exactly as before, then calls one of these. Typed Mojo only, no
@@ -10,7 +11,7 @@ are unchanged."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr
 from isolation_forest.estimator import IF_WANT_PREDICT
-from svm.host.svm_host_impl import IForestHostRun
+from isolation_forest.iforest_host_impl import IForestHostRun
 
 
 def iforest_host_resident_outputs_run(
