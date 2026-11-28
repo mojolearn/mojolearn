@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """UMAP spectral initialization over the shipped cuVS/Lanczos path."""
 
-from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 from std.atomic import Atomic
 from core.cc_label_bodies import cc_hook_edge, cc_jump_node
 from max.gpu import block_dim, block_idx, thread_idx
@@ -532,7 +532,7 @@ def _sc_enqueue_rounds(
     mut cols: DeviceBuffer[DType.int32],
     mut labels: DeviceBuffer[DType.int32],
     mut word: DeviceBuffer[DType.int32],
-    mut h_word: HostBuffer[DType.int32],
+    mut h_word: List[Int32],
     n: Int,
     nnz: Int,
 ) raises:
@@ -643,14 +643,13 @@ def spectral_initialize_device_coo_report(
     var n = n_samples
     var dim = n_components
     var cp = _sc_params(n_components, n_neighbors, seed)
-    var seed_lo = sc_seed_lo(seed)
-    var seed_hi = sc_seed_hi(seed)
     var g_n = _sc_grid(n)
     var g_e = _sc_grid(nnz)
     # 1. connected components: enqueued here, delivered by the drain below
     var labels = ctx.enqueue_create_buffer[DType.int32](n)
     var word = ctx.enqueue_create_buffer[DType.int32](2)
-    var h_word = ctx.enqueue_create_host_buffer[DType.int32](2)
+    # the status words come home into two list words, as the post-pass reads its own (no pinned buffer made per call)
+    var h_word = List[Int32](length=2, fill=Int32(0))
     ctx.enqueue_function[sc_label_init_kernel](
         labels.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
     )
@@ -661,15 +660,15 @@ def spectral_initialize_device_coo_report(
     var diagonal = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.synchronize()
     for _ in range(n + 1):  # driver-loop: over FURTHER batches of rounds, one read each (none when the first batch settled; each unsettled batch lowered a label)
-        if h_word.unsafe_ptr().unsafe_load(0) == Int32(0):
+        if h_word[0] == Int32(0):
             break
         _sc_enqueue_rounds(ctx, rows, cols, labels, word, h_word, n, nnz)
         ctx.synchronize()
-    if h_word.unsafe_ptr().unsafe_load(0) != Int32(0):
+    if h_word[0] != Int32(0):
         raise Error("UMAP spectral initialization: the graph's components did not settle")
-    var n_comp = Int(h_word.unsafe_ptr().unsafe_load(1))
+    var n_comp = Int(h_word[1])
     _ = word^
-    _ = h_word^
+    _ = len(h_word)
     if n_comp <= 1:
         # 2. one component: the whole graph's route, its steps and its errors
         _ = labels^
@@ -696,6 +695,8 @@ def spectral_initialize_device_coo_report(
     )
     device_exclusive_scan_total_from(ctx, flag, rank, n)
     # 3. more than one component
+    var seed_lo = sc_seed_lo(seed)
+    var seed_hi = sc_seed_hi(seed)
     var bad = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(bad, Int32(0))
     ctx.enqueue_function[sc_value_check_kernel](
