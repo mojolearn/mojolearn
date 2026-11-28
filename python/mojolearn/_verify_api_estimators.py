@@ -307,7 +307,8 @@ def estimator_checks(recorder, public, methods):
             # frame-output-1: the array container (the tables wrap these same words and need a
             # table library, which verify does not install); set_output returns the estimator.
             assert m.set_output(transform='default') is m
-            return m.transform(x)
+            # set-output-names-1: RegressOut's transform takes the rows' covariates as y
+            return m.transform(x, y) if name == 'RegressOut' else m.transform(x)
         if method=='pseudotime':
             return dpt_path_map(factory(public, n_comps=2)).pseudotime(0)
         return getattr(m,method)()

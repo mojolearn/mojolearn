@@ -290,6 +290,25 @@ TARGETS += [
      'reason': 'table output added 2026-11-28 (lane frame-output-1)'}
     for _name in ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'PolynomialCountSketch', 'SkewedChi2Sampler')
 ]
+# set-output-names-1 (2026-11-28): get_feature_names_out on every transformer of X (bindings/feature_names_pack.mojo),
+# and so set_output, rows of the payload's form (the payload is regenerated with them folded in when the endpoint
+# audit next writes it)
+_NAMED_TRANSFORMERS = (
+    'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
+    'GaussianRandomProjection', 'HighlyVariableGenes', 'IncrementalPCA', 'IsotonicRegression', 'Isomap',
+    'IterativeImputer', 'KBinsDiscretizer', 'KMeans', 'LatentDirichletAllocation', 'LinearDiscriminantAnalysis',
+    'LocallyLinearEmbedding', 'Log1pTransformer', 'MaxAbsScaler', 'MiniBatchDictionaryLearning', 'MiniBatchKMeans',
+    'MiniBatchSparsePCA', 'MinMaxScaler', 'NMF', 'Normalizer', 'Nystroem', 'OneHotEncoder', 'OrdinalEncoder', 'PCA',
+    'PLSCanonical', 'PLSRegression', 'PolynomialFeatures', 'PowerTransformer', 'QuantileTransformer', 'RBFSampler',
+    'RFE', 'RandomTreesEmbedding', 'RegressOut', 'RobustScaler', 'SelectKBest', 'SimpleImputer', 'SparseCoder',
+    'SparsePCA', 'SparseRandomProjection', 'SplineTransformer', 'StackingClassifier', 'StackingRegressor',
+    'StandardScaler', 'TargetEncoder', 'TotalCountNormalizer', 'TruncatedSVD', 'UMAP', 'VarianceThreshold',
+    'VotingClassifier', 'VotingRegressor')
+TARGETS += [
+    {'endpoint': 'mojolearn.' + _name + '.' + _op, 'public': 'mojolearn.' + _name, 'op': _op,
+     'reason': 'output names added 2026-11-28 (lane set-output-names-1)'}
+    for _name in _NAMED_TRANSFORMERS for _op in ('get_feature_names_out', 'set_output')
+]
 # sc-dpt-1 (2026-11-28): the diffusion pseudotime, rows of the payload's form (the payload is regenerated with them
 # folded in when the endpoint audit next writes it)
 TARGETS += [
