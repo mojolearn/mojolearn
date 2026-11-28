@@ -10,7 +10,7 @@ import warnings
 import numpy as np
 import pytest
 
-from mojolearn import Array, _classical_host as host
+from mojolearn import Array, _host_trees as host
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_host_iforest_fit as legacy
 from mojolearn.tests._legacy_host_inference import iforest as old_score
@@ -374,7 +374,7 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError('NumPy intentionally unavailable', name='numpy')
 block_numpy = BlockNumPy()
 sys.meta_path.insert(0, block_numpy)
-from mojolearn import _classical_host as host
+from mojolearn import _host_trees as host
 from mojolearn._verify_native_runtime import audit_native_call
 payload=json.loads(sys.argv[1])
 assert "numpy" not in sys.modules

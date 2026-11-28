@@ -10,7 +10,7 @@ import warnings
 import numpy as np
 import pytest
 
-from mojolearn import _classical_host as host
+from mojolearn import _host_linear as host
 from mojolearn._labels import ClassLabels
 # c88a3d366e deleted _labels.label_kind (no product caller); the oracle copy lives in the tests.
 from mojolearn.tests._former_prep_labels import label_kind
@@ -331,7 +331,7 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError("NumPy deliberately unavailable in this test", name="numpy")
 blocker = BlockNumPy()
 sys.meta_path.insert(0, blocker)
-from mojolearn import _classical_host as host
+from mojolearn import _host_linear as host
 from mojolearn._verify_native_runtime import audit_native_call
 assert "numpy" not in sys.modules
 payload = json.load(sys.stdin)

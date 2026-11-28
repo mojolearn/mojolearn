@@ -13,7 +13,7 @@ import pytest
 
 import mojolearn
 from mojolearn import LinearRegression, Ridge
-from mojolearn._classical_host import HostLinearRegression, HostRidge
+from mojolearn._host_linear import HostLinearRegression, HostRidge
 from mojolearn._verify_native_runtime import audit_native_call
 
 CLASSES = (Ridge, LinearRegression, HostRidge, HostLinearRegression)

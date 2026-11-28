@@ -5,7 +5,7 @@ import pytest
 
 import mojolearn as ml
 from mojolearn import _backend
-from mojolearn._classical_host import HostStandardScaler, HostMinMaxScaler
+from mojolearn._host_prep import HostStandardScaler, HostMinMaxScaler
 from mojolearn.preprocessing import _STANDARD_CONTEXT, _MINMAX_CONTEXT
 from mojolearn._verify_native_runtime import audit_native_call
 

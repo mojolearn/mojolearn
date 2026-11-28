@@ -8,7 +8,12 @@ whose member cannot fit (an inference-only host image) is refused in its own
 fit's words (lane mf-iterimp7)."""
 import numpy as np
 import mojolearn as ml
-from mojolearn import _classical_host as host
+from types import SimpleNamespace
+from mojolearn import _host_linear, _host_solver
+# The two families this file exercises, each from the module that owns it.
+host = SimpleNamespace(HostLinearRegression=_host_linear.HostLinearRegression, HostRidge=_host_linear.HostRidge,
+                       HostLogisticRegression=_host_linear.HostLogisticRegression,
+                       HostLasso=_host_solver.HostLasso)
 
 
 def _data(seed=0, n=400, d=5):

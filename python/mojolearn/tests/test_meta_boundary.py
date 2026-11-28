@@ -65,7 +65,7 @@ def test_lda_n_components_zero_is_sklearn_refusal():
 
 
 def test_host_lasso_member_fit_keeps_door_words():
-    from mojolearn._classical_host import HostLasso
+    from mojolearn._host_solver import HostLasso
     X, y = _lin6_data()
     words = "no CPU implementation of the HostLasso fit on the host class"
     with pytest.raises(Exception, match=words):

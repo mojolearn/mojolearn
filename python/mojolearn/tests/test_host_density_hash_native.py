@@ -14,7 +14,11 @@ import numpy as np
 import pytest
 
 from mojolearn import Array
-from mojolearn import _classical_host as host
+from types import SimpleNamespace
+from mojolearn import _host_cluster, _host_trees
+# The two families this file exercises, each from the module that owns it.
+host = SimpleNamespace(HostKernelDensity=_host_cluster.HostKernelDensity,
+                       HostIsolationForest=_host_trees.HostIsolationForest)
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests._connected_exports import assert_connected_export_refused
 
@@ -263,7 +267,11 @@ def test_density_hash_without_numpy_has_exact_digest(family):
 import hashlib, json, sys
 sys.modules["numpy"] = None
 from mojolearn import Array
-from mojolearn import _classical_host as host
+from types import SimpleNamespace
+from mojolearn import _host_cluster, _host_trees
+# The two families this file exercises, each from the module that owns it.
+host = SimpleNamespace(HostKernelDensity=_host_cluster.HostKernelDensity,
+                       HostIsolationForest=_host_trees.HostIsolationForest)
 from mojolearn._verify_native_runtime import audit_native_call
 family = sys.argv[1]
 cls = host.HostKernelDensity if family == "kde" else host.HostIsolationForest

@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import _backend, _classical_host, _serialize
+from mojolearn import _backend, _host_common, _serialize
 
 
 def _rows(n=256, d=6, seed=5):
@@ -29,11 +29,12 @@ def _rows(n=256, d=6, seed=5):
 
 
 def test_svr_format_is_a_host_model_format():
-    assert "mojolearn-svr-1" in _classical_host.CLASSICAL_FORMATS
+    assert "mojolearn-svr-1" in _host_common.CLASSICAL_FORMATS
     # the kernel family's rows are registered when its host module is imported
     # (lane host-glue-split-1): name the class first, then read the registry
-    host_svr = _classical_host.HostSVR
-    assert _classical_host._FORMATS["mojolearn-svr-1"] == {"SVR": host_svr}
+    from mojolearn import _host_kernel
+    host_svr = _host_kernel.HostSVR
+    assert _host_common._FORMATS["mojolearn-svr-1"] == {"SVR": host_svr}
 
 
 def test_unfitted_svr_refuses_save():
@@ -77,8 +78,8 @@ def test_host_model_reproduces_the_fitted_model(name, make, target, probe):
         # must be the same bytes.
         again = os.path.join(tmp, "again.npz")
         host.save(again)
-        first = _serialize.read_npz(path, _classical_host.CLASSICAL_FORMATS)
-        second = _serialize.read_npz(again, _classical_host.CLASSICAL_FORMATS)
+        first = _serialize.read_npz(path, _host_common.CLASSICAL_FORMATS)
+        second = _serialize.read_npz(again, _host_common.CLASSICAL_FORMATS)
         assert sorted(first) == sorted(second)
         assert _serialize.scalar_str(second, "estimator") == "Host" + name
         for member in sorted(first):

@@ -86,9 +86,9 @@ def test_save_load_round_trip_carries_the_class_count():
         assert np.array_equal(np.asarray(back.predict(X)), np.asarray(m.predict(X)))
         # the host subclass, when this checkout carries a host binding
         # exporting the softmax link; otherwise the refusal is by name
-        from mojolearn import _classical_host
+        from mojolearn import _host_common
         try:
-            host = _classical_host.host_model(path)
+            host = _host_common.host_classical_model(path)
             hp = np.asarray(host.predict_proba(X)).tobytes()
         except Exception as exc:  # noqa: BLE001
             print(f"  host path not checked here: {type(exc).__name__}: {exc}")

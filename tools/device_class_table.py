@@ -87,7 +87,9 @@ def main(argv):
 
         init = next((classes[c]["init"] for c in line if classes[c]["init"] is not None), None)
         owner = next((c for c in line if classes[c]["init"] is not None), None)
-        if inherited("_HOST_INFERENCE_ONLY") or row["module"] in ("_classical_host",):
+        # The CPU saved-model classes: declared in `_classical_host.py` until lane host-glue-split-1
+        # moved them to one `_host_<family>.py` module per family.
+        if inherited("_HOST_INFERENCE_ONLY") or row["module"] == "_classical_host" or row["module"].startswith("_host_"):
             continue
         if init is not None and "device" in init:
             takes = "own constructor"

@@ -11,7 +11,12 @@ import numpy as np
 import pytest
 
 from mojolearn import Array, host_model
-from mojolearn import _classical_host as host
+from types import SimpleNamespace
+from mojolearn import _host_cluster, _host_common, _host_trees
+# The two families this file exercises, each from the module that owns it.
+host = SimpleNamespace(HostKernelDensity=_host_cluster.HostKernelDensity,
+                       HostIsolationForest=_host_trees.HostIsolationForest,
+                       host_model=_host_common.host_classical_model)
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_density_archive as legacy
 from mojolearn.tests._legacy_host_inference import iforest as old_iforest
@@ -354,7 +359,8 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, BlockNumPy())
 from array import array
 from mojolearn import Array
-from mojolearn._classical_host import HostKernelDensity,HostIsolationForest
+from mojolearn._host_cluster import HostKernelDensity
+from mojolearn._host_trees import HostIsolationForest
 from mojolearn._verify_native_runtime import audit_native_call
 family=sys.argv[1]
 model=HostKernelDensity(numeric_mode='identical') if family=='kde' else HostIsolationForest(n_estimators=7,max_samples=3,max_depth=2,random_state=11,numeric_mode='identical')

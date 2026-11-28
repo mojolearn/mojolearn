@@ -10,7 +10,7 @@ import zipfile
 import numpy as np
 import pytest
 
-from mojolearn._classical_host import HostLinearRegression
+from mojolearn._host_linear import HostLinearRegression
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests.test_classical_archive_reader_native import _payload, _state
 from mojolearn.tests.test_classical_archive_writer_native import _scaler_model

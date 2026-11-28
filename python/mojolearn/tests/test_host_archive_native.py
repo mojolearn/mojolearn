@@ -10,7 +10,16 @@ import numpy as np
 import pytest
 
 from mojolearn import Array
-from mojolearn import _classical_host as host
+from types import SimpleNamespace
+from mojolearn import (_host_cluster, _host_common, _host_decomp, _host_kernel, _host_linalg, _host_linear,
+                       _host_manifold, _host_neighbors, _host_neural, _host_prep, _host_series, _host_solver,
+                       _host_trees)
+# This file loads a saved file of EVERY family: each family's host classes (and the public classes their modules
+# name) from the module that owns them, as one namespace; `_host_common` last, for the neutral names.
+host = SimpleNamespace(**{name: value for module in (
+    _host_cluster, _host_decomp, _host_kernel, _host_linalg, _host_linear, _host_manifold, _host_neighbors,
+    _host_neural, _host_prep, _host_series, _host_solver, _host_trees, _host_common)
+    for name, value in vars(module).items() if not name.startswith("__")})
 from mojolearn._verify_native_runtime import audit_native_call
 
 

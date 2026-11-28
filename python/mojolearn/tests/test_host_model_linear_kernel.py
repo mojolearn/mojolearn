@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import _backend, _classical_host, _serialize
+from mojolearn import _backend, _host_common, _serialize
 
 
 def _rows(n=300, d=6, seed=3):
@@ -30,7 +30,7 @@ def _rows(n=300, d=6, seed=3):
 def test_formats_are_host_model_formats():
     for fmt in ("mojolearn-scaler-1", "mojolearn-cd-1", "mojolearn-kernel-ridge-1",
                 "mojolearn-nystroem-1", "mojolearn-rbf-sampler-1"):
-        assert fmt in _classical_host.CLASSICAL_FORMATS
+        assert fmt in _host_common.CLASSICAL_FORMATS
 
 
 def _host_built():
@@ -79,8 +79,8 @@ def test_host_model_reproduces_the_fitted_model(name, make, probe):
         # subclass does; every other member must be the same bytes.
         again = os.path.join(tmp, "again.npz")
         host.save(again)
-        first = _serialize.read_npz(path, _classical_host.CLASSICAL_FORMATS)
-        second = _serialize.read_npz(again, _classical_host.CLASSICAL_FORMATS)
+        first = _serialize.read_npz(path, _host_common.CLASSICAL_FORMATS)
+        second = _serialize.read_npz(again, _host_common.CLASSICAL_FORMATS)
         assert sorted(first) == sorted(second)
         assert _serialize.scalar_str(first, "estimator") == name
         assert _serialize.scalar_str(second, "estimator") == "Host" + name

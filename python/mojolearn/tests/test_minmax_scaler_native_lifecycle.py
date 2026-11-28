@@ -237,7 +237,7 @@ def test_unfitted_error_is_native_and_preserves_exception_type():
 
 
 def test_explicit_host_unfitted_error_uses_its_native_exception_context():
-    from mojolearn._classical_host import HostMinMaxScaler
+    from mojolearn._host_prep import HostMinMaxScaler
     from mojolearn.exceptions import NotFittedError
     m = audit_native_call(HostMinMaxScaler).assert_native()
     audit = audit_native_call(m.transform, _data())

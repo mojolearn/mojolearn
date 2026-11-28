@@ -18,7 +18,7 @@ row, labels in range and finite embeddings) is the Mojo check
 check-native-spectral-prediction-cpu` / `-gpu`).
 
 When `MOJOLEARN_HOST_DIR` holds `_mojolearn_metrics_host.so` the HOST arm
-loads each saved model through `_classical_host.host_model` and holds the
+loads each saved model through `_host_common.host_classical_model` and holds the
 CPU host binding's answers to the GPU binding's bytes.
 
 Exit 2 naming the build script when the GPU binding is unbuilt.
@@ -134,7 +134,7 @@ def arm_precomputed(rep):
 
 def arm_host(rep, nn_model, x, pre_model, A):
     try:
-        from mojolearn import _backend, _classical_host
+        from mojolearn import _backend, _host_common
         _backend.load_host_module("_mojolearn_metrics_host")
     except Exception as exc:  # noqa: BLE001
         rep.report_only("HOST", False, f"host binding not loadable ({exc}); set MOJOLEARN_HOST_DIR")
@@ -145,7 +145,7 @@ def arm_host(rep, nn_model, x, pre_model, A):
                                      ("precomputed", pre_model, A)):
             path = os.path.join(tmp, name + ".npz")
             model.save(path)
-            host = _classical_host.host_model(path)
+            host = _host_common.host_classical_model(path)
             rep.check("HOST", host.vendor_used() == "cpu", f"{name}: host_model binds the CPU host binding")
             gl, ge = (np.asarray(a) for a in model._predict_embedding(queries))
             cl, ce = (np.asarray(a) for a in host._predict_embedding(queries))

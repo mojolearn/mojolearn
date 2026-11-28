@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from mojolearn import Array
-from mojolearn import _classical_host as host
+from mojolearn import _host_kernel as host
 from mojolearn._labels import ClassLabels
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_host_inference as legacy
@@ -424,7 +424,7 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError("NumPy deliberately unavailable in this test", name="numpy")
 blocker = BlockNumPy()
 sys.meta_path.insert(0, blocker)
-from mojolearn import _classical_host as host
+from mojolearn import _host_kernel as host
 from mojolearn._verify_native_runtime import audit_native_call
 assert "numpy" not in sys.modules
 payload = json.load(sys.stdin)

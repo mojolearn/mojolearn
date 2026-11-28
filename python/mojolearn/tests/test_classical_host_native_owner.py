@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from mojolearn import LinearRegression, Ridge
-from mojolearn._classical_host import HostLinearRegression, HostRidge, _host_fit_helpers
+from mojolearn._host_linear import HostLinearRegression, HostRidge, _host_fit_helpers
 from mojolearn._native_classical_bridge import connect_host
 from mojolearn._verify_native_runtime import audit_native_call
 
@@ -77,7 +77,7 @@ def test_native_host_load_cpu_predict_score_hash_and_save_match_existing_contrac
     old.save(expected_saved)
     assert expected_hash == hashlib.sha256(np.asarray(old.coef_, dtype="f4").tobytes()).hexdigest()
     from mojolearn import _backend, _serialize
-    from mojolearn._classical_host import _HostBound
+    from mojolearn._host_common import _HostBound
 
     def poison(*args, **kwargs):
         raise AssertionError("Python host model preparation or binding selection reached")

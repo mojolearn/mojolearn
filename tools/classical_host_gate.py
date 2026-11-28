@@ -769,7 +769,12 @@ def do_check(args):
     try:
         ib = identity_tool()
         import mojolearn
-        from mojolearn._classical_host import binary_path, binary_paths, host_model
+        # Each name from the module that owns it (lane host-glue-finish-1): the estimators host's path
+        # is the linear family's, the classical loader is family-neutral; `binary_paths` is the one
+        # all-family question (it loads every family) and stays the facade's.
+        from mojolearn._host_linear import binary_path
+        from mojolearn._host_common import host_classical_model as host_model
+        from mojolearn._classical_host import binary_paths
     except Exception as exc:
         print(f'gate: import failed: {type(exc).__name__}: {exc}', file=sys.stderr)
         return 2

@@ -116,7 +116,7 @@ def test_saved_host_binding_replacement_refused_without_callback(tmp_path, monke
 
 def test_host_availability_does_not_admit_replaced_descriptor(tmp_path, monkeypatch):
     import mojolearn as ml
-    from mojolearn import _classical_host as host
+    from mojolearn import _host_cluster as host
     from mojolearn import _native_public_attributes as attributes
     from mojolearn.tests.test_host_archive_native import _archive
 

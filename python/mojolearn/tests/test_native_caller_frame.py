@@ -115,8 +115,9 @@ def test_host_feature_warning_preserves_attribution_without_frame_callbacks(tmp_
     script = textwrap.dedent('''\
         import json, sys, warnings
         import numpy as np
-        from mojolearn import _classical_host as host
-        model = getattr(host, 'Host' + sys.argv[1]).load(sys.argv[2])
+        from mojolearn import _host_cluster, _host_common, _host_solver
+        owner = _host_cluster if sys.argv[1] == 'KMeans' else _host_solver
+        model = getattr(owner, 'Host' + sys.argv[1]).load(sys.argv[2])
         x = np.arange(6 * model.n_features_in_, dtype='f4').reshape(6, -1) / 4 - 1
         expected = np.asarray(model.predict(x)).copy()
         model.feature_names_in_ = np.asarray([str(i) for i in range(model.n_features_in_)], dtype=object)
@@ -129,7 +130,7 @@ def test_host_feature_warning_preserves_attribution_without_frame_callbacks(tmp_
         def forbidden(*args):
             retained.append(args)
             raise AssertionError('retained frame callback called')
-        host._CLASSICAL['host_inference_context']['classical_getframe'] = forbidden
+        _host_common._CLASSICAL['host_inference_context']['classical_getframe'] = forbidden
         namespace = {'__name__': 'application.warning_probe'}
         exec(compile('def invoke(model, values):\\n    return model.predict(values)\\n',
                      'native_feature_warning_caller.py', 'exec'), namespace)

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import mojolearn as ml
-from mojolearn import Array, _classical_host as host
+from mojolearn import Array, _host_linalg as host
 from mojolearn._verify_native_runtime import audit_native_call
 
 
