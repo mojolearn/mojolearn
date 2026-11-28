@@ -91,10 +91,23 @@ class UMAP(NumericModeMixin):
         ``"taxicab"``), ``"chebyshev"`` (``"linf"``, ``"linfinity"``,
         ``"infinity"``) or ``"minkowski"``. A callable or any other name
         raises ``ValueError``.
-    init : {"spectral", "random", "pca"} or array, default "spectral"
-        Initial layout. ``"random"`` draws uniform(-10, 10); ``"pca"`` is
-        umap-learn's scaled PCA plus N(0, 1e-4) noise; an array must have
-        shape ``(n_samples, n_components)`` and be finite.
+    init : {"spectral", "multi_component", "random", "pca"} or array, default "spectral"
+        Initial layout. ``"spectral"`` uses the leading eigenvectors of the
+        neighbor graph, solved as one graph, as cuML's spectral start does.
+        ``"multi_component"`` is umap-learn's spectral start for a neighbor
+        graph that is not connected (its ``multi_component_layout``): the
+        connected components of the graph are found first, each one large
+        enough gets a spectral layout of its own, and the components are
+        placed apart from each other; a component of fewer than
+        ``2 * n_components`` rows is placed at random around its position.
+        On a connected graph it returns the ``"spectral"`` layout. Use it
+        when the data falls into separate groups with no neighbors in
+        common; it takes extra time to find the components. A
+        ``UserWarning`` reports any component whose eigenvectors could not
+        be found and that was placed at random. ``"random"`` draws
+        uniform(-10, 10); ``"pca"`` is umap-learn's scaled PCA plus
+        N(0, 1e-4) noise; an array must have shape
+        ``(n_samples, n_components)`` and be finite.
     learning_rate : float, default 1.0
         Initial learning rate; must be positive.
     repulsion_strength : float, default 1.0

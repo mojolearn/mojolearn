@@ -4,6 +4,13 @@
 """HOST COLUMN of UMAP's spectral initialization with connected components
 (lane sc-ann-1-spectral, 2026-11-27).
 
+OPT-IN (lane umap-optin-1, 2026-11-28): reached only by a fit with
+`UMAPParams.spectral_components == UMAP_SPECTRAL_COMPONENTS` (the public
+`init="multi_component"`), through `umap_oracle.mojo::
+host_umap_spectral_initialize_report`. The default fit takes
+`host_umap_spectral_initialize`, the released whole-graph start, and runs
+nothing of this file. The device column branches on the same word.
+
 The device form is `umap/spectral_init.mojo::
 spectral_initialize_device_coo_report`; both call the bodies in
 `umap/spectral_components_math.mojo`, so the words are the same:

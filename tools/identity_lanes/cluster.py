@@ -235,7 +235,7 @@ def _(ml, X, yc, yr, Xh=None):
     """BayesianGaussianMixture covariance_type 'tied', 'diag' and 'spherical'
     (the tied pooled covariance, the diagonal and scalar Wishart updates)."""
     # lane verify-light-1, 2026-11-28 (`_spread`): the spherical fit (it answers the infer and batch columns) is the
-    # anchor on every cell; tied and diag are dealt over the nine fixtures, each once per side
+    # anchor on every cell; tied and diag are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1)
     parts = {}
     last = None
     for ct in _spread(("spherical", "tied", "diag")):
@@ -275,8 +275,8 @@ def _(ml, X, yc, yr, Xh=None):
     and warm_start.
     The default GaussianMixture fit is the mixture lane's and is not here."""
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the spherical fit (it answers the infer and batch columns) is the
-    # anchor on every cell; tied, diag, k-means++, the three inits and warm_start are dealt over the nine fixtures,
-    # each once per side (18 s on the worst 0.9.0 Apple cell). Every option and iteration count is unchanged.
+    # anchor on every cell; tied, diag, k-means++, the three inits and warm_start are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1),
+    # each twice per side (18 s on the worst 0.9.0 Apple cell). Every option and iteration count is unchanged.
     Z = X[:1500, 1:5]
     parts = {}
     last = None
@@ -464,7 +464,7 @@ def _(ml, X, yc, yr, Xh=None):
     Z = X[:300, :4]
     C = _cluster_index_graph(300, 150)
     # lane verify-light-1, 2026-11-28 (`_spread`): single linkage (its distances set the threshold fit's cut) and the
-    # threshold fit run on every cell; ward, complete and average are dealt over the nine fixtures, each once per side
+    # threshold fit run on every cell; ward, complete and average are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1)
     parts = {}
     last = None
     for linkage in _spread(("single", "ward", "complete", "average")):

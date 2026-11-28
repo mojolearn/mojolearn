@@ -284,9 +284,10 @@ def _checks_generic_run(ml, X, yc, yr, group):
     classes = _checks_generic_classes(group)
     if not classes:
         raise AssertionError(f"check-generic-{group}: the registry walk found no class with check in this group")
-    # lane verify-light-1, 2026-11-28: the classes are dealt over the nine fixtures (`_spread`, anchor 0), each class
-    # built, fitted and checked on one cell per side, not nine: `check` is the class's mechanism, not the fixture's
-    # pathology, and every class still runs once per side (generic.py `_generic_run` says the same).
+    # lane verify-light-1, 2026-11-28: the classes are dealt (`_spread`, anchor 0), each class built, fitted and
+    # checked on the `base` cell and on one of the other eight cells per side, not on all nine: `check` is the
+    # class's mechanism, not the fixture's pathology. `base` runs every class (lane verify-strength-1, 2026-11-28:
+    # a base-only verify is the default depth; generic.py `_generic_run` says the same).
     run = _spread(classes, anchor=0)
     parts, failed = {}, []
     # WHERE A CELL'S TIME GOES (lane verify-speed-2, 2026-11-28): one stderr line a class, "# CHECK-CLASS <lane>

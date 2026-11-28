@@ -97,6 +97,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import bincache  # noqa: E402  the build's own Mojo import resolver
 from boundary_keys_plain import plain as _keys_plain  # noqa: E402  held-key doors read in their by-name form
+import door_routes as _door_routes  # noqa: E402  the classical doors' integer branches by operation name
 from mojo_registrations import registered_functions as _registered_functions_uncached, sole_registration
 from import_metadata_effects import metadata_only_call
 PKG = os.path.join("python", "mojolearn")
@@ -503,6 +504,7 @@ def reset_caches():
     if "lane_map_import_graph" in sys.modules:
         sys.modules["lane_map_import_graph"]._DERIVED = None
         sys.modules["lane_map_import_graph"]._CLOSURES.clear()
+    _door_routes.reset()
 
 
 def snapshot_caches():
@@ -547,13 +549,73 @@ def _read(path):
         # same content a full checkout would hold.
         text = _git_show("", path)
         if text is not None:
-            return text
+            return _door_view(path, text)
     with open(full, encoding="utf-8", errors="replace") as fh:
         # A door that reads through held name keys and integer operation
         # codes (bindings/py_keys.mojo) is read in its by-name form, so the
         # dispatcher branches and the entry names below see the same text
         # as before the door was converted (tools/boundary_keys_plain.py).
-        return _keys_plain(path, fh.read())
+        # The classical doors' branches on a leaf code or a route word are
+        # then written by operation name (`_door_view`).
+        return _door_view(path, _keys_plain(path, fh.read()))
+
+
+_DOOR_RAW = {}
+_CACHES.append(_DOOR_RAW)
+
+
+def _door_raw(path):
+    """The text of a tracked file as written (no by-name form), or None: the working file, else the index blob (a
+    sparse worktree). What tools/door_routes.py executes and walks; never `_read`, which calls it."""
+    if path not in _DOOR_RAW:
+        text = None
+        try:
+            with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            try:
+                text = subprocess.run(["git", "-C", ROOT, "show", ":" + path], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", check=True).stdout
+            except (subprocess.CalledProcessError, OSError):
+                text = None
+        _DOOR_RAW[path] = text
+    return _DOOR_RAW[path]
+
+
+def _door_files():
+    """The Mojo sources whose references to a door definition count: every tracked file some binding compiles
+    that is not a program with its own `main` (the rule `_string_param_admissible` applies to call sites)."""
+    return [rel for rel in sorted(tracked_files()) if rel.endswith(".mojo") and _in_some_binding(rel)
+            and not _MOJO_MAIN_RE.search(_door_raw(rel) or "")]
+
+
+def _door_view(path, plain):
+    """`plain` (a Mojo file's by-name text) with the classical doors' integer branches written as conditions on
+    the operation name (tools/door_routes.py, lane selector-shared-1, 2026-11-28).
+
+    `classical_c` forwards to the tree, family or composition host by tests on a leaf code, and the family door
+    switches on a packed route word; neither is a comparison of an operation string, so every lane that called
+    `classical_native_call` kept every door and every family owner (about 942 lanes charged with the trees, kernel
+    and composition hosts). The view resolves each operation name through the product's own table and range tests
+    (executed from the Mojo sources, no number copied) and writes the branch as
+    `if selector_door_operation == "..."`, which `dispatch_view` prunes like any dispatcher branch. Any path that
+    is not a door file, and any door whose model is not read with certainty, comes back unchanged: every branch
+    kept. A text `git show` reads at another commit is NOT viewed: a changed door file then differs in every
+    rewritten definition, which selects wide (the safe side)."""
+    if path not in _door_routes.DOOR_FILES:
+        return plain
+    return _door_routes.view(path, plain, _door_raw, _door_files)
+
+
+def door_route_sources():
+    """The files the door view was computed from (the operation table, its name files, the route tests), or ()
+    when the view was refused. A lane that reads a door file depends on each of them whole."""
+    return _door_routes.sources(_door_raw, _door_files)
+
+
+def door_route_report():
+    """The lines that say what the door view narrowed and what it refused (tools/release_families.py derive)."""
+    return _door_routes.report(_door_raw, _door_files)
 
 
 @_by_path
@@ -3099,6 +3161,11 @@ def _dispatch_vars(code):
                                       m.group("l2") if m.group("l2") is not None else "^" + m.group("l3"))
     out = set()
     for v, seen in lits.items():
+        if v == _door_routes.DOOR_VAR:
+            # The operation name of the door call that reached this text: tools/door_routes.py writes the
+            # variable only where it has resolved the branch for every operation (`_door_view`).
+            out.add(v)
+            continue
         if len(seen) < 2:
             continue
         assigned = re.findall(r"(?<![\w.])%s\s*(?:[+\-*/%%|&^]?=)(?!=)" % re.escape(v), code)
@@ -4932,6 +4999,103 @@ def _import_time_names(rel, operations=False):
     return names
 
 
+def _import_time_called(rel):
+    """The names one Python file CALLS when imported, over the same code `_import_time_names` reads (module
+    level, class bodies, decorators, defaults, and the file's own functions that code names, to a fixed point):
+    the attribute of a call (`module.entry(...)`), the constant of a called `getattr(x, "entry")`, an attribute
+    or `getattr` constant bound to a name that is then called, and an attribute handed to a call as an argument
+    (the callee may call it). A name the code only STORES (an entry kept in a connection context, a table of
+    entry names) is not one: it runs when a lane's call reaches it, and that lane's own walk names it.
+    Every name of the file (`_import_time_names`) when it does not parse, or when it calls the result of a
+    `getattr` whose name is not a constant (which entry is not read): the safe side.
+
+    WHY (lane selector-shared-1, 2026-11-28): a lane's map stops at the files every lane reaches, so what
+    `import mojolearn` itself runs in a binding is in no lane's call evidence, and tools/release_families.py
+    needs it to decide which lanes a rebuilt `shared` binding reaches (`import_called_bindings`)."""
+    tree = _parse(rel)
+    if tree is None:
+        return _import_time_names(rel)
+    funcs, run = {}, []
+
+    def collect(body):
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                funcs.setdefault(node.name, []).append(node)
+                run.extend(node.decorator_list)
+                run.extend(node.args.defaults + [d for d in node.args.kw_defaults if d is not None])
+            elif isinstance(node, ast.ClassDef):
+                run.extend(node.decorator_list + node.bases + node.keywords)
+                collect(node.body)
+            else:
+                run.append(node)
+    collect(tree.body)
+
+    def entry_of(node):
+        """(the export name an expression reads, whether it is a getattr by a name that is not a constant)."""
+        if isinstance(node, ast.Attribute):
+            return node.attr, False
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" \
+                and len(node.args) >= 2:
+            second = node.args[1]
+            if isinstance(second, ast.Constant) and isinstance(second.value, str):
+                return second.value, False
+            return None, True
+        return None, False
+    called, called_names, bound, opaque_names, opaque = set(), set(), {}, set(), False
+    done, todo = set(), list(run)
+    while todo:
+        top = todo.pop()
+        for node in ast.walk(top):
+            if isinstance(node, ast.Call):
+                name, dynamic = entry_of(node.func)
+                if name:
+                    called.add(name)
+                opaque = opaque or dynamic
+                if isinstance(node.func, ast.Name):
+                    called_names.add(node.func.id)
+                for arg in list(node.args) + [k.value for k in node.keywords]:
+                    if isinstance(arg, ast.Starred):
+                        arg = arg.value
+                    name, _dynamic = entry_of(arg)
+                    if name:
+                        called.add(name)
+            targets, value = (), None
+            if isinstance(node, ast.Assign):
+                targets, value = node.targets, node.value
+            elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and node.value is not None:
+                targets, value = [node.target], node.value
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    name, dynamic = entry_of(value)
+                    if name:
+                        bound.setdefault(target.id, set()).add(name)
+                    if dynamic:
+                        opaque_names.add(target.id)
+        got = _names_in_nodes([top]) | {n.id for n in ast.walk(top) if isinstance(n, ast.Name)}
+        for fname in got & funcs.keys():
+            if fname not in done:
+                done.add(fname)
+                todo.extend(funcs[fname])
+    if opaque or (opaque_names & called_names):
+        return _import_time_names(rel)
+    for name in called_names:
+        called |= bound.get(name, set())
+    return called
+
+
+def import_called_bindings():
+    """The bindings whose compiled code `import mojolearn` itself runs, in every lane's process: a binding with
+    an export that the import-time code of the package calls (`_import_time_called` over
+    `package_import_time_closure`), closed over the exports those native bodies reach for the operations the
+    import passes. Derived with the lane map and kept in every lane's evidence (`why[lane]["import_called"]`);
+    a binding that is only loaded or connected at import (HOST_IMPORT_ALIASES retains its entries) is not one,
+    the rule `lane_called_bindings` keeps for a lane."""
+    _, why = lane_sources()
+    for record in why.values():
+        return set(record.get("import_called") or ())
+    return set()
+
+
 @_by_path
 def _file_called_names(rel):
     """One Python file's attribute names and identifier-shaped string
@@ -5458,6 +5622,8 @@ def _derive_lane_sources():
             ops = restricted[(ops, src)]
         return (src, hit, wide, ops)
     read_by_name = {}        # seed_cache key -> the files of it read definition by definition
+    door_files = frozenset(_door_routes.DOOR_FILES)
+    door_sources = frozenset(door_route_sources())   # empty when the door view was refused (nothing was narrowed)
     native_names = {}        # seed_cache key -> names used by the reached native bodies
     native_passed = {}       # seed_cache key -> operations those bodies pass (`passed_operations`)
 
@@ -5622,6 +5788,13 @@ def _derive_lane_sources():
                         passed.update(passed_operations(_read(f)))
                 native_names[key] = refs
                 native_passed[key] = passed
+            if door_sources and not door_files.isdisjoint(seed_cache[key]):
+                # A CONTRIBUTION THAT READS A CLASSICAL DOOR FILE reads it through the door view (`_door_view`),
+                # whose branches were decided from the operation table and the route tests: those files are
+                # part of the contribution, whole (never narrowed by definition), so an edit to a leaf number,
+                # a name or a range test selects every lane whose door branches it decided.
+                seed_cache[key] = set(seed_cache[key]) | door_sources
+                read_by_name[key] = set(read_by_name[key]) - door_sources
         if mark and wide is not False:
             narrowed_files.update(read_by_name[key])
         return seed_cache[key]
@@ -5838,6 +6011,41 @@ def _derive_lane_sources():
             got = binding_seeds(src, names, "narrow", mark=False, ops=ops)
             route_cache[host] = (tuple(sorted(names & exports_of[src])), frozenset(got))
         return route_cache[host]
+
+    def import_use():
+        """The bindings whose code `import mojolearn` runs (`import_called_bindings`): those with an export the
+        package's import-time code calls (`_import_time_called`), closed like `route_use` over the exports the
+        native bodies of those calls reach for the operations import-time code passes. Read narrow for every
+        binding (no export named: nothing of it runs at import), with `mark=False`: no lane's selection changes."""
+        closure = sorted(rel for rel in package_import_time_closure() if rel.endswith(".py"))
+        names = set().union(*[_import_time_called(rel) for rel in closure]) if closure else set()
+        op_names = set(names) | ubiquitous_ops | set().union(*[_import_time_names(rel, operations=True)
+                                                               for rel in closure])
+        srcs = sorted({os.path.join("bindings", b + ".mojo") for b in connected_names | alias_targets
+                       if os.path.exists(os.path.join(ROOT, "bindings", b + ".mojo"))})
+        exports_of = {a: set(_binding_exports(a)) | set(_delegated_exports(a)) for a in srcs}
+        every = set().union(*exports_of.values()) if exports_of else set()
+        names &= every
+        while True:
+            ops = OperationSet(op_names)
+            spelled, found = set(), set()
+            for a in srcs:
+                binding_seeds(a, names, "narrow", mark=False, ops=ops)
+                key = seed_key(a, names, "narrow", ops)
+                spelled |= native_passed[key]
+                found |= native_names[key] & every
+            fresh = found - names
+            if not fresh and OperationSet(op_names | spelled) == ops:
+                break
+            names |= fresh
+            op_names |= spelled | fresh
+        out = set()
+        for a in srcs:
+            got = binding_seeds(a, names, "narrow", mark=False, ops=ops)
+            if (names & exports_of[a]) or set(got) - {a}:
+                out.add(os.path.basename(a)[:-len(".mojo")])
+        return sorted(out)
+    import_called = import_use()
     for lane in reach:
         matched, files, doors, bindings = reach[lane]
         # THE NAMES THIS LANE'S OWN DOORS CALL (2026-09-23; this was every
@@ -6062,7 +6270,7 @@ def _derive_lane_sources():
         why[lane] = dict(symbols=sorted(matched), python=len(files), bindings=sorted(bindings),
                          declared=sorted(declared),
                          families=sorted(fams), mojo=len(mojo), exports=len(used),
-                         ubiquitous=sorted(ubiquitous), binding_use=binding_use,
+                         ubiquitous=sorted(ubiquitous), import_called=import_called, binding_use=binding_use,
                          precision_limitations=[limitations[key] for key in limitation_keys])
     global _LANE_SEED_CALLS, _LANE_PRECISION_PATHS, _LANE_CPU_ROUTE_ONLY, _LANE_DEVICE_CALLS
     _LANE_SEED_CALLS = seed_calls

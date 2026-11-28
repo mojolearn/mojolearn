@@ -228,8 +228,12 @@ def umap_extras_fields(fields: PythonObject, context: PythonObject) raises -> Py
     var init = _field(fields, "init")
     if umap_is_string(init):
         var text = String(init)
-        if text != "spectral" and text != "random" and text != "pca":
-            raise Error("ValueError: UMAP init=" + _repr(init) + " must be 'spectral', 'random', 'pca' or an array")
+        # 'multi_component' (lane umap-optin-1, 2026-11-28: the spectral start
+        # by connected component) is tested LAST: the three released names
+        # leave this chain at the compare they always left it at.
+        if text != "spectral" and text != "random" and text != "pca" and text != "multi_component":
+            raise Error("ValueError: UMAP init=" + _repr(init)
+                        + " must be 'spectral', 'multi_component', 'random', 'pca' or an array")
     return Python.tuple(PythonObject(code), PythonObject(p), PythonObject(a), PythonObject(bb))
 
 

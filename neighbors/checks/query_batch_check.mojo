@@ -42,6 +42,19 @@ def _case(n: Int, q: Int, d: Int, k: Int) raises:
             print("QUERY_BATCH_CASE", n, q, d, k, arm, "used_tile", used)
 
 
+def _plan_is(n_index: Int, n_queries: Int, tile: Int, want: Int) raises:
+    """`plan_query_tile` at k = 15 against a tile worked out BY HAND from the
+    memory rule (lane verify-strength-1, 2026-11-28). The expected number is
+    written here as a literal: the check never recomputes the planner's rule,
+    so a change to the rule cannot move the expectation with it."""
+    var got = plan_query_tile(n_index, n_queries, tile, 15)
+    if got != want:
+        raise Error(
+            "plan_query_tile(" + String(n_index) + ", " + String(n_queries) + ", " + String(tile)
+            + ") planned " + String(got) + "; the tile derived by hand from the memory rule is " + String(want)
+        )
+
+
 def run_checks() raises:
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         raise Error("query batch gate requires IDENTICAL")
@@ -124,6 +137,43 @@ def run_checks() raises:
         var expect_1024 = 1024 if DEFAULT_QUERY_TILE >= 1024 else 256
         if plan_query_tile(400000, 4000, 1024, 15) != expect_1024:
             raise Error("explicit 1024 query tile left its budget rule")
+        # HAND-DERIVED TILES OF THE DEFAULT PLAN (lane verify-strength-1, 2026-11-28; the plan lane
+        # sc-hotpath-fix-1 put back as the default, `plan_query_tile`'s docstring). The rule: a query row
+        # costs n_index x 4 bytes, the budget is 768 MiB = 805,306,368 bytes, the tile halves while
+        # tile x row > budget and stops at 32. So a tile T survives up to n_index = 805,306,368 / (4 T):
+        #   T = 1024: 196,608 rows    T = 256: 786,432 rows    T = 128: 1,572,864 rows    T = 64: 3,145,728 rows
+        # Each edge is asserted on both sides (the neighbouring shape one row above plans half the tile).
+        # 8,192 queries, so the query clamp never enters.
+        comptime if not QUERY_TILE_512_CANDIDATE:
+            # No bounded-index scope on this column: the rule above is the whole plan.
+            _plan_is(196608, 8192, 1024, 1024)
+            _plan_is(196609, 8192, 1024, 512)
+            _plan_is(786432, 8192, 256, 256)
+            _plan_is(786433, 8192, 256, 128)
+            _plan_is(1572864, 8192, 256, 128)
+            _plan_is(1572865, 8192, 256, 64)
+            _plan_is(3145728, 8192, 256, 64)
+            _plan_is(3145729, 8192, 256, 32)
+            # 1024 requested at the 400,000-row index: 1024 and 512 rows are over (1,638,400,000 and
+            # 819,200,000 bytes), 256 is under (409,600,000).
+            _plan_is(400000, 8192, 1024, 256)
+        comptime if QUERY_TILE_512_CANDIDATE and TARGET_COLUMN == COLUMN_NVIDIA:
+            if DEFAULT_QUERY_TILE == 4096:
+                # NVIDIA IDENTICAL, tile 4096, index tile 65,536. Inside the bounded scope
+                # (4096 x (65,536 x 4 + n_index) <= 3 GiB, so n_index <= 524,288) a row is the index tile's
+                # 262,144 bytes and the budget is that tile's 1 GiB: the default tile stands. One row above
+                # the scope the row is 524,289 x 4 = 2,097,156 bytes against 768 MiB: 4096, 2048, 1024 and
+                # 512 rows are over (512 x 2,097,156 = 1,073,743,872), 256 is under (536,871,936).
+                _plan_is(400000, 8192, 4096, 4096)
+                _plan_is(524288, 8192, 4096, 4096)
+                _plan_is(524289, 8192, 4096, 256)
+                _plan_is(524288, 8192, 1024, 1024)
+                _plan_is(524289, 8192, 1024, 256)
+                # Outside the scope the plain rule's edges hold here too.
+                _plan_is(786432, 8192, 4096, 256)
+                _plan_is(786433, 8192, 4096, 128)
+                _plan_is(1572865, 8192, 4096, 64)
+                _plan_is(3145729, 8192, 4096, 32)
     _case(513, 513, 17, 10)
     _case(65537, 513, 8, 15)
     # Crosses the 512, 2048 and 4096 batch boundaries and three column tiles.

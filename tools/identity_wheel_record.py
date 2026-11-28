@@ -216,6 +216,32 @@ def record_threads(column, hints=None):
     return GPU_COLUMN_THREADS if mean < SMALL_CELL_S else CPU_THREADS
 
 
+def rented_box():
+    """True on a rented box (Linux), False on the laptop (macOS). A rented box is paid for whole, so the record uses
+    every core of its allocation and keeps no memory back for a desktop; the laptop keeps its one worker, its one
+    thread a worker and HOST_RESERVE_GIB free (the 2026-11-27 hang)."""
+    return sys.platform != "darwin"
+
+
+def fill_threads(base, nproc, workers, rented=None):
+    """CPU threads per record worker once the worker count is known (lane verify-strength-1, 2026-11-28; AGENTS.md
+    "use 100 percent of rented CPU"). `base` is `record_threads`: one thread on a small-cell GPU column, so that the
+    cores carry WORKERS. That fills the cores only while the worker count reaches them; where measured memory (the
+    GPU's free memory at GPU_GIB_PER_WORKER, the host's at `worker_gib`) holds the workers below the cores, one
+    thread a worker left the other cores idle (the audit's finding: fewer busy cores on a rented box, the worker
+    count unchanged). So on a rented box each of the `workers` concurrent workers takes nproc // workers threads
+    when that is more than `base`: every core has a thread, and no memory rule is passed (threads of one process
+    share its memory). The laptop keeps `base`. Identical bits never depend on the pool size (GPU_COLUMN_THREADS'
+    note), so this moves no recorded bit. RECORD_CPU_THREADS pins the count as in `record_threads`."""
+    pinned = (os.environ.get("RECORD_CPU_THREADS") or "").strip()
+    if pinned.isdigit() and int(pinned) > 0:
+        return int(pinned)
+    rented = rented_box() if rented is None else rented
+    if not rented or workers < 1:
+        return base
+    return max(base, nproc // workers)
+
+
 def lane_costs(lanes, path=None, hints=None):
     """{lane: estimated record seconds}: the cost hint (mean seconds of one cell; `hints`, else the file `path`) plus
     LANE_OVERHEAD_S; a lane with no hint gets its family's (`_allocation.lane_cost`). Only packs the chunks; nothing recorded reads it."""
@@ -266,15 +292,18 @@ def worker_gib(column):
     return peak * PEAK_HEADROOM if peak else ESTIMATES.get(column, HOST_GIB_PER_WORKER)
 
 
-def auto_workers(gpus, nproc, free_gib, host_gib=None, column="cpu", threads=None, metal_gib=None):
+def auto_workers(gpus, nproc, free_gib, host_gib=None, column="cpu", threads=None, metal_gib=None,
+                 reserve_gib=HOST_RESERVE_GIB):
     """Record workers per device: every core busy, bounded by the GPU's free memory and the host's available memory.
     A GPU worker keeps GPU_WORKER_CORES busy (measured). With no devices (the cpu and apple columns) a worker runs
     `threads` host threads (`record_threads`), so the cores allow nproc // threads of them; the apple column is also
     bounded by its Metal working set (`metal_gib`, the unified memory Metal admits) at METAL_GIB_PER_WORKER. Host
-    memory: the available GiB less HOST_RESERVE_GIB, over `worker_gib(column)` (at least one worker)."""
+    memory: the available GiB less `reserve_gib`, over `worker_gib(column)` (at least one worker). `reserve_gib` is
+    HOST_RESERVE_GIB on the laptop and 0 on a rented box (`_main`, `rented_box`): the available figure is already
+    what is free inside the allocation, and nothing else lives on a rented box."""
     threads = threads or (CPU_THREADS if column == "cpu" else GPU_COLUMN_THREADS)
     per = worker_gib(column)
-    by_host = max(1, int(max(0.0, host_gib - HOST_RESERVE_GIB) // per)) if host_gib else None
+    by_host = max(1, int(max(0.0, host_gib - reserve_gib) // per)) if host_gib else None
     if by_host is None and column == "apple":
         by_host = 1   # unified memory that could not be read plans one worker, never the cores' count
     if gpus <= 0:
@@ -523,14 +552,19 @@ class Run:
         want = (self.a.record_families or "").strip()
         if want == "all":
             return lanes, 0
-        families = [] if want in ("", "none") else [f for f in want.split(",") if f]
+        if not want:
+            # AN EMPTY VALUE IS NOT `none` (audit finding 5, 2026-11-28): an unset variable expanded into the
+            # flag read as "record nothing" and the run ended with exit 0. Only the word `none` means none.
+            raise SystemExit("identity_wheel_record: --record-families is empty; name the families (a,b), "
+                             "`all`, or `none` to record no lane")
+        entries = [] if want == "none" else [f for f in want.split(",") if f]
         import release_families as RF
         fam = RF.load()
-        unknown = [f for f in families if f not in fam.families]
+        # an entry with a dot is a changed shared item or a lane the harness owes (RF.record_tokens)
+        unknown = [f for f in entries if "." not in f and f not in fam.families]
         if unknown:
             raise SystemExit("identity_wheel_record: --record-families names unknown famil(y/ies): " + ", ".join(unknown))
-        picked = RF.lanes_to_record(dict(families=[dict(family=f, record=f in families) for f in fam.names()]),
-                                    lanes, fam)
+        picked = RF.lanes_to_record(RF.plan_of_tokens(entries, fam), lanes, fam)
         return picked, len(lanes) - len(picked)
 
     def main(self):
@@ -556,10 +590,19 @@ class Run:
         self.threads = {c: record_threads(c, hints[c]) for c in columns}
         pool = max(self.threads.values())
         metal = (darwin_memsize_gib() or 0.0) * METAL_WORKING_SET_SHARE if "apple" in columns else None
+        # THE PLAN PER BOX (lane verify-strength-1, 2026-11-28). Rented (Linux): no desktop reserve; workers =
+        # min(cores, GPU free memory // GPU_GIB_PER_WORKER, host available // worker_gib) on a GPU column and
+        # cores // 3 (bounded by host memory) on the CPU column; then every worker takes cores // workers threads
+        # where that is more than its base count (`fill_threads`), so every core has a thread. Laptop (macOS):
+        # HOST_RESERVE_GIB kept free, the Apple column's one worker at its measured peak, one thread.
+        reserve = 0.0 if rented_box() else HOST_RESERVE_GIB
         workers = (auto_workers(len(devices), nproc, free, host, column=columns[0], threads=pool,
-                                metal_gib=metal) if self.a.workers_per_gpu == "auto"
+                                metal_gib=metal, reserve_gib=reserve) if self.a.workers_per_gpu == "auto"
                    else int(self.a.workers_per_gpu))
         slots = plan_slots(columns, devices, workers)
+        concurrent = sum(len(s) for s in slots.values()) if devices else len(next(iter(slots.values())))
+        self.threads = {c: fill_threads(t, nproc, concurrent) for c, t in self.threads.items()}
+        pool = max(self.threads.values())
         selected, report = {}, dict(schema=SCHEMA, columns={}, nproc=nproc, gpus=len(devices), shard=self.a.shard,
                                     workers_per_device=workers, gpu_free_gib=free,
                                     box=os.environ.get("IDENTITY_RECORD_BOX") or None,
@@ -585,7 +628,7 @@ class Run:
                  " %.2f GiB a worker planned%s; lanes packed by %s)"
                  % (busy, total, len(devices), nproc, ALLOCATION.cores()[1], pool,
             "" if free is None else ", %.0f GiB free per device" % free,
-            "" if host is None else ", %.0f GiB host memory available, %.0f kept free" % (host, HOST_RESERVE_GIB),
+            "" if host is None else ", %.0f GiB host memory available, %.0f kept free" % (host, reserve),
             "" if not metal else ", %.1f GiB Metal working set" % metal,
             worker_gib(columns[0]), " (measured peak)" if PEAKS.get(columns[0]) else " (unmeasured)",
             ", ".join(sorted({str(cost_hints_path(c).relative_to(ROOT)) for c in columns}))))

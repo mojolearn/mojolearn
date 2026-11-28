@@ -120,6 +120,22 @@ def test_threads_per_worker_one_on_a_small_cell_gpu_column(monkeypatch):
     assert R.record_threads("apple", {"a": 4.0}) == 2 and R.record_threads("cpu", {}) == 2
 
 
+def test_a_rented_box_fills_its_cores_and_keeps_no_desktop_reserve(monkeypatch):
+    # lane verify-strength-1: one thread a worker fills the cores only while the workers reach them
+    monkeypatch.delenv("RECORD_CPU_THREADS", raising=False)
+    assert R.fill_threads(1, 14, 14, rented=True) == 1       # the L40S: 14 workers on 14 cores
+    assert R.fill_threads(1, 13, 4, rented=True) == 3        # memory holds 4 workers on 13 cores: 3 threads each
+    assert R.fill_threads(3, 4, 1, rented=True) == 4         # a 4-core CPU runner: one worker, every core
+    assert R.fill_threads(3, 16, 5, rented=True) == 3        # 16 // 5 is the pool already
+    assert R.fill_threads(1, 10, 1, rented=False) == 1       # the laptop keeps its one thread
+    monkeypatch.setenv("RECORD_CPU_THREADS", "2")
+    assert R.fill_threads(1, 13, 4, rented=True) == 2        # pinned
+    # the 4 GiB kept free is the laptop's: a rented box plans on all of its available memory
+    assert R.auto_workers(1, 13, 44.0, host_gib=20.0) == 4
+    assert R.auto_workers(1, 13, 44.0, host_gib=20.0, reserve_gib=0.0) == 5
+    assert R.auto_workers(0, 16, None, host_gib=8.0, reserve_gib=0.0) == 2
+
+
 def test_a_column_packs_by_its_own_seconds_and_scales_the_rest():
     shipped = {"robust": 1.2, "trees": 50.0, "knn": 2.0, "new": 4.0}
     own = {"robust": 49.0, "trees": 60.0, "knn": 6.0}                     # ratios 40.8, 1.2, 3.0 -> median 3.0
@@ -340,3 +356,29 @@ def test_the_recorder_reads_the_one_allocation_function(monkeypatch):
     assert R.alloc_cores() == 14
     monkeypatch.delenv("MOJOLEARN_ALLOC_CORES")
     assert R.alloc_cores() == R.ALLOCATION.cores()[0] >= 1
+
+
+def test_an_empty_record_families_is_refused_and_only_the_word_none_means_none(tmp_path, fake):
+    # audit finding 5 (2026-11-28): an unset variable expanded into the flag read as `none`, recorded nothing, exit 0
+    fake.setattr(R.Run, "all_lanes", lambda self, py, column, lab: (["knn", "ols"], 0))
+    for empty in ("", "  "):
+        a = args(tmp_path, "--columns", "amd", "--label-device", "mi325x", "--gpus", "1", "--record-families", empty)
+        with pytest.raises(SystemExit, match="--record-families is empty"):
+            R.Run(a).main()
+
+
+def test_record_families_carries_changed_shared_items_and_harness_lanes(tmp_path, fake):
+    # tools/release_families.py record_tokens: `shared.<binding>` records the lanes that load it (and the lanes
+    # with no shared set); `lane.<name>` records a lane the harness owes, whatever its family
+    import release_families as RF
+    real = RF.load()
+    comp = "_mojolearn_runtime_composition_host"
+    doc = dict(real.doc, lanes={"knn": "cluster", "ols": "linear", "ridge": "linear", "stack": "kernel"}, lane_rules=[],
+               shared_items=sorted(real.current_shared_items()), shared_sets={"a": [comp], "b": []},
+               lane_shared={"knn": "b", "ols": "b", "stack": "a"})
+    fake.setattr(RF, "load", lambda *a, **k: RF.Families(doc))
+    run = R.Run(args(tmp_path, "--columns", "amd", "--label-device", "mi325x", "--gpus", "1",
+                     "--record-families", "shared.%s,lane.ols" % comp))
+    fake.setattr(R.Run, "all_lanes", lambda self, py, column, lab: (["knn", "ols", "ridge", "stack"], 0))
+    picked, kept = run.family_lanes(None, "amd", "amd-mi325x")
+    assert picked == ["ols", "ridge", "stack"] and kept == 1      # ridge has no shared set: it records

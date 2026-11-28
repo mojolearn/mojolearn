@@ -1216,11 +1216,27 @@ class _prep_csr_matrix:
 
 def _prep_counts(X, rows=600, cols=24):
     """Counts with many zeros from the fixture: floor(|x| * 3) where |x| > 0.6, else 0; column 5 of row 0 made
-    dominant (a row a single column dominates, the highly-expressed rule's case)."""
-    A = np.abs(X[:rows, :cols]).astype(np.float32)
+    dominant (a row a single column dominates, the highly-expressed rule's case). The (rows, cols) block is the
+    fixture's values in row-major order re-cut to that shape (byte moves, no arithmetic), as `_decomp_eigh_wide`
+    cuts its wide inputs (lane verify-strength-1, 2026-11-28): the fixture is 16 columns wide (17 on `odd`), so
+    `X[:rows, :cols]` handed every lane here 16 genes whatever `cols` asked for; the highly-variable lane's 40
+    genes were 16, one a bin of its 20 mean bins, which leaves the binned dispersion normalization nothing to
+    normalize."""
+    flat = np.ascontiguousarray(X, dtype=np.float32).reshape(-1)
+    if rows * cols > flat.size:
+        raise ValueError(f"count fixture: {rows}x{cols} needs {rows * cols} values, the fixture has {flat.size}")
+    A = np.abs(flat[:rows * cols].reshape(rows, cols)).astype(np.float32)
     C = np.where(A > 0.6, np.floor(A * 3.0), 0.0).astype(np.float32)
     C[0, 5] = 500.0
     return C
+
+
+def _prep_log1p(C):
+    """log1p of the counts as float32, computed in float64 and rounded once (lane verify-strength-1, 2026-11-28):
+    NumPy's float32 log1p is a per-platform SIMD or libm routine that is not correctly rounded, so two boxes could
+    hand a lane inputs one ulp apart and the columns would differ for a reason that is not the product. The
+    float64 result rounds to the same float32 on every box (the other fixtures take their tanh the same way)."""
+    return np.ascontiguousarray(np.log1p(np.asarray(C, dtype=np.float64)).astype(np.float32))
 
 
 def _prep_csr_h(R):
@@ -1259,19 +1275,19 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-prep-clipped-standard-scaler")
 def _(ml, X, yc, yr, Xh=None):
-    C = np.log1p(_prep_counts(X))
+    C = _prep_log1p(_prep_counts(X))
     S = _prep_csr_matrix(C)
     m = ml.ClippedStandardScaler(max_value=2.5).fit(C)
     u = ml.ClippedStandardScaler(zero_center=False, max_value=3.0).fit(S)
     parts = dict(mean=_h(m.mean_), std=_h(m.std_), out=_h(m.transform(C[:256])), csr=_prep_csr_h(u.transform(S)),
                  csr_std=_h(u.std_))
-    return _fit(parts, m, lambda e: (e.transform(np.log1p(_prep_counts(Xh))[:256]),))
+    return _fit(parts, m, lambda e: (e.transform(_prep_log1p(_prep_counts(Xh))[:256]),))
 
 
 @lane("x-prep-highly-variable-genes")
 def _(ml, X, yc, yr, Xh=None):
     C = _prep_counts(X, rows=600, cols=40)
-    L = np.log1p(C).astype(np.float32)
+    L = _prep_log1p(C)
     batches = (np.arange(C.shape[0]) % 3).astype(np.int64)
     parts = {}
     s = ml.HighlyVariableGenes(flavor="seurat").fit(L)
@@ -1291,8 +1307,11 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-prep-regress-out")
 def _(ml, X, yc, yr, Xh=None):
-    C = np.log1p(_prep_counts(X))
-    cov = np.column_stack([C.sum(axis=1), X[:C.shape[0], 30]]).astype(np.float32)
+    C = _prep_log1p(_prep_counts(X))
+    # lane verify-strength-1, 2026-11-28: the second covariate is fixture column 3. It was `X[:, 30]`, a column the
+    # 16-wide fixture does not have: the lane raised IndexError on every fixture and side before it reached
+    # RegressOut, so no cell of it (and neither of its fault arms) could ever move.
+    cov = np.column_stack([C.sum(axis=1), X[:C.shape[0], 3]]).astype(np.float32)
     m = ml.RegressOut()
     R = m.fit_transform(C, cov)
     Rs = ml.RegressOut().fit_transform(_prep_csr_matrix(C), cov)
@@ -1302,7 +1321,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_counts(Xh)),
             "x-prep-total-count-normalizer", "x-prep-log1p-transformer")
-_batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: np.log1p(_prep_counts(Xh))),
+_batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_log1p(_prep_counts(Xh))),
             "x-prep-clipped-standard-scaler")
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_counts(Xh, rows=600, cols=40)),
             "x-prep-highly-variable-genes")

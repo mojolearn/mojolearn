@@ -54,7 +54,7 @@ from core.mode_answer import fast_is_answered_by_identical, MODE_FAMILY_SPECTRAL
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_ops_entry, umap_fit_call, umap_fit_ex_call, umap_transform_call, umap_fit_graph_call,
-    UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS,
+    UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
 )
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from bindings.label_input_sources_unpack import labels_list_scalar_kind, LABELS_LIST_INT, LABELS_LIST_FLOAT, LABELS_LIST_BOOL
@@ -70,6 +70,10 @@ from bindings.py_balanced import py_item
 
 comptime _F32_MAX = 3.4028234663852886e+38
 comptime _I64_MAX = 9223372036854775807
+#: The fit's `ab` words (umap/graph_out.mojo `UmapFitOut`): the curve's two float32, and for init='multi_component'
+#: the spectral start's two Int32 notice words after them.
+comptime _UMAP_CURVE_WORDS = 2
+comptime _UMAP_NOTICE_WORDS = 2
 
 
 def _umap_mode(settings: ManifoldSettings, context: PythonObject) raises -> String:
@@ -141,15 +145,30 @@ def _umap_state(value: PythonObject, name: String, context: PythonObject, mut pi
 
 
 def _umap_initial(model: PythonObject, settings: ManifoldSettings, x: ArrayMetadata, n: Int, nc: Int, seed: PythonObject,
-                  context: PythonObject, mut pin: ArrayPin) raises -> Optional[ArrayMetadata]:
+                  context: PythonObject, mut pin: ArrayPin, mut options: Int) raises -> Optional[ArrayMetadata]:
     """`_initial(x, n, nc, seed)`: None for 'spectral'; 'random' uniform(-10,
     10) on the Philox stream; 'pca' umap-learn's PCA of the data scaled to
-    max |coordinate| 10 plus N(0, 1e-4) noise; an array as given."""
+    max |coordinate| 10 plus N(0, 1e-4) noise; an array as given.
+
+    'multi_component' (lane umap-optin-1, 2026-11-28): None, as 'spectral',
+    and `options` (left as the caller set it otherwise) takes the fit's
+    option bit `UMAP_FIT_WORD_COMPONENTS`: the one place the name is read,
+    a typed word from here on. `umap_parameters_fields` validated the name
+    earlier in this call. The name is read into one String (it was built
+    once per compare): 'spectral' and 'random' make the compares they made;
+    'pca' makes one more and builds one String fewer."""
     var nk = mani_keys()
     var init = mani_field(settings.values, nk[].k_init, "init")
-    if family_is_str(init) and String(py=init) == "spectral":
-        return Optional[ArrayMetadata]()
     if family_is_str(init):
+        var name = String(py=init)
+        if name == "spectral":
+            return Optional[ArrayMetadata]()
+        var random = name == "random"
+        # tested by its own name, so every other text still takes the arm it
+        # took (the 'pca' arm below, as before)
+        if not random and name == "multi_component":
+            options = UMAP_FIT_WORD_COMPONENTS
+            return Optional[ArrayMetadata]()
         # UNPACK `_Kit("identical")` and `_host_kit()` (the default mode, for
         # the host moves and `_svd_flip_v`) as images of one typed kit; RUN
         # the start with the GIL released (bindings/mani_umap_init_run.mojo);
@@ -162,7 +181,7 @@ def _umap_initial(model: PythonObject, settings: ManifoldSettings, x: ArrayMetad
                               estimator_binding_routed(model, settings.default_mode, "_mojolearn_x_decomp", context), context)
             var seed_word = mk_seed_word(seed)
             var start = -1
-            if String(py=init) == "random":
+            if random:
                 with GILReleased(Python()):
                     start = umap_random_start_run(run, k, n, nc, seed_word)
             else:
@@ -394,7 +413,9 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var nc = Int(py=config[1])
     umap_check_neighbors(Int(py=config[0]), n)
     var initial_pin = ArrayPin()
-    var initial = _umap_initial(model, settings, x, n, nc, config[7], context, initial_pin)
+    # 0, or UMAP_FIT_WORD_COMPONENTS for init='multi_component' (the spectral start by connected component)
+    var init_options = 0
+    var initial = _umap_initial(model, settings, x, n, nc, config[7], context, initial_pin, init_options)
     umap_check_spectral_samples(True if initial else False, n, nc)
     var target = PythonObject(None)
     if not (y is None):
@@ -410,8 +431,13 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     # other parameters; lane sc-hotpath-fix-1: it was validated a second time
     # here, under a key built per fit)
     var neighbors = umap_neighbors_validated_code(py_get(settings.values, nk[].k_neighbors, nk[].k_exact))
+    # The fit's option word (core/neighbors_entry_table_umap.mojo): the
+    # neighbor search's bit and the spectral start's (lane umap-optin-1). 0
+    # for every released setting; any option takes the extended layout (the
+    # one test the neighbor word already had here).
+    var options = neighbors | init_options
     var legacy = umap_legacy_abi(True if initial else False, not (target is None), cfg.default_extras(), nc)
-    if neighbors != 0:
+    if options != 0:
         legacy = False
     # The curve (`a_`, `b_`) comes out of the fit into two words
     # (umap/graph_out.mojo). The fitted graph does NOT (lane sc-leftovers-1,
@@ -420,18 +446,17 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     # (`umap_graph_attribute`, UMAP_OP_FIT_GRAPH) from the record below.
     # Before, every fit sized three arrays by the edge bound 2 n (k - 1),
     # memcpy'd the CSR into them and trimmed them.
-    # Four words of 4 bytes: the curve's two float32, then the spectral
-    # start's two Int32 notice words (umap/graph_out.mojo
-    # `umap_publish_init_notice`), zeroed here; the native fit writes them
-    # only when a component of a multi-component graph kept its uniform draw.
-    var g_ab = native_array_unfilled(native_array_code("<f4"), 4)
+    # The curve's two float32 words. A fit with init='multi_component'
+    # (lane umap-optin-1, 2026-11-28) is handed two more 4-byte words after
+    # them, which its spectral start always writes (umap/graph_out.mojo
+    # `umap_publish_init_notice`); every other fit hands over the curve's two
+    # alone, zeroes nothing and reads no notice.
+    var g_ab = native_array_unfilled(native_array_code("<f4"),
+                                     _UMAP_CURVE_WORDS + (init_options // UMAP_FIT_WORD_COMPONENTS) * _UMAP_NOTICE_WORDS)
     var ptr_address = 0
     var idx_address = 0
     var val_address = 0
     var ab_address = umap_store_address(g_ab)
-    var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address + 8)
-    notice[0] = Int32(0)
-    notice[1] = Int32(0)
     var graph_record = _umap_graph_record(config, extras, neighbors, target, n, mode, context)
     var entry = umap_ops_entry(key)
     var x_address = x.source.addr
@@ -453,8 +478,26 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
         var initial_address = 0 if not initial else initial.value().source.addr
         with GILReleased(Python()):
             columns = umap_fit_ex_call(entry, x_address, embedding_address, initial_address, n, d, cfg,
-                                       target_words, neighbors, ptr_address, idx_address, val_address,
+                                       target_words, options, ptr_address, idx_address, val_address,
                                        ab_address)
+        if init_options != 0:
+            # init='multi_component' only: the start's two notice words (it
+            # always writes them). umap-learn's warning for a spectral start
+            # that fell back, raised here (PACK), before the fit is
+            # published, so a warnings-as-errors filter leaves the model
+            # unfitted. The released layouts (the legacy arm above) never
+            # reach this test.
+            # THE EMBEDDING CHECK FIRST: an invalid embedding raises its
+            # error, never this warning. The check below the two arms runs
+            # again for this fit (one more finite scan of n x n_components
+            # words, paid by the opt-in fit alone), so that no other fit
+            # makes a test for the warning's place.
+            umap_check_embedding(columns == nc, embedding_address, n * nc)
+            var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address + 4 * _UMAP_CURVE_WORDS)
+            var init_fallback = Int(notice[0])
+            var init_components = Int(notice[1])
+            if init_fallback > 0:
+                metric_warn(umap_init_fallback_words(init_fallback, init_components), b.UserWarning, context)
         _ = target  # keep the Python object alive through the native call above
         _ = embedding  # keep the Python object alive through the native call above
         _ = initial  # keep the Python object alive through the native call above
@@ -466,15 +509,7 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var abp = FAMILY_F32P(unsafe_from_address=ab_address)
     var curve_a = Float64(abp[0])
     var curve_b = Float64(abp[1])
-    var init_fallback = Int(notice[0])
-    var init_components = Int(notice[1])
-    _ = g_ab^  # the curve's and the notice's words were read above
-    if init_fallback > 0:
-        # umap-learn's warning for a spectral start that fell back (PACK:
-        # the native fit printed this to stderr before lane sc-hotpath-fix-1).
-        # Raised before the fit is published, so a warnings-as-errors filter
-        # leaves the model unfitted.
-        metric_warn(umap_init_fallback_words(init_fallback, init_components), b.UserWarning, context)
+    _ = g_ab^  # the curve's words were read above
     # Prepare all retained state before publishing a successful fit. Copies
     # prevent caller edits of X or embedding_ from changing transform's model.
     var training = _umap_copy(array_python_shape(x), x.source.addr, x.count, context)

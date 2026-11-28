@@ -60,7 +60,13 @@
   "modules: PCA on `_mojolearn_estimators` and `_mojolearn_x_decomp`, GP on `_mojolearn_gp` and `_mojolearn_x_metrics`, ...);",
   "(4) one-family files those import. The neural core (`_training_impl.py`, `_mamba_impl.py`, `_transformer_impl.py`,",
   "`_mlp_impl.py`, `embedding.py`, the neural bridges) is in (4): `models/causal_lm.py` and `neural_inference.py` load",
-  "`_mojolearn_linalg`, `_native_xseq_bridge.py` loads `_mojolearn_metrics`, and `_classical_host.py` subclasses `Embedding`."
+  "`_mojolearn_linalg`, `_native_xseq_bridge.py` loads `_mojolearn_metrics`, and `_classical_host.py` subclasses `Embedding`.",
+  "SHARED, PER BINDING (2026-11-28, lane selector-shared-1). `derive --write` also writes `shared_items` (every shared binding and",
+  "`py:<pattern>` for every shared python rule, as the map stood), `shared_sets` (each distinct list of shared items, named) and",
+  "`lane_shared` (lane -> the name of its list: the shared bindings it loads or `import mojolearn` runs, and the shared python",
+  "rules that match a file it runs). With them a changed shared binding builds alone (with its merged file) and records only the",
+  "lanes whose list holds it; a lane with no list, and an item missing from `shared_items`, record on any shared change. Without",
+  "them (as committed until derive has run) a shared change records every family."
  ],
  "schema": "mojolearn.release-families.v1",
  "families": {
@@ -204,7 +210,6 @@
    "trees"
   ],
   "arima": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -214,7 +219,6 @@
    "trees"
   ],
   "arima-011": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -224,7 +228,6 @@
    "trees"
   ],
   "arima-exog": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -234,7 +237,6 @@
    "trees"
   ],
   "arima-exog-seasonal": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -244,7 +246,6 @@
    "trees"
   ],
   "arima-seasonal-c": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -254,7 +255,6 @@
    "trees"
   ],
   "bootstrap": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -266,7 +266,6 @@
   "bpe-trainer": "tokenizer",
   "bpe-vocabulary": "tokenizer",
   "byte-lm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -274,7 +273,6 @@
    "trees"
   ],
   "byte-lm-host-infer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -282,7 +280,6 @@
    "trees"
   ],
   "byte-lm-host-infer-threaded": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -290,7 +287,6 @@
    "trees"
   ],
   "byte-lm-host-train": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -298,7 +294,6 @@
    "trees"
   ],
   "byte-lm-resident": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -423,7 +418,6 @@
   ],
   "cholesky-profile-jitter": "shared",
   "classical-float16-sequences": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -443,7 +437,6 @@
    "tokenizer"
   ],
   "cross-entropy-arms": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -452,14 +445,12 @@
    "trees"
   ],
   "cross-val": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "cross-val-folds": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -469,7 +460,6 @@
    "trees"
   ],
   "cross-vendor-fold": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -514,7 +504,6 @@
    "trees"
   ],
   "elasticnet": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -524,7 +513,6 @@
    "trees"
   ],
   "elasticnet-l2end-no-intercept": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -557,14 +545,12 @@
    "trees"
   ],
   "et-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "et-clf-entropy-bestfirst": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -572,42 +558,36 @@
   ],
   "et-clf-methods": "shared",
   "et-clf-weighted": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "et-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "et-reg-bootstrap-parallel": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "et-reg-weighted": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "fn-catboost-auto-learning-rate": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "fn-chi2": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -629,7 +609,6 @@
    "trees"
   ],
   "fn-f-classif": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -639,7 +618,6 @@
    "trees"
   ],
   "fn-f-regression": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -672,7 +650,6 @@
    "trees"
   ],
   "fn-kpss-test": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -684,7 +661,6 @@
    "trees"
   ],
   "fn-layer-norm-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -693,7 +669,6 @@
    "trees"
   ],
   "fn-layer-norm-forward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -702,7 +677,6 @@
    "trees"
   ],
   "fn-linalg-dequantize-int15": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -713,7 +687,6 @@
    "trees"
   ],
   "fn-linalg-dequantize-int8": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -724,7 +697,6 @@
    "trees"
   ],
   "fn-linalg-eigh": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -735,7 +707,6 @@
    "trees"
   ],
   "fn-linalg-from-bf16": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -746,7 +717,6 @@
    "trees"
   ],
   "fn-linalg-matmul": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -757,7 +727,6 @@
    "trees"
   ],
   "fn-linalg-matmul-bf16": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -768,7 +737,6 @@
    "trees"
   ],
   "fn-linalg-matmul-int15": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -779,7 +747,6 @@
    "trees"
   ],
   "fn-linalg-matmul-int8": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -790,7 +757,6 @@
    "trees"
   ],
   "fn-linalg-qr": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -801,7 +767,6 @@
    "trees"
   ],
   "fn-linalg-quantize-int15": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -812,7 +777,6 @@
    "trees"
   ],
   "fn-linalg-quantize-int8": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -823,7 +787,6 @@
    "trees"
   ],
   "fn-linalg-svd": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -834,7 +797,6 @@
    "trees"
   ],
   "fn-linalg-svdvals": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -845,7 +807,6 @@
    "trees"
   ],
   "fn-linalg-to-bf16": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -892,7 +853,6 @@
    "trees"
   ],
   "fn-metrics-accuracy-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -901,7 +861,6 @@
    "trees"
   ],
   "fn-metrics-adjusted-mutual-info-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -910,7 +869,6 @@
    "trees"
   ],
   "fn-metrics-adjusted-rand-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -919,7 +877,6 @@
    "trees"
   ],
   "fn-metrics-auc": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -928,7 +885,6 @@
    "trees"
   ],
   "fn-metrics-average-precision-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -937,7 +893,6 @@
    "trees"
   ],
   "fn-metrics-balanced-accuracy-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -946,7 +901,6 @@
    "trees"
   ],
   "fn-metrics-brier-score-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -955,7 +909,6 @@
    "trees"
   ],
   "fn-metrics-calinski-harabasz-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -964,7 +917,6 @@
    "trees"
   ],
   "fn-metrics-class-likelihood-ratios": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -973,7 +925,6 @@
    "trees"
   ],
   "fn-metrics-classification-report": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -982,7 +933,6 @@
    "trees"
   ],
   "fn-metrics-cohen-kappa-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -991,7 +941,6 @@
    "trees"
   ],
   "fn-metrics-completeness-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1000,7 +949,6 @@
    "trees"
   ],
   "fn-metrics-confusion-matrix": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1009,7 +957,6 @@
    "trees"
   ],
   "fn-metrics-contingency-matrix": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1018,7 +965,6 @@
    "trees"
   ],
   "fn-metrics-coverage-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1027,7 +973,6 @@
    "trees"
   ],
   "fn-metrics-d2-absolute-error-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1036,7 +981,6 @@
    "trees"
   ],
   "fn-metrics-d2-brier-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1045,7 +989,6 @@
    "trees"
   ],
   "fn-metrics-d2-log-loss-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1054,7 +997,6 @@
    "trees"
   ],
   "fn-metrics-d2-pinball-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1063,7 +1005,6 @@
    "trees"
   ],
   "fn-metrics-d2-tweedie-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1072,7 +1013,6 @@
    "trees"
   ],
   "fn-metrics-davies-bouldin-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1081,7 +1021,6 @@
    "trees"
   ],
   "fn-metrics-dcg-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1090,7 +1029,6 @@
    "trees"
   ],
   "fn-metrics-det-curve": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1099,7 +1037,6 @@
    "trees"
   ],
   "fn-metrics-entropy": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1108,7 +1045,6 @@
    "trees"
   ],
   "fn-metrics-explained-variance-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1117,7 +1053,6 @@
    "trees"
   ],
   "fn-metrics-f1-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1126,7 +1061,6 @@
    "trees"
   ],
   "fn-metrics-fbeta-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1135,7 +1069,6 @@
    "trees"
   ],
   "fn-metrics-fowlkes-mallows-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1144,7 +1077,6 @@
    "trees"
   ],
   "fn-metrics-hamming-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1153,7 +1085,6 @@
    "trees"
   ],
   "fn-metrics-hinge-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1162,7 +1093,6 @@
    "trees"
   ],
   "fn-metrics-homogeneity-completeness-v-measure": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1171,7 +1101,6 @@
    "trees"
   ],
   "fn-metrics-homogeneity-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1180,7 +1109,6 @@
    "trees"
   ],
   "fn-metrics-jaccard-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1189,7 +1117,6 @@
    "trees"
   ],
   "fn-metrics-kl-divergence": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1198,7 +1125,6 @@
    "trees"
   ],
   "fn-metrics-label-ranking-average-precision-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1207,7 +1133,6 @@
    "trees"
   ],
   "fn-metrics-label-ranking-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1216,7 +1141,6 @@
    "trees"
   ],
   "fn-metrics-log-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1225,7 +1149,6 @@
    "trees"
   ],
   "fn-metrics-matthews-corrcoef": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1234,7 +1157,6 @@
    "trees"
   ],
   "fn-metrics-max-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1243,7 +1165,6 @@
    "trees"
   ],
   "fn-metrics-mean-absolute-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1252,7 +1173,6 @@
    "trees"
   ],
   "fn-metrics-mean-absolute-percentage-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1261,7 +1181,6 @@
    "trees"
   ],
   "fn-metrics-mean-gamma-deviance": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1270,7 +1189,6 @@
    "trees"
   ],
   "fn-metrics-mean-pinball-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1279,7 +1197,6 @@
    "trees"
   ],
   "fn-metrics-mean-poisson-deviance": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1288,7 +1205,6 @@
    "trees"
   ],
   "fn-metrics-mean-squared-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1297,7 +1213,6 @@
    "trees"
   ],
   "fn-metrics-mean-squared-log-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1306,7 +1221,6 @@
    "trees"
   ],
   "fn-metrics-mean-tweedie-deviance": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1315,7 +1229,6 @@
    "trees"
   ],
   "fn-metrics-median-absolute-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1324,7 +1237,6 @@
    "trees"
   ],
   "fn-metrics-multilabel-confusion-matrix": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1333,7 +1245,6 @@
    "trees"
   ],
   "fn-metrics-mutual-info-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1342,7 +1253,6 @@
    "trees"
   ],
   "fn-metrics-ndcg-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1351,7 +1261,6 @@
    "trees"
   ],
   "fn-metrics-normalized-mutual-info-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1360,7 +1269,6 @@
    "trees"
   ],
   "fn-metrics-pair-confusion-matrix": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1369,7 +1277,6 @@
    "trees"
   ],
   "fn-metrics-precision-recall-curve": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1378,7 +1285,6 @@
    "trees"
   ],
   "fn-metrics-precision-recall-fscore-support": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1387,7 +1293,6 @@
    "trees"
   ],
   "fn-metrics-precision-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1396,7 +1301,6 @@
    "trees"
   ],
   "fn-metrics-r2-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1405,7 +1309,6 @@
    "trees"
   ],
   "fn-metrics-rand-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1414,7 +1317,6 @@
    "trees"
   ],
   "fn-metrics-recall-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1423,7 +1325,6 @@
    "trees"
   ],
   "fn-metrics-roc-auc-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1432,7 +1333,6 @@
    "trees"
   ],
   "fn-metrics-roc-curve": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1441,7 +1341,6 @@
    "trees"
   ],
   "fn-metrics-root-mean-squared-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1450,7 +1349,6 @@
    "trees"
   ],
   "fn-metrics-root-mean-squared-log-error": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1459,7 +1357,6 @@
    "trees"
   ],
   "fn-metrics-silhouette-samples": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1468,7 +1365,6 @@
    "trees"
   ],
   "fn-metrics-silhouette-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1477,7 +1373,6 @@
    "trees"
   ],
   "fn-metrics-top-k-accuracy-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1486,7 +1381,6 @@
    "trees"
   ],
   "fn-metrics-trustworthiness": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1495,7 +1389,6 @@
    "trees"
   ],
   "fn-metrics-v-measure-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1504,7 +1397,6 @@
    "trees"
   ],
   "fn-metrics-zero-one-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1513,7 +1405,6 @@
    "trees"
   ],
   "fn-msel-check-cv": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1522,7 +1413,6 @@
    "trees"
   ],
   "fn-msel-cross-val-predict": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1534,7 +1424,6 @@
    "trees"
   ],
   "fn-msel-cross-val-score": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1546,7 +1435,6 @@
    "trees"
   ],
   "fn-msel-cross-validate": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1558,7 +1446,6 @@
    "trees"
   ],
   "fn-msel-default-folds": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1567,7 +1454,6 @@
    "trees"
   ],
   "fn-msel-learning-curve": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1579,7 +1465,6 @@
    "trees"
   ],
   "fn-msel-permutation-test-score": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1591,7 +1476,6 @@
    "trees"
   ],
   "fn-msel-scorers": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1603,7 +1487,6 @@
    "trees"
   ],
   "fn-msel-split-descriptor": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1613,7 +1496,6 @@
    "trees"
   ],
   "fn-msel-train-test-split": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1622,7 +1504,6 @@
    "trees"
   ],
   "fn-msel-validation-curve": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -1634,7 +1515,6 @@
    "trees"
   ],
   "fn-mutual-info-classif": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1644,7 +1524,6 @@
    "trees"
   ],
   "fn-mutual-info-regression": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1654,7 +1533,6 @@
    "trees"
   ],
   "fn-r-regression": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1676,7 +1554,6 @@
    "trees"
   ],
   "fn-rank-genes-groups": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1697,7 +1574,6 @@
    "trees"
   ],
   "fn-resample-bootstrap": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -1709,7 +1585,6 @@
    "trees"
   ],
   "fn-resample-indices": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1719,7 +1594,6 @@
    "trees"
   ],
   "fn-resample-monte-carlo": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -1731,7 +1605,6 @@
    "trees"
   ],
   "fn-resample-permutation-test": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -1743,7 +1616,6 @@
    "trees"
   ],
   "fn-resample-resample": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1753,7 +1625,6 @@
    "trees"
   ],
   "fn-select-d": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -1801,7 +1672,6 @@
    "trees"
   ],
   "fn-training-accumulate-grads": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1810,7 +1680,6 @@
    "trees"
   ],
   "fn-training-chunked-lm-head-loss": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1819,7 +1688,6 @@
    "trees"
   ],
   "fn-training-clip-grad-norm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1828,7 +1696,6 @@
    "trees"
   ],
   "fn-training-cross-entropy": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1837,7 +1704,6 @@
    "trees"
   ],
   "fn-training-embedding-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1846,7 +1712,6 @@
    "trees"
   ],
   "fn-training-embedding-forward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1855,7 +1720,6 @@
    "trees"
   ],
   "fn-training-linear-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1864,7 +1728,6 @@
    "trees"
   ],
   "fn-training-linear-forward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1873,7 +1736,6 @@
    "trees"
   ],
   "fn-training-mlp-inference-sessions": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1882,7 +1744,6 @@
    "trees"
   ],
   "fn-training-residual-dropout": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1891,7 +1752,6 @@
    "trees"
   ],
   "fn-training-residual-dropout-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1900,7 +1760,6 @@
    "trees"
   ],
   "fn-training-rms-norm-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1909,7 +1768,6 @@
    "trees"
   ],
   "fn-training-rms-norm-forward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -1926,42 +1784,36 @@
    "trees"
   ],
   "gbdt-adapter-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-adapter-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-adapter-score-weighted": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-bfa-quantile": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-binary-columns": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-border-types": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2028,14 +1880,12 @@
    "trees"
   ],
   "gbdt-catboost-defaults": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-categorical-ctr": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2055,35 +1905,30 @@
    "trees"
   ],
   "gbdt-class-weights": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-depthwise": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-eval-gaps": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-exact-mae": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-feature-freq": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2100,14 +1945,12 @@
    "trees"
   ],
   "gbdt-lossguide": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-lossguide-newtoncosine": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2124,28 +1967,24 @@
    "trees"
   ],
   "gbdt-multiclass": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-multiclass-defaults": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-multiclass-offgrid": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-nan-modes": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2162,28 +2001,24 @@
    "trees"
   ],
   "gbdt-onevsall": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-ordered": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-ordered-bayesian-noise": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-ordered-rmse": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2200,14 +2035,12 @@
    "trees"
   ],
   "gbdt-pair-logit": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-pair-logit-pointwise": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2234,7 +2067,6 @@
    "trees"
   ],
   "gbdt-pointwise-l2-bayesian-eval": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2261,21 +2093,18 @@
    "trees"
   ],
   "gbdt-query-rmse": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-query-rmse-pointwise": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-query-softmax": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2292,14 +2121,12 @@
    "trees"
   ],
   "gbdt-rank-categorical-eval": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-rank-grouped-ctr": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2346,7 +2173,6 @@
    "trees"
   ],
   "gbdt-ranking-defaults": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2363,7 +2189,6 @@
    "trees"
   ],
   "gbdt-rmse": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2390,21 +2215,18 @@
    "trees"
   ],
   "gbdt-stochastic-arms": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-symmetric": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-symmetric-eval": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2421,7 +2243,6 @@
    "trees"
   ],
   "gbdt-tensor-ctr-tables": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2438,7 +2259,6 @@
    "trees"
   ],
   "gbdt-weighted-rank": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -2475,21 +2295,18 @@
    "trees"
   ],
   "gbdt-yeti-rank": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gbdt-yeti-rank-pointwise": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "gemm-bf16": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2498,7 +2315,6 @@
    "trees"
   ],
   "gemm-int15": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2507,7 +2323,6 @@
    "trees"
   ],
   "gemm-int8": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2516,7 +2331,6 @@
    "trees"
   ],
   "gemm-pinned": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2525,7 +2339,6 @@
    "trees"
   ],
   "gemm-transposed": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2964,7 +2777,6 @@
    "trees"
   ],
   "gp": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2973,7 +2785,6 @@
    "trees"
   ],
   "gp-lml-theta": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2983,7 +2794,6 @@
    "trees"
   ],
   "gp-matern12": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -2992,7 +2802,6 @@
    "trees"
   ],
   "gp-matern32": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3001,7 +2810,6 @@
    "trees"
   ],
   "gp-matern52-ard": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3010,7 +2818,6 @@
    "trees"
   ],
   "gp-normalize-y": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3020,7 +2827,6 @@
    "trees"
   ],
   "gp-optimize": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3030,7 +2836,6 @@
    "trees"
   ],
   "gp-optimize-restarts": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3040,7 +2845,6 @@
    "trees"
   ],
   "gp-sample-y": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3049,7 +2853,6 @@
    "trees"
   ],
   "gp-sample-y-normalize": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3059,7 +2862,6 @@
   ],
   "gp-score": "shared",
   "gpc": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3069,7 +2871,6 @@
   ],
   "gpc-methods": "shared",
   "gpc-multiclass": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3078,7 +2879,6 @@
    "trees"
   ],
   "grad-accumulation": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3124,7 +2924,6 @@
    "trees"
   ],
   "hf-causal-lm-stream": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3133,7 +2932,6 @@
    "trees"
   ],
   "hf-causal-lm-text": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3154,7 +2952,6 @@
    "trees"
   ],
   "hf-model-surface": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3163,7 +2960,6 @@
    "trees"
   ],
   "hf-tokenizer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3172,7 +2968,6 @@
    "trees"
   ],
   "holtwinters": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3183,7 +2978,6 @@
   ],
   "holtwinters-methods": "shared",
   "holtwinters-multiplicative": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3193,7 +2987,6 @@
    "trees"
   ],
   "iforest": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3203,7 +2996,6 @@
   ],
   "iforest-decision-function": "shared",
   "iforest-fit-predict": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3212,7 +3004,6 @@
    "trees"
   ],
   "iforest-tuned": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3352,7 +3143,6 @@
    "trees"
   ],
   "kernel-ridge-laplacian": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3361,7 +3151,6 @@
    "trees"
   ],
   "kernel-ridge-laplacian-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3370,7 +3159,6 @@
    "trees"
   ],
   "kernel-ridge-poly": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3380,7 +3168,6 @@
   ],
   "kernel-ridge-score": "shared",
   "kernel-ridge-sigmoid": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3389,7 +3176,6 @@
    "trees"
   ],
   "kernel-ridge-wide": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3554,7 +3340,6 @@
    "trees"
   ],
   "kpss": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3564,7 +3349,6 @@
    "trees"
   ],
   "language-model-config": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3572,7 +3356,6 @@
    "trees"
   ],
   "lasso": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3583,7 +3366,6 @@
   ],
   "lasso-score": "shared",
   "linalg-eigh": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3592,7 +3374,6 @@
    "trees"
   ],
   "linalg-qr": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3601,7 +3382,6 @@
    "trees"
   ],
   "linalg-svdvals": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3610,7 +3390,6 @@
    "trees"
   ],
   "linear-svc": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3621,7 +3400,6 @@
   ],
   "linear-svc-score": "shared",
   "linear-svc-squared-hinge": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3631,7 +3409,6 @@
    "trees"
   ],
   "linear-svr": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3642,7 +3419,6 @@
   ],
   "linear-svr-score": "shared",
   "linear-svr-squared": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3652,7 +3428,6 @@
    "trees"
   ],
   "logistic": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3662,7 +3437,6 @@
    "trees"
   ],
   "logistic-elasticnet": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3672,7 +3446,6 @@
    "trees"
   ],
   "logistic-l1": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3682,7 +3455,6 @@
    "trees"
   ],
   "logistic-multiclass": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3692,7 +3464,6 @@
    "trees"
   ],
   "logistic-unpenalized-no-intercept": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3702,7 +3473,6 @@
    "trees"
   ],
   "lowbit-conversions": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3711,7 +3481,6 @@
    "trees"
   ],
   "m-autoarima-predict": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3723,14 +3492,12 @@
    "trees"
   ],
   "m-dart-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "m-dt-reg-methods": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3738,21 +3505,18 @@
    "trees"
   ],
   "m-et-reg-methods": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "m-gbdt-readbacks": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "m-gridsearch-methods": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3761,7 +3525,6 @@
    "trees"
   ],
   "m-huber-score": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3806,7 +3569,6 @@
    "trees"
   ],
   "m-linear-ridge-score": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3816,14 +3578,12 @@
    "trees"
   ],
   "m-multioutput-clf-score": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "m-multioutput-ridge-score": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -3833,7 +3593,6 @@
    "trees"
   ],
   "m-prophet-add-seasonality": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3842,7 +3601,6 @@
    "trees"
   ],
   "m-rf-methods": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -3859,14 +3617,12 @@
    "trees"
   ],
   "m-stacking-reg-calls": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "m-svr-gamma-scale-score": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -3875,7 +3631,6 @@
    "trees"
   ],
   "m-voting-clf-calls": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4030,14 +3785,12 @@
    "trees"
   ],
   "metrics-fowlkes-mallows": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "metrics-homogeneity-completeness": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4060,7 +3813,6 @@
    "tokenizer"
   ],
   "mlp": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4069,7 +3821,6 @@
    "trees"
   ],
   "mlp-bf16w": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4078,7 +3829,6 @@
    "trees"
   ],
   "mlp-int8w": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4087,7 +3837,6 @@
    "trees"
   ],
   "monte-carlo": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4097,7 +3846,6 @@
    "trees"
   ],
   "multioutput-ridge": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4108,7 +3856,6 @@
    "trees"
   ],
   "native-schedule-series": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4127,7 +3874,6 @@
    "trees"
   ],
   "neural-trainer-unfused": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4146,7 +3892,6 @@
    "trees"
   ],
   "nn-ep-cnn-fits": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4154,7 +3899,6 @@
    "trees"
   ],
   "nn-ep-cnn-layers": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4184,7 +3928,6 @@
    "trees"
   ],
   "nn-ep-layernorm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4203,7 +3946,6 @@
    "trees"
   ],
   "nn-ep-moe": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4212,7 +3954,6 @@
    "trees"
   ],
   "nn-ep-rnn-state": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4221,7 +3962,6 @@
    "trees"
   ],
   "nn-ep-samba-inference": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4230,7 +3970,6 @@
    "trees"
   ],
   "nn-ep-samba-stack": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4239,7 +3978,6 @@
    "trees"
   ],
   "nn-ep-sequential-conv": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4248,7 +3986,6 @@
    "trees"
   ],
   "nn-ep-sequential-dense": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4279,7 +4016,6 @@
   "nn-pg-array": "shared",
   "nn-pg-bpe-decode": "tokenizer",
   "nn-pg-causal-lm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4298,7 +4034,6 @@
    "trees"
   ],
   "nn-pg-program-decode": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4316,7 +4051,6 @@
    "trees"
   ],
   "nn-tr-byte-lm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4324,7 +4058,6 @@
    "trees"
   ],
   "nn-tr-generator": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4333,7 +4066,6 @@
    "trees"
   ],
   "nn-tr-optim-resident": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4342,7 +4074,6 @@
    "trees"
   ],
   "nn-tr-optim-state": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4351,7 +4082,6 @@
    "trees"
   ],
   "nn-tr-schedules": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4360,7 +4090,6 @@
    "trees"
   ],
   "nn-tr-seqopt-state": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4369,7 +4098,6 @@
    "trees"
   ],
   "nn-tr-small-mlp": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4398,7 +4126,6 @@
    "trees"
   ],
   "nystroem": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4407,7 +4134,6 @@
    "trees"
   ],
   "nystroem-laplacian": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4416,7 +4142,6 @@
    "trees"
   ],
   "nystroem-poly": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4425,7 +4150,6 @@
    "trees"
   ],
   "nystroem-sigmoid": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4434,7 +4158,6 @@
    "trees"
   ],
   "ols": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4444,7 +4167,6 @@
    "trees"
   ],
   "ols-no-intercept": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4454,7 +4176,6 @@
    "trees"
   ],
   "ols-weighted": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4486,7 +4207,6 @@
   ],
   "ops-composed-cases": "neural",
   "ops-conv-layers": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4494,7 +4214,6 @@
    "trees"
   ],
   "ops-layer-activations": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4502,7 +4221,6 @@
    "trees"
   ],
   "ops-layer-attention": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4510,7 +4228,6 @@
    "trees"
   ],
   "ops-layer-ctc": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4518,7 +4235,6 @@
    "trees"
   ],
   "ops-layer-losses": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4526,7 +4242,6 @@
    "trees"
   ],
   "ops-layer-norms": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4534,7 +4249,6 @@
    "trees"
   ],
   "ops-layer-ssm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4542,7 +4256,6 @@
    "trees"
   ],
   "ops-loss-fold-num-den": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4550,7 +4263,6 @@
    "trees"
   ],
   "ops-param-groups": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4558,7 +4270,6 @@
    "trees"
   ],
   "ops-param-groups-program-fit": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4575,7 +4286,6 @@
    "trees"
   ],
   "ops-pool-adaptive": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4583,7 +4293,6 @@
    "trees"
   ],
   "ops-pool-window": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4630,7 +4339,6 @@
    "trees"
   ],
   "ops-scatter-segment": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4638,7 +4346,6 @@
    "trees"
   ],
   "ops-select-reduce": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4646,7 +4353,6 @@
    "trees"
   ],
   "optim-adam-clip": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4655,7 +4361,6 @@
    "trees"
   ],
   "optim-io-capability": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4664,7 +4369,6 @@
    "trees"
   ],
   "optim-maximize": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4673,7 +4377,6 @@
    "trees"
   ],
   "optim-owner-lifecycle": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4682,7 +4385,6 @@
    "trees"
   ],
   "optim-resident-io": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4691,7 +4393,6 @@
    "trees"
   ],
   "optim-sgd": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4700,7 +4401,6 @@
    "trees"
   ],
   "ordered-gradient-sum": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4709,7 +4409,6 @@
    "trees"
   ],
   "pca": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4719,7 +4418,6 @@
    "trees"
   ],
   "pca-full-whiten": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4729,7 +4427,6 @@
    "trees"
   ],
   "pca-inverse": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4739,7 +4436,6 @@
    "trees"
   ],
   "pca-whiten": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4749,7 +4445,6 @@
    "trees"
   ],
   "pca-whiten-inverse": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4759,7 +4454,6 @@
    "trees"
   ],
   "permutation-test": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4769,7 +4463,6 @@
    "trees"
   ],
   "psd-arima": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4793,7 +4486,6 @@
    "trees"
   ],
   "psd-byte-lm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4802,7 +4494,6 @@
    "trees"
   ],
   "psd-byte-lm-corpus": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4811,7 +4502,6 @@
    "trees"
   ],
   "psd-byte-lm-model-pool": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4820,7 +4510,6 @@
    "trees"
   ],
   "psd-byte-lm-offload": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4829,7 +4518,6 @@
    "trees"
   ],
   "psd-byte-lm-worker": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4858,7 +4546,6 @@
    "trees"
   ],
   "psd-cd": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4869,7 +4556,6 @@
    "trees"
   ],
   "psd-cholesky": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4879,7 +4565,6 @@
    "trees"
   ],
   "psd-cross-val": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -4903,7 +4588,6 @@
    "trees"
   ],
   "psd-forecast-arima": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4913,7 +4597,6 @@
    "trees"
   ],
   "psd-forecast-holtwinters": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4940,7 +4623,6 @@
    "trees"
   ],
   "psd-gp": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -4959,7 +4641,6 @@
    "trees"
   ],
   "psd-gram": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -4970,7 +4651,6 @@
    "trees"
   ],
   "psd-gram-pca": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5010,7 +4690,6 @@
    "trees"
   ],
   "psd-holtwinters": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5029,7 +4708,6 @@
    "trees"
   ],
   "psd-kernel-ridge": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5049,7 +4727,6 @@
    "trees"
   ],
   "psd-logistic": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5060,7 +4737,6 @@
    "trees"
   ],
   "psd-neural-trainer-ckpt": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5069,7 +4745,6 @@
    "trees"
   ],
   "psd-nystroem": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5104,7 +4779,6 @@
    "trees"
   ],
   "psd-rbf-sampler": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5123,7 +4797,6 @@
    "trees"
   ],
   "psd-resample": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5153,7 +4826,6 @@
    "trees"
   ],
   "psd-svm": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5163,7 +4835,6 @@
    "trees"
   ],
   "public-cnn-classifier-predict": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5171,7 +4842,6 @@
    "trees"
   ],
   "public-cnn-layer-fit": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5191,7 +4861,6 @@
    "trees"
   ],
   "public-randomized-search": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5202,7 +4871,6 @@
    "trees"
   ],
   "public-residual-dropout": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5242,7 +4910,6 @@
    "trees"
   ],
   "public-theta-variants": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5251,7 +4918,6 @@
    "trees"
   ],
   "public-theta-variants-forecast": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5260,7 +4926,6 @@
    "trees"
   ],
   "public-validation-learning-curves": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5270,7 +4935,6 @@
    "trees"
   ],
   "qn-absolute": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5281,7 +4945,6 @@
   ],
   "qn-absolute-score": "shared",
   "qn-squared": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5327,7 +4990,6 @@
    "trees"
   ],
   "rbf-sampler": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5336,7 +4998,6 @@
    "trees"
   ],
   "rbf-sampler-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5345,7 +5006,6 @@
    "trees"
   ],
   "resample-bca": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5355,7 +5015,6 @@
    "trees"
   ],
   "resample-perm-samples": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5365,7 +5024,6 @@
    "trees"
   ],
   "resample-unpaired": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5375,7 +5033,6 @@
    "trees"
   ],
   "resample-utils": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5383,56 +5040,48 @@
    "trees"
   ],
   "rf-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "rf-clf-balanced-parallel": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "rf-clf-entropy-log2-noboot": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "rf-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "rf-reg-gamma-ig": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "rf-reg-poisson": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "rf-score-weighted": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "ridge": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5442,7 +5091,6 @@
    "trees"
   ],
   "ridge-no-intercept": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5452,7 +5100,6 @@
    "trees"
   ],
   "safetensors-widen-f16": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5461,7 +5108,6 @@
    "trees"
   ],
   "samba": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5470,7 +5116,6 @@
    "trees"
   ],
   "samba-bf16w": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5479,7 +5124,6 @@
    "trees"
   ],
   "samba-decode-session": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5488,7 +5132,6 @@
    "trees"
   ],
   "samba-int8w": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5497,7 +5140,6 @@
    "trees"
   ],
   "samba-optimizer-state": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5506,7 +5148,6 @@
    "trees"
   ],
   "samba-untied-dropout-accum": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5515,7 +5156,6 @@
    "trees"
   ],
   "saved-model-host-infer": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5526,7 +5166,6 @@
    "trees"
   ],
   "saved-model-host-infer-trees": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -5546,7 +5185,6 @@
    "tokenizer"
   ],
   "select-d": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5556,7 +5194,6 @@
    "trees"
   ],
   "sequence-adafactor": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5565,7 +5202,6 @@
    "trees"
   ],
   "sequence-adafactor-device": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5574,7 +5210,6 @@
    "trees"
   ],
   "sequence-adafactor-maximize": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5583,7 +5218,6 @@
    "trees"
   ],
   "sequence-adagrad": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5592,7 +5226,6 @@
    "trees"
   ],
   "sequence-adamax": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5601,7 +5234,6 @@
    "trees"
   ],
   "sequence-attention-cross": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5610,7 +5242,6 @@
    "trees"
   ],
   "sequence-attention-encoder": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5619,7 +5250,6 @@
    "trees"
   ],
   "sequence-autoarima": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5631,7 +5261,6 @@
    "trees"
   ],
   "sequence-blocks-bigru-lengths": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5640,7 +5269,6 @@
    "trees"
   ],
   "sequence-blocks-bilstm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5649,7 +5277,6 @@
    "trees"
   ],
   "sequence-blocks-cnn1d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5658,7 +5285,6 @@
    "trees"
   ],
   "sequence-blocks-gru-lengths": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5667,7 +5293,6 @@
    "trees"
   ],
   "sequence-blocks-inceptiontime": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5676,7 +5301,6 @@
    "trees"
   ],
   "sequence-blocks-lstm-lengths": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5685,7 +5309,6 @@
    "trees"
   ],
   "sequence-blocks-projected-lstm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5694,7 +5317,6 @@
    "trees"
   ],
   "sequence-blocks-resnet1d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5713,7 +5335,6 @@
    "trees"
   ],
   "sequence-composed-conv1d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5722,7 +5343,6 @@
    "trees"
   ],
   "sequence-composed-conv3d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5731,7 +5351,6 @@
    "trees"
   ],
   "sequence-composed-log-softmax-ctc": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5740,7 +5359,6 @@
    "trees"
   ],
   "sequence-composed-losses": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5749,7 +5367,6 @@
    "trees"
   ],
   "sequence-composed-mamba1": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5758,7 +5375,6 @@
    "trees"
   ],
   "sequence-composed-mamba2": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5767,7 +5383,6 @@
    "trees"
   ],
   "sequence-composed-mamba3": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5776,7 +5391,6 @@
    "trees"
   ],
   "sequence-composed-pool3d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5785,7 +5399,6 @@
    "trees"
   ],
   "sequence-composed-recurrent": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5794,7 +5407,6 @@
    "trees"
   ],
   "sequence-composed-transformer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5803,7 +5415,6 @@
    "trees"
   ],
   "sequence-croston": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5812,7 +5423,6 @@
    "trees"
   ],
   "sequence-croston-forecast": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5821,7 +5431,6 @@
    "trees"
   ],
   "sequence-device-release": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -5831,7 +5440,6 @@
    "trees"
   ],
   "sequence-device-tensor": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5840,7 +5448,6 @@
    "trees"
   ],
   "sequence-ets": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5849,7 +5456,6 @@
    "trees"
   ],
   "sequence-ets-forecast": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5858,7 +5464,6 @@
    "trees"
   ],
   "sequence-export-roundtrip": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5867,7 +5472,6 @@
    "trees"
   ],
   "sequence-garch": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5876,7 +5480,6 @@
    "trees"
   ],
   "sequence-gru": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5885,7 +5488,6 @@
    "trees"
   ],
   "sequence-lamb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5894,7 +5496,6 @@
    "trees"
   ],
   "sequence-lamb-device": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5903,7 +5504,6 @@
    "trees"
   ],
   "sequence-layernorm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5912,7 +5512,6 @@
    "trees"
   ],
   "sequence-layernorm-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5921,7 +5520,6 @@
    "trees"
   ],
   "sequence-lion": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5930,7 +5528,6 @@
    "trees"
   ],
   "sequence-lr-schedulers": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5939,7 +5536,6 @@
    "trees"
   ],
   "sequence-lstm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5948,7 +5544,6 @@
    "trees"
   ],
   "sequence-mlp": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5957,7 +5552,6 @@
    "trees"
   ],
   "sequence-mlp-classifier-partial": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5966,7 +5560,6 @@
    "trees"
   ],
   "sequence-mlp-regressor-partial": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5975,7 +5568,6 @@
    "trees"
   ],
   "sequence-moe": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5984,7 +5576,6 @@
    "trees"
   ],
   "sequence-moe-backward": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -5993,7 +5584,6 @@
    "trees"
   ],
   "sequence-nadam": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6002,7 +5592,6 @@
    "trees"
   ],
   "sequence-nnconv-pads": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6011,7 +5600,6 @@
    "trees"
   ],
   "sequence-nnconv-pools": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6020,7 +5608,6 @@
    "trees"
   ],
   "sequence-nnconv-shuffle": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6029,7 +5616,6 @@
    "trees"
   ],
   "sequence-nnconv-transpose": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6038,7 +5624,6 @@
    "trees"
   ],
   "sequence-nnconv-upsample": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6047,7 +5632,6 @@
    "trees"
   ],
   "sequence-norms-instance": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6056,7 +5640,6 @@
    "trees"
   ],
   "sequence-norms-resnet1d-gn": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6065,7 +5648,6 @@
    "trees"
   ],
   "sequence-onnx-import": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6074,7 +5656,6 @@
    "trees"
   ],
   "sequence-optim-adafactor": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6083,7 +5664,6 @@
    "trees"
   ],
   "sequence-optim-adagrad": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6092,7 +5672,6 @@
    "trees"
   ],
   "sequence-optim-lamb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6101,7 +5680,6 @@
    "trees"
   ],
   "sequence-optim-rmsprop": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6110,7 +5688,6 @@
    "trees"
   ],
   "sequence-optimizer-state": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6119,7 +5696,6 @@
    "trees"
   ],
   "sequence-program-save-load": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6140,7 +5716,6 @@
    "trees"
   ],
   "sequence-prophet": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6149,7 +5724,6 @@
    "trees"
   ],
   "sequence-rmsprop": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6158,7 +5732,6 @@
    "trees"
   ],
   "sequence-rnn": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6167,7 +5740,6 @@
    "trees"
   ],
   "sequence-rnn-bidi-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6176,7 +5748,6 @@
    "trees"
   ],
   "sequence-rnn-padding-labels": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6185,7 +5756,6 @@
    "trees"
   ],
   "sequence-rnn-partial-step": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6194,7 +5764,6 @@
    "trees"
   ],
   "sequence-rnn-step-widths": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6203,7 +5772,6 @@
    "trees"
   ],
   "sequence-rnn-weighted-steps": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6212,7 +5780,6 @@
    "trees"
   ],
   "sequence-stl": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6221,7 +5788,6 @@
    "trees"
   ],
   "sequence-tape-program": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6229,7 +5795,6 @@
    "trees"
   ],
   "sequence-tape-sequential": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6238,7 +5803,6 @@
    "trees"
   ],
   "sequence-theta": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6247,7 +5811,6 @@
    "trees"
   ],
   "sequence-theta-forecast": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6256,7 +5819,6 @@
    "trees"
   ],
   "sequence-var": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6265,7 +5827,6 @@
    "trees"
   ],
   "sequential-param-groups": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6358,7 +5919,6 @@
    "tokenizer"
   ],
   "svc": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6367,7 +5927,6 @@
    "trees"
   ],
   "svc-gamma-scale": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6377,7 +5936,6 @@
    "trees"
   ],
   "svc-linear": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6386,7 +5944,6 @@
    "trees"
   ],
   "svc-poly": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6395,7 +5952,6 @@
    "trees"
   ],
   "svr": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6404,7 +5960,6 @@
    "trees"
   ],
   "svr-linear": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6428,7 +5983,6 @@
    "trees"
   ],
   "training-device-cross-entropy": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6437,7 +5991,6 @@
    "trees"
   ],
   "training-mlp-sessions": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6446,7 +5999,6 @@
    "trees"
   ],
   "training-param-groups": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6455,7 +6007,6 @@
    "trees"
   ],
   "training-param-groups-device": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6534,7 +6085,6 @@
    "trees"
   ],
   "trees-adaboost-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6542,7 +6092,6 @@
   ],
   "trees-adaboost-clf-methods": "shared",
   "trees-adaboost-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6550,7 +6099,6 @@
   ],
   "trees-adaboost-reg-score": "shared",
   "trees-bagging-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6558,7 +6106,6 @@
   ],
   "trees-bagging-clf-score": "shared",
   "trees-bagging-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6566,7 +6113,6 @@
   ],
   "trees-bagging-reg-score": "shared",
   "trees-calibrated": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6574,28 +6120,24 @@
   ],
   "trees-calibrated-score": "shared",
   "trees-dart-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-dart-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-dart-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-dt-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6604,49 +6146,42 @@
   ],
   "trees-dt-clf-methods": "neural",
   "trees-dt-random": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-dt-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-et-deviance": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-gbdt-importances": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-gbdt-multirmse": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-multioutput": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-onevsrest": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6654,63 +6189,54 @@
   ],
   "trees-onevsrest-score": "shared",
   "trees-oob-cv-link": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-random-embedding": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-random-embedding-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-rf-weighted": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-shap-kernel": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-shap-permutation": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-shap-tree": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-stacking-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-stacking-clf-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6718,28 +6244,24 @@
   ],
   "trees-stacking-clf-score": "shared",
   "trees-stacking-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-voting-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-voting-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "trees-voting-reg-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -6747,7 +6269,6 @@
   ],
   "trees-voting-reg-methods": "shared",
   "tsvd": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -6757,7 +6278,6 @@
    "trees"
   ],
   "tsvd-inverse": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -6767,7 +6287,6 @@
    "trees"
   ],
   "tsvd-inverse-fit-transform": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -6935,7 +6454,6 @@
    "trees"
   ],
   "x-ard": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6944,7 +6462,6 @@
   ],
   "x-ard-score": "shared",
   "x-bayes-ridge": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -6953,7 +6470,6 @@
   ],
   "x-bayes-ridge-score": "shared",
   "x-bayes-ridge-sw": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7180,7 +6696,6 @@
    "trees"
   ],
   "x-cnn-batchnorm": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7188,7 +6703,6 @@
    "trees"
   ],
   "x-cnn-bn-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7196,7 +6710,6 @@
    "trees"
   ],
   "x-cnn-conv-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7204,7 +6717,6 @@
    "trees"
   ],
   "x-cnn-conv1d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7212,7 +6724,6 @@
    "trees"
   ],
   "x-cnn-conv2d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7220,7 +6731,6 @@
    "trees"
   ],
   "x-cnn-dropout2d": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7228,7 +6738,6 @@
    "trees"
   ],
   "x-cnn-gcn": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7236,7 +6745,6 @@
    "trees"
   ],
   "x-cnn-globalpool": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7244,7 +6752,6 @@
    "trees"
   ],
   "x-cnn-gnn-disabled-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7252,7 +6759,6 @@
    "trees"
   ],
   "x-cnn-gnn-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7260,7 +6766,6 @@
    "trees"
   ],
   "x-cnn-pool": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7268,7 +6773,6 @@
    "trees"
   ],
   "x-cnn-pool-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7276,7 +6780,6 @@
    "trees"
   ],
   "x-cnn-resnet-block": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7284,7 +6787,6 @@
    "trees"
   ],
   "x-cnn-sage": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7292,7 +6794,6 @@
    "trees"
   ],
   "x-cnn-trainer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7300,7 +6801,6 @@
    "trees"
   ],
   "x-cnn-trainer-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7378,7 +6878,6 @@
    "trees"
   ],
   "x-decomp-eigh-wide-linalg": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7521,7 +7020,6 @@
    "trees"
   ],
   "x-decomp-pca-randomized": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -7644,7 +7142,6 @@
    "trees"
   ],
   "x-enet-cv": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7653,7 +7150,6 @@
   ],
   "x-enet-cv-score": "shared",
   "x-glm-gamma": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7662,7 +7158,6 @@
   ],
   "x-glm-gamma-score": "shared",
   "x-glm-poisson": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7671,7 +7166,6 @@
   ],
   "x-glm-poisson-score": "shared",
   "x-glm-poisson-sw": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7679,7 +7173,6 @@
    "trees"
   ],
   "x-glm-tweedie": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7688,7 +7181,6 @@
   ],
   "x-glm-tweedie-score": "shared",
   "x-huber": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7696,7 +7188,6 @@
    "trees"
   ],
   "x-huber-outliers": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7705,7 +7196,6 @@
    "trees"
   ],
   "x-huber-sw": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7713,7 +7203,6 @@
    "trees"
   ],
   "x-isotonic": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7721,7 +7210,6 @@
    "trees"
   ],
   "x-isotonic-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7730,7 +7218,6 @@
   ],
   "x-isotonic-methods": "shared",
   "x-lars": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7739,7 +7226,6 @@
   ],
   "x-lars-score": "shared",
   "x-lasso-cv": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7747,7 +7233,6 @@
    "trees"
   ],
   "x-lasso-cv-pos": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7756,7 +7241,6 @@
   ],
   "x-lasso-cv-score": "shared",
   "x-lasso-lars": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7764,7 +7248,6 @@
    "trees"
   ],
   "x-lasso-lars-pos": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7773,7 +7256,6 @@
   ],
   "x-lasso-lars-score": "shared",
   "x-lasso-short": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -7784,7 +7266,6 @@
    "trees"
   ],
   "x-logistic-cv": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7792,7 +7273,6 @@
    "trees"
   ],
   "x-logistic-cv-proba": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7802,7 +7282,6 @@
   ],
   "x-logistic-cv-score": "shared",
   "x-logistic-cv-w": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7810,14 +7289,12 @@
    "trees"
   ],
   "x-metrics-classification": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "x-metrics-classification-report": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7825,14 +7302,12 @@
    "trees"
   ],
   "x-metrics-cluster": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "x-metrics-permutation-test-score": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -7843,28 +7318,24 @@
    "trees"
   ],
   "x-metrics-ranking": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "x-metrics-regression": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "x-metrics-search": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
    "trees"
   ],
   "x-metrics-splitters": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -7901,7 +7372,6 @@
    "trees"
   ],
   "x-neighbors-gamma-scale": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7911,7 +7381,6 @@
    "trees"
   ],
   "x-neighbors-gp-cov": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7920,7 +7389,6 @@
    "trees"
   ],
   "x-neighbors-km-kernels": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -7960,7 +7428,6 @@
    "trees"
   ],
   "x-neighbors-krr-options": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8153,7 +7620,6 @@
    "trees"
   ],
   "x-neighbors-svc-multiclass": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8163,7 +7629,6 @@
   ],
   "x-neighbors-svc-multiclass-score": "shared",
   "x-neighbors-svc-probability": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8172,7 +7637,6 @@
    "trees"
   ],
   "x-neighbors-svc-sigmoid": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8192,7 +7656,6 @@
   ],
   "x-neighbors-svgp-score": "shared",
   "x-neighbors-svm-precomputed": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8201,7 +7664,6 @@
    "trees"
   ],
   "x-neighbors-svm-weights": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8210,7 +7672,6 @@
    "trees"
   ],
   "x-neighbors-svr-kernels": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8219,7 +7680,6 @@
    "trees"
   ],
   "x-ols-square": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -8230,7 +7690,6 @@
    "trees"
   ],
   "x-pa-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8239,7 +7698,6 @@
   ],
   "x-pa-clf-score": "shared",
   "x-pa-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8248,7 +7706,6 @@
   ],
   "x-pa-reg-score": "shared",
   "x-perceptron": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8257,7 +7714,6 @@
   ],
   "x-perceptron-score": "shared",
   "x-prep-bernoulli-nb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8267,7 +7723,6 @@
   ],
   "x-prep-bernoulli-nb-methods": "shared",
   "x-prep-binarizer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8276,7 +7731,6 @@
    "trees"
   ],
   "x-prep-binarizer-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8285,7 +7739,6 @@
    "trees"
   ],
   "x-prep-categorical-nb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8295,7 +7748,6 @@
   ],
   "x-prep-categorical-nb-methods": "shared",
   "x-prep-clipped-standard-scaler": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8304,7 +7756,6 @@
    "trees"
   ],
   "x-prep-complement-nb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8314,7 +7765,6 @@
   ],
   "x-prep-complement-nb-methods": "shared",
   "x-prep-da-solvers": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8323,7 +7773,6 @@
    "trees"
   ],
   "x-prep-encoder-categories": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8332,7 +7781,6 @@
    "trees"
   ],
   "x-prep-encoder-categories-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8341,7 +7789,6 @@
    "trees"
   ],
   "x-prep-encoder-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8350,7 +7797,6 @@
    "trees"
   ],
   "x-prep-gaussian-nb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8360,7 +7806,6 @@
   ],
   "x-prep-gaussian-nb-methods": "shared",
   "x-prep-highly-variable-genes": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8369,7 +7814,6 @@
    "trees"
   ],
   "x-prep-infrequent": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8378,7 +7822,6 @@
    "trees"
   ],
   "x-prep-inverse-transforms": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8387,7 +7830,6 @@
    "trees"
   ],
   "x-prep-inverse-transforms-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8396,7 +7838,6 @@
    "trees"
   ],
   "x-prep-iterative-imputer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8405,7 +7846,6 @@
    "trees"
   ],
   "x-prep-iterative-imputer-fit": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8414,7 +7854,6 @@
    "trees"
   ],
   "x-prep-iterative-options": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -8425,7 +7864,6 @@
    "trees"
   ],
   "x-prep-kbins": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8434,7 +7872,6 @@
    "trees"
   ],
   "x-prep-kbins-methods": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8443,7 +7880,6 @@
    "trees"
   ],
   "x-prep-kbins-weights": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8452,7 +7888,6 @@
    "trees"
   ],
   "x-prep-label-binarizer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8461,7 +7896,6 @@
    "trees"
   ],
   "x-prep-label-binarizer-multilabel": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8470,7 +7904,6 @@
    "trees"
   ],
   "x-prep-label-encoder": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8480,7 +7913,6 @@
   ],
   "x-prep-label-encoder-inverse": "shared",
   "x-prep-lda": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8490,7 +7922,6 @@
   ],
   "x-prep-lda-methods": "shared",
   "x-prep-log1p-transformer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8499,7 +7930,6 @@
    "trees"
   ],
   "x-prep-maxabs-scaler": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8508,7 +7938,6 @@
    "trees"
   ],
   "x-prep-maxabs-scaler-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8517,7 +7946,6 @@
    "trees"
   ],
   "x-prep-mi-discrete": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8526,7 +7954,6 @@
    "trees"
   ],
   "x-prep-mi-discrete-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8535,7 +7962,6 @@
    "trees"
   ],
   "x-prep-multilabel-binarizer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8544,7 +7970,6 @@
    "trees"
   ],
   "x-prep-multilabel-binarizer-fit-calls": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8553,7 +7978,6 @@
    "trees"
   ],
   "x-prep-multinomial-nb": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8563,7 +7987,6 @@
   ],
   "x-prep-multinomial-nb-methods": "shared",
   "x-prep-mutual-info": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8572,7 +7995,6 @@
    "trees"
   ],
   "x-prep-nb-partial": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8581,7 +8003,6 @@
    "trees"
   ],
   "x-prep-nb-weights": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8590,7 +8011,6 @@
    "trees"
   ],
   "x-prep-normalizer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8599,7 +8019,6 @@
    "trees"
   ],
   "x-prep-normalizer-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8608,7 +8027,6 @@
    "trees"
   ],
   "x-prep-onehot-encoder": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8617,7 +8035,6 @@
    "trees"
   ],
   "x-prep-ordinal-encoder": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8626,7 +8043,6 @@
    "trees"
   ],
   "x-prep-polynomial-features": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8635,7 +8051,6 @@
    "trees"
   ],
   "x-prep-power-transformer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8644,7 +8059,6 @@
    "trees"
   ],
   "x-prep-priors": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8653,7 +8067,6 @@
    "trees"
   ],
   "x-prep-qda": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8663,7 +8076,6 @@
   ],
   "x-prep-qda-methods": "shared",
   "x-prep-quantile-transformer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8672,7 +8084,6 @@
    "trees"
   ],
   "x-prep-regress-out": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8681,7 +8092,6 @@
    "trees"
   ],
   "x-prep-rfe": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8701,7 +8111,6 @@
    "trees"
   ],
   "x-prep-robust-scaler": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8710,7 +8119,6 @@
    "trees"
   ],
   "x-prep-robust-scaler-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8719,7 +8127,6 @@
    "trees"
   ],
   "x-prep-robust-scaler-unit-variance": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8736,7 +8143,6 @@
    "tokenizer"
   ],
   "x-prep-score-edges": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8745,7 +8151,6 @@
    "trees"
   ],
   "x-prep-score-edges-rfe-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8755,7 +8160,6 @@
   ],
   "x-prep-score-edges-rfe-methods": "shared",
   "x-prep-select-kbest": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8764,7 +8168,6 @@
    "trees"
   ],
   "x-prep-simple-imputer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8773,7 +8176,6 @@
    "trees"
   ],
   "x-prep-simple-imputer-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8782,7 +8184,6 @@
    "trees"
   ],
   "x-prep-simple-imputer-indicator": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8791,7 +8192,6 @@
    "trees"
   ],
   "x-prep-spline-options": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8800,7 +8200,6 @@
    "trees"
   ],
   "x-prep-spline-options-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8809,7 +8208,6 @@
    "trees"
   ],
   "x-prep-spline-transformer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8818,7 +8216,6 @@
    "trees"
   ],
   "x-prep-target-encoder": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8827,7 +8224,6 @@
    "trees"
   ],
   "x-prep-total-count-normalizer": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8836,7 +8232,6 @@
    "trees"
   ],
   "x-prep-user-objects": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8845,7 +8240,6 @@
    "trees"
   ],
   "x-prep-variance-threshold": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8854,7 +8248,6 @@
    "trees"
   ],
   "x-prep-variance-threshold-fit-transform": [
-   "cluster",
    "kernel",
    "linalg",
    "metrics",
@@ -8863,7 +8256,6 @@
    "trees"
   ],
   "x-quantile": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8872,7 +8264,6 @@
   ],
   "x-quantile-score": "shared",
   "x-quantile-sw": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8880,7 +8271,6 @@
    "trees"
   ],
   "x-ridge-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8889,7 +8279,6 @@
   ],
   "x-ridge-clf-score": "shared",
   "x-ridge-clf-w": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8897,7 +8286,6 @@
    "trees"
   ],
   "x-ridge-cv": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8905,7 +8293,6 @@
    "trees"
   ],
   "x-ridge-cv-kfold": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8915,7 +8302,6 @@
   ],
   "x-ridge-cv-score": "shared",
   "x-ridge-cv-sw": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8923,7 +8309,6 @@
    "trees"
   ],
   "x-ridge-rank-deficient": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
@@ -8934,7 +8319,6 @@
    "trees"
   ],
   "x-sgd-clf": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8942,7 +8326,6 @@
    "trees"
   ],
   "x-sgd-clf-proba": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8952,7 +8335,6 @@
   ],
   "x-sgd-clf-score": "shared",
   "x-sgd-clf-w": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8960,7 +8342,6 @@
    "trees"
   ],
   "x-sgd-ocsvm": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8969,7 +8350,6 @@
   ],
   "x-sgd-ocsvm-score-samples": "shared",
   "x-sgd-reg": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -8978,7 +8358,6 @@
   ],
   "x-sgd-reg-score": "shared",
   "x-sgd-reg-sw": [
-   "cluster",
    "kernel",
    "linalg",
    "linear",
@@ -9715,5 +9094,3228 @@
     "shared"
    ]
   ]
+ },
+ "shared_items": [
+  "_mojolearn",
+  "_mojolearn_core_host",
+  "_mojolearn_runtime_classical_host",
+  "_mojolearn_runtime_composition_host",
+  "_mojolearn_runtime_model_selection_host",
+  "_mojolearn_runtime_parallel_host",
+  "_mojolearn_tokenizer_fast",
+  "_mojolearn_tokenizer_host",
+  "py:_*_impl.py",
+  "py:__init__.py",
+  "py:_allocation.py",
+  "py:_arena_io.py",
+  "py:_array.py",
+  "py:_backend.py",
+  "py:_boosting_param_names.py",
+  "py:_bufcheck.py",
+  "py:_buffer.py",
+  "py:_byte_lm_*.py",
+  "py:_class_weights.py",
+  "py:_classical_host.py",
+  "py:_device_table.py",
+  "py:_digest_fields.py",
+  "py:_expansion_*.py",
+  "py:_families.py",
+  "py:_forest_host.py",
+  "py:_forest_protocol.py",
+  "py:_gbdt_adapters.py",
+  "py:_gbdt_host.py",
+  "py:_host_guard.py",
+  "py:_host_import_aliases.py",
+  "py:_labels.py",
+  "py:_lazy_out.py",
+  "py:_merged.py",
+  "py:_mode.py",
+  "py:_native_*.py",
+  "py:_numeric_profile.py",
+  "py:_optional_numpy.py",
+  "py:_portable_math.py",
+  "py:_ragged.py",
+  "py:_rocm_runtime.py",
+  "py:_runtime_fallbacks.py",
+  "py:_serialize.py",
+  "py:_sk_validate.py",
+  "py:_sklearn_modules.py",
+  "py:_user_objects.py",
+  "py:_x_sequence_*.py",
+  "py:adapters/*",
+  "py:calibration.py",
+  "py:cluster.py",
+  "py:covariance.py",
+  "py:cross_decomposition.py",
+  "py:decomposition.py",
+  "py:density.py",
+  "py:discriminant_analysis.py",
+  "py:embedding.py",
+  "py:ensemble.py",
+  "py:exceptions.py",
+  "py:extratrees.py",
+  "py:feature_selection.py",
+  "py:gaussian_process.py",
+  "py:gpu_plugins.py",
+  "py:hdbscan.py",
+  "py:host_surface.py",
+  "py:importers/*",
+  "py:impute.py",
+  "py:isotonic.py",
+  "py:kernel_approximation.py",
+  "py:kernel_methods.py",
+  "py:kernel_ridge.py",
+  "py:linalg.py",
+  "py:linear_model.py",
+  "py:lm_corpus.py",
+  "py:lowbit.py",
+  "py:manifold.py",
+  "py:metrics.py",
+  "py:mixture.py",
+  "py:model_selection.py",
+  "py:models/*",
+  "py:multiclass.py",
+  "py:multioutput.py",
+  "py:naive_bayes.py",
+  "py:neighbors.py",
+  "py:neural_inference.py",
+  "py:parallel_*.py",
+  "py:preprocessing.py",
+  "py:random_projection.py",
+  "py:randomforest.py",
+  "py:resample.py",
+  "py:semi_supervised.py",
+  "py:svm.py",
+  "py:tokenizer.py",
+  "py:tree.py",
+  "py:umap.py"
+ ],
+ "shared_sets": {
+  "s000": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s001": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:parallel_*.py",
+   "py:preprocessing.py",
+   "py:resample.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s002": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s003": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s004": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s005": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:parallel_*.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s006": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s007": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s008": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s009": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_lazy_out.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s010": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linalg.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s011": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:metrics.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s012": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:parallel_*.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s013": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:resample.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s014": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:manifold.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s015": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:parallel_*.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s016": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s017": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_user_objects.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s018": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:metrics.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s019": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_user_objects.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s020": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_user_objects.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:metrics.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s021": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_allocation.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_user_objects.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s022": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_allocation.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s023": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s024": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_allocation.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s025": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_user_objects.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s026": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_allocation.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linalg.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s027": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:parallel_*.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s028": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lm_corpus.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s029": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:parallel_*.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py",
+   "py:umap.py"
+  ],
+  "s030": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:metrics.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s031": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_boosting_param_names.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_class_weights.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_forest_protocol.py",
+   "py:_gbdt_adapters.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:ensemble.py",
+   "py:exceptions.py",
+   "py:extratrees.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:randomforest.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s032": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lm_corpus.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s033": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_allocation.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py"
+  ],
+  "s034": [
+   "_mojolearn",
+   "_mojolearn_core_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_tokenizer_host",
+   "py:_*_impl.py",
+   "py:__init__.py",
+   "py:_arena_io.py",
+   "py:_array.py",
+   "py:_backend.py",
+   "py:_bufcheck.py",
+   "py:_buffer.py",
+   "py:_classical_host.py",
+   "py:_device_table.py",
+   "py:_digest_fields.py",
+   "py:_expansion_*.py",
+   "py:_families.py",
+   "py:_forest_host.py",
+   "py:_gbdt_host.py",
+   "py:_host_guard.py",
+   "py:_host_import_aliases.py",
+   "py:_labels.py",
+   "py:_merged.py",
+   "py:_mode.py",
+   "py:_native_*.py",
+   "py:_numeric_profile.py",
+   "py:_optional_numpy.py",
+   "py:_portable_math.py",
+   "py:_ragged.py",
+   "py:_rocm_runtime.py",
+   "py:_runtime_fallbacks.py",
+   "py:_sk_validate.py",
+   "py:_sklearn_modules.py",
+   "py:_x_sequence_*.py",
+   "py:cluster.py",
+   "py:decomposition.py",
+   "py:density.py",
+   "py:embedding.py",
+   "py:exceptions.py",
+   "py:gpu_plugins.py",
+   "py:hdbscan.py",
+   "py:host_surface.py",
+   "py:kernel_methods.py",
+   "py:linear_model.py",
+   "py:lowbit.py",
+   "py:mixture.py",
+   "py:model_selection.py",
+   "py:models/*",
+   "py:neighbors.py",
+   "py:neural_inference.py",
+   "py:preprocessing.py",
+   "py:svm.py",
+   "py:tokenizer.py",
+   "py:umap.py"
+  ]
+ },
+ "lane_shared": {
+  "agglomerative": "s000",
+  "agglomerative-fit-predict": "s000",
+  "arima": "s000",
+  "arima-011": "s000",
+  "arima-exog": "s000",
+  "arima-exog-seasonal": "s000",
+  "arima-seasonal-c": "s000",
+  "bootstrap": "s001",
+  "bpe-trainer": "s002",
+  "bpe-vocabulary": "s002",
+  "byte-lm": "s000",
+  "byte-lm-host-infer": "s000",
+  "byte-lm-host-infer-threaded": "s000",
+  "byte-lm-host-train": "s000",
+  "byte-lm-resident": "s000",
+  "check-function": "s000",
+  "check-generic-cluster": "s003",
+  "check-generic-decomp": "s003",
+  "check-generic-linear": "s003",
+  "check-generic-neighbors": "s003",
+  "check-generic-other": "s003",
+  "check-generic-prep": "s003",
+  "check-generic-sequence": "s003",
+  "check-generic-trees": "s003",
+  "cholesky": "s000",
+  "cholesky-profile-jitter": "s002",
+  "classical-float16-sequences": "s000",
+  "classical-float64-admission": "s004",
+  "cross-entropy-arms": "s000",
+  "cross-val": "s005",
+  "cross-val-folds": "s000",
+  "cross-vendor-fold": "s000",
+  "dbscan": "s000",
+  "dbscan-brute-l1": "s000",
+  "dbscan-fit-predict": "s000",
+  "dbscan-weighted": "s000",
+  "elasticnet": "s006",
+  "elasticnet-l2end-no-intercept": "s006",
+  "elasticnet-score": "s002",
+  "embedding": "s000",
+  "embedding-sort": "s000",
+  "et-clf": "s007",
+  "et-clf-entropy-bestfirst": "s007",
+  "et-clf-methods": "s002",
+  "et-clf-weighted": "s007",
+  "et-reg": "s007",
+  "et-reg-bootstrap-parallel": "s007",
+  "et-reg-weighted": "s007",
+  "fn-catboost-auto-learning-rate": "s008",
+  "fn-chi2": "s000",
+  "fn-connected-components": "s009",
+  "fn-f-classif": "s000",
+  "fn-f-regression": "s000",
+  "fn-host-predict": "s003",
+  "fn-jl-min-dim": "s000",
+  "fn-kpss-test": "s000",
+  "fn-layer-norm-backward": "s000",
+  "fn-layer-norm-forward": "s000",
+  "fn-linalg-dequantize-int15": "s010",
+  "fn-linalg-dequantize-int8": "s010",
+  "fn-linalg-eigh": "s010",
+  "fn-linalg-from-bf16": "s010",
+  "fn-linalg-matmul": "s010",
+  "fn-linalg-matmul-bf16": "s010",
+  "fn-linalg-matmul-int15": "s010",
+  "fn-linalg-matmul-int8": "s010",
+  "fn-linalg-qr": "s010",
+  "fn-linalg-quantize-int15": "s010",
+  "fn-linalg-quantize-int8": "s010",
+  "fn-linalg-svd": "s010",
+  "fn-linalg-svdvals": "s010",
+  "fn-linalg-to-bf16": "s010",
+  "fn-lstsq": "s000",
+  "fn-lu-factor": "s000",
+  "fn-lu-solve": "s000",
+  "fn-metrics-accuracy-score": "s011",
+  "fn-metrics-adjusted-mutual-info-score": "s011",
+  "fn-metrics-adjusted-rand-score": "s011",
+  "fn-metrics-auc": "s011",
+  "fn-metrics-average-precision-score": "s011",
+  "fn-metrics-balanced-accuracy-score": "s011",
+  "fn-metrics-brier-score-loss": "s011",
+  "fn-metrics-calinski-harabasz-score": "s011",
+  "fn-metrics-class-likelihood-ratios": "s011",
+  "fn-metrics-classification-report": "s011",
+  "fn-metrics-cohen-kappa-score": "s011",
+  "fn-metrics-completeness-score": "s011",
+  "fn-metrics-confusion-matrix": "s011",
+  "fn-metrics-contingency-matrix": "s011",
+  "fn-metrics-coverage-error": "s011",
+  "fn-metrics-d2-absolute-error-score": "s011",
+  "fn-metrics-d2-brier-score": "s011",
+  "fn-metrics-d2-log-loss-score": "s011",
+  "fn-metrics-d2-pinball-score": "s011",
+  "fn-metrics-d2-tweedie-score": "s011",
+  "fn-metrics-davies-bouldin-score": "s011",
+  "fn-metrics-dcg-score": "s011",
+  "fn-metrics-det-curve": "s011",
+  "fn-metrics-entropy": "s011",
+  "fn-metrics-explained-variance-score": "s011",
+  "fn-metrics-f1-score": "s011",
+  "fn-metrics-fbeta-score": "s011",
+  "fn-metrics-fowlkes-mallows-score": "s011",
+  "fn-metrics-hamming-loss": "s011",
+  "fn-metrics-hinge-loss": "s011",
+  "fn-metrics-homogeneity-completeness-v-measure": "s011",
+  "fn-metrics-homogeneity-score": "s011",
+  "fn-metrics-jaccard-score": "s011",
+  "fn-metrics-kl-divergence": "s011",
+  "fn-metrics-label-ranking-average-precision-score": "s011",
+  "fn-metrics-label-ranking-loss": "s011",
+  "fn-metrics-log-loss": "s011",
+  "fn-metrics-matthews-corrcoef": "s011",
+  "fn-metrics-max-error": "s011",
+  "fn-metrics-mean-absolute-error": "s011",
+  "fn-metrics-mean-absolute-percentage-error": "s011",
+  "fn-metrics-mean-gamma-deviance": "s011",
+  "fn-metrics-mean-pinball-loss": "s011",
+  "fn-metrics-mean-poisson-deviance": "s011",
+  "fn-metrics-mean-squared-error": "s011",
+  "fn-metrics-mean-squared-log-error": "s011",
+  "fn-metrics-mean-tweedie-deviance": "s011",
+  "fn-metrics-median-absolute-error": "s011",
+  "fn-metrics-multilabel-confusion-matrix": "s011",
+  "fn-metrics-mutual-info-score": "s011",
+  "fn-metrics-ndcg-score": "s011",
+  "fn-metrics-normalized-mutual-info-score": "s011",
+  "fn-metrics-pair-confusion-matrix": "s011",
+  "fn-metrics-precision-recall-curve": "s011",
+  "fn-metrics-precision-recall-fscore-support": "s011",
+  "fn-metrics-precision-score": "s011",
+  "fn-metrics-r2-score": "s011",
+  "fn-metrics-rand-score": "s011",
+  "fn-metrics-recall-score": "s011",
+  "fn-metrics-roc-auc-score": "s011",
+  "fn-metrics-roc-curve": "s011",
+  "fn-metrics-root-mean-squared-error": "s011",
+  "fn-metrics-root-mean-squared-log-error": "s011",
+  "fn-metrics-silhouette-samples": "s011",
+  "fn-metrics-silhouette-score": "s011",
+  "fn-metrics-top-k-accuracy-score": "s011",
+  "fn-metrics-trustworthiness": "s011",
+  "fn-metrics-v-measure-score": "s011",
+  "fn-metrics-zero-one-loss": "s011",
+  "fn-msel-check-cv": "s000",
+  "fn-msel-cross-val-predict": "s000",
+  "fn-msel-cross-val-score": "s012",
+  "fn-msel-cross-validate": "s000",
+  "fn-msel-default-folds": "s000",
+  "fn-msel-learning-curve": "s000",
+  "fn-msel-permutation-test-score": "s000",
+  "fn-msel-scorers": "s011",
+  "fn-msel-split-descriptor": "s000",
+  "fn-msel-train-test-split": "s000",
+  "fn-msel-validation-curve": "s000",
+  "fn-mutual-info-classif": "s000",
+  "fn-mutual-info-regression": "s000",
+  "fn-r-regression": "s000",
+  "fn-randomized-svd": "s000",
+  "fn-rank-genes-groups": "s000",
+  "fn-refine": "s000",
+  "fn-resample-bootstrap": "s001",
+  "fn-resample-indices": "s013",
+  "fn-resample-monte-carlo": "s001",
+  "fn-resample-permutation-test": "s001",
+  "fn-resample-resample": "s013",
+  "fn-select-d": "s000",
+  "fn-solve": "s000",
+  "fn-sparse-encode": "s000",
+  "fn-spectral-embedding": "s014",
+  "fn-training-accumulate-grads": "s000",
+  "fn-training-chunked-lm-head-loss": "s000",
+  "fn-training-clip-grad-norm": "s000",
+  "fn-training-cross-entropy": "s000",
+  "fn-training-embedding-backward": "s000",
+  "fn-training-embedding-forward": "s000",
+  "fn-training-linear-backward": "s000",
+  "fn-training-linear-forward": "s000",
+  "fn-training-mlp-inference-sessions": "s000",
+  "fn-training-residual-dropout": "s000",
+  "fn-training-residual-dropout-backward": "s000",
+  "fn-training-rms-norm-backward": "s000",
+  "fn-training-rms-norm-forward": "s000",
+  "forest-shard": "s015",
+  "gbdt-adapter-clf": "s008",
+  "gbdt-adapter-reg": "s008",
+  "gbdt-adapter-score-weighted": "s008",
+  "gbdt-bfa-quantile": "s008",
+  "gbdt-binary-columns": "s008",
+  "gbdt-border-types": "s008",
+  "gbdt-cat-bootstrap": "s016",
+  "gbdt-cat-noise": "s016",
+  "gbdt-cat-nonsym": "s016",
+  "gbdt-cat-ordered": "s016",
+  "gbdt-cat-rest": "s016",
+  "gbdt-cat-rmse": "s016",
+  "gbdt-catboost-defaults": "s008",
+  "gbdt-categorical-ctr": "s008",
+  "gbdt-categorical-ctr-tables": "s016",
+  "gbdt-class-weights": "s008",
+  "gbdt-depthwise": "s008",
+  "gbdt-eval-gaps": "s017",
+  "gbdt-exact-mae": "s008",
+  "gbdt-feature-freq": "s008",
+  "gbdt-lambdarank": "s018",
+  "gbdt-lossguide": "s008",
+  "gbdt-lossguide-newtoncosine": "s008",
+  "gbdt-multi-walk": "s019",
+  "gbdt-multiclass": "s008",
+  "gbdt-multiclass-defaults": "s008",
+  "gbdt-multiclass-offgrid": "s008",
+  "gbdt-nan-modes": "s008",
+  "gbdt-nonsym-rest": "s019",
+  "gbdt-onevsall": "s008",
+  "gbdt-ordered": "s008",
+  "gbdt-ordered-bayesian-noise": "s008",
+  "gbdt-ordered-rmse": "s008",
+  "gbdt-ordered-weights": "s019",
+  "gbdt-pair-logit": "s008",
+  "gbdt-pair-logit-pointwise": "s008",
+  "gbdt-parametric-losses": "s019",
+  "gbdt-pointwise-arms": "s020",
+  "gbdt-pointwise-l2-bayesian-eval": "s008",
+  "gbdt-pointwise-multiclass": "s019",
+  "gbdt-pointwise-rest": "s019",
+  "gbdt-query-rmse": "s008",
+  "gbdt-query-rmse-pointwise": "s008",
+  "gbdt-query-softmax": "s008",
+  "gbdt-rank-bootstrap": "s018",
+  "gbdt-rank-categorical-eval": "s008",
+  "gbdt-rank-grouped-ctr": "s008",
+  "gbdt-rank-leaves": "s018",
+  "gbdt-rank-pairs": "s018",
+  "gbdt-rank-pointwise-arms": "s018",
+  "gbdt-rank-xendcg": "s018",
+  "gbdt-ranking-defaults": "s008",
+  "gbdt-rest-gaps": "s016",
+  "gbdt-rmse": "s008",
+  "gbdt-shape-gaps": "s019",
+  "gbdt-simple-leaves": "s019",
+  "gbdt-stochastic-arms": "s008",
+  "gbdt-symmetric": "s008",
+  "gbdt-symmetric-eval": "s008",
+  "gbdt-symmetric-rest": "s019",
+  "gbdt-tensor-ctr-tables": "s008",
+  "gbdt-weighted-nonsym": "s016",
+  "gbdt-weighted-rank": "s018",
+  "gbdt-weighted-rest": "s016",
+  "gbdt-weighted-special": "s020",
+  "gbdt-weighted-symmetric": "s016",
+  "gbdt-yeti-rank": "s008",
+  "gbdt-yeti-rank-pointwise": "s008",
+  "gemm-bf16": "s010",
+  "gemm-int15": "s010",
+  "gemm-int8": "s010",
+  "gemm-pinned": "s010",
+  "gemm-transposed": "s010",
+  "generic-attrs-cluster": "s003",
+  "generic-attrs-decomp": "s003",
+  "generic-attrs-linear": "s003",
+  "generic-attrs-neighbors": "s003",
+  "generic-attrs-other": "s003",
+  "generic-attrs-prep": "s003",
+  "generic-attrs-sequence": "s003",
+  "generic-attrs-trees": "s003",
+  "generic-digest-cluster": "s003",
+  "generic-digest-decomp": "s003",
+  "generic-digest-linear": "s003",
+  "generic-digest-neighbors": "s003",
+  "generic-digest-other": "s003",
+  "generic-digest-prep": "s003",
+  "generic-digest-sequence": "s003",
+  "generic-digest-trees": "s003",
+  "generic-params-cluster": "s003",
+  "generic-params-decomp": "s003",
+  "generic-params-linear": "s003",
+  "generic-params-neighbors": "s003",
+  "generic-params-other": "s003",
+  "generic-params-prep": "s003",
+  "generic-params-sequence": "s003",
+  "generic-params-trees": "s003",
+  "generic-pickle-cluster": "s003",
+  "generic-pickle-decomp": "s003",
+  "generic-pickle-linear": "s003",
+  "generic-pickle-neighbors": "s003",
+  "generic-pickle-other": "s003",
+  "generic-pickle-prep": "s003",
+  "generic-pickle-sequence": "s003",
+  "generic-pickle-trees": "s003",
+  "gmm": "s000",
+  "gmm-fit-predict": "s000",
+  "gmm-methods": "s002",
+  "gmm-random-init": "s000",
+  "gmm-random-init-sample": "s000",
+  "gmm-sample": "s000",
+  "gp": "s000",
+  "gp-lml-theta": "s000",
+  "gp-matern12": "s000",
+  "gp-matern32": "s000",
+  "gp-matern52-ard": "s000",
+  "gp-normalize-y": "s000",
+  "gp-optimize": "s000",
+  "gp-optimize-restarts": "s000",
+  "gp-sample-y": "s000",
+  "gp-sample-y-normalize": "s000",
+  "gp-score": "s002",
+  "gpc": "s000",
+  "gpc-methods": "s002",
+  "gpc-multiclass": "s000",
+  "grad-accumulation": "s000",
+  "hdbscan": "s000",
+  "hdbscan-fit-predict": "s000",
+  "hdbscan-leaf": "s000",
+  "hf-causal-lm": "s021",
+  "hf-causal-lm-stream": "s021",
+  "hf-causal-lm-text": "s021",
+  "hf-checkpoint": "s000",
+  "hf-model-surface": "s021",
+  "hf-tokenizer": "s000",
+  "holtwinters": "s000",
+  "holtwinters-methods": "s002",
+  "holtwinters-multiplicative": "s000",
+  "iforest": "s006",
+  "iforest-decision-function": "s002",
+  "iforest-fit-predict": "s006",
+  "iforest-tuned": "s006",
+  "ivf": "s000",
+  "ivf-distributed": "s012",
+  "ivf-euclidean": "s000",
+  "ivf-extend": "s022",
+  "ivf-filter": "s000",
+  "ivf-short-fill": "s000",
+  "kde": "s000",
+  "kde-cosine-minkowski": "s000",
+  "kde-epanechnikov-l1": "s000",
+  "kde-exponential-chebyshev": "s000",
+  "kde-linear-cosine": "s000",
+  "kde-score": "s002",
+  "kde-tophat-sqeuclidean": "s000",
+  "kde-weighted": "s000",
+  "kernel-ridge": "s000",
+  "kernel-ridge-laplacian": "s000",
+  "kernel-ridge-laplacian-fit-transform": "s000",
+  "kernel-ridge-poly": "s000",
+  "kernel-ridge-score": "s002",
+  "kernel-ridge-sigmoid": "s000",
+  "kernel-ridge-wide": "s000",
+  "kmeans": "s000",
+  "kmeans-array": "s000",
+  "kmeans-classic-pp": "s000",
+  "kmeans-random": "s000",
+  "kmeans-sqrt": "s000",
+  "kmeans-weighted": "s000",
+  "knn": "s000",
+  "knn-chebyshev": "s000",
+  "knn-clf": "s000",
+  "knn-clf-distance": "s000",
+  "knn-clf-score": "s002",
+  "knn-cosine": "s000",
+  "knn-manhattan": "s000",
+  "knn-minkowski-p3": "s000",
+  "knn-rbc": "s000",
+  "knn-reg": "s000",
+  "knn-reg-distance": "s000",
+  "knn-sqeuclidean": "s000",
+  "kpss": "s000",
+  "language-model-config": "s000",
+  "lasso": "s006",
+  "lasso-score": "s002",
+  "linalg-eigh": "s010",
+  "linalg-qr": "s010",
+  "linalg-svdvals": "s010",
+  "linear-svc": "s000",
+  "linear-svc-score": "s002",
+  "linear-svc-squared-hinge": "s000",
+  "linear-svr": "s000",
+  "linear-svr-score": "s002",
+  "linear-svr-squared": "s000",
+  "logistic": "s006",
+  "logistic-elasticnet": "s006",
+  "logistic-l1": "s006",
+  "logistic-multiclass": "s006",
+  "logistic-unpenalized-no-intercept": "s006",
+  "lowbit-conversions": "s010",
+  "m-autoarima-predict": "s000",
+  "m-dart-score": "s023",
+  "m-dt-reg-methods": "s024",
+  "m-et-reg-methods": "s007",
+  "m-gbdt-readbacks": "s008",
+  "m-gridsearch-methods": "s000",
+  "m-huber-score": "s006",
+  "m-isomap-reconstruction-error": "s000",
+  "m-kmeans-fit-predict": "s000",
+  "m-kmeans-score": "s000",
+  "m-knn-reg-score": "s000",
+  "m-linear-ridge-score": "s006",
+  "m-multioutput-clf-score": "s023",
+  "m-multioutput-ridge-score": "s023",
+  "m-prophet-add-seasonality": "s000",
+  "m-rf-methods": "s023",
+  "m-robust-cov-methods": "s000",
+  "m-stacking-reg-calls": "s023",
+  "m-svr-gamma-scale-score": "s000",
+  "m-voting-clf-calls": "s023",
+  "mamba1": "s000",
+  "mamba1-bf16w": "s000",
+  "mamba1-decode-session": "s000",
+  "mamba1-int8w": "s000",
+  "mamba2": "s000",
+  "mamba2-bf16w": "s000",
+  "mamba2-decode-session": "s000",
+  "mamba2-dtlimit": "s000",
+  "mamba2-int8w": "s000",
+  "mamba3": "s000",
+  "mamba3-bf16w": "s000",
+  "mamba3-decode-session": "s000",
+  "mamba3-int8w": "s000",
+  "metrics": "s011",
+  "metrics-classification": "s011",
+  "metrics-fowlkes-mallows": "s011",
+  "metrics-homogeneity-completeness": "s011",
+  "minmax-scaler": "s004",
+  "minmax-scaler-clip": "s004",
+  "mlp": "s000",
+  "mlp-bf16w": "s000",
+  "mlp-int8w": "s000",
+  "monte-carlo": "s001",
+  "multioutput-ridge": "s023",
+  "native-schedule-series": "s000",
+  "neighbors-reference-shard": "s012",
+  "neural-trainer-unfused": "s000",
+  "nn-cbw-custom-vjp": "s000",
+  "nn-ep-cnn-fits": "s006",
+  "nn-ep-cnn-layers": "s006",
+  "nn-ep-embedding": "s000",
+  "nn-ep-embedding-device": "s000",
+  "nn-ep-layernorm": "s000",
+  "nn-ep-mamba-blocks": "s000",
+  "nn-ep-moe": "s000",
+  "nn-ep-rnn-state": "s000",
+  "nn-ep-samba-inference": "s000",
+  "nn-ep-samba-stack": "s000",
+  "nn-ep-sequential-conv": "s000",
+  "nn-ep-sequential-dense": "s000",
+  "nn-ep-sequential-lm": "s000",
+  "nn-ep-transformer-block": "s000",
+  "nn-pg-array": "s025",
+  "nn-pg-bpe-decode": "s002",
+  "nn-pg-causal-lm": "s021",
+  "nn-pg-imported-program": "s022",
+  "nn-pg-program-decode": "s000",
+  "nn-pg-session-blocks": "s000",
+  "nn-tr-byte-lm": "s000",
+  "nn-tr-generator": "s000",
+  "nn-tr-optim-resident": "s000",
+  "nn-tr-optim-state": "s000",
+  "nn-tr-schedules": "s000",
+  "nn-tr-seqopt-state": "s000",
+  "nn-tr-small-mlp": "s000",
+  "numeric-profile-parallel-default": "s021",
+  "numeric-profile-parts": "s021",
+  "nystroem": "s000",
+  "nystroem-laplacian": "s000",
+  "nystroem-poly": "s000",
+  "nystroem-sigmoid": "s000",
+  "ols": "s006",
+  "ols-no-intercept": "s006",
+  "ols-weighted": "s006",
+  "ops-attention-qkv": "s022",
+  "ops-batch-source-resume": "s010",
+  "ops-composed-cases": "s002",
+  "ops-conv-layers": "s000",
+  "ops-layer-activations": "s000",
+  "ops-layer-attention": "s000",
+  "ops-layer-ctc": "s000",
+  "ops-layer-losses": "s000",
+  "ops-layer-norms": "s000",
+  "ops-layer-ssm": "s000",
+  "ops-loss-fold-num-den": "s000",
+  "ops-param-groups": "s000",
+  "ops-param-groups-program-fit": "s000",
+  "ops-per-step-weighted-embedding": "s000",
+  "ops-pool-adaptive": "s000",
+  "ops-pool-window": "s000",
+  "ops-public-control-graph": "s000",
+  "ops-public-tensor-math": "s000",
+  "ops-resize": "s000",
+  "ops-scan-cell": "s026",
+  "ops-scatter-segment": "s000",
+  "ops-select-reduce": "s000",
+  "optim-adam-clip": "s000",
+  "optim-io-capability": "s000",
+  "optim-maximize": "s000",
+  "optim-owner-lifecycle": "s000",
+  "optim-resident-io": "s000",
+  "optim-sgd": "s000",
+  "ordered-gradient-sum": "s000",
+  "pca": "s006",
+  "pca-full-whiten": "s006",
+  "pca-inverse": "s006",
+  "pca-whiten": "s006",
+  "pca-whiten-inverse": "s006",
+  "permutation-test": "s001",
+  "psd-arima": "s012",
+  "psd-boosting": "s027",
+  "psd-boosting-reg": "s027",
+  "psd-byte-lm": "s000",
+  "psd-byte-lm-corpus": "s028",
+  "psd-byte-lm-model-pool": "s000",
+  "psd-byte-lm-offload": "s000",
+  "psd-byte-lm-worker": "s000",
+  "psd-causal-lm": "s021",
+  "psd-causal-lm-text": "s021",
+  "psd-cd": "s012",
+  "psd-cholesky": "s012",
+  "psd-cross-val": "s005",
+  "psd-dbscan": "s012",
+  "psd-feature-freq": "s027",
+  "psd-forecast-arima": "s012",
+  "psd-forecast-holtwinters": "s012",
+  "psd-forest-pool": "s015",
+  "psd-gmm": "s012",
+  "psd-gp": "s012",
+  "psd-gpc": "s012",
+  "psd-gram": "s012",
+  "psd-gram-pca": "s012",
+  "psd-graph-agglomerative": "s012",
+  "psd-graph-umap": "s029",
+  "psd-hdbscan": "s012",
+  "psd-holtwinters": "s012",
+  "psd-iforest": "s015",
+  "psd-kernel-ridge": "s012",
+  "psd-kmeans": "s012",
+  "psd-logistic": "s012",
+  "psd-neural-trainer-ckpt": "s000",
+  "psd-nystroem": "s012",
+  "psd-ordered-rmse": "s027",
+  "psd-queries-kde": "s012",
+  "psd-queries-knn": "s012",
+  "psd-rbf-sampler": "s012",
+  "psd-reference-proba": "s012",
+  "psd-resample": "s001",
+  "psd-scaler": "s012",
+  "psd-scaler-minmax": "s012",
+  "psd-svm": "s012",
+  "public-cnn-classifier-predict": "s006",
+  "public-cnn-layer-fit": "s006",
+  "public-numeric-metadata": "s016",
+  "public-randomized-search": "s011",
+  "public-residual-dropout": "s000",
+  "public-scorer-factories": "s030",
+  "public-set-params": "s000",
+  "public-sparse-encode": "s000",
+  "public-theta-variants": "s000",
+  "public-theta-variants-forecast": "s000",
+  "public-validation-learning-curves": "s000",
+  "qn-absolute": "s006",
+  "qn-absolute-score": "s002",
+  "qn-squared": "s006",
+  "radius": "s000",
+  "radius-chebyshev": "s000",
+  "radius-manhattan": "s000",
+  "radius-minkowski-p3": "s000",
+  "rbf-sampler": "s000",
+  "rbf-sampler-fit-transform": "s000",
+  "resample-bca": "s001",
+  "resample-perm-samples": "s001",
+  "resample-unpaired": "s001",
+  "resample-utils": "s013",
+  "rf-clf": "s023",
+  "rf-clf-balanced-parallel": "s023",
+  "rf-clf-entropy-log2-noboot": "s023",
+  "rf-reg": "s023",
+  "rf-reg-gamma-ig": "s023",
+  "rf-reg-poisson": "s023",
+  "rf-score-weighted": "s023",
+  "ridge": "s006",
+  "ridge-no-intercept": "s006",
+  "safetensors-widen-f16": "s000",
+  "samba": "s000",
+  "samba-bf16w": "s000",
+  "samba-decode-session": "s000",
+  "samba-int8w": "s000",
+  "samba-optimizer-state": "s000",
+  "samba-untied-dropout-accum": "s000",
+  "saved-model-host-infer": "s031",
+  "saved-model-host-infer-trees": "s003",
+  "scaler-fit-transform": "s004",
+  "select-d": "s000",
+  "sequence-adafactor": "s000",
+  "sequence-adafactor-device": "s000",
+  "sequence-adafactor-maximize": "s000",
+  "sequence-adagrad": "s000",
+  "sequence-adamax": "s000",
+  "sequence-attention-cross": "s000",
+  "sequence-attention-encoder": "s000",
+  "sequence-autoarima": "s000",
+  "sequence-blocks-bigru-lengths": "s000",
+  "sequence-blocks-bilstm": "s000",
+  "sequence-blocks-cnn1d": "s000",
+  "sequence-blocks-gru-lengths": "s000",
+  "sequence-blocks-inceptiontime": "s000",
+  "sequence-blocks-lstm-lengths": "s000",
+  "sequence-blocks-projected-lstm": "s000",
+  "sequence-blocks-resnet1d": "s000",
+  "sequence-composed-activations": "s022",
+  "sequence-composed-conv1d": "s000",
+  "sequence-composed-conv3d": "s000",
+  "sequence-composed-log-softmax-ctc": "s000",
+  "sequence-composed-losses": "s000",
+  "sequence-composed-mamba1": "s000",
+  "sequence-composed-mamba2": "s000",
+  "sequence-composed-mamba3": "s000",
+  "sequence-composed-pool3d": "s000",
+  "sequence-composed-recurrent": "s000",
+  "sequence-composed-transformer": "s000",
+  "sequence-croston": "s000",
+  "sequence-croston-forecast": "s000",
+  "sequence-device-release": "s000",
+  "sequence-device-tensor": "s000",
+  "sequence-ets": "s000",
+  "sequence-ets-forecast": "s000",
+  "sequence-export-roundtrip": "s022",
+  "sequence-garch": "s000",
+  "sequence-gru": "s000",
+  "sequence-lamb": "s000",
+  "sequence-lamb-device": "s000",
+  "sequence-layernorm": "s000",
+  "sequence-layernorm-backward": "s000",
+  "sequence-lion": "s000",
+  "sequence-lr-schedulers": "s000",
+  "sequence-lstm": "s000",
+  "sequence-mlp": "s000",
+  "sequence-mlp-classifier-partial": "s000",
+  "sequence-mlp-regressor-partial": "s000",
+  "sequence-moe": "s000",
+  "sequence-moe-backward": "s000",
+  "sequence-nadam": "s000",
+  "sequence-nnconv-pads": "s000",
+  "sequence-nnconv-pools": "s000",
+  "sequence-nnconv-shuffle": "s000",
+  "sequence-nnconv-transpose": "s000",
+  "sequence-nnconv-upsample": "s000",
+  "sequence-norms-instance": "s000",
+  "sequence-norms-resnet1d-gn": "s000",
+  "sequence-onnx-import": "s000",
+  "sequence-optim-adafactor": "s000",
+  "sequence-optim-adagrad": "s000",
+  "sequence-optim-lamb": "s000",
+  "sequence-optim-rmsprop": "s000",
+  "sequence-optimizer-state": "s000",
+  "sequence-program-save-load": "s000",
+  "sequence-projected-lstm": "s021",
+  "sequence-prophet": "s000",
+  "sequence-rmsprop": "s000",
+  "sequence-rnn": "s000",
+  "sequence-rnn-bidi-options": "s000",
+  "sequence-rnn-padding-labels": "s000",
+  "sequence-rnn-partial-step": "s000",
+  "sequence-rnn-step-widths": "s000",
+  "sequence-rnn-weighted-steps": "s000",
+  "sequence-stl": "s000",
+  "sequence-tape-program": "s000",
+  "sequence-tape-sequential": "s000",
+  "sequence-theta": "s000",
+  "sequence-theta-forecast": "s000",
+  "sequence-var": "s000",
+  "sequential-param-groups": "s000",
+  "spectral": "s000",
+  "spectral-diffmap": "s014",
+  "spectral-embedding": "s014",
+  "spectral-embedding-fit-transform": "s000",
+  "spectral-fit-predict": "s000",
+  "spectral-precomputed": "s000",
+  "standard-scaler": "s004",
+  "standard-scaler-no-mean": "s004",
+  "standard-scaler-no-std": "s004",
+  "svc": "s000",
+  "svc-gamma-scale": "s000",
+  "svc-linear": "s000",
+  "svc-poly": "s000",
+  "svr": "s000",
+  "svr-linear": "s000",
+  "tokenized-corpus": "s032",
+  "tokenizer": "s002",
+  "training-chunked-lm-head": "s000",
+  "training-device-cross-entropy": "s000",
+  "training-mlp-sessions": "s000",
+  "training-param-groups": "s000",
+  "training-param-groups-device": "s000",
+  "training-primitives": "s000",
+  "transformer": "s000",
+  "transformer-bf16w": "s000",
+  "transformer-decode-load-state": "s000",
+  "transformer-decode-session": "s000",
+  "transformer-int8w": "s000",
+  "transformer-window": "s000",
+  "trees-adaboost-clf": "s023",
+  "trees-adaboost-clf-methods": "s002",
+  "trees-adaboost-reg": "s023",
+  "trees-adaboost-reg-score": "s002",
+  "trees-bagging-clf": "s023",
+  "trees-bagging-clf-score": "s002",
+  "trees-bagging-reg": "s023",
+  "trees-bagging-reg-score": "s002",
+  "trees-calibrated": "s023",
+  "trees-calibrated-score": "s002",
+  "trees-dart-clf": "s023",
+  "trees-dart-options": "s023",
+  "trees-dart-reg": "s023",
+  "trees-dt-clf": "s023",
+  "trees-dt-clf-methods": "s033",
+  "trees-dt-random": "s023",
+  "trees-dt-reg": "s023",
+  "trees-et-deviance": "s007",
+  "trees-gbdt-importances": "s008",
+  "trees-gbdt-multirmse": "s008",
+  "trees-multioutput": "s023",
+  "trees-onevsrest": "s023",
+  "trees-onevsrest-score": "s002",
+  "trees-oob-cv-link": "s003",
+  "trees-random-embedding": "s023",
+  "trees-random-embedding-fit-transform": "s023",
+  "trees-rf-weighted": "s023",
+  "trees-shap-kernel": "s023",
+  "trees-shap-permutation": "s023",
+  "trees-shap-tree": "s023",
+  "trees-stacking-clf": "s023",
+  "trees-stacking-clf-fit-transform": "s023",
+  "trees-stacking-clf-score": "s002",
+  "trees-stacking-reg": "s023",
+  "trees-voting-clf": "s023",
+  "trees-voting-reg": "s023",
+  "trees-voting-reg-fit-transform": "s023",
+  "trees-voting-reg-methods": "s002",
+  "tsvd": "s006",
+  "tsvd-inverse": "s006",
+  "tsvd-inverse-fit-transform": "s006",
+  "umap": "s034",
+  "umap-fit-transform": "s034",
+  "umap-neighbors-graph": "s034",
+  "umap-neighbors-graph-ivf": "s034",
+  "x-ann-cagra": "s000",
+  "x-ann-cagra-filter": "s000",
+  "x-ann-filter": "s000",
+  "x-ann-ivf-pq": "s000",
+  "x-ann-ivf-rabitq": "s000",
+  "x-ann-ivf-sq": "s000",
+  "x-ann-knn-graph": "s000",
+  "x-ann-knn-graph-ivf": "s000",
+  "x-ann-knn-graph-ivf-all": "s000",
+  "x-ann-refine": "s000",
+  "x-ann-refine-euclidean": "s000",
+  "x-ann-tsne": "s000",
+  "x-ann-tsne-pca": "s000",
+  "x-ard": "s006",
+  "x-ard-score": "s002",
+  "x-bayes-ridge": "s006",
+  "x-bayes-ridge-score": "s002",
+  "x-bayes-ridge-sw": "s006",
+  "x-cluster-affinity-propagation": "s000",
+  "x-cluster-affinity-propagation-fit-predict": "s000",
+  "x-cluster-agglo-connectivity": "s000",
+  "x-cluster-agglo-linkages": "s000",
+  "x-cluster-ap-precomputed": "s000",
+  "x-cluster-bgmm": "s000",
+  "x-cluster-bgmm-covtypes": "s000",
+  "x-cluster-bgmm-fit-predict": "s000",
+  "x-cluster-bgmm-inits": "s000",
+  "x-cluster-bgmm-score": "s002",
+  "x-cluster-bisecting-kmeans": "s000",
+  "x-cluster-bisecting-kmeans-fit-calls": "s000",
+  "x-cluster-bisecting-kmeans-score": "s002",
+  "x-cluster-bisecting-options": "s000",
+  "x-cluster-dbscan-metrics": "s000",
+  "x-cluster-gmm-options": "s000",
+  "x-cluster-harmony": "s000",
+  "x-cluster-hdbscan-epsilon": "s000",
+  "x-cluster-kmeans-init": "s000",
+  "x-cluster-meanshift": "s000",
+  "x-cluster-meanshift-binned": "s000",
+  "x-cluster-meanshift-fit-predict": "s000",
+  "x-cluster-minibatch-kmeans": "s000",
+  "x-cluster-minibatch-kmeans-fit-calls": "s000",
+  "x-cluster-minibatch-kmeans-score": "s002",
+  "x-cluster-minibatch-options": "s000",
+  "x-cluster-minibatch-partial": "s000",
+  "x-cluster-optics": "s000",
+  "x-cluster-optics-fit-predict": "s000",
+  "x-cluster-optics-metrics": "s000",
+  "x-cluster-spectral-affinities": "s000",
+  "x-cnn-batchnorm": "s006",
+  "x-cnn-bn-options": "s006",
+  "x-cnn-conv-options": "s006",
+  "x-cnn-conv1d": "s006",
+  "x-cnn-conv2d": "s006",
+  "x-cnn-dropout2d": "s006",
+  "x-cnn-gcn": "s006",
+  "x-cnn-globalpool": "s006",
+  "x-cnn-gnn-disabled-options": "s006",
+  "x-cnn-gnn-options": "s006",
+  "x-cnn-pool": "s006",
+  "x-cnn-pool-options": "s006",
+  "x-cnn-resnet-block": "s006",
+  "x-cnn-sage": "s006",
+  "x-cnn-trainer": "s006",
+  "x-cnn-trainer-options": "s006",
+  "x-decomp-als": "s000",
+  "x-decomp-dict-learning": "s000",
+  "x-decomp-dict-learning-inverse": "s000",
+  "x-decomp-eigh-wide-factor-analysis": "s000",
+  "x-decomp-eigh-wide-fastica": "s000",
+  "x-decomp-eigh-wide-kpca": "s009",
+  "x-decomp-eigh-wide-kpca-fit": "s009",
+  "x-decomp-eigh-wide-linalg": "s010",
+  "x-decomp-eigh-wide-mincovdet": "s000",
+  "x-decomp-eigh-wide-rotation": "s000",
+  "x-decomp-factor-analysis": "s000",
+  "x-decomp-factor-analysis-score": "s002",
+  "x-decomp-fastica": "s000",
+  "x-decomp-grp": "s000",
+  "x-decomp-ipca": "s000",
+  "x-decomp-ipca-fit-calls": "s000",
+  "x-decomp-lda": "s000",
+  "x-decomp-lda-fit-calls": "s000",
+  "x-decomp-lda-perplexity": "s002",
+  "x-decomp-lstsq-rsvd": "s000",
+  "x-decomp-lu": "s010",
+  "x-decomp-manifold": "s000",
+  "x-decomp-nmf": "s000",
+  "x-decomp-pca-randomized": "s006",
+  "x-decomp-pls": "s000",
+  "x-decomp-pls-fit-calls": "s000",
+  "x-decomp-robust-cov": "s000",
+  "x-decomp-robust-cov-fit-predict": "s000",
+  "x-decomp-rsvd-rank-deficient": "s000",
+  "x-decomp-sparse-pca": "s000",
+  "x-decomp-sparse-pca-fit-calls": "s000",
+  "x-decomp-spectral-rbf": "s000",
+  "x-decomp-srp": "s000",
+  "x-decomp-srp-fit-calls": "s000",
+  "x-decomp-umap-options": "s034",
+  "x-enet-cv": "s006",
+  "x-enet-cv-score": "s002",
+  "x-glm-gamma": "s006",
+  "x-glm-gamma-score": "s002",
+  "x-glm-poisson": "s006",
+  "x-glm-poisson-score": "s002",
+  "x-glm-poisson-sw": "s006",
+  "x-glm-tweedie": "s006",
+  "x-glm-tweedie-score": "s002",
+  "x-huber": "s006",
+  "x-huber-outliers": "s006",
+  "x-huber-sw": "s006",
+  "x-isotonic": "s006",
+  "x-isotonic-fit-transform": "s006",
+  "x-isotonic-methods": "s002",
+  "x-lars": "s006",
+  "x-lars-score": "s002",
+  "x-lasso-cv": "s006",
+  "x-lasso-cv-pos": "s006",
+  "x-lasso-cv-score": "s002",
+  "x-lasso-lars": "s006",
+  "x-lasso-lars-pos": "s006",
+  "x-lasso-lars-score": "s002",
+  "x-lasso-short": "s006",
+  "x-logistic-cv": "s006",
+  "x-logistic-cv-proba": "s006",
+  "x-logistic-cv-score": "s002",
+  "x-logistic-cv-w": "s006",
+  "x-metrics-classification": "s011",
+  "x-metrics-classification-report": "s011",
+  "x-metrics-cluster": "s011",
+  "x-metrics-permutation-test-score": "s000",
+  "x-metrics-ranking": "s011",
+  "x-metrics-regression": "s011",
+  "x-metrics-search": "s005",
+  "x-metrics-splitters": "s000",
+  "x-neighbors-additive-chi2": "s009",
+  "x-neighbors-additive-chi2-fit-transform": "s009",
+  "x-neighbors-connected-components": "s009",
+  "x-neighbors-gamma-scale": "s000",
+  "x-neighbors-gp-cov": "s000",
+  "x-neighbors-km-kernels": "s000",
+  "x-neighbors-knn-imputer": "s009",
+  "x-neighbors-knn-imputer-fit-transform": "s009",
+  "x-neighbors-kpca": "s009",
+  "x-neighbors-krr-options": "s000",
+  "x-neighbors-label-propagation": "s009",
+  "x-neighbors-label-propagation-score": "s002",
+  "x-neighbors-label-spreading": "s009",
+  "x-neighbors-label-spreading-score": "s002",
+  "x-neighbors-leiden": "s009",
+  "x-neighbors-leiden-fit-predict": "s009",
+  "x-neighbors-lof": "s009",
+  "x-neighbors-lof-decision-function": "s002",
+  "x-neighbors-louvain": "s009",
+  "x-neighbors-louvain-fit-predict": "s009",
+  "x-neighbors-metrics": "s000",
+  "x-neighbors-nearest-centroid": "s009",
+  "x-neighbors-nearest-centroid-score": "s002",
+  "x-neighbors-ocsvm": "s009",
+  "x-neighbors-ocsvm-fit-predict": "s009",
+  "x-neighbors-ocsvm-score-samples": "s002",
+  "x-neighbors-paga": "s009",
+  "x-neighbors-pagerank": "s009",
+  "x-neighbors-poly-sketch": "s009",
+  "x-neighbors-poly-sketch-fit-transform": "s009",
+  "x-neighbors-skewed-chi2": "s009",
+  "x-neighbors-skewed-chi2-fit-transform": "s009",
+  "x-neighbors-snn": "s009",
+  "x-neighbors-svc-multiclass": "s000",
+  "x-neighbors-svc-multiclass-score": "s002",
+  "x-neighbors-svc-probability": "s000",
+  "x-neighbors-svc-sigmoid": "s000",
+  "x-neighbors-svgp": "s009",
+  "x-neighbors-svgp-score": "s002",
+  "x-neighbors-svm-precomputed": "s000",
+  "x-neighbors-svm-weights": "s000",
+  "x-neighbors-svr-kernels": "s000",
+  "x-ols-square": "s006",
+  "x-pa-clf": "s006",
+  "x-pa-clf-score": "s002",
+  "x-pa-reg": "s006",
+  "x-pa-reg-score": "s002",
+  "x-perceptron": "s006",
+  "x-perceptron-score": "s002",
+  "x-prep-bernoulli-nb": "s000",
+  "x-prep-bernoulli-nb-methods": "s002",
+  "x-prep-binarizer": "s000",
+  "x-prep-binarizer-fit-transform": "s000",
+  "x-prep-categorical-nb": "s000",
+  "x-prep-categorical-nb-methods": "s002",
+  "x-prep-clipped-standard-scaler": "s000",
+  "x-prep-complement-nb": "s000",
+  "x-prep-complement-nb-methods": "s002",
+  "x-prep-da-solvers": "s000",
+  "x-prep-encoder-categories": "s000",
+  "x-prep-encoder-categories-fit-transform": "s000",
+  "x-prep-encoder-options": "s000",
+  "x-prep-gaussian-nb": "s000",
+  "x-prep-gaussian-nb-methods": "s002",
+  "x-prep-highly-variable-genes": "s000",
+  "x-prep-infrequent": "s000",
+  "x-prep-inverse-transforms": "s000",
+  "x-prep-inverse-transforms-fit-transform": "s000",
+  "x-prep-iterative-imputer": "s000",
+  "x-prep-iterative-imputer-fit": "s000",
+  "x-prep-iterative-options": "s000",
+  "x-prep-kbins": "s000",
+  "x-prep-kbins-methods": "s000",
+  "x-prep-kbins-weights": "s000",
+  "x-prep-label-binarizer": "s000",
+  "x-prep-label-binarizer-multilabel": "s000",
+  "x-prep-label-encoder": "s000",
+  "x-prep-label-encoder-inverse": "s002",
+  "x-prep-lda": "s000",
+  "x-prep-lda-methods": "s002",
+  "x-prep-log1p-transformer": "s000",
+  "x-prep-maxabs-scaler": "s000",
+  "x-prep-maxabs-scaler-fit-transform": "s000",
+  "x-prep-mi-discrete": "s000",
+  "x-prep-mi-discrete-fit-transform": "s000",
+  "x-prep-multilabel-binarizer": "s000",
+  "x-prep-multilabel-binarizer-fit-calls": "s000",
+  "x-prep-multinomial-nb": "s000",
+  "x-prep-multinomial-nb-methods": "s002",
+  "x-prep-mutual-info": "s000",
+  "x-prep-nb-partial": "s000",
+  "x-prep-nb-weights": "s000",
+  "x-prep-normalizer": "s000",
+  "x-prep-normalizer-fit-transform": "s000",
+  "x-prep-onehot-encoder": "s000",
+  "x-prep-ordinal-encoder": "s000",
+  "x-prep-polynomial-features": "s000",
+  "x-prep-power-transformer": "s000",
+  "x-prep-priors": "s000",
+  "x-prep-qda": "s000",
+  "x-prep-qda-methods": "s002",
+  "x-prep-quantile-transformer": "s000",
+  "x-prep-regress-out": "s000",
+  "x-prep-rfe": "s000",
+  "x-prep-rfe-no-round": "s000",
+  "x-prep-robust-scaler": "s000",
+  "x-prep-robust-scaler-fit-transform": "s000",
+  "x-prep-robust-scaler-unit-variance": "s000",
+  "x-prep-scaler-options": "s004",
+  "x-prep-score-edges": "s000",
+  "x-prep-score-edges-rfe-fit-transform": "s000",
+  "x-prep-score-edges-rfe-methods": "s002",
+  "x-prep-select-kbest": "s000",
+  "x-prep-simple-imputer": "s000",
+  "x-prep-simple-imputer-fit-transform": "s000",
+  "x-prep-simple-imputer-indicator": "s000",
+  "x-prep-spline-options": "s000",
+  "x-prep-spline-options-fit-transform": "s000",
+  "x-prep-spline-transformer": "s000",
+  "x-prep-target-encoder": "s000",
+  "x-prep-total-count-normalizer": "s000",
+  "x-prep-user-objects": "s000",
+  "x-prep-variance-threshold": "s000",
+  "x-prep-variance-threshold-fit-transform": "s000",
+  "x-quantile": "s006",
+  "x-quantile-score": "s002",
+  "x-quantile-sw": "s006",
+  "x-ridge-clf": "s006",
+  "x-ridge-clf-score": "s002",
+  "x-ridge-clf-w": "s006",
+  "x-ridge-cv": "s006",
+  "x-ridge-cv-kfold": "s006",
+  "x-ridge-cv-score": "s002",
+  "x-ridge-cv-sw": "s006",
+  "x-ridge-rank-deficient": "s006",
+  "x-sgd-clf": "s006",
+  "x-sgd-clf-proba": "s006",
+  "x-sgd-clf-score": "s002",
+  "x-sgd-clf-w": "s006",
+  "x-sgd-ocsvm": "s006",
+  "x-sgd-ocsvm-score-samples": "s002",
+  "x-sgd-reg": "s006",
+  "x-sgd-reg-score": "s002",
+  "x-sgd-reg-sw": "s006"
  }
 }

@@ -49,8 +49,14 @@ rounding the Python exports apply, so the bits are unchanged.
 THE FITTED OUTPUTS (lane sc-ann-1-umap, 2026-11-28): UMAP_OP_FIT and UMAP_OP_FIT_EX take four more addresses
 after their own (6 and 8 in all): the fitted graph's CSR `indptr` (n + 1 int64), `indices` (int32) and `data`
 (float32), each `umap_graph_capacity` words (umap/graph_out.mojo), and `ab` (2 float32, the curve's a and b
-the optimizer used). UMAP_OP_FIT_EX takes a twelfth Int word, the neighbor search (0 exact, 1 ivf); 11 words
-are the exact search. A caller that sends the shorter forms gets neither and the same bits. An `indptr` of 0
+the optimizer used). UMAP_OP_FIT_EX takes a twelfth Int word, THE FIT'S OPTION WORD (0 .. 3): bit 0
+(`UMAP_FIT_WORD_IVF`) the neighbor search (0 exact, 1 ivf), bit 1 (`UMAP_FIT_WORD_COMPONENTS`, lane umap-optin-1,
+2026-11-28) the spectral start laid out by connected component (`init="multi_component"`; 0: the released
+whole-graph start). 11 words are the exact search and the whole-graph start: every released fit sends that form
+and reads no option word. A fit with bit 1 sends the fitted outputs' addresses with an `ab` of FOUR 4-byte words:
+the curve's two float32, then two Int32 it always writes (the components that kept their uniform draw, 0 for
+none, and the graph's component count; umap/graph_out.mojo `umap_publish_init_notice`).
+A caller that sends the shorter forms gets neither and the same bits. An `indptr` of 0
 with a nonzero `ab` asks for the curve only: the public fit sends that form (lane sc-leftovers-1, 2026-11-28),
 so a fit makes no graph arrays and copies no edges; `UMAP.graph_` is UMAP_OP_FIT_GRAPH, run when it is read.
 
@@ -87,6 +93,11 @@ comptime UMAP_OPERATION_COUNT = 6
 comptime UMAP_TAIL_LEGACY = 0
 comptime UMAP_TAIL_RATES = 1
 comptime UMAP_TAIL_EXTRAS = 2
+
+#: The bits of UMAP_OP_FIT_EX's twelfth Int word, the fit's option word (module docstring). The word is sent only
+#: when it is not 0.
+comptime UMAP_FIT_WORD_IVF = 1
+comptime UMAP_FIT_WORD_COMPONENTS = 2
 
 
 def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
@@ -261,15 +272,18 @@ def umap_fit_call(entry: NativeDescriptorCall, x: Int, embedding: Int, n: Int, d
 
 
 def umap_fit_ex_call(entry: NativeDescriptorCall, x: Int, embedding: Int, initial: Int, n: Int, d: Int,
-                     cfg: UmapConfigWords, target: UmapTargetWords, neighbors: Int = 0, out_indptr: Int = 0,
+                     cfg: UmapConfigWords, target: UmapTargetWords, options: Int = 0, out_indptr: Int = 0,
                      out_indices: Int = 0, out_data: Int = 0, out_ab: Int = 0) raises -> Int:
-    """`neighbors` 0 (exact) sends the 11-word form; 1 (ivf) adds the
-    twelfth word. `out_*` as `umap_fit_call`."""
+    """`options`: the fit's option word (`UMAP_FIT_WORD_IVF` |
+    `UMAP_FIT_WORD_COMPONENTS`). 0 (the exact search, the whole-graph
+    spectral start) sends the 11-word form; any other value adds the twelfth
+    word. `out_*` as `umap_fit_call`; with `UMAP_FIT_WORD_COMPONENTS`,
+    `out_ab` names four 4-byte words (module docstring)."""
     var addresses: List[Int] = [x, embedding, initial, target.address]
     _out_words(addresses, out_indptr, out_indices, out_data, out_ab)
     var ints: List[Int] = [n, d]
     var floats = List[Float64]()
-    _fit_ex_words(ints, floats, cfg, target, neighbors)
+    _fit_ex_words(ints, floats, cfg, target, options)
     return native_descriptor_call(entry, UMAP_OP_FIT_EX, addresses, ints, floats)
 
 
@@ -288,17 +302,19 @@ def umap_fit_graph_call(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, cfg
 
 
 def _fit_ex_words(mut ints: List[Int], mut floats: List[Float64], cfg: UmapConfigWords, target: UmapTargetWords,
-                  neighbors: Int):
+                  options: Int):
     """UMAP_OP_FIT_EX's words after [n, d] (module docstring), the one
-    builder of the fit and of `UMAP.graph_`."""
+    builder of the fit and of `UMAP.graph_`. `options`: the fit's option
+    word, appended only when it is not 0 (the one test the neighbor word
+    already had)."""
     _base_words(ints, floats, cfg)
     ints.append(cfg.negative_sample_rate)
     ints.append(cfg.metric)
     ints.append(target.kind)
     ints.append(target.dims)
     ints.append(target.n_neighbors)
-    if neighbors != 0:
-        ints.append(neighbors)
+    if options != 0:
+        ints.append(options)
     floats.append(cfg.learning_rate)
     floats.append(cfg.repulsion_strength)
     floats.append(cfg.metric_arg)

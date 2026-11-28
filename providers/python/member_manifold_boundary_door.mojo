@@ -48,14 +48,14 @@ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.manifold_member import (
     MANIFOLD_KIND_UMAP, MF_BLOCK_ROWS, MF_BLOCK_EMBEDDING, MANIFOLD_INIT_SPECTRAL, MANIFOLD_INIT_RANDOM,
-    MANIFOLD_INIT_PCA, MANIFOLD_INIT_ARRAY, MF_EXACT_WORD,
+    MANIFOLD_INIT_PCA, MANIFOLD_INIT_ARRAY, MANIFOLD_INIT_COMPONENTS, MF_EXACT_WORD,
 )
 from std.memory import bitcast
 from bindings.mani_kit_run import MRun
 from bindings.mani_kit_door import mk_image
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_CAN_NOTICES,
 )
 from core.neighbors_entry_table_umap import umap_ops_entry, UMAP_OPERATION_COUNT
 from providers.python.estimator_binding_pyapi_door import estimator_binding_host, estimator_binding_routed
@@ -123,11 +123,6 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     var config = validated[0]
     var extras = validated[1]
     var init = py_get(fields, "init")
-    var init_code = MANIFOLD_INIT_ARRAY
-    if umap_is_string(init):
-        var name = String(py=init)
-        init_code = (MANIFOLD_INIT_SPECTRAL if name == "spectral" else MANIFOLD_INIT_RANDOM if name == "random"
-                     else MANIFOLD_INIT_PCA)
     # n_neighbors, n_epochs and the seed may exceed 2**53: their exact bits travel in words 30 .. 32.
     var neighbors = Int(py=config[0])
     var epochs = Int(py=config[2])
@@ -145,6 +140,23 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     route.mode = key.mode
     route.vendor = key.vendor
     route.entry = EntryRef(umap_ops_entry(key), entry_ref_word(key.mode, key.vendor, UMAP_OPERATION_COUNT))
+    # The init word (the name chain stood above the route; it has no effect of its own and moved below it so that
+    # its last arm can mark the route). 'multi_component' (lane umap-optin-1, 2026-11-28: the spectral start by
+    # connected component) is the LAST arm: 'spectral' and 'random' make the compares they made, 'pca' one more
+    # (once per admitted estimator, never per fit). Only that arm sets `route.flags`: the capability answer of this
+    # plan then carries MEMBER_CAN_NOTICES (core/manifold_member.mojo), so only its callers ask for fit notices.
+    var init_code = MANIFOLD_INIT_ARRAY
+    if umap_is_string(init):
+        var name = String(py=init)
+        if name == "spectral":
+            init_code = MANIFOLD_INIT_SPECTRAL
+        elif name == "random":
+            init_code = MANIFOLD_INIT_RANDOM
+        elif name == "pca":
+            init_code = MANIFOLD_INIT_PCA
+        else:
+            init_code = MANIFOLD_INIT_COMPONENTS
+            route.flags = MEMBER_CAN_NOTICES
     var init_words = List[Float64](length=10, fill=0.0)
     init_words[0] = Float64(init_code)
     var start = PythonObject(None)
@@ -155,7 +167,9 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
         init_words[1] = Float64(Int(py=classical_address(start)))
         init_words[2] = Float64(Int(py=start.shape[0]))
         init_words[3] = Float64(Int(py=start.shape[1]))
-    elif init_code != MANIFOLD_INIT_SPECTRAL:
+    elif init_code > MANIFOLD_INIT_SPECTRAL:
+        # 'random' / 'pca' (codes 1 and 2; the array, 3, took the arm above; 'multi_component' is -1 and, like
+        # 'spectral', needs no image: one compare, as the `!=` it replaces).
         # `_umap_initial`'s two images: the 'identical' x_decomp binding and the default mode's.
         var default_mode = py_item(py_item(context, "backend_fields"), "_DEFAULT_MODE")
         var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp", local)

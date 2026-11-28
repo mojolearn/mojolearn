@@ -1635,11 +1635,11 @@ LANE_REVISIONS = {
 
     "tokenizer": "synthetic-vocab-1",
     # rows: these lanes fitted the full 20,000 x 16 fixture
-    "gbdt-parametric-losses": "rows-1500-verify-light-20261128-1",
+    "gbdt-parametric-losses": "rows-1500-verify-light-20261128-2",
     # NaN moved onto the columns the fitted trees split on; until 2026-09-16
     # (lane/dead-arms) the two nan_mode arms hashed the SAME bytes at every size
     "gbdt-nan-modes": "rows-1500-nan-in-split-columns-2",
-    "gbdt-lossguide-newtoncosine": "rows-1500-verify-light-20261128-1",
+    "gbdt-lossguide-newtoncosine": "rows-1500-verify-light-20261128-2",
     "gbdt-pair-logit": "rows-1500-1",
     # rows: O(n^2) neighbourhood work
     "hdbscan": "rows-4000-1",
@@ -1667,15 +1667,15 @@ LANE_REVISIONS = {
     # match the GPU trainer; this lane runs the default, so every cell
     # recorded before it hashes a step the library no longer takes by default.
     "byte-lm-host-train": "weight-decay-default-0.01-1",
-    "byte-lm-resident": "verify-light-20261128-1",
-    "samba": "steps-1-verify-light-20261128-1",
-    "samba-untied-dropout-accum": "steps-3-verify-light-20261128-1",
+    "byte-lm-resident": "verify-light-20261128-2",
+    "samba": "steps-1-verify-light-20261128-2",
+    "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
     # sequence length: the (2, 16, 32) slab -> (2, 8, 32)
     # dt_limit (0.01, 0.1) -> (0.5, 0.9): every dt this lane makes was ABOVE
     # the old upper bound, so S9 returned `hi` for every value, the lower
     # bound was inert and a clamp pinned to a constant read IDENTICAL
     # (2026-09-16, lane/dead-arms). The LENGTH did not move; 8 is still 8.
-    "mamba2-dtlimit": "seqlen-8-verify-light-20261128-1",
+    "mamba2-dtlimit": "seqlen-8-verify-light-20261128-2",
     # THE NORMS THAT WERE BITWISE EQUAL (2026-09-16, lane/dead-arms). Two
     # same-shape RMSNorm weights initialised to ones are the same tensor, so
     # exchanging them was the identity function, and these lanes never train,
@@ -1685,7 +1685,7 @@ LANE_REVISIONS = {
     # 2026-11-23, lane sab-host-missed-nrl): its older cells carry no such part.
     "mamba3": "norms-near-one-two-chunk-backward-2",
     "transformer": "norms-near-one-1",
-    "transformer-window": "verify-light-20261128-1",
+    "transformer-window": "verify-light-20261128-2",
     # arithmetic, not input: UMAP.transform is row separable now
     "tsvd": "explained-variance-train-contract-1",
     "umap": "save-option-extras-contract-2",
@@ -1710,13 +1710,18 @@ LANE_REVISIONS = {
     "sequence-ets": "obs-48-1",
     "x-metrics-permutation-test-score": "perms-4-20261105-1",
     "x-decomp-eigh-wide-linalg": "light-fixture-20261105-1",
-    "x-decomp-eigh-wide-fastica": "verify-light-20261128-1",
-    "x-decomp-eigh-wide-rotation": "verify-light-20261128-1",
-    "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-1",
-    "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-1",
-    "x-decomp-umap-options": "verify-light-20261128-1",
-    "x-decomp-manifold": "verify-light-20261128-1",
-    "x-decomp-factor-analysis": "verify-light-20261128-1",
+    "x-decomp-eigh-wide-fastica": "verify-light-20261128-2",
+    "x-decomp-eigh-wide-rotation": "verify-light-20261128-2",
+    "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-2",
+    "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-2",
+    # lane verify-strength-1, 2026-11-28: one more hashed part from the same fit (NON_SIZE_REVISIONS)
+    "m-robust-cov-methods": "verify-strength-20261128-1",
+    "x-sgd-clf-w": "verify-strength-20261128-1",
+    "x-sgd-reg-sw": "verify-strength-20261128-1",
+    # lane umap-optin-1, 2026-11-28: two more hashed parts (`mc`, `dsc`) on `base`, `denormal` and `denormal_ftz`
+    "x-decomp-umap-options": "umap-optin-20261128-1",
+    "x-decomp-manifold": "verify-light-20261128-2",
+    "x-decomp-factor-analysis": "verify-light-20261128-2",
     "trees-calibrated": "light-fixture-20261105-1",
     "trees-stacking-clf": "lacking-fold-20261124-1",
     "trees-voting-clf": "light-fixture-20261105-1",
@@ -1726,7 +1731,7 @@ LANE_REVISIONS = {
     "gbdt-multiclass-offgrid": "light-fixture-20261105-1",
     "gbdt-ordered": "light-fixture-20261105-1",
     "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
-    "gbdt-binary-columns": "verify-light-20261128-1",
+    "gbdt-binary-columns": "verify-light-20261128-2",
     "gbdt-catboost-defaults": "light-fixture-20261105-1",
     "gbdt-stochastic-arms": "light-fixture-20261105-1",
     "gbdt-multiclass": "light-fixture-20261105-1",
@@ -1748,88 +1753,88 @@ LANE_REVISIONS = {
     # 2026-11-28, lane/verify-speed-2: 3 members (was 8), and the linear, decomp and neighbors groups' fitting lanes
     # bound an int max_iter / n_iter above 8 to 8 and an int n_init above 2 to 2 (generic.py `_generic_BOUNDS`,
     # checks_generic.py `_checks_generic_BOUNDS`)
-    "generic-attrs-trees": "verify-light-20261128-1",
-    "generic-pickle-trees": "verify-light-20261128-1",
-    "generic-digest-trees": "verify-light-20261128-1",
-    "check-generic-trees": "verify-light-20261128-1",
-    "generic-attrs-linear": "verify-light-20261128-1",
-    "generic-pickle-linear": "verify-light-20261128-1",
-    "generic-digest-linear": "verify-light-20261128-1",
-    "check-generic-linear": "verify-light-20261128-1",
-    "generic-attrs-decomp": "verify-light-20261128-1",
-    "generic-pickle-decomp": "verify-light-20261128-1",
-    "generic-digest-decomp": "verify-light-20261128-1",
-    "check-generic-decomp": "verify-light-20261128-1",
-    "generic-attrs-neighbors": "verify-light-20261128-1",
-    "generic-pickle-neighbors": "verify-light-20261128-1",
-    "generic-digest-neighbors": "verify-light-20261128-1",
-    "check-generic-neighbors": "verify-light-20261128-1",
+    "generic-attrs-trees": "verify-light-20261128-2",
+    "generic-pickle-trees": "verify-light-20261128-2",
+    "generic-digest-trees": "verify-light-20261128-2",
+    "check-generic-trees": "verify-light-20261128-2",
+    "generic-attrs-linear": "verify-light-20261128-2",
+    "generic-pickle-linear": "verify-light-20261128-2",
+    "generic-digest-linear": "verify-light-20261128-2",
+    "check-generic-linear": "verify-light-20261128-2",
+    "generic-attrs-decomp": "verify-light-20261128-2",
+    "generic-pickle-decomp": "verify-light-20261128-2",
+    "generic-digest-decomp": "verify-light-20261128-2",
+    "check-generic-decomp": "verify-light-20261128-2",
+    "generic-attrs-neighbors": "verify-light-20261128-2",
+    "generic-pickle-neighbors": "verify-light-20261128-2",
+    "generic-digest-neighbors": "verify-light-20261128-2",
+    "check-generic-neighbors": "verify-light-20261128-2",
     # 2026-11-28, lane/verify-speed-1: the GBDT gap and categorical lanes fit half the trees (`_GBDT_GAPS_TREES`,
     # `_GBDT_CAT_TREES`, `_GBDT_CTR_TABLES_TREES`); rows, depth, rate and options unchanged
-    "gbdt-categorical-ctr-tables": "verify-light-20261128-1",
-    "gbdt-cat-rmse": "verify-light-20261128-1",
-    "gbdt-cat-bootstrap": "verify-light-20261128-1",
-    "gbdt-cat-noise": "verify-light-20261128-1",
-    "gbdt-cat-ordered": "verify-light-20261128-1",
-    "gbdt-cat-rest": "verify-light-20261128-1",
-    "gbdt-cat-nonsym": "verify-light-20261128-1",
-    "gbdt-weighted-symmetric": "verify-light-20261128-1",
-    "gbdt-weighted-nonsym": "verify-light-20261128-1",
+    "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
+    "gbdt-cat-rmse": "verify-light-20261128-2",
+    "gbdt-cat-bootstrap": "verify-light-20261128-2",
+    "gbdt-cat-noise": "verify-light-20261128-2",
+    "gbdt-cat-ordered": "verify-light-20261128-2",
+    "gbdt-cat-rest": "verify-light-20261128-2",
+    "gbdt-cat-nonsym": "verify-light-20261128-2",
+    "gbdt-weighted-symmetric": "verify-light-20261128-2",
+    "gbdt-weighted-nonsym": "verify-light-20261128-2",
     "gbdt-weighted-rank": "trees-half-20261128-1",
-    "gbdt-eval-gaps": "verify-light-20261128-1",
-    "gbdt-weighted-rest": "verify-light-20261128-1",
-    "gbdt-weighted-special": "verify-light-20261128-1",
-    "gbdt-shape-gaps": "verify-light-20261128-1",
-    "gbdt-rest-gaps": "verify-light-20261128-1",
-    "gbdt-pointwise-arms": "verify-light-20261128-1",
-    "gbdt-pointwise-rest": "verify-light-20261128-1",
-    "gbdt-ordered-weights": "verify-light-20261128-1",
-    "gbdt-nonsym-rest": "verify-light-20261128-1",
-    "gbdt-symmetric-rest": "verify-light-20261128-1",
-    "gbdt-multi-walk": "verify-light-20261128-1",
-    "gbdt-pointwise-multiclass": "verify-light-20261128-1",
-    "gbdt-simple-leaves": "verify-light-20261128-1",
-    # 2026-11-28, lane/verify-light-1 (AGENTS.md "Verification has light fixtures"): option units dealt over the
+    "gbdt-eval-gaps": "verify-light-20261128-2",
+    "gbdt-weighted-rest": "verify-light-20261128-2",
+    "gbdt-weighted-special": "verify-light-20261128-2",
+    "gbdt-shape-gaps": "verify-light-20261128-2",
+    "gbdt-rest-gaps": "verify-light-20261128-2",
+    "gbdt-pointwise-arms": "verify-light-20261128-2",
+    "gbdt-pointwise-rest": "verify-light-20261128-2",
+    "gbdt-ordered-weights": "verify-light-20261128-2",
+    "gbdt-nonsym-rest": "verify-light-20261128-2",
+    "gbdt-symmetric-rest": "verify-light-20261128-2",
+    "gbdt-multi-walk": "verify-light-20261128-2",
+    "gbdt-pointwise-multiclass": "verify-light-20261128-2",
+    "gbdt-simple-leaves": "verify-light-20261128-2",
+    # 2026-11-28, lane/verify-light-1 (AGENTS.md "Verification has light fixtures"): option units dealt (`base` runs all, the other eight share them: lane verify-strength-1) over the
     # nine fixtures (`_spread`), serving parts dealt (`_DEALT_PARTS`), lighter fixtures; NON_SIZE_REVISIONS says what each changed
-    "x-decomp-robust-cov": "verify-light-20261128-1",
-    "x-decomp-pls": "verify-light-20261128-1",
-    "x-decomp-fastica": "verify-light-20261128-1",
-    "x-decomp-dict-learning": "verify-light-20261128-1",
-    "x-decomp-pca-randomized": "verify-light-20261128-1",
-    "generic-attrs-prep": "verify-light-20261128-1",
-    "generic-pickle-prep": "verify-light-20261128-1",
-    "generic-digest-prep": "verify-light-20261128-1",
-    "check-generic-prep": "verify-light-20261128-1",
-    "generic-attrs-cluster": "verify-light-20261128-1",
-    "generic-pickle-cluster": "verify-light-20261128-1",
-    "generic-digest-cluster": "verify-light-20261128-1",
-    "check-generic-cluster": "verify-light-20261128-1",
-    "generic-attrs-sequence": "verify-light-20261128-1",
-    "generic-pickle-sequence": "verify-light-20261128-1",
-    "generic-digest-sequence": "verify-light-20261128-1",
-    "check-generic-sequence": "verify-light-20261128-1",
-    "generic-attrs-other": "verify-light-20261128-1",
-    "generic-pickle-other": "verify-light-20261128-1",
-    "generic-digest-other": "verify-light-20261128-1",
-    "check-generic-other": "verify-light-20261128-1",
-    "gbdt-yeti-rank-pointwise": "verify-light-20261128-1",
-    "gbdt-rank-bootstrap": "verify-light-20261128-1",
-    "gbdt-rank-leaves": "verify-light-20261128-1",
-    "gbdt-rank-pointwise-arms": "verify-light-20261128-1",
-    "gbdt-rank-pairs": "verify-light-20261128-1",
-    "gbdt-adapter-score-weighted": "verify-light-20261128-1",
-    "mamba1-int8w": "verify-light-20261128-1",
-    "mamba2-bf16w": "verify-light-20261128-1",
-    "transformer-bf16w": "verify-light-20261128-1",
-    "x-ann-tsne-pca": "verify-light-20261128-1",
-    "cross-val": "verify-light-20261128-1",
-    "numeric-profile-parts": "verify-light-20261128-1",
-    "x-metrics-search": "verify-light-20261128-1",
-    "x-cluster-gmm-options": "verify-light-20261128-1",
-    "x-cluster-bgmm-covtypes": "verify-light-20261128-1",
-    "x-cluster-agglo-connectivity": "verify-light-20261128-1",
-    "fn-msel-permutation-test-score": "verify-light-20261128-1",
-    "x-logistic-cv-proba": "verify-light-20261128-1",
+    "x-decomp-robust-cov": "verify-light-20261128-2",
+    "x-decomp-pls": "verify-light-20261128-2",
+    "x-decomp-fastica": "verify-light-20261128-2",
+    "x-decomp-dict-learning": "verify-light-20261128-2",
+    "x-decomp-pca-randomized": "verify-light-20261128-2",
+    "generic-attrs-prep": "verify-light-20261128-2",
+    "generic-pickle-prep": "verify-light-20261128-2",
+    "generic-digest-prep": "verify-light-20261128-2",
+    "check-generic-prep": "verify-light-20261128-2",
+    "generic-attrs-cluster": "verify-light-20261128-2",
+    "generic-pickle-cluster": "verify-light-20261128-2",
+    "generic-digest-cluster": "verify-light-20261128-2",
+    "check-generic-cluster": "verify-light-20261128-2",
+    "generic-attrs-sequence": "verify-light-20261128-2",
+    "generic-pickle-sequence": "verify-light-20261128-2",
+    "generic-digest-sequence": "verify-light-20261128-2",
+    "check-generic-sequence": "verify-light-20261128-2",
+    "generic-attrs-other": "verify-light-20261128-2",
+    "generic-pickle-other": "verify-light-20261128-2",
+    "generic-digest-other": "verify-light-20261128-2",
+    "check-generic-other": "verify-light-20261128-2",
+    "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
+    "gbdt-rank-bootstrap": "verify-light-20261128-2",
+    "gbdt-rank-leaves": "verify-light-20261128-2",
+    "gbdt-rank-pointwise-arms": "verify-light-20261128-2",
+    "gbdt-rank-pairs": "verify-light-20261128-2",
+    "gbdt-adapter-score-weighted": "verify-light-20261128-2",
+    "mamba1-int8w": "verify-light-20261128-2",
+    "mamba2-bf16w": "verify-light-20261128-2",
+    "transformer-bf16w": "verify-light-20261128-2",
+    "x-ann-tsne-pca": "verify-light-20261128-2",
+    "cross-val": "verify-light-20261128-2",
+    "numeric-profile-parts": "verify-light-20261128-2",
+    "x-metrics-search": "verify-light-20261128-2",
+    "x-cluster-gmm-options": "verify-light-20261128-2",
+    "x-cluster-bgmm-covtypes": "verify-light-20261128-2",
+    "x-cluster-agglo-connectivity": "verify-light-20261128-2",
+    "fn-msel-permutation-test-score": "verify-light-20261128-2",
+    "x-logistic-cv-proba": "verify-light-20261128-2",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
@@ -1942,7 +1947,7 @@ NON_SIZE_REVISIONS = {
         "4088 single-byte tokens and 4 two-byte tokens over the 4096 fixture bytes, so the BPE merge "
         "loop runs four times and the endoftext branch never matches"),
     "byte-lm-resident": (
-        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on one fixture each (`_DEALT_PARTS`, FIXTURES[1..5]) and read n/a:dealt on the other eight; the train input and the batch part unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged; before that: "
         "what changed is the model SHAPE, one block at d_model 16 instead of two at 32 (2026-09-16, "
         "lane/neural-shape-shrink), which is a property of the trainer rather than a count in the "
         "fixture. The lane's claim survives it by construction: it asserts the resident export equals "
@@ -1972,7 +1977,7 @@ NON_SIZE_REVISIONS = {
         "identity function and the cell read 295d4e62d4c78b14 either way. Not a size, and this lane does "
         "not train"),
     "transformer-window": (
-        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on one fixture each (`_DEALT_PARTS`, FIXTURES[1..5]) and read n/a:dealt on the other eight; the train input and the batch part unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged; before that: "
         "the same pair as `transformer`, through the same helper (2026-09-16, lane/dead-arms); the cell "
         "read 49ffb2316f238e6d with and without the swap. The shrink audit did not name this lane, which "
         "is why the lane/dead-arms census was run over every sequence "
@@ -1994,6 +1999,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-05 lane/slow-verification-lanes: the widths move from 72/128 to 72/65 and FastICA max_iter "
         "from 8 to 4; every iteration still runs the decorrelation eigh."),
     "x-decomp-eigh-wide-rotation": (
+        "2026-11-28, lane/verify-strength-1: the input is `_decomp_rotation_coupled` (the simple-structure input with each column also carried, times 1/256, into the next), so the loadings are a dense rotation away from near-simple structure and the rotation takes real steps on non-diagonal matrices (on the simple input it was the identity up to rounding); varimax 64 on every cell and quartimax 64 dealt to `base` and one other fixture (no lane reached a wide quartimax); width 64, 16d rows and EM 2 unchanged; before that: "
         "2026-11-28, lane/verify-light-1: ONE varimax fit at n_components 64 (was varimax 72 and quartimax 65; 283.7 s a cell on the 0.9.0 Apple record) on simple-structure input (`_decomp_rotation_simple`: disjoint column supports in exact +x/-x pairs, so the unrotated loadings are the axes and the rotation stops after its second eigh), 16d rows, EM 2 (was 3); quartimax is x-decomp-factor-analysis's, 65's exact panel x-decomp-eigh-wide-linalg's; before that: "
         "2026-11-05 lane/slow-verification-lanes: quartimax n_components moves from 128 to 65, rows from 4d "
         "to 2d and EM max_iter from 5 to 3; varimax stays at 72."),
@@ -2003,20 +2009,22 @@ NON_SIZE_REVISIONS = {
         "width - 1, and EM max_iter from 10 to 4; 2026-11-28 lane/verify-speed-2: EM max_iter from 4 to 2 "
         "(each step the same d x d eigh, about 0.7 s on Metal)."),
     "x-decomp-eigh-wide-mincovdet": (
+        "2026-11-28, lane/verify-strength-1: the singular fit at d 64 is kept on every cell; a second fit is dealt to `base` and one other fixture, 384 x 64 rows at support_fraction 72/384 on `_decomp_mcd_breaker` (hashed uniform rows, the last column a copy of the first except in one breaker row), on which the ten kept candidates start singular and each takes one wide full-rank C-step with a finite log determinant (no lane reached a wide non-singular C-step); before that: "
         "2026-11-28, lane/verify-light-1: ONE fit at d 64 (was 72 and 65; 267.5 s a cell on the 0.9.0 Apple record) whose last column repeats the first (`_decomp_mcd_singular`), so every candidate's log determinant is -inf, no C-step loop runs and the wide pinvh runs about a dozen times; the held-out probe at 64; before that: "
         "2026-11-05 lane/slow-verification-lanes: the MinCovDet widths move from 72/128 to 72/65; rows stay "
         "at 3d and every hashed part is kept."),
     "x-decomp-umap-options": (
-        "2026-11-28, lane/verify-light-1: the n_components 5 fit runs on every cell, the eleven other option fits are dealt over the nine fixtures (`_spread`); every option, size and epoch count unchanged; before that: "
+        "2026-11-28, lane/umap-optin-1: two units appended, the spectral start on a disconnected neighbor graph (48 rows of the fixture in three groups of 16, a ninth column holding the group gap; n_neighbors 5, 4 epochs, 2 dimensions): `mc` fits init='multi_component', `dsc` the default start on the same rows; they take option slots 11 and 12 (`base`, and `denormal` / `denormal_ftz`), every earlier unit keeps its option, size, epoch count and dealt fixture; before that: "
+        "2026-11-28, lane/verify-light-1: the n_components 5 fit runs on every cell, the eleven other option fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`); every option, size and epoch count unchanged; before that: "
         "2026-11-05 lane/slow-verification-lanes: the rows move from 384 to 192 and the epochs from 8 to 4 "
         "(the array-init pre-fit from 4 to 2); every option arm is kept."),
     "x-decomp-manifold": (
-        "2026-11-28, lane/verify-light-1: the first Isomap runs on every cell, the fourteen other manifold fits are dealt over the nine fixtures (`_spread`); every size, option and iteration count unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the first Isomap runs on every cell, the fourteen other manifold fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`); every size, option and iteration count unchanged; before that: "
         "2026-11-05 lane/slow-verification-lanes: the MDS max_iter values are halved (40/30/25 to 20/15/12) "
         "and the shift-invert LLE moves from 300 to 240 rows, still above 200; 2026-11-28 lane/verify-speed-2: "
         "MDS max_iter again 20/15/12 to 8/6/6, n_init 2 and every Isomap and LLE fit unchanged."),
     "x-decomp-factor-analysis": (
-        "2026-11-28, lane/verify-light-1: the main fit runs on every cell, the varimax, quartimax and fit_transform fits are dealt one fixture each (`_Dealer`); sizes and iteration counts unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the main fit runs on every cell, the varimax, quartimax and fit_transform fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`); sizes and iteration counts unchanged; before that: "
         "2026-11-28 lane/verify-speed-2: EM max_iter 60 to 16 (the main fit), 40 to 12 (varimax, quartimax) "
         "and 20 to 8 (fit_transform); rows, n_components, rotations and every hashed part unchanged."),
     "trees-calibrated": (
@@ -2087,52 +2095,52 @@ NON_SIZE_REVISIONS = {
         "1024 replicates for every arm, in the lane body and its batch part, on 2026-11-05 "
         "(lane/slow-verification-lanes)."),
     "generic-attrs-trees": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-pickle-trees": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-digest-trees": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-trees": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-linear": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-pickle-linear": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-digest-linear": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-linear": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-decomp": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-pickle-decomp": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-digest-decomp": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-decomp": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-neighbors": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-pickle-neighbors": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-digest-neighbors": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-neighbors": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "gbdt-categorical-ctr-tables": (
         "2026-11-28, lane/verify-light-1: 3 trees (was 10): every CTR table is built at tree one; rows, depth and columns unchanged; before that: "
@@ -2141,49 +2149,49 @@ NON_SIZE_REVISIONS = {
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-rmse": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-bootstrap": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-noise": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-ordered": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-rest": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-nonsym": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-weighted-symmetric": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-weighted-nonsym": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
@@ -2194,159 +2202,165 @@ NON_SIZE_REVISIONS = {
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-eval-gaps": (
-        "2026-11-28, lane/verify-light-1: each shape's plain fit and its detector-and-shrink pair are dealt over the nine fixtures (`_Dealer`, the first plain fit on every cell), and the stop fits take 12 trees (was 30); the detector and shrink checks are unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: each shape's plain fit and its detector-and-shrink pair are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`, the first plain fit on every cell), and the stop fits take 12 trees (was 30); the detector and shrink checks are unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-weighted-rest": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-weighted-special": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-shape-gaps": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-rest-gaps": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-pointwise-arms": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-pointwise-rest": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-ordered-weights": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-nonsym-rest": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-symmetric-rest": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-multi-walk": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-pointwise-multiclass": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-simple-leaves": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged; before that: "
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
+    "x-sgd-clf-w": (
+        "2026-11-28, lane/verify-strength-1: a new part `stop`, a second fit on 256 rows (log_loss, max_iter 40, tol 1e6, n_iter_no_change 3) that reaches the objective stop no x-sgd lane reached (they all fit at tol=None); the first fit and its 2000 rows unchanged"),
+    "x-sgd-reg-sw": (
+        "2026-11-28, lane/verify-strength-1: a new part `adaptive`, a second fit on 256 rows (learning_rate adaptive, eta0 0.001, max_iter 40, tol 1e6, n_iter_no_change 1) that reaches the adaptive rate divide and its stop, which no lane reached; the first fit and its 2000 rows unchanged"),
+    "m-robust-cov-methods": (
+        "2026-11-28, lane/verify-strength-1: a new part mcd_state hashes the whole fitted state of the default-support MinCovDet (location, covariance, the raw pair, support, distances, mahalanobis), which had been read through get_precision alone since x-decomp-robust-cov dropped its default-support search; no fit added, the 400 x 6 rows unchanged"),
     "x-decomp-robust-cov": (
         "2026-11-28, lane/verify-light-1: one multivariate search (was two): the MinCovDet parts are read from the EllipticEnvelope fit, a MinCovDet subclass, on the same 400 x 6 rows (49.3 s a cell on the 0.9.0 Apple record); the d = 1 MinCovDet and every option unchanged"),
     "x-decomp-pls": (
-        "2026-11-28, lane/verify-light-1: PLSRegression runs on every cell, the canonical, CCA, svd-canonical and two-target fits are dealt one fixture each (`_Dealer`), each with its own score part; sizes unchanged"),
+        "2026-11-28, lane/verify-light-1: PLSRegression runs on every cell, the canonical, CCA, svd-canonical and two-target fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`), each with its own score part; sizes unchanged"),
     "x-decomp-fastica": (
-        "2026-11-28, lane/verify-light-1: the parallel logcosh fit runs on every cell, the deflation exp and cube fits are dealt one fixture each (`_Dealer`); sizes and iteration counts unchanged"),
+        "2026-11-28, lane/verify-light-1: the parallel logcosh fit runs on every cell, the deflation exp and cube fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`); sizes and iteration counts unchanged"),
     "x-decomp-dict-learning": (
-        "2026-11-28, lane/verify-light-1: the first DictionaryLearning and its three SparseCoders run on every cell, the cd, threshold and mini-batch fits are dealt one fixture each (`_Dealer`); sizes unchanged"),
+        "2026-11-28, lane/verify-light-1: the first DictionaryLearning and its three SparseCoders run on every cell, the cd, threshold and mini-batch fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`); sizes unchanged"),
     "x-decomp-pca-randomized": (
-        "2026-11-28, lane/verify-light-1: the randomized PCA runs on every cell, the six other fits are dealt one fixture each (`_Dealer`); sizes unchanged"),
+        "2026-11-28, lane/verify-light-1: the randomized PCA runs on every cell, the six other fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`); sizes unchanged"),
     "generic-attrs-prep": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-pickle-prep": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-digest-prep": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-prep": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-cluster": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-pickle-cluster": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-digest-cluster": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-cluster": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-sequence": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-pickle-sequence": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-digest-sequence": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-sequence": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-other": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-pickle-other": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-digest-other": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-other": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes over the nine fixtures (`_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the class list, the bounds and the 64 x 4 rows unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "gbdt-yeti-rank-pointwise": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged"),
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-bootstrap": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged"),
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-leaves": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged"),
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-pointwise-arms": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged"),
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-pairs": (
-        "2026-11-28, lane/verify-light-1: the option fits are dealt over the nine fixtures (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on one fixture per side; rows, trees, depth, rate and options unchanged"),
+        "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-adapter-score-weighted": (
         "2026-11-28, lane/verify-light-1: 3 trees a model (was 20; 22 s a cell on the 0.9.0 Apple record): the lane is the weighted score on the pinned-sum path; rows and depth unchanged"),
     "mamba1-int8w": (
-        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on one fixture each (`_DEALT_PARTS`, FIXTURES[1..5]) and read n/a:dealt on the other eight; the train input and the batch part unchanged"),
+        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged"),
     "mamba2-bf16w": (
-        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on one fixture each (`_DEALT_PARTS`, FIXTURES[1..5]) and read n/a:dealt on the other eight; the train input and the batch part unchanged"),
+        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged"),
     "transformer-bf16w": (
-        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on one fixture each (`_DEALT_PARTS`, FIXTURES[1..5]) and read n/a:dealt on the other eight; the train input and the batch part unchanged"),
+        "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged"),
     "x-ann-tsne-pca": (
         "2026-11-28, lane/verify-light-1: 252 steps (was 300) in the fit and the held-out refit: the 250 exaggerated steps the binding requires and two after; rows and perplexity unchanged"),
     "cross-val": (
         "2026-11-28, lane/verify-light-1: 2 trees a fold (was 8) in the lane and its batch part; folds, rows and depth unchanged"),
     "numeric-profile-parts": (
-        "2026-11-28, lane/verify-light-1: the per-part cases are dealt over the nine fixtures (`_spread`, anchor 0); presets, generate, save-reload and the block on every cell"),
+        "2026-11-28, lane/verify-light-1: the per-part cases are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`, anchor 0); presets, generate, save-reload and the block on every cell"),
     "x-metrics-search": (
-        "2026-11-28, lane/verify-light-1: 2 trees for the searched estimator (was 6), a grid over 2 and 3 trees (was 4 and 8); the grid search on every cell, cross_validate, the named cross_val_score and cross_val_predict dealt (`_Dealer`)"),
+        "2026-11-28, lane/verify-light-1: 2 trees for the searched estimator (was 6), a grid over 2 and 3 trees (was 4 and 8); the grid search on every cell, cross_validate, the named cross_val_score and cross_val_predict dealt to `base` and one other fixture each (`_Dealer`; lane verify-strength-1)"),
     "x-cluster-gmm-options": (
-        "2026-11-28, lane/verify-light-1: the spherical fit runs on every cell, tied, diag, k-means++, the three inits and warm_start are dealt one fixture each (`_Dealer`); options and iteration counts unchanged"),
+        "2026-11-28, lane/verify-light-1: the spherical fit runs on every cell, tied, diag, k-means++, the three inits and warm_start are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`); options and iteration counts unchanged"),
     "x-cluster-bgmm-covtypes": (
-        "2026-11-28, lane/verify-light-1: the spherical fit runs on every cell, tied and diag are dealt one fixture each (`_spread`); options and iteration counts unchanged"),
+        "2026-11-28, lane/verify-light-1: the spherical fit runs on every cell, tied and diag are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`); options and iteration counts unchanged"),
     "x-cluster-agglo-connectivity": (
-        "2026-11-28, lane/verify-light-1: single linkage and the threshold fit run on every cell, ward, complete and average are dealt one fixture each (`_spread`); the graph and rows unchanged"),
+        "2026-11-28, lane/verify-light-1: single linkage and the threshold fit run on every cell, ward, complete and average are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`); the graph and rows unchanged"),
     "fn-msel-permutation-test-score": (
-        "2026-11-28, lane/verify-light-1: 2 permutations (was 4) and the groups call on one fixture (`_cell_takes`); folds and rows unchanged"),
+        "2026-11-28, lane/verify-light-1: 2 permutations (was 4) and the groups call on `base` and one other fixture (`_Dealer`; lane verify-strength-1); folds and rows unchanged"),
     "x-logistic-cv-proba": (
         "2026-11-28, lane/verify-light-1: Cs 2 (was 4) for both fits; folds, iterations and rows unchanged"),
 }
@@ -3804,17 +3818,24 @@ def _block_weights(lane, shapes, ones=(), near_one=()):
 _DUMP_TAG = ""
 
 
-# THE NINE VARIANTS SHARE A LANE'S OPTION UNITS (lane verify-light-1, 2026-11-28; AGENTS.md "Verification has light
-# fixtures": a lane reaches each code path ONCE, and a cell over 10 s on the Apple laptop is a fixture defect). A lane
-# whose body is a list of independent units (a cross-product of options over one estimator, or the public classes of
-# a mechanism lane) fitted every unit on every one of the nine fixtures, so the protocol paid each option nine times
-# though the option is a code path and the fixture is a data pathology. A lane that opts in with `_spread(units)`
+# `base` RUNS EVERY UNIT OF A LANE; THE OTHER EIGHT VARIANTS SHARE THE OPTION UNITS (lane verify-light-1, 2026-11-28;
+# changed by lane verify-strength-1 the same day; AGENTS.md "Verification has light fixtures": a lane reaches each code
+# path at the smallest cost, and "The verify command is protected": verify must be able to fail). A lane whose body is
+# a list of independent units (a cross-product of options over one estimator, or the public classes of a mechanism
+# lane) fitted every unit on every one of the nine fixtures, so the protocol paid each option nine times though the
+# option is a code path and the fixture is a data pathology. A lane that opts in with `_spread(units)` or a `_Dealer`
 # keeps its ANCHOR units (the first `anchor`: the fit that answers the infer, model and batch columns) on all nine
-# cells, and deals the rest round robin over the nine fixtures in FIXTURES order: option unit i runs on the cell of
-# FIXTURES[i % 9] only, so every unit still runs once per side, every cell still hashes its anchor on its own
-# pathology, and a cell pays its anchor plus about a ninth of the options. A fault arm that reaches one option still
-# moves the lane (tools/coverage_sabotage.py counts a lane caught when ANY of its fixtures moved). The fixture is read
-# from `_DUMP_TAG` ("<lane>/<fixture>/<repeat>"), which the record loop below and `python -m mojolearn verify`
+# cells. The `base` cell also runs EVERY option unit; the other eight cells share them round robin in FIXTURES order:
+# option unit i runs on `base` and on FIXTURES[1 + i % 8]. So every unit runs twice per side (was nine times), once on
+# clean data and once on a data pathology, and each of the eight pathology cells pays its anchor plus about an eighth
+# of the options.
+# WHY `base` TAKES ALL (lane verify-strength-1): verify-light-1 dealt over all nine (unit i on FIXTURES[i % 9] only),
+# and `python -m mojolearn verify` with no profile flag, `--quick`, the base depth and the default cross-check run the
+# `base` fixture alone (python/mojolearn/_verify_all.py QUICK_FIXTURES), so those runs reached the anchor and about
+# one ninth of the option units, and a wrong option path on a user machine could not fail them. A base-only run now
+# reaches every unit it reached before the deal. A fault arm that reaches one option still moves the lane
+# (tools/coverage_sabotage.py counts a lane caught when ANY of its fixtures moved), now on two cells. The fixture is
+# read from `_DUMP_TAG` ("<lane>/<fixture>/<repeat>"), which the record loop below and `python -m mojolearn verify`
 # (python/mojolearn/_verify_all.py: the record, the smoke, the cross-check and the model emit) set before every lane
 # call; with no tag (a caller outside the protocol) every unit runs.
 def _cell_fixture():
@@ -3823,15 +3844,27 @@ def _cell_fixture():
     return fields[1] if len(fields) >= 3 and fields[1] in FIXTURES else ""
 
 
+#: the fixture that runs every unit, and the ones that share the option units
+_DEAL_ALL = FIXTURES[0]
+_DEAL_SHARED = tuple(FIXTURES[1:])
+
+
+def _dealt_fixture(slot):
+    """The shared fixture option unit `slot` (0-based, after the anchors) runs on besides `base`."""
+    return _DEAL_SHARED[slot % len(_DEAL_SHARED)]
+
+
 def _cell_takes(slot):
-    """True when option unit `slot` (0-based, after the anchors) belongs to this cell (`_spread`)."""
+    """True when option unit `slot` (0-based, after the anchors) belongs to this cell: always on `base` (and with no
+    cell tag), else on the one shared fixture the unit is dealt to (`_dealt_fixture`). Lanes do not pass slot numbers:
+    they count through a `_Dealer` (`_spread` for one list)."""
     fx = _cell_fixture()
-    return not fx or slot % len(FIXTURES) == FIXTURES.index(fx)
+    return not fx or fx == _DEAL_ALL or fx == _dealt_fixture(slot)
 
 
 class _Dealer:
-    """Deals one lane's units over the nine fixtures in the order the lane meets them: the first `anchor` units run
-    on every cell, each later unit takes the next option slot (`_cell_takes`). A lane with several loops and single
+    """Deals one lane's units in the order the lane meets them: the first `anchor` units run on every cell, each
+    later unit takes the next option slot (`_cell_takes`: `base` and one of the other eight fixtures). A lane with several loops and single
     fits uses one dealer: `deal.units([...])` for a loop's list, `if deal.take():` for one fit."""
 
     def __init__(self, anchor=1):
@@ -5245,7 +5278,7 @@ def _(ml, X, yc, yr, Xh=None):
         "Tweedie": dict(loss_variance_power=1.5), "Huber": dict(loss_delta=1.0),
     }
     # lane verify-light-1, 2026-11-28 (`_Dealer`): Quantile is the anchor on every cell, the other nine losses are
-    # dealt one a fixture
+    # dealt to `base` and one other fixture each (lane verify-strength-1)
     parts, first, deal = {}, None, _Dealer()
     for loss, kw in deal.units(list(fits.items())):
         m = _gbdt(ml.GradientBoosting, n_estimators=8, max_depth=4, loss=loss, **kw).fit(X, y)
@@ -5706,8 +5739,8 @@ def _(ml, X, yc, yr, Xh=None):
                 border_count=128, boosting_type="Plain", random_state=7, score_function="Cosine",
                 max_ctr_complexity=1)
     quantile = dict(loss="Quantile", leaf_estimation_method="Gradient", leaf_estimation_iterations=1)
-    parts, first = {}, None
-    for name, (cols, cats), yf, wf, proba, options in _spread([
+    parts, first, deal = {}, None, _Dealer()
+    for name, (cols, cats), yf, wf, proba, options in deal.units([
         ("quantile_all_defaults", _GBDT_CAT_ALL, yq, None, False, dict(quantile, **_GBDT_CAT_DEFAULTS)),
         ("quantile_mcc2", _GBDT_CAT_MCC2, yq, None, False,
          dict(quantile, max_ctr_complexity=2, **_GBDT_CAT_PLAIN)),
@@ -5736,9 +5769,9 @@ def _(ml, X, yc, yr, Xh=None):
     # CTR target binarization reads one target per row), so the
     # one_hot_features fit this lane carried was refused on every fixture;
     # the native one-hot arm stays covered by gbdt_host_device_cat rest4cat
-    # lane verify-light-1, 2026-11-28 (`_spread`): the loop above deals its seven option fits over the nine
-    # fixtures (slots 0-6); these two fits take slots 7 and 8
-    if _cell_takes(7):
+    # lane verify-light-1, 2026-11-28; lane verify-strength-1: one dealer for the lane, so these two fits take the
+    # two slots after the loop's seven option fits by the dealer's own counting
+    if deal.take():
         cols, _ = _GBDT_CAT_ONEHOT
         Xs = np.ascontiguousarray(Xc[:, cols])
         mr = ml.GradientBoosting(**dict(base, loss="MultiRMSE", boost_from_average=False,
@@ -5746,7 +5779,7 @@ def _(ml, X, yc, yr, Xh=None):
         parts["multirmse_coded_columns"] = _h(mr.predict(Xs))
         parts["multirmse_coded_columns:digest"] = _h(np.frombuffer(str(mr.digest_).encode(), dtype=np.uint8))
     # the held-out fit: the curve, the detector's stop and the shrink
-    if _cell_takes(8):
+    if deal.take():
         Xe = np.ascontiguousarray(_gbdt_cat_xh(Xh[:rows])[:, _GBDT_CAT_CTR[0]])
         ye3 = _rank_codes(labels_for(Xh, HELDOUT_SEED)[1][:rows], [1.0 / 3.0, 2.0 / 3.0]).astype(np.float32)
         cols, cats = _GBDT_CAT_CTR
@@ -6365,12 +6398,14 @@ def _gbdt_gaps_parts(parts, name, m, X):
     parts[name + ":digest"] = _h(np.frombuffer(str(m.digest_).encode(), dtype=np.uint8))
 
 
-def _gbdt_gaps_weighted(ml, X, Xh, fits, tag):
+def _gbdt_gaps_weighted(ml, X, Xh, fits, tag, deal=None):
     """Fit every `(name, y, options)` with the hashed sample weights; the first
-    fit answers the infer, model and batch columns."""
+    fit answers the infer, model and batch columns. `deal`: the caller's `_Dealer` when the
+    lane has more units after these (it goes on counting), else these fits are the lane's whole deal."""
     w = _hw((X.shape[0],), "gbdt-gaps:" + tag + ":sample_weight", 0.25, 4.0)
     parts, first = {}, None
-    for name, y, options in _spread(fits):
+    deal = _Dealer() if deal is None else deal
+    for name, y, options in deal.units(fits):
         m = ml.GradientBoosting(**_gbdt_gaps_kw(**options)).fit(X, y, sample_weight=w)
         _gbdt_gaps_parts(parts, name, m, X)
         first = first if first is not None else m
@@ -6500,7 +6535,7 @@ def _(ml, X, yc, yr, Xh=None):
         ("lossguide_rmse", yr, yrn, dict(lg, loss="RMSE", score_function="NewtonL2", boost_from_average=False)),
     ]
     # lane verify-light-1, 2026-11-28 (`_Dealer`): each shape's plain fit and its detector-and-shrink pair are two
-    # units dealt over the nine fixtures (the first plain fit is the anchor); the stop fits take 12 trees (was 30):
+    # units dealt to `base` and one other fixture each (the first plain fit is the anchor); the stop fits take 12 trees (was 30):
     # at rate 1.0 and depth 6 on the noisy held-out labels the detector fires and the shrink cuts within the first
     # few trees, and the checks below still refuse a fit on which either goes inert.
     parts, first, deal = {}, None, _Dealer()
@@ -6561,6 +6596,7 @@ def _(ml, X, yc, yr, Xh=None):
     y = _pos(yr_s)
     t = _three_class_centered(Xs)
     exact = dict(leaf_estimation_method="Exact")
+    deal = _Dealer()
     first = _gbdt_gaps_weighted(ml, Xs, Xh, [
         ("MAE_exact", y, dict(loss="MAE", boost_from_average=True, **exact)),
         ("Quantile_exact_bernoulli", y, dict(loss="Quantile", loss_alpha=0.3, boost_from_average=False,
@@ -6570,18 +6606,19 @@ def _(ml, X, yc, yr, Xh=None):
                                              leaf_estimation_method="Newton", leaf_estimation_iterations=1)),
         ("MultiClassOneVsAll", t, dict(loss="MultiClassOneVsAll", leaf_estimation_method="Newton",
                                        leaf_estimation_iterations=1)),
-    ], "rest")
+    ], "rest", deal)
     crows = min(_GBDT_CAT_ROWS, X.shape[0])
     Xc = _gbdt_cat_x(X[:crows])
     w = _hw((crows,), "gbdt-gaps:rest-cat:sample_weight", 0.25, 4.0)
     cat_parts = {}
-    # lane verify-light-1, 2026-11-28 (`_spread`): option slots 4-6, after the four of the numeric fits above
-    for name, loss, ys, (cols, cats), options in [u for i, u in enumerate([
+    # lane verify-light-1, 2026-11-28; lane verify-strength-1: the lane's one dealer goes on counting after the
+    # numeric fits above (no slot numbers written here)
+    for name, loss, ys, (cols, cats), options in deal.units([
         ("logloss_all", "Logloss", yc[:crows], _GBDT_CAT_ALL, _GBDT_CAT_PLAIN),
         ("rmse_ctr_defaults", "RMSE", yr[:crows], _GBDT_CAT_CTR, _GBDT_CAT_DEFAULTS),
         ("logloss_onehot_bernoulli", "Logloss", yc[:crows], _GBDT_CAT_ONEHOT,
          dict(bootstrap_type="Bernoulli", subsample=0.7, random_strength=0.0)),
-    ]) if _cell_takes(4 + i)]:
+    ]):
         kw = dict(n_estimators=_GBDT_GAPS_TREES, max_depth=4, learning_rate=_GBDT_GAPS_RATE, l2_leaf_reg=3.0,
                   border_count=128, leaf_estimation_iterations=1, boosting_type="Plain",
                   random_state=7, loss=loss, cat_features=list(cats))
@@ -12816,22 +12853,23 @@ STEPFULL_DEFAULT = "n/a:no-decode-state"
 # 4.6 s train on `base`; transformer-window 5.7 s rlpair against a 0.4 s train. Each part probes the fitted model's
 # serving property (decode against the trainer, the batch scale, ragged lengths, the gradient over a batch, the
 # stepped against the full pass), not the fixture's pathology, so for these lanes each part runs on ONE fixture,
-# part i of _DEALT_PARTS on FIXTURES[i + 1] (`base` keeps the train, infer, model and batch columns only), and reads
-# `n/a:dealt to <fixture>` on the other eight. Every part still runs once per side and every arm that faults it still
-# moves its lane on that fixture. Record and verify both reach the parts through `_probe_part` and `_probe_rlpair`.
+# part i of _DEALT_PARTS on FIXTURES[i + 1], and ALSO ON `base` (lane verify-strength-1, 2026-11-28: a base-only
+# verify, which is the default, `--quick` and the default cross-check, reached none of these five parts for these
+# eight lanes; `base` runs every part again, as before the deal), and reads `n/a:dealt to base and <fixture>` on the
+# other seven. Every part runs twice per side and every arm that faults it moves its lane on those two cells. Record and verify both reach the parts through `_probe_part` and `_probe_rlpair`.
 _DEALT_PARTS = ("batchgrad", "batchscale", "ragged", "stepfull", "rlpair")
 _DEALT_PART_LANES = frozenset({"byte-lm-resident", "transformer-window", "samba", "samba-untied-dropout-accum",
                                "mamba1-int8w", "mamba2-bf16w", "mamba2-dtlimit", "transformer-bf16w"})
 
 
 def _dealt_part(name, part):
-    """`n/a:dealt to <fixture>` when lane `name` deals `part` to another fixture than this cell's, else None."""
+    """`n/a:dealt to base and <fixture>` when lane `name` deals `part` to other fixtures than this cell's, else None."""
     if name not in _DEALT_PART_LANES or part not in _DEALT_PARTS or not _cell_fixture():
         return None
-    slot = _DEALT_PARTS.index(part) + 1
+    slot = _DEALT_PARTS.index(part)
     if _cell_takes(slot):
         return None
-    return "n/a:dealt to " + FIXTURES[slot % len(FIXTURES)]
+    return "n/a:dealt to " + _DEAL_ALL + " and " + _dealt_fixture(slot)
 
 
 # ---------------------------------------------------------------- the opt-in parts, one runner

@@ -14,6 +14,17 @@ comptime UMAP_MAX_COMPONENTS = 32
 comptime UMAP_NEIGHBORS_EXACT = 0
 comptime UMAP_NEIGHBORS_IVF = 1
 
+#: The spectral start (UMAPParams.spectral_components; lane umap-optin-1,
+#: 2026-11-28). UMAP_SPECTRAL_WHOLE, the default, is ONE eigen solve of the
+#: whole graph: the released route, with no connected-component test.
+#: UMAP_SPECTRAL_COMPONENTS (the public `init="multi_component"`) is
+#: umap-learn's `spectral_layout`: the components are labelled first and a
+#: graph of several is laid out component by component
+#: (umap/spectral_init.mojo `spectral_initialize_device_coo_report`, host
+#: column umap/host/spectral_components_host.mojo).
+comptime UMAP_SPECTRAL_WHOLE = 0
+comptime UMAP_SPECTRAL_COMPONENTS = 1
+
 
 struct UMAPParams(Copyable, Movable):
     var n_neighbors: Int
@@ -47,6 +58,12 @@ struct UMAPParams(Copyable, Movable):
     var ivf_lists: Int
     var ivf_probes: Int
     var ivf_seed: Int
+    # lane umap-optin-1 (2026-11-28): the spectral start's form, a typed word
+    # (UMAP_SPECTRAL_WHOLE, the default and the released route, or
+    # UMAP_SPECTRAL_COMPONENTS). Set from the fit's option word
+    # (umap/ops_entry_words.mojo `_fit_ex_params`), which admits only these
+    # two values; `validate` does not test it (no check added to any fit).
+    var spectral_components: Int
 
     def __init__(
         out self,
@@ -69,6 +86,7 @@ struct UMAPParams(Copyable, Movable):
         ivf_lists: Int = -1,
         ivf_probes: Int = -1,
         ivf_seed: Int = -1,
+        spectral_components: Int = 0,
     ):
         self.n_neighbors = n_neighbors
         self.n_components = n_components
@@ -89,6 +107,7 @@ struct UMAPParams(Copyable, Movable):
         self.ivf_lists = ivf_lists
         self.ivf_probes = ivf_probes
         self.ivf_seed = ivf_seed
+        self.spectral_components = spectral_components
 
     def validate(self, n_samples: Int) raises:
         if n_samples < 2:

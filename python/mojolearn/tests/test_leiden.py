@@ -26,6 +26,19 @@ def _blocks(n=60, k=3, seed=0):
     return a + a.T
 
 
+class _Csr:
+    """CSR buffers as plain attributes (what the door reads), built with NumPy only: no SciPy, ever (Andrew,
+    2026-11-28; the same object as test_rank_genes_groups.py). Entries in row order, ascending column."""
+
+    def __init__(self, x):
+        nz = x != 0
+        self.indptr = np.concatenate([[0], np.cumsum(nz.sum(axis=1))]).astype(np.int32)
+        self.indices = np.nonzero(nz)[1].astype(np.int32)
+        self.data = x[nz].astype(np.float32)
+        self.shape = x.shape
+        self.format = "csr"
+
+
 def _connected(a, labels):
     for c in np.unique(labels):
         members = np.flatnonzero(labels == c)
@@ -72,16 +85,15 @@ def test_fit_predict_returns_labels():
 
 @pytest.mark.parametrize("objective", ["modularity", "CPM", "cpm"])
 def test_input_forms_agree(objective):
-    sp = pytest.importorskip("scipy.sparse")
     a = _blocks()
     params = dict(resolution=0.5 if objective != "modularity" else 1.0, objective_function=objective)
     dense = np.asarray(mojolearn.Leiden(**params).fit_predict(a))
-    sparse = np.asarray(mojolearn.Leiden(**params).fit_predict(sp.csr_matrix(a)))
+    sparse = np.asarray(mojolearn.Leiden(**params).fit_predict(_Csr(a)))
     assert np.array_equal(dense, sparse)
     assert _connected(a, dense)
     # the (indptr, indices, n) tuple: every edge weighs 1
     b = (a != 0).astype(np.float32)
-    csr = sp.csr_matrix(b)
+    csr = _Csr(b)
     from_tuple = np.asarray(mojolearn.Leiden(**params).fit_predict(
         (csr.indptr.astype(np.int32), csr.indices.astype(np.int32), b.shape[0])))
     assert np.array_equal(from_tuple, np.asarray(mojolearn.Leiden(**params).fit_predict(b)))

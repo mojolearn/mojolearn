@@ -8,6 +8,8 @@
 # or vendor identity lane is introduced by these boundary repairs.
 from bindings.function_scope_door import FunctionScope, ScopeBlock
 from std.python import Python, PythonObject
+from core.shared_slot import SharedSlot
+from bindings.py_keys import py_key
 from x_ann.neighbors_ann_run import (
     ann_check_dimension, ann_shape_size, ann_c_strides, ivf_metric_known, ivf_metric_refusal, ivf_check_n_lists, ivf_fit_plan,
     pq_fit_plan, ann_check_n_lists, sq_check_train_per_list, rabitq_code_words, cagra_degrees,
@@ -1035,6 +1037,30 @@ def _knn_graph(args: PythonObject, b: PythonObject, context: PythonObject) raise
 # ---------------------------------------------------------------- neighbors_graph
 
 
+struct _GraphKeys(Defaultable, Movable):
+    # One immutable interface name: no model, state or user data.
+    var ready: Bool
+    var k_umap_native_key: PythonObject
+
+    def __init__(out self):
+        self.ready = False
+        self.k_umap_native_key = PythonObject(None)
+
+
+comptime _GRAPH_KEYS = SharedSlot[_GraphKeys, "MojolearnNeighborsGraphKeysV1"]
+
+
+def _umap_native_key_name() raises -> PythonObject:
+    """The interned str "umap_native_key": one slot fetch and one flag test per call (lane sc-kernels-fix-1;
+    before, `neighbors_graph` built the key string on every call). `ready` is set last, so a fill that raised is
+    run again whole by the next call."""
+    var keys = _GRAPH_KEYS.get_or_create_ptr()
+    if not keys[].ready:
+        keys[].k_umap_native_key = py_key("umap_native_key")
+        keys[].ready = True
+    return keys[].k_umap_native_key
+
+
 def _ng_float(name: String, value: PythonObject, b: PythonObject) raises -> Float64:
     """An exact int or float (not a bool), finite."""
     var cls = py_type(value)
@@ -1105,7 +1131,7 @@ def _neighbors_graph(args: PythonObject, b: PythonObject, context: PythonObject)
         raise Error("ValueError: mojolearn neighbors_graph: n_samples * n_neighbors must be below 2^31")
     var native = estimator_binding_device(device, args[9], "_mojolearn_metrics", context) if args[0] is None else args[0]
     # The image's UMAP table key, published as its module attribute (core/neighbors_entry_table_umap.mojo).
-    var key_word = py_get(py_fields(native), PythonObject("umap_native_key"))
+    var key_word = py_get(py_fields(native), _umap_native_key_name())
     if key_word is None or py_type(key_word) is not b.tuple or len(key_word) != 2:
         raise Error("ImportError: mojolearn: the metrics binding publishes no native UMAP table; rebuild it")
     var entry = umap_ops_entry(NeighborsEntryKey(Int(py=key_word[0]), Int(py=key_word[1])))

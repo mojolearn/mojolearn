@@ -15,10 +15,9 @@ X = _RNG.standard_normal((600, 6)).astype(np.float32)
 
 
 def _call(*args, **kw):
-    try:
-        return ml.knn_graph(*args, **kw)
-    except (ImportError, ModuleNotFoundError) as error:  # noqa: BLE001 - a binding not built here
-        pytest.skip(f"compiled binding unavailable: {error}")
+    # An import failure of the compiled binding FAILS the test; it is never turned into a skip (lane
+    # verify-strength-1, 2026-11-28): a wheel whose binding does not import must show red, not "skipped".
+    return ml.knn_graph(*args, **kw)
 
 
 def _brute(x, k):

@@ -100,7 +100,7 @@ from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
 from umap.graph import canonicalize_self_neighbors
-from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF, umap_ivf_plan_seed
+from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
 )
@@ -114,6 +114,8 @@ from umap.host.sparse_graph_host import (
     sparse_fuzzy_simplicial_graph,
 )
 from umap.host.spectral_components_host import host_spectral_initialize_report
+from umap.host.spectral_post_pass_host import host_spectral_post_pass
+from spectral.host.spectral_oracle import oracle_embedding
 from umap.spectral_components_math import SpectralInitReport
 from umap.transform_rows import (
     TR_F32P,
@@ -370,21 +372,51 @@ def host_validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Fl
 def host_umap_spectral_initialize(
     graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
 ) raises -> List[Float32]:
-    """`host_umap_spectral_initialize_report`'s embedding alone."""
-    var report = host_umap_spectral_initialize_report(graph, n_components, seed)
+    """THE DEFAULT START (UMAP_SPECTRAL_WHOLE) on the host:
+    `sparse_spectral_initialize`, `sparse_estimator.mojo`, then
+    `spectral_initialize_device_coo`, `spectral_init.mojo`, over the host
+    `transform_graph` (`oracle_embedding` at cuVS's default tolerance).
+    The 0f0842675b statements in their order (lane umap-optin-1, 2026-11-28:
+    restored; the graph's refusals and COO are `_host_spectral_coo`, shared
+    with the opt-in form): one eigen solve of the whole graph, no
+    connected-component labelling."""
+    var coo = _host_spectral_coo(graph, n_components)
+    var n_samples = graph.n_samples
+    var res = oracle_embedding[DType.float32](
+        coo, n_components + 1, True, True, Float32(1e-5), seed
+    )
+    var n_out = res.n_out
     var embedding = List[Float32]()
-    swap(embedding, report.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+    for i in range(len(res.embedding)):
+        embedding.append(res.embedding[i])
+    if n_out != n_components or len(embedding) != n_samples * n_components:
+        raise Error("UMAP spectral solver returned the wrong shape")
+    # The device post-pass's host column (identical_div / identical_mul + ftz,
+    # lane cpu4-umap 2026-10-04): umap/host/spectral_post_pass_host.mojo.
+    host_spectral_post_pass(embedding, n_samples, n_components)
     return embedding^
 
 
 def host_umap_spectral_initialize_report(
     graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
 ) raises -> SpectralInitReport:
-    """`sparse_spectral_initialize_report`, `sparse_estimator.mojo`, on the
-    host: the graph's refusals and positive COO, then the device route's
-    host column (`host_spectral_initialize_report`: one component is the
-    host `transform_graph`, `oracle_embedding` at cuVS's default tolerance,
-    with its errors)."""
+    """THE OPT-IN START (UMAP_SPECTRAL_COMPONENTS, `init="multi_component"`)
+    on the host: `sparse_spectral_initialize_report`, `sparse_estimator.mojo`:
+    the graph's refusals and positive COO (`_host_spectral_coo`), then the
+    device route's host column (`host_spectral_initialize_report`: the
+    connected components first, then umap-learn's multi-component layout,
+    bounded solves and the stated fallback; one component is the host
+    `transform_graph`, `oracle_embedding` at cuVS's default tolerance, with
+    its errors). Nothing is printed from native code: the fit publishes the
+    fallback count for its caller's UserWarning (umap/graph_out.mojo)."""
+    var coo = _host_spectral_coo(graph, n_components)
+    return host_spectral_initialize_report(coo, n_components, seed)
+
+
+def _host_spectral_coo(graph: SparseFuzzySimplicialGraph, n_components: Int) raises -> CooGraph:
+    """The spectral start's refusals and positive row-major COO, the one
+    body of the default and the opt-in start (the 0f0842675b statements of
+    `host_umap_spectral_initialize` up to its solve, in their order)."""
     _ = host_validate_sparse_weights(graph)
     var rows = List[Int32]()
     var cols = List[Int32]()
@@ -419,13 +451,7 @@ def host_umap_spectral_initialize_report(
                 "spectral: connectivity_graph has a negative value at entry "
                 + String(i) + " -- refused by name (sqrt of a negative degree is NaN in theirs)"
             )
-    # The connected components first, then umap-learn's multi-component
-    # layout, bounded solves and the stated fallback: the device route's
-    # host column (umap/host/spectral_components_host.mojo, lane
-    # sc-ann-1-spectral 2026-11-27).
-    # Nothing is printed from native code: the fit publishes the fallback
-    # count for its door's UserWarning (umap/graph_out.mojo).
-    return host_spectral_initialize_report(coo, n_components, seed)
+    return coo^
 
 
 # ---------------------------------------------------------------------------
@@ -865,11 +891,16 @@ def host_umap_fit_transform(
     var initial: List[Float32]
     if given:
         initial = initial_given.copy()
-    else:
+    elif params.spectral_components != UMAP_SPECTRAL_WHOLE:
+        # THE OPT-IN START (`init="multi_component"`), the device's branch
+        # for the same option word (umap/sparse_estimator.mojo `_sparse_fit_layout`)
         var start = host_umap_spectral_initialize_report(graph.copy(), params.n_components, params.random_seed)
         umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
         initial = List[Float32]()
         swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+    else:
+        # THE DEFAULT START: the released whole-graph route (the 0f0842675b call)
+        initial = host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed)
     var epochs = params.n_epochs
     if epochs == 0:
         epochs = 200
