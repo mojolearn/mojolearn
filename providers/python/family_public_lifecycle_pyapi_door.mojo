@@ -53,7 +53,19 @@ def _graph_duck_shape(source: PythonObject, b: PythonObject) raises -> PythonObj
     (neighbors_graph_native_door `_duck_attr` / `_duck_kind`, which then
     checks the arrays); None for anything else. `b`: the operation's admitted
     builtins connection. Called only after the dense admission refused
-    `source`."""
+    `source`.
+
+    Admission by exact type first (AGENTS.md "No calls back into Python":
+    exact-type admission before any C-API read that may invoke a Python
+    hook): only an exact `types.SimpleNamespace` (a C type; its attribute
+    reads find the instance dictionary and run no Python code), the CSR
+    record `shared_neighbors_graph` and PAGA return, is read. Any other
+    object is refused with the dense admission's own error, as it was before
+    this path existed: an attribute read on a user's type could run its
+    property or `__getattr__` (history-audit-6)."""
+    var types = py_call(b.__import__, PythonObject("types"))
+    if py_type(source) is not py_call(b.getattr, types, PythonObject("SimpleNamespace")):
+        return PythonObject(None)
     var shape = py_call(b.getattr, source, PythonObject("shape"), PythonObject(None))
     if (py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int
             or py_type(shape[1]) is not b.int):
@@ -152,8 +164,8 @@ def family_lifecycle_begin(mut admitted: AdmittedCall, model: PythonObject, oper
         except error:
             # A graph operation's CSR or COO object that is not a SciPy
             # container (`shared_neighbors_graph` and PAGA return a
-            # `types.SimpleNamespace` CSR record; a caller may hand any
-            # object with CSR or COO arrays): the dense admission refuses it,
+            # `types.SimpleNamespace` CSR record, admitted by exact type in
+            # `_graph_duck_shape`): the dense admission refuses it,
             # and the owner reads it by attribute (neighbors_graph_native_door
             # `_csr_lists`). Read only on this refusal path, so a dense or
             # tuple adjacency pays nothing; any other refusal is raised as it was.
