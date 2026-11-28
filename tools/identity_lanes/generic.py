@@ -103,11 +103,28 @@ _generic_MISSING = object()
 #: alone). These lanes read the fitted MECHANISMS (attributes, copies, digests, check), and 8 iterations (2 restarts)
 #: run the same iteration body, stopping test and best-of-restarts selection as 1000 (4): the iteration body is what
 #: crosses the devices and what a copy or a digest must carry. What these lanes no longer reach is each class's
-#: converged answer and any phase that starts after iteration 8 (TSNE's post-exaggeration steps from iteration 250,
-#: SGD's n_iter_no_change stop where it came later): each is its own family's lane (x-ann-tsne-*, x-sgd-*, the x-*
-#: solver lanes at their recorded sizes). A fit that refuses a bound is fitted again at the class's own size, exactly
+#: converged answer and any phase that starts after iteration 8. THE PHASES THE PRODUCT KEYS ON AN ITERATION COUNT
+#: in these groups, and the family lane that holds each (lane verify-strength-1, 2026-11-28, read from the kernels):
+#:   TSNE's post-exaggeration steps, momentum and rate from iteration 250 (x_ann/tsne_device.mojo:910-912):
+#:     x-ann-tsne and x-ann-tsne-pca (300 and 252 steps).
+#:   SGD's n_iter_no_change stop and the adaptive rate's divide (x_linear/sgd.mojo:389-399, :1327,
+#:     sgd_end.mojo:109, :199): x-sgd-clf-w part `stop` and x-sgd-reg-sw part `adaptive`, added by that lane: before
+#:     it every x-sgd lane fitted at tol=None, which switches the test off, so these mechanism lanes were the only
+#:     fits that could stop, and no lane divided a rate.
+#:   The L-BFGS history filling and wrapping at 10 pairs (x_linear/lbfgs.mojo:38, :147-151): the Huber and logistic
+#:     lanes at max_iter 30 to 100 (x-huber, x-huber-sw, x-logistic-cv), IF their fits take more than 10
+#:     steps; not shown from a run (RUN OWED: read n_iter_).
+#:   NMF's multiplicative-update convergence test every 10 iterations (x_decomp/nmf_dev.mojo:46, :248): x-decomp-nmf
+#:     (solver mu, max_iter 40 and 20; the test is that solver's only stop).
+#:   The quantile solver's reads every 10 and 16 iterations (x_linear/quantile.mojo:263, quantile_grid.mojo:40, :677)
+#:     and ARD's and BayesianRidge's batched reads every 8 (x_linear/ard_grid.mojo:42, :352, device.mojo:6170):
+#:     x-quantile (max_iter 300), x-ard (max_iter 50), x-bayes-ridge (default), IF they run that long (RUN OWED).
+#:   Trees: GradientBoosting's Ordered boosting from 500 iterations and its default leaf-estimation iterations above
+#:     200 (the paragraph above).
+#:   LatentDirichletAllocation's evaluate_every test (x_decomp/lda_fit.mojo:123) is reached by no lane, bounded or
+#:     not (no lane sets evaluate_every): reported by lane verify-strength-1, not changed here. A fit that refuses a bound is fitted again at the class's own size, exactly
 #: as before. The class list, the parts, the nine fixtures and the 64 x 4 rows are unchanged; params lanes (no fit)
-#: are unchanged. Bits change on every column together (LANE_REVISIONS `*-bound-20261128-1`, RECORD OWED).
+#: are unchanged. Bits change on every column together (LANE_REVISIONS `verify-light-20261128-2`: the `*-bound-20261128-1` names this comment first cited were never written, RECORD OWED).
 _generic_ENSEMBLE_BOUND = 3
 _generic_ITER_BOUND = 8
 _generic_RESTART_BOUND = 2
@@ -726,10 +743,11 @@ def _generic_run(ml, X, yc, yr, mechanism, group):
     classes = _generic_classes(group, want)
     if not classes:
         raise AssertionError(f"{lane_name}: the registry walk found no class in this group")
-    # THE FITTING MECHANISM LANES DEAL THEIR CLASSES OVER THE NINE FIXTURES (lane verify-light-1, 2026-11-28;
-    # `_spread`, anchor 0): each class is built, fitted and read on one cell per side, not nine; the mechanisms read
-    # (attributes, copies, digests) are the class's, not the fixture's pathology, and every class still runs once per
-    # side. The unfitted params lanes keep every class on every cell (they cost no fit).
+    # THE FITTING MECHANISM LANES DEAL THEIR CLASSES (lane verify-light-1, 2026-11-28; `_spread`, anchor 0): every
+    # class is built, fitted and read on the `base` cell and on one of the other eight cells per side, not on all
+    # nine; the mechanisms read (attributes, copies, digests) are the class's, not the fixture's pathology. `base`
+    # runs every class (lane verify-strength-1, 2026-11-28) because a base-only verify is the default depth and must
+    # reach every class, as it did before the deal. The unfitted params lanes keep every class on every cell (they cost no fit).
     run = _spread(classes, anchor=0) if fit else classes
     parts, failed = {}, []
     for where, name, cls in run:  # driver-loop: over the public classes of one group, one bounded unit each

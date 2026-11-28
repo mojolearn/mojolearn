@@ -92,11 +92,12 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("fn-msel-permutation-test-score")
 def _(ml, X, yc, yr, Xh=None):
-    # lane verify-light-1, 2026-11-28: 2 permutations (was 4) and the groups call dealt to one fixture (`_cell_takes`):
+    # lane verify-light-1, 2026-11-28: 2 permutations (was 4) and the groups call dealt (`_Dealer`, anchor 0: `base`
+    # and one other fixture; lane verify-strength-1 replaced the written slot number by the dealer's counting):
     # (1 + permutations) x 3 folds Ridge fits a call, three calls a GPU cell (host, then two resident), 12 s a cell on
     # the 0.9.0 Apple record; two permutations still shuffle twice and score each
     f = _functions_msel_fx(X)
-    groups = _cell_takes(0)
+    groups = _Dealer(anchor=0).take()
     return _functions_resident(ml, "model_selection.permutation_test_score", lambda p: dict(
         plain=_functions_d(ml.model_selection.permutation_test_score(
             ml.Ridge(alpha=1.0), p(f["X"]), p(f["y"]), cv=3, n_permutations=2, random_state=3)),

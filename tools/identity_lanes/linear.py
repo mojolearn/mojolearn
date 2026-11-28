@@ -295,14 +295,50 @@ def _(ml, X, yc, yr, Xh=None):
     y3 = _linear_y3(X[:2000])
     m = ml.SGDClassifier(loss="modified_huber", class_weight="balanced", max_iter=5, tol=None,
                          random_state=3).fit(X[:2000], y3, sample_weight=_linear_weights(2000))
-    return _linear_clf_fit(m, X, yc, Xh)
+    out = _linear_clf_fit(m, X, yc, Xh)
+    # lane verify-strength-1, 2026-11-28: THE OBJECTIVE STOP. Every x-sgd lane fits 5 epochs at tol=None, which
+    # switches the `n_iter_no_change` test off (x_linear/sgd.mojo:389-399 and its minibatch and device twins,
+    # sgd.mojo:1327, sgd_end.mojo:109 and :199), so the only fits that could reach the stop were the generic
+    # mechanism lanes' default SGD classes, and since their 8-iteration bound (generic.py `_generic_BOUNDS`) only
+    # if five epochs in a row fail to improve within eight. Here the stop is reached by construction, not by the
+    # data: with tol far above any objective, every epoch after the first counts as no improvement (the first
+    # compares against the 3.0e38 start), so the fit stops after epoch n_iter_no_change + 1 = 4 of max_iter 40;
+    # the check refuses a fit that ran to max_iter. 256 rows.
+    try:
+        s = ml.SGDClassifier(loss="log_loss", max_iter=40, tol=1.0e6, n_iter_no_change=3,
+                             random_state=3).fit(X[:256], yc[:256])
+    except ValueError as refusal:
+        # a fixture kind on which the fit itself refuses (a non-finite weight): the same text on every device
+        out["stop"] = "n/a:refused: " + str(refusal)[:160]
+        return out
+    if not 1 < int(s.n_iter_) < 40:
+        raise RuntimeError(f"x-sgd-clf-w: the objective stop did not fire (n_iter_={int(s.n_iter_)} of 40)")
+    out["stop"] = _h(s.coef_, s.intercept_, np.int32(s.n_iter_), s.decision_function(X[:64]))
+    return out
 
 
 @lane("x-sgd-reg-sw")
 def _(ml, X, yc, yr, Xh=None):
     m = ml.SGDRegressor(max_iter=5, tol=None, random_state=3).fit(X[:2000], yr[:2000],
                                                                   sample_weight=_linear_weights(2000))
-    return _linear_reg_fit(m, X, yr, Xh)
+    out = _linear_reg_fit(m, X, yr, Xh)
+    # lane verify-strength-1, 2026-11-28: THE ADAPTIVE RATE (x_linear/sgd.mojo:396 and its twins: when
+    # n_iter_no_change epochs fail to improve, eta is divided by 5 while it is above 1e-6, and only then does the
+    # fit stop). No lane set learning_rate="adaptive" on an SGD class. With tol far above any objective every
+    # epoch after the first counts (see x-sgd-clf-w), so eta0 0.001 is divided at epochs 2 to 6 (2e-4 ... 3.2e-7)
+    # and the fit stops at epoch 7 of max_iter 40: five divides and the stop, 256 rows. The check refuses a fit
+    # that stopped before a divide or ran to max_iter. A fixture kind on which the fit itself refuses (a
+    # non-finite weight: the product's ValueError) hashes that refusal, the same text on every device.
+    try:
+        a = ml.SGDRegressor(learning_rate="adaptive", eta0=0.001, max_iter=40, tol=1.0e6, n_iter_no_change=1,
+                            random_state=3).fit(X[:256], yr[:256])
+    except ValueError as refusal:
+        out["adaptive"] = "n/a:refused: " + str(refusal)[:160]
+        return out
+    if not 2 < int(a.n_iter_) < 40:
+        raise RuntimeError(f"x-sgd-reg-sw: the adaptive rate did not divide and stop (n_iter_={int(a.n_iter_)} of 40)")
+    out["adaptive"] = _h(a.coef_, a.intercept_, np.int32(a.n_iter_), a.predict(X[:64]))
+    return out
 
 
 _batch_decl(_rows_calls("decision_function", sl=slice(0, 256)), "x-sgd-clf-w")

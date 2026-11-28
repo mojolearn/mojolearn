@@ -15,10 +15,9 @@ X = _RNG.standard_normal((300, 6)).astype(np.float32)
 
 
 def _skip_unbuilt(call):
-    try:
-        return call()
-    except (ImportError, ModuleNotFoundError) as error:  # noqa: BLE001 - a binding not built here
-        pytest.skip(f"compiled binding unavailable: {error}")
+    # The name is historical: nothing is skipped. An import failure of the compiled binding FAILS the test (lane
+    # verify-strength-1, 2026-11-28): a wheel whose binding does not import must show red, not "skipped".
+    return call()
 
 
 def _csr(t):

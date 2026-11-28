@@ -80,7 +80,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-decomp-fastica")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the parallel logcosh fit is the anchor on every cell; the
-    # deflation exp and the cube fits are dealt over the nine fixtures, each once per side (12 s on the worst 0.9.0
+    # deflation exp and the cube fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1) (12 s on the worst 0.9.0
     # Apple cell). Every size, option and iteration count is unchanged.
     deal = _Dealer()
     S = X[:3000]
@@ -109,7 +109,7 @@ def _(ml, X, yc, yr, Xh=None):
     # same SVD / Gram update and the same tolerance test, so 16, 12 and 8 still repeat it and still read the test;
     # the rows (the n >= d QR, one pass) and every rotation are unchanged.
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the main fit is the anchor on every cell; the varimax, the
-    # quartimax and the fit_transform fits are dealt one fixture each (62 s on the worst 0.9.0 Apple cell)
+    # quartimax and the fit_transform fits are dealt to `base` and one other fixture each (lane verify-strength-1) (62 s on the worst 0.9.0 Apple cell)
     deal = _Dealer()
     m = ml.FactorAnalysis(n_components=4, max_iter=16).fit(X[:5000])
     parts = dict(comp=_h(m.components_), psi=_h(m.noise_variance_), ll=_h(np.float64(m.loglike_)),
@@ -200,7 +200,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-decomp-pls")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the PLSRegression is the anchor on every cell; the canonical, CCA,
-    # svd-canonical and two-target fits are dealt over the nine fixtures, each once per side with its own score
+    # svd-canonical and two-target fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1) with its own score
     # (13 s on the worst 0.9.0 Apple cell). Every size and option is unchanged.
     deal = _Dealer()
     m = ml.PLSRegression(n_components=3).fit(X[:2000], yr[:2000])
@@ -233,8 +233,9 @@ _batch_decl(_rows_calls("predict", "transform", sl=slice(0, 256)), "x-decomp-pls
 @lane("x-decomp-dict-learning")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the first DictionaryLearning and the three SparseCoders over its
-    # dictionary are the anchor on every cell; the cd, threshold and mini-batch fits are dealt over the nine
-    # fixtures, each once per side (11 s on the worst 0.9.0 Apple cell). Every size and option is unchanged.
+    # dictionary are the anchor on every cell; the cd, threshold and mini-batch fits are dealt to `base` and one of
+    # the other eight fixtures each (lane verify-strength-1), each twice per side (11 s on the worst 0.9.0 Apple
+    # cell). Every size and option is unchanged.
     deal = _Dealer()
     S = X[:300]
     m = ml.DictionaryLearning(n_components=6, alpha=0.5, max_iter=8, random_state=0)
@@ -306,8 +307,8 @@ def _(ml, X, yc, yr, Xh=None):
     # on the 0.9.0 Apple record against 1.3 s on the CPU column): each iteration is the same Guttman step and
     # stress test, n_init stays 2 (the best-of-inits choice). Every Isomap and LLE fit is unchanged.
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the first Isomap fit is the anchor on every cell (it answers the
-    # infer and batch columns and sets the radius below); the other fourteen fits are dealt over the nine fixtures,
-    # each once per side (38 s on the worst 0.9.0 Apple cell). Every size, option and iteration count is unchanged.
+    # infer and batch columns and sets the radius below); the other fourteen fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1),
+    # each twice per side (38 s on the worst 0.9.0 Apple cell). Every size, option and iteration count is unchanged.
     rad = float(np.asarray(iso.dist_matrix_).max()) * 0.25
 
     def md_part():
@@ -416,7 +417,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-decomp-pca-randomized")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the randomized PCA is the anchor on every cell (it answers the
-    # infer and batch columns); the six other fits are dealt over the nine fixtures, each once per side (17 s on the
+    # infer and batch columns); the six other fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1) (17 s on the
     # worst 0.9.0 Apple cell). Every size and option is unchanged.
     deal = _Dealer()
     p = ml.PCA(n_components=4, svd_solver="randomized", random_state=3).fit(X[:4000])
@@ -466,7 +467,7 @@ def _(ml, X, yc, yr, Xh=None):
     Z = X[:192, :8]
     lab = (yc[:192] % 3).astype(np.int64)
     # lane verify-light-1, 2026-11-28 (`_spread`): the n_components 5 fit is the anchor on every cell (it answers the
-    # infer and batch columns); the eleven other option fits are dealt over the nine fixtures, each once per side
+    # infer and batch columns); the eleven other option fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1)
     # (30 s on the worst 0.9.0 Apple cell). Every option, size and epoch count is unchanged.
     u = dict(n_neighbors=8, n_epochs=4, random_state=3)
     fits = dict(
@@ -623,6 +624,29 @@ def _(ml, X, yc, yr, Xh=None):
 _decomp_rotation_nc = 64
 
 
+def _decomp_rotation_coupled(A, rows, d):
+    """Test input only (lane verify-strength-1, 2026-11-28): `_decomp_rotation_simple` with every column also
+    carried, times 1/256, into the next column (cyclically): S + S P / 256, P the cyclic column shift. Each row
+    then holds two values, x in its own column and x / 256 (a power-of-two scale, exact) in the next, so the
+    sample covariance is no longer diagonal: it is the cyclic tridiagonal B^T N B with B = I + P / 256 and N the
+    diagonal of the simple input (entries n_k on the diagonal, n_k / 256 beside it). Its principal axes, so the
+    unrotated FactorAnalysis loadings, are those of a chain whose neighbouring levels sit about 2 / (64 + k) apart
+    (the 1 + k / 64 ladder squared) against a coupling of 1 / 256: each axis mixes its neighbours by about an eighth to a
+    quarter of its own weight (the mix is largest where the fixture kind leaves the ladder alone, `ties`), not at
+    rounding level. The loadings B^T N^(1/2) the data was built from are still near simple structure (one large
+    and one 1 / 256 entry a row), so the rotation has a real, dense, non-identity rotation to find and a clean
+    optimum to stop at: with R = Q^T (I + W) near the optimum, one step maps W to about W / (n_components - 1)
+    (the first-order map of rotation_dev.mojo's polar step on a simple-structure target), so the stopping test
+    (the singular-value sum grows by less than a relative 1e-6) is expected to end it after about three to six
+    steps, not two and not _ROT_MAX_ITER = 100. The step count is from that reasoning, not from a run: the
+    record's seconds for this lane say whether it holds (RUN OWED, lane verify-strength-1). Every value is one
+    IEEE float32 operation on the simple input's values, so every box builds the same bytes."""
+    S = _decomp_rotation_simple(A, rows, d)
+    # column k of S lands in column k + 1 (cyclic); each sum is a value plus an exact zero
+    C = S + np.roll(S, 1, axis=1) * np.float32(1.0 / 256.0)
+    return np.ascontiguousarray(C.astype(np.float32))
+
+
 def _decomp_rotation_simple(A, rows, d):
     """Test input only (lane verify-light-1, 2026-11-28): a (rows, d) matrix whose columns have DISJOINT row
     supports and come in exact +x / -x row pairs, so every sample covariance off the diagonal is a sum of exact
@@ -653,21 +677,33 @@ def _decomp_rotation_simple(A, rows, d):
 
 @lane("x-decomp-eigh-wide-rotation")
 def _(ml, X, yc, yr, Xh=None):
-    """A FactorAnalysis varimax rotation at n_components = 64: `_polar`'s eigh of A^T A is n_components x
-    n_components, every rotation step, the smallest width that takes the wide (tridiagonal) solve. d =
-    n_components + 8 (spare features), 16d rows (the n >= d EM branch), a short EM, on loadings that already
-    have simple structure (`_decomp_rotation_simple`), so the rotation stops after two eighs."""
+    """FactorAnalysis rotations at n_components = 64, varimax and quartimax: `_polar`'s eigh of A^T A is
+    n_components x n_components, every rotation step, the smallest width that takes the wide (tridiagonal)
+    solve. d = n_components + 8 (spare features), 16d rows (the n >= d EM branch), a short EM, on a
+    non-diagonal input whose loadings are a real rotation away from near-simple structure
+    (`_decomp_rotation_coupled`), so the rotation takes several steps on dense matrices and then stops on its
+    own test."""
     # lane verify-light-1, 2026-11-28 (AGENTS.md "Verification has light fixtures"): 2,553 s, 21% of the 0.9.0
-    # Apple record (283.7 s a cell: two fits x up to 100 rotation steps x one ~0.7 s Metal eigh). Now ONE fit:
-    # varimax at 64 (was 72 varimax and 65 quartimax). Quartimax and varimax at a narrow width stay covered by
-    # x-decomp-factor-analysis (n_components 3, both methods); 65's exact-panel arm by x-decomp-eigh-wide-linalg.
-    # The rotation stops on its own test after its second step on this input (was the full 100); EM 2 (was 3).
+    # Apple record (283.7 s a cell: two fits x up to 100 rotation steps x one ~0.7 s Metal eigh on a general
+    # matrix, varimax 72 and quartimax 65); it cut the lane to ONE varimax at 64 on `_decomp_rotation_simple`.
+    # lane verify-strength-1, 2026-11-28: on that input the unrotated loadings are already the axes, so the
+    # rotation was the identity up to rounding, its two eighs factored a diagonal matrix, and no lane reached
+    # quartimax at a wide width (x-decomp-factor-analysis rotates 3 components). Now the coupled input: the
+    # rotation is dense and real (rotation_dev.mojo: polar input, scale, eigh, R, the two words home, the
+    # stopping test with a nonzero previous sum taken more than once). Varimax is the anchor on every cell;
+    # quartimax (the same loop with the cube target alone) is dealt (`_Dealer`: `base` and one other fixture).
+    # Expected rotation steps a fit: about three to six (the helper's docstring; from reasoning, RUN OWED).
+    # 65's exact-panel arm stays x-decomp-eigh-wide-linalg's. EM 2, sizes and width as verify-light-1 left them.
     nc = _decomp_rotation_nc
     d = nc + 8
-    S = _decomp_rotation_simple(X, 16 * d, d)
-    m = ml.FactorAnalysis(n_components=nc, rotation="varimax", max_iter=2).fit(S)
-    out = {f"varimax{nc}": _h(m.components_, m.noise_variance_, m.transform(S[:64]))}
-    return _fit(out, m, lambda e: (e.transform(_decomp_rotation_simple(Xh, 256, d)),))
+    S = _decomp_rotation_coupled(X, 16 * d, d)
+    deal = _Dealer()
+    out, m = {}, None
+    for method in deal.units(["varimax", "quartimax"]):  # driver-loop: over this cell's dealt rotation methods
+        fa = ml.FactorAnalysis(n_components=nc, rotation=method, max_iter=2).fit(S)
+        out[f"{method}{nc}"] = _h(fa.components_, fa.noise_variance_, fa.transform(S[:64]))
+        m = fa if m is None else m
+    return _fit(out, m, lambda e: (e.transform(_decomp_rotation_coupled(Xh, 256, d)),))
 
 
 @lane("x-decomp-eigh-wide-factor-analysis")
@@ -696,13 +732,17 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-decomp-eigh-wide-mincovdet")
 def _(ml, X, yc, yr, Xh=None):
-    """MinCovDet at d = 64, 3d rows: precision_ is the pseudo-inverse of the
+    """MinCovDet at d = 64: precision_ is the pseudo-inverse of the
     reweighted d x d covariance through eigh, and so is every C-step
-    candidate's precision (DKit.pinvh, x_decomp/kit_device.mojo). The last
-    column repeats the first byte for byte (`_decomp_mcd_singular`), so every
-    covariance carries one exact null direction: the pseudo-inverse's cut is
-    live, and each candidate's log determinant is -inf, so no candidate runs
-    a C-step iteration (the search's loop is x-decomp-robust-cov's)."""
+    candidate's precision (DKit.pinvh, x_decomp/kit_device.mojo). Two fits.
+    The singular one (3d rows, on every cell): the last column repeats the
+    first byte for byte (`_decomp_mcd_singular`), so every covariance carries
+    one exact null direction: the pseudo-inverse's cut is live, and each
+    candidate's log determinant is -inf, so no candidate runs a C-step
+    iteration. The breaker one (6d rows, dealt): one row breaks the repeat
+    (`_decomp_mcd_breaker`), so the ten kept candidates start singular and
+    each takes a wide NON-singular C-step, with a finite log determinant
+    that orders them."""
     # lane verify-light-1, 2026-11-28 (AGENTS.md "Verification has light fixtures"): 267.5 s a cell on the 0.9.0
     # Apple record: two fits (72, 65) x the 30-trial and 10-candidate search, every C-step a ~0.7 s Metal wide
     # eigh. Now ONE fit at 64 (the smallest width TD_MIN_N = 2 TD_NB takes; 65's exact-panel arm is
@@ -715,7 +755,62 @@ def _(ml, X, yc, yr, Xh=None):
     out = {f"fit{w}": _h(m.location_, m.covariance_, m.precision_, np.asarray(m.support_, dtype=np.int8),
                          m.dist_, m.raw_location_, m.raw_covariance_),
            f"maha{w}": _h(m.mahalanobis(S[:64]))}
+    # lane verify-strength-1, 2026-11-28: THE WIDE NON-SINGULAR C-STEP. On the singular input above no candidate
+    # ever runs the C-step loop (x_decomp/mcd.mojo `c_step`: `while det < prev_det and iters > 0 and det != -inf`),
+    # and x-decomp-robust-cov runs it at d = 6 only, so at a wide width nothing reached: the pseudo-inverse of a
+    # full-rank candidate covariance (the tridiagonal solve, not refused), the distances and the reselection it
+    # feeds, a finite log determinant from the wide LU, the loop's stopping test on two finite values, and the
+    # final order of the kept candidates by a finite determinant. The old lane reached them on a general 3d x d
+    # input at 133 s a fit on the Apple record (every one of 30 trials and 10 candidates a full-rank search).
+    # `_decomp_mcd_breaker` reaches them with the fewest solves the product's fixed plan (30 trials, 10 kept, the
+    # n <= 500 route) allows: a random subset without the breaker row is exactly singular (-inf, no solve); each
+    # of the ten kept candidates then takes the singular first solve, reselects (the breaker row is the nearest
+    # row to any subset, so it enters), and runs ONE full-rank C-step whose reselection is its own subset again
+    # (h = 72 rows in 64 columns: a subset's own rows are far nearer under its own covariance than any other
+    # row), so the determinant repeats and the loop stops. About 27 wide solves (20 for the ten candidates, about
+    # 6 for the trials that drew the breaker, the reweighted precision) against the singular fit's 12. The solve
+    # count is from reading mcd.mojo, not from a run (RUN OWED, lane verify-strength-1): at the ~0.7 s Metal wide
+    # eigh this unit is about 20 to 40 s on the Apple column, above the 10 s cell budget, which is why it is
+    # dealt (`base` and one other fixture) and not on every cell; the product fixes the 30 trials and 10 kept.
+    # The (not hashed) check below makes the unit fail loudly if the search ever keeps a singular candidate.
+    if _Dealer(anchor=0).take():
+        rows, h = 6 * w, 72
+        B = _decomp_mcd_breaker(X, rows, w)
+        b = ml.MinCovDet(random_state=0, support_fraction=h / rows).fit(B)
+        if not bool(np.asarray(b.raw_support_).reshape(-1)[0]):
+            raise RuntimeError("x-decomp-eigh-wide-mincovdet: the breaker row is not in the raw support, so the "
+                               "search kept a singular candidate and no wide non-singular C-step was kept; "
+                               "rebuild `_decomp_mcd_breaker`")
+        out[f"breaker{w}"] = _h(b.location_, b.covariance_, b.precision_, np.asarray(b.support_, dtype=np.int8),
+                                np.asarray(b.raw_support_, dtype=np.int8), b.dist_, b.raw_location_,
+                                b.raw_covariance_)
     return _fit(out, m, lambda e: (e.mahalanobis(_decomp_mcd_singular(Xh, 256, 64)),))
+
+
+def _decomp_mcd_breaker(A, rows, width):
+    """Test input only (lane verify-strength-1, 2026-11-28). A (rows, width) matrix: hashed uniform values on
+    [-1, 1) (`_hw`, the same on every box and fixture kind) plus fmod(|v|, 1) / 16 for the fixture's own value v
+    at the same flat offset (so each fixture kind hands different bytes, and a pathological kind cannot change
+    the shape of the data: the search's cost is the same on every kind); the last column a byte copy of the
+    first (`_decomp_mcd_singular`'s exact null direction); and row 0, the BREAKER: zero everywhere except 0.5
+    in the last column. A subset of rows without row 0 has two identical covariance rows, so its LU meets an
+    exactly zero pivot (log determinant -inf); a subset with row 0 has full rank, the direction (e_0 - e_last)
+    carrying 0.125 / h of variance against a largest eigenvalue near 1.3, four orders above the pseudo-inverse's
+    cut (max |w| * 64 * float32 eps), so it is kept. Row 0 sits at the centre of the box, so under any subset's
+    (pseudo-)inverse covariance it is the nearest row and every reselection takes it. Every step is one IEEE
+    float32 operation (fmod and the divide by 16 are exact, the sum rounds once), so every box builds the same
+    bytes."""
+    flat = np.ascontiguousarray(A, dtype=np.float32).reshape(-1)
+    need = rows * width
+    if need > flat.size:
+        raise ValueError(f"breaker fixture: {rows}x{width} needs {need} values, the fixture has {flat.size}")
+    v = flat[:need].reshape(rows, width)
+    S = _hw((rows, width), "x-decomp-eigh-wide-mincovdet:breaker", -1.0, 1.0)
+    S = (S + np.fmod(np.abs(v), np.float32(1.0)) / np.float32(16.0)).astype(np.float32)
+    S[:, width - 1] = S[:, 0]
+    S[0, :] = np.float32(0.0)
+    S[0, width - 1] = np.float32(0.5)
+    return np.ascontiguousarray(S)
 
 
 def _decomp_mcd_singular(A, rows, width):
@@ -749,7 +844,7 @@ def _(ml, X, yc, yr, Xh=None):
 _batch_decl("n/a:matrix factorization (each eigh consumes a complete square matrix; there is no row "
             "axis whose elements are independent queries)", "x-decomp-eigh-wide-linalg")
 _batch_decl(_rows_calls("transform", prep=lambda Xh: _decomp_eigh_wide(Xh, 256, 72)), "x-decomp-eigh-wide-fastica")
-_batch_decl(_rows_calls("transform", prep=lambda Xh: _decomp_rotation_simple(Xh, 256, _decomp_rotation_nc + 8)),
+_batch_decl(_rows_calls("transform", prep=lambda Xh: _decomp_rotation_coupled(Xh, 256, _decomp_rotation_nc + 8)),
             "x-decomp-eigh-wide-rotation")
 _batch_decl(_rows_calls("transform", "score_samples", prep=lambda Xh: _decomp_eigh_wide(Xh, 256, 72)),
             "x-decomp-eigh-wide-factor-analysis")

@@ -211,7 +211,13 @@ echo HEAD=\$(git rev-parse HEAD)" < /dev/null | tee "$TMPD/tree.out"
 }
 
 stock_pick() {  # after `do_call GET sizes`: "<size> <regions> <price>" of the first of DO_SIZES in stock, or nothing
-    [ "$DO_CODE" = 200 ] || return 0
+    # A listing that did not answer 200 is NOT a stock answer (lane verify-strength-1, 2026-11-28): it used to
+    # return nothing here, which `up` read as "none in stock". Every caller checks DO_CODE and dies before calling
+    # this; this refusal (status 2, a line on stderr) is the backstop for a caller that does not.
+    if [ "$DO_CODE" != 200 ]; then
+        echo "stock_pick: the DigitalOcean sizes listing answered HTTP $DO_CODE; that is an error, not an empty stock" >&2
+        return 2
+    fi
     jq_py "
 want=[x for x in '$DO_SIZES'.split(',') if x]; regs=[x for x in '$DO_REGIONS'.split(',') if x]
 sz={s['slug']:s for s in d['sizes']}
@@ -231,7 +237,7 @@ stock)
     load_token
     do_call GET "sizes?per_page=200"
     [ "$DO_CODE" = 200 ] || die "the DigitalOcean sizes listing answered HTTP $DO_CODE"
-    pick=$(stock_pick)
+    pick=$(stock_pick) || die "the stock pick failed on the sizes listing"
     if [ -n "$pick" ]; then read -r SIZE REGS PRICE <<< "$pick"; echo "STOCK amd $SIZE $REGS \$$PRICE/h"; exit 0; fi
     echo "NO-STOCK amd: none of $DO_SIZES is in stock in a region${DO_REGIONS:+ of $DO_REGIONS}"
     exit 3
@@ -253,7 +259,9 @@ up)
     [ "$(jq_py 'print("yes" if any(str(x.get("size_slug","")).startswith("gpu-") for x in d["droplets"]) else "no")')" = no ] \
         || die "a GPU droplet already runs on the account (one allowed)"
     do_call GET "sizes?per_page=200"
-    pick=$(stock_pick)
+    # an error from the listing is an error, never "none in stock" (lane verify-strength-1, 2026-11-28)
+    [ "$DO_CODE" = 200 ] || { rm -rf "$DO_GPU_LOCK"; die "the DigitalOcean sizes listing answered HTTP $DO_CODE (an API error, not a stock answer); nothing was rented"; }
+    pick=$(stock_pick) || { rm -rf "$DO_GPU_LOCK"; die "the stock pick failed on the sizes listing; nothing was rented"; }
     [ -n "$pick" ] || { rm -rf "$DO_GPU_LOCK"; die "none of $DO_SIZES is in stock in a region"; }
     read -r SIZE REGS PRICE <<< "$pick"
     say "size $SIZE at \$$PRICE/h, regions $REGS"
