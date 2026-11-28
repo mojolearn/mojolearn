@@ -23,8 +23,10 @@ buffers; the caller's X is read in place and never written.
 from std.memory import unsafe_memcpy
 
 from x_decomp.api import absmax_sign_run, ew_run, gemm_run, move_run, order_f_run, rand_run, svd_run
-from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.csr_host import csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host
+from x_decomp.cells import F32Ptr, I32Ptr, div0
+from x_decomp.csr_host import (
+    csr_cov_host, csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host,
+)
 from x_decomp.exec_trait import Exec
 from x_decomp.select_ops import order_small_run
 
@@ -170,6 +172,19 @@ trait RDev:
         """dst[c] = column c's centred sum of squares about mean[c] (`rows` rows, zeros implicit)."""
         ...
 
+    @staticmethod
+    def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
+                cols: Int, nnz: Int, inv: Float32) raises:
+        """dst (cols x cols) = the centred covariance (X^T X - n mean^T mean) * inv of the CSR and its CSC form."""
+        ...
+
+    @staticmethod
+    def cov_eig_into(cov: Int, cols: Int, components: Int, scale: Int, components_out: F32Ptr,
+                     explained_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr) raises -> Float64:
+        """The dense covariance solver's eigen-solve and truncation (decomposition/impl/linalg/detail/pca.mojo
+        `eig_and_truncate`) of the resident covariance `cov`, its four arrays written; the noise variance."""
+        ...
+
 
 struct NoRDev(RDev):
     """The host binding: no resident entries (a kit with RES False never
@@ -276,6 +291,16 @@ struct NoRDev(RDev):
 
     @staticmethod
     def csr_segment_css(ptr: Int, val: Int, mean: Int, dst: Int, segments: Int, rows: Int, nnz: Int) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
+                cols: Int, nnz: Int, inv: Float32) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def cov_eig_into(cov: Int, cols: Int, components: Int, scale: Int, components_out: F32Ptr,
+                     explained_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr) raises -> Float64:
         raise Error("x_decomp: no resident matrices on the host binding")
 
 
@@ -872,6 +897,32 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
             var out = self.zeros(1, segments)
             csr_segment_css_host(I32Ptr(unsafe_from_address=self.host(ptr)), self.ptr(val), self.ptr(mean),
                                  self.ptr(out), segments, rows)
+            return out
+
+    def csr_covariance(mut self, tptr: Int, trow: Int, tval: Int, ptr: Int, idx: Int, val: Int, mean: Int,
+                       rows: Int, cols: Int) raises -> Int:
+        """cols x cols: the centred covariance of the CSR (kit matrices of its
+        CSR and CSC forms; `mean` 1 x cols), x_decomp/csr_cells.mojo
+        `csr_gram_block_cell` and `csr_cov_cell` on either column."""
+        var nnz = self.mats[val].rows * self.mats[val].cols
+        var inv = div0(Float32(1), Float32(rows - 1))
+        comptime if Self.RES:
+            var out = self.device_output(cols, cols)
+            var dcp = self.device(tptr)
+            var dcr = self.device(trow)
+            var dcv = self.device(tval)
+            var dp = self.device(ptr)
+            var di = self.device(idx)
+            var dv = self.device(val)
+            var dm = self.device(mean)
+            Self.D.csr_cov(dcp, dcr, dcv, dp, di, dv, dm, self.mats[out].dev, rows, cols, nnz, inv)
+            return out
+        else:
+            var out = self.zeros(cols, cols)
+            csr_cov_host(I32Ptr(unsafe_from_address=self.host(tptr)), I32Ptr(unsafe_from_address=self.host(trow)),
+                         self.ptr(tval), I32Ptr(unsafe_from_address=self.host(ptr)),
+                         I32Ptr(unsafe_from_address=self.host(idx)), self.ptr(val), self.ptr(mean), self.ptr(out),
+                         rows, cols, inv)
             return out
 
 

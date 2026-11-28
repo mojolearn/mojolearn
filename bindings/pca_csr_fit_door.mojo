@@ -1,22 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """PCA's sparse (CSR) fit, fit_transform and transform (lane sc-sparse-pca-1,
-2026-11-28): the implicitly centred randomized solver of x_decomp/csr_pca.mojo
-on the caller's CSR, never densified, through bindings/decomp_csr_door.mojo.
+2026-11-28): the solvers of x_decomp/csr_pca.mojo on the caller's CSR,
+never densified, through bindings/decomp_csr_door.mojo: the EXACT covariance
+solver (the centred covariance accumulated from the CSR, then the dense
+covariance arm's eigen-solve) and the implicitly centred randomized solver.
 
 THE RULE (decided once, at admission, where bindings/pca_fit_native_door.mojo
 and bindings/pca_query_native_unpack.mojo already read the input's kind; a
-dense X never reaches this file):
-  * a SciPy CSR X with svd_solver='randomized', or with svd_solver='auto'
-    and n_components None or an int below min(n_samples, n_features), and
-    whiten=False, is fitted here. 'auto' with n_components None keeps
-    min(n_samples, n_features) - 1 components (scikit-learn's rule for its
-    sparse 'auto', which solves by ARPACK);
-  * every other sparse X (svd_solver 'full', 'covariance_eigh' or 'jacobi',
-    whiten=True, a float or 'mle' n_components, another sparse layout, an
-    'auto' n_components the randomized solver cannot keep, or a build whose
-    decomposition image does not export the CSR routes) is densified and
-    fitted as before;
+dense X never reaches this file). A SciPy CSR X with whiten=False and
+n_components None or an int is fitted here:
+  * svd_solver 'covariance_eigh' or 'jacobi' (the dense exact solver's
+    names): the exact covariance solver, n_components None keeping
+    min(n_samples, n_features) as the dense arm does;
+  * svd_solver 'randomized': the randomized solver (n_components below
+    min(n_samples, n_features), the dense randomized refusal otherwise);
+  * svd_solver 'auto' (the dense 'auto' IS the covariance solver, always):
+    the covariance solver while its d x d covariance fits the bound
+    `PCA_CSR_COV_AUTO_WORDS` (the covariance and its row-block partials are
+    a workspace of at most that many words, and the eigen-solve is the dense
+    'auto' one at that width); past it (very wide X, where d^2 words would
+    outgrow device memory long before the sparse X does) the randomized
+    solver, n_components None keeping min(n_samples, n_features) - 1
+    (scikit-learn's rule for its sparse 'auto'), an int at or above
+    min(n_samples, n_features) densified as before;
+  * every other sparse X (svd_solver 'full', whiten=True, a float or 'mle'
+    n_components, another sparse layout, or a build whose decomposition
+    image does not export the CSR routes) is densified and fitted as before
+    ('arpack' stays refused by name before any input is read);
   * `transform` of a CSR X by a model fitted without whitening is the
     sparse projection X W^T - 1 (mean W^T), whatever solver fitted it.
 The fitted attributes are the dense fit's names, shapes and types."""
@@ -35,17 +46,19 @@ from core.device_route import DEVICE_CPU, DEVICE_GPU
 #: (python/mojolearn/_native_pca_bridge.py): the device image's per mode, the CPU image's of `device="cpu"`.
 comptime PCA_CSR_TABLE = "pca_csr_decomp"
 comptime PCA_CSR_CPU_TABLE = "pca_csr_cpu_decomp"
+#: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB
+#: covariance workspace; d up to 8192). A memory bound on the d x d matrix, from the size of the input in
+#: front of the door, never a dataset shape.
+comptime PCA_CSR_COV_AUTO_WORDS = 1 << 26
 
 
 def pca_csr_eligible(solver: String, whiten: Bool, requested: PythonObject) raises -> Bool:
     """The module docstring's rule, before the CSR is read: the solver, the
-    whitening and the n_components type (the count bound is checked once the
-    shape is known, `pca_csr_fit`)."""
+    whitening and the n_components type (the path and the count bound are
+    decided once the shape is known, `pca_csr_fit`)."""
     if whiten:
         return False
-    if solver == "randomized":
-        return True
-    if solver != "auto":
+    if solver != "randomized" and solver != "auto" and solver != "covariance_eigh" and solver != "jacobi":
         return False
     var b = native_loaded_module("builtins")
     return requested is None or py_type(requested) is b.int
@@ -80,18 +93,22 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
     var x = DecompCsr(source, "PCA", context)
     var rows = x.rows
     var cols = x.cols
-    if rows < 2 or cols < 2:
+    # the path, once, from the shape in hand (the module docstring's rule)
+    var exact = solver != "randomized" and (solver != "auto" or cols * cols <= PCA_CSR_COV_AUTO_WORDS)
+    if rows < 2 or (not exact and cols < 2):
         raise Error(pca_too_small(rows, cols))
     var requested = py_item(fields, nk[].k_n_components)
     var count = min(rows, cols)
     if requested is None:
-        if solver == "auto":
+        if solver == "auto" and not exact:
             count = min(rows, cols) - 1
     else:
         requested = settings[count_setting].convert(operation, context, True)
         count = Int(py=requested)
         if count < 1 or count > cols:
             raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(count))
+    if exact:
+        return _pca_csr_publish(model, state, x, True, count, 0, 0, False, 0, connection, project, context)
     if count >= min(rows, cols):
         if solver == "auto":
             return PCACsrFitted(False, PythonObject(None))
@@ -119,6 +136,18 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
     var seed = 0
     if seed_value is not None:
         seed = Int(py=py_call(py_item(b.int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
+    return _pca_csr_publish(model, state, x, False, count, oversamples, iterations, auto, seed, connection, project,
+                            context)
+
+
+def _pca_csr_publish(model: PythonObject, state: PythonObject, mut x: DecompCsr, exact: Bool, count: Int,
+                     oversamples: Int, iterations: Int, auto: Bool, seed: Int, connection: Int, project: Bool,
+                     context: PythonObject) raises -> PCACsrFitted:
+    """The fit's outputs, the one RUN call (`exact`: the covariance solver,
+    else the randomized one) and the publication of the dense fit's keys."""
+    var nk = pca_keys()
+    var rows = x.rows
+    var cols = x.cols
     var components = _f32_output(Python.tuple(count, cols), context)
     var mean = _f32_output(Python.tuple(cols), context)
     var variance = _f32_output(Python.tuple(count), context)
@@ -129,7 +158,7 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
     if project:
         projection = _f32_output(Python.tuple(rows, count), context)
         projection_address = Int(py=sequential_address(projection))
-    var noise = decomp_csr_fit(connection, x, True, count, oversamples, iterations, auto, seed,
+    var noise = decomp_csr_fit(connection, x, True, exact, count, oversamples, iterations, auto, seed,
         Int(py=sequential_address(components)), Int(py=sequential_address(mean)),
         Int(py=sequential_address(variance)), Int(py=sequential_address(ratio)),
         Int(py=sequential_address(singular)), projection_address, "PCA")

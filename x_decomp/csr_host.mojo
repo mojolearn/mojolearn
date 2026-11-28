@@ -13,7 +13,7 @@ from core.host_parallel import host_parallelize
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.csr_cells import (
     csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
-    csr_segment_css_cell, csr_segment_sum_cell,
+    csr_segment_css_cell, csr_segment_sum_cell, csr_gram_blocks, csr_gram_block_cell, csr_cov_cell,
 )
 
 #: Rows (or columns) per host task of the products and the moments: a size
@@ -60,6 +60,38 @@ def csr_segment_css_host(ptr: I32Ptr, val: F32Ptr, mean: F32Ptr, dst: F32Ptr, se
             dst.unsafe_store(c, csr_segment_css_cell(ptr, val, c, mean.unsafe_load(c), rows))
 
     host_parallelize(task, tasks)
+
+
+def csr_cov_host(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, mean: F32Ptr,
+                 dst: F32Ptr, rows: Int, cols: Int, inv: Float32):
+    """dst (cols x cols) = the centred covariance of the CSR (its CSC form
+    cptr / crow / cval beside it): the partial Grams of the row blocks (one
+    task per block and column run), then each entry's ascending fold of the
+    blocks and its centring (rows of dst split in tasks). The cells of the
+    device, so the same words."""
+    if cols <= 0:
+        return
+    var blocks = csr_gram_blocks(rows, cols)
+    var chunk_rows = (rows + blocks - 1) // blocks
+    var part = List[Float32](length=blocks * cols * cols, fill=Float32(0))
+    var pp = F32Ptr(unsafe_from_address=Int(part.unsafe_ptr()))
+    var runs = (cols + _CSR_TASK_ROWS - 1) // _CSR_TASK_ROWS
+
+    def gram(t: Int) {imm cptr, imm crow, imm cval, imm ptr, imm idx, imm val, imm pp, imm runs, imm chunk_rows, imm rows, imm cols}:
+        var blk = t // runs
+        var run = t - blk * runs
+        for a in range(run * _CSR_TASK_ROWS, min(cols, (run + 1) * _CSR_TASK_ROWS)):  # this task's columns
+            csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, pp, blk, a, chunk_rows, rows, cols)
+
+    host_parallelize(gram, blocks * runs)
+
+    def finish(t: Int) {imm pp, imm blocks, imm cols, imm mean, imm dst, imm rows, imm inv}:
+        for a in range(t * _CSR_TASK_ROWS, min(cols, (t + 1) * _CSR_TASK_ROWS)):  # this task's covariance rows
+            for b in range(cols):
+                dst.unsafe_store(a * cols + b, csr_cov_cell(pp, blocks, cols, mean, rows, inv, a, b))
+
+    host_parallelize(finish, runs)
+    _ = len(part)
 
 
 def csr_transpose_host(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, tptr: I32Ptr, trow: I32Ptr, tval: F32Ptr,

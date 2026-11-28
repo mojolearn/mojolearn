@@ -448,7 +448,7 @@ def _csr_fit(model: PythonObject, fields: PythonObject, source: PythonObject, ro
     if project:
         projection = _f32(Python.tuple(rows, nc), context)
         projection_address = _address(projection, context)
-    _ = decomp_csr_fit(route.extra, x, False, nc, oversamples, iterations, auto, Int(py=word),
+    _ = decomp_csr_fit(route.extra, x, False, False, nc, oversamples, iterations, auto, Int(py=word),
         _address(components, context), 0, _address(variance, context), _address(ratio, context),
         _address(singular, context), projection_address, _TSVD_EST)
     x.keep_alive()

@@ -39,6 +39,81 @@ comptime CSC_MIN_CHUNK_ROWS = 256
 comptime CSC_COUNT_WORDS = 1 << 24
 
 
+#: The sparse covariance's row blocks (lane sc-sparse-pca-1, the orchestrator's addition of 2026-11-28): at
+#: least this many rows each (a size rule over the work grain), and ...
+comptime CSR_GRAM_MIN_ROWS = 2048
+#: ... at most this many partial-Gram words in all (blocks x d x d), a bounded workspace at any width.
+comptime CSR_GRAM_PARTIAL_WORDS = 1 << 26
+
+
+@always_inline
+def csr_gram_blocks(rows: Int, cols: Int) -> Int:
+    """The sparse Gram's row-block count, a function of the shape only (never
+    of the device): it fixes how each Gram entry's fold is grouped, so the
+    same on every vendor and the host column."""
+    var by_rows = (rows + CSR_GRAM_MIN_ROWS - 1) // CSR_GRAM_MIN_ROWS
+    var by_words = CSR_GRAM_PARTIAL_WORDS // max(cols * cols, 1)
+    if by_words < 1:
+        by_words = 1
+    var blocks = min(by_rows, by_words)
+    return blocks if blocks > 1 else 1
+
+
+@always_inline
+def csr_lower_bound(rows_of: I32Ptr, p0: Int, p1: Int, r: Int) -> Int:
+    """The first position in [p0, p1) whose row word is >= r (the CSC rows of
+    a column ascend), p1 when none: a binary search, integers only."""
+    var lo = p0
+    var hi = p1
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if Int(rows_of.unsafe_load(mid)) < r:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+@always_inline
+def csr_gram_block_cell(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr,
+                        part: F32Ptr, blk: Int, a: Int, chunk_rows: Int, rows: Int, cols: Int):
+    """Row a of block blk's partial Gram (zeroed before): for each stored
+    entry (r, x[r, a]) of column a with r in the block's rows, ascending r,
+    and each stored entry (b, x[r, b]) of row r in storage order,
+    part[a, b] += x[r, a] x[r, b] by one pinned multiply-add (operands and
+    result through `ftz`). One thread owns part row a, so every entry is
+    one fixed fold over the block's rows, ascending; part[b, a] folds the
+    same products in the same row order (the multiply-add's product is
+    symmetric), so the partial is exactly symmetric."""
+    var r0 = blk * chunk_rows
+    var r1 = min(rows, r0 + chunk_rows)
+    var base = (blk * cols + a) * cols
+    var p0 = Int(cptr.unsafe_load(a))
+    var p1 = Int(cptr.unsafe_load(a + 1))
+    var s = csr_lower_bound(crow, p0, p1, r0)
+    var e = csr_lower_bound(crow, s, p1, r1)
+    for q in range(s, e):
+        var r = Int(crow.unsafe_load(q))
+        var va = ftz(cval.unsafe_load(q))
+        for p in range(Int(ptr.unsafe_load(r)), Int(ptr.unsafe_load(r + 1))):
+            var slot = base + Int(idx.unsafe_load(p))
+            part.unsafe_store(slot, ftz(identical_mul_add(va, ftz(val.unsafe_load(p)), part.unsafe_load(slot))))
+
+
+@always_inline
+def csr_cov_cell(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, rows: Int, inv: Float32, a: Int,
+                 b: Int) -> Float32:
+    """The centred covariance entry (a, b): the blocks' partials added in
+    ascending block order (G = X^T X), then (G - n mean_a mean_b) * inv with
+    inv = 1 / (n - 1), every step a flushed pinned operation (symmetric in
+    a and b, so the covariance is exactly symmetric)."""
+    var acc = Float32(0)
+    for blk in range(blocks):
+        acc = add(acc, part.unsafe_load((blk * cols + a) * cols + b))
+    var shift = mul(Float32(rows), mul(mean.unsafe_load(a), mean.unsafe_load(b)))
+    return mul(sub(acc, shift), inv)
+
+
 @always_inline
 def csc_chunks(rows: Int, cols: Int) -> Int:
     """The transpose's chunk count, a function of the shape only (never of

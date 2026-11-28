@@ -21,7 +21,7 @@ from core.device_zero import enqueue_fill_addr
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.csr_cells import (
     csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
-    csr_segment_css_cell, csr_segment_sum_cell,
+    csr_segment_css_cell, csr_segment_sum_cell, csr_gram_blocks, csr_gram_block_cell, csr_cov_cell,
 )
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.graph_device import _xscan
@@ -75,6 +75,46 @@ def csc_scatter_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, offsets: I32Ptr, c
     var b = _tid()
     if b < chunks:
         csc_scatter_chunk_cell(ptr, idx, val, offsets, colptr, trow, tval, b, chunk_rows, rows, cols)
+
+
+def csr_gram_block_kernel(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr,
+                          part: F32Ptr, blocks: Int, chunk_rows: Int, rows: Int, cols: Int):
+    var t = _tid()
+    if t < blocks * cols:
+        var blk = t // cols
+        csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, part, blk, t - blk * cols, chunk_rows, rows, cols)
+
+
+def csr_cov_kernel(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, dst: F32Ptr, rows: Int, inv: Float32):
+    var t = _tid()
+    if t < cols * cols:
+        var a = t // cols
+        dst.unsafe_store(t, csr_cov_cell(part, blocks, cols, mean, rows, inv, a, t - a * cols))
+
+
+def dev_csr_cov_run(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
+                    cols: Int, nnz: Int, inv: Float32) raises:
+    """dst (cols x cols) = the centred covariance of the CSR, enqueued (no
+    sync): the zeroed partial Grams of the row blocks (one thread per block
+    and column), then one thread per covariance entry. The partial ids are
+    freed after the enqueue (the in-order context reuses them later)."""
+    if cols <= 0:
+        return
+    var blocks = csr_gram_blocks(rows, cols)
+    var chunk_rows = (rows + blocks - 1) // blocks
+    var words = blocks * cols * cols
+    var ctx = xd_ctx()
+    var pid = pool_alloc(words)
+    var pp = _ptr(pid, words)
+    enqueue_fill_addr[DType.float32](ctx, Int(pp), words, Float32(0))
+    if nnz > 0:
+        ctx.enqueue_function[csr_gram_block_kernel](
+            _iview(_ptr(cptr, cols + 1)), _iview(_ptr(crow, max(nnz, 1))), _ptr(cval, max(nnz, 1)),
+            _iview(_ptr(ptr, rows + 1)), _iview(_ptr(idx, max(nnz, 1))), _ptr(val, max(nnz, 1)), pp, blocks,
+            chunk_rows, rows, cols, grid_dim=_blocks(blocks * cols), block_dim=TPB)
+    ctx.enqueue_function[csr_cov_kernel](pp, blocks, cols, _ptr(mean, cols), _ptr(dst, cols * cols), rows, inv,
+                                         grid_dim=_blocks(cols * cols), block_dim=TPB)
+    pool_free(pid)
 
 
 def dev_csr_mm_run(ptr: Int, idx: Int, val: Int, q: Int, dst: Int, rows: Int, inner: Int, l: Int,

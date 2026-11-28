@@ -69,16 +69,19 @@ class PCA(_NumericModeMixin):
     ill-conditioned data.
 
     A scipy.sparse CSR matrix (``csr_matrix`` or ``csr_array``) is fitted
-    without forming the dense or the centered matrix when ``svd_solver`` is
-    ``"randomized"``, or ``"auto"`` with ``n_components`` None or an int
-    below ``min(n_samples, n_features)``, and ``whiten=False``: the
-    randomized solver runs on the sparse matrix with the centering applied
-    inside each product. With ``"auto"``, ``n_components=None`` keeps
-    ``min(n_samples, n_features) - 1`` components on such input, as
-    scikit-learn does for sparse input. ``transform`` of a CSR matrix by a
-    model fitted without whitening is computed on the sparse matrix too.
-    Every other sparse input (other solvers, whitening, other sparse
-    formats) is densified first.
+    without forming the dense or the centered matrix when ``whiten=False``
+    and ``n_components`` is None or an int. ``"covariance_eigh"`` and
+    ``"jacobi"`` build the feature covariance from the sparse matrix and
+    solve it exactly, as on dense input. ``"randomized"`` runs the
+    randomized solver on the sparse matrix, the centering applied inside
+    each product. ``"auto"`` takes the exact covariance solver up to 8192
+    features and the randomized solver on wider input, where
+    ``n_components=None`` keeps ``min(n_samples, n_features) - 1``
+    components, as scikit-learn does for sparse input. ``transform`` of a
+    CSR matrix by a model fitted without whitening is computed on the
+    sparse matrix too. Every other sparse input (``"full"``, whitening, a
+    float or ``"mle"`` ``n_components``, other sparse formats) is densified
+    first.
 
     Parameters
     ----------

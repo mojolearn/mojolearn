@@ -14,6 +14,9 @@ TSVD_CAP_CSR in its capabilities word."""
 
 comptime TSVD_CSR_FIT = 6
 comptime TSVD_CSR_PROJECT = 7
+#: PCA's exact sparse fit: the centred covariance accumulated from the CSR, then the dense covariance solver's
+#: eigen-solve (the orchestrator's addition of 2026-11-28).
+comptime TSVD_CSR_COV = 8
 comptime TSVD_CAP_CSR = 64
 #: The CSR block (Int words): the int32 offsets (rows + 1), int32 columns and float32 values (nnz each)
 #: addresses, nnz, 1 to centre (PCA) or 0 (TruncatedSVD), the column means (fit: output, project: input, 0

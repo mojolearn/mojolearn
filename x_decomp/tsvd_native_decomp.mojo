@@ -15,7 +15,7 @@ from core.tsvd_native_api import (
     TSVD_RANDOMIZED, TSVD_TSQR, TSVDNativeKernels, TSVDFitRequest, TSVDFitResult,
     TSVDQueryRequest, tsvd_native_dispatch,
 )
-from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_FIT, TSVD_CSR_PROJECT
+from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
 
 
 def _decomp_pointer(address: Int) raises -> F32Ptr:
@@ -52,7 +52,7 @@ struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
         if r.route != TSVD_RANDOMIZED and r.route != TSVD_TSQR:
             # The CSR routes (lane sc-sparse-pca-1) sit inside the refusal branch: the randomized and TSQR
             # routes run exactly the compares they ran before.
-            if r.route == TSVD_CSR_FIT or r.route == TSVD_CSR_PROJECT:
+            if r.route == TSVD_CSR_FIT or r.route == TSVD_CSR_PROJECT or r.route == TSVD_CSR_COV:
                 return tsvd_csr_fit[Self.E, Self.D, Self.RES](r)
             raise Error("TruncatedSVD decomposition provider does not provide this fit route")
         if r.route == TSVD_TSQR and not Self.RES:

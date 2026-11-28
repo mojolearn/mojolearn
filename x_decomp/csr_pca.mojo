@@ -33,10 +33,12 @@ results agree to a tolerance, not bit for bit
 The values' finite test is the upload's own (`device_tested`) on a GPU
 binding and the parallel host scan on the host binding: a NaN or an
 infinity anywhere in the stored values refuses the fit before any work."""
+from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_finite_status
+from decomposition.host.pca_oracle import host_eig_and_truncate
 from core.tsvd_native_api import TSVDFitRequest, TSVDFitResult
 from core.tsvd_csr_api import (
-    TSVD_CSR_CENTER, TSVD_CSR_IDX, TSVD_CSR_MEAN, TSVD_CSR_NNZ, TSVD_CSR_NOISE, TSVD_CSR_PROJECT,
+    TSVD_CSR_CENTER, TSVD_CSR_COV, TSVD_CSR_IDX, TSVD_CSR_MEAN, TSVD_CSR_NNZ, TSVD_CSR_NOISE, TSVD_CSR_PROJECT,
     TSVD_CSR_PROJECTION, TSVD_CSR_PTR, TSVD_CSR_VAL,
 )
 from x_decomp.cells import F32Ptr
@@ -188,6 +190,75 @@ def csr_randomized_fit_run[E: Exec, D: RDev, RES: Bool](
         raise error^
 
 
+def csr_cov_fit_run[E: Exec, D: RDev, RES: Bool](
+    ptr: Int, idx: Int, val: Int, rows: Int, cols: Int, nnz: Int, components_out: F32Ptr, mean_out: Int,
+    variance_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr, projection_out: Int, components: Int,
+    finite_word: Int,
+) raises -> Float64:
+    """PCA's EXACT sparse fit (the orchestrator's addition of 2026-11-28): the
+    centred covariance C = (X^T X - n mean^T mean) / (n - 1) accumulated from
+    the CSR and its CSC form (x_decomp/csr_cells.mojo `csr_gram_block_cell`,
+    `csr_cov_cell`: fixed row blocks, each Gram entry one fold over its
+    block's rows ascending, the blocks added in ascending order), never the
+    dense or the centred matrix; then THE dense covariance solver's
+    eigen-solve, sign rule and truncation (`eig_and_truncate` on a GPU
+    binding through `RDev.cov_eig_into`, `host_eig_and_truncate` on the
+    host, the pair the dense covariance arm uses). Writes the dense arm's
+    five arrays at `components` (the column means at `mean_out`), the
+    projection when `projection_out` is nonzero; returns the noise variance.
+    `finite_word`: as `csr_randomized_fit_run`'s."""
+    if cols < 1:
+        raise Error("Parameter n_cols: number of columns cannot be less than one")
+    if rows <= 1:
+        raise Error("Parameter n_rows: number of rows cannot be less than two")
+    if components <= 0:
+        raise Error("Parameter n_components: number of components cannot be less than one")
+    if components > cols:
+        raise Error("n_components cannot exceed n_cols")
+    if mean_out == 0:
+        raise Error("x_decomp: the sparse PCA fit needs its mean output")
+    var kit = RKit[E, D, RES]()
+    try:
+        var opened = _csr_open(kit, ptr, idx, val, rows, nnz, finite_word != 0)
+        if finite_word != 0:
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = opened[3]
+            if opened[3] != 0:
+                kit.close()
+                return 0.0
+        var p = opened[0]
+        var ix = opened[1]
+        var v = opened[2]
+        var csc = kit.csr_transpose(p, ix, v, rows, cols)
+        var sums = kit.csr_segment_sums(csc[0], csc[2], cols)
+        var mean = kit.ew(_OP_SCALE, sums, scalar=1.0 / Float64(rows))
+        var cov = kit.csr_covariance(csc[0], csc[1], csc[2], p, ix, v, mean, rows, cols)
+        var noise: Float64
+        comptime if RES:
+            noise = D.cov_eig_into(kit.device(cov), cols, components, rows - 1, components_out, variance_out,
+                                   ratio_out, singular_out)
+        else:
+            var words = List[Float32](length=cols * cols, fill=Float32(0))
+            unsafe_memcpy(dest=F32Ptr(unsafe_from_address=Int(words.unsafe_ptr())), src=kit.ptr(cov), count=cols * cols)
+            var result = host_eig_and_truncate(words, cols, components, rows - 1)
+            for i in range(components * cols):  # driver-loop: over the fitted components' host words (the publish)
+                components_out.unsafe_store(i, Float32(result.components[i]))
+            for i in range(components):  # driver-loop: over the fitted components (the publish)
+                variance_out.unsafe_store(i, Float32(result.explained_var[i]))
+                ratio_out.unsafe_store(i, Float32(result.explained_var_ratio[i]))
+                singular_out.unsafe_store(i, Float32(result.singular_vals[i]))
+            noise = result.noise_var
+        kit.copy_out(mean, F32Ptr(unsafe_from_address=mean_out), cols)
+        if projection_out != 0:
+            var op = CsrOperand(rows, cols, p, ix, v, csc[0], csc[1], csc[2], mean)
+            var w = kit.add(Int(components_out), -1, components, cols)
+            _csr_project(kit, op, w, rows, components, projection_out)
+        kit.close()
+        return noise
+    except error:
+        kit.close()
+        raise error^
+
+
 def csr_project_run[E: Exec, D: RDev, RES: Bool](
     ptr: Int, idx: Int, val: Int, rows: Int, cols: Int, nnz: Int, components_in: Int, mean_in: Int, dst: Int,
     count: Int, finite_word: Int,
@@ -245,6 +316,14 @@ def tsvd_csr_fit[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises -> TSVDF
         return TSVDFitResult(Int(word[0]), 0)
     if r.components == 0 or r.singular == 0 or r.variance == 0 or r.ratio == 0:
         raise Error("x_decomp: null float32 buffer address")
+    if r.route == TSVD_CSR_COV:
+        var exact = csr_cov_fit_run[E, D, RES](ptr, idx, val, r.rows, r.features, nnz,
+            F32Ptr(unsafe_from_address=r.components), mean, F32Ptr(unsafe_from_address=r.variance),
+            F32Ptr(unsafe_from_address=r.ratio), F32Ptr(unsafe_from_address=r.singular), projection, r.count,
+            word_address)
+        if noise_out != 0:
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=noise_out)[] = exact
+        return TSVDFitResult(Int(word[0]), 0)
     var noise = csr_randomized_fit_run[E, D, RES](ptr, idx, val, r.rows, r.features, nnz, center,
         F32Ptr(unsafe_from_address=r.components), mean, F32Ptr(unsafe_from_address=r.variance),
         F32Ptr(unsafe_from_address=r.ratio), F32Ptr(unsafe_from_address=r.singular), projection, r.count,

@@ -19,7 +19,7 @@ from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_factory, t
 from core.admitted_refusals import admitted_finite_refuse
 from core.pca_native_api import PCAFoldStore
 from core.tsvd_native_api import TSVDFitRequest
-from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_FIT, TSVD_CSR_PROJECT
+from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
 from x_decomp.tsvd_descriptor_boundary_run import tsvd_capabilities
 
 
@@ -52,16 +52,18 @@ def decomp_csr_connection(device: Int, tier: Int, table: String, cpu_table: Stri
     return connection if decomp_csr_capable(connection) else -1
 
 
-def decomp_csr_fit(connection: Int, mut x: DecompCsr, center: Bool, count: Int, oversamples: Int,
+def decomp_csr_fit(connection: Int, mut x: DecompCsr, center: Bool, exact: Bool, count: Int, oversamples: Int,
                    iterations: Int, auto_iterations: Bool, seed: Int, components: Int, mean: Int, variance: Int,
                    ratio: Int, singular: Int, projection: Int, est: String) raises -> Float64:
-    """The randomized fit of the admitted CSR (`center`: PCA, else
-    TruncatedSVD) into the given float32 outputs (`mean` 0 for TruncatedSVD,
-    `projection` 0 for a fit without one); returns the noise variance."""
+    """The fit of the admitted CSR into the given float32 outputs (`mean` 0
+    for TruncatedSVD, `projection` 0 for a fit without one): `exact`, PCA's
+    covariance solver (TSVD_CSR_COV); else the randomized solver
+    (`center`: PCA, else TruncatedSVD). Returns the noise variance."""
     var noise = List[Float64](length=1, fill=0.0)
     var block = x.request_block(center, mean, projection, Int(noise.unsafe_ptr()))
     var request = TSVDFitRequest(block, components, singular, variance, ratio, x.rows, x.cols, count,
-        oversamples, iterations, auto_iterations, seed, True, TSVD_CSR_FIT, PCAFoldStore())
+        oversamples, iterations, auto_iterations, seed, True, TSVD_CSR_COV if exact else TSVD_CSR_FIT,
+        PCAFoldStore())
     var result = tsvd_run_fit(connection, request)
     x.keep_alive()
     admitted_finite_refuse(result.finite, est)
