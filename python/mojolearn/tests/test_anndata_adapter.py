@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""mojolearn.adapters.anndata at the Python boundary (lane sc-anndata-1, 2026-11-28): the AnnData front-end reads
-its input from the slots Scanpy reads, makes one call of the public estimator, and writes the slots Scanpy writes.
+"""mojolearn.adapters.anndata at the Python boundary (lanes sc-anndata-1 and sc-anndata-2, 2026-11-28): the AnnData
+front-end reads its input from the slots Scanpy reads, makes one call of the public estimator, and writes the slots
+Scanpy writes.
 
 The front-end computes nothing, so every value check here compares its output with the bytes of the same estimator
 called directly on the same buffer; the estimators' own numerical and identity checks live with their lanes. Needs
-the `mojolearn[anndata]` extra (anndata, which brings NumPy, pandas, SciPy and h5py); skipped without it."""
+the `mojolearn[anndata]` extra (anndata, which brings NumPy, pandas, SciPy and h5py); skipped without it. SciPy
+appears here only to build the sparse inputs a Scanpy user holds (test fixtures), never in the front-end."""
 import inspect
 import os
 import string
@@ -24,6 +26,7 @@ from mojolearn.adapters import anndata as mla  # noqa: E402
 
 PACKAGE_PARENT = str(Path(mojolearn.__file__).resolve().parents[1])
 REPO = Path(__file__).resolve().parents[3]
+ADAPTER = Path(mla.__file__)
 
 
 def _adata(n=180, g=24, seed=0, dtype=np.float32, sparse=False):
@@ -33,7 +36,8 @@ def _adata(n=180, g=24, seed=0, dtype=np.float32, sparse=False):
     x = (centers[group] + rng.normal(0, 1, (n, g))).astype(dtype)
     if sparse:
         x = sp.csr_matrix(np.where(x > 0, x, 0).astype(dtype))
-    obs = pd.DataFrame({"group": pd.Categorical(group.astype(str)), "depth": rng.random(n)},
+    obs = pd.DataFrame({"group": pd.Categorical(group.astype(str)), "batch": pd.Categorical((np.arange(n) % 2).astype(str)),
+                        "depth": rng.random(n), "mito": rng.random(n)},
                        index=[f"c{i}" for i in range(n)])
     var = pd.DataFrame(index=[f"g{j}" for j in range(g)])
     adata = anndata.AnnData(X=x, obs=obs, var=var)
@@ -45,14 +49,31 @@ def _adata(n=180, g=24, seed=0, dtype=np.float32, sparse=False):
     return adata
 
 
+def _counts(n=200, g=40, seed=0):
+    # Non-negative counts in a CSR X, the usual input of normalize_total / log1p / highly_variable_genes.
+    rng = np.random.default_rng(seed)
+    x = sp.csr_matrix(rng.poisson(1.0, (n, g)).astype(np.float32))
+    obs = pd.DataFrame({"batch": pd.Categorical((np.arange(n) % 2).astype(str))}, index=[f"c{i}" for i in range(n)])
+    return anndata.AnnData(X=x, obs=obs, var=pd.DataFrame(index=[f"g{j}" for j in range(g)]))
+
+
 def _same(a, b):
     a, b = np.asarray(a), np.asarray(b)
     return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
+def _same_csr(a, b):
+    return (a.shape == tuple(b.shape) and _same(a.indptr.astype(np.int64), np.asarray(b.indptr).astype(np.int64))
+            and _same(a.indices.astype(np.int64), np.asarray(b.indices).astype(np.int64)) and _same(a.data, b.data))
+
+
 def _child(code):
     env = dict(os.environ, PYTHONPATH=PACKAGE_PARENT)
     return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600)
+
+
+def _function(name):
+    return getattr(getattr(mla, name.split(".")[0]), name.split(".")[1])
 
 
 # ------------------------------------------------------------------------------------------------- the module
@@ -70,10 +91,17 @@ def test_a_missing_anndata_is_refused_naming_the_extra():
     assert 'pip install "mojolearn[anndata]"' in r.stderr
 
 
+def test_the_front_end_never_imports_scipy():
+    # Its graph results are built with the class of a CSR matrix the AnnData object holds (`_csr`).
+    text = ADAPTER.read_text()
+    assert "import scipy" not in text and "from scipy" not in text
+
+
 def test_the_table_is_well_formed():
     names = [row.name for row in mla.FUNCTIONS]
     assert len(names) == len(set(names))
-    packers = {"result", "item", "attr", "attr?", "attr_T", "labels", "args", "args1", "const", "key", "rank_genes"}
+    packers = {"result", "attr", "attr?", "attr_T", "mask", "labels", "csr_item", "csr_result", "csr_attr", "args",
+               "params", "attrs", "args1", "const", "key", "rank_genes"}
     for row in mla.FUNCTIONS:
         assert row.name.split(".")[0] in ("pp", "tl"), row.name
         assert row.source in mla._SOURCES, row.name
@@ -93,7 +121,9 @@ def test_only_live_rows_are_exposed():
     live = sorted(row.name for row in mla.FUNCTIONS if row.lane == "main")
     exposed = sorted([f"pp.{n}" for n in vars(mla.pp)] + [f"tl.{n}" for n in vars(mla.tl)])
     assert exposed == live
-    assert {"pp.pca", "pp.scale", "tl.umap", "tl.tsne", "tl.louvain"} <= set(live)
+    assert {"pp.normalize_total", "pp.log1p", "pp.highly_variable_genes", "pp.regress_out", "pp.scale", "pp.pca",
+            "pp.neighbors", "pp.shared_neighbors", "pp.harmony_integrate", "tl.umap", "tl.tsne", "tl.leiden",
+            "tl.louvain", "tl.rank_genes_groups", "tl.diffmap", "tl.paga"} == set(live)
 
 
 @pytest.mark.parametrize("row", [r for r in mla.FUNCTIONS if r.lane == "main"], ids=lambda r: r.name)
@@ -104,9 +134,11 @@ def test_live_rows_resolve(row):
     for p in row.params:
         if p.target is not None:
             assert p.target in accepted, (row.name, p.target)
+    for keyword in row.fixed or {}:
+        assert keyword in accepted, (row.name, keyword)
     if row.method is not None:
         assert callable(getattr(api, row.method)), row.name
-    function = getattr(getattr(mla, row.name.split(".")[0]), row.name.split(".")[1])
+    function = _function(row.name)
     assert list(inspect.signature(function).parameters) == ["adata"] + [p.name for p in row.params]
     assert function.__doc__ and "Parameters" in function.__doc__
 
@@ -121,6 +153,78 @@ def test_not_an_anndata_is_refused():
         mla.pp.pca(np.zeros((10, 4), np.float32))
 
 
+# ------------------------------------------------------------------------------------------------- counts
+
+def test_normalize_total_keeps_a_csr_x_and_the_estimators_bytes():
+    adata = _counts()
+    x = adata.X.copy()
+    mla.pp.normalize_total(adata, target_sum=1e4)
+    direct = mojolearn.TotalCountNormalizer(target_sum=1e4).fit_transform(x)
+    assert sp.issparse(adata.X) and adata.X.format == "csr"
+    assert _same_csr(adata.X, direct)
+
+
+def test_log1p_writes_x_and_uns():
+    adata = _counts()
+    x = adata.X.copy()
+    mla.pp.log1p(adata)
+    assert _same_csr(adata.X, mojolearn.Log1pTransformer().fit_transform(x))
+    assert adata.uns["log1p"] == {"base": None}
+    mla.pp.log1p(adata, base=2)
+    assert adata.uns["log1p"] == {"base": 2}
+
+
+def test_highly_variable_genes_writes_a_bool_column_and_the_statistics():
+    adata = _counts()
+    mla.pp.highly_variable_genes(adata, flavor="seurat_v3", n_top_genes=10)
+    direct = mojolearn.HighlyVariableGenes(flavor="seurat_v3", n_top_genes=10).fit(adata.X)
+    column = adata.var["highly_variable"]
+    assert column.dtype == bool
+    assert _same(column.to_numpy().astype(np.int32), direct.highly_variable_)
+    assert _same(adata.var["variances_norm"].to_numpy(), direct.variances_norm_)
+    assert adata.uns["hvg"] == {"flavor": "seurat_v3"}
+    assert adata.X.shape == (200, 40)
+
+
+def test_highly_variable_genes_per_batch():
+    adata = _counts()
+    mla.pp.log1p(adata)
+    mla.pp.highly_variable_genes(adata, n_top_genes=10, batch_key="batch")
+    direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(adata.X, adata.obs["batch"].cat.codes.to_numpy())
+    assert _same(adata.var["highly_variable"].to_numpy().astype(np.int32), direct.highly_variable_)
+    assert "highly_variable_nbatches" in adata.var
+
+
+def test_regress_out_uses_the_obs_columns_as_covariates():
+    adata = _adata()
+    x = adata.X.copy()
+    mla.pp.regress_out(adata, ["depth", "mito"])
+    direct = mojolearn.RegressOut().fit_transform(x, adata.obs[["depth", "mito"]].to_numpy())
+    assert _same(adata.X, direct)
+    with pytest.raises(ValueError, match="keys"):
+        mla.pp.regress_out(_adata())
+
+
+# ------------------------------------------------------------------------------------------------- pp.scale
+
+def test_scale_replaces_x_and_writes_mean_and_std():
+    adata = _adata()
+    x = adata.X.copy()
+    mla.pp.scale(adata, max_value=10)
+    direct = mojolearn.ClippedStandardScaler(max_value=10)
+    assert _same(adata.X, direct.fit_transform(x))
+    assert _same(adata.var["mean"].to_numpy(), direct.mean_) and _same(adata.var["std"].to_numpy(), direct.std_)
+
+
+def test_scale_without_centering_on_a_layer():
+    adata = _adata()
+    adata.layers["counts"] = adata.X.copy()
+    x = adata.X.copy()
+    mla.pp.scale(adata, zero_center=False, layer="counts")
+    assert _same(adata.X, x)
+    assert _same(adata.layers["counts"], mojolearn.ClippedStandardScaler(zero_center=False).fit_transform(x))
+
+
 # ------------------------------------------------------------------------------------------------- pp.pca
 
 def test_pca_writes_scanpys_slots_with_the_estimators_bytes():
@@ -133,7 +237,7 @@ def test_pca_writes_scanpys_slots_with_the_estimators_bytes():
     assert _same(np.ascontiguousarray(adata.varm["PCs"].T), direct.components_)
     assert _same(adata.uns["pca"]["variance"], direct.explained_variance_)
     assert _same(adata.uns["pca"]["variance_ratio"], direct.explained_variance_ratio_)
-    assert adata.uns["pca"]["params"] == {"zero_center": True, "use_highly_variable": False, "mask_var": None}
+    assert adata.uns["pca"]["params"] == {"zero_center": True, "use_highly_variable": False}
 
 
 def test_pca_sparse_x():
@@ -169,24 +273,74 @@ def test_pca_results_survive_an_h5ad_round_trip(tmp_path):
     assert _same(back.uns["pca"]["variance"], adata.uns["pca"]["variance"])
 
 
-# ------------------------------------------------------------------------------------------------- pp.scale
+# ------------------------------------------------------------------------------------------------- pp.neighbors
 
-def test_scale_replaces_x_and_writes_mean_and_std():
+def test_neighbors_writes_both_graphs_as_csr_and_the_params():
     adata = _adata()
-    x = adata.X.copy()
-    mla.pp.scale(adata)
-    direct = mojolearn.StandardScaler()
-    assert _same(adata.X, direct.fit_transform(x))
-    assert _same(adata.var["mean"].to_numpy(), direct.mean_) and _same(adata.var["std"].to_numpy(), direct.scale_)
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=10)
+    distances, connectivities = mojolearn.neighbors_graph(adata.obsm["X_pca"], 10)
+    for key, direct in (("distances", distances), ("connectivities", connectivities)):
+        graph = adata.obsp[key]
+        assert type(graph) is type(adata.obsp["connectivities"]) and graph.format == "csr"
+        assert graph.shape == (adata.n_obs, adata.n_obs)
+        assert _same_csr(graph, mla._Namespace(indptr=direct[0], indices=direct[1], data=direct[2],
+                                               shape=(adata.n_obs, adata.n_obs)))
+    assert adata.uns["neighbors"]["distances_key"] == "distances"
+    assert adata.uns["neighbors"]["connectivities_key"] == "connectivities"
+    assert adata.uns["neighbors"]["params"] == {"n_neighbors": 10, "method": "exact", "random_state": 0,
+                                                "metric": "euclidean"}
 
 
-def test_scale_without_centering_on_a_layer():
+def test_neighbors_key_added_and_its_readers():
     adata = _adata()
-    adata.layers["counts"] = adata.X.copy()
-    x = adata.X.copy()
-    mla.pp.scale(adata, zero_center=False, layer="counts")
-    assert _same(adata.X, x)
-    assert _same(adata.layers["counts"], mojolearn.StandardScaler(with_mean=False).fit_transform(x))
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=8, key_added="knn")
+    assert {"knn_distances", "knn_connectivities"} <= set(adata.obsp)
+    assert adata.uns["knn"]["connectivities_key"] == "knn_connectivities"
+    mla.tl.leiden(adata, neighbors_key="knn")
+    labels = mojolearn.Leiden(label_order="size").fit(adata.obsp["knn_connectivities"]).labels_
+    assert _same(adata.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
+
+
+def test_neighbors_without_a_csr_matrix_in_adata_is_refused():
+    adata = _adata()
+    del adata.obsp["connectivities"]
+    with pytest.raises(ValueError, match="CSR matrix"):
+        mla.pp.neighbors(adata, n_neighbors=8)
+
+
+def test_neighbors_graphs_survive_an_h5ad_round_trip(tmp_path):
+    adata = _adata(sparse=True)
+    mla.pp.neighbors(adata, n_neighbors=8)
+    path = tmp_path / "n.h5ad"
+    adata.write_h5ad(path)
+    back = anndata.read_h5ad(path)
+    assert (back.obsp["connectivities"] != adata.obsp["connectivities"]).nnz == 0
+
+
+def test_shared_neighbors_of_the_distances_graph():
+    adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=10)
+    mla.pp.shared_neighbors(adata)
+    direct = mojolearn.shared_neighbors_graph(adata.obsp["distances"])
+    assert _same_csr(adata.obsp["snn"], direct)
+    mla.tl.louvain(adata, adjacency=adata.obsp["snn"], use_weights=True, key_added="snn_louvain")
+    assert "snn_louvain" in adata.obs
+
+
+# ------------------------------------------------------------------------------------------------- pp.harmony_integrate
+
+def test_harmony_corrects_x_pca_by_the_batch_column():
+    adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.harmony_integrate(adata, "batch")
+    direct = mojolearn.Harmony(random_state=0).fit_transform(adata.obsm["X_pca"], adata.obs["batch"].cat.codes.to_numpy())
+    assert _same(adata.obsm["X_pca_harmony"], direct)
+    mla.pp.harmony_integrate(adata, ["batch", "group"], theta=[2.0, 1.0], lamb=[1.0, 1.0],
+                             adjusted_basis="X_two")
+    assert adata.obsm["X_two"].shape == adata.obsm["X_pca"].shape
 
 
 # ------------------------------------------------------------------------------------------------- tl.umap / tl.tsne
@@ -196,9 +350,10 @@ def test_umap_takes_the_neighbor_settings_pp_neighbors_recorded():
     mla.pp.pca(adata, n_comps=6)
     adata.uns["neighbors"] = {"params": {"n_neighbors": 8, "metric": "cosine", "use_rep": "X_pca"}}
     mla.tl.umap(adata, maxiter=30)
-    z = mojolearn.UMAP(n_neighbors=8, metric="cosine", n_epochs=30, min_dist=0.5).fit_transform(adata.obsm["X_pca"])
+    direct = mojolearn.UMAP(n_neighbors=8, metric="cosine", n_epochs=30, min_dist=0.5)
+    z = direct.fit_transform(adata.obsm["X_pca"])
     assert _same(adata.obsm["X_umap"], z) and adata.obsm["X_umap"].shape == (adata.n_obs, 2)
-    assert set(adata.uns["umap"]["params"]) == {"a", "b"}
+    assert adata.uns["umap"]["params"] == {"a": direct.a_, "b": direct.b_}
 
 
 def test_umap_explicit_arguments_win_and_n_pcs_slices():
@@ -226,13 +381,13 @@ def test_tsne():
     assert adata.uns["tsne"]["params"] == {"perplexity": 15.0, "early_exaggeration": 12.0, "learning_rate": 1000.0}
 
 
-# ------------------------------------------------------------------------------------------------- tl.louvain
+# ------------------------------------------------------------------------------------------------- tl.leiden / louvain
 
-def test_louvain_unweighted_by_default_as_scanpy():
+def test_louvain_unweighted_by_default_as_scanpy_numbered_by_size():
     adata = _adata()
     mla.tl.louvain(adata)
     g = adata.obsp["connectivities"]
-    labels = mojolearn.Louvain().fit((g.indptr, g.indices, g.shape[0])).labels_
+    labels = mojolearn.Louvain(label_order="size").fit((g.indptr, g.indices, g.shape[0])).labels_
     column = adata.obs["louvain"]
     assert isinstance(column.dtype, pd.CategoricalDtype)
     assert _same(column.cat.codes.to_numpy().astype(np.int32), labels)
@@ -244,7 +399,7 @@ def test_louvain_weighted_adjacency_and_key_added():
     adata = _adata()
     g = adata.obsp["connectivities"]
     mla.tl.louvain(adata, use_weights=True, resolution=0.7, adjacency=g, key_added="clusters")
-    labels = mojolearn.Louvain(resolution=0.7).fit(g).labels_
+    labels = mojolearn.Louvain(resolution=0.7, label_order="size").fit(g).labels_
     assert _same(adata.obs["clusters"].cat.codes.to_numpy().astype(np.int32), labels)
     assert "louvain" not in adata.obs and adata.uns["clusters"]["params"]["resolution"] == 0.7
 
@@ -262,6 +417,74 @@ def test_louvain_without_a_graph_says_what_to_run():
     del adata.obsp["connectivities"]
     with pytest.raises(ValueError, match="pp.neighbors"):
         mla.tl.louvain(adata)
+
+
+def test_leiden_weighted_by_default_numbered_by_size():
+    adata = _adata()
+    mla.tl.leiden(adata, resolution=0.5)
+    labels = mojolearn.Leiden(resolution=0.5, label_order="size").fit(adata.obsp["connectivities"]).labels_
+    column = adata.obs["leiden"]
+    assert isinstance(column.dtype, pd.CategoricalDtype)
+    assert _same(column.cat.codes.to_numpy().astype(np.int32), labels)
+    assert adata.uns["leiden"]["params"] == {"resolution": 0.5, "random_state": 0, "n_iterations": -1}
+
+
+# ------------------------------------------------------------------------------------------------- tl.rank_genes_groups
+
+def test_rank_genes_groups_in_scanpys_layout():
+    adata = _adata()
+    mla.tl.rank_genes_groups(adata, "group", method="wilcoxon")
+    codes = adata.obs["group"].cat.codes.to_numpy()
+    direct = mojolearn.rank_genes_groups(adata.X, codes, method="wilcoxon")
+    result = adata.uns["rank_genes_groups"]
+    groups = list(adata.obs["group"].cat.categories)
+    assert list(result["names"].dtype.names) == groups
+    for i, group in enumerate(groups):
+        assert list(result["names"][group]) == list(adata.var_names.to_numpy()[np.asarray(direct["names"])[i]])
+        for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):
+            assert _same(np.ascontiguousarray(result[stat][group]), np.asarray(direct[stat])[i])
+    assert result["params"] == {"groupby": "group", "reference": "rest", "method": "wilcoxon",
+                                "corr_method": "benjamini-hochberg", "layer": None, "use_raw": False}
+
+
+def test_rank_genes_groups_against_a_reference_category():
+    adata = _adata()
+    mla.tl.rank_genes_groups(adata, "group", reference="0")
+    result = adata.uns["rank_genes_groups"]
+    assert list(result["scores"].dtype.names) == ["1", "2"] and result["params"]["reference"] == "0"
+    with pytest.raises(ValueError, match="not a category"):
+        mla.tl.rank_genes_groups(adata, "group", reference="nope")
+
+
+def test_a_label_column_must_be_categorical():
+    adata = _adata()
+    adata.obs["plain"] = adata.obs["group"].astype(str)
+    with pytest.raises(ValueError, match="categorical"):
+        mla.tl.rank_genes_groups(adata, "plain")
+
+
+# ------------------------------------------------------------------------------------------------- tl.diffmap / tl.paga
+
+def test_diffmap_of_the_connectivities():
+    adata = _adata()
+    mla.tl.diffmap(adata, n_comps=5)
+    direct = mojolearn.DiffusionMap(n_comps=5).fit(adata.obsp["connectivities"])
+    assert _same(adata.obsm["X_diffmap"], direct.embedding_)
+    assert _same(adata.uns["diffmap_evals"], direct.eigenvalues_)
+
+
+def test_paga_of_the_distances_and_the_clusters():
+    adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=10)
+    mla.tl.leiden(adata)
+    mla.tl.paga(adata)
+    direct = mojolearn.PAGA().fit(adata.obsp["distances"], adata.obs["leiden"].cat.codes.to_numpy())
+    paga = adata.uns["paga"]
+    assert paga["groups"] == "leiden"
+    assert _same_csr(paga["connectivities"], direct.connectivities_)
+    assert _same_csr(paga["connectivities_tree"], direct.connectivities_tree_)
+    assert _same(adata.uns["leiden_sizes"], direct.group_sizes_)
 
 
 # ------------------------------------------------------------------------------------------------- copy, views, backed

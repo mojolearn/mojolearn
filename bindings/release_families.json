@@ -8159,6 +8159,10 @@
     "neural"
    ],
    [
+    "adapters/anndata.py",
+    "shared"
+   ],
+   [
     "models/_catalog.py",
     "neural"
    ],

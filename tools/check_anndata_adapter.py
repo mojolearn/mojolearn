@@ -9,8 +9,9 @@ any checkout (tools/adapter_wheel_smoke.py phase `anndata` does both). It import
 the installed package, runs every live row of its table (`FUNCTIONS` rows whose lane is "main") on a small AnnData
 with a dense X, a CSR X and a categorical obs column, and checks for each:
 
-  - the slots are the ones Scanpy writes (obsm['X_pca'], varm['PCs'], uns['pca'], obsm['X_umap'], obs['louvain'], ...),
-    with the shapes and dtypes Mojolearn returns (float32 embeddings, a categorical of cluster labels);
+  - the slots are the ones Scanpy writes (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['connectivities'],
+    obsm['X_umap'], obs['leiden'], var['highly_variable'], uns['rank_genes_groups'], ...), with the shapes and dtypes
+    Mojolearn returns (float32 embeddings, CSR graphs, a categorical of cluster labels, a bool gene mask);
   - the values are the bytes of the same estimator called directly on the same buffer (the front-end computes
     nothing: anything else is a front-end bug);
   - copy=True leaves the object untouched and returns the modified copy; a view is refused in place and accepted
@@ -112,7 +113,7 @@ def run_checks():
         dense, _ = _data()
         mla.tl.louvain(dense)
         graph = dense.obsp["connectivities"]
-        labels = mojolearn.Louvain().fit((graph.indptr, graph.indices, graph.shape[0])).labels_
+        labels = mojolearn.Louvain(label_order="size").fit((graph.indptr, graph.indices, graph.shape[0])).labels_
         column = dense.obs["louvain"]
         assert str(column.dtype) == "category"
         assert _same(column.cat.codes.to_numpy().astype(np.int32), labels)
@@ -121,9 +122,52 @@ def run_checks():
     def scale():
         dense, _ = _data()
         x = dense.X.copy()
-        mla.pp.scale(dense)
-        assert _same(dense.X, mojolearn.StandardScaler().fit_transform(x))
-        assert "mean" in dense.var and "std" in dense.var
+        mla.pp.scale(dense, max_value=10)
+        direct = mojolearn.ClippedStandardScaler(max_value=10)
+        assert _same(dense.X, direct.fit_transform(x))
+        assert _same(dense.var["std"].to_numpy(), direct.std_)
+
+    def counts():
+        _, sparse = _data()
+        x = sparse.X.copy()
+        mla.pp.normalize_total(sparse, target_sum=1e4)
+        normalized = mojolearn.TotalCountNormalizer(target_sum=1e4).fit_transform(x)
+        assert sparse.X.format == "csr" and _same(sparse.X.data, normalized.data)
+        mla.pp.log1p(sparse)
+        assert sparse.uns["log1p"] == {"base": None}
+        mla.pp.highly_variable_genes(sparse, n_top_genes=10, batch_key="group")
+        direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(sparse.X, sparse.obs["group"].cat.codes.to_numpy())
+        assert sparse.var["highly_variable"].dtype == bool
+        assert _same(sparse.var["highly_variable"].to_numpy().astype(np.int32), direct.highly_variable_)
+
+    def graph_tools():
+        _, sparse = _data()
+        mla.pp.pca(sparse, n_comps=8)
+        mla.pp.neighbors(sparse, n_neighbors=10)
+        distances, connectivities = mojolearn.neighbors_graph(sparse.obsm["X_pca"], 10)
+        assert sparse.obsp["connectivities"].format == "csr"
+        assert _same(sparse.obsp["connectivities"].data, connectivities[2])
+        assert _same(sparse.obsp["distances"].data, distances[2])
+        mla.tl.leiden(sparse)
+        labels = mojolearn.Leiden(label_order="size").fit(sparse.obsp["connectivities"]).labels_
+        assert _same(sparse.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
+        mla.tl.paga(sparse)
+        assert sparse.uns["paga"]["connectivities"].format == "csr" and "leiden_sizes" in sparse.uns
+        mla.tl.diffmap(sparse, n_comps=5)
+        dm = mojolearn.DiffusionMap(n_comps=5).fit(sparse.obsp["connectivities"])
+        assert _same(sparse.obsm["X_diffmap"], dm.embedding_)
+        mla.pp.shared_neighbors(sparse)
+        assert sparse.obsp["snn"].format == "csr"
+        mla.pp.harmony_integrate(sparse, "group")
+        assert sparse.obsm["X_pca_harmony"].shape == sparse.obsm["X_pca"].shape
+
+    def rank_genes():
+        dense, _ = _data()
+        mla.tl.rank_genes_groups(dense, "group")
+        direct = mojolearn.rank_genes_groups(dense.X, dense.obs["group"].cat.codes.to_numpy(), method="t-test")
+        result = dense.uns["rank_genes_groups"]
+        assert list(result["scores"].dtype.names) == list(dense.obs["group"].cat.categories)
+        assert _same(np.ascontiguousarray(result["scores"]["0"]), np.asarray(direct["scores"])[0])
 
     def copy_and_views():
         dense, _ = _data()
@@ -140,6 +184,7 @@ def run_checks():
 
     for name, fn in (("table", table), ("pp.pca", pca), ("pp.pca-csr", pca_sparse), ("tl.umap", umap),
                      ("tl.tsne", tsne), ("tl.louvain", louvain), ("pp.scale", scale),
+                     ("counts", counts), ("graph-tools", graph_tools), ("tl.rank_genes_groups", rank_genes),
                      ("copy-and-views", copy_and_views)):
         check(name, fn)
     return checks

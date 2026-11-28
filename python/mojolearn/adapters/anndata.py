@@ -738,6 +738,11 @@ def _key(output, args):
     return template.format(**args)
 
 
+def _args(args, names):
+    """{name: value} of the call's arguments NAMES, None included (as Scanpy records them)."""
+    return {n: args.get(n) for n in names}  # over parameter names
+
+
 def _given(args, names):
     """{name: value} of the call's arguments NAMES that are not None (as Scanpy records its parameters)."""
     return {n: args[n] for n in names if args.get(n) is not None}  # over parameter names
@@ -763,7 +768,7 @@ def _rank_genes(adata, args, result, names):
     # the fields (the categories of the codes) and the genes (a gather of var_names by the kernel's indices).
     categories = adata.obs[args["groupby"]].cat.categories
     groups = list(_pandas.Categorical.from_codes(_np.asarray(result["groups"]), categories=categories).astype(str))
-    value = {"params": dict(_given(args, names), use_raw=False)}
+    value = {"params": dict(_args(args, names), use_raw=False)}
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
         value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
@@ -794,8 +799,8 @@ def _pack(adata, args, model, result, value):
         record = getattr(model, what)
         return _csr(adata, (record.indptr, record.indices, record.data), record.shape)
     if kind == "args":
-        return _given(args, what)
-    if kind == "params":
+        return _args(args, what)
+    if kind == "params":  # as Scanpy's pp.neighbors records them: the settings given, and constants
         names, constants = what
         return dict(_given(args, names), **constants)
     if kind == "attrs":
