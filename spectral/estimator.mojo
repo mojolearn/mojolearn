@@ -44,7 +44,7 @@ it must not: `compute_graph_laplacian` sorts it itself through
 name (DEVIATIONS 775/777), which is the behavior a caller has to see.
 
 DEVIATIONS 890-899 are this surface's, shared with `metrics/estimator.mojo`.
-Three are spent, the first two on the SURFACE and neither on arithmetic:
+Four are spent, the first two on the SURFACE and neither on arithmetic:
 
   * **890**, on `_config` below: a non-positive `eigen_tol` is refused by
     name instead of mirroring cuML's `'auto' -> 0.0`, which overwrites
@@ -60,6 +60,11 @@ Three are spent, the first two on the SURFACE and neither on arithmetic:
     transitions (the LA Lanczos on the negated normalized Laplacian of the
     density-normalized kernel, float32) where Scanpy's `eigsh` takes the
     largest magnitude in double (spectral/NOT_IMPLEMENTED.tsv).
+  * **893**, on `spectral_dpt_host` (lane sc-dpt-1): the diffusion
+    pseudotime's n_dcs=None means every component of the map (Scanpy's
+    `tl.dpt` defaults to 10); an all-zero scale gives the one quiet NaN word
+    on every column and an empty one is refused (numpy: NaN, and the empty
+    maximum's ValueError) (spectral/NOT_IMPLEMENTED.tsv).
 
 Nothing else in this file computes.
 """
