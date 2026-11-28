@@ -17,13 +17,15 @@ __all__ = ["ops", "library_path", "native_library_path"]
 
 
 def _import_torch():
+    # An absent torch refuses by name (mojolearn/_optional.py); an installed torch that fails to import keeps
+    # its own error instead of being reported as missing.
     try:
         import torch
     except ImportError as exc:
-        raise ImportError(
-            "mojolearn.adapters.torch needs PyTorch. Install it with: pip install \"mojolearn[torch]\" "
-            "(Linux: pip install mojolearn \"mojolearn-core[torch]\"; AMD: the ROCm build from "
-            "https://download.pytorch.org/whl/rocm7.2)") from exc
+        from .._optional import refuse_missing as _refuse_missing
+        _refuse_missing(exc, "torch", feature="mojolearn.adapters.torch", package="PyTorch", extra="torch",
+                        hint="(Linux: pip install mojolearn \"mojolearn-core[torch]\"; AMD: the ROCm build from "
+                             "https://download.pytorch.org/whl/rocm7.2)")
     return torch
 
 

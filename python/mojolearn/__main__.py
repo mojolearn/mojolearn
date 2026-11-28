@@ -52,7 +52,10 @@ EXIT CODES, because people put this in continuous integration.
     3  REFUSED        this process loaded the `fast` binaries, which make no
                       identity claim; nothing was judged
     4  CANNOT RUN     no GPU, no identical binaries, the fit raised, the
-                      trace never reached the binary, or no comparator
+                      trace never reached the binary, or no comparator;
+                      also NumPy absent for a command that needs it
+                      (`_numpy_feature`): one line naming
+                      `pip install "mojolearn[verify]"`, before any work
     5  NO REFERENCE   this install ships no usable reference card, or the
                       one it ships is still the placeholder
 
@@ -60,6 +63,7 @@ docs/VERIFY.md is the human document for all of it.
 """
 
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -142,6 +146,63 @@ def _verify_dispatch(args):
     if _wants_suite(args):
         return _verify_all.cmd_verify_all(args)
     return _verify.cmd_verify(args)
+
+
+#: The commands that need NumPy on every path: the identity harness (`identity`; its fixtures are NumPy draws),
+#: `ops` sessions and `.npz` inputs (`verify-model`, `verify-distributed-program`, `verify-partitioned-program`,
+#: `verify-graph`) and the generation controller's joins (`verify-generation`).
+_NUMPY_COMMANDS = frozenset(("identity", "verify-model", "verify-generation", "verify-graph",
+                             "verify-distributed-program", "verify-partitioned-program"))
+
+
+def _numpy_feature(args):
+    """The command line `args` asks for, when it needs NumPy; None when it does not.
+
+    Mirrors `_verify_dispatch` route for route without changing `args`. Needs NumPy: `verify` (the identity
+    suite loads the harness, whose fixtures are NumPy draws; `--recipe` generates its data with NumPy; `--check`
+    and `--fit-both` read `.npy`/`.npz` rows), `identity` and `_NUMPY_COMMANDS`. Needs none: `verify --compare`
+    and `--commitment` (pure functions over JSON files), `verify --show-paths` (reads a saved record), the
+    pinned k-means card (`_verify.cmd_verify`: an `array.array` fixture and the standard-library comparator),
+    `identity --check` (reports a missing NumPy among its problems), `env`, `check-fixture`,
+    `install-reference`, `conformance` and `verify-causal-lm` (`Array` fixtures)."""
+    command = getattr(args, "command", None)
+    if command == "verify":
+        if getattr(args, "show_paths", None) is not None:
+            return None
+        if getattr(args, "recipe", None) or getattr(args, "check", None) or getattr(args, "fit_both", False):
+            return "python -m mojolearn verify"
+        if _wants_suite(args) or not _asks_for_card(args):
+            if getattr(args, "compare", None) or getattr(args, "commitment", None):
+                return None
+            return "python -m mojolearn verify"
+        return None
+    if command == "identity":
+        return None if getattr(args, "check", False) else "python -m mojolearn identity"
+    if command in _NUMPY_COMMANDS:
+        return "python -m mojolearn " + command
+    return None
+
+
+def _numpy_refusal(args):
+    """The refusal for a command that needs NumPy when NumPy is not installed, else None.
+
+    One presence test at start-up, before the thread-budget child and any dispatch: it imports nothing
+    (`importlib.util.find_spec`), so a command that runs imports NumPy where it did before. A NumPy that is
+    installed but broken is not reported as absent; its own error surfaces where the command imports it."""
+    feature = _numpy_feature(args)
+    if feature is None:
+        return None
+    try:
+        if importlib.util.find_spec("numpy") is not None:
+            return None
+    except ValueError:
+        # `numpy` is in sys.modules without a spec: it is imported, so present
+        return None
+    except ModuleNotFoundError as exc:
+        if exc.name != "numpy":
+            raise
+    from ._optional import refusal
+    return refusal("numpy", feature=feature, package="NumPy", extra="verify")
 
 
 def _causal_lm_dispatch(args):
@@ -675,6 +736,12 @@ def main(argv=None):
         # asked for is how a green line ends up quoted out of context.
         parser.print_help()
         return _verify.EXIT_USAGE
+    # NumPy absent for a command that needs it: one line, exit 4, before the thread-budget child, any fit, any
+    # output file and any lane verdict (a late ImportError inside a lane would read as a failed or skipped lane).
+    missing = _numpy_refusal(args)
+    if missing is not None:
+        print(f"mojolearn: {missing}", file=sys.stderr)
+        return _verify.EXIT_CANNOT_RUN
     from ._verify_resources import run_with_budget
     try:
         resource_exit = run_with_budget(args)
