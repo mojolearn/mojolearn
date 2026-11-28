@@ -10,7 +10,7 @@ process memory or speed claim follows without main-lane measurements.
 """
 
 from core.hostptr import copy_f32
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from neighbors.estimator import knn_self_search_slot
 from umap.sparse_graph import (
     SparseFuzzySimplicialGraph,
@@ -52,7 +52,8 @@ def sparse_fuzzy_graph_from_data(
     copy_f32(x_rowmajor.unsafe_ptr(), hx.unsafe_ptr(), nx)
     var d_x = ctx.enqueue_create_buffer[DType.float32](nx)
     ctx.enqueue_copy(dst_buf=d_x, src_ptr=hx.unsafe_ptr())
-    var graph = sparse_fuzzy_graph_from_device(ctx, d_x, n_samples, n_features, params)
+    # validated and shape-checked above: the body without the second pass
+    var graph = _graph_from_device_body(ctx, d_x, n_samples, n_features, params)
     _ = hx^
     _ = d_x^
     return graph^
@@ -73,14 +74,89 @@ def sparse_fuzzy_graph_from_device(
     device (`knn_self_search_slot`: the same plan, refusals, search and
     order on the same bytes; the cosine zero-row refusal a device
     reduction), then the graph build on the device. X never comes home.
-    The body is `sparse_fuzzy_graph_knn_device` over k-NN buffers of its own."""
+
+    THE RELEASED STATEMENTS (lane zero-cost-existing-1, 2026-11-28): an
+    exact-search fit runs the 0f0842675b body below (the k-NN buffers made
+    after the search at exactly n x n_neighbors, no length check, no
+    sub-buffers); the one `neighbors` compare is the option's own test, and
+    only `neighbors='ivf'` goes through `_graph_knn_device_body` with
+    buffers of its own."""
+    params.validate(n_samples)
+    if n_features < 1:
+        raise Error("UMAP input does not match its declared shape")
+    return _graph_from_device_body(ctx, d_x, n_samples, n_features, params)
+
+
+def _graph_from_device_body(
+    ctx: DeviceContext,
+    mut d_x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    params: UMAPParams,
+) raises -> SparseFuzzySimplicialGraph:
+    """`sparse_fuzzy_graph_from_device` after its refusals (`params.validate`
+    and the shape, made by the caller: `sparse_fuzzy_graph_from_data` made
+    them already, so its rows are validated once, lane zero-cost-existing-1)."""
+    var nx = n_samples * n_features
     var nk = n_samples * params.n_neighbors
-    var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nk, 1))
-    var d_idx = ctx.enqueue_create_buffer[DType.uint32](max(nk, 1))
-    var graph = sparse_fuzzy_graph_knn_device(ctx, d_x, n_samples, n_features, params, d_dist, d_idx)
+    if params.neighbors == UMAP_NEIGHBORS_IVF:
+        var d_dist_ivf = ctx.enqueue_create_buffer[DType.float32](max(nk, 1))
+        var d_idx_ivf = ctx.enqueue_create_buffer[DType.uint32](max(nk, 1))
+        var ivf_graph = _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist_ivf, d_idx_ivf)
+        _ = d_dist_ivf^
+        _ = d_idx_ivf^
+        return ivf_graph^
+    var hd = ctx.enqueue_create_host_buffer[DType.float32](nk)
+    var hi = ctx.enqueue_create_host_buffer[DType.uint32](nk)
+    ctx.synchronize()
+    var head = d_x.create_sub_buffer[DType.float32](0, nx)
+    _exact_knn_search(ctx, head, n_samples, n_features, params, hd, hi)
+    # The k-NN's rows go up once; the self-first adapter and the whole graph
+    # build run on the device (`sparse_fuzzy_simplicial_graph_device`).
+    var d_dist = ctx.enqueue_create_buffer[DType.float32](nk)
+    var d_idx = ctx.enqueue_create_buffer[DType.uint32](nk)
+    ctx.enqueue_copy(dst_buf=d_dist, src_ptr=hd.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=d_idx, src_ptr=hi.unsafe_ptr())
+    var graph = sparse_fuzzy_simplicial_graph_device(
+        ctx, d_idx, d_dist, n_samples, params.n_neighbors,
+        params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
+    )
+    _ = hd^
+    _ = hi^
     _ = d_dist^
     _ = d_idx^
+    _ = head^
+    _ = d_x.unsafe_ptr()  # the rows outlive the search's launches
     return graph^
+
+
+def _exact_knn_search(
+    ctx: DeviceContext,
+    mut head: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    params: UMAPParams,
+    mut hd: HostBuffer[DType.float32],
+    mut hi: HostBuffer[DType.uint32],
+) raises:
+    """The released exact k-NN of the graph body: the rows checked finite on
+    the device (one word back), then the self-search into the host buffers
+    (the euclidean plan, or the metric's own arm). One body for the fit's
+    released path and `_graph_knn_device_body`'s exact path."""
+    var nx = n_samples * n_features
+    if not ug_device_all_finite(ctx, head, nx):
+        raise Error("UMAP input coordinates must be finite")
+    if params.metric == -1:
+        _ = knn_self_search_slot(
+            ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
+        )
+    else:
+        # the metric option (lane/algos-decomp, 2026-09-27): the kNN's own
+        # metric arms, the knn-<metric> lanes' contracts
+        _ = knn_self_search_slot(
+            ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
+            metric=params.metric, metric_arg=params.metric_arg,
+        )
 
 
 def sparse_fuzzy_graph_knn_device(
@@ -96,14 +172,33 @@ def sparse_fuzzy_graph_knn_device(
     k-NN buffers: on return they hold the self-first euclidean (or metric)
     k-NN the graph was built from (the build's canonicalize pass runs in
     place on them), which `mojolearn.neighbors_graph` returns as its
-    distances (lane sc-ann-1-umap)."""
+    distances (lane sc-ann-1-umap). The refusals, then
+    `_graph_knn_device_body`."""
     params.validate(n_samples)
     if n_features < 1:
         raise Error("UMAP input does not match its declared shape")
-    var nx = n_samples * n_features
     var nk = n_samples * params.n_neighbors
     if len(d_dist) < nk or len(d_idx) < nk:
         raise Error("UMAP k-NN buffers do not match n_samples x n_neighbors")
+    return _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist, d_idx)
+
+
+def _graph_knn_device_body(
+    ctx: DeviceContext,
+    mut d_x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    params: UMAPParams,
+    mut d_dist: DeviceBuffer[DType.float32],
+    mut d_idx: DeviceBuffer[DType.uint32],
+) raises -> SparseFuzzySimplicialGraph:
+    """`sparse_fuzzy_graph_knn_device` after its refusals (the caller made
+    them: `params.validate`, the shape, buffers of at least n x
+    n_neighbors): the IVF self-first search when `params.neighbors` asks for
+    it, else (or when its plan declines) the exact search, the graph build
+    over the caller's buffers."""
+    var nx = n_samples * n_features
+    var nk = n_samples * params.n_neighbors
     var head = d_x.create_sub_buffer[DType.float32](0, nx)
     if params.neighbors == UMAP_NEIGHBORS_IVF:
         # lane sc-ann-1-umap: the IVF graph's self-first form on the device
@@ -123,19 +218,7 @@ def sparse_fuzzy_graph_knn_device(
     var hd = ctx.enqueue_create_host_buffer[DType.float32](nk)
     var hi = ctx.enqueue_create_host_buffer[DType.uint32](nk)
     ctx.synchronize()
-    if not ug_device_all_finite(ctx, head, nx):
-        raise Error("UMAP input coordinates must be finite")
-    if params.metric == -1:
-        _ = knn_self_search_slot(
-            ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
-        )
-    else:
-        # the metric option (lane/algos-decomp, 2026-09-27): the kNN's own
-        # metric arms, the knn-<metric> lanes' contracts
-        _ = knn_self_search_slot(
-            ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
-            metric=params.metric, metric_arg=params.metric_arg,
-        )
+    _exact_knn_search(ctx, head, n_samples, n_features, params, hd, hi)
     # The k-NN's rows go up once; the self-first adapter and the whole graph
     # build run on the device (`sparse_fuzzy_simplicial_graph_device`).
     var dist_head = d_dist.create_sub_buffer[DType.float32](0, nk)
@@ -247,13 +330,17 @@ def _fitted_graph(
 ) raises -> SparseFuzzySimplicialGraph:
     """The data's graph after the supervised intersection (umap-learn's
     `graph_`), published into `fit_out` when its `indptr` is asked: the one
-    body of the fit and of `umap_fit_graph`."""
-    var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
+    body of the fit and of `umap_fit_graph`. A fit that asks no graph (the
+    public fit sends `indptr` 0) runs the release's statements plus the one
+    `indptr` test: no capacity, no publish call (lane zero-cost-existing-1)."""
     if target_kind != 0:
+        var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         graph = supervise_graph(
             ctx, graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
         )
-    umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tk), fit_out)
+    if fit_out.indptr != 0:
+        var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
+        umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tkp), fit_out)
     return graph^
 
 
@@ -275,10 +362,9 @@ def umap_fit_graph(
     and `_fitted_graph`), into the caller's arrays, without the start or
     the layout. The fit no longer publishes it, so a fit makes no graph
     arrays; the graph is built again only when `graph_` is read. Returns
-    the edge count."""
-    params.validate(n_samples)
-    if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
-        raise Error("UMAP input does not match its declared shape")
+    the edge count. The parameters and the shape are checked once, by
+    `sparse_fuzzy_graph_from_data` (the same refusals in the same order;
+    lane zero-cost-existing-1: they ran three and two times)."""
     var graph = sparse_fuzzy_graph_from_data(ctx, x_rowmajor, n_samples, n_features, params)
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, dst)

@@ -109,17 +109,19 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
     elif operation == UMAP_OP_FIT_EX:
         if (na == 4 or na == 8) and (np == 11 or np == 12) and nf == 10:
             return
-    elif operation == UMAP_OP_GRAPH:
-        if na == 7 and np == 7 and nf == 2:
-            return
-    elif operation == UMAP_OP_FIT_GRAPH:
-        if na == 5 and (np == 11 or np == 12) and nf == 10:
-            return
     elif operation == UMAP_OP_TRANSFORM:
         if na == 4 and ((np == 7 and nf == 4) or (np == 8 and nf == 6) or (np == 9 and nf == 9)):
             return
     elif operation == UMAP_OP_ROWS_READ:
         if na == 2 and np == 1 and nf == 0:
+            return
+    # the two new operations after every released one (lane zero-cost-existing-1): a released operation's test
+    # is the release's, in its order
+    elif operation == UMAP_OP_GRAPH:
+        if na == 7 and np == 7 and nf == 2:
+            return
+    elif operation == UMAP_OP_FIT_GRAPH:
+        if na == 5 and (np == 11 or np == 12) and nf == 10:
             return
     else:
         raise Error("umap ops: unknown operation " + String(operation))

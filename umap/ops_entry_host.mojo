@@ -43,17 +43,23 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
                       f: UmapFloatPtr) raises -> Int:
     # A negative row word names a metrics-store slot (the device column's slot form, lane vdf-scope-cluster7);
     # the CPU column has no store, and a member sends one only to a GPU image that published it.
-    if operation == UMAP_OP_ROWS_READ or a[0] < 0 or (operation == UMAP_OP_TRANSFORM and a[2] < 0):
-        raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
-    if operation == UMAP_OP_GRAPH:
-        # `mojolearn.neighbors_graph` on the CPU column (lane sc-ann-1-umap)
-        var gconfig = umap_graph_config(p, f)
-        var gn = p[0]
-        var gd = p[1]
-        var gx = read_f32(a[0], gn * gd)
-        return host_umap_neighbors_graph(gx, gn, gd, gconfig, a[1], a[2], a[3], UmapFitOut(a[4], a[5], a[6], 0))
-    if operation == UMAP_OP_FIT_GRAPH:
-        # `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the fit's words.
+    # THE DISPATCH ORDER (lane zero-cost-existing-1, 2026-11-28): the release's first test (the rows read) becomes
+    # the range `>= UMAP_OP_ROWS_READ` (ids 3 .. 5; the layout check admitted only 0 .. 5), under which the rows
+    # read is refused and the two new operations run. A released operation pays the release's compares in the
+    # release's order (the range, the slot words, then FIT, FIT_EX, the transform's fall-through); only the graph
+    # operations pay their own.
+    if operation >= UMAP_OP_ROWS_READ:
+        if operation == UMAP_OP_ROWS_READ or a[0] < 0:
+            raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
+        if operation == UMAP_OP_GRAPH:
+            # `mojolearn.neighbors_graph` on the CPU column (lane sc-ann-1-umap)
+            var gconfig = umap_graph_config(p, f)
+            var gn = p[0]
+            var gd = p[1]
+            var gx = read_f32(a[0], gn * gd)
+            return host_umap_neighbors_graph(gx, gn, gd, gconfig, a[1], a[2], a[3], UmapFitOut(a[4], a[5], a[6], 0))
+        # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
+        # fit's words.
         var fgconfig = umap_fit_graph_config(a, p, np, f)
         var fgn = p[0]
         var fgd = p[1]
@@ -65,6 +71,8 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
             fgtarget = read_f32(a[1], fgn * fgdims)
         return host_umap_fit_graph(fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
                                    UmapFitOut(a[2], a[3], a[4], 0))
+    if a[0] < 0 or (operation == UMAP_OP_TRANSFORM and a[2] < 0):
+        raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
         var n = p[0]

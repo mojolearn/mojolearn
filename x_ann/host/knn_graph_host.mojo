@@ -67,7 +67,36 @@ def _kg_buckets_serial(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int
         fill[c] += 1
 
 
-def _kg_buckets(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut members: List[Int]):
+struct KgBucketWords(Movable):
+    """`_kg_buckets`' 32-bit words, made ONCE per graph and reused by every
+    placement (lane zero-cost-existing-1, 2026-11-28: each of the IVFG_ITERS
+    Lloyd steps and the final placement allocated the three lists and
+    rewrote the same 0 .. n - 1 index pass). `idx` holds 0 .. cap - 1 (the
+    column words of the counting sort, the same for every placement);
+    `sparse_coo_to_csr` overwrites every offset and member word it reports,
+    so the reused lists need no clearing."""
+    var idx: List[Int32]
+    var start32: List[Int32]
+    var members32: List[Int32]
+
+    def __init__(out self, cap: Int, nlist: Int):
+        self.idx = List[Int32](length=max(cap, 1), fill=Int32(0))
+        self.start32 = List[Int32](length=nlist + 1, fill=Int32(0))
+        self.members32 = List[Int32](length=max(cap, 1), fill=Int32(0))
+        var xp = ip(self.idx)
+        var tasks = ann_task_count(cap, 1)
+
+        def iota(t: Int) {imm}:
+            var span = ann_span(t, tasks, cap)
+            for i in range(span[0], span[1]):  # this task's rows
+                xp.unsafe_store(i, Int32(i))
+
+        ann_tasks(iota, tasks)
+        _ = len(self.idx)
+
+
+def _kg_buckets(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut members: List[Int],
+                mut words: KgBucketWords):
     """The stable placement of 0..n-1 by label: list c's members are
     members[start[c] : start[c + 1]], ascending. SPLIT ACROSS THE HOST CORES
     (lane sc-hotpath-fix-1, 2026-11-28; before, one serial counting pass and
@@ -75,29 +104,19 @@ def _kg_buckets(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut 
     counting sort with the label as its row key and the row index as its
     column (per-task counts, their prefix over the tasks, a scatter per task:
     the same members in the same order), then the offsets and members widened
-    to the callers' words, each over its own tasks."""
+    to the callers' words, each over its own tasks. `words`: the 32-bit
+    words and the index column, made once by the caller (n <= its cap)."""
     if n < 1 or nlist < 1:
         _kg_buckets_serial(lab, n, nlist, start, members)
         return
-    var idx = List[Int32](length=n, fill=Int32(0))
-    var start32 = List[Int32](length=nlist + 1, fill=Int32(0))
-    var members32 = List[Int32](length=n, fill=Int32(0))
-    var xp = ip(idx)
-    var sp32 = ip(start32)
-    var mp32 = ip(members32)
+    var sp32 = ip(words.start32)
+    var mp32 = ip(words.members32)
     var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(start.unsafe_ptr()))
     var mp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(members.unsafe_ptr()))
     var tasks = ann_task_count(n, 1)
-
-    def iota(t: Int) {imm}:
-        var span = ann_span(t, tasks, n)
-        for i in range(span[0], span[1]):  # this task's rows
-            xp.unsafe_store(i, Int32(i))
-
-    ann_tasks(iota, tasks)
     if sparse_coo_to_csr(
-        nlist, n, n, Int(lab.unsafe_ptr()), Int(idx.unsafe_ptr()), 0,
-        Int(start32.unsafe_ptr()), Int(members32.unsafe_ptr()), 0,
+        nlist, n, n, Int(lab.unsafe_ptr()), Int(words.idx.unsafe_ptr()), 0,
+        Int(words.start32.unsafe_ptr()), Int(words.members32.unsafe_ptr()), 0,
     ) != 0:
         # a label outside [0, nlist): not reachable from `_kg_nearest`; the serial form's words
         _kg_buckets_serial(lab, n, nlist, start, members)
@@ -117,9 +136,9 @@ def _kg_buckets(lab: List[Int32], n: Int, nlist: Int, mut start: List[Int], mut 
             sp.unsafe_store(c, Int(sp32.unsafe_load(c)))
 
     ann_tasks(offsets, ltasks)
-    _ = len(idx)  # the lists the tasks read through pointers outlive them
-    _ = len(start32)
-    _ = len(members32)
+    _ = len(words.idx)  # the lists the tasks read through pointers outlive them
+    _ = len(words.start32)
+    _ = len(words.members32)
     _ = len(start)
     _ = len(members)
 
@@ -187,13 +206,15 @@ def ivf_graph_host(x: F32P, n: Int, d: Int, k: Int, nlist: Int, n_probes: Int, s
     var lab = List[Int32](length=big, fill=Int32(0))
     var start = List[Int](length=nlist + 1, fill=0)
     var members = List[Int](length=big, fill=0)
+    # the placements' 32-bit words and index column, once for all of them
+    var words = KgBucketWords(big, nlist)
     for _ in range(IVFG_ITERS):  # driver-loop: over Lloyd iterations
         _kg_nearest(fp(xs), ns, fp(cent), nlist, d, lab)
-        _kg_buckets(lab, ns, nlist, start, members)
+        _kg_buckets(lab, ns, nlist, start, members, words)
         _kg_lloyd(fp(xs), ns, d, cent, nlist, start, members)
     # every row to its list
     _kg_nearest(x, n, fp(cent), nlist, d, lab)
-    _kg_buckets(lab, n, nlist, start, members)
+    _kg_buckets(lab, n, nlist, start, members, words)
     # probe sets: itself, then its n_probes - 1 nearest other lists
     var pm1 = n_probes - 1
     var probes = List[Int32](length=nlist * n_probes, fill=Int32(0))

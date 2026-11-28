@@ -19,6 +19,6 @@ index 4b201e0d22..71061c29cc 100644
 +        if len(result.embedding) > 0:
 +            var dst = f32_ptr(request.embedding)
 +            dst[0] = bitcast[DType.float32](bitcast[DType.uint32](dst[0]) ^ UInt32(1))
-     if request.input.route == SPECTRAL_DIFFMAP:
-         if len(result.eigenvalues) != result.columns:
-             raise Error("diffusion map: the kernel returned " + String(len(result.eigenvalues))
+     # SPECTRAL_DIFFMAP's eigenvalues are written in its own branch of
+     # `SpectralKernels.embedding_result`, reached only after every released
+     # route's test (lane zero-cost-existing-1): a released route pays no
