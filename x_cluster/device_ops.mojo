@@ -59,10 +59,12 @@ from x_cluster.bodies import (
 )
 from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident, kmeans_fit_device
 from x_cluster.harmony_kernels import (
-    hm_codes_kernel, hm_rownorm_kernel, hm_count_kernel, hm_scale_kernel, hm_eo_kernel, hm_block_eo_kernel, hm_block_r_kernel,
-    hm_objective_kernel, hm_centroid_kernel, hm_ridge_a_kernel, hm_ridge_rhs_kernel, hm_chol_kernel,
-    hm_solve_kernel, hm_correct_kernel,
+    hm_codes_kernel, hm_rownorm_kernel, hm_count_part_kernel, hm_count_fold_kernel, hm_scale_kernel,
+    hm_eo_part_kernel, hm_eo_fold_kernel, hm_block_eo_fold_kernel, hm_block_r_kernel, hm_objective_kernel,
+    hm_centroid_part_kernel, hm_centroid_fold_kernel, hm_ridge_a_part_kernel, hm_ridge_a_fold_kernel,
+    hm_ridge_rhs_part_kernel, hm_ridge_rhs_fold_kernel, hm_chol_kernel, hm_solve_kernel, hm_correct_kernel,
 )
+from x_cluster.harmony_bodies import hm_parts
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_TN
@@ -2216,7 +2218,8 @@ struct DeviceOps(ClusterOps):
         self._ph1("exp")
 
     # ---------------------------------------------------------------- Harmony (lane sc-stats-1, 2026-11-28)
-    # Each primitive is one kernel of x_cluster/harmony_kernels.mojo over its cells (hm_solve: two).
+    # Each primitive is one kernel of x_cluster/harmony_kernels.mojo over its cells (hm_solve: two); a sum over the
+    # cells is a part kernel into the `parts` slot and a fold kernel (`hm_parts`, the host column's chunks).
 
     def hm_codes(mut self, raw: Int, offsets: Int, n: Int, c: Int, dst: Int) raises:
         self._ph0()
@@ -2232,10 +2235,15 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("hm_rownorm")
 
-    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int) raises:
+    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int, parts: Int) raises:
         self._ph0()
-        self.ctx.enqueue_function[hm_count_kernel](
-            self._ip(codes), Int32(n), Int32(c), Int32(nb), self._fp(dst), grid_dim=_grid(nb), block_dim=TPB,
+        var np = hm_parts(n, nb)
+        self.ctx.enqueue_function[hm_count_part_kernel](
+            self._ip(codes), Int32(n), Int32(c), Int32(nb), Int32(np), self._fp(parts), grid_dim=_grid(np * nb),
+            block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_count_fold_kernel](
+            self._fp(parts), Int32(nb), Int32(np), self._fp(dst), grid_dim=_grid(nb), block_dim=TPB,
         )
         self._ph1("hm_counts")
 
@@ -2247,22 +2255,34 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("hm_scale")
 
-    def hm_eo(mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int) raises:
+    def hm_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int, parts: Int
+    ) raises:
         self._ph0()
-        self.ctx.enqueue_function[hm_eo_kernel](
-            self._fp(r), self._ip(codes), self._fp(pr), Int32(n), Int32(k), Int32(c), Int32(nb), self._fp(e),
-            self._fp(o), grid_dim=_grid(k * nb), block_dim=TPB,
+        var np = hm_parts(n, k * nb)
+        self.ctx.enqueue_function[hm_eo_part_kernel](
+            self._fp(r), self._ip(codes), Int32(n), Int32(k), Int32(c), Int32(nb), Int64(1), Int64(0), Int32(0),
+            Int32(n), Int32(np), self._fp(parts), grid_dim=_grid(np * k * nb), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_eo_fold_kernel](
+            self._fp(parts), self._fp(pr), Int32(k), Int32(nb), Int32(np), self._fp(e), self._fp(o),
+            grid_dim=_grid(k * nb), block_dim=TPB,
         )
         self._ph1("hm_eo")
 
     def hm_block_eo(
         mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int, lo: Int, hi: Int,
-        sign: Float32, e: Int, o: Int,
+        sign: Float32, e: Int, o: Int, parts: Int,
     ) raises:
         self._ph0()
-        self.ctx.enqueue_function[hm_block_eo_kernel](
-            self._fp(r), self._ip(codes), self._fp(pr), Int32(n), Int32(k), Int32(c), Int32(nb), Int64(a),
-            Int64(c0), Int32(lo), Int32(hi), sign, self._fp(e), self._fp(o), grid_dim=_grid(k * nb), block_dim=TPB,
+        var np = hm_parts(hi - lo, k * nb)
+        self.ctx.enqueue_function[hm_eo_part_kernel](
+            self._fp(r), self._ip(codes), Int32(n), Int32(k), Int32(c), Int32(nb), Int64(a), Int64(c0), Int32(lo),
+            Int32(hi), Int32(np), self._fp(parts), grid_dim=_grid(np * k * nb), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_block_eo_fold_kernel](
+            self._fp(parts), self._fp(pr), Int32(k), Int32(nb), Int32(np), sign, self._fp(e), self._fp(o),
+            grid_dim=_grid(k * nb), block_dim=TPB,
         )
         self._ph1("hm_block_eo")
 
@@ -2289,26 +2309,41 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("hm_objective_cells")
 
-    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int) raises:
+    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int, parts: Int) raises:
         self._ph0()
-        self.ctx.enqueue_function[hm_centroid_kernel](
-            self._fp(r), self._fp(z), Int32(n), Int32(k), Int32(d), self._fp(y), grid_dim=_grid(k * d),
-            block_dim=TPB,
+        var np = hm_parts(n, k * d)
+        self.ctx.enqueue_function[hm_centroid_part_kernel](
+            self._fp(r), self._fp(z), Int32(n), Int32(k), Int32(d), Int32(np), self._fp(parts),
+            grid_dim=_grid(np * k * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_centroid_fold_kernel](
+            self._fp(parts), Int32(k), Int32(d), Int32(np), self._fp(y), grid_dim=_grid(k * d), block_dim=TPB,
         )
         self._ph1("hm_centroids")
 
     def hm_ridge(
         mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
-        rhs: Int,
+        rhs: Int, parts: Int,
     ) raises:
         self._ph0()
-        self.ctx.enqueue_function[hm_ridge_a_kernel](
-            self._fp(r), self._ip(codes), self._fp(lamb), Int32(n), Int32(k), Int32(c), Int32(b1), self._fp(am),
+        # one parts slot for both systems: the stream runs the four launches in order
+        var npa = hm_parts(n, k * b1 * b1)
+        self.ctx.enqueue_function[hm_ridge_a_part_kernel](
+            self._fp(r), self._ip(codes), Int32(n), Int32(k), Int32(c), Int32(b1), Int32(npa), self._fp(parts),
+            grid_dim=_grid(npa * k * b1 * b1), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_a_fold_kernel](
+            self._fp(parts), self._fp(lamb), Int32(k), Int32(b1), Int32(npa), self._fp(am),
             grid_dim=_grid(k * b1 * b1), block_dim=TPB,
         )
-        self.ctx.enqueue_function[hm_ridge_rhs_kernel](
+        var npr = hm_parts(n, k * b1 * d)
+        self.ctx.enqueue_function[hm_ridge_rhs_part_kernel](
             self._fp(r), self._fp(z), self._ip(codes), Int32(n), Int32(k), Int32(d), Int32(c), Int32(b1),
-            self._fp(rhs), grid_dim=_grid(k * b1 * d), block_dim=TPB,
+            Int32(npr), self._fp(parts), grid_dim=_grid(npr * k * b1 * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_rhs_fold_kernel](
+            self._fp(parts), Int32(k), Int32(d), Int32(b1), Int32(npr), self._fp(rhs), grid_dim=_grid(k * b1 * d),
+            block_dim=TPB,
         )
         self._ph1("hm_ridge")
 

@@ -44,6 +44,11 @@ from bindings.prep_scprep_run import (
     select_csr_stage, scale_apply_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
+from std.python._cpython import GILReleased
+from bindings.arena_scope_door import arena_scope_object, arena_scope_publish, arena_scope_word, arena_unpin_all
+from bindings.arena_cache_run import ArenaCacheReleased, arena_scope_new, arena_scope_close
+from bindings.arena_owner_door import ARENA_OWNER_SCOPE, arena_owner_new
+from core.entry_table import entry_ref_unresolved
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -544,7 +549,73 @@ def _flavor(fields: PythonObject, b: PythonObject) raises -> Int:
     raise Error("ValueError: flavor must be 'seurat', 'cell_ranger' or 'seurat_v3', got '" + name + "'")
 
 
-def _hvg_fit(model: PythonObject, args: PythonObject, b: PythonObject, context: PythonObject) raises -> _SpX:
+def _x_scope_open(x: _SpX, mut mods: NativeModules, context: PythonObject) raises -> PythonObject:
+    """HighlyVariableGenes.fit_transform's own `resident()` scope, opened natively (as CategoricalNB's two
+    programs share theirs, bindings/prep_classify_native_door.mojo `resident_enter_min`; lane sc-leftovers-2): X's
+    buffers (every input of at least X's size: dense n x d, or the smaller of the CSR's indptr and nnz) keep ONE
+    device copy across the fit program and the transform program, so X goes up once. The transform's size (the
+    kept-column count) is the fit's result, so the two stay two programs; nothing in the transport changes and no
+    other estimator's run reads anything new (the run already resolves the thread's scope once). Inside an
+    enclosing `resident()` block that block already keeps X: None, and nothing is opened or closed here. On the
+    host column the run keeps nothing resident (no device store) and the scope stays empty."""
+    var local_type = mods.module("_thread")._local
+    var builtins = mods.module("builtins")
+    if arena_scope_object(context["arena_local"], local_type, builtins.str) is not None:
+        return PythonObject(None)
+    var floor = x.n * x.d
+    if x.csr:
+        floor = min(x.n + 1, x.nnz) if x.nnz > 0 else x.n + 1
+    var scope = py_call(builtins.object.__new__, context["arena_scope_class"])
+    var owner = arena_owner_new(ARENA_OWNER_SCOPE, arena_scope_new(max(floor, 1)), entry_ref_unresolved())
+    _ = py_call(context["arena_scope_owner_set"], scope, owner)
+    arena_scope_publish(context["arena_local"], local_type, builtins.str, scope)
+    return scope
+
+
+def _x_scope_close(scope: PythonObject, mut mods: NativeModules, context: PythonObject) raises:
+    """Unpublish and close the scope `_x_scope_open` opened (`resident.__exit__`'s native steps,
+    bindings/arena_cache_release_door.mojo `_scope_exit`): every device copy it kept is freed, the sources are
+    unpinned last, and a failed free raises the store's own text. Nothing for None."""
+    if scope is None:
+        return
+    mods.released()  # the programs ran in GIL windows: admit the modules again
+    var builtins = mods.module("builtins")
+    arena_scope_publish(context["arena_local"], mods.module("_thread")._local, builtins.str, PythonObject(None))
+    var word = arena_scope_word(scope, context["arena_scope_owner"], context["arena_scope_class"])
+    var released = ArenaCacheReleased()
+    with GILReleased(Python()):
+        released = arena_scope_close(word)
+    arena_unpin_all(released.pins)
+    if released.failure.byte_length() > 0:
+        raise Error(released.failure)
+
+
+def _hvg_fit_transform(model: PythonObject, args: PythonObject, mut mods: NativeModules, b: PythonObject,
+                       context: PythonObject) raises -> PythonObject:
+    """fit_transform: the fit program, then the transform program on the device copy of X the fit left in this
+    call's scope (`_x_scope_open`): X goes up once. The scope is closed on every path; a failed close after a
+    failed operation is reported with the operation's own error first."""
+    var scope = PythonObject(None)
+    var result = PythonObject(None)
+    try:
+        var x = _hvg_fit(model, args, True, scope, mods, b, context)
+        var entries = x.entries  # the selection the fit resolved (same model, same mode, same context)
+        result = _hvg_transform(model, x, entries, context)
+        _ = x^
+    except error:
+        try:
+            _x_scope_close(scope, mods, context)
+        except close_error:
+            raise Error(String(error) + "; and closing its resident scope failed: " + String(close_error))
+        raise error^
+    _x_scope_close(scope, mods, context)
+    return result
+
+
+def _hvg_fit(model: PythonObject, args: PythonObject, keep_x: Bool, mut scope: PythonObject,
+             mut mods: NativeModules, b: PythonObject, context: PythonObject) raises -> _SpX:
+    """The fit; with `keep_x` (fit_transform) X's device copy is kept for the transform (`_x_scope_open`, the
+    scope returned in `scope` for the caller to close)."""
     var fields = py_fields(model)
     var mode = _mode(context)
     var entries = stateless_entries(model, mode, context)
@@ -567,6 +638,8 @@ def _hvg_fit(model: PythonObject, args: PythonObject, b: PythonObject, context: 
     var x = _SpX(args[0], entries, b, context)
     if x.n < 2:
         raise Error("ValueError: HighlyVariableGenes needs at least two rows (the variance has ddof 1)")
+    if keep_x:
+        scope = _x_scope_open(x, mods, context)
     # the batches (Scanpy's batch_key): y's labels, encoded as f_classif's classes
     var codes = PythonObject(None)
     var batches = 1
@@ -772,7 +845,8 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
     if operation == "fit" or operation == "fit_transform":
         # fit_transform: the row normalizer and the scaler run the transform's stages in the fit's own program
         # (`_Fit.chained`: X goes to the device once). The log transform's fit runs no program. The variable-gene
-        # fit cannot chain: its transform's size is the kept-column count, which only the fit's result holds.
+        # fit cannot chain (its transform's size is the kept-column count, which only the fit's result holds): its
+        # fit_transform keeps X's device copy across its two programs (`_hvg_fit_transform`).
         var chain = operation == "fit_transform"
         var fit: _Fit
         if kind == "sc_rowtotal":
@@ -780,7 +854,10 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
         elif kind == "sc_scale":
             fit = _scale_fit(model, args, chain, b, context)
         elif kind == "sc_hvg":
-            fit = _Fit(_hvg_fit(model, args, b, context), PythonObject(None), False)
+            if chain:
+                return _hvg_fit_transform(model, args, mods, b, context)
+            var no_scope = PythonObject(None)
+            fit = _Fit(_hvg_fit(model, args, False, no_scope, mods, b, context), PythonObject(None), False)
         elif kind == "sc_log":
             var mode = _mode(context)
             _ = _log_base(fields, b)

@@ -34,6 +34,7 @@ from x_cluster.post_bodies import FM_VAL
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS
 from checks.numerics import portable_exp64
 from core.harmony_api import HarmonyFitResult
+from x_cluster.harmony_bodies import hm_parts_words
 
 comptime HM_WINDOW = 3
 comptime HM_KMEANS_INIT_ITER = 25
@@ -116,9 +117,11 @@ def harmony_fit[O: ClusterOps](
     var offs = ops.put_i(offsets)
     var cs = ops.zeros_i(n * c)
     ops.hm_codes(raw, offs, n, c, cs)
+    # one scratch slot for every split fold over the cells (x_cluster/harmony_bodies.mojo `hm_parts`)
+    var parts = ops.empty(hm_parts_words(n, k, d, nb))
     # the level sizes N_b: pr = N_b / n; theta decays with tau (harmonypy: theta (1 - exp(-(N_b / (k tau))^2)))
     var cnt_s = ops.zeros(nb)
-    ops.hm_counts(cs, n, c, nb, cnt_s)
+    ops.hm_counts(cs, n, c, nb, cnt_s, parts)
     var cnt = ops.get(cnt_s, nb)
     var pr = List[Float32](length=nb, fill=Float32(0))
     var th = List[Float32](length=nb, fill=Float32(0))
@@ -149,7 +152,7 @@ def harmony_fit[O: ClusterOps](
     ops.hm_scale(dist, n, k, sigma, rs, True)
     var es = ops.zeros(k * nb)
     var osl = ops.zeros(k * nb)
-    ops.hm_eo(rs, cs, prs, n, k, c, nb, es, osl)
+    ops.hm_eo(rs, cs, prs, n, k, c, nb, es, osl, parts)
     var cells = ops.zeros(n)
     var res = HarmonyFitResult()
     var obj_kmeans = List[Float64]()
@@ -167,7 +170,7 @@ def harmony_fit[O: ClusterOps](
     for rnd in range(1, p.max_iter_harmony + 1):  # driver-loop: over Harmony rounds
         # cluster()
         for it in range(p.max_iter_kmeans):  # driver-loop: over the clustering iterations
-            ops.hm_centroids(rs, zc, n, k, d, ys)
+            ops.hm_centroids(rs, zc, n, k, d, ys, parts)
             ops.hm_rownorm(ys, k, d, ys)
             ops.sqdist(zc, n, ys, k, d, dist)
             # update_R
@@ -177,11 +180,13 @@ def harmony_fit[O: ClusterOps](
             for bl in range(nblocks):  # driver-loop: over the update blocks (sequential by the algorithm)
                 var hi = lo + base + (1 if bl < extra else 0)
                 if hi > lo:
-                    ops.hm_block_eo(rs, cs, prs, n, k, c, nb, order[0], order[1], lo, hi, Float32(-1), es, osl)
+                    ops.hm_block_eo(rs, cs, prs, n, k, c, nb, order[0], order[1], lo, hi, Float32(-1), es, osl,
+                                    parts)
                     ops.hm_block_r(sd, es, osl, cs, ths, n, k, c, nb, order[0], order[1], lo, hi, rs)
-                    ops.hm_block_eo(rs, cs, prs, n, k, c, nb, order[0], order[1], lo, hi, Float32(1), es, osl)
+                    ops.hm_block_eo(rs, cs, prs, n, k, c, nb, order[0], order[1], lo, hi, Float32(1), es, osl,
+                                    parts)
                 lo = hi
-            ops.hm_eo(rs, cs, prs, n, k, c, nb, es, osl)
+            ops.hm_eo(rs, cs, prs, n, k, c, nb, es, osl, parts)
             obj_kmeans.append(_objective(ops, rs, dist, es, osl, cs, ths, n, k, c, nb, sigma, cells))
             if it > HM_WINDOW:
                 var last = len(obj_kmeans)
@@ -194,7 +199,7 @@ def harmony_fit[O: ClusterOps](
                     break
         res.objective.append(obj_kmeans[len(obj_kmeans) - 1])
         # moe_correct_ridge
-        ops.hm_ridge(rs, zs, cs, lms, n, k, d, c, b1, am, rhs)
+        ops.hm_ridge(rs, zs, cs, lms, n, k, d, c, b1, am, rhs, parts)
         ops.hm_solve(am, rhs, k, b1, d, w)
         ops.hm_correct(zs, rs, w, cs, n, k, d, c, b1, zcorr)
         ops.hm_rownorm(zcorr, n, d, zc)
