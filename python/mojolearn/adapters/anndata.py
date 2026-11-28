@@ -33,8 +33,9 @@
 # QUALIFICATION. Like the Torch and MAX adapters: no identity lanes, verifier rows or sabotage arms of its own (the
 # estimators' lanes are the identity evidence). Its tests are Python boundary tests
 # (python/mojolearn/tests/test_anndata_adapter.py) and the installed-wheel smoke phase `anndata` of
-# tools/adapter_wheel_smoke.py (tools/check_anndata_adapter.py). Nothing in the package imports this module, and
-# `python -m mojolearn verify` (`_families.load_all`) does not load it.
+# tools/adapter_wheel_smoke.py (tools/check_anndata_adapter.py). Nothing in the package imports this module except
+# the MuData front-end (adapters/mudata.py, itself opt-in), and `python -m mojolearn verify` (`_families.load_all`)
+# does not load either.
 """Run Mojolearn on AnnData objects, with Scanpy's function and slot names.
 
 ``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same
@@ -750,12 +751,22 @@ def _given(args, names):
     return {n: args[n] for n in names if args.get(n) is not None}  # over parameter names
 
 
+def _held(adata):
+    """The matrices `_csr` may take a CSR class from: X, the layers and the obsp graphs of an AnnData object. A MuData
+    object (mojolearn.adapters.mudata runs the graph rows on one) has no X and no layers (both None): its own obsp
+    graphs, then each modality's matrices."""
+    if adata.layers is not None:
+        return (adata.X, *adata.layers.values(), *adata.obsp.values())
+    return (*adata.obsp.values(), *(held for modality in adata.mod.values()  # over the modalities
+                                    for held in _held(modality)))
+
+
 def _csr(adata, buffers, shape):
     """A graph result (indptr, indices, data) as the SciPy CSR container AnnData stores: the class of a CSR matrix
     `adata` already holds (X, a layer, an obsp graph), called on the three finished buffers as zero-copy views. No
     SciPy import and no computation; see the module notes."""
     indptr, indices, data = buffers
-    for held in (adata.X, *adata.layers.values(), *adata.obsp.values()):  # over the object's slots
+    for held in _held(adata):  # over the object's slots
         cls = type(held)
         if getattr(held, "format", None) == "csr" and cls.__module__.split(".")[:2] == ["scipy", "sparse"]:
             return cls((_np.asarray(data), _np.asarray(indices), _np.asarray(indptr)), shape=tuple(shape))
@@ -856,8 +867,9 @@ def _api(name):
     return found
 
 
-def _run(row, args):
-    adata = _admit(args["adata"], args.get("copy", False))
+def _run(row, args, admit=_admit):
+    # `admit`: mojolearn.adapters.mudata passes its own, to run a graph or representation row on a MuData object.
+    adata = admit(args["adata"], args.get("copy", False))
     args["adata"] = adata
     meta = _neighbors_meta(adata, args).get("params", {}) if any(p.inherit for p in row.params) else {}
     keywords = dict(row.fixed or {})
