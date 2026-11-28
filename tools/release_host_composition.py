@@ -331,7 +331,14 @@ def validate_assembly(doc, sets, proof_paths, source_root=None):
         qualification='Retained build provenance only; installed-wheel and numerical qualification remain required')
 
 
-def inspect_build(root):
+def inspect_build(root, lenders=()):
+    """`lenders`: the other legs' build roots of the same build. A leg that does not own the host groups
+    (tools/release_github_build.py --host-groups-from, "the host groups once per build") has no host shard of
+    its own: its assemble job restored the owner leg's archives, so each hot hit is bound to the ONE lender shard
+    that compiled that group (same token; validate_shard_origin then holds it to the same cache key, compiler
+    inputs, output hash and archive hash as this leg's own assembly record). Found 2026-11-28: cuda-sm_80 took
+    its 34 host groups from cuda-sm_89 and the composition refused it as 'Missing or ambiguous original host
+    shard' when hip-gfx942's host bytes differed."""
     root = Path(root).resolve()
     proof = json.loads((root / 'build-provenance.json').read_text())
     capture = json.loads((root / 'compile-inputs.json').read_text())
@@ -354,8 +361,14 @@ def inspect_build(root):
             if cache.get('outcome') != 'hot-hit':
                 continue
             token = 'host:merged_build.sh:' + f[:-3]
-            matches = [p for p in (gha/'shards').glob('*/shard.tsv')
-                       if any(line.split('\t')[0] == token for line in p.read_text().splitlines())]
+            def compiled(evidence):
+                return [p for p in (evidence/'shards').glob('*/shard.tsv')
+                        if any(line.split('\t')[0] == token for line in p.read_text().splitlines())]
+            matches = compiled(gha)
+            if not matches:
+                # no shard of this leg compiled the group: the owner leg's did (see the docstring)
+                lent = [shard_evidence_root(Path(l).resolve()) for l in lenders]
+                matches = [p for e in lent if e is not None and e != gha for p in compiled(e)]
             require(len(matches) == 1, 'Missing or ambiguous original host shard')
             shard = matches[0].parent
             origins[f] = {name:witness(path) for name,path in dict(shard=shard/'shard.tsv',
@@ -370,7 +383,7 @@ def inspect_build(root):
 
 def prepare(builds, selected_leg, compiler, output=None, source_root=None):
     require(source_root is not None, 'Frozen source root is required for host flag-scope proof')
-    inspected = [inspect_build(root) for root in builds]
+    inspected = [inspect_build(root, [other for other in builds if other != root]) for root in builds]
     sources = [row[0] for row in inspected]
     records = [_record(source, compiler) for source in sources]
     variants = [r[1] for r in records]
