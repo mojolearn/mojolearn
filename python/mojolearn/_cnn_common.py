@@ -228,7 +228,9 @@ def to_device(x, numeric_mode=None):
 # every layer's seeded draw and CNNClassifier's labels read beside the layers
 # (`connect_classifier`: `xseq_base`, `os_urandom`, the label bindings;
 # bindings/xcnn_conv_native_door.mojo `XseqStream(seed, context)`).
-_native_xcnn_bridge.register(xcnn_tensor_class=DeviceTensor, xcnn_dev_class=_Dev, xcnn_device_io_off=_DEVICE_IO_OFF)
+# The device="cpu" table exists from here on (empty until a layer module enters its rows).
+_native_xcnn_bridge.register(xcnn_tensor_class=DeviceTensor, xcnn_dev_class=_Dev, xcnn_device_io_off=_DEVICE_IO_OFF,
+                             xcnn_device_cpu={})
 _native_xcnn_bridge.connect_classifier()
 
 
