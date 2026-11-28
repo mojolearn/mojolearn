@@ -110,6 +110,7 @@ _LOCK = threading.RLock()         # one connection pass at a time
 _SUSPENDED = [False]              # load_all imports first, connects once
 _CORE = set()                     # modules loaded by `import mojolearn` itself
 _CHECKED_DOORS = set()
+_HUB_NEEDED = [False]             # an estimator class is loaded (`_hub_needed`); never goes back
 
 
 def loaded(name):
@@ -226,6 +227,12 @@ def _hub_needed():
     # glue: estimator classes (anything with get_params) outside the core need
     # the model-selection hub: its native context carries the estimator ABI
     # registry every parameter setter and constructor connection reads.
+    # Once an estimator class is loaded the answer stays yes (a module is not
+    # unloaded), so later passes do not walk every loaded module and attribute
+    # again (lane host-owner-load-1, 2026-11-28); a no is recomputed, because a
+    # family may enter a class into an already scanned module.
+    if _HUB_NEEDED[0]:
+        return True
     for name in _package_modules() - _CORE:  # glue: loaded non-core modules
         module = sys.modules[name]
         if name.startswith(_PKG + ".tests"):
@@ -233,6 +240,7 @@ def _hub_needed():
         for value in tuple(vars(module).values()):  # glue: exact class identities defined by this module
             if (type(value) is type and vars(value).get("__module__") == name
                     and any("get_params" in vars(base) for base in type.__dict__["__mro__"].__get__(value))):
+                _HUB_NEEDED[0] = True
                 return True
     return False
 
