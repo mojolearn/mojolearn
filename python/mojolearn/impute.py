@@ -3,6 +3,6 @@
 """Missing-value imputation, under scikit-learn's module name."""
 
 from ._expansion_prep import IterativeImputer, SimpleImputer
-from ._expansion_neighbors import KNNImputer
+from ._neighbors_knn_imputer import KNNImputer
 
 __all__ = ["IterativeImputer", "SimpleImputer", "KNNImputer"]

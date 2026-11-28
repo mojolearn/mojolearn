@@ -312,7 +312,7 @@ def test_optional_sparse_return_adapter_remains_narrow(tmp_path):
 
 def test_sparse_adapter_does_not_add_a_numpy_runtime_dependency(tmp_path):
     import ast
-    source = HERE.parents[1] / 'python' / 'mojolearn' / '_expansion_neighbors.py'
+    source = HERE.parents[1] / 'python' / 'mojolearn' / '_neighbors_chi2_samplers.py'  # its own module (lane py-algo-a)
     tree = ast.parse(source.read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'AdditiveChi2Sampler')
     path = tmp_path / 'adapter.py'

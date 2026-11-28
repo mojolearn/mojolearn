@@ -19,6 +19,7 @@ import numbers as _numbers
 from . import _backend, _mojolearn_estimators
 from . import _native_archive_bridge, _native_classical_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin, sklearn_tags as _sklearn_tags
+from . import _digest_rows_linear  # noqa: F401 - the linear family's digest and validation rows, before any class
 
 #: The model file formats (the classical host inference lane, 2026-09-13).
 #: `save` writes exactly what `predict` reads, raw bytes and exact dtypes,

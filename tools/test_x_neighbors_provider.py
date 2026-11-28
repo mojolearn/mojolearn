@@ -51,7 +51,9 @@ def test_existing_provider_is_admitted_outside_packed_operation_loops():
 
 
 def test_selected_public_method_bodies_have_no_python_binding_lookup():
-    tree = ast.parse((ROOT / 'python/mojolearn/_expansion_neighbors.py').read_text())
+    # the neighbors classes are defined one module per algorithm (lane py-algo-a): read them as one body
+    paths = sorted((ROOT / 'python/mojolearn').glob('_neighbors_*.py')) + [ROOT / 'python/mojolearn/_svm_one_class.py']
+    tree = ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body], type_ignores=[])
     seen = 0
     for n in ast.walk(tree):
         if not (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='_NATIVE' and len(n.args)>=3):

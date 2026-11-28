@@ -11,6 +11,14 @@ def _door(rel):
     """A door's by-name text (bw2-cluster: the cluster doors read held keys)."""
     return plain(rel, (ROOT / rel).read_text())
 
+def _package_source(filename):
+    """One package file's syntax tree; the cluster door's classes are defined one module per algorithm
+    (`_cluster_common.py` and `_cluster_<algorithm>.py`, lane py-algo-a) and are read as one body."""
+    if filename != '_expansion_cluster.py':
+        return ast.parse((ROOT / 'python/mojolearn' / filename).read_text())
+    paths = sorted((ROOT / 'python/mojolearn').glob('_cluster_*.py'))
+    return ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body], type_ignores=[])
+
 def _cluster_lifecycle():
     """The cluster lifecycle's UNPACK and PACK files (one door until the split), by-name."""
     return ''.join(_door('providers/python/cluster_public_lifecycle_pyapi_%s.mojo' % part) for part in ('unpack', 'pack'))
@@ -35,7 +43,7 @@ def test_selected_frontdoors_delegate_binding_admission_after_native_entry():
     }
     checked = set()
     for filename, classes in expected.items():
-        module = ast.parse((ROOT / 'python/mojolearn' / filename).read_text())
+        module = _package_source(filename)
         for cls in (n for n in module.body if isinstance(n, ast.ClassDef) and n.name in classes):
             for method in (n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in classes[cls.name]):
                 calls = [n for statement in method.body for n in ast.walk(statement) if isinstance(n, ast.Call)]
@@ -149,7 +157,7 @@ def test_cluster_native_boundary_refuses_initializer_callbacks_before_array_conv
 
 
 def test_cluster_classes_disable_python_decorators_and_keep_numeric_mode_signature():
-    module = ast.parse((ROOT / 'python/mojolearn/_expansion_cluster.py').read_text())
+    module = _package_source('_expansion_cluster.py')
     classes = {node.name: node for node in module.body if isinstance(node, ast.ClassDef)}
     flags = [node for node in classes['_XCluster'].body if isinstance(node, ast.Assign)
              and any(isinstance(target, ast.Name) and target.id == '_mojolearn_native_public'

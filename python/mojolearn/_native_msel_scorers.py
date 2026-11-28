@@ -6,15 +6,23 @@ from ._native_msel_metric_plans import METRIC_PLANS
 
 
 def connect(context, selection):
-    from . import _backend, _metrics_impl, _expansion_metrics
+    from . import _backend, _metrics_impl
+    # The connected entries `mojolearn.metrics` does not re-export, named by
+    # the modules that define them (the metrics door held exactly these five
+    # of METRIC_PLANS), so the release selector charges those modules only.
+    from ._metrics_classification import accuracy_fraction, positive_likelihood_ratio, negative_likelihood_ratio
+    from ._metrics_regression import regression_error_options, r2_score_options
+    expansion = {'accuracy_fraction': accuracy_fraction, 'positive_likelihood_ratio': positive_likelihood_ratio,
+                 'negative_likelihood_ratio': negative_likelihood_ratio,
+                 'regression_error_options': regression_error_options, 'r2_score_options': r2_score_options}
     metrics = {}
     for name, recipe in METRIC_PLANS.items():  # glue: fixed native metric operation metadata
         # Some fixed public metrics are exported by the expansion module only;
         # the metrics alias does not re-export every connected entry. Read the
-        # two owned namespaces directly without invoking module attribute hooks.
+        # owned namespace directly without invoking module attribute hooks.
         function = vars(_metrics_impl).get(name)
         if function is None:
-            function = vars(_expansion_metrics).get(name)
+            function = expansion.get(name)
         if type(function) is not FunctionType:
             raise TypeError(f'native scorer metric {name} is not the connected public function')
         fields = function.__globals__

@@ -10,56 +10,56 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "n_estimators",
           "value": {
             "parameter": "n_estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "learning_rate",
           "value": {
             "parameter": "learning_rate"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:922"
+          "source": "NumericModeMixin after python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/_expansion_trees.py:991"
+          "source": "python/mojolearn/_trees_adaboost.py:112"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_trees.py:991"
+          "source": "python/mojolearn/_trees_adaboost.py:112"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:991",
-        "python/mojolearn/_expansion_trees.py:922"
+        "python/mojolearn/_trees_adaboost.py:112",
+        "python/mojolearn/_trees_adaboost.py:30"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:991",
+      "constructor": "python/mojolearn/_trees_adaboost.py:112",
       "signature_source": "def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, algorithm='SAMME', random_state=None, numeric_mode=None)",
       "parameters": [
         "estimator",
@@ -107,25 +107,25 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_adaboost",
       "declared_class": "AdaBoostClassifier",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_adaboost.py",
           "name": "__init__",
-          "line": 991,
+          "line": 112,
           "ast_sha256": "ab99bc42c43a8a3266f1ebabfa3e8f46eea21707c4f31e5fadc471fa4c82733e"
         },
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_adaboost.py",
           "name": "__init__",
-          "line": 922,
+          "line": 30,
           "ast_sha256": "9bc92fdc7e42b08255c993c18b76d3ae1cd1f83313dda36a604cac8e4df94133"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_adaboost",
           "name": "AdaBoostClassifier",
           "bases": [
             "ClassifierScoreMixin",
@@ -144,7 +144,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_adaboost",
           "name": "_AdaBoostBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -153,7 +153,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -206,56 +206,56 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "n_estimators",
           "value": {
             "parameter": "n_estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "learning_rate",
           "value": {
             "parameter": "learning_rate"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_trees.py:922"
+          "source": "python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:922"
+          "source": "NumericModeMixin after python/mojolearn/_trees_adaboost.py:30"
         },
         {
           "field": "loss",
           "value": {
             "parameter": "loss"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1121"
+          "source": "python/mojolearn/_trees_adaboost.py:235"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1121"
+          "source": "python/mojolearn/_trees_adaboost.py:235"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:1121",
-        "python/mojolearn/_expansion_trees.py:922"
+        "python/mojolearn/_trees_adaboost.py:235",
+        "python/mojolearn/_trees_adaboost.py:30"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:1121",
+      "constructor": "python/mojolearn/_trees_adaboost.py:235",
       "signature_source": "def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, loss='linear', random_state=None, numeric_mode=None)",
       "parameters": [
         "estimator",
@@ -303,25 +303,25 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_adaboost",
       "declared_class": "AdaBoostRegressor",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_adaboost.py",
           "name": "__init__",
-          "line": 1121,
+          "line": 235,
           "ast_sha256": "a6d0e0792f067d059eca0d70ce62d82ed6bdf9e21ecb96da77b7744727bdfefa"
         },
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_adaboost.py",
           "name": "__init__",
-          "line": 922,
+          "line": 30,
           "ast_sha256": "9bc92fdc7e42b08255c993c18b76d3ae1cd1f83313dda36a604cac8e4df94133"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_adaboost",
           "name": "AdaBoostRegressor",
           "bases": [
             "RegressorScoreMixin",
@@ -340,7 +340,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_adaboost",
           "name": "_AdaBoostBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -349,7 +349,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -402,34 +402,34 @@
           "value": {
             "parameter": "sample_steps"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1150"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:64"
         },
         {
           "field": "sample_interval",
           "value": {
             "parameter": "sample_interval"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1150"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:64"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1150"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:64"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1150"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:64"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1150"
+        "python/mojolearn/_neighbors_chi2_samplers.py:64"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1150",
+      "constructor": "python/mojolearn/_neighbors_chi2_samplers.py:64",
       "signature_source": "def __init__(self, *, sample_steps=2, sample_interval=None, numeric_mode=None, device=None)",
       "parameters": [
         "sample_steps",
@@ -465,19 +465,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_chi2_samplers",
       "declared_class": "AdditiveChi2Sampler",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_chi2_samplers.py",
           "name": "__init__",
-          "line": 1150,
+          "line": 64,
           "ast_sha256": "ada9e7e8f00a8d1a8487cc60c5fc45a91ebfeb43b054a2a81ac19516886e53d4"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_chi2_samplers",
           "name": "AdditiveChi2Sampler",
           "bases": [
             "_XNeighbors"
@@ -488,7 +488,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -541,76 +541,76 @@
           "value": {
             "parameter": "damping"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "convergence_iter",
           "value": {
             "parameter": "convergence_iter"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "copy",
           "value": {
             "parameter": "copy"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "preference",
           "value": {
             "parameter": "preference"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "affinity",
           "value": {
             "parameter": "affinity"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:806"
+          "source": "python/mojolearn/_cluster_affinity.py:86"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:806"
+        "python/mojolearn/_cluster_affinity.py:86"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:806",
+      "constructor": "python/mojolearn/_cluster_affinity.py:86",
       "signature_source": "def __init__(self, *, damping=0.5, max_iter=200, convergence_iter=15, copy=True, preference=None, affinity='euclidean', verbose=False, random_state=None, numeric_mode=None, device=None)",
       "parameters": [
         "damping",
@@ -682,19 +682,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_affinity",
       "declared_class": "AffinityPropagation",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_affinity.py",
           "name": "__init__",
-          "line": 806,
+          "line": 86,
           "ast_sha256": "a9df32c2ec4cce4ffcf67cc95f7a7247150d2e3e781e13d70e42adff023e0d6e"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_affinity",
           "name": "AffinityPropagation",
           "bases": [
             "_XCluster"
@@ -703,7 +703,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -955,98 +955,98 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "n_estimators",
           "value": {
             "parameter": "n_estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "max_samples",
           "value": {
             "parameter": "max_samples"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "max_features",
           "value": {
             "parameter": "max_features"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "bootstrap",
           "value": {
             "parameter": "bootstrap"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "bootstrap_features",
           "value": {
             "parameter": "bootstrap_features"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "oob_score",
           "value": {
             "parameter": "oob_score"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "warm_start",
           "value": {
             "parameter": "warm_start"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:609"
+          "source": "NumericModeMixin after python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_trees.py:729"
+          "source": "python/mojolearn/_trees_bagging.py:160"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:729",
-        "python/mojolearn/_expansion_trees.py:609"
+        "python/mojolearn/_trees_bagging.py:160",
+        "python/mojolearn/_trees_bagging.py:30"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:729",
+      "constructor": "python/mojolearn/_trees_bagging.py:160",
       "signature_source": "def __init__(self, estimator=None, n_estimators=10, *, max_samples=1.0, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None)",
       "parameters": [
         "estimator",
@@ -1130,25 +1130,25 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_bagging",
       "declared_class": "BaggingClassifier",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_bagging.py",
           "name": "__init__",
-          "line": 729,
+          "line": 160,
           "ast_sha256": "5a97385a10be623b050bf43de7fa50f792253301afd583be3049a7ad5cf419c7"
         },
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_bagging.py",
           "name": "__init__",
-          "line": 609,
+          "line": 30,
           "ast_sha256": "fcd4960fab66750876beb54e02b6f24b0f4e6d7167706af8ac08cacc557c1aac"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_bagging",
           "name": "BaggingClassifier",
           "bases": [
             "ClassifierScoreMixin",
@@ -1167,7 +1167,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_bagging",
           "name": "_BaggingBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -1176,7 +1176,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -1229,98 +1229,98 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "n_estimators",
           "value": {
             "parameter": "n_estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "max_samples",
           "value": {
             "parameter": "max_samples"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "max_features",
           "value": {
             "parameter": "max_features"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "bootstrap",
           "value": {
             "parameter": "bootstrap"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "bootstrap_features",
           "value": {
             "parameter": "bootstrap_features"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "oob_score",
           "value": {
             "parameter": "oob_score"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "warm_start",
           "value": {
             "parameter": "warm_start"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:609"
+          "source": "python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:609"
+          "source": "NumericModeMixin after python/mojolearn/_trees_bagging.py:30"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_trees.py:862"
+          "source": "python/mojolearn/_trees_bagging.py:290"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:862",
-        "python/mojolearn/_expansion_trees.py:609"
+        "python/mojolearn/_trees_bagging.py:290",
+        "python/mojolearn/_trees_bagging.py:30"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:862",
+      "constructor": "python/mojolearn/_trees_bagging.py:290",
       "signature_source": "def __init__(self, estimator=None, n_estimators=10, *, max_samples=1.0, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None)",
       "parameters": [
         "estimator",
@@ -1404,25 +1404,25 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_bagging",
       "declared_class": "BaggingRegressor",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_bagging.py",
           "name": "__init__",
-          "line": 862,
+          "line": 290,
           "ast_sha256": "5a97385a10be623b050bf43de7fa50f792253301afd583be3049a7ad5cf419c7"
         },
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_bagging.py",
           "name": "__init__",
-          "line": 609,
+          "line": 30,
           "ast_sha256": "fcd4960fab66750876beb54e02b6f24b0f4e6d7167706af8ac08cacc557c1aac"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_bagging",
           "name": "BaggingRegressor",
           "bases": [
             "RegressorScoreMixin",
@@ -1441,7 +1441,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_bagging",
           "name": "_BaggingBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -1450,7 +1450,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -1503,139 +1503,139 @@
           "value": {
             "parameter": "n_components"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "covariance_type",
           "value": {
             "parameter": "covariance_type"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "reg_covar",
           "value": {
             "parameter": "reg_covar"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "n_init",
           "value": {
             "parameter": "n_init"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "init_params",
           "value": {
             "parameter": "init_params"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "weight_concentration_prior_type",
           "value": {
             "parameter": "weight_concentration_prior_type"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "weight_concentration_prior",
           "value": {
             "parameter": "weight_concentration_prior"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "mean_precision_prior",
           "value": {
             "parameter": "mean_precision_prior"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "mean_prior",
           "value": {
             "parameter": "mean_prior"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "degrees_of_freedom_prior",
           "value": {
             "parameter": "degrees_of_freedom_prior"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "covariance_prior",
           "value": {
             "parameter": "covariance_prior"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "warm_start",
           "value": {
             "parameter": "warm_start"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "verbose_interval",
           "value": {
             "parameter": "verbose_interval"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:979"
+          "source": "python/mojolearn/_cluster_bayesian_mixture.py:129"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:979"
+        "python/mojolearn/_cluster_bayesian_mixture.py:129"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:979",
+      "constructor": "python/mojolearn/_cluster_bayesian_mixture.py:129",
       "signature_source": "def __init__(self, *, n_components=1, covariance_type='full', tol=0.001, reg_covar=1e-06, max_iter=100, n_init=1, init_params='kmeans', weight_concentration_prior_type='dirichlet_process', weight_concentration_prior=None, mean_precision_prior=None, mean_prior=None, degrees_of_freedom_prior=None, covariance_prior=None, random_state=None, warm_start=False, verbose=0, verbose_interval=10, numeric_mode=None, device=None)",
       "parameters": [
         "n_components",
@@ -1761,19 +1761,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_bayesian_mixture",
       "declared_class": "BayesianGaussianMixture",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_bayesian_mixture.py",
           "name": "__init__",
-          "line": 979,
+          "line": 129,
           "ast_sha256": "424e8e4821dbdbfc3bab112e781019c1b6ba96bcd65f65236cf98ab2634402ae"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_bayesian_mixture",
           "name": "BayesianGaussianMixture",
           "bases": [
             "_XCluster"
@@ -1782,7 +1782,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -1837,90 +1837,90 @@
           "value": {
             "parameter": "n_clusters"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "init",
           "value": {
             "parameter": "init"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "n_init",
           "value": {
             "parameter": "n_init"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "copy_x",
           "value": {
             "parameter": "copy_x"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "bisecting_strategy",
           "value": {
             "parameter": "bisecting_strategy"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:404"
+          "source": "python/mojolearn/_cluster_bisecting_kmeans.py:84"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:404"
+        "python/mojolearn/_cluster_bisecting_kmeans.py:84"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:404",
+      "constructor": "python/mojolearn/_cluster_bisecting_kmeans.py:84",
       "signature_source": "def __init__(self, n_clusters=8, *, init='random', n_init=1, random_state=None, max_iter=300, verbose=0, tol=0.0001, copy_x=True, algorithm='lloyd', bisecting_strategy='biggest_inertia', numeric_mode=None, device=None)",
       "parameters": [
         "n_clusters",
@@ -2004,19 +2004,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_bisecting_kmeans",
       "declared_class": "BisectingKMeans",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_bisecting_kmeans.py",
           "name": "__init__",
-          "line": 404,
+          "line": 84,
           "ast_sha256": "d1d4d317cf72f17cf8de81d1c961104eea1bce01f94d573f4cd6d3e8bb040f09"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_bisecting_kmeans",
           "name": "BisectingKMeans",
           "bases": [
             "_CentersMixin",
@@ -2026,14 +2026,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_CentersMixin",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -2088,76 +2088,76 @@
           "value": {
             "parameter": "graph_degree"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "intermediate_graph_degree",
           "value": {
             "parameter": "intermediate_graph_degree"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "itopk_size",
           "value": {
             "parameter": "itopk_size"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "search_width",
           "value": {
             "parameter": "search_width"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "max_iterations",
           "value": {
             "parameter": "max_iterations"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "n_seeds",
           "value": {
             "parameter": "n_seeds"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_ann.py:563"
+          "source": "python/mojolearn/_ann_cagra.py:104"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_ann.py:563"
+          "source": "NumericModeMixin after python/mojolearn/_ann_cagra.py:104"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_ann.py:563"
+        "python/mojolearn/_ann_cagra.py:104"
       ],
-      "constructor": "python/mojolearn/_expansion_ann.py:563",
+      "constructor": "python/mojolearn/_ann_cagra.py:104",
       "signature_source": "def __init__(self, graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None)",
       "parameters": [
         "graph_degree",
@@ -2227,19 +2227,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_ann",
+      "module": "mojolearn._ann_cagra",
       "declared_class": "CagraIndex",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_ann.py",
+          "path": "python/mojolearn/_ann_cagra.py",
           "name": "__init__",
-          "line": 563,
+          "line": 104,
           "ast_sha256": "268585ddd55e0a5826f8c0f5add3e62da4e780d13da4864f6f45919de193a441"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_cagra",
           "name": "CagraIndex",
           "bases": [
             "_AnnResident",
@@ -2250,14 +2250,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnResident",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnSaved",
           "bases": [],
           "decorators": [],
@@ -2308,48 +2308,48 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2599"
+          "source": "python/mojolearn/_trees_calibration.py:106"
         },
         {
           "field": "method",
           "value": {
             "parameter": "method"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2599"
+          "source": "python/mojolearn/_trees_calibration.py:106"
         },
         {
           "field": "cv",
           "value": {
             "parameter": "cv"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2599"
+          "source": "python/mojolearn/_trees_calibration.py:106"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2599"
+          "source": "python/mojolearn/_trees_calibration.py:106"
         },
         {
           "field": "ensemble",
           "value": {
             "parameter": "ensemble"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2599"
+          "source": "python/mojolearn/_trees_calibration.py:106"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2599"
+          "source": "NumericModeMixin after python/mojolearn/_trees_calibration.py:106"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:2599"
+        "python/mojolearn/_trees_calibration.py:106"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:2599",
+      "constructor": "python/mojolearn/_trees_calibration.py:106",
       "signature_source": "def __init__(self, estimator=None, *, method='sigmoid', cv=None, n_jobs=None, ensemble=True)",
       "parameters": [
         "estimator",
@@ -2395,19 +2395,19 @@
         "ensemble": "True"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_calibration",
       "declared_class": "CalibratedClassifierCV",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_calibration.py",
           "name": "__init__",
-          "line": 2599,
+          "line": 106,
           "ast_sha256": "2ccf6923810f6fb37f83da8a9b3984b2d1888252be83be5d1831a0dc2aad6055"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_calibration",
           "name": "CalibratedClassifierCV",
           "bases": [
             "_MetaClassifierScore",
@@ -2418,7 +2418,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaClassifierScore",
           "bases": [],
           "decorators": [],
@@ -2432,7 +2432,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -2441,7 +2441,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -5234,76 +5234,76 @@
           "value": {
             "parameter": "n_lists"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "n_probes",
           "value": {
             "parameter": "n_probes"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "pq_dim",
           "value": {
             "parameter": "pq_dim"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "pq_bits",
           "value": {
             "parameter": "pq_bits"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "kmeans_n_iters",
           "value": {
             "parameter": "kmeans_n_iters"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "pq_kmeans_n_iters",
           "value": {
             "parameter": "pq_kmeans_n_iters"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_ann.py:236"
+          "source": "python/mojolearn/_ann_ivf_pq.py:111"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_ann.py:236"
+          "source": "NumericModeMixin after python/mojolearn/_ann_ivf_pq.py:111"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_ann.py:236"
+        "python/mojolearn/_ann_ivf_pq.py:111"
       ],
-      "constructor": "python/mojolearn/_expansion_ann.py:236",
+      "constructor": "python/mojolearn/_ann_ivf_pq.py:111",
       "signature_source": "def __init__(self, n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None)",
       "parameters": [
         "n_lists",
@@ -5371,19 +5371,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_ann",
+      "module": "mojolearn._ann_ivf_pq",
       "declared_class": "IVFPQIndex",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_ann.py",
+          "path": "python/mojolearn/_ann_ivf_pq.py",
           "name": "__init__",
-          "line": 236,
+          "line": 111,
           "ast_sha256": "29b0832c06ffb2c848c72e3161be5997a5b31e1d3065e22e0a1e221c04cc1c02"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_ivf_pq",
           "name": "IVFPQIndex",
           "bases": [
             "_AnnResident",
@@ -5394,14 +5394,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnResident",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnSaved",
           "bases": [],
           "decorators": [],
@@ -5452,55 +5452,55 @@
           "value": {
             "parameter": "n_lists"
           },
-          "source": "python/mojolearn/_expansion_ann.py:892"
+          "source": "python/mojolearn/_ann_ivf_rabitq.py:100"
         },
         {
           "field": "n_probes",
           "value": {
             "parameter": "n_probes"
           },
-          "source": "python/mojolearn/_expansion_ann.py:892"
+          "source": "python/mojolearn/_ann_ivf_rabitq.py:100"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_ann.py:892"
+          "source": "python/mojolearn/_ann_ivf_rabitq.py:100"
         },
         {
           "field": "kmeans_n_iters",
           "value": {
             "parameter": "kmeans_n_iters"
           },
-          "source": "python/mojolearn/_expansion_ann.py:892"
+          "source": "python/mojolearn/_ann_ivf_rabitq.py:100"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_ann.py:892"
+          "source": "python/mojolearn/_ann_ivf_rabitq.py:100"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_ann.py:892"
+          "source": "python/mojolearn/_ann_ivf_rabitq.py:100"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_ann.py:892"
+          "source": "NumericModeMixin after python/mojolearn/_ann_ivf_rabitq.py:100"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_ann.py:892"
+        "python/mojolearn/_ann_ivf_rabitq.py:100"
       ],
-      "constructor": "python/mojolearn/_expansion_ann.py:892",
+      "constructor": "python/mojolearn/_ann_ivf_rabitq.py:100",
       "signature_source": "def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None)",
       "parameters": [
         "n_lists",
@@ -5550,19 +5550,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_ann",
+      "module": "mojolearn._ann_ivf_rabitq",
       "declared_class": "IVFRaBitQIndex",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_ann.py",
+          "path": "python/mojolearn/_ann_ivf_rabitq.py",
           "name": "__init__",
-          "line": 892,
+          "line": 100,
           "ast_sha256": "edf39e971ea2f72eb35f77c82d6725dc2d9e8ad88d2c7258f241a6a5581a1e37"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_ivf_rabitq",
           "name": "IVFRaBitQIndex",
           "bases": [
             "_AnnResident",
@@ -5573,14 +5573,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnResident",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnSaved",
           "bases": [],
           "decorators": [],
@@ -5631,62 +5631,62 @@
           "value": {
             "parameter": "n_lists"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "n_probes",
           "value": {
             "parameter": "n_probes"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "kmeans_n_iters",
           "value": {
             "parameter": "kmeans_n_iters"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "max_train_points_per_cluster",
           "value": {
             "parameter": "max_train_points_per_cluster"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_ann.py:737"
+          "source": "python/mojolearn/_ann_ivf_sq.py:105"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_ann.py:737"
+          "source": "NumericModeMixin after python/mojolearn/_ann_ivf_sq.py:105"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_ann.py:737"
+        "python/mojolearn/_ann_ivf_sq.py:105"
       ],
-      "constructor": "python/mojolearn/_expansion_ann.py:737",
+      "constructor": "python/mojolearn/_ann_ivf_sq.py:105",
       "signature_source": "def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None)",
       "parameters": [
         "n_lists",
@@ -5742,19 +5742,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_ann",
+      "module": "mojolearn._ann_ivf_sq",
       "declared_class": "IVFSQIndex",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_ann.py",
+          "path": "python/mojolearn/_ann_ivf_sq.py",
           "name": "__init__",
-          "line": 737,
+          "line": 105,
           "ast_sha256": "457b677c81ca4bc728e44032f23c20ead107f534e903995316f83ec51e790f87"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_ivf_sq",
           "name": "IVFSQIndex",
           "bases": [
             "_AnnResident",
@@ -5765,14 +5765,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnResident",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._ann_common",
           "name": "_AnnSaved",
           "bases": [],
           "decorators": [],
@@ -6053,41 +6053,41 @@
           "value": {
             "parameter": "y_min"
           },
-          "source": "python/mojolearn/_expansion_linear.py:2449"
+          "source": "python/mojolearn/_linear_isotonic.py:80"
         },
         {
           "field": "y_max",
           "value": {
             "parameter": "y_max"
           },
-          "source": "python/mojolearn/_expansion_linear.py:2449"
+          "source": "python/mojolearn/_linear_isotonic.py:80"
         },
         {
           "field": "increasing",
           "value": {
             "parameter": "increasing"
           },
-          "source": "python/mojolearn/_expansion_linear.py:2449"
+          "source": "python/mojolearn/_linear_isotonic.py:80"
         },
         {
           "field": "out_of_bounds",
           "value": {
             "parameter": "out_of_bounds"
           },
-          "source": "python/mojolearn/_expansion_linear.py:2449"
+          "source": "python/mojolearn/_linear_isotonic.py:80"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_linear.py:2449"
+          "source": "python/mojolearn/_linear_isotonic.py:80"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_linear.py:2449"
+        "python/mojolearn/_linear_isotonic.py:80"
       ],
-      "constructor": "python/mojolearn/_expansion_linear.py:2449",
+      "constructor": "python/mojolearn/_linear_isotonic.py:80",
       "signature_source": "def __init__(self, *, y_min=None, y_max=None, increasing=True, out_of_bounds='nan', numeric_mode=None)",
       "parameters": [
         "y_min",
@@ -6129,19 +6129,19 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_linear",
+      "module": "mojolearn._linear_isotonic",
       "declared_class": "IsotonicRegression",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_linear.py",
+          "path": "python/mojolearn/_linear_isotonic.py",
           "name": "__init__",
-          "line": 2449,
+          "line": 80,
           "ast_sha256": "8c978b594e3841a0989083f2089b4a3b9b245852234acc6af61f6e734d744e22"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_linear",
+          "module": "mojolearn._linear_isotonic",
           "name": "IsotonicRegression",
           "bases": [
             "RegressorScoreMixin",
@@ -6451,69 +6451,69 @@
           "value": {
             "parameter": "missing_values"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "weights",
           "value": {
             "parameter": "weights"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "metric",
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "copy",
           "value": {
             "parameter": "copy"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "add_indicator",
           "value": {
             "parameter": "add_indicator"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "keep_empty_features",
           "value": {
             "parameter": "keep_empty_features"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "python/mojolearn/_neighbors_knn_imputer.py:79"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_neighbors.py:1701"
+          "source": "NumericModeMixin after python/mojolearn/_neighbors_knn_imputer.py:79"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1701"
+        "python/mojolearn/_neighbors_knn_imputer.py:79"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1701",
+      "constructor": "python/mojolearn/_neighbors_knn_imputer.py:79",
       "signature_source": "def __init__(self, *, missing_values=float('nan'), n_neighbors=5, weights='uniform', metric='nan_euclidean', copy=True, add_indicator=False, keep_empty_features=False, device=None)",
       "parameters": [
         "missing_values",
@@ -6577,19 +6577,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_knn_imputer",
       "declared_class": "KNNImputer",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_knn_imputer.py",
           "name": "__init__",
-          "line": 1701,
+          "line": 79,
           "ast_sha256": "cdc480db7bb81526cf2d4a8a91342ce97ddb8c6fc0509a22123bead9cb538377"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_knn_imputer",
           "name": "KNNImputer",
           "bases": [
             "_XNeighbors"
@@ -6598,7 +6598,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -7386,125 +7386,125 @@
           "value": {
             "parameter": "n_components"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "kernel",
           "value": {
             "parameter": "kernel"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "gamma",
           "value": {
             "parameter": "gamma"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "degree",
           "value": {
             "parameter": "degree"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "coef0",
           "value": {
             "parameter": "coef0"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "kernel_params",
           "value": {
             "parameter": "kernel_params"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "alpha",
           "value": {
             "parameter": "alpha"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "fit_inverse_transform",
           "value": {
             "parameter": "fit_inverse_transform"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "eigen_solver",
           "value": {
             "parameter": "eigen_solver"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "iterated_power",
           "value": {
             "parameter": "iterated_power"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "remove_zero_eig",
           "value": {
             "parameter": "remove_zero_eig"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "copy_X",
           "value": {
             "parameter": "copy_X"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:865"
+          "source": "python/mojolearn/_decomp_kernel_pca.py:98"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:865"
+        "python/mojolearn/_decomp_kernel_pca.py:98"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:865",
+      "constructor": "python/mojolearn/_decomp_kernel_pca.py:98",
       "signature_source": "def __init__(self, n_components=None, *, kernel='linear', gamma=None, degree=3, coef0=1, kernel_params=None, alpha=1.0, fit_inverse_transform=False, eigen_solver='auto', tol=0, max_iter=None, iterated_power='auto', remove_zero_eig=False, random_state=None, copy_X=True, n_jobs=None, numeric_mode=None)",
       "parameters": [
         "n_components",
@@ -7618,19 +7618,19 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._decomp_kernel_pca",
       "declared_class": "KernelPCA",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_decomp_kernel_pca.py",
           "name": "__init__",
-          "line": 865,
+          "line": 98,
           "ast_sha256": "6cd7c045b82b5aa0a52ddb83e59ce3724b71591f4df953c5d90f7df48b68f2b5"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._decomp_kernel_pca",
           "name": "KernelPCA",
           "bases": [
             "_XNeighbors"
@@ -7641,7 +7641,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -8677,62 +8677,62 @@
           "value": {
             "parameter": "kernel"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "gamma",
           "value": {
             "parameter": "gamma"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1517"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:171"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1517"
+        "python/mojolearn/_neighbors_label_propagation.py:171"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1517",
+      "constructor": "python/mojolearn/_neighbors_label_propagation.py:171",
       "signature_source": "def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, max_iter=1000, tol=0.001, n_jobs=None, numeric_mode=None, device=None)",
       "parameters": [
         "kernel",
@@ -8792,19 +8792,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_label_propagation",
       "declared_class": "LabelPropagation",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_label_propagation.py",
           "name": "__init__",
-          "line": 1517,
+          "line": 171,
           "ast_sha256": "93c06de6552da9dedce40a55340d737536ec069c7b9110c5f4669af33fbb9a63"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_label_propagation",
           "name": "LabelPropagation",
           "bases": [
             "_LabelPropagationBase"
@@ -8813,7 +8813,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_label_propagation",
           "name": "_LabelPropagationBase",
           "bases": [
             "_XNeighbors"
@@ -8824,7 +8824,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -8877,69 +8877,69 @@
           "value": {
             "parameter": "kernel"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "gamma",
           "value": {
             "parameter": "gamma"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "n_neighbors",
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "alpha",
           "value": {
             "parameter": "alpha"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1597"
+          "source": "python/mojolearn/_neighbors_label_propagation.py:262"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1597"
+        "python/mojolearn/_neighbors_label_propagation.py:262"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1597",
+      "constructor": "python/mojolearn/_neighbors_label_propagation.py:262",
       "signature_source": "def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, alpha=0.2, max_iter=30, tol=0.001, n_jobs=None, numeric_mode=None, device=None)",
       "parameters": [
         "kernel",
@@ -9005,19 +9005,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_label_propagation",
       "declared_class": "LabelSpreading",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_label_propagation.py",
           "name": "__init__",
-          "line": 1597,
+          "line": 262,
           "ast_sha256": "30bc49599525379284299fac16fe055f6c5ba0d694eaa988fdb7385d3be54bc0"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_label_propagation",
           "name": "LabelSpreading",
           "bases": [
             "_LabelPropagationBase"
@@ -9026,7 +9026,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_label_propagation",
           "name": "_LabelPropagationBase",
           "bases": [
             "_XNeighbors"
@@ -9037,7 +9037,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -9855,83 +9855,83 @@
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "leaf_size",
           "value": {
             "parameter": "leaf_size"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "metric",
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "p",
           "value": {
             "parameter": "p"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "metric_params",
           "value": {
             "parameter": "metric_params"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "contamination",
           "value": {
             "parameter": "contamination"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "novelty",
           "value": {
             "parameter": "novelty"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:294"
+          "source": "python/mojolearn/_neighbors_local_outlier.py:91"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_neighbors.py:294"
+          "source": "NumericModeMixin after python/mojolearn/_neighbors_local_outlier.py:91"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:294"
+        "python/mojolearn/_neighbors_local_outlier.py:91"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:294",
+      "constructor": "python/mojolearn/_neighbors_local_outlier.py:91",
       "signature_source": "def __init__(self, n_neighbors=20, *, algorithm='auto', leaf_size=30, metric='minkowski', p=2, metric_params=None, contamination='auto', novelty=False, n_jobs=None, device=None)",
       "parameters": [
         "n_neighbors",
@@ -10007,19 +10007,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_local_outlier",
       "declared_class": "LocalOutlierFactor",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_local_outlier.py",
           "name": "__init__",
-          "line": 294,
+          "line": 91,
           "ast_sha256": "61063ac5478e21a9dc701c885ccb99005d7fedfbdf7c2f33d70e9f23060624e3"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_local_outlier",
           "name": "LocalOutlierFactor",
           "bases": [
             "_XNeighbors"
@@ -10028,7 +10028,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -10081,55 +10081,55 @@
           "value": {
             "parameter": "resolution"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         },
         {
           "field": "objective_function",
           "value": {
             "parameter": "objective_function"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         },
         {
           "field": "n_iterations",
           "value": {
             "parameter": "n_iterations"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         },
         {
           "field": "label_order",
           "value": {
             "parameter": "label_order"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2196"
+          "source": "python/mojolearn/_neighbors_community.py:207"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:2196"
+        "python/mojolearn/_neighbors_community.py:207"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:2196",
+      "constructor": "python/mojolearn/_neighbors_community.py:207",
       "signature_source": "def __init__(self, resolution=1.0, *, objective_function='modularity', n_iterations=-1, random_state=0, label_order='first', numeric_mode=None, device=None)",
       "parameters": [
         "resolution",
@@ -10183,19 +10183,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_community",
       "declared_class": "Leiden",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_community.py",
           "name": "__init__",
-          "line": 2196,
+          "line": 207,
           "ast_sha256": "e558784e8e4924565cfed08f503d5b5cc3aaaf47baf36a9beabbc68961ab3fec"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_community",
           "name": "Leiden",
           "bases": [
             "_XNeighbors"
@@ -10206,7 +10206,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -10259,97 +10259,97 @@
           "value": {
             "parameter": "n_clusters"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "theta",
           "value": {
             "parameter": "theta"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "sigma",
           "value": {
             "parameter": "sigma"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "lamb",
           "value": {
             "parameter": "lamb"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "tau",
           "value": {
             "parameter": "tau"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "block_size",
           "value": {
             "parameter": "block_size"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "max_iter_harmony",
           "value": {
             "parameter": "max_iter_harmony"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "max_iter_kmeans",
           "value": {
             "parameter": "max_iter_kmeans"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "epsilon_cluster",
           "value": {
             "parameter": "epsilon_cluster"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "epsilon_harmony",
           "value": {
             "parameter": "epsilon_harmony"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:1240"
+          "source": "python/mojolearn/_cluster_harmony.py:92"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:1240"
+        "python/mojolearn/_cluster_harmony.py:92"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:1240",
+      "constructor": "python/mojolearn/_cluster_harmony.py:92",
       "signature_source": "def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=1.0, tau=0.0, block_size=0.05, max_iter_harmony=10, max_iter_kmeans=20, epsilon_cluster=1e-05, epsilon_harmony=0.0001, random_state=0, numeric_mode=None, device=None)",
       "parameters": [
         "n_clusters",
@@ -10439,19 +10439,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_harmony",
       "declared_class": "Harmony",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_harmony.py",
           "name": "__init__",
-          "line": 1240,
+          "line": 92,
           "ast_sha256": "64a580e5ec810891295ef854df4e86295b596bd0883d23905fb5f128a768f433"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_harmony",
           "name": "Harmony",
           "bases": [
             "_XCluster"
@@ -10460,7 +10460,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -10515,55 +10515,55 @@
           "value": {
             "parameter": "resolution"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         },
         {
           "field": "threshold",
           "value": {
             "parameter": "threshold"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         },
         {
           "field": "max_level",
           "value": {
             "parameter": "max_level"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         },
         {
           "field": "seed",
           "value": {
             "parameter": "seed"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         },
         {
           "field": "label_order",
           "value": {
             "parameter": "label_order"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2071"
+          "source": "python/mojolearn/_neighbors_community.py:82"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:2071"
+        "python/mojolearn/_neighbors_community.py:82"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:2071",
+      "constructor": "python/mojolearn/_neighbors_community.py:82",
       "signature_source": "def __init__(self, resolution=1.0, *, threshold=1e-07, max_level=None, seed=None, label_order='first', numeric_mode=None, device=None)",
       "parameters": [
         "resolution",
@@ -10617,19 +10617,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_community",
       "declared_class": "Louvain",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_community.py",
           "name": "__init__",
-          "line": 2071,
+          "line": 82,
           "ast_sha256": "c0dabb599c06897e5a4f42fe9f137fe3379ecc7a7691233caf4cd97e61af1903"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_community",
           "name": "Louvain",
           "bases": [
             "_XNeighbors"
@@ -10640,7 +10640,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -11489,69 +11489,69 @@
           "value": {
             "parameter": "bandwidth"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "seeds",
           "value": {
             "parameter": "seeds"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "bin_seeding",
           "value": {
             "parameter": "bin_seeding"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "min_bin_freq",
           "value": {
             "parameter": "min_bin_freq"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "cluster_all",
           "value": {
             "parameter": "cluster_all"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:527"
+          "source": "python/mojolearn/_cluster_mean_shift.py:78"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:527"
+        "python/mojolearn/_cluster_mean_shift.py:78"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:527",
+      "constructor": "python/mojolearn/_cluster_mean_shift.py:78",
       "signature_source": "def __init__(self, *, bandwidth=None, seeds=None, bin_seeding=False, min_bin_freq=1, cluster_all=True, n_jobs=None, max_iter=300, numeric_mode=None, device=None)",
       "parameters": [
         "bandwidth",
@@ -11617,19 +11617,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_mean_shift",
       "declared_class": "MeanShift",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_mean_shift.py",
           "name": "__init__",
-          "line": 527,
+          "line": 78,
           "ast_sha256": "e6e740637e0e3b19302ce3c32693c93f3300585eb138926ea3eaeb04157e1cd4"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_mean_shift",
           "name": "MeanShift",
           "bases": [
             "_XCluster"
@@ -11638,7 +11638,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -11693,104 +11693,104 @@
           "value": {
             "parameter": "n_clusters"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "init",
           "value": {
             "parameter": "init"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "batch_size",
           "value": {
             "parameter": "batch_size"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "compute_labels",
           "value": {
             "parameter": "compute_labels"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "max_no_improvement",
           "value": {
             "parameter": "max_no_improvement"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "init_size",
           "value": {
             "parameter": "init_size"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "n_init",
           "value": {
             "parameter": "n_init"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "reassignment_ratio",
           "value": {
             "parameter": "reassignment_ratio"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:265"
+          "source": "python/mojolearn/_cluster_minibatch_kmeans.py:110"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:265"
+        "python/mojolearn/_cluster_minibatch_kmeans.py:110"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:265",
+      "constructor": "python/mojolearn/_cluster_minibatch_kmeans.py:110",
       "signature_source": "def __init__(self, n_clusters=8, *, init='k-means++', max_iter=100, batch_size=1024, verbose=0, compute_labels=True, random_state=None, tol=0.0, max_no_improvement=10, init_size=None, n_init='auto', reassignment_ratio=0.01, numeric_mode=None, device=None)",
       "parameters": [
         "n_clusters",
@@ -11886,19 +11886,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_minibatch_kmeans",
       "declared_class": "MiniBatchKMeans",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_minibatch_kmeans.py",
           "name": "__init__",
-          "line": 265,
+          "line": 110,
           "ast_sha256": "6d943f94891e3486c9f67e319e08493b42b6f0a8343d3782f70cbdfaa3e18a95"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_minibatch_kmeans",
           "name": "MiniBatchKMeans",
           "bases": [
             "_CentersMixin",
@@ -11908,14 +11908,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_CentersMixin",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -11970,27 +11970,27 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2353"
+          "source": "python/mojolearn/_trees_multioutput.py:157"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2353"
+          "source": "python/mojolearn/_trees_multioutput.py:157"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2353"
+          "source": "NumericModeMixin after python/mojolearn/_trees_multioutput.py:157"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:2353"
+        "python/mojolearn/_trees_multioutput.py:157"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:2353",
+      "constructor": "python/mojolearn/_trees_multioutput.py:157",
       "signature_source": "def __init__(self, estimator, *, n_jobs=None)",
       "parameters": [
         "estimator",
@@ -12017,19 +12017,19 @@
         "n_jobs": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_multioutput",
       "declared_class": "MultiOutputClassifier",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_multioutput.py",
           "name": "__init__",
-          "line": 2353,
+          "line": 157,
           "ast_sha256": "25c9af1ae2df63c850ebbdec45d973fc94da45cc142f054a14fc4ab956919d0e"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_multioutput",
           "name": "MultiOutputClassifier",
           "bases": [
             "_TreesWrapperBase"
@@ -12038,7 +12038,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -12047,7 +12047,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -12100,27 +12100,27 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2279"
+          "source": "python/mojolearn/_trees_multioutput.py:70"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2279"
+          "source": "python/mojolearn/_trees_multioutput.py:70"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2279"
+          "source": "NumericModeMixin after python/mojolearn/_trees_multioutput.py:70"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:2279"
+        "python/mojolearn/_trees_multioutput.py:70"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:2279",
+      "constructor": "python/mojolearn/_trees_multioutput.py:70",
       "signature_source": "def __init__(self, estimator, *, n_jobs=None)",
       "parameters": [
         "estimator",
@@ -12147,19 +12147,19 @@
         "n_jobs": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_multioutput",
       "declared_class": "MultiOutputRegressor",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_multioutput.py",
           "name": "__init__",
-          "line": 2279,
+          "line": 70,
           "ast_sha256": "25c9af1ae2df63c850ebbdec45d973fc94da45cc142f054a14fc4ab956919d0e"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_multioutput",
           "name": "MultiOutputRegressor",
           "bases": [
             "_MetaRegressorScore",
@@ -12170,7 +12170,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaRegressorScore",
           "bases": [],
           "decorators": [],
@@ -12184,7 +12184,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -12193,7 +12193,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -12246,41 +12246,41 @@
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:474"
+          "source": "python/mojolearn/_neighbors_nearest_centroid.py:82"
         },
         {
           "field": "shrink_threshold",
           "value": {
             "parameter": "shrink_threshold"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:474"
+          "source": "python/mojolearn/_neighbors_nearest_centroid.py:82"
         },
         {
           "field": "priors",
           "value": {
             "parameter": "priors"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:474"
+          "source": "python/mojolearn/_neighbors_nearest_centroid.py:82"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:474"
+          "source": "python/mojolearn/_neighbors_nearest_centroid.py:82"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_neighbors.py:474"
+          "source": "NumericModeMixin after python/mojolearn/_neighbors_nearest_centroid.py:82"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:474"
+        "python/mojolearn/_neighbors_nearest_centroid.py:82"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:474",
+      "constructor": "python/mojolearn/_neighbors_nearest_centroid.py:82",
       "signature_source": "def __init__(self, metric='euclidean', *, shrink_threshold=None, priors='uniform', device=None)",
       "parameters": [
         "metric",
@@ -12320,19 +12320,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_nearest_centroid",
       "declared_class": "NearestCentroid",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_nearest_centroid.py",
           "name": "__init__",
-          "line": 474,
+          "line": 82,
           "ast_sha256": "b02974b061469ff64d9007252d4dbadb7c12b5cdc4cd6d30ff11089f3ae0de30"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_nearest_centroid",
           "name": "NearestCentroid",
           "bases": [
             "_XNeighbors"
@@ -12341,7 +12341,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -12783,118 +12783,118 @@
           "value": {
             "parameter": "min_samples"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "max_eps",
           "value": {
             "parameter": "max_eps"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "metric",
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "p",
           "value": {
             "parameter": "p"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "metric_params",
           "value": {
             "parameter": "metric_params"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "cluster_method",
           "value": {
             "parameter": "cluster_method"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "eps",
           "value": {
             "parameter": "eps"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "xi",
           "value": {
             "parameter": "xi"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "predecessor_correction",
           "value": {
             "parameter": "predecessor_correction"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "min_cluster_size",
           "value": {
             "parameter": "min_cluster_size"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "leaf_size",
           "value": {
             "parameter": "leaf_size"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "memory",
           "value": {
             "parameter": "memory"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_cluster.py:680"
+          "source": "python/mojolearn/_cluster_optics.py:99"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_cluster.py:680"
+        "python/mojolearn/_cluster_optics.py:99"
       ],
-      "constructor": "python/mojolearn/_expansion_cluster.py:680",
+      "constructor": "python/mojolearn/_cluster_optics.py:99",
       "signature_source": "def __init__(self, *, min_samples=5, max_eps=float('inf'), metric='minkowski', p=2, metric_params=None, cluster_method='xi', eps=None, xi=0.05, predecessor_correction=True, min_cluster_size=None, algorithm='auto', leaf_size=30, memory=None, n_jobs=None, numeric_mode=None, device=None)",
       "parameters": [
         "min_samples",
@@ -13002,19 +13002,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_cluster",
+      "module": "mojolearn._cluster_optics",
       "declared_class": "OPTICS",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_cluster.py",
+          "path": "python/mojolearn/_cluster_optics.py",
           "name": "__init__",
-          "line": 680,
+          "line": 99,
           "ast_sha256": "bf17e30e11fa24949799f7091f6b31b30bca458ed841ef9cd23f0f866bdd2836"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_optics",
           "name": "OPTICS",
           "bases": [
             "_XCluster"
@@ -13023,7 +13023,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_cluster",
+          "module": "mojolearn._cluster_common",
           "name": "_XCluster",
           "bases": [
             "NumericModeMixin"
@@ -13078,83 +13078,83 @@
           "value": {
             "parameter": "kernel"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "degree",
           "value": {
             "parameter": "degree"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "gamma",
           "value": {
             "parameter": "gamma"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "coef0",
           "value": {
             "parameter": "coef0"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "nu",
           "value": {
             "parameter": "nu"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "shrinking",
           "value": {
             "parameter": "shrinking"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "cache_size",
           "value": {
             "parameter": "cache_size"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:862"
+          "source": "python/mojolearn/_svm_one_class.py:112"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:862"
+        "python/mojolearn/_svm_one_class.py:112"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:862",
+      "constructor": "python/mojolearn/_svm_one_class.py:112",
       "signature_source": "def __init__(self, *, kernel='rbf', degree=3, gamma='scale', coef0=0.0, tol=0.001, nu=0.5, shrinking=True, cache_size=200, verbose=False, max_iter=-1, numeric_mode=None)",
       "parameters": [
         "kernel",
@@ -13232,19 +13232,19 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._svm_one_class",
       "declared_class": "OneClassSVM",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_svm_one_class.py",
           "name": "__init__",
-          "line": 862,
+          "line": 112,
           "ast_sha256": "a73feb80a6d247f9c5959031302fcd786a914cd3fb0e9692a68ae461f869744e"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._svm_one_class",
           "name": "OneClassSVM",
           "bases": [
             "_XNeighbors"
@@ -13255,7 +13255,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -13308,34 +13308,34 @@
           "value": {
             "parameter": "estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2473"
+          "source": "python/mojolearn/_trees_one_vs_rest.py:78"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2473"
+          "source": "python/mojolearn/_trees_one_vs_rest.py:78"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2473"
+          "source": "python/mojolearn/_trees_one_vs_rest.py:78"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2473"
+          "source": "NumericModeMixin after python/mojolearn/_trees_one_vs_rest.py:78"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:2473"
+        "python/mojolearn/_trees_one_vs_rest.py:78"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:2473",
+      "constructor": "python/mojolearn/_trees_one_vs_rest.py:78",
       "signature_source": "def __init__(self, estimator, *, n_jobs=None, verbose=0)",
       "parameters": [
         "estimator",
@@ -13368,19 +13368,19 @@
         "verbose": "0"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_one_vs_rest",
       "declared_class": "OneVsRestClassifier",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_one_vs_rest.py",
           "name": "__init__",
-          "line": 2473,
+          "line": 78,
           "ast_sha256": "885504ac12df6673ea643c291f36a4639092e90b0db2e30893c9f749de45ecac"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_one_vs_rest",
           "name": "OneVsRestClassifier",
           "bases": [
             "_MetaClassifierScore",
@@ -13391,7 +13391,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaClassifierScore",
           "bases": [],
           "decorators": [],
@@ -13405,7 +13405,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -13414,7 +13414,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -13467,27 +13467,27 @@
           "value": {
             "parameter": "model"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2349"
+          "source": "python/mojolearn/_neighbors_paga.py:63"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2349"
+          "source": "python/mojolearn/_neighbors_paga.py:63"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2349"
+          "source": "python/mojolearn/_neighbors_paga.py:63"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:2349"
+        "python/mojolearn/_neighbors_paga.py:63"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:2349",
+      "constructor": "python/mojolearn/_neighbors_paga.py:63",
       "signature_source": "def __init__(self, model='v1.2', *, numeric_mode=None, device=None)",
       "parameters": [
         "model",
@@ -13517,19 +13517,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_paga",
       "declared_class": "PAGA",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_paga.py",
           "name": "__init__",
-          "line": 2349,
+          "line": 63,
           "ast_sha256": "aaaa0411dd689b8bc9c7834f4515b222a581b1c4670d4086ce231c47ec426b3a"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_paga",
           "name": "PAGA",
           "bases": [
             "_XNeighbors"
@@ -13540,7 +13540,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -13802,69 +13802,69 @@
           "value": {
             "parameter": "alpha"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "personalization",
           "value": {
             "parameter": "personalization"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "nstart",
           "value": {
             "parameter": "nstart"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "weight",
           "value": {
             "parameter": "weight"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "dangling",
           "value": {
             "parameter": "dangling"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1853"
+          "source": "python/mojolearn/_neighbors_pagerank.py:76"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1853"
+        "python/mojolearn/_neighbors_pagerank.py:76"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1853",
+      "constructor": "python/mojolearn/_neighbors_pagerank.py:76",
       "signature_source": "def __init__(self, alpha=0.85, *, personalization=None, max_iter=100, tol=1e-06, nstart=None, weight=True, dangling=None, numeric_mode=None, device=None)",
       "parameters": [
         "alpha",
@@ -13930,19 +13930,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_pagerank",
       "declared_class": "PageRank",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_pagerank.py",
           "name": "__init__",
-          "line": 1853,
+          "line": 76,
           "ast_sha256": "c155c7afde5f8e0ddac9dee693022ccdcd6fc859c03f38bdd96dc57455185b3e"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_pagerank",
           "name": "PageRank",
           "bases": [
             "_XNeighbors"
@@ -13953,7 +13953,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -14006,48 +14006,48 @@
           "value": {
             "parameter": "gamma"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1021"
+          "source": "python/mojolearn/_neighbors_count_sketch.py:68"
         },
         {
           "field": "degree",
           "value": {
             "parameter": "degree"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1021"
+          "source": "python/mojolearn/_neighbors_count_sketch.py:68"
         },
         {
           "field": "coef0",
           "value": {
             "parameter": "coef0"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1021"
+          "source": "python/mojolearn/_neighbors_count_sketch.py:68"
         },
         {
           "field": "n_components",
           "value": {
             "parameter": "n_components"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1021"
+          "source": "python/mojolearn/_neighbors_count_sketch.py:68"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1021"
+          "source": "python/mojolearn/_neighbors_count_sketch.py:68"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_neighbors.py:1021"
+          "source": "NumericModeMixin after python/mojolearn/_neighbors_count_sketch.py:68"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1021"
+        "python/mojolearn/_neighbors_count_sketch.py:68"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1021",
+      "constructor": "python/mojolearn/_neighbors_count_sketch.py:68",
       "signature_source": "def __init__(self, *, gamma=1.0, degree=2, coef0=0, n_components=100, random_state=None)",
       "parameters": [
         "gamma",
@@ -14093,19 +14093,19 @@
         "random_state": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_count_sketch",
       "declared_class": "PolynomialCountSketch",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_count_sketch.py",
           "name": "__init__",
-          "line": 1021,
+          "line": 68,
           "ast_sha256": "614ed70aa6a58cecd37e82b0bd4f133b9e20d801efc9edb94d432ddfdb292edd"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_count_sketch",
           "name": "PolynomialCountSketch",
           "bases": [
             "_XNeighbors"
@@ -14114,7 +14114,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -15301,97 +15301,97 @@
           "value": {
             "parameter": "n_estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "max_depth",
           "value": {
             "parameter": "max_depth"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "min_samples_split",
           "value": {
             "parameter": "min_samples_split"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "min_samples_leaf",
           "value": {
             "parameter": "min_samples_leaf"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "min_weight_fraction_leaf",
           "value": {
             "parameter": "min_weight_fraction_leaf"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "max_leaf_nodes",
           "value": {
             "parameter": "max_leaf_nodes"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "min_impurity_decrease",
           "value": {
             "parameter": "min_impurity_decrease"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "sparse_output",
           "value": {
             "parameter": "sparse_output"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "warm_start",
           "value": {
             "parameter": "warm_start"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1573"
+          "source": "python/mojolearn/_trees_embedding.py:94"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:1573"
+        "python/mojolearn/_trees_embedding.py:94"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:1573",
+      "constructor": "python/mojolearn/_trees_embedding.py:94",
       "signature_source": "def __init__(self, n_estimators=100, *, max_depth=5, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_leaf_nodes=None, min_impurity_decrease=0.0, sparse_output=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, numeric_mode=None)",
       "parameters": [
         "n_estimators",
@@ -15481,19 +15481,19 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_embedding",
       "declared_class": "RandomTreesEmbedding",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_embedding.py",
           "name": "__init__",
-          "line": 1573,
+          "line": 94,
           "ast_sha256": "6ff18c80df53085642927479035711f3c2577f37eb74559a1411cc91e46a007a"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_embedding",
           "name": "RandomTreesEmbedding",
           "bases": [
             "_TreesEnsembleBase"
@@ -15504,7 +15504,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -15557,104 +15557,104 @@
           "value": {
             "parameter": "batch_size"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "nu",
           "value": {
             "parameter": "nu"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "fit_intercept",
           "value": {
             "parameter": "fit_intercept"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "tol",
           "value": {
             "parameter": "tol"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "shuffle",
           "value": {
             "parameter": "shuffle"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "learning_rate",
           "value": {
             "parameter": "learning_rate"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "eta0",
           "value": {
             "parameter": "eta0"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "power_t",
           "value": {
             "parameter": "power_t"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "warm_start",
           "value": {
             "parameter": "warm_start"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "average",
           "value": {
             "parameter": "average"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_linear.py:1723"
+          "source": "python/mojolearn/_linear_sgd.py:783"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_linear.py:1723"
+        "python/mojolearn/_linear_sgd.py:783"
       ],
-      "constructor": "python/mojolearn/_expansion_linear.py:1723",
+      "constructor": "python/mojolearn/_linear_sgd.py:783",
       "signature_source": "def __init__(self, nu=0.5, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, verbose=0, random_state=None, learning_rate='optimal', eta0=0.01, power_t=0.5, warm_start=False, average=False, batch_size=None, *, numeric_mode=None)",
       "parameters": [
         "nu",
@@ -15750,19 +15750,19 @@
         "numeric_mode": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_linear",
+      "module": "mojolearn._linear_sgd",
       "declared_class": "SGDOneClassSVM",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_linear.py",
+          "path": "python/mojolearn/_linear_sgd.py",
           "name": "__init__",
-          "line": 1765,
+          "line": 783,
           "ast_sha256": "e1d33737b9ca63226f96141fa8812f0fd11bf3b6e511545bede2b2f72b3773be"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_linear",
+          "module": "mojolearn._linear_sgd",
           "name": "SGDOneClassSVM",
           "bases": [
             "NumericModeMixin"
@@ -16116,62 +16116,62 @@
           "value": {
             "parameter": "n_inducing"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "inducing_points",
           "value": {
             "parameter": "inducing_points"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "kernel_variance",
           "value": {
             "parameter": "kernel_variance"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "lengthscale",
           "value": {
             "parameter": "lengthscale"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "noise_variance",
           "value": {
             "parameter": "noise_variance"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "jitter",
           "value": {
             "parameter": "jitter"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:2121"
+          "source": "python/mojolearn/_neighbors_svgp.py:88"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:2121"
+        "python/mojolearn/_neighbors_svgp.py:88"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:2121",
+      "constructor": "python/mojolearn/_neighbors_svgp.py:88",
       "signature_source": "def __init__(self, n_inducing=32, *, inducing_points=None, kernel_variance=1.0, lengthscale=1.0, noise_variance=1.0, jitter=1e-06, numeric_mode=None, device=None)",
       "parameters": [
         "n_inducing",
@@ -16231,19 +16231,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_svgp",
       "declared_class": "SVGP",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_svgp.py",
           "name": "__init__",
-          "line": 2121,
+          "line": 88,
           "ast_sha256": "f1dfeb53aa4e356105e96ae46ecbee19b778cd0158b0d49a34495e6e9dd8fc7c"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_svgp",
           "name": "SVGP",
           "bases": [
             "RegressorScoreMixin",
@@ -16262,7 +16262,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -16562,41 +16562,41 @@
           "value": {
             "parameter": "skewedness"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1280"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:198"
         },
         {
           "field": "n_components",
           "value": {
             "parameter": "n_components"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1280"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:198"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1280"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:198"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1280"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:198"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_neighbors.py:1280"
+          "source": "python/mojolearn/_neighbors_chi2_samplers.py:198"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_neighbors.py:1280"
+        "python/mojolearn/_neighbors_chi2_samplers.py:198"
       ],
-      "constructor": "python/mojolearn/_expansion_neighbors.py:1280",
+      "constructor": "python/mojolearn/_neighbors_chi2_samplers.py:198",
       "signature_source": "def __init__(self, *, skewedness=1.0, n_components=100, random_state=None, numeric_mode=None, device=None)",
       "parameters": [
         "skewedness",
@@ -16638,19 +16638,19 @@
         "device": "None"
       },
       "numeric_mode_injection": false,
-      "module": "mojolearn._expansion_neighbors",
+      "module": "mojolearn._neighbors_chi2_samplers",
       "declared_class": "SkewedChi2Sampler",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_neighbors.py",
+          "path": "python/mojolearn/_neighbors_chi2_samplers.py",
           "name": "__init__",
-          "line": 1280,
+          "line": 198,
           "ast_sha256": "50d5143ce8f67bd4a710a51f79ebdfd6a82d68f50295c1ba2a5c39362bf05ab5"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_chi2_samplers",
           "name": "SkewedChi2Sampler",
           "bases": [
             "_XNeighbors"
@@ -16661,7 +16661,7 @@
           ]
         },
         {
-          "module": "mojolearn._expansion_neighbors",
+          "module": "mojolearn._neighbors_common",
           "name": "_XNeighbors",
           "bases": [
             "NumericModeMixin"
@@ -17177,70 +17177,70 @@
           "value": {
             "parameter": "estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "final_estimator",
           "value": {
             "parameter": "final_estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "cv",
           "value": {
             "parameter": "cv"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "stack_method",
           "value": {
             "parameter": "stack_method"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "passthrough",
           "value": {
             "parameter": "passthrough"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2001"
+          "source": "NumericModeMixin after python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2092"
+          "source": "NumericModeMixin after python/mojolearn/_trees_stacking.py:133"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:2092",
-        "python/mojolearn/_expansion_trees.py:2001"
+        "python/mojolearn/_trees_stacking.py:133",
+        "python/mojolearn/_trees_stacking.py:25"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:2092",
+      "constructor": "python/mojolearn/_trees_stacking.py:133",
       "signature_source": "def __init__(self, estimators, final_estimator=None, *, cv=None, stack_method='auto', n_jobs=None, passthrough=False, verbose=0)",
       "parameters": [
         "estimators",
@@ -17297,25 +17297,25 @@
         "verbose": "0"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_stacking",
       "declared_class": "StackingClassifier",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_stacking.py",
           "name": "__init__",
-          "line": 2092,
+          "line": 133,
           "ast_sha256": "6e16b4a1b802187675f2a93c2c684ad111a6a8533d8917af15e4c857503e1721"
         },
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_stacking.py",
           "name": "__init__",
-          "line": 2001,
+          "line": 25,
           "ast_sha256": "3d3fd6325357211a49fe076c1cb19a3f2e35370167713537f0bc1b64c841e9a9"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_stacking",
           "name": "StackingClassifier",
           "bases": [
             "_MetaClassifierScore",
@@ -17326,7 +17326,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaClassifierScore",
           "bases": [],
           "decorators": [],
@@ -17340,7 +17340,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_stacking",
           "name": "_StackingBase",
           "bases": [
             "_FitTransformMixin",
@@ -17350,14 +17350,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_FitTransformMixin",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -17366,7 +17366,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -17419,70 +17419,70 @@
           "value": {
             "parameter": "estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "final_estimator",
           "value": {
             "parameter": "final_estimator"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "cv",
           "value": {
             "parameter": "cv"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "stack_method",
           "value": {
             "literal": "auto"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "passthrough",
           "value": {
             "parameter": "passthrough"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:2001"
+          "source": "python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2001"
+          "source": "NumericModeMixin after python/mojolearn/_trees_stacking.py:25"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:2201"
+          "source": "NumericModeMixin after python/mojolearn/_trees_stacking.py:259"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:2201",
-        "python/mojolearn/_expansion_trees.py:2001"
+        "python/mojolearn/_trees_stacking.py:259",
+        "python/mojolearn/_trees_stacking.py:25"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:2201",
+      "constructor": "python/mojolearn/_trees_stacking.py:259",
       "signature_source": "def __init__(self, estimators, final_estimator=None, *, cv=None, n_jobs=None, passthrough=False, verbose=0)",
       "parameters": [
         "estimators",
@@ -17537,25 +17537,25 @@
         "verbose": "0"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_stacking",
       "declared_class": "StackingRegressor",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_stacking.py",
           "name": "__init__",
-          "line": 2201,
+          "line": 259,
           "ast_sha256": "1075cfd39f0a9a5a4ad0205a1b5ab3feab3e08326ef01ee01b8e05fc196c510a"
         },
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_stacking.py",
           "name": "__init__",
-          "line": 2001,
+          "line": 25,
           "ast_sha256": "3d3fd6325357211a49fe076c1cb19a3f2e35370167713537f0bc1b64c841e9a9"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_stacking",
           "name": "StackingRegressor",
           "bases": [
             "_MetaRegressorScore",
@@ -17566,7 +17566,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaRegressorScore",
           "bases": [],
           "decorators": [],
@@ -17580,7 +17580,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_stacking",
           "name": "_StackingBase",
           "bases": [
             "_FitTransformMixin",
@@ -17590,14 +17590,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_FitTransformMixin",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -17606,7 +17606,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -17659,90 +17659,90 @@
           "value": {
             "parameter": "n_components"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "perplexity",
           "value": {
             "parameter": "perplexity"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "early_exaggeration",
           "value": {
             "parameter": "early_exaggeration"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "learning_rate",
           "value": {
             "parameter": "learning_rate"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "post_exaggeration_learning_rate_factor",
           "value": {
             "parameter": "post_exaggeration_learning_rate_factor"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "max_iter",
           "value": {
             "parameter": "max_iter"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "init",
           "value": {
             "parameter": "init"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_expansion_ann.py:411"
+          "source": "python/mojolearn/_manifold_tsne.py:120"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_ann.py:411"
+          "source": "NumericModeMixin after python/mojolearn/_manifold_tsne.py:120"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_ann.py:411"
+        "python/mojolearn/_manifold_tsne.py:120"
       ],
-      "constructor": "python/mojolearn/_expansion_ann.py:411",
+      "constructor": "python/mojolearn/_manifold_tsne.py:120",
       "signature_source": "def __init__(self, n_components=2, perplexity=30.0, early_exaggeration=12.0, learning_rate='auto', max_iter=1000, init='pca', random_state=0, post_exaggeration_learning_rate_factor=1.0, *, verbose=0, n_jobs=None, device=None)",
       "parameters": [
         "n_components",
@@ -17824,19 +17824,19 @@
         "device": "None"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_ann",
+      "module": "mojolearn._manifold_tsne",
       "declared_class": "TSNE",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_ann.py",
+          "path": "python/mojolearn/_manifold_tsne.py",
           "name": "__init__",
-          "line": 411,
+          "line": 120,
           "ast_sha256": "5afd40859233d31b9d239b22ea3c8658a452a97e10ebf69a2a5d2ecd8a750deb"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_ann",
+          "module": "mojolearn._manifold_tsne",
           "name": "TSNE",
           "bases": [
             "NumericModeMixin"
@@ -18466,55 +18466,55 @@
           "value": {
             "parameter": "estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1833"
+          "source": "python/mojolearn/_trees_voting.py:94"
         },
         {
           "field": "voting",
           "value": {
             "parameter": "voting"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1833"
+          "source": "python/mojolearn/_trees_voting.py:94"
         },
         {
           "field": "weights",
           "value": {
             "parameter": "weights"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1833"
+          "source": "python/mojolearn/_trees_voting.py:94"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1833"
+          "source": "python/mojolearn/_trees_voting.py:94"
         },
         {
           "field": "flatten_transform",
           "value": {
             "parameter": "flatten_transform"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1833"
+          "source": "python/mojolearn/_trees_voting.py:94"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1833"
+          "source": "python/mojolearn/_trees_voting.py:94"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:1833"
+          "source": "NumericModeMixin after python/mojolearn/_trees_voting.py:94"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:1833"
+        "python/mojolearn/_trees_voting.py:94"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:1833",
+      "constructor": "python/mojolearn/_trees_voting.py:94",
       "signature_source": "def __init__(self, estimators, *, voting='hard', weights=None, n_jobs=None, flatten_transform=True, verbose=False)",
       "parameters": [
         "estimators",
@@ -18565,19 +18565,19 @@
         "verbose": "False"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_voting",
       "declared_class": "VotingClassifier",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_voting.py",
           "name": "__init__",
-          "line": 1833,
+          "line": 94,
           "ast_sha256": "e4050ae3145e535832dd5a0a1eb1cfcac2dd85306bb18f5192d08fadb8921e5f"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_voting",
           "name": "VotingClassifier",
           "bases": [
             "_MetaClassifierScore",
@@ -18589,7 +18589,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaClassifierScore",
           "bases": [],
           "decorators": [],
@@ -18603,14 +18603,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_FitTransformMixin",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -18619,7 +18619,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"
@@ -18672,41 +18672,41 @@
           "value": {
             "parameter": "estimators"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1944"
+          "source": "python/mojolearn/_trees_voting.py:220"
         },
         {
           "field": "weights",
           "value": {
             "parameter": "weights"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1944"
+          "source": "python/mojolearn/_trees_voting.py:220"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1944"
+          "source": "python/mojolearn/_trees_voting.py:220"
         },
         {
           "field": "verbose",
           "value": {
             "parameter": "verbose"
           },
-          "source": "python/mojolearn/_expansion_trees.py:1944"
+          "source": "python/mojolearn/_trees_voting.py:220"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/_expansion_trees.py:1944"
+          "source": "NumericModeMixin after python/mojolearn/_trees_voting.py:220"
         }
       ],
       "trace": [
-        "python/mojolearn/_expansion_trees.py:1944"
+        "python/mojolearn/_trees_voting.py:220"
       ],
-      "constructor": "python/mojolearn/_expansion_trees.py:1944",
+      "constructor": "python/mojolearn/_trees_voting.py:220",
       "signature_source": "def __init__(self, estimators, *, weights=None, n_jobs=None, verbose=False)",
       "parameters": [
         "estimators",
@@ -18745,19 +18745,19 @@
         "verbose": "False"
       },
       "numeric_mode_injection": true,
-      "module": "mojolearn._expansion_trees",
+      "module": "mojolearn._trees_voting",
       "declared_class": "VotingRegressor",
       "source_functions": [
         {
-          "path": "python/mojolearn/_expansion_trees.py",
+          "path": "python/mojolearn/_trees_voting.py",
           "name": "__init__",
-          "line": 1944,
+          "line": 220,
           "ast_sha256": "63fccb4cfd75b93db87864e7c64a1dc7576ecb3cad728b444b8ed365ff81ff40"
         }
       ],
       "constructor_ancestry": [
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_voting",
           "name": "VotingRegressor",
           "bases": [
             "_MetaRegressorScore",
@@ -18769,7 +18769,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_MetaRegressorScore",
           "bases": [],
           "decorators": [],
@@ -18783,14 +18783,14 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_FitTransformMixin",
           "bases": [],
           "decorators": [],
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesWrapperBase",
           "bases": [
             "_TreesEnsembleBase"
@@ -18799,7 +18799,7 @@
           "native_public_declarations": []
         },
         {
-          "module": "mojolearn._expansion_trees",
+          "module": "mojolearn._trees_common",
           "name": "_TreesEnsembleBase",
           "bases": [
             "NumericModeMixin"

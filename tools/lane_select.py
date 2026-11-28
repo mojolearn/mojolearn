@@ -1313,8 +1313,22 @@ def _region_import_edges(rel, wanted, narrow_unused=True):
                     used.add(sub.value)
     module_level = {id(top) for top in region if isinstance(top, ast.ImportFrom)}
     doors = _verification_door_imports(rel, _parse(rel))
+    # HUB PART LOAD (`_hub_part_table`): the names asked of this door (all of them when it is reached whole)
+    # and the names its own region evaluates, each charged to its module, for that name.
+    hub_loads = {id(call): table for call, table in _hub_part_loads(rel)}
+    if hub_loads:
+        evaluated = {sub.id for top in region if not isinstance(top, (ast.Import, ast.ImportFrom))
+                     for sub in ast.walk(top) if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Load)}
     for node in (sub for top in region for sub in ast.walk(top)):
         if id(node) in doors:
+            continue
+        if id(node) in hub_loads:
+            parts = {}
+            for name, dotted in hub_loads[id(node)].items():
+                if wanted is None or name in wanted or name in evaluated:
+                    parts.setdefault(dotted, set()).add(name)
+            for dotted, names in parts.items():
+                merge(_module_paths(dotted, listing), names)
             continue
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -1399,6 +1413,65 @@ def _dynamic_import_dotted(rel, call):
     prefix = os.path.relpath(base, PKG).replace(os.sep, ".")
     prefix = "" if prefix == "." else prefix
     return ".".join(p for p in (prefix, arg.right.value[1:]) if p)
+
+
+HUB_PART_HELPER = "_hub_parts"   # python/mojolearn/_hub_parts.py
+HUB_PART_LOAD = "load"
+
+
+def _hub_part_table(rel, call):
+    """{name: package-relative dotted module} of ONE hub part load call of `rel`, else None.
+
+    HUB PART LOAD (lane py-algo-a2, 2026-11-28). A family door that holds the public names of classes defined
+    one module per algorithm writes, at its top level, `_hub_parts.load(__name__, {"Name": "_module", ...})`
+    with the table as a literal of string constants (python/mojolearn/_hub_parts.py). The call imports every
+    listed module and binds each name in the door. The rule, read here and nowhere else:
+      * a name a lane asks of the door, or that the door's own region evaluates, is charged to the module the
+        table maps it to, for that name (`_region_import_edges`);
+      * a listed module none of whose names the lane uses is not charged to the lane: its import runs only
+        definitions and the allow-listed registrations of its own classes, which `tools/release_families.py
+        check` (`hub_part_problems`) enforces on every listed module, so a change to it changes nothing the
+        lane computes with;
+      * the whole-file walk (`_python_imports`) and the edit narrowing (`_uses_of`) see every listed module,
+        as an import of those names.
+    Anything else (a table that is not a literal of strings, a call not at the top level, another helper)
+    is not this rule and is not resolved: it stays what it was, an edge the selector does not follow, which
+    `hub_part_problems` refuses for a package module."""
+    func = call.func
+    if not (isinstance(func, ast.Attribute) and func.attr == HUB_PART_LOAD
+            and isinstance(func.value, ast.Name) and func.value.id == HUB_PART_HELPER):
+        return None
+    if len(call.args) != 2 or call.keywords or not isinstance(call.args[1], ast.Dict):
+        return None
+    if not (isinstance(call.args[0], ast.Name) and call.args[0].id == "__name__"):
+        return None
+    table = call.args[1]
+    out = {}
+    base = os.path.dirname(rel)
+    if not (base == PKG or base.startswith(PKG + os.sep)):
+        return None
+    prefix = os.path.relpath(base, PKG).replace(os.sep, ".")
+    prefix = "" if prefix == "." else prefix
+    for key, value in zip(table.keys, table.values):
+        if not (isinstance(key, ast.Constant) and isinstance(key.value, str)
+                and isinstance(value, ast.Constant) and isinstance(value.value, str)
+                and value.value.isidentifier()):
+            return None
+        out[key.value] = ".".join(p for p in (prefix, value.value) if p)
+    return out
+
+
+@_by_path
+def _hub_part_loads(rel):
+    """[(the load call, its table)] of the top-level hub part loads of `rel` (`_hub_part_table`)."""
+    tree = _parse(rel)
+    out = []
+    for top in (tree.body if tree is not None else ()):
+        if isinstance(top, ast.Expr) and isinstance(top.value, ast.Call):
+            table = _hub_part_table(rel, top.value)
+            if table is not None:
+                out.append((top.value, table))
+    return out
 
 
 _REGIONS = {}
@@ -2147,6 +2220,9 @@ def _python_imports(rel):
             dotted = _dynamic_import_dotted(rel, node)     # the same edge `_region_import_edges` reads
             if dotted:
                 out |= _module_paths(dotted, listing)
+    for _call, table in _hub_part_loads(rel):  # HUB PART LOAD: every listed module runs at the door's import
+        for dotted in set(table.values()):
+            out |= _module_paths(dotted, listing)
     out.discard(rel)
     return out
 
@@ -9546,6 +9622,11 @@ def _uses_of(rel, exposing, names):
                         _module_paths(alias.name[len("mojolearn."):], listing) & exposing:
                     aliases.add(alias.asname or alias.name)
                     imports_it = True
+    # HUB PART LOAD (`_hub_part_table`): a door takes each listed name from the module its table maps it to.
+    for _call, table in _hub_part_loads(rel):
+        for name, dotted in table.items():
+            if name in names and _module_paths(dotted, listing) & exposing:
+                found.add(name)
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in names:
             base, dotted = node.value, []

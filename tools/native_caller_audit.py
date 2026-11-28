@@ -76,9 +76,10 @@ def _src(path_re, regex):
 #: registration has is an UNBOUND runtime error); the others probe with a default (getattr(..., None), has_entry).
 _PUBLIC = r"^python/mojolearn/(?!tests/).*\.py$"
 FAMILIES = (
-    dict(site="python/mojolearn/_expansion_neighbors.py", literal='getattr(self._bind(), "xn_" + name)', strict=True,
+    dict(site="python/mojolearn/_neighbors_common.py", literal='getattr(self._bind(), "xn_" + name)', strict=True,
          prefixes=["xn_"],
-         suffixes=_src(r"^python/mojolearn/(_expansion_neighbors|tests/_legacy_neighbors_[a-z]+)\.py$",
+         suffixes=_src(r"^python/mojolearn/(_expansion_neighbors|_neighbors_[a-z_]+|_svm_one_class|_decomp_kernel_pca"
+                       r"|tests/_legacy_neighbors_[a-z]+)\.py$",
                        r"""\._op\(\s*["']([a-z0-9_]+)\b"""),
          note="_op(name, ...) calls the export xn_<name>; tests/_legacy_neighbors_*.py are the frozen test oracles"),
     dict(site="providers/python/x_neighbors_descriptor_pyapi_door.mojo", literal='var export_name = "xn_" + name',

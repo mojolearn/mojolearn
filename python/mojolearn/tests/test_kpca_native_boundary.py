@@ -74,7 +74,7 @@ def _hook(calls, kind="object"):
 @pytest.mark.parametrize("old_items", [False, True])
 @pytest.mark.parametrize("kernel", ["linear", "rbf", "precomputed"])
 def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(old_items, kernel, monkeypatch):
-    from mojolearn import _backend, _expansion_neighbors, _native_decomp_bridge
+    from mojolearn import _backend, _decomp_kernel_pca, _expansion_neighbors, _native_decomp_bridge
 
     calls = []
 
@@ -96,7 +96,8 @@ def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(old_items, ke
         if hasattr(near, name):
             monkeypatch.setattr(near, name, forbidden)
     monkeypatch.setattr(decomp, "x_decomp_kpca_eig", forbidden, raising=False)
-    monkeypatch.setattr(_expansion_neighbors, "_KPCA_CONTEXT", context)
+    # KernelPCA's methods read the context of the module that defines them (`_decomp_kernel_pca`).
+    monkeypatch.setattr(_decomp_kernel_pca, "_KPCA_CONTEXT", context)
     x = _data()
     source = x @ x.T if kernel == "precomputed" else x
     model = _model(kernel=kernel)

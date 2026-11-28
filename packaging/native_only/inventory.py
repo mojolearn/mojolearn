@@ -85,6 +85,16 @@ def origins(root):
                     if isinstance(mapping, dict) and name in mapping:
                         target_module, attribute = mapping[name]
                         return resolve("mojolearn." + target_module, attribute, depth + 1)
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+                # The declared hub part load (python/mojolearn/_hub_parts.py):
+                # a door's `_hub_parts.load(__name__, {name: '_module'})`, a
+                # literal; the name is the package module's own.
+                call, func = node.value, node.value.func
+                if (isinstance(func, ast.Attribute) and func.attr == "load" and isinstance(func.value, ast.Name)
+                        and func.value.id == "_hub_parts" and len(call.args) == 2):
+                    mapping = literal(call.args[1])
+                    if isinstance(mapping, dict) and isinstance(mapping.get(name), str):
+                        return resolve(package + "." + mapping[name], name, depth + 1)
         return module + "." + name
 
     return resolve, module_of

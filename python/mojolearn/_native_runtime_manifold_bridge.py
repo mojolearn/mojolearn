@@ -9,7 +9,7 @@ _LIFECYCLE_METHODS = {
     ("mojolearn._expansion_decomp", "ClassicalMDS"): ("fit", "fit_transform"),
     ("mojolearn._expansion_decomp", "MDS"): ("fit", "fit_transform"),
     ("mojolearn._expansion_decomp", "LocallyLinearEmbedding"): ("fit", "fit_transform", "transform"),
-    ("mojolearn._expansion_ann", "TSNE"): ("fit", "fit_transform"),
+    ("mojolearn._manifold_tsne", "TSNE"): ("fit", "fit_transform"),
 }
 
 

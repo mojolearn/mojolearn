@@ -12,6 +12,13 @@ from boundary_keys_plain import plain  # noqa: E402
 CONNECTOR = ROOT / 'python/mojolearn/_native_params_setter.py'
 
 
+def _linear_source():
+    """The linear classes' source as one module body: they are defined one module per algorithm
+    (`_linear_common.py` and `_linear_<algorithm>.py`, lane py-algo-a) behind `_expansion_linear.py`."""
+    paths = sorted((ROOT / 'python/mojolearn').glob('_linear_*.py'))
+    return ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body], type_ignores=[])
+
+
 def constants():
     tree = ast.parse(CONNECTOR.read_text())
     return {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
@@ -20,7 +27,7 @@ def constants():
 
 
 def test_selected_constructors_are_exact_native_field_assignment_schemas():
-    source = ast.parse((ROOT / 'python/mojolearn/_expansion_linear.py').read_text())
+    source = _linear_source()
     classes = {node.name: node for node in source.body if isinstance(node, ast.ClassDef)}
     helpers = {node.name: node for node in source.body if isinstance(node, ast.FunctionDef)}
     selected = constants()['_CLASSES']
@@ -64,7 +71,7 @@ def test_subset_matches_existing_native_constructor_plans_and_inheritance():
     loop = next(node for node in ast.walk(tree) if isinstance(node, ast.For)
                 and isinstance(node.target, ast.Tuple) and ast.unparse(node.target) == '(name, fit, classifier, weighted)')
     assert tuple(row[0] for row in ast.literal_eval(loop.iter)) == constants()['_CLASSES']
-    tree = ast.parse((ROOT / 'python/mojolearn/_expansion_linear.py').read_text())
+    tree = _linear_source()
     for name in ('_LinearClassifierMixin', '_LinearRegressorMixin'):
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == name)
         assert ast.unparse(cls.bases[0]) == 'NativeParamsSetter'
@@ -179,7 +186,9 @@ def test_registered_native_inits_mirror_their_constructor_bodies():
     # tuples instead of the Python __init__ body, so each must be that body's
     # argument tuple, in order (None for a literal None argument).
     seen = 0
-    for path in ('python/mojolearn/ensemble.py', 'python/mojolearn/_expansion_trees.py'):
+    # the trees' native constructors are connected by the modules that define the classes (lane py-algo-a)
+    for path in ('python/mojolearn/ensemble.py', 'python/mojolearn/_trees_dart.py',
+                 'python/mojolearn/_trees_explainers.py'):
         tree = ast.parse((ROOT / path).read_text())
         names = {node.targets[0].id: node.value for node in tree.body
                  if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}

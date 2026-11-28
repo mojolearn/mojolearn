@@ -55,12 +55,12 @@ FIT_METHODS = ("fit", "partial_fit", "fit_predict", "fit_transform")
 #: fit and predict them on CSR, CSC, COO, DOK, LIL, DIA and BSR input with
 #: 32- and 64-bit indices. Every other estimator refuses sparse X by name.
 _ACCEPTS_SPARSE = frozenset("""
-AdditiveChi2Sampler ClassicalMDS ComplementNB DictionaryLearning EllipticEnvelope
-FactorAnalysis FastICA IncrementalPCA Isomap KNNImputer KNeighborsClassifier
-KNeighborsRegressor KernelDensity KernelPCA LatentDirichletAllocation
-LocalOutlierFactor LocallyLinearEmbedding MDS MinCovDet MiniBatchDictionaryLearning
-MiniBatchSparsePCA MultinomialNB NMF NearestCentroid NearestNeighbors OneClassSVM
-PCA PLSRegression PolynomialCountSketch SVC SVR SkewedChi2Sampler
+ClassicalMDS ComplementNB DictionaryLearning EllipticEnvelope
+FactorAnalysis FastICA IncrementalPCA Isomap
+KernelDensity KernelPCA LatentDirichletAllocation
+LocallyLinearEmbedding MDS MinCovDet MiniBatchDictionaryLearning
+MiniBatchSparsePCA MultinomialNB NMF OneClassSVM
+PCA PLSRegression SVC SVR
 SparsePCA TruncatedSVD
 TotalCountNormalizer Log1pTransformer ClippedStandardScaler HighlyVariableGenes RegressOut
 """.split())
@@ -70,32 +70,27 @@ TotalCountNormalizer Log1pTransformer ClippedStandardScaler HighlyVariableGenes 
 #: install) before fit, predict and transform. The other estimators refuse a
 #: non-finite X inside their own kernels.
 _SCANS_X_HERE = frozenset("""
-AdditiveChi2Sampler BernoulliNB Binarizer CalibratedClassifierCV CategoricalNB
+BernoulliNB Binarizer CategoricalNB
 ComplementNB ElasticNet GaussianNB GaussianRandomProjection KBinsDiscretizer
-KNeighborsClassifier KNeighborsRegressor KernelPCA Lasso LinearDiscriminantAnalysis
-LinearSVC LinearSVR LocalOutlierFactor LogisticRegression
-MultinomialNB NearestCentroid NearestNeighbors Normalizer OneClassSVM
-OneVsRestClassifier PCA PolynomialCountSketch PolynomialFeatures
-QuadraticDiscriminantAnalysis RFE RandomTreesEmbedding Ridge SelectKBest
-SkewedChi2Sampler SparseCoder SparseRandomProjection SplineTransformer TruncatedSVD
+KernelPCA Lasso LinearDiscriminantAnalysis
+LinearSVC LinearSVR
+MultinomialNB Normalizer OneClassSVM
+PCA PolynomialFeatures
+QuadraticDiscriminantAnalysis RFE SelectKBest
+SparseCoder SparseRandomProjection SplineTransformer TruncatedSVD
 """.split())
 
 #: Estimators whose FIT kernels refuse a non-finite X but whose predict,
 #: transform and decision kernels do not: the scan runs here on every call
 #: after the fit (scikit-learn's check_estimators_nan_inf). Fits on a
 #: non-finite X (and y) are refused by the fit kernels themselves.
-_SCANS_X_AFTER_FIT = frozenset("""
-ARDRegression BayesianRidge ElasticNetCV GammaRegressor HuberRegressor Lars LassoCV
-LassoLars LinearRegression LogisticRegressionCV PassiveAggressiveClassifier
-PassiveAggressiveRegressor Perceptron PoissonRegressor QuantileRegressor RidgeCV
-RidgeClassifier SGDClassifier SGDOneClassSVM SGDRegressor TweedieRegressor
-""".split())
+#: Every name is a linear estimator's: python/mojolearn/_digest_rows_linear.py (lane py-algo-a3).
+_SCANS_X_AFTER_FIT = frozenset()
 
 #: Estimators whose fit takes a non-finite X without refusing it: the scan
 #: runs here on the fit as well (and on every later call).
-_SCANS_X_AT_FIT = frozenset("""
-LabelPropagation LabelSpreading
-""".split())
+#: Every name is a neighbors estimator's: python/mojolearn/_digest_rows_neighbors.py (lane py-algo-a3).
+_SCANS_X_AT_FIT = frozenset()
 
 #: The four name sets above are the families' rows (lane py-tables-1,
 #: 2026-11-28): a family enters its own with `rows` at its import
