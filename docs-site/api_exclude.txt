@@ -313,3 +313,6 @@ Sequential.compile:loss=dice	not yet in a release verification
 Sequential.compile:loss=dice_ce	not yet in a release verification
 UNet	not yet in a release verification
 # nn-unet-2 end
+# sc-scrublet-1 begin: the doublet detector
+Scrublet	not yet in a release verification
+# sc-scrublet-1 end

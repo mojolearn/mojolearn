@@ -113,6 +113,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 |---|---|---|---|---|---|---|---|---|
 | `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
 
+## Doublet detection (2026-11-28, lane sc-scrublet-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `Scrublet(sim_doublet_ratio=, n_neighbors=, expected_doublet_rate=, stdev_doublet_rate=, n_prin_comps=, gene_mask=, log_transform=, threshold=, random_state=, device=)`, `fit`, `fit_predict` | prep (sc-scrublet-1) | x-prep-scrublet (RECORD OWED) | yes (`Scrublet.fit`, `Scrublet.fit_predict`) | `coverage-x_prep-sc-scrublet-{pair,score}-{cpu,gpu}` | none | x_prep_scrublet_check | test_scrublet | x-prep-scrublet GPU side (the threshold kernel, the PCA and k-NN tables on the device key) |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.
