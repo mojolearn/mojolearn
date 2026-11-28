@@ -42,7 +42,6 @@ from ._host_common import (  # noqa: F401 - the family-neutral names this module
     CLASSICAL_FORMATS, _CLASSICAL, _FORMATS, _HOST_BASENAMES, _HostBound, _NATIVE_HOST_FITS,
     _NATIVE_HOST_INITIALIZERS, _NativeArchiveLoad, _native_classical, _native_host_fit_method,
     _native_host_inference_method, _native_host_initializer, _register_host_inference_class,
-    host_classical_model as host_model,
 )
 
 #: name -> the family module that defines it. Module NAMES only: a family is
@@ -74,6 +73,14 @@ _FAMILY_NAMES = {
 
 
 def __getattr__(name):
+    if name == "host_model":
+        # The classical loader (`_host_common.host_classical_model`) takes a
+        # file of any family: resolving it loads every family first, once
+        # (`_host_common.__getattr__`, lane vsmoke-fix-b), as this module's
+        # import did before the families were split.
+        value = _host_common.host_classical_model
+        globals()[name] = value
+        return value
     family = _FAMILY_NAMES.get(name)
     if family is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

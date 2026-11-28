@@ -309,9 +309,6 @@ def _register_tree_twins():
 
 _register_tree_twins()
 del _register_tree_twins
-# The forest and gradient-boosting formats are registered: their waiting
-# records are withdrawn (`_host_common._PENDING_FORMATS`).
-_archive_registry.format_family_loaded("_forest_host")
 
 # TreeExplainer's native owner (bindings/trees_explainer_native_door.mojo) reads a
 # HostForest's flat arrays; connect the exact class once, at import.
