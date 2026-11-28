@@ -954,22 +954,51 @@ def sp_norm_disp_unit(t: Int, f: FP, q: IP):
         st(f, p(q, 7) + t, r)
 
 
+# THE TOP-N CHOICES (lane sc-kernels-fix-1, 2026-11-28). The three choices of the first NTOP genes each counted,
+# per gene, the genes that come before it: one unit per gene walking all d (d^2 work; recoverable at this lane's
+# parent sha). They now read the sorted chunks of THE RANK (SP_RANK_KEYS, SP_RANK_SORT over PAIRS; the builders
+# are `sp_sorted_pairs`, bindings/prep_scprep_run.mojo): per gene one binary search per chunk, d log d in all.
+# Each count is an exact count under the same order as before, so every HV word is the counted form's.
+#   sp_hv_cut    fewer than NTOP non-NaN DN of the batch are ABOVE the gene's value: the pairs of the batch's
+#                DN (descending) whose order word is below the value's.
+#   sp_hv_batch  the gene's place in (NBAT descending, DN descending with NaN last, gene): SP_HVB_KEYS writes
+#                the group word 2 (NB - NBAT) + (1 for a NaN DN) and the key DN (0 for a NaN); the place is
+#                the pairs before the gene's in (group, key descending, gene).
+#   sp_v3_hv     the gene's place in (median rank ascending with NaN last, NBAT descending, gene): SP_V3_KEYS
+#                writes the group word 2 * rank (a median of integers: twice it is an integer; NaN: 2 d + 1)
+#                and the key NBAT; the place is the pairs before the gene's in (group, key descending, gene).
+
+
+@always_inline
+def _rank_before(f: FP, kb: Int, grp: Int, gb: Int, pairs: Int, d: Int, cls: UInt64, word: UInt64) -> Int:
+    """The pairs of one batch's sorted chunks (PAIRS at word `pairs`, d genes) before the key (cls, word): the
+    sum of one binary search per chunk."""
+    var nc = sp_rank_chunks(d)
+    var cl = sp_rank_chunk_len(d)
+    var r = 0
+    for c in range(nc):  # small-loop(the batch's sorted chunks, at most SP_RANK_CHUNKS_MAX)
+        var lo = c * cl
+        r += _rank_lower(f, kb, grp, gb, pairs + 2 * lo, min(d - lo, cl), cls, word)
+    return r
+
+
 def sp_hv_cut_unit(t: Int, f: FP, q: IP):
-    """q = [M, DN, d, NTOP, CUT, HV]; t = b*d + g. Scanpy's `_subset_genes` in batch b, HV an int word 1 / 0.
-    NTOP >= 0: the gene's nan_to_num(DN) is at least the NTOP-th largest non-NaN DN, i.e. fewer than NTOP non-NaN
-    DN of the batch are above it (ties at the cut all kept, as Scanpy's `>= disp_cut_off`). NTOP < 0: CUT[0..3]
-    (float words min_mean, max_mean, min_disp, max_disp) as open bounds on the mean and nan_to_num(DN)."""
+    """q = [M, DN, d, NTOP, CUT, HV, PAIRS]; t = b*d + g. Scanpy's `_subset_genes` in batch b, HV an int word
+    1 / 0. NTOP >= 0: the gene's nan_to_num(DN) is at least the NTOP-th largest non-NaN DN, i.e. fewer than NTOP
+    non-NaN DN of the batch are above it (ties at the cut all kept, as Scanpy's `>= disp_cut_off`); PAIRS holds
+    the batch's DN pairs in sorted chunks, descending, one group (THE TOP-N CHOICES). NTOP < 0: CUT[0..3] (float
+    words min_mean, max_mean, min_disp, max_disp) as open bounds on the mean and nan_to_num(DN)."""
     var d = p(q, 2)
     var b = t // d
     var ntop = p(q, 3)
     var v = _nan_to_num(ld(f, p(q, 1) + t))
     var hv = False
     if ntop >= 0:
-        var above = 0
-        for h in range(d):
-            var w = ld(f, p(q, 1) + b * d + h)
-            if not is_nan(w) and w > v:
-                above += 1
+        # the non-NaN pairs (class 0) whose order word is below the value's: the DN above it (gene word 0 is
+        # the lowest, so no pair of the value's own order word is counted)
+        var kb = p(q, 1) + b * d
+        var word = UInt64(_rank_order(v, True)) << 32
+        var above = _rank_before(f, kb, -1, kb, p(q, 6) + 2 * b * d, d, UInt64(0), word)
         hv = above < ntop
     else:
         var cut = p(q, 4)
@@ -1005,41 +1034,39 @@ def sp_combine_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 9) + g, nbat)
 
 
-@always_inline
-def _dn_before(a: Float32, b: Float32) -> Bool:
-    """Descending, NaN last."""
-    if is_nan(a):
-        return False
-    if is_nan(b):
-        return True
-    return a > b
+def sp_hvb_keys_unit(t: Int, f: FP, q: IP):
+    """q = [NBAT, DN, NB, GROUP, KEY]; t = g. The sort words of the batched selection (THE TOP-N CHOICES):
+    GROUP[g] = 2 (NB - NBAT[g]) + (1 for a NaN DN) (an int word: more batches first, a NaN DN after the others of
+    its batch count), KEY[g] = DN[g], 0 for a NaN (NaNs tie, so their order is the gene's)."""
+    var v = ld(f, p(q, 1) + t)
+    var group = 2 * (p(q, 2) - ldi(f, p(q, 0) + t))
+    if is_nan(v):
+        group += 1
+        v = Float32(0)
+    sti(f, p(q, 3) + t, group)
+    st(f, p(q, 4) + t, v)
 
 
 @always_inline
-def _dn_equal(a: Float32, b: Float32) -> Bool:
-    return (is_nan(a) and is_nan(b)) or a == b
+def _place(f: FP, kb: Int, gb: Int, pairs: Int, d: Int, g: Int) -> Int:
+    """Gene g's place among the d genes sorted by (GROUP ascending, KEY descending, gene): the pairs before its
+    own in the sorted chunks at PAIRS (every gene is ranked: no NaN key, no group below zero)."""
+    var cls = _rank_class(f, kb, gb, gb, g)
+    var word = (UInt64(_rank_order(ld(f, kb + g), True)) << 32) | UInt64(UInt32(g))
+    return _rank_before(f, kb, gb, gb, pairs, d, cls, word)
 
 
 def sp_hv_batch_unit(t: Int, f: FP, q: IP):
-    """q = [NBAT, DN, M, d, NTOP, CUT, HV]; t = g. Scanpy's batched selection. NTOP >= 0: the genes sorted by
-    (NBAT descending, DN descending, NaN last; a stable sort: ties by index), the first NTOP selected. NTOP < 0:
-    the cutoffs CUT on the merged mean and the merged DN with NaN as 0."""
+    """q = [NBAT, DN, M, d, NTOP, CUT, HV, GROUP, KEY, PAIRS]; t = g. Scanpy's batched selection. NTOP >= 0: the
+    genes sorted by (NBAT descending, DN descending, NaN last; a stable sort: ties by index), the first NTOP
+    selected: the gene's place in that order, read off the sorted chunks of SP_HVB_KEYS' words (THE TOP-N
+    CHOICES). NTOP < 0: the cutoffs CUT on the merged mean and the merged DN with NaN as 0."""
     var d = p(q, 3)
     var ntop = p(q, 4)
     var g = t
     var hv = False
     if ntop >= 0:
-        var nbg = ldi(f, p(q, 0) + g)
-        var dg = ld(f, p(q, 1) + g)
-        var r = 0
-        for h in range(d):
-            if h == g:
-                continue
-            var nbh = ldi(f, p(q, 0) + h)
-            var dh = ld(f, p(q, 1) + h)
-            if nbh > nbg or (nbh == nbg and (_dn_before(dh, dg) or (_dn_equal(dh, dg) and h < g))):
-                r += 1
-        hv = r < ntop
+        hv = _place(f, p(q, 8), p(q, 7), p(q, 9), d, g) < ntop
     else:
         var cut = p(q, 5)
         var m = ld(f, p(q, 2) + g)
@@ -1237,33 +1264,25 @@ def sp_v3_select_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 5) + g, mul(add(Float32(v1), Float32(v2)), Float32(0.5)))
 
 
+def sp_v3_keys_unit(t: Int, f: FP, q: IP):
+    """q = [RANK, NBAT, d, GROUP, KEY]; t = g. The sort words of seurat_v3's choice (THE TOP-N CHOICES):
+    GROUP[g] = twice the median rank (the median of integer ranks is a whole or a half, so twice it is an integer
+    and equal medians give equal words; an int word), 2 d + 1 for a NaN median (after every rank, which is below
+    d); KEY[g] = NBAT[g] as a float."""
+    var r = ld(f, p(q, 0) + t)
+    var group = 2 * p(q, 2) + 1
+    if not is_nan(r):
+        group = Int(mul(r, Float32(2)))
+    sti(f, p(q, 3) + t, group)
+    st(f, p(q, 4) + t, Float32(ldi(f, p(q, 1) + t)))
+
+
 def sp_v3_hv_unit(t: Int, f: FP, q: IP):
-    """q = [RANK, NBAT, d, NTOP, HV]; t = g. Scanpy's seurat_v3 choice: the genes sorted by (median rank
-    ascending, NaN last; batches descending; a stable sort: ties by index), the first NTOP selected."""
-    var d = p(q, 2)
-    var g = t
-    var rg = ld(f, p(q, 0) + g)
-    var ng = ldi(f, p(q, 1) + g)
-    var r = 0
-    for h in range(d):
-        if h == g:
-            continue
-        var rh = ld(f, p(q, 0) + h)
-        var nh = ldi(f, p(q, 1) + h)
-        var first: Bool
-        if is_nan(rh) and is_nan(rg):
-            first = nh > ng or (nh == ng and h < g)
-        elif is_nan(rh):
-            first = False
-        elif is_nan(rg):
-            first = True
-        elif rh != rg:
-            first = rh < rg
-        else:
-            first = nh > ng or (nh == ng and h < g)
-        if first:
-            r += 1
-    sti(f, p(q, 4) + g, 1 if r < p(q, 3) else 0)
+    """q = [RANK, NBAT, d, NTOP, HV, GROUP, KEY, PAIRS]; t = g. Scanpy's seurat_v3 choice: the genes sorted by
+    (median rank ascending, NaN last; batches descending; a stable sort: ties by index), the first NTOP selected:
+    the gene's place in that order, read off the sorted chunks of SP_V3_KEYS' words (THE TOP-N CHOICES)."""
+    var place = _place(f, p(q, 6), p(q, 5), p(q, 7), p(q, 2), t)
+    sti(f, p(q, 4) + t, 1 if place < p(q, 3) else 0)
 
 
 # ---------------------------------------------------------------- prefix sums and column selection
@@ -1478,6 +1497,10 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_combine_unit(t, f, q)
     comptime if OP == SP_HV_BATCH:
         sp_hv_batch_unit(t, f, q)
+    comptime if OP == SP_HVB_KEYS:
+        sp_hvb_keys_unit(t, f, q)
+    comptime if OP == SP_V3_KEYS:
+        sp_v3_keys_unit(t, f, q)
     comptime if OP == SP_V3_KEY:
         sp_v3_key_unit(t, f, q)
     comptime if OP == SP_LOESS:

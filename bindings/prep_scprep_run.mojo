@@ -321,15 +321,23 @@ struct HvgDispersionPlan(Copyable, Movable):
     var nbatches: Int
 
 
-def sp_rank_stages(mut prog: EncProgram, key: Int, group: Int, d: Int, nb: Int, desc: Int, rank: Int):
-    """RANK (nb x d int words) of the keys at `key` within their `group` words (-1: one group), ascending or
-    descending (`desc` 1), ties by gene: the three stages of x_prep/sc_prep.mojo THE RANK over one work block of
-    2 nb d pair words (lane sc-leftovers-1; before, one SP_RANK stage counted d^2 per batch)."""
+def sp_sorted_pairs(mut prog: EncProgram, key: Int, group: Int, d: Int, nb: Int, desc: Int) -> Int:
+    """PAIRS (a work block of 2 nb d words): each batch's (order word, gene) pairs of the keys at `key` in sorted
+    chunks, by (group word at `group`, -1: one group; key ascending or descending; gene). The two stages every
+    sort-based rank and place of x_prep/sc_prep.mojo reads (THE RANK, THE TOP-N CHOICES)."""
     var total = nb * d
     var pairs = prog.work(2 * total)
     prep_program_stage(prog.program, SP_RANK_KEYS, total, key, d, desc, pairs)
     prep_program_stage(prog.program, SP_RANK_SORT, nb * sp_rank_chunks(d), key, group, d, pairs)
-    prep_program_stage(prog.program, SP_RANK, total, key, group, d, desc, rank, pairs)
+    return pairs
+
+
+def sp_rank_stages(mut prog: EncProgram, key: Int, group: Int, d: Int, nb: Int, desc: Int, rank: Int):
+    """RANK (nb x d int words) of the keys at `key` within their `group` words (-1: one group), ascending or
+    descending (`desc` 1), ties by gene: the three stages of x_prep/sc_prep.mojo THE RANK over one work block of
+    2 nb d pair words (lane sc-leftovers-1; before, one SP_RANK stage counted d^2 per batch)."""
+    var pairs = sp_sorted_pairs(prog, key, group, d, nb, desc)
+    prep_program_stage(prog.program, SP_RANK, nb * d, key, group, d, desc, rank, pairs)
 
 
 def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersionPlan:
@@ -382,19 +390,32 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
     var dn = prog.alloc(total) if single else prog.work(total)
     prep_program_stage(prog.program, SP_NORM_DISP, total, disp, bins, avg, dev, d, ng, r.flavor, dn)
     var cuts = prog.put_floats(r.cuts.copy())
+    # the top-n choices read sorted chunks (x_prep/sc_prep.mojo THE TOP-N CHOICES); the cutoffs read none
+    var top = r.n_top >= 0
+    var cut_pairs = -1
+    if top:
+        cut_pairs = sp_sorted_pairs(prog, dn, -1, d, nb, 1)
     if single:
         var hv = prog.alloc(d)
-        prep_program_stage(prog.program, SP_HV_CUT, d, m, dn, d, r.n_top, cuts, hv)
+        prep_program_stage(prog.program, SP_HV_CUT, d, m, dn, d, r.n_top, cuts, hv, cut_pairs)
         return HvgDispersionPlan(m, disp, dn, hv, -1)
     var hvb = prog.work(total)
-    prep_program_stage(prog.program, SP_HV_CUT, total, m, dn, d, r.n_top, cuts, hvb)
+    prep_program_stage(prog.program, SP_HV_CUT, total, m, dn, d, r.n_top, cuts, hvb, cut_pairs)
     var om = prog.alloc(d)
     var od = prog.alloc(d)
     var odn = prog.alloc(d)
     var nbat = prog.alloc(d)
     prep_program_stage(prog.program, SP_COMBINE, d, m, disp, dn, hvb, d, nb, om, od, odn, nbat)
     var hv = prog.alloc(d)
-    prep_program_stage(prog.program, SP_HV_BATCH, d, nbat, odn, om, d, r.n_top, cuts, hv)
+    var group = -1
+    var key = -1
+    var pairs = -1
+    if top:
+        group = prog.work(d)
+        key = prog.work(d)
+        prep_program_stage(prog.program, SP_HVB_KEYS, d, nbat, odn, nb, group, key)
+        pairs = sp_sorted_pairs(prog, key, group, d, 1, 1)
+    prep_program_stage(prog.program, SP_HV_BATCH, d, nbat, odn, om, d, r.n_top, cuts, hv, group, key, pairs)
     return HvgDispersionPlan(om, od, odn, hv, nbat)
 
 
@@ -488,7 +509,12 @@ def hvg_v3_select_stage(mut prog: EncProgram, r: HvgV3Select) -> HvgV3SelectPlan
     var ovn = prog.alloc(d)
     prep_program_stage(prog.program, SP_V3_SELECT, d, rank, nv, d, nb, r.n_top, orank, onb, ovn)
     var hv = prog.alloc(d)
-    prep_program_stage(prog.program, SP_V3_HV, d, orank, onb, d, r.n_top, hv)
+    # the choice's order as sorted chunks (x_prep/sc_prep.mojo THE TOP-N CHOICES)
+    var group = prog.work(d)
+    var key = prog.work(d)
+    prep_program_stage(prog.program, SP_V3_KEYS, d, orank, onb, d, group, key)
+    var pairs = sp_sorted_pairs(prog, key, group, d, 1, 1)
+    prep_program_stage(prog.program, SP_V3_HV, d, orank, onb, d, r.n_top, hv, group, key, pairs)
     return HvgV3SelectPlan(ovn, orank, onb, hv)
 
 
