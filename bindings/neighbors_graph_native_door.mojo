@@ -20,6 +20,7 @@
 from bindings.function_scope_door import FunctionScope, ScopeBlock
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from std.python import Python, PythonObject
+from core.shared_slot import SharedSlot
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
@@ -576,6 +577,35 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
 # ---------------------------------------------------------------- shared-nearest-neighbor graph
 
 
+struct _GraphRecordType(Defaultable, Movable):
+    # The C type `types.SimpleNamespace` only: no model, state or user data. Resolved once per process and held
+    # strongly, so the object is the one resolved.
+    var ready: Bool
+    var record: PythonObject
+
+    def __init__(out self):
+        self.ready = False
+        self.record = PythonObject(None)
+
+
+comptime _GRAPH_RECORD_TYPE = SharedSlot[_GraphRecordType, "MojolearnGraphRecordTypeV1"]
+
+
+def _graph_record_type() raises -> PythonObject:
+    """`types.SimpleNamespace`: one slot fetch and one flag test per call (lane sc-kernels-fix-1; before, every
+    CSR result imported `types` and read the attribute again). `ready` is set last, so a resolve that raised is
+    run again whole by the next call."""
+    var slot = _GRAPH_RECORD_TYPE.get_or_create_ptr()
+    if not slot[].ready:
+        # `builtins.__import__` (a C function) returns the `types` module from sys.modules when it is there and
+        # imports it otherwise: the same object the former sys.modules read gave, through the builtins this door
+        # already admits (no `sys` admission of its own, tools/check_admitted_call.py).
+        var types = family_call(_b().__import__, PythonObject("types"))
+        slot[].record = family_call(_b().getattr, types, PythonObject("SimpleNamespace"))
+        slot[].ready = True
+    return slot[].record
+
+
 def csr_graph_record(data: PythonObject, indices: PythonObject, indptr: PythonObject,
                      n_rows: Int, n_cols: Int) raises -> PythonObject:
     """PACK of a CSR result (lane sc-graph-1; Andrew 2026-11-28: no SciPy):
@@ -583,17 +613,13 @@ def csr_graph_record(data: PythonObject, indices: PythonObject, indptr: PythonOb
     three finished arrays, `shape` and `format = "csr"`. Every graph entry
     of this package reads it back (the CSR duck form of `_csr_lists`,
     DiffusionMap's door), and SciPy users can wrap the same three arrays."""
-    # `builtins.__import__` (a C function) returns the `types` module from sys.modules when it is there and
-    # imports it otherwise: the same object the former sys.modules read gave, through the builtins this door
-    # already admits (no `sys` admission of its own, tools/check_admitted_call.py).
-    var types = family_call(_b().__import__, PythonObject("types"))
     var keywords = Python.dict()
     py_setitem(keywords, "indptr", indptr)
     py_setitem(keywords, "indices", indices)
     py_setitem(keywords, "data", data)
     py_setitem(keywords, "shape", Python.tuple(n_rows, n_cols))
     py_setitem(keywords, "format", PythonObject("csr"))
-    return family_call_kw(family_call(_b().getattr, types, PythonObject("SimpleNamespace")), keywords)
+    return family_call_kw(_graph_record_type(), keywords)
 
 
 def _snn(args: PythonObject, context: PythonObject) raises -> PythonObject:
