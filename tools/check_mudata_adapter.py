@@ -105,9 +105,10 @@ def run_checks():
         mlm.tl.leiden(mdata)
         labels = mojolearn.Leiden(label_order="size").fit(graph).labels_
         assert _same(mdata.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
+        # tl.umap lays out the joint graph (lane sc-umap-graph-1)
         mlm.tl.umap(mdata, maxiter=30)
         z = mojolearn.UMAP(n_neighbors=10, metric="euclidean", n_epochs=30, min_dist=0.5).fit_transform(
-            mdata.obsm["X_joint"])
+            None, graph=graph)
         assert _same(mdata.obsm["X_umap"], z)
 
     def refusals():

@@ -98,9 +98,15 @@ def run_checks():
     def umap():
         dense, _ = _data()
         mla.pp.pca(dense, n_comps=8)
+        # tl.umap lays out the stored graph (lane sc-umap-graph-1); without one it embeds the representation
+        mla.tl.umap(dense, n_neighbors=10, maxiter=50)
+        z = mojolearn.UMAP(n_neighbors=10, n_epochs=50, min_dist=0.5).fit_transform(
+            None, graph=dense.obsp["connectivities"])
+        assert _same(dense.obsm["X_umap"], z) and dense.obsm["X_umap"].shape == (dense.n_obs, 2)
+        del dense.obsp["connectivities"]
         mla.tl.umap(dense, n_neighbors=10, maxiter=50)
         z = mojolearn.UMAP(n_neighbors=10, n_epochs=50, min_dist=0.5).fit_transform(dense.obsm["X_pca"])
-        assert _same(dense.obsm["X_umap"], z) and dense.obsm["X_umap"].shape == (dense.n_obs, 2)
+        assert _same(dense.obsm["X_umap"], z)
 
     def tsne():
         dense, _ = _data()
