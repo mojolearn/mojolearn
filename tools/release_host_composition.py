@@ -369,6 +369,14 @@ def inspect_build(root, lenders=()):
                 # no shard of this leg compiled the group: the owner leg's did (see the docstring)
                 lent = [shard_evidence_root(Path(l).resolve()) for l in lenders]
                 matches = [p for e in lent if e is not None and e != gha for p in compiled(e)]
+                if len(matches) > 1:
+                    # two other legs compiled the group (cuda-sm_89 owns the host groups, hip-gfx942 compiles its
+                    # own, build round 6): the lender is the one whose archive this leg's assembly restored
+                    restored = [r[1] for r in _tsv(witness(gha/'assemble/hot_sha256.tsv'))
+                                if len(r) == 2 and r[0] == cache['key']]
+                    matches = [p for p in matches if len(restored) == 1 and any(
+                        len(r) == 2 and r[0] == cache['key'] and r[1] == restored[0]
+                        for r in _tsv(witness(p.parent/'hot_sha256.tsv')))]
             require(len(matches) == 1, 'Missing or ambiguous original host shard')
             shard = matches[0].parent
             origins[f] = {name:witness(path) for name,path in dict(shard=shard/'shard.tsv',
