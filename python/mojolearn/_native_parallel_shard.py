@@ -6,7 +6,10 @@ here at its import; each public driver is then one call into it."""
 from . import _native_process  # noqa: F401  (connects the native process pool)
 from . import _backend
 from ._native_host_owner import _binding
+from ._host_import_aliases import connect_owners as _connect_owners
 
+# The parallel owner, at this module's import (lane host-owner-load-1).
+_connect_owners("_mojolearn_runtime_parallel_host")
 _native_parallel_shard = _binding()._module.parallel_shard_call
 
 

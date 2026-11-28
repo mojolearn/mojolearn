@@ -5376,16 +5376,125 @@ def host_routes(hs=None):
 DEVICE_BACKENDS = ("cuda", "hip", "metal")
 
 
-def device_loaded_bindings(bindings, hs=None):
+#: The call a family's glue makes at import to connect its own runtime owner
+#: (python/mojolearn/_host_import_aliases.py), under the two names the package
+#: imports it by.
+OWNER_CONNECT_CALLS = frozenset({"connect_owners", "_connect_owners"})
+
+_LATE_OWNERS = {}
+_OWNER_EVIDENCE = {}
+_CACHES.extend((_LATE_OWNERS, _OWNER_EVIDENCE))
+
+
+def late_alias_owners(hs=None):
+    """runtime owner -> the entry names it serves, for the owners of
+    `HOST_IMPORT_ALIASES` that the shared host owner's own load does NOT
+    connect (lane host-owner-load-1, 2026-11-28): every owner outside
+    `HOST_IMPORT_ALIASES_AT_LOAD`. Such an owner is connected by the glue of
+    its own family, `connect_owners("<owner>")` at that module's import, so a
+    process that imports none of that glue never loads it. A manifest without
+    `HOST_IMPORT_ALIASES_AT_LOAD` connects every owner at the load, as before:
+    nothing is late and every lane keeps every owner."""
+    hs = hs or host_surface()
+    key = id(hs)
+    if key not in _LATE_OWNERS:
+        at_load = getattr(hs, "HOST_IMPORT_ALIASES_AT_LOAD", None)
+        late = {}
+        if at_load is not None:
+            for source, rows in getattr(hs, "HOST_IMPORT_ALIASES", {}).items():
+                for row in rows:
+                    if row["binding"] not in at_load.get(source, ()):
+                        late.setdefault(row["binding"], set()).update(
+                            tuple(row.get("functions", ())) + tuple(row.get("types", ())))
+        _LATE_OWNERS[key] = (hs, late)
+    return _LATE_OWNERS[key][1]
+
+
+def owner_evidence(rel, late):
+    """The late runtime owners (`late_alias_owners`) the Python file `rel`
+    gives evidence of, read from its whole parsed text, or None when that
+    cannot be read statically (the safe side: every owner).
+
+    Evidence is either of: the file CONNECTS the owner (`connect_owners` with
+    the owner's name as a literal), or the file NAMES an entry the owner serves
+    (an attribute read `module.pca_native_call`, or the exact string, as a door
+    table or a `getattr` spells it). Whole file, never a region: a superset of
+    what one importer runs. None when the file does not parse or a connect
+    call has an argument that is not a string literal."""
+    key = (rel, id(late))
+    if key in _OWNER_EVIDENCE and _OWNER_EVIDENCE[key][0] is late:
+        return _OWNER_EVIDENCE[key][1]
+    tree = _parse(rel)
+    found = None
+    if tree is not None:
+        owner_of = {name: owner for owner, names in late.items() for name in names}
+        found = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+                if name in OWNER_CONNECT_CALLS:
+                    if node.keywords or not all(isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                                                for arg in node.args):
+                        found = None
+                        break
+                    found.update(arg.value for arg in node.args if arg.value in late)
+            elif isinstance(node, ast.Attribute) and node.attr in owner_of:
+                found.add(owner_of[node.attr])
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in owner_of:
+                found.add(owner_of[node.value])
+    _OWNER_EVIDENCE[key] = (late, None if found is None else frozenset(found))
+    return _OWNER_EVIDENCE[key][1]
+
+
+#: The file that defines the connection itself: its own `connect_owners`
+#: takes the names as parameters and is no family's glue.
+OWNER_CONNECTOR = os.path.join("python", "mojolearn", "_host_import_aliases.py")
+#: The manifest that lists every owner's entries (`HOST_IMPORT_ALIASES`): the
+#: table is data, read by the connector, and names every entry of every owner.
+OWNER_MANIFEST = os.path.join("python", "mojolearn", "host_surface.py")
+
+
+def lane_unloaded_owners(files, hs=None):
+    """The late runtime owners (`late_alias_owners`) a lane does NOT load:
+    those no Python file the lane reaches (`files`: its own reach and the
+    files every process imports, the caller's union) connects or names an
+    entry of (`owner_evidence`). Empty when any reached file cannot be read
+    statically, so an unresolved lane keeps every owner.
+
+    WHY (lane host-owner-load-1, 2026-11-28). `host_routes` charged every lane
+    that loads the shared host owner with every owner connected into it, which
+    was the load until this lane: `import mojolearn` connected all fifteen. A
+    family's owner is now connected by that family's import, so a lane is
+    charged with the owners its imports load. The evidence is the standard the
+    map already holds a lane's exports to: an owner's entry runs only when
+    Python names it, and a lane that names none of an owner's entries got
+    nothing of that owner but its binding source before."""
+    late = late_alias_owners(hs)
+    if not late:
+        return frozenset()
+    loaded = set()
+    for rel in files:
+        if not rel.endswith(".py") or rel in (OWNER_CONNECTOR, OWNER_MANIFEST):
+            continue
+        found = owner_evidence(rel, late)
+        if found is None:
+            return frozenset()
+        loaded |= found
+    return frozenset(set(late) - loaded)
+
+
+def device_loaded_bindings(bindings, hs=None, unloaded=()):
     """The bindings a lane loads on an install WITH a GPU set: the ones its
     doors resolve by name (`resolved_bindings`: a host binding named outright,
     a door host, a `host_model` route of a class it defines, all included),
     closed over `HOST_IMPORT_ALIASES`, which `load_host_module` connects on any
-    install. The CPU-only tables (`cpu_only_routes`) are NOT followed."""
+    install, without the runtime owners the lane does not load (`unloaded`:
+    `lane_unloaded_owners`; none by default). The CPU-only tables
+    (`cpu_only_routes`) are NOT followed."""
     hs = hs or host_surface()
     aliases = {}
     for source, rows in getattr(hs, "HOST_IMPORT_ALIASES", {}).items():
-        aliases.setdefault(source, set()).update(row["binding"] for row in rows)
+        aliases.setdefault(source, set()).update(row["binding"] for row in rows if row["binding"] not in unloaded)
     out, todo = set(), list(bindings)
     while todo:
         name = todo.pop()
@@ -5881,6 +5990,26 @@ def _derive_lane_sources():
         for export, implementations in _generic_dispatch_exports(os.path.join("bindings", binding + ".mojo")).items():
             dispatchers.setdefault(export, set()).update(implementations)
 
+    alias_hubs = frozenset(getattr(hs, "HOST_IMPORT_ALIASES", {}))
+    every_process_py = frozenset(rel for rel in package_import_time_closure() if rel.endswith(".py"))
+    routed_of = {}
+
+    def routed_for(lane):
+        """(`routed` for ONE lane, the runtime owners it does not load).
+        `routed` hands every lane that loads the shared host owner every owner
+        connected into it; since lane host-owner-load-1 a family's owner is
+        connected by that family's import, so the owners no file the lane
+        reaches connects or names an entry of are left out for it
+        (`lane_unloaded_owners`, over the lane's own reach and the files
+        `import mojolearn` runs). An unresolved lane keeps every owner, and
+        `routed` itself is unchanged for every other reader."""
+        if lane not in routed_of:
+            unloaded = lane_unloaded_owners(set(reach[lane][1]) | every_process_py, hs)
+            table = routed if not unloaded else {
+                b: (set(hosts) - unloaded if b in alias_hubs else hosts) for b, hosts in routed.items()}
+            routed_of[lane] = (table, unloaded)
+        return routed_of[lane]
+
     own_cache, own_limitations = {}, {}
 
     def _own(lane):
@@ -5969,7 +6098,7 @@ def _derive_lane_sources():
                     # lane calling none of them takes its source, and one that
                     # calls them takes those exports (tokenizer lanes took
                     # every classical oracle through the alias otherwise).
-                    group |= routed.get(b, set()) - (alias_targets if group is whole else set())
+                    group |= routed_for(lane)[0].get(b, set()) - (alias_targets if group is whole else set())
                     if b in adapted:
                         group.add(f"_mojolearn_{adapted[b]}_host")
             own_cache[lane] = (declared, used, whole)
@@ -6085,7 +6214,7 @@ def _derive_lane_sources():
         # actually reaches. Unresolved bodies keep the same whole-file rule.
         connected = set(bindings)
         for binding in bindings:
-            connected.update(routed.get(binding, ()))
+            connected.update(routed_for(lane)[0].get(binding, ()))
             if binding in adapted:
                 connected.add(f"_mojolearn_{adapted[binding]}_host")
         native_sources = [(os.path.join("bindings", b + ".mojo"),
@@ -6159,7 +6288,7 @@ def _derive_lane_sources():
             wide = True if _whole(lane, binding) else "narrow"
             binding_use[binding] = dict(wide=wide, exports=sorted(e for e in used if e in _binding_exports(gpu_src)))
             mojo |= recorded_seeds(gpu_src, wide)
-            for host in sorted(routed.get(binding, ())):
+            for host in sorted(routed_for(lane)[0].get(binding, ())):
                 host_src = os.path.join("bindings", host + ".mojo")
                 # WHOSE CPU PATH IS THIS. A lane is served by a host binding
                 # when it reaches it on its own (`_declared`), so a lane that
@@ -6182,7 +6311,7 @@ def _derive_lane_sources():
                 mojo |= host_seeds
         # THE HOST FAMILIES THIS LANE BELONGS TO, from the host bindings it is
         # declared for by code (`_declared`), never from a lane list.
-        hosts = set(bindings) | set().union(*[routed.get(b, set()) for b in bindings]) \
+        hosts = set(bindings) | set().union(*[routed_for(lane)[0].get(b, set()) for b in bindings]) \
             | {f"_mojolearn_{adapted[b]}_host" for b in bindings if b in adapted}
         fams = {family_of_binding[b] for b in hosts if b in family_of_binding and _whole(lane, b)}
         for fam in fams:
@@ -6237,7 +6366,7 @@ def _derive_lane_sources():
         # files that only CPU-only routes contribute, never a file a binding the
         # lane loads on a GPU install contributes, a conformer the fixed point
         # above added, or a Python file.
-        on_device = device_loaded_bindings(bindings, hs)
+        on_device = device_loaded_bindings(bindings, hs, routed_for(lane)[1])
         # A HOST BINDING A GPU INSTALL LOADS ONLY FOR `host_model` (lane
         # identity-attribution, 2026-10-31): reached through a class route
         # (`host_class_routes`: `KMeans` -> `_mojolearn_core_host` through
@@ -6247,7 +6376,7 @@ def _derive_lane_sources():
         # host twin, unless `_CPU_ONLY`), so `kmeans_fit` named by the k-means
         # owner runs `_mojolearn.kmeans_fit` there, not the host one. What runs
         # in the host binding is what its route can call (`route_use`).
-        route_only = on_device - device_loaded_bindings(syntax_of[lane], hs)
+        route_only = on_device - device_loaded_bindings(syntax_of[lane], hs, routed_for(lane)[1])
         device_got, cpu_got = set(), set()
         dev_calls = device_calls[lane] = []
         for src_path, wide_, exports_, got in calls:
@@ -6265,7 +6394,7 @@ def _derive_lane_sources():
             device_got.update(got)
         cpu_route_only[lane] = frozenset(cpu_got - device_got - (mojo - before_conformance) - files)
         declared = {b for b, use in binding_use.items() if use["wide"] is True}
-        declared |= {h for b in bindings for h in routed.get(b, ()) if _whole(lane, h)}
+        declared |= {h for b in bindings for h in routed_for(lane)[0].get(b, ()) if _whole(lane, h)}
         declared |= {f"_mojolearn_{fam}_host" for fam in fams}
         why[lane] = dict(symbols=sorted(matched), python=len(files), bindings=sorted(bindings),
                          declared=sorted(declared),

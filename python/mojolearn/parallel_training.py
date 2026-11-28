@@ -275,6 +275,8 @@ def _connect_parallel_byte_native():
     from ._array import Array
     from ._byte_lm_config import ByteLanguageModelConfig
     from ._native_host_owner import _binding as _tokenizer_binding
+    from ._host_import_aliases import connect_owners  # the byte trainer owner, at this module's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_byte_trainer_host")
     runtime = _tokenizer_binding()._module.parallel_byte_call
     mode = _backend.default_mode()
     vendor = _backend.vendor()
@@ -311,6 +313,8 @@ def _connect_parallel_corpus_native():
     # call (bindings/lm_corpus_public_native_door.mojo, batches_parallel_step):
     # the batches owner is admitted there and its rows gathered natively.
     from ._native_host_owner import _binding as _tokenizer_binding
+    from ._host_import_aliases import connect_owners  # the catalog owner, at this module's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_catalog_host")
     return _tokenizer_binding()._module.lm_corpus_public_call
 
 

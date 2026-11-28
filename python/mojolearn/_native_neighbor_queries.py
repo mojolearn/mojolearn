@@ -104,6 +104,8 @@ def _connect_devices(groups, routes):
 def connect(classes, context, archive_context, groups):
     from ._native_classical_bridge import _layout
     from ._native_host_owner import _binding
+    from ._host_import_aliases import connect_owners  # the parallel owner (neighbor queries), at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_parallel_host")
     module = _binding()._module
     call, attribute = module.neighbor_query_call, module.neighbor_query_attribute_call
     if type(call) is not BuiltinFunctionType or type(attribute) is not BuiltinFunctionType:

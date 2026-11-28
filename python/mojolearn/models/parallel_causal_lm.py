@@ -145,6 +145,9 @@ class ParallelCausalLM(_CausalLM):
 
 # Connection metadata only; native owners perform every product operation.
 from .. import _native_process as _process_connection
+# The parallel owner, at this module's import (lane host-owner-load-1).
+from .._host_import_aliases import connect_owners as _connect_owners
+_connect_owners("_mojolearn_runtime_parallel_host")
 _native_parallel_causal = _CAUSAL_RUNTIME.parallel_causal_call
 _native_parallel_causal("initialize", (_CAUSAL_CONTEXT, {
     "model": ParallelCausalLM, "block": _RemoteBlock,

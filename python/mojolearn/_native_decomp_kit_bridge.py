@@ -138,6 +138,10 @@ def connect(door, **classes):
         cpu_scope_later(context, _connect_cpu_image)
     else:
         cpu_scope_later(context)
+    # Every `door` this kit is connected with is an entry of the decomposition
+    # owner (dict_learning, pls, mcd, als, linalg_decomp: _expansion_decomp.py).
+    from ._host_import_aliases import connect_owners  # at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_decomp_host")
     entry = getattr(_binding()._module, door)
     if not isinstance(entry, BuiltinFunctionType):
         raise TypeError(f"the native decomposition owner requires a compiled {door}")

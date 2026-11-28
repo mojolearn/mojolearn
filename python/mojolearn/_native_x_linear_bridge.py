@@ -67,6 +67,8 @@ def connect(tables, solver=None):
         # door's host entry (`_HostCD.predict`)
         from .linear_model import _native_classical, _CLASSICAL
         host_predict = (_native_classical, _CLASSICAL)
+    from ._host_import_aliases import connect_owners  # the linear owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_linear_host")
     call = _binding()._module.x_linear_native_call
     if not isinstance(call, BuiltinFunctionType):
         raise TypeError("the linear estimators require a compiled x_linear_native_call")

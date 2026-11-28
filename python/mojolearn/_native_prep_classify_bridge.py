@@ -61,6 +61,8 @@ def connect(kinds, prog_context):
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
             connected[mode] = type(error).__name__ + ": " + str(error)
     gather = _backend.binding("_mojolearn", "identical").gather_rows_bytes
+    from ._host_import_aliases import connect_owners  # the prep owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_prep_host")
     call = _binding()._module.prep_classify_native_call
     if any(not isinstance(entry, BuiltinFunctionType) for entry in (call, gather)):  # glue: fixed native ABI identity
         raise TypeError("the classifier owner requires compiled prep_classify_native_call and row-gather entries")

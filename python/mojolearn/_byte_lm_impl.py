@@ -838,6 +838,8 @@ def _connect_trainer():
     context.update(byte_lm_bindings=bindings,
                    byte_lm_vendors=('cpu',) if _backend._CPU_ONLY is not None else ('cuda', 'hip', 'metal'),
                    byte_lm_profile=PROFILE, byte_lm_logits_pool=_LogitsPool, backend=vars(_backend))
+    from ._host_import_aliases import connect_owners  # the byte trainer owner, at this module's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_byte_trainer_host")
     module = _tokenizer_binding()._module
     # byte_lm_store_getter was read only by the MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL arm.
     # TOMBSTONE: MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.

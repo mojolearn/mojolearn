@@ -41,6 +41,8 @@ def connect(scaler_class):
                                        _backend.binding("_mojolearn_x_prep", mode))
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
             connected[mode] = type(error).__name__ + ": " + str(error)
+    from ._host_import_aliases import connect_owners  # the prep owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_prep_host")
     module = _binding()._module
     call = module.minmax_scaler_native_call
     attribute = module.standard_scaler_attribute_call

@@ -56,6 +56,8 @@ def connect(kinds, qselect, scores, owner_kinds=None, owner_classes=None):
             connected[mode] = type(error).__name__ + ": " + str(error)
     base = _backend.binding("_mojolearn", "identical")
     gather, finite32, finite64 = base.gather_rows_bytes, base.all_finite_f32, base.all_finite_f64
+    from ._host_import_aliases import connect_owners  # the prep owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_prep_host")
     call = _binding()._module.prep_encode_native_call
     if any(not isinstance(entry, BuiltinFunctionType) for entry in (call, gather, finite32, finite64)):  # glue: fixed native ABI identity
         raise TypeError("the encode prep owner requires compiled prep_encode_native_call, row-gather and finite-check entries")
@@ -115,6 +117,8 @@ def connect_composition():
     # owner's own (`connect`), unchanged.
     from types import BuiltinFunctionType
     from .tokenizer import _binding
+    from ._host_import_aliases import connect_owners  # the composition owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_composition_host")
     call = _binding()._module.prep_composition_native_call
     if not isinstance(call, BuiltinFunctionType):  # glue: fixed native ABI identity
         raise TypeError("the composition prep owner requires compiled prep_composition_native_call")

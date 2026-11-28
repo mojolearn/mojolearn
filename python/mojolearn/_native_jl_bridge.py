@@ -10,6 +10,8 @@ def connect_public():
     from types import BuiltinFunctionType, ModuleType
     try:
         from ._native_host_owner import _binding
+        from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
+        connect_owners("_mojolearn_runtime_decomp_host")
         entry = _binding()._module.jl_native_call
         if not isinstance(entry, BuiltinFunctionType):
             raise ImportError("johnson_lindenstrauss_min_dim requires a compiled jl_native_call")

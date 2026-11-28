@@ -408,6 +408,11 @@ def _connect_causal_native():
     from types import ModuleType
     admission_context = _numpy_free_context()
     admission_context["native_module_type"] = ModuleType
+    # The neural owner (the transformer, Mamba, Samba, neural block and causal
+    # entries every neural module reads through `_native_neural_bridge.RUNTIME`),
+    # at the neural family's import (lane host-owner-load-1).
+    from .._host_import_aliases import connect_owners
+    connect_owners("_mojolearn_runtime_neural_host")
     runtime = runtime_binding()._module
     from .._native_operation_lock import connect as connect_operation_lock
     connect_operation_lock(runtime)

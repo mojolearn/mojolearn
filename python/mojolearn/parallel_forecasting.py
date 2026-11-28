@@ -17,6 +17,9 @@ from ._native_host_owner import _binding
 from ._arima_impl import ARIMA as _ARIMA, _TSA_CONTEXT as _ARIMA_CONTEXT
 from ._tsa_impl import ExponentialSmoothing as _HW, _TSA_CONTEXT as _HW_CONTEXT
 
+# The parallel owner, at this module's import (lane host-owner-load-1).
+from ._host_import_aliases import connect_owners as _connect_owners
+_connect_owners("_mojolearn_runtime_parallel_host")
 _native_parallel_forecast = _binding()._module.parallel_forecast_call
 _native_parallel_forecast('initialize', (_ARIMA, _HW, _ARIMA_CONTEXT, _HW_CONTEXT, vars(_backend)))
 

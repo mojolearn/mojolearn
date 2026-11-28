@@ -51,6 +51,8 @@ def connect(scaler_class):
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
             connected[mode] = type(error).__name__ + ": " + str(error)
     context["scaler_bindings"] = connected
+    from ._host_import_aliases import connect_owners  # the prep owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_prep_host")
     entry = _binding()._module.standard_scaler_fit_native
     if not isinstance(entry, BuiltinFunctionType):
         raise TypeError("StandardScaler requires compiled standard_scaler_fit_native")

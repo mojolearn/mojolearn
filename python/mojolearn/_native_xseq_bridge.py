@@ -112,6 +112,8 @@ def connect():
     from ._buffer import _native
     try:
         from ._native_host_owner import _binding
+        from ._host_import_aliases import connect_owners  # the sequence owner, at its family's import (lane host-owner-load-1)
+        connect_owners("_mojolearn_runtime_xseq_host")
         entry = _binding()._module.xseq_native_call
         if not isinstance(entry, BuiltinFunctionType):
             raise TypeError("the sequence estimators require the compiled xseq_native_call entry")

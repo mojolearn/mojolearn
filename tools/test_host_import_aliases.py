@@ -109,3 +109,66 @@ def test_non_module_target_is_refused_before_its_protocol(monkeypatch, tmp_path)
         bridge.connect('legacy', Target())
     assert callbacks == []
     assert loads == []
+
+
+def per_family(monkeypatch, tmp_path):
+    """The split of lane host-owner-load-1: the shared host owner connects no owner at its own load here, and
+    `connect_owners` connects one when its family's glue asks."""
+    bridge, legacy, owner, artifact, loads = connection(monkeypatch, tmp_path)
+    manifest = sys.modules['alias_test_package.host_surface']
+    manifest.HOST_IMPORT_ALIASES = {bridge._HUB: manifest.HOST_IMPORT_ALIASES['legacy']}
+    manifest.HOST_IMPORT_ALIASES_AT_LOAD = {bridge._HUB: ()}
+    backend = sys.modules['alias_test_package._backend']
+
+    def load(name):
+        loads.append(name)
+        return legacy if name == bridge._HUB else owner
+
+    backend.load_host_module = load
+    return bridge, legacy, owner, artifact, loads
+
+
+def test_the_shared_owner_load_connects_only_the_owners_named_at_load(monkeypatch, tmp_path):
+    bridge, legacy, owner, _, loads = per_family(monkeypatch, tmp_path)
+    bridge.connect(bridge._HUB, legacy)
+    assert loads == []
+    assert legacy.first is print and legacy.second is print
+    assert 'NativeType' not in vars(legacy)
+    assert legacy._mojolearn_missing_import_owners == ()
+
+
+def test_a_family_connects_its_owner_once(monkeypatch, tmp_path):
+    bridge, legacy, owner, _, loads = per_family(monkeypatch, tmp_path)
+    bridge.connect(bridge._HUB, legacy)
+    bridge.connect_owners('owner')
+    assert loads == [bridge._HUB, 'owner']
+    assert legacy.first is owner.first and legacy.second is owner.second
+    assert legacy.NativeType is owner.NativeType
+    bridge.connect_owners('owner')
+    assert loads == [bridge._HUB, 'owner']
+
+
+def test_a_missing_owner_keeps_its_refusals_and_is_recorded_at_its_family_import(monkeypatch, tmp_path):
+    bridge, legacy, _, artifact, loads = per_family(monkeypatch, tmp_path)
+    bridge.connect(bridge._HUB, legacy)
+    artifact.unlink()
+    bridge.connect_owners('owner')
+    assert loads == [bridge._HUB]
+    assert legacy.first is print and legacy.second is print
+    assert legacy._mojolearn_missing_import_owners == ('owner',)
+
+
+def test_an_unknown_owner_name_is_refused(monkeypatch, tmp_path):
+    bridge, legacy, _, _, loads = per_family(monkeypatch, tmp_path)
+    bridge.connect(bridge._HUB, legacy)
+    with pytest.raises(ImportError, match='not a runtime owner'):
+        bridge.connect_owners('absent')
+    assert loads == []
+
+
+def test_connect_all_connects_every_owner(monkeypatch, tmp_path):
+    bridge, legacy, owner, _, loads = per_family(monkeypatch, tmp_path)
+    bridge.connect(bridge._HUB, legacy)
+    bridge.connect_all()
+    assert loads == [bridge._HUB, 'owner']
+    assert legacy.first is owner.first

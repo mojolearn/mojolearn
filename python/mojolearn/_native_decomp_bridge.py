@@ -65,6 +65,8 @@ def connect(classes, neighbors=False, metadata=None):
     if context.get("vendor") not in (None, "cpu"):
         from ._native_family_bridge import cpu_load_later
         cpu_load_later(context, lambda: _load_cpu_images(context, neighbors))
+    from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
+    connect_owners("_mojolearn_runtime_decomp_host")
     entry = _binding()._module.decomp_native_call
     if not isinstance(entry, BuiltinFunctionType):
         raise TypeError("the decomposition owner requires a compiled decomp_native_call")
