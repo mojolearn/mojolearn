@@ -15,6 +15,7 @@ every n and d take the same formula, and the blocks change no bit (each gene's u
 """
 from core.preprocessing_program import prep_program_stage
 from bindings.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.py2mojo import P2M_BASE
 from x_prep.sc_prep import (
     SP_ZERO, SP_INCLUDE, SP_ROW_SUM, SP_EXCL_RULE, SP_MEDIAN_POS, SP_SCALE_ROWS, SP_LOG1P, SP_ORDER,
     SP_GATHER_DENSE, SP_GATHER_CSR, SP_SEG_STATS, SP_SEG_CLIP, SP_DISP, SP_MINMAX, SP_BIN_SEURAT, SP_PERCENTILES,
@@ -35,6 +36,8 @@ comptime OP_COL_STATS = 1
 comptime OP_AFFINE = 3
 comptime OP_MATMUL = 13
 comptime OP_EIGH = 18
+#: x_prep/py2mojo.mojo `p2m_transpose_unit`: q = [SRC, n, w, DST], DST[j*n + i] = SRC[i*w + j], the word as it is.
+comptime OP_TRANSPOSE = P2M_BASE + 9
 #: std_scale: a variance row -> its scale, exactly zero -> one (StandardScaler's rule)
 comptime OP_STD_SCALE = 102
 
@@ -321,6 +324,23 @@ struct HvgDispersionPlan(Copyable, Movable):
     var nbatches: Int
 
 
+def batch_sort_stage(mut prog: EncProgram, src: Int, d: Int, nb: Int) -> Int:
+    """SORTED (nb x d work words): each batch's d words at src + b*d sorted ascending, NaN last, at SORTED + b*d.
+    ONE `sort_cols` stage of nb columns (lane sc-kernels-fix-1; before, a host loop made one sort stage per
+    batch, and the batches come from the labels): the batch-major block is transposed into the d rows x nb
+    columns `sort_cols` reads, and its column-major result is the batch-major block. The device runs the stage as
+    its sort over every thread (x_prep/dsort.mojo), the host one batch per task; one batch needs no transpose.
+    A sort has one answer: the same words as a stage per batch."""
+    var srt = prog.work(nb * d)
+    if nb == 1:
+        prep_program_stage(prog.program, OP_SORT_COLS, 1, src, d, 1, srt, 0)
+        return srt
+    var across = prog.work(nb * d)
+    prep_program_stage(prog.program, OP_TRANSPOSE, nb * d, src, nb, d, across)
+    prep_program_stage(prog.program, OP_SORT_COLS, nb, across, d, nb, srt, 0)
+    return srt
+
+
 def sp_sorted_pairs(mut prog: EncProgram, key: Int, group: Int, d: Int, nb: Int, desc: Int) -> Int:
     """PAIRS (a work block of 2 nb d words): each batch's (order word, gene) pairs of the keys at `key` in sorted
     chunks, by (group word at `group`, -1: one group; key ascending or descending; gene). The two stages every
@@ -359,9 +379,7 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
         prep_program_stage(prog.program, SP_BIN_SEURAT, total, m, d, mm, ng, bins)
     else:
         ng = SP_CR_EDGES + 1
-        var srt = prog.work(total)
-        for b in range(nb):  # driver-loop: over the batches (one sort stage each)
-            prep_program_stage(prog.program, OP_SORT_COLS, 1, m + b * d, d, 1, srt + b * d, 0)
+        var srt = batch_sort_stage(prog, m, d, nb)
         var pct = prog.work(nb * SP_CR_EDGES)
         prep_program_stage(prog.program, SP_PERCENTILES, nb * SP_CR_EDGES, srt, d, pct)
         prep_program_stage(prog.program, SP_BIN_CR, total, m, d, pct, bins)
@@ -453,9 +471,7 @@ def hvg_v3_loess_stage(mut prog: EncProgram, r: HvgV3Loess) -> HvgV3LoessPlan:
     var lx = prog.work(total)
     var ly = prog.work(total)
     prep_program_stage(prog.program, SP_V3_KEY, total, mean, var_, lx, ly)
-    var sx = prog.work(total)
-    for b in range(nb):  # driver-loop: over the batches (one sort stage each)
-        prep_program_stage(prog.program, OP_SORT_COLS, 1, lx + b * d, d, 1, sx + b * d, 0)
+    var sx = batch_sort_stage(prog, lx, d, nb)
     var span = prog.put_floats([r.span])
     var est = prog.work(total)
     prep_program_stage(prog.program, SP_LOESS, total, lx, ly, sx, d, span, est)
