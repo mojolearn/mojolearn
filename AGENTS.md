@@ -652,11 +652,17 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   the same round; a red test does not name its lane, so each lane's report lists the tests that decide its work.
 - **The integration compile is the GitHub measurement build (Andrew, 2026-11-13).** An integration branch is
   compiled once by `tools/release.py candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
-  targets that are measured), which is also the measurement build of that sha. No Mac compile round per
-  integration: the laptop builds Apple identical and CPU only, builds no GPU target, and costs an hour of the
-  laptop per round. The Mac compiles once, at the release, for the Apple wheel and the Apple column of the one
-  verification. Per integration the checks are: the GitHub build, the box's start-up smoke, the measurement.
-  No identity verify before the release's one verification.
+  targets that are measured), which is also the measurement build of that sha. The Mac's optimized compile
+  happens once, at the release, for the Apple wheel and the Apple column of the one verification. Per
+  integration the checks are: the local `-O0` compile check, the GitHub build, the box's start-up smoke, the
+  measurement. No identity verify before the release's one verification.
+- **Local `-O0` compile check before the GitHub build (Andrew, 2026-11-28).** Before starting the GitHub build,
+  the orchestrator compiles the integration branch on the laptop at `-O0` (through `tools/compile_slot.sh`) to
+  find compile errors fast, with no box and no runner, and fixes them first. This is the only use of `-O0`: the
+  image is a compile check only and is never imported, run, smoked, tested, timed or verified (an `-O0` image
+  returned an incorrect zero on 2026-10-29), and it never counts as the integration compile. It covers Apple and
+  CPU code only; GPU-target-only code is still first compiled by the GitHub build, which stays optimized and
+  covers every measured target. Laptop and orchestrator only; no lane does it.
 - A "measurement build" (`tools/release.py candidate`) is wheels built from a commit. It is NOT a release
   candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
@@ -664,7 +670,8 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 - For a development repair, build the smallest affected groups (`tools/development_build.py`,
   `bindings/development_groups.json`) and reuse unchanged compiled groups whose source closure, compiler, flags,
   target and dependencies match (Andrew, 2026-10-29). Separately compiled groups are valid evidence for the paths
-  they actually execute. Keep standard optimized settings. Do not interrupt an active valid build. Do not start a new loader
+  they actually execute. Keep standard optimized settings (the local `-O0` compile check above is the only
+  exception). Do not interrupt an active valid build. Do not start a new loader
   or build scheme to make one repair's compile smaller. Test changed loading and linking boundaries at assembly.
 
 ### Boxes
