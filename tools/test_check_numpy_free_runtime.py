@@ -18,6 +18,8 @@ spec.loader.exec_module(check)
      ["verify"], ["mojolearn-amd==1.2.3", "mojolearn-nvidia==1.2.3"]),
     # the framework adapters' extras (packaging/adapters/pins.json)
     (['torch>=2.13,<2.14; extra == "torch"', 'max==26.5.0; extra == "max"'], ["torch", "max"], []),
+    # the AnnData front-end's extra (python/pyproject.toml)
+    (['anndata>=0.10; extra == "anndata"'], ["anndata"], []),
 ])
 def test_only_optional_verifier_and_exact_split_plugins_are_allowed(requires, extras, plugins):
     assert check.metadata_errors(requires, extras, plugins) == []
@@ -41,6 +43,9 @@ def test_only_optional_verifier_and_exact_split_plugins_are_allowed(requires, ex
     (['torch>=2.13,<2.14; extra == "max"'], ["torch", "max"], []),
     (['torch>=2.13,<2.14; extra == "torch"'], [], []),
     (['maxwell==1; extra == "max"'], ["max"], []),
+    (["anndata>=0.10"], ["anndata"], []),
+    (['anndata>=0.10; extra == "torch"'], ["torch", "anndata"], []),
+    (['anndata>=0.10; extra == "anndata"'], [], []),
 ])
 def test_unconditional_numpy_other_packages_and_invalid_plugin_pins_fail(requires, extras, plugins):
     assert check.metadata_errors(requires, extras, plugins)
