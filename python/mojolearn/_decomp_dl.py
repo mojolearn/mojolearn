@@ -9,6 +9,7 @@ Moved whole out of `_expansion_decomp.py` (lane py-algo-b3, 2026-11-28); `_expan
 """
 from . import _native_family_bridge
 from ._decomp_common import _Base, _DeviceDoor, _DEVICE_DOORS
+from ._feature_names import names_rule, PREFIXED
 
 __all__ = ["DictionaryLearning", "MiniBatchDictionaryLearning", "SparsePCA", "MiniBatchSparsePCA",
            "sparse_encode", "SparseCoder"]
@@ -195,6 +196,10 @@ class DictionaryLearning(_SparseCoding):
     #: The member ABI mark (family 32 XDecomp, kind 9; core/xdecomp_member.mojo).
     _mojolearn_member = (32, 9)
 
+    #: Output names `dictionarylearning0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it
+    #: the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
+
     def __init__(self, n_components=None, *, alpha=1, max_iter=1000, tol=1e-8, fit_algorithm="lars",
                  transform_algorithm="omp", transform_n_nonzero_coefs=None, transform_alpha=None, n_jobs=None,
                  code_init=None, dict_init=None, callback=None, verbose=False, split_sign=False, random_state=None,
@@ -326,6 +331,10 @@ class MiniBatchDictionaryLearning(_SparseCoding):
     #: The member ABI mark (family 32 XDecomp, kind 10; core/xdecomp_member.mojo).
     _mojolearn_member = (32, 10)
 
+    #: Output names `minibatchdictionarylearning0`, ..., scikit-learn's (bindings/feature_names_pack.mojo);
+    #: with it the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
+
     def __init__(self, n_components=None, *, alpha=1, max_iter=1000, fit_algorithm="lars", n_jobs=None,
                  batch_size=256, shuffle=True, dict_init=None, transform_algorithm="omp",
                  transform_n_nonzero_coefs=None, transform_alpha=None, verbose=False, split_sign=False,
@@ -409,6 +418,10 @@ class _BaseSparsePCA(_DeviceDoor, _Base):
         ndarray of shape (n_samples, n_components), float32
         """
         return _DL_CALL(self, "spca_fit_transform", (X,), _DL_CONTEXT)
+
+    #: Output names `<class name lowercased><i>`, scikit-learn's (bindings/feature_names_pack.mojo); with it
+    #: both sparse PCAs have `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
 
     # sklearn `_BaseSparsePCA.transform`: ridge_regression(components_.T,
     # (X - mean_).T, ridge_alpha, solver='cholesky').
@@ -644,6 +657,10 @@ class SparseCoder(_SparseCoding):
 
     #: The member ABI mark (family 32 XDecomp, kind 11; core/xdecomp_member.mojo).
     _mojolearn_member = (32, 11)
+
+    #: Output names `sparsecoder0`, ..., one per dictionary atom, scikit-learn's
+    #: (bindings/feature_names_pack.mojo; no fit needed, as for transform); with it the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "dictionary", 0)
 
     def __init__(self, dictionary, *, transform_algorithm="omp", transform_n_nonzero_coefs=None, transform_alpha=None,
                  split_sign=False, n_jobs=None, positive_code=False, transform_max_iter=1000, numeric_mode=None, device=None):

@@ -8,6 +8,7 @@ Moved whole out of `_expansion_decomp.py` (lane py-algo-b3, 2026-11-28); `_expan
 """
 from . import _native_family_bridge
 from ._decomp_common import _Base
+from ._feature_names import names_rule, PREFIXED
 
 __all__ = ["PLSRegression", "PLSCanonical", "CCA"]
 
@@ -77,6 +78,11 @@ class _PLS(_Base):
             If Y is missing or ``n_components`` is out of range.
         """
         return _PLS_CALL(self, "fit", (X, Y, None), _PLS_CONTEXT)
+
+    #: Output names `<class name lowercased><i>`, scikit-learn's (bindings/feature_names_pack.mojo); with it
+    #: PLSRegression, PLSCanonical and CCA have `set_output` (a table for the X scores; the Y scores of a
+    #: transform given Y stay an array, as scikit-learn wraps only the first item).
+    get_feature_names_out = names_rule(PREFIXED, "x_rotations_", 1)
 
     def transform(self, X, y=None, Y=None, copy=True):
         """Project X (and optionally Y) onto the fitted rotations.

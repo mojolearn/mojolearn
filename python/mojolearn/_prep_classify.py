@@ -8,6 +8,7 @@ Moved whole out of `_expansion_prep.py` (lane py-algo-b, 2026-11-28); `_expansio
 `naive_bayes`, `discriminant_analysis` and the public names still name these classes.
 """
 from ._prep_common import _OPS, _PrepBase, _Prog, _Scratch, _sklearn_tags, available_if
+from ._feature_names import names_rule, PREFIXED
 
 __all__ = ["GaussianNB", "MultinomialNB", "BernoulliNB", "LinearDiscriminantAnalysis",
            "QuadraticDiscriminantAnalysis", "ComplementNB", "CategoricalNB"]
@@ -503,6 +504,11 @@ class LinearDiscriminantAnalysis(_Classifier):
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
+
+    #: Output names `lineardiscriminantanalysis0`, ..., scikit-learn's (bindings/feature_names_pack.mojo; the
+    #: count is the fitted `_max_components`, scikit-learn's `_n_features_out`); with it the class has
+    #: `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "_max_components", 0)
 
     def __init__(self, solver="svd", shrinkage=None, priors=None, n_components=None, store_covariance=False,
                  tol=1e-4, covariance_estimator=None, device=None):

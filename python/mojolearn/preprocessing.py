@@ -10,6 +10,7 @@ namespace.
 from ._array import Array as _Array
 
 from ._mode import PublicOutputsMixin as _PublicOutputsMixin, sklearn_tags as _sklearn_tags
+from ._feature_names import names_rule as _names_rule, ONE_TO_ONE as _ONE_TO_ONE
 
 __all__ = ['MinMaxScaler', 'StandardScaler']
 
@@ -172,6 +173,9 @@ class MinMaxScaler(_ScalerProtocol):
             The transformed training data.
         """
         return _MINMAX_CALL(self, "fit_transform", (X, y, fit_params), _MINMAX_CONTEXT)
+
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = _names_rule(_ONE_TO_ONE)
 
     def __init__(self, feature_range=(0, 1), *, copy=True, clip=False, numeric_mode=None, device=None):
         # Stored as given; fit and partial_fit check them (`_configuration`), scikit-learn's convention.
@@ -417,6 +421,9 @@ class StandardScaler(_ScalerProtocol):
         """
         return _STANDARD_CALL(self, "vendor_used", (), _STANDARD_CONTEXT)
 
+
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = _names_rule(_ONE_TO_ONE)
 
     def __init__(self, *, copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None):
         # `device` alone is checked here: an unknown value, and 'gpu' on a CPU-only installation,

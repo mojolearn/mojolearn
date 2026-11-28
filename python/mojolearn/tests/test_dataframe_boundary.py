@@ -257,6 +257,15 @@ NAMED = {
     "PolynomialCountSketch": lambda: ml.PolynomialCountSketch(n_components=6, random_state=0),
     "AdditiveChi2Sampler": lambda: ml.AdditiveChi2Sampler(),
     "SkewedChi2Sampler": lambda: ml.SkewedChi2Sampler(n_components=5, random_state=0),
+    # lane set-output-names-1: one transformer per names rule of bindings/feature_names_pack.mojo
+    "StandardScaler": lambda: ml.StandardScaler(),
+    "PCA": lambda: ml.PCA(n_components=2),
+    "KMeans": lambda: ml.KMeans(n_clusters=3, n_init=1, random_state=0),
+    "VarianceThreshold": lambda: ml.VarianceThreshold(),
+    "PolynomialFeatures": lambda: ml.PolynomialFeatures(degree=2),
+    "SplineTransformer": lambda: ml.SplineTransformer(n_knots=3, degree=2),
+    "KBinsDiscretizer": lambda: ml.KBinsDiscretizer(n_bins=3, encode="onehot", strategy="uniform"),
+    "SimpleImputer": lambda: ml.SimpleImputer(add_indicator=True),
 }
 OUTPUTS = ["pandas", "polars", "arrow"]
 _LIBRARY = {"pandas": "pandas", "polars": "polars", "arrow": "pyarrow"}
@@ -437,8 +446,10 @@ def test_scikit_learn_pipeline_and_column_transformer_pass_the_setting_on():
 
 
 def test_transformers_without_output_names_have_no_set_output():
-    # set_output exists where get_feature_names_out does, and only there.
-    assert not hasattr(ml.StandardScaler(), "set_output")
-    assert not hasattr(ml.PCA(), "set_output")
+    # set_output exists where get_feature_names_out does, and only there. Before lane
+    # set-output-names-1 StandardScaler and PCA were the examples here; every transformer of X now names
+    # its columns, and the target transformers (scikit-learn gives them no names either) are the ones left.
+    assert not hasattr(ml.LabelEncoder(), "set_output")
+    assert not hasattr(ml.LabelBinarizer(), "set_output")
     for name in NAMED:
-        assert hasattr(getattr(ml, name)(), "set_output")
+        assert hasattr(NAMED[name](), "set_output") and hasattr(NAMED[name](), "get_feature_names_out")

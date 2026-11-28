@@ -7,6 +7,7 @@ module and registers them with the native owner; `_trees_common.py` holds
 the meta-estimator bases and the owner.
 """
 from ._mode import available_if
+from ._feature_names import names_rule, VOTING
 from ._trees_common import (_TREES, _TREES_CONTEXT, _OP, _FitTransformMixin, _MetaClassifierScore,
                             _MetaRegressorScore, _TreesWrapperBase)
 
@@ -142,6 +143,10 @@ class VotingClassifier(_MetaClassifierScore, _FitTransformMixin, _TreesWrapperBa
         """
         return _TREES(self, _OP.trees_public_meta_predict, (X,), _TREES_CONTEXT)
 
+    #: Output names `votingclassifier_<name>` (or `..._<name><k>` per class for a soft vote), scikit-learn's
+    #: (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(VOTING, None, 1)
+
     def transform(self, X):
         """The members' outputs side by side.
 
@@ -250,6 +255,10 @@ class VotingRegressor(_MetaRegressorScore, _FitTransformMixin, _TreesWrapperBase
         array of shape (n_samples,), float64
         """
         return _TREES(self, _OP.trees_public_meta_predict, (X,), _TREES_CONTEXT)
+
+    #: Output names `votingregressor_<name>`, scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output`.
+    get_feature_names_out = names_rule(VOTING, None, 0)
 
     def transform(self, X):
         """Every member's prediction side by side.

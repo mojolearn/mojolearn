@@ -170,6 +170,7 @@ DEBT = {
     'bindings/family_common_pack.mojo': {'cpython': 3},
     'bindings/family_common_unpack.mojo': {'native_loaded_module': 7},
     'bindings/family_raw_attr_pack.mojo': {'cpython': 2},
+    'bindings/feature_names_pack.mojo': {'native_loaded_module': 1},  # new 2026-11-28 (lane set-output-names-1): get_feature_names_out's one entry resolves builtins once per call
     'bindings/fitted_resident_door.mojo': {'native_loaded_module': 2},
     'bindings/frame_output_pack.mojo': {'cpython': 2, 'import_module': 2, 'native_loaded_module': 6},  # new 2026-11-28 (lane frame-output-1): set_output and its wrapped method, opt-in
     'bindings/full_reset_constructor_native_door.mojo': {'native_loaded_module': 4},

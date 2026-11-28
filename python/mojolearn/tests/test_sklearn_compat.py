@@ -574,7 +574,10 @@ WEIGHT_EQUIVALENCE_FLOAT32 = {
 #: set_output (lane frame-output-1) is the estimator's own setting: scikit-learn's process-wide
 #: `set_config(transform_output=...)` would be a configuration read on every transform call, which a
 #: default call does not pay, so it is not read. The two checks that set only the global configuration.
-for _name in ("AdditiveChi2Sampler", "KNNImputer", "KernelPCA", "PolynomialCountSketch", "SkewedChi2Sampler"):
+#: Lane set-output-names-1 gave every transformer of X get_feature_names_out, and so set_output.
+from mojolearn._verification_api_targets import _NAMED_TRANSFORMERS  # noqa: E402
+for _name in ("AdditiveChi2Sampler", "KNNImputer", "KernelPCA", "PolynomialCountSketch", "SkewedChi2Sampler",
+              *_NAMED_TRANSFORMERS):
     PER_ESTIMATOR_EXPECTED_FAILED_CHECKS.setdefault(_name, {}).update(
         {check: "set_output is per estimator; the global transform_output configuration is not read"
          for check in ("check_global_output_transform_pandas", "check_global_set_output_transform_polars")})

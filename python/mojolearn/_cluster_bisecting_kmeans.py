@@ -6,6 +6,7 @@ Its public name is held by `_expansion_cluster.py`, which imports this
 module; `_cluster_common.py` holds the bases and the family owner.
 """
 from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _CentersMixin, _enter_cluster_class
+from ._feature_names import names_rule, PREFIXED
 
 # Reference: scikit-learn `cluster/_bisect_k_means.py`. The 2-means is this
 # library's KMeans (cuVS's Lloyd, the kmeans identity lanes' pair).
@@ -80,6 +81,10 @@ class BisectingKMeans(_CentersMixin, _XCluster):
     _mojolearn_device = True
     #: Member ABI family 25 (XCluster), kind 1 (x_cluster/xcluster_member.mojo).
     _mojolearn_member = (25, 1)
+
+    #: Output names `bisectingkmeans0`, ..., one per cluster, scikit-learn's (bindings/feature_names_pack.mojo);
+    #: with it the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "cluster_centers_", 0)
 
     def __init__(self, n_clusters=8, *, init="random", n_init=1, random_state=None, max_iter=300,
                  verbose=0, tol=1e-4, copy_x=True, algorithm="lloyd", bisecting_strategy="biggest_inertia", numeric_mode=None, device=None):

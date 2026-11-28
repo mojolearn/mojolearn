@@ -8,6 +8,7 @@ Moved whole out of `_expansion_decomp.py` (lane py-algo-b3, 2026-11-28); `_expan
 `mojolearn.random_projection` and `mojolearn.<name>` still name these classes.
 """
 from ._decomp_common import _Base, _DeviceDoor, _DEVICE_DOORS
+from ._feature_names import names_rule, PREFIXED
 
 __all__ = ["GaussianRandomProjection", "SparseRandomProjection", "NMF", "FastICA", "FactorAnalysis",
            "LatentDirichletAllocation"]
@@ -67,6 +68,11 @@ class _RandomProjection(_DeviceDoor, _Base):
             If ``random_state`` is not None or an int.
         """
         return _DECOMP_CALL(self, "fit", (X,), _DECOMP_CONTEXT)
+
+    #: Output names `<class name lowercased><i>`, scikit-learn's (bindings/feature_names_pack.mojo; the count
+    #: is the fitted `n_components_`, as `components_` is made on its first read); with it both random
+    #: projections have `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "n_components_", 0)
 
     def transform(self, X):
         """Project X: ``X @ components_.T``.
@@ -397,6 +403,10 @@ class NMF(_DeviceDoor, _Base):
         """
         return _DECOMP_CALL(self, "fit", (X, params), _DECOMP_CONTEXT)
 
+    #: Output names `nmf0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the class has
+    #: `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
+
     def transform(self, X):
         """Solve for ``W`` with the fitted ``H`` held fixed.
 
@@ -549,6 +559,10 @@ class FastICA(_DeviceDoor, _Base):
         """
         return _DECOMP_CALL(self, "fit", (X,), _DECOMP_CONTEXT)
 
+    #: Output names `fastica0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the class has
+    #: `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
+
     def transform(self, X, copy=True):
         """Recover the sources from X.
 
@@ -683,6 +697,10 @@ class FactorAnalysis(_DeviceDoor, _Base):
         self
         """
         return _DECOMP_CALL(self, "fit", (X,), _DECOMP_CONTEXT)
+
+    #: Output names `factoranalysis0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
 
     def transform(self, X):
         """Return the expected latent variables for each sample.
@@ -897,6 +915,10 @@ class LatentDirichletAllocation(_DeviceDoor, _Base):
         self
         """
         return _DECOMP_CALL(self, "partial_fit", (X,), _DECOMP_CONTEXT)
+
+    #: Output names `latentdirichletallocation0`, ..., scikit-learn's (bindings/feature_names_pack.mojo);
+    #: with it the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "components_", 0)
 
     def transform(self, X, *, normalize=True):
         """Return the topic distribution of each document.

@@ -17,6 +17,7 @@ import os
 
 from ._prep_common import _PrepBase, _X_PREP2_QSELECT
 from ._prep_stateless import _SelectorMixin
+from ._feature_names import names_rule, ONE_TO_ONE, ONEHOT, SPLINE, KBINS, KEEP_INDICATOR, TARGET
 # The package's connection pass hands the model-selection entry to this owner's
 # context through the door (`_families._connect_pass` reads
 # `_expansion_prep._ENCODE_CONTEXT`); the door is loaded with this module so
@@ -117,6 +118,9 @@ class OrdinalEncoder(_PrepBase):
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
+
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, *, categories="auto", dtype=None, handle_unknown="error", unknown_value=None,
                  encoded_missing_value=float("nan"), min_frequency=None, max_categories=None, device=None):
@@ -224,6 +228,10 @@ class OneHotEncoder(_PrepBase):
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
+
+    #: Output names: `<feature>_<category>`, scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output`.
+    get_feature_names_out = names_rule(ONEHOT)
 
     def __init__(self, *, categories="auto", drop=None, sparse_output=True, dtype=None, handle_unknown="error",
                  min_frequency=None, max_categories=None, feature_name_combiner="concat", device=None):
@@ -336,6 +344,9 @@ class TargetEncoder(_PrepBase):
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
 
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(TARGET)
+
     def __init__(self, categories="auto", target_type="auto", smooth="auto", cv=5, shuffle=True,
                  random_state=None, device=None):
         self.categories = categories
@@ -435,6 +446,10 @@ class SimpleImputer(_PrepBase):
     #: meta-estimators run this class through its native member entry
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 7)
+
+    #: Output names: the kept input names, then the indicators', scikit-learn's
+    #: (bindings/feature_names_pack.mojo, the fitted `_keep` and `_indicator`); with it the class has `set_output`.
+    get_feature_names_out = names_rule(KEEP_INDICATOR)
 
     def __init__(self, *, missing_values=float("nan"), strategy="mean", fill_value=None, copy=True,
                  add_indicator=False, keep_empty_features=False, device=None):
@@ -538,6 +553,9 @@ class KBinsDiscretizer(_PrepBase):
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 8)
 
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(KBINS)
+
     def __init__(self, n_bins=5, *, encode="onehot", strategy="quantile", quantile_method="averaged_inverted_cdf",
                  dtype=None, subsample=200_000, random_state=None, device=None):
         self.n_bins = n_bins
@@ -635,6 +653,10 @@ class SplineTransformer(_PrepBase):
     #: (core/prep_member.mojo).
     _mojolearn_member = (35, 9)
     _EXTRAP = {"constant": 0, "continue": 1, "error": 1, "linear": 2, "periodic": 3}
+
+    #: Output names: `<feature>_sp_<j>`, scikit-learn's (bindings/feature_names_pack.mojo); with it the class
+    #: has `set_output`.
+    get_feature_names_out = names_rule(SPLINE)
 
     def __init__(self, n_knots=5, degree=3, *, knots="uniform", extrapolation="constant", include_bias=True,
                  order="C", handle_missing="error", sparse_output=False, device=None):
@@ -1005,6 +1027,10 @@ class IterativeImputer(_PrepBase):
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
+
+    #: Output names: the kept input names, then the indicators', scikit-learn's
+    #: (bindings/feature_names_pack.mojo, the fitted `_keep` and `_indicator`); with it the class has `set_output`.
+    get_feature_names_out = names_rule(KEEP_INDICATOR)
 
     def __init__(self, estimator=None, *, missing_values=float("nan"), sample_posterior=False, max_iter=10,
                  tol=1e-3, n_nearest_features=None, initial_strategy="mean", fill_value=None,

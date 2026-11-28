@@ -38,6 +38,7 @@ transforms from a saved model on a CPU without a GPU.
 
 from . import _native_archive_bridge, _native_family_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin
+from ._feature_names import names_rule as _names_rule, PREFIXED as _PREFIXED
 from . import _digest_rows_kernel  # noqa: F401 - this family's digest rows, at its import (lane py-tables-1)
 from ._native_method_marker import native_method as _native_method
 
@@ -396,6 +397,10 @@ class Nystroem(_KernelMethodBase):
     # get_params reads these defaults (as `device` does).
     n_jobs = None
 
+    #: Output names `nystroem0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the class has
+    #: `set_output`.
+    get_feature_names_out = _names_rule(_PREFIXED, "components_", 0)
+
     def __init__(self, kernel="rbf", gamma=None, degree=3, coef0=1.0, n_components=100, random_state=0, *,
                  n_jobs=None):
         self.kernel = kernel
@@ -554,6 +559,10 @@ class RBFSampler(_KernelMethodBase):
 
     # Member ABI family 8 (KernelApprox), kind 1: kernel_methods/kernel_approx_member.mojo.
     _mojolearn_member = (8, 1)
+
+    #: Output names `rbfsampler0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the class
+    #: has `set_output`.
+    get_feature_names_out = _names_rule(_PREFIXED, "random_offset_", 0)
 
     def __init__(self, gamma=1.0, n_components=100, random_state=0):
         self.gamma = gamma

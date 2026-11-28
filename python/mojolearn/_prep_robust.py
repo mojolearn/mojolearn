@@ -6,6 +6,7 @@ Moved whole out of `_expansion_prep.py` (lane py-algo-b, 2026-11-28); `_expansio
 `mojolearn.RobustScaler` still name this class.
 """
 from ._prep_common import _PrepBase, _X_PREP2_QSELECT, _native_robust_method, _sklearn_tags
+from ._feature_names import names_rule, ONE_TO_ONE
 
 __all__ = ["RobustScaler"]
 
@@ -72,6 +73,9 @@ class RobustScaler(_PrepBase):
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         _register_robust_scaler(cls, _ROBUST_CONTEXT)
+
+    #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
 
     def __init__(self, *, with_centering=True, with_scaling=True, quantile_range=(25.0, 75.0), copy=True,
                  unit_variance=False, numeric_mode=None, device=None):

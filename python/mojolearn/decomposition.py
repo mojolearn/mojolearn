@@ -4,6 +4,7 @@
 
 from . import _backend, _mojolearn_decomp, _native_archive_bridge, _native_pca_bridge, _native_tsvd_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin
+from ._feature_names import names_rule as _names_rule, PREFIXED as _PREFIXED
 
 #: The model file formats (the classical host inference lane, 2026-09-13).
 #: `save` writes the fitted arrays as fitted, raw bytes and exact dtypes,
@@ -250,6 +251,10 @@ class PCA(_NumericModeMixin):
             mode.
         """
         return _PCA_ENTRY(self, "fit", (X, y), _PCA_CONTEXT)
+
+    #: Output names `pca0`, `pca1`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output`.
+    get_feature_names_out = _names_rule(_PREFIXED, "components_", 0)
 
     def transform(self, X):
         """Project ``X`` onto the principal components.
@@ -504,6 +509,10 @@ class TruncatedSVD(_NumericModeMixin):
             For an unsupported ``algorithm`` or a nonzero ``tol``.
         """
         return _TSVD_ENTRY(self, "fit", (X, y), _TSVD_CONTEXT)
+
+    #: Output names `truncatedsvd0`, ..., scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output`.
+    get_feature_names_out = _names_rule(_PREFIXED, "components_", 0)
 
     def transform(self, X):
         """Project ``X`` onto the components.
