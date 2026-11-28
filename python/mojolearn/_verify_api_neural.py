@@ -11,7 +11,8 @@ from ._verify_api_metadata import factory
 NAMES=frozenset(('Sequential','Embedding','LayerNorm','MoEBlock','Conv1d','Conv2d',
     'AdaptiveAvgPool2d','AdaptiveMaxPool2d','AvgPool1d','AvgPool2d','MaxPool1d','MaxPool2d',
     'BasicBlock','BatchNorm1d','BatchNorm2d','Dropout2d','TransformerState',
-    'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference'))
+    'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference',
+    'UNet'))  # nn-unet-2
 
 
 def applicable(public, method):
@@ -124,13 +125,20 @@ SEQUENTIAL_LOSS_FIXTURES={
     'compile:loss=nll':('nll',{}),
     'compile:loss=kl_div':('kl_div',{'reduction':'batchmean'}),
     'compile:loss=ctc':('ctc',{'blank':0}),
+    # nn-unet-2: the segmentation losses, on a final 1 x 1 conv2d over two (1, 2, 2) images, two classes
+    'compile:loss=dice':('dice',{}),
+    'compile:loss=dice_ce':('dice_ce',{}),
 }
 
 
 def _sequential_loss_fixture(np,cls,method):
     loss,kw=SEQUENTIAL_LOSS_FIXTURES[method]
     fit={}
-    if loss=='ctc':
+    if loss in ('dice','dice_ce'):  # nn-unet-2
+        x=((np.arange(8,dtype=np.float32)%7)-3).reshape(2,1,2,2)/8
+        m=cls(input_shape=(1,2,2),numeric_mode='identical').conv2d(2,1)
+        y=np.array([[1,0,1,0,0,1,0,1],[0,0,1,1,1,1,0,0]],np.float32)  # one-hot (2 classes x 4 pixels) per row
+    elif loss=='ctc':
         x=((np.arange(24,dtype=np.float32)%7)-3).reshape(2,4,3)/8
         m=cls(input_shape=(4,3),numeric_mode='identical').gru(3).linear(3).log_softmax()
         y=np.array([[1],[2]],np.int64); fit['target_lengths']=np.array([1,1],np.int64)
@@ -230,6 +238,12 @@ def neural_checks(recorder,public,methods):
             return _sequential_layer_fixture(np,cls,method)
         if name=='Sequential' and method in SEQUENTIAL_LOSS_FIXTURES:  # nn-losses-2
             return _sequential_loss_fixture(np,cls,method)
+        if name=='UNet':  # nn-unet-2: the smallest U-Net, one dice_ce step on two 2 x 2 images
+            m=cls(1,2,2,depth=1,base_channels=2,numeric_mode='identical')
+            x=((np.arange(8,dtype=np.float32)%7)-3).reshape(2,1,2,2)/8
+            y=np.array([[1,0,1,0,0,1,0,1],[0,0,1,1,1,1,0,0]],np.float32)
+            m.compile(loss='dice_ce',optimizer='sgd',lr=.125).fit(x,y,epochs=1,batch_size=2,shuffle=False,seed=7)
+            return m.predict(x)
         if name=='Sequential':
             m=cls(numeric_mode='identical')
             x=np.array([[.25,-.5],[.75,.125]],np.float32)

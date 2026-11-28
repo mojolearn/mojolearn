@@ -308,3 +308,8 @@ Session.selective_scan	not yet in a release verification
 Session.ssd_scan	not yet in a release verification
 Session.trapezoid_scan	not yet in a release verification
 # session-ops-rest end
+# nn-unet-2 begin: the segmentation losses and the UNet model
+Sequential.compile:loss=dice	not yet in a release verification
+Sequential.compile:loss=dice_ce	not yet in a release verification
+UNet	not yet in a release verification
+# nn-unet-2 end
