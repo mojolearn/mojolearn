@@ -69,17 +69,26 @@ def column_indices_narrow(source_address: Int, wide: Bool, count: Int, d: Int, i
     def narrow(t: Int) {imm source_address, imm wide, imm dp, imm fp, imm chunk, imm count, imm d}:
         var hi = min(t * chunk + chunk, count)
         var bad = -1
-        for j in range(t * chunk, hi):  # this task's indices: one test and one word each
-            var c: Int
-            if wide:
-                c = Int(_I64P(unsafe_from_address=source_address).unsafe_load(j))
-            else:
-                c = Int(_I32P(unsafe_from_address=source_address).unsafe_load(j))
-            if c < 0 or c >= d:
-                if bad < 0:
-                    bad = j
-            else:
-                dp.unsafe_store(j, Int32(c))
+        # the width is tested once per task and the source's view made once (lane loop-audit-10: both ran
+        # inside the loop, once per index); the same test and word per index on either width
+        if wide:
+            var sp64 = _I64P(unsafe_from_address=source_address)
+            for j in range(t * chunk, hi):  # this task's indices: one test and one word each
+                var c = Int(sp64.unsafe_load(j))
+                if c < 0 or c >= d:
+                    if bad < 0:
+                        bad = j
+                else:
+                    dp.unsafe_store(j, Int32(c))
+        else:
+            var sp32 = _I32P(unsafe_from_address=source_address)
+            for j in range(t * chunk, hi):  # this task's indices: one test and one word each
+                var c = Int(sp32.unsafe_load(j))
+                if c < 0 or c >= d:
+                    if bad < 0:
+                        bad = j
+                else:
+                    dp.unsafe_store(j, Int32(c))
         fp.unsafe_store(t, bad)
 
     host_parallelize(narrow, tasks)
