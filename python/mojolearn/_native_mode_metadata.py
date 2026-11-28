@@ -56,7 +56,13 @@ def connect_classes(context, package):
         known[tsa.ExponentialSmoothing._bind] = 'standard'
     if host is not None:
         known[host._HostBound._bind] = 'host'
-        known[host.HostGaussianProcessClassifier._bind] = 'host_gp'
+        # The GP classifier's own `_bind` is known once its family's host module
+        # (`_host_kernel`) is loaded and has entered the class in `_classical_host`'s
+        # namespace; read from the namespace, never by attribute (which would import
+        # the kernel family for every host importer; lane host-glue-split-1).
+        host_gpc = vars(host).get('HostGaussianProcessClassifier')
+        if host_gpc is not None:
+            known[host_gpc._bind] = 'host_gp'
     classes = set()
     for name, module in tuple(sys.modules.items()):  # glue: loaded package class metadata
         if name == package.__name__ or name.startswith(package.__name__ + '.'):

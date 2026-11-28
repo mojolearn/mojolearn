@@ -167,8 +167,11 @@ _LAZY_NAMES = {
     # The CPU inference and language-model names (cpu-gpu-cleanup c-core,
     # 2026-10-02; cgr-py 2026-10-03), lazy before this lane too: a GPU install
     # importing the package loads no CPU-side module.
-    "HostForest": "._forest_host", "host_model": "._forest_host", "host_predict": "._forest_host",
-    "host_predict_proba": "._forest_host", "HostGBDT": "._gbdt_host",
+    # The three loaders live in the family-neutral `_host_common` (lane
+    # host-glue-split-1, 2026-11-28): a saved file's family module is imported
+    # when a file of that family is loaded, not with the loader.
+    "HostForest": "._forest_host", "host_model": "._host_common", "host_predict": "._host_common",
+    "host_predict_proba": "._host_common", "HostGBDT": "._gbdt_host",
     "language_model": None,
     "SmallByteLanguageModelTrainer": "._byte_lm_impl",
     "ByteLanguageModelConfig": "._byte_lm_config",

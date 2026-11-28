@@ -226,73 +226,13 @@ class HostForest:
 
 
 # Maintainer note (moved from the docstring): HostGBDT lives in
-# `_gbdt_host.py`; the classical and knn host models in `_classical_host.py`.
-def host_model(path):
-    """Load a saved model for prediction on the CPU.
-
-    Chooses the CPU model from the file's format: a `HostForest` for a random
-    forest or extra-trees file, a `HostGBDT` for a `GradientBoosting.save`
-    file, or the CPU model for a saved LinearRegression, Ridge, TruncatedSVD,
-    LogisticRegression, PCA, NearestNeighbors, KNeighborsClassifier,
-    KNeighborsRegressor, StandardScaler, MinMaxScaler, ElasticNet, Lasso,
-    KernelRidge, Nystroem or RBFSampler. Any other format raises an error
-    naming the format.
-
-    Parameters
-    ----------
-    path : str or path-like
-        The saved model file.
-
-    Returns
-    -------
-    model
-        An object with `predict` (and `predict_proba` for classifiers).
-
-    Examples
-    --------
-    >>> import numpy as np, mojolearn
-    >>> X = np.random.default_rng(0).random((1000, 8), dtype=np.float32)
-    >>> mojolearn.RandomForestRegressor(n_estimators=20).fit(X, X[:, 0]).save("rf.npz")
-    >>> pred = mojolearn.host_model("rf.npz").predict(X)
-    """
-    return _native_host_archive(None, "host_archive_model", (path,), _ARCHIVE_CONTEXT)
-
-
-def host_predict(path, X):
-    """Predict on the CPU with a saved model: `host_model(path).predict(X)`.
-
-    Parameters
-    ----------
-    path : str or path-like
-        The saved model file.
-    X : array-like of shape (n_samples, n_features)
-        Input data.
-
-    Returns
-    -------
-    Array or list of shape (n_samples,)
-        Predictions, as the saved model's `predict` returns them.
-    """
-    return _native_host_archive(None, "host_archive_predict", (path, X), _ARCHIVE_CONTEXT)
-
-
-def host_predict_proba(path, X):
-    """Class probabilities on the CPU from a saved classifier:
-    `host_model(path).predict_proba(X)`.
-
-    Parameters
-    ----------
-    path : str or path-like
-        The saved model file.
-    X : array-like of shape (n_samples, n_features)
-        Input data.
-
-    Returns
-    -------
-    Array of shape (n_samples, n_classes)
-        Class probabilities.
-    """
-    return _native_host_archive(None, "host_archive_predict_proba", (path, X), _ARCHIVE_CONTEXT)
+# `_gbdt_host.py`; the classical and knn host models in the family modules
+# `_host_<family>.py`. The public loaders `host_model`, `host_predict` and
+# `host_predict_proba` moved whole to the family-neutral `_host_common.py`
+# (lane host-glue-split-1, 2026-11-28): every lane's saved-model probe calls
+# `mojolearn.host_model`, which resolved to this module and so loaded the tree
+# twins and, through `_classical_host`, every family's glue. They are imported
+# below under the names this module always held.
 
 
 # Fixed public archive owner connected at import, after host classes exist.
@@ -301,7 +241,67 @@ from .linear_model import _native_classical as _native_host_archive, _CLASSICAL 
 # table (bindings/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
-from . import _classical_host as _archive_registry
+# The family-neutral saved-model registry: its import builds the saved-model
+# contexts (no class in them), and the tree twins enter their own rows below.
+from . import _host_common as _archive_registry  # noqa: E402
+from ._host_common import host_model, host_predict, host_predict_proba  # noqa: E402,F401
+
+
+def _register_tree_twins():
+    # glue: fixed CPU saved-forest classes and binding metadata at import
+    # (moved from `_classical_host._host_archive_forest_metadata` and
+    # `_connect_forest_twin_layout`; the same steps in the same order).
+    import sys
+    from types import BuiltinFunctionType
+    from . import _gbdt_host, _native_host_archive_bridge
+    from ._native_family_layouts import connect as connect_family_layouts
+    from ._native_host_archive_predict import X, call
+    module, error = None, ""
+    try:
+        module = _load()
+    except ImportError as unavailable:
+        error = str(unavailable)
+    formats = {}
+    for fmt, family in _FORMATS.items():  # glue: two saved forest families
+        classes = {name: HostForest for name, info in _ESTIMATORS.items()  # glue: fixed forest class registry
+                   if info[0] == family}
+        formats[fmt] = classes
+        formats[fmt + _GROVES_SUFFIX] = dict(classes)
+    forest_formats = tuple(formats)
+    formats[_gbdt_host.GBDT_FORMAT] = {name: _gbdt_host.HostGBDT for name in _gbdt_host.GBDT_ESTIMATORS}  # glue: fixed GBDT archive names
+    metadata = dict(host_archive_extra_formats=formats, host_archive_forest_formats=forest_formats,
+                    host_tree_classes=(HostForest, _gbdt_host.HostGBDT),
+                    host_archive_forest_estimators=dict(_ESTIMATORS),
+                    host_archive_forest_binding=module, host_archive_forest_binding_error=error,
+                    host_archive_forest_has_groves=isinstance(getattr(module, "forest_host_groves_prepare", None), BuiltinFunctionType),
+                    host_archive_gbdt_estimators=dict(_gbdt_host.GBDT_ESTIMATORS),
+                    host_archive_gbdt_classification_losses=tuple(_gbdt_host._CLASSIFICATION_LOSSES),
+                    host_archive_gbdt_proba_losses=tuple(_gbdt_host._PROBA_LOSSES))
+    _native_host_archive_bridge.register_forest(_ARCHIVE_CONTEXT["host_archive_context"],
+                                                _archive_registry._ARCHIVE_COPIES, _archive_registry._TREE_COPIES,
+                                                metadata)
+    # glue: once at import, class metadata only (r6-proving, 2026-11-23). The
+    # HostForest family layout the digest's family admission reads is taken HERE,
+    # after the registration above installed HostForest.__del__ (the grove
+    # finalizer), never before it: a snapshot taken earlier refused the class as
+    # "changed Python storage hooks", so HostForest.digest_ fell back to the
+    # public fields and differed from the saving model's. Every import path of
+    # HostForest runs this function before the class is used, so the layout has
+    # one definition. HostGBDT's layout is taken here too (lane w3-cleanup,
+    # 2026-11-24): every HostGBDT import path runs this module (its tail imports
+    # this module's loader).
+    connect_family_layouts(sys.modules[__package__], only=(HostForest, _gbdt_host.HostGBDT))
+    # the two fixed tree archive owners' prediction recipes
+    _archive_registry.register_predictions(
+        {"HostForest": HostForest, "HostGBDT": _gbdt_host.HostGBDT},
+        {"HostForest": (call(_native_host_archive, "host_tree_predict", _ARCHIVE_CONTEXT, X),
+                        call(_native_host_archive, "host_tree_proba", _ARCHIVE_CONTEXT, X)),
+         "HostGBDT": (call(_native_host_archive, "host_tree_predict", _ARCHIVE_CONTEXT, X),
+                      call(_native_host_archive, "host_tree_proba", _ARCHIVE_CONTEXT, X))})
+
+
+_register_tree_twins()
+del _register_tree_twins
 
 # TreeExplainer's native owner (bindings/trees_explainer_native_door.mojo) reads a
 # HostForest's flat arrays; connect the exact class once, at import.

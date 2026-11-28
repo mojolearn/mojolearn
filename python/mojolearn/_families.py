@@ -49,6 +49,12 @@ EAGER_BEFORE = (
     "_expansion_cnn", "_expansion_ann", "_expansion_metrics",
     # imported by the package's class connections before this lane
     "tree", "_gbdt_adapters", "_forest_protocol", "_classical_host", "_umap_impl",
+    # `_classical_host` held every family's host classes until lane
+    # host-glue-split-1 (2026-11-28); the family host modules it was split into,
+    # so `load_all()` still loads the set it loaded
+    # (`_host_common.FAMILY_MODULES`, the same names in the same order).
+    "_host_linear", "_host_decomp", "_host_cluster", "_host_kernel", "_host_trees", "_host_linalg",
+    "_host_neighbors", "_host_series", "_host_manifold", "_host_prep", "_host_solver", "_host_neural",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's
