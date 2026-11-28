@@ -42,12 +42,14 @@ __all__ = ["custom_extensions", "native_library_path", "parameters"]
 
 
 def _import_max():
+    # An absent MAX refuses by name (mojolearn/_optional.py); an installed MAX that fails to import keeps its
+    # own error instead of being reported as missing.
     try:
         import max
     except ImportError as exc:
-        raise ImportError(
-            "mojolearn.adapters.max needs MAX. Install it with: pip install \"mojolearn[max]\" "
-            "(Linux: pip install mojolearn \"mojolearn-core[max]\")") from exc
+        from .._optional import refuse_missing as _refuse_missing
+        _refuse_missing(exc, "max", feature="mojolearn.adapters.max", package="MAX", extra="max",
+                        hint="(Linux: pip install mojolearn \"mojolearn-core[max]\")")
     return max
 
 

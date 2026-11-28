@@ -8499,6 +8499,10 @@
     "shared"
    ],
    [
+    "_optional.py",
+    "shared"
+   ],
+   [
     "_portable_math.py",
     "shared"
    ],

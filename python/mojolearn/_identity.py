@@ -183,7 +183,7 @@ def cmd_check(args):
         import numpy  # noqa: F401
         report["numpy"] = numpy.__version__
     except (ImportError, AttributeError):
-        problems.append("numpy is not installed; identity_break needs it (pip install numpy)")
+        problems.append('numpy is not installed; identity_break needs it: pip install "mojolearn[verify]"')
     if problems:
         return _finish(args, _verify.EXIT_NO_REFERENCE, "NO REFERENCE",
                        "; ".join(problems), report)
@@ -222,11 +222,8 @@ def cmd_identity(args):
         return _finish(args, _verify.EXIT_REFUSED_FAST, "REFUSED",
                        f"this process loaded the {loaded!r} tier, which makes no bitwise "
                        "promise; set MOJOLEARN_NUMERIC_MODE=identical before import")
-    try:
-        import numpy  # noqa: F401
-    except (ImportError, AttributeError):
-        return _finish(args, _verify.EXIT_CANNOT_RUN, "CANNOT RUN",
-                       "numpy is not installed; identity_break needs it (pip install numpy)")
+    # A missing NumPy is refused at the command line before any work (`__main__._numpy_refusal`); called directly,
+    # `engine.load_harness` below refuses it as CannotRun naming `mojolearn[verify]`.
     try:
         harness, harness_how = harness_path()
         current = engine.load_harness(harness)

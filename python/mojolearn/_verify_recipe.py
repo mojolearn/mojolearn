@@ -100,7 +100,12 @@ class CannotRun(Exception):
 
 
 def _np():
-    import numpy
+    try:
+        import numpy
+    except ModuleNotFoundError as exc:
+        # only the refusal path is new: `mojolearn.recipe` and `verify --recipe` without NumPy name the extra
+        from ._optional import refuse_missing
+        refuse_missing(exc, "numpy", feature="mojolearn.recipe", package="NumPy", extra="verify")
     return numpy
 
 

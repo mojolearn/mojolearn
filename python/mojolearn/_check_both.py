@@ -98,7 +98,12 @@ class NotChecked(Exception):
 # --------------------------------------------------------------------------
 
 def _np():
-    import numpy
+    try:
+        import numpy
+    except ModuleNotFoundError as exc:
+        # only the refusal path is new: `mojolearn.check` and `estimator.check(X)` without NumPy name the extra
+        from ._optional import refuse_missing
+        refuse_missing(exc, "numpy", feature="mojolearn.check", package="NumPy", extra="verify")
     return numpy
 
 
