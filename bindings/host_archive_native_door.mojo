@@ -1532,8 +1532,11 @@ def host_archive_umap(cls: PythonObject, arrays: PythonObject, path: PythonObjec
         if not (a > 0 and b > 0):
             raise Error("ValueError: UMAP a and b must be positive")
     var init_text = String(initialization)
-    if init_text != "spectral" and init_text != "random" and init_text != "pca":
-        raise Error("ValueError: UMAP init=" + _archive_builtin_repr(initialization) + " must be 'spectral', 'random', 'pca' or an array")
+    # 'multi_component' last, as the constructor's chain (bindings/umap_parameters_native_door.mojo
+    # `umap_extras_fields`): a model saved with it loads; the three released names test what they did.
+    if init_text != "spectral" and init_text != "random" and init_text != "pca" and init_text != "multi_component":
+        raise Error("ValueError: UMAP init=" + _archive_builtin_repr(initialization)
+                    + " must be 'spectral', 'multi_component', 'random', 'pca' or an array")
     var model = host_archive_object(cls, arrays, context)
     var fields = sequential_fields(model)
     host_archive_mode(arrays, fields, context)
