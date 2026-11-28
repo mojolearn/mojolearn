@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Typed host solver bodies moved word for word from bindings/_mojolearn_solver_host.mojo.
-The single-linkage fit moved whole to hierarchy/linkage_fit_host_impl.mojo (lane
-binding-split-1, 2026-11-28)."""
+"""Typed host solver bodies moved word for word from bindings/_mojolearn_solver_host.mojo."""
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from checks.kernel_matrix import (
     COLUMN_CPU,
@@ -19,6 +17,8 @@ from solver.impl.cd_gram_rule import cd_idn_gram_shape
 from std.os import getenv
 
 
+# `linkage_fit_host_into` moved whole to hierarchy/linkage_fit_host_impl.mojo
+# (lane binding-split-1, 2026-11-28).
 
 
 def cd_predict_host_into(

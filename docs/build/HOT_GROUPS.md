@@ -376,3 +376,23 @@ Left in the kernel host by file: `bindings/svm_mixture_native_door.mojo` (FR_SVM
 queries (linear family) and `GaussianMixture.sample` (cluster) from one file. Left in the linalg host by file:
 `family_rs_*` (resampling) and `family_pg_*` (parallel graph) share `bindings/linalg_ops_native_unpack.mojo` with the
 linalg functions.
+
+## 10. The 2026-11-28 device binding split: a second family's estimator leaves a device binding
+
+Two device bindings and their host twins compiled an estimator of a second release family, so a change to either
+family rebuilt and re-recorded both. Each moved estimator now has bindings of its own family; the entry bodies moved
+character for character, under the same Python-visible entry names; only the read-back probes are new.
+
+| estimator | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| IsolationForest | `_mojolearn_svm`, `_mojolearn_svm_host` (kernel) | `_mojolearn_iforest` (`_mojolearn_native_trees`), `_mojolearn_iforest_host` (`_mojolearn_native_forest_host`), trees | as before: neither binding is a `darwin_metal1` member |
+| single linkage (AgglomerativeClustering's Boruvka route) | `_mojolearn_solver`, `_mojolearn_solver_host` (linalg) | `_mojolearn_linkage` (`_mojolearn_native_cluster`), `_mojolearn_linkage_host` (`_mojolearn_native_cluster_host`), cluster | as before |
+
+The host code moved with them: `isolation_forest/iforest_host_impl.mojo`, `iforest_host_binding_run.mojo`,
+`forest_io_host.mojo`, `iforest_binding_run.mojo` (out of `svm/`), `hierarchy/linkage_fit_host_impl.mojo` (out of
+`solver/`). The svm and solver host bindings' `_index` helpers are leaves both twins import
+(`bindings/host_index_unpack.mojo`, `bindings/host_solver_index_unpack.mojo`). The entries are published under the same
+(tier, vendor) keys, and the process state they use is named SharedSlots (the resident forest stores, the entry and
+member tables, the solver DeviceContext slot the linkage launches on), so nothing is held per binary. The trees and
+cluster merged groups now compile a binding they did not compile when their peaks were recorded; their recorded device
+peaks are withdrawn in `tools/release_github_build.py` until a build records them.
