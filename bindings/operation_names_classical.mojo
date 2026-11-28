@@ -16,8 +16,8 @@
 # the unchanged unknown-operation errors).
 #
 # Leaves are numbered by owner: the classical door's own operations 0-25, the
-# tree door's exact names 26-40, the `host_infer_*` names the tree door
-# forwards by name 41-48 (so "the tree door's" is one range test). These
+# tree door's exact names 26-41, the `host_infer_*` names the tree door
+# forwards by name 42-49 (so "the tree door's" is one range test). These
 # names are never passed by code: `operation_code_names` (the tuple Python
 # maps to `_OP`) stops before them, and the coded doors refuse their route.
 # A constant is `CLASSICAL_OPN_<operation name, upper case>`, the form
@@ -67,15 +67,18 @@ comptime CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA = 37
 comptime CLASSICAL_OPN_HOST_ARCHIVE_MODEL = 38
 comptime CLASSICAL_OPN_HOST_ARCHIVE_LOAD = 39
 comptime CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL = 40
+# The saved file's format tag alone (lane host-glue-finish-1, 2026-11-28): the last of the
+# archive readers' block, so the composition door's range test still takes two compares.
+comptime CLASSICAL_OPN_HOST_ARCHIVE_FORMAT = 41
 # Forwarded by name to host_inference_operation (the table's String, borrowed).
-comptime CLASSICAL_OPN_HOST_INFER_PREDICT = 41
-comptime CLASSICAL_OPN_HOST_INFER_PREDICT_PROBA = 42
-comptime CLASSICAL_OPN_HOST_INFER_PREDICT_LOG_PROBA = 43
-comptime CLASSICAL_OPN_HOST_INFER_DECISION_FUNCTION = 44
-comptime CLASSICAL_OPN_HOST_INFER_TRANSFORM = 45
-comptime CLASSICAL_OPN_HOST_INFER_INVERSE_TRANSFORM = 46
-comptime CLASSICAL_OPN_HOST_INFER_SCORE = 47
-comptime CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES = 48
+comptime CLASSICAL_OPN_HOST_INFER_PREDICT = 42
+comptime CLASSICAL_OPN_HOST_INFER_PREDICT_PROBA = 43
+comptime CLASSICAL_OPN_HOST_INFER_PREDICT_LOG_PROBA = 44
+comptime CLASSICAL_OPN_HOST_INFER_DECISION_FUNCTION = 45
+comptime CLASSICAL_OPN_HOST_INFER_TRANSFORM = 46
+comptime CLASSICAL_OPN_HOST_INFER_INVERSE_TRANSFORM = 47
+comptime CLASSICAL_OPN_HOST_INFER_SCORE = 48
+comptime CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES = 49
 
 #: The first leaf the classical door forwards to the tree door.
 comptime CLASSICAL_TREES_FIRST = CLASSICAL_OPN_HOST_KDE_FIT
@@ -182,6 +185,8 @@ def operation_names_classical(mut names: List[String], mut leaves: List[Int]):
     leaves.append(CLASSICAL_OPN_HOST_ARCHIVE_LOAD)
     names.append("host_archive_classical_model")
     leaves.append(CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL)
+    names.append("host_archive_format")
+    leaves.append(CLASSICAL_OPN_HOST_ARCHIVE_FORMAT)
     names.append("host_infer_predict")
     leaves.append(CLASSICAL_OPN_HOST_INFER_PREDICT)
     names.append("host_infer_predict_proba")

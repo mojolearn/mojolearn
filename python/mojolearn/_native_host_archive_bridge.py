@@ -5,9 +5,11 @@ The saved-model contexts are built once, family-neutral (`connect`,
 `connect_peer`, called by `_host_common` at its import), and each family's
 host module then enters its own classes (`register`), its own fixed metadata
 (`_host_common.publish_archive`) and, for the tree twins, `register_forest`.
-A family that is not imported has no row here, so the owner's own refusal
-("no supported schema for <format>") is what a file of that family meets
-until `_host_common` imports the family's module (lane host-glue-split-1,
+A family that is not imported has no row here; the public loaders read a
+file's format tag first (`host_archive_format`) and import the family's
+module before the load (`_host_common._import_format_family`, lane
+host-glue-finish-1), so the owner's refusal ("no supported schema for
+<format>") is met only by a tag nothing registers (lane host-glue-split-1,
 2026-11-28: the registry was one whole-package table before, which made every
 host importer load every family's glue)."""
 

@@ -22,11 +22,13 @@ one module per family (`_host_linear.py`, `_host_solver.py`, `_host_decomp.py`,
 - `_FORMAT_MODULES`, saved-format tag -> the module that registers it, and
   the public loaders `host_model`, `host_predict` and `host_predict_proba`.
 
-The format tag of a file is read by the compiled reader, not here. A file of a
-family whose module is not imported meets the reader's own refusal ("no
-supported schema for <tag>"); the loaders import the module `_FORMAT_MODULES`
-names for that tag and call again. That happens once per family per process;
-a loaded family's files take the one native call they always took.
+The format tag of a file is read by the compiled owner, not here
+(`host_archive_format`: the file's directory and its `format` member only).
+While some family's formats are unregistered, a loader reads the tag once,
+imports the one module `_FORMAT_MODULES` names for it, and loads; there is no
+second load and nothing is decided from an error's text (lane
+host-glue-finish-1). Once every family is registered the loaders make the one
+native call they always made.
 
 The shared classical owner and context (`linear_model._native_classical`,
 `linear_model._CLASSICAL`) are where every saved-model operation is connected;
@@ -36,7 +38,6 @@ family, as it was.
 This module holds no arithmetic.
 """
 import importlib
-import sys
 
 from . import _backend, _digest_fields, _native_classical_bridge
 from . import _native_host_archive_bridge, _native_host_archive_predict
@@ -347,6 +348,7 @@ def register_formats(formats, cleanup_entries=None):
         if fmt in _FORMATS:
             raise RuntimeError(f"mojolearn: the saved format {fmt!r} is declared twice")
         _FORMATS[fmt] = dict(estimators)
+        _UNLOADED_FORMAT_MODULES.discard(_FORMAT_MODULES[fmt])
         for public_name, host_class in estimators.items():  # glue: fixed saved estimator class metadata
             _digest_fields.twin(host_class, public_name)
     _native_host_archive_bridge.register(_CLASSICAL["host_archive_context"], _ARCHIVE_COPIES, formats,
@@ -381,10 +383,19 @@ def no_prediction(classes):
     return {name: (None, None) for name in classes}  # glue: a handful of fixed class names
 
 
-#: The compiled reader's refusal of a format no imported family registered
-#: (bindings/host_archive_native_door.mojo `host_archive_select_pack`).
-_NO_SCHEMA = "native host archive builder has no supported schema for "
+#: The modules of `_FORMAT_MODULES` whose formats are not registered yet. A
+#: family leaves it when it registers its formats (`register_formats`, the
+#: tree twins by `format_family_loaded`) or when a loader imports it. Empty
+#: (with the doors merged) means every format is registered and the loaders
+#: read no format tag at all.
+_UNLOADED_FORMAT_MODULES = set(_FORMAT_MODULES.values())
 _DOORS_MERGED = []
+
+
+def format_family_loaded(module):
+    """Record that the module `module` (a value of `_FORMAT_MODULES`) has
+    registered its saved formats. Once, at that module's import."""
+    _UNLOADED_FORMAT_MODULES.discard(module)
 
 
 def merge_expansion_doors():
@@ -412,37 +423,35 @@ def merge_expansion_doors():
         register_predictions({cls.__name__: cls for cls in estimators.values()}, {})  # glue: fixed class names
 
 
-def _import_format_family(error):
-    """Import the module that registers the format the compiled reader just
-    refused as unregistered. True when a module was imported (the caller
-    calls the reader again); False leaves the refusal as it was raised."""
-    tag = str(error).partition(_NO_SCHEMA)[2].strip()
-    if not tag:
-        return False
+def _import_format_family(path):
+    """Import the one module that registers the saved format of `path`,
+    before the load. The tag is read by the compiled owner
+    (`host_archive_format`: the file's directory and its `format` member
+    only, bindings/host_archive_native_door.mojo), once per load call and
+    only while some family's formats are still unregistered. A file with no
+    readable tag, or a tag nothing owns, imports nothing: the load that
+    follows reports the file with its own refusal."""
+    tag = _native_classical(None, "host_archive_format", (path,), _CLASSICAL)
+    if tag is None:
+        return
     module = _FORMAT_MODULES.get(tag)
     if module is None:
         # No family owns the tag: an expansion door may (its route is merged
-        # on first need), else the refusal stands.
-        if _DOORS_MERGED:
-            return False
-        merge_expansion_doors()
-        return tag in _FORMATS
-    name = __package__ + "." + module
-    if name in sys.modules:
-        return False
-    importlib.import_module(name)
-    return True
+        # on first need, once), else the reader's refusal stands. A tag that
+        # is registered already (by a route outside this table) needs nothing.
+        if not _DOORS_MERGED and tag not in _CLASSICAL["host_archive_context"]["host_archive_formats"]:
+            merge_expansion_doors()
+    elif module in _UNLOADED_FORMAT_MODULES:
+        importlib.import_module(__package__ + "." + module)
+        _UNLOADED_FORMAT_MODULES.discard(module)
 
 
 def host_classical_model(path):
     """The host model for a saved classical file, by its `format` and
     `estimator` members. Any other format is refused with the tag it
     carries."""
-    try:
-        return _native_classical(None, "host_archive_classical_model", (path,), _CLASSICAL)
-    except Exception as error:  # noqa: BLE001 - only the reader's unregistered-format refusal is acted on
-        if not _import_format_family(error):
-            raise
+    if _UNLOADED_FORMAT_MODULES or not _DOORS_MERGED:
+        _import_format_family(path)
     return _native_classical(None, "host_archive_classical_model", (path,), _CLASSICAL)
 
 
@@ -474,11 +483,8 @@ def host_model(path):
     >>> mojolearn.RandomForestRegressor(n_estimators=20).fit(X, X[:, 0]).save("rf.npz")
     >>> pred = mojolearn.host_model("rf.npz").predict(X)
     """
-    try:
-        return _native_classical(None, "host_archive_model", (path,), _CLASSICAL)
-    except Exception as error:  # noqa: BLE001 - only the reader's unregistered-format refusal is acted on
-        if not _import_format_family(error):
-            raise
+    if _UNLOADED_FORMAT_MODULES or not _DOORS_MERGED:
+        _import_format_family(path)
     return _native_classical(None, "host_archive_model", (path,), _CLASSICAL)
 
 
@@ -497,11 +503,8 @@ def host_predict(path, X):
     Array or list of shape (n_samples,)
         Predictions, as the saved model's `predict` returns them.
     """
-    try:
-        return _native_classical(None, "host_archive_predict", (path, X), _CLASSICAL)
-    except Exception as error:  # noqa: BLE001 - only the reader's unregistered-format refusal is acted on
-        if not _import_format_family(error):
-            raise
+    if _UNLOADED_FORMAT_MODULES or not _DOORS_MERGED:
+        _import_format_family(path)
     return _native_classical(None, "host_archive_predict", (path, X), _CLASSICAL)
 
 
@@ -521,9 +524,6 @@ def host_predict_proba(path, X):
     Array of shape (n_samples, n_classes)
         Class probabilities.
     """
-    try:
-        return _native_classical(None, "host_archive_predict_proba", (path, X), _CLASSICAL)
-    except Exception as error:  # noqa: BLE001 - only the reader's unregistered-format refusal is acted on
-        if not _import_format_family(error):
-            raise
+    if _UNLOADED_FORMAT_MODULES or not _DOORS_MERGED:
+        _import_format_family(path)
     return _native_classical(None, "host_archive_predict_proba", (path, X), _CLASSICAL)

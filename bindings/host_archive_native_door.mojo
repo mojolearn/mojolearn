@@ -19,7 +19,10 @@ from bindings.classical_archive_output_door import archive_events_pack, archive_
 from bindings.classical_archive_linear_unpack import archive_print_mode_unpack, archive_class_names_unpack
 from bindings.classical_archive_linear_pack import archive_linear_pack
 from bindings.minmax_archive_native_unpack import minmax_archive_decoded
-from core.native_archive_read import NativeArchiveDecoded, native_archive_read_status
+from core.native_archive_read import NativeArchiveDecoded, native_archive_read_status, native_archive_member
+from core.native_archive_zip import native_zip_directory
+from core.native_archive_write import archive_zlib
+from core.native_archive_span import ArchiveSpan
 from core.native_archive_linear import native_archive_string, native_archive_ancestry_matches, native_linear_archive_plan
 from bindings.classical_arrays_door import classical_numpy, classical_i64, classical_f64, classical_wrap_array, classical_array, classical_address, classical_is_array
 from bindings.host_array_native_pack import host_archive_typed
@@ -2678,6 +2681,48 @@ struct HostArchivePacked(Movable):
         self.value = PythonObject(None)
         self.fmt = ""
         self.estimator = ""
+
+
+def _host_archive_format_text(raw: ArchiveSpan, python_minor: Int, python_micro: Int) -> String:
+    """The text of a saved file's `format` member, or "" when the file has no
+    readable one. Only that member is decoded (the directory, then one small
+    member), never the model's arrays. Nothing is reported from here: a file
+    this cannot read is reported by the loader that reads it whole
+    (`host_archive_select_pack`), with its own refusals."""
+    try:
+        var directory = native_zip_directory(raw)
+        for index in directory.selected:  # driver-loop: over the archive's member names
+            if directory.entries[index].is_npy and directory.entries[index].stem == "format":
+                var members = List[NativeArchiveDecoded]()
+                members.append(native_archive_member(raw, directory, index, python_minor, python_micro, archive_zlib()))
+                if members[0].error.byte_length():
+                    return String("")
+                # A text member only (numpy=False): a numeric `format` member names no family.
+                return native_archive_string(members, "format", False, 2147483647)
+        return String("")
+    except:
+        return String("")
+
+
+def host_archive_format(path: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`host_archive_format`: the format tag a saved file carries, as a str,
+    or None when the file holds no readable text `format` member (lane
+    host-glue-finish-1, 2026-11-28). The same tag `host_archive_select_pack`
+    reads, exposed so the package can import the one family module that
+    registers that format BEFORE the load, where it retried on the reader's
+    "no supported schema" text. Input admission is the loaders' own
+    (`_archive_read_input`), so a path or file object the loader refuses is
+    refused here first with the same error."""
+    var nk = host_tree_archive_keys()
+    var admitted = _archive_read_input(path, context)
+    try:
+        var tag = _host_archive_format_text(admitted.span,
+            Int(py=py_item(context, nk[].k_archive_python_minor)), Int(py=py_item(context, nk[].k_archive_python_micro)))
+        if tag.byte_length() == 0:
+            return PythonObject(None)
+        return PythonObject(tag)
+    finally:
+        admitted.close()
 
 
 def host_archive_unpack(path: PythonObject, context: PythonObject,
