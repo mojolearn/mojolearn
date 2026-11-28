@@ -35,6 +35,9 @@
       "solver": [
         "_mojolearn_solver"
       ],
+      "linkage": [
+        "_mojolearn_linkage"
+      ],
       "linalg": [
         "_mojolearn_linalg"
       ],
@@ -141,6 +144,9 @@
       ],
       "solver": [
         "_mojolearn_solver_host"
+      ],
+      "linkage": [
+        "_mojolearn_linkage_host"
       ],
       "svm": [
         "_mojolearn_svm_host"

@@ -157,6 +157,8 @@
    "_mojolearn_x_neighbors_host",
    "_mojolearn_x_ann",
    "_mojolearn_x_ann_host",
+   "_mojolearn_linkage",
+   "_mojolearn_linkage_host",
    "_mojolearn_runtime_cluster_host"
   ],
   "decomp": [

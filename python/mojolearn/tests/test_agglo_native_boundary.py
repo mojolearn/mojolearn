@@ -36,7 +36,7 @@ def test_agglo_typed_requests_bypass_legacy_compute_entries(options, monkeypatch
         raise AssertionError("legacy numerical entry was called")
 
     for name, entries in {
-        "_mojolearn_solver": ("linkage_fit",),
+        "_mojolearn_linkage": ("linkage_fit",),
         "_mojolearn_x_cluster": ("x_cluster_call",),
         "_mojolearn_x_neighbors": ("x_neighbors_call",),
         "_mojolearn_estimators": ("labeled_reference_prepare", "labeled_reference_predict", "labeled_reference_predict_resident"),
@@ -53,7 +53,7 @@ def test_agglo_typed_requests_bypass_legacy_compute_entries(options, monkeypatch
 
 
 @pytest.mark.parametrize("route,module,factory", [
-    ("solver", "_mojolearn_solver", "hierarchy_solver_native_api_v1"),
+    ("solver", "_mojolearn_linkage", "hierarchy_solver_native_api_v1"),
     ("cluster", "_mojolearn_x_cluster", "hierarchy_cluster_native_api_v1"),
     ("predict", "_mojolearn_estimators", "dbscan_native_api_v1"),
 ])

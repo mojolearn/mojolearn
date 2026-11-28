@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""CPython boundary for the coordinate-descent and single-linkage kernels.
+"""CPython boundary for the coordinate-descent kernels.
 
 Kept in a SEPARATE extension, deliberately. `bindings/build.sh` explains the
 rule at length and it is the reason this file exists rather than three more
 functions in `_mojolearn_estimators.mojo`: an independently changing binding
-must not become a merge point. Two lanes land here because they arrived
-together and neither has a Python surface of its own yet; both are built by
-`bindings/build_solver.sh` and both land in the one wheel.
+must not become a merge point. Two lanes landed here because they arrived
+together; the single linkage left for `bindings/_mojolearn_linkage.mojo`
+(release family cluster; this one is linalg) with lane binding-split-1,
+2026-11-28.
 
 Arrays cross as BORROWED NumPy addresses. Every device buffer and every
 `DeviceContext` lives for exactly one call and no pointer is retained past
-the return; the Python side (`python/mojolearn/_solver_impl.py`,
-`python/mojolearn/_hierarchy_impl.py`) keeps each array alive across the
-call, which is the whole point of `_arrays.py` returning the array beside
-its address.
+the return; the Python side (`python/mojolearn/_solver_impl.py`) keeps each
+array alive across the call, which is the whole point of `_arrays.py`
+returning the array beside its address.
 
 SCALARS ARRIVE AS ONE LIST, NOT AS SEPARATE ARGUMENTS.
 `PythonModuleBuilder.def_function` infers its signature from arity and stops
@@ -38,7 +38,6 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from hierarchy.solver_descriptor_device import HIERARCHY_SOLVER_DEVICE_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from checks.vendor import COMPILED_VENDOR
@@ -56,14 +55,6 @@ from solver.ops_entry_device import (
 )
 from core.solver_entry_table import SolverEntryKey, solver_ops_publish, solver_vendor_word
 from core.cd_member import cd_member_publish
-
-
-from hierarchy.estimator import linkage_fit_host
-
-
-def hierarchy_solver_native_api_v1_binding() raises -> PythonObject:
-    var api = HIERARCHY_SOLVER_DEVICE_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def cd_fit_binding(
@@ -182,66 +173,6 @@ def cd_predict_binding(
     return PythonObject(0)
 
 
-def linkage_fit_binding(
-    x_addr: PythonObject,
-    children_addr: PythonObject,
-    labels_addr: PythonObject,
-    info_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Single-linkage agglomerative clustering (hierarchy/, DEVIATIONS
-    620-624, 881).
-
-    Writes `(n_rows - 1) * 2` int32 to `children_addr`, `n_rows` int32 to
-    `labels_addr`, and two int32 to `info_addr`: `[0]` the Boruvka round
-    count, `[1]` `n_connected_components`. Returns the Boruvka round count.
-
-    `x_addr` is ROW-MAJOR `n_rows x n_cols` float32, which is what cuML's
-    own estimator passes (`agglomerative.pyx:144-152`, `order="C"`).
-
-    `params` is, in this exact order (mirrored in
-    `python/mojolearn/_hierarchy_impl.py`):
-
-        0  n_rows
-        1  n_cols
-        2  n_clusters
-        3  metric    (cuML DistanceType: 1 = L2SqrtExpanded, cuML's
-                      'euclidean'/'l2'; 0 = L2Expanded. Every other code is
-                      REFUSED BY NAME by hierarchy/impl/cluster/detail/
-                      connectivities.mojo)
-        4  use_knn   (0/1; 1 is connectivity='knn', rung 2, REFUSED BY NAME
-                      by get_distance_graph in the same file)
-
-    Slot 4 is plumbed through rather than hardcoded to 0 for the same reason
-    `cd_fit`'s slots 7 and 8 are: the implemented refusal has to stay reachable.
-    `c` (the k-NN graph's `k = log(n) + c`) is NOT a slot, because it is
-    forwarded only when `use_knn` is true (`linkage.cu:40`, `use_knn ? c :
-    0`) and that arm raises; the implementation's default 15 is used.
-    """
-    if len(params) != 5:
-        raise Error(
-            "linkage_fit: params must contain 5 values, got "
-            + String(len(params))
-        )
-    var xp = f32_ptr(Int(py=x_addr))
-    var chp = i32_ptr(Int(py=children_addr))
-    var lp = i32_ptr(Int(py=labels_addr))
-    var ip = i32_ptr(Int(py=info_addr))
-    var nr = Int(py=params[0])
-    var nc = Int(py=params[1])
-    var k = Int(py=params[2])
-    var metric = Int(py=params[3])
-    var use_knn = Int(py=params[4]) != 0
-    var rounds = 0
-    with GILReleased(Python()):
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        rounds = linkage_fit_host(
-            ctx, xp, chp, lp, ip, nr, nc, k, metric, use_knn,
-        )
-        ctx.synchronize()
-    return PythonObject(rounds)
-
-
 def solver_numeric_mode_binding() raises -> PythonObject:
     """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
     IDENTICAL; the same read-back as `svm_numeric_mode`.
@@ -298,8 +229,8 @@ def build__mojolearn_solver() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
         m.def_function[cd_fit_binding]("cd_fit")
         m.def_function[cd_predict_binding]("cd_predict")
-        m.def_function[linkage_fit_binding]("linkage_fit")
-        m.def_function[hierarchy_solver_native_api_v1_binding]("hierarchy_solver_native_api_v1")
+        # linkage_fit and hierarchy_solver_native_api_v1 moved with their bodies to
+        # bindings/_mojolearn_linkage.mojo (lane binding-split-1, 2026-11-28).
         var published_module = m.finalize()
         _publish_solver_ops()
         return published_module

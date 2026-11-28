@@ -50,7 +50,7 @@ _METRICS = {
 # Public operations enter the compiled Agglomerative owner once. The metric
 # dictionary above is retained for the saved-model schema below.
 _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
-_native_family_bridge.connect_bindings("_mojolearn_estimators", "_mojolearn_solver", "_mojolearn_x_cluster", "_mojolearn_x_neighbors")
+_native_family_bridge.connect_bindings("_mojolearn_estimators", "_mojolearn_linkage", "_mojolearn_x_cluster", "_mojolearn_x_neighbors")
 
 #: scikit-learn's metric names on the x_cluster route (`x_cluster/agglo.mojo`):
 #: -1 euclidean through the squared distance, 1 manhattan, 4 cosine
@@ -77,7 +77,7 @@ PAIRWISE_MAX_ROWS = 46340
 # `ML::linkage::single_linkage`; the Mojo entry is `hierarchy/impl/linkage.mojo`
 # and the host surface is `hierarchy/estimator.mojo`. Two routes: 'single' with
 # the euclidean metric, no connectivity matrix and no per-merge distances stays
-# on cuML's Boruvka route (`_mojolearn_solver.linkage_fit`); everything else
+# on cuML's Boruvka route (`_mojolearn_linkage.linkage_fit`); everything else
 # takes the x_cluster route (`x_cluster/agglo.mojo`, ENTRY_AGGLO).
 #
 # Defaults: connectivity None (scikit-learn's spelling of the full dense graph,
@@ -206,7 +206,7 @@ class AgglomerativeClustering(ParamsMixin):
     # scikit-learn tags, read by `_mode.sklearn_tags`
     _estimator_type = "clusterer"
 
-    #: The binding `predict` calls. The FIT is `_mojolearn_solver`'s, a
+    #: The binding `predict` calls. The FIT is `_mojolearn_linkage`'s, a
     #: training-only family; the prediction entry lives in the estimators
     #: family, whose host binding ships in the inference wheel.
     _BINDING = "_mojolearn_estimators"

@@ -128,7 +128,7 @@ def _fast_mst(n_cols: Int) raises -> Bool:
 
 
 def _agglo_legacy(fields: PythonObject, settings: AggloSettings, options: AggloOptions, bindings: AggloBindings, x_snapshot: ArrayMetadata, x_pin: ArrayPin, context: PythonObject) raises:
-    """cuML's single-linkage Boruvka route (`_mojolearn_solver.linkage_fit`)."""
+    """cuML's single-linkage Boruvka route (`_mojolearn_linkage.linkage_fit`; the solver binding's until lane binding-split-1)."""
     var x = x_pin.keep
     var n_rows = x_snapshot.shape[0]
     var n_cols = x_snapshot.shape[1]
@@ -400,7 +400,7 @@ def cfb_agglo_operation(model: PythonObject, operation: Int, args: PythonObject,
         if estimators is None:
             estimators = estimator_binding_routed(model, mode, "_mojolearn_estimators", context)
         if call.fitting:
-            var solver = args[1] if explicit else estimator_binding_routed(model, PythonObject(None), "_mojolearn_solver", context)
+            var solver = args[1] if explicit else estimator_binding_routed(model, PythonObject(None), "_mojolearn_linkage", context)
             var cluster = args[2] if explicit else estimator_binding_routed(model, mode, "_mojolearn_x_cluster", context)
             var neighbors = xn_admit(args[3] if explicit else estimator_binding_routed(model, mode, "_mojolearn_x_neighbors", context))
             agglo_publish(call.fields, "input_copied_", PythonObject(not (call.x_pin.keep is call.source)), context)

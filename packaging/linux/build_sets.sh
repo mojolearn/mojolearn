@@ -157,8 +157,8 @@ EXT_NAMES="_mojolearn_gbdt _mojolearn_rf _mojolearn_trees"
 # the reason for THOSE was different (their fused kernels were gated on the
 # identical contract, so the lower tiers were slower) and no longer matters.
 # CLASSICAL ML (2026-09-25): fast and identical.
-FAST_CLASSICAL_SCRIPTS="build.sh build_estimators.sh build_svm.sh build_iforest.sh build_solver.sh build_metrics.sh build_preprocessing.sh build_tsa.sh build_linalg.sh build_arima.sh build_gp.sh build_kernel_methods.sh build_mixture.sh build_hdbscan.sh build_resample.sh build_ivf.sh build_training.sh build_mamba.sh build_transformer.sh build_embedding.sh"
-FAST_CLASSICAL_NAMES="_mojolearn _mojolearn_estimators _mojolearn_svm _mojolearn_iforest _mojolearn_solver _mojolearn_metrics _mojolearn_preprocessing _mojolearn_tsa _mojolearn_linalg _mojolearn_arima _mojolearn_gp _mojolearn_kernel_methods _mojolearn_mixture _mojolearn_hdbscan _mojolearn_resample _mojolearn_ivf _mojolearn_training _mojolearn_mamba _mojolearn_transformer _mojolearn_embedding"
+FAST_CLASSICAL_SCRIPTS="build.sh build_estimators.sh build_svm.sh build_iforest.sh build_solver.sh build_linkage.sh build_metrics.sh build_preprocessing.sh build_tsa.sh build_linalg.sh build_arima.sh build_gp.sh build_kernel_methods.sh build_mixture.sh build_hdbscan.sh build_resample.sh build_ivf.sh build_training.sh build_mamba.sh build_transformer.sh build_embedding.sh"
+FAST_CLASSICAL_NAMES="_mojolearn _mojolearn_estimators _mojolearn_svm _mojolearn_iforest _mojolearn_solver _mojolearn_linkage _mojolearn_metrics _mojolearn_preprocessing _mojolearn_tsa _mojolearn_linalg _mojolearn_arima _mojolearn_gp _mojolearn_kernel_methods _mojolearn_mixture _mojolearn_hdbscan _mojolearn_resample _mojolearn_ivf _mojolearn_training _mojolearn_mamba _mojolearn_transformer _mojolearn_embedding"
 # THE NEURAL BLOCKS (training, mamba, transformer, embedding) moved to the
 # FAST_CLASSICAL lists above on 2026-09-27 (lane neural): fast and identical.
 # The two lists below are empty until an expansion lane

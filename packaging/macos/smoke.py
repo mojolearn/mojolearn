@@ -201,6 +201,12 @@ def _estimators():                                        # _mojolearn_estimator
 
 
 def _solver():                                            # _mojolearn_solver
+    # lane binding-split-1: the solver binding holds coordinate descent alone;
+    # AgglomerativeClustering's single linkage is `_linkage` below.
+    mojolearn.Lasso(alpha=0.01, max_iter=20).fit(xs, xs[:, 0].copy())
+
+
+def _linkage():                                           # _mojolearn_linkage
     mojolearn.AgglomerativeClustering(n_clusters=2).fit(xs)
 
 
@@ -376,6 +382,7 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn", _kmeans), ("_mojolearn", _knn),
     ("_mojolearn_estimators", _estimators),
     ("_mojolearn_solver", _solver),
+    ("_mojolearn_linkage", _linkage),
     ("_mojolearn_svm", _svm),
     ("_mojolearn_iforest", _iforest),
     ("_mojolearn_tsa", _tsa),

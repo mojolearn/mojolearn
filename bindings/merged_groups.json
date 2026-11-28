@@ -110,7 +110,8 @@
      "_mojolearn_ivf",
      "_mojolearn_x_cluster",
      "_mojolearn_x_neighbors",
-     "_mojolearn_x_ann"
+     "_mojolearn_x_ann",
+     "_mojolearn_linkage"
     ],
     "_mojolearn_native_tokenizer": [
      "_mojolearn_x_tokenizer"
@@ -181,7 +182,8 @@
      "_mojolearn_ivf",
      "_mojolearn_x_cluster",
      "_mojolearn_x_neighbors",
-     "_mojolearn_x_ann"
+     "_mojolearn_x_ann",
+     "_mojolearn_linkage"
     ],
     "_mojolearn_native_tokenizer": [
      "_mojolearn_x_tokenizer"
@@ -307,7 +309,8 @@
      "_mojolearn_hdbscan_host",
      "_mojolearn_hdbscan_infer_host",
      "_mojolearn_ivf_host",
-     "_mojolearn_ivf_search_host"
+     "_mojolearn_ivf_search_host",
+     "_mojolearn_linkage_host"
     ],
     "_mojolearn_native_byte_lm_host": [
      "_mojolearn_byte_lm_host"
