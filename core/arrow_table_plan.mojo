@@ -9,8 +9,8 @@ ArrowArray structs as words and hands this module one `ArrowPiece` per
 (column, batch): plain addresses, lengths and the element kind. Here the
 pieces are planned (one result dtype, the promotion of a list or ndarray
 input: core/sequential_input_plan.mojo `sequence_promote`) and written into
-one C-order rows x cols (or rows) destination, row tasks across the host's
-cores per piece.
+one C-order rows x cols (or rows) destination, one split of row units over
+every piece across the host's cores (`arrow_table_write`).
 
 Missing values follow pandas: a null in a floating column is written as NaN
 (the NaN pandas exports for a null of an Arrow float column; the door's own
@@ -176,21 +176,20 @@ def _arrow_bit(address: Int, at: Int) -> Bool:
     return ((Int(p[at >> 3]) >> (at & 7)) & 1) != 0
 
 
-def arrow_piece_write(piece: ArrowPiece, destination: Int, cols: Int, target_kind: Int, width: Int) raises -> Bool:
-    """Write one piece into its destination column (`cols` columns, C order;
-    1 for a one-column result) as items of `target_kind` and `width` bytes
-    (core/sequential_input_plan.mojo `_sequence_store`, the store of a list or
-    ndarray input). A null of a floating piece is written as NaN. Returns
-    False when a null sits in an integer or boolean piece (the caller
-    refuses; every other row is still written)."""
-    # parallel: one Arrow column chunk over row tasks across host cores
-    var rows = piece.rows
-    if rows <= 0:
-        return True
-    var tasks = host_predict_task_count_work(rows, rows * max(piece.itemsize, 1))
-    var chunk = host_predict_chunk(rows, tasks)
-    var flags = List[UInt8](length=tasks, fill=UInt8(0))
-    var flag_ptr = rebind[_AT_U8P](flags.unsafe_ptr())
+comptime _AT_IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _AT_PieceP = MutPointer[ArrowPiece, MutUntrackedOrigin]
+
+
+@always_inline
+def _arrow_piece_rows(piece: ArrowPiece, lo: Int, hi: Int, destination: Int, cols: Int, target_kind: Int,
+                      width: Int) -> Bool:
+    """Write rows `lo` .. `hi` of one piece into its destination column
+    (`cols` columns, C order; 1 for a one-column result) as items of
+    `target_kind` and `width` bytes (core/sequential_input_plan.mojo
+    `_sequence_store`, the store of a list or ndarray input). A null of a
+    floating piece is written as NaN. Returns False when a null sits in an
+    integer or boolean piece (the caller refuses; every other row is still
+    written)."""
     var offset = piece.offset
     var validity = piece.validity
     var data = piece.data
@@ -200,35 +199,20 @@ def arrow_piece_write(piece: ArrowPiece, destination: Int, cols: Int, target_kin
     var column = piece.column
     var start = piece.start
     var floating = kind == CAST_KIND_FLOAT
-
-    def _rows(t: Int) {imm rows, imm chunk, imm flag_ptr, imm offset, imm validity, imm data, imm kind, imm itemsize,
-                       imm bits, imm column, imm start, imm floating, imm destination, imm cols, imm target_kind,
-                       imm width}:
-        var lo = t * chunk
-        var hi = min(lo + chunk, rows)
-        for i in range(lo, hi):  # native input marshaling: one Arrow value per row of this task
-            var at = offset + i
-            var index = (start + i) * cols + column
-            if validity != 0 and not _arrow_bit(validity, at):
-                if floating:
-                    _sequence_store(ARROW_NAN64, CAST_KIND_FLOAT, target_kind, width, destination, index)
-                else:
-                    flag_ptr.unsafe_store(t, UInt8(1))
-                continue
-            var raw = UInt64(1) if (bits and _arrow_bit(data, at)) else UInt64(0)
-            if not bits:
-                raw = pd_raw_at(data, at * itemsize, itemsize, True)
-            _sequence_store(cast_w64_bits(raw, kind, itemsize), kind, target_kind, width, destination, index)
-
-    if tasks <= 1:
-        _rows(0)
-    else:
-        host_parallelize(_rows, tasks)
     var clean = True
-    for t in range(tasks):  # driver-loop: over native worker results (at most one per core)
-        if flags[t] != UInt8(0):
-            clean = False
-    _ = flags^
+    for i in range(lo, hi):  # native input marshaling: one Arrow value per row of this unit
+        var at = offset + i
+        var index = (start + i) * cols + column
+        if validity != 0 and not _arrow_bit(validity, at):
+            if floating:
+                _sequence_store(ARROW_NAN64, CAST_KIND_FLOAT, target_kind, width, destination, index)
+            else:
+                clean = False
+            continue
+        var raw = UInt64(1) if (bits and _arrow_bit(data, at)) else UInt64(0)
+        if not bits:
+            raw = pd_raw_at(data, at * itemsize, itemsize, True)
+        _sequence_store(cast_w64_bits(raw, kind, itemsize), kind, target_kind, width, destination, index)
     return clean
 
 
@@ -236,12 +220,75 @@ def arrow_table_write(plan: ArrowTablePlan, destination: Int, target_letter: Str
                       name: String) raises:
     """Write every piece of `plan` into `destination` (plan.count() items of
     `width` bytes of kind `target_letter`). Refuses a null in an integer or
-    boolean column, as pandas refuses a missing nullable value."""
+    boolean column, as pandas refuses a missing nullable value.
+
+    ONE split over the whole table (lane loop-audit-4, 2026-11-28): the
+    pieces are cut into row units of at most `chunk` rows (the task count
+    and chunk of the table's total rows and bytes, `host_predict_task_count_work`),
+    and contiguous runs of units are the tasks of one `host_parallelize`.
+    Before, every (column, batch) piece made its own split: one pool dispatch
+    and one flag list per piece, so a wide table (thousands of columns) paid
+    thousands of dispatches, and a wide table of few rows ran every piece
+    serially on the calling thread (each piece under the grain floor). Every
+    item is still one store of its own value at its own index, so the bytes
+    written are the same whatever the cut (no fold across items)."""
     var target_kind = sequence_kind_code(target_letter)
     var cols = plan.cols if plan.rank == 2 else 1
+    var npieces = len(plan.pieces)
+    var total_rows = 0
+    var total_work = 0
+    for k in range(npieces):  # driver-loop: over Arrow (column, batch) pieces, their sizes only
+        var r = max(plan.pieces[k].rows, 0)
+        total_rows += r
+        total_work += r * max(plan.pieces[k].itemsize, 1)
+    var tasks = host_predict_task_count_work(total_rows, total_work) if total_rows > 0 else 1
     var clean = True
-    for k in range(len(plan.pieces)):  # driver-loop: over Arrow (column, batch) pieces; each piece's rows run in parallel
-        clean = arrow_piece_write(plan.pieces[k], destination, cols, target_kind, width) and clean
+    if tasks <= 1:
+        # under the grain floor: the calling thread, no unit lists, no dispatch
+        for k in range(npieces):  # driver-loop: over Arrow (column, batch) pieces of a table under the grain floor
+            clean = _arrow_piece_rows(plan.pieces[k], 0, max(plan.pieces[k].rows, 0), destination, cols,
+                                      target_kind, width) and clean
+    else:
+        var chunk = max(host_predict_chunk(total_rows, tasks), 1)
+        var unit_piece = List[Int]()
+        var unit_lo = List[Int]()
+        for k in range(npieces):  # driver-loop: over pieces, each cut into row units of at most `chunk` rows
+            var r = plan.pieces[k].rows
+            var lo = 0
+            while lo < r:  # driver-loop: the piece's units (its rows over `chunk`)
+                unit_piece.append(k)
+                unit_lo.append(lo)
+                lo += chunk
+        var units = len(unit_piece)
+        var groups = max(min(tasks, units), 1)
+        var per = (units + groups - 1) // groups
+        var flags = List[UInt8](length=groups, fill=UInt8(0))
+        var flag_ptr = rebind[_AT_U8P](flags.unsafe_ptr())
+        var pieces = _AT_PieceP(unsafe_from_address=Int(plan.pieces.unsafe_ptr()))
+        var up = _AT_IntP(unsafe_from_address=Int(unit_piece.unsafe_ptr()))
+        var ul = _AT_IntP(unsafe_from_address=Int(unit_lo.unsafe_ptr()))
+
+        def _units(t: Int) {imm pieces, imm up, imm ul, imm flag_ptr, imm units, imm per, imm chunk,
+                            imm destination, imm cols, imm target_kind, imm width}:
+            var u1 = min(units, (t + 1) * per)
+            for u in range(t * per, u1):  # this task's units
+                var k = up[u]
+                var lo = ul[u]
+                var hi = min(pieces[k].rows, lo + chunk)
+                if not _arrow_piece_rows(pieces[k], lo, hi, destination, cols, target_kind, width):
+                    flag_ptr.unsafe_store(t, UInt8(1))
+
+        if groups <= 1:
+            _units(0)
+        else:
+            host_parallelize(_units, groups)
+        for t in range(groups):  # driver-loop: over native worker results (at most one per core)
+            if flags[t] != UInt8(0):
+                clean = False
+        _ = len(flags)  # the lists the tasks read through pointers outlive them
+        _ = len(unit_piece)
+        _ = len(unit_lo)
+        _ = len(plan.pieces)
     if not clean:
         raise Error("TypeError: mojolearn: " + name + " holds a missing value in Arrow integer or boolean storage; "
                     + "missing values are admitted in floating columns only (as NaN)")
