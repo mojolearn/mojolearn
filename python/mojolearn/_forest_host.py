@@ -251,7 +251,22 @@ _OP = _operation_codes()
 # The family-neutral saved-model registry: its import builds the saved-model
 # contexts (no class in them), and the tree twins enter their own rows below.
 from . import _host_common as _archive_registry  # noqa: E402
-from ._host_common import host_model, host_predict, host_predict_proba  # noqa: E402,F401
+# The public loaders under the names this module always held, resolved when
+# first named (`__getattr__` below), never at this import: naming one in
+# `_host_common` imports every family's host module and merges the expansion
+# doors (`_host_common.__getattr__`, lane vsmoke-fix-b), and this module is
+# imported by every gradient-boosting door (history-audit-6: the plain import
+# here made every forest and boosting import load every host family, mid-way
+# through this module's own import).
+_PUBLIC_LOADERS = frozenset(("host_model", "host_predict", "host_predict_proba"))
+
+
+def __getattr__(name):
+    if name not in _PUBLIC_LOADERS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(_archive_registry, name)
+    globals()[name] = value
+    return value
 
 
 def _register_tree_twins():
