@@ -617,11 +617,14 @@ def _touched(nodes):
 
 
 class _Def:
-    __slots__ = ("path", "name", "params", "body", "scope", "first", "last", "wild")
+    __slots__ = ("path", "name", "params", "body", "scope", "first", "last", "wild", "fixed")
 
     def __init__(self, path, name, header, body, first, last):
         self.path, self.name, self.body, self.first, self.last = path, name, body, first, last
         self.wild = None
+        #: the parameters taken by immutable borrow (no convention, `read`, `imm`): Mojo lets neither this
+        #: definition nor a callee it hands one to rebind them, so a call never makes their value unknown
+        self.fixed = set()
         start = header.find("(", len("def ") + len(name))
         between = header[len("def ") + len(name):start] if start >= 0 else "?"
         end = _close(header, start) if start >= 0 else -1
@@ -638,13 +641,17 @@ class _Def:
                     self.params = None
                     break
                 self.params.append((m.group(2), m.group(1) in ("mut", "out", "ref")))
+                if m.group(1) in (None, "read", "imm"):
+                    self.fixed.add(m.group(2))
         if self.params is None:
             self.wild = "its parameter list is not read"
+            self.fixed = set()
         self.scope = {p for p, _ in self.params or ()}
 
         def collect(nodes):
             for node in nodes:
                 self.scope.update(_targets(node))
+                self.fixed.difference_update(_targets(node))   # a name the body binds is not a fixed parameter
                 collect(node.body)
         collect(body)
 
@@ -781,7 +788,7 @@ class _Walk:
                                     env.pop(name, None)
                                 return True
                             break
-                        for name in self.calls(arm.cond, env, d.scope, cand):
+                        for name in self.calls(arm.cond, env, d.scope, cand) - d.fixed:
                             env.pop(name, None)
                         if value is not False:
                             self.enter.setdefault(arm_key, set()).add(cand)
@@ -792,7 +799,7 @@ class _Walk:
                             return True
                         break
                     self.block(d, arm.body, dict(env), cand)
-                    touched |= _touched(arm.body)
+                    touched |= _touched(arm.body) - d.fixed
                     if value is True:
                         break
                     maybe = True
@@ -804,7 +811,7 @@ class _Walk:
                 while k < len(nodes) and nodes[k].kw in ("except", "finally", "else"):
                     arms.append(nodes[k])
                     k += 1
-                touched = _touched(node.body) | _touched(arms)
+                touched = (_touched(node.body) | _touched(arms)) - d.fixed
                 leaves = self.block(d, node.body, env, cand)
                 handled, caught = True, False
                 for arm in arms:
@@ -821,7 +828,7 @@ class _Walk:
                 continue
             if node.kw in _BLOCK:
                 # a loop, `with`, a nested `def`, or an arm without its head: the body may run, with nothing known
-                for name in _touched([node]):
+                for name in _touched([node]) - d.fixed:
                     env.pop(name, None)
                 if node.kw != "def":
                     self.calls(node.cond, {}, d.scope, cand)
@@ -835,7 +842,7 @@ class _Walk:
                 return True
             if node.kw in ("pass", "comptime", "assert"):
                 continue
-            kills = self.calls(node.code, env, d.scope, cand)
+            kills = self.calls(node.code, env, d.scope, cand) - d.fixed
             m = _ASSIGN.match(node.code)
             if m:
                 try:
