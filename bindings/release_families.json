@@ -8436,7 +8436,7 @@
    ],
    [
     "_host_cluster.py",
-    "shared"
+    "cluster"
    ],
    [
     "_host_kernel.py",
