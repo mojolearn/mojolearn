@@ -15,9 +15,9 @@
 # unlisted `trees_*`, `host_tree_*`, `host_infer_*` and `family_*` names, and
 # the unchanged unknown-operation errors).
 #
-# Leaves are numbered by owner: the classical door's own operations 0-26, the
-# tree door's exact names 27-41, the `host_infer_*` names the tree door
-# forwards by name 42-49 (so "the tree door's" is one range test). These
+# Leaves are numbered by owner: the classical door's own operations 0-25, the
+# tree door's exact names 26-40, the `host_infer_*` names the tree door
+# forwards by name 41-48 (so "the tree door's" is one range test). These
 # names are never passed by code: `operation_code_names` (the tuple Python
 # maps to `_OP`) stops before them, and the coded doors refuse their route.
 # A constant is `CLASSICAL_OPN_<operation name, upper case>`, the form
@@ -51,38 +51,31 @@ comptime CLASSICAL_OPN_PREDICT = 22
 comptime CLASSICAL_OPN_SCORE = 23
 comptime CLASSICAL_OPN_NUMERIC_MODE_USED = 24
 comptime CLASSICAL_OPN_VENDOR_USED = 25
-# Lane family-door-1 (2026-11-28): the door sets of the glue families
-# (bindings/native_operation_codes.mojo `classical_glue_doors`), read once per
-# process by python/mojolearn/_native_classical_bridge.py `connect_doors`,
-# which also hands over the shared host owner's namespace the doors are read
-# from (bindings/classical_native_pack.mojo `classical_door_call`). The tree
-# door's leaves below moved up by one.
-comptime CLASSICAL_OPN_DOOR_SETS = 26
 # The tree door's (bindings/classical_trees_door.mojo `_trees_leaf`).
-comptime CLASSICAL_OPN_HOST_KDE_FIT = 27
-comptime CLASSICAL_OPN_HOST_IFOREST_FIT = 28
-comptime CLASSICAL_OPN_HOST_DENSITY_SAVE = 29
-comptime CLASSICAL_OPN_HOST_DENSITY_HASH = 30
-comptime CLASSICAL_OPN_HOST_BOUND_HASH = 31
-comptime CLASSICAL_OPN_HOST_DENSITY_INITIALIZE = 32
-comptime CLASSICAL_OPN_ARCHIVE_INFER_PREDICT = 33
-comptime CLASSICAL_OPN_ARCHIVE_INFER_PREDICT_PROBA = 34
-comptime CLASSICAL_OPN_ARCHIVE_KNN_CLASSIFIER = 35
-comptime CLASSICAL_OPN_ARCHIVE_KNN_REGRESSOR = 36
-comptime CLASSICAL_OPN_HOST_ARCHIVE_PREDICT = 37
-comptime CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA = 38
-comptime CLASSICAL_OPN_HOST_ARCHIVE_MODEL = 39
-comptime CLASSICAL_OPN_HOST_ARCHIVE_LOAD = 40
-comptime CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL = 41
+comptime CLASSICAL_OPN_HOST_KDE_FIT = 26
+comptime CLASSICAL_OPN_HOST_IFOREST_FIT = 27
+comptime CLASSICAL_OPN_HOST_DENSITY_SAVE = 28
+comptime CLASSICAL_OPN_HOST_DENSITY_HASH = 29
+comptime CLASSICAL_OPN_HOST_BOUND_HASH = 30
+comptime CLASSICAL_OPN_HOST_DENSITY_INITIALIZE = 31
+comptime CLASSICAL_OPN_ARCHIVE_INFER_PREDICT = 32
+comptime CLASSICAL_OPN_ARCHIVE_INFER_PREDICT_PROBA = 33
+comptime CLASSICAL_OPN_ARCHIVE_KNN_CLASSIFIER = 34
+comptime CLASSICAL_OPN_ARCHIVE_KNN_REGRESSOR = 35
+comptime CLASSICAL_OPN_HOST_ARCHIVE_PREDICT = 36
+comptime CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA = 37
+comptime CLASSICAL_OPN_HOST_ARCHIVE_MODEL = 38
+comptime CLASSICAL_OPN_HOST_ARCHIVE_LOAD = 39
+comptime CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL = 40
 # Forwarded by name to host_inference_operation (the table's String, borrowed).
-comptime CLASSICAL_OPN_HOST_INFER_PREDICT = 42
-comptime CLASSICAL_OPN_HOST_INFER_PREDICT_PROBA = 43
-comptime CLASSICAL_OPN_HOST_INFER_PREDICT_LOG_PROBA = 44
-comptime CLASSICAL_OPN_HOST_INFER_DECISION_FUNCTION = 45
-comptime CLASSICAL_OPN_HOST_INFER_TRANSFORM = 46
-comptime CLASSICAL_OPN_HOST_INFER_INVERSE_TRANSFORM = 47
-comptime CLASSICAL_OPN_HOST_INFER_SCORE = 48
-comptime CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES = 49
+comptime CLASSICAL_OPN_HOST_INFER_PREDICT = 41
+comptime CLASSICAL_OPN_HOST_INFER_PREDICT_PROBA = 42
+comptime CLASSICAL_OPN_HOST_INFER_PREDICT_LOG_PROBA = 43
+comptime CLASSICAL_OPN_HOST_INFER_DECISION_FUNCTION = 44
+comptime CLASSICAL_OPN_HOST_INFER_TRANSFORM = 45
+comptime CLASSICAL_OPN_HOST_INFER_INVERSE_TRANSFORM = 46
+comptime CLASSICAL_OPN_HOST_INFER_SCORE = 47
+comptime CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES = 48
 
 #: The first leaf the classical door forwards to the tree door.
 comptime CLASSICAL_TREES_FIRST = CLASSICAL_OPN_HOST_KDE_FIT
@@ -159,8 +152,6 @@ def operation_names_classical(mut names: List[String], mut leaves: List[Int]):
     leaves.append(CLASSICAL_OPN_NUMERIC_MODE_USED)
     names.append("vendor_used")
     leaves.append(CLASSICAL_OPN_VENDOR_USED)
-    names.append("door_sets")
-    leaves.append(CLASSICAL_OPN_DOOR_SETS)
     names.append("host_kde_fit")
     leaves.append(CLASSICAL_OPN_HOST_KDE_FIT)
     names.append("host_iforest_fit")

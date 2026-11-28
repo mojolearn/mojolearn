@@ -646,7 +646,12 @@ class PublicOutputsMixin(CheckMixin):
         # `set_output` (tables from transform, _frame_output.py) for a class that
         # names its output columns, once at class creation; subclasses inherit it.
         # One namespace probe per class definition; nothing per call.
-        if "get_feature_names_out" in cls.__dict__ and "set_output" not in cls.__dict__:
+        # wave5-audit (2026-11-28): package classes only. An application
+        # subclass that names its own columns keeps the set_output it inherits
+        # (scikit-learn's TransformerMixin, say) and is never given one whose
+        # native body would call its Python overrides back.
+        if ("get_feature_names_out" in cls.__dict__ and "set_output" not in cls.__dict__
+                and not _application_subclass(cls)):
             cls.set_output = _frame_set_output
         # Resolved once, at class creation: a package class's public methods
         # are one-call native doors whose packs return the public result

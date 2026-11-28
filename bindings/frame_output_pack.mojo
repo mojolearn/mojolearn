@@ -79,6 +79,36 @@ def _class_function(model: PythonObject, name: PythonObject) raises -> PythonObj
     return PythonObject(None)
 
 
+def _package_function(function: PythonObject) raises -> Bool:
+    """True for a plain function the package defines (`__module__` under
+    `mojolearn.`), the only Python body this PACK calls on an estimator
+    (wave5-audit, 2026-11-28: "No calls back into Python"). An override written
+    in an application subclass is refused before it is called; an exact
+    function's `__module__` is a member read that runs no hook."""
+    if py_type(function) is not native_loaded_module("types").FunctionType:
+        return False
+    var module = function.__module__
+    if py_type(module) is not native_loaded_module("builtins").str:
+        return False
+    var text = String(module)
+    return text.startswith("mojolearn.") and not text.startswith("mojolearn.tests")
+
+
+def _bound_package_method(model: PythonObject, name: PythonObject) raises -> PythonObject:
+    """The class's own package method `name` bound to `model` (no instance
+    lookup, no attribute hook), or a TypeError when the class's member is
+    missing or not the package's."""
+    var function = _class_function(model, name)
+    if function is None or not _package_function(function):
+        raise Error("TypeError: set_output: " + String(name) + " of this class is not the package's plain method; "
+                    + "set_output tables are made only from mojolearn's own transformers' methods")
+    ref cpy = Python().cpython()
+    var bound_ptr = cpython_table()[].PyMethod_New(function._obj_ptr, model._obj_ptr)
+    if not bound_ptr:
+        raise cpy.unsafe_get_error()
+    return PythonObject(from_owned=bound_ptr)
+
+
 def _library(kind: String, context: PythonObject) raises -> PythonObject:
     """(numpy.ndarray, constructors...) of one table kind, imported once:
     pandas (ndarray, pandas.DataFrame); polars (ndarray, polars.DataFrame);
@@ -121,7 +151,6 @@ def _frame_set(model: PythonObject, transform: PythonObject, context: PythonObje
         # A missing library is refused here, before anything is written.
         _ = _library(kind, context)
     var method_type = py_item(context, PythonObject("method_type"))
-    var function_type = native_loaded_module("types").FunctionType
     var fields = py_fields(model)
     var names = Python.tuple("transform", "fit_transform")
     # First pass: refuse before any write.
@@ -133,10 +162,15 @@ def _frame_set(model: PythonObject, transform: PythonObject, context: PythonObje
                         + "' replaces its method; set_output cannot configure it")
         if kind != "default":
             var function = _class_function(model, name)
-            if function is not None and py_type(function) is not function_type:
-                raise Error("TypeError: set_output: " + String(name) + " of this class is not a plain method")
+            if function is not None and not _package_function(function):
+                raise Error("TypeError: set_output: " + String(name) + " of this class is not a plain method of "
+                            + "the package (an application override is not called from set_output's tables)")
     if _class_function(model, names[0]) is None:
         raise Error("TypeError: set_output: this estimator has no transform method")
+    if kind != "default":
+        # The column names come from the class's own get_feature_names_out (wave5-audit: refused here, before
+        # any write, when it is not the package's).
+        _ = _bound_package_method(model, PythonObject("get_feature_names_out"))
     # Second pass: write.
     for i in range(2):  # driver-loop: over the two methods set_output configures
         var name = names[i]
@@ -165,7 +199,7 @@ def _table(model: PythonObject, data: PythonObject, x: PythonObject, kind: Strin
     """The table around the finished 2-D array `data`; the array is not
     copied for pandas (`copy=False`, as scikit-learn builds it)."""
     var b = native_loaded_module("builtins")
-    var names_method = py_call(b.getattr, model, PythonObject("get_feature_names_out"))
+    var names_method = _bound_package_method(model, PythonObject("get_feature_names_out"))
     var names = py_call(b.list, _call_kept(names_method, py_call(b.tuple), PythonObject(None)))
     var keywords = Python.dict()
     if kind == "pandas":
@@ -198,14 +232,9 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     var model = method[0]
     var name = method[1]
     var kind = String(method[2])
-    var function = _class_function(model, name)
-    if function is None or py_type(function) is not native_loaded_module("types").FunctionType:
-        raise Error("TypeError: set_output: " + String(name) + " of this class is no longer a plain method")
-    ref cpy = Python().cpython()
-    var bound_ptr = cpython_table()[].PyMethod_New(function._obj_ptr, model._obj_ptr)
-    if not bound_ptr:
-        raise cpy.unsafe_get_error()
-    var bound = PythonObject(from_owned=bound_ptr)
+    # wave5-audit (2026-11-28): only the package's own method is called (an application subclass's override is
+    # refused, "No calls back into Python").
+    var bound = _bound_package_method(model, name)
     var result = _call_kept(bound, args, kwargs)
     _ = bound
     var library = _library(kind, context)
