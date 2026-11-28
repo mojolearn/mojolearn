@@ -17,8 +17,9 @@
 # (model structure), never over voxel values.
 #
 # WHAT A PIPELINE ALSO NEEDS, AND WHERE IT IS (none of it is written here; each is computation):
-#   intensity normalisation (z-score, min-max)   mojolearn.StandardScaler / MinMaxScaler over X.reshape(n, -1)
-#                                                (per-image statistics: a gap, no per-sample scaler kernel)
+#   intensity normalisation (z-score, min-max)   mojolearn.StandardScaler / MinMaxScaler fitted on
+#                                                X.reshape(-1, 1) (one statistic over the training set);
+#                                                per-image statistics: a gap, no per-sample scaler kernel
 #   clipping a CT window                         gap for a kernel lane (no public clip over an array outside a
 #                                                Session; `ops.Session` elementwise min/max can compose it)
 #   resampling to a target spacing               gap for a kernel lane (interpolation of a volume to a grid)

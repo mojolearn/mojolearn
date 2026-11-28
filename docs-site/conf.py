@@ -70,7 +70,11 @@ extensions = [
     "sphinx_sitemap",
 ]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
-exclude_patterns = ["_build", "_site", "site_root", "tools", "README.md"]
+exclude_patterns = ["_build", "_site", "site_root", "tools", "README.md",
+                    # med-image-io-1 (2026-11-28): its example trains UNet with the dice losses, which are in
+                    # api_exclude.txt until their release verification; remove this line and add the page to
+                    # user_guide/index.md when UNet and Sequential.compile:loss=dice/dice_ce leave that file
+                    "user_guide/medical_images.md"]
 templates_path = ["_templates"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 myst_heading_anchors = 3
