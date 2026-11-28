@@ -154,15 +154,19 @@ def _refusal_case() raises:
     _ = csr_cov_fit_run[HostExec, NoRDev, False](f.p(), f.i(), f.v(), f.n, f.d, f.nnz(), out.c(),
         Int(out.mean.unsafe_ptr()), out.e(), out.r(), out.s(), 0, k, Int(word.unsafe_ptr()))
     require(word[0] == 1, "a NaN value is flagged by the covariance fit")
+    _ = f^  # keep alive: the fits read the fixture and output words through raw addresses
+    _ = out^
     var g = _Fixture(20, 6, 6)
     var refused = False
     try:
         var o = _Out(6, g.d)
         _ = csr_randomized_fit_run[HostExec, NoRDev, False](g.p(), g.i(), g.v(), g.n, g.d, g.nnz(), True, o.c(),
             Int(o.mean.unsafe_ptr()), o.e(), o.r(), o.s(), 0, 6, 10, 2, False, 0, 0)
+        _ = o^  # keep alive past the call that reads it by address
     except error:
         refused = String(error).find("n_components < min") >= 0
     require(refused, "the randomized fit refuses n_components = min(n, d)")
+    _ = g^  # keep alive past the call that reads it by address
 
 
 def _repeat_case() raises:

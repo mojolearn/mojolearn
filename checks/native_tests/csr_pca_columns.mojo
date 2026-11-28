@@ -41,6 +41,7 @@ def _cov() raises:
     _same(g.ev, h.ev, "covariance explained variance")
     _same(g.mean, h.mean, "covariance mean")
     require(g.noise == h.noise, "covariance noise variance")
+    _ = f^  # keep alive: both fits read the fixture through raw addresses
 
 
 def _randomized(n: Int, d: Int, k: Int, center: Bool, what: String) raises:
@@ -59,6 +60,7 @@ def _randomized(n: Int, d: Int, k: Int, center: Bool, what: String) raises:
     _same(g.sing, h.sing, what + " singular values")
     _same(g.ev, h.ev, what + " explained variance")
     _same(proj_g, proj_h, what + " projection")
+    _ = f^  # keep alive: both fits read the fixture through raw addresses
 
 
 def _project() raises:
@@ -73,6 +75,9 @@ def _project() raises:
     csr_project_run[HostExec, NoRDev, False](f.p(), f.i(), f.v(), f.n, f.d, f.nnz(), Int(w.unsafe_ptr()),
         Int(mu.unsafe_ptr()), Int(h.unsafe_ptr()), k, 0)
     _same(g, h, "projection")
+    _ = f^  # keep alive: both projections read these through raw addresses
+    _ = mu^
+    _ = w^
 
 
 def _case(unit: Int) raises:

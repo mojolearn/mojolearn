@@ -126,6 +126,7 @@ DEBT = {
     'bindings/cfb_agglo_door.mojo': {'native_loaded_module': 5},
     'bindings/cfb_sparse_read_unpack.mojo': {'native_loaded_module': 1},
     'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 7},  # raised 2026-11-28 (lane sc-dpt-1: the pseudotime operation only)
+    'bindings/decomp_csr_unpack.mojo': {'native_loaded_module': 1},  # new 2026-11-28 (lane sc-sparse-pca-1: the CSR admission)
     'bindings/forecast_device_door.mojo': {'native_loaded_module': 1},  # builtins, for the shared device_admit; an explicit device only
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/classical_archive_door.mojo': {'cpython': 5},
@@ -389,6 +390,7 @@ DEBT = {
     'bindings/parallel_shard_common_door.mojo': {'native_loaded_module': 2},
     'bindings/params_setter_native_door.mojo': {'cpython': 1, 'native_loaded_module': 4},
     'bindings/pca_archive_pack.mojo': {'native_loaded_module': 2},
+    'bindings/pca_csr_fit_door.mojo': {'native_loaded_module': 2},  # new 2026-11-28 (lane sc-sparse-pca-1: the sparse PCA fit)
     'bindings/pca_exact_unpack.mojo': {'native_loaded_module': 1},
     'bindings/pca_fit_native_door.mojo': {'native_loaded_module': 1},
     'bindings/pca_metadata_pack.mojo': {'native_loaded_module': 1},
@@ -464,7 +466,7 @@ DEBT = {
     'bindings/sequence_print_options_unpack.mojo': {'native_loaded_module': 1},
     'bindings/sequence_string_storage_door.mojo': {'cpython': 3},
     'bindings/sequential_checkpoint_door.mojo': {'native_loaded_module': 1},
-    'bindings/sequential_execution_pack.mojo': {'native_loaded_module': 2},
+    'bindings/sequential_execution_pack.mojo': {'native_loaded_module': 4},  # raised 2026-11-28 (lane small-fixes-1: sequential_predict_seg_labels only)
     'bindings/sequential_inputs_door.mojo': {'cpython': 1},
     'bindings/sequential_native_pack.mojo': {'native_loaded_module': 3},  # raised fx-tooltests 2026-11-21; raised 2026-11-28 (lane nn-unet-2: UNet construction)
     'bindings/sequential_weights_pack.mojo': {'native_loaded_module': 2},  # raised fx-tooltests 2026-11-21
@@ -513,7 +515,7 @@ DEBT = {
     'bindings/tsa_autoarima_native_door.mojo': {'native_loaded_module': 1},
     'bindings/tsa_hw_native_door.mojo': {'native_loaded_module': 2},
     'bindings/tsa_public_native_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
-    'bindings/tsvd_native_door.mojo': {'native_loaded_module': 10},
+    'bindings/tsvd_native_door.mojo': {'native_loaded_module': 11},  # raised 2026-11-28 (lane sc-sparse-pca-1: _csr_fit only)
     'bindings/umap_graph_input_unpack.mojo': {'native_loaded_module': 1},  # new 2026-11-28 (lane sc-umap-graph-1: the supplied CSR graph admission)
     'bindings/umap_parameters_native_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
     'bindings/user_object_flatten_door.mojo': {'cpython': 5},
