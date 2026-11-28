@@ -60,6 +60,10 @@ def test_host_groups_split_along_their_clusters():
     assert groups["_mojolearn_native_tokenizer_host"] == ["_mojolearn_tokenizer_host"]
     split = {"_mojolearn_native_classical_trees_host": ["_mojolearn_runtime_trees_host"],
              "_mojolearn_native_classical_family_host": ["_mojolearn_runtime_family_host"],
+             # lane family-host-split-1 (2026-11-28, section 9): the family host by release family
+             "_mojolearn_native_classical_cluster_host": ["_mojolearn_runtime_cluster_host"],
+             "_mojolearn_native_classical_metrics_host": ["_mojolearn_runtime_metrics_host"],
+             "_mojolearn_native_classical_linalg_host": ["_mojolearn_runtime_linalg_host"],
              # lane host-split-1 (2026-11-28, section 8): the estimators that hold any member
              "_mojolearn_native_composition_host": ["_mojolearn_runtime_composition_host"],
              "_mojolearn_native_classical_prep_host": ["_mojolearn_runtime_prep_host"],

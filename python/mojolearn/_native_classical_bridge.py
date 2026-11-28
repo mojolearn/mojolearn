@@ -122,7 +122,13 @@ _CLASSICAL_DOORS = (("classical_trees_door", "trees_native_call"),
                     # lane host-split-1: the estimators that hold a member of any family, and the
                     # archive readers (bindings/classical_composition_door.mojo, the composition host)
                     ("classical_composition_door", "composition_native_call"),
-                    ("classical_family_door", "family_native_call"))
+                    ("classical_family_door", "family_native_call"),
+                    # lane family-host-split-1: the family door split by release family (the cluster,
+                    # metrics and linalg hosts) and the parallel drivers (the parallel host)
+                    ("classical_cluster_door", "family_cluster_native_call"),
+                    ("classical_metrics_door", "family_metrics_native_call"),
+                    ("classical_linalg_door", "family_linalg_native_call"),
+                    ("classical_parallel_door", "family_parallel_native_call"))
 
 
 def _classical_doors(binding):

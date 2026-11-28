@@ -18,9 +18,15 @@ from bindings.classical_archive_read_door import classical_archive_load, classic
 from bindings.archive_schema_native_door import archive_schema_save
 from bindings.archive_npz_door import archive_npz_call
 from bindings.fitted_digest_door import fitted_digest_call
-from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL, OP_ROUTE_FAMILY, OP_ROUTE_TREES
+from bindings.native_operation_codes import (
+    operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL, OP_ROUTE_FAMILY, OP_ROUTE_TREES,
+    family_route, family_route_owner, family_owner_door,
+    FAMILY_DOOR_CLUSTER, FAMILY_DOOR_METRICS, FAMILY_DOOR_LINALG, FAMILY_DOOR_PARALLEL,
+)
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
-from bindings.classical_native_run import classical_coded_door, CLASSICAL_DOOR_TREES, CLASSICAL_DOOR_COMPOSITION
+from bindings.classical_native_run import (
+    classical_coded_door, CLASSICAL_DOOR_TREES, CLASSICAL_DOOR_COMPOSITION, CLASSICAL_DOOR_CLUSTER,
+)
 from bindings.classical_door_routes import (
     classical_trees_operation, classical_family_operation, classical_composition_operation,
     classical_composition_trees_leaf, classical_composition_classical_leaf,
@@ -36,9 +42,10 @@ from bindings.admitted_call_door import AdmittedCall
 from core.linear_metadata import linear_vendor_name, linear_constructor_check, linear_constructor_device
 from providers.python.linear_route_boundary_door import linear_route_call, linear_device_admit
 from providers.python.device_route_boundary_door import device_route_clear
-from bindings.classical_keys_unpack import classical_keys
+from bindings.classical_keys_unpack import classical_keys, ClassicalKeys
 from bindings.operation_names_classical import (
     CLASSICAL_TREES_FIRST, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
+    CLASSICAL_LEAF_CLUSTER_DOOR, CLASSICAL_LEAF_METRICS_DOOR, CLASSICAL_LEAF_LINALG_DOOR, CLASSICAL_LEAF_PARALLEL_DOOR,
     CLASSICAL_OPN_ARCHIVE_NPZ, CLASSICAL_OPN_ARCHIVE_SAVE, CLASSICAL_OPN_FITTED_DIGEST,
     CLASSICAL_OPN_GETATTRIBUTE, CLASSICAL_OPN_GET_PARAMS,
     CLASSICAL_OPN_HOST_MODEL, CLASSICAL_OPN_INITIALIZE, CLASSICAL_OPN_IS_FITTED,
@@ -78,11 +85,18 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
     object itself in the operation table (no String is built). A name of this
     door or its tree door gives its `CLASSICAL_OPN_*` code; a `trees_*` /
     `host_tree_*` table name gives CLASSICAL_LEAF_TREES_DOOR, a `family_*`
-    table name CLASSICAL_LEAF_FAMILY_DOOR; a name the table does not hold
-    gives OP_LEAF_NONE. A `trees_*` table name of an estimator that holds any
+    table name the leaf of its owner's family door (CLASSICAL_LEAF_FAMILY_DOOR
+    for the kernel door, else CLASSICAL_LEAF_CLUSTER_DOOR ..
+    CLASSICAL_LEAF_PARALLEL_DOOR: the family route word's read and the owner
+    compares of `family_owner_door`, lane family-host-split-1); a name the
+    table does not hold gives OP_LEAF_NONE. A `trees_*` table name of an estimator that holds any
     member (bindings/classical_door_routes.mojo, lane host-split-1) gives
     CLASSICAL_LEAF_COMPOSITION_DOOR: the leaf read and its range tests, for a
     tree route only."""
+    comptime assert CLASSICAL_LEAF_CLUSTER_DOOR == CLASSICAL_LEAF_COMPOSITION_DOOR - FAMILY_DOOR_CLUSTER, "classical leaves: the family doors follow the composition door"
+    comptime assert CLASSICAL_LEAF_METRICS_DOOR == CLASSICAL_LEAF_COMPOSITION_DOOR - FAMILY_DOOR_METRICS, "classical leaves: the family doors follow the composition door"
+    comptime assert CLASSICAL_LEAF_LINALG_DOOR == CLASSICAL_LEAF_COMPOSITION_DOOR - FAMILY_DOOR_LINALG, "classical leaves: the family doors follow the composition door"
+    comptime assert CLASSICAL_LEAF_PARALLEL_DOOR == CLASSICAL_LEAF_COMPOSITION_DOOR - FAMILY_DOOR_PARALLEL, "classical leaves: the family doors follow the composition door"
     var names = operation_lookup()
     var code = operation_code(names, name)
     if code < 0:
@@ -91,6 +105,9 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
     if route == OP_ROUTE_CLASSICAL:
         return names[].table.leaves[code]
     if route == OP_ROUTE_FAMILY:
+        var family = family_owner_door(family_route_owner(names[].table.family_routes[code]))
+        if family >= FAMILY_DOOR_CLUSTER:
+            return CLASSICAL_LEAF_COMPOSITION_DOOR - family
         return CLASSICAL_LEAF_FAMILY_DOOR
     if route == OP_ROUTE_TREES and classical_composition_trees_leaf(names[].table.leaves[code]):
         return CLASSICAL_LEAF_COMPOSITION_DOOR
@@ -121,6 +138,28 @@ def classical_door_call(context: PythonObject, key: PythonObject, entry: String,
     return cpy.PyObject_Call(door._obj_ptr, args_ptr, PyObjectPtr())
 
 
+# The family doors (lane family-host-split-1, 2026-11-28; docs/build/HOT_GROUPS.md
+# section 9): the `family_*` operations were one door of one host binding,
+# whose closure held the clustering, kernel, linalg and metrics families and
+# the parallel drivers together. Each family owner is compiled in the host
+# binding of its release family; the door is chosen from the owner word of the
+# operation table (bindings/native_operation_codes.mojo `family_owner_door`).
+def classical_family_door_call(family: Int, nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin],
+                               context: PythonObject, args_ptr: PyObjectPtr) raises -> PyObjectPtr:
+    """The family door `family` (a `FAMILY_DOOR_*`) called with this call's
+    argument tuple (`classical_door_call`). At most four integer compares; no
+    table and no name compare."""
+    if family == FAMILY_DOOR_CLUSTER:
+        return classical_door_call(context, nk[].k_classical_cluster_door, "family_cluster_native_call", args_ptr)
+    if family == FAMILY_DOOR_METRICS:
+        return classical_door_call(context, nk[].k_classical_metrics_door, "family_metrics_native_call", args_ptr)
+    if family == FAMILY_DOOR_LINALG:
+        return classical_door_call(context, nk[].k_classical_linalg_door, "family_linalg_native_call", args_ptr)
+    if family == FAMILY_DOOR_PARALLEL:
+        return classical_door_call(context, nk[].k_classical_parallel_door, "family_parallel_native_call", args_ptr)
+    return classical_door_call(context, nk[].k_classical_family_door, "family_native_call", args_ptr)
+
+
 def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var request = PythonObject(from_borrowed=args_ptr)
@@ -137,12 +176,16 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
             # (bindings/native_operation_codes.mojo): no String copy of the
             # operation and no match chain before the owner, which is a tree
             # or family door (host split, above), or the composition door
-            # (lane host-split-1: the estimators that hold any member).
+            # (lane host-split-1: the estimators that hold any member). A
+            # family operation goes to the door of its owner's release family
+            # (lane family-host-split-1).
             var door = classical_coded_door(Int(py=request[1]))
             if door == CLASSICAL_DOOR_TREES:
                 return classical_door_call(request[3], nk[].k_classical_trees_door, "trees_native_call", args_ptr)
             if door == CLASSICAL_DOOR_COMPOSITION:
                 return classical_door_call(request[3], nk[].k_classical_composition_door, "composition_native_call", args_ptr)
+            if door >= CLASSICAL_DOOR_CLUSTER:
+                return classical_family_door_call(door - CLASSICAL_DOOR_COMPOSITION, nk, request[3], args_ptr)
             return classical_door_call(request[3], nk[].k_classical_family_door, "family_native_call", args_ptr)
         if py_type(request[1]) is not b.str or py_type(request[3]) is not b.dict:
             raise Error("TypeError: native classical operations require an exact operation string and context dictionary")
@@ -167,6 +210,10 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
             return classical_door_call(context, nk[].k_classical_trees_door, "trees_native_call", args_ptr)
         if operation == CLASSICAL_LEAF_FAMILY_DOOR:
             return classical_door_call(context, nk[].k_classical_family_door, "family_native_call", args_ptr)
+        if operation <= CLASSICAL_LEAF_CLUSTER_DOOR:
+            # Lane family-host-split-1: a family owner of another release
+            # family (clustering, metrics, linalg) or a parallel driver.
+            return classical_family_door_call(CLASSICAL_LEAF_COMPOSITION_DOOR - operation, nk, context, args_ptr)
         if operation == OP_LEAF_NONE:
             var name = String(request[1])
             if classical_composition_operation(name):
@@ -174,7 +221,12 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
             if classical_trees_operation(name):
                 return classical_door_call(context, nk[].k_classical_trees_door, "trees_native_call", args_ptr)
             if classical_family_operation(name):
-                return classical_door_call(context, nk[].k_classical_family_door, "family_native_call", args_ptr)
+                # A `family_*` name the table does not hold: the door of the
+                # owner its prefix names (`family_route`, the chain that owner's
+                # door runs on the name again), for that owner's own
+                # unknown-operation text; an unknown prefix is the kernel door's.
+                return classical_family_door_call(family_owner_door(family_route_owner(family_route(name))), nk,
+                                                  context, args_ptr)
         if operation == CLASSICAL_OPN_OPERATION_CODES:
             # Read once at import by python/mojolearn/_native_ops.py.
             var names = operation_code_names()

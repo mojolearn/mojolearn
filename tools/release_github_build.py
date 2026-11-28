@@ -293,6 +293,12 @@ UNIT_PEAK_GIB = {
     # no RECORDED_UNIT_PEAK_GIB row, so it gets a runner of its own until its first build records a peak.
     ("host", "_mojolearn_native_composition_host", "cuda"): 14, ("host", "_mojolearn_native_composition_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 14, ("host", "_mojolearn_native_classical_family_host", "hip"): 13,
+    # lane family-host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 9): the cluster, metrics and linalg
+    # runtime hosts start at the family host group's row (each compiles a subset of what that group compiled before
+    # the split); none has a RECORDED_UNIT_PEAK_GIB row, so each gets a runner of its own until a build records its peak.
+    ("host", "_mojolearn_native_classical_cluster_host", "cuda"): 14, ("host", "_mojolearn_native_classical_cluster_host", "hip"): 13,
+    ("host", "_mojolearn_native_classical_metrics_host", "cuda"): 14, ("host", "_mojolearn_native_classical_metrics_host", "hip"): 13,
+    ("host", "_mojolearn_native_classical_linalg_host", "cuda"): 14, ("host", "_mojolearn_native_classical_linalg_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_prep_host", "cuda"): 14, ("host", "_mojolearn_native_classical_prep_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_decomp_host", "cuda"): 14, ("host", "_mojolearn_native_classical_decomp_host", "hip"): 13,
     ("host", "_mojolearn_native_catalog_host", "cuda"): 14, ("host", "_mojolearn_native_catalog_host", "hip"): 14,
@@ -645,6 +651,8 @@ def split(builds, shards, weights=None):
 #: 64 since the metrics and linalg families took their own files (2026-11-28, lane lane-loads-2): 12 identical +
 #: 12 fast + 31 host compiles + the adapters + the assemble job = 57, and seven to spare.
 #: Lane host-split-1 (2026-11-28, section 8) adds one host compile (the composition host): 58, and six to spare.
+#: Lane family-host-split-1 (2026-11-28, section 9) adds three (the cluster, metrics and linalg runtime hosts): 61,
+#: and three to spare.
 MERGED_JOBS_PER_SET = 64
 
 

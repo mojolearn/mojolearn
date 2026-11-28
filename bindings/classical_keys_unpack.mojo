@@ -195,6 +195,10 @@ struct ClassicalKeys(Defaultable, Movable):
     var k_classical_trees_door: PythonObject
     var k_classical_family_door: PythonObject
     var k_classical_composition_door: PythonObject
+    var k_classical_cluster_door: PythonObject
+    var k_classical_metrics_door: PythonObject
+    var k_classical_linalg_door: PythonObject
+    var k_classical_parallel_door: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -379,6 +383,10 @@ struct ClassicalKeys(Defaultable, Movable):
         self.k_classical_trees_door = PythonObject(None)
         self.k_classical_family_door = PythonObject(None)
         self.k_classical_composition_door = PythonObject(None)
+        self.k_classical_cluster_door = PythonObject(None)
+        self.k_classical_metrics_door = PythonObject(None)
+        self.k_classical_linalg_door = PythonObject(None)
+        self.k_classical_parallel_door = PythonObject(None)
 
 
 comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV2"]
@@ -567,6 +575,12 @@ def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) r
     nk[].k_classical_trees_door = py_key("classical_trees_door")
     nk[].k_classical_family_door = py_key("classical_family_door")
     nk[].k_classical_composition_door = py_key("classical_composition_door")
+    # lane family-host-split-1 (2026-11-28): the family door split by release family
+    # (bindings/classical_door_routes.mojo `classical_family_door_call`).
+    nk[].k_classical_cluster_door = py_key("classical_cluster_door")
+    nk[].k_classical_metrics_door = py_key("classical_metrics_door")
+    nk[].k_classical_linalg_door = py_key("classical_linalg_door")
+    nk[].k_classical_parallel_door = py_key("classical_parallel_door")
     var ops = Python.dict()
     nk[].ops = ops
     nk[].ready = True

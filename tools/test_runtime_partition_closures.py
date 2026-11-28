@@ -240,7 +240,10 @@ def test_sequential_adds_no_registered_type_and_existing_types_each_keep_one_own
 #: The twelve development units the classical and tokenizer owners became
 #: (2026-11-07 host split, docs/build/HOT_GROUPS.md section 6), and the composition unit split out of the trees
 #: and prep units (lane host-split-1, 2026-11-28, section 8), in the order HOST_IMPORT_ALIASES connects them.
-SPLIT_UNITS = ('runtime_classical', 'runtime_trees', 'runtime_composition', 'runtime_family', 'runtime_prep',
+#: Lane family-host-split-1 (2026-11-28, section 9): the family unit by release family; the cluster, metrics and
+#: linalg units follow it.
+SPLIT_UNITS = ('runtime_classical', 'runtime_trees', 'runtime_composition', 'runtime_family', 'runtime_cluster',
+               'runtime_metrics', 'runtime_linalg', 'runtime_prep',
                'runtime_decomp',
                'runtime_linear', 'tokenizer', 'runtime_catalog', 'runtime_xseq', 'runtime_byte_trainer',
                'runtime_parallel', 'runtime_neural')
@@ -259,7 +262,13 @@ def test_classical_resident_allocation_and_lifetime_are_owned_by_one_development
                 'bindings/prep_composition_native_door.mojo': {('host', 'runtime_composition')},
                 'bindings/prep_owner_native_door.mojo': {('host', 'runtime_prep'), ('host', 'runtime_composition')},
                 'bindings/classical_family_door.mojo': {('host', 'runtime_family')},
-                'bindings/family_native_door.mojo': {('host', 'runtime_family')}}
+                'bindings/family_native_door.mojo': {('host', 'runtime_family')},
+                # lane family-host-split-1: each family's door is compiled by its own unit only; the parallel
+                # drivers' by the parallel unit
+                'bindings/classical_cluster_door.mojo': {('host', 'runtime_cluster')},
+                'bindings/classical_metrics_door.mojo': {('host', 'runtime_metrics')},
+                'bindings/classical_linalg_door.mojo': {('host', 'runtime_linalg')},
+                'bindings/classical_parallel_door.mojo': {('host', 'runtime_parallel')}}
     owners = {path: set() for path in expected}
     for mode, partitions in groups.items():
         for name, members in partitions.items():

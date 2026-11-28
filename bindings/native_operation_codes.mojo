@@ -312,6 +312,54 @@ def family_route_cluster(route: Int) -> Bool:
     return route >= FR_CLUSTER_FLAG
 
 
+# The host door that serves a family owner (lane family-host-split-1,
+# 2026-11-28; docs/build/HOT_GROUPS.md section 9). `family_native_call` routed
+# every owner above from one host binding, whose closure therefore held the
+# clustering, kernel, linalg and metrics families together. Each owner is now
+# compiled in the host binding of its release family, and
+# `classical_native_call` forwards a `family_*` operation to that binding's
+# door, chosen here from the owner word the operation table already holds: integer
+# compares only (no table, no name compare, no indirect call).
+#   FAMILY_DOOR_KERNEL    `family_native_call`, `_mojolearn_runtime_family_host`:
+#                         FR_KM, FR_SVM, FR_SVC, FR_GP, the context forwards
+#                         FR_MSEL and FR_MANI, and FR_UNKNOWN (refused there)
+#   FAMILY_DOOR_CLUSTER   `family_cluster_native_call`, `_mojolearn_runtime_cluster_host`:
+#                         FR_DENSITY, FR_KMEANS, FR_XC, FR_XN, FR_HDBSCAN_PUBLIC,
+#                         FR_CFA, FR_CFB, FR_MIX
+#   FAMILY_DOOR_METRICS   `family_metrics_native_call`, `_mojolearn_runtime_metrics_host`:
+#                         FR_METRIC, FR_MCLS, FR_MEXP
+#   FAMILY_DOOR_LINALG    `family_linalg_native_call`, `_mojolearn_runtime_linalg_host`:
+#                         FR_CHOL, FR_LOW, FR_LINALG_OPS
+#   FAMILY_DOOR_PARALLEL  `family_parallel_native_call`, `_mojolearn_runtime_parallel_host`:
+#                         FR_PAR_PUBLIC, FR_PAR_RUN (the drivers run an owner of
+#                         any family)
+comptime FAMILY_DOOR_KERNEL = 0
+comptime FAMILY_DOOR_CLUSTER = 1
+comptime FAMILY_DOOR_METRICS = 2
+comptime FAMILY_DOOR_LINALG = 3
+comptime FAMILY_DOOR_PARALLEL = 4
+
+
+@always_inline
+def family_owner_door(owner: Int) -> Int:
+    """The `FAMILY_DOOR_*` of a family owner word (`family_route_owner`). At
+    most thirteen integer compares."""
+    comptime assert FR_CFA == FR_HDBSCAN_PUBLIC + 1, "family owners: HDBSCAN, CFA, CFB and MIX are one block"
+    comptime assert FR_CFB == FR_HDBSCAN_PUBLIC + 2, "family owners: HDBSCAN, CFA, CFB and MIX are one block"
+    comptime assert FR_MIX == FR_HDBSCAN_PUBLIC + 3, "family owners: HDBSCAN, CFA, CFB and MIX are one block"
+    if owner == FR_KMEANS or owner == FR_XC or owner == FR_XN or owner == FR_DENSITY:
+        return FAMILY_DOOR_CLUSTER
+    if owner >= FR_HDBSCAN_PUBLIC and owner <= FR_MIX:
+        return FAMILY_DOOR_CLUSTER
+    if owner == FR_METRIC or owner == FR_MCLS or owner == FR_MEXP:
+        return FAMILY_DOOR_METRICS
+    if owner == FR_CHOL or owner == FR_LOW or owner == FR_LINALG_OPS:
+        return FAMILY_DOOR_LINALG
+    if owner == FR_PAR_PUBLIC or owner == FR_PAR_RUN:
+        return FAMILY_DOOR_PARALLEL
+    return FAMILY_DOOR_KERNEL
+
+
 def family_route(operation: String) -> Int:
     """The packed route word of one `family_*` operation name: the same
     tests, in the same order, the family dispatcher ran on every call (now
