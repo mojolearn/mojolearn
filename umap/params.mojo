@@ -142,6 +142,11 @@ struct UMAPParams(Copyable, Movable):
             self.metric == -1 or self.metric == 0 or self.metric == 1 or self.metric == 2
             or self.metric == 3 or self.metric == 7 or self.metric == 9
         ):
+            # reached only on this refusal (lane sc-umap-graph-1): metric='precomputed' (-3) names the distances
+            # of a supplied graph, which a fit from X does not have
+            if self.metric == -3:
+                raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph=: "
+                            + "fit(None, graph=D) with D the sparse k-NN distance graph")
             raise Error("UMAP metric must be euclidean, sqeuclidean, cosine, manhattan, chebyshev or minkowski")
         if self.metric == 9 and (not isfinite(self.metric_arg) or not (self.metric_arg > Float32(0.0))):
             raise Error("UMAP minkowski p must be positive and finite")

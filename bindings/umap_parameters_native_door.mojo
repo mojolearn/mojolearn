@@ -188,9 +188,14 @@ def umap_extras_fields(fields: PythonObject, context: PythonObject) raises -> Py
         code = 7
     elif name == "minkowski":
         code = 9
+    elif name == "precomputed":
+        # lane sc-umap-graph-1 (2026-11-28): X is a k-NN distance graph (core/neighbors_entry_table_umap.mojo
+        # UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN). Tested last: every other name leaves the chain where it did.
+        code = -3
     if code == -2:
         raise Error("ValueError: UMAP metric=" + _repr(metric) + " is not supported; the kNN computes "
                     + "['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'linf', 'linfinity', 'manhattan', 'minkowski', 'sqeuclidean', 'taxicab']"
+                    + " and 'precomputed' takes a sparse distance graph"
                     + " (a callable, and every other name, is refused by name)")
     var kw = py_get(fields, "metric_kwds")
     var p = Float64(2.0)
