@@ -269,8 +269,9 @@ def host_umap_self_knn(
     lists (`sparse_fuzzy_graph_knn_device`'s buffers on return): the IVF
     graph when asked and planned (`host_umap_ivf_self_knn`), else the host
     k-NN restatement; the self-first adapter after either (a no-op on the IVF
-    form, as the device's canonicalize pass is)."""
-    params.validate(n_samples)
+    form, as the device's canonicalize pass is). `params.validate` is the
+    CALLER'S (both callers run it first, before they size these lists: one
+    validation per graph, as before this function was split out)."""
     if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
         raise Error("UMAP input does not match its declared shape")
     for i in range(len(x_rowmajor)):
