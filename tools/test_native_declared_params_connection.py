@@ -70,7 +70,8 @@ def test_runtime_matrix_covers_every_inherited_public_setter():
                          and (found := owner(parent.id)) is not None), None)
 
         assert {name for name in public if owner(name) == base} == set(expected)
-    assert sum(len(row[2]) for row in families()) == 46
+    # 51: the five count-data transformers of lane sc-prep-1 inherit the prep setter
+    assert sum(len(row[2]) for row in families()) == 51
 
 
 def test_actual_connector_retains_schemas_and_owners_without_calling_models():
@@ -120,7 +121,7 @@ def test_actual_connector_retains_schemas_and_owners_without_calling_models():
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(CONNECTOR), 'exec'), namespace)
     with patch.dict(sys.modules, modules):
         namespace['connect'](package, registry, metadata)
-    assert context['ready'] and len(context['plans']) == 46
+    assert context['ready'] and len(context['plans']) == 51
     assert context['parameter_metadata'] is metadata and context['ownership']['owners_ready']
     assert context['release_plans'][estimator]['constructor'] is constructor
     assert len in context['retained_owners'] and estimator in context['retained_owners']

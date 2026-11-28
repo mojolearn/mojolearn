@@ -12,10 +12,14 @@ import numpy as np
 import pytest
 
 from types import SimpleNamespace
-from mojolearn import Array, _host_cluster, _host_trees
-# The two families this file exercises, each from the module that owns it.
+from mojolearn import Array, _host_cluster, _host_linear, _host_prep, _host_solver, _host_trees
+# The classes this file exercises, each from the module that owns it (the two
+# density families, and the four the unset-member test also subclasses).
 host = SimpleNamespace(HostKernelDensity=_host_cluster.HostKernelDensity,
-                       HostIsolationForest=_host_trees.HostIsolationForest)
+                       HostIsolationForest=_host_trees.HostIsolationForest,
+                       HostElasticNet=_host_solver.HostElasticNet, HostKMeans=_host_cluster.HostKMeans,
+                       HostStandardScaler=_host_prep.HostStandardScaler,
+                       HostLinearRegression=_host_linear.HostLinearRegression)
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_host_density_constructors as legacy
 from mojolearn.tests.test_host_archive_native import _state
@@ -237,6 +241,7 @@ def test_density_reinitialize_preserves_safe_native_owner_release(family, kind):
 
 _CONSTRUCTOR_CHILD = r'''
 import importlib.abc, json, sys
+from types import SimpleNamespace
 class BlockNumPy(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname == "numpy" or fullname.startswith("numpy."):

@@ -196,7 +196,7 @@ def test_projection_method_lookup_attributes_and_subclasses_are_native(tmp_path,
 
 @pytest.mark.parametrize("name", ["PCA", "TruncatedSVD"])
 def test_projection_installation_preserves_inherited_fit_and_score_guards(name):
-    _subclass_guards(name)
+    _subclass_guards(name, host)
 
 
 @pytest.mark.parametrize("method", ["fit", "fit_transform"])

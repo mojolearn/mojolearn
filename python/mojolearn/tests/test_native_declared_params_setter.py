@@ -13,12 +13,12 @@ from mojolearn import _expansion_prep as prep, _expansion_decomp as decomp
 from mojolearn._verify_native_runtime import audit_native_call
 
 PREP_CLASSES = (
-    'BernoulliNB', 'Binarizer', 'CategoricalNB', 'ComplementNB', 'GaussianNB',
-    'IterativeImputer', 'KBinsDiscretizer', 'LabelBinarizer', 'LabelEncoder',
-    'MultiLabelBinarizer', 'MultinomialNB', 'Normalizer', 'OneHotEncoder',
+    'BernoulliNB', 'Binarizer', 'CategoricalNB', 'ClippedStandardScaler', 'ComplementNB', 'GaussianNB',
+    'HighlyVariableGenes', 'IterativeImputer', 'KBinsDiscretizer', 'LabelBinarizer', 'LabelEncoder',
+    'Log1pTransformer', 'MultiLabelBinarizer', 'MultinomialNB', 'Normalizer', 'OneHotEncoder',
     'OrdinalEncoder', 'PolynomialFeatures', 'PowerTransformer',
-    'QuadraticDiscriminantAnalysis', 'QuantileTransformer', 'RFE', 'SelectKBest',
-    'SimpleImputer', 'SplineTransformer', 'TargetEncoder', 'VarianceThreshold',
+    'QuadraticDiscriminantAnalysis', 'QuantileTransformer', 'RFE', 'RegressOut', 'SelectKBest',
+    'SimpleImputer', 'SplineTransformer', 'TargetEncoder', 'TotalCountNormalizer', 'VarianceThreshold',
 )
 DECOMP_CLASSES = (
     'AlternatingLeastSquares', 'CCA', 'ClassicalMDS', 'DictionaryLearning',

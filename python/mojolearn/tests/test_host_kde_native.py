@@ -741,7 +741,9 @@ def test_kde_option_string_subclass_conversion_hooks_are_never_called(tmp_path, 
 
 @pytest.mark.parametrize("name", ["KernelDensity", "ElasticNet", "KMeans", "KernelRidge"])
 def test_resolved_model_python_finalizer_is_refused_before_attribute_binding(tmp_path, name, monkeypatch):
-    cls = getattr(host, "Host" + name)
+    # each class from the family module that owns it (KernelDensity, KMeans: this file's `host`)
+    from mojolearn import _host_kernel, _host_solver
+    cls = getattr({"ElasticNet": _host_solver, "KernelRidge": _host_kernel}.get(name, host), "Host" + name)
     model = cls.load(_archive(tmp_path, name))
     touched = []
     def finalizer(self):
