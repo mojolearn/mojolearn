@@ -21,12 +21,12 @@ from umap.sparse_graph import (
 )
 from umap.sparse_optimizer import optimize_sparse_layout
 from umap.optimizer_identical_device import umap_positive_coo_device
-from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF
+from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
 )
-from umap.spectral_init import spectral_initialize_device_coo_report
+from umap.spectral_init import spectral_initialize_device_coo, spectral_initialize_device_coo_report
 from umap.spectral_components_math import SpectralInitReport
 
 
@@ -161,21 +161,34 @@ def sparse_spectral_initialize(
 ) raises -> List[Float32]:
     """Feed the exact dense adapter's positive row-major COO to its solver.
     The graph's validation and the COO run on the device and the COO stays
-    there (`umap_positive_coo_device`, lane cpu3-neighbors)."""
-    var report = sparse_spectral_initialize_report(ctx, graph, n_components, seed)
-    var embedding = List[Float32]()
-    swap(embedding, report.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
-    return embedding^
+    there (`umap_positive_coo_device`, lane cpu3-neighbors).
+
+    THE DEFAULT START (UMAP_SPECTRAL_WHOLE; lane umap-optin-1, 2026-11-28:
+    the 0f0842675b body again): one eigen solve of the whole graph
+    (`spectral_initialize_device_coo`), no connected-component test."""
+    var coo = umap_positive_coo_device(
+        ctx, graph.offsets, graph.indices, graph.values, graph.n_samples
+    )
+    var nnz = coo.nnz
+    # shared handles (DeviceBuffer copies retain the same allocation, no data
+    # copy): moving fields out of coo is refused (box-run-2 compile fix)
+    var res = spectral_initialize_device_coo(
+        ctx, graph.n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
+        n_components, graph.n_neighbors, seed,
+    )
+    _ = coo^
+    return res^
 
 
 def sparse_spectral_initialize_report(
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph,
     n_components: Int, seed: UInt64,
 ) raises -> SpectralInitReport:
-    """`sparse_spectral_initialize` with how the start was formed
-    (umap/spectral_components_math.mojo `SpectralInitReport`): the fit
-    publishes its fallback count for the door's UserWarning; nothing is
-    printed from native code."""
+    """THE OPT-IN START (UMAP_SPECTRAL_COMPONENTS, `init="multi_component"`):
+    the graph's connected components, then umap-learn's layout of each, with
+    how the start was formed (umap/spectral_components_math.mojo
+    `SpectralInitReport`): the fit publishes its fallback count for the
+    door's UserWarning; nothing is printed from native code."""
     var coo = umap_positive_coo_device(
         ctx, graph.offsets, graph.indices, graph.values, graph.n_samples
     )
@@ -296,13 +309,22 @@ def _sparse_fit_layout(
     var initial: List[Float32]
     if len(initial_given) > 0:
         initial = initial_given.copy()
-    else:
+    elif params.spectral_components != UMAP_SPECTRAL_WHOLE:
+        # THE OPT-IN START (`init="multi_component"`, lane umap-optin-1): the
+        # component test and the per-component layout, and its two notice
+        # words for the caller's warning. Only a fit that asked pays for it.
         var start = sparse_spectral_initialize_report(
             ctx, graph.copy(), params.n_components, params.random_seed
         )
         umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
         initial = List[Float32]()
         swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+    else:
+        # THE DEFAULT START: the released whole-graph route (the 0f0842675b
+        # call; one typed-word compare above is all the option costs it)
+        initial = sparse_spectral_initialize(
+            ctx, graph.copy(), params.n_components, params.random_seed
+        )
     var epochs = params.n_epochs
     if epochs == 0:
         epochs = 200

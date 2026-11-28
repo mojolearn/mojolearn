@@ -42,9 +42,10 @@ def umap_graph_capacity(n: Int, k: Int, target_kind: Int, target_k: Int) -> Int:
 @fieldwise_init
 struct UmapFitOut(Copyable, Movable):
     """The caller's output addresses (0: not asked): `indptr` n + 1 int64,
-    `indices` capacity int32, `data` capacity float32, `ab` 4 words of 4
-    bytes: the curve's two float32, then two Int32 the caller zeroed
-    (`umap_publish_init_notice`)."""
+    `indices` capacity int32, `data` capacity float32, `ab` the curve's two
+    float32; a fit with the opt-in spectral start (UMAP_SPECTRAL_COMPONENTS)
+    is handed 4 words of 4 bytes there, the curve's two and two Int32 it
+    always writes (`umap_publish_init_notice`)."""
     var indptr: Int
     var indices: Int
     var data: Int
@@ -86,14 +87,18 @@ def umap_publish_curve(a: Float32, b: Float32, dst: UmapFitOut):
 
 
 def umap_publish_init_notice(n_fallback: Int, n_graph_components: Int, dst: UmapFitOut):
-    """The spectral start's stated fallback (umap/spectral_init.mojo: a
-    component whose bounded solve was not accepted keeps its uniform draw)
+    """The OPT-IN spectral start's stated fallback (umap/spectral_init.mojo:
+    a component whose bounded solve was not accepted keeps its uniform draw)
     into the two Int32 words after the curve's (`ab` words 2 and 3: the
-    count of such components, the graph's component count), for the door to
-    raise as a UserWarning. Written ONLY when there is a fallback: the door
-    zeroes both words before the call, so a fit without one (every
-    one-component graph) writes nothing here."""
-    if dst.ab == 0 or n_fallback <= 0:
+    count of such components, 0 for none, and the graph's component count),
+    for the caller to raise as a UserWarning.
+
+    CALLED ONLY BY A FIT WITH UMAP_SPECTRAL_COMPONENTS (lane umap-optin-1,
+    2026-11-28), and such a fit ALWAYS writes both words, so its caller
+    reads them without zeroing them first. A default fit never reaches this
+    function: its caller hands over the curve's two words alone (or none)
+    and reads no notice."""
+    if dst.ab == 0:
         return
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst.ab + 8)
     p[0] = Int32(n_fallback)
