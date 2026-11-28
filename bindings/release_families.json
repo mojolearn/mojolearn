@@ -56,7 +56,13 @@
   "modules: PCA on `_mojolearn_estimators` and `_mojolearn_x_decomp`, GP on `_mojolearn_gp` and `_mojolearn_x_metrics`, ...);",
   "(4) one-family files those import. The neural core (`_training_impl.py`, `_mamba_impl.py`, `_transformer_impl.py`,",
   "`_mlp_impl.py`, `embedding.py`, the neural bridges) is in (4): `models/causal_lm.py` and `neural_inference.py` load",
-  "`_mojolearn_linalg`, `_native_xseq_bridge.py` loads `_mojolearn_metrics`, and `_classical_host.py` subclasses `Embedding`."
+  "`_mojolearn_linalg`, `_native_xseq_bridge.py` loads `_mojolearn_metrics`, and `_classical_host.py` subclasses `Embedding`.",
+  "SHARED, PER BINDING (2026-11-28, lane selector-shared-1). `derive --write` also writes `shared_items` (every shared binding and",
+  "`py:<pattern>` for every shared python rule, as the map stood), `shared_sets` (each distinct list of shared items, named) and",
+  "`lane_shared` (lane -> the name of its list: the shared bindings it loads or `import mojolearn` runs, and the shared python",
+  "rules that match a file it runs). With them a changed shared binding builds alone (with its merged file) and records only the",
+  "lanes whose list holds it; a lane with no list, and an item missing from `shared_items`, record on any shared change. Without",
+  "them (as committed until derive has run) a shared change records every family."
  ],
  "schema": "mojolearn.release-families.v1",
  "families": {
