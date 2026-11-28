@@ -90,6 +90,23 @@ def _manifest():
     return module
 
 
+def routes_table_problems():
+    """python/mojolearn/_host_routes.py (what `_backend` and the bridges read)
+    against the manifest it is generated from (tools/host_routes_table.py), as
+    printable lines; empty when every table agrees."""
+    spec = importlib.util.spec_from_file_location("check_ext_lists_routes_table",
+                                                  ROOT / "tools" / "host_routes_table.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    path = ROOT / "python" / "mojolearn" / gen.OUT_NAME
+    out = [f"  STALE     {line}" for line in gen.problems(path.read_text(), gen.derive(_manifest()), str(path))]
+    if out:
+        out.append("            run python3 tools/host_routes_table.py --write")
+    else:
+        print(f"  OK        {path.relative_to(ROOT)} agrees with the manifest ({len(gen.TABLES)} tables)")
+    return out
+
+
 def host_problems(read, routed):
     """Every disagreement about the host bindings, as printable lines.
     `read(rel)` returns a file's text (or None when absent); `routed` is
@@ -228,9 +245,11 @@ CLASSICAL_MIRRORS = [
 #: literal lists above are still held to _backend's literals, and the two
 #: together to _MODULES as the running library sees it. No reader may spell
 #: an expansion binding by hand (EXPANSION_LITERAL).
+#: `_backend` reads the manifest's generated route table (python/mojolearn/_host_routes.py,
+#: lane host-surface-1, 2026-11-28), which `routes_table_problems` holds to the manifest.
 EXPANSION_READERS = [
-    ("python/mojolearn/_backend.py", "host_surface.expansion_gpu_bindings()"),
-    ("python/mojolearn/_backend.py", 'host_surface.expansion_gpu_bindings("classical")'),
+    ("python/mojolearn/_backend.py", "_host_routes.expansion_gpu_bindings()"),
+    ("python/mojolearn/_backend.py", '_host_routes.expansion_gpu_bindings("classical")'),
     ("packaging/linux/pack_wheel.py", 'host_surface.expansion_gpu_bindings("classical")'),
     ("packaging/linux/pack_wheel.py", 'host_surface.expansion_gpu_bindings("identical-only")'),
     ("packaging/linux/smoke.py", "_manifest.expansion_gpu_bindings()"),
@@ -498,6 +517,10 @@ def main():
     if host_bad:
         print("\n".join(host_bad))
         bad += len(host_bad)
+    routes_bad = routes_table_problems()
+    if routes_bad:
+        print("\n".join(routes_bad))
+        bad += len(routes_bad)
     expansion_bad = expansion_problems(_read_tree)
     if expansion_bad:
         print("\n".join(expansion_bad))

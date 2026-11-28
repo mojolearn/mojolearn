@@ -73,6 +73,33 @@ def test_cpu_alias_resolves_only_from_actual_loader_map(tmp_path):
     assert any('logical_unmapped' in item for item in missing)
 
 
+def table_fixture(tmp_path, routed="{'logical_gpu': 'explicit_cpu_owner'}"):
+    """The loader reading the generated route table (lane host-surface-1): `_backend` names
+    `_host_routes`, and the table's literal and accessors say what the manifest derives."""
+    package, surface = fixture(tmp_path)
+    path = package / '_backend.py'
+    path.write_text(path.read_text().replace('host_surface.routed_modules()', '_host_routes.routed_modules()')
+                    .replace('host_surface.inference_routes()', '_host_routes.inference_routes()'))
+    (package / '_host_routes.py').write_text(
+        f'ROUTED_MODULES = {routed}\nINFERENCE_ROUTES = {{}}\n'
+        'def routed_modules():\n    return dict(ROUTED_MODULES)\n'
+        'def inference_routes():\n    return dict(INFERENCE_ROUTES)\n')
+    return package, surface
+
+
+def test_cpu_alias_resolves_from_the_generated_route_table(tmp_path):
+    _, surface = table_fixture(tmp_path)
+    routes = R.loader_routes(tmp_path, surface)
+    assert routes['cpu_aliases']['logical_gpu']['bindings'] == ['explicit_cpu_owner']
+    assert R.ROUTES_TABLE_PATH in routes['sources']
+    assert R.ROUTES_TABLE_PATH in routes['cpu_aliases']['logical_gpu']['sources']
+
+
+def test_a_stale_route_table_resolves_no_cpu_alias(tmp_path):
+    _, surface = table_fixture(tmp_path, routed="{'logical_gpu': 'some_other_owner'}")
+    assert not R.loader_routes(tmp_path, surface)['cpu_aliases']
+
+
 def test_cpu_loader_reassignment_cannot_be_hidden_by_old_map_reference(tmp_path):
     package, surface = fixture(tmp_path)
     path = package / '_backend.py'

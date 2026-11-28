@@ -282,10 +282,10 @@ def _load_cpu_device(context):
     that is not built is kept as its refusal text, said by the first
     operation that needs one of its entries."""
     # glue: load the CPU images once and retain their entry tables
-    from . import _backend, host_surface
+    from . import _backend, _host_routes
     if "trees_cpu_bindings" in context:
         return
-    routed = host_surface.routed_modules()
+    routed = _host_routes.routed_modules()
     per_mode = {}
     for name in _TREE_BINDINGS:  # glue: the fixed tree binding names
         try:

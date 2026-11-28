@@ -116,20 +116,25 @@ def inventory(argv):
     # A CPU family served by a Python adapter (host_surface.ADAPTED_MODULES,
     # `{"_mojolearn_byte_lm": dict(family="byte_lm", module="_byte_lm_trainer_host")}`)
     # is loaded by `_backend` with `import_module(f"{pkg}.{adapted['module']}")`.
-    # The `module=` value names the adapter, so host_surface reaches it.
-    if "host_surface" in present:
-        for node in ast.parse(present["host_surface"].read_text(encoding="utf-8")).body:
+    # The `module=` value names the adapter, so host_surface reaches it. Since
+    # lane host-surface-1 (2026-11-28) `_backend` reads the same table from the
+    # manifest's generated copy, `_host_routes`, which reaches it too.
+    for table in ("host_surface", "_host_routes"):
+        if table not in present:
+            continue
+        dynamic.setdefault(table, [])
+        for node in ast.parse(present[table].read_text(encoding="utf-8")).body:
             if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
                     and any(isinstance(t, ast.Name) and t.id == "ADAPTED_MODULES" for t in node.targets)):
                 for v in node.value.values:
                     if isinstance(v, ast.Call):
-                        dynamic["host_surface"] += [k.value.value for k in v.keywords
-                                                    if k.arg == "module" and isinstance(k.value, ast.Constant)
-                                                    and isinstance(k.value.value, str)]
+                        dynamic[table] += [k.value.value for k in v.keywords
+                                           if k.arg == "module" and isinstance(k.value, ast.Constant)
+                                           and isinstance(k.value.value, str)]
                     elif isinstance(v, ast.Dict):
-                        dynamic["host_surface"] += [b.value for a, b in zip(v.keys, v.values)
-                                                    if isinstance(a, ast.Constant) and a.value == "module"
-                                                    and isinstance(b, ast.Constant) and isinstance(b.value, str)]
+                        dynamic[table] += [b.value for a, b in zip(v.keys, v.values)
+                                           if isinstance(a, ast.Constant) and a.value == "module"
+                                           and isinstance(b, ast.Constant) and isinstance(b.value, str)]
     # A submodule the user documentation tells people to import by its own
     # path is public, not abandoned: the multi-GPU drivers are reached as
     # `from mojolearn.parallel_ensemble import fit_forest`

@@ -40,8 +40,8 @@ def connect_training(backend, vendor, inference_bindings, host=False):
     route = "cpu" if host or vendor in (None, "cpu") else "gpu"
     routed = None
     if host:
-        from . import host_surface
-        routed = host_surface.routed_modules()
+        from . import _host_routes
+        routed = _host_routes.routed_modules()
     families = {
         "transformer": ("_mojolearn_transformer", (
             "transformer_vendor", "transformer_numeric_mode", "transformer_backward",

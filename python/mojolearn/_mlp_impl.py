@@ -259,11 +259,11 @@ def _load_cpu_device(holder):
     # says so.
     if 'identical' in holder:
         return
-    # The route table is the manifest's (`host_surface.routed_modules()`, read
+    # The route table is the manifest's (`_host_routes.routed_modules()`, read
     # once here): `_backend._HOST_MODULES` is read only by the CPU-only
     # selector (tools/test_lane_select_narrowing.py).
-    from . import host_surface
-    routed = host_surface.routed_modules()
+    from . import _host_routes
+    routed = _host_routes.routed_modules()
     try:
         entries = _image_entries(
             'identical',

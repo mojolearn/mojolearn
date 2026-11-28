@@ -105,9 +105,13 @@ def _owner_of_entry():
     return out, at_load
 
 
+#: The manifest and its generated runtime copy (tools/host_routes_table.py) list every owner's entries as data.
+_TABLE_FILES = ("host_surface.py", "_host_routes.py")
+
+
 def _package_files():
     return sorted(path for path in PKG.rglob("*.py")
-                  if "tests" not in path.relative_to(PKG).parts and path.name != "host_surface.py")
+                  if "tests" not in path.relative_to(PKG).parts and path.name not in _TABLE_FILES)
 
 
 def _connected(tree):

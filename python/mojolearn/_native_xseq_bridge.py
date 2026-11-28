@@ -73,13 +73,13 @@ def _load_cpu_device(context):
     # glue: once, at the first device="cpu" admission beside a GPU set. An
     # image that does not load records why, and the estimator that asks for
     # it says so.
-    from . import _backend, host_surface
+    from . import _backend, _host_routes
     if "xseq_cpu_bindings" in context:
         return
     errors = (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError, KeyError)
     # The manifest's route table, read once here: `_backend._HOST_MODULES` is
     # read only by the CPU-only selector (tools/test_lane_select_narrowing.py).
-    routed = host_surface.routed_modules()
+    routed = _host_routes.routed_modules()
     bindings = {}
     keys = {}
     metrics = {}

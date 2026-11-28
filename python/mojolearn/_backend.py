@@ -169,7 +169,11 @@ import re
 import sys
 
 from . import _merged
-from . import _rocm_runtime, gpu_plugins, host_surface
+# The host route tables, not the manifest (lane host-surface-1, 2026-11-28):
+# `_host_routes` is generated from `host_surface.py` by
+# tools/host_routes_table.py and holds only what this module and the bridges
+# read; the manifest is read by the tools, the gates and verify.
+from . import _rocm_runtime, gpu_plugins, _host_routes
 from ._version import __version__ as _CORE_VERSION
 
 
@@ -308,7 +312,7 @@ _MODULES = (
 # above, which packaging/check_ext_lists.py reads as the base inventory; every
 # other list appends the same `expansion_gpu_bindings()` and the checker holds
 # each of them to it. Empty until a lane declares one.
-_MODULES += tuple(host_surface.expansion_gpu_bindings())
+_MODULES += tuple(_host_routes.expansion_gpu_bindings())
 
 #: ONE RULE FOR TIERS (DEVIATION 2490, 2026-09-10): THE TREE LANES SHIP
 #: TWO TIERS, EVERYTHING ELSE SHIPS IDENTICAL ONLY.
@@ -386,7 +390,7 @@ _CLASSICAL_FAST = frozenset({
 })
 # Every expansion lane builds FAST too, sequence and cnn included
 # (2026-09-27); host_surface.EXPANSION_IDENTICAL_ONLY is empty.
-_CLASSICAL_FAST |= frozenset(host_surface.expansion_gpu_bindings("classical"))
+_CLASSICAL_FAST |= frozenset(_host_routes.expansion_gpu_bindings("classical"))
 _FAST_TIERED = _TIERED | _CLASSICAL_FAST
 _IDENTICAL_ONLY = frozenset(_MODULES) - _FAST_TIERED
 
@@ -1805,7 +1809,7 @@ def host_families_built():
 #:     runs since 2026-09-15. When this reference binding is not built (an
 #:     installed wheel), `_HOST_INFERENCE_MODULES` below routes the family to
 #:     `_mojolearn_forecast_host`, which carries predict and forecast only.
-_HOST_MODULES = host_surface.routed_modules()
+_HOST_MODULES = _host_routes.routed_modules()
 
 #: `_MODULES` name -> an INFERENCE-ONLY host binding that serves the route
 #: when the reference binding above is not built (lane/inference-forecast-
@@ -1815,7 +1819,7 @@ _HOST_MODULES = host_surface.routed_modules()
 #: installed CPU-only wheel `_mojolearn_arima` resolves here; a source build
 #: that has the reference binding keeps it. An absent name still refuses by
 #: name through `_HostBinding`.
-_HOST_INFERENCE_MODULES = host_surface.inference_routes()
+_HOST_INFERENCE_MODULES = _host_routes.inference_routes()
 
 #: The env switch the CPU identity gate sets to load a host binding built
 #: with `-D MOJOLEARN_HOST_SABOTAGE=1`; refused otherwise.
@@ -1902,7 +1906,7 @@ def load_host_module(basename):
             f"mojolearn: {path} is a SABOTAGE build and computes wrong answers "
             f"on purpose; it is refused outside the gate ({_HOST_ALLOW_SABOTAGE}=1)"
         )
-    if basename in host_surface.HOST_IMPORT_ALIASES and module not in _HOST_IMPORT_ALIAS_MODULES:
+    if basename in _host_routes.HOST_IMPORT_ALIASES and module not in _HOST_IMPORT_ALIAS_MODULES:
         from ._host_import_aliases import connect
         connect(basename, module)
         _HOST_IMPORT_ALIAS_MODULES.add(module)
@@ -2102,8 +2106,8 @@ def _cpu_only_binding(name, requested):
     # entries over _mojolearn_byte_lm_host, lane/cpu-training-embedding-ivf,
     # 2026-09-15). Served only when that host binding is built; otherwise the
     # installed stub refuses by name as before.
-    adapted = host_surface.ADAPTED_MODULES.get(name)
-    if adapted is not None and os.path.exists(host_module_path(host_surface.family(adapted["family"])["binding"])):
+    adapted = _host_routes.ADAPTED_MODULES.get(name)
+    if adapted is not None and os.path.exists(host_module_path(_host_routes.ADAPTED_BINDINGS[name])):
         return importlib.import_module(f"{pkg}.{adapted['module']}").binding()
     module = sys.modules.get(f"{pkg}.{name}")
     if module is None:

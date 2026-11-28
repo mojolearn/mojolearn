@@ -60,6 +60,18 @@ def test_adapted_module_is_reached_through_host_surface(tmp_path):
     assert wheel_ci.inventory([str(_package(tmp_path / "b", files))]) == 1
 
 
+def test_adapted_module_is_reached_through_the_generated_route_table(tmp_path):
+    # lane host-surface-1: `_backend` reads ADAPTED_MODULES from `_host_routes`, a plain dict literal
+    files = {
+        "__init__.py": "from . import _host_routes\n",
+        "_host_routes.py": "ADAPTED_MODULES = {'_b': {'family': 'b', 'module': '_adapter'}}\n",
+        "_adapter.py": "",
+    }
+    assert wheel_ci.inventory([str(_package(tmp_path / "a", files))]) == 0
+    files["_host_routes.py"] = "OTHER = {'_b': {'family': 'b', 'module': '_adapter'}}\n"
+    assert wheel_ci.inventory([str(_package(tmp_path / "b", files))]) == 1
+
+
 def test_unimported_module_still_fails(tmp_path):
     pkg = _package(tmp_path, {"__init__.py": "", "_orphan.py": ""})
     assert wheel_ci.inventory([str(pkg)]) == 1

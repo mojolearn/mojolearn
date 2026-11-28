@@ -26,7 +26,7 @@ pass (no base class is needed to be in the table):
     reach through the route yet.
 No class is listed by hand.
 """
-from . import host_surface
+from . import _host_routes  # the manifest's generated route tables (tools/host_routes_table.py)
 
 #: class -> True, or the sentence the constructor's refusal carries. The
 #: compiled check reads this exact dictionary (the mode metadata context's
@@ -47,7 +47,7 @@ def answer(cls):
     if getattr(cls, "_HOST_INFERENCE_ONLY", False):
         return True  # an explicit host class runs on the CPU by class
     if _ROUTES is None:
-        _ROUTES = host_surface.cpu_training_routes()
+        _ROUTES = _host_routes.cpu_training_routes()
     binding = getattr(cls, "_BINDING", None)
     if type(binding) is not str or binding not in _ROUTES:
         return NO_CPU
