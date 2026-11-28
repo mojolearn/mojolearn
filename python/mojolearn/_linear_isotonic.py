@@ -123,8 +123,9 @@ class IsotonicRegression(NumericModeMixin):
         return _XL_CALL(self, "isotonic_predict", (T,), _XL_CONTEXT)
 
     #: Output name `isotonicregression0`, scikit-learn's (bindings/feature_names_pack.mojo); with it the
-    #: class has `set_output` (its transform returns a 1-D array, which stays an array, as in scikit-learn's
-    #: own set_output tables of a 2-D result only).
+    #: class has `set_output`. Its transform returns a 1-D array, which a set_output table call returns
+    #: unchanged (bindings/frame_output_pack.mojo wraps 2-D arrays only; scikit-learn's pandas container
+    #: would make a one-column table of it).
     get_feature_names_out = names_rule(PREFIXED, "y_thresholds_", AXIS_ONE)
 
     def transform(self, T):
