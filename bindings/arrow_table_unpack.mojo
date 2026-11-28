@@ -179,14 +179,14 @@ struct ArrowTableCapture(Movable):
             var array = base + k * _ARRAY_WORDS * 8
             var words = _Words(unsafe_from_address=array)
             if words[_ARRAY_RELEASE] != 0:
-                var release = MutPointer[_ArrowRelease, MutUntrackedOrigin](unsafe_from_address=array + _ARRAY_RELEASE * 8)[0]
-                release(array)
+                var callback = MutPointer[_ArrowRelease, MutUntrackedOrigin](unsafe_from_address=array + _ARRAY_RELEASE * 8)[0]
+                callback(array)
         self.moved = List[Int]()
         if self.schema_live:
             var schema = Int(self.schema.unsafe_ptr())
             if _Words(unsafe_from_address=schema)[_SCHEMA_RELEASE] != 0:
-                var release = MutPointer[_ArrowRelease, MutUntrackedOrigin](unsafe_from_address=schema + _SCHEMA_RELEASE * 8)[0]
-                release(schema)
+                var callback = MutPointer[_ArrowRelease, MutUntrackedOrigin](unsafe_from_address=schema + _SCHEMA_RELEASE * 8)[0]
+                callback(schema)
             self.schema_live = False
         self.keep = List[PythonObject]()
 
@@ -381,6 +381,19 @@ def arrow_table_shape(capture: ArrowTableCapture) -> List[Int]:
     if capture.plan.rank == 2:
         shape.append(capture.plan.cols)
     return shape^
+
+
+def arrow_table_rows(value: PythonObject, kind: Int, name: String) raises -> Int:
+    """The rows of an Arrow input, read off its export (no value is
+    copied), with the refusals of `arrow_table_read`."""
+    var capture = ArrowTableCapture()
+    var rows = 0
+    try:
+        arrow_table_read(capture, value, kind, name)
+        rows = capture.plan.rows
+    finally:
+        capture.release()
+    return rows
 
 
 def arrow_table_ndarray(value: PythonObject, kind: Int, context: PythonObject, name: String) raises -> PythonObject:

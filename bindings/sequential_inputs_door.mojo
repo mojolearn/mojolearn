@@ -19,7 +19,7 @@ from std.python._cpython import GILReleased, PyObjectPtr
 from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 from providers.python.array_layout_boundary_pack import native_shape_pack
 from core.native_array_layout import NativeArrayLayout
-from bindings.sequential_keys_unpack import sequential_keys
+from bindings.sequential_keys_unpack import sequential_keys, SequentialKeys
 from bindings.py_balanced import py_item
 from bindings.arrow_table_unpack import arrow_table_kind, arrow_table_ndarray, ARROW_NONE
 
@@ -276,7 +276,7 @@ def sequential_input(mut mods: NativeModules, value: PythonObject, context: Pyth
     if py_type(value) is b.memoryview or py_type(value) is py_item(context, nk[].k_array_type) or py_type(value) is b.bytearray:
         return _buffer(mods, value, context, samples)
     try:
-        return _sequence_ndarray(mods, value, context)
+        return _sequence_ndarray(mods, value, context, nk)
     except error:
         # Lane dataframe-1: a pyarrow or Polars table or column, where the
         # sequence reader refused it (every exact-type test above, and the
@@ -292,10 +292,11 @@ def sequential_input(mut mods: NativeModules, value: PythonObject, context: Pyth
 
 
 @always_inline
-def _sequence_ndarray(mut mods: NativeModules, value: PythonObject, context: PythonObject) raises -> PythonObject:
+def _sequence_ndarray(mut mods: NativeModules, value: PythonObject, context: PythonObject,
+                      nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises -> PythonObject:
     """`sequential_input`'s nested-sequence form: one packed copy as an
-    ndarray of the promoted dtype."""
-    var nk = sequential_keys()
+    ndarray of the promoted dtype (`nk`: the caller's key table, not fetched
+    again)."""
     var packed = sequential_sequence_native(mods, value, context, array_storage=False)
     var dtype = py_item(context, nk[].k_numeric_dtypes)[Python.tuple(packed.kind, packed.itemsize)]
     var windowed_result15 = py_call(py_item(context, nk[].k_ndarray), native_shape_pack(packed.shape), dtype=dtype, buffer=packed.storage)
