@@ -25,7 +25,7 @@ from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_device import SpectralDeviceKernels
 from spectral.spectral_native_provider import spectral_native_v1
 from spectral.diffmap_words import (
-    DptPtr, dpt_distance_cell, dpt_max_step, dpt_scale, dpt_finite, DPT_NO_SCALE,
+    DptPtr, dpt_distance_cell, dpt_max_step, dpt_scale, dpt_finite, dpt_weights, DPT_NO_SCALE,
 )
 
 
@@ -178,10 +178,12 @@ def test_many_cells_match_a_serial_loop() raises:
     var got = _column(lam, psi, n, stride, 3, root, scale)
     var pp: DptPtr = psi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var lp: DptPtr = lam.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wl = dpt_weights(lp, 3)
+    var wp: DptPtr = wl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var d = List[Float32](length=n, fill=Float32(0))
     var m = DPT_NO_SCALE
     for x in range(n):  # small-loop: the serial reference over the same words
-        d[x] = dpt_distance_cell(pp, lp, stride, 3, root, x)
+        d[x] = dpt_distance_cell(pp, lp, wp, stride, 3, root, x)
         m = dpt_max_step(m, d[x])
     for x in range(n):  # small-loop: the serial scale
         d[x] = dpt_scale(d[x], m)
@@ -189,6 +191,7 @@ def test_many_cells_match_a_serial_loop() raises:
     assert_same_words[DType.float32](got, d, "1000 cells vs the serial loop")
     _ = psi
     _ = lam
+    _ = len(wl)
 
 
 def test_image_refusals() raises:

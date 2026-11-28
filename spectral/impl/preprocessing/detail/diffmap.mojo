@@ -26,7 +26,8 @@ from core.hostptr import f32_ptr
 from core.transfer import transfer_upload_ptr
 from spectral.checks.device_io import download_f32
 from spectral.diffmap_words import (
-    diffmap_density_value, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, DPT_NO_SCALE,
+    diffmap_density_value, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DptPtr,
+    DPT_NO_SCALE,
 )
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.spectral_predict_common import SpectralPredictionState
@@ -139,6 +140,7 @@ comptime DPT_TPB = 256
 def dpt_distance_kernel(
     psi: MutPointer[Float32, MutAnyOrigin],
     lam: MutPointer[Float32, MutAnyOrigin],
+    wts: MutPointer[Float32, MutAnyOrigin],
     dist: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
     stride_in: Int32,
@@ -149,7 +151,7 @@ def dpt_distance_kernel(
     var x = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if x >= Int(n_in):
         return
-    dist.unsafe_store(x, dpt_distance_cell(psi, lam, Int(stride_in), Int(k_in), Int(root_in), x))
+    dist.unsafe_store(x, dpt_distance_cell(psi, lam, wts, Int(stride_in), Int(k_in), Int(root_in), x))
 
 
 def dpt_max_kernel(
@@ -209,11 +211,18 @@ def transform_dpt(
     each, the three launches, one download. `pseudotime` receives the n words; returns the scale."""
     var psi = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvectors), n * stride, n * stride)
     var lam = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvalues), k, k)
+    # the k coefficients once, on the host (the host column forms the same words): every cell reads them
+    var lp: DptPtr = f32_ptr(eigenvalues).unsafe_origin_cast[MutAnyOrigin]()
+    var w_host = dpt_weights(lp, k)
+    var nw = len(w_host)
+    var wts = transfer_upload_ptr[DType.float32](ctx, f32_ptr(Int(w_host.unsafe_ptr())), nw, nw)
+    _ = len(w_host)  # read in place by the upload above (it waits inside)
     var dist = ctx.enqueue_create_buffer[DType.float32](n)
     var scale = ctx.enqueue_create_buffer[DType.float32](1)
     var grid = (n + DPT_TPB - 1) // DPT_TPB
     ctx.enqueue_function[dpt_distance_kernel](
-        psi.unsafe_ptr(), lam.unsafe_ptr(), dist.unsafe_ptr(), Int32(n), Int32(stride), Int32(k), Int32(root),
+        psi.unsafe_ptr(), lam.unsafe_ptr(), wts.unsafe_ptr(), dist.unsafe_ptr(), Int32(n), Int32(stride), Int32(k),
+        Int32(root),
         grid_dim=(grid, 1, 1), block_dim=(DPT_TPB, 1, 1),
     )
     ctx.enqueue_function[dpt_max_kernel](
@@ -227,6 +236,7 @@ def transform_dpt(
     ctx.synchronize()
     _ = psi^  # read by the distance launch above; drained before release
     _ = lam^
+    _ = wts^
     trace.record_device[DType.float32](ctx, "dpt.pseudotime", dist, n)
     pseudotime = download_f32(ctx, dist, n)
     var words = download_f32(ctx, scale, 1)

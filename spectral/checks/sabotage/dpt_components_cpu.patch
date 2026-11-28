@@ -1,11 +1,11 @@
 diff --git a/spectral/host/spectral_oracle.mojo b/spectral/host/spectral_oracle.mojo
 --- a/spectral/host/spectral_oracle.mojo
 +++ b/spectral/host/spectral_oracle.mojo
-@@ -1368,5 +1368,7 @@ def host_spectral_dpt(
+@@ -1371,5 +1371,7 @@ def host_spectral_dpt(
 
-     def distance(x: Int) {imm pp, imm lp, imm dp, imm stride, imm n_dcs, imm root}:
-         dp.unsafe_store(x, dpt_distance_cell(pp, lp, stride, n_dcs, root, x))
+     def distance(x: Int) {imm pp, imm lp, imm wp, imm dp, imm stride, imm n_dcs, imm root}:
+         dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, n_dcs, root, x))
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE dpt-cpu (lane sc-dpt-1): the last component dropped from every distance, the CPU bindings only
-+            dp.unsafe_store(x, dpt_distance_cell(pp, lp, stride, max(1, n_dcs - 1), root, x))
++            dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, max(1, n_dcs - 1), root, x))
 
      host_parallelize(distance, n)
