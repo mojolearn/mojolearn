@@ -702,7 +702,64 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
         if callable(helper) and hasattr(helper, "__code__") and id(helper) not in seen:
             seen.add(id(helper))
             out |= _code_names(helper, module_globals, seen, funcs)
+    # A LANE THAT RUNS ANOTHER LANE (lane shared-lanes-1, 2026-11-28). The `<base>-score` and `<base>-methods`
+    # lanes (tools/identity_lanes/m_score.py, m_predict.py, m_transform.py) fit through their base lane,
+    # `LANES["kde"](ml, X, yc, yr, Xh)`, and digest methods of the estimator it returns. `LANES` is a dict, not a
+    # function, so the walk above stopped there: kde-score's names were `_m_score_est`, `_fit`, `score`, none of
+    # which names a package symbol, it seeded no door, loaded no family binding, and tools/release_families.py
+    # derive charged it `shared` (64 such lanes recorded on every change). A lane that runs only part of a
+    # base lane is the dangerous direction too: trees-dt-clf-methods resolved its family through `save` alone
+    # and missed what its base lane's fit reaches. The registry entry a load-context subscript names is the
+    # base lane's function, followed like a helper. A key that is not a literal (or a source that cannot be
+    # read) can be any lane, so it follows every lane: never narrower than what can run.
+    registry = module_globals.get("LANES")
+    if "LANES" in out and isinstance(registry, dict) and (bare is None or "LANES" in bare):
+        keys = _lane_subscripts(fn)
+        for key in (registry if keys is None else sorted(keys)):
+            base = registry.get(key)
+            if callable(base) and hasattr(base, "__code__") and id(base) not in seen and base is not fn:
+                seen.add(id(base))
+                out |= _code_names(base, module_globals, seen, funcs)
     return out
+
+
+_LANE_SUBSCRIPT_CACHE = {}
+
+
+def _lane_subscripts(fn):
+    """The literal keys one function's source reads the lane registry with (`LANES["kde"]`), or None when it
+    cannot be told which lanes it can run: the source cannot be read, or the registry is read any other way
+    (`LANES[name]`, `LANES.get(name)`, `LANES.values()`, `f = LANES`), so any lane can be the one that runs.
+    Two uses run nothing and are not counted: a membership test (`name in LANES`) and a store
+    (`LANES[name] = fn`, which registers)."""
+    key = id(fn.__code__)
+    if key not in _LANE_SUBSCRIPT_CACHE:
+        import inspect
+        import textwrap
+        try:
+            tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+        except (OSError, TypeError, SyntaxError, IndentationError):
+            _LANE_SUBSCRIPT_CACHE[key] = None
+        else:
+            keys, placed = set(), set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and \
+                        node.value.id == "LANES":
+                    if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant) and \
+                            isinstance(node.slice.value, str):
+                        keys.add(node.slice.value)
+                        placed.add(id(node.value))
+                    elif not isinstance(node.ctx, ast.Load):
+                        placed.add(id(node.value))      # a store or a delete: registration, nothing runs
+                elif isinstance(node, ast.Compare):
+                    for op, right in zip(node.ops, node.comparators):
+                        if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name) and \
+                                right.id == "LANES":
+                            placed.add(id(right))
+            unplaced = any(isinstance(node, ast.Name) and node.id == "LANES" and id(node) not in placed
+                           for node in ast.walk(tree))
+            _LANE_SUBSCRIPT_CACHE[key] = None if unplaced else frozenset(keys)
+    return _LANE_SUBSCRIPT_CACHE[key]
 
 
 _BARE_CACHE = {}
