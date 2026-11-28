@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_seg_losses.mojo b/autograd/nn_seg_losses.mojo
+index 26f80de5cd..49862e1c2f 100644
+--- a/autograd/nn_seg_losses.mojo
++++ b/autograd/nn_seg_losses.mojo
+@@ -32,6 +32,7 @@ takes label maps with to_onehot_y: pass np.eye(C)[labels] moved to the channel a
+ the MONAI defaults, not options.
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (nn-unet-2)
+ from sequence.exec_trait import Exec
+ from autograd.tape import Tape, Tensor
+ from autograd.ops import MULTIPLY
+@@ -98,6 +99,8 @@ def seg_dice_loss[E: Exec](
+     var ysum = rn_as_shape(tape, ex, rankn_sum(tape, ex, y, pixels), rows)
+     var smooth = tape.scalar(ex, SEG_DICE_SMOOTH)
+     var twice = Float32(2)
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (nn-unet-2): the numerator loses its factor 2, host bindings only
++        twice = Float32(1)  # SABOTAGE coverage (nn-unet-2)
+     var num = tape.add(ex, tape.scale(ex, inter, twice), smooth)
+     # MONAI's denominator: ground_o + pred_o, then smooth_dr
+     var den = tape.add(ex, tape.add(ex, ysum, psum), smooth)
