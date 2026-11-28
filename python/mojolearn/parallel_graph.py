@@ -23,7 +23,7 @@ __all__ = [
 
 from . import _native_family_bridge, _native_parallel_public, _parallel_plans_graph
 
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect()
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # family_par_* (lane family-door-1)
 # glue: each operation's position of `devices` and its refusal; the plans are
 # each graph estimator's (`_parallel_plans_graph`), connected when its module is imported.
 _native_parallel_public.connect(_FAMILY_CONTEXT, dict(

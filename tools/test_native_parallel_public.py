@@ -93,7 +93,7 @@ def connected(monkeypatch):
         return module
     backend.binding = binding
     family = types.ModuleType(package.__name__ + '._native_family_bridge')
-    family.connect = lambda: (len, {})
+    family.connect = lambda *families: (len, {})  # door family names (lane family-door-1)
     shard = types.ModuleType(package.__name__ + '._native_parallel_shard')
     shard._native_parallel_shard = len
     shard.register = lambda **kwargs: None

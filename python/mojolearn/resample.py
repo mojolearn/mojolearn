@@ -490,7 +490,7 @@ def resample(*arrays, replace=True, n_samples=None, random_state=0, stratify=Non
 # (bindings/linalg_ops_resample_door.mojo), connected once at import: each public
 # function is one native call; the native owner selects the numeric binding.
 from . import _native_family_bridge  # noqa: E402
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_rs_* (lane family-door-1)
 _native_family_bridge.tables(family_rs_codes={"STATISTICS": dict(STATISTICS), "METHODS": dict(METHODS),
                                               "ALTERNATIVES": dict(ALTERNATIVES), "INTEGRANDS": dict(INTEGRANDS)},
                              family_rs_result_classes=(BootstrapResult, PermutationTestResult, MonteCarloResult, ConfidenceInterval))

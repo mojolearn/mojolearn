@@ -47,7 +47,7 @@ from . import _native_family_bridge, _native_parallel_public
 from . import _parallel_plans_linear, _parallel_plans_decomp, _parallel_plans_cluster
 from . import _parallel_plans_kernel, _parallel_plans_resample, _parallel_plans_linalg
 
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect()
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # family_par_* (lane family-door-1)
 # glue: each operation's position of `devices` in its raw argument tuple and
 # the refusal of an estimator its plans do not name; the plans themselves are
 # each family's (`_parallel_plans_*`), connected when its module is imported.

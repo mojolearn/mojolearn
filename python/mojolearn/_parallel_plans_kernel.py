@@ -33,6 +33,11 @@ def _kernel_methods(add, meta):
     # route reads its class from the shard owner's tables.
     from . import kernel_methods as km
     from . import _native_parallel_shard as shard
+    from . import _native_family_bridge
+    # The direct route passes `family_km_par_*` through the family entry: its
+    # door (kernel_methods' own import connects it too; named here so the
+    # parallel route does not depend on that, lane family-door-1).
+    _native_family_bridge.connect("kernel")
     for cls in (km.KernelRidge,km.Nystroem):  # glue: fixed kernel-method operations
         add('fit_kernel_method',cls,None,'family_km_par_fit',(bind(cls._BINDING),a,y,arg(2)),(),mode=None,route='direct')
         add('apply_kernel_method',cls,None,'family_km_par_apply',(bind(cls._BINDING),a,arg(1)),(),mode=None,route='direct',output='predict' if cls is km.KernelRidge else 'transform')

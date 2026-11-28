@@ -121,7 +121,7 @@ def connect(context, drivers=None, families=()):
     if meta is None:
         from . import _backend, _native_family_bridge
         from . import _native_parallel_shard as shard
-        family, _ = _native_family_bridge.connect()
+        family, _ = _native_family_bridge.connect("parallel")  # family_par_run (lane family-door-1)
         _backend.default_mode()
         # The keys a family's rows fill (pca, dense_solvers, decompositions: the
         # Gram check; forests, forest_classifier, trees_entry, trees_context: the
