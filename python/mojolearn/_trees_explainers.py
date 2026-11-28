@@ -1,0 +1,337 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""TreeExplainer, KernelExplainer and PermutationExplainer
+(bindings/trees_explainer_native_door.mojo, bindings/trees_agnostic_native_door.mojo).
+
+Their public names are held by `_expansion_trees.py`, which imports this
+module and connects their native constructors; `_trees_common.py` holds the
+base and the owner.
+"""
+# glue: once at import: the classes keep `mojolearn._expansion_trees` as their
+# module (`_trees_common`).
+globals()["__name__"] = __package__ + "._expansion_trees"
+from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
+
+# -------------------------------------------------------------------- SHAP
+# TreeExplainer: the `shap` package's exact path-dependent TreeSHAP
+# (`shap/explainers/_tree.py` -> `shap/cext/tree_shap.h`), restated in
+# xtrees/shap.mojo (float32, per-leaf paths, fixed folds) over this
+# library's flat forests (RandomForest*, ExtraTrees*, DecisionTree*) and
+# DART, on the device on GPU installs. DEVIATION: the node cover is the
+# count of BACKGROUND rows (`data`, required) reaching each node, since the
+# flat forest stores no instance counts. KernelExplainer and
+# PermutationExplainer: cuML's `explainer/kernel_shap.cu` and
+# `permutation_shap.cu` build the coalition datasets; the sampling and the
+# solve follow `shap`'s KernelExplainer (`_kernel.py`: full enumeration of
+# the small coalition sizes, then weighted sampling of the rest, the
+# efficiency-constrained weighted least squares) and PermutationExplainer
+# (`_permutation.py`: forward then backward passes over each permutation).
+# Lane cgr2-metrics-shap: every step but the model call runs on the device
+# over a chunk of rows at once (xtrees/agnostic*.mojo). DEVIATIONS: draws
+# come from the lane's counter RNG; KernelExplainer's sampled coalitions are
+# pairs (a draw and its complement) without de-duplication (cuML's
+# schedule), carries no l1 feature selection (`l1_reg` is refused) and
+# treats every feature as varying.
+# GPU installs run it on the device (xtrees/shap_device.mojo), CPU-only
+# installs on the host (xtrees/shap_host.mojo); both run the units of
+# xtrees/shap.mojo in the same fixed orders, so the values are the same
+# bits on every column. Float32 throughout (Metal has no float64).
+class TreeExplainer(_TreesEnsembleBase):
+    """Exact SHAP values for mojolearn tree models.
+
+    Computes the exact path-dependent TreeSHAP of the ``shap`` package for a
+    fitted ``RandomForestClassifier``, ``RandomForestRegressor``,
+    ``ExtraTreesClassifier``, ``ExtraTreesRegressor``,
+    ``DecisionTreeClassifier``, ``DecisionTreeRegressor``, ``DARTClassifier`` or
+    ``DARTRegressor``. On GPU installs it runs on the device. Values are
+    float32.
+
+    Differs from ``shap``: the tree models store no per-node training counts,
+    so ``data`` is required and each node's cover is the number of background
+    rows that reach it.
+
+    Parameters
+    ----------
+    model : estimator
+        A fitted mojolearn tree model from the list above. Any other model
+        raises ``NotImplementedError``; an unfitted DART model raises
+        ``RuntimeError``.
+    data : array of shape (n_background, n_features)
+        Background rows that define the node covers. Required: None raises
+        ``NotImplementedError``.
+    feature_perturbation : {"tree_path_dependent", "auto"}, default "tree_path_dependent"
+        Only the path-dependent algorithm is available; ``"interventional"``
+        raises ``NotImplementedError``.
+    model_output : {"raw"}, default "raw"
+        Only the raw model output is explained; other values raise
+        ``NotImplementedError``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the explanation runs. None uses this installation's device,
+        ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation.
+        Other values raise ``ValueError``.
+
+    Attributes
+    ----------
+    expected_value : float or array of shape (n_outputs,)
+        The base value the SHAP values add up from: a float for one output,
+        else a float32 array.
+    n_outputs_ : int
+        Number of model outputs explained.
+    n_features_in_ : int
+        Number of features in ``data``.
+
+    Raises
+    ------
+    NotImplementedError
+        When a root-to-leaf path splits on more than 255 distinct features.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.random((1000, 8), dtype=np.float32)
+    >>> y = X @ np.arange(8, dtype=np.float32)
+    >>> model = mojolearn.RandomForestRegressor().fit(X, y)
+    >>> explainer = mojolearn.TreeExplainer(model, X[:200])
+    >>> explainer.shap_values(X[:10]).shape
+    (10, 8)
+    """
+
+    _mojolearn_native_public = True
+
+    def __init__(self, model, data=None, *, feature_perturbation="tree_path_dependent",
+                 model_output="raw", numeric_mode=None, device=None):
+        return _TREES(self, _OP.trees_explainer_init,
+                      (model, data, feature_perturbation, model_output, numeric_mode, device), _TREES_CONTEXT)
+
+    def close(self):
+        """Release the explainer's native resources.
+
+        After ``close``, ``shap_values`` raises ``RuntimeError``.
+        """
+        return _TREES(self, _OP.trees_explainer_close, (), _TREES_CONTEXT)
+
+    def shap_values(self, X):
+        """SHAP values of the rows of ``X``.
+
+        Parameters
+        ----------
+        X : array of shape (n_samples, n_features)
+            Rows to explain, converted to float32. A feature count different from
+            ``data`` raises ``ValueError``.
+
+        Returns
+        -------
+        array, float32
+            Shape (n_samples, n_features) for one output, else
+            (n_samples, n_features, n_outputs).
+        """
+        return _TREES(self, _OP.trees_explainer_values, (X,), _TREES_CONTEXT)
+
+
+# KernelExplainer / PermutationExplainer: every operation is one call into the
+# native owner (bindings/trees_agnostic_native_door.mojo). It admits the model
+# through its compiled model-selection plan, evaluates it there (never its
+# Python predict) and drives the xtrees agnostic kernels and chunk loops.
+class KernelExplainer(_TreesEnsembleBase):
+    """Model-agnostic Kernel SHAP values.
+
+    Follows the ``shap`` package's ``KernelExplainer``: every coalition size
+    small enough is enumerated in full, the rest are sampled with Kernel SHAP
+    weights, and the values come from the efficiency-constrained weighted
+    least squares. Every step runs on the device on GPU installs. The model is called on synthetic rows built from ``data``, so
+    explaining ``n`` rows makes ``n * n_coalitions * n_background`` model
+    evaluations.
+
+    Differs from ``shap``: random draws come from mojolearn's own seeded
+    generator, so values differ from ``shap``'s for the same seed; sampled
+    coalitions come in complementary pairs and are not de-duplicated (as in
+    cuML); there is no l1 feature selection; every feature is treated as
+    varying.
+
+    Parameters
+    ----------
+    model : estimator
+        A fitted mojolearn estimator. For a classifier with
+        ``predict_proba`` the probabilities are explained, otherwise
+        ``predict``. Any other model, including a Python function, raises
+        ``TypeError``.
+    data : array of shape (n_background, n_features)
+        Background rows that stand in for missing features.
+    link : {"identity", "logit"}, default "identity"
+        Applied to the model output before it is explained, by name; a link
+        object or any other name raises ``NotImplementedError``.
+    random_state : int or None, default None
+        Seed for the coalition sampling: None (seed 0) or a nonnegative int.
+        Anything else, including a ``RandomState`` object, raises
+        ``ValueError``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the explanation runs. None uses this installation's device,
+        ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation.
+        An explicit value must name the side ``model`` runs on (a model
+        constructed with ``device=None`` runs on this installation's device);
+        any other value raises ``ValueError``.
+
+    Attributes
+    ----------
+    expected_value : float or array of shape (n_outputs,)
+        The mean model output over ``data``, through ``link``: a float for one
+        output, else a float64 array.
+    n_outputs_ : int
+        Number of model outputs explained.
+    n_features_in_ : int
+        Number of features in ``data``.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.random((1000, 8), dtype=np.float32)
+    >>> y = X @ np.arange(8, dtype=np.float32)
+    >>> model = mojolearn.RandomForestRegressor().fit(X, y)
+    >>> explainer = mojolearn.KernelExplainer(model, X[:50], random_state=0)
+    >>> explainer.shap_values(X[:10]).shape
+    (10, 8)
+    """
+
+    _mojolearn_native_public = True
+
+    def __init__(self, model, data, *, link="identity", random_state=None, numeric_mode=None, device=None):
+        return _TREES(self, _OP.trees_agnostic_kernel_init,
+                      (model, data, random_state, link, numeric_mode, device), _TREES_CONTEXT)
+
+    def shap_values(self, X, nsamples="auto", l1_reg="auto"):
+        """Kernel SHAP values of the rows of ``X``.
+
+        Parameters
+        ----------
+        X : array of shape (n_samples, n_features)
+            Rows to explain, converted to float32. A feature count different from
+            ``data`` raises ``ValueError``.
+        nsamples : int or "auto", default "auto"
+            Number of coalitions per row. ``"auto"`` is ``2 * n_features + 2048``.
+            With 30 features or fewer it is capped at ``2**n_features - 2``.
+        l1_reg : {"auto", False, 0}, default "auto"
+            Accepted for compatibility; no l1 feature selection is done, and any
+            other value raises ``NotImplementedError``.
+
+        Returns
+        -------
+        array, float64
+            Shape (n_samples, n_features) for one output, else
+            (n_samples, n_features, n_outputs).
+        """
+        return _TREES(self, _OP.trees_agnostic_kernel_values, (X, nsamples, l1_reg), _TREES_CONTEXT)
+
+
+class PermutationExplainer(_TreesEnsembleBase):
+    """Model-agnostic Permutation SHAP values.
+
+    Follows the ``shap`` package's ``PermutationExplainer``: each random
+    permutation of the features adds them one by one (forward), then removes
+    them (backward), and each feature's marginal contribution is averaged over
+    the background rows and the permutations. Every step runs on the device on
+    GPU installs.
+
+    Differs from ``shap``: random permutations come from mojolearn's own
+    seeded generator, so values differ from ``shap``'s for the same seed.
+
+    Parameters
+    ----------
+    model : estimator
+        A fitted mojolearn estimator. For a classifier with
+        ``predict_proba`` the probabilities are explained, otherwise
+        ``predict``. Any other model, including a Python function, raises
+        ``TypeError``.
+    data : array of shape (n_background, n_features)
+        Background rows that stand in for missing features.
+    random_state : int or None, default None
+        Seed for the permutations: None (seed 0) or a nonnegative int.
+        Anything else, including a ``RandomState`` object, raises
+        ``ValueError``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the explanation runs. None uses this installation's device,
+        ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation.
+        An explicit value must name the side ``model`` runs on (a model
+        constructed with ``device=None`` runs on this installation's device);
+        any other value raises ``ValueError``.
+
+    Attributes
+    ----------
+    expected_value : float or array of shape (n_outputs,)
+        The mean model output over ``data``: a float for one output, else a
+        float64 array.
+    n_outputs_ : int
+        Number of model outputs explained.
+    n_features_in_ : int
+        Number of features in ``data``.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.random((1000, 8), dtype=np.float32)
+    >>> y = X @ np.arange(8, dtype=np.float32)
+    >>> model = mojolearn.Ridge().fit(X, y)
+    >>> explainer = mojolearn.PermutationExplainer(model, X[:50], random_state=0)
+    >>> explainer.shap_values(X[:10], npermutations=5).shape
+    (10, 8)
+    """
+
+    _mojolearn_native_public = True
+
+    def __init__(self, model, data, *, random_state=None, numeric_mode=None, device=None):
+        return _TREES(self, _OP.trees_agnostic_permutation_init,
+                      (model, data, random_state, None, numeric_mode, device), _TREES_CONTEXT)
+
+    def shap_values(self, X, npermutations=10):
+        """Permutation SHAP values of the rows of ``X``.
+
+        Parameters
+        ----------
+        X : array of shape (n_samples, n_features)
+            Rows to explain, converted to float32. A feature count different from
+            ``data`` raises ``ValueError``.
+        npermutations : int, default 10
+            Number of random feature permutations per row; less than 1 raises
+            ``ValueError``.
+
+        Returns
+        -------
+        array, float64
+            Shape (n_samples, n_features) for one output, else
+            (n_samples, n_features, n_outputs).
+        """
+        return _TREES(self, _OP.trees_agnostic_permutation_values, (X, npermutations), _TREES_CONTEXT)
+
+
+def _connect_explainers():
+    # glue: install the native attribute descriptor once at class definition;
+    # the inherited Python output getter must not surround public operations.
+    if "trees_unavailable" in _TREES_CONTEXT:
+        return
+    from types import BuiltinFunctionType, MethodType
+    from ._native_host_owner import _binding
+    from ._native_classical_bridge import _layout
+    module = _binding()._module
+    attribute = module.standard_scaler_attribute_call
+    factory = module.classical_attribute_descriptor
+    if type(attribute) is not BuiltinFunctionType or type(factory) is not BuiltinFunctionType:
+        raise TypeError("native explainers require compiled attribute entries")
+    descriptor = factory(MethodType(attribute, _TREES_CONTEXT))
+    layouts = _TREES_CONTEXT.setdefault("classical_public_layouts", {})
+    for cls in (TreeExplainer, KernelExplainer, PermutationExplainer):  # glue: the three explainer classes, once at import
+        cls.__getattribute__ = descriptor
+        layouts[cls] = _layout(cls, descriptor)
+    _TREES_CONTEXT["classical_public_installed"] = True
+    _TREES_CONTEXT["classical_attribute_descriptor"] = descriptor
+
+
+_connect_explainers()
+
+
+# glue: once at import. The trees door holds these classes' public names and
+# runs the family's class connections; imported first, this module imports
+# it, and it imports every tree algorithm module (this one included).
+import importlib as _importlib  # noqa: E402
+_importlib.import_module(__package__ + "._expansion_trees")
