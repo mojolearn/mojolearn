@@ -98,3 +98,15 @@ _hub_parts.load(__name__, {
     "PermutationExplainer": "_trees_explainers", "_connect_explainers": "_trees_explainers",
 })
 del _hub_parts
+
+# The tree meta-estimators' default members (Ridge, LogisticRegression,
+# LinearSVC), built once by the estimator hub's pass after every constructor
+# is connected (`_native_msel_prep.connect_estimator_defaults`). This door
+# enters it (lane hub-reach-1, 2026-11-28): `_families` used to call it for
+# every family, which made `import mojolearn` reach the linear model and SVM
+# modules in tools/lane_select.py. The same call at the same place of the
+# same pass; the names are removed again so the door's namespace is unchanged.
+from ._families import after_constructors as _after_constructors  # noqa: E402
+from ._native_msel_prep import connect_estimator_defaults as _connect_estimator_defaults  # noqa: E402
+_after_constructors(_connect_estimator_defaults)
+del _after_constructors, _connect_estimator_defaults

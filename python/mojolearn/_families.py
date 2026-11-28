@@ -132,6 +132,24 @@ DEPENDS = {
     "_gp_impl": ("_gpc_impl",),
     "model_selection": ("_expansion_metrics",),
 }
+# tools/lane_select.py reads this literal (`_family_dependency_paths`, lane
+# hub-reach-1, 2026-11-28): a lane that reaches a key module reaches each of
+# its values whole, as `_import_dependencies` imports them. Keep it a literal
+# dict of string tuples.
+
+#: Connections a family module enters at its import, run by the estimator
+#: hub's pass after every constructor is connected (`after_constructors`), in
+#: the order they were entered. Each is a family's own function: the family's
+#: import names it, so tools/lane_select.py charges what it runs to the lanes
+#: that import that family, never to `import mojolearn` (lane hub-reach-1).
+AFTER_CONSTRUCTORS = []
+
+
+def after_constructors(connect):
+    """Enter `connect` (called with no argument) in the estimator hub's pass,
+    after every constructor connection; once, at the caller's import."""
+    if connect not in AFTER_CONSTRUCTORS:
+        AFTER_CONSTRUCTORS.append(connect)
 
 _STATE = threading.local()        # per-thread import depth and pass flag
 _LOCK = threading.RLock()         # one connection pass at a time
@@ -309,7 +327,12 @@ def _connect_pass(package):
         # hub used to load both through model selection's import (its scorer
         # table imports them) and DEPENDS["model_selection"]; an estimator
         # family loads them as before, without model selection (lane py-tables-1).
-        importlib.import_module(_PKG + "._metrics_impl")
+        # Lane hub-reach-1 (2026-11-28): a plain relative import, the same
+        # import, so tools/lane_select.py reads the edge (a name built from
+        # `_PKG` is not resolved there): every estimator family loads the
+        # metrics module here, and the selector charges that to every lane
+        # instead of only through model selection's import.
+        from . import _metrics_impl  # noqa: F401 - its import connects the metrics tables
     hub_entry, hub_context = _estimator_hub() if hub else (None, None)
     if hub:
         # The DeviceRows / DeviceCache / resident() door, connected at the
@@ -445,17 +468,26 @@ def _connect_pass(package):
 
     if hub:
         # Default member estimators are constructed only after every constructor above is connected.
-        from ._native_msel_prep import connect_estimator_defaults as _connect_estimator_defaults
-        _connect_estimator_defaults()
+        # The trees' defaults (`_native_msel_prep.connect_estimator_defaults`) are entered here by the
+        # tree door's import (`_expansion_trees`, lane hub-reach-1): this module names no family's
+        # function, so `import mojolearn` does not reach the linear model and SVM modules it builds.
+        for connect_defaults in tuple(AFTER_CONSTRUCTORS):  # glue: the connections families entered, once per pass
+            connect_defaults()
 
     # The public parallel drivers' class/storage snapshots are taken last:
     # every class connection above precedes them, so a correct call is not
     # refused as a changed hook.
+    # Lane hub-reach-1 (2026-11-28): read the plan registry only when a
+    # parallel driver module or a family's plan rows imported it; `refresh`
+    # returns at once while no driver has connected (no `parallel_public`
+    # key, which only `_native_parallel_public.connect` writes), so the work is
+    # the same, and `import mojolearn` no longer names the parallel family's
+    # module (tools/lane_select.py `package_import_time_closure`).
     family_bridge = loaded("_native_family_bridge")
     context = vars(family_bridge).get("_CONTEXT") if family_bridge is not None else None
-    if type(context) is dict:
-        from ._native_parallel_public import refresh as refresh_parallel_public
-        refresh_parallel_public(context)
+    parallel_public = loaded("_native_parallel_public")
+    if type(context) is dict and parallel_public is not None:
+        parallel_public.refresh(context)
 
 
 def connect_loaded():
