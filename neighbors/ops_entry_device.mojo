@@ -31,6 +31,12 @@ from neighbors.estimator import (
     knn_classifier_predict, knn_regressor_predict, radius_neighbors_count, radius_neighbors_fill,
     knn_search, rbc_knn_search, knn_classifier_from_neighbors, knn_regressor_from_neighbors,
 )
+# lane sc-scrublet-2: the device-view search (NB_OP_SEARCH_DEVICE) reads the caller's buffers on the x_prep context
+from max.gpu.host import DeviceBuffer
+from core.identity_trace import IdentityTrace
+from core.neighbors_entry_table import NB_OP_SEARCH_DEVICE
+from neighbors.estimator import knn_search_device_resident
+from x_prep.store_slot import x_prep_ctx
 
 #: The base binding's ONE process-lifetime DeviceContext: the same slot name
 #: bindings/_mojolearn.mojo `_DEVCTX_SLOT` names, so the table entry and the
@@ -63,6 +69,38 @@ def _resident_queries(index: _F32P, address: Int, has_fold: Int) raises -> _F32P
     if has_fold != 0 and address == 0:
         return index
     return _f32(address)
+
+
+def nb_search_device_run(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
+    """NB_OP_SEARCH_DEVICE (lane sc-scrublet-2): `knn_search_device_resident` over the caller's device buffers
+    (non-owning views on the x_prep context, which made them): the same plan, norms, search and order pass as
+    SEARCH on the same words, the result left on the device. Synchronized before it returns."""
+    var ni = p[0]
+    var nq = p[1]
+    var nf = p[2]
+    var k = p[3]
+    if a[0] == 0 or a[1] == 0 or a[2] == 0 or a[3] == 0:
+        raise Error("knn_search_device: null device address")
+    if ni <= 0 or nq <= 0 or nf <= 0 or k <= 0:
+        raise Error("knn_search_device: n_index, n_queries, n_features and k must be positive")
+    var ctx = x_prep_ctx()
+    var index = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[0]), ni * nf,
+                                            owning=False)
+    var queries = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[1]),
+                                              nq * nf, owning=False)
+    var dist = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[2]), nq * k,
+                                           owning=False)
+    var ids = DeviceBuffer[DType.uint32](ctx, MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=a[3]), nq * k,
+                                         owning=False)
+    var trace = IdentityTrace()
+    var used = knn_search_device_resident(ctx, trace, index, ni, queries, nq, nf, k, dist, ids, p[4] != 0)
+    ctx.synchronize()
+    # non-owning views: the caller's words stay on the device
+    _ = index^
+    _ = queries^
+    _ = dist^
+    _ = ids^
+    return used
 
 
 def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
@@ -208,6 +246,9 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
         knn_regressor_from_neighbors(ctx, dp, xp, p[0], p[1], p[2], yp, p[3], op, p[4])
         ctx.synchronize()
         return 0
+    if operation == NB_OP_SEARCH_DEVICE:
+        # lane sc-scrublet-2: last before the fall-through, so only NB_OP_REGRESS_RESIDENT pays one more test
+        return nb_search_device_run(a, p)
     # NB_OP_REGRESS_RESIDENT (nb_ops_check_spans refused any other id)
     var ip = _f32(a[0])
     var qp = _resident_queries(ip, a[1], p[9])
