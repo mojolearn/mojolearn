@@ -55,6 +55,11 @@
   "table, out of _mojolearn_metrics / _mojolearn_metrics_host. Their sources are a subset of what _mojolearn_native_metrics",
   "and _mojolearn_native_metrics_host compiled, so each peak is bounded by that group's until a build records it. On macOS",
   "_mojolearn_score is a Metal 1 member (its _m1 file alone), as _mojolearn_metrics is.",
+  "2026-11-28 (lane audit-8): _mojolearn_x_metrics (the x_metrics program runner, which every estimator's score() runs:",
+  "the accuracy COUNT tail and the R^2 programs) is release family shared, so _mojolearn_native_metrics splits into",
+  "_mojolearn_native_metrics (_mojolearn_metrics) and _mojolearn_native_x_metrics (_mojolearn_x_metrics), each a subset",
+  "of the group it left (its peak bounded by that group's until a build records it). Device sets 13 -> 14 groups; on macOS",
+  "both are Metal 1 members (each its _m1 file alone). The host twin already had its own group.",
   "dirs.<dir>.optional: member -> {group, platforms}: it joins that group on those platforms when MOJOLEARN_PACKAGE_BYTE_LM=1.",
   "darwin_metal1: members whose per-binding script passes --target-accelerator metal:1 on macOS;",
   "on macOS they compile into <stem>_m1 so every member keeps its own compile flags.",
@@ -81,7 +86,9 @@
      "_mojolearn_x_prep"
     ],
     "_mojolearn_native_metrics": [
-     "_mojolearn_metrics",
+     "_mojolearn_metrics"
+    ],
+    "_mojolearn_native_x_metrics": [
      "_mojolearn_x_metrics"
     ],
     "_mojolearn_native_score": [
@@ -160,7 +167,9 @@
      "_mojolearn_x_prep"
     ],
     "_mojolearn_native_metrics": [
-     "_mojolearn_metrics",
+     "_mojolearn_metrics"
+    ],
+    "_mojolearn_native_x_metrics": [
      "_mojolearn_x_metrics"
     ],
     "_mojolearn_native_score": [

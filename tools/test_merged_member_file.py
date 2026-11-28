@@ -31,8 +31,11 @@ def test_manifest_lookup_after_the_host_split():
     assert mb.member_file("identical", "_mojolearn") == mb.member_file("fast", "_mojolearn") == "_mojolearn_native.so"
     assert mb.member_file("identical", "_mojolearn_estimators") == "_mojolearn_native_linear.so"
     # 2026-11-28 (lane lane-loads-2): the families metrics and linalg have files of their own
-    assert mb.member_file("identical", "_mojolearn_metrics") == mb.member_file("fast", "_mojolearn_x_metrics") \
+    assert mb.member_file("identical", "_mojolearn_metrics") == mb.member_file("fast", "_mojolearn_metrics") \
         == "_mojolearn_native_metrics.so"
+    # lane audit-8 (2026-11-28): the x_metrics program runner is shared and has its own file
+    assert mb.member_file("identical", "_mojolearn_x_metrics") == mb.member_file("fast", "_mojolearn_x_metrics") \
+        == "_mojolearn_native_x_metrics.so"
     assert mb.member_file("identical", "_mojolearn_solver") == mb.member_file("fast", "_mojolearn_linalg") \
         == "_mojolearn_native_linalg.so"
     assert mb.member_file("identical", "_mojolearn_x_prep") == "_mojolearn_native_prep.so"

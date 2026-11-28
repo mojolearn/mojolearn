@@ -33,7 +33,11 @@
   "`_mojolearn_score` / `_mojolearn_score_host` (2026-11-28, lane metrics-split-1) are `shared`: those r2 and accuracy entries",
   "and the native R^2 table left the metrics bindings for them, and every estimator's score() connects them at import",
   "(`_metrics_common.py`), so a metric function edit no longer reaches the estimator lanes through `_mojolearn_metrics`.",
-  "`metrics` holds the four metrics bindings (the kernel metrics and the metric programs, device and host). `linalg` holds",
+  "`_mojolearn_x_metrics` / `_mojolearn_x_metrics_host` (2026-11-28, lane audit-8) are `shared` too: the x_metrics program",
+  "runner (one interpreter: `x_metrics_run`, its native API, `x_metrics_run_out`, the probes) is what every estimator's score()",
+  "runs for accuracy's COUNT tail and the R^2 programs (`_metrics_common.py`, `_native_labels_bridge.py`,",
+  "`_native_x_linear_bridge.py` connect it), the whole binding and not a part of it, so it left `metrics` whole.",
+  "`metrics` holds the metric functions' bindings (the kernel metrics, device and host, and their owner doors). `linalg` holds",
   "`_mojolearn_linalg` (gemm, QR, eigh, SVD, Cholesky, the BF16 and integer codecs) and `_mojolearn_solver`, which is not",
   "only general algebra: it holds coordinate descent (cd_fit, cd_predict: Lasso, ElasticNet) and the agglomerative linkage",
   "(linkage_fit). Both are loaded far beyond the GLMs (solver 476 lanes, linalg 419), so they left `linear`: a GLM edit",
@@ -83,7 +87,9 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_tokenizer_fast",
    "_mojolearn_score",
-   "_mojolearn_score_host"
+   "_mojolearn_score_host",
+   "_mojolearn_x_metrics",
+   "_mojolearn_x_metrics_host"
   ],
   "linear": [
    "_mojolearn_estimators",
@@ -109,8 +115,6 @@
   "metrics": [
    "_mojolearn_metrics",
    "_mojolearn_metrics_host",
-   "_mojolearn_x_metrics",
-   "_mojolearn_x_metrics_host",
    "_mojolearn_runtime_metrics_host"
   ],
   "trees": [

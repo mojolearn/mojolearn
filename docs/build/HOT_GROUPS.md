@@ -450,4 +450,9 @@ and the address loads left `metrics/mojolearn_metrics_run.mojo` for `metrics/met
 score binding's source closure holds no other metric's kernel. The score host binding still compiles
 `metrics/host/metrics_oracle.mojo` and `metrics/host/classification_oracle.mojo` whole (DOUBT: a host oracle edit
 rebuilds it).
-The metric programs the score runs (accuracy's COUNT tail, `_mojolearn_x_metrics`) stay in the metrics family.
+The metric programs the score runs (accuracy's COUNT tail and the R^2 programs) are `_mojolearn_x_metrics`, one
+program runner executed whole by every estimator's score: lane audit-8 (2026-11-28) moved `_mojolearn_x_metrics` and
+`_mojolearn_x_metrics_host` to the `shared` family, and `_mojolearn_native_metrics` split into `_mojolearn_native_metrics`
+(`_mojolearn_metrics`) and `_mojolearn_native_x_metrics` (`_mojolearn_x_metrics`), each a subset of the group it left
+(the host twin `_mojolearn_native_x_metrics_host` already stood alone). A metric function edit no longer records the
+estimator lanes; an x_metrics runner edit records every lane, as it executes in every score.

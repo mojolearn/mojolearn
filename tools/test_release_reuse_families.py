@@ -481,12 +481,16 @@ def test_loaders_counts_the_lanes_a_family_of_its_own_would_turn_shared():
 # ---------------------------------------------------------------- metrics and linalg are families of their own
 def test_metrics_and_linalg_are_families_of_their_own_and_their_merged_files_hold_nothing_else():
     f = RF.load()
-    for name in ("_mojolearn_metrics", "_mojolearn_metrics_host", "_mojolearn_x_metrics", "_mojolearn_x_metrics_host"):
+    for name in ("_mojolearn_metrics", "_mojolearn_metrics_host"):
         assert f.binding(name) == "metrics"
+    # the x_metrics program runner every estimator's score() runs is shared (lane audit-8, 2026-11-28)
+    for name in ("_mojolearn_x_metrics", "_mojolearn_x_metrics_host"):
+        assert f.binding(name) == "shared"
     for name in ("_mojolearn_solver", "_mojolearn_solver_host", "_mojolearn_linalg", "_mojolearn_linalg_host"):
         assert f.binding(name) == "linalg"
     # the Metal 1 builds take their binding's family
-    assert f.binding("_mojolearn_metrics_m1") == f.binding("_mojolearn_x_metrics_m1") == "metrics"
+    assert f.binding("_mojolearn_metrics_m1") == "metrics"
+    assert f.binding("_mojolearn_x_metrics_m1") == "shared"
     # what stays: the scalers and the prep programs, the GLMs, and the owner doors of both
     assert f.binding("_mojolearn_x_prep") == f.binding("_mojolearn_preprocessing") == "prep"
     assert f.binding("_mojolearn_runtime_prep_host") == "prep"
@@ -494,7 +498,8 @@ def test_metrics_and_linalg_are_families_of_their_own_and_their_merged_files_hol
     assert f.binding("_mojolearn_runtime_linear_host") == "linear"
     files = dict(RF.merged_files(f.merged))
     for tier in ("fast", "identical"):
-        assert files[tier + "/_mojolearn_native_metrics"] == ["_mojolearn_metrics", "_mojolearn_x_metrics"]
+        assert files[tier + "/_mojolearn_native_metrics"] == ["_mojolearn_metrics"]
+        assert files[tier + "/_mojolearn_native_x_metrics"] == ["_mojolearn_x_metrics"]
         assert files[tier + "/_mojolearn_native_linalg"] == ["_mojolearn_solver", "_mojolearn_linalg"]
         assert files[tier + "/_mojolearn_native_prep"] == ["_mojolearn_preprocessing", "_mojolearn_x_prep"]
         assert files[tier + "/_mojolearn_native_linear"] == ["_mojolearn_estimators", "_mojolearn_x_linear"]
