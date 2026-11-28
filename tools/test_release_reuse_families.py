@@ -74,12 +74,60 @@ def test_check_refuses_a_binding_or_a_lane_with_no_family_and_a_lane_loading_ano
     assert RF.load().lane("anything") == "shared"
 
 
-def test_derive_gives_a_lane_its_one_family_else_shared():
+def test_derive_gives_a_lane_the_set_of_families_it_loads_and_shared_only_when_unknown():
     lanes, problems = RF.derive(fam(), {"gbdt-rmse": ["_mojolearn_gbdt", "_mojolearn_gbdt_host", "_mojolearn"],
                                         "pipeline": ["_mojolearn_gbdt", "_mojolearn_x_prep"],
                                         "core-only": ["_mojolearn"], "odd": ["_mojolearn_unknown"]})
-    assert lanes == {"gbdt-rmse": "trees", "pipeline": "shared", "core-only": "shared", "odd": "shared"}
+    # one family: its name; several: the sorted list; none, or a binding with no family: shared (unknown)
+    assert lanes == {"gbdt-rmse": "trees", "pipeline": ["prep", "trees"], "core-only": "shared", "odd": "shared"}
     assert problems == ["lane odd loads binding(s) with no family: _mojolearn_unknown"]
+    lines = RF.derive_table(fam(), lanes)
+    assert lines[0].startswith("DERIVED-SETS 4 lane(s): 1 family 1, 2 families 1; shared (unknown loads")
+    by = {l.split()[1]: l for l in lines[1:]}
+    assert "records    4 of 4 lane(s)" in by["trees"] and "(2 load it, 2 shared)" in by["trees"]
+    assert "records    3 of 4 lane(s)" in by["prep"] and "records    2 of 4 lane(s)" in by["neural"]
+    # derive --list-unknown and --list-binding (lane lane-loads-3): the shared lanes with what they load, and a
+    # binding's lanes with their sets
+    loads = {"gbdt-rmse": ["_mojolearn_gbdt", "_mojolearn_gbdt_host", "_mojolearn"],
+             "pipeline": ["_mojolearn_gbdt", "_mojolearn_x_prep"], "core-only": ["_mojolearn"],
+             "odd": ["_mojolearn_unknown"]}
+    assert RF.unknown_lines(fam(), loads, lanes) == [
+        "UNKNOWN core-only: _mojolearn (shared)", "UNKNOWN odd: _mojolearn_unknown (NO-FAMILY)"]
+    assert RF.binding_lines(fam(), loads, lanes, ["_mojolearn_gbdt"]) == [
+        "BINDING _mojolearn_gbdt (trees): 2 lane(s)", "BINDING-LANE _mojolearn_gbdt gbdt-rmse: trees",
+        "BINDING-LANE _mojolearn_gbdt pipeline: prep+trees"]
+
+
+def test_a_lane_of_several_families_records_when_any_of_them_does_and_only_then():
+    f = fam(lanes={"stack": ["kernel", "trees"], "svc": "kernel", "mlp": "neural", "cv": "shared"})
+    assert f.lane_families("stack") == ("kernel", "trees") and f.lane("stack") == "shared"
+    assert f.lane_families("svc") == ("kernel",) and f.lane("svc") == "kernel"
+    assert f.lane_families("cv") == ("shared",) and f.lane_families("orphan") is None
+    order = ["stack", "svc", "mlp", "cv"]
+
+    def recorded(*names):
+        return RF.lanes_to_record(dict(families=[dict(family=n, record=n in names) for n in f.names()]), order, f)
+    assert recorded("shared", "trees") == ["stack", "cv"]            # trees alone: the set that holds it, and shared
+    assert recorded("shared", "kernel") == ["stack", "svc", "cv"]
+    assert recorded("shared", "neural") == ["mlp", "cv"]             # neither family of `stack` changed: it keeps
+    assert recorded() == []
+    # the shared core changing marks every family (apply), so every set records
+    out = RF.apply(plan_of([row("_mojolearn", "BUILD"), row("_mojolearn_svm"), row("_mojolearn_gbdt"),
+                            row("_mojolearn_training")]), f, merged=NO_MERGED)
+    assert RF.lanes_to_record(out, order, f) == order
+    # a list that is empty or names shared is unknown, the safe side; an unknown family in a list is refused
+    assert fam(lanes={"a": []}).lane_families("a") == ("shared",)
+    assert fam(lanes={"a": ["shared", "trees"]}).lane_families("a") == ("shared",)
+    with pytest.raises(SystemExit, match="unknown family"):
+        fam(lanes={"a": ["trees", "nope"]})
+    with pytest.raises(SystemExit, match="a family or a list"):
+        fam(lanes={"a": 3})
+    # check: a set lane may load its families and shared, nothing else
+    problems = RF.check(f, [], order, {"stack": ["_mojolearn_svm", "_mojolearn_gbdt", "_mojolearn"],
+                                       "svc": ["_mojolearn_svm", "_mojolearn_x_prep"]})
+    assert problems == ["lane svc is in family kernel but loads _mojolearn_x_prep (prep)"]
+    problems = RF.check(f, [], order, {"stack": ["_mojolearn_svm", "_mojolearn_training"]})
+    assert problems == ["lane stack is in family kernel+trees but loads _mojolearn_training (neural)"]
 
 
 # ---------------------------------------------------------------- the plan, whole per family
@@ -262,7 +310,7 @@ def test_check_refuses_a_merged_file_that_spans_families():
     problems = RF.merged_span_problems(fam(), merged)
     assert len(problems) == 2
     assert any(p.startswith("merged file host/_mojolearn_native_host holds bindings of 2 families") and
-               "linear: _mojolearn_linalg_host" in p and "shared: _mojolearn_core_host" in p for p in problems)
+               "linalg: _mojolearn_linalg_host" in p and "shared: _mojolearn_core_host" in p for p in problems)
     # an optional member counts in the group it joins
     assert any("host/_mojolearn_native_forest_host" in p and "kernel: _mojolearn_svm_host" in p for p in problems)
     merged["dirs"]["host"]["groups"]["_mojolearn_native_host"] = ["_mojolearn_core_host"]
@@ -286,7 +334,7 @@ def py_fam(rules):
 def test_every_python_file_of_this_checkout_has_a_family_and_no_family_file_is_imported_across():
     f = RF.load()
     assert RF.python_problems(f) == []
-    assert f.python("_expansion_cnn.py") == "neural" and f.python("linalg_fast.py") == "linear"
+    assert f.python("_expansion_cnn.py") == "neural" and f.python("linalg_fast.py") == "linalg"
     assert f.python("_backend.py") == f.python("host_surface.py") == f.python("models/causal_lm.py") == "shared"
     # per-file families (lane py-glue-1, 2026-11-28): leaf modules have a family by name; what a shared file imports,
     # a composition, and a new file under a pattern stay shared
@@ -421,3 +469,78 @@ def test_loaders_counts_the_lanes_a_family_of_its_own_would_turn_shared():
     (row,) = RF.loaders(fam(), loads, ["_mojolearn_runtime_trees_host"])
     assert row == dict(binding="_mojolearn_runtime_trees_host", family="trees", lanes=3, alone=1,
                        by_family={"cluster": 1}, mixed=1)
+
+
+# ---------------------------------------------------------------- metrics and linalg are families of their own
+def test_metrics_and_linalg_are_families_of_their_own_and_their_merged_files_hold_nothing_else():
+    f = RF.load()
+    for name in ("_mojolearn_metrics", "_mojolearn_metrics_host", "_mojolearn_x_metrics", "_mojolearn_x_metrics_host"):
+        assert f.binding(name) == "metrics"
+    for name in ("_mojolearn_solver", "_mojolearn_solver_host", "_mojolearn_linalg", "_mojolearn_linalg_host"):
+        assert f.binding(name) == "linalg"
+    # the Metal 1 builds take their binding's family
+    assert f.binding("_mojolearn_metrics_m1") == f.binding("_mojolearn_x_metrics_m1") == "metrics"
+    # what stays: the scalers and the prep programs, the GLMs, and the owner doors of both
+    assert f.binding("_mojolearn_x_prep") == f.binding("_mojolearn_preprocessing") == "prep"
+    assert f.binding("_mojolearn_runtime_prep_host") == "prep"
+    assert f.binding("_mojolearn_estimators") == f.binding("_mojolearn_x_linear") == "linear"
+    assert f.binding("_mojolearn_runtime_linear_host") == "linear"
+    files = dict(RF.merged_files(f.merged))
+    for tier in ("fast", "identical"):
+        assert files[tier + "/_mojolearn_native_metrics"] == ["_mojolearn_metrics", "_mojolearn_x_metrics"]
+        assert files[tier + "/_mojolearn_native_linalg"] == ["_mojolearn_solver", "_mojolearn_linalg"]
+        assert files[tier + "/_mojolearn_native_prep"] == ["_mojolearn_preprocessing", "_mojolearn_x_prep"]
+        assert files[tier + "/_mojolearn_native_linear"] == ["_mojolearn_estimators", "_mojolearn_x_linear"]
+    assert files["host/_mojolearn_native_metrics_host"] == ["_mojolearn_metrics_host"]
+    assert files["host/_mojolearn_native_linalg_host"] == ["_mojolearn_linalg_host", "_mojolearn_solver_host"]
+    assert RF.merged_span_problems(f) == []
+    assert f.python("_surface_metrics.py") == "metrics" and f.python("linalg_fast.py") == "linalg"
+
+
+def test_a_scaler_edit_no_longer_records_a_lane_that_only_scores_and_a_metrics_edit_still_does():
+    lanes, problems = RF.derive(fam(), {"rf-clf": ["_mojolearn_rf", "_mojolearn_metrics", "_mojolearn_metrics_host"],
+                                        "scaler": ["_mojolearn_preprocessing", "_mojolearn_metrics"],
+                                        "pca": ["_mojolearn_x_decomp", "_mojolearn_linalg"],
+                                        "ols": ["_mojolearn_estimators", "_mojolearn_solver"]})
+    assert problems == []
+    assert lanes == {"rf-clf": ["metrics", "trees"], "scaler": ["metrics", "prep"],
+                     "pca": ["decomp", "linalg"], "ols": ["linalg", "linear"]}
+    f = fam(lanes=lanes)
+
+    def recorded(*names):
+        return RF.lanes_to_record(dict(families=[dict(family=n, record=n in names) for n in f.names()]),
+                                  sorted(lanes), f)
+    assert recorded("prep") == ["scaler"]
+    assert recorded("metrics") == ["rf-clf", "scaler"]
+    assert recorded("linear") == ["ols"]
+    assert recorded("linalg") == ["ols", "pca"]
+
+
+# ---------------------------------------------------------------- a lane loads the owners its calls reach
+def test_lane_loads_adds_the_runtime_owners_a_lane_calls_through_the_import_aliases(monkeypatch):
+    import lane_select
+    why = {"kde": dict(bindings=["_mojolearn_x_neighbors", "_mojolearn_tokenizer_host"], declared=[]),
+           "ops": dict(bindings=["_mojolearn", "_mojolearn_tokenizer_host"], declared=[])}
+    calls = {
+        # the density door sits in the trees owner: `trees_native_call` is named, so the owner is loaded
+        "kde": [("bindings/_mojolearn_x_neighbors.mojo", True, (), frozenset({"bindings/_mojolearn_x_neighbors.mojo"})),
+                ("bindings/_mojolearn_runtime_trees_host.mojo", "narrow", ("trees_native_call",),
+                 frozenset({"bindings/_mojolearn_runtime_trees_host.mojo", "bindings/classical_trees_door.mojo"})),
+                # connected, nothing of it named: the source alone, not a load by call
+                ("bindings/_mojolearn_runtime_linear_host.mojo", "narrow", (),
+                 frozenset({"bindings/_mojolearn_runtime_linear_host.mojo"}))],
+        "ops": [("bindings/_mojolearn_tokenizer_host.mojo", "narrow", ("ops_native_call",),
+                 frozenset({"bindings/_mojolearn_tokenizer_host.mojo"})),
+                ("bindings/_mojolearn_runtime_neural_host.mojo", "narrow", (),
+                 frozenset({"bindings/_mojolearn_runtime_neural_host.mojo", "autograd/tape.mojo"}))],
+    }
+    monkeypatch.setattr(lane_select, "lane_sources", lambda: ({}, why))
+    monkeypatch.setattr(lane_select, "_LANE_SEED_CALLS", calls)
+    assert lane_select.lane_called_bindings() == {
+        "kde": {"_mojolearn_x_neighbors", "_mojolearn_runtime_trees_host"},
+        "ops": {"_mojolearn_tokenizer_host", "_mojolearn_runtime_neural_host"}}
+    loads = RF.lane_loads()
+    assert loads["kde"] == ["_mojolearn_runtime_trees_host", "_mojolearn_tokenizer_host", "_mojolearn_x_neighbors"]
+    lanes, problems = RF.derive(fam(), loads)
+    # the names alone gave kde `cluster` (a trees-owner rebuild would have kept its columns) and ops `shared`
+    assert problems == [] and lanes == {"kde": ["cluster", "trees"], "ops": "neural"}

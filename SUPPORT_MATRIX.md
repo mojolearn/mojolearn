@@ -168,6 +168,7 @@ does not list.
 | runtime_trees | `_mojolearn_runtime_trees_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |
 | runtime_family | `_mojolearn_runtime_family_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |
 | runtime_prep | `_mojolearn_runtime_prep_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |
+| runtime_composition | `_mojolearn_runtime_composition_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |
 | runtime_decomp | `_mojolearn_runtime_decomp_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |
 | runtime_linear | `_mojolearn_runtime_linear_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |
 | runtime_catalog | `_mojolearn_runtime_catalog_host.so` | loaded by path | no | no | python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries | yes |

@@ -685,8 +685,15 @@ def _attribute_roots(fn, module_globals):
         _FOREIGN_CACHE[key] = (foreign, other)
         return foreign, other
     objects = _call_bound_locals(tree)
+    rebound = _rebound_text_builtins(tree, module_globals)
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
+            if _builtin_text(node.value, rebound):
+                # A METHOD OF A BUILTIN STRING (lane-loads-1, 2026-11-28):
+                # `str(a.dtype).encode()`, `"|".join(parts).encode()`. See
+                # `_builtin_text`.
+                foreign.add(node.attr)
+                continue
             root = node.value
             while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
                 root = root.func if isinstance(root, ast.Call) else root.value
@@ -713,6 +720,66 @@ def _attribute_roots(fn, module_globals):
                 other.add(alias.asname or alias.name)
     _FOREIGN_CACHE[key] = (foreign, other)
     return foreign, other
+
+
+#: Builtins whose result is always a `str` or a `bytes` object, whatever they are handed.
+_TEXT_BUILTINS = frozenset({"str", "repr", "format", "ascii", "hex", "chr", "bytes", "bytearray"})
+#: Methods of `str` and `bytes` whose result is again a `str` or a `bytes` object.
+_TEXT_METHODS = frozenset({"join", "format", "strip", "lstrip", "rstrip", "lower", "upper", "replace",
+                           "encode", "decode"})
+
+
+def _rebound_text_builtins(tree, module_globals):
+    """The names of `_TEXT_BUILTINS` one function's source (or the harness module) binds to something
+    of its own: a parameter, an assignment, a loop or `with` target, an import. Such a name is not the
+    builtin there, so `_builtin_text` does not trust a call of it."""
+    bound = {n for n in _TEXT_BUILTINS if n in module_globals}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            bound.add(node.id)
+        elif isinstance(node, ast.arg):
+            bound.add(node.arg)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            bound |= {(a.asname or a.name).split(".")[0] for a in node.names}
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            bound |= set(node.names)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            bound.add(node.name)
+    return bound & _TEXT_BUILTINS
+
+
+def _builtin_text(node, rebound=frozenset()):
+    """Is the expression `node` a builtin `str` or `bytes` object BY ITS SYNTAX: a string or bytes
+    literal, an f-string, a call of a text builtin the function does not rebind (`str(x)`,
+    `repr(x)`), or a text method of one of those (`"|".join(parts)`, `str(x).strip()`).
+
+    AN ATTRIBUTE OF A BUILTIN STRING IS NOT A PACKAGE NAME (lane-loads-1, 2026-11-28). The harness
+    hashes with `m.update(str(a.dtype).encode())` (`_h`) and `"|".join(...).encode()`, which leaves
+    `encode` in `co_names`; python/mojolearn/_verify_api.py defines a top-level `encode`, so 956 of
+    1,022 lanes seeded that module, a seed is walked whole, and its `resolve` and `package` import
+    `_verify_device` and the package: every one of those lanes was handed the tokenizer, the scalers
+    and the metrics (tools/release_families.py derive: `_mojolearn_x_tokenizer` 956 lanes,
+    `_mojolearn_x_prep` and `_mojolearn_metrics` 950), none of which a random forest lane runs.
+    No lane calls `_verify_api.encode`. `str(x).encode` is `str.encode`: the receiver's type is
+    fixed by the language, so the name cannot reach a function of a package file. The same rule as
+    `digest` on a hashlib object (`_seed_names`) and a builtin called bare (`_builtin_only_names`).
+    Only what the syntax proves: `token.encode()` on a local or a parameter, and
+    `v.render_ranks().encode()` on a package object's result, still count as package names."""
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (str, bytes))
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _builtin_text(node.left, rebound) and _builtin_text(node.right, rebound)
+    if isinstance(node, ast.IfExp):
+        return _builtin_text(node.body, rebound) and _builtin_text(node.orelse, rebound)
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Name):
+            return func.id in _TEXT_BUILTINS and func.id not in rebound
+        if isinstance(func, ast.Attribute):
+            return func.attr in _TEXT_METHODS and _builtin_text(func.value, rebound)
+    return False
 
 
 def _call_bound_locals(tree):
@@ -5319,6 +5386,38 @@ def lane_sources():
     return _LANE_SOURCES
 
 
+def lane_called_bindings():
+    """lane -> the bindings whose compiled code the lane's calls reach, from the map's own call evidence
+    (`_LANE_SEED_CALLS`: one row per binding the lane's doors resolve, per host binding a CPU-only install routes
+    it to, and per IMPORT-ALIAS OWNER of those, `host_routes`).
+
+    WHY (lane lane-loads-2, 2026-11-28). `why[lane]["bindings"]` and `["declared"]` are the bindings a lane's Python
+    NAMES. A runtime owner (`_mojolearn_runtime_trees_host`, `_mojolearn_runtime_prep_host`, ...) is named by no
+    door: its functions are connected into the shared host owner at import
+    (python/mojolearn/host_surface.py HOST_IMPORT_ALIASES) and a lane runs them by calling `trees_native_call`,
+    `labels_native_call`, `family_native_call` on that owner. tools/release_families.py derive read the names
+    alone and saw no lane load nine of the twelve runtime owners (`loaders`: 0 lanes), so a lane whose label
+    encoding runs in the prep owner had `prep` in its set only by the accident of another name. A release that
+    rebuilt one family could then have kept the columns of a lane that runs it: the dangerous direction.
+
+    A binding counts when the lane takes it whole (a door the lane runs whole resolves it), names at least one of
+    its exports, or its contribution holds a file beyond the binding source. A binding the lane only connects
+    (narrow, no export named: the source alone) is NOT added here; the names in `bindings`/`declared` still carry
+    it for the caller. Read-only over the derived map: this adds bindings for a caller to union, it removes none."""
+    lane_sources()
+    out = {}
+    for lane, calls in (_LANE_SEED_CALLS or {}).items():
+        names = set()
+        for src, wide, exports, got in calls:
+            name = os.path.basename(src)[:-len(".mojo")]
+            if os.path.dirname(src) != "bindings" or not name.startswith("_mojolearn"):
+                continue    # not a binding source (every row is one today; a row that is not names no binding)
+            if wide is True or exports or set(got) - {src}:
+                names.add(name)
+        out[lane] = names
+    return out
+
+
 def _lane_symbol_files(fn, harness, symbols):
     """Python definitions named by a fixture, before following their native bindings."""
     return {name: symbols[name] for name in _seed_names(fn, vars(harness)) if symbols.get(name)}
@@ -8811,7 +8910,7 @@ def _native_metadata_factory(rel, call, function):
     from import_metadata_effects import Source
     source = Source(_parse, lambda *args: False)
     target = source.target(rel, value.value.func, function.body)
-    if not target or target[0] != 'python/mojolearn/tokenizer.py' or getattr(target[1], 'name', None) != '_binding':
+    if not target or target[0] != 'python/mojolearn/_native_host_owner.py' or getattr(target[1], 'name', None) != '_binding':
         return False
     src = 'bindings/_mojolearn_tokenizer_host.mojo'
     implementation = _binding_exports(src).get(call.attr)

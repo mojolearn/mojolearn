@@ -54,6 +54,15 @@ def _load():
     return _backend.load_door_host(_EXTENSION)
 
 
+# THE BASE HELPERS THIS BINARY ALSO EXPORTS (DEVIATION 2614; lane-loads-1,
+# 2026-11-28). On a box with this binary and no shared host binding, this
+# door's input conversion resolves `all_finite_*` and `cast_f64_to_f32` from
+# its own binary. The offer is made here, by the door, so the shared buffer
+# helpers name no neural binary. Nothing is loaded until a helper is missed.
+from . import _buffer  # noqa: E402 - beside the loader it registers
+_buffer.register_host_native(_load, _buffer._HOST_NATIVE_KEYS, first=True)
+
+
 # The shape, thread-count and parameter-dict admission (`_native_shape`,
 # `_thread_count`, `_flatten_parameters`) run in the native host trainer door; their
 # dead Python twins are gone (lane py-lm-neural, 2026-11-14).
@@ -236,7 +245,7 @@ def _connect_host_trainer():
     # glue: import-time connection of the native `train_step` owner
     # (bindings/byte_lm_host_trainer_native_door.mojo); the compiled step it runs
     # is the trainer's own binding entry, retained at construction
-    from .tokenizer import _binding
+    from ._native_host_owner import _binding
     from . import lowbit, _linalg_impl
     from ._byte_lm_impl import _LM_TRAINER_CONTEXT
     from ._byte_lm_config import _DEFAULT_PROFILE
