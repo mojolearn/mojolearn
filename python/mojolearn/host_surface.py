@@ -2633,7 +2633,13 @@ FAMILIES = (
                         "psd-scaler",
                         "psd-scaler-minmax",
         ),
-        inference_lanes=(),
+        # The scalers from a saved model (lane binding-split-2, 2026-11-28):
+        # `standard_transform` and `minmax_transform` are this binding's; the
+        # estimators host's copies are deleted.
+        inference_lanes=(
+            "standard-scaler", "standard-scaler-no-mean", "standard-scaler-no-std",
+            "minmax-scaler", "minmax-scaler-clip",
+        ),
         forest_kinds=(),
         classes=("StandardScaler", "MinMaxScaler"),
         display="the standard and min-max scalers",
@@ -2645,11 +2651,10 @@ FAMILIES = (
             "preprocessing_numeric_mode", "preprocessing_vendor",
             "standard_fit", "standard_transform", "minmax_fit", "minmax_transform",
         ),
-        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the scaler fits, so the six scaler lanes can be checked on an installed CPU. "
-            "StandardScaler and MinMaxScaler already transformed from a saved model through the "
-            "shipped estimators binding; standard_fit and minmax_fit are only here."
+            "Ships: the scaler fits, so the six scaler lanes can be checked on an installed CPU, "
+            "and the transform of a saved StandardScaler or MinMaxScaler."
         ),
         ships_in_wheel=True,
     ),
@@ -3015,7 +3020,15 @@ FAMILIES = (
                         "kernel-ridge-laplacian-fit-transform",
                         "kernel-ridge-score",
                         "rbf-sampler-fit-transform",),
-        inference_lanes=(),
+        # The three kernel methods from a saved model (lane binding-split-2,
+        # 2026-11-28): `kernel_ridge_predict`, `nystroem_transform` and
+        # `rbf_sampler_transform` are this binding's; the estimators host's
+        # copies are deleted.
+        inference_lanes=(
+            "kernel-ridge", "nystroem", "rbf-sampler",
+            "kernel-ridge-poly", "kernel-ridge-sigmoid", "kernel-ridge-laplacian",
+            "nystroem-poly", "nystroem-sigmoid", "nystroem-laplacian",
+        ),
         forest_kinds=(),
         classes=("KernelRidge", "Nystroem", "RBFSampler"),
         display="kernel ridge, the Nystroem approximation and random Fourier features",
@@ -3037,12 +3050,11 @@ FAMILIES = (
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "kernel_methods_api_v1",
         ),
-        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
             "Ships: the kernel ridge, Nystroem and random Fourier feature fits, plus the "
-            "logical row-sharded Fourier transform. Its parallel lane remains pending "
-            "reference qualification. Saved models still predict and transform "
-            "through the shipped estimators binding."
+            "logical row-sharded Fourier transform, and the predict and transform of the saved "
+            "models. Its parallel lane remains pending reference qualification."
         ),
         ships_in_wheel=True,
     ),
