@@ -16,7 +16,9 @@ block results stay there until the sorted result is read.
 """
 from core.preprocessing_program import prep_program_stage
 from bindings.prep_encode_prog_run import EncProgram, enc_input
-from bindings.prep_scprep_run import SpInput, gene_blocks_begin_width, gene_gather_stage, sp_chunk_width
+from bindings.prep_scprep_run import (
+    SpInput, GeneBlocks, sp_input, gene_gather_stage, sp_chunk_width, row_order_stage_at, row_order_scratch_words,
+)
 from x_prep.py2mojo import P2M_BASE
 from x_prep.sc_prep import SP_PRE_CANON, sp_rank_chunks
 from x_prep.markers import (
@@ -65,35 +67,137 @@ struct MarkerPlan(Copyable, Movable):
     var values: Int
 
 
-# MEMORY (lane sc-kernels-fix-1, 2026-11-28). T = rows_out x d. Per gene of a block the program holds n words of G,
-# 8 rows_out of statistics and rank sums and `cur_gene` merge cursors; across the blocks it holds the whole
-# gene-major result (3 T) and the sorted result's host words (5 T); the eight result-sized work blocks reuse the
-# gene blocks' words (`marker_stage`). The programs this one replaces held, per block program, 3 rows_out more
-# words per gene (the block's own result) and none of the 8 T, and the row order took n + 3 groups fewer words.
-# When the gene blocks are a real bound (n x d above the count-data lane's SP_SCRATCH_WORDS), the block is
-# narrowed so that this program's words stay within what one of those block programs held: the 8 T + n + 3 groups
-# are taken out of the block's budget. A sizes-only rule: every n, d and group count takes the same formula. When
-# X fits one block the width stays d (no extra stages for a call that was one block before) and the program holds
-# 5 T + n + 3 groups words more than that block program did.
+# MEMORY (lane sc-leftovers-2, 2026-11-28; the one program is lane sc-kernels-fix-1's). Words of the arena (host
+# words plus device work words), T = rows_out x d, P = rows_out x rg_bh_blocks(d), c = merge cursors per gene
+# (2 groups against the rest, 4 rows_out against a reference, 0 for the t-test), X = X's input words (n d dense,
+# 2 nnz + n + 1 CSR), w0 = sp_chunk_width(n, d), R = the row order's counters (`row_order_scratch_words`).
+#   BEFORE lane sc-kernels-fix-1 (a program per gene block, then a result program; the peak is the larger):
+#     OLD = max(X + 2 n + groups + 1 + w0 (n + 11 rows_out + c), 16 T)
+#   lane sc-kernels-fix-1 (one program):
+#     X + 2 n + groups + 1 + R + max(w (n + 8 rows_out + c), 8 T + P) + 8 T,
+#     above OLD when X fit one block (w = w0 = d: by 5 T + R) and when 8 T + P overflowed the block region
+#   NOW (the same program, the same stages, other places for words whose lives do not overlap):
+#     X + 2 n + groups + 1 + 5 T + w (n + 8 rows_out) + C(w) + Rh(w) + V(w)
+#     - H, the sorted result's host block (names T, values 4 T, written whole by the LAST stage), first holds the
+#       row order's counters (dead before the first gather), then the gene-major scores, p-values and log fold
+#       changes the blocks write (3 T, read only by the transposes and the p-value sort) and in its last 2 T the
+#       merge cursors when c w <= 2 T (C(w) = 0; else c w work words). Rh(w) = 0 when R <= 5 T, else the counters
+#       lie in G when R <= n w, else R own words.
+#     - The eight result work blocks (the rank keys 2 T, six of T, the BH parts P) are laid first-fit over words
+#       nothing reads after the last gather: X's own input words (dense X; CSR data, indices, indptr), then the
+#       block region (G, statistics, rank sums, the cursors); V(w) is what is left, as own work words.
+#     - w is the widest of a few candidate widths (`_marker_width`) whose words are at most OLD; when none is,
+#       the candidate with the fewest words. A sizes-only rule: every n, d and group count takes the same formula.
+#   Writing X's input words changes nothing a caller sees: inputs are copied into the arena (host words, or a
+#   device copy from a resident slot, x_prep/arena_io.mojo `upload_ranges`) and input ranges never come back.
 
 
-def marker_block_width(n: Int, d: Int, groups: Int, rows_out: Int, cur_gene: Int) -> Int:
-    """Genes per block of the one program (MEMORY, above): the count-data lane's width when X fits one block, else
-    the most genes whose block, with the words kept across the blocks, stays within one former block program's
-    words (at least one)."""
-    var width = sp_chunk_width(n, d)
-    if width >= d:
-        return width
-    var budget = width * (n + 11 * rows_out + cur_gene)
-    var kept = 8 * rows_out * d + n + 3 * groups + 4
-    var narrowed = (budget - kept) // (n + 8 * rows_out + cur_gene) if budget > kept else 1
-    return max(1, min(width, narrowed))
+def _x_words(x: SpInput) -> Int:
+    return 2 * x.nnz + x.n + 1 if x.csr else x.n * x.d
+
+
+def _x_caps(x: SpInput) -> List[Int]:
+    """The sizes of X's input ranges, in the order the result blocks are laid over them."""
+    if x.csr:
+        var caps: List[Int] = [x.nnz, x.nnz, x.n + 1]
+        return caps^
+    var dense: List[Int] = [x.n * x.d]
+    return dense^
+
+
+def _piece_sizes(total: Int, part_words: Int) -> List[Int]:
+    """The result work blocks in their laying order: keys (2 T), sc, pv, lf, adj, srt, q (T each), part (P)."""
+    var sizes: List[Int] = [2 * total, total, total, total, total, total, total, part_words]
+    return sizes^
+
+
+def _first_fit(sizes: List[Int], caps: List[Int]) -> List[Int]:
+    """Each block's region (first that still holds it, in order), or -1."""
+    var left = caps.copy()
+    var where = List[Int](length=len(sizes), fill=-1)
+    for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
+        for j in range(len(left)):  # small-loop(regions: X's input ranges and the block region)
+            if sizes[i] > 0 and sizes[i] <= left[j]:
+                where[i] = j
+                left[j] -= sizes[i]
+                break
+    return where^
+
+
+def _cur_at_h(cur_gene: Int, w: Int, d: Int, total: Int) -> Int:
+    """Where in H the merge cursors lie, or -1 (own words): H's last 2 T (free while the blocks run), or with one
+    block (w >= d) all of H (the one block's rank sums finish before its scores write the gene-major blocks;
+    the score stage reads no cursor)."""
+    var words = max(cur_gene * w, 1)
+    if words <= 2 * total:
+        return 3 * total
+    if w >= d and words <= 5 * total:
+        return 0
+    return -1
+
+
+def _block_words(n: Int, ko: Int, cur_gene: Int, w: Int, d: Int, total: Int) -> Int:
+    """G, the statistics and the rank sums (and the cursors when H does not hold them): one contiguous region."""
+    return w * (n + 8 * ko) + (0 if _cur_at_h(cur_gene, w, d, total) >= 0 else max(cur_gene * w, 1))
+
+
+def _marker_words(n: Int, ko: Int, cur_gene: Int, w: Int, total: Int, part_words: Int, x: SpInput, rs: Int,
+                  fixed: Int) -> Int:
+    """The arena words of width w (MEMORY, above)."""
+    var blockw = _block_words(n, ko, cur_gene, w, x.d, total)
+    var caps = _x_caps(x)
+    caps.append(blockw)
+    var sizes = _piece_sizes(total, part_words)
+    var where = _first_fit(sizes, caps)
+    var over = 0
+    for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
+        if where[i] < 0:
+            over += sizes[i]
+    var rsw = 0 if rs <= 5 * total or rs <= n * w else rs
+    return fixed + 5 * total + blockw + over + rsw
+
+
+def _ceil_div(a: Int, b: Int) -> Int:
+    return (a + b - 1) // b if a > 0 else 0
+
+
+def _marker_width(n: Int, d: Int, groups: Int, ko: Int, cur_gene: Int, total: Int, part_words: Int, x: SpInput,
+                  rs: Int, fixed: Int, before: Int) -> Int:
+    """Genes per block (MEMORY, above): the widest candidate whose words are at most OLD, else the candidate with
+    the fewest words (the wider on a tie). Candidates: w0; the widths the OLD bound allows with and without the
+    cursors in H; and, for the result blocks X's input ranges do not hold, the narrowest widths whose block
+    region holds each prefix of them. All in [1, w0]."""
+    var w0 = sp_chunk_width(n, d)
+    var old = before + max(_x_words(x) + 2 * n + groups + 1 + w0 * (n + 11 * ko + cur_gene), 16 * total)
+    var room = old - fixed - 5 * total
+    var cands: List[Int] = [w0, room // (n + 8 * ko), room // (n + 8 * ko + cur_gene)]
+    var sizes = _piece_sizes(total, part_words)
+    var where = _first_fit(sizes, _x_caps(x))
+    var need = 0
+    for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
+        if where[i] < 0:
+            need += sizes[i]
+            cands.append(_ceil_div(need, n + 8 * ko))
+            cands.append(_ceil_div(need, n + 8 * ko + cur_gene))
+    var best_ok = 0
+    var best = 0
+    var best_words = 0
+    for i in range(len(cands)):  # small-loop(candidates: at most nineteen widths)
+        var w = max(1, min(w0, cands[i]))
+        var words = _marker_words(n, ko, cur_gene, w, total, part_words, x, rs, fixed)
+        if words <= old and w > best_ok:
+            best_ok = w
+        if best == 0 or words < best_words or (words == best_words and w > best):
+            best = w
+            best_words = words
+    return best_ok if best_ok > 0 else best
 
 
 def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
-    """X, the codes and the row order once (`gene_blocks_begin`); per block of genes (a memory bound) the gather
-    and the test's stages over the one reused device block, each block's scores written into the whole gene-major
-    result where it lies; then the stages over the whole result. Only the sorted result is host words."""
+    """X, the codes and the row order once (as `gene_blocks_begin`); per block of genes (a memory bound) the
+    gather and the test's stages over the one reused device block, each block's scores written into the whole
+    gene-major result where it lies; then the stages over the whole result. Only the sorted result is host words.
+    Where each block of words lies: MEMORY, above."""
     var x = r.x.copy()
     var n = x.n
     var d = x.d
@@ -103,16 +207,30 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     var wilcoxon = r.method == MARKER_WILCOXON
     var rest = r.reference < 0
     var cur_gene = (2 * k if rest else 4 * ko) if wilcoxon else 0
-    var width = marker_block_width(n, d, k, ko, cur_gene)
-    var blk = gene_blocks_begin_width(prog, x, r.codes, k, width)
-    var start = blk.start
-    var g = blk.g
+    var part_words = ko * rg_bh_blocks(d)
+    var before = prog.host + prog.scratch_size
+    # X, START, PERM and the codes: the words every width holds
+    var fixed = before + _x_words(x) + (k + 1) + 2 * n
+    var rs = row_order_scratch_words(n, k)
+    var width = _marker_width(n, d, k, ko, cur_gene, total, part_words, x, rs, fixed, before)
+    # H: names (T) then values (4 T), the program's only host words, written whole by the last stage
+    var h = prog.alloc(5 * total)
+    var start = prog.work(k + 1)
+    var perm = prog.work(n)
+    var at = sp_input(prog, x)
+    var g = prog.work(n * width)
     var stats = prog.work(4 * ko * width)
     var r2t = prog.work(4 * ko * width)
-    var cur = prog.work(max(cur_gene * width, 1))
+    var cur_h = _cur_at_h(cur_gene, width, d, total)
+    var cur_in_h = cur_h >= 0
+    var cur = h + cur_h if cur_in_h else prog.work(max(cur_gene * width, 1))
+    # the row order's counters: in H (nothing else is there yet), else in G (written first by the first gather)
+    var scr = h if rs <= 5 * total else (g if rs <= n * width else prog.work(rs))
+    row_order_stage_at(prog, n, r.codes, k, start, perm, scr)
+    var blk = GeneBlocks(x.copy(), at.copy(), k, start, perm, g, width)
     var flags = (RG_WILCOXON if wilcoxon else 0) + (RG_TIE_CORRECT if r.tie_correct else 0)
-    # the whole gene-major result of the blocks: scores, p-values, log fold changes (d x rows_out words each)
-    var sg = prog.work(3 * total)
+    # the whole gene-major result of the blocks in H: scores, p-values, log fold changes (d x rows_out words each)
+    var sg = h
     var pg = sg + total
     var lg = sg + 2 * total
     var c0 = 0
@@ -128,25 +246,39 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
         prep_program_stage(prog.program, SC_SCORE, ko * dc, stats, start, k, dc, r.reference, flags, r2t, n, sg, c0,
                            d)
         c0 += dc
-    # THE RESULT STAGES' WORK WORDS REUSE THE BLOCKS' (MEMORY, module note): after the last gene block nothing
-    # reads G, the block statistics, the rank sums or the merge cursors, and the stages below write every word
-    # they read. When those four blocks lie one after another (they do unless the scratch span ran out and one
-    # fell back to arena words) and are long enough, the eight result-sized work blocks are cut from them.
+    # THE RESULT STAGES' WORK WORDS (MEMORY, above): after the last gather nothing reads X, G, the block
+    # statistics, the rank sums or the merge cursors, and the stages below write every word they read. The eight
+    # result work blocks are laid first-fit over X's input ranges, then the block region (its blocks lie one after
+    # another unless the scratch span ran out and one fell back to arena words: then G alone), else own words.
+    var region_at = List[Int]()
+    if x.csr:
+        region_at = [at.values, at.indices, at.indptr]
+    else:
+        region_at = [at.values]
+    var region_cap = _x_caps(x)
+    var in_a_row = (stats == g + n * width and r2t == stats + 4 * ko * width
+                    and (cur_in_h or cur == r2t + 4 * ko * width))
+    region_at.append(g)
+    region_cap.append(_block_words(n, ko, cur_gene, width, d, total) if in_a_row else n * width)
+    var sizes = _piece_sizes(total, part_words)
+    var where = _first_fit(sizes, region_cap)
+    var used = List[Int](length=len(region_cap), fill=0)
+    var placed = List[Int](length=len(sizes), fill=0)
+    for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
+        if where[i] >= 0:
+            placed[i] = region_at[where[i]] + used[where[i]]
+            used[where[i]] += sizes[i]
+        else:
+            placed[i] = prog.work(sizes[i])
+    var keys = placed[0]
+    var sc = placed[1]
+    var pv = placed[2]
+    var lf = placed[3]
+    var adj = placed[4]
+    var srt = placed[5]
+    var q = placed[6]
+    var part = placed[7]
     var bh_blocks = rg_bh_blocks(d)
-    var region = (n + 8 * ko) * width + max(cur_gene * width, 1)
-    var in_a_row = stats == g + n * width and r2t == stats + 4 * ko * width and cur == r2t + 4 * ko * width
-    var reuse = in_a_row and 8 * total + ko * bh_blocks <= region
-    var base = g
-    if not reuse:
-        base = prog.work(8 * total + ko * bh_blocks)
-    var sc = base
-    var pv = base + total
-    var lf = base + 2 * total
-    var adj = base + 3 * total
-    var srt = base + 4 * total
-    var q = base + 5 * total
-    var keys = base + 6 * total
-    var part = base + 8 * total
     prep_program_stage(prog.program, OP_TRANSPOSE, total, sg, d, ko, sc)
     prep_program_stage(prog.program, OP_TRANSPOSE, total, pg, d, ko, pv)
     prep_program_stage(prog.program, OP_TRANSPOSE, total, lg, d, ko, lf)
@@ -158,8 +290,9 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
         prep_program_stage(prog.program, SC_BH_SCAN, ko * bh_blocks, srt, d, q, part)
     prep_program_stage(prog.program, SC_ADJUST, total, pv, srt, q, d,
                        RG_ADJ_BONFERRONI if r.bonferroni else RG_ADJ_BH, adj)
-    var names = prog.alloc(total)
-    var values = prog.alloc(4 * total)
+    # the last stage writes H whole (the gene-major blocks and the cursors that lay there are read no more)
+    var names = h
+    var values = h + total
     prep_program_stage(prog.program, SC_RANK_KEYS, total, sc, keys, d)
     prep_program_stage(prog.program, SC_RANK_SORT, ko * sp_rank_chunks(d), keys, d)
     prep_program_stage(prog.program, SC_RANK_GATHER, total, keys, d, sc, pv, adj, lf, names, values, total)

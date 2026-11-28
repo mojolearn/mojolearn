@@ -277,11 +277,36 @@ def row_order_stage(mut prog: EncProgram, n: Int, codes_owner: Int, groups: Int,
     var nblk = sp_order_blocks(n, groups)
     var cnt = prog.work(nblk * groups)
     var tot = prog.work(groups)
+    var part = prog.work(_blocks(groups) + 1)
+    _row_order_emit(prog, n, codes, groups, start, perm, cnt, tot, part)
+
+
+def row_order_scratch_words(n: Int, groups: Int) -> Int:
+    """The row order's counter words (CNT, TOT, PART of `row_order_stage`), dead once START and PERM are
+    written (lane sc-leftovers-2: rank_genes_groups lays them over words its later stages write first)."""
+    return sp_order_blocks(n, groups) * groups + groups + _blocks(groups) + 1
+
+
+def row_order_stage_at(mut prog: EncProgram, n: Int, codes_owner: Int, groups: Int, start: Int, perm: Int,
+                       scr: Int):
+    """`row_order_stage` (`codes_owner` >= 0) with its counter words at `scr` (`row_order_scratch_words` words
+    the caller holds free until the row order's last stage): the same stages over the same words in another
+    place."""
+    var codes = enc_input(prog, n, codes_owner)
+    var cnt = scr
+    var tot = cnt + sp_order_blocks(n, groups) * groups
+    var part = tot + groups
+    _row_order_emit(prog, n, codes, groups, start, perm, cnt, tot, part)
+
+
+def _row_order_emit(mut prog: EncProgram, n: Int, codes: Int, groups: Int, start: Int, perm: Int, cnt: Int,
+                    tot: Int, part: Int):
+    """The row order's stages over the codes at `codes` and the counter words CNT, TOT, PART."""
+    var nblk = sp_order_blocks(n, groups)
     prep_program_stage(prog.program, SP_ORDER_COUNT, nblk, codes, n, groups, cnt)
     prep_program_stage(prog.program, SP_ORDER_FOLD, groups, cnt, nblk, groups, tot)
     # START = the exclusive prefix of the group sizes, START[groups] = n (the int scan `keep_stage` uses)
     var sblk = _blocks(groups)
-    var part = prog.work(sblk + 1)
     prep_program_stage(prog.program, SP_SCAN_PART, sblk, tot, groups, part)
     prep_program_stage(prog.program, SP_SCAN_TOP, 1, part, sblk)
     prep_program_stage(prog.program, SP_SCAN_FILL, sblk, tot, groups, part, start)
