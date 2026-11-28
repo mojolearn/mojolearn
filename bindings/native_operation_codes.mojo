@@ -17,10 +17,12 @@ from bindings.operation_names_mix import operation_names_mix
 from bindings.operation_names_mani import operation_names_mani
 from bindings.operation_names_low import operation_names_low
 from bindings.operation_names_linops import operation_names_linops
-from bindings.operation_names_classical import operation_names_classical
+from bindings.operation_names_classical import (
+    operation_names_classical, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
+)
 from bindings.operation_names_trees import operation_names_trees
 # A leaf (operation name constants only): which `trees_*` leaves are the composition door's.
-from bindings.classical_door_routes import classical_composition_trees_leaf
+from bindings.classical_door_routes import classical_composition_trees_leaf, classical_composition_classical_leaf
 
 
 # ---- from bindings/operation_names_xn.mojo (inlined: its one importer is this file) ----
@@ -547,6 +549,12 @@ struct OperationTable(Defaultable, Movable):
     var family_routes: List[Int]
     var leaves: List[Int]
     var doors: List[Int]
+    # What the classical door's STRING path acts on for each name (bindings/classical_native_pack.mojo
+    # `classical_operation_leaf`), resolved once here (lane sc-hotpath-fix-1, 2026-11-28): this door's own leaf; for
+    # the five host archive readers the composition door's leaf (they are compiled there: it was a two-compare
+    # test on every string call, Ridge's included); for another door's name that door's leaf. `leaves` and
+    # `doors` are unchanged, so every refusal that reads them is the one it was.
+    var sent: List[Int]
 
     def __init__(out self):
         var names = List[String]()
@@ -562,6 +570,7 @@ struct OperationTable(Defaultable, Movable):
         self.routes = List[Int]()
         self.family_routes = List[Int]()
         self.doors = List[Int]()
+        self.sent = List[Int]()
         for i in range(len(self.names)):  # driver-loop: over the fixed operation names, once per process
             if i >= first_classical:
                 self.routes.append(OP_ROUTE_CLASSICAL)
@@ -583,6 +592,15 @@ struct OperationTable(Defaultable, Movable):
                 var word = family_route(self.names[i])
                 self.family_routes.append(word)
                 self.doors.append(family_route_door(word))
+            # the string path's word (the field's note): this door's own leaf, the composition door's
+            # for an archive reader, else the leaf of the name's door
+            if i >= first_classical:
+                if classical_composition_classical_leaf(self.leaves[i]):
+                    self.sent.append(CLASSICAL_LEAF_COMPOSITION_DOOR)
+                else:
+                    self.sent.append(self.leaves[i])
+            else:
+                self.sent.append(CLASSICAL_LEAF_TREES_DOOR - self.doors[i])
 
 
 # Shared by every Mojo extension in the process; bump the version whenever a
@@ -590,7 +608,8 @@ struct OperationTable(Defaultable, Movable):
 # changes. V4: the leaf column and every family name. (bw2-classical adds the
 # OP_ROUTE_CLASSICAL names at the end; the integrator bumps once per wave.)
 # V5 (lane family-host-split-1): the `doors` column.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV5"]
+# V6 (lane sc-hotpath-fix-1): the `sent` column.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV6"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

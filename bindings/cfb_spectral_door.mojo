@@ -32,6 +32,9 @@ from bindings.admitted_input_unpack import admit_typed
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_fields, py_get
 from bindings.classical_arrays_door import classical_address, classical_is_array
 from core.host_finite_scan import host_all_finite_f32
+from core.csr_structure_check import (
+    csr_structure_code, csr_structure_words, CSR_STRUCTURE_OFFSETS, CSR_STRUCTURE_COLUMN,
+)
 from core.family_cast_impl import family_min_f32
 from core.spectral_embedding_config import SpectralEmbeddingConfig
 from core.spectral_clustering_config import SpectralClusteringConfig, spectral_assignment_method
@@ -1674,6 +1677,16 @@ def _dm_csr_record(source: PythonObject, context: PythonObject) raises -> _Coo:
     var nnz = Int(py=cols.shape[0])
     if Int(py=indptr.shape[0]) != n + 1 or Int(py=vals.shape[0]) != nnz:
         raise Error("ValueError: mojolearn DiffusionMap: indptr must hold n + 1 entries and data one per index")
+    # THE STRUCTURE, ONCE, HERE (lane sc-hotpath-fix-1; core/csr_structure_check.mojo, split across the host
+    # cores), before `spectral_csr_rows` writes a row word at every offset: an offset pair that is in order but
+    # lies past the entry count would be written through before the later decrease was seen. A wrong first or
+    # last offset is still `spectral_csr_rows`' own refusal, in its words.
+    var structure = csr_structure_code(Int(py=classical_address(indptr)),
+                                       Int(py=classical_address(cols)) if nnz > 0 else 0, n, n, nnz)
+    if structure == CSR_STRUCTURE_OFFSETS:
+        raise Error("ValueError: mojolearn DiffusionMap: the CSR indptr decreases")
+    if structure == CSR_STRUCTURE_COLUMN:
+        raise Error("ValueError: mojolearn DiffusionMap: " + csr_structure_words(structure, n, n, nnz))
     var rows = family_array(Python.tuple(nnz), "<i4", context)
     spectral_csr_rows(Int(py=classical_address(indptr)), n, nnz, Int(py=classical_address(rows)))
     _ = indptr  # keep the admitted indptr alive through the native fill above
