@@ -90,26 +90,9 @@ from metrics.label_pair_admission import (
 # ===========================================================================
 
 
-def accuracy_score_host(
-    y_true: List[Int32], y_pred: List[Int32], n: Int
-) raises -> Float32:
-    """`ML::Metrics::accuracy_score_py` (cuML `accuracy_score.cu`): the
-    FRACTION of positions where the two label arrays agree.
-
-    NOTE FOR A READER COMPARING SURFACES: cuML 26.08's own Python
-    `accuracy_score` (`python/cuml/cuml/metrics/_classification.py:54`) is
-    pure cupy and does not call this kernel at all. This entry is the C++
-    one, which is what `metrics/` implemented."""
-    _check_pair(y_true, y_pred, n)
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dt = upload_i32(ctx, y_true)
-    var dp = upload_i32(ctx, y_pred)
-    var out = accuracy_score_py(ctx, dt, dp, n)
-    _ = dt^
-    _ = dp^
-    # DEVIATION 1946: the context dies LAST, after every value built on it.
-    _ = ctx^
-    return out
+# lane metrics-split-1 (2026-11-28): accuracy_score_host moved verbatim to metrics/score_estimator.mojo, with
+# accuracy_score_weighted_host, r2_score_weighted_host, r2_score_host and regression_error_host (below), so the
+# score bindings compile those five without this file's other kernels; importers read them from there.
 
 
 def rand_score_host(
@@ -201,45 +184,8 @@ def mutual_info_score_host(
     return out
 
 
-def accuracy_score_weighted_host(
-    y_true: List[Int32], y_pred: List[Int32], w: List[Float32], n: Int
-) raises -> Float32:
-    """scikit-learn's weighted `accuracy_score` on the pinned-sum path
-    (`metrics/impl/weighted_scores.mojo`)."""
-    _check_pair(y_true, y_pred, n)
-    if len(w) < n:
-        raise Error("accuracy_score: sample_weight holds " + String(len(w)) + " values for n=" + String(n))
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dt = upload_i32(ctx, y_true)
-    var dp = upload_i32(ctx, y_pred)
-    var dw = upload_f32(ctx, w)
-    var out = weighted_accuracy_score(ctx, dt, dp, dw, n)
-    _ = dt^
-    _ = dp^
-    _ = dw^
-    # DEVIATION 1946: the context dies LAST, after every value built on it.
-    _ = ctx^
-    return out
-
-
-def r2_score_weighted_host(
-    y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int
-) raises -> Float32:
-    """scikit-learn's weighted `r2_score` (`force_finite=True`) on the
-    pinned-sum path (`metrics/impl/weighted_scores.mojo`)."""
-    if n <= 0 or len(y) < n or len(y_hat) < n or len(w) < n:
-        raise Error("r2_score: y, y_pred and sample_weight must hold n=" + String(n) + " values")
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dy = upload_f32(ctx, y)
-    var dyh = upload_f32(ctx, y_hat)
-    var dw = upload_f32(ctx, w)
-    var out = weighted_r2_score(ctx, dy, dyh, dw, n)
-    _ = dy^
-    _ = dyh^
-    _ = dw^
-    # DEVIATION 1946: the context dies LAST, after every value built on it.
-    _ = ctx^
-    return out
+# lane metrics-split-1 (2026-11-28): accuracy_score_weighted_host and r2_score_weighted_host moved verbatim to
+# metrics/score_estimator.mojo.
 
 
 def fowlkes_mallows_score_host(
@@ -373,28 +319,7 @@ def homogeneity_completeness_v_measure_host(
 # ===========================================================================
 
 
-def r2_score_host(
-    y_true: List[Float32], y_pred: List[Float32], n: Int
-) raises -> Float32:
-    """`ML::Metrics::r2_score_py` (float overload; the double overload is
-    refused at the Python surface, no Float64 on device).
-
-    DEVIATION 653 pins the three sums; DEVIATION 657 pins the epilogue,
-    which is cuML's own Python surface's and scikit-learn's
-    `force_finite=True`: `ssto == 0` returns `1.0` when `sse == 0` and
-    `0.0` otherwise, and an overflow-scale `y` returns the canonical NaN
-    `0x7fc00000` rather than a vendor payload. `force_finite=False` is
-    therefore NOT reachable and the Python mirror refuses it by name."""
-    _check_float_pair(y_true, y_pred, n)
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dy = upload_f32(ctx, y_true)
-    var dh = upload_f32(ctx, y_pred)
-    var out = r2_score_py(ctx, dy, dh, n)
-    _ = dy^
-    _ = dh^
-    # DEVIATION 1946: the context dies LAST, after every value built on it.
-    _ = ctx^
-    return out
+# lane metrics-split-1 (2026-11-28): r2_score_host moved verbatim to metrics/score_estimator.mojo.
 
 
 def kl_divergence_host(
@@ -524,22 +449,7 @@ def trustworthiness_host(
     )
 
 
-def regression_error_host[absolute: Bool = False, root: Bool = False](
-    y_true: List[Float32], y_pred: List[Float32], n: Int
-) raises -> Float32:
-    """Validate/upload only; residuals, reduction and epilogue run on GPU."""
-    _check_float_pair(y_true, y_pred, n)
-    for i in range(n):
-        if not isfinite(y_true[i]) or not isfinite(y_pred[i]):
-            raise Error("regression_error: inputs must be finite Float32")
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var y = upload_f32(ctx, y_true)
-    var prediction = upload_f32(ctx, y_pred)
-    var result = regression_error[absolute, root](ctx, y, prediction, n)
-    _ = y^
-    _ = prediction^
-    _ = ctx^
-    return result
+# lane metrics-split-1 (2026-11-28): regression_error_host moved verbatim to metrics/score_estimator.mojo.
 
 
 def _check_classification[matrix: Bool](y: List[Int32], p: List[Int32], n: Int, k: Int) raises:

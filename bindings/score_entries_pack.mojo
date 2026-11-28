@@ -12,15 +12,18 @@ R^2, bindings/classical_labels_door.mojo `labels_r2`; the tree doors' R^2 and
 accuracy, bindings/trees_public_score_door.mojo, trees_public_mixin_score_unpack.mojo),
 so an estimator lane loads these four entries and not the whole metrics
 binding. Same address contracts, same `params` lists, same kernels
-(metrics/estimator.mojo, metrics/r2_entry_device.mojo).
+(metrics/score_estimator.mojo, metrics/r2_entry_device.mojo; the address
+loads of metrics/metrics_loads_run.mojo). None of these imports
+metrics/estimator.mojo, so an edit to another metric's kernel does not
+change this file's source closure.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 
 from bindings.metrics_params_unpack import _want
-from metrics.mojolearn_metrics_run import _load_i32, _load_f32
+from metrics.metrics_loads_run import _load_i32, _load_f32
 from metrics.r2_entry_device import _r2_value, _r2_weighted_value
-from metrics.estimator import accuracy_score_host, accuracy_score_weighted_host
+from metrics.score_estimator import accuracy_score_host, accuracy_score_weighted_host
 
 
 def accuracy_score_binding(

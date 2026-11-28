@@ -444,4 +444,10 @@ on each column (`bindings/score_entries_pack.mojo`, `bindings/score_entries_host
 is published by the score bindings only: `core/entry_table.mojo` refuses a second publication of a key with other
 endpoints, and its native readers (the x_linear fold scores, the sequence scores, the members, the search RUN) are
 estimator paths. The score device binding launches on the metrics DeviceContext slot ("MojolearnMetricsContext*V3").
+Its kernels' host-list bodies (`accuracy_score_host`, `accuracy_score_weighted_host`, `r2_score_host`,
+`r2_score_weighted_host`, `regression_error_host`) left `metrics/estimator.mojo` for `metrics/score_estimator.mojo`
+and the address loads left `metrics/mojolearn_metrics_run.mojo` for `metrics/metrics_loads_run.mojo`, so the device
+score binding's source closure holds no other metric's kernel. The score host binding still compiles
+`metrics/host/metrics_oracle.mojo` and `metrics/host/classification_oracle.mojo` whole (DOUBT: a host oracle edit
+rebuilds it).
 The metric programs the score runs (accuracy's COUNT tail, `_mojolearn_x_metrics`) stay in the metrics family.

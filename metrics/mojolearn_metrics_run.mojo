@@ -11,22 +11,9 @@ unchanged, so the bits are unchanged (lane rs-metrics-estimators,
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from metrics.estimator import binary_ranking_host, confusion_matrix_host
-
-
-def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    return f32_ptr(addr)
-
-
-def _i32_ptr(addr: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    return i32_ptr(addr)
-
-
-def _load_i32(addr: Int, n: Int) raises -> List[Int32]:
-    return read_i32(addr, max(0, n))
-
-
-def _load_f32(addr: Int, n: Int) raises -> List[Float32]:
-    return read_f32(addr, max(0, n))
+# lane metrics-split-1 (2026-11-28): `_f32_ptr`, `_i32_ptr`, `_load_i32`, `_load_f32` moved verbatim to the leaf
+# metrics/metrics_loads_run.mojo (the score binding reads them without this file's metrics/estimator.mojo import).
+from metrics.metrics_loads_run import _f32_ptr
 
 
 def precision_recall_curve_run(

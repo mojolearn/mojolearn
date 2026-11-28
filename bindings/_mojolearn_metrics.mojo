@@ -44,8 +44,8 @@ wrappers without a leg to point at.
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_base import BASE_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
 from metrics.mojolearn_metrics_run import (
-    _f32_ptr, _i32_ptr, _load_i32, _load_f32,
     precision_recall_curve_run, confusion_matrix_run,
 )
 from std.os import abort
@@ -89,9 +89,6 @@ from metrics.estimator import (
     homogeneity_score_host,
     kl_divergence_host,
     mutual_info_score_host,
-    r2_score_host,
-    r2_score_weighted_host,
-    regression_error_host,
     log_loss_host,
     binary_ranking_host,
     precision_recall_fscore_host,
@@ -101,6 +98,9 @@ from metrics.estimator import (
     v_measure_score_host,
     homogeneity_completeness_v_measure_host,
 )
+# lane metrics-split-1: r2_score_host, r2_score_weighted_host and regression_error_host moved verbatim to
+# metrics/score_estimator.mojo (with the two accuracy bodies the score entries call).
+from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_HCV
 from metrics.slot_inputs import metric_slot_create

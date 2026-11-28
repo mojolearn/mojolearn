@@ -31,11 +31,15 @@ WHAT IS HERE, all of it executed by an estimator's `score` path:
     (`python/mojolearn/_backend.py` `_vendor_fn`; the score doors' mode check).
 
 The four entries are one body with the metrics binding's
-(bindings/score_entries_pack.mojo): the same kernels (metrics/estimator.mojo,
+(bindings/score_entries_pack.mojo): the same kernels (metrics/score_estimator.mojo,
+the five host-list bodies that left metrics/estimator.mojo for it, and
 metrics/r2_entry_device.mojo), the same address contracts and `params` lists,
-the same bits. The kernels launch on the metrics binding's process DeviceContext
-slot ("MojolearnMetricsContext*V3", core/neural_context.mojo, named by
-metrics/estimator.mojo): one named slot per process whichever binary creates it.
+the same bits. None of this binding's sources imports metrics/estimator.mojo,
+so an edit to another metric's kernel does not change it. The kernels launch
+on the metrics binding's process DeviceContext slot
+("MojolearnMetricsContext*V3", core/neural_context.mojo, named by
+metrics/score_estimator.mojo as by metrics/estimator.mojo): one named slot per
+process whichever binary creates it.
 
 Compiled with the metrics binding's flags (a `darwin_metal1` member, as that
 binding is). `metrics/` is CERTIFIED bit-identical Apple M4 <-> NVIDIA H100 <->

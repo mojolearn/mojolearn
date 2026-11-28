@@ -16,7 +16,7 @@
 #
 #   metrics/   accuracy (and weighted), r2 (and weighted) and the regression
 #              errors of the R^2 table: the metrics binding's kernels, compiled
-#              from the same sources (metrics/estimator.mojo,
+#              from the same sources (metrics/score_estimator.mojo,
 #              metrics/r2_entry_device.mojo).
 #
 # A green build of this script says the kernels COMPILED AND LAUNCHED on this
