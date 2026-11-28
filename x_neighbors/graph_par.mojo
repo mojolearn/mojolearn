@@ -332,10 +332,10 @@ comptime SN_KIP = 62
 comptime SN_ROW = 63
 comptime PG_LMAX = 64
 comptime PG_EDGE = 65
-comptime PG_ES = 66
+comptime PG_ST_ES = 66
 comptime PG_STAT = 67
 comptime PG_FW = 68
-comptime PG_TREE = 69
+comptime PG_ST_TREE = 69
 comptime SR_SIZE = 70
 comptime SR_KEY = 71
 comptime SR_RANK = 72
@@ -2073,13 +2073,13 @@ def gp_item[S: Int](t: Int, g: GA):
         _pg_lmax(t, g)
     elif S == PG_EDGE:
         _pg_edge(t, g)
-    elif S == PG_ES:
+    elif S == PG_ST_ES:
         _pg_es(t, g)
     elif S == PG_STAT:
         pg_stat_item(t, g)
     elif S == PG_FW:
         _pg_fw(t, g)
-    elif S == PG_TREE:
+    elif S == PG_ST_TREE:
         _pg_tree(t, g)
     elif S == SR_SIZE:
         _sr_size(t, g)
@@ -3024,13 +3024,13 @@ def pg_drive[E: GExec](
     s.n1 = c
     s.n6 = 0
     ex.run(PG_EDGE, n, s)
-    ex.run(PG_ES, c, s)
+    ex.run(PG_ST_ES, c, s)
     ex.run(PG_STAT, c * c, s)
     for k in range(c):  # driver-loop: over the groups of the widest-path closure (one launch per round)
         var f = s
         f.n4 = k
         ex.run(PG_FW, c * c, f)
-    ex.run(PG_TREE, c * c, s)
+    ex.run(PG_ST_TREE, c * c, s)
     if c > 0:
         ex.down_f(PG_CON, conn, c * c)
         ex.down_f(PG_TREE, tree, c * c)

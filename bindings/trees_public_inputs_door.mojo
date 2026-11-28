@@ -47,6 +47,8 @@ from bindings.classical_labels_door import (
 # The X / weight / view admission is the one path (bindings/admitted_input_unpack.mojo).
 # TOMBSTONE: trees_empty / trees_vector / TreesView / trees_view / trees_check_rank / trees_shape_repr / TreesMatrix / trees_f32 / trees_f32_view / trees_forest_layout / trees_all_finite / trees_check_sample_weight / trees_prepare_weights aliases, and the trees label encoder copy (_native_labels, _label_list, _flatten_labels, _flatten_into, _label_kind, _sorted_classes, _numeric_label_view, _list_labels) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
+# Re-exported: bindings/trees_public_meta_door.mojo imports `trees_itemsize` from this module.
+from bindings.admitted_input_run import admitted_width as trees_itemsize
 from bindings.admitted_input_unpack import (
     AdmittedX, admit_f32, admit_x_unrecorded, admit_weight_words, admitted_words, admitted_array, admitted_vector,
     admit_c_view, admitted_dtype, classical_view,
