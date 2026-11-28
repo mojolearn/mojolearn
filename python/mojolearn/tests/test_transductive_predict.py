@@ -122,7 +122,7 @@ def arm_host(rep, dbscan_model, agg_model, x):
     models and on the corner queries."""
     try:
         from mojolearn import _backend, _host_common
-        _backend.load_host_module("_mojolearn_estimators_host")
+        _backend.load_host_module("_mojolearn_density_host")  # lane binding-split-2
     except Exception as exc:  # noqa: BLE001
         rep.report_only("HOST", False, f"host binding not loadable ({exc}); set MOJOLEARN_HOST_DIR")
         return
@@ -142,7 +142,7 @@ def arm_host(rep, dbscan_model, agg_model, x):
 
 
 def main(out=sys.stdout):
-    bind_or_exit("_mojolearn_estimators", "build_estimators.sh")
+    bind_or_exit("_mojolearn_density", "build_density.sh")  # lane binding-split-2
     rep = Report("test_transductive_predict")
     state = {}
 

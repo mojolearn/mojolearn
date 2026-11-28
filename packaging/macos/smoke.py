@@ -172,9 +172,10 @@ def _knn():                                               # _mojolearn
     _launched["knn tile"] = nn.used_query_tile_
 
 
-def _estimators():                                        # _mojolearn_estimators
+def _density():                                           # _mojolearn_density
+    # lane binding-split-2 (2026-11-28): DBSCAN's own binding; the checks are
+    # `_estimators`' DBSCAN checks as they stood.
     from mojolearn.density import DBSCAN
-    from mojolearn.linear_model import LinearRegression
 
     clouds = np.vstack([
         rng.normal((-4, -4), 0.08, (40, 2)),
@@ -184,6 +185,10 @@ def _estimators():                                        # _mojolearn_estimator
     labels = np.asarray(DBSCAN(eps=0.35, min_samples=5).fit_predict(clouds))
     assert len(set(labels[:40].tolist())) == 1 and len(set(labels[40:80].tolist())) == 1
     assert labels[0] != labels[40] and (labels[-4:] == -1).all(), "DBSCAN wrong"
+
+
+def _estimators():                                        # _mojolearn_estimators
+    from mojolearn.linear_model import LinearRegression
 
     xc = rng.normal(size=(512, 6)).astype(np.float32)
     xc[:, 1] += 0.7 * xc[:, 0]
@@ -391,6 +396,7 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn", _kmeans), ("_mojolearn", _knn),
     ("_mojolearn_estimators", _estimators),
     ("_mojolearn_decomp", _decomp),
+    ("_mojolearn_density", _density),
     ("_mojolearn_solver", _solver),
     ("_mojolearn_linkage", _linkage),
     ("_mojolearn_svm", _svm),

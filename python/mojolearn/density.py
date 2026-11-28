@@ -2,7 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Density-based clustering on the GPU. Reference: cuML's DBSCAN."""
 
-from . import _mojolearn_estimators, _native_archive_bridge, _native_family_bridge
+# lane binding-split-2 (2026-11-28): DBSCAN and KernelDensity's own binding (out of
+# `_mojolearn_estimators`, release family linear; this one is cluster).
+from . import _mojolearn_density, _native_archive_bridge, _native_family_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin, available_if as _available_if
 
 #: `KernelDensity.save`'s format tag (the kde svc host lane, 2026-09-14).
@@ -137,7 +139,7 @@ class DBSCAN(_NumericModeMixin):
     _estimator_type = "clusterer"
 
     #: This family's binding, for `NumericModeMixin._bind`.
-    _BINDING = "_mojolearn_estimators"
+    _BINDING = "_mojolearn_density"
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
@@ -422,7 +424,7 @@ class KernelDensity(_NumericModeMixin):
     """
 
     #: This family's binding, for `NumericModeMixin._bind`.
-    _BINDING = "_mojolearn_estimators"
+    _BINDING = "_mojolearn_density"
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
@@ -594,7 +596,7 @@ _native_archive_bridge.register(KernelDensity, _KDE_FORMAT, (
 # Resident teardown belongs to the typed native owner stored in `_resident`.
 
 # KernelDensity resolves the import-connected entry inside native execution.
-_native_family_bridge.connect_bindings("_mojolearn_estimators")
+_native_family_bridge.connect_bindings("_mojolearn_density")
 
 # Import-only constructor schemas and retained provider ownership. Runtime
 # admission/selection and all public state changes belong to the native owner.

@@ -186,9 +186,9 @@ def density_public_operation(model: PythonObject, operation: Int, args: PythonOb
     # pointer compares on a hit). `host_estimator_binding_current` selected
     # the PROCESS set here on every call, whatever the estimator's device.
     var mode = py_get(fields, nk[].k_numeric_mode)
-    var binding = host_estimator_binding(model, "_mojolearn_estimators", mode, context)
+    var binding = host_estimator_binding(model, "_mojolearn_density", mode, context)
     if binding is None:
-        binding = estimator_binding_routed(model, mode, "_mojolearn_estimators", context)
+        binding = estimator_binding_routed(model, mode, "_mojolearn_density", context)
     if not dbscan:
         # KDE already owns fitted tracking, y admission and public outputs in
         # the shared neighbor lifecycle. Preserve that compiled owner once.

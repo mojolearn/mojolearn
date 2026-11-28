@@ -338,10 +338,11 @@ def cfb_agglo_vendor_used(model: PythonObject, context: PythonObject) raises -> 
     GPU set; a saved host class keeps its connected CPU binding), selected
     as `cfb_agglo_operation` selects it. Metadata, no input, in no loop."""
     var mode = py_get(_fields(model), "numeric_mode")
-    var estimators = host_estimator_binding(model, "_mojolearn_estimators", mode, context)
+    var estimators = host_estimator_binding(model, "_mojolearn_density", mode, context)
     if estimators is None:
-        estimators = estimator_binding_routed(model, mode, "_mojolearn_estimators", context)
-    return py_call(estimators.estimators_vendor)
+        estimators = estimator_binding_routed(model, mode, "_mojolearn_density", context)
+    # lane binding-split-2: the labeled-reference image is the density binding (its probe `density_vendor`).
+    return py_call(estimators.density_vendor)
 
 
 def cfb_agglo_operation(model: PythonObject, operation: Int, args: PythonObject,
@@ -396,9 +397,9 @@ def cfb_agglo_operation(model: PythonObject, operation: Int, args: PythonObject,
         var mode = call.settings.numeric_mode
         var estimators = args[0]
         if estimators is None:
-            estimators = host_estimator_binding(model, "_mojolearn_estimators", mode, context)
+            estimators = host_estimator_binding(model, "_mojolearn_density", mode, context)
         if estimators is None:
-            estimators = estimator_binding_routed(model, mode, "_mojolearn_estimators", context)
+            estimators = estimator_binding_routed(model, mode, "_mojolearn_density", context)
         if call.fitting:
             var solver = args[1] if explicit else estimator_binding_routed(model, PythonObject(None), "_mojolearn_linkage", context)
             var cluster = args[2] if explicit else estimator_binding_routed(model, mode, "_mojolearn_x_cluster", context)

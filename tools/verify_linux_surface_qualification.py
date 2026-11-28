@@ -17,7 +17,7 @@ from release_modes import record_modes  # noqa: E402
 MODES = {'fast': 0, 'identical': 1}
 # Every binding of _backend._MODULES except the byte LM, which expected_bindings
 # adds when packaged. packaging/check_ext_lists.py holds this set to _MODULES.
-BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_gbdt', '_estimators', '_decomp', '_rf', '_trees',
+BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
             '_svm', '_iforest', '_solver', '_linkage', '_metrics', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
             '_mamba', '_transformer', '_kernel_methods', '_mixture', '_hdbscan', '_resample', '_ivf',
             '_embedding')}
@@ -204,7 +204,7 @@ TIERED = frozenset({'_mojolearn_gbdt', '_mojolearn_rf', '_mojolearn_trees'})
 # Classical ML ships the fast tier too (2026-09-25).
 # packaging/check_ext_lists.py holds this to _backend._CLASSICAL_FAST.
 CLASSICAL_FAST = frozenset({'_mojolearn' + suffix for suffix in (
-    '', '_estimators', '_decomp', '_svm', '_iforest', '_solver', '_linkage', '_metrics', '_preprocessing', '_tsa',
+    '', '_estimators', '_decomp', '_density','_svm', '_iforest', '_solver', '_linkage', '_metrics', '_preprocessing', '_tsa',
     '_linalg', '_arima', '_gp', '_kernel_methods', '_mixture', '_hdbscan',
     '_resample', '_ivf',
     # the neural blocks (lane neural, 2026-09-27)

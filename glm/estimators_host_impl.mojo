@@ -19,25 +19,12 @@ from core.host_finite_scan import host_all_finite_list
 
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from checks.numerics import ftz
-from core.device_fold import host_sum_f32_fixed
-from core.host_predict_threads import host_predict_task_count
 from core.estimators_host_positive import _positive
-from dbscan.labeled_reference_host_predict import (
-    host_labeled_reference_predict,
-    labeled_reference_threshold,
-    labeled_reference_validate,
-)
-from dbscan.host.dbscan_oracle import host_dbscan_fit
+# Lane binding-split-2: the KernelDensity, DBSCAN and labeled-reference bodies moved
+# whole to dbscan/density_host_impl.mojo with their imports.
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
 from glm.host.qn_oracle import host_qn_fit
-from kde.host.kde_oracle import oracle_score_samples_into
-from kde.impl.neighbors.kernel_density import (
-    kde_fit_validate,
-    kde_validate_data_ptr,
-    kernel_from_name,
-    metric_from_name,
-)
 from kernel_methods.host.km_host_oracle import (
     kmh_kernel_ridge_predict,
     kmh_nystroem_transform,
@@ -50,41 +37,6 @@ from preprocessing.host.scaler_oracle import (
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-
-
-def kde_score_samples_host_run(
-    tp: _F32P, qp: _F32P, op: _F32P, weights: List[Float32], has_weights: Bool,
-    n_train: Int, n_query: Int, n_features: Int, bandwidth: Float32,
-    kname: String, mname: String, want_total: Bool,
-) raises -> Float64:
-    """`kde_score_samples`' checks and scoring; returns the scores'
-    `host_sum_f32_fixed` as binary64 when `want_total`, else 0."""
-    # The GPU entry's checks, in its order, so a bad call raises the
-    # same error before anything is read or written.
-    var k = kernel_from_name(kname)
-    var m = metric_from_name(mname)
-    kde_fit_validate(n_train, n_features, bandwidth, k, m, weights, has_weights)
-    if n_query <= 0:
-        raise Error("kde: X must have at least one row (n_query)")
-    kde_validate_data_ptr(tp, n_train, n_features, m, "train")
-    kde_validate_data_ptr(qp, n_query, n_features, m, "query")
-    # THE ONE CALL THAT COMPUTES ANYTHING. metric_arg is Minkowski's p,
-    # 2.0 here as in the GPU binding, which passes no other value.
-    # DEVIATION 2920: read in place and scored straight into `out`, the
-    # query rows split across the host thread policy; the per-row
-    # arithmetic is `oracle_score_samples`'s, which the checks keep.
-    oracle_score_samples_into(
-        tp, qp, weights, has_weights, n_train, n_query, n_features,
-        bandwidth, k, m, op, host_predict_task_count(n_query), Float32(2.0),
-    )
-    if want_total:
-        var scores = List[Float32](capacity=n_query)
-        for i in range(n_query):
-            scores.append(op[i])
-        return Float64(host_sum_f32_fixed(scores, n_query))
-    return 0.0
-
-
 def ols_fit_host_run(x_address: Int, y_address: Int, wp: _F32P, nr: Int, nf: Int) raises:
     """`ols_fit` on the host: `n_features` coefficients written."""
     _positive(nr, "n_rows")
@@ -133,69 +85,6 @@ def qn_fit_host_run(
     ip[0] = r.fx
     ip[1] = Float32(r.retcode)
     return r.n_iter
-
-
-def labeled_reference_predict_host_run(
-    refs_address: Int, keys_address: Int, labels_address: Int,
-    queries_address: Int, olp: _I32P, orp: _I32P,
-    n_refs: Int, n_queries: Int, n_features: Int, metric: Int,
-    eps: Float64, has_thresh: Bool,
-) raises:
-    """`labeled_reference_predict` on the host: labels and reference
-    indices written."""
-    labeled_reference_validate(n_refs, n_queries, n_features, metric)
-    var refs = read_f32(refs_address, n_refs * n_features)
-    var queries = read_f32(queries_address, n_queries * n_features)
-    var kp = i32_ptr(keys_address)
-    var lp = i32_ptr(labels_address)
-    var keys = List[Int32](capacity=n_refs)
-    var ref_labels = List[Int32](capacity=n_refs)
-    for i in range(n_refs):
-        keys.append(kp[i])
-        ref_labels.append(lp[i])
-    var thresh = Float32(0.0)
-    if has_thresh:
-        thresh = labeled_reference_threshold(metric, eps)
-    var out = host_labeled_reference_predict(
-        refs, n_refs, keys, ref_labels, queries, n_queries, n_features,
-        metric, thresh, has_thresh,
-    )
-    for i in range(n_queries):
-        olp[i] = out.labels[i]
-        orp[i] = out.refs[i]
-
-
-def dbscan_fit_host_run(
-    x_address: Int, lp: _I32P, wa: Int, core_address: Int,
-    nr: Int, nf: Int, eps: Float64, min_samples: Int, max_iter: Int,
-    eps_nn_method: Int, metric: Int,
-) raises -> Int:
-    """`dbscan_fit` on the host: labels (and the core mask when
-    `core_address != 0`) written; returns the propagation pass count."""
-    if nr < 1 or nf < 1:
-        raise Error(
-            "dbscan_fit needs n_samples and n_features >= 1: got "
-            + String(nr)
-            + ", "
-            + String(nf)
-        )
-    var x = read_f32(x_address, nr * nf)
-    var weights = List[Float32]()
-    if wa != 0:
-        weights = read_f32(wa, nr)
-    var fit = host_dbscan_fit(
-        x, nr, nf, eps, min_samples, max_iter, eps_nn_method, metric,
-        weights, wa != 0,
-    )
-    for i in range(nr):
-        lp[i] = fit.labels[i]
-    if core_address != 0:
-        var cp = MutPointer[UInt8, MutUntrackedOrigin](
-            unsafe_from_address=core_address
-        )
-        for i in range(nr):
-            cp.unsafe_store(i, fit.core[i])
-    return fit.passes
 
 
 

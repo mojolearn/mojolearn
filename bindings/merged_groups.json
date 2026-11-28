@@ -111,7 +111,8 @@
      "_mojolearn_x_cluster",
      "_mojolearn_x_neighbors",
      "_mojolearn_x_ann",
-     "_mojolearn_linkage"
+     "_mojolearn_linkage",
+     "_mojolearn_density"
     ],
     "_mojolearn_native_tokenizer": [
      "_mojolearn_x_tokenizer"
@@ -184,7 +185,8 @@
      "_mojolearn_x_cluster",
      "_mojolearn_x_neighbors",
      "_mojolearn_x_ann",
-     "_mojolearn_linkage"
+     "_mojolearn_linkage",
+     "_mojolearn_density"
     ],
     "_mojolearn_native_tokenizer": [
      "_mojolearn_x_tokenizer"
@@ -312,7 +314,8 @@
      "_mojolearn_hdbscan_infer_host",
      "_mojolearn_ivf_host",
      "_mojolearn_ivf_search_host",
-     "_mojolearn_linkage_host"
+     "_mojolearn_linkage_host",
+     "_mojolearn_density_host"
     ],
     "_mojolearn_native_byte_lm_host": [
      "_mojolearn_byte_lm_host"
@@ -349,6 +352,7 @@
   "_mojolearn_preprocessing",
   "_mojolearn_x_linear",
   "_mojolearn_x_cluster",
+  "_mojolearn_density",
   "_mojolearn_x_neighbors",
   "_mojolearn_x_decomp",
   "_mojolearn_decomp",

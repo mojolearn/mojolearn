@@ -60,7 +60,7 @@ def test_host_fits_run_and_repeat_on_a_cpu_only_install():
         r = np.empty(d, np.float32)
         m.ridge_fit(addr(x), addr(y), addr(r), [n, d, 0.5])
         labels = np.empty(n, np.int32)
-        passes = int(m.dbscan_fit(addr(x), addr(labels), 0, [n, d, 0.9, 5, 0, 0, 1, 0]))
+        passes = int(_backend.load_host_module("_mojolearn_density_host").dbscan_fit(  # lane binding-split-2addr(x), addr(labels), 0, [n, d, 0.9, 5, 0, 0, 1, 0]))
         assert passes >= 1 and labels.min() >= -1
         return comp.tobytes() + mu.tobytes() + ev.tobytes() + ratio.tobytes() + sv.tobytes() + \
             repr(noise).encode() + tcomp.tobytes() + tsv.tobytes() + w.tobytes() + r.tobytes() + \

@@ -50,7 +50,7 @@ _METRICS = {
 # Public operations enter the compiled Agglomerative owner once. The metric
 # dictionary above is retained for the saved-model schema below.
 _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
-_native_family_bridge.connect_bindings("_mojolearn_estimators", "_mojolearn_linkage", "_mojolearn_x_cluster", "_mojolearn_x_neighbors")
+_native_family_bridge.connect_bindings("_mojolearn_density", "_mojolearn_linkage", "_mojolearn_x_cluster", "_mojolearn_x_neighbors")
 
 #: scikit-learn's metric names on the x_cluster route (`x_cluster/agglo.mojo`):
 #: -1 euclidean through the squared distance, 1 manhattan, 4 cosine
@@ -207,9 +207,10 @@ class AgglomerativeClustering(ParamsMixin):
     _estimator_type = "clusterer"
 
     #: The binding `predict` calls. The FIT is `_mojolearn_linkage`'s, a
-    #: training-only family; the prediction entry lives in the estimators
-    #: family, whose host binding ships in the inference wheel.
-    _BINDING = "_mojolearn_estimators"
+    #: training-only family; the prediction entry lives in the density
+    #: binding (the estimators binding's until lane binding-split-2), whose
+    #: host binding ships in the inference wheel.
+    _BINDING = "_mojolearn_density"
     #: This class takes `device=`: the check builds its other side as the same
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True

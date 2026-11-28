@@ -178,7 +178,7 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
     var fast = _fast_mst(0) if solver_route else False
     # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
     # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
-    var binding = estimator_member_binding(model, "_mojolearn_estimators", context)
+    var binding = estimator_member_binding(model, "_mojolearn_density", context)
     var connection = DBSCANConnection(binding)
     var mode = connection.driver.metadata(DBSCAN_MODE)
     var vendor = connection.driver.metadata(DBSCAN_VENDOR) - 1

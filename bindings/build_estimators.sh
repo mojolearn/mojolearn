@@ -1,9 +1,10 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
-# Build the DBSCAN / OLS / Ridge / logistic CPython extension into
+# Build the OLS / Ridge / logistic CPython extension into
 # python/mojolearn/_mojolearn_estimators.so. Run from anywhere; requires pixi.
-# PCA and tSVD left it for `build_decomp.sh` (lane binding-split-2, 2026-11-28).
+# PCA and tSVD left it for `build_decomp.sh`, DBSCAN and KernelDensity for
+# `build_density.sh` (lane binding-split-2, 2026-11-28).
 #
 # MOJOLEARN_BUILD_EXTRA_DEFINES (optional, empty by default): extra flags
 # appended verbatim, word-split, to the `mojo build` command, exactly as in
@@ -242,14 +243,13 @@ y = np.ascontiguousarray(X[:, 0])
 # artifact this script used to produce, every one of these raises
 # "Failed to create Metal function" -- which is exactly the failure a build
 # with no gate shipped silently.
-density.DBSCAN(eps=0.5, min_samples=3).fit(X)
-# The PCA and TruncatedSVD rows moved to build_decomp.sh with their kernels
-# (lane binding-split-2, 2026-11-28).
+# The DBSCAN row moved to build_density.sh, the PCA and TruncatedSVD rows to
+# build_decomp.sh, with their kernels (lane binding-split-2, 2026-11-28).
 linear_model.LinearRegression().fit(X, y).predict(X)
 linear_model.Ridge(alpha=1.0).fit(X, y).predict(X)
 yb = (X[:, 0] > 0.5).astype(np.int32)
 linear_model.LogisticRegression(max_iter=5).fit(X, yb).predict_proba(X)
-print("  smoke: dbscan, ols, ridge and logistic each launched")
+print("  smoke: ols, ridge and logistic each launched")
 PY
 
 mv "$out" "$OUTDIR/_mojolearn_estimators.so"

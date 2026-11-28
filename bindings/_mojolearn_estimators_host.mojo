@@ -1,6 +1,8 @@
 """(Lane binding-split-2, 2026-11-28: the PCA and TruncatedSVD entries named
-below left for `bindings/_mojolearn_decomp_host.mojo`, release family decomp;
-the rest of this description is as it stood.)
+below left for `bindings/_mojolearn_decomp_host.mojo`, release family decomp,
+and the KernelDensity, DBSCAN and labeled-reference entries for
+`bindings/_mojolearn_density_host.mojo`, release family cluster; the rest of
+this description is as it stood.)
 
 CPU binding for the `_mojolearn_estimators` family: KernelDensity (the
 CPU training lane, phase 1, 2026-09-13) and, since the classical host
@@ -70,12 +72,9 @@ from glm.mojolearn_estimators_host_run import (
 )
 from glm.host.linear_svc_native_host import LINEAR_SVC_HOST_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from dbscan.dbscan_native_host import DBSCAN_HOST_API, DBSCANHostKernels
-from dbscan.density_member import density_member_publish
-from hierarchy.hierarchy_member import hierarchy_member_publish
-from core.dbscan_native_api import DBSCANFitRequest
-from kde.kde_native_host import KDE_HOST_API, KDEHostKernels
-from core.kde_native_api import KDEQueryRequest
+# Lane binding-split-2: the DBSCAN, KernelDensity and labeled-reference imports (their host
+# APIs and kernels, request types, oracles and sabotage arms, the member publications,
+# dbscan_core_arrays_host_binding) went with their entries to bindings/_mojolearn_density_host.mojo.
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -89,7 +88,6 @@ from std.python import Python, PythonObject
 from bindings.host_estimators_index_unpack import _index
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from bindings.py2mojo_cluster_est_pack import dbscan_core_arrays_host_binding
 from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
 from providers.python.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
 
@@ -102,28 +100,10 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, ftz
 from core.classical_host_predict import CLASSICAL_HOST_SABOTAGE
-from dbscan.labeled_reference_host_predict import (
-    LABELED_PREDICT_HOST_SABOTAGE,
-    host_labeled_reference_predict,
-    labeled_reference_threshold,
-    labeled_reference_validate,
-)
-from dbscan.host.dbscan_oracle import (
-    DBSCAN_ORACLE_HOST_SABOTAGE,
-    host_dbscan_fit,
-)
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE, OP_TN, gemm_oracle
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
 from glm.host.qn_oracle import QN_ORACLE_HOST_SABOTAGE, host_qn_fit
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_predict_task_count
-from kde.host.kde_oracle import KDE_ORACLE_HOST_SABOTAGE
-from core.device_fold import host_sum_f32_fixed
-from kde.impl.neighbors.kernel_density import (
-    kde_fit_validate,
-    kde_validate_data_ptr,
-    kernel_from_name,
-    metric_from_name,
-)
 from kernel_methods.host.km_host_oracle import (
     kmh_kernel_ridge_predict,
     kmh_nystroem_transform,
@@ -137,7 +117,6 @@ from preprocessing.host.scaler_oracle import (
 from glm.estimators_host_impl import (
     cd_predict_host_run,
     kernel_ridge_predict_host_run,
-    labeled_reference_predict_host_run,
     minmax_transform_host_run,
     nystroem_transform_host_run,
     ols_fit_host_run,
@@ -185,14 +164,13 @@ def estimators_host_sabotage_binding() raises -> PythonObject:
     (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control; one define,
     every arithmetic this binding carries)."""
     # Lane binding-split-2: PCA_ORACLE_HOST_SABOTAGE left with the PCA entries
-    # (bindings/_mojolearn_decomp_host.mojo answers for it); every arm reads the
-    # one define, so the answer is unchanged.
+    # (bindings/_mojolearn_decomp_host.mojo answers for it), KDE_ORACLE_,
+    # DBSCAN_ORACLE_ and LABELED_PREDICT_HOST_SABOTAGE with the density entries
+    # (bindings/_mojolearn_density_host.mojo); every arm reads the one define,
+    # so the answer is unchanged.
     return PythonObject(
-        KDE_ORACLE_HOST_SABOTAGE
-        or CLASSICAL_HOST_SABOTAGE
-        or DBSCAN_ORACLE_HOST_SABOTAGE
+        CLASSICAL_HOST_SABOTAGE
         or QN_ORACLE_HOST_SABOTAGE
-        or LABELED_PREDICT_HOST_SABOTAGE
         or SCALER_ORACLE_HOST_SABOTAGE
         or GEMM_ORACLE_HOST_SABOTAGE
     )
@@ -211,60 +189,6 @@ def estimators_vendor_binding() raises -> PythonObject:
     """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
     read-back cross-check expects that string from every host binding."""
     return PythonObject(String("cpu"))
-
-
-def kde_score_samples_binding(
-    train_addr: PythonObject,
-    query_addr: PythonObject,
-    weights_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-    kernel: PythonObject,
-    metric: PythonObject,
-) raises -> PythonObject:
-    """KernelDensity.score_samples on the host: log density of each query
-    row under the fitted training set, by `oracle_score_samples`. Writes
-    `n_query` float32 to `out_addr`. `params`, in this order (mirrored in
-    `python/mojolearn/density.py` and in the GPU binding):
-
-        0  n_train
-        1  n_query
-        2  n_features
-        3  bandwidth   (float)
-        4  has_weights (0/1; weights_addr is read only when 1)
-
-    `kernel` and `metric` are the sklearn/cuML names; every unimplemented
-    one is refused BY NAME by `kernel_from_name` and `metric_from_name`, as
-    on the device. Returns n_query."""
-    if len(params) != 5 and len(params) != 6:
-        raise Error(
-            "kde_score_samples: params must contain 5 or 6 values, got "
-            + String(len(params))
-        )
-    # params[5] want_total: return the scores' `host_sum_f32_fixed` (the
-    # GPU binding's device fold order; lane pyglue-numeric)
-    var want_total = len(params) == 6 and _index(params[5]) != 0
-    var tp = f32_ptr(_index(train_addr))
-    var qp = f32_ptr(_index(query_addr))
-    var op = f32_ptr(_index(out_addr))
-    var n_train = _index(params[0])
-    var n_query = _index(params[1])
-    var n_features = _index(params[2])
-    var bandwidth = Float32(Float64(py=params[3]))
-    var has_weights = _index(params[4]) != 0
-    var kname = String(py=kernel)
-    var mname = String(py=metric)
-    var weights_address = 0
-    if has_weights:
-        weights_address = _index(weights_addr)
-    var request = KDEQueryRequest(Int(tp), Int(qp), weights_address, Int(op), n_train, n_query,
-                                  n_features, Float64(bandwidth), has_weights, want_total, kname^, mname^)
-    var total = Float64(0.0)
-    with GILReleased(Python()):
-        total = KDEHostKernels.query(request)
-    if want_total:
-        return PythonObject(total)
-    return PythonObject(n_query)
 
 
 # ===========================================================================
@@ -401,120 +325,9 @@ def ridge_fit_binding(
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_LINEAR_GRAM_SOLVE_OFF.expdel2-01-base.patch
 
 
-def dbscan_fit_binding(
-    x_addr: PythonObject,
-    labels_addr: PythonObject,
-    weight_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`DBSCAN.fit` on the host by `host_dbscan_fit`: the GPU binding's
-    contract (params `n_rows, n_features, eps, min_samples, budget_mb,
-    max_iter, eps_nn_method, metric`; `weight_addr` 0 for no weights),
-    `n_rows` int32 labels written, the propagation pass count returned
-    (the one-thread schedule's; no column hashes it). `weight_addr != 0`
-    reads `n_rows` float32 weights and takes the weighted core test
-    (`host_weighted_degree`, lane/cpu-training-batch3). `budget_mb != 0` is
-    refused BY NAME: the device-sized batch has no host restatement."""
-    return _dbscan_fit_run(x_addr, labels_addr, weight_addr, 0, params)
-
-
-def dbscan_fit_core_binding(
-    x_addr: PythonObject,
-    labels_addr: PythonObject,
-    weight_addr: PythonObject,
-    core_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`dbscan_fit` with the fit's core mask written to `core_addr`
-    (`n_rows` uint8, `DBSCANHostFit.core`), the GPU binding's contract
-    (lane/inference-transductive-predict, 2026-09-15)."""
-    var ca = _index(core_addr)
-    if ca == 0:
-        raise Error("dbscan_fit_core: core_addr must be an array address, got 0")
-    return _dbscan_fit_run(x_addr, labels_addr, weight_addr, ca, params)
-
-
-def labeled_reference_predict_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """Out-of-sample labels for DBSCAN and AgglomerativeClustering on the
-    host by `host_labeled_reference_predict`, the GPU binding's contract
-    (addrs refs, keys, ref_labels, queries, out_labels, out_refs; params
-    n_refs, n_queries, n_features, metric, eps, has_thresh). Returns 0."""
-    if len(addrs) != 6:
-        raise Error(
-            "labeled_reference_predict: addrs must contain 6 addresses, got "
-            + String(len(addrs))
-        )
-    if len(params) != 6:
-        raise Error(
-            "labeled_reference_predict: params must contain 6 values, got "
-            + String(len(params))
-        )
-    var refs_address = _index(addrs[0])
-    var keys_address = _index(addrs[1])
-    var labels_address = _index(addrs[2])
-    var queries_address = _index(addrs[3])
-    var olp = i32_ptr(_index(addrs[4]))
-    var orp = i32_ptr(_index(addrs[5]))
-    var n_refs = _index(params[0])
-    var n_queries = _index(params[1])
-    var n_features = _index(params[2])
-    var metric = _index(params[3])
-    var eps = Float64(py=params[4])
-    var has_thresh = _index(params[5]) != 0
-    with GILReleased(Python()):
-        labeled_reference_predict_host_run(
-            refs_address, keys_address, labels_address, queries_address,
-            olp, orp, n_refs, n_queries, n_features, metric, eps, has_thresh,
-        )
-    return PythonObject(0)
-
-
-def _dbscan_fit_run(
-    x_addr: PythonObject,
-    labels_addr: PythonObject,
-    weight_addr: PythonObject,
-    core_address: Int,
-    params: PythonObject,
-) raises -> PythonObject:
-    if len(params) != 8:
-        raise Error(
-            "dbscan_fit: params must contain 8 values, got "
-            + String(len(params))
-        )
-    var x_address = _index(x_addr)
-    var lp = i32_ptr(_index(labels_addr))
-    var wa = _index(weight_addr)
-    var nr = _index(params[0])
-    var nf = _index(params[1])
-    var eps = Float64(py=params[2])
-    var min_samples = _index(params[3])
-    var budget = _index(params[4])
-    var max_iter = _index(params[5])
-    var eps_nn_method = _index(params[6])
-    var metric = _index(params[7])
-    var request = DBSCANFitRequest(x_address, Int(lp), wa, core_address, nr, nf, min_samples,
-                                   budget, max_iter, eps_nn_method, metric, eps)
-    var passes = 0
-    with GILReleased(Python()):
-        passes = DBSCANHostKernels.fit(request)
-    return PythonObject(passes)
-
-
 # The classical inference entries (the classical host inference lane,
 # 2026-09-13). Each keeps the GPU binding's name, arity and params list.
 
-
-
-def dbscan_native_api_v1_binding() raises -> PythonObject:
-    var api = DBSCAN_HOST_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def kde_native_api_v1_binding() raises -> PythonObject:
-    var api = KDE_HOST_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def linear_fit_native_api_v1_binding() raises -> PythonObject:
@@ -928,7 +741,10 @@ def build__mojolearn_estimators_host() -> PythonObject:
         module.def_function[estimators_host_sabotage_binding]("estimators_host_sabotage")
         module.def_function[estimators_vendor_binding]("estimators_vendor")
         module.def_function[estimators_numeric_mode_binding]("estimators_numeric_mode")
-        module.def_function[kde_score_samples_binding]("kde_score_samples")
+        # Lane binding-split-2 (2026-11-28): kde_score_samples, dbscan_fit, dbscan_fit_core,
+        # dbscan_core_arrays, labeled_reference_predict, kde_native_api_v1, dbscan_native_api_v1 and the
+        # DBSCAN and AgglomerativeClustering member publications moved with their bodies to
+        # bindings/_mojolearn_density_host.mojo.
         # Lane binding-split-2 (2026-11-28): pca_fit, pca_fit_full, tsvd_fit, tsvd_explained,
         # tsvd_fit_explained, pca_fit_owned, pca_fit_randomized, pca_native_api_v1, tsvd_native_api_v1,
         # tsvd_transform, pca_transform, pca_whiten_transform, pca_whiten_inverse_transform,
@@ -944,15 +760,9 @@ def build__mojolearn_estimators_host() -> PythonObject:
         module.def_function[lm_center_binding]("lm_center")
         module.def_function[lm_scale_rows_binding]("lm_scale_rows")
         module.def_function[ridge_fit_binding]("ridge_fit")
-        module.def_function[dbscan_fit_binding]("dbscan_fit")
-        module.def_function[dbscan_fit_core_binding]("dbscan_fit_core")
-        module.def_function[dbscan_core_arrays_host_binding]("dbscan_core_arrays")
         # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_estimators.patch
-        module.def_function[labeled_reference_predict_binding]("labeled_reference_predict")
         module.def_function[linear_predict_native_api_v1_binding]("linear_predict_native_api_v1")
-        module.def_function[kde_native_api_v1_binding]("kde_native_api_v1")
-        module.def_function[dbscan_native_api_v1_binding]("dbscan_native_api_v1")
         module.def_function[logistic_native_api_v1_binding]("logistic_native_api_v1")
         module.def_function[linear_svc_native_api_v1_binding]("linear_svc_native_api_v1")
         module.def_function[linear_fit_native_api_v1_binding]("linear_fit_native_api_v1")
@@ -971,11 +781,6 @@ def build__mojolearn_estimators_host() -> PythonObject:
         var published_module = module.finalize()
         _publish_linear_entry_table()
         _publish_estimators_qn_table()
-        # DBSCAN's member entry (dbscan/density_member.mojo) beside its host kernel table.
-        density_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(DBSCAN_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        # AgglomerativeClustering's member entry (hierarchy/hierarchy_member.mojo): its predict runs on
-        # this image's labeled-reference queries.
-        hierarchy_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(DBSCAN_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
         return published_module
     except error:
         abort(String("failed to create _mojolearn_estimators_host: ", error))

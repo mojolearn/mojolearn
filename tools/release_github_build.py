@@ -396,6 +396,9 @@ RECORDED_UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_kernel_host", "cuda"): 6.5,
     # lane binding-split-1: kept although the group gains `_mojolearn_linkage_host` (the host linkage, out of the
     # linalg host group), as for the forest host group above. DOUBT: a build records the real figure.
+    # lane binding-split-2: it also gains `_mojolearn_density_host` (KernelDensity, DBSCAN, the labeled
+    # reference, out of the linear host group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device
+    # cluster group (no recorded peak since binding-split-1) also gains `_mojolearn_density`.
     ("host", "_mojolearn_native_cluster_host", "cuda"): 6.5,
     ("host", "_mojolearn_native_byte_lm_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_manifold_host", "cuda"): 9.0,

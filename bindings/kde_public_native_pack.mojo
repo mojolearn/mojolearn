@@ -293,7 +293,7 @@ def _neighbors_kde_operation(model: PythonObject, operation: String, var args: P
     for i in range(1, len(args)):  # small-loop(public input owners before sparse/native preparation)
         if host_sparse_format(args[i]).byte_length() == 0:
             classical_admit_value(args[i], context)
-    args = estimator_arguments(model, "_mojolearn_estimators", args, context)
+    args = estimator_arguments(model, "_mojolearn_density", args, context)
     if operation == "family_xn_kde_fit":
         _kde_fit(model, args, context)
         return model

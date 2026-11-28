@@ -28,7 +28,7 @@ def test_dbscan_native_requests_bypass_legacy_argument_list_entries(monkeypatch)
         calls.append(True)
         raise AssertionError("legacy DBSCAN entry was called")
 
-    binding = _backend.binding("_mojolearn_estimators", "identical")
+    binding = _backend.binding("_mojolearn_density", "identical")
     for name in ("dbscan_fit", "dbscan_fit_core", "dbscan_core_arrays", "labeled_reference_prepare", "labeled_reference_release", "labeled_reference_predict", "labeled_reference_predict_resident"):
         monkeypatch.setattr(binding, name, forbidden, raising=False)
     model = _model()
@@ -52,7 +52,7 @@ def test_dbscan_python_descriptor_factory_is_refused_before_call(operation, monk
     # The operation reads the exact compiled module connected at import
     # (`_backend.exact_host_module`: the host extension on a CPU-only install,
     # never its `_HostBinding` facade), so the replacement goes there.
-    binding = _backend.exact_host_module(_backend.binding("_mojolearn_estimators", "identical"))
+    binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     monkeypatch.setattr(binding, "dbscan_native_api_v1", forbidden)
     with pytest.raises(TypeError, match="requires compiled entry dbscan_native_api_v1"):
         getattr(model, operation)(_x())
@@ -118,7 +118,7 @@ def test_dbscan_legacy_internal_query_keeps_its_direct_upload_route():
     expected = np.asarray(model.predict(_x())).copy()
     model._resident_holder = None
     # the exact compiled module (on a CPU-only install `binding()` is the `_HostBinding` facade)
-    binding = _backend.exact_host_module(_backend.binding("_mojolearn_estimators", "identical"))
+    binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     actual = density._NATIVE(model, "family_xc_dbscan_predict", (binding, _x()), density._NATIVE_CONTEXT)
     np.testing.assert_array_equal(np.asarray(actual), expected)
     assert model._resident_holder is None

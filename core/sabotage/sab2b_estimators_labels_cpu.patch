@@ -1,8 +1,7 @@
-diff --git a/glm/estimators_host_impl.mojo b/glm/estimators_host_impl.mojo
-index 3a1ec8d94d..6cf7c77af0 100644
---- a/glm/estimators_host_impl.mojo
-+++ b/glm/estimators_host_impl.mojo
-@@ -356,6 +356,14 @@ def labeled_reference_predict_host_run(
+diff --git a/dbscan/density_host_impl.mojo b/dbscan/density_host_impl.mojo
+--- a/dbscan/density_host_impl.mojo
++++ b/dbscan/density_host_impl.mojo
+@@ -95,6 +95,14 @@ def labeled_reference_predict_host_run(
      for i in range(n_queries):
          olp[i] = out.labels[i]
          orp[i] = out.refs[i]
@@ -17,7 +16,7 @@ index 3a1ec8d94d..6cf7c77af0 100644
  
  
  def dbscan_fit_host_run(
-@@ -382,6 +390,10 @@ def dbscan_fit_host_run(
+@@ -121,6 +129,10 @@ def dbscan_fit_host_run(
      )
      for i in range(nr):
          lp[i] = fit.labels[i]
