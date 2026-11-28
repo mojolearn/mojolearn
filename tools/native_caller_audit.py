@@ -90,9 +90,9 @@ FAMILIES = (
                        r"""\b(?:native|driver)\.run\(\s*"([a-z0-9_]+)\""""),
          note="x_neighbors/gen.py registers an export for every op of its OPS table; an op the XnDriver descriptor "
               "path runs (core/*_plan.mojo, core/agglo_native_api.mojo) keeps its generated export"),
-    dict(site="python/mojolearn/_native_parallel_public.py", literal="{name:'family_mix_gmm_'+name for name in",
+    dict(site="python/mojolearn/_parallel_plans_cluster.py", literal="{name:'family_mix_gmm_'+name for name in",
          strict=True, prefixes=["family_mix_gmm_"],
-         suffixes=_src(r"^python/mojolearn/_native_parallel_public\.py$",
+         suffixes=_src(r"^python/mojolearn/_parallel_plans_cluster\.py$",
                        r"""\{name:'family_mix_gmm_'\+name for name in (\([^)]*\))"""),
          note="the parallel GaussianMixture output entries"),
     dict(site="providers/python/tree_boost_public_lifecycle_pyapi_pack.mojo", literal='"trees_boost_" + method',
