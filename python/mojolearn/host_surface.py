@@ -1492,6 +1492,37 @@ HOST_IMPORT_ALIASES = {
             "types": (),
         },
         {
+            # lane family-host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 9):
+            # the family owners of the cluster, metrics and linalg release families, out
+            # of the family host, which keeps the kernel family; the parallel drivers
+            # went to the parallel host below.
+            "binding": "_mojolearn_runtime_cluster_host",
+            "marker": "tokenizer_host_runtime_classical_abi",
+            "abi": 2,
+            "functions": (
+                'family_cluster_native_call',
+            ),
+            "types": (),
+        },
+        {
+            "binding": "_mojolearn_runtime_metrics_host",
+            "marker": "tokenizer_host_runtime_classical_abi",
+            "abi": 2,
+            "functions": (
+                'family_metrics_native_call',
+            ),
+            "types": (),
+        },
+        {
+            "binding": "_mojolearn_runtime_linalg_host",
+            "marker": "tokenizer_host_runtime_classical_abi",
+            "abi": 2,
+            "functions": (
+                'family_linalg_native_call',
+            ),
+            "types": (),
+        },
+        {
             "binding": "_mojolearn_runtime_prep_host",
             "marker": "tokenizer_host_runtime_classical_abi",
             "abi": 2,
@@ -1584,6 +1615,8 @@ HOST_IMPORT_ALIASES = {
                 'small_mlp_call',
                 'small_mlp_finalize',
                 'parallel_causal_call',
+                # lane family-host-split-1: the parallel drivers of classical_native_call, out of the family host
+                'family_parallel_native_call',
             ),
             "types": (),
         },
@@ -1997,6 +2030,9 @@ FAMILIES = (
             "trees_native_call", "family_native_call",
             # lane host-split-1: the composition host's two entries, refused here the same way
             "composition_native_call", "prep_composition_native_call",
+            # lane family-host-split-1: the family door split by release family, refused here the same way
+            "family_cluster_native_call", "family_metrics_native_call", "family_linalg_native_call",
+            "family_parallel_native_call",
             "neural_block_init", "neural_block_set_params", "neural_block_getstate", "neural_block_setstate",
             "neural_block_allocate", "neural_block_forward", "neural_block_backward",
             "neural_block_vendor_used", "neural_block_numeric_mode_used",
@@ -3892,7 +3928,7 @@ FAMILIES = (
         inference_lanes=(),
         forest_kinds=(),
         classes=(),
-        display="the classical estimator families' public operations and the host SVM attributes",
+        display="the kernel families' public operations (kernel methods, SVM, Gaussian processes) and the host SVM attributes",
         host_modules=("bindings/classical_family_door.mojo",
                       "bindings/family_native_door.mojo",
                       "bindings/host_svr_native_door.mojo",
@@ -3905,6 +3941,78 @@ FAMILIES = (
         ),
         gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
         wheel_note="Ships: existing native entries, split out of one host binding so each group compiles alone.",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane family-host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 9): the
+        # family owners of the cluster release family, out of the family host so
+        # that each host compiles one family; its own merged group; reached through
+        # HOST_IMPORT_ALIASES.
+        family="runtime_cluster",
+        binding="_mojolearn_runtime_cluster_host",
+        routes=None,
+        loaded_by="python/mojolearn/_host_import_aliases.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(),
+        display="the clustering, mixture, density and neighbor families' public operations",
+        host_modules=("bindings/classical_cluster_door.mojo",),
+        exports=(
+            "family_cluster_native_call",
+            "runtime_cluster_host_numeric_mode", "runtime_cluster_host_vendor", "runtime_cluster_host_column", "runtime_cluster_host_sabotage",
+        ),
+        gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
+        wheel_note="Ships: existing native entries, split out of the family host binding so each compiles its own family.",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane family-host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 9): the
+        # family owners of the metrics release family, out of the family host so
+        # that each host compiles one family; its own merged group; reached through
+        # HOST_IMPORT_ALIASES.
+        family="runtime_metrics",
+        binding="_mojolearn_runtime_metrics_host",
+        routes=None,
+        loaded_by="python/mojolearn/_host_import_aliases.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(),
+        display="the metric functions' public operations",
+        host_modules=("bindings/classical_metrics_door.mojo",),
+        exports=(
+            "family_metrics_native_call",
+            "runtime_metrics_host_numeric_mode", "runtime_metrics_host_vendor", "runtime_metrics_host_column", "runtime_metrics_host_sabotage",
+        ),
+        gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
+        wheel_note="Ships: existing native entries, split out of the family host binding so each compiles its own family.",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane family-host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 9): the
+        # family owners of the linalg release family, out of the family host so
+        # that each host compiles one family; its own merged group; reached through
+        # HOST_IMPORT_ALIASES.
+        family="runtime_linalg",
+        binding="_mojolearn_runtime_linalg_host",
+        routes=None,
+        loaded_by="python/mojolearn/_host_import_aliases.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(),
+        display="Cholesky, the low-bit weights and the linalg, resampling and parallel-graph functions' public operations",
+        host_modules=("bindings/classical_linalg_door.mojo",),
+        exports=(
+            "family_linalg_native_call",
+            "runtime_linalg_host_numeric_mode", "runtime_linalg_host_vendor", "runtime_linalg_host_column", "runtime_linalg_host_sabotage",
+        ),
+        gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
+        wheel_note="Ships: existing native entries, split out of the family host binding so each compiles its own family.",
         ships_in_wheel=True,
     ),
     dict(
@@ -4118,7 +4226,8 @@ FAMILIES = (
                       "bindings/neighbor_query_native_door.mojo",
                       "bindings/parallel_forecast_native_door.mojo",
                       "bindings/tsa_public_native_door.mojo",
-                      "bindings/small_mlp_native_door.mojo",),
+                      "bindings/small_mlp_native_door.mojo",
+                      "bindings/classical_parallel_door.mojo",),
         exports=(
             "parallel_shard_call",
             "neighbor_query_call",
@@ -4130,6 +4239,8 @@ FAMILIES = (
             "small_mlp_call",
             "small_mlp_finalize",
             "parallel_causal_call",
+            # lane family-host-split-1: the parallel drivers of classical_native_call
+            "family_parallel_native_call",
             "runtime_parallel_host_numeric_mode", "runtime_parallel_host_vendor", "runtime_parallel_host_column", "runtime_parallel_host_sabotage",
         ),
         gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",

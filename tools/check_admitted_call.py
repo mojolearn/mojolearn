@@ -199,8 +199,10 @@ DEBT = {
     'bindings/dbscan_public_native_pack.mojo': {'native_loaded_module': 1},
     'bindings/dbscan_public_native_unpack.mojo': {'native_loaded_module': 3},
     'bindings/hdbscan_fit_boundary_unpack.mojo': {'native_loaded_module': 4},
+    # lane family-host-split-1 (2026-11-28): host_archive_allocate moved whole to the leaf with its one use
+    'bindings/host_archive_helpers_door.mojo': {'native_loaded_module': 1},
     'bindings/host_archive_lifetime_door.mojo': {'native_loaded_module': 1},
-    'bindings/host_archive_native_door.mojo': {'cpython': 1, 'native_loaded_module': 17},
+    'bindings/host_archive_native_door.mojo': {'cpython': 1, 'native_loaded_module': 16},
     'bindings/host_archive_predict_native_pack.mojo': {'native_loaded_module': 2},
     'bindings/host_density_archive_native_door.mojo': {'cpython': 4},
     'bindings/host_density_constructor_native_pack.mojo': {'cpython': 2},

@@ -20,14 +20,12 @@ from std.python._cpython import PyObjectPtr
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.host_archive_native_door import host_archive_build
 from bindings.host_archive_predict_native_pack import host_archive_predict
-from bindings.native_operation_codes import operation_table, OP_ROUTE_TREES, OP_ROUTE_CLASSICAL, OP_LEAF_NONE
+from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_DOOR_NONE, OP_DOOR_COMPOSITION
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.trees_composition_native_door import trees_composition_operation
 from bindings.py_balanced import py_type, py_get
 from bindings.admitted_call_door import AdmittedCall
-from bindings.classical_door_routes import (
-    classical_composition_operation, classical_composition_trees_leaf, classical_composition_classical_leaf,
-)
+from bindings.classical_door_routes import classical_composition_operation, classical_composition_classical_leaf
 from bindings.classical_keys_unpack import classical_keys
 from bindings.operation_names_classical import (
     CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL, CLASSICAL_OPN_HOST_ARCHIVE_LOAD, CLASSICAL_OPN_HOST_ARCHIVE_MODEL,
@@ -42,7 +40,14 @@ def _composition_coded(model: PythonObject, code: Int, args: PythonObject, conte
     var table = operation_table()
     if code < 0 or code >= len(table[].names):
         raise Error("TypeError: unknown native operation code")
-    if table[].routes[code] != OP_ROUTE_TREES or not classical_composition_trees_leaf(table[].leaves[code]):
+    # The table's `doors` word, resolved once per process at table fill
+    # (bindings/native_operation_codes.mojo; lane composition-state-1): the
+    # word the classical door forwarded on. One read and one compare, where
+    # the route compare and the leaf range tests ran per call. Only a
+    # `trees_*` composition leaf holds OP_DOOR_COMPOSITION, so a code of any
+    # other door, or of the archive readers (string operations only,
+    # OP_DOOR_NONE), is refused as before.
+    if table[].doors[code] != OP_DOOR_COMPOSITION:
         raise Error("TypeError: native operation code is not a composition operation")
     return trees_composition_operation(model, table[].leaves[code], table[].names[code], args, context)
 
@@ -93,12 +98,19 @@ def classical_composition_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C"
         var names = operation_lookup()
         var code = operation_code(names, request[1])
         if code >= 0:
-            var route = names[].table.routes[code]
-            if route == OP_ROUTE_TREES and classical_composition_trees_leaf(names[].table.leaves[code]):
+            # The same stored word the classical door forwarded on (lane
+            # composition-state-1): one read and one compare for a `trees_*`
+            # composition operation, no route compare and no leaf range test.
+            var door = names[].table.doors[code]
+            if door == OP_DOOR_COMPOSITION:
                 var routed = trees_composition_operation(request[0], names[].table.leaves[code], names[].table.names[code],
                                                          request[2], request[3])
                 return routed.steal_data()
-            if route == OP_ROUTE_CLASSICAL and classical_composition_classical_leaf(names[].table.leaves[code]):
+            # OP_DOOR_NONE is the classical door's own names (the table's
+            # OP_ROUTE_CLASSICAL rows, and only they). The archive readers are
+            # five of them; the table holds no door word for them, so their
+            # two-compare leaf test stays, for an archive call and a refusal only.
+            if door == OP_DOOR_NONE and classical_composition_classical_leaf(names[].table.leaves[code]):
                 var leaf = _composition_leaf(request[0], names[].table.leaves[code], names[].table.names[code],
                                              request[2], request[3])
                 return leaf.steal_data()

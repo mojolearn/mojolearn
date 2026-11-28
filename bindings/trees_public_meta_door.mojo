@@ -73,9 +73,10 @@ from xtrees.trees_forest_run import (
     _refuse,
     _classifier,
 )
+from bindings.trees_public_boost_common_door import _mode, _xt, _xr, _x_f32, _argmax
 from bindings.trees_public_boost_door import (
-    _mode, _xt, _xr, _x_f32, _as_array, _arange, _class_major, _gather,
-    _argmax, _member_codes,
+    _as_array, _arange, _class_major, _gather,
+    _member_codes,
 )
 from bindings.trees_public_score_door import trees_r2, trees_class_codes
 from bindings.classical_labels_door import labels_accuracy, _classification_encoded as score_classification_encoded

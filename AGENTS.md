@@ -8,11 +8,31 @@ imports it and adds only what is specific to Claude sessions.
   campaigns are kept verbatim in [docs/rules/RULES_HISTORY.md](docs/rules/RULES_HISTORY.md); it is history, not rules.
   How this file was consolidated: [docs/rules/RULES_CONSOLIDATION_2026-11-09.md](docs/rules/RULES_CONSOLIDATION_2026-11-09.md).
 
-The file is in eight parts: hard rules; the product (what Mojolearn is and never trades away); measurement; releases;
+The file opens with Care (below), then is in eight parts: hard rules; the product (what Mojolearn is and never trades away); measurement; releases;
 how we work (lanes, compiles, boxes, logs, experiments); Mojo rules; public docs; and, last, TEMPORARY DIRECTIONS.
 Parts 1 to 7 are standing rules. Part 8 holds what Andrew has ordered for now only: read it first, because while a
 direction there is live it overrides the standing rule it names, and it is deleted (moved to RULES_HISTORY) when
 Andrew ends it. Nothing temporary is ever written into parts 1 to 7.
+
+## Care (Andrew, 2026-11-28)
+
+A standing rule, placed first because every change is written under it. It binds every agent, lane and subagent,
+and every lane brief carries it.
+
+- **Performance matters more than features. Do not degrade performance.** A new feature never adds unnecessary
+  calls, lookups, copies, reads or synchronizations inside a loop, and never adds a loop, where that may degrade
+  performance. New work is paid only by the callers who ask for the new feature. If the only way seen to add a
+  feature costs existing callers something, stop and report it; do not ship it.
+- **Read the old version of a function before editing it; existing callers must do the same work or less.**
+- **One report row for every changed function:** who calls it, how often, what the old code did, and what an
+  existing caller now pays. A change without a row does not merge.
+- **When code is compiled into a second binary, list all its state and say why two copies are safe.**
+- **State a doubt with the file and line instead of guessing, and re-read the whole diff before reporting.**
+- Being careful does not mean throwing things out, and it does not mean being lazy: a cost is never fixed by
+  deleting, narrowing, stubbing or reverting the capability that carries it, and an item is done whole, with every
+  caller read.
+
+See also "No refactor adds cost on a hot path" and "A measured winner is never deleted on reasoning" in part 2.
 
 ## 1. Hard rules (Andrew)
 

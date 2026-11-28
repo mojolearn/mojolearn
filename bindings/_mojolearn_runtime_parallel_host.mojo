@@ -25,6 +25,11 @@ from bindings.parallel_causal_native_door import parallel_causal_c, RemoteStateL
 from std.python.bindings import lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.native_process_pool_type_door import register_process_pool_owner
+# Lane family-host-split-1 (2026-11-28; docs/build/HOT_GROUPS.md section 9): the parallel drivers of
+# `classical_native_call` (`family_par_public`, `family_par_run`), out of bindings/_mojolearn_runtime_family_host.mojo
+# with the pooled forest predictor's owner type. A driver runs an owner of any family, so this shared host is its home.
+from bindings.classical_parallel_door import classical_parallel_c
+from bindings.parallel_public_native_door import ParallelForestOwner
 
 comptime RUNTIME_PARALLEL_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
@@ -136,6 +141,21 @@ def register_parallelcausalowner(mut module: PythonModuleBuilder) raises:
     py_type_attach(module.module, "_ParallelCausalOwner", existing)
 
 
+# The pooled forest predictor's native owner (bindings/parallel_public_native_door.mojo), allocated by
+# `family_parallel_native_call`; moved here with that entry from bindings/_mojolearn_runtime_family_host.mojo
+# (lane family-host-split-1). Lookup-guarded like the registrars above.
+def register_ParallelForestOwner(mut module: PythonModuleBuilder) raises:
+    var existing = PythonObject(None)
+    try:
+        existing = lookup_py_type_object[ParallelForestOwner]()
+    except error:
+        if not py_type_absent(error):
+            raise error
+        _ = module.add_type[ParallelForestOwner]("_ParallelForestOwner")
+        return
+    py_type_attach(module.module, "_ParallelForestOwner", existing)
+
+
 def build__mojolearn_runtime_parallel_host() -> PythonObject:
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:
@@ -147,6 +167,7 @@ def build__mojolearn_runtime_parallel_host() -> PythonObject:
         register_parallelivfowner(module)
         register_parallelneighborowner(module)
         register_forecastgenerationlifetime(module)
+        register_ParallelForestOwner(module)
         # The transport boundary these entries reach, set up as the tokenizer host does
         # (the same values; the tokenizer host initializes it first in one process).
         transport_initialize()
@@ -160,6 +181,7 @@ def build__mojolearn_runtime_parallel_host() -> PythonObject:
         module.def_py_c_function(small_mlp_c, "small_mlp_call")
         module.def_py_c_function(small_mlp_finalize_c, "small_mlp_finalize")
         module.def_py_c_function(parallel_causal_c, "parallel_causal_call")
+        module.def_py_c_function(classical_parallel_c, "family_parallel_native_call")
         register_remotestatelifetime(module)
         # The lifetime owner of ExponentialSmoothing's resident device copy, allocated by tsa_native_call.
         register_tsa_hw_resident_owner(module)
