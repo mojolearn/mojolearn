@@ -118,7 +118,7 @@ from bindings.backend_public_native_door import backend_public_c
 from bindings.numeric_profile_native_door import numeric_profile_c
 from bindings.params_metadata_native_door import params_metadata_c
 from bindings.public_attributes_native_door import public_attribute_c, public_attribute_generic_c, public_attribute_generic_slot_c
-from bindings.frame_output_pack import frame_output_set_c, frame_output_call_c
+from bindings.frame_output_pack import frame_output_set_c, frame_output_call_c, frame_output_state_c, frame_output_restore_c
 from bindings.linear_constructor_native_pack import linear_constructor_c
 from bindings.full_reset_params_native_door import full_reset_params_c
 from bindings.full_reset_constructor_native_door import full_reset_constructor_c
@@ -1114,6 +1114,9 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # set_output's two entries (bindings/frame_output_pack.mojo, lane frame-output-1)
         module.def_py_c_function(frame_output_set_c, "frame_output_set_native_call")
         module.def_py_c_function(frame_output_call_c, "frame_output_call_native_call")
+        # its copy state and restore (copy.copy/deepcopy/pickle of a configured estimator; decisions-fix-1)
+        module.def_py_c_function(frame_output_state_c, "frame_output_state_native_call")
+        module.def_py_c_function(frame_output_restore_c, "frame_output_restore_native_call")
         module.def_py_c_function(linear_constructor_c, "linear_constructor_native_call")
         module.def_py_c_function(full_reset_params_c, "full_reset_params_native_call")
         module.def_py_c_function(full_reset_constructor_c, "full_reset_constructor_native_call")

@@ -384,6 +384,30 @@ def test_pickle_and_deepcopy_keep_the_setting():
         assert _bits(out.to_numpy()) == _bits(model.transform(x).to_numpy())
 
 
+def test_a_shallow_copy_transforms_with_its_own_fitted_state():
+    # copy.copy of a configured estimator: the copy's stored methods name the
+    # copy, so a refit copy's table follows the copy's own array, and the
+    # original's follows the original's.
+    pytest.importorskip("pandas")
+    x, other = _positive(), _positive(seed=11)
+    model = ml.KernelPCA(n_components=2).set_output(transform="pandas").fit(x)
+    twin = copy.copy(model)
+    assert vars(twin)["transform"][0] is twin and vars(model)["transform"][0] is model
+    twin.fit(other)
+    mine, theirs = model.transform(x), twin.transform(x)
+    assert type(mine).__name__ == "DataFrame" and type(theirs).__name__ == "DataFrame"
+    assert _bits(mine.to_numpy()) == _bits(ml.KernelPCA(n_components=2).fit(x).transform(x))
+    assert _bits(theirs.to_numpy()) == _bits(ml.KernelPCA(n_components=2).fit(other).transform(x))
+    assert _bits(mine.to_numpy()) != _bits(theirs.to_numpy())
+    # "default" on the copy leaves the original configured.
+    twin.set_output(transform="default")
+    assert type(twin.transform(x)) is np.ndarray and type(model.transform(x)).__name__ == "DataFrame"
+    # An estimator that never called set_output holds no copy state: it
+    # copies with object.__getstate__, as before.
+    plain = ml.KernelPCA(n_components=2).fit(x)
+    assert "__getstate__" not in vars(plain) and "__getstate__" not in vars(copy.copy(plain))
+
+
 def test_set_params_returns_to_array_output():
     # set_params rebuilds the estimator from its parameters (fitted state and
     # the output setting included).
