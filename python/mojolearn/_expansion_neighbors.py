@@ -32,9 +32,10 @@ The classes and functions are defined one module per algorithm
 `_neighbors_community.py`, `_neighbors_snn.py`, `_neighbors_paga.py`,
 `_neighbors_svgp.py`; the kernel family's OneClassSVM in `_svm_one_class.py`
 and the decomposition family's KernelPCA in `_decomp_kernel_pca.py`) over the
-shared part `_neighbors_common.py`; this door imports every one of them once,
-at its import, and holds every name it held when they were defined here (same
-identity, `__module__` `mojolearn._expansion_neighbors`).
+shared part `_neighbors_common.py`; this door loads every one of them once,
+at its import (`_hub_parts.load`, the declared hub part load), and holds every
+name it held when they were defined here, with the same identity. Each
+class's and function's `__module__` is the module that defines it.
 """
 from ._neighbors_common import (  # noqa: F401 - the shared names this door always held
     os, struct, Array, addr, addr_ro, empty, zeros, _empty_out, NumericModeMixin, available_if,
@@ -48,9 +49,14 @@ __all__ = ["LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", 
            "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer",
            "PageRank", "connected_components", "Louvain", "Leiden", "SVGP", "shared_neighbors_graph", "PAGA"]
 
-#: name -> the algorithm module that defines it, in the order the names were
-#: defined in this file before they moved to one module per algorithm.
-_PARTS = {
+# THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
+# module that defines it, a literal, in the order the names were defined in
+# this file before they moved to one module per algorithm.
+# tools/lane_select.py charges a name a lane uses to its module, and nothing
+# else of this table; tools/release_families.py check keeps every listed
+# module's top level to definitions and its own registrations.
+from . import _hub_parts  # noqa: E402
+_hub_parts.load(__name__, {
     "LocalOutlierFactor": "_neighbors_local_outlier", "NearestCentroid": "_neighbors_nearest_centroid",
     "OneClassSVM": "_svm_one_class", "KernelPCA": "_decomp_kernel_pca",
     "PolynomialCountSketch": "_neighbors_count_sketch",
@@ -63,27 +69,8 @@ _PARTS = {
     "shared_neighbors_graph": "_neighbors_snn", "PAGA": "_neighbors_paga", "SVGP": "_neighbors_svgp",
     "_native_decomp_bridge": "_decomp_kernel_pca", "_KPCA_CALL": "_decomp_kernel_pca",
     "_KPCA_CONTEXT": "_decomp_kernel_pca",
-}
-
-
-def _load_parts(namespace):
-    # glue: once at import, the door's fixed algorithm modules, then their
-    # names in their old order. By a name built at run time, not a static
-    # import: tools/lane_select.py follows static imports, and a static edge
-    # from this door (which every neighbors lane reaches through
-    # `__init__.py`) would hand every lane that runs one algorithm every other
-    # one's module. Each algorithm module imports this door back
-    # (`__package__ + "._expansion_neighbors"`, an edge the selector follows).
-    import importlib
-    modules = {}
-    for part in dict.fromkeys(_PARTS.values()):  # glue: the door's algorithm modules, once at import
-        modules[part] = vars(importlib.import_module(f"{__package__}.{part}"))
-    for name, part in _PARTS.items():  # glue: the names this door holds, once at import
-        namespace[name] = modules[part][name]
-
-
-_load_parts(globals())
-del _load_parts, _PARTS
+})
+del _hub_parts
 
 # Import connection; selected public operations admit the live native binding.
 _native_family_bridge.connect_bindings("_mojolearn_x_neighbors", "_mojolearn_metrics")

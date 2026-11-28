@@ -5,9 +5,6 @@
 Its public name is held by `_expansion_neighbors.py`, which imports this
 module; `_neighbors_common.py` holds the family owner.
 """
-# glue: once at import: the function keeps `mojolearn._expansion_neighbors` as
-# its module (`_neighbors_common`).
-globals()["__name__"] = __package__ + "._expansion_neighbors"
 from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP
 
 # ====================================================================== connected components
@@ -63,7 +60,6 @@ def connected_components(A, directed=True, connection="weak", return_labels=True
 # glue: once at import. The neighbors door holds this function's public name;
 # imported first, this module imports it, and it imports every neighbors
 # algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_neighbors")
+from . import _expansion_neighbors  # noqa: E402,F401
 
 

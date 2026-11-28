@@ -7,9 +7,6 @@ Their public names are held by `_expansion_neighbors.py` (and
 `kernel_approximation.py`), which imports this module; `_neighbors_common.py`
 holds the base and the family owner.
 """
-# glue: once at import: the classes keep `mojolearn._expansion_neighbors` as
-# their module (`_neighbors_common`).
-globals()["__name__"] = __package__ + "._expansion_neighbors"
 from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _XNeighbors
 
 # ====================================================================== AdditiveChi2Sampler
@@ -290,7 +287,6 @@ class SkewedChi2Sampler(_XNeighbors):
 # glue: once at import. The neighbors door holds these classes' public names;
 # imported first, this module imports it, and it imports every neighbors
 # algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_neighbors")
+from . import _expansion_neighbors  # noqa: E402,F401
 
 

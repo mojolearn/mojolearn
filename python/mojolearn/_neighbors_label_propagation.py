@@ -6,9 +6,6 @@ Their public names are held by `_expansion_neighbors.py` (and
 `semi_supervised.py`), which imports this module; `_neighbors_common.py`
 holds the base, the family owner and the k-NN A/B arm.
 """
-# glue: once at import: the classes keep `mojolearn._expansion_neighbors` as
-# their module (`_neighbors_common`).
-globals()["__name__"] = __package__ + "._expansion_neighbors"
 from . import _native_family_bridge
 from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _UNFUSED_KNN, _XNeighbors
 
@@ -305,7 +302,6 @@ _native_family_bridge.tables(family_xn_semi_unfused_knn=_UNFUSED_KNN)
 # glue: once at import. The neighbors door holds these classes' public names;
 # imported first, this module imports it, and it imports every neighbors
 # algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_neighbors")
+from . import _expansion_neighbors  # noqa: E402,F401
 
 

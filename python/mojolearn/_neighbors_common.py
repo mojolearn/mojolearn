@@ -9,11 +9,6 @@ tables, and the `_XNeighbors` base every neighbors algorithm module builds on.
 algorithm's classes live in their own module (`_neighbors_<algorithm>.py`;
 OneClassSVM in `_svm_one_class.py`, KernelPCA in `_decomp_kernel_pca.py`).
 """
-# glue: once at import. The classes and functions defined below keep
-# `mojolearn._expansion_neighbors` as their module, as when they were defined
-# in that file: pickles, the device table rows, `_native_*` recipe keys and
-# the generated API pages all name them there.
-globals()["__name__"] = __package__ + "._expansion_neighbors"
 import os
 import struct
 

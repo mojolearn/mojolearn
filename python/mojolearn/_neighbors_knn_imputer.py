@@ -6,9 +6,6 @@ Its public name is held by `_expansion_neighbors.py` (and `impute.py`),
 which imports this module; `_neighbors_common.py` holds the base and the
 family owner.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_neighbors` as its
-# module (`_neighbors_common`).
-globals()["__name__"] = __package__ + "._expansion_neighbors"
 from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _XNeighbors, _native_local_method
 
 # ====================================================================== KNNImputer
@@ -168,7 +165,6 @@ class KNNImputer(_XNeighbors):
 # glue: once at import. The neighbors door holds this class's public name;
 # imported first, this module imports it, and it imports every neighbors
 # algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_neighbors")
+from . import _expansion_neighbors  # noqa: E402,F401
 
 

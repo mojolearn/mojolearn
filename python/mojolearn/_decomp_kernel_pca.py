@@ -8,9 +8,6 @@ Its public name is held by `_expansion_neighbors.py` (and `decomposition`),
 which imports this module; `_neighbors_common.py` holds the base, the kernel
 codes and the import-time A/B arm it reads.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_neighbors` as its
-# module (`_neighbors_common`).
-globals()["__name__"] = __package__ + "._expansion_neighbors"
 from . import _native_family_bridge
 from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _KERNELS, _OLD_ITEMS, _XNeighbors
 
@@ -217,5 +214,4 @@ _native_family_bridge.tables(family_xn_kpca_context=_KPCA_CONTEXT)
 # glue: once at import. The neighbors door holds this class's public name;
 # imported first, this module imports it, and it imports every neighbors
 # algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_neighbors")
+from . import _expansion_neighbors  # noqa: E402,F401
