@@ -29,6 +29,12 @@ from providers.python.compiled_binding_snapshot_pyapi_door import CompiledBindin
 from bindings.classical_native_pack import classical_c
 from bindings.classical_attributes_door import classical_attribute_c, classical_attribute_descriptor_c
 from bindings.host_archive_lifetime_door import host_archive_finalize_c
+# Lane host-split-1 (2026-11-28): two general entries every classical family calls, registered here (release
+# family `shared`) instead of by the prep host: the generic public attribute read (standard_scaler_attribute_call:
+# the tree ensembles, logistic regression, the host classes and the scalers read attributes through it) and label
+# encoding (labels_native_call: every classifier). Same compiled functions, same names.
+from bindings.classical_public_attribute_door import scaler_attribute_c
+from bindings.labels_native_entry_pack import labels_native_c
 from providers.python.preprocessing_input_pyapi_door import register_scaler_snapshot
 from bindings.admitted_input_unpack import register_admitted_buffer_pin
 from providers.python.linear_entry_boundary_door import register_linear_entry_owner, register_linear_entry_owner_identity, linear_entry_connect_c
@@ -120,6 +126,8 @@ def build__mojolearn_runtime_classical_host() -> PythonObject:
         module.def_py_c_function(classical_attribute_c, "classical_attribute_call")
         module.def_py_c_function(classical_attribute_descriptor_c, "classical_attribute_descriptor")
         module.def_py_c_function(host_archive_finalize_c, "host_archive_finalize_call")
+        module.def_py_c_function(scaler_attribute_c, "standard_scaler_attribute_call")
+        module.def_py_c_function(labels_native_c, "labels_native_call")
         # Values this host allocates with PythonObject(alloc=...): resident trees, the Tree SHAP
         # owner and the compiled-binding snapshots of the SVM, hierarchy and x_neighbors descriptor
         # owners. Registered once per process here (the manifold and tokenizer hosts allocate

@@ -547,33 +547,6 @@ def scaler_archive_save(model: PythonObject, path: PythonObject, context: Python
                                   count_kind, scalar_count, statistics)
 
 
-def scaler_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
-    try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        var context = args[0]
-        var model = args[1]
-        var name = args[2]
-        classical_connect_numpy(context)
-        var value = classical_getattribute(model,name,context)
-        # The caller frame is walked only when the stored value is an Array
-        # that the public conversion changed (p3-prep): method lookups and
-        # plain fields return without the frame walk.
-        var fields = py_fields(model)
-        var original = py_get(fields,name)
-        if original is not value and classical_is_array(original,context) and not _outside(context,0):
-            value = original
-        return value.steal_data()
-    except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            # a native property read's own exception (bindings/classical_attributes_door.mojo
-            # `_classical_native_property`: the GBDT adapters' feature_importances_, NotFittedError), restored
-            # with its class (lane w3-fix-a, row 1)
-            return optimizer_python_error(error^)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error,"AttributeError"),ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error,"TypeError"),ExceptionType.TypeError)
-
-
 def scaler_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var all = PythonObject(from_borrowed=args_ptr)

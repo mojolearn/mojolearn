@@ -6,6 +6,9 @@
 # name, and import setup replaces it with this module's entry (python/mojolearn/host_surface.py
 # HOST_IMPORT_ALIASES). The Python types these entries allocate stay registered by their existing owner, which
 # import setup loads first.
+# Lane host-split-1 (2026-11-28): IterativeImputer and RFE (they hold a member of any family) are the composition
+# host's (prep_composition_native_call); label encoding (labels_native_call) and the generic attribute read
+# (standard_scaler_attribute_call), which every classical family calls, are registered by the shared classical host.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
@@ -14,14 +17,13 @@ from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
 from bindings.scaler_native_door import scaler_fit_c
-from bindings.scaler_lifecycle_native_door import scaler_lifecycle_c, scaler_attribute_c
+from bindings.scaler_lifecycle_native_door import scaler_lifecycle_c
 from bindings.minmax_native_door import minmax_lifecycle_c
 from bindings.maxabs_native_door import maxabs_lifecycle_c
 from bindings.prep_stateless_native_door import prep_stateless_c
 from bindings.prep_classify_native_door import prep_classify_c
 from bindings.prep_owner_native_door import prep_owner_c
 from bindings.str_labels_native_door import str_labels_c
-from bindings.labels_native_entry_pack import labels_native_c
 from bindings.robust_native_pack import robust_lifecycle_c
 
 comptime RUNTIME_PREP_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
@@ -61,9 +63,7 @@ def build__mojolearn_runtime_prep_host() -> PythonObject:
         module.def_py_c_function(prep_classify_c, "prep_classify_native_call")
         module.def_py_c_function(prep_owner_c, "prep_encode_native_call")
         module.def_py_c_function(str_labels_c, "str_labels_native_call")
-        module.def_py_c_function(labels_native_c, "labels_native_call")
         module.def_py_c_function(robust_lifecycle_c, "robust_scaler_native_call")
-        module.def_py_c_function(scaler_attribute_c, "standard_scaler_attribute_call")
         module.def_function[runtime_prep_host_numeric_mode_binding]("runtime_prep_host_numeric_mode")
         module.def_function[runtime_prep_host_vendor_binding]("runtime_prep_host_vendor")
         module.def_function[runtime_prep_host_column_binding]("runtime_prep_host_column")

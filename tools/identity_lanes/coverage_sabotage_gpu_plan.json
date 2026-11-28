@@ -192,6 +192,7 @@
    "builds": [
     "build",
     "build_core_host",
+    "build_runtime_classical_host",
     "build_runtime_prep_host",
     "build_runtime_composition_host"
    ],
@@ -255,6 +256,7 @@
     "build",
     "build_core_host",
     "build_runtime_model_selection_host",
+    "build_runtime_classical_host",
     "build_runtime_prep_host",
     "build_runtime_composition_host"
    ],
