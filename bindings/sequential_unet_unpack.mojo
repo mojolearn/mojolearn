@@ -19,9 +19,9 @@ never meets a concat of unequal shapes.
 """
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
-from bindings.py_balanced import py_call, py_item
+from bindings.py_balanced import py_call, py_item, py_setitem
 from bindings.sequential_description_unpack import sequential_fields, _positive
-from bindings.sequential_description_pack import sequential_add, _nnc_pair
+from bindings.sequential_description_pack import sequential_add, _nnc_pair, SEQUENTIAL_UNET_OUTPUT_MARK
 from bindings.sequential_keys_unpack import sequential_keys
 
 # UNet's argument tuple, as python/mojolearn/_x_sequence_unet.py passes it
@@ -178,4 +178,13 @@ def sequential_unet_layers(mut mods: NativeModules, model: PythonObject, plan: U
                            context)
         _ = _unet_add(mods, model, "concat", Python.tuple(Python.list(skips[level], up), 0), keywords, context)
         _ = _unet_double(mods, model, plan, channels, keywords, context)
-    _ = _unet_add(mods, model, "conv2d", Python.tuple(plan.out_channels, 1, 1, 0, True, 1), keywords, context)
+    var output = _unet_add(mods, model, "conv2d", Python.tuple(plan.out_channels, 1, 1, 0, True, 1), keywords, context)
+    # decisions-fix-1: the final convolution's scalar (unused by a convolution) marks the builder's model, so its
+    # description admits the (C, *spatial) output before compile (SEQUENTIAL_UNET_OUTPUT_MARK; once compiled, the
+    # loss decides: dice or dice_ce). The layer record is (code, a0, a1, scalar, arguments), as sequential_append
+    # stores it.
+    var nk = sequential_keys()
+    var layers = py_item(sequential_fields(model), nk[].k__layers)
+    var record = py_item(layers, PythonObject(output))
+    py_setitem(layers, PythonObject(output), Python.tuple(record[0], record[1], record[2],
+                                                         PythonObject(SEQUENTIAL_UNET_OUTPUT_MARK), record[4]))

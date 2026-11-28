@@ -195,6 +195,11 @@ comptime SPEC2_VERSION = 2
 comptime SPEC2_HEADER = 2 + RN_MAX_RANK + 1
 comptime SPEC2_RECORD = 8
 comptime SPEC2_ARGS = 6
+# decisions-fix-1 (2026-11-28): the final record's last word (the description's last word, 0 otherwise) is
+# SPEC2_SEG_OUTPUT when the Sequential admits a model ending in a convolution, its (C, *spatial) logits the output:
+# compiled with dice or dice_ce, or a UNet builder's model not compiled yet (bindings/sequential_description_pack.mojo
+# sequential_native_description writes it). parse_model_v2 reads it only where it refused such a model before.
+comptime SPEC2_SEG_OUTPUT = 1
 
 comptime LOSS_MSE = 0
 comptime LOSS_CROSS_ENTROPY = 1
@@ -679,8 +684,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
         cur = nxt
     if not has_linear:
         # nn-unet-2: a model ending in a convolution over (channels, *spatial) samples projects with it (a
-        # segmentation network's final 1 x 1 convolution, UNet); tested only on this refusal's path
-        if not model_seg_output(s.kinds[len(s.kinds) - 1], cur):
+        # segmentation network's final 1 x 1 convolution, UNet); tested only on this refusal's path.
+        # decisions-fix-1: only where the description admits it (SPEC2_SEG_OUTPUT); every other model is refused
+        # here with the words of before UNet.
+        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur):
             raise Error("model: add at least one Linear layer")
     # lm_head (lane neural-blocks-3-lm): a final lm_head gives every position's logits, (length, vocab) per
     # sample; the outputs are that sample flat (n_samples, length * vocab), in the layer's row-major order
@@ -695,9 +702,11 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     elif cur.ndim != 1:
         # nn-unet-2: a final convolution's (C, *spatial) logits are the output, that sample flat (n_samples,
         # C * S) in the layer's row-major order, like lm_head's: the dice losses' input (model_seg_dims). Tested
-        # only on this refusal's path, so a model with a vector output does the same work as before. A fit under
-        # any other loss is refused by check_fit with this refusal's words.
-        if not model_seg_output(s.kinds[len(s.kinds) - 1], cur):
+        # only on this refusal's path, so a model with a vector output does the same work as before.
+        # decisions-fix-1: admitted only where the description says so (SPEC2_SEG_OUTPUT: compiled with dice or
+        # dice_ce, or a UNet builder's model not compiled yet); every other model is refused here, at every call
+        # that parses it, as before UNet.
+        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur):
             raise Error("model: the output must be one vector per sample; add flatten() before the last "
                         + "linear layer")
         s.out_width[len(s.out_width) - 1] = cur.count()
@@ -789,14 +798,8 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     """User-facing refusals of a fit's options against its model."""
     var O = spec.out_features()
     var last = spec.kinds[spec.n_layers() - 1]
-    # nn-unet-2: parse_model_v2 admits a model ending in a convolution (its (C, *spatial) output flat) for the dice
-    # losses only; under every other loss the fit is refused here, first, with the words parse gave it before. Two
-    # Int compares per fit for every other model (a version-1 model has no convolution, so its out_shape is not read).
-    if (last == LAYER_CONV2D or last == LAYER_CONV1D) and cfg.loss <= LOSS_CTC:
-        if not _model_has_projection(spec):
-            raise Error("model: add at least one Linear layer")
-        raise Error("model: the output must be one vector per sample; add flatten() before the last "
-                    + "linear layer")
+    # decisions-fix-1: nn-unet-2's conv-final refusal (two Int compares per fit for every model) is gone; the
+    # description's parse refuses such a model again (parse_model_v2, SPEC2_SEG_OUTPUT), as at 0f0842675b.
     if N < 1 or N >= MODEL_MAX_ROWS:
         raise Error("model fit: the number of samples must be between 1 and 2^24 - 1")
     # nn-unet-2: the range test of every older code (LOSS_CTC was LOSS_LAST); the dice codes are admitted inside it
@@ -2316,14 +2319,10 @@ def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
     return (o.d[0], o.count() // o.d[0])
 
 
-def _model_has_projection(spec: ModelSpec) -> Bool:
-    """parse_model_v2's has_linear, recomputed on a refusal's path only: a Linear, an lm_head or a transposed
-    convolution layer."""
-    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, refusal path only)
-        var k = spec.kinds[i]
-        if k == LAYER_LINEAR or k == LAYER_LM_HEAD or nnc_is_projection(k):
-            return True
-    return False
+def _seg_output_admitted(prog: List[Int], kind: Int, shape: ShapeN) -> Bool:
+    """parse_model_v2's refusal paths only (decisions-fix-1): True for a final convolution's (C, *spatial) output
+    whose description admits it (its last word SPEC2_SEG_OUTPUT)."""
+    return model_seg_output(kind, shape) and prog[len(prog) - 1] == SPEC2_SEG_OUTPUT
 
 
 def _check_seg_fit(spec: ModelSpec, cfg: FitConfig) raises:

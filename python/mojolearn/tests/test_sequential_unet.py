@@ -164,6 +164,22 @@ def test_a_convolution_output_under_another_loss_is_refused_as_before(bilinear, 
         m.compile(loss="mse").fit(images(4, 4), masks(4, 2, 4).reshape(4, -1), epochs=1)
 
 
+def test_a_convolution_output_is_refused_at_fit_and_predict_unless_segmentation():
+    # decisions-fix-1: a model ending in a convolution is refused at every call that parses it, with the words
+    # of before UNet, unless it is compiled with dice or dice_ce (or is UNet's, not compiled yet)
+    x = images(4, 4, seed=15)
+    y = masks(4, 2, 4, seed=16)
+    plain = Sequential(numeric_mode="identical", input_shape=(1, 4, 4)).conv2d(2, 1)
+    with pytest.raises(Exception, match="add at least one Linear layer"):
+        plain.compile(loss="mse").fit(x, y.reshape(4, -1), epochs=1)
+    fitted = plain.compile(loss="dice").fit(x, y, epochs=1, seed=17)
+    assert np.asarray(fitted.predict(x)).shape == (4, 2 * 4 * 4)
+    with pytest.raises(Exception, match="add at least one Linear layer"):
+        fitted.compile(loss="mse").predict(x)
+    # the UNet mark rides on the final convolution's scalar
+    assert UNet(1, 2, 4, depth=1, base_channels=2).layers[-1][2] == 1.0
+
+
 def test_unet_checkpoint_and_export_round_trip(tmp_path):
     x = images(4, 4, seed=12)
     y = masks(4, 3, 4, seed=13)

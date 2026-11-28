@@ -25,8 +25,7 @@ def UNet(in_channels, out_channels, size, *, depth=4, base_channels=64, upsampli
 
     Train it with ``compile(loss="dice")`` or ``compile(loss="dice_ce")`` on
     masks of shape ``(n_samples, out_channels, height, width)``, one channel
-    a class, or with any other loss of :meth:`Sequential.compile` on targets
-    of the output's shape.
+    a class.
 
     Parameters
     ----------
