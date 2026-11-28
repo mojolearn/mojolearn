@@ -124,6 +124,35 @@ def test_the_package_files_give_the_evidence_the_runtime_rule_states():
     assert ls.owner_evidence(os.path.join(PKG, "_array.py"), late) == frozenset()
 
 
+def test_a_family_dependency_is_an_import_of_the_key_module(monkeypatch):
+    # `_families.DEPENDS`: the connection pass imports each value when the key module is loaded
+    # (`importlib.import_module(_PKG + "." + need)`, which the walk cannot resolve), so the key module's
+    # importers reach the value modules whole (lane hub-reach-1, 2026-11-28).
+    key, need, other = (os.path.join(PKG, name + ".py") for name in ("_fam_key", "_fam_need", "_fam_other"))
+    files = _files(monkeypatch, **{
+        ls.FAMILIES_FILE: "DEPENDS = {'_fam_key': ('_fam_need',)}\n",
+        key: "x = 1\n", need: "def f():\n    return 2\n", other: "z = 3\n"})
+    monkeypatch.setattr(ls, "_python_files", lambda: files)
+    monkeypatch.setattr(ls, "_REGION_EDGES", {})
+    monkeypatch.setattr(ls, "_DEPENDS_TABLE", {})
+    assert ls._region_import_edges(key, None) == {need: None}
+    assert ls._region_import_edges(key, frozenset({"x"})) == {need: None}   # whatever region is asked
+    assert need in ls._python_imports(key)
+    assert ls._region_import_edges(other, None) == {}
+    assert need not in ls._python_imports(other)
+    # a table that is not a literal of string tuples adds nothing
+    files = _files(monkeypatch, **{ls.FAMILIES_FILE: "DEPENDS = make()\n", key: "x = 1\n", need: "y = 2\n"})
+    monkeypatch.setattr(ls, "_REGION_EDGES", {})
+    monkeypatch.setattr(ls, "_DEPENDS_TABLE", {})
+    assert ls._region_import_edges(key, None) == {}
+
+
+def test_the_package_families_table_is_read():
+    # the real table: the CV and tree doors reach model selection, and model selection the metrics door
+    assert os.path.join(PKG, "model_selection.py") in ls._python_imports(os.path.join(PKG, "_expansion_linear.py"))
+    assert os.path.join(PKG, "_expansion_metrics.py") in ls._python_imports(os.path.join(PKG, "model_selection.py"))
+
+
 def test_import_mojolearn_alone_gives_evidence_of_the_door_owners_at_most():
     # `tokenizer.py` imports `_numpy_free_context` from `_native_classical_bridge.py`, which also holds the door
     # table, so the whole-file evidence of the import-time closure may name the seven doors (the safe side), and

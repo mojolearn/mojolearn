@@ -1361,6 +1361,49 @@ def _region_import_edges(rel, wanted, narrow_unused=True):
             dotted = _dynamic_import_dotted(rel, node)
             if dotted:
                 merge(_module_paths(dotted, listing), None)
+    # A FAMILY DEPENDENCY (`_family_dependency_paths`): importing `rel` imports these, whatever region is asked.
+    merge(_family_dependency_paths(rel, listing), None)
+    return out
+
+
+#: The package's cross-family join table (python/mojolearn/_families.py `DEPENDS`).
+FAMILIES_FILE = os.path.join(PKG, "_families.py")
+_DEPENDS_TABLE = {}
+_CACHES.append(_DEPENDS_TABLE)
+
+
+def _family_dependency_paths(rel, listing):
+    """The package files a top-level package module's import makes the
+    package import too, read from `_families.DEPENDS`; empty for any other file.
+
+    A FAMILY DEPENDENCY IS AN IMPORT OF THE KEY MODULE (lane hub-reach-1,
+    2026-11-28). `DEPENDS` maps a module to the modules that write what its
+    native boundary reads: when the key module is loaded, the package's
+    connection pass imports each value (`_families._import_dependencies`,
+    `importlib.import_module(_PKG + "." + need)`, a name this walk cannot
+    resolve). Nothing else named those edges: `_expansion_linear` loads model
+    selection at run time, and the map charged model selection to the linear
+    lanes only because `import mojolearn` reached model selection through
+    `_arena_io` (`package_import_time_closure`). When that path was cut the
+    linear lanes would have lost it. Read here, the join is charged to the
+    lanes that import the key module, as the whole of each value module
+    (`importlib.import_module` runs its top level, and what that names).
+    The table must be a literal dict of string tuples; one that is not read
+    adds nothing, which is what the walk did before this rule."""
+    if "table" not in _DEPENDS_TABLE:
+        tree = _parse(FAMILIES_FILE)
+        value = None if tree is None else _assigned_literal(tree, "DEPENDS")[0]
+        ok = type(value) is dict and all(type(key) is str and type(needs) is tuple
+                                         and all(type(need) is str for need in needs)
+                                         for key, needs in value.items())
+        _DEPENDS_TABLE["table"] = value if ok else None
+    table = _DEPENDS_TABLE["table"]
+    if not table or os.path.dirname(rel) != PKG or not rel.endswith(".py"):
+        return set()
+    out = set()
+    for need in table.get(os.path.basename(rel)[:-3], ()):
+        out |= _module_paths(need, listing)
+    out.discard(rel)
     return out
 
 
@@ -2223,6 +2266,7 @@ def _python_imports(rel):
     for _call, table in _hub_part_loads(rel):  # HUB PART LOAD: every listed module runs at the door's import
         for dotted in set(table.values()):
             out |= _module_paths(dotted, listing)
+    out |= _family_dependency_paths(rel, listing)  # the same joins `_region_import_edges` reads
     out.discard(rel)
     return out
 
