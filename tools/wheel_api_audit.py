@@ -209,10 +209,11 @@ def split_audit(wheels):
                 problems.append(f'{wheel.name}: the core carries no mojolearn/__init__.py')
             extras = sorted(metadata.get_all('Provides-Extra', []))
             # numpy/verify, and the framework adapters' torch/max (their pins,
-            # packaging/adapters/pins.json) and the AnnData front-end's anndata; never a GPU vendor
-            if set(extras) - {'verify', 'numpy', 'torch', 'max', 'anndata'}:
+            # packaging/adapters/pins.json), the AnnData front-end's anndata and the MuData front-end's mudata;
+            # never a GPU vendor
+            if set(extras) - {'verify', 'numpy', 'torch', 'max', 'anndata', 'mudata'}:
                 problems.append(f'{wheel.name}: the core declares Provides-Extra {extras}; only numpy and verify '
-                                '(and the adapter extras torch, max and anndata) are allowed')
+                                '(and the adapter extras torch, max, anndata and mudata) are allowed')
             pins = [r for r in requires if re.split(r'[\s;=<>!~\[(]', r, maxsplit=1)[0]
                     .strip().lower().replace('_', '-') in packages]
             if sorted(pins) != sorted(plugins.core_requirements(version)):
@@ -232,7 +233,7 @@ def split_audit(wheels):
             # Extras only forward to the core: `mojolearn[x]` == `mojolearn-core[x]` at this version.
             extras = sorted(metadata.get_all('Provides-Extra', []))
             forwarded = sorted(r for r in requires if 'extra ==' in r)
-            if (set(extras) - {'verify', 'numpy', 'torch', 'max', 'anndata'}
+            if (set(extras) - {'verify', 'numpy', 'torch', 'max', 'anndata', 'mudata'}
                     or forwarded != sorted(f'{plugins.CORE_DISTRIBUTION}[{x}]=={version}; extra == "{x}"' for x in extras)):
                 problems.append(f'{wheel.name}: meta extras must each forward exactly to {plugins.CORE_DISTRIBUTION}[extra]=={version}')
             marker_name, expected = plugins.PLUGIN_MARKER, plugins.meta_marker(version)

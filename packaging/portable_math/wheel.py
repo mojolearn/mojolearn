@@ -177,9 +177,12 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
 # passes a torch.nn.Module, and its ImportError names `pip install torch`.
 # The AnnData front-end (adapters/anndata.py) imports anndata, and pandas (an anndata dependency), the same way:
 # inside `_import_anndata`, which refuses naming `mojolearn[anndata]`; NumPy through _optional_numpy.require_numpy.
+# The MuData front-end (adapters/mudata.py) imports mudata inside `_import_mudata` (refusing naming `mojolearn[mudata]`)
+# and then the AnnData front-end.
 ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/torch.py": {"torch"}, "mojolearn/adapters/_torch_compile.py": {"torch"},
                         "mojolearn/adapters/max.py": {"max"}, "mojolearn/importers/_program.py": {"torch"},
-                        "mojolearn/adapters/anndata.py": {"anndata", "pandas"}}
+                        "mojolearn/adapters/anndata.py": {"anndata", "pandas"},
+                        "mojolearn/adapters/mudata.py": {"mudata"}}
 
 
 def sparse_output_adapter_imports(tree, relative):

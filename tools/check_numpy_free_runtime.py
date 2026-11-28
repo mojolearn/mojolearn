@@ -28,9 +28,9 @@ def metadata_errors(required, extras, plugins=()):
                     for extra in ('numpy', 'verify')))
   # Torch's model-import frontend also needs ONNX/ONNXScript. All three
   # belong only to the declared torch extra; none is a base dependency.
-  # anndata belongs only to the AnnData front-end's `anndata` extra.
-  framework = re.match(r"\s*(torch|max|onnx|onnxscript|anndata)(?=\s*[<>=!~]|\s*$)", name, re.I)
-  framework_extra = ({"max": "max", "anndata": "anndata"}.get(framework.group(1).lower(), "torch")
+  # anndata belongs only to the AnnData front-end's `anndata` extra, mudata only to the MuData front-end's `mudata`.
+  framework = re.match(r"\s*(torch|max|onnx|onnxscript|anndata|mudata)(?=\s*[<>=!~]|\s*$)", name, re.I)
+  framework_extra = ({"max": "max", "anndata": "anndata", "mudata": "mudata"}.get(framework.group(1).lower(), "torch")
                      if framework else None)
   optional_framework = (framework and separator and framework_extra in extras
                         and re.fullmatch(r"\s*extra\s*==\s*[\"']" + framework_extra + r"[\"']\s*", marker))
