@@ -9,7 +9,7 @@
 # them has an estimator-argument step or the cluster refusal (their route
 # words carry neither). bindings/classical_native_pack.mojo forwards them here
 # with the caller's own argument tuple (PyObject_Call of
-# `context["classical_metrics_door"]`, no Python frame); the family admission
+# the door table's "family_metrics_native_call", no Python frame); the family admission
 # and the error mapping are the ones bindings/classical_family_door.mojo runs.
 # Registered as `family_metrics_native_call` by
 # bindings/_mojolearn_runtime_metrics_host.mojo.

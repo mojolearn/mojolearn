@@ -58,7 +58,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # The compiled family owner, connected once at import: `fit` is one native
 # call (bindings/neighbors_ann_native_door.mojo); its metric and mode tables are
 # added to the shared context below them.
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect()
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("cluster")  # family_xn_*: the cluster door (lane family-door-1)
 
 _MODE_CODE = {"fast": 0, "identical": 1}
 

@@ -92,7 +92,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # predict, predict_proba and latent_mean_and_variance are one native call
 # each (bindings/gp_classifier_native_door.mojo). fit and predict also hand over
 # the base binding, whose label entries encode and decode the classes.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("kernel")  # the kernel door (lane family-door-1)
 _native_family_bridge.connect_bindings("_mojolearn_gp", "_mojolearn", "_mojolearn_x_metrics")
 
 

@@ -115,50 +115,86 @@ def _numpy_free_context():
 
 
 #: The compiled doors `classical_native_call` forwards to (2026-11-07 host
-#: split, docs/build/HOT_GROUPS.md section 6): context key -> entry name on the
-#: tokenizer host, where import setup (host_surface.HOST_IMPORT_ALIASES) put
-#: the owner's entry, or its native refusal when that owner is not built.
-_CLASSICAL_DOORS = (("classical_trees_door", "trees_native_call"),
-                    # lane host-split-1: the estimators that hold a member of any family, and the
-                    # archive readers (bindings/classical_composition_door.mojo, the composition host)
-                    ("classical_composition_door", "composition_native_call"),
-                    ("classical_family_door", "family_native_call"),
-                    # lane family-host-split-1: the family door split by release family (the cluster,
-                    # metrics and linalg hosts) and the parallel drivers (the parallel host)
-                    ("classical_cluster_door", "family_cluster_native_call"),
-                    ("classical_metrics_door", "family_metrics_native_call"),
-                    ("classical_linalg_door", "family_linalg_native_call"),
-                    ("classical_parallel_door", "family_parallel_native_call"))
+#: split, docs/build/HOT_GROUPS.md sections 6 and 9), in the order of the
+#: native door numbers `OP_DOOR_TREES` .. `OP_DOOR_PARALLEL`
+#: (bindings/native_operation_codes.mojo): the export name each door runs,
+#: which is also the key the native door reads it under in the shared host
+#: owner's namespace (bindings/classical_native_pack.mojo `classical_door_call`).
+#: Which family connects which door is NOT kept here: it is the native table
+#: `classical_glue_doors`, read once by `connect_doors`. tools/lane_select.py
+#: reads this tuple to name a door's owner (`door_owner_evidence`) and does not
+#: count its names as evidence of this file.
+_DOOR_ENTRIES = ("trees_native_call",                 # OP_DOOR_TREES
+                 "family_native_call",                # OP_DOOR_FAMILY (the kernel release family)
+                 "composition_native_call",           # OP_DOOR_COMPOSITION (lane host-split-1)
+                 "family_cluster_native_call",        # OP_DOOR_CLUSTER (lane family-host-split-1)
+                 "family_metrics_native_call",        # OP_DOOR_METRICS
+                 "family_linalg_native_call",         # OP_DOOR_LINALG
+                 "family_parallel_native_call")       # OP_DOOR_PARALLEL
+
+#: glue family -> the door numbers of its set, read once from the compiled
+#: table (`connect_doors`); None until the first family connects a door.
+_DOOR_SETS = None
+#: The glue families whose doors are connected (once per process each).
+_DOORS_CONNECTED = set()
 
 
-def _classical_doors(binding):
-    # glue: retain the separately compiled classical doors' entries once, at
-    # import; the native door forwards to them and refuses when one is absent.
-    from types import BuiltinFunctionType
-    try:
-        fields = vars(binding()._module)
-    except ImportError:
-        return {}
-    # The door owners are connected here, when the first connection context of
-    # a `classical_native_call` family is made (lane host-owner-load-1,
-    # 2026-11-28): the load of the shared host owner connected them at
-    # `import mojolearn` before. All seven together, so every context holds
-    # every door from its creation, as before: a context is copied by the
-    # families that share it and a member of one family is reached through
-    # the context of another (composition, model selection), so a door
-    # connected after a context was made would be missing from its copies.
-    # The names are literals: tools/lane_select.py reads them (`_BINDING_CALLS`).
-    from ._host_import_aliases import connect_owners
-    connect_owners("_mojolearn_runtime_trees_host", "_mojolearn_runtime_composition_host",
-                   "_mojolearn_runtime_family_host", "_mojolearn_runtime_cluster_host",
-                   "_mojolearn_runtime_metrics_host", "_mojolearn_runtime_linalg_host",
-                   "_mojolearn_runtime_parallel_host")
-    doors = {}
-    for key, name in _CLASSICAL_DOORS:  # glue: fixed door names, connected once at import
-        entry = fields.get(name)
-        if type(entry) is BuiltinFunctionType:
-            doors[key] = entry
-    return doors
+def connect_doors(*families):
+    """Connect the host bindings behind the doors of the named glue families
+    (bindings/native_operation_codes.mojo `classical_glue_doors`: "trees",
+    "host", "composition", "kernel", "cluster", "metrics", "linalg",
+    "parallel", "family"), once per family per process, at the import of the
+    family's module and never on a call (lane family-door-1, 2026-11-28).
+
+    WHY. The door of an operation is one entry of the shared host owner's
+    namespace, read there by the native classical door on each call (one
+    dictionary read, as the connection-context read before). The first
+    connection context of ANY family connected all seven door owners and put
+    their entries in every context, because a context is copied by the
+    families that share it; so every classical lane loaded seven host
+    binaries. Now the doors are not in any context: the native door reads the
+    one namespace, which `_host_import_aliases` edits in place when an owner
+    connects, so a context copied at any time sees every door connected at any
+    time, and each family connects only its own set. A meta-estimator's member
+    of another family needs no door in the meta-estimator's set: the member's
+    class exists only once its family module was imported, which connected
+    that family's set.
+
+    The first call hands the shared host owner's namespace to the native door
+    and reads the whole table (operation "door_sets", one call). Callers spell
+    the family names as literals: tools/lane_select.py reads them."""
+    # glue: import-time connection, once per family
+    global _DOOR_SETS
+    wanted = tuple(family for family in families if family not in _DOORS_CONNECTED)  # glue: the fixed family names of one module, at its import
+    if not wanted:
+        return
+    # The generated copy of host_surface.HOST_IMPORT_ALIASES (lane host-surface-1), the table
+    # `_host_import_aliases` connects from, so the manifest is not executed here.
+    from . import _host_routes
+    from ._host_import_aliases import _HUB, connect_owners
+    from ._native_host_owner import _binding
+    if _DOOR_SETS is None:
+        module = _binding()._module
+        _DOOR_SETS = module.classical_native_call(None, "door_sets", (vars(module),), {})
+    owner_of = {name: spec["binding"] for spec in _host_routes.HOST_IMPORT_ALIASES.get(_HUB, ())  # glue: fixed import-time native ABI metadata
+                for name in spec["functions"]}
+    owners = []
+    for family in wanted:  # glue: the fixed family names of one module, at its import
+        doors = _DOOR_SETS.get(family)
+        if doors is None:
+            raise ValueError(f"mojolearn: {family!r} is not a glue family of the compiled door table "
+                             "(bindings/native_operation_codes.mojo classical_glue_doors)")
+        for door in doors:  # glue: the fixed doors of one family
+            owner = owner_of.get(_DOOR_ENTRIES[door])
+            if owner is None:
+                raise ImportError(f"mojolearn: no runtime owner serves {_DOOR_ENTRIES[door]} "
+                                  "(host_surface.HOST_IMPORT_ALIASES); rebuild the complete host layout")
+            if owner not in owners:
+                owners.append(owner)
+    # A forward of the names just resolved: tools/lane_select.py and
+    # tools/test_host_owner_loads.py read the families at the callers.
+    connect_owners(*owners)
+    _DOORS_CONNECTED.update(wanted)
 
 
 def _state_context():
@@ -169,7 +205,6 @@ def _state_context():
     import sys
     from ._native_loaded_modules import PATH_TYPES, PATH_BASES
     from . import _backend
-    from ._native_host_owner import _binding
     from .exceptions import NotFittedError
     from ._native_classical_warnings import connect_warnings
 
@@ -185,7 +220,9 @@ def _state_context():
                    not_fitted_reduce=_reduce_not_fitted, not_fitted_restore=_restore_not_fitted,
                    active_not_fitted_class=NotFittedError)
     context.update(connect_warnings())
-    context.update(_classical_doors(_binding))
+    # TOMBSTONE (lane family-door-1, 2026-11-28): `context.update(_classical_doors(_binding))`, which connected all
+    # seven door owners at the first context of any family and copied their entries into every context. The native
+    # door reads them from the shared host owner's namespace; each family connects its own set (`connect_doors`).
     archive_types = (io.BytesIO, io.FileIO, io.BufferedReader, io.BufferedWriter, io.BufferedRandom)
     # CPython 3.14 builds builtin C types as heap types, so the former `__flags__ & 512`
     # (heap-type) test no longer tells a subclass from the builtin (2026-11-12, MAX 26.7 pixi env).

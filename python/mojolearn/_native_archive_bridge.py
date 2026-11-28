@@ -48,6 +48,10 @@ def connect():
             raise TypeError("model archives require the compiled classical_native_call entry")
         save = _state_context()
         archive = _state_context()
+        # `load(path)` is `host_archive_load`, an operation of the composition
+        # door (lane family-door-1, 2026-11-28: `classical_glue_doors`, "composition").
+        from ._native_classical_bridge import connect_doors
+        connect_doors("composition")
     except ImportError as error:
         _ENTRY, _CONTEXT = _unavailable(error), {"archive_unavailable": str(error)}
         return _ENTRY, _CONTEXT

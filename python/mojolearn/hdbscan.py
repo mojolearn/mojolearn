@@ -78,7 +78,7 @@ _SELECTION = {"eom": _SELECTION_EOM, "leaf": _SELECTION_LEAF}
 # the parameter refusals, the binary's numeric-mode check, `hdbscan_fit` and,
 # with prediction_data=True, `hdbscan_generate_prediction_data`), handed the
 # binding `_bind` resolves.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")  # the cluster door (lane family-door-1)
 _native_family_bridge.tables(family_cfa_hdbscan_metrics=dict(_METRICS), family_cfa_hdbscan_selection=dict(_SELECTION),
                              family_cfa_hdbscan_mode_codes=dict(_MODE_CODE))
 

@@ -108,9 +108,10 @@ def test_import_connection_unwraps_host_proxy_without_attribute_callback(monkeyp
     # A GPU installation: the CPU identical module beside the device one, loaded once at import;
     # a binding name without a CPU training binding records its refusal in words.
     backend._CPU_ONLY=None
-    # The route table is the host surface manifest's (host_surface.routed_modules),
-    # read once per process by the bridge; `_backend._HOST_MODULES` is not read here.
-    surface=types.ModuleType('_provider_fixture.host_surface')
+    # The route table is the host surface manifest's, from its generated table
+    # (_host_routes.routed_modules, lane host-surface-1), read once per process by
+    # the bridge; `_backend._HOST_MODULES` is not read here.
+    surface=types.ModuleType('_provider_fixture._host_routes')
     surface.routed_modules=lambda:{'_mojolearn_x_neighbors':'_mojolearn_x_neighbors_host'}
     monkeypatch.setitem(sys.modules,surface.__name__,surface)
     assert bridge._connect_cpu_binding(backend,'_mojolearn_x_neighbors')==(real,real.__name__,'x_neighbors_host_numeric_mode')

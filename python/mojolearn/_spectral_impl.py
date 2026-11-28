@@ -61,7 +61,7 @@ DEFAULT_SEED = 0
 
 # The compiled family owner (bindings/cfb_spectral_door.mojo): every public method
 # is one native call; its owner selects among these import-time connections.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")  # the cluster door (lane family-door-1)
 _native_family_bridge.tables(family_cfb_sc_affinities=_CLUSTER_AFFINITIES,
                              family_cfb_se_affinities=_EMBED_AFFINITIES,
                              family_cfb_predict_affinities=_AFFINITIES,

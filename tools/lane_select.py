@@ -5429,21 +5429,148 @@ def owner_evidence(rel, late):
     if tree is not None:
         owner_of = {name: owner for owner, names in late.items() for name in names}
         found = set()
+        forwarding = rel in DOOR_FORWARDERS
+        # The connector's door table names every door's entry: it is data the
+        # callers' families select from (`door_owner_evidence`), not a read.
+        table = _door_table_constants(tree) if rel == DOOR_CONNECTOR else frozenset()
+        bridge_connect = _family_bridge_connect_names(tree)
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+                literal = not node.keywords and all(isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                                                    for arg in node.args)
                 if name in OWNER_CONNECT_CALLS:
-                    if node.keywords or not all(isinstance(arg, ast.Constant) and isinstance(arg.value, str)
-                                                for arg in node.args):
+                    if not literal:
+                        if forwarding:
+                            continue        # the connector forwards the owners its callers' families name
                         found = None
                         break
                     found.update(arg.value for arg in node.args if arg.value in late)
+                elif name in DOOR_CONNECT_CALLS or _is_family_bridge_connect(node, bridge_connect):
+                    if not literal:
+                        if forwarding:
+                            continue        # a definition forwarding its caller's families
+                        found = None
+                        break
+                    families = tuple(arg.value for arg in node.args)
+                    if name not in DOOR_CONNECT_CALLS and not families:
+                        families = _family_bridge_default()
+                    owners = None if families is None else door_owner_evidence(families, late)
+                    if owners is None:
+                        found = None
+                        break
+                    found.update(owners)
             elif isinstance(node, ast.Attribute) and node.attr in owner_of:
                 found.add(owner_of[node.attr])
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in owner_of:
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in owner_of \
+                    and id(node) not in table:
                 found.add(owner_of[node.value])
     _OWNER_EVIDENCE[key] = (late, None if found is None else frozenset(found))
     return _OWNER_EVIDENCE[key][1]
+
+
+#: The door connection of a family's glue (python/mojolearn/_native_classical_bridge.py
+#: `connect_doors`, lane family-door-1, 2026-11-28): `connect_doors("<glue family>", ...)`
+#: at the family module's import connects the owners behind that family's doors,
+#: whose set is the product's native table (bindings/native_operation_codes.mojo
+#: `classical_glue_doors`), read here through tools/door_routes.py. So is
+#: `_native_family_bridge.connect("<family>", ...)` (no argument: the bridge's
+#: `_DEFAULT_DOORS`).
+DOOR_CONNECT_CALLS = frozenset({"connect_doors"})
+#: The file holding the door table (`_DOOR_ENTRIES`, in `OP_DOOR_*` order) and
+#: `connect_doors`, which forwards the owners it resolves to `connect_owners`.
+DOOR_CONNECTOR = os.path.join("python", "mojolearn", "_native_classical_bridge.py")
+#: The family bridge: its `connect(*families)` forwards to `connect_doors`.
+FAMILY_BRIDGE = os.path.join("python", "mojolearn", "_native_family_bridge.py")
+#: Files whose non-literal connect calls forward names their callers spell
+#: (read at the callers), never the safe-side "every owner".
+DOOR_FORWARDERS = frozenset({DOOR_CONNECTOR, FAMILY_BRIDGE})
+
+_DOOR_TABLE = {}
+_CACHES.append(_DOOR_TABLE)
+
+
+def _assigned_literal(tree, target):
+    """The literal value assigned to the module-level name `target`, and the
+    value's node; (None, None) when it is absent or not a literal."""
+    for node in getattr(tree, "body", ()):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and getattr(node.targets[0], "id", None) == target:
+            try:
+                return ast.literal_eval(node.value), node.value
+            except ValueError:
+                return None, None
+    return None, None
+
+
+def _door_table_constants(tree):
+    """ids of the string constants of the connector's `_DOOR_ENTRIES`."""
+    _value, node = _assigned_literal(tree, "_DOOR_ENTRIES")
+    if node is None:
+        return frozenset()
+    return frozenset(id(n) for n in ast.walk(node) if isinstance(n, ast.Constant))
+
+
+def _door_entries():
+    """The connector's door table: export name per `OP_DOOR_*` number, or None
+    when it cannot be read (every door is then charged)."""
+    if "entries" not in _DOOR_TABLE:
+        tree = _parse(DOOR_CONNECTOR)
+        value = None if tree is None else _assigned_literal(tree, "_DOOR_ENTRIES")[0]
+        ok = type(value) is tuple and value and all(type(v) is str for v in value)
+        _DOOR_TABLE["entries"] = value if ok else None
+    return _DOOR_TABLE["entries"]
+
+
+def _family_bridge_default():
+    """The families `_native_family_bridge.connect()` connects with no argument
+    (`_DEFAULT_DOORS`), or None when not read."""
+    if "default" not in _DOOR_TABLE:
+        tree = _parse(FAMILY_BRIDGE)
+        value = None if tree is None else _assigned_literal(tree, "_DEFAULT_DOORS")[0]
+        ok = type(value) is tuple and value and all(type(v) is str for v in value)
+        _DOOR_TABLE["default"] = value if ok else None
+    return _DOOR_TABLE["default"]
+
+
+def _family_bridge_connect_names(tree):
+    """Bare names a file binds to `_native_family_bridge.connect`
+    (`from ._native_family_bridge import connect [as x]`)."""
+    out = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[-1] == "_native_family_bridge":
+            out.update(alias.asname or alias.name for alias in node.names if alias.name == "connect")
+    return frozenset(out)
+
+
+def _is_family_bridge_connect(call, names):
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        return func.attr == "connect" and isinstance(func.value, ast.Name) and func.value.id == "_native_family_bridge"
+    return isinstance(func, ast.Name) and func.id in names
+
+
+def door_owner_evidence(families, late):
+    """The late runtime owners behind the doors of glue `families`: the native
+    table's door numbers (tools/door_routes.py `glue_doors`), the connector's
+    export name of each, the owner serving it. None when any of these is not
+    read (the caller then keeps every owner: refuses, never widens)."""
+    entries = _door_entries()
+    if entries is None:
+        return None
+    owner_of = {name: owner for owner, names in late.items() for name in names}
+    out = set()
+    for family in families:
+        doors = _door_routes.glue_doors(_door_raw, family)
+        if doors is None:
+            return None
+        for door in doors:
+            if door >= len(entries):
+                return None
+            owner = owner_of.get(entries[door])
+            if owner is not None:     # an owner the shared host owner's load connects is loaded anyway
+                out.add(owner)
+    return frozenset(out)
 
 
 #: The file that defines the connection itself: its own `connect_owners`

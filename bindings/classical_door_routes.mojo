@@ -6,9 +6,10 @@
 # bindings/classical_family_door.mojo), which keeps their code out of its
 # compile.
 
-# bw2-classical (2026-11-20): the doors' connection-context keys
-# ("classical_trees_door", "classical_family_door") are held keys of
-# bindings/classical_keys_unpack.mojo (a str was built per forwarded call),
+# bw2-classical (2026-11-20): the doors' keys are held keys of
+# bindings/classical_keys_unpack.mojo (a str was built per forwarded call; lane
+# family-door-1, 2026-11-28: they are the doors' export names in the shared
+# host owner's namespace, no longer connection-context keys),
 # and every exact name the tree door serves is a leaf of
 # bindings/operation_names_classical.mojo, resolved by one table lookup. What
 # is left here is the route of a name the table does not hold: the prefixes.
@@ -44,8 +45,8 @@ def classical_family_operation(operation: String) -> Bool:
 # PermutationExplainer) and the archive readers that restore any estimator
 # were operations of the tree door, so the trees host's closure held every
 # family. Their operations are served by bindings/classical_composition_door.mojo
-# in `_mojolearn_runtime_composition_host` (context key
-# "classical_composition_door"): the same owners, moved whole. Which
+# in `_mojolearn_runtime_composition_host` (door key
+# "composition_native_call"): the same owners, moved whole. Which
 # operation is one of them is decided here from its leaf code, by range tests
 # on the constants of bindings/operation_names_trees.mojo and
 # bindings/operation_names_classical.mojo (no name compare).

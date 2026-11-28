@@ -177,13 +177,36 @@ def _cpu_metrics_cells():
         return type(error).__name__ + ": " + str(error)
 
 
-def connect():
+#: The glue families `connect()` connects the doors of when its caller names
+#: none: "family", every door of a `family_*` operation
+#: (bindings/native_operation_codes.mojo `classical_glue_doors`).
+#: tools/lane_select.py reads this literal for a `connect()` with no argument.
+_DEFAULT_DOORS = ("family",)
+
+
+def connect(*families):
     """`(entry, context)`: the compiled family owner and the context every
     connected class shares. Connected once; later calls return the same
-    pair."""
+    pair.
+
+    `families` are the glue families whose doors the caller's operations go
+    through ("kernel", "cluster", "metrics", "linalg", "parallel"; lane
+    family-door-1, 2026-11-28): their host bindings are connected now, at the
+    caller's import (`_native_classical_bridge.connect_doors`), once each.
+    With none, every `family_*` door is connected, as before. Spell them as
+    literals: tools/lane_select.py reads them at the call."""
     global _ENTRY, _CONTEXT
+    from ._native_classical_bridge import connect_doors
     if _ENTRY is not None:
-        return _ENTRY, shared_context()
+        if "family_unavailable" in _CONTEXT:
+            return _ENTRY, _CONTEXT
+        try:
+            connect_doors(*(families or _DEFAULT_DOORS))
+        except ImportError as error:
+            # As the first connection below: this caller's entry raises the
+            # reason when used; the module stays importable.
+            return _unavailable(error), _CONTEXT
+        return _ENTRY, _CONTEXT
     from types import BuiltinFunctionType
     try:
         from ._native_host_owner import _binding
@@ -198,6 +221,13 @@ def connect():
             _connect_context_module()
         return _ENTRY, _CONTEXT
     _ENTRY, _CONTEXT = entry, context
+    try:
+        connect_doors(*(families or _DEFAULT_DOORS))
+    except ImportError as error:
+        # This caller's doors could not be connected (an owner's incomplete
+        # inventory): its entry raises the reason when used, as a missing
+        # owner did; the module stays importable and other families connect.
+        return _unavailable(error), _CONTEXT
     return _ENTRY, _CONTEXT
 
 
@@ -218,8 +248,10 @@ def _cpu_routes():
     # (tools/test_lane_select_narrowing.py).
     global _CPU_ROUTES
     if _CPU_ROUTES is None:
-        from . import host_surface
-        _CPU_ROUTES = host_surface.routed_modules()
+        # The generated table (lane host-surface-1): the same value as
+        # host_surface.routed_modules(), without executing the manifest.
+        from . import _host_routes
+        _CPU_ROUTES = _host_routes.routed_modules()
     return _CPU_ROUTES
 
 

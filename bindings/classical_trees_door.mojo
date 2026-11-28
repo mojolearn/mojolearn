@@ -3,7 +3,7 @@
 # `classical_native_call`, as their own compiled door (2026-11-07 host split;
 # docs/build/HOT_GROUPS.md section 6). bindings/classical_native.mojo
 # forwards these operations here with the caller's own argument tuple
-# (PyObject_Call of `context["classical_trees_door"]`, no Python frame), so
+# (PyObject_Call of the door table's "trees_native_call", no Python frame), so
 # the steps, their order, the contexts they read and the error mapping are
 # the ones the classical door ran before: moved unchanged.
 from std.python import PythonObject

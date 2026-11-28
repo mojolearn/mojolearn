@@ -2,7 +2,7 @@
 # The `family_*` operations of `classical_native_call` as their own compiled
 # door (2026-11-07 host split; docs/build/HOT_GROUPS.md section 6).
 # bindings/classical_native.mojo forwards them here with the caller's own
-# argument tuple (PyObject_Call of `context["classical_family_door"]`, no
+# argument tuple (PyObject_Call of the door table's "family_native_call", no
 # Python frame): the family admission, the dispatcher
 # (bindings/family_native.mojo) and the error mapping are the ones the
 # classical door ran before, moved unchanged.

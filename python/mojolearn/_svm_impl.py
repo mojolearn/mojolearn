@@ -68,7 +68,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # import: SVC's and SVR's fit, decision_function, predict, predict_proba,
 # predict_log_proba and score are one native call each, handed the
 # `_mojolearn_svm` binding `_bind` (or `_extension`) resolves.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("kernel")  # the kernel door (lane family-door-1)
 
 # cuML's `KernelType` values (kernel_params.hpp). Only two are implemented.
 _KERNEL_LINEAR = 0
