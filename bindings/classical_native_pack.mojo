@@ -30,7 +30,6 @@ from bindings.classical_native_run import (
 )
 from bindings.classical_door_routes import (
     classical_trees_operation, classical_family_operation, classical_composition_operation,
-    classical_composition_classical_leaf,
 )
 from bindings.classical_exceptions_door import classical_require_fitted, classical_error_restore, classical_error_reduce
 from bindings.classical_pandas_door import classical_admit_value, classical_admit_fields
@@ -104,13 +103,12 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
     var code = operation_code(names, name)
     if code < 0:
         return OP_LEAF_NONE
-    if names[].table.routes[code] == OP_ROUTE_CLASSICAL:
-        return names[].table.leaves[code]
-    # Another door's table name: its door was resolved once, at table fill
-    # (the `doors` column), so this is one read and one subtraction. It was
-    # the route's compares, and for a tree name the leaf read and its range
-    # tests (lane host-split-1).
-    return CLASSICAL_LEAF_TREES_DOOR - names[].table.doors[code]
+    # ONE read (lane sc-hotpath-fix-1, 2026-11-28): the table resolved, once
+    # per process, what this path acts on for every name (`sent`,
+    # bindings/native_operation_codes.mojo). It was a route read and compare,
+    # then a leaf read or a door read and subtraction, and the caller tested
+    # every leaf for the archive readers (two more compares).
+    return names[].table.sent[code]
 
 
 # The 2026-11-07 host split (docs/build/HOT_GROUPS.md section 6): the tree,
@@ -198,7 +196,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         var operation = classical_operation_leaf(request[1])
         var args = request[2]
         var context = request[3]
-        if operation == CLASSICAL_LEAF_COMPOSITION_DOOR or classical_composition_classical_leaf(operation):
+        if operation == CLASSICAL_LEAF_COMPOSITION_DOOR:
             # Lane host-split-1: the estimators that hold a member of any
             # family and the archive readers that restore any estimator are
             # compiled in the composition host (bindings/classical_composition_door.mojo).
