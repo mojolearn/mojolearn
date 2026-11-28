@@ -255,7 +255,7 @@ def test_iforest_subclass_native_attributes_finalizer_and_outputs(tmp_path):
 
 
 def test_iforest_inherited_application_guards_remain_intact():
-    _subclass_guards("IsolationForest")
+    _subclass_guards("IsolationForest", host)
 
 
 @pytest.mark.parametrize("method", ["fit", "fit_predict"])

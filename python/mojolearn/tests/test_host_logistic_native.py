@@ -295,7 +295,7 @@ def test_logistic_native_entries_reject_python_replacements(tmp_path, entry, cou
 
 
 def test_logistic_installation_keeps_inherited_constructor_fit_score_guards():
-    _subclass_guards("LogisticRegression")
+    _subclass_guards("LogisticRegression", host)
 
 
 @pytest.mark.parametrize("method", METHODS)

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from mojolearn import _host_kernel as host
+from mojolearn import _host_cluster, _host_solver
 from mojolearn._buffer import frombytes
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_host_inference as legacy
@@ -15,8 +16,12 @@ NAMES = ("KernelRidge", "Nystroem", "RBFSampler")
 FORMATS = ("csr", "csc", "coo", "bsr", "dia", "dok", "lil")
 
 
+#: The classes this file also loads from other families, by the module that owns each.
+_OWNERS = {"ElasticNet": _host_solver, "Lasso": _host_solver, "KMeans": _host_cluster}
+
+
 def _model(tmp_path, name):
-    return getattr(host, "Host" + name).load(_archive(tmp_path, name))
+    return getattr(_OWNERS.get(name, host), "Host" + name).load(_archive(tmp_path, name))
 
 
 def _method(model, name):

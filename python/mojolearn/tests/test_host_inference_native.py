@@ -243,12 +243,15 @@ def test_dataframe_finite_float64_overflow_is_refused_by_column(tmp_path, name):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_application_subclass_keeps_constructor_fit_and_score_guards(name):
+def test_application_subclass_keeps_constructor_fit_and_score_guards(name, owner=None):
     # Application overrides remain ordinary application code. Migrating the
     # package's prediction methods must not disable the inherited setup of
     # constructor options, fit validation/tracking or score fitted checks.
+    # `owner`: the family module that holds `Host<name>`, passed by the files
+    # that reuse this test for another family (this file's namespace holds
+    # only its own families since the host classes were split by family).
     calls = []
-    class Custom(getattr(host, "Host" + name)):
+    class Custom(getattr(owner or host, "Host" + name)):
         def __init__(self):
             pass
         def fit(self, X, y=None):
