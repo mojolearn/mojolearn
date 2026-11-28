@@ -6,9 +6,6 @@ through the manifold owner) and that owner's connection.
 Its public name is held by `_expansion_ann.py` (and `manifold`), which
 imports this module.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_ann` as its
-# module (`_native_runtime_manifold_bridge` keys TSNE's methods by it).
-globals()["__name__"] = __package__ + "._expansion_ann"
 from ._mode import NumericModeMixin
 
 # The compiled family owner, connected once at import: TSNE's `fit` and
@@ -190,6 +187,5 @@ class TSNE(NumericModeMixin):
 # glue: once at import. The ANN door holds this class's public name; imported
 # first, this module imports it, and it imports every ANN module (this one
 # included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_ann")
+from . import _expansion_ann  # noqa: E402,F401
 

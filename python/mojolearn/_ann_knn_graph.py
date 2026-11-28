@@ -6,9 +6,6 @@
 Their public names are held by `_expansion_ann.py`, which imports this
 module; `_ann_common.py` holds the family owner.
 """
-# glue: once at import: the functions keep `mojolearn._expansion_ann` as their
-# module (`_ann_common`).
-globals()["__name__"] = __package__ + "._expansion_ann"
 from ._ann_common import _FAMILY, _FAMILY_CONTEXT
 
 # The plan (exact or IVF, n_lists, n_probes, the k-means offset) and the build
@@ -180,5 +177,4 @@ def neighbors_graph(X, n_neighbors=15, *, method="exact", n_lists=None, n_probes
 # glue: once at import. The ANN door holds these functions' public names;
 # imported first, this module imports it, and it imports every ANN module
 # (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_ann")
+from . import _expansion_ann  # noqa: E402,F401

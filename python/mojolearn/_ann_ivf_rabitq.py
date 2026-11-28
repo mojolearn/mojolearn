@@ -5,9 +5,6 @@
 Its public name is held by `_expansion_ann.py`, which imports this module and
 registers its save schema; `_ann_common.py` holds the bases and the owners.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_ann` as its
-# module (`_ann_common`).
-globals()["__name__"] = __package__ + "._expansion_ann"
 from ._mode import NumericModeMixin
 from ._ann_common import _FAMILY, _FAMILY_CONTEXT, _AnnResident, _AnnSaved, _ann_int, _native_ann_method
 
@@ -164,6 +161,5 @@ class IVFRaBitQIndex(_AnnResident, _AnnSaved, NumericModeMixin):
 # glue: once at import. The ANN door holds this class's public name; imported
 # first, this module imports it, and it imports every ANN module (this one
 # included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_ann")
+from . import _expansion_ann  # noqa: E402,F401
 

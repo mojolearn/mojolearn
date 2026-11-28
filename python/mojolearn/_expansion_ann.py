@@ -17,11 +17,12 @@ first imported, after the package, so both may rely on every module existing:
 The indexes and functions are defined one module per algorithm
 (`_ann_ivf_pq.py`, `_ann_cagra.py`, `_ann_ivf_sq.py`, `_ann_ivf_rabitq.py`,
 `_ann_refine.py`, `_ann_knn_graph.py`; the manifold family's TSNE in
-`_manifold_tsne.py`) over the shared part `_ann_common.py`; this door imports
-every one of them once, at its import, holds every name it held when they
-were defined here (same identity, `__module__` `mojolearn._expansion_ann`),
-and then registers the indexes' save schemas and attribute owners, as it did
-after them.
+`_manifold_tsne.py`) over the shared part `_ann_common.py`; this door loads
+every one of them once, at its import (`_hub_parts.load`, the declared hub
+part load), holds every name it held when they were defined here (same
+identity; each one's `__module__` is the module that defines it), and then
+registers the indexes' save schemas and attribute owners, as it did after
+them.
 """
 from ._ann_common import (  # noqa: F401 - the shared names this door always held
     _native_archive_bridge, _native_family_bridge, _native_ann_method, NumericModeMixin,
@@ -31,40 +32,28 @@ from ._ann_common import (  # noqa: F401 - the shared names this door always hel
 __all__ = ["IVFPQIndex", "TSNE", "CagraIndex", "IVFSQIndex", "IVFRaBitQIndex", "refine", "knn_graph",
            "neighbors_graph"]
 
-#: name -> the algorithm module that defines it, in the order the names were
-#: defined in this file before they moved to one module per algorithm.
-_PARTS = {
+# THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
+# module that defines it, a literal, in the order the names were defined in
+# this file before they moved to one module per algorithm.
+# tools/lane_select.py charges a name a lane uses to its module, and nothing
+# else of this table; tools/release_families.py check keeps every listed
+# module's top level to definitions and its own connections.
+from . import _hub_parts  # noqa: E402
+_hub_parts.load(__name__, {
     "_native_runtime_manifold_bridge": "_manifold_tsne", "_NATIVE": "_manifold_tsne",
     "_NATIVE_CONTEXT": "_manifold_tsne",
     "IVFPQIndex": "_ann_ivf_pq", "TSNE": "_manifold_tsne", "CagraIndex": "_ann_cagra",
     "IVFSQIndex": "_ann_ivf_sq", "IVFRaBitQIndex": "_ann_ivf_rabitq", "refine": "_ann_refine",
     "knn_graph": "_ann_knn_graph", "neighbors_graph": "_ann_knn_graph",
-}
-
-
-def _load_parts(namespace):
-    # glue: once at import, the door's fixed algorithm modules, then their
-    # names in their old order. By a name built at run time, not a static
-    # import: tools/lane_select.py follows static imports, and a static edge
-    # from this door (which every ANN lane reaches through `__init__.py`)
-    # would hand every lane that runs one index every other one's module.
-    # Each algorithm module imports this door back
-    # (`__package__ + "._expansion_ann"`, an edge the selector follows).
-    import importlib
-    modules = {}
-    for part in dict.fromkeys(_PARTS.values()):  # glue: the door's algorithm modules, once at import
-        modules[part] = vars(importlib.import_module(f"{__package__}.{part}"))
-    for name, part in _PARTS.items():  # glue: the names this door holds, once at import
-        namespace[name] = modules[part][name]
-
-
-_load_parts(globals())
-del _load_parts, _PARTS
+})
+del _hub_parts
 
 
 # The schemas and owners below name every index class; they are registered
-# here, once at import, after every class exists (the names are this door's,
-# bound by `_load_parts`).
+# here, once at import, after every class exists (the names are bound by the
+# part load above). The selector charges the four index classes they evaluate
+# to every lane that reaches this door (`_hub_part_table`: the names the
+# door's own region evaluates), as they run for every such lane.
 def _ann_save_schema(cls, items=None, device=None):
     """The save schema of one `_AnnSaved` class, from its fixed tables:
     every array present ("call fit before save"), the head, the int `params`

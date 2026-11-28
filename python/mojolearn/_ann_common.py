@@ -8,11 +8,6 @@ saved index bases every index module builds on.
 the indexes' save schemas; each index (and TSNE, the manifold family's, in
 `_manifold_tsne.py`) lives in its own module.
 """
-# glue: once at import. The classes and functions defined below keep
-# `mojolearn._expansion_ann` as their module, as when they were defined in
-# that file: pickles, the device table rows, `_native_*` recipe keys and the
-# generated API pages all name them there.
-globals()["__name__"] = __package__ + "._expansion_ann"
 from . import _native_archive_bridge, _native_family_bridge
 from ._native_method_marker import native_method as _native_ann_method
 from ._mode import NumericModeMixin
