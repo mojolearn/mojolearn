@@ -125,7 +125,7 @@ DEBT = {
     'bindings/causal_operation_owner_door.mojo': {'cpython': 3},
     'bindings/cfb_agglo_door.mojo': {'native_loaded_module': 5},
     'bindings/cfb_sparse_read_unpack.mojo': {'native_loaded_module': 1},
-    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 6},
+    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 7},  # raised 2026-11-28 (lane sc-dpt-1: the pseudotime operation only)
     'bindings/forecast_device_door.mojo': {'native_loaded_module': 1},  # builtins, for the shared device_admit; an explicit device only
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/classical_archive_door.mojo': {'cpython': 5},
@@ -280,7 +280,7 @@ DEBT = {
     'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 14},  # raised fx-tooltests 2026-11-21
     'bindings/mani_kit_door.mojo': {'native_loaded_module': 3},
     'bindings/mani_tsne_native_unpack.mojo': {'native_loaded_module': 4},
-    'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 10},
+    'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 11},  # raised 2026-11-28 (lane sc-umap-graph-1: the supplied-graph fit only)
     'bindings/manifold_errors_native_unpack.mojo': {'cpython': 2, 'native_loaded_module': 2},
     'bindings/manifold_lifecycle_native_door.mojo': {'native_loaded_module': 4},
     'bindings/manifold_native_pack.mojo': {'native_loaded_module': 2},
@@ -513,6 +513,7 @@ DEBT = {
     'bindings/tsa_hw_native_door.mojo': {'native_loaded_module': 2},
     'bindings/tsa_public_native_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/tsvd_native_door.mojo': {'native_loaded_module': 10},
+    'bindings/umap_graph_input_unpack.mojo': {'native_loaded_module': 1},  # new 2026-11-28 (lane sc-umap-graph-1: the supplied CSR graph admission)
     'bindings/umap_parameters_native_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
     'bindings/user_object_flatten_door.mojo': {'cpython': 5},
     'bindings/user_objects_native_door.mojo': {'cpython': 5, 'native_loaded_module': 5},

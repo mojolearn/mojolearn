@@ -7,6 +7,11 @@ Their public names are held by `_expansion_ann.py`, which imports this
 module; `_ann_common.py` holds the family owner.
 """
 from ._ann_common import _FAMILY, _FAMILY_CONTEXT
+from . import _native_family_bridge
+
+# glue: once at import, the image `neighbors_graph` runs UMAP's k-NN and fuzzy-set body in (its door resolves
+# `_mojolearn_umap` by name; before lane binding-split-3 that table was the metrics image's, connected elsewhere)
+_native_family_bridge.connect_bindings("_mojolearn_umap")
 
 # The plan (exact or IVF, n_lists, n_probes, the k-means offset) and the build
 # are Mojo: x_ann/knn_graph_plan.mojo, x_ann/knn_graph_device.mojo and the CPU
@@ -88,7 +93,7 @@ def knn_graph(X, n_neighbors=15, *, method="exact", n_lists=None, n_probes=None,
                    _FAMILY_CONTEXT)
 
 
-# UMAP's own k-NN and fuzzy-set body, one native call of the metrics image's
+# UMAP's own k-NN and fuzzy-set body, one native call of the UMAP image's
 # UMAP table (bindings/neighbors_ann_native_door.mojo `_neighbors_graph`;
 # umap/sparse_estimator.mojo `umap_neighbors_graph_device` and its CPU column).
 def neighbors_graph(X, n_neighbors=15, *, method="exact", n_lists=None, n_probes=None, random_state=0,

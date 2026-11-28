@@ -1129,11 +1129,11 @@ def _neighbors_graph(args: PythonObject, b: PythonObject, context: PythonObject)
         raise Error("ValueError: mojolearn neighbors_graph: local_connectivity must be >= 0")
     if n * k >= 2147483647:
         raise Error("ValueError: mojolearn neighbors_graph: n_samples * n_neighbors must be below 2^31")
-    var native = estimator_binding_device(device, args[9], "_mojolearn_metrics", context) if args[0] is None else args[0]
+    var native = estimator_binding_device(device, args[9], "_mojolearn_umap", context) if args[0] is None else args[0]  # the UMAP image (lane binding-split-3 moved the table out of the metrics image)
     # The image's UMAP table key, published as its module attribute (core/neighbors_entry_table_umap.mojo).
     var key_word = py_get(py_fields(native), _umap_native_key_name())
     if key_word is None or py_type(key_word) is not b.tuple or len(key_word) != 2:
-        raise Error("ImportError: mojolearn: the metrics binding publishes no native UMAP table; rebuild it")
+        raise Error("ImportError: mojolearn: the UMAP binding publishes no native UMAP table; rebuild it")
     var entry = umap_ops_entry(NeighborsEntryKey(Int(py=key_word[0]), Int(py=key_word[1])))
     var kept = n * (k - 1)
     var dist_ptr = _ann_empty(n + 1, "<i8", context)
