@@ -359,6 +359,91 @@ comptime OP_DOOR_CLUSTER = 3
 comptime OP_DOOR_METRICS = 4
 comptime OP_DOOR_LINALG = 5
 comptime OP_DOOR_PARALLEL = 6
+#: The number of doors (`OP_DOOR_TREES` .. `OP_DOOR_PARALLEL`).
+comptime OP_DOOR_COUNT = 7
+
+# THE DOOR SETS OF THE GLUE FAMILIES (lane family-door-1, 2026-11-28; docs/build/HOT_GROUPS.md section 9). The host
+# binding behind each door is connected by the glue of the families whose operations go through that door, at that
+# family's import (python/mojolearn/_native_classical_bridge.py `connect_doors`, one call per family module with the
+# family's name as a literal), never on a call. Until this lane the first connection context of ANY family connected
+# all seven doors, so every classical lane loaded seven host binaries and tools/lane_select.py charged all seven to
+# every lane. A glue family's set is the doors of the operations its modules pass to `classical_native_call` (the
+# `doors` column above, by name prefix):
+#   "trees"       OP_DOOR_TREES and OP_DOOR_COMPOSITION: the tree-ensemble connection context
+#                 (python/mojolearn/_native_trees_bridge.py) serves the tree ensembles, whose operations are the tree
+#                 door's, and the estimators that hold a member (Bagging*, AdaBoost*, DART*, Voting*, ...), whose
+#                 operations are the composition door's
+#   "host"        OP_DOOR_TREES and OP_DOOR_COMPOSITION: the explicit CPU host models and saved-model inference
+#                 (python/mojolearn/_host_common.py): `host_infer_*`, `host_tree_*` (tree door) and the archive readers
+#                 `host_archive_*` (composition door)
+#   "composition" OP_DOOR_COMPOSITION: `load(path)` of every public estimator (`host_archive_load`,
+#                 python/mojolearn/_native_archive_bridge.py) and the composition estimators' own modules
+#   "kernel"      OP_DOOR_FAMILY: `family_km_*`, `family_svm_*`, `family_svc_*`, `family_gp_*` (and the two context
+#                 forwards `family_msel_*`, `family_mani_*`, which no package module passes through this entry today:
+#                 model selection and manifold call their own hosts' entries)
+#   "cluster"     OP_DOOR_CLUSTER: `family_density_*`, `family_kmeans_*`, `family_xc_*`, `family_xn_*`,
+#                 `family_hdbscan_public_*`, `family_cfa_*`, `family_cfb_*`, `family_mix_*`
+#   "metrics"     OP_DOOR_METRICS: `family_metric_*`, `family_mcls_*`, `family_mexp_*`
+#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`
+#   "parallel"    OP_DOOR_PARALLEL: `family_par_public`, `family_par_run` (the drivers run every family's owner
+#                 statically, inside the parallel host)
+#   "family"      every door of a `family_*` operation: what python/mojolearn/_native_family_bridge.py `connect()`
+#                 connects when its caller names no family (the doors that shared context's operations can reach)
+# A NESTED MEMBER (a meta-estimator, a search, a parallel driver holding an estimator of another family) needs no
+# door of its own in the meta-estimator's set: its operations run natively inside the meta-estimator's host or are
+# passed with the member family's own context, and the member's class exists only after its family module was
+# imported, which connected that family's set. The linear, prep, decomposition, series and neural glue pass no
+# operation of a door: they connect none (their `load` connects "composition" through the archive bridge).
+#: The number of glue families (`classical_glue_family`).
+comptime CLASSICAL_GLUE_FAMILIES = 9
+
+
+def classical_glue_family(index: Int) -> String:
+    """The name of glue family `index` (0 .. CLASSICAL_GLUE_FAMILIES - 1), for the one read of the table
+    (bindings/classical_native_pack.mojo `classical_door_sets`)."""
+    if index == 0:
+        return "trees"
+    if index == 1:
+        return "host"
+    if index == 2:
+        return "composition"
+    if index == 3:
+        return "kernel"
+    if index == 4:
+        return "cluster"
+    if index == 5:
+        return "metrics"
+    if index == 6:
+        return "linalg"
+    if index == 7:
+        return "parallel"
+    if index == 8:
+        return "family"
+    return ""
+
+
+def classical_glue_doors(family: String) -> Int:
+    """The door set of a glue family: bit `d` set for door `OP_DOOR_*` == d. -1 for a name that is not a glue
+    family (python/mojolearn/_native_classical_bridge.py refuses it; tools/lane_select.py charges every door)."""
+    comptime assert OP_DOOR_COUNT == OP_DOOR_PARALLEL + 1, "operation doors: OP_DOOR_PARALLEL is the last door"
+    if family == "trees" or family == "host":
+        return (1 << OP_DOOR_TREES) | (1 << OP_DOOR_COMPOSITION)
+    if family == "composition":
+        return 1 << OP_DOOR_COMPOSITION
+    if family == "kernel":
+        return 1 << OP_DOOR_FAMILY
+    if family == "cluster":
+        return 1 << OP_DOOR_CLUSTER
+    if family == "metrics":
+        return 1 << OP_DOOR_METRICS
+    if family == "linalg":
+        return 1 << OP_DOOR_LINALG
+    if family == "parallel":
+        return 1 << OP_DOOR_PARALLEL
+    if family == "family":
+        return ((1 << OP_DOOR_FAMILY) | (1 << OP_DOOR_CLUSTER) | (1 << OP_DOOR_METRICS) | (1 << OP_DOOR_LINALG)
+                | (1 << OP_DOOR_PARALLEL))
+    return -1
 
 
 def family_route_door(route: Int) -> Int:
@@ -609,7 +694,8 @@ struct OperationTable(Defaultable, Movable):
 # OP_ROUTE_CLASSICAL names at the end; the integrator bumps once per wave.)
 # V5 (lane family-host-split-1): the `doors` column.
 # V6 (lane sc-hotpath-fix-1): the `sent` column.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV6"]
+# V7 (lane family-door-1): the classical name "door_sets" (bindings/operation_names_classical.mojo).
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV7"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

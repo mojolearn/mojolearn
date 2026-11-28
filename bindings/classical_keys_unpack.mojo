@@ -192,17 +192,26 @@ struct ClassicalKeys(Defaultable, Movable):
     var k_warning_textio_write: PythonObject
     var k_write: PythonObject
     var k_classical_fields: PythonObject
-    var k_classical_trees_door: PythonObject
-    var k_classical_family_door: PythonObject
-    var k_classical_composition_door: PythonObject
-    var k_classical_cluster_door: PythonObject
-    var k_classical_metrics_door: PythonObject
-    var k_classical_linalg_door: PythonObject
-    var k_classical_parallel_door: PythonObject
+    # Lane family-door-1 (2026-11-28): the doors of `classical_native_call` are the entries of the shared host
+    # owner's namespace (bindings/classical_native_pack.mojo `classical_door_call`), read by their export names;
+    # they were context keys (`classical_trees_door`, ...), copied into every connection context.
+    var k_trees_native_call: PythonObject
+    var k_family_native_call: PythonObject
+    var k_composition_native_call: PythonObject
+    var k_family_cluster_native_call: PythonObject
+    var k_family_metrics_native_call: PythonObject
+    var k_family_linalg_native_call: PythonObject
+    var k_family_parallel_native_call: PythonObject
+    # The shared host owner's namespace (`vars(<_mojolearn_tokenizer_host>)`), the one table every door is read
+    # from: an empty dict until python/mojolearn/_native_classical_bridge.py `connect_doors` hands it over, once
+    # per process (operation "door_sets"). Not a name key: an interface table fixed for the process, held here so
+    # a door read stays one dictionary read with no slot fetch of its own.
+    var door_table: PythonObject
 
     def __init__(out self):
         self.ready = False
         self.ops = PythonObject(None)
+        self.door_table = PythonObject(None)
         self.k_ABCMeta = PythonObject(None)
         self.k_DataConversionWarning = PythonObject(None)
         self.k_LAYOUTS = PythonObject(None)
@@ -380,16 +389,17 @@ struct ClassicalKeys(Defaultable, Movable):
         self.k_warning_textio_write = PythonObject(None)
         self.k_write = PythonObject(None)
         self.k_classical_fields = PythonObject(None)
-        self.k_classical_trees_door = PythonObject(None)
-        self.k_classical_family_door = PythonObject(None)
-        self.k_classical_composition_door = PythonObject(None)
-        self.k_classical_cluster_door = PythonObject(None)
-        self.k_classical_metrics_door = PythonObject(None)
-        self.k_classical_linalg_door = PythonObject(None)
-        self.k_classical_parallel_door = PythonObject(None)
+        self.k_trees_native_call = PythonObject(None)
+        self.k_family_native_call = PythonObject(None)
+        self.k_composition_native_call = PythonObject(None)
+        self.k_family_cluster_native_call = PythonObject(None)
+        self.k_family_metrics_native_call = PythonObject(None)
+        self.k_family_linalg_native_call = PythonObject(None)
+        self.k_family_parallel_native_call = PythonObject(None)
 
 
-comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV2"]
+# V3 (lane family-door-1): the door keys renamed to the doors' export names and the `door_table` field.
+comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV3"]
 
 
 def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) raises:
@@ -572,15 +582,19 @@ def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) r
     nk[].k_warning_textio_write = py_key("warning_textio_write")
     nk[].k_write = py_key("write")
     nk[].k_classical_fields = py_key("classical_fields")
-    nk[].k_classical_trees_door = py_key("classical_trees_door")
-    nk[].k_classical_family_door = py_key("classical_family_door")
-    nk[].k_classical_composition_door = py_key("classical_composition_door")
+    nk[].k_trees_native_call = py_key("trees_native_call")
+    nk[].k_family_native_call = py_key("family_native_call")
+    nk[].k_composition_native_call = py_key("composition_native_call")
     # lane family-host-split-1 (2026-11-28): the family door split by release family
-    # (bindings/classical_door_routes.mojo `classical_family_door_call`).
-    nk[].k_classical_cluster_door = py_key("classical_cluster_door")
-    nk[].k_classical_metrics_door = py_key("classical_metrics_door")
-    nk[].k_classical_linalg_door = py_key("classical_linalg_door")
-    nk[].k_classical_parallel_door = py_key("classical_parallel_door")
+    # (bindings/classical_native_pack.mojo `classical_family_door_call`).
+    nk[].k_family_cluster_native_call = py_key("family_cluster_native_call")
+    nk[].k_family_metrics_native_call = py_key("family_metrics_native_call")
+    nk[].k_family_linalg_native_call = py_key("family_linalg_native_call")
+    nk[].k_family_parallel_native_call = py_key("family_parallel_native_call")
+    # Empty until the door table is handed over (lane family-door-1): a door read before then finds no entry and
+    # raises `classical_door_call`'s not-connected error, as a context without the door did.
+    var doors = Python.dict()
+    nk[].door_table = doors
     var ops = Python.dict()
     nk[].ops = ops
     nk[].ready = True

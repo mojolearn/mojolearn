@@ -10,7 +10,7 @@
 # (bindings/_mojolearn_runtime_parallel_host.mojo, `family_parallel_native_call`),
 # not by a family's host. bindings/classical_native_pack.mojo forwards them
 # here with the caller's own argument tuple (PyObject_Call of
-# `context["classical_parallel_door"]`, no Python frame); the family admission
+# the door table's "family_parallel_native_call", no Python frame); the family admission
 # and the error mapping are the ones bindings/classical_family_door.mojo runs.
 #
 # `family_par_run` and a family owner (owner entry None). The driver calls

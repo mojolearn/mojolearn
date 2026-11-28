@@ -9,7 +9,7 @@
 # (bindings/classical_trees_door.mojo), so `_mojolearn_runtime_trees_host`
 # compiled every family's member door. bindings/classical_native_pack.mojo
 # forwards them here with the caller's own argument tuple (PyObject_Call of
-# `context["classical_composition_door"]`, no Python frame), exactly as it
+# the door table's "composition_native_call", no Python frame), exactly as it
 # forwards the tree and family operations: the steps, their order, the
 # contexts they read and the error mapping are the ones the tree door ran
 # before, moved unchanged. Which operation is one of them:

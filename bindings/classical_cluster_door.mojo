@@ -10,7 +10,7 @@
 # owners; they moved WHOLE: each branch, the estimator-argument step and the
 # cluster refusal are the text that ran there, in the same order.
 # bindings/classical_native_pack.mojo forwards them here with the caller's own
-# argument tuple (PyObject_Call of `context["classical_cluster_door"]`, no
+# argument tuple (PyObject_Call of the door table's "family_cluster_native_call", no
 # Python frame), exactly as it forwards the kernel door's; the family
 # admission and the error mapping are the ones bindings/classical_family_door.mojo
 # runs. Registered as `family_cluster_native_call` by
