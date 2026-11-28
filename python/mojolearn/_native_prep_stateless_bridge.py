@@ -110,6 +110,8 @@ def connect(kinds):
     _backend.default_mode()
     context.update(arena_mmap=mmap.mmap, arena_local=_LOCAL,
                    arena_scope_class=_Scope, arena_scope_owner=vars(_Scope)['_owner'].__get__,
+                   # the setter: HighlyVariableGenes.fit_transform opens its own native scope (lane sc-leftovers-2)
+                   arena_scope_owner_set=vars(_Scope)['_owner'].__set__,
                    scaler_bindings=connected, scaler_host_contexts={},
                    maxabs_rows_class=DeviceRows, maxabs_rows_owner=vars(DeviceRows)['_owner'].__get__, maxabs_gather_rows=gather,
                    classical_getframe=sys._getframe, prep_stateless_kinds=dict(kinds))
