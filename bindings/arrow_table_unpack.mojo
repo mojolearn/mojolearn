@@ -214,9 +214,10 @@ def _protocol(value: PythonObject, method: String, name: String) raises -> Pytho
                     + "pyarrow 14 or later and Polars 1.0 or later export it")
 
 
-def _stream_refusal(stream: Int, code: Int, name: String) raises -> Error:
-    """A stream callback's failure as an error: its own message when the
-    stream gives one, else its errno code."""
+def _stream_refusal(stream: Int, code: Int, name: String) raises -> String:
+    """A stream callback's failure as the text of its error: its own message
+    when the stream gives one, else its errno code. (The text, not an Error:
+    a raising function may not return one, build round 5.)"""
     var text = String()
     var words = _Words(unsafe_from_address=stream)
     if words[_STREAM_LAST_ERROR] != 0:
@@ -224,7 +225,7 @@ def _stream_refusal(stream: Int, code: Int, name: String) raises -> Error:
         text = arrow_text(last_error(stream), 512)
     if text.byte_length() == 0:
         text = "error code " + String(code)
-    return Error("ValueError: mojolearn: reading " + name + " through its Arrow stream failed: " + text)
+    return "ValueError: mojolearn: reading " + name + " through its Arrow stream failed: " + text
 
 
 def _column_format(schema: Int, column: Int, name: String) raises -> ArrowFormat:
@@ -291,7 +292,7 @@ def arrow_table_read(mut capture: ArrowTableCapture, value: PythonObject, kind: 
         var get_schema = MutPointer[_ArrowStreamCall, MutUntrackedOrigin](unsafe_from_address=stream + _STREAM_GET_SCHEMA * 8)[0]
         var code = Int(get_schema(stream, schema))
         if code != 0:
-            raise _stream_refusal(stream, code, name)
+            raise Error(_stream_refusal(stream, code, name))
         capture.schema_live = True
         var get_next = MutPointer[_ArrowStreamCall, MutUntrackedOrigin](unsafe_from_address=stream + _STREAM_GET_NEXT * 8)[0]
         var scratch = List[Int](length=_ARRAY_WORDS, fill=0)
@@ -302,7 +303,7 @@ def arrow_table_read(mut capture: ArrowTableCapture, value: PythonObject, kind: 
                 words[w] = 0
             code = Int(get_next(stream, at))
             if code != 0:
-                raise _stream_refusal(stream, code, name)
+                raise Error(_stream_refusal(stream, code, name))
             if words[_ARRAY_RELEASE] == 0:
                 break  # a released array marks the end of the stream
             # Moved: this capture owns the batch now (released in release()).
