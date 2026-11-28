@@ -29,7 +29,7 @@ from . import _native_runtime_manifold_bridge
 _NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect()
 # The classical family owner, connected once at import: the indexes' `fit`
 # and `refine` are one native call each (bindings/neighbors_ann_native_door.mojo).
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect()
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("cluster")
 from . import _backend  # noqa: E402
 
 __all__ = ["IVFPQIndex", "TSNE", "CagraIndex", "IVFSQIndex", "IVFRaBitQIndex", "refine", "knn_graph",

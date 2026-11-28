@@ -24,7 +24,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # refusals below, allocates the outputs, runs the binding's kmeans_fit /
 # kmeans_predict / kmeans_transform and stores the fitted attributes. The
 # shell hands it the binding `_bind` resolves for the model's numeric mode.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")
 
 _INIT_KMEANS_PLUS_PLUS = 0
 _INIT_RANDOM = 1

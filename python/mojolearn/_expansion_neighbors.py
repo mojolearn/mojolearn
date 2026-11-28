@@ -37,7 +37,7 @@ from ._native_method_marker import native_method as _native_local_method
 # The compiled family owner (bindings/neighbors_native_unpack.mojo), connected once
 # at import: PolynomialCountSketch's `fit`, `transform` and `fit_transform`
 # are one native call each, handed the binding `_bind` resolves.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster", "kernel")
 # Lane ne1-h-labels: operations pass as integer codes from the one native
 # table (bindings/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402

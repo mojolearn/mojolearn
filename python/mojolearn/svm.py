@@ -43,7 +43,7 @@ __all__ = ["SVC", "SVR", "LinearSVC", "LinearSVR"]
 # bindings/svc_linear_native_door.mojo for fit, predict and score). The
 # driver is the estimator's device route, resolved once and held natively
 # (bindings/linear_svc_boundary_unpack.mojo `linear_svc_route`).
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("kernel")
 
 class _LinearSVMBase(_NumericModeMixin):
     """The fields and refusals the two linear machines share."""

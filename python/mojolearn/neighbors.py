@@ -53,7 +53,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # The compiled family owner (bindings/neighbors_native_unpack.mojo): RadiusNeighbors
 # `fit` is one native call; its refusals read the metric tables connected
 # below them.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")
 
 
 # The metric and weights resolution (the brute-force and ball-cover metric
