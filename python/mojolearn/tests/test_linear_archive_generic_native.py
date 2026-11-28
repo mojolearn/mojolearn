@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import Array, _classical_host as host
+from mojolearn import Array, _host_linear as host
 from mojolearn._verify_native_runtime import audit_native_call
 
 
@@ -49,7 +49,7 @@ def test_generic_linear_keeps_writable_and_rebound_coefficient_owners(estimator,
     if route == "host_model":
         model = audit_native_call(mojolearn.host_model, source).assert_native()
     elif route == "classical_host_model":
-        model = audit_native_call(host.host_model, source).assert_native()
+        model = audit_native_call(host._c.host_classical_model, source).assert_native()
     else:
         model = audit_native_call(host._native_classical, cls, "host_archive_load",
                                   (source,), host._CLASSICAL).assert_native()

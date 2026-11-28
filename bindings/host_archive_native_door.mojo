@@ -2671,6 +2671,11 @@ struct HostArchivePacked(Movable):
     var value: PythonObject
     var fmt: String
     var estimator: String
+    # The file's format is one a family module registers at ITS import and that
+    # module is not imported yet (lane host-glue-finish-1): `value` is then the
+    # package's own waiting record for that format, returned as the result in
+    # place of a model, and nothing was built.
+    var needs_family: Bool
 
     def __init__(out self):
         self.cls = PythonObject(None)
@@ -2678,6 +2683,7 @@ struct HostArchivePacked(Movable):
         self.value = PythonObject(None)
         self.fmt = ""
         self.estimator = ""
+        self.needs_family = False
 
 
 def host_archive_unpack(path: PythonObject, context: PythonObject,
@@ -2722,6 +2728,28 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     var formats = py_item(context, nk[].k_host_archive_formats)
     var classes = py_get(formats, fmt)
     if classes is None:
+        # No registered schema. Reached by no file of a registered format, so a
+        # load of a loaded family runs nothing below. Each family's host module
+        # registers its formats at its own import (python/mojolearn/_host_common.py);
+        # the package keeps, in `host_archive_pending_formats`, one waiting record
+        # per format whose module is not imported yet ("*": the expansion doors'
+        # routes, not merged yet). The public loaders (no requested class) get
+        # that record back as their result, by identity, import the module it
+        # names and call once more. Lane host-glue-finish-1 (2026-11-28): the
+        # loader matched the text of the refusal below to do the same. A format
+        # with no waiting record is refused exactly as before.
+        if requested_class is None:
+            var pending = py_get(context, "host_archive_pending_formats")
+            if pending is not None:
+                var waiting = py_get(pending, PythonObject(fmt))
+                if waiting is None:
+                    waiting = py_get(pending, "*")
+                if waiting is not None:
+                    var answer = HostArchivePacked()
+                    answer.fmt = fmt
+                    answer.value = waiting
+                    answer.needs_family = True
+                    return answer^
         raise Error("native host archive builder has no supported schema for " + fmt)
     var cls = py_get(classes, estimator)
     if cls is None:
@@ -2761,8 +2789,22 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
 
 def host_archive_build(path: PythonObject, context: PythonObject,
                        requested_class: PythonObject, classical_only: Bool = False) raises -> PythonObject:
+    var waiting = False
+    return host_archive_build_waiting(path, context, requested_class, classical_only, waiting)
+
+
+def host_archive_build_waiting(path: PythonObject, context: PythonObject, requested_class: PythonObject,
+                               classical_only: Bool, mut waiting: Bool) raises -> PythonObject:
+    """`host_archive_build`, telling its caller when the result is not a model
+    but the package's waiting record of a format whose family module is not
+    imported yet (`HostArchivePacked.needs_family`): `waiting` is then True and
+    nothing was built. One native Bool, no lookup."""
     var nk = host_tree_archive_keys()
     var decoded = host_archive_unpack(path, context, requested_class, classical_only)
+    if decoded.needs_family:
+        waiting = True
+        var record = decoded.value
+        return record
     var cls = decoded.cls
     var public_owner = decoded.public_owner.copy()
     var fmt = decoded.fmt

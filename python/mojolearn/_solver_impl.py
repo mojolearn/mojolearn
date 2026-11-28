@@ -14,9 +14,12 @@ whoever owns that file decides the public namespace.
 
 from . import _mojolearn_solver, _native_archive_bridge, _native_x_linear_bridge
 from ._mode import ParamsMixin
-# `linear_model` first: the native owner's bridge reads its classical door
-# (the host Lasso / ElasticNet predict through it)
-from . import linear_model as _linear_model  # noqa: F401
+# The classical owner first: the native owner's bridge reads its door (the host
+# Lasso / ElasticNet predict through it). That owner is the family-neutral
+# `_classical_owner` (lane host-glue-finish-1): this line imported
+# `linear_model` for it, the one side effect it needed, and so loaded the
+# linear family with the solver family.
+from . import _classical_owner as _classical_owner  # noqa: F401
 
 # cuML's `loss_funct` / DistanceType style codes this surface uses.
 _SELECTION_SHUFFLE = {"cyclic": 0, "random": 1}

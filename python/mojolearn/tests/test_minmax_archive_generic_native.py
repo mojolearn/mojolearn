@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import Array, _classical_host as host
+from mojolearn import Array, _host_prep as host
 from mojolearn._verify_native_runtime import audit_native_call
 
 
@@ -58,12 +58,12 @@ def test_generic_minmax_preserves_writable_owners_after_input_release(tmp_path, 
     if route == "host_model":
         audit = audit_native_call(mojolearn.host_model, source)
     elif route == "classical_host_model":
-        audit = audit_native_call(host.host_model, source)
+        audit = audit_native_call(host._c.host_classical_model, source)
     else:
         # The explicit generic class door remains a supported connected ABI;
         # HostMinMaxScaler.load itself now uses the dedicated typed scaler door.
-        audit = audit_native_call(host._native_classical, host.HostMinMaxScaler,
-                                  "host_archive_load", (source,), host._CLASSICAL)
+        audit = audit_native_call(host._c._native_classical, host.HostMinMaxScaler,
+                                  "host_archive_load", (source,), host._c._CLASSICAL)
     audit.assert_native()
     model = audit.result
     assert type(model) is host.HostMinMaxScaler

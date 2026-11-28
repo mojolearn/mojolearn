@@ -8484,12 +8484,20 @@
     "neural"
    ],
    [
-    "_host_manifold.py",
+    "_classical_owner.py",
     "shared"
    ],
    [
-    "_host_trees.py",
+    "_qn_losses.py",
     "shared"
+   ],
+   [
+    "_host_manifold.py",
+    "metrics"
+   ],
+   [
+    "_host_trees.py",
+    "kernel"
    ],
    [
     "_host_linear.py",
@@ -8501,7 +8509,7 @@
    ],
    [
     "_host_decomp.py",
-    "shared"
+    "linear"
    ],
    [
     "_host_cluster.py",
@@ -8513,7 +8521,7 @@
    ],
    [
     "_host_neighbors.py",
-    "shared"
+    "cluster"
    ],
    [
     "_host_prep.py",

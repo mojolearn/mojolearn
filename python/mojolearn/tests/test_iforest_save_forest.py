@@ -101,7 +101,7 @@ def test_host_column_loads_scores_and_resaves_a_saved_forest(tmp_path):
     # Save (mojolearn-iforest-2), load on the host column (HostIsolationForest,
     # no training matrix), score: equal to the scores before the save. The
     # loaded host model saves its forest again and that file scores the same.
-    from mojolearn import _classical_host as host
+    from mojolearn import _host_trees as host
     X, query = _data()
     model = IsolationForest(n_estimators=8, max_samples=64, random_state=13, contamination=0.1).fit(X)
     before = _scores(model, query)

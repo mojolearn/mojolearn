@@ -12,7 +12,7 @@ import pytest
 
 import mojolearn
 from mojolearn import Array
-from mojolearn import _classical_host as host
+from mojolearn import _host_cluster as host
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests.test_host_archive_native import CASES, _archive
 
@@ -128,7 +128,7 @@ def test_dbscan_without_prediction_data_is_unavailable_before_reading_x(tmp_path
 
 def test_binding_export_replacement_is_refused(tmp_path, monkeypatch):
     path = _archive(tmp_path, "GaussianMixture")
-    module = host._backend.load_host_module(host._HOST_BASENAMES["_mojolearn_mixture"])
+    module = host._c._backend.load_host_module(host._HOST_BASENAMES["_mojolearn_mixture"])
     name = next(key for key, value in vars(module).items() if callable(value) and not key.startswith("_"))
     monkeypatch.setattr(module, name, lambda *args: pytest.fail("replaced export ran"))
     audit = audit_native_call(mojolearn.host_predict, path, np.zeros((1, 2), dtype="<f4"))

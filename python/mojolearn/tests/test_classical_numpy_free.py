@@ -38,7 +38,7 @@ sys.meta_path.insert(0, BlockNumpy())
 import mojolearn
 from mojolearn import Array, LinearRegression, Ridge
 from mojolearn.exceptions import NotFittedError
-from mojolearn._classical_host import HostLinearRegression, HostRidge
+from mojolearn._host_linear import HostLinearRegression, HostRidge
 from mojolearn._verify_native_runtime import audit_native_call
 
 payload = json.load(sys.stdin)
@@ -233,7 +233,7 @@ def numpy_free(tmp_path_factory):
 
 @pytest.mark.parametrize("cls", (LinearRegression, Ridge))
 def test_numpy_free_methods_return_the_numpy_bits(cls, numpy_free, tmp_path):
-    from mojolearn._classical_host import HostLinearRegression, HostRidge
+    from mojolearn._host_linear import HostLinearRegression, HostRidge
     host = HostLinearRegression if cls is LinearRegression else HostRidge
     got = numpy_free[cls.__name__]
     x, y, w = _data()
@@ -343,7 +343,7 @@ if order == "cpu":
     assert mojolearn.vendor() == "cpu", mojolearn.vendor()
     classes = (("LinearRegression", LinearRegression), ("Ridge", Ridge))
 else:
-    from mojolearn._classical_host import HostLinearRegression, HostRidge
+    from mojolearn._host_linear import HostLinearRegression, HostRidge
     classes = (("LinearRegression", HostLinearRegression), ("Ridge", HostRidge))
 if order == "after":
     import numpy

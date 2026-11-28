@@ -10,7 +10,7 @@ import warnings
 import numpy as np
 import pytest
 
-from mojolearn import Array, _classical_host as host
+from mojolearn import Array, _host_cluster as host
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests._connected_exports import assert_connected_export_refused
 from mojolearn.tests import _legacy_host_inference as legacy
@@ -366,7 +366,7 @@ def test_kde_fit_never_calls_binding_selection_or_residency_python(monkeypatch):
     def forbidden(*args, **kwargs):
         touched.append("callback")
         raise AssertionError("Python product orchestration")
-    monkeypatch.setattr(host._HostBound, "_bind", forbidden)
+    monkeypatch.setattr(host._c._HostBound, "_bind", forbidden)
     monkeypatch.setattr(host.KernelDensity, "_release_resident_fit", forbidden)
     audit_native_call(model.fit, _x(), sample_weight=_weight("c")).assert_native()
     assert touched == [] and model._resident is None
@@ -415,7 +415,7 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError("NumPy deliberately unavailable", name="numpy")
 blocker=BlockNumPy()
 sys.meta_path.insert(0,blocker)
-from mojolearn import _classical_host as host
+from mojolearn import _host_cluster as host
 from mojolearn._verify_native_runtime import audit_native_call
 assert "numpy" not in sys.modules
 payload=json.load(sys.stdin)

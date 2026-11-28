@@ -10,15 +10,17 @@ def connect(pca_class):
     import sys
     from collections import OrderedDict
     from . import _backend
-    from .linear_model import LinearRegression, Ridge
-    from ._native_classical_bridge import connect as connect_classical, _numpy_free_context
+    from ._native_classical_bridge import connect_shared as connect_classical, _numpy_free_context
     from ._native_host_owner import _binding
     from ._native_classical_warnings import connect_warnings
 
     # The PCA owner reads and returns ndarrays: it connects NumPy natively
     # when the caller has loaded it and refuses a fit or transform by name
     # otherwise (bindings/pca_native_door.mojo), so connecting never imports it.
-    _, shared = connect_classical(Ridge, LinearRegression)
+    # The class-free classical connection (lane host-glue-finish-1): it was
+    # `connect(Ridge, LinearRegression)`, which imported `linear_model` for
+    # class keys no decomposition owner reads.
+    _, shared = connect_classical()
     context = dict(shared)
     descriptor = next((vars(base)["__dict__"] for base in pca_class.__mro__  # glue: connect the native instance dictionary descriptor
                        if "__dict__" in vars(base)), None)

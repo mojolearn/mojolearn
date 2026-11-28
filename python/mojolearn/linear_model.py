@@ -605,15 +605,13 @@ class Ridge(_NumericModeMixin):
         return _native_classical(cls, "load", (path, device), _CLASSICAL)
 
 
-#: `glm/impl/linear_model/qn.mojo`'s ids, the 14th `qn_fit` field.
-_QN_LOSS_LOGISTIC = 0
-_QN_LOSS_SQUARED = 1
-_QN_LOSS_SOFTMAX = 2
-_QN_LOSS_SVC_L1 = 3
-_QN_LOSS_SVC_L2 = 4
-_QN_LOSS_SVR_L1 = 5
-_QN_LOSS_SVR_L2 = 6
-_QN_LOSS_ABS = 7
+#: `glm/impl/linear_model/qn.mojo`'s ids, the 14th `qn_fit` field. Defined in the
+#: family-neutral `_qn_losses` (lane host-glue-finish-1: `svm` imported this whole
+#: module for four of them); the names resolve here as before.
+from ._qn_losses import (  # noqa: E402,F401
+    _QN_LOSS_LOGISTIC, _QN_LOSS_SQUARED, _QN_LOSS_SOFTMAX, _QN_LOSS_SVC_L1, _QN_LOSS_SVC_L2,
+    _QN_LOSS_SVR_L1, _QN_LOSS_SVR_L2, _QN_LOSS_ABS,
+)
 
 
 #: lane/apple-fast-py2mojo-linear: `py2mojo_rows` modes (core/py2mojo_rows.mojo)
@@ -1209,8 +1207,17 @@ __getattr__ = _lazy_exports("linear_model")
 
 # The compiled classical owner, connected once at import: every public method
 # of LinearRegression and Ridge (and their explicit host classes) is one call
-# into it.
-_native_classical, _CLASSICAL = _native_classical_bridge.connect_public(Ridge, LinearRegression)
+# into it. The owner's entry and context are family-neutral and live in
+# `_classical_owner` (lane host-glue-finish-1, 2026-11-28: every family's
+# saved-model and host operation passes this context, and they were made here,
+# so every family imported this module). They are imported from there, at this
+# point as before, and the two classes are entered in that same context: the
+# names `linear_model._native_classical` and `linear_model._CLASSICAL` are the
+# neutral module's objects.
+from . import _classical_owner  # noqa: E402
+_native_classical, _CLASSICAL = _native_classical_bridge.connect_public_classes(
+    _classical_owner._native_classical, _classical_owner._CLASSICAL, Ridge, LinearRegression,
+    _classical_owner.publish)
 # The CPU entry family of `device="cpu"`, connected once at import beside the
 # device family: on a GPU installation both tables exist in the process and an
 # estimator's route picks one, once.
@@ -1220,6 +1227,12 @@ _native_classical_bridge.connect_cpu_device(_CLASSICAL)
 # the class table, the backend's fields and the lazy CPU-image connection.
 from ._device_table import connect_context as _device_connect_context
 _device_connect_context(_CLASSICAL)
+# glue: once at import. A saved-model context copied from the neutral context
+# before this module was imported (`_host_common`, loaded by another family)
+# gets the keys the two steps above stored, as a copy taken after them has.
+if _CLASSICAL is _classical_owner._CLASSICAL:
+    _classical_owner.publish({key: _CLASSICAL[key] for key in (  # glue: four fixed context keys
+        "classical_cpu_bindings", "device_cpu", "backend_fields", "device_cpu_connect") if key in _CLASSICAL})
 
 
 # The compiled QNRegressor owner, connected once at import: fit, predict and

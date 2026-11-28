@@ -10,10 +10,13 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import _classical_host as classical, _forest_host as forest, _gbdt_host as gbdt
+from mojolearn import _forest_host as forest, _gbdt_host as gbdt
 from mojolearn._buffer import frombytes
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests.test_host_archive_native import CASES, _archive, _state
+# Every family's host and public classes, each from the module that owns it (the one namespace
+# test_host_archive_native.py builds from the twelve family host modules and `_host_common`).
+from mojolearn.tests.test_host_archive_native import host as classical
 from mojolearn.tests.test_gbdt_host_ctr import CTR_TEXT, TENSOR_TEXT
 from mojolearn.tests._legacy_host_trees import LegacyHostForest, LegacyHostGBDT
 

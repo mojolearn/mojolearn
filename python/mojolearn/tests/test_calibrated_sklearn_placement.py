@@ -98,7 +98,11 @@ def test_one_class_proba_fold_refused_as_sklearn():
 @pytest.mark.parametrize("make", [lambda host: host.HostSVC(C=1.0, gamma=0.5),
                                   lambda host: host.HostKNeighborsClassifier(n_neighbors=5)])
 def test_host_member_fits_natively(make):
-    from mojolearn import _classical_host as host
+    from types import SimpleNamespace
+    from mojolearn import _host_kernel, _host_neighbors
+    # the two families this test exercises, each from the module that owns it
+    host = SimpleNamespace(HostSVC=_host_kernel.HostSVC,
+                           HostKNeighborsClassifier=_host_neighbors.HostKNeighborsClassifier)
     X, y = _data(3)
     model = CalibratedClassifierCV(make(host), cv=3).fit(X, y)
     proba = model.predict_proba(X)

@@ -6,11 +6,13 @@ def connect(tsvd_class):
     # glue: connect the compiled estimators and decomp entries once, before any operation
     from types import BuiltinFunctionType
     from . import _backend
-    from .linear_model import LinearRegression, Ridge
-    from ._native_classical_bridge import connect as connect_classical, _numpy_free_context
+    from ._native_classical_bridge import connect_shared as connect_classical, _numpy_free_context
     from ._native_host_owner import _binding
 
-    _, shared = connect_classical(Ridge, LinearRegression)
+    # The class-free classical connection (lane host-glue-finish-1): it was
+    # `connect(Ridge, LinearRegression)`, which imported `linear_model` for
+    # class keys no decomposition owner reads.
+    _, shared = connect_classical()
     context = dict(shared)
     connected = {}
     decomp = {}

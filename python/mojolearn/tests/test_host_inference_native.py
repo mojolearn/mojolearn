@@ -6,7 +6,13 @@ import warnings
 import numpy as np
 import pytest
 
-from mojolearn import _classical_host as host
+from types import SimpleNamespace
+from mojolearn import _host_cluster, _host_common, _host_kernel, _host_solver
+# The families this file exercises (ElasticNet, Lasso, KMeans) and the kernel family, whose file reuses a test
+# of this one (test_host_kernel_inference_native.py), each from the module that owns it; `_host_common` last,
+# for the neutral names.
+host = SimpleNamespace(**{name: value for module in (_host_cluster, _host_kernel, _host_solver, _host_common)
+                          for name, value in vars(module).items() if not name.startswith("__")})
 from mojolearn.cluster import _METRIC_NAMES
 from mojolearn._buffer import frombytes
 from mojolearn._verify_native_runtime import audit_native_call

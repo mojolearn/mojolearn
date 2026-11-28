@@ -29,7 +29,9 @@ objective-change tolerance is ``0.1 * tol``. This follows cuML's
 from ._mode import NumericModeMixin as _NumericModeMixin
 from . import _native_family_bridge
 from ._svm_impl import SVC, SVR
-from .linear_model import _QN_LOSS_SVC_L1, _QN_LOSS_SVC_L2, _QN_LOSS_SVR_L1, _QN_LOSS_SVR_L2
+# The solver's loss ids, from the family-neutral table (lane host-glue-finish-1:
+# they were imported from `linear_model`, which loaded the linear family here).
+from ._qn_losses import _QN_LOSS_SVC_L1, _QN_LOSS_SVC_L2, _QN_LOSS_SVR_L1, _QN_LOSS_SVR_L2
 
 __all__ = ["SVC", "SVR", "LinearSVC", "LinearSVR"]
 

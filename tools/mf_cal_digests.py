@@ -81,12 +81,14 @@ def _member(name):
     if name == "gpc":
         return mojolearn.GaussianProcessClassifier()
     if name in ("svch", "knnh", "gpch"):
-        from mojolearn import _classical_host as host
-        if name == "svch":
-            return host.HostSVC(C=1.0, gamma=0.5)
+        # each host class from the family module that owns it (lane host-glue-finish-1)
         if name == "knnh":
-            return host.HostKNeighborsClassifier(n_neighbors=7)
-        return host.HostGaussianProcessClassifier()
+            from mojolearn import _host_neighbors
+            return _host_neighbors.HostKNeighborsClassifier(n_neighbors=7)
+        from mojolearn import _host_kernel
+        if name == "svch":
+            return _host_kernel.HostSVC(C=1.0, gamma=0.5)
+        return _host_kernel.HostGaussianProcessClassifier()
     return mojolearn.DecisionTreeClassifier(max_depth=4, random_state=1)
 
 

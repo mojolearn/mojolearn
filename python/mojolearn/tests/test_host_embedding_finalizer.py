@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import _classical_host, embedding
+from mojolearn import _host_neural, embedding
 
 
 def _saved_host(tmp_path):
@@ -26,7 +26,7 @@ def _saved_host(tmp_path):
     path = tmp_path / "embedding.npz"
     model.save(path)
     host = mojolearn.host_model(path)
-    assert type(host) is _classical_host.HostEmbedding
+    assert type(host) is _host_neural.HostEmbedding
     assert type(host).__del__ is not mojolearn.Embedding.__del__
     return model, host, ids
 
@@ -50,7 +50,7 @@ def test_python_finalizer_on_the_host_embedding_class_is_still_refused(tmp_path)
         calls.append("finalize")
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(_classical_host.HostEmbedding, "__del__", finalize)
+        patch.setattr(_host_neural.HostEmbedding, "__del__", finalize)
         with pytest.raises(TypeError, match="cannot install Python finalizer"):
             host.forward(ids)
     # Restored: the connected native finalizer answers again.

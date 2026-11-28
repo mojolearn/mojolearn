@@ -233,7 +233,8 @@ def test_resident_lease_reuses_then_releases_on_failed_refit():
 
 
 def test_explicit_host_fit_does_not_call_python_bind(monkeypatch):
-    from mojolearn._classical_host import HostTruncatedSVD, _HostBound
+    from mojolearn._host_decomp import HostTruncatedSVD
+    from mojolearn._host_common import _HostBound
 
     calls = []
 

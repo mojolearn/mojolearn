@@ -11,7 +11,7 @@ from bindings.native_loaded_module_door import native_loaded_module, _loaded_fie
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.family_common_unpack import family_repr
 from bindings.family_common_pack import family_call
-from bindings.host_archive_native_door import host_archive_build
+from bindings.host_archive_native_door import host_archive_build_waiting
 from bindings.host_svc_native_door import host_svc_probability
 from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
@@ -96,7 +96,14 @@ def _archive_prediction_record(model: PythonObject, method: Int, context: Python
 def host_archive_predict(path: PythonObject, source: PythonObject, probability: Bool,
                          context: PythonObject) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var model = host_archive_build(path, context, PythonObject(None), False)
+    # A file whose family module is not imported yet: the package's waiting
+    # record comes back in place of a model and is this call's result (lane
+    # host-glue-finish-1; the loader imports that family and calls once more).
+    # One native Bool test for a loaded family.
+    var waiting = False
+    var model = host_archive_build_waiting(path, context, PythonObject(None), False, waiting)
+    if waiting:
+        return model
     var method = 1 if probability else 0
     var record = _archive_prediction_record(model, method, context)
     var recipe = record[4][method]

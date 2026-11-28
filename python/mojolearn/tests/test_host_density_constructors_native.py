@@ -11,7 +11,11 @@ import weakref
 import numpy as np
 import pytest
 
-from mojolearn import Array, _classical_host as host
+from types import SimpleNamespace
+from mojolearn import Array, _host_cluster, _host_trees
+# The two families this file exercises, each from the module that owns it.
+host = SimpleNamespace(HostKernelDensity=_host_cluster.HostKernelDensity,
+                       HostIsolationForest=_host_trees.HostIsolationForest)
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_host_density_constructors as legacy
 from mojolearn.tests.test_host_archive_native import _state
@@ -240,7 +244,9 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError("NumPy deliberately unavailable", name="numpy")
 blocker = BlockNumPy()
 sys.meta_path.insert(0, blocker)
-from mojolearn import _classical_host as host
+from mojolearn import _host_cluster, _host_trees
+host = SimpleNamespace(HostKernelDensity=_host_cluster.HostKernelDensity,
+                       HostIsolationForest=_host_trees.HostIsolationForest)
 from mojolearn._verify_native_runtime import audit_native_call
 assert "numpy" not in sys.modules
 payload = json.load(sys.stdin)

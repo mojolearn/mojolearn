@@ -44,7 +44,7 @@ def test_native_logistic_cv_and_randomized_search_match_explicit_fits():
 
 
 def test_explicit_host_logistic_keeps_native_constructor_and_cpu_binding():
-    from mojolearn._classical_host import HostLogisticRegression
+    from mojolearn._host_linear import HostLogisticRegression
     model = clean(HostLogisticRegression, max_iter=30, numeric_mode='identical')
     assert clean(model.get_params)['numeric_mode'] == 'identical'
     # This explicit owner is exercised in GPU packages too; it must retain

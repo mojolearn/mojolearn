@@ -91,7 +91,7 @@ def _built(basename):
 
 @pytest.mark.skipif(not _built("_mojolearn_ivf_search_host"), reason="_mojolearn_ivf_search_host.so is not built here")
 def test_the_search_binding_refuses_a_broken_index():
-    from mojolearn._classical_host import HostIVFIndex
+    from mojolearn._host_neighbors import HostIVFIndex
     m = _fake_index()
     h = HostIVFIndex(n_lists=3, n_probes=2, n_neighbors=4, metric="euclidean")
     h.__dict__.update({k: v for k, v in m.__dict__.items() if k.endswith("_") or k == "numeric_mode"})

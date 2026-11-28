@@ -9083,7 +9083,21 @@ def _metadata_registry_guard(rel, name, mutators):
     proof and retains broad selection. The docstring examples of providers
     are not definitions. Neither the connector name nor a glue comment is a
     permission to assume a registry still has its literal initial contents.
+
+    Since lanes host-glue-split-1 and host-glue-finish-1 (2026-11-28) the
+    registry `_FORMATS` is `_host_common.py`'s and starts EMPTY: each family's
+    `_host_<family>.py` enters its own classes at its import
+    (`_host_common.register_formats`), and `_classical_host.py` only holds the
+    name and `_merge_expansion_doors`. "Its literal initial contents" is
+    therefore no longer what the registry holds, whatever the doors do, and
+    this proof does not apply: it answers False (broad selection) before the
+    shape checks below, which are kept for the day the proof is rewritten for
+    the per-family registry. (It already answered False: the reviewed import
+    hashes below have been stale since 2026-10-24,
+    tools/test_import_metadata_effects.py.)
     """
+    if rel in ('python/mojolearn/_classical_host.py', 'python/mojolearn/_host_common.py') and name == '_FORMATS':
+        return False
     if rel != 'python/mojolearn/_classical_host.py' or name != '_FORMATS' or len(mutators) != 1:
         return False
     expected = '''def _merge_expansion_doors():
@@ -11609,6 +11623,19 @@ HOST_BINDING_ONLY = {
         "imported only by _forest_host.py (the host model loader) and the expansion doors' host "
         "subclasses, all of which bind *_host binaries",
 }
+# Lane host-glue-split-1 (2026-11-28) moved that file's classes to one module per family over the
+# family-neutral `_host_common.py`; lane host-glue-finish-1 lists them here, where the one file was.
+# Each declares only CPU saved-model classes (subclasses of `_HostBound` / `_NativeArchiveLoad`) and
+# their registration, and binds *_host binaries; `_host_common.py` holds their base, the saved-model
+# contexts and the `host_model` loaders. (`_classical_owner.py` is NOT one: `linear_model.py` imports it.)
+HOST_BINDING_ONLY.update({
+    os.path.join("python", "mojolearn", name + ".py"):
+        "the CPU saved-model classes of one family (moved whole from _classical_host.py): loaded by the "
+        "host model loaders and by code that names a Host* class, all of which bind *_host binaries"
+    for name in ("_host_common", "_host_linear", "_host_solver", "_host_decomp", "_host_cluster", "_host_kernel",
+                 "_host_trees", "_host_neighbors", "_host_series", "_host_manifold", "_host_prep", "_host_linalg",
+                 "_host_neural")
+})
 
 
 def _other_platform_tree(path, backend):

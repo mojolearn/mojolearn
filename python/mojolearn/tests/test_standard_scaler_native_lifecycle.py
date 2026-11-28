@@ -136,7 +136,7 @@ def test_count_only_weighted_archive_keeps_existing_float32_storage():
 
 
 def test_explicit_host_unfitted_error_uses_its_native_exception_context():
-    from mojolearn._classical_host import HostStandardScaler
+    from mojolearn._host_prep import HostStandardScaler
     from mojolearn.exceptions import NotFittedError
     model = audit_native_call(HostStandardScaler).assert_native()
     audit = audit_native_call(model.transform, _data())

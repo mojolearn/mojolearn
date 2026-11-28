@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import _backend, _classical_host
+from mojolearn import _backend, _host_neighbors
 
 
 def _data():
@@ -69,7 +69,7 @@ def test_saved_neighbor_model_queries_on_the_cpu(tmp_path, name):
     path = tmp_path / (name + ".npz")
     model.save(path)
     host = mojolearn.host_model(path)
-    assert type(host) is getattr(_classical_host, "Host" + name)
+    assert type(host) is getattr(_host_neighbors, "Host" + name)
     # The host class keeps its own connected native finalizer. RadiusNeighbors
     # holds no resident device handle, so neither class has a finalizer.
     public_finalizer = getattr(getattr(mojolearn, name), "__del__", None)
@@ -94,7 +94,7 @@ def test_python_finalizer_on_a_host_neighbor_class_is_still_refused(tmp_path):
     def finalize(self):
         calls.append("finalize")
 
-    cls = _classical_host.HostKNeighborsClassifier
+    cls = _host_neighbors.HostKNeighborsClassifier
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(cls, "__del__", finalize)
         with pytest.raises(TypeError, match="finalizer hooks are not accepted"):

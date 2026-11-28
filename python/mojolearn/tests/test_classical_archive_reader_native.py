@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from mojolearn import LinearRegression, Ridge
-from mojolearn._classical_host import HostLinearRegression, HostRidge
+from mojolearn._host_linear import HostLinearRegression, HostRidge
 from mojolearn._verify_native_runtime import audit_native_call
 import mojolearn._verify_native_runtime as observer
 
@@ -442,7 +442,7 @@ def test_public_load_error_bounds_deep_native_name_recursion(tmp_path):
     path.write_bytes(_payload(estimator="Bogus"))
     code = r'''
 import io, json, sys
-from mojolearn._classical_host import HostLinearRegression
+from mojolearn._host_linear import HostLinearRegression
 from mojolearn._verify_native_runtime import audit_native_call
 value = io.FileIO(sys.argv[1], "rb")
 try:
@@ -521,7 +521,7 @@ class MissingNumPy:
         if fullname == "numpy" or fullname.startswith("numpy."):
             raise ModuleNotFoundError("NumPy deliberately unavailable", name="numpy")
 sys.meta_path.insert(0, MissingNumPy())
-from mojolearn._classical_host import HostLinearRegression
+from mojolearn._host_linear import HostLinearRegression
 from mojolearn._verify_native_runtime import audit_native_call
 import mojolearn._verify_native_runtime as observer
 assert "numpy" not in sys.modules
@@ -681,7 +681,8 @@ def test_public_load_repeated_archive_reads_preserve_none_ownership(tmp_path, ca
     code = r'''
 import gc, io, json, sys
 import numpy as np
-from mojolearn._classical_host import HostLinearRegression, HostKernelDensity
+from mojolearn._host_linear import HostLinearRegression
+from mojolearn._host_cluster import HostKernelDensity
 from mojolearn._verify_native_runtime import audit_native_call
 path, case = sys.argv[1:]
 payload = open(path, "rb").read()

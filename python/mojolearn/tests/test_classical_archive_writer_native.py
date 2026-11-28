@@ -14,7 +14,7 @@ import pytest
 
 from mojolearn import Array
 import mojolearn as ml
-from mojolearn._classical_host import HostLinearRegression
+from mojolearn._host_linear import HostLinearRegression
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests import _legacy_density_archive as legacy
 from mojolearn.tests.test_host_inference_native import _refused
@@ -207,7 +207,7 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, BlockNumPy())
 from array import array
 from mojolearn import Array
-from mojolearn._classical_host import HostLinearRegression
+from mojolearn._host_linear import HostLinearRegression
 from mojolearn._verify_native_runtime import audit_native_call
 assert "numpy" not in sys.modules
 model=HostLinearRegression(numeric_mode="identical")

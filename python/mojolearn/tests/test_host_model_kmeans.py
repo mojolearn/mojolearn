@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn import _backend, _classical_host, _serialize
+from mojolearn import _backend, _host_common, _serialize
 from mojolearn.cluster import _KMEANS_FORMAT
 
 
@@ -95,8 +95,8 @@ def test_host_model_reproduces_the_fitted_model(label, make):
         # the same bytes.
         again = os.path.join(tmp, "again.npz")
         host.save(again)
-        first = _serialize.read_npz(path, _classical_host.CLASSICAL_FORMATS)
-        second = _serialize.read_npz(again, _classical_host.CLASSICAL_FORMATS)
+        first = _serialize.read_npz(path, _host_common.CLASSICAL_FORMATS)
+        second = _serialize.read_npz(again, _host_common.CLASSICAL_FORMATS)
         assert sorted(first) == sorted(second)
         assert _serialize.scalar_str(second, "estimator") == "HostKMeans"
         for member in sorted(first):

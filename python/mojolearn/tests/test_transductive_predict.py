@@ -13,7 +13,7 @@ checks/native_tests/dbscan_native.mojo and the agglomerative tree and
 query corner oracles in checks/native_tests/agglo_native.mojo.
 
 When `MOJOLEARN_HOST_DIR` holds `_mojolearn_estimators_host.so` the HOST
-arm loads every saved model through `_classical_host.host_model` and holds
+arm loads every saved model through `_host_common.host_classical_model` and holds
 the CPU host binding's answers to the GPU binding's bytes on every fixture.
 
 Exit 2 naming the build script when the GPU binding is unbuilt.
@@ -121,7 +121,7 @@ def arm_host(rep, dbscan_model, agg_model, x):
     """The CPU host binding against the GPU binding, bytes, on the saved
     models and on the corner queries."""
     try:
-        from mojolearn import _backend, _classical_host
+        from mojolearn import _backend, _host_common
         _backend.load_host_module("_mojolearn_estimators_host")
     except Exception as exc:  # noqa: BLE001
         rep.report_only("HOST", False, f"host binding not loadable ({exc}); set MOJOLEARN_HOST_DIR")
@@ -134,7 +134,7 @@ def arm_host(rep, dbscan_model, agg_model, x):
         for name, model in (("dbscan", dbscan_model), ("agglomerative", agg_model)):
             path = os.path.join(tmp, name + ".npz")
             model.save(path)
-            host = _classical_host.host_model(path)
+            host = _host_common.host_classical_model(path)
             rep.check("HOST", host.vendor_used() == "cpu", f"{name}: host_model binds the CPU host binding")
             gpu = np.asarray(model.predict(queries))
             cpu = np.asarray(host.predict(queries))

@@ -10,7 +10,7 @@ import warnings
 import numpy as np
 import pytest
 
-from mojolearn import _classical_host as host
+from mojolearn import _host_cluster as host
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests._connected_exports import assert_connected_export_refused
 from mojolearn.tests import _legacy_host_inference as legacy
@@ -171,7 +171,7 @@ def test_kde_complex_bandwidth_preserves_consumed_output_and_warnings(tmp_path, 
 _BANDWIDTH_WARNING_CHILD = r'''
 import json, sys, warnings
 import numpy as np
-from mojolearn import _classical_host as host
+from mojolearn import _host_cluster as host
 from mojolearn._verify_native_runtime import audit_native_call
 
 method, archive, module_mode = sys.argv[1:]
@@ -810,7 +810,7 @@ class BlockNumPy(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError("NumPy deliberately unavailable in this test", name="numpy")
 blocker = BlockNumPy()
 sys.meta_path.insert(0, blocker)
-from mojolearn import _classical_host as host
+from mojolearn import _host_cluster as host
 from mojolearn._verify_native_runtime import audit_native_call
 assert "numpy" not in sys.modules
 payload = json.load(sys.stdin)

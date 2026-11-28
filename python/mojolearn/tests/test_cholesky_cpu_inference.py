@@ -21,7 +21,7 @@ import pytest
 
 from mojolearn import _backend
 from mojolearn._cholesky_impl import _CHOLESKY_FORMAT, Cholesky
-from mojolearn._classical_host import HostCholesky
+from mojolearn._host_linalg import HostCholesky
 
 def _spd(n, seed=0):
     rng = np.random.default_rng(seed)

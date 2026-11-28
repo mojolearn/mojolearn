@@ -222,17 +222,54 @@ def _state_context():
     return context
 
 
-def connect(ridge_class, linear_class=None):
-    # glue: connect compiled entries and exact native buffer classes once
-    global _ERROR_ENTRY, _ERROR_CONTEXT
-    from types import BuiltinFunctionType
+#: The model fields the classical door admits on a LinearRegression or Ridge call.
+_CLASSICAL_FIELDS = ("numeric_mode", "device", "fit_intercept", "alpha", "solver", "normalize",
+                     "coef_", "intercept_", "n_features_in_",
+                     "_mojolearn_fitted", "_mojolearn_fitting")
+
+
+def _connect_base():
+    # glue: the part of the classical connection that names no estimator class
+    # and loads no estimator binding (lane host-glue-finish-1, 2026-11-28): the
+    # admission state, the doors, and every key `connect` sets, with the class
+    # keys empty. The tables (`classical_kinds`, `classical_bindings`,
+    # `classical_metrics`) are created here and only ever filled IN PLACE
+    # (`_connect_tables`, `_connect_classes`), so a context copied from this
+    # one before the linear classes connect holds the same tables.
     import os
     import sys
-    from . import _backend
-    from ._native_host_owner import _binding
     context = _state_context()
-    connected = {}
-    metric_bindings = {}
+    context.update(classical_kinds={}, classical_getframe=sys._getframe)
+    context.update(ridge_class=None, linear_class=None, classical_bindings={},
+                   classical_metrics={}, environment=os.environ._data,
+                   ridge_name="Ridge", linear_name="LinearRegression",
+                   ridge_saved_names=(), linear_saved_names=(),
+                   classical_fields=_CLASSICAL_FIELDS)
+    return context
+
+
+def _connect_classes(context, ridge_class, linear_class):
+    # glue: enter the connected classes in the context's own tables (in place)
+    # and return the class keys, for the caller to store.
+    kinds = context["classical_kinds"]
+    kinds[ridge_class] = True
+    if linear_class is not None:
+        kinds[linear_class] = False
+    return dict(
+        ridge_class=ridge_class, linear_class=linear_class,
+        ridge_name=ridge_class.__name__, linear_name="LinearRegression" if linear_class is None else linear_class.__name__,
+        ridge_saved_names=tuple(cls.__name__ for cls in ridge_class.__mro__),  # glue: preserve the declared saved-estimator ancestry
+        linear_saved_names=() if linear_class is None else tuple(cls.__name__ for cls in linear_class.__mro__))  # glue: preserve the declared saved-estimator ancestry
+
+
+def _connect_tables(context, decomp):
+    # glue: connect the linear estimators' compiled entries of both numeric
+    # modes into the context's tables, in place, once at setup; `decomp` also
+    # connects LinearRegression's TSQR image.
+    from types import BuiltinFunctionType
+    from . import _backend
+    connected = context["classical_bindings"]
+    metric_bindings = context["classical_metrics"]
     selected = _backend.default_mode()
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: native ABI connection at setup only
         try:
@@ -245,7 +282,7 @@ def connect(ridge_class, linear_class=None):
             entries = _native_table_cells(estimator, "estimators")
             weighted = _native_table_cells(linear, "x_linear")
             entries["_native_weighted_connection"] = weighted["_native_entry_connection"]
-            if linear_class is not None:
+            if decomp:
                 try:
                     entries["decomp"] = _decomp_cells(_backend.binding("_mojolearn_x_decomp", mode))
                 except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
@@ -264,20 +301,89 @@ def connect(ridge_class, linear_class=None):
             metric_bindings[mode] = metric_entries
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
             metric_bindings[mode] = type(error).__name__ + ": " + str(error)
-    kinds = {ridge_class: True}
-    if linear_class is not None:
-        kinds[linear_class] = False
-    context.update(classical_kinds=kinds, classical_getframe=sys._getframe)
-    context.update(ridge_class=ridge_class, linear_class=linear_class, classical_bindings=connected,
-                   classical_metrics=metric_bindings, environment=os.environ._data,
-                   ridge_name=ridge_class.__name__, linear_name="LinearRegression" if linear_class is None else linear_class.__name__,
-                   ridge_saved_names=tuple(cls.__name__ for cls in ridge_class.__mro__),  # glue: preserve the declared saved-estimator ancestry
-                   linear_saved_names=() if linear_class is None else tuple(cls.__name__ for cls in linear_class.__mro__),  # glue: preserve the declared saved-estimator ancestry
-                   classical_fields=("numeric_mode", "device", "fit_intercept", "alpha", "solver", "normalize",
-                                     "coef_", "intercept_", "n_features_in_",
-                                     "_mojolearn_fitted", "_mojolearn_fitting"))
+
+
+def connect(ridge_class, linear_class=None):
+    # glue: connect compiled entries and exact native buffer classes once.
+    # The same steps in the same order as before the three parts above were
+    # named: the admission state, the estimator tables, the class keys, then
+    # the owner's entry.
+    global _ERROR_ENTRY, _ERROR_CONTEXT
+    from ._native_host_owner import _binding
+    context = _connect_base()
+    _connect_tables(context, linear_class is not None)
+    context.update(_connect_classes(context, ridge_class, linear_class))
     _ERROR_ENTRY, _ERROR_CONTEXT = _binding()._module.classical_native_call, context
     return _ERROR_ENTRY, context
+
+
+def connect_shared():
+    """The classical connection with no estimator class in it: the admission
+    state, the doors and the linear estimators' tables (TSQR included). The
+    decomposition bridges copy it for their own contexts
+    (`_native_decomp_bridge`, `_native_pca_bridge`, `_native_ipca_bridge`,
+    `_native_tsvd_bridge`); they passed Ridge and LinearRegression to
+    `connect` for the class keys, which no decomposition owner reads, and so
+    imported `linear_model` (lane host-glue-finish-1, 2026-11-28)."""
+    # glue: import-time connection, once per family context
+    global _ERROR_ENTRY, _ERROR_CONTEXT
+    from ._native_host_owner import _binding
+    context = _connect_base()
+    _connect_tables(context, True)
+    _ERROR_ENTRY, _ERROR_CONTEXT = _binding()._module.classical_native_call, context
+    return _ERROR_ENTRY, context
+
+
+def connect_neutral():
+    """The classical owner's entry and its context before any estimator class
+    is connected (`_classical_owner`, lane host-glue-finish-1, 2026-11-28):
+    every family's saved-model and CPU-inference operation is called with this
+    one context, so it is built by a module that imports no family.
+    `connect_public_classes` enters LinearRegression and Ridge in it when
+    `linear_model` is imported. Loads no estimator binding."""
+    # glue: import-time connection, once per process
+    global _ERROR_ENTRY, _ERROR_CONTEXT
+    from types import BuiltinFunctionType, MethodType
+    try:
+        context = _connect_base()
+        from ._native_host_owner import _binding
+        module = _binding()._module
+        entry = module.classical_native_call
+        attribute_entry = module.classical_attribute_call
+        descriptor_entry = module.classical_attribute_descriptor
+    except ImportError as error:
+        return _unavailable(error)
+    if not isinstance(entry, BuiltinFunctionType) or not isinstance(attribute_entry, BuiltinFunctionType) \
+            or not isinstance(descriptor_entry, BuiltinFunctionType):
+        raise TypeError("public classical methods require compiled ABI entries")
+    descriptor = descriptor_entry(MethodType(attribute_entry, context))
+    context.update(classical_attribute_descriptor=descriptor, classical_public_layouts={},
+                   classical_public_installed=True)
+    _ERROR_ENTRY, _ERROR_CONTEXT = entry, context
+    return entry, context
+
+
+def connect_public_classes(entry, context, ridge_class, linear_class, publish):
+    """Connect the public LinearRegression and Ridge classes in the neutral
+    owner's context (`connect_neutral`), once, at `linear_model`'s import: the
+    estimator tables of both modes, the class keys and the two classes' native
+    attribute descriptor and layouts. `publish(keys)` stores the class keys in
+    the context and in every context already copied from it. Returns the
+    entry and context `linear_model` holds (the neutral pair; the unavailable
+    pair when the owner is not built, as `connect_public` returned)."""
+    # glue: import-time connection, once per process
+    if "classical_unavailable" in context:
+        return entry, context
+    try:
+        _connect_tables(context, True)
+    except ImportError as error:
+        return _unavailable(error)
+    publish(_connect_classes(context, ridge_class, linear_class))
+    descriptor = context["classical_attribute_descriptor"]
+    for cls in (ridge_class, linear_class):  # glue: the two public classes
+        cls.__getattribute__ = descriptor
+        context["classical_public_layouts"][cls] = _layout(cls, descriptor)
+    return entry, context
 
 
 #: The CPU binaries `device="cpu"` runs on a GPU installation: the estimators

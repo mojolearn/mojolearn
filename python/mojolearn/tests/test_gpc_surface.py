@@ -24,7 +24,7 @@ import tempfile
 import mojolearn as ml
 from mojolearn import _backend
 from mojolearn._gpc_impl import GaussianProcessClassifier
-from mojolearn._classical_host import HostGaussianProcessClassifier
+from mojolearn._host_kernel import HostGaussianProcessClassifier
 
 
 class Skip(Exception):
