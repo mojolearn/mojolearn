@@ -16,7 +16,7 @@ from x_prep.scrublet import (
     DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
     db_scale, db_value_dense, db_colmap_clear, db_colmap_set, db_row_csr, db_mean_part, db_dev_part, db_gene_mean,
     db_gene_std, db_zscore, db_project, db_score, db_minmax_part, db_minmax_fold, db_hist_part, db_hist_fold,
-    db_threshold_minimum, db_above_part, db_count_fold, db_zvalue, DB_THRESHOLD_OK,
+    db_threshold_minimum, db_above_part, db_count_fold, db_call, DbU8P, DB_THRESHOLD_OK,
 )
 
 
@@ -209,7 +209,7 @@ def scrublet_project_host(z_in: Int, mean_in: Int, comp_in: Int, y_out: Int, cel
 
 
 def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: Int, threshold_io: Int,
-                        above_out: Int, n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float32,
+                        above_out: Int, predicted_out: Int, n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float32,
                         se_rho: Float32) raises -> Int:
     """DB_OP_SCORE on the host; the threshold's outcome word."""
     var cells = n + m
@@ -264,8 +264,8 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
 
         def bins(c: Int) {imm hist, imm hparts, imm npm, imm ck}:
             var s = _span(c, ck, DB_BINS)
-            for k in range(s[0], s[1]):
-                hist.unsafe_store(k, db_hist_fold(hparts, npm, k))
+            for which in range(s[0], s[1]):
+                hist.unsafe_store(which, db_hist_fold(hparts, npm, which))
 
         host_parallelize(bins, tk)
         status = db_threshold_minimum(hist, range_p, _f(Int(h_words.unsafe_ptr())), _f(Int(nh_words.unsafe_ptr())),
@@ -306,15 +306,16 @@ def scrublet_score_host(ids_in: Int, scores_out: Int, errors_out: Int, z_out: In
     above.unsafe_store(0, db_count_fold(obs_parts, npo))
     above.unsafe_store(1, db_count_fold(sim_parts, npm))
     var zv = _f(z_out)
+    var predicted = DbU8P(unsafe_from_address=predicted_out)
     var tz = host_predict_task_count(n)
     var cz = host_predict_chunk(n, tz)
 
-    def zvalues(c: Int) {imm scores, imm errors, imm threshold, imm zv, imm cz, imm n}:
+    def calls(c: Int) {imm scores, imm errors, imm threshold, imm zv, imm predicted, imm cz, imm n}:
         var s = _span(c, cz, n)
         for r in range(s[0], s[1]):
-            zv.unsafe_store(r, db_zvalue(scores, errors, threshold, r))
+            db_call(scores, errors, threshold, r, zv, predicted)
 
-    host_parallelize(zvalues, tz)
+    host_parallelize(calls, tz)
     _ = obs_words^
     _ = sim_words^
     return status
@@ -337,7 +338,7 @@ def scrublet_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             scrublet_project_host(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
         else:
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            value = scrublet_score_host(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3], p[4] != 0,
+            value = scrublet_score_host(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0,
                                         Float32(f[0]), Float32(f[1]))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0

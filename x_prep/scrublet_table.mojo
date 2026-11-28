@@ -19,10 +19,10 @@ m simulated doublets, N = n + m, c components, kq = k + 1 neighbours per cell:
                  p [N, g, c]                                                                  -> 0
   DB_OP_SCORE    a [ids (uint32 N x kq), scores (float32 N, out), errors (float32 N, out), z (float32 n, out),
                     threshold (float32 1: in when given, out when automatic), above (int32 2, out: observed and
-                    simulated scores above the threshold)]
+                    simulated scores above the threshold), predicted (uint8 n, out: 1 for a called doublet)]
                  p [n, m, k, kq, automatic]  f [expected_doublet_rate, stdev_doublet_rate]
                  -> DB_THRESHOLD_OK, or DB_THRESHOLD_NO_MODES (the automatic threshold found no two modes; the
-                    scores and errors are written, z and above are not)
+                    scores and errors are written, z, above and predicted are not)
 Every call is synchronous; the caller keeps every addressed buffer alive until it returns and calls with the GIL
 released. Publication and lookup are metadata operations with no independent numerical work to split.
 A leaf of the prep family (no device import), so both x_prep bindings and the door read the one layout.
@@ -52,8 +52,8 @@ def db_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         if na != 4 or np != 3 or nf != 0:
             raise Error("scrublet ops: project takes 4 addresses and 3 integers")
     elif operation == DB_OP_SCORE:
-        if na != 6 or np != 5 or nf != 2:
-            raise Error("scrublet ops: score takes 6 addresses, 5 integers and 2 floats")
+        if na != 7 or np != 5 or nf != 2:
+            raise Error("scrublet ops: score takes 7 addresses, 5 integers and 2 floats")
     else:
         raise Error("scrublet ops: unknown operation " + String(operation))
 
@@ -124,9 +124,9 @@ def db_project_call(entry: NativeDescriptorCall, z: Int, mean: Int, components: 
 
 
 def db_score_call(entry: NativeDescriptorCall, ids: Int, scores: Int, errors: Int, z: Int, threshold: Int,
-                  above: Int, n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float64,
+                  above: Int, predicted: Int, n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float64,
                   se_rho: Float64) raises -> Int:
-    var addresses: List[Int] = [ids, scores, errors, z, threshold, above]
+    var addresses: List[Int] = [ids, scores, errors, z, threshold, above, predicted]
     var ints: List[Int] = [n, m, k, kq, Int(automatic)]
     var floats: List[Float64] = [rho, se_rho]
     return native_descriptor_call(entry, DB_OP_SCORE, addresses, ints, floats)

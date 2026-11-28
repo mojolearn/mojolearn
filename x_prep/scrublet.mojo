@@ -42,6 +42,7 @@ from core.epoch_schedule import splitmix64
 comptime DbF32P = MutPointer[Float32, MutAnyOrigin]
 comptime DbI32P = MutPointer[Int32, MutAnyOrigin]
 comptime DbU32P = MutPointer[UInt32, MutAnyOrigin]
+comptime DbU8P = MutPointer[UInt8, MutAnyOrigin]
 
 #: Cells one partial sum covers (THE FOLD ORDER above).
 comptime DB_CHUNK = 1024
@@ -492,9 +493,13 @@ def db_count_fold(parts: DbI32P, np: Int) -> Int32:
 
 
 @always_inline
-def db_zvalue(scores: DbF32P, errors: DbF32P, threshold: DbF32P, r: Int) -> Float32:
-    """Scrublet's z-score of an observed cell: (Ld - threshold) / se."""
-    return div(sub(scores.unsafe_load(r), threshold.unsafe_load(0)), errors.unsafe_load(r))
+def db_call(scores: DbF32P, errors: DbF32P, threshold: DbF32P, r: Int, z: DbF32P, predicted: DbU8P):
+    """Observed cell r's call: predicted[r] = 1 when its score exceeds the threshold, and Scrublet's z-score
+    (Ld - threshold) / se."""
+    var thr = threshold.unsafe_load(0)
+    var v = scores.unsafe_load(r)
+    predicted.unsafe_store(r, UInt8(1) if v > thr else UInt8(0))
+    z.unsafe_store(r, div(sub(v, thr), errors.unsafe_load(r)))
 
 
 # ---------------------------------------------------------------- the plan (the door and both columns)

@@ -29,6 +29,11 @@ from x_prep.host.rr_eigh_host import IDN_RR_EIGH
 from x_prep.fam2 import IDN_WDRAW, IDN_PERM_DRAW, IDN_WPICK, IDN_PARTIAL_CODES, IDN_LABEL_INV
 from x_prep.gram_blocked import IDN_GRAM_BLOCKED, IDN_GRAM_ROWS
 from x_prep.proba64 import PROBA64
+# lane sc-scrublet-1: the doublet detector's table (published once, at import)
+from x_prep.host.scrublet_host import SCRUBLET_OPS_HOST_API, scrublet_ops_host_v1
+from x_prep.scrublet_table import db_ops_publish
+from core.neighbors_entry_table import NeighborsEntryKey
+from bindings.py_balanced import py_setattr
 
 
 def run_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr: PythonObject,
@@ -197,6 +202,18 @@ def build__mojolearn_x_prep_host() -> PythonObject:
         # The native program transport (core/prep_entry_table.mojo) for the
         # native owners (bindings/x_prep_native_owner.mojo xprep_run).
         publish_x_prep_transport_host()
+        _publish_scrublet_ops(published_module)
         return published_module
     except e:
         abort(String("failed to create _mojolearn_x_prep_host: ", e))
+
+
+def _publish_scrublet_ops(module: PythonObject) raises:
+    # The CPU column of the Scrublet operations table (x_prep/scrublet_table.mojo, lane sc-scrublet-1): the
+    # doublet detector's door calls this entry with plain values and reads the key from the module attribute
+    # `x_prep_scrublet_native_key`. Once per import; no export and no per-call work for any other x_prep caller.
+    var api = SCRUBLET_OPS_HOST_API.get_or_create_ptr()
+    db_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
+                   scrublet_ops_host_v1)
+    py_setattr(module, "x_prep_scrublet_native_key",
+               Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))

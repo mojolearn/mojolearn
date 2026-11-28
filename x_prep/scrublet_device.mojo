@@ -18,7 +18,7 @@ from x_prep.scrublet import (
     DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
     db_scale, db_value_dense, db_colmap_clear, db_colmap_set, db_row_csr, db_mean_part, db_dev_part, db_gene_mean,
     db_gene_std, db_zscore, db_project, db_score, db_minmax_part, db_minmax_fold, db_hist_part, db_hist_fold,
-    db_threshold_minimum, db_above_part, db_count_fold, db_zvalue, DB_THRESHOLD_OK,
+    db_threshold_minimum, db_above_part, db_count_fold, db_call, DbU8P, DB_THRESHOLD_OK,
 )
 
 comptime DB_TPB = 256
@@ -189,10 +189,10 @@ def db_count_fold_kernel(parts: DbI32P, np_obs: Int32, sim_parts: DbI32P, np_sim
         above.unsafe_store(1, db_count_fold(sim_parts, Int(np_sim)))
 
 
-def db_zvalue_kernel(scores: DbF32P, errors: DbF32P, threshold: DbF32P, n: Int32, z: DbF32P):
+def db_call_kernel(scores: DbF32P, errors: DbF32P, threshold: DbF32P, n: Int32, z: DbF32P, predicted: DbU8P):
     var r = _tid()
     if r < Int(n):
-        z.unsafe_store(r, db_zvalue(scores, errors, threshold, r))
+        db_call(scores, errors, threshold, r, z, predicted)
 
 
 # ---------------------------------------------------------------- the three operations
@@ -321,7 +321,7 @@ def scrublet_project_device(z: Int, mean: Int, comp: Int, y_out: Int, cells: Int
 
 
 def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int, threshold_io: Int, above_out: Int,
-                          n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float32,
+                          predicted_out: Int, n: Int, m: Int, k: Int, kq: Int, automatic: Bool, rho: Float32,
                           se_rho: Float32) raises -> Int:
     """DB_OP_SCORE: steps 8 and 9 (x_prep/scrublet.mojo); the threshold's outcome word."""
     var ctx = x_prep_ctx()
@@ -331,6 +331,7 @@ def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int
     var dscores = ctx.enqueue_create_buffer[DType.float32](cells)
     var derrors = ctx.enqueue_create_buffer[DType.float32](cells)
     var dzv = ctx.enqueue_create_buffer[DType.float32](n)
+    var dpred = ctx.enqueue_create_buffer[DType.uint8](n)
     var dthr = ctx.enqueue_create_buffer[DType.float32](1)
     var dstatus = ctx.enqueue_create_buffer[DType.int32](1)
     var npm = db_chunks(m)
@@ -379,9 +380,11 @@ def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int
                                                    dcount_sim.unsafe_ptr(), grid_dim=_grid(npm), block_dim=DB_TPB)
         ctx.enqueue_function[db_count_fold_kernel](dcount_obs.unsafe_ptr(), Int32(npo), dcount_sim.unsafe_ptr(),
                                                    Int32(npm), dabove.unsafe_ptr(), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[db_zvalue_kernel](dscores.unsafe_ptr(), derrors.unsafe_ptr(), dthr.unsafe_ptr(),
-                                               Int32(n), dzv.unsafe_ptr(), grid_dim=_grid(n), block_dim=DB_TPB)
+        ctx.enqueue_function[db_call_kernel](dscores.unsafe_ptr(), derrors.unsafe_ptr(), dthr.unsafe_ptr(),
+                                             Int32(n), dzv.unsafe_ptr(), dpred.unsafe_ptr(), grid_dim=_grid(n),
+                                             block_dim=DB_TPB)
         ctx.enqueue_copy(dst_ptr=_f(z_out), src_buf=dzv)
+        ctx.enqueue_copy(dst_ptr=DbU8P(unsafe_from_address=predicted_out), src_buf=dpred)
         ctx.enqueue_copy(dst_ptr=_i(above_out), src_buf=dabove)
         ctx.enqueue_copy(dst_ptr=_f(threshold_io), src_buf=dthr)
     ctx.enqueue_copy(dst_ptr=_f(scores_out), src_buf=dscores)
@@ -391,6 +394,7 @@ def scrublet_score_device(ids: Int, scores_out: Int, errors_out: Int, z_out: Int
     _ = dscores^
     _ = derrors^
     _ = dzv^
+    _ = dpred^
     _ = dthr^
     _ = dstatus^
     _ = dsim^
@@ -424,7 +428,7 @@ def scrublet_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
             scrublet_project_device(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
         else:
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            value = scrublet_score_device(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3], p[4] != 0,
+            value = scrublet_score_device(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0,
                                           Float32(f[0]), Float32(f[1]))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
