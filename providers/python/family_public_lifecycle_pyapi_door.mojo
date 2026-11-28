@@ -15,7 +15,7 @@ from bindings.admitted_finite_wording import admitted_finite_wording
 from std.math import isfinite
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family_meta, admit_family_owned
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.admitted_call_door import AdmittedCall, admitted_input_dense, admitted_input_shape, ADMITTED_ITEM_F32, ADMITTED_SPARSE_OTHER, ADMITTED_GRAPH_TUPLE
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _fitted
@@ -44,6 +44,26 @@ def _precomputed(fields: PythonObject, b: PythonObject) raises -> Bool:
         if py_type(value) is b.str and String(py=value) == "precomputed":
             return True
     return False
+
+
+def _graph_duck_shape(source: PythonObject, b: PythonObject) raises -> PythonObject:
+    """The `shape` of a sparse adjacency that is not a SciPy container: an
+    object exposing `shape` (a tuple of two ints) and a CSR `indptr` or COO
+    `row` and `col`, read with the attribute reads its owner makes
+    (neighbors_graph_native_door `_duck_attr` / `_duck_kind`, which then
+    checks the arrays); None for anything else. `b`: the operation's admitted
+    builtins connection. Called only after the dense admission refused
+    `source`."""
+    var shape = py_call(b.getattr, source, PythonObject("shape"), PythonObject(None))
+    if (py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int
+            or py_type(shape[1]) is not b.int):
+        return PythonObject(None)
+    if py_call(b.getattr, source, PythonObject("indptr"), PythonObject(None)) is not None:
+        return shape
+    if (py_call(b.getattr, source, PythonObject("row"), PythonObject(None)) is not None
+            and py_call(b.getattr, source, PythonObject("col"), PythonObject(None)) is not None):
+        return shape
+    return PythonObject(None)
 
 
 def family_lifecycle_begin(model: PythonObject, operation: String, spec: FamilyLifecycle,
@@ -123,27 +143,47 @@ def family_lifecycle_begin(mut admitted: AdmittedCall, model: PythonObject, oper
         # The finiteness test rides in the admission (the cast's own verdict,
         # or one parallel scan of a borrowed X): no second pass over X.
         var pin = ArrayPin()
-        var snapshot = admit_family_meta(source, 2, "X", context, pin, True, finite=spec.scan,
-                                         refusal=admitted_finite_wording(name, "X"),
-                                         defer_finite=spec.defer)
-        rows = snapshot.shape[0]
-        columns = snapshot.shape[1]
-        # The snapshot's buffer and owner, recorded before any refusal below
-        # so an owner never re-admits the X this door admitted.
-        _ = admitted.add_input(admitted_input_dense(x_index, source, pin.keep, Int(snapshot.source.addr),
-                                                    rows, columns, ADMITTED_ITEM_F32, snapshot.readonly))
-        if rows == 0:
-            raise Error("Found array with 0 sample(s) (shape=(0, " + String(columns) + ")) while a minimum of 1 is required by " + name + ".")
-        if columns == 0 and not spec.graph:
-            raise Error("Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum of 1 is required by " + name + ".")
-        if spec.replace:
-            # Perf: a query only reads X (its owners write separate outputs),
-            # so an admitted C-order float32 X that is not a readonly view is
-            # handed over without a per-call copy; a fit retains X and keeps
-            # the owned copy; a fit that does not keep X (`spec.keeps_x` False)
-            # reads it like a query and borrows it too.
-            var borrow = (not fitting or not spec.keeps_x) and not snapshot.readonly and snapshot.f32_c()
-            py_setitem(values, PythonObject(x_index), pin.keep if borrow else admit_family_owned(snapshot, pin, context))
+        # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
+        var admitted_x = Optional[ArrayMetadata]()
+        try:
+            admitted_x = admit_family_meta(source, 2, "X", context, pin, True, finite=spec.scan,
+                                           refusal=admitted_finite_wording(name, "X"),
+                                           defer_finite=spec.defer)
+        except error:
+            # A graph operation's CSR or COO object that is not a SciPy
+            # container (`shared_neighbors_graph` and PAGA return a
+            # `types.SimpleNamespace` CSR record; a caller may hand any
+            # object with CSR or COO arrays): the dense admission refuses it,
+            # and the owner reads it by attribute (neighbors_graph_native_door
+            # `_csr_lists`). Read only on this refusal path, so a dense or
+            # tuple adjacency pays nothing; any other refusal is raised as it was.
+            if not spec.graph:
+                raise error^
+            var duck = _graph_duck_shape(source, b)
+            if duck is None:
+                raise error^
+            rows = Int(py=duck[0])
+            columns = Int(py=duck[1])
+        if admitted_x:
+            var snapshot = admitted_x.take()
+            rows = snapshot.shape[0]
+            columns = snapshot.shape[1]
+            # The snapshot's buffer and owner, recorded before any refusal below
+            # so an owner never re-admits the X this door admitted.
+            _ = admitted.add_input(admitted_input_dense(x_index, source, pin.keep, Int(snapshot.source.addr),
+                                                        rows, columns, ADMITTED_ITEM_F32, snapshot.readonly))
+            if rows == 0:
+                raise Error("Found array with 0 sample(s) (shape=(0, " + String(columns) + ")) while a minimum of 1 is required by " + name + ".")
+            if columns == 0 and not spec.graph:
+                raise Error("Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum of 1 is required by " + name + ".")
+            if spec.replace:
+                # Perf: a query only reads X (its owners write separate outputs),
+                # so an admitted C-order float32 X that is not a readonly view is
+                # handed over without a per-call copy; a fit retains X and keeps
+                # the owned copy; a fit that does not keep X (`spec.keeps_x` False)
+                # reads it like a query and borrows it too.
+                var borrow = (not fitting or not spec.keeps_x) and not snapshot.readonly and snapshot.f32_c()
+                py_setitem(values, PythonObject(x_index), pin.keep if borrow else admit_family_owned(snapshot, pin, context))
     if not fitting and Int(py=depth) == 0 and columns >= 0 and not spec.graph and not _precomputed(fields, b):
         var width = py_get(fields, "n_features_in_")
         if py_type(width) is b.int:

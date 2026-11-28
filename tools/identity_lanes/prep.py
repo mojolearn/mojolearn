@@ -1249,12 +1249,15 @@ def _(ml, X, yc, yr, Xh=None):
     S = _prep_csr_matrix(C)
     m = ml.TotalCountNormalizer().fit(C)
     t = ml.TotalCountNormalizer(target_sum=1e4).fit(C)
-    rule = ml.TotalCountNormalizer(exclude_highly_expressed=True, max_fraction=0.05).fit(C)
+    # max_fraction 0.25, not Scanpy's 0.05: 0.05 is sized for thousands of genes; on these 24 a gene's average
+    # share of a row is 1/24, so 0.05 left out every column in some row and the fit refused (every row total
+    # zero). 0.25 leaves out the dominant column 5 of row 0 and the few others a short row lets pass it.
+    rule = ml.TotalCountNormalizer(exclude_highly_expressed=True, max_fraction=0.25).fit(C)
     # the rule's columns given explicitly: the same totals, the same bits
     keep = np.asarray(rule.excluded_) == 0
     explicit = ml.TotalCountNormalizer(columns=keep).fit(C)
     idx = ml.TotalCountNormalizer(columns=np.nonzero(keep)[0]).fit(C)
-    rs = ml.TotalCountNormalizer(exclude_highly_expressed=True).fit(S)
+    rs = ml.TotalCountNormalizer(exclude_highly_expressed=True, max_fraction=0.25).fit(S)
     parts = dict(median=_h(np.float32(m.target_sum_)), out=_h(m.transform(C[:256])), out_t=_h(t.transform(C[:256])),
                  excl=_h(rule.excluded_), out_rule=_h(rule.transform(C[:256])),
                  same_mask=_h(np.float32(np.array_equal(explicit.transform(C), rule.transform(C)))),

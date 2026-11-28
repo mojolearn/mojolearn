@@ -128,7 +128,10 @@ class Harmony(_XCluster):
         ValueError
             If `batch` has a different length than `X`, or a parameter is out of range.
         """
-        return _NATIVE(self, "family_cfa_harmony_fit", (None, X, batch), _NATIVE_CONTEXT)
+        # The trailing None is the lifecycle's y slot (a cluster fit's last
+        # argument is validated as y and not passed on); `batch` is the
+        # algorithm's args[2].
+        return _NATIVE(self, "family_cfa_harmony_fit", (None, X, batch, None), _NATIVE_CONTEXT)
 
     def fit_transform(self, X, batch):
         """Integrate the batches of `X` and return the corrected embedding.
@@ -145,7 +148,7 @@ class Harmony(_XCluster):
         embedding : Array of shape (n_samples, n_features), float32
             The batch-corrected embedding (`embedding_`).
         """
-        return _NATIVE(self, "family_cfa_harmony_fit_transform", (None, X, batch), _NATIVE_CONTEXT)
+        return _NATIVE(self, "family_cfa_harmony_fit_transform", (None, X, batch, None), _NATIVE_CONTEXT)
 
 
 # glue: once at import. The cluster door holds this class's public name and

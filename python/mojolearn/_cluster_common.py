@@ -166,8 +166,13 @@ _native_family_bridge.connect_bindings("_mojolearn_x_cluster")
 from ._native_owner_lifetime import connect_owner_context as _connect_cluster_owner_context  # noqa: E402
 _connect_cluster_owner_context(_NATIVE_CONTEXT)
 # Import-time schema only; runtime reads each admitted parameter natively.
+# The parameters that may hold a list or array (each element still admitted
+# natively): a frozenset, so the per-parameter membership test of the
+# admission is one hash probe whatever the number of entries. Harmony's
+# `theta` and `lamb` take one number per batch covariate.
 _native_family_bridge.tables(
-    cluster_public_array_parameters=("init", "seeds", "preference", "mean_prior", "covariance_prior", "metric_params"),
+    cluster_public_array_parameters=frozenset(("init", "seeds", "preference", "mean_prior", "covariance_prior",
+                                               "metric_params", "theta", "lamb")),
 )
 
 

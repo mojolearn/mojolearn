@@ -6540,9 +6540,11 @@ def _(ml, X, yc, yr, Xh=None):
         ("lossguide_rmse", yr, yrn, dict(lg, loss="RMSE", score_function="NewtonL2", boost_from_average=False)),
     ]
     # lane verify-light-1, 2026-11-28 (`_Dealer`): each shape's plain fit and its detector-and-shrink pair are two
-    # units dealt to `base` and one other fixture each (the first plain fit is the anchor); the stop fits take 12 trees (was 30):
-    # at rate 1.0 and depth 6 on the noisy held-out labels the detector fires and the shrink cuts within the first
-    # few trees, and the checks below still refuse a fit on which either goes inert.
+    # units dealt to `base` and one other fixture each (the first plain fit is the anchor). The stop fits take 30
+    # trees (lane vsmoke-fix-a, 2026-11-28): verify-light-1 cut them to 12 unmeasured, and on the CPU smoke of
+    # 4f4aed78eb symmetric_rmse's held-out loss was still at its minimum on the 12th tree (argmin+1=12 of 12: the
+    # detector fired on a plateau, the loss then fell again), so the shrink had nothing to cut and the lane refused.
+    # The checks below still refuse a fit on which either goes inert.
     parts, first, deal = {}, None, _Dealer()
     for name, y, ye, options in fits:
         if deal.take():
@@ -6552,7 +6554,7 @@ def _(ml, X, yc, yr, Xh=None):
             first = first if first is not None else plain
         if not deal.take():
             continue
-        stop = dict(options, n_estimators=12, learning_rate=1.0, max_depth=6)
+        stop = dict(options, n_estimators=30, learning_rate=1.0, max_depth=6)
         od = ml.GradientBoosting(**_gbdt_gaps_kw(od_type="Iter", od_wait=2, use_best_model=False, **stop)
                                  ).fit(X, y, eval_set=(Xe, ye))
         sh = ml.GradientBoosting(**_gbdt_gaps_kw(use_best_model=True, best_model_min_trees=3, **stop)
