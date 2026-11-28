@@ -70,5 +70,42 @@ imputer.fit_transform(X)        # a pandas DataFrame with the columns of get_fea
 - The setting belongs to the estimator: it is kept by `pickle` and `copy.deepcopy`. `set_params` rebuilds the
   estimator from its parameters, and `sklearn.base.clone` builds a new one from them; call `set_output` on the
   result to get tables from it.
-- The transformers with `set_output`: `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`,
-  `AdditiveChi2Sampler` and `SkewedChi2Sampler`.
+- Every transformer of `X` has `get_feature_names_out` and `set_output`: the scalers, encoders, imputers,
+  discretizers, feature selectors, decompositions, embeddings, kernel approximations, clusterers with
+  `transform` and the voting and stacking ensembles. The target transformers (`LabelEncoder`,
+  `LabelBinarizer`, `MultiLabelBinarizer`) transform `y` and have neither, as in scikit-learn.
+- A result that is not a two-dimensional array stays as it is: a sparse matrix (for sparse input to a
+  transformer that keeps it sparse) and the one-dimensional output of `IsotonicRegression.transform`.
+
+## Output column names: `get_feature_names_out`
+
+`get_feature_names_out(input_features=None)` returns the names of the output columns, the same names
+scikit-learn gives for the same class:
+
+| Transformers | Names |
+| --- | --- |
+| scalers, `Normalizer`, `Binarizer`, `QuantileTransformer`, `PowerTransformer`, `OrdinalEncoder` | the input names |
+| `PCA`, `TruncatedSVD`, `NMF`, `KMeans`, `Isomap`, `Nystroem`, `UMAP` and the other projections and embeddings | the class name in lower case and the column number: `pca0`, `pca1`, ... |
+| `VarianceThreshold`, `SelectKBest`, `RFE`, `HighlyVariableGenes` | the selected input names |
+| `OneHotEncoder` | `<feature>_<category>`, such as `x0_1.0`; `<feature>_infrequent_sklearn` for grouped infrequent categories |
+| `PolynomialFeatures` | the products: `1`, `x0`, `x0^2`, `x0 x1`, ... |
+| `SplineTransformer` | `<feature>_sp_<j>` |
+| `KBinsDiscretizer` | the input names with `encode="ordinal"`, else `<feature>_<bin>`, such as `x0_0.0` |
+| `SimpleImputer`, `IterativeImputer`, `KNNImputer` | the kept input names, then `missingindicator_<feature>` for each indicator column |
+| `TargetEncoder` | the input names, or `<feature>_<class>` for a multiclass target |
+| `VotingClassifier`, `VotingRegressor`, `StackingClassifier`, `StackingRegressor` | `<class name>_<estimator name>`, numbered when an estimator gives several columns |
+| `RandomTreesEmbedding` | `randomtreesembedding_<tree>_<leaf>` |
+
+The input names are the fitted `feature_names_in_` when the estimator has it, otherwise `x0`, `x1`, ....
+Passing `input_features` uses those names instead; it must have one name per input column, and must equal
+`feature_names_in_` when the estimator has it (`ValueError` otherwise). Calling it before `fit` raises
+`NotFittedError`.
+
+```python
+import numpy as np
+import mojolearn as ml
+
+X = np.array([[0.0, 1.0], [1.0, 1.0], [2.0, 0.0]], dtype=np.float32)
+ml.OneHotEncoder(drop="first").fit(X).get_feature_names_out(["color", "size"])
+# array(['color_1.0', 'color_2.0', 'size_1.0'], dtype=object)
+```

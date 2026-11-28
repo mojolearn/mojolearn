@@ -113,6 +113,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 |---|---|---|---|---|---|---|---|---|
 | `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
 
+## Output names on every transformer (2026-11-28, lane set-output-names-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `get_feature_names_out(input_features=None)` and so `set_output(...)` on the 56 transformers of `_verification_api_targets._NAMED_TRANSFORMERS` (scalers, encoders, imputers, discretizers, selectors, decompositions, embeddings, kernel approximations, k-means family, PLS, LDA, IsotonicRegression, voting, stacking, RandomTreesEmbedding) | shared boundary (set-output-names-1; `bindings/feature_names_pack.mojo`) | none: names are strings built from fitted metadata, no bits (coverage_declared `feature_names_out_native_call` n/a) | yes (`<Class>.get_feature_names_out`, `<Class>.set_output`, 112 rows) | none (no arithmetic) | none | none (no kernel) | feature_names_out, dataframe_boundary | none |
+
 ## Marker genes (2026-11-28, lanes sc-stats-1, sc-rank-identity-1)
 
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
