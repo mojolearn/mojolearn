@@ -451,3 +451,18 @@ score binding's source closure holds no other metric's kernel. The score host bi
 `metrics/host/metrics_oracle.mojo` and `metrics/host/classification_oracle.mojo` whole (DOUBT: a host oracle edit
 rebuilds it).
 The metric programs the score runs (accuracy's COUNT tail, `_mojolearn_x_metrics`) stay in the metrics family.
+
+Lane binding-split-e-1 (2026-11-28) took DART out of the x_trees bindings, which every tree, forest, boost and meta
+lane loads for its glue (one family, but a DART kernel edit rebuilt and re-recorded all of them):
+
+| entries | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| the DART entry (`publish_x_trees_dart_device` / `publish_x_trees_dart_host`: round, predict, kept forest) and the DART member entry (`dart_member_publish_image`, member family 17) | `_mojolearn_x_trees`, `_mojolearn_x_trees_host` (trees) | `_mojolearn_dart` (`_mojolearn_native_trees`), `_mojolearn_dart_host` (`_mojolearn_native_forest_host`), trees | the x_trees binding's (`bindings/build_dart.sh` is `build_x_trees.sh`; a `darwin_metal1` member as x_trees is) |
+
+Both are published under the x_trees glue key (`x_trees_glue_vendor`) and found by (tier, vendor); the DART
+DeviceContext ("MojolearnXTreesDartContextV3"), the DART table and the member store are named SharedSlots. The DART
+round's glue operations (positive codes, softmax, `x_trees_dart_thresholds`, `x_trees_dart_rescale`) stay in the x_trees
+glue table, so DART still loads x_trees. RandomTreesEmbedding has no entry of its own in any binding: its kernels are
+x_trees glue operations (`x_trees_leaf_numbering`, `x_trees_onehot_leaves`, apply, uniform) and the ExtraTrees fit of
+`_mojolearn_trees`. Python connects `_mojolearn_dart` when the first DART class registers
+(`_native_trees_bridge.register_boost`).
