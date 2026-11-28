@@ -117,7 +117,8 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
 |---|---|---|---|---|---|---|---|---|
-| `Scrublet(sim_doublet_ratio=, n_neighbors=, expected_doublet_rate=, stdev_doublet_rate=, n_prin_comps=, gene_mask=, log_transform=, threshold=, random_state=, device=)`, `fit`, `fit_predict` | prep (sc-scrublet-1) | x-prep-scrublet (RECORD OWED) | yes (`Scrublet.fit`, `Scrublet.fit_predict`) | `coverage-x_prep-sc-scrublet-{pair,score}-{cpu,gpu}` | none | x_prep_scrublet_check | test_scrublet | x-prep-scrublet GPU side (the threshold kernel, the PCA and k-NN tables on the device key) |
+| `Scrublet(sim_doublet_ratio=, n_neighbors=, expected_doublet_rate=, stdev_doublet_rate=, n_prin_comps=, gene_mask=, log_transform=, threshold=, random_state=, device=)`, `fit`, `fit_predict` | prep (sc-scrublet-1) | x-prep-scrublet (RECORD OWED) | yes (`Scrublet.fit`, `Scrublet.fit_predict`) | `coverage-x_prep-sc-scrublet-{pair,score}-{cpu,gpu}` | none | x_prep_scrublet_check | test_scrublet | x-prep-scrublet GPU side (the one-call device fit DB_OP_FIT: the threshold kernel, the PCA table's PCA_OP_FIT_DEVICE_X and the neighbors table's NB_OP_SEARCH_DEVICE on the x_prep context, lane sc-scrublet-2) |
+| PCA table op `PCA_OP_FIT_DEVICE_X`, neighbors table op `NB_OP_SEARCH_DEVICE` (device-view entries, the existing bodies over device words; internal, no public name) | decomposition, neighbors (sc-scrublet-2) | x-prep-scrublet (their only caller) | none (internal) | the Scrublet arms (their only caller) | none | x_prep_scrublet_check (layouts) | none | x-prep-scrublet GPU side |
 
 ## Records to take at the release (named, not recorded here)
 

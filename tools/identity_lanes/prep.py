@@ -1326,7 +1326,10 @@ def _(ml, X, yc, yr, Xh=None):
 # with three cell types (a type's rows get +6 on its own 12 genes, integer adds), so doublets of two types sit
 # apart from both and the simulated scores are two groups. One dense fit with an explicit threshold reaches every
 # stage but the automatic threshold; its CSR twin must give the same words (`same_csr`); a CSR fit with the log,
-# another ratio and a gene mask; a dense fit with the automatic threshold.
+# another ratio and a gene mask; a dense fit with the automatic threshold. Lane sc-scrublet-2: on a GPU column
+# every fit here is ONE device call (x_prep/scrublet_device.mojo DB_OP_FIT), so these cells also cover the PCA
+# table's PCA_OP_FIT_DEVICE_X and the neighbors table's NB_OP_SEARCH_DEVICE (their only callers); the CPU column
+# keeps the host-word calls, and the two columns must give the same words.
 
 
 def _prep_scrublet_counts(X):
