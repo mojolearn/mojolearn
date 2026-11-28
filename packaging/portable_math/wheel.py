@@ -175,13 +175,15 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
 # that refuses with an install hint when it is missing; `import mojolearn` never reaches either.
 # mojolearn.import_model imports PyTorch the same way (importers/_program.py `_require_torch`): only when the user
 # passes a torch.nn.Module, and its ImportError names `pip install torch`.
-# The AnnData front-end (adapters/anndata.py) imports anndata, and pandas (an anndata dependency), the same way:
-# inside `_import_anndata`, which refuses naming `mojolearn[anndata]`; NumPy through _optional_numpy.require_numpy.
-# The MuData front-end (adapters/mudata.py) imports mudata inside `_import_mudata` (refusing naming `mojolearn[mudata]`)
-# and then the AnnData front-end.
+# The AnnData front-end (adapters/anndata.py) imports anndata, and pandas and scipy.sparse (anndata dependencies;
+# scipy.sparse only to build the CSR containers of graph results, Andrew 2026-11-28), the same way: inside
+# `_import_anndata`, which refuses naming `mojolearn[anndata]`; NumPy through _optional_numpy.require_numpy.
+# The MuData front-end (adapters/mudata.py) imports mudata (installed by the same `mojolearn[anndata]` extra) inside
+# `_import_mudata`, which refuses naming that extra, and then the AnnData front-end; adapters/anndata.py never imports
+# mudata.
 ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/torch.py": {"torch"}, "mojolearn/adapters/_torch_compile.py": {"torch"},
                         "mojolearn/adapters/max.py": {"max"}, "mojolearn/importers/_program.py": {"torch"},
-                        "mojolearn/adapters/anndata.py": {"anndata", "pandas"},
+                        "mojolearn/adapters/anndata.py": {"anndata", "pandas", "scipy"},
                         "mojolearn/adapters/mudata.py": {"mudata"}}
 
 

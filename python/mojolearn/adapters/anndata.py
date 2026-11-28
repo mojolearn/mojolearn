@@ -15,14 +15,13 @@
 # categorical. The loops below run over the table's rows, parameters, output slots, the AnnData object's slots and
 # the four statistics of `rank_genes_groups` (model structure), never over data.
 #
-# SPARSE RESULTS AND SCIPY. Our code imports no SciPy and calls no SciPy computation. A sparse input (X, a layer, an
-# obsp graph) is handed to the estimator as it is; the estimators' own doors read its `indptr`, `indices`, `data`
-# and `shape` natively. A graph RESULT (pp.neighbors, pp.shared_neighbors, tl.paga) must be stored in a container
-# AnnData accepts, which is a SciPy CSR matrix: `_csr` builds it with the class of a CSR matrix the AnnData object
-# already holds, from the three finished buffers (the same container step as
-# bindings/prep_scprep_native_door.mojo `_csr_matrix`, which builds the caller's own sparse class), and refuses by
-# name when the object holds none. Whether the front-end may instead build that container itself is the owner's
-# decision (lane sc-anndata-2 report); it is this one function.
+# SPARSE RESULTS AND SCIPY (Andrew, 2026-11-28: "i don't care about adapter having dependencies only the main
+# mojolearn package should not"). This module, and only this module, imports `scipy.sparse` (installed with anndata)
+# to build containers; it calls no SciPy computation (no products, sums, format conversions, stats, linalg or
+# csgraph). A sparse input (X, a layer, an obsp graph) is handed to the estimator as it is; the estimators' own doors
+# read its `indptr`, `indices`, `data` and `shape` natively. A graph RESULT (pp.neighbors, pp.shared_neighbors,
+# tl.paga) is stored in the container AnnData accepts: `_csr` wraps the three finished buffers in a
+# `scipy.sparse.csr_matrix`. No core module imports this one, so the base package stays free of SciPy.
 #
 # ONE TABLE. `FUNCTIONS` maps each Scanpy-named function to its estimator, its input slots, its parameters (Scanpy
 # names, mapped onto the estimator's keywords), constant keywords (`fixed`) and its output slots; `pp` and `tl` are
@@ -89,10 +88,11 @@ def _import_anndata():
         raise ImportError(
             "mojolearn.adapters.anndata needs anndata. Install it with: pip install \"mojolearn[anndata]\"") from exc
     import pandas  # an anndata dependency: present whenever anndata imports
-    return anndata, pandas
+    import scipy.sparse  # an anndata dependency: the CSR container of graph results only (`_csr`)
+    return anndata, pandas, scipy.sparse
 
 
-_anndata, _pandas = _import_anndata()
+_anndata, _pandas, _sparse = _import_anndata()
 _np = _require_numpy("mojolearn.adapters.anndata")
 
 import mojolearn as _ml  # noqa: E402  (after the refusal above, so a missing anndata is named first)
@@ -326,8 +326,7 @@ FUNCTIONS = (
         and writes ``obsp['distances']`` (the euclidean distances from each cell to its ``n_neighbors - 1``
         nearest other cells), ``obsp['connectivities']`` (UMAP's fuzzy graph of them, the weighted graph
         ``tl.leiden``, ``tl.louvain`` and ``tl.diffmap`` read) and ``uns['neighbors']``. The graphs are
-        stored as CSR matrices of the same class as a CSR matrix ``adata`` already holds (``X``, a layer or
-        an ``obsp`` graph).
+        SciPy CSR matrices, as in Scanpy.
 
         Parameters
         ----------
@@ -751,27 +750,12 @@ def _given(args, names):
     return {n: args[n] for n in names if args.get(n) is not None}  # over parameter names
 
 
-def _held(adata):
-    """The matrices `_csr` may take a CSR class from: X, the layers and the obsp graphs of an AnnData object. A MuData
-    object (mojolearn.adapters.mudata runs the graph rows on one) has no X and no layers (both None): its own obsp
-    graphs, then each modality's matrices."""
-    if adata.layers is not None:
-        return (adata.X, *adata.layers.values(), *adata.obsp.values())
-    return (*adata.obsp.values(), *(held for modality in adata.mod.values()  # over the modalities
-                                    for held in _held(modality)))
-
-
-def _csr(adata, buffers, shape):
-    """A graph result (indptr, indices, data) as the SciPy CSR container AnnData stores: the class of a CSR matrix
-    `adata` already holds (X, a layer, an obsp graph), called on the three finished buffers as zero-copy views. No
-    SciPy import and no computation; see the module notes."""
+def _csr(buffers, shape):
+    """A graph result (indptr, indices, data) as the SciPy CSR container AnnData stores, built on the three finished
+    buffers as zero-copy views (a container only; see the module notes). SciPy keeps int32 index arrays as given;
+    an int64 `indptr` beside int32 `indices` (neighbors_graph) is cast by SciPy's constructor to one index dtype."""
     indptr, indices, data = buffers
-    for held in _held(adata):  # over the object's slots
-        cls = type(held)
-        if getattr(held, "format", None) == "csr" and cls.__module__.split(".")[:2] == ["scipy", "sparse"]:
-            return cls((_np.asarray(data), _np.asarray(indices), _np.asarray(indptr)), shape=tuple(shape))
-    raise ValueError("this function stores a sparse graph, as a CSR matrix of the same class as one adata already "
-                     "holds in X, a layer or obsp; adata holds no CSR matrix")
+    return _sparse.csr_matrix((_np.asarray(data), _np.asarray(indices), _np.asarray(indptr)), shape=tuple(shape))
 
 
 def _rank_genes(adata, args, result, names):
@@ -807,12 +791,12 @@ def _pack(adata, args, model, result, value):
         return _pandas.Categorical.from_codes(_np.asarray(model.labels_),
                                               categories=_pandas.RangeIndex(model.n_communities_).astype(str))
     if kind == "csr_item":  # a (indptr, indices, data) graph of the cells, item WHAT of the returned tuple
-        return _csr(adata, result[what], (adata.n_obs, adata.n_obs))
+        return _csr(result[what], (adata.n_obs, adata.n_obs))
     if kind == "csr_result":  # a returned CSR graph record (indptr, indices, data, shape)
-        return _csr(adata, (result.indptr, result.indices, result.data), result.shape)
+        return _csr((result.indptr, result.indices, result.data), result.shape)
     if kind == "csr_attr":  # a fitted CSR graph record
         record = getattr(model, what)
-        return _csr(adata, (record.indptr, record.indices, record.data), record.shape)
+        return _csr((record.indptr, record.indices, record.data), record.shape)
     if kind == "args":
         return _args(args, what)
     if kind == "params":  # as Scanpy's pp.neighbors records them: the settings given, and constants

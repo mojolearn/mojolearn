@@ -75,9 +75,8 @@ not take raises a `TypeError` that names it.
 - Columns of `obs` that hold groups or batches (`groupby`, `batch_key`, `key`, `groups`) must be categorical.
 - `pp.neighbors` stores `obsp['distances']` (the euclidean distances from each cell to its `n_neighbors - 1`
   nearest other cells) and `obsp['connectivities']` (UMAP's fuzzy graph of them). Its `method` is `"exact"`, or
-  `"ivf"` for the faster approximate search on large data. The graphs are CSR matrices of the same class as a
-  CSR matrix the object already holds (`X`, a layer or an `obsp` graph); an object without one is refused, so
-  keep the counts as a CSR layer when `X` is dense: `adata.layers["counts"] = counts_csr`.
+  `"ivf"` for the faster approximate search on large data. The graphs are SciPy CSR matrices, as in Scanpy,
+  whether `X` is dense or sparse.
 - `tl.umap` takes `n_neighbors`, `metric`, `use_rep` and `n_pcs` from `uns['neighbors']['params']` when you
   leave them out, as Scanpy does. Mojolearn's UMAP builds its own neighbor graph from that representation, the
   same graph as `obsp['connectivities']` for the same settings. Its `min_dist` defaults to 0.5, Scanpy's choice

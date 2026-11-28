@@ -91,10 +91,14 @@ def test_a_missing_anndata_is_refused_naming_the_extra():
     assert 'pip install "mojolearn[anndata]"' in r.stderr
 
 
-def test_the_front_end_never_imports_scipy():
-    # Its graph results are built with the class of a CSR matrix the AnnData object holds (`_csr`).
+def test_the_front_end_uses_scipy_for_containers_only():
+    # Andrew, 2026-11-28: the adapter may depend on SciPy (it comes with anndata), the core package never. The one
+    # import is `scipy.sparse` inside `_import_anndata`, and its one use is the CSR container of `_csr`.
     text = ADAPTER.read_text()
-    assert "import scipy" not in text and "from scipy" not in text
+    assert text.count("import scipy") == 1 and "from scipy" not in text
+    assert text.count("_sparse.") == 1 and "_sparse.csr_matrix(" in text
+    r = _child("import sys, mojolearn; print('scipy' in sys.modules)")
+    assert r.returncode == 0 and r.stdout.strip().splitlines()[-1] == "False"
 
 
 def test_the_table_is_well_formed():
@@ -295,7 +299,7 @@ def test_neighbors_writes_both_graphs_as_csr_and_the_params():
     distances, connectivities = mojolearn.neighbors_graph(adata.obsm["X_pca"], 10)
     for key, direct in (("distances", distances), ("connectivities", connectivities)):
         graph = adata.obsp[key]
-        assert type(graph) is type(adata.obsp["connectivities"]) and graph.format == "csr"
+        assert sp.isspmatrix_csr(graph)
         assert graph.shape == (adata.n_obs, adata.n_obs)
         assert _same_csr(graph, mla._Namespace(indptr=direct[0], indices=direct[1], data=direct[2],
                                                shape=(adata.n_obs, adata.n_obs)))
@@ -316,11 +320,19 @@ def test_neighbors_key_added_and_its_readers():
     assert _same(adata.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
 
 
-def test_neighbors_without_a_csr_matrix_in_adata_is_refused():
+def test_dense_x_neighbors_leiden_umap():
+    # A dense X and no sparse matrix anywhere in the object: the graphs are stored as SciPy CSR matrices.
     adata = _adata()
     del adata.obsp["connectivities"]
-    with pytest.raises(ValueError, match="CSR matrix"):
-        mla.pp.neighbors(adata, n_neighbors=8)
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=10)
+    assert sp.isspmatrix_csr(adata.obsp["connectivities"]) and sp.isspmatrix_csr(adata.obsp["distances"])
+    mla.tl.leiden(adata)
+    labels = mojolearn.Leiden(label_order="size").fit(adata.obsp["connectivities"]).labels_
+    assert _same(adata.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
+    mla.tl.umap(adata, maxiter=20)
+    z = mojolearn.UMAP(n_neighbors=10, n_epochs=20, min_dist=0.5).fit_transform(adata.obsm["X_pca"])
+    assert _same(adata.obsm["X_umap"], z)
 
 
 def test_neighbors_graphs_survive_an_h5ad_round_trip(tmp_path):
