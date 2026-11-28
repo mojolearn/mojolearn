@@ -25,6 +25,7 @@ from bindings.classical_arrays_door import classical_address, classical_dtype_st
 from bindings.prep_encode_prog_run import enc_input
 from core.preprocessing_program import prep_program_stage
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
+from core.column_subset import column_mask_excl, column_indices_narrow
 from bindings.admitted_input_unpack import classical_view
 from bindings.family_common_pack import family_array
 from bindings.scaler_native_door import _ptr
@@ -274,8 +275,10 @@ def _dense_or_csr(x: _SpX, ran: PythonObject, at: Int, context: PythonObject) ra
 
 
 def _column_indices(value: PythonObject, d: Int, context: PythonObject) raises -> PythonObject:
-    """UNPACK of `columns`: a boolean mask of length n_features or column indices, as an int32 Array of the
-    indices (ascending for a mask, as given for indices)."""
+    """UNPACK of `columns`, each form converted by ONE native pass split across the host cores
+    (core/column_subset.mojo; before, two passes over the mask and one over the indices on one thread). Returns
+    (Array, count): column indices as an int32 Array of `count` words, as given; or, for a boolean mask of length
+    n_features, the float32 EXCL words themselves (1.0: the column is left out of the totals) with count -1."""
     var view = classical_view(value, context, "columns")
     if Int(py=view.ndim) != 1:
         raise Error("ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices")
@@ -288,33 +291,23 @@ def _column_indices(value: PythonObject, d: Int, context: PythonObject) raises -
         if count != d:
             raise Error("ValueError: a boolean columns mask must have one entry per feature (" + String(d)
                         + "), got " + String(count))
-        var mask = _U8P(unsafe_from_address=address)
-        var kept = 0
-        for j in range(d):  # small-loop(columns: the caller's column mask, admission)
-            if mask[j] != 0:
-                kept += 1
-        var out = _i32_out(max(kept, 1), context)
-        var dest = _I32P(unsafe_from_address=Int(py=classical_address(out)))
-        var w = 0
-        for j in range(d):  # small-loop(columns: the caller's column mask, admission)
-            if mask[j] != 0:
-                dest[w] = Int32(j)
-                w += 1
+        var words = classical_typed(Python.tuple(max(d, 1)), "<f4", context["output_context"])
+        column_mask_excl(address, d, Int(py=classical_address(words)))
         _ = view
-        return Python.tuple(out, kept)
+        return Python.tuple(words, -1)
     if typestr != "<i8" and typestr != "<i4":
         raise Error("TypeError: columns must be a boolean mask or integer column indices, got dtype " + typestr)
+    var wide = typestr == "<i8"
     var out = _i32_out(max(count, 1), context)
-    var dest = _I32P(unsafe_from_address=Int(py=classical_address(out)))
-    for j in range(count):  # small-loop(columns: the caller's column indices, admission)
+    var bad = column_indices_narrow(address, wide, count, d, Int(py=classical_address(out)))
+    if bad >= 0:
+        # the refusal's words name the first index out of range (one read, error path only)
         var c: Int
-        if typestr == "<i8":
-            c = Int(_I64P(unsafe_from_address=address)[j])
+        if wide:
+            c = Int(_I64P(unsafe_from_address=address)[bad])
         else:
-            c = Int(_I32P(unsafe_from_address=address)[j])
-        if c < 0 or c >= d:
-            raise Error("ValueError: column index " + String(c) + " is out of range for " + String(d) + " features")
-        dest[j] = Int32(c)
+            c = Int(_I32P(unsafe_from_address=address)[bad])
+        raise Error("ValueError: column index " + String(c) + " is out of range for " + String(d) + " features")
     _ = view
     return Python.tuple(out, count)
 
@@ -344,7 +337,8 @@ def _rowtotal_fit(model: PythonObject, args: PythonObject, b: PythonObject, cont
         n_idx = Int(py=unpacked[1])
     var p = EncProg()
     var xin = x.own(p)
-    var owner = p.own(idx, max(n_idx, 1)) if columns is not None else -1
+    # n_idx -1: `idx` is the mask's d EXCL words (`_column_indices`), else n_idx column indices
+    var owner = p.own(idx, max(x.d if n_idx < 0 else n_idx, 1)) if columns is not None else -1
     var plan = rowtotal_fit_stage(p.prog, RowTotalFit(xin^, owner, n_idx, rule, frac, median))
     var ran = p.run(entries, context, model)
     var excl = _take1(ran, plan.excl, x.d, context)

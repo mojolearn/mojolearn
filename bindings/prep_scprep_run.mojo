@@ -97,7 +97,8 @@ def sp_input(mut prog: EncProgram, x: SpInput) -> SpPlaced:
 
 @fieldwise_init
 struct RowTotalFit(Copyable, Movable):
-    """The fit: `columns` the owner of the n_columns int32 indices the totals sum over (-1: every column);
+    """The fit: `columns` the owner of the n_columns int32 indices the totals sum over (-1: every column), or,
+    with n_columns -1, of the d float32 EXCL words of a boolean mask (1.0: the column is left out);
     `rule` Scanpy's exclude_highly_expressed with `max_fraction`; `median` True when target_sum is None."""
     var x: SpInput
     var columns: Int
@@ -124,7 +125,13 @@ def rowtotal_fit_stage(mut prog: EncProgram, r: RowTotalFit) -> RowTotalFitPlan:
     var x = r.x.copy()
     var at = sp_input(prog, x)
     var excl = prog.alloc(x.d)
-    if r.columns >= 0:
+    if r.columns >= 0 and r.n_columns < 0:
+        # a boolean mask: `columns` owns the d EXCL words already (the door's one parallel conversion,
+        # core/column_subset.mojo); they are copied into EXCL, which the rule below rewrites
+        var given = enc_input(prog, x.d, r.columns)
+        if x.d > 0:
+            prep_program_stage(prog.program, OP_AFFINE, x.d, given, x.d, x.d, -1, -1, excl)
+    elif r.columns >= 0:
         var idx = enc_input(prog, r.n_columns, r.columns)
         prep_program_stage(prog.program, SP_ZERO, x.d, excl, 1)
         if r.n_columns > 0:
