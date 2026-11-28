@@ -293,6 +293,12 @@ UNIT_PEAK_GIB = {
     # no RECORDED_UNIT_PEAK_GIB row, so it gets a runner of its own until its first build records a peak.
     ("host", "_mojolearn_native_composition_host", "cuda"): 14, ("host", "_mojolearn_native_composition_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 14, ("host", "_mojolearn_native_classical_family_host", "hip"): 13,
+    # lane family-host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 9): the cluster, metrics and linalg
+    # runtime hosts start at the family host group's row (each compiles a subset of what that group compiled before
+    # the split); none has a RECORDED_UNIT_PEAK_GIB row, so each gets a runner of its own until a build records its peak.
+    ("host", "_mojolearn_native_classical_cluster_host", "cuda"): 14, ("host", "_mojolearn_native_classical_cluster_host", "hip"): 13,
+    ("host", "_mojolearn_native_classical_metrics_host", "cuda"): 14, ("host", "_mojolearn_native_classical_metrics_host", "hip"): 13,
+    ("host", "_mojolearn_native_classical_linalg_host", "cuda"): 14, ("host", "_mojolearn_native_classical_linalg_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_prep_host", "cuda"): 14, ("host", "_mojolearn_native_classical_prep_host", "hip"): 13,
     ("host", "_mojolearn_native_classical_decomp_host", "cuda"): 14, ("host", "_mojolearn_native_classical_decomp_host", "hip"): 13,
     ("host", "_mojolearn_native_catalog_host", "cuda"): 14, ("host", "_mojolearn_native_catalog_host", "hip"): 14,
@@ -349,7 +355,10 @@ RECORDED_UNIT_PEAK_GIB = {
     ("identical", "_mojolearn_native", "cuda"): 12.5, ("identical", "_mojolearn_native_trees", "cuda"): 11.5,
     ("identical", "_mojolearn_native_cluster", "cuda"): 11.0, ("identical", "_mojolearn_native_sequence", "cuda"): 10.0,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 11.0,
-    ("host", "_mojolearn_native_neural_host", "cuda"): 10.5, ("host", "_mojolearn_native_parallel_host", "cuda"): 10.5,
+    ("host", "_mojolearn_native_neural_host", "cuda"): 10.5,
+    # lane family-host-split-1 (2026-11-28, section 9): the parallel host's recorded 10.5 is withdrawn. It now also
+    # compiles the parallel drivers and the four family dispatchers they call statically (what the family host group
+    # compiled before the split, recorded 11.0), so it is not packed beside another unit until a build records its peak.
     ("host", "_mojolearn_native_classical_trees_host", "cuda"): 10.0,
     ("host", "_mojolearn_native_tokenizer_host", "cuda"): 10.0,
     ("host", "_mojolearn_native_classical_prep_host", "cuda"): 9.0,
@@ -645,6 +654,8 @@ def split(builds, shards, weights=None):
 #: 64 since the metrics and linalg families took their own files (2026-11-28, lane lane-loads-2): 12 identical +
 #: 12 fast + 31 host compiles + the adapters + the assemble job = 57, and seven to spare.
 #: Lane host-split-1 (2026-11-28, section 8) adds one host compile (the composition host): 58, and six to spare.
+#: Lane family-host-split-1 (2026-11-28, section 9) adds three (the cluster, metrics and linalg runtime hosts): 61,
+#: and three to spare.
 MERGED_JOBS_PER_SET = 64
 
 

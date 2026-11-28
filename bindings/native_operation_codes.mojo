@@ -19,6 +19,8 @@ from bindings.operation_names_low import operation_names_low
 from bindings.operation_names_linops import operation_names_linops
 from bindings.operation_names_classical import operation_names_classical
 from bindings.operation_names_trees import operation_names_trees
+# A leaf (operation name constants only): which `trees_*` leaves are the composition door's.
+from bindings.classical_door_routes import classical_composition_trees_leaf
 
 
 # ---- from bindings/operation_names_xn.mojo (inlined: its one importer is this file) ----
@@ -312,6 +314,84 @@ def family_route_cluster(route: Int) -> Bool:
     return route >= FR_CLUSTER_FLAG
 
 
+# The host door that serves a family owner (lane family-host-split-1,
+# 2026-11-28; docs/build/HOT_GROUPS.md section 9). `family_native_call` routed
+# every owner above from one host binding, whose closure therefore held the
+# clustering, kernel, linalg and metrics families together. Each owner is now
+# compiled in the host binding of its release family, and
+# `classical_native_call` forwards a `family_*` operation to that binding's
+# door, chosen here from the owner word the operation table already holds: integer
+# compares only (no table, no name compare, no indirect call). `classical_native_call` does not run these
+# compares per call: the door of every operation is resolved ONCE per process, at table fill, into the `doors`
+# column (`OP_DOOR_*` below), and a call reads that one word.
+#   FAMILY_DOOR_KERNEL    `family_native_call`, `_mojolearn_runtime_family_host`:
+#                         FR_KM, FR_SVM, FR_SVC, FR_GP, the context forwards
+#                         FR_MSEL and FR_MANI, and FR_UNKNOWN (refused there)
+#   FAMILY_DOOR_CLUSTER   `family_cluster_native_call`, `_mojolearn_runtime_cluster_host`:
+#                         FR_DENSITY, FR_KMEANS, FR_XC, FR_XN, FR_HDBSCAN_PUBLIC,
+#                         FR_CFA, FR_CFB, FR_MIX
+#   FAMILY_DOOR_METRICS   `family_metrics_native_call`, `_mojolearn_runtime_metrics_host`:
+#                         FR_METRIC, FR_MCLS, FR_MEXP
+#   FAMILY_DOOR_LINALG    `family_linalg_native_call`, `_mojolearn_runtime_linalg_host`:
+#                         FR_CHOL, FR_LOW, FR_LINALG_OPS
+#   FAMILY_DOOR_PARALLEL  `family_parallel_native_call`, `_mojolearn_runtime_parallel_host`:
+#                         FR_PAR_PUBLIC, FR_PAR_RUN (the drivers run an owner of
+#                         any family)
+comptime FAMILY_DOOR_KERNEL = 0
+comptime FAMILY_DOOR_CLUSTER = 1
+comptime FAMILY_DOOR_METRICS = 2
+comptime FAMILY_DOOR_LINALG = 3
+comptime FAMILY_DOOR_PARALLEL = 4
+
+# The compiled door of `classical_native_call` that serves an operation (the `doors` column of the table, filled
+# once per process): one read per call replaces the route read and compares, the tree leaf's read and range tests
+# (bindings/classical_door_routes.mojo `classical_composition_trees_leaf`, lane host-split-1) and the family owner
+# compares above. OP_DOOR_NONE: the classical door's own string operations (never forwarded by code). The family
+# doors after the kernel one are OP_DOOR_COMPOSITION + `FAMILY_DOOR_*`; bindings/classical_native_pack.mojo reads
+# a door back as the leaf CLASSICAL_LEAF_TREES_DOOR - door.
+comptime OP_DOOR_NONE = -1
+comptime OP_DOOR_TREES = 0
+comptime OP_DOOR_FAMILY = 1
+comptime OP_DOOR_COMPOSITION = 2
+comptime OP_DOOR_CLUSTER = 3
+comptime OP_DOOR_METRICS = 4
+comptime OP_DOOR_LINALG = 5
+comptime OP_DOOR_PARALLEL = 6
+
+
+def family_route_door(route: Int) -> Int:
+    """The `OP_DOOR_*` of a family route word: OP_DOOR_FAMILY for the kernel door, else OP_DOOR_COMPOSITION plus
+    the owner's `FAMILY_DOOR_*`. Run at table fill, and per call only for a name the table does not hold."""
+    comptime assert OP_DOOR_CLUSTER == OP_DOOR_COMPOSITION + FAMILY_DOOR_CLUSTER, "operation doors: the family doors follow the composition door"
+    comptime assert OP_DOOR_METRICS == OP_DOOR_COMPOSITION + FAMILY_DOOR_METRICS, "operation doors: the family doors follow the composition door"
+    comptime assert OP_DOOR_LINALG == OP_DOOR_COMPOSITION + FAMILY_DOOR_LINALG, "operation doors: the family doors follow the composition door"
+    comptime assert OP_DOOR_PARALLEL == OP_DOOR_COMPOSITION + FAMILY_DOOR_PARALLEL, "operation doors: the family doors follow the composition door"
+    var family = family_owner_door(family_route_owner(route))
+    if family >= FAMILY_DOOR_CLUSTER:
+        return OP_DOOR_COMPOSITION + family
+    return OP_DOOR_FAMILY
+
+
+@always_inline
+def family_owner_door(owner: Int) -> Int:
+    """The `FAMILY_DOOR_*` of a family owner word (`family_route_owner`). At
+    most thirteen integer compares."""
+    comptime assert FR_CFA == FR_HDBSCAN_PUBLIC + 1, "family owners: HDBSCAN, CFA, CFB and MIX are one block"
+    comptime assert FR_CFB == FR_HDBSCAN_PUBLIC + 2, "family owners: HDBSCAN, CFA, CFB and MIX are one block"
+    comptime assert FR_MIX == FR_HDBSCAN_PUBLIC + 3, "family owners: HDBSCAN, CFA, CFB and MIX are one block"
+    if owner == FR_KMEANS or owner == FR_XC or owner == FR_XN or owner == FR_DENSITY:
+        return FAMILY_DOOR_CLUSTER
+    if owner >= FR_HDBSCAN_PUBLIC and owner <= FR_MIX:
+        return FAMILY_DOOR_CLUSTER
+    if owner == FR_METRIC or owner == FR_MCLS or owner == FR_MEXP:
+        return FAMILY_DOOR_METRICS
+    if owner == FR_CHOL or owner == FR_LOW or owner == FR_LINALG_OPS:
+        return FAMILY_DOOR_LINALG
+    if owner == FR_PAR_PUBLIC or owner == FR_PAR_RUN:
+        return FAMILY_DOOR_PARALLEL
+    return FAMILY_DOOR_KERNEL
+
+
 def family_route(operation: String) -> Int:
     """The packed route word of one `family_*` operation name: the same
     tests, in the same order, the family dispatcher ran on every call (now
@@ -459,13 +539,14 @@ def _leaves_pad(names: List[String], mut leaves: List[Int]):
 
 
 struct OperationTable(Defaultable, Movable):
-    """The names, routes, family route words and leaf codes, filled once per
+    """The names, routes, family route words, leaf codes and doors, filled once per
     process. No Python here: the name -> code dictionary of the str callers
     is bindings/native_operation_names_unpack.mojo's."""
     var names: List[String]
     var routes: List[Int]
     var family_routes: List[Int]
     var leaves: List[Int]
+    var doors: List[Int]
 
     def __init__(out self):
         var names = List[String]()
@@ -480,26 +561,36 @@ struct OperationTable(Defaultable, Movable):
         self.leaves = leaves^
         self.routes = List[Int]()
         self.family_routes = List[Int]()
+        self.doors = List[Int]()
         for i in range(len(self.names)):  # driver-loop: over the fixed operation names, once per process
             if i >= first_classical:
                 self.routes.append(OP_ROUTE_CLASSICAL)
                 self.family_routes.append(FR_UNKNOWN)
+                self.doors.append(OP_DOOR_NONE)
             elif self.names[i].startswith("trees_"):
                 self.routes.append(OP_ROUTE_TREES)
                 self.family_routes.append(FR_UNKNOWN)
+                if classical_composition_trees_leaf(self.leaves[i]):
+                    self.doors.append(OP_DOOR_COMPOSITION)
+                else:
+                    self.doors.append(OP_DOOR_TREES)
             elif self.names[i].startswith("host_tree_"):
                 self.routes.append(OP_ROUTE_HOST_TREE)
                 self.family_routes.append(FR_UNKNOWN)
+                self.doors.append(OP_DOOR_TREES)
             else:
                 self.routes.append(OP_ROUTE_FAMILY)
-                self.family_routes.append(family_route(self.names[i]))
+                var word = family_route(self.names[i])
+                self.family_routes.append(word)
+                self.doors.append(family_route_door(word))
 
 
 # Shared by every Mojo extension in the process; bump the version whenever a
 # name is added, removed or reordered (the codes are indices) or a field
 # changes. V4: the leaf column and every family name. (bw2-classical adds the
 # OP_ROUTE_CLASSICAL names at the end; the integrator bumps once per wave.)
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV4"]
+# V5 (lane family-host-split-1): the `doors` column.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV5"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

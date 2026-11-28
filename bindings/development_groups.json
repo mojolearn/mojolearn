@@ -262,6 +262,15 @@
       "runtime_family": [
         "_mojolearn_runtime_family_host"
       ],
+      "runtime_cluster": [
+        "_mojolearn_runtime_cluster_host"
+      ],
+      "runtime_metrics": [
+        "_mojolearn_runtime_metrics_host"
+      ],
+      "runtime_linalg": [
+        "_mojolearn_runtime_linalg_host"
+      ],
       "runtime_prep": [
         "_mojolearn_runtime_prep_host"
       ],
