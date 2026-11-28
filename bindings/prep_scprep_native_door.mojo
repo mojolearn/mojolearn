@@ -144,10 +144,14 @@ struct _SpX(Movable):
     var indptr: PythonObject
     var indices: PythonObject
     var data: PythonObject
+    # the selection X was read under (`stateless_entries`), kept so a fit_transform runs its transform on the
+    # one it already resolved (lane sc-hotpath-fix-1: it resolved the selection a second time)
+    var entries: PythonObject
 
     def __init__(out self, source: PythonObject, entries: PythonObject, b: PythonObject,
                  context: PythonObject) raises:
         self.csr = scprep_csr_like(source, b)
+        self.entries = entries
         self.cls = py_type(source)
         self.values = PythonObject(None)
         self.indptr = PythonObject(None)
@@ -791,7 +795,7 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
         if operation == "fit":
             _ = x^
             return model
-        var entries = stateless_entries(model, fields["numeric_mode_"], context)
+        var entries = x.entries  # the selection the fit resolved (same model, same mode, same context)
         mods.released()  # the fit above ran its programs (a GIL window): re-check on this request
         b = mods.module("builtins")
         var result = _transform(model, kind, x, entries, b, context)
