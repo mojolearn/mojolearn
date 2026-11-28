@@ -362,10 +362,9 @@ def umap_fit_graph(
     and `_fitted_graph`), into the caller's arrays, without the start or
     the layout. The fit no longer publishes it, so a fit makes no graph
     arrays; the graph is built again only when `graph_` is read. Returns
-    the edge count."""
-    params.validate(n_samples)
-    if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
-        raise Error("UMAP input does not match its declared shape")
+    the edge count. The parameters and the shape are checked once, by
+    `sparse_fuzzy_graph_from_data` (the same refusals in the same order;
+    lane zero-cost-existing-1: they ran three and two times)."""
     var graph = sparse_fuzzy_graph_from_data(ctx, x_rowmajor, n_samples, n_features, params)
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, dst)

@@ -320,8 +320,10 @@ def host_umap_neighbors_graph(
     var distances = List[Float32](length=n * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n * k, fill=UInt32(0))
     host_umap_self_knn(x_rowmajor, n, n_features, params, distances, indices)
+    # the builder borrows the lists (it reads them only), so they are passed
+    # as they are, not copied (lane zero-cost-existing-1)
     var graph = sparse_fuzzy_simplicial_graph(
-        indices.copy(), distances.copy(), n, k, params.set_op_mix_ratio, params.local_connectivity,
+        indices, distances, n, k, params.set_op_mix_ratio, params.local_connectivity,
     )
     var sdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(distances.unsafe_ptr()))
     var sip = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(indices.unsafe_ptr()))
@@ -852,10 +854,10 @@ def host_umap_fit_graph(
 ) raises -> Int:
     """`umap_fit_graph`, `sparse_estimator.mojo`, on the host (UMAP_OP_FIT_GRAPH,
     `UMAP.graph_` read after a fit): the fit's graph body and supervised
-    intersection, no start and no layout. Returns the edge count."""
-    params.validate(n_samples)
-    if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
-        raise Error("UMAP input does not match its declared shape")
+    intersection, no start and no layout. Returns the edge count. The
+    parameters are validated once, by `host_umap_fuzzy_graph`, and the shape
+    once, by `host_umap_self_knn` (the same refusals; lane
+    zero-cost-existing-1: they ran twice)."""
     var graph = host_umap_fuzzy_graph(x_rowmajor, n_samples, n_features, params)
     graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                                target_weight, dst)
