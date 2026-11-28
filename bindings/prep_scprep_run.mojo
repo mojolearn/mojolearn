@@ -291,13 +291,19 @@ def row_order_stage(mut prog: EncProgram, n: Int, codes_owner: Int, groups: Int,
 def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int) -> GeneBlocks:
     """X, the group codes (`codes_owner` < 0: one group, the rows in order) and the row order, each recorded
     once for every gene block of this program; G is one work block the gene blocks reuse in turn. One builder for
-    the column statistics here and for rank_genes_groups (bindings/prep_markers_run.mojo)."""
+    the column statistics here and for rank_genes_groups (bindings/prep_markers_run.mojo), which gives its own
+    block width (`gene_blocks_begin_width`)."""
+    return gene_blocks_begin_width(prog, x, codes_owner, groups, sp_chunk_width(x.n, x.d))
+
+
+def gene_blocks_begin_width(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int,
+                            width: Int) -> GeneBlocks:
+    """`gene_blocks_begin` with the caller's genes per block (at least one, at most d)."""
     var n = x.n
     var start = prog.work(groups + 1)
     var perm = prog.work(n)
     row_order_stage(prog, n, codes_owner, groups, start, perm)
     var at = sp_input(prog, x)
-    var width = sp_chunk_width(n, x.d)
     var g = prog.work(n * width)
     return GeneBlocks(x.copy(), at, groups, start, perm, g, width)
 
