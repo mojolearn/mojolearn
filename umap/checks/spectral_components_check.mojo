@@ -3,6 +3,13 @@
 """UMAP spectral initialization with connected components (lane
 sc-ann-1-spectral, 2026-11-27): native checks on hand-sized graphs.
 
+THE COMPONENT START IS OPT-IN (lane umap-optin-1, 2026-11-28: the public
+`init="multi_component"`, `UMAPParams.spectral_components`). Cases 1 to 3
+call its two forms directly (`spectral_initialize_device_coo_report`,
+`host_spectral_initialize_report`), so they reach it as before; case 2 also
+holds the DEFAULT start (`spectral_initialize_device_coo`) to the previous
+route's bits; case 5 sets the option on the fit itself, on both columns.
+
 1. TWO COMPONENTS (the even and the odd vertices of a 32-vertex graph, so
    the grouping is exercised): the report says two components, both solved,
    none fallen back; every cell finite; the components' means in the first
@@ -18,6 +25,8 @@ sc-ann-1-spectral, 2026-11-27): native checks on hand-sized graphs.
    message is set, every cell finite, and the host column agrees. Without
 . MANY COMPONENTS, SPLIT (host only): 120,000 vertices in uneven components, edges scrambled; the host
    labelling, split across the host cores, gives the serial union-find's component ids.
+5. THE OPTION THROUGH THE FIT (`fit_option`): two groups of rows with no neighbor in common; the default fit
+   writes no notice word, the opt-in fit reports two components, on the device and on the host column.
 
 Run (CPU column and any GPU):
   mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/spectral_components_check.mojo
@@ -38,8 +47,12 @@ from umap.spectral_components_math import SC_SABOTAGE_SOLVE
 from umap.spectral_init import (
     _sc_params,
     _spectral_post_pass_device,
+    spectral_initialize_device_coo,
     spectral_initialize_device_coo_report,
 )
+from umap.host.umap_oracle import host_umap_fit_transform
+from umap.params import UMAPParams, UMAP_SPECTRAL_COMPONENTS
+from umap.sparse_estimator import sparse_fit_transform
 
 
 def _weight(a: Int, b: Int) -> Float32:
@@ -162,6 +175,12 @@ def one_component(ctx: DeviceContext) raises:
             raise Error("one component: previous route shape")
         var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim)
         _same_bits(rep.embedding, before, "one.previous")
+        # the DEFAULT start (lane umap-optin-1): the previous route itself
+        var plain = spectral_initialize_device_coo(
+            ctx, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
+            dim, 15, seed,
+        )
+        _same_bits(plain, before, "one.default")
     var host = host_spectral_initialize_report(g, dim, seed)
     _same_bits(rep.embedding, host.embedding, "one.host")
     print("SPECTRAL_COMPONENTS_PASS one_component")
@@ -247,9 +266,69 @@ def many_components_host() raises:
     print("SPECTRAL_COMPONENTS_PASS many_components_host")
 
 
+def _two_blobs() -> List[Float32]:
+    """32 rows x 2: two groups of 16 a thousand apart, so the k-NN graph
+    (k = 5) has exactly two connected components (inside a group the rows
+    step by 1 along the first coordinate: a chain)."""
+    var x = List[Float32]()
+    for g in range(2):
+        for i in range(16):
+            x.append(Float32(i) + Float32(1000 * g))
+            x.append(Float32((i * i) % 7) / Float32(4))
+    return x^
+
+
+def _notice(ab: List[Float32], word: Int) -> Int:
+    """The Int32 notice word `word` (0, 1) after the curve's two float32."""
+    return Int(bitcast[DType.int32](ab[2 + word]))
+
+
+def fit_option(ctx: DeviceContext) raises:
+    """5. THE OPTION THROUGH THE FIT (lane umap-optin-1, 2026-11-28), on the
+    device and on the host column, over a graph of two components:
+    `UMAPParams.spectral_components` at its default takes the whole-graph
+    start and writes NO notice word (the two words after the curve keep the
+    caller's fill); `UMAP_SPECTRAL_COMPONENTS` takes the component start,
+    which always writes them: its fallback count and the graph's two
+    components. Both columns take the same branch for the same word."""
+    var n = 32
+    var d = 2
+    var x = _two_blobs()
+    var fill = bitcast[DType.float32](Int32(-7))
+    for option in range(2):
+        var params = UMAPParams(n_neighbors=5, n_components=2, n_epochs=2, random_seed=UInt64(11))
+        if option == 1:
+            params.spectral_components = UMAP_SPECTRAL_COMPONENTS
+        var ab_dev = List[Float32](length=4, fill=fill)
+        var ab_host = List[Float32](length=4, fill=fill)
+        var emb_dev = sparse_fit_transform(ctx, x, n, d, params, out_ab=Int(ab_dev.unsafe_ptr()))
+        var emb_host = host_umap_fit_transform(x, n, d, params, out_ab=Int(ab_host.unsafe_ptr()))
+        _all_finite(emb_dev, "fit.device")
+        _all_finite(emb_host, "fit.host")
+        if option == 0:
+            if _notice(ab_dev, 0) != -7 or _notice(ab_dev, 1) != -7:
+                raise Error("fit option: the default device fit wrote a notice word")
+            if _notice(ab_host, 0) != -7 or _notice(ab_host, 1) != -7:
+                raise Error("fit option: the default host fit wrote a notice word")
+        else:
+            if _notice(ab_dev, 1) != 2 or _notice(ab_host, 1) != 2:
+                raise Error("fit option: the component start did not report two components (device "
+                            + String(_notice(ab_dev, 1)) + ", host " + String(_notice(ab_host, 1)) + ")")
+            if _notice(ab_dev, 0) != _notice(ab_host, 0):
+                raise Error("fit option: the fallback counts differ between the columns")
+            comptime if SC_SABOTAGE_SOLVE:
+                if _notice(ab_dev, 0) != 2:
+                    raise Error("fit option: the sabotaged solves did not fall back")
+            else:
+                if _notice(ab_dev, 0) != 0:
+                    raise Error("fit option: a component fell back")
+    print("SPECTRAL_COMPONENTS_PASS fit_option")
+
+
 def main() raises:
     var ctx = DeviceContext()
     many_components_host()
     two_components(ctx)
     one_component(ctx)
+    fit_option(ctx)
     print("SPECTRAL_COMPONENTS_PASS all")
