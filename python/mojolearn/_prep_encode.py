@@ -17,7 +17,6 @@ import os
 
 from ._prep_common import _PrepBase, _X_PREP2_QSELECT
 from ._prep_stateless import _SelectorMixin
-from ._prep_classify import _CLS_CONTEXT
 # The package's connection pass hands the model-selection entry to this owner's
 # context through the door (`_families._connect_pass` reads
 # `_expansion_prep._ENCODE_CONTEXT`); the door is loaded with this module so
@@ -1618,4 +1617,7 @@ _COMPOSITION_CALL = _connect_composition()
 # their programs on the classifier owner's arena-runner context.
 # prep_encode_entry: SelectKBest's mutual_info score functions re-enter the
 # encode owner's compiled entry (bindings/prep_encode_native_door.mojo `_select_fit`).
+# The classifier owner is imported HERE, after the encode and composition
+# connections, so the owners connect in the order the single hub module ran them.
+from ._prep_classify import _CLS_CONTEXT  # noqa: E402
 _ENCODE_CONTEXT.update(select_context=_CLS_CONTEXT, select_mi_work=_MI_WORK, prep_encode_entry=_ENCODE_CALL)

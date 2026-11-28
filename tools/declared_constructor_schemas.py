@@ -26,7 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from public_runtime_inventory import Index  # noqa: E402
 
-FAMILIES = (("mojolearn._expansion_prep", "_PrepBase"), ("mojolearn._expansion_decomp", "_Base"))
+# The prep classes live one module per native owner (lane py-algo-b, 2026-11-28);
+# `_expansion_prep` is a name-only door that defines no class.
+FAMILIES = (("mojolearn._prep_maxabs", "_PrepBase"), ("mojolearn._prep_robust", "_PrepBase"),
+            ("mojolearn._prep_stateless", "_PrepBase"), ("mojolearn._prep_classify", "_PrepBase"),
+            ("mojolearn._prep_encode", "_PrepBase"), ("mojolearn._expansion_decomp", "_Base"))
 # Plain public classes outside those families whose constructors only store
 # their parameters (found by the same rule; none is a NumericModeMixin).
 # The resample results are not here: their constructors are one call to the

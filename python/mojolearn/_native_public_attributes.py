@@ -50,27 +50,31 @@ def _prep_availability(package, missing):
     # available_if callback or other predicate is admitted by this schema.
     import sys
     result = {}
-    # (base module, base, (predicate module, predicate class), class modules): the
-    # prep classes live one module per native owner over `_prep_common` (lane
-    # py-algo-b, 2026-11-28); a predicate whose module is not loaded has no class
-    # that inherits it loaded either.
-    families = (('_prep_common', '_PrepBase', (('_prep_classify', '_Classifier'),),
-                 ('_prep_maxabs', '_prep_robust', '_prep_stateless', '_prep_classify', '_prep_encode')),
-                ('_expansion_decomp', '_Base',
-                 (('_expansion_decomp', 'MinCovDet'), ('_expansion_decomp', 'AlternatingLeastSquares')),
-                 ('_expansion_decomp',)))
-    for module_name, base_name, predicates, class_modules in families:  # glue: two fixed import-time class families
+    # (base module, base, ((class module, predicate classes declared IN that
+    # module), ...)): the prep classes live one module per native owner over
+    # `_prep_common` (lane py-algo-b, 2026-11-28). Each class module carries the
+    # predicates of its own classes, so what a class gets never depends on which
+    # other modules are loaded or in what order. Every class with an
+    # `available_if` fit_transform inherits it from a predicate class of its own
+    # module (prep: `_Classifier`, base of the five naive Bayes kinds, LDA, QDA);
+    # this table answers exactly the checks the single hub module answered for it.
+    families = (('_prep_common', '_PrepBase', (
+                    ('_prep_maxabs', ()), ('_prep_robust', ()), ('_prep_stateless', ()),
+                    ('_prep_classify', ('_Classifier',)), ('_prep_encode', ()))),
+                ('_expansion_decomp', '_Base', (
+                    ('_expansion_decomp', ('MinCovDet', 'AlternatingLeastSquares')),)))
+    for module_name, base_name, class_modules in families:  # glue: two fixed import-time class families
         module = sys.modules.get(package.__name__ + '.' + module_name)
         if type(module) is not ModuleType:
             continue
         getter = vars(vars(module)[base_name])['get_params']
-        owners = ((sys.modules.get(package.__name__ + '.' + owner), name) for owner, name in predicates)  # glue: fixed predicate declarations
-        checks = tuple(vars(vars(vars(owner)[name])['fit_transform'])['check']  # glue: exact built-in predicate identities
-                       for owner, name in owners if type(owner) is ModuleType)  # glue: fixed import-time predicate declarations
-        for source in (sys.modules.get(package.__name__ + '.' + name) for name in class_modules):  # glue: the family's fixed class modules
+        for source_name, predicates in class_modules:  # glue: the family's fixed class modules
+            source = sys.modules.get(package.__name__ + '.' + source_name)
             if type(source) is not ModuleType:
                 continue
             declarations = vars(source)
+            checks = tuple(vars(vars(declarations[name])['fit_transform'])['check']  # glue: exact built-in predicate identities
+                           for name in predicates)  # glue: fixed import-time predicate declarations of this module
             result.update({declarations[name]: checks for name in declarations['__all__']  # glue: exact public class schema
                            if type(declarations[name]) is type
                            and _resolved(declarations[name], 'get_params', missing) is getter})
