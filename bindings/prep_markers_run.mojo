@@ -114,14 +114,14 @@ def _piece_sizes(total: Int, part_words: Int) -> List[Int]:
 def _first_fit(sizes: List[Int], caps: List[Int]) -> List[Int]:
     """Each block's region (first that still holds it, in order), or -1."""
     var left = caps.copy()
-    var where = List[Int](length=len(sizes), fill=-1)
+    var slot_of = List[Int](length=len(sizes), fill=-1)
     for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
         for j in range(len(left)):  # small-loop(regions: X's input ranges and the block region)
             if sizes[i] > 0 and sizes[i] <= left[j]:
-                where[i] = j
+                slot_of[i] = j
                 left[j] -= sizes[i]
                 break
-    return where^
+    return slot_of^
 
 
 def _cur_at_h(cur_gene: Int, w: Int, d: Int, total: Int) -> Int:
@@ -148,10 +148,10 @@ def _marker_words(n: Int, ko: Int, cur_gene: Int, w: Int, total: Int, part_words
     var caps = _x_caps(x)
     caps.append(blockw)
     var sizes = _piece_sizes(total, part_words)
-    var where = _first_fit(sizes, caps)
+    var slot_of = _first_fit(sizes, caps)
     var over = 0
     for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
-        if where[i] < 0:
+        if slot_of[i] < 0:
             over += sizes[i]
     var rsw = 0 if rs <= 5 * total or rs <= n * w else rs
     return fixed + 5 * total + blockw + over + rsw
@@ -172,10 +172,10 @@ def _marker_width(n: Int, d: Int, groups: Int, ko: Int, cur_gene: Int, total: In
     var room = old - fixed - 5 * total
     var cands: List[Int] = [w0, room // (n + 8 * ko), room // (n + 8 * ko + cur_gene)]
     var sizes = _piece_sizes(total, part_words)
-    var where = _first_fit(sizes, _x_caps(x))
+    var slot_of = _first_fit(sizes, _x_caps(x))
     var need = 0
     for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
-        if where[i] < 0:
+        if slot_of[i] < 0:
             need += sizes[i]
             cands.append(_ceil_div(need, n + 8 * ko))
             cands.append(_ceil_div(need, n + 8 * ko + cur_gene))
@@ -213,7 +213,7 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     var fixed = before + _x_words(x) + (k + 1) + 2 * n
     var rs = row_order_scratch_words(n, k)
     var width = _marker_width(n, d, k, ko, cur_gene, total, part_words, x, rs, fixed, before)
-    # H: names (T) then values (4 T), the program's only host words, written whole by the last stage
+    # H: names (T) then values (4 T), the program's only host output words, written whole by the last stage
     var h = prog.alloc(5 * total)
     var start = prog.work(k + 1)
     var perm = prog.work(n)
@@ -261,13 +261,14 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     region_at.append(g)
     region_cap.append(_block_words(n, ko, cur_gene, width, d, total) if in_a_row else n * width)
     var sizes = _piece_sizes(total, part_words)
-    var where = _first_fit(sizes, region_cap)
+    var slot_of = _first_fit(sizes, region_cap)
     var used = List[Int](length=len(region_cap), fill=0)
     var placed = List[Int](length=len(sizes), fill=0)
     for i in range(len(sizes)):  # small-loop(pieces: the eight result work blocks)
-        if where[i] >= 0:
-            placed[i] = region_at[where[i]] + used[where[i]]
-            used[where[i]] += sizes[i]
+        var j = slot_of[i]
+        if j >= 0:
+            placed[i] = region_at[j] + used[j]
+            used[j] += sizes[i]
         else:
             placed[i] = prog.work(sizes[i])
     var keys = placed[0]
