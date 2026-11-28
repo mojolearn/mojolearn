@@ -402,13 +402,24 @@ def _fast_defines(numeric_mode=None):
     install). Any other failure of the load raises: a binding that reports
     the wrong tier (RuntimeError) or does not open is a broken install, and
     was read as mask 0 here (lane host-glue-finish-1, audit finding 12). No
-    environment read."""
+    environment read.
+
+    An ImportError is mask 0 only when the tier's set lists the resample
+    binary as not built (`_ModeSet.missing`); a binary that is there and
+    fails to load raised ImportError too, and was read as mask 0 (lane
+    py-tables-1): it raises."""
     if (numeric_mode or _backend.default_mode()) != "fast":
         return 0
     try:
         mod = _extension(numeric_mode)
-    except (ImportError, ValueError):
+    except ValueError:
         return 0
+    except ImportError:
+        # The tier's set is cached by the load that just failed (or raises
+        # its own ImportError again: an install with no such set at all).
+        if "_mojolearn_resample" in getattr(_backend.load_set(numeric_mode), "missing", ()):
+            return 0
+        raise
     fn = getattr(mod, "resample_fast_defines", None)
     return 0 if fn is None else int(fn())
 
@@ -479,7 +490,7 @@ def resample(*arrays, replace=True, n_samples=None, random_state=0, stratify=Non
 # (bindings/linalg_ops_resample_door.mojo), connected once at import: each public
 # function is one native call; the native owner selects the numeric binding.
 from . import _native_family_bridge  # noqa: E402
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_rs_* (lane family-door-1)
 _native_family_bridge.tables(family_rs_codes={"STATISTICS": dict(STATISTICS), "METHODS": dict(METHODS),
                                               "ALTERNATIVES": dict(ALTERNATIVES), "INTEGRANDS": dict(INTEGRANDS)},
                              family_rs_result_classes=(BootstrapResult, PermutationTestResult, MonteCarloResult, ConfidenceInterval))

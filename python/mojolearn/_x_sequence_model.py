@@ -8,6 +8,7 @@ from ._optional_numpy import require_numpy
 np = require_numpy('_x_sequence_model')
 from . import _backend
 from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_neural  # noqa: F401 - the neural estimators' digest rows (lane py-tables-1)
 
 # Description codes (autograd/model.mojo LAYER_*, LOSS_*, ...).
 _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,

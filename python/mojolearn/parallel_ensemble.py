@@ -28,7 +28,7 @@ __all__ = [
     'ParallelForestPredictor',
 ]
 
-from . import _native_family_bridge, _native_parallel_public
+from . import _native_family_bridge, _native_parallel_public, _parallel_plans_trees
 from . import randomforest as _rf, extratrees as _et
 from . import _native_parallel_shard as _shard
 from ._native_parallel_shard import _native_parallel_shard
@@ -37,8 +37,16 @@ from ._native_parallel_shard import _native_parallel_shard
 _FORESTS = (_rf.RandomForestClassifier, _rf.RandomForestRegressor,
             _et.ExtraTreesClassifier, _et.ExtraTreesRegressor)
 _shard.register(forest_classes=_FORESTS, trees_context=_rf._TREES_CONTEXT)
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # the parallel door (lane family-door-1)
-_native_parallel_public.connect(_FAMILY_CONTEXT)
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # family_par_* (lane family-door-1)
+# glue: each operation's position of `devices` and its refusal; the plans are
+# the tree family's (`_parallel_plans_trees`), connected when its modules are imported.
+_native_parallel_public.connect(_FAMILY_CONTEXT, dict(
+    fit_boosting=(2, 'requires mojolearn.GradientBoosting'),
+    fit_isolation_forest=(1, 'requires mojolearn.IsolationForest'),
+    score_isolation_forest=(1, 'requires mojolearn.IsolationForest'),
+    fit_ordered_rmse=(3, 'requires mojolearn.OrderedRMSE'),
+    fit_feature_freq=(2, 'requires mojolearn.ExperimentalTwoLevelFeatureFreq'),
+), _parallel_plans_trees.FAMILIES)
 
 
 def fit_boosting(estimator, X, y, *, devices=(0,), sample_weight=None, eval_set=None):

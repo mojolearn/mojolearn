@@ -5,6 +5,7 @@ DynamicOptimizedTheta and AutoTheta, following the models of the same names in
 ``statsforecast.models``. Each series is fitted on the GPU."""
 from ._optional_numpy import require_numpy
 from ._mode import ParamsMixin
+from . import _digest_rows_series  # noqa: F401 - the forecasters' digest rows (lane py-tables-1)
 np = require_numpy('_x_sequence_theta')
 
 from . import _native_xseq_bridge

@@ -214,9 +214,28 @@ def schema_members(steps, conditional=False):
     return found
 
 
+#: The name-keyed tables a family's rows module (`_digest_rows_<family>.py`, entered by
+#: `_digest_fields.rows`) may hold beside `_digest_fields.py`'s own rows (lane py-tables-1).
+_ROW_TABLES = ("EXTRA_BY_NAME", "PARAMS_BY_NAME", "TRAINING_EXTRA_BY_NAME", "REFUSED_BY_NAME", "OWN_WALK_BY_NAME")
+
+
+def _merged(name, value):
+    """`_digest_fields.py`'s table `name` (its literal `value`) with every family rows module's rows of it."""
+    table = ast.literal_eval(value)
+    if name not in _ROW_TABLES:
+        return table
+    for path in sorted(PACKAGE.glob("_digest_rows_*.py")):  # glue: the fixed rows modules, in name order
+        for node in ast.parse(path.read_text()).body:
+            if (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                    and node.targets[0].id == name):
+                table.update(ast.literal_eval(node.value))
+    return table
+
+
 def tables():
-    """EXTRA_BY_NAME, REFUSED_BY_NAME, NOT_STATE and OWN_WALK_BY_NAME of `_digest_fields.py`, as written there."""
-    found = {name: ast.literal_eval(value) for name, value in _assigned().items()
+    """EXTRA_BY_NAME, REFUSED_BY_NAME, NOT_STATE and OWN_WALK_BY_NAME of `_digest_fields.py` and the family rows
+    modules, as written there."""
+    found = {name: _merged(name, value) for name, value in _assigned().items()
              if name in ("EXTRA_BY_NAME", "REFUSED_BY_NAME", "NOT_STATE", "OWN_WALK_BY_NAME")}
     return found["EXTRA_BY_NAME"], found["REFUSED_BY_NAME"], found["NOT_STATE"], found["OWN_WALK_BY_NAME"]
 
@@ -224,7 +243,7 @@ def tables():
 def training_tables():
     """PARAMS_BY_NAME, TRAINING, TRAINING_EXTRA_BY_NAME and the settings part of SCHEMA_NOT_ANSWERS."""
     assigned = _assigned()
-    found = {name: ast.literal_eval(assigned[name]) for name in ("PARAMS_BY_NAME", "TRAINING", "TRAINING_EXTRA_BY_NAME")}
+    found = {name: _merged(name, assigned[name]) for name in ("PARAMS_BY_NAME", "TRAINING", "TRAINING_EXTRA_BY_NAME")}
     settings = sorted(schema_not_answers() - set(found["TRAINING"]) - set(ast.literal_eval(assigned["NOT_STATE"])))
     return found["PARAMS_BY_NAME"], found["TRAINING"], found["TRAINING_EXTRA_BY_NAME"], settings
 

@@ -306,7 +306,8 @@ def test_sequential_more_training_changes_both_digests_and_the_same_fit_neither(
 
 def test_sequential_loss_kind_is_in_the_digest():
     # The same layers and weights answer differently under a classification loss (labels and probabilities):
-    # `_fit_loss` decides predict.
+    # `_fit_loss` decides predict. The row is the neural family's (entered at its import, lane py-tables-1).
+    from mojolearn import _digest_rows_neural  # noqa: F401
     assert "_fit_loss" in _digest_fields.EXTRA_BY_NAME["Sequential"]
     assert "_y_1d" in _digest_fields.EXTRA_BY_NAME["Sequential"]
 

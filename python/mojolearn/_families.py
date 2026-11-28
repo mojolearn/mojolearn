@@ -45,7 +45,11 @@ EAGER_BEFORE = (
     "parallel_forecasting", "parallel_gaussian_process", "parallel_graph", "parallel_ivf",
     "parallel_model_selection", "parallel_neighbors", "parallel_neighbors_reference",
     "parallel_preprocessing", "_expansion_linear", "_expansion_cluster", "_expansion_neighbors",
-    "_expansion_decomp", "_expansion_prep", "_expansion_sequence", "_expansion_trees",
+    "_expansion_decomp", "_expansion_prep",
+    # the modules `_expansion_prep` was split into (lane py-algo-b), in its
+    # owners' connection order: the door resolves names lazily
+    "_prep_common", "_prep_maxabs", "_prep_robust", "_prep_stateless", "_prep_encode", "_prep_classify",
+    "_expansion_sequence", "_expansion_trees",
     "_expansion_cnn", "_expansion_ann", "_expansion_metrics",
     # imported by the package's class connections before this lane
     "tree", "_gbdt_adapters", "_forest_protocol", "_classical_host", "_umap_impl",
@@ -87,15 +91,34 @@ EXPANSION_DOORS = (
 #:   `family_xn_ann_ivf_mode_codes` (bindings/neighbors_ann_native_door.mojo:194).
 #: - `_gpc_impl` -> `_gp_impl`: `family_gp_binary_laplace`, `family_gp_binary_namespace`
 #:   (every GP fitted-state admission, bindings/gp_svm_gp_state_door.mojo:117).
-#: - `_expansion_metrics` -> `model_selection` (the hub every estimator family
-#:   connects through): `family_metrics_prog_context`, `family_metrics_undefined`
-#:   (scorers and score methods, bindings/metrics_program_door.mojo:84,
-#:   bindings/metrics_native_support_door.mojo:125).
+#: - `_expansion_metrics` -> `model_selection`: `family_metrics_prog_context`,
+#:   `family_metrics_undefined` (scorers and score methods,
+#:   bindings/metrics_program_door.mojo:84, bindings/metrics_native_support_door.mojo:125);
+#:   an estimator class without model selection loads it through the
+#:   estimator hub (`_connect_pass`).
+#: - `model_selection` -> `_expansion_linear`, `_expansion_prep`, `_expansion_trees`
+#:   (lane py-tables-1, 2026-11-28): model selection's own tables, written at
+#:   its import (`family_msel_classes`, `_scorers`, `_scorer_class`, `_x_trees`,
+#:   `_splitter_layouts`, `_search_layouts`, `_metric_plans`, `_codes`, `_miss`,
+#:   `_resident_class`, `_door`, `_schema`, `_arena_io`, the parallel CV
+#:   metadata), are read by the CV estimators' doors (RidgeCV, LassoCV,
+#:   ElasticNetCV, LogisticRegressionCV: bindings/x_linear_cv_unpack.mojo,
+#:   providers/python/member_xlinear_boundary_door.mojo -> msel_split_door), the
+#:   prep owners (RFE, RFECV, SelectFromModel, IterativeImputer, TargetEncoder:
+#:   bindings/prep_native_estimator_door.mojo, prep_select_native_door.mojo) and
+#:   the tree meta-estimators (stacking, calibration, explainers:
+#:   bindings/trees_public_meta_door.mojo:3871 `family_msel_arena_io`,
+#:   trees_agnostic_native_door.mojo, trees_meta_validate_unpack.mojo), the three
+#:   families whose estimators take `cv=` or `scoring=`. Every other family reads
+#:   only the estimator hub's keys, which the connection pass writes without
+#:   importing model selection.
 #: The classifier label keys and the CV fast masks are written where their
 #: context is created (`_native_family_bridge.shared_context`,
 #: `_native_msel_dispatch.connect`), so they need no entry here.
 DEPENDS = {
-    "_expansion_trees": ("_expansion_linear", "linear_model", "svm"),
+    "_expansion_trees": ("_expansion_linear", "linear_model", "svm", "model_selection"),
+    "_expansion_linear": ("model_selection",),
+    "_expansion_prep": ("model_selection",),
     "neural_inference": ("models",),
     "_transformer_impl": ("models",),
     "_mamba_impl": ("models",),
@@ -225,8 +248,10 @@ def _check_doors(package):
 
 def _hub_needed():
     # glue: estimator classes (anything with get_params) outside the core need
-    # the model-selection hub: its native context carries the estimator ABI
-    # registry every parameter setter and constructor connection reads.
+    # the estimator hub: the model-selection owner's native entry and the
+    # shared context that carries the estimator ABI registry every parameter
+    # setter and constructor connection reads (`_estimator_hub`). Model
+    # selection's own module is not the hub (lane py-tables-1, 2026-11-28).
     # Once an estimator class is loaded the answer stays yes (a module is not
     # unloaded), so later passes do not walk every loaded module and attribute
     # again (lane host-owner-load-1, 2026-11-28); a no is recomputed, because a
@@ -245,6 +270,18 @@ def _hub_needed():
     return False
 
 
+def _estimator_hub():
+    """`(entry, context)` of the estimator hub: the compiled model-selection
+    owner's entry and the family owners' shared context, the same two objects
+    `model_selection._NATIVE` and `model_selection._NATIVE_CONTEXT` are
+    (`_native_model_selection_bridge.connect`). Connecting them loads the
+    model-selection owner's host image, as importing model selection did, and
+    imports no family module: model selection itself loads when it is
+    imported or when a family that reads its tables is (`DEPENDS`)."""
+    from . import _native_model_selection_bridge
+    return _native_model_selection_bridge.connect()
+
+
 def _import_dependencies():
     for name, needs in DEPENDS.items():  # glue: the fixed cross-family joins
         if loaded(name) is not None:
@@ -260,9 +297,21 @@ def _connect_pass(package):
     _check_doors(package)
     _import_dependencies()
     hub = _hub_needed()
-    if hub and loaded("model_selection") is None:
-        importlib.import_module(_PKG + ".model_selection")
-    selection = loaded("model_selection") if hub else None
+    if hub and loaded("_metrics_impl") is None:
+        # The metrics every score method reads: `_metrics_impl` (the metrics
+        # binding's connection, `family_mcls_labels`) and the runner of
+        # `_expansion_metrics` it imports (`family_metrics_prog_context`). The
+        # hub used to load both through model selection's import (its scorer
+        # table imports them) and DEPENDS["model_selection"]; an estimator
+        # family loads them as before, without model selection (lane py-tables-1).
+        importlib.import_module(_PKG + "._metrics_impl")
+    hub_entry, hub_context = _estimator_hub() if hub else (None, None)
+    if hub:
+        # The DeviceRows / DeviceCache / resident() door, connected at the
+        # import that loads the first estimator family as model selection's
+        # import used to connect it (once; `_native_arena_rows.connect`).
+        from ._native_arena_rows import connect as _connect_arena_rows
+        _connect_arena_rows()
 
     # CPU categorical GradientBoosting prediction is a native tree operation
     # too; connect its fixed host metadata once the tree owner is loaded.
@@ -309,13 +358,16 @@ def _connect_pass(package):
     from ._native_public_attributes import connect_classes as _connect_public_attributes
     _connect_public_attributes(package)
 
-    if selection is not None:
+    if hub:
         from ._native_msel_dispatch import connect as _connect_native_cv
-        _connect_native_cv(selection._NATIVE_CONTEXT, package)
+        _connect_native_cv(hub_context, package)
         # The prep owners (RFE, IterativeImputer, TargetEncoder's cv splitter)
         # reach a wrapped estimator or splitter through the same compiled
         # model-selection entry and plan table (bindings/prep_native_estimator_door.mojo).
-        prep = loaded("_expansion_prep")
+        # `_ENCODE_CONTEXT` is `_prep_encode`'s (lane py-algo-b split the prep
+        # door): read only when that module is loaded; through the door it
+        # would import encode, classify and stateless here.
+        prep = loaded("_prep_encode")
         trees = loaded("_expansion_trees")
         # Lane w3f2-rfe (failures row C): a META estimator's admission hands its own plan context down the
         # work-list (providers/python/member_ensemble_boundary_door.mojo: a search's is model selection's,
@@ -326,8 +378,8 @@ def _connect_pass(package):
         # here, once per pass, never per call. Model selection's own context gets the entry only: it IS the
         # plan table (bindings/prep_native_estimator_door.mojo `prep_native_context` answers it itself), so
         # it never holds a reference to itself.
-        owners = [selection._NATIVE_CONTEXT]
-        owners += [plan.get("context") for plan in selection._NATIVE_CONTEXT.get("family_msel_estimators", {}).values()]  # glue: registered plan contexts, once per connection pass
+        owners = [hub_context]
+        owners += [plan.get("context") for plan in hub_context.get("family_msel_estimators", {}).values()]  # glue: registered plan contexts, once per connection pass
         if prep is not None:
             owners.append(prep._ENCODE_CONTEXT)
         if trees is not None:
@@ -335,15 +387,15 @@ def _connect_pass(package):
         for owner in owners:  # glue: fixed connection metadata, once per connection pass
             if type(owner) is not dict:
                 continue
-            owner["native_estimator_entry"] = selection._NATIVE
-            if owner is not selection._NATIVE_CONTEXT:
-                owner["native_estimator_context"] = selection._NATIVE_CONTEXT
+            owner["native_estimator_entry"] = hub_entry
+            if owner is not hub_context:
+                owner["native_estimator_context"] = hub_context
         # A search clones a built-in learning-rate schedule parameter through the optimizer owner's compiled
         # getstate / setstate (bindings/msel_estimator_native_door.mojo `msel_clone_parameter`; lane w3f2-rfe).
         training = loaded("_training_impl")
         if training is not None:
-            selection._NATIVE_CONTEXT.update(family_msel_schedule_entry=training._OPT_NATIVE,
-                                             family_msel_schedule_context=training._OPT_CONTEXT)
+            hub_context.update(family_msel_schedule_entry=training._OPT_NATIVE,
+                               family_msel_schedule_context=training._OPT_CONTEXT)
         if trees is not None:
             # PermutationExplainer's resident linear route recognizes this
             # library's linear predict by identity (bindings/trees_agnostic_native_door.mojo).
@@ -352,19 +404,19 @@ def _connect_pass(package):
         # Parameter-read schemas capture the final built-in installers' method
         # and descriptor identities; the connection changes only this private plan table.
         from ._native_params_setter import connect as _connect_params_setter
-        _connect_params_setter(selection._NATIVE_CONTEXT, _mode._PARAMS_METADATA_CONTEXT)
+        _connect_params_setter(hub_context, _mode._PARAMS_METADATA_CONTEXT)
 
     from ._native_params_metadata import connect_classes as _connect_params_metadata_classes
     _connect_params_metadata_classes(_mode._PARAMS_METADATA_CONTEXT, package)
 
-    if selection is not None:
+    if hub:
         from ._native_declared_params import connect as _connect_declared_params, CONTEXT as _declared
-        _connect_declared_params(package, selection._NATIVE_CONTEXT, _mode._PARAMS_METADATA_CONTEXT)
+        _connect_declared_params(package, hub_context, _mode._PARAMS_METADATA_CONTEXT)
         # Complete constructor ownership only after the native setter layouts exist.
         from ._native_params_setter import _CONTEXT as _setters
         _connect_linear_constructors(_setters)
         # Connect full-reset ownership and nested routes after all getter/setter plans.
-        _connect_full_reset_params(_mode._PARAMS_METADATA_CONTEXT, _setters, _declared, selection._NATIVE_CONTEXT)
+        _connect_full_reset_params(_mode._PARAMS_METADATA_CONTEXT, _setters, _declared, hub_context)
         # Declared-family constructors release overwritten values under the declared setter's admission.
         _declared_constructor_setters = _declared
         _connect_declared_constructors(_declared_constructor_setters)
@@ -373,7 +425,7 @@ def _connect_pass(package):
     from ._native_family_layouts import connect as _connect_family_layouts
     _connect_family_layouts(package)
 
-    if selection is not None:
+    if hub:
         # Default member estimators are constructed only after every constructor above is connected.
         from ._native_msel_prep import connect_estimator_defaults as _connect_estimator_defaults
         _connect_estimator_defaults()

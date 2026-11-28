@@ -57,10 +57,10 @@ FIT_METHODS = ("fit", "partial_fit", "fit_predict", "fit_transform")
 _ACCEPTS_SPARSE = frozenset("""
 AdditiveChi2Sampler ClassicalMDS ComplementNB DictionaryLearning EllipticEnvelope
 FactorAnalysis FastICA IncrementalPCA Isomap KNNImputer KNeighborsClassifier
-KNeighborsRegressor KernelDensity KernelPCA KernelRidge LatentDirichletAllocation
+KNeighborsRegressor KernelDensity KernelPCA LatentDirichletAllocation
 LocalOutlierFactor LocallyLinearEmbedding MDS MinCovDet MiniBatchDictionaryLearning
-MiniBatchSparsePCA MultinomialNB NMF NearestCentroid NearestNeighbors Nystroem OneClassSVM
-PCA PLSRegression PolynomialCountSketch RBFSampler SVC SVR SkewedChi2Sampler
+MiniBatchSparsePCA MultinomialNB NMF NearestCentroid NearestNeighbors OneClassSVM
+PCA PLSRegression PolynomialCountSketch SVC SVR SkewedChi2Sampler
 SparsePCA TruncatedSVD
 TotalCountNormalizer Log1pTransformer ClippedStandardScaler HighlyVariableGenes RegressOut
 """.split())
@@ -73,10 +73,10 @@ _SCANS_X_HERE = frozenset("""
 AdditiveChi2Sampler BernoulliNB Binarizer CalibratedClassifierCV CategoricalNB
 ComplementNB ElasticNet GaussianNB GaussianRandomProjection KBinsDiscretizer
 KNeighborsClassifier KNeighborsRegressor KernelPCA Lasso LinearDiscriminantAnalysis
-LinearSVC LinearSVR LocalOutlierFactor LogisticRegression MLPClassifier MLPRegressor
+LinearSVC LinearSVR LocalOutlierFactor LogisticRegression
 MultinomialNB NearestCentroid NearestNeighbors Normalizer OneClassSVM
 OneVsRestClassifier PCA PolynomialCountSketch PolynomialFeatures
-QuadraticDiscriminantAnalysis RBFSampler RFE RandomTreesEmbedding Ridge SelectKBest
+QuadraticDiscriminantAnalysis RFE RandomTreesEmbedding Ridge SelectKBest
 SkewedChi2Sampler SparseCoder SparseRandomProjection SplineTransformer TruncatedSVD
 """.split())
 
@@ -96,6 +96,29 @@ RidgeClassifier SGDClassifier SGDOneClassSVM SGDRegressor TweedieRegressor
 _SCANS_X_AT_FIT = frozenset("""
 LabelPropagation LabelSpreading
 """.split())
+
+#: The four name sets above are the families' rows (lane py-tables-1,
+#: 2026-11-28): a family enters its own with `rows` at its import
+#: (`_digest_rows_<family>.py`); the names still written above belong to
+#: modules that do not enter rows yet.
+_ROW_SETS = ("_ACCEPTS_SPARSE", "_SCANS_X_HERE", "_SCANS_X_AFTER_FIT", "_SCANS_X_AT_FIT")
+
+
+def rows(**sets):
+    """Enter one family's class names into the name sets above (called once,
+    at the family's import, before any of its classes is validated): keyword
+    names are the sets' names without the underscore, lower case
+    (`accepts_sparse`, `scans_x_here`, `scans_x_after_fit`, `scans_x_at_fit`).
+    The per-class words already cached are dropped, so a class validated
+    before is read again."""
+    # glue: once per family, at its import; nothing here runs on a call
+    for key, names in sets.items():  # glue: the family's fixed sets
+        name = "_" + key.upper()
+        if name not in _ROW_SETS:
+            raise TypeError(f"mojolearn: no validation name set {key!r}")
+        globals()[name] = globals()[name] | frozenset(names)
+    _X_WORDS_CACHE.clear()
+
 
 #: A binding's refusal of non-finite input, raised as a plain `Exception`.
 _NONFINITE = re.compile(r"NaN|[Ii]nfinit|non-?finite|not finite|requires finite|must be finite")

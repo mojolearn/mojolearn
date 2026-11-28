@@ -12,6 +12,7 @@ import inspect
 from . import _native_trees_bridge
 from .ensemble import GradientBoosting
 from ._mode import PublicOutputsMixin, _PARAMS_METADATA, _PARAMS_METADATA_CONTEXT, _connect_application_params
+from . import _digest_rows_trees  # noqa: F401 - the tree family's digest rows (lane py-tables-1)
 
 
 # One NotFittedError for the package; an instance of scikit-learn's too when

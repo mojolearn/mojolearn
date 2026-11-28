@@ -132,6 +132,8 @@ _HOST_MODELS = {
     "svc_proba": ("HostSVC", dict(probability=True, random_state=0)),
     "knn": ("HostKNeighborsClassifier", dict(n_neighbors=7)),
 }
+#: Host* class -> the family host module that defines it (python/mojolearn/_classical_host.py `_FAMILY_NAMES`)
+_HOST_MODULE = {"HostSVC": "_host_kernel", "HostKNeighborsClassifier": "_host_neighbors"}
 
 # (C) predict-only classifiers, explained through predict (the label route)
 _LABEL_MODELS = {
@@ -358,7 +360,9 @@ def _run(name):
             model.fit(X, y)
             which = which[0]
         elif which in ("KH", "PH"):
-            from mojolearn import _classical_host as host
+            # the class's own family host module (lane py-tables-1): only the case's family is imported
+            import importlib
+            host = importlib.import_module("mojolearn." + _HOST_MODULE[cls])
             X, y = _data(kind)
             model = getattr(host, cls)(**mkw).fit(X, y)
             which = which[0]

@@ -44,9 +44,36 @@ __all__ = [
 
 from . import parallel_forecasting as _pf
 from . import _native_family_bridge, _native_parallel_public
+from . import _parallel_plans_linear, _parallel_plans_decomp, _parallel_plans_cluster
+from . import _parallel_plans_kernel, _parallel_plans_resample, _parallel_plans_linalg
 
-_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # the parallel door (lane family-door-1)
-_native_parallel_public.connect(_FAMILY_CONTEXT)
+_FAMILY, _FAMILY_CONTEXT = _native_family_bridge.connect("parallel")  # family_par_* (lane family-door-1)
+# glue: each operation's position of `devices` in its raw argument tuple and
+# the refusal of an estimator its plans do not name; the plans themselves are
+# each family's (`_parallel_plans_*`), connected when its module is imported.
+_native_parallel_public.connect(_FAMILY_CONTEXT, dict(
+    fit_logistic=(2, 'requires mojolearn.LogisticRegression'),
+    fit_gram_estimator=(2, 'fit_gram_estimator requires LinearRegression, Ridge, PCA or TruncatedSVD'),
+    fit_kmeans=(1, 'requires mojolearn.KMeans'),
+    fit_coordinate_descent=(2, 'requires mojolearn.Lasso'),
+    fit_svm=(2, 'requires mojolearn.SVC'),
+    predict_svm=(1, 'requires mojolearn.SVC'),
+    fit_gaussian_process=(2, 'requires mojolearn.GaussianProcessRegressor'),
+    predict_gaussian_process=(1, 'requires mojolearn.GaussianProcessRegressor'),
+    fit_dbscan=(1, 'requires mojolearn.DBSCAN'),
+    fit_gaussian_mixture=(1, 'requires mojolearn.GaussianMixture'),
+    predict_gaussian_mixture=(1, 'requires mojolearn.GaussianMixture'),
+    fit_hdbscan=(1, 'requires mojolearn.HDBSCAN'),
+    bootstrap=(11, 'invalid parallel operation'),
+    permutation_test=(9, 'invalid parallel operation'),
+    monte_carlo_integrate=(7, 'invalid parallel operation'),
+    fit_cholesky=(1, 'requires mojolearn.Cholesky'),
+    solve_cholesky=(1, 'requires mojolearn.Cholesky'),
+    fit_kernel_method=(2, 'requires mojolearn.KernelRidge'),
+    apply_kernel_method=(1, 'requires mojolearn.KernelRidge'),
+    transform_rbf_sampler=(1, 'requires mojolearn.RBFSampler'),
+), _parallel_plans_linear.FAMILIES + _parallel_plans_decomp.FAMILIES + _parallel_plans_cluster.FAMILIES
+   + _parallel_plans_resample.FAMILIES + _parallel_plans_linalg.FAMILIES + _parallel_plans_kernel.FAMILIES)
 
 
 def fit_logistic(estimator, X, y, *, devices=(0,)):

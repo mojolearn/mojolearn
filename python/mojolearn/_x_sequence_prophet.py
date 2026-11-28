@@ -4,6 +4,7 @@
 seasonalities, holiday regressors) fitted on the GPU."""
 from ._optional_numpy import require_numpy
 from ._mode import ParamsMixin
+from . import _digest_rows_series  # noqa: F401 - the forecasters' digest rows (lane py-tables-1)
 np = require_numpy('_x_sequence_prophet')
 
 

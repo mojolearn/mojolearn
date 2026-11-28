@@ -77,7 +77,10 @@ def connect(context, parameter_metadata):
         plans[cls] = dict(constructor=plan, class_name=name, fitted_fields=_FITTED_FIELDS)
     # Existing CV configurations can be replaced without executing their
     # constructors or lifecycle hooks. This does not add a splitter setter.
+    # The splitters are model selection's: none before it is imported (the
+    # estimator hub no longer imports it, lane py-tables-1); the pass after
+    # its import connects them (this table is rebuilt on every pass).
     splitters = {cls: context['family_msel_estimators'][cls]
-                 for cls in context['family_msel_splitter_layouts']}  # glue: fixed import-time native splitter connections
+                 for cls in context.get('family_msel_splitter_layouts', ())}  # glue: fixed import-time native splitter connections
     _CONTEXT.update(plans=plans, parameter_metadata=parameter_metadata,
                     ownership=ownership, splitter_plans=splitters, ready=True)

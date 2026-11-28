@@ -25,9 +25,24 @@ _CONTEXT = None
 _PUBLIC_FOREST_KINDS = ("rf_classifier", "rf_regressor", "et_classifier", "et_regressor",
                         "dt_classifier", "dt_regressor")
 
-#: The tree bindings the owner launches, by numeric mode.
+#: The tree bindings the owner launches, by numeric mode, for every tree
+#: class: the tree family's images and the metrics image every tree `score`
+#: reads (bindings/trees_public_score_door.mojo:215,
+#: trees_public_mixin_score_unpack.mojo:37). `_mojolearn_x_neighbors`: no
+#: `trees_table` reader in bindings/ (kept; a reader by another form is not
+#: ruled out, lane py-tables-1).
 _TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_x_trees", "_mojolearn_metrics",
-                  "_mojolearn_svm", "_mojolearn_gbdt", "_mojolearn_estimators", "_mojolearn_x_neighbors")
+                  "_mojolearn_gbdt", "_mojolearn_x_neighbors")
+#: The bindings of one kind of tree class only, connected into the same tables
+#: when the first class of that kind registers (lane py-tables-1, 2026-11-28;
+#: before, every tree class's import loaded them): IsolationForest's entry
+#: (core/iforest_entry.mojo) is the svm image's (bindings/trees_public_iforest_door.mojo);
+#: the meta-estimators' one-program ridge reads the estimators image
+#: (bindings/trees_public_meta_door.mojo `_ridge_multi_entry`, `multioutput_ridge_ref`).
+#: In connection order; `_TREE_BINDINGS` + these are the connected set.
+_KIND_BINDINGS = []
+#: The private copies `derive` made: their state tuples follow a later connection.
+_DERIVED = []
 #: The base binding's input and label helpers (`_buffer._native`), always the
 #: identical binary (they are byte moves and comparisons with no tier).
 _BASE_HELPERS = ("cast_f64_to_f32", "all_finite_f32",
@@ -157,19 +172,59 @@ def _bindings():
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: the two numeric modes
         per_mode = {}
         for name in _TREE_BINDINGS:  # glue: the fixed tree binding names
-            if name == "_mojolearn_x_trees":
-                per_mode[name] = x_trees_tables()[mode]  # connected once, shared with model selection
-                continue
-            try:
-                per_mode[name] = _entries(_backend.binding(name, mode))
-            except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
-                per_mode[name] = _refusal(error)
-            if name == "_mojolearn_estimators" and isinstance(per_mode[name], dict):
-                _estimators_native_key(per_mode[name])
-            if name in _NATIVE_KEYED and isinstance(per_mode[name], dict):
-                _native_key(per_mode[name], name)
+            per_mode[name] = _table(name, mode)
         connected[mode] = per_mode
     return connected
+
+
+def _table(name, mode):
+    # glue: one tree binding's entry table in one numeric mode, once
+    from . import _backend
+    if name == "_mojolearn_x_trees":
+        return x_trees_tables()[mode]  # connected once, shared with model selection
+    try:
+        table = _entries(_backend.binding(name, mode))
+    except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
+        table = _refusal(error)
+    if name == "_mojolearn_estimators" and isinstance(table, dict):
+        _estimators_native_key(table)
+    if name in _NATIVE_KEYED and isinstance(table, dict):
+        _native_key(table, name)
+    return table
+
+
+_RELEASE_NAMES = ('forest_release_gpu', 'gbdt_resident_release', 'iforest_resident_release')  # glue: existing compiled release ABIs
+
+
+def _connect_kind(context, names):
+    # glue: once per binding, at the registration of the first class that
+    # needs it: its tables join `trees_bindings` (both modes, in place, so
+    # every derived copy reads them), the retained tables and the resident
+    # releases (on the context and on every derived copy), and, when the CPU
+    # table set is already loaded, its host image joins that set too.
+    names = tuple(name for name in names if name not in _KIND_BINDINGS and name not in _TREE_BINDINGS)  # glue: the kind's fixed binding names
+    if not names:
+        return
+    _KIND_BINDINGS.extend(names)
+    tables = []
+    for mode, per_mode in context['trees_bindings'].items():  # glue: the two numeric modes
+        for name in names:  # glue: the kind's fixed binding names
+            per_mode[name] = _table(name, mode)
+            if type(per_mode[name]) is dict:
+                tables.append(per_mode[name])
+    cpu = context.get('trees_cpu_bindings')
+    if cpu is not None:
+        added = _cpu_tables(names)
+        cpu['identical'].update(added)
+        cpu['fast'].update({name: _CPU_FAST_REFUSAL for name in names})  # glue: the kind's fixed binding names
+        tables.extend(table for table in added.values() if type(table) is dict)
+    tables = tuple(tables)
+    context['trees_state_retained'] = context['trees_state_retained'] + tables
+    context['trees_state_releases'] = context['trees_state_releases'] + tuple(
+        table[name] for table in tables for name in _RELEASE_NAMES if name in table)  # glue: the added images' resident release identities
+    for copy in _DERIVED:  # glue: the private copies taken before this connection
+        for key in ('trees_state_retained', 'trees_state_releases'):
+            copy[key] = context[key]
 
 
 def _helpers():
@@ -282,26 +337,13 @@ def _load_cpu_device(context):
     that is not built is kept as its refusal text, said by the first
     operation that needs one of its entries."""
     # glue: load the CPU images once and retain their entry tables
-    from . import _backend, _host_routes
     if "trees_cpu_bindings" in context:
         return
-    routed = _host_routes.routed_modules()
-    per_mode = {}
-    for name in _TREE_BINDINGS:  # glue: the fixed tree binding names
-        try:
-            basename = routed.get(name)
-            if basename is None:
-                raise ImportError(f"mojolearn: {name} has no CPU build, so device='cpu' cannot run it")
-            per_mode[name] = _entries(_backend.load_host_module(basename))
-        except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
-            per_mode[name] = _refusal(error)
-        if name == "_mojolearn_estimators" and isinstance(per_mode[name], dict):
-            _estimators_native_key(per_mode[name])
-        if name in _NATIVE_KEYED and isinstance(per_mode[name], dict):
-            _native_key(per_mode[name], name)
+    names = _TREE_BINDINGS + tuple(_KIND_BINDINGS)  # the connected set (lane py-tables-1)
+    per_mode = _cpu_tables(names)
     context["trees_cpu_bindings"] = {
         "identical": per_mode,
-        "fast": {name: _CPU_FAST_REFUSAL for name in _TREE_BINDINGS},  # glue: the fixed tree binding names
+        "fast": {name: _CPU_FAST_REFUSAL for name in names},  # glue: the fixed tree binding names
     }
     # The CPU images' entry tables and resident releases join the device
     # set's: fitted state of either set is admitted and released by identity.
@@ -316,6 +358,27 @@ def _load_cpu_device(context):
     # label scope, built once here, last.
     from ._native_labels_bridge import cpu_scope
     cpu_scope(context)
+
+
+def _cpu_tables(names):
+    # glue: the host image entry tables of `names`, once each, at the CPU load
+    # (the loop `_load_cpu_device` ran inline before lane py-tables-1)
+    from . import _backend, _host_routes
+    routed = _host_routes.routed_modules()
+    per_mode = {}
+    for name in names:  # glue: the fixed tree binding names
+        try:
+            basename = routed.get(name)
+            if basename is None:
+                raise ImportError(f"mojolearn: {name} has no CPU build, so device='cpu' cannot run it")
+            per_mode[name] = _entries(_backend.load_host_module(basename))
+        except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
+            per_mode[name] = _refusal(error)
+        if name == "_mojolearn_estimators" and isinstance(per_mode[name], dict):
+            _estimators_native_key(per_mode[name])
+        if name in _NATIVE_KEYED and isinstance(per_mode[name], dict):
+            _native_key(per_mode[name], name)
+    return per_mode
 
 
 #: The keys `_load_cpu_device` adds to or replaces in the connection context
@@ -333,6 +396,7 @@ def derive(context):
     connection context's own load first, in registration order)."""
     # glue: once per derived owner, at its family's import
     copy = dict(context)
+    _DERIVED.append(copy)  # its state tuples follow `_connect_kind` (lane py-tables-1)
     if "trees_unavailable" in context or context.get("vendor") == "cpu":
         return copy
     from ._native_family_bridge import cpu_load_later
@@ -405,6 +469,7 @@ def register(cls, kind, **tables):
         context['trees_state_layouts'][cls] = {
             'classical_public_layouts': {cls: _layout(cls, None)}, 'classical_public_installed': True}
     elif kind == "iforest":
+        _connect_kind(context, ("_mojolearn_svm",))
         _connect_public_iforest(cls)
 
 
@@ -533,6 +598,7 @@ def register_meta(cls, kind):
     if "trees_unavailable" in context:
         return
     context["trees_meta_classes"][cls] = kind
+    _connect_kind(context, ("_mojolearn_estimators",))
     # These classes already completed their constructor/numeric-mode setup;
     # trees_public_meta_lifecycle owns their runtime semantics. The package
     # installs no Python decorators on them (`_mode`, lane py-mode-wrappers

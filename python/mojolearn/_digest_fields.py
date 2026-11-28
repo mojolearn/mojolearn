@@ -77,10 +77,7 @@ EXTRA_BY_NAME = {
     "_LinearSVMBase": ("_w",),
     # the link the GLM predict applies (bindings/x_linear_regressors_pack.mojo)
     "_GLMBase": ("_link",),
-    # kernel methods: the kernel's parameters and seed as fitted (bindings/kernel_methods_boundary_pack.mojo)
-    "KernelRidge": ("_kernel_params", "_squeeze"),
-    "Nystroem": ("_kernel_params",),
-    "RBFSampler": ("_params",),
+    # kernel methods: python/mojolearn/_digest_rows_kernel.py (lane py-tables-1)
     # decomposition and manifold (bindings/ica_native_unpack.mojo, rp_native_door.mojo, pls_boundary_pack.mojo,
     # lda_native_door.mojo, mani_decomp_native_door.mojo, mcd_native_door.mojo)
     "FastICA": ("_whiten",),
@@ -116,29 +113,11 @@ EXTRA_BY_NAME = {
     "RandomTreesEmbedding": ("_tree_base", "_node_col"),
     "_StackingBase": ("_widths_", "_binary"),
     "MultiOutputRegressor": ("_multi_ridge",),
-    "_GBDTAdapter": ("_learner_",),
-    # forecasting (bindings/xseq_forecast_native_door.mojo, xseq_prophet_native_door.mojo,
-    # tsa_autoarima_native_door.mojo): the training series a forecast extends. `_fitted_h` and `_last` are
-    # per-horizon caches a later predict fills: not fitted state.
-    "AutoTheta": ("_one", "_y"),
-    "_Croston": ("_one", "_y"),
-    "ETS": ("_one", "_y", "_season"),
-    "GARCH": ("_one", "_y", "_fc"),
-    "ProphetForecaster": ("_one", "_nh", "_K"),
-    "AutoARIMA": ("_fitted",),
-    "_BaseMLP": ("_y_1d",),
+    # _GBDTAdapter: python/mojolearn/_digest_rows_trees.py; the forecasters: _digest_rows_series.py;
+    # _BaseMLP, _RecurrentBase, Sequential: _digest_rows_neural.py (lane py-tables-1)
     # bagging: the members as one forest (`_batched` = (forest, the unfitted base)) or as a member list
     # (`_estimators`), and each member's out-of-bag rows (bindings/trees_public_boost_door.mojo)
     "_BaggingBase": ("_batched", "_estimators", "_oob_rows"),
-    # recurrent models: the weights are the public flat block `params_` (bindings/xseq_neural_native_door.mojo)
-    "_RecurrentBase": ("_y_1d",),
-    # Sequential: the weights are the public flat block `params_`; the layer list decides what they mean
-    # (bindings/sequential_description_unpack.mojo: one tuple of codes and sizes per layer); predict and
-    # predict_proba also read the loss the model was fitted with (`_fit_loss`: logits -> labels or
-    # probabilities) and whether y was 1-D (`_y_1d`: the answer's shape), bindings/sequential_admission_door.mojo
-    # `_read_fields_full`. Not listed: the optimizer and row-order state (`_fit_state`, `_curve`, `_fit_batch`,
-    # `_fit_shuffle`, `_target`), which only `fit(..., resume=True)` reads (TRAINING_EXTRA_BY_NAME).
-    "Sequential": ("_layers", "_sample_shape", "_fit_loss", "_y_1d"),
     # CNNClassifier: `layers_` and `head_` are layer objects, entered by the walk (LAYERS)
     "CNNClassifier": ("_flat",),
 }
@@ -175,14 +154,7 @@ PARAMS_BY_NAME = {
     "IncrementalPCA": ("whiten",),
     # predict / decision_function / score_samples exist only with novelty=True
     "LocalOutlierFactor": ("novelty",),
-    # the hidden layers' activation (the fitted weights do not say which one predict applies)
-    "_BaseMLP": ("activation",),
-    # the recurrent network the flat `params_` block belongs to (its length alone does not say), and the
-    # plain RNN's activation (bindings/xseq_neural_native_door.mojo); `predict_chunk` only tiles predict
-    # and (lane rnn-parity) the head's reading of it: `output` (final state or every step) and `bidirectional`
-    "_RecurrentBase": ("hidden_size", "num_layers", "output", "bidirectional"),
-    "RNNClassifier": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
-    "RNNRegressor": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
+    # _BaseMLP, _RecurrentBase, RNNClassifier, RNNRegressor: python/mojolearn/_digest_rows_neural.py
     # the network the fitted weights belong to: pooling and input layout are not in the weights' shapes
     "CNNClassifier": ("input_shape", "conv_channels", "kernel_size", "pool_size"),
     # k-NN: hashed by its save schema; these are for a fitted model the file does not carry (string class
@@ -229,25 +201,9 @@ TRAINING = (
     "cv_results_", "best_score_", "scores_", "coefs_paths_", "mse_path_",
 )
 
-#: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
-#: buffers and counters partial_fit continues from, and the batch source part a streamed partial_fit continues at
-#: (the consumed position with the source's binding words). Only a resumed fit reads either.
 #: class name -> private training fields: state that only a resumed fit reads.
-TRAINING_EXTRA_BY_NAME = {
-    # bindings/sequential_execution_pack.mojo: the optimizer and row-order counters, the curve buffer, the
-    # batch size, shuffle flag and target code of the fit (sequential_checkpoint_door.mojo writes them)
-    "Sequential": ("_fit_state", "_curve", "_fit_batch", "_fit_shuffle", "_target",
-                   # nn-blocks-pgseq: compile's parameter groups as the fit resolved them (per-tensor table)
-                   "_param_groups"),
-    "MLPRegressor": ("_optimizer_state_",),
-    "MLPClassifier": ("_optimizer_state_",),
-    "LSTMRegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
-    "LSTMClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
-    "GRURegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
-    "GRUClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
-    "RNNRegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
-    "RNNClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
-}
+#: Every row is a neural estimator's: python/mojolearn/_digest_rows_neural.py (lane py-tables-1).
+TRAINING_EXTRA_BY_NAME = {}
 
 #: Save-schema members that are training records or run settings: `answer_steps`
 #: leaves them out of a save schema's digest. The public `TRAINING` and
@@ -322,10 +278,45 @@ def _first(table, cls):
     return ()
 
 
-def declare(cls):
+#: Every class `declare` saw (weakly: an application class made at run time
+#: is not kept alive): `rows` declares again the ones a family's rows name (by
+#: its own name or an ancestor's), so a family may enter its rows before or
+#: after its classes are defined.
+import weakref  # noqa: E402
+_DECLARED = weakref.WeakSet()
+
+
+def rows(**tables):
+    """Enter one family's rows of the name-keyed tables above (called once,
+    at the import of the family's rows module `_digest_rows_<family>.py`):
+    `EXTRA_BY_NAME`, `PARAMS_BY_NAME`, `TRAINING_EXTRA_BY_NAME`,
+    `REFUSED_BY_NAME`, `OWN_WALK_BY_NAME`. A class name another family
+    already entered is refused by name (each row has one owner). Every class
+    already declared whose ancestry names one of the rows is declared again:
+    the tables then hold what they would had the rows been entered first."""
+    # glue: once per family, at its import; nothing here runs on a call
+    owners = {"EXTRA_BY_NAME": EXTRA_BY_NAME, "PARAMS_BY_NAME": PARAMS_BY_NAME,
+              "TRAINING_EXTRA_BY_NAME": TRAINING_EXTRA_BY_NAME, "REFUSED_BY_NAME": REFUSED_BY_NAME,
+              "OWN_WALK_BY_NAME": OWN_WALK_BY_NAME}
+    names = set()
+    for key, table in tables.items():  # glue: the family's fixed tables
+        target = owners[key]
+        for name in table:  # glue: the family's fixed rows
+            if name in target:
+                raise ImportError(f"mojolearn: the digest row {key}[{name!r}] is entered twice")
+        target.update(table)
+        names.update(table)
+    for cls in tuple(_DECLARED):  # glue: once per family, over the classes defined so far
+        if names.intersection(klass.__name__ for klass in cls.__mro__):  # glue: the class's ancestry
+            declare(cls, again=True)
+
+
+def declare(cls, again=False):
     """Enter `cls` in the class-keyed tables when a table above names it
     (called once per class, at its definition, by the shared estimator
     base)."""
+    if not again:
+        _DECLARED.add(cls)
     name = cls.__name__
     if name in EXTRA_BY_NAME or name in PARAMS_BY_NAME:
         EXTRA[cls] = _first(EXTRA_BY_NAME, cls) + _first(PARAMS_BY_NAME, cls)

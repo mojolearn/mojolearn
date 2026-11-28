@@ -369,7 +369,9 @@ def connect(context, register, registry):
         'GroupShuffleSplit': ('n_splits', 'test_size', 'train_size', 'random_state'),
         'PredefinedSplit': ('test_fold', '_folds'), '_IterableCV': ('_pairs',),
     }
-    for cls in context['family_msel_splitter_layouts']:  # glue: native CV configurations for composite cloning
+    # Model selection's splitters, once it is imported (lane py-tables-1: the
+    # estimator hub no longer imports it; `ms` is loaded whenever they are).
+    for cls in context.get('family_msel_splitter_layouts', ()):  # glue: native CV configurations for composite cloning
         if cls.__name__ in splitter_fields:
             add(cls, ms._NATIVE, context, {}, parameters=splitter_fields[cls.__name__])
     # The default meta-estimator members are built by connect_estimator_defaults

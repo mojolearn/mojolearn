@@ -93,18 +93,36 @@ def connected(monkeypatch):
         return module
     backend.binding = binding
     family = types.ModuleType(package.__name__ + '._native_family_bridge')
-    family.connect = lambda: (len, {})
+    family.connect = lambda *families: (len, {})  # door family names (lane family-door-1)
     shard = types.ModuleType(package.__name__ + '._native_parallel_shard')
     shard._native_parallel_shard = len
     shard.register = lambda **kwargs: None
     for module in (backend, family, shard):
         monkeypatch.setitem(sys.modules, module.__name__, module)
         setattr(package, module.__name__.rsplit('.', 1)[-1], module)
-    spec = importlib.util.spec_from_file_location(package.__name__ + '.public', PACKAGE / '_native_parallel_public.py')
-    connector = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(connector)
+    # The neutral registry and each family's plan rows (lane py-tables-1), loaded
+    # under their package names so the rows' relative imports reach the fixture
+    # modules; every driver module's operation table is read from its source.
+    def load(name):
+        spec = importlib.util.spec_from_file_location(package.__name__ + '.' + name, PACKAGE / (name + '.py'))
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, spec.name, module)
+        setattr(package, name, module)
+        spec.loader.exec_module(module)
+        return module
+    connector = load('_native_parallel_public')
+    families = ()
+    for name in sorted(path.stem for path in PACKAGE.glob('_parallel_plans_*.py')):
+        families += load(name).FAMILIES
+    drivers = {}
+    for module in ('parallel_classical', 'parallel_graph', 'parallel_ensemble'):
+        for node in ast.walk(ast.parse((PACKAGE / (module + '.py')).read_text())):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'connect'
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id == '_native_parallel_public'):
+                drivers.update((kw.arg, ast.literal_eval(kw.value)) for kw in node.args[1].keywords)
     context = {}
-    connector.connect(context)
+    connector.connect(context, drivers, families)
+    assert not context['parallel_public']['pending']
     return context['parallel_public'], classes
 
 
@@ -151,6 +169,8 @@ def test_every_public_operation_including_lifecycle_has_one_raw_native_call(conn
                 continue
             found.add(operation)
             for plan in meta['plans'][operation].values():
+                if 'device_arg' not in plan:
+                    continue  # the operation's refusal row (_native_parallel_public.REFUSAL)
                 assert raw.elts[plan['device_arg']].id == 'devices'
                 if plan['numeric_mode_arg'] is not None:
                     assert raw.elts[plan['numeric_mode_arg']].id == 'numeric_mode'

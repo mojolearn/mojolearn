@@ -122,11 +122,13 @@ def test_rebound_callee_does_not_acquire_old_function_permission():
 # guard keeps broad selection (safe) and any proof over the real connector would be vacuous. These tests check the
 # connector analysis itself, as if the registry review were current: the stub keeps the guard's shape conditions.
 def REVIEWED_GUARD(rel, name, mutators):
-    return rel == "python/mojolearn/_classical_host.py" and name == "_FORMATS" and len(mutators) == 1
+    return rel == "python/mojolearn/_host_common.py" and name == "_FORMATS" and len(mutators) == 1
 
 
 def real_connector_call():
-    rel = "python/mojolearn/_classical_host.py"
+    # The archive connector's call and the `_FORMATS` registry are `_host_common.py`'s since lanes
+    # host-glue-split-1 / host-glue-finish-1 (2026-11-28); `_classical_host.py` holds neither (lane py-tables-1).
+    rel = "python/mojolearn/_host_common.py"
     calls = [
         node
         for node in ast.walk(ls._parse(rel))

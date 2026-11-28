@@ -15,6 +15,7 @@ Refused by name (sequence/NOT_IMPLEMENTED.tsv): solver='lbfgs',
 early_stopping=True, warm_start, multilabel targets, verbose."""
 from ._optional_numpy import require_numpy
 from ._mode import ParamsMixin
+from . import _digest_rows_neural  # noqa: F401 - the neural estimators' digest rows (lane py-tables-1)
 np = require_numpy('_x_sequence_mlp')
 
 from . import _native_xseq_bridge

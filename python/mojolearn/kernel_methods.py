@@ -38,6 +38,7 @@ transforms from a saved model on a CPU without a GPU.
 
 from . import _native_archive_bridge, _native_family_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin
+from . import _digest_rows_kernel  # noqa: F401 - this family's digest rows, at its import (lane py-tables-1)
 from ._native_method_marker import native_method as _native_method
 
 #: The saved-model formats (lane/inference-linear-svm, 2026-09-15):
