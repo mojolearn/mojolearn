@@ -5452,6 +5452,10 @@ OWNER_CONNECTOR = os.path.join("python", "mojolearn", "_host_import_aliases.py")
 #: The manifest that lists every owner's entries (`HOST_IMPORT_ALIASES`): the
 #: table is data, read by the connector, and names every entry of every owner.
 OWNER_MANIFEST = os.path.join("python", "mojolearn", "host_surface.py")
+#: The runtime's generated copy of that table (lane host-surface-1, 2026-11-28:
+#: python/mojolearn/_host_routes.py, written by tools/host_routes_table.py),
+#: read by the connector the same way; it is data, not a family's glue.
+OWNER_TABLE = os.path.join("python", "mojolearn", "_host_routes.py")
 
 
 def lane_unloaded_owners(files, hs=None):
@@ -5474,7 +5478,7 @@ def lane_unloaded_owners(files, hs=None):
         return frozenset()
     loaded = set()
     for rel in files:
-        if not rel.endswith(".py") or rel in (OWNER_CONNECTOR, OWNER_MANIFEST):
+        if not rel.endswith(".py") or rel in (OWNER_CONNECTOR, OWNER_MANIFEST, OWNER_TABLE):
             continue
         found = owner_evidence(rel, late)
         if found is None:

@@ -126,6 +126,29 @@ def optional_file_route(tree, function, constants):
     return None
 
 
+_MISSING = object()
+ROUTES_TABLE_PATH = "python/mojolearn/_host_routes.py"
+
+
+def _routes_table(root, read):
+    """({table name: literal value}, {function name: def node}) of the generated
+    route table under `root`, read through `read` (so its bytes are a witness),
+    or None when the tree has none or a table is not a literal."""
+    if not (Path(root) / ROUTES_TABLE_PATH).is_file():
+        return None
+    tree = read(ROUTES_TABLE_PATH)
+    values, functions = {}, {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                values[node.targets[0].id] = ast.literal_eval(node.value)
+            except ValueError:
+                return None
+        elif isinstance(node, ast.FunctionDef):
+            functions[node.name] = node
+    return values, functions
+
+
 def loader_routes(root, surface):
     """Read the same frozen metadata registry already used by lane_select.
 
@@ -150,33 +173,58 @@ def loader_routes(root, surface):
                    for target in node.targets if isinstance(target, ast.Name)}
     functions = {node.name: node for node in backend.body if isinstance(node, ast.FunctionDef)}
     registry_functions = {node.name: node for node in registry.body if isinstance(node, ast.FunctionDef)}
+    # THE GENERATED ROUTE TABLE (lane host-surface-1, 2026-11-28): `_backend` reads
+    # python/mojolearn/_host_routes.py, which tools/host_routes_table.py writes from the
+    # manifest. A table spelling counts only when the table's own literal and accessor
+    # say exactly what the manifest derives; a tree before the table reads the manifest.
+    table = _routes_table(root, read)
+    alias_sources = (backend_path, surface_path) + ((ROUTES_TABLE_PATH,) if table is not None else ())
+
+    def reads(node, manifest_call, table_call, table_name, value):
+        if node is None:
+            return False
+        if _shape(node) == _expression(manifest_call):
+            return True
+        return (_shape(node) == _expression(table_call) and table is not None
+                and table[0].get(table_name, _MISSING) == value
+                and _contains(table[1].get(table_call.split(".", 1)[1].split("(", 1)[0], ast.Pass()),
+                              f"dict({table_name})"))
     select = functions.get("_select_cpu_only")
     direct_map = assignments.get("_HOST_MODULES")
     routes_function = registry_functions.get("routed_modules")
-    direct = (direct_map is not None and _shape(direct_map) == _expression("host_surface.routed_modules()")
+    direct = (reads(direct_map, "host_surface.routed_modules()", "_host_routes.routed_modules()",
+                    "ROUTED_MODULES", surface.routed_modules())
         and select is not None and _body_matches(select, CPU_SELECTOR)
         and routes_function is not None
         and _contains(routes_function, '{f["routes"]: f["binding"] for f in FAMILIES if f["routes"]}'))
     if direct:
         for logical, actual in surface.routed_modules().items():
-            aliases[logical] = dict(bindings=[actual], route="_HOST_MODULES", sources=[backend_path, surface_path])
+            aliases[logical] = dict(bindings=[actual], route="_HOST_MODULES", sources=list(alias_sources))
     # Expansion families are loaded by the registry itself, so retain each
     # fragment as evidence for the values returned by routed_modules().
     for path in sorted((root / "python/mojolearn").glob("_surface_*.py")):
         read(str(path.relative_to(root)))
     fallback = assignments.get("_HOST_INFERENCE_MODULES")
-    if (direct and fallback is not None and _shape(fallback) == _expression("host_surface.inference_routes()")
+    if (direct and reads(fallback, "host_surface.inference_routes()", "_host_routes.inference_routes()",
+                         "INFERENCE_ROUTES", surface.inference_routes())
             and _contains(select, "_HOST_INFERENCE_MODULES.get(name)")):
         for logical, actual in surface.inference_routes().items():
-            row = aliases.setdefault(logical, dict(bindings=[], route="_HOST_INFERENCE_MODULES", sources=[backend_path, surface_path]))
+            row = aliases.setdefault(logical, dict(bindings=[], route="_HOST_INFERENCE_MODULES", sources=list(alias_sources)))
             if actual not in row["bindings"]:
                 row["bindings"].append(actual)
     cpu = functions.get("_cpu_only_binding")
-    if (cpu is not None and _contains(cpu, "host_surface.ADAPTED_MODULES.get(name)")
-            and _contains(cpu, 'host_surface.family(adapted["family"])["binding"]')):
+    adapted_from_manifest = (cpu is not None and _contains(cpu, "host_surface.ADAPTED_MODULES.get(name)")
+                             and _contains(cpu, 'host_surface.family(adapted["family"])["binding"]'))
+    adapted_from_table = (cpu is not None and table is not None
+                          and _contains(cpu, "_host_routes.ADAPTED_MODULES.get(name)")
+                          and _contains(cpu, "_host_routes.ADAPTED_BINDINGS[name]")
+                          and table[0].get("ADAPTED_MODULES", _MISSING) == dict(surface.ADAPTED_MODULES)
+                          and table[0].get("ADAPTED_BINDINGS", _MISSING)
+                          == {k: surface.family(v["family"])["binding"] for k, v in surface.ADAPTED_MODULES.items()})
+    if adapted_from_manifest or adapted_from_table:
         for logical, adapted in surface.ADAPTED_MODULES.items():
             actual = surface.family(adapted["family"])["binding"]
-            row = aliases.setdefault(logical, dict(bindings=[], route="ADAPTED_MODULES", sources=[backend_path, surface_path]))
+            row = aliases.setdefault(logical, dict(bindings=[], route="ADAPTED_MODULES", sources=list(alias_sources)))
             if actual not in row["bindings"]:
                 row["bindings"].append(actual)
 

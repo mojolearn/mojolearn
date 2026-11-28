@@ -131,6 +131,25 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/block_tables_check.py: a layer code is missing from a table" >&2; exit 4; }
     fi
 
+    # The runtime's host route table (lane host-surface-1, 2026-11-28): python/mojolearn/_host_routes.py is
+    # generated from host_surface.py and its _surface_<lane>.py fragments by tools/host_routes_table.py, and
+    # `import mojolearn` reads it instead of the manifest. A manifest edit that changes a route, an alias or an
+    # expansion binding without `--write` is refused. The pushed tree's generator, manifest, fragments and table,
+    # exported to a scratch directory (the manifest reads its fragments beside itself); seconds.
+    if git cat-file -e "$local_sha:tools/host_routes_table.py" 2>/dev/null; then
+        routes=$(mktemp -d "${TMPDIR:-/tmp}/host-routes.XXXXXX") || exit 4
+        mkdir -p "$routes/pkg" || { rm -rf "$routes"; exit 4; }
+        git show "$local_sha:tools/host_routes_table.py" >"$routes/host_routes_table.py" || { rm -rf "$routes"; exit 4; }
+        for f in $(git ls-tree --name-only "$local_sha" python/mojolearn/ | grep -E '/(host_surface|_host_routes|_surface_[a-z]+)\.py$'); do
+            git show "$local_sha:$f" >"$routes/pkg/${f##*/}" || { rm -rf "$routes"; exit 4; }
+        done
+        python3 "$routes/host_routes_table.py" --check --pkg "$routes/pkg" >"$routes/check.log" 2>&1
+        status=$?
+        grep -E 'STALE|run python3' "$routes/check.log" | cut -c1-240 | head -n 20 >&2
+        rm -rf "$routes"
+        [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/host_routes_table.py --check: python/mojolearn/_host_routes.py disagrees with host_surface.py" >&2; exit 4; }
+    fi
+
     # Run output stays out of the tree (2026-11-21): new files under bench/results/ outside the allowlist,
     # new *.log there and new docs/handoffs/ files are refused; they belong in ~/mojolearn-evidence/ and R2.
     # Judges only paths ADDED by commits not yet on the remote, with the pushed tree's own script.

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def connection(monkeypatch, tmp_path):
     package = ModuleType('alias_test_package')
     package.__path__ = [str(ROOT / 'python/mojolearn')]
-    manifest = ModuleType('alias_test_package.host_surface')
+    # The connector reads the manifest's generated route table (lane host-surface-1).
+    manifest = ModuleType('alias_test_package._host_routes')
     manifest.HOST_IMPORT_ALIASES = {'legacy': ({
         'binding': 'owner', 'marker': 'owner_abi', 'abi': sys.getrecursionlimit(),
         'functions': ('first', 'second'), 'types': ('NativeType',),
@@ -34,7 +35,7 @@ def connection(monkeypatch, tmp_path):
     backend.load_host_module = load
     for module in (package, manifest, backend):
         monkeypatch.setitem(sys.modules, module.__name__, module)
-    package.host_surface, package._backend = manifest, backend
+    package._host_routes, package._backend = manifest, backend
     spec = importlib.util.spec_from_file_location('alias_test_package._host_import_aliases',
                                                  ROOT / 'python/mojolearn/_host_import_aliases.py')
     bridge = importlib.util.module_from_spec(spec)
@@ -115,7 +116,7 @@ def per_family(monkeypatch, tmp_path):
     """The split of lane host-owner-load-1: the shared host owner connects no owner at its own load here, and
     `connect_owners` connects one when its family's glue asks."""
     bridge, legacy, owner, artifact, loads = connection(monkeypatch, tmp_path)
-    manifest = sys.modules['alias_test_package.host_surface']
+    manifest = sys.modules['alias_test_package._host_routes']
     manifest.HOST_IMPORT_ALIASES = {bridge._HUB: manifest.HOST_IMPORT_ALIASES['legacy']}
     manifest.HOST_IMPORT_ALIASES_AT_LOAD = {bridge._HUB: ()}
     backend = sys.modules['alias_test_package._backend']
