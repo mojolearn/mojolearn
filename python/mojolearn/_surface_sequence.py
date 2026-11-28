@@ -75,6 +75,9 @@ FAMILIES = (
                         # nn-conv3d begin
                         "sequence-composed-conv3d", "sequence-composed-pool3d",
                         # nn-conv3d end
+                        # nn-unet-2 begin (tools/identity_lanes/nn_unet.py): UNet under dice and dice_ce
+                        "sequence-composed-unet",
+                        # nn-unet-2 end
                         # lane verify-coverage-audit (2026-10-21): MoEBlock.backward,
                         # Sequential export/load/predict, import_model
                         "sequence-moe-backward", "sequence-export-roundtrip",
@@ -303,6 +306,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-conv3d": "Sequential composed: conv3d, max_pool3d, adaptive_avg_pool3d",
                        "sequence-composed-pool3d": "Sequential composed: grouped conv3d, avg_pool3d, max_pool3d",
                        # nn-conv3d end
+                       "sequence-composed-unet": "UNet under the dice and dice_ce losses",  # nn-unet-2
                        "sequence-moe-backward": "MoEBlock backward",
                        "sequence-export-roundtrip": "Sequential export, load and predict",
                        "sequence-onnx-import": "import_model on an ONNX file",
@@ -443,6 +447,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-conv3d": "no reference",
     "sequence-composed-pool3d": "no reference",
     # nn-conv3d end
+    "sequence-composed-unet": "no reference",  # nn-unet-2
     "sequence-moe-backward": "unwatched",
     "sequence-export-roundtrip": "unwatched",
     "sequence-onnx-import": "unwatched",

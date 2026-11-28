@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The segmentation losses of `Sequential.compile(loss="dice")` and `loss="dice_ce"` (lane nn-unet-1, 2026-11-27).
+"""The segmentation losses of `Sequential.compile(loss="dice")` and `loss="dice_ce"` (lane nn-unet-1, 2026-11-27;
+wired by lane nn-unet-2: autograd/model.mojo LOSS_DICE, LOSS_DICE_CE, _fit_loss).
 
 The model's output sample is (C, *spatial): C class channels over S = prod(spatial) pixels (a U-Net's last 1 x 1
 convolution). The target has the output's shape: one-hot (or soft) masks, one channel a class.
@@ -44,9 +45,9 @@ from checks.numerics import identical_div
 #: MONAI's smooth_nr and smooth_dr
 comptime SEG_DICE_SMOOTH: Float32 = 1.0e-5
 
-# Sabotage switches of the fault-injection arms (tools/identity_lanes/coverage_sabotage.tsv, the nn-unet arms): the
-# patches under autograd/checks/sabotage/coverage_nn_seg_dice_* turn one of these on for one column.
-comptime SEG_SABOTAGE_DICE_NO_DOUBLE = False
+# The fault-injection arms (tools/identity_lanes/coverage_sabotage.tsv, coverage-autograd-nn_seg_dice_double_*):
+# autograd/checks/sabotage/coverage_nn_seg_dice_double_{cpu,gpu}.patch drop the numerator's factor 2 below on one
+# column.
 
 
 def _shape3(B: Int, C: Int, S: Int) -> ShapeN:
@@ -97,8 +98,6 @@ def seg_dice_loss[E: Exec](
     var ysum = rn_as_shape(tape, ex, rankn_sum(tape, ex, y, pixels), rows)
     var smooth = tape.scalar(ex, SEG_DICE_SMOOTH)
     var twice = Float32(2)
-    comptime if SEG_SABOTAGE_DICE_NO_DOUBLE:
-        twice = Float32(1)  # SABOTAGE: the numerator loses its factor 2
     var num = tape.add(ex, tape.scale(ex, inter, twice), smooth)
     # MONAI's denominator: ground_o + pred_o, then smooth_dr
     var den = tape.add(ex, tape.add(ex, ysum, psum), smooth)

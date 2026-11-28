@@ -41,7 +41,35 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_SAVE,
     SEQUENTIAL_OPN_TABLE,
     SEQUENTIAL_OPN_TARGETS,
+    SEQUENTIAL_OPN_UNET,
+    SequentialKeys,
 )
+from bindings.sequential_unet_unpack import (  # lane nn-unet-2
+    unet_plan,
+    unet_input_shape,
+    sequential_unet_layers,
+    UNET_ARG_DEVICE,
+    UNET_ARG_MODE,
+)
+
+
+@always_inline
+def _sequential_construct(mut mods: NativeModules, model: PythonObject, numeric_mode: PythonObject,
+                          input_shape: PythonObject, device: PythonObject,
+                          nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin], context: PythonObject) raises:
+    """`Sequential(numeric_mode, input_shape=, device=)` on `model`: the CONSTRUCT operation's body, moved here
+    unchanged (lane nn-unet-2) so UNet's constructor runs the same one."""
+    var b = native_loaded_module("builtins")
+    var fields = sequential_fields(model)
+    # `device` is checked where it is given, before any field changes
+    # (bindings/sequential_route_door.mojo); the default None reads nothing.
+    sequential_device_admit(device, context)
+    sequential_route_clear(model)
+    py_setitem(fields, nk[].k_numeric_mode, numeric_mode)
+    py_setitem(fields, nk[].k_device, device)
+    py_setitem(fields, nk[].k_input_shape, PythonObject(None) if input_shape is None else py_call(b.tuple, _shape(mods, input_shape, "input_shape", False, context)))
+    py_setitem(fields, nk[].k__layers, Python.list())
+    py_setitem(fields, nk[].k__options, PythonObject(None))
 
 
 def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -61,17 +89,7 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         if operation == SEQUENTIAL_OPN_INITIALIZE:
             initialize_program_arrays()
         elif operation == SEQUENTIAL_OPN_CONSTRUCT:
-            var b = native_loaded_module("builtins")
-            var fields = sequential_fields(model)
-            # `device` is checked where it is given, before any field changes
-            # (bindings/sequential_route_door.mojo); the default None reads nothing.
-            sequential_device_admit(args[2], context)
-            sequential_route_clear(model)
-            py_setitem(fields, nk[].k_numeric_mode, args[0])
-            py_setitem(fields, nk[].k_device, args[2])
-            py_setitem(fields, nk[].k_input_shape, PythonObject(None) if args[1] is None else py_call(b.tuple, _shape(mods, args[1], "input_shape", False, context)))
-            py_setitem(fields, nk[].k__layers, Python.list())
-            py_setitem(fields, nk[].k__options, PythonObject(None))
+            _sequential_construct(mods, model, args[0], args[1], args[2], nk, context)
         elif operation == SEQUENTIAL_OPN_ADD:
             result = sequential_add(mods, model, args[0], args[1], args[2], context)
         elif operation == SEQUENTIAL_OPN_APPEND:
@@ -127,6 +145,17 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                     _ = bump_model_generation(model)
                     sequential_route_clear(model)
                     py_setitem(fields, nk[].k_device, device)
+        elif operation == SEQUENTIAL_OPN_UNET:
+            # lane nn-unet-2: UNet(...) with the Sequential class as `model` (sequential_admit admits it): its
+            # arguments are admitted, a new Sequential is constructed as Sequential(numeric_mode,
+            # input_shape=(in_channels, height, width), device=) is, and the U-Net's layers are appended to it.
+            # The last branch, so every other operation's dispatch is unchanged.
+            var plan = unet_plan(mods, args, context)
+            var created = py_call(native_loaded_module("builtins").object.__new__, model)
+            _sequential_construct(mods, created, args[UNET_ARG_MODE], unet_input_shape(plan), args[UNET_ARG_DEVICE],
+                                  nk, context)
+            sequential_unet_layers(mods, created, plan, context)
+            result = created
         else:
             raise Error("Sequential: unknown native operation")
         return result.steal_data()

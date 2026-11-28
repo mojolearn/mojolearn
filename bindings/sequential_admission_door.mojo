@@ -24,6 +24,7 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_PROGRAM,
     SEQUENTIAL_OPN_TABLE,
     SEQUENTIAL_OPN_TO,
+    SEQUENTIAL_OPN_UNET,  # lane nn-unet-2
 )
 from bindings.py_balanced import py_item
 
@@ -353,6 +354,12 @@ def sequential_admit(mut mods: NativeModules, model: PythonObject, operation: In
             raise Error("TypeError: Sequential checkpoint loading requires the native Sequential class")
     elif operation != SEQUENTIAL_OPN_INITIALIZE:
         if py_type(model) is not py_item(context, nk[].k_sequential_class):
+            # lane nn-unet-2: UNet(...) passes the class itself, as checkpoint loading does, and reads no model
+            # field; its arguments take the walk every operation's arguments take (the end of this function).
+            # Tested only on this refusal's path: every other operation pays nothing new.
+            if operation == SEQUENTIAL_OPN_UNET and model is py_item(context, nk[].k_sequential_class):
+                _sequential_admit_value(mods, args, context, types, 0)
+                return
             raise Error("TypeError: Sequential requires its native public class, without Python subclass hooks")
         var fields = py_fields(model)
         # One admission per public call, before any native read and before the
