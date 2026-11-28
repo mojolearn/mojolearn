@@ -4,9 +4,9 @@ front-end's functions on one modality (mod=) or, for the representation and grap
 own slots, and keeps the cells present in every modality (pp.intersect_obs).
 
 The front-end computes nothing, so every value check compares its output with the bytes of the AnnData front-end (or
-the estimator) called directly on the same buffers. Needs the `mojolearn[mudata]` extra (mudata, which brings anndata,
+the estimator) called directly on the same buffers. Needs the `mojolearn[anndata]` extra (anndata and mudata, with
 NumPy, pandas, SciPy and h5py); skipped without it. SciPy appears here only to build the sparse inputs a user holds
-(test fixtures), never in the front-end."""
+(test fixtures), never in the MuData front-end."""
 import inspect
 import os
 import subprocess
@@ -77,7 +77,17 @@ def test_a_missing_mudata_is_refused_naming_the_extra():
     r = _child("import sys; sys.modules['mudata'] = None\nimport mojolearn.adapters.mudata")
     assert r.returncode != 0
     assert "mojolearn.adapters.mudata needs mudata." in r.stderr
-    assert 'pip install "mojolearn[mudata]"' in r.stderr
+    assert 'pip install "mojolearn[anndata]"' in r.stderr
+
+
+def test_the_anndata_front_end_works_without_mudata():
+    # a user may install anndata by hand: adapters.anndata never imports mudata
+    r = _child("import sys; sys.modules['mudata'] = None\nimport numpy as np, anndata\n"
+               "from mojolearn.adapters import anndata as mla\n"
+               "a = anndata.AnnData(X=np.random.default_rng(0).normal(size=(40, 6)).astype(np.float32))\n"
+               "mla.pp.pca(a, 3); print(a.obsm['X_pca'].shape)")
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert r.stdout.strip().splitlines()[-1] == "(40, 3)"
 
 
 def test_the_front_end_never_imports_scipy():
@@ -85,11 +95,11 @@ def test_the_front_end_never_imports_scipy():
     assert "import scipy" not in text and "from scipy" not in text
 
 
-def test_the_anndata_extra_does_not_bring_mudata():
+def test_one_extra_installs_both_front_ends():
     tomllib = pytest.importorskip("tomllib")
     extras = tomllib.loads((REPO / "python/pyproject.toml").read_text())["project"]["optional-dependencies"]
-    assert extras["mudata"] == ["mudata>=0.2"]
-    assert not [r for r in extras["anndata"] if r.startswith("mudata")]
+    assert extras["anndata"] == ["anndata>=0.10", "mudata>=0.2"]
+    assert "mudata" not in extras
 
 
 def test_every_anndata_function_is_here_with_mod():
@@ -161,7 +171,6 @@ def test_counts_hvg_and_scale_on_a_modality():
 
 
 def test_neighbors_and_leiden_on_a_modality():
-    # The RNA modality (its X is CSR: the AnnData front-end stores the graphs with that class)
     mdata = _mdata()
     reference = mdata.mod["rna"].copy()
     mlm.pp.pca(mdata, 5, mod="rna")
@@ -175,6 +184,14 @@ def test_neighbors_and_leiden_on_a_modality():
     assert _same(rna.obs["leiden"].cat.codes.to_numpy(), reference.obs["leiden"].cat.codes.to_numpy())
     assert list(rna.obs["leiden"].cat.categories) == list(reference.obs["leiden"].cat.categories)
     assert "connectivities" not in mdata.obsp
+
+
+def test_neighbors_on_a_dense_modality():
+    mdata = _mdata()
+    reference = mdata.mod["prot"].copy()
+    mlm.pp.neighbors(mdata, 10, mod="prot", use_rep="X")
+    mla.pp.neighbors(reference, 10, use_rep="X")
+    assert _same_csr(mdata.mod["prot"].obsp["connectivities"], reference.obsp["connectivities"])
 
 
 def test_rank_genes_groups_on_a_modality():
@@ -214,8 +231,7 @@ def test_joint_neighbors_of_a_joint_embedding_and_leiden_of_the_joint_graph():
     mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
     distances, connectivities = mojolearn.neighbors_graph(mdata.obsm["X_joint"], 10)
     graph = mdata.obsp["connectivities"]
-    # stored with the CSR class a modality already holds (the RNA X)
-    assert type(graph) is type(mdata.mod["rna"].X) and graph.format == "csr"
+    assert sp.issparse(graph) and graph.format == "csr"
     assert graph.shape == (mdata.n_obs, mdata.n_obs)
     assert _same(graph.data, connectivities[2]) and _same(mdata.obsp["distances"].data, distances[2])
     assert mdata.uns["neighbors"]["params"]["use_rep"] == "X_joint"

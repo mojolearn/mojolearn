@@ -116,7 +116,10 @@ class AdapterWheels(unittest.TestCase):
             self.assertIn(f"mojolearn/adapters/{leaf}", core)
         self.assertFalse([n for n in core if f"/{manifest.DIRECTORY}/" in n])
         m = meta(wheels["mojolearn_core"])
-        self.assertEqual(m.get_all("Provides-Extra"), ["numpy", "verify", "torch", "max", "anndata", "mudata"])
+        self.assertEqual(m.get_all("Provides-Extra"), ["numpy", "verify", "torch", "max", "anndata"])
+        # the anndata extra installs both front-ends' containers (adapters/anndata.py, adapters/mudata.py)
+        for requirement in ("anndata>=0.10", "mudata>=0.2"):
+            self.assertIn(f'{requirement}; extra == "anndata"', m.get_all("Requires-Dist"))
         pins = manifest.pins()
         self.assertIn(f'{pins["torch"]["requirement"]}; extra == "torch"', m.get_all("Requires-Dist"))
         self.assertIn(f'{pins["max"]["requirement"]}; extra == "max"', m.get_all("Requires-Dist"))

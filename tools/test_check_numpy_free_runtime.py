@@ -20,8 +20,8 @@ spec.loader.exec_module(check)
     (['torch>=2.13,<2.14; extra == "torch"', 'max==26.5.0; extra == "max"'], ["torch", "max"], []),
     # the AnnData front-end's extra (python/pyproject.toml)
     (['anndata>=0.10; extra == "anndata"'], ["anndata"], []),
-    # the MuData front-end's extra (python/pyproject.toml), beside the AnnData one
-    (['anndata>=0.10; extra == "anndata"', 'mudata>=0.2; extra == "mudata"'], ["anndata", "mudata"], []),
+    # the same extra also installs the MuData front-end's mudata
+    (['anndata>=0.10; extra == "anndata"', 'mudata>=0.2; extra == "anndata"'], ["anndata"], []),
 ])
 def test_only_optional_verifier_and_exact_split_plugins_are_allowed(requires, extras, plugins):
     assert check.metadata_errors(requires, extras, plugins) == []
@@ -48,8 +48,9 @@ def test_only_optional_verifier_and_exact_split_plugins_are_allowed(requires, ex
     (["anndata>=0.10"], ["anndata"], []),
     (['anndata>=0.10; extra == "torch"'], ["torch", "anndata"], []),
     (['anndata>=0.10; extra == "anndata"'], [], []),
-    (["mudata>=0.2"], ["mudata"], []),
-    (['mudata>=0.2; extra == "anndata"'], ["anndata", "mudata"], []),
+    (["mudata>=0.2"], ["anndata"], []),
+    (['mudata>=0.2; extra == "torch"'], ["torch", "anndata"], []),
+    (['mudata>=0.2; extra == "mudata"'], ["mudata"], []),
 ])
 def test_unconditional_numpy_other_packages_and_invalid_plugin_pins_fail(requires, extras, plugins):
     assert check.metadata_errors(requires, extras, plugins)

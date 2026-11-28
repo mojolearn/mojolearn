@@ -209,6 +209,13 @@ def test_a_required_absent_mudata_fails(tmp_path):
     assert "--require mudata: absent" in report["problems"]
 
 
-def test_the_mudata_extra_installs_from_the_wheel_metadata():
-    cmds = smoke.install_commands("py", ADAPTERS, ["mudata"], dict(mudata=["mudata>=0.2"]))
-    assert cmds == {"install-mudata": ["py", "-m", "pip", "install", "--disable-pip-version-check", "mudata>=0.2"]}
+def test_the_anndata_extra_installs_mudata_too():
+    # one extra for both front-ends: --install anndata installs what the wheel's [anndata] extra lists
+    cmds = smoke.install_commands("py", ADAPTERS, ["anndata"], dict(anndata=["anndata>=0.10", "mudata>=0.2"]))
+    assert cmds == {"install-anndata": ["py", "-m", "pip", "install", "--disable-pip-version-check", "anndata>=0.10",
+                                        "mudata>=0.2"]}
+
+
+def test_mudata_is_not_an_install_word(tmp_path):
+    with pytest.raises(SystemExit):
+        smoke.main(["--python", "/py", "--out", str(tmp_path / "o"), "--install", "mudata"])

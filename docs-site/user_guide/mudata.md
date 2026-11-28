@@ -11,12 +11,12 @@ In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GP
 ## Install
 
 ```bash
-pip install "mojolearn[mudata]"
+pip install "mojolearn[anndata]"
 ```
 
-The extra installs mudata, which brings anndata (with NumPy and pandas). muon and Scanpy are not needed.
-`pip install "mojolearn[anndata]"` alone does not install mudata. `import mojolearn` never imports mudata;
-`mojolearn.adapters.mudata` raises an `ImportError` naming the extra when it is missing.
+The extra installs anndata (with NumPy and pandas) and mudata, for [Using AnnData](anndata.md) and this page
+alike. muon and Scanpy are not needed. `import mojolearn` never imports mudata; `mojolearn.adapters.mudata`
+raises an `ImportError` naming the extra when mudata is missing.
 
 ## Read, compute, write
 
@@ -37,7 +37,8 @@ pp.neighbors(mdata, mod="rna")
 tl.leiden(mdata, mod="rna")
 
 pp.pca(mdata, mod="prot", n_comps=15)
-tl.umap(mdata, mod="prot", n_neighbors=15)
+pp.neighbors(mdata, mod="prot")
+tl.umap(mdata, mod="prot")
 
 mdata.write_h5mu("pbmc_citeseq_mojolearn.h5mu")
 ```
@@ -50,8 +51,7 @@ defaults, and one more keyword, `mod`. `pp.pca(mdata, mod="rna", n_comps=30)` ru
 `obsm`, `obsp` and `obs`, and writes its results into that modality's slots (`mdata.mod["rna"].obsm["X_pca"]`,
 `mdata.mod["rna"].obs["leiden"]`, ...). After a function that writes `obs` or `var` columns, the MuData object's
 joint annotations are updated (`mdata.update_obs()`, `mdata.update_var()`). An unknown modality is refused with
-the list of the object's modalities. A function that stores a graph (`pp.neighbors`, `pp.shared_neighbors`,
-`tl.paga`) on a modality stores it with the class of a CSR matrix that modality holds, as on an AnnData object.
+the list of the object's modalities.
 
 ## The joint slots: no `mod`
 
@@ -79,8 +79,7 @@ The functions that read a representation, a graph or `obs` columns also run on t
   `pp.neighbors(mdata, use_rep=...)`, or pass a symmetric sparse matrix as `adjacency`.
 - The functions that read a matrix (`pp.normalize_total`, `pp.log1p`, `pp.highly_variable_genes`,
   `pp.regress_out`, `pp.scale`, `pp.pca`, `tl.rank_genes_groups`) need `mod`.
-- The graphs are CSR matrices of the same class as a CSR matrix the object already holds (in `mdata.obsp` or
-  in a modality).
+- The graphs are SciPy CSR matrices, as in Scanpy.
 
 ## Keeping the common cells
 

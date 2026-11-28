@@ -15,7 +15,8 @@ In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GP
 pip install "mojolearn[anndata]"
 ```
 
-The extra installs anndata (with NumPy and pandas). Scanpy is not needed. `import mojolearn` never imports
+The extra installs anndata (with NumPy and pandas), and mudata for [Using MuData](mudata.md). Scanpy is not
+needed. `import mojolearn` never imports
 anndata; `mojolearn.adapters.anndata` raises an `ImportError` naming the extra when it is missing.
 
 ## Read, compute, write

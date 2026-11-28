@@ -2,7 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 #
 # Engineering notes (lane mudata-1, 2026-11-28; Andrew: the adapters are OPTIONAL, "so it won't pollute core
-# experience").
+# experience"). One extra for both front-ends (Andrew, 2026-11-28): `mojolearn[anndata]` installs anndata and mudata
+# (a small pure-Python package over anndata). adapters/anndata.py never imports mudata, so it works with anndata alone;
+# this module refuses by name without mudata, pointing at that extra.
 #
 # WHAT THIS IS. The MuData front-end, on top of the AnnData front-end (adapters/anndata.py), in the sense of AGENTS.md
 # "Framework adapters are the same API in another format": it computes nothing and holds no logic of its own beyond
@@ -69,9 +71,10 @@ they work on a copy of the whole MuData object and return it. A view is
 accepted with ``copy=True``; an object opened in backed mode is refused: read
 it with ``mudata.read_h5mu(path)``.
 
-Importing ``mojolearn`` never imports mudata. This module needs it (and the
-anndata it brings), and refuses with an install hint when it is missing
-(``pip install "mojolearn[mudata]"``). muon and Scanpy are not needed.
+Importing ``mojolearn`` never imports mudata. This module needs mudata and
+anndata, which ``pip install "mojolearn[anndata]"`` installs together, and
+refuses with that install hint when mudata is missing. muon and Scanpy are
+not needed.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 """
@@ -86,7 +89,7 @@ def _import_mudata():
         import mudata
     except ImportError as exc:
         raise ImportError(
-            "mojolearn.adapters.mudata needs mudata. Install it with: pip install \"mojolearn[mudata]\"") from exc
+            "mojolearn.adapters.mudata needs mudata. Install it with: pip install \"mojolearn[anndata]\"") from exc
     return mudata
 
 

@@ -375,8 +375,8 @@ QUALIFY_SHA=$(shasum -a 256 "$QUALIFY" | cut -d' ' -f1)
 # own checkers, as one tarball (the checkers import native_training_fixtures).
 if [ "$ADAPTERS" = 1 ]; then
     [ -z "$FROM_INDEX" ] || die "--adapters smokes a local wheel; it is refused with --from-index"
-    [ -z "$ADAPTER_INSTALL" ] || printf '%s' "$ADAPTER_INSTALL" | grep -Eq '^(torch|max|anndata|mudata)(,(torch|max|anndata|mudata)){0,3}$' \
-        || die "--adapter-install must be a comma list of torch, max, anndata and mudata"
+    [ -z "$ADAPTER_INSTALL" ] || printf '%s' "$ADAPTER_INSTALL" | grep -Eq '^(torch|max|anndata)(,(torch|max|anndata)){0,2}$' \
+        || die "--adapter-install must be a comma list of torch, max and anndata"
     ADAPTER_BUNDLE="$TMPD/adapter-smoke.tgz"
     tar czf "$ADAPTER_BUNDLE" -C "$ROOT" tools/adapter_wheel_smoke.py tools/check_native_adapters.py \
         tools/check_native_training_adapters.py tools/native_training_fixtures.py \

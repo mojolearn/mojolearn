@@ -4,7 +4,7 @@
 
     VENV/bin/python tools/check_mudata_adapter.py --out DIR
 
-Run with the interpreter of the venv that holds the installed wheel and the `mojolearn[mudata]` extra, from outside
+Run with the interpreter of the venv that holds the installed wheel and the `mojolearn[anndata]` extra (anndata and mudata), from outside
 any checkout (tools/adapter_wheel_smoke.py phase `mudata` does both). It imports `mojolearn.adapters.mudata` from the
 installed package and, on a small two-modality MuData (RNA counts in a CSR X, dense protein counts, a joint embedding
 in obsm), checks:

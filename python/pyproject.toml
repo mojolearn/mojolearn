@@ -145,11 +145,10 @@ max = ["max==26.7.0"]
 # The AnnData front-end (mojolearn.adapters.anndata): Scanpy-named functions
 # over AnnData objects. It ships in every wheel and is pure Python glue; this
 # extra installs anndata (which brings NumPy and pandas). Scanpy is not needed.
-anndata = ["anndata>=0.10"]
-# The MuData front-end (mojolearn.adapters.mudata): the AnnData front-end's
-# functions per modality of a MuData object. Pure Python glue in every wheel;
-# this extra installs mudata (which brings anndata). muon is not needed.
-mudata = ["mudata>=0.2"]
+# The same extra serves the MuData front-end (mojolearn.adapters.mudata, the
+# AnnData front-end per modality of a MuData object): mudata is a small
+# pure-Python package over anndata. muon is not needed.
+anndata = ["anndata>=0.10", "mudata>=0.2"]
 
 [project.urls]
 Paper = "https://mojolearn.org/paper.pdf"
