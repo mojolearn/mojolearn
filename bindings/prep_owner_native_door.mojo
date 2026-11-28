@@ -3,12 +3,16 @@
 # Every public preprocessing operation is one call here. The classes the
 # encode owner serves (bindings/prep_encode_native_door.mojo) go on to
 # prep_encode_c unchanged; the label encoders (bindings/prep_labels_native_door.mojo),
-# IterativeImputer (bindings/prep_iterimp_native_door.mojo), RFE and the
-# mutual-information functions (bindings/prep_select_native_door.mojo) and the
-# univariate score functions (below) are dispatched by the model's class
+# the mutual-information functions (bindings/prep_mutual_info_native_door.mojo)
+# and the univariate score functions (below) are dispatched by the model's class
 # (`prep_owner_kinds`) or, for a module-level function (model None), by the
 # operation name. Each owner builds the x_prep programs the Python built (the
 # same stages, operands and order, so the same bits).
+# IterativeImputer and RFE hold a member of any family: their branches of this
+# door are bindings/prep_composition_native_door.mojo's, registered as
+# prep_composition_native_call by the composition host (lane host-split-1,
+# 2026-11-28), so that the prep host compiles its own family only. Their kinds
+# stay in `prep_owner_kinds`; one reaching this door is refused.
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit, class_watch_ready
@@ -22,11 +26,8 @@ from bindings.prep_encode_native_door import prep_encode_c, prep_encode_scores_c
 from bindings.prep_labels_native_door import prep_labels_call
 from bindings.prep_owner_route_unpack import prep_route_context, prep_route_vendor_used, prep_cpu_scope
 from providers.python.function_device_boundary_door import function_device_admit
-from bindings.prep_iterimp_native_door import prep_iterimp_call
-from bindings.prep_select_native_door import prep_rfe_call, prep_mutual_info_call
+from bindings.prep_mutual_info_native_door import prep_mutual_info_call
 from bindings.prep_markers_native_door import prep_rank_genes_call
-from bindings.prep_composition_lifecycle_door import composition_before, composition_after_fit
-from bindings.parallel_public_result_door import parallel_public_result
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.prep_keys_unpack import (
     prep_keys,
@@ -106,6 +107,28 @@ def _function_context(word: PythonObject, operation: String, context: PythonObje
     return run
 
 
+def prep_owner_python_error(var error: Error) -> PyObjectPtr:
+    """The Python exception of a prep owner's error: the class its text
+    names, once without the prefix (ValueError for a text that names none).
+    The error mapping of `prep_owner_c`, shared with the composition door
+    (bindings/prep_composition_native_door.mojo `prep_composition_c`)."""
+    if String(error) == PYTHON_ERROR_PENDING:
+        return optimizer_python_error(error^)
+    if String(error).startswith("TypeError:"):
+        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+    if String(error).startswith("NotImplementedError:"):
+        return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
+    if String(error).startswith("AttributeError:"):
+        return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
+    if String(error).startswith("IndexError:"):
+        return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
+    if String(error).startswith("ImportError:"):
+        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
+    if String(error).startswith("RuntimeError:"):
+        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
+    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+
+
 def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = PythonObject(from_borrowed=args_ptr)
@@ -149,48 +172,6 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             if public:
                 lifecycle_complete(model, operation, PythonObject(None), False, run)
                 result = lifecycle_result(model, operation, result, "", run)
-        elif kind == "iterative_imputer":
-            if op < 0 and operation == "vendor_used":
-                # the image of this estimator's device route, read back (a
-                # name outside the operation table: one integer test on a
-                # data operation)
-                return prep_route_vendor_used(model, context).steal_data()
-            # The connected context of this estimator's device route (one
-            # record read and one pointer compare; resolved once per
-            # estimator). Every program of the operation, the initial
-            # SimpleImputer included, selects its image from it; a member
-            # estimator runs on its own `device`. Nothing below reads `device`.
-            var run = prep_route_context(model, context)
-            if run is not context:
-                # the CPU context beside a device set: its own NumPy cells
-                classical_connect_numpy(run)
-            var prepared = composition_before(model, kind, op, operation, args, run)
-            result = prep_iterimp_call(model, op, operation, prepared, run)
-            if op == PREP_OPN_FIT or op == PREP_OPN_FIT_TRANSFORM:
-                composition_after_fit(model, args[0], run)
-            return parallel_public_result(result, operation, PythonObject(None), run).steal_data()
-        elif kind == "rfe":
-            if op < 0 and operation == "vendor_used":
-                # the image of this estimator's device route, read back, as for
-                # the iterative imputer above. w3-fix-12 (2026-11-25): RFE's
-                # vendor_used (w3-fix-11 ec19b09241) reached composition_before,
-                # whose args[0] on the empty tuple raised "tuple index out of
-                # range" (gate 9 row 1, arm coverage-gate-x_prep-store-cpu).
-                return prep_route_vendor_used(model, context).steal_data()
-            # The connected context of RFE's device route (lane vdf-misc: RFE
-            # takes `device`; the one read of it, resolved once per
-            # estimator as for SelectKBest; a hit is one record read and one
-            # pointer compare). "cpu" beside a GPU set is the family's CPU
-            # context; its rounds and member follow (`_rfe_fit`).
-            var run = prep_route_context(model, context)
-            if run is not context:
-                # the CPU context beside a device set: its own NumPy cells
-                classical_connect_numpy(run)
-            var prepared = composition_before(model, kind, op, operation, args, run)
-            result = prep_rfe_call(model, op, operation, prepared, run)
-            if op == PREP_OPN_FIT or op == PREP_OPN_FIT_TRANSFORM:
-                composition_after_fit(model, args[0], run)
-            return parallel_public_result(result, operation, PythonObject(None), run).steal_data()
         elif kind != "":
             raise Error("TypeError: the native prep owner does not serve this class")
         elif op == PREP_OPN_MUTUAL_INFO_CLASSIF or op == PREP_OPN_MUTUAL_INFO_REGRESSION:
@@ -211,18 +192,4 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             raise Error("unknown native prep operation")
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("IndexError:"):
-            return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return prep_owner_python_error(error^)
