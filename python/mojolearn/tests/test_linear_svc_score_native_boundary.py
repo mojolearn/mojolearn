@@ -55,9 +55,10 @@ def test_svc_score_row_count_refusal_precedes_label_refusal(fitted):
 
 
 def test_svc_score_reads_rebound_live_metrics_program_context(fitted, monkeypatch):
-    from mojolearn import _expansion_metrics
+    # the label door reads the runner from the score tables' module (lane hub-reach-2)
+    from mojolearn import _metrics_common
 
-    monkeypatch.setattr(_expansion_metrics, "_PROG_CONTEXT", None)
+    monkeypatch.setattr(_metrics_common, "_PROG_CONTEXT", None)
     with pytest.raises(ImportError, match="metrics programs are not connected"):
         fitted.score(_query(), [-5, 9])
 

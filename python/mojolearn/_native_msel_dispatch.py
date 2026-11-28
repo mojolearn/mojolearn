@@ -211,8 +211,10 @@ def connect(context, package):
     if selection is None:
         return
     if 'family_msel_metric_plans' not in context:
-        from ._native_msel_scorers import connect as connect_scorers
-        connect_scorers(context, selection)
+        # model selection's own import names the connector (lane hub-reach-2):
+        # this module, which every estimator family's pass runs, imports no
+        # metric module; the same function, at the same point of the pass.
+        vars(selection)['_connect_msel_scorers'](context, selection)
 
     from ._native_parallel_cv import connect as connect_parallel
     connect_parallel(context, package)

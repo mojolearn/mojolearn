@@ -30,12 +30,13 @@ def _scored_refused(model, source, labels, match):
 
 @pytest.fixture
 def operation():
-    from mojolearn import _expansion_metrics
+    # the label door reads the runner from the score tables' module (lane hub-reach-2)
+    from mojolearn import _metrics_common
 
     source = np.array([[-1], [1]] * 4, dtype=np.float32)
     labels = [-5, 9] * 4
     model = LinearSVC(numeric_mode="identical").fit(source, labels)
-    return model, source, labels, _expansion_metrics
+    return model, source, labels, _metrics_common
 
 
 def _contexts(module):

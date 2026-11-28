@@ -34,11 +34,13 @@ THE FILES (lane py-algo-a3, 2026-11-28). The functions live one module per
 group of native operations (`_metrics_classification.py`,
 `_metrics_regression.py`, `_metrics_curves.py`, `_metrics_ranking.py`,
 `_metrics_cluster.py`, `_metrics_reports.py`) over `_metrics_common.py`
-(`UndefinedMetricWarning` and the one native owner connection). This door
+(`UndefinedMetricWarning` and the program runner) and `_metrics_door.py` (the
+one native owner connection). This door
 loads them once, at its import (`_hub_parts.load`, the declared hub part load),
 and holds every name it held when they were defined here, with the same
-identity, including `_PROG_CONTEXT`, which bindings/classical_labels_door.mojo
-reads from this module. Each function's `__module__` is the module that
+identity, including `_PROG_CONTEXT` (bindings/classical_labels_door.mojo reads
+it from `_metrics_common.py`, which the estimator hub imports without this
+door; lane hub-reach-2). Each function's `__module__` is the module that
 defines it.
 """
 __all__ = []
@@ -62,11 +64,14 @@ _BINDING = "_mojolearn_x_metrics"
 # Restore: experiments/removed/P1_DEAD_PY_CURVE_DRIVERS.patch.
 
 
-# The shared part (python/mojolearn/_metrics_common.py): the warning class and
-# the import-time native connection, run once, before any metrics module.
+# The shared part (python/mojolearn/_metrics_common.py: the warning class and
+# the program runner's score tables; python/mojolearn/_metrics_door.py: the
+# metrics door), run once, before any metrics module.
 from ._metrics_common import (  # noqa: F401 - the shared names this door always held
-    UndefinedMetricWarning, _connect_arena_prog, _PROG_CONTEXT, _native_family_bridge, _NATIVE,
-    _NATIVE_CONTEXT, _operation_codes, _OP, _connect_metric_owners,
+    UndefinedMetricWarning, _connect_arena_prog, _PROG_CONTEXT, _native_family_bridge,
+)
+from ._metrics_door import (  # noqa: F401,E402 - the shared names this door always held
+    _NATIVE, _NATIVE_CONTEXT, _operation_codes, _OP, _connect_metric_owners,
 )
 
 # THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the

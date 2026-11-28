@@ -7079,6 +7079,10 @@
     "shared"
    ],
    [
+    "_metrics_door.py",
+    "shared"
+   ],
+   [
     "_native_*.py",
     "shared"
    ],
