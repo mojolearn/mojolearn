@@ -14,7 +14,7 @@ from ._mode import NumericModeMixin
 # The compiled family owner, connected once at import: TSNE's `fit` and
 # `fit_transform` are one native call each (bindings/mani_tsne_native_unpack.mojo).
 from . import _native_runtime_manifold_bridge
-_NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect()
+_NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect("_mojolearn_x_ann", "_mojolearn_estimators")
 
 
 # IDENTICAL by construction (x_ann/tsne_core.mojo): exact k-NN affinities
