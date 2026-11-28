@@ -1322,6 +1322,57 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts, m)
 
 
+# Lane sc-scrublet-1 (2026-11-28; RECORD OWED). The doublet detector on 300 cells x 40 genes: the count fixture
+# with three cell types (a type's rows get +6 on its own 12 genes, integer adds), so doublets of two types sit
+# apart from both and the simulated scores are two groups. One dense fit with an explicit threshold reaches every
+# stage but the automatic threshold; its CSR twin must give the same words (`same_csr`); a CSR fit with the log,
+# another ratio and a gene mask; a dense fit with the automatic threshold. Lane sc-scrublet-2: on a GPU column
+# every fit here is ONE device call (x_prep/scrublet_device.mojo DB_OP_FIT), so these cells also cover the PCA
+# table's PCA_OP_FIT_DEVICE_X and the neighbors table's NB_OP_SEARCH_DEVICE (their only callers); the CPU column
+# keeps the host-word calls, and the two columns must give the same words.
+
+
+def _prep_scrublet_counts(X):
+    C = _prep_counts(X, rows=300, cols=40)
+    types = np.arange(C.shape[0]) % 3
+    for t in range(3):  # three fixture cell types
+        C[types == t, 12 * t:12 * (t + 1)] += np.float32(6.0)
+    return C
+
+
+@lane("x-prep-scrublet")
+def _(ml, X, yc, yr, Xh=None):
+    C = _prep_scrublet_counts(X)
+    S = _prep_csr_matrix(C)
+    a = ml.Scrublet(n_prin_comps=8, threshold=0.25).fit(C)
+    b = ml.Scrublet(n_prin_comps=8, threshold=0.25).fit(S)
+    mask = np.zeros(C.shape[1], dtype=bool)
+    mask[:36] = True
+    lg = ml.Scrublet(n_prin_comps=6, threshold=0.25, log_transform=True, sim_doublet_ratio=1.5,
+                     gene_mask=mask, random_state=7).fit(S)
+    parts = dict(scores=_h(a.doublet_scores_, a.doublet_errors_), sim=_h(a.doublet_scores_sim_, a.doublet_errors_sim_),
+                 parents=_h(a.doublet_parents_), calls=_h(a.predicted_doublets_, a.z_scores_),
+                 rates=_h(np.float32(a.detected_doublet_rate_), np.float32(a.detectable_doublet_fraction_)),
+                 same_csr=_h(np.float32(np.array_equal(np.asarray(a.doublet_scores_), np.asarray(b.doublet_scores_))
+                                        and np.array_equal(np.asarray(a.doublet_scores_sim_),
+                                                           np.asarray(b.doublet_scores_sim_)))),
+                 csr_log=_h(lg.doublet_scores_, lg.doublet_scores_sim_, lg.doublet_parents_),
+                 fit_predict=_h(ml.Scrublet(n_prin_comps=8, threshold=0.25).fit_predict(C)))
+    try:
+        auto = ml.Scrublet(n_prin_comps=8).fit(C)
+        parts["auto"] = _h(np.float32(auto.threshold_), auto.predicted_doublets_)
+    except RuntimeError as error:
+        # the automatic rule's own refusal is an outcome too (the same on every column); any other error is not
+        if "two modes" not in str(error):
+            raise
+        parts["auto"] = _h(np.float32(-1.0))
+    return _fit(parts, a)
+
+
+_batch_decl("n/a:fit only (a cell's score needs every cell's neighbours; there is no row-wise method)",
+            "x-prep-scrublet")
+
+
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_counts(Xh)),
             "x-prep-total-count-normalizer", "x-prep-log1p-transformer")
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_log1p(_prep_counts(Xh))),

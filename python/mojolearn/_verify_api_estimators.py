@@ -101,6 +101,10 @@ def estimator_checks(recorder, public, methods):
                 overrides['perplexity'] = 2.0   # must be below the eight fixture rows
             if name == 'DiffusionMap':
                 overrides['n_comps'] = 2   # fewer than the four nodes of the graph fixture
+            if name == 'Scrublet':
+                # two components of the four fixture genes; an explicit threshold (eight cells give no histogram
+                # with two modes). Lane sc-scrublet-1.
+                overrides.update(n_prin_comps=2, threshold=0.25)
             if name == 'ParallelForestPredictor':
                 from . import RandomForestClassifier
                 overrides.update(estimator=RandomForestClassifier(n_estimators=2, max_depth=2, random_state=7)
@@ -137,7 +141,8 @@ def estimator_checks(recorder, public, methods):
         if name in ('CCA', 'PLSCanonical', 'PLSRegression'):
             return X, np.column_stack([target, target*.5])
         # lane sc-prep-1: count-data transformers: non-negative values, no batches; RegressOut's y is its covariates
-        if name in ('TotalCountNormalizer', 'Log1pTransformer', 'HighlyVariableGenes', 'ClippedStandardScaler'):
+        if name in ('TotalCountNormalizer', 'Log1pTransformer', 'HighlyVariableGenes', 'ClippedStandardScaler',
+                    'Scrublet'):
             return np.abs(X), None
         if name == 'RegressOut':
             return X, np.column_stack([target, target*.5]).astype(np.float32)
@@ -190,6 +195,9 @@ def estimator_checks(recorder, public, methods):
         x, covariates = data()
         if name == 'RegressOut':
             return m.transform(x, covariates)
+        if name == 'Scrublet':
+            # a fit-only detector: its fitted scores (lane sc-scrublet-1)
+            return m.doublet_scores_
         if name in ('ARIMA', 'AutoARIMA'):
             return m.forecast(2)
         if name == 'GARCH':

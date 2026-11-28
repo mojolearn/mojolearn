@@ -13,8 +13,17 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.decomp_entry_table_pca import pca_ops_check_spans, pca_status_word
+from core.decomp_entry_table_pca import (
+    PCA_OP_FIT_DEVICE_X, pca_ops_check_spans, pca_device_x_check_spans, pca_status_word,
+)
 from decomposition.impl.pca_owner import pca_fit_owned
+# lane sc-scrublet-2: the device-view fit (PCA_OP_FIT_DEVICE_X) reads the caller's buffers on the x_prep context
+from max.gpu.host import DeviceBuffer
+from core.gram_splitk import gram_splitk_applies
+from decomposition.estimator import PCA_FAST_POOL, pca_fit_cov_device_x
+from x_prep.store_slot import x_prep_ctx
+
+comptime _DevF32 = MutPointer[Float32, MutAnyOrigin]
 
 #: The estimators binding's ONE process-lifetime DeviceContext: the slot name
 #: bindings/_mojolearn_estimators.mojo `_DEVCTX_SLOT` names, so the table
@@ -43,9 +52,71 @@ def pca_fit_owned_device_run(a: List[Int], p: List[Int], fraction: Float64) rais
     )
 
 
+def pca_fit_device_x_run(x_dev: Int, comp_dev: Int, mean_dev: Int, n_rows: Int, n_features: Int,
+                         n_components: Int) raises -> Int:
+    """PCA_OP_FIT_DEVICE_X (lane sc-scrublet-2): the owned fit's covariance arm (keep every component, no
+    whitening, no projection, no finite test) over X already on the device. X (n_rows x n_features at `x_dev`,
+    the caller's, read only) is copied device to device into the fit's own buffer, as `pca_fit_host` uploads into
+    one (the fit overwrites it); then `pca_fit_cov_device_x` unchanged: the same kernels on the same words, so the
+    same bits as PCA_OP_FIT_OWNED on those rows. Its eigen ordering and truncation run on the host by that body's
+    design (decomposition/impl/linalg/detail/pca.mojo `eig_and_truncate`: the d x d solve is downloaded; the device
+    truncation was measured and dropped, TOMBSTONE MOJOLEARN_IDN_PCA_DEVICE_TRUNCATE), so the fitted components
+    and mean land in host words here and are uploaded into the caller's device `comp_dev` / `mean_dev`
+    (n_components x n_features + n_features words: the model, independent of the row count). Every launch runs on
+    the x_prep context, which owns the caller's buffers. The alias sizing is `pca_fit_host`'s (`pooled`: the MMA
+    arm reads no alias buffer); the pool itself is not used (its buffers belong to this binding's context)."""
+    if x_dev == 0 or comp_dev == 0 or mean_dev == 0:
+        raise Error("pca_fit_device_x: null device address")
+    if n_rows < 1 or n_features < 1 or n_components < 1:
+        raise Error("pca_fit_device_x: n_rows, n_features and n_components must be positive")
+    var ctx = x_prep_ctx()
+    var big = n_rows * n_features
+    var src = DeviceBuffer[DType.float32](ctx, _DevF32(unsafe_from_address=x_dev), big, owning=False)
+    var x = ctx.enqueue_create_buffer[DType.float32](big)
+    ctx.enqueue_copy(dst_buf=x, src_buf=src)
+    var comp = List[Float32](length=n_components * n_features, fill=Float32(0))
+    var mean = List[Float32](length=n_features, fill=Float32(0))
+    var explained = List[Float32](length=n_components, fill=Float32(0))
+    var ratio = List[Float32](length=n_components, fill=Float32(0))
+    var singular = List[Float32](length=n_components, fill=Float32(0))
+    var pooled = False
+    comptime if PCA_FAST_POOL:
+        pooled = not gram_splitk_applies(n_features, n_features, n_rows)
+    _ = pca_fit_cov_device_x(
+        ctx, x, f32_ptr(Int(comp.unsafe_ptr())), f32_ptr(Int(mean.unsafe_ptr())),
+        f32_ptr(Int(explained.unsafe_ptr())), f32_ptr(Int(ratio.unsafe_ptr())), f32_ptr(Int(singular.unsafe_ptr())),
+        n_rows, n_features, n_components, pooled,
+    )
+    var dcomp = DeviceBuffer[DType.float32](ctx, _DevF32(unsafe_from_address=comp_dev), n_components * n_features,
+                                            owning=False)
+    var dmean = DeviceBuffer[DType.float32](ctx, _DevF32(unsafe_from_address=mean_dev), n_features, owning=False)
+    ctx.enqueue_copy(dst_buf=dcomp, src_ptr=f32_ptr(Int(comp.unsafe_ptr())))
+    ctx.enqueue_copy(dst_buf=dmean, src_ptr=f32_ptr(Int(mean.unsafe_ptr())))
+    ctx.synchronize()
+    # the host words and both views outlive the queued copies (the synchronize drains them)
+    _ = src^
+    _ = x^
+    _ = dcomp^
+    _ = dmean^
+    _ = comp^
+    _ = mean^
+    _ = explained^
+    _ = ratio^
+    _ = singular^
+    return n_components
+
+
 def pca_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
+        if operation == PCA_OP_FIT_DEVICE_X:
+            # lane sc-scrublet-2: the device-view fit (the owned fit pays this one integer test per call)
+            pca_device_x_check_spans(aa, na, pp, np, ff, nf, result)
+            var dw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+            var dp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = pca_fit_device_x_run(
+                dw[0], dw[1], dw[2], dp[0], dp[1], dp[2])
+            return 0
         pca_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
         var pa = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var pw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)

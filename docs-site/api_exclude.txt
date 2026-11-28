@@ -317,3 +317,6 @@ UNet	not yet in a release verification
 DiffusionMap.pseudotime	not yet in a release verification
 diffusion_pseudotime	not yet in a release verification
 # sc-dpt-1 end
+# sc-scrublet-1 begin: the doublet detector
+Scrublet	not yet in a release verification
+# sc-scrublet-1 end

@@ -107,7 +107,19 @@ comptime NB_OP_INDEX_PREPARE_FOLD = 14
 comptime NB_FOLD_TEST_NONE = 0
 comptime NB_FOLD_TEST_COSINE = 1
 comptime NB_FOLD_TEST_JS = 2
-comptime NB_OPERATION_COUNT = 15
+#   SEARCH_DEVICE      a: index, queries, distances (float32 [nq * k]), ids (uint32 [nq * k]): DEVICE addresses
+#                         on the x_prep image's context (x_prep/store_slot.mojo `x_prep_ctx`), index and
+#                         queries read only, distances and ids written and left there
+#                      p: n_index, n_queries, n_features, k, return_sqrt
+#                      f: (none)                    -> the query tile that ran
+# Lane sc-scrublet-2 (2026-11-28): the exact L2 search of SEARCH (euclidean, or squared without the root) over
+# rows already on the device with the result left on the device: the base binding's
+# `knn_search_device_resident` (neighbors/estimator.mojo), the same plan, norms, search and (distance, index)
+# order pass on the same words, every launch on the x_prep context, which owns the caller's buffers. The device
+# column only (the CPU column refuses it with the other device-resident ids). Callers: the doublet detector's
+# device fit (x_prep/scrublet_device.mojo); the neighbors family's lanes select it.
+comptime NB_OP_SEARCH_DEVICE = 15
+comptime NB_OPERATION_COUNT = 16
 #: The fixed p words before the classifier's class counts.
 comptime NB_CLASSIFY_FIXED = 9
 comptime NB_CLASSIFY_RESIDENT_FIXED = 14
@@ -213,6 +225,11 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("neighbors ops: classify neighbors needs at least "
                         + String(NB_CLASSIFY_NEIGHBORS_FIXED) + " words")
     elif operation == NB_OP_REGRESS_NEIGHBORS:
+        want_a = 4
+        want_p = 5
+        want_f = 0
+    elif operation == NB_OP_SEARCH_DEVICE:
+        # lane sc-scrublet-2: last in the chain, so no existing id pays for it
         want_a = 4
         want_p = 5
         want_f = 0
@@ -428,6 +445,15 @@ def nb_search_call(entry: NativeDescriptorCall, index: Int, queries: Int, distan
     var ints: List[Int] = [n_index, n_queries, n_features, k, Int(return_sqrt), query_tile, metric]
     var floats: List[Float64] = [metric_arg]
     return native_descriptor_call(entry, NB_OP_SEARCH, addresses, ints, floats)
+
+
+def nb_search_device_call(entry: NativeDescriptorCall, index: Int, queries: Int, distances: Int, ids: Int,
+                          n_index: Int, n_queries: Int, n_features: Int, k: Int, return_sqrt: Bool) raises -> Int:
+    """NB_OP_SEARCH_DEVICE: every address a device address on the x_prep context (layout above)."""
+    var addresses: List[Int] = [index, queries, distances, ids]
+    var ints: List[Int] = [n_index, n_queries, n_features, k, Int(return_sqrt)]
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, NB_OP_SEARCH_DEVICE, addresses, ints, floats)
 
 
 def nb_search_resident_call(entry: NativeDescriptorCall, handle: Int, index: Int, queries: Int, distances: Int,

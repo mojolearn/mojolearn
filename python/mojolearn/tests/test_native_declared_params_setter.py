@@ -17,7 +17,7 @@ PREP_CLASSES = (
     'HighlyVariableGenes', 'IterativeImputer', 'KBinsDiscretizer', 'LabelBinarizer', 'LabelEncoder',
     'Log1pTransformer', 'MultiLabelBinarizer', 'MultinomialNB', 'Normalizer', 'OneHotEncoder',
     'OrdinalEncoder', 'PolynomialFeatures', 'PowerTransformer',
-    'QuadraticDiscriminantAnalysis', 'QuantileTransformer', 'RFE', 'RegressOut', 'SelectKBest',
+    'QuadraticDiscriminantAnalysis', 'QuantileTransformer', 'RFE', 'RegressOut', 'Scrublet', 'SelectKBest',
     'SimpleImputer', 'SplineTransformer', 'TargetEncoder', 'TotalCountNormalizer', 'VarianceThreshold',
 )
 DECOMP_CLASSES = (

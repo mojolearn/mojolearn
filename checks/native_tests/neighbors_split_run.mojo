@@ -66,9 +66,10 @@ def fixture(unit: Int) raises:
             require(String(e) == "ValueError: input feature count differs from fit", "feature refusal wording")
     elif unit == 1:
         # the two radius operations: their spans are accepted, any other refused
-        # 73f9dd83d2 (lane vdf-scope-cluster2a) appended NB_OP_INDEX_PREPARE_FOLD = 14: the table has 15 operations
+        # 73f9dd83d2 (lane vdf-scope-cluster2a) appended NB_OP_INDEX_PREPARE_FOLD = 14; lane sc-scrublet-2 appended
+        # NB_OP_SEARCH_DEVICE = 15: the table has 16 operations
         require(NB_OP_RADIUS_COUNT == 7 and NB_OP_RADIUS_FILL == 8 and NB_OP_INDEX_PREPARE_FOLD == 14
-                and NB_OPERATION_COUNT == 15, "operation ids")
+                and NB_OPERATION_COUNT == 16, "operation ids")
         var words = List[Int](length=8, fill=0)
         var reals = List[Float64](length=2, fill=0)
         var result = List[Int](length=1, fill=0)

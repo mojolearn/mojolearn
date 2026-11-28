@@ -39,7 +39,9 @@ __all__ = ["f_classif", "rank_genes_groups", "f_regression", "r_regression", "ch
            "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis",
            "QuantileTransformer", "PowerTransformer", "Normalizer", "PolynomialFeatures", "SplineTransformer", "Binarizer", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "IterativeImputer", "VarianceThreshold", "SelectKBest", "RFE", "ComplementNB", "CategoricalNB",
            # lane sc-prep-1: the count-data transformers
-           "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler", "HighlyVariableGenes", "RegressOut"]
+           "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler", "HighlyVariableGenes", "RegressOut",
+           # lane sc-scrublet-1: the doublet detector
+           "Scrublet"]
 
 # ONE MODULE PER NATIVE OWNER (lane py-algo-b, 2026-11-28). This door held every
 # prep estimator, so an edit to one estimator's glue was an edit to the file
@@ -82,6 +84,9 @@ _EXPORTS = {
         "IterativeImputer", "f_classif", "chi2", "rank_genes_groups", "f_regression", "r_regression",
         "SelectKBest", "_MI_WORK", "mutual_info_classif", "mutual_info_regression", "RFE", "_connect_encode",
         "_ENCODE_CALL", "_ENCODE_CONTEXT", "_connect_composition", "_COMPOSITION_CALL"), "_prep_encode"),
+    # lane sc-scrublet-1: defined in `_prep_stateless` (its native kind), read through `_prep_scrublet`, which
+    # connects the PCA and k-NN bindings its fit calls when the name is first read (no other prep import pays it)
+    "Scrublet": "_prep_scrublet",
 }
 #: what `dir()` of this module listed before the split
 _DIR = frozenset(_EXPORTS) | {"__all__", "__builtins__", "__cached__", "__doc__", "__file__", "__loader__",

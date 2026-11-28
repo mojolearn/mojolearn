@@ -33,6 +33,8 @@ FAMILIES = (
             # lane sc-prep-1 (2026-11-28): the count-data transformers; RECORD OWED
             "x-prep-total-count-normalizer", "x-prep-log1p-transformer", "x-prep-clipped-standard-scaler",
             "x-prep-highly-variable-genes", "x-prep-regress-out",
+            # lane sc-scrublet-1 (2026-11-28): the doublet detector; RECORD OWED
+            "x-prep-scrublet",
             "x-prep-polynomial-features",
             "x-prep-spline-transformer",
             "x-prep-binarizer",
@@ -116,6 +118,7 @@ FAMILIES = (
             "QuantileTransformer", "PowerTransformer",
             "Normalizer",
             "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler", "HighlyVariableGenes", "RegressOut",
+            "Scrublet",
             "PolynomialFeatures",
             "SplineTransformer",
             "Binarizer",
@@ -175,6 +178,7 @@ TRAINING_LANE_NAMES = {
     "x-prep-clipped-standard-scaler": "ClippedStandardScaler",
     "x-prep-highly-variable-genes": "HighlyVariableGenes",
     "x-prep-regress-out": "RegressOut",
+    "x-prep-scrublet": "Scrublet",
     "x-prep-polynomial-features": "PolynomialFeatures",
     "x-prep-spline-transformer": "SplineTransformer",
     "x-prep-binarizer": "Binarizer",

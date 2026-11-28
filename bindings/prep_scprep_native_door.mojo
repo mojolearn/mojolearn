@@ -49,6 +49,13 @@ from bindings.arena_scope_door import arena_scope_object, arena_scope_publish, a
 from bindings.arena_cache_run import ArenaCacheReleased, arena_scope_new, arena_scope_close
 from bindings.arena_owner_door import ARENA_OWNER_SCOPE, arena_owner_new
 from core.entry_table import entry_ref_unresolved
+# lane sc-scrublet-1: the doublet detector (kind "sc_scrublet", the last row of the fit dispatch)
+from std.math import sqrt
+from core.neighbors_entry_table import NeighborsEntryKey
+from x_prep.scrublet import db_round_half_even, db_check, DB_THRESHOLD_OK
+from bindings.prep_scrublet_run import (
+    ScrubletRequest, ScrubletOutputs, scrublet_run, scrublet_mask_genes, scrublet_every_gene,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -823,6 +830,172 @@ def _regress_transform(model: PythonObject, args: PythonObject, b: PythonObject,
     return result
 
 
+# ---------------------------------------------------------------- Scrublet (lane sc-scrublet-1)
+
+
+def _scrublet_key(entries: PythonObject, b: PythonObject) raises -> NeighborsEntryKey:
+    """The `(mode, vendor)` the estimator's x_prep image recorded when it published the Scrublet table
+    (`x_prep_scrublet_native_key`): one exact dictionary read of the module's namespace. The PCA and k-NN tables
+    are read with the same key."""
+    var module = entries["arena_binding"]
+    var key = py_get(py_fields(module), "x_prep_scrublet_native_key")
+    if (key is None or py_type(key) is not b.tuple or len(key) != 2 or py_type(key[0]) is not b.int
+            or py_type(key[1]) is not b.int):
+        raise Error("ImportError: mojolearn Scrublet: this x_prep binding publishes no Scrublet table; rebuild it")
+    return NeighborsEntryKey(Int(py=key[0]), Int(py=key[1]))
+
+
+def _scrublet_unit(value: PythonObject, what: String, b: PythonObject) raises -> Float64:
+    """A real number strictly between 0 and 1."""
+    var v = _float(value, what, b)
+    if not (v > 0.0 and v < 1.0):
+        raise Error("ValueError: mojolearn Scrublet: " + what + " must be in (0, 1), got " + _repr(value, b))
+    return v
+
+
+def _scrublet_genes(value: PythonObject, genes_all: Int, context: PythonObject) raises -> PythonObject:
+    """UNPACK of `gene_mask` into (int32 Array of the selected genes ascending, count): None selects every gene;
+    a 1-D boolean mask of length n_features, converted by one native pass split across the host cores
+    (bindings/prep_scrublet_run.mojo `scrublet_mask_genes`)."""
+    var out = _i32_out(max(genes_all, 1), context)
+    var dst = Int(py=classical_address(out))
+    if value is None:
+        scrublet_every_gene(dst, genes_all)
+        return Python.tuple(out, genes_all)
+    var view = classical_view(value, context, "gene_mask")
+    if Int(py=view.ndim) != 1 or classical_dtype_str(view, context) != "|b1":
+        raise Error("TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask")
+    if Int(py=view.shape[0]) != genes_all:
+        raise Error("ValueError: mojolearn Scrublet: gene_mask must have one entry per gene (" + String(genes_all)
+                    + "), got " + String(Int(py=view.shape[0])))
+    if not classical_c_order(view, context):
+        raise Error("ValueError: mojolearn Scrublet: gene_mask must be a contiguous 1-D array or a list")
+    var count = scrublet_mask_genes(Int(py=classical_address(view)), genes_all, dst)
+    _ = view
+    return Python.tuple(out, count)
+
+
+def _scrublet_fit(model: PythonObject, args: PythonObject, predict: Bool, b: PythonObject,
+                  context: PythonObject) raises -> PythonObject:
+    """`Scrublet.fit(X)` (`predict`: `fit_predict`, returning `predicted_doublets_`). UNPACK: X (dense float32
+    rows or the caller's CSR buffers, `_SpX`), the parameters, the gene mask; RUN: bindings/prep_scrublet_run.mojo
+    with the GIL released; PACK: the fitted attributes."""
+    var fields = py_fields(model)
+    var mode = _mode(context)
+    var entries = stateless_entries(model, mode, context)
+    var key = _scrublet_key(entries, b)
+    var ratio = _float(fields["sim_doublet_ratio"], "sim_doublet_ratio", b)
+    if not (ratio > 0.0):
+        raise Error("ValueError: mojolearn Scrublet: sim_doublet_ratio must be > 0, got "
+                    + _repr(fields["sim_doublet_ratio"], b))
+    var rho = _scrublet_unit(fields["expected_doublet_rate"], "expected_doublet_rate", b)
+    var se_rho = _float(fields["stdev_doublet_rate"], "stdev_doublet_rate", b)
+    if not (se_rho > 0.0 and se_rho - se_rho == 0.0):
+        raise Error("ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got "
+                    + _repr(fields["stdev_doublet_rate"], b))
+    var comps = _int(fields["n_prin_comps"], "n_prin_comps", b)
+    var log_transform = _truth(fields["log_transform"], b)
+    var seed_value = fields["random_state"]
+    var seed = _int(seed_value, "random_state", b)
+    if seed < 0:
+        raise Error("ValueError: mojolearn Scrublet: random_state must be a non-negative int, got "
+                    + _repr(seed_value, b))
+    var thr_value = fields["threshold"]
+    var automatic = thr_value is None
+    var thr_given = Float64(0.0)
+    if not automatic:
+        thr_given = _float(thr_value, "threshold", b)
+        if not (thr_given - thr_given == 0.0):
+            raise Error("ValueError: mojolearn Scrublet: threshold must be None or a finite number, got "
+                        + _repr(thr_value, b))
+    var x = _SpX(args[0], entries, b, context)
+    if not x.csr and Int(py=x.values[0]) != 0:
+        raise Error("TypeError: mojolearn Scrublet: X must be an array or a CSR matrix, not a row selection")
+    var n = x.n
+    var genes_all = x.d
+    var genes = _scrublet_genes(fields["gene_mask"], genes_all, context)
+    var g = Int(py=genes[1])
+    var m = Int(Float64(n) * ratio)
+    var k_value = fields["n_neighbors"]
+    var k: Int
+    if k_value is None:
+        k = db_round_half_even(0.5 * sqrt(Float64(n)))
+    else:
+        k = _int(k_value, "n_neighbors", b)
+    var k_adj = db_round_half_even(Float64(k) * (1.0 + Float64(m) / Float64(max(n, 1))))
+    db_check(n, genes_all, g, m, k, k_adj, comps)
+    var out = context["output_context"]
+    var cells = n + m
+    var scores = family_array(Python.tuple(cells), "<f4", out)
+    var errors = family_array(Python.tuple(cells), "<f4", out)
+    var zvals = family_array(Python.tuple(n), "<f4", out)
+    var pairs = family_array(Python.tuple(m, 2), "<i4", out)
+    var predicted = family_array(Python.tuple(n), "<u1", out)
+    var thr_word = List[Float32](length=1, fill=Float32(thr_given))
+    var above = List[Int32](length=2, fill=Int32(0))
+    var x_at = 0
+    var ip_at = 0
+    var ix_at = 0
+    if x.csr:
+        x_at = Int(py=classical_address(x.data)) if x.nnz > 0 else 0
+        ip_at = Int(py=classical_address(x.indptr))
+        ix_at = Int(py=classical_address(x.indices)) if x.nnz > 0 else 0
+    else:
+        x_at = Int(py=classical_address(x.values[1]))
+    var request = ScrubletRequest(x_at, ip_at, ix_at, Int(py=classical_address(genes[0])), n, genes_all, x.nnz,
+                                  x.csr, g, m, seed, log_transform, comps, k, k_adj, rho, se_rho, automatic)
+    var outputs = ScrubletOutputs(Int(py=classical_address(scores)), Int(py=classical_address(errors)),
+                                  Int(py=classical_address(zvals)), Int(py=classical_address(pairs)),
+                                  Int(thr_word.unsafe_ptr()), Int(above.unsafe_ptr()),
+                                  Int(py=classical_address(predicted)))
+    var status = DB_THRESHOLD_OK
+    with GILReleased(Python()):
+        status = scrublet_run(key, request, outputs)
+    _ = x^  # X's buffers outlive the native calls above
+    _ = genes
+    if status != DB_THRESHOLD_OK:
+        raise Error("RuntimeError: mojolearn Scrublet: the automatic threshold found no two modes in the simulated "
+                    "doublets' score histogram; pass threshold= explicitly")
+    # PACK: the observed and simulated halves of the scores and errors (two copies of the native words)
+    var scores_obs = family_array(Python.tuple(n), "<f4", out)
+    var scores_sim = family_array(Python.tuple(m), "<f4", out)
+    var errors_obs = family_array(Python.tuple(n), "<f4", out)
+    var errors_sim = family_array(Python.tuple(m), "<f4", out)
+    var sp = _F32P(unsafe_from_address=Int(py=classical_address(scores)))
+    var ep = _F32P(unsafe_from_address=Int(py=classical_address(errors)))
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(py=classical_address(scores_obs))), src=sp, count=n)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(py=classical_address(scores_sim))), src=sp + n, count=m)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(py=classical_address(errors_obs))), src=ep, count=n)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(py=classical_address(errors_sim))), src=ep + n, count=m)
+    _ = scores
+    _ = errors
+    var threshold = Float64(thr_word[0])
+    var detected = Float64(Int(above[0])) / Float64(n)
+    var detectable = Float64(Int(above[1])) / Float64(m)
+    var overall = PythonObject(None)
+    if Int(above[1]) > 0:
+        overall = PythonObject(detected / detectable)
+    py_setitem(fields, "doublet_scores_", scores_obs)
+    py_setitem(fields, "doublet_errors_", errors_obs)
+    py_setitem(fields, "doublet_scores_sim_", scores_sim)
+    py_setitem(fields, "doublet_errors_sim_", errors_sim)
+    py_setitem(fields, "z_scores_", zvals)
+    py_setitem(fields, "predicted_doublets_", predicted)
+    py_setitem(fields, "doublet_parents_", pairs)
+    py_setitem(fields, "threshold_", PythonObject(threshold))
+    py_setitem(fields, "detected_doublet_rate_", PythonObject(detected))
+    py_setitem(fields, "detectable_doublet_fraction_", PythonObject(detectable))
+    py_setitem(fields, "overall_doublet_rate_", overall)
+    py_setitem(fields, "n_neighbors_", PythonObject(k))
+    py_setitem(fields, "n_features_in_", PythonObject(genes_all))
+    py_setitem(fields, "numeric_mode_", mode)
+    _ = thr_word^
+    _ = above^
+    if predict:
+        return predicted
+    return model
+
+
 # ---------------------------------------------------------------- dispatch
 
 
@@ -865,6 +1038,10 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
             py_setitem(fields, "n_features_in_", seen.d)
             py_setitem(fields, "numeric_mode_", mode)
             fit = _Fit(seen^, PythonObject(None), False)
+        elif kind == "sc_scrublet":
+            # lane sc-scrublet-1: the last row, reached only by the kind that fails every row above (Scrublet's
+            # `fit_predict` is this door's fit_transform: the fitting operation that returns a result)
+            return _scrublet_fit(model, args, chain, b, context)
         else:
             raise Error("unknown native count-data transformer")
         if operation == "fit":

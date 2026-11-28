@@ -139,6 +139,13 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `PCA.fit` / `fit_transform` / `transform` on a SciPy CSR X (exact covariance solver: 'auto' up to d*d <= 2^26, 'covariance_eigh', 'jacobi'; randomized: 'randomized', 'auto' past the bound) | decomp (sc-sparse-pca-1) | x-decomp-pca-csr (RECORD OWED) | existing (`PCA.fit`, `PCA.transform`) | `coverage-x_decomp-csr-cov-shift-{cpu,gpu}`, `coverage-x_decomp-csr-rsvd-centre-{cpu,gpu}` | none | csr_pca_check (host, sparse vs dense), csr_pca_columns (device == host bytes) | test_decomp_csr_boundary | csr_pca_columns on the L40S; the lane's GPU side |
 | `TruncatedSVD.fit` / `fit_transform` (algorithm='randomized') and `transform` on a SciPy CSR X | decomp (sc-sparse-pca-1) | x-decomp-pca-csr (RECORD OWED) | existing | `coverage-x_decomp-csr-rsvd-centre-*` do not move it (uncentred): owed, a product arm on `csr_dot_cell` | none | csr_pca_check case 2, csr_pca_columns case 2 | test_decomp_csr_boundary | as above |
 
+## Doublet detection (2026-11-28, lane sc-scrublet-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `Scrublet(sim_doublet_ratio=, n_neighbors=, expected_doublet_rate=, stdev_doublet_rate=, n_prin_comps=, gene_mask=, log_transform=, threshold=, random_state=, device=)`, `fit`, `fit_predict` | prep (sc-scrublet-1) | x-prep-scrublet (RECORD OWED) | yes (`Scrublet.fit`, `Scrublet.fit_predict`) | `coverage-x_prep-sc-scrublet-{pair,score}-{cpu,gpu}` | none | x_prep_scrublet_check | test_scrublet | x-prep-scrublet GPU side (the one-call device fit DB_OP_FIT: the threshold kernel, the PCA table's PCA_OP_FIT_DEVICE_X and the neighbors table's NB_OP_SEARCH_DEVICE on the x_prep context, lane sc-scrublet-2) |
+| PCA table op `PCA_OP_FIT_DEVICE_X`, neighbors table op `NB_OP_SEARCH_DEVICE` (device-view entries, the existing bodies over device words; internal, no public name) | decomposition, neighbors (sc-scrublet-2) | x-prep-scrublet (their only caller) | none (internal) | the Scrublet arms (their only caller) | none | x_prep_scrublet_check (layouts) | none | x-prep-scrublet GPU side |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.

@@ -63,6 +63,7 @@ MiniBatchSparsePCA MultinomialNB NMF OneClassSVM
 PCA PLSRegression SVC SVR
 SparsePCA TruncatedSVD
 TotalCountNormalizer Log1pTransformer ClippedStandardScaler HighlyVariableGenes RegressOut
+Scrublet
 """.split())
 
 #: Estimators whose kernels do not scan X for NaN or infinity themselves, so

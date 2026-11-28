@@ -298,3 +298,10 @@ TARGETS += [
     {'endpoint': 'mojolearn.manifold.diffusion_pseudotime.call', 'public': 'mojolearn.manifold.diffusion_pseudotime',
      'op': 'call', 'reason': 'diffusion pseudotime added 2026-11-28 (lane sc-dpt-1)'},
 ]
+# sc-scrublet-1 (2026-11-28): the doublet detector's public methods, rows of the payload's form (folded in when the
+# endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.Scrublet.' + _op, 'public': 'mojolearn.Scrublet', 'op': _op,
+     'reason': 'doublet detector added 2026-11-28 (lane sc-scrublet-1)'}
+    for _op in ('fit', 'fit_predict')
+]

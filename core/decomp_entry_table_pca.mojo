@@ -22,6 +22,23 @@ Request layout (a: addresses, p: Int words, f: Float64 words):
 The export's optional finite flag is the status address here (nonzero: X's
 finite status word is written there; a flagged X is not fit and the kept
 count and noise are 0). The fraction stays a Float64, as the export read it.
+
+THE DEVICE-VIEW FIT (lane sc-scrublet-2, 2026-11-28; the last op, so the
+existing op and its callers are unchanged):
+  PCA_OP_FIT_DEVICE_X  a [x, components, mean]  (DEVICE addresses on the x_prep image's context,
+                          x_prep/store_slot.mojo `x_prep_ctx`: x n_rows x n_features float32, read
+                          only; components n_components x n_features and mean n_features float32, out)
+                       p [n_rows, n_features, n_components]  f []           -> n_components
+The covariance arm of PCA_OP_FIT_OWNED with every component kept, no
+whitening, no projection and no finite test (the caller made X on the
+device): the same body (decomposition/estimator.mojo `pca_fit_cov_device_x`)
+on the same words, X copied device to device into the fit's own buffer
+instead of uploaded. Every launch runs on the x_prep context, the context
+that owns the caller's buffers (metrics/slot_inputs.mojo's rule: a buffer is
+read on the context that made it). The device column only: the CPU column
+keeps host words and refuses the id (`pca_ops_check_spans`, unknown
+operation). Callers: the doublet detector's device fit
+(x_prep/scrublet_device.mojo); the decomposition family's lanes select it.
 """
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -30,7 +47,8 @@ from core.neighbors_entry_table import NeighborsEntryKey
 
 comptime DECOMP_PCA_ABI = "mojolearn.decomposition.pca_owned.v1"
 comptime PCA_OP_FIT_OWNED = 0
-comptime PCA_OPERATION_COUNT = 1
+comptime PCA_OP_FIT_DEVICE_X = 1
+comptime PCA_OPERATION_COUNT = 2
 
 
 def pca_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -45,6 +63,19 @@ def pca_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         raise Error("pca ops: unknown operation " + String(operation))
     if na != 9 or np != 6 or nf != 1:
         raise Error("pca_fit_owned: params must contain n_rows, n_features, n_components, dense, keep mode, whiten, fraction")
+
+
+def pca_device_x_check_spans(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
+    """PCA_OP_FIT_DEVICE_X's layout, refused before any word is read (the device entry tests the id first, so
+    `pca_ops_check_spans` and the owned fit's path are unchanged)."""
+    if not result:
+        raise Error("pca ops: null result word")
+    if (na > 0 and not aa) or (np > 0 and not pp) or na < 0 or np < 0 or nf < 0:
+        raise Error("pca ops: null or invalid request span")
+    if na != 3 or np != 3 or nf != 0:
+        raise Error("pca_fit_device_x: takes x, components and mean device addresses and n_rows, n_features, "
+                    "n_components")
+    _ = ff
 
 
 def pca_status_word(address: Int) raises -> Int:
@@ -112,3 +143,13 @@ def pca_fit_owned_call(entry: NativeDescriptorCall, x: Int, components: Int, mea
     var ints: List[Int] = [n_rows, n_features, n_components, Int(dense), keep_mode, Int(whiten)]
     var floats: List[Float64] = [fraction]
     return native_descriptor_call(entry, PCA_OP_FIT_OWNED, addresses, ints, floats)
+
+
+def pca_fit_device_x_call(entry: NativeDescriptorCall, x: Int, components: Int, mean: Int, n_rows: Int,
+                          n_features: Int, n_components: Int) raises -> Int:
+    """PCA_OP_FIT_DEVICE_X: synchronous; `x`, `components` and `mean` are device addresses on the x_prep context
+    (layout above), kept alive by the caller until it returns. Returns n_components."""
+    var addresses: List[Int] = [x, components, mean]
+    var ints: List[Int] = [n_rows, n_features, n_components]
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, PCA_OP_FIT_DEVICE_X, addresses, ints, floats)
