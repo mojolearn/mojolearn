@@ -829,6 +829,128 @@ class RegressOut(_CountTransformer):
         return _STATELESS_CALL(self, "transform", (X, y), _STATELESS_CONTEXT)
 
 
+class Scrublet(_PrepBase):
+    """Detect doublets (two cells captured as one) in a single-cell count matrix.
+
+    Scrublet's method (Wolock, Lopez and Klein 2019): doublets are simulated by adding the counts of random pairs
+    of observed cells; observed and simulated cells are normalized to the same total count, standardized with the
+    observed cells' gene means and deviations, embedded by PCA fitted on the observed cells, and each cell is
+    scored by the fraction of simulated doublets among its nearest neighbors. A cell is called a doublet when its
+    score exceeds the threshold. This is Scanpy's ``pp.scrublet`` with its default preprocessing.
+
+    Parameters
+    ----------
+    sim_doublet_ratio : float, default 2.0
+        Simulated doublets per observed cell.
+    n_neighbors : int or None, default None
+        Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``.
+    expected_doublet_rate : float, default 0.1
+        The fraction of observed cells expected to be doublets.
+    stdev_doublet_rate : float, default 0.02
+        The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors.
+    n_prin_comps : int, default 30
+        PCA components of the embedding.
+    gene_mask : array-like of bool or None, default None
+        The genes used for the embedding, for example the highly variable genes; None uses every gene.
+    log_transform : bool, default False
+        Take ``log10(1 + x)`` of the normalized counts before standardizing.
+    threshold : float or None, default None
+        The score above which a cell is called a doublet; None finds it automatically as the minimum between the
+        two modes of the simulated doublets' score histogram.
+    random_state : int, default 0
+        Seed of the doublet simulation.
+    device : str or None, default None
+        Where the detector runs: ``'cpu'``, a GPU, or None for the default device.
+
+    Attributes
+    ----------
+    doublet_scores_ : array of shape (n_samples,)
+        Each observed cell's doublet score.
+    doublet_errors_ : array of shape (n_samples,)
+        The scores' standard errors.
+    predicted_doublets_ : array of shape (n_samples,)
+        1 for a cell called a doublet, 0 otherwise.
+    z_scores_ : array of shape (n_samples,)
+        ``(doublet_scores_ - threshold_) / doublet_errors_``.
+    threshold_ : float
+        The threshold used.
+    doublet_scores_sim_, doublet_errors_sim_ : array of shape (n_simulated,)
+        The simulated doublets' scores and their standard errors.
+    doublet_parents_ : array of shape (n_simulated, 2)
+        The two observed cells each simulated doublet was made from.
+    detected_doublet_rate_ : float
+        The fraction of observed cells called doublets.
+    detectable_doublet_fraction_ : float
+        The fraction of simulated doublets above the threshold.
+    overall_doublet_rate_ : float or None
+        ``detected_doublet_rate_ / detectable_doublet_fraction_`` (None when no simulated doublet is above the
+        threshold).
+    n_neighbors_ : int
+        The neighbor count before the adjustment.
+    ``n_features_in_`` : int
+        Number of genes seen in fit.
+    numeric_mode_ : str
+        Numeric mode at fit time.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> X = np.random.default_rng(0).poisson(1.0, (600, 100)).astype(np.float32)
+    >>> detector = mojolearn.Scrublet(n_prin_comps=10).fit(X)
+    >>> detector.doublet_scores_.shape
+    """
+    _mojolearn_native_public = True
+    _mojolearn_device = True
+    _parameters = ("sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate",
+                   "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device")
+
+    def __init__(self, *, sim_doublet_ratio=2.0, n_neighbors=None, expected_doublet_rate=0.1,
+                 stdev_doublet_rate=0.02, n_prin_comps=30, gene_mask=None, log_transform=False, threshold=None,
+                 random_state=0, device=None):
+        self.sim_doublet_ratio = sim_doublet_ratio
+        self.n_neighbors = n_neighbors
+        self.expected_doublet_rate = expected_doublet_rate
+        self.stdev_doublet_rate = stdev_doublet_rate
+        self.n_prin_comps = n_prin_comps
+        self.gene_mask = gene_mask
+        self.log_transform = log_transform
+        self.threshold = threshold
+        self.random_state = random_state
+        self.device = device
+
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'metal'``, ``'cuda'``, ``'hip'`` or ``'cpu'``, read from the compiled
+            binary the estimator uses.
+        """
+        return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
+
+    def fit(self, X, y=None):
+        """Score every cell of ``X`` (cells x genes, raw counts, dense or CSR) and call the doublets.
+
+        Returns
+        -------
+        Scrublet
+            The fitted detector.
+        """
+        return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
+
+    def fit_predict(self, X, y=None):
+        """Fit on ``X`` and return ``predicted_doublets_``.
+
+        Returns
+        -------
+        array of shape (n_samples,)
+            1 for a cell called a doublet, 0 otherwise.
+        """
+        # one native call: the door's fitting operation that returns a result (bindings/prep_scprep_native_door.mojo)
+        return _STATELESS_CALL(self, "fit_transform", (X, y), _STATELESS_CONTEXT)
+
+
 # Import-time connection; Binarizer, Normalizer and PolynomialFeatures hand
 # each public operation off once to Mojo (bindings/prep_stateless_native_door.mojo).
 from ._native_prep_stateless_bridge import connect as _connect_stateless
@@ -838,4 +960,6 @@ _STATELESS_CALL, _STATELESS_CONTEXT = _connect_stateless(
      PowerTransformer: "power",
      # lane sc-prep-1 (bindings/prep_scprep_native_door.mojo)
      TotalCountNormalizer: "sc_rowtotal", Log1pTransformer: "sc_log", ClippedStandardScaler: "sc_scale",
-     HighlyVariableGenes: "sc_hvg", RegressOut: "sc_regress"})
+     HighlyVariableGenes: "sc_hvg", RegressOut: "sc_regress",
+     # lane sc-scrublet-1 (the same door; its PCA and k-NN tables are connected by `_prep_scrublet`)
+     Scrublet: "sc_scrublet"})

@@ -49,6 +49,8 @@ EAGER_BEFORE = (
     # the modules `_expansion_prep` was split into (lane py-algo-b), in its
     # owners' connection order: the door resolves names lazily
     "_prep_common", "_prep_maxabs", "_prep_robust", "_prep_stateless", "_prep_encode", "_prep_classify",
+    # lane sc-scrublet-1: Scrublet's connections (the PCA and k-NN bindings its fit calls)
+    "_prep_scrublet",
     # the modules `_expansion_decomp` and `_expansion_cnn` were split into (lanes py-algo-b2, b3): their doors
     # resolve names lazily, so `load_all()` names each module to load every class
     "_decomp_common", "_decomp_manifold", "_decomp_ipca", "_decomp_jl", "_decomp_dl", "_decomp_pls", "_decomp_mcd",
