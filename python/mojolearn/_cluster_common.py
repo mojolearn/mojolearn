@@ -12,6 +12,7 @@ from . import _backend, _buffer
 from ._array import Array
 from ._mode import NumericModeMixin
 from . import _native_family_bridge
+from . import _digest_rows_cluster  # noqa: F401 - the cluster expansion's digest rows, before any class
 
 # The compiled family owners, connected once at import: the centers'
 # predict/transform/score, MeanShift and AffinityPropagation predict and

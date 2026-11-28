@@ -12,6 +12,7 @@ edit to one algorithm is an edit to that algorithm's file only.
 from . import _backend
 from ._mode import NumericModeMixin, available_if
 from ._native_params_setter import NativeParamsSetter
+from . import _digest_rows_linear  # noqa: F401 - the linear family's digest and validation rows, before any class
 
 _BINDING = "_mojolearn_x_linear"
 ALGO_SGD, ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD = 1, 2, 3, 4, 5

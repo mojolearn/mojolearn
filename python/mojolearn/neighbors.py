@@ -17,6 +17,7 @@ cover. Every search is exact, never approximate.
 from . import _mojolearn, _native_archive_bridge, _native_family_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin
 from ._native_neighbor_queries import native_method as _native_query_method
+from . import _digest_rows_neighbors  # noqa: F401 - the neighbors family's digest and validation rows, before any class
 
 #: the x_neighbors binding, which holds the p2m_* ops the data loops below
 #: run through (lane apple-fast-py2mojo-neighbors)

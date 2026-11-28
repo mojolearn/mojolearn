@@ -73,10 +73,8 @@ EXTRA_BY_NAME = {
     # `_y_mean`) is not listed: predict never reads it, a saved file does not hold it, and a loaded copy
     # (which has the same answers) must have the same digest.
     # the stacked weights predict reads (bindings/qn_boundary_pack.mojo, bindings/svc_linear_boundary_pack.mojo)
-    "QNRegressor": ("_w",),
+    # QNRegressor, _GLMBase: python/mojolearn/_digest_rows_linear.py (lane py-algo-a3)
     "_LinearSVMBase": ("_w",),
-    # the link the GLM predict applies (bindings/x_linear_regressors_pack.mojo)
-    "_GLMBase": ("_link",),
     # kernel methods: the kernel's parameters and seed as fitted (bindings/kernel_methods_boundary_pack.mojo)
     "KernelRidge": ("_kernel_params", "_squeeze"),
     "Nystroem": ("_kernel_params",),
@@ -93,29 +91,15 @@ EXTRA_BY_NAME = {
     "MDS": ("_norm",),
     "ClassicalMDS": ("_norm",),
     "MinCovDet": ("_precision", "_seed", "_draws"),
-    # clustering (bindings/cluster_fit_public_native_pack.mojo, providers/python/member_xcluster_boundary_door.mojo)
-    "BisectingKMeans": ("_tree_centers",),
-    "BayesianGaussianMixture": ("_full_pchol", "_log_consts", "_score_words"),
-    # neighbors, outliers, kernel maps, semi-supervised, sparse GP (bindings/neighbors_*_native_door.mojo,
-    # kpca_native_door.mojo, svc_ocsvm_boundary_pack.mojo).
-    "LocalOutlierFactor": ("_fit_X", "_fit_dist", "_lrd"),
-    "NearestCentroid": ("_codes_classes",),
-    # k-NN outside its save format (string class labels; bindings/neighbors_*_native_door.mojo)
-    "NearestNeighbors": ("_index",),
-    "KNeighborsClassifier": ("_index", "_y_cols", "_label_names", "_classes_list"),
-    "KNeighborsRegressor": ("_index", "_y_cols"),
-    "KNNImputer": ("_fit_X", "_valid", "_miss_cols"),
+    # clustering: python/mojolearn/_digest_rows_cluster.py; neighbors, the k-NN estimators, the kernel maps,
+    # semi-supervised and sparse GP: _digest_rows_neighbors.py (lane py-algo-a3)
+    # kernel PCA and the one-class SVM (bindings/kpca_native_door.mojo, svc_ocsvm_boundary_pack.mojo).
     "OneClassSVM": ("_gamma",),
     "KernelPCA": ("_gamma", "_fit_X", "_fit_cols", "_fit_all"),
-    "SkewedChi2Sampler": ("_random_weights",),
-    "_LabelPropagationBase": ("_classical_raw_graph",),
-    "SVGP": ("_alpha", "_C"),
     # tree ensembles and meta-estimators (bindings/trees_public_boost_door.mojo, trees_public_meta_door.mojo,
     # trees_gbdt_adapter_lifecycle_door.mojo). A member estimator contributes its own digest.
-    "_DARTBase": ("_bag_at", "_KIND"),
-    "RandomTreesEmbedding": ("_tree_base", "_node_col"),
-    "_StackingBase": ("_widths_", "_binary"),
-    "MultiOutputRegressor": ("_multi_ridge",),
+    # _DARTBase, RandomTreesEmbedding, _StackingBase, MultiOutputRegressor, _BaggingBase:
+    # python/mojolearn/_digest_rows_trees_expansion.py (lane py-algo-a3)
     "_GBDTAdapter": ("_learner_",),
     # forecasting (bindings/xseq_forecast_native_door.mojo, xseq_prophet_native_door.mojo,
     # tsa_autoarima_native_door.mojo): the training series a forecast extends. `_fitted_h` and `_last` are
@@ -127,9 +111,6 @@ EXTRA_BY_NAME = {
     "ProphetForecaster": ("_one", "_nh", "_K"),
     "AutoARIMA": ("_fitted",),
     "_BaseMLP": ("_y_1d",),
-    # bagging: the members as one forest (`_batched` = (forest, the unfitted base)) or as a member list
-    # (`_estimators`), and each member's out-of-bag rows (bindings/trees_public_boost_door.mojo)
-    "_BaggingBase": ("_batched", "_estimators", "_oob_rows"),
     # recurrent models: the weights are the public flat block `params_` (bindings/xseq_neural_native_door.mojo)
     "_RecurrentBase": ("_y_1d",),
     # Sequential: the weights are the public flat block `params_`; the layer list decides what they mean
@@ -154,12 +135,8 @@ PARAMS_BY_NAME = {
     # stateless transformers: fit records the input width only
     "Binarizer": ("threshold",),
     "Normalizer": ("norm",),
-    "AdditiveChi2Sampler": ("sample_steps", "sample_interval"),
-    # kernel maps whose transform scales the input by these (the fitted hashes / weights do not carry them)
-    "PolynomialCountSketch": ("gamma", "degree", "coef0"),
-    "SkewedChi2Sampler": ("skewedness",),
-    # label propagation: predict builds the kernel between new points and the fitted ones
-    "_LabelPropagationBase": ("kernel", "gamma", "n_neighbors"),
+    # AdditiveChi2Sampler, the kernel maps, label propagation, LocalOutlierFactor and the k-NN estimators:
+    # python/mojolearn/_digest_rows_neighbors.py (lane py-algo-a3)
     # the coders: transform solves a sparse code with these settings for the fitted dictionary
     "_BaseSparseCoding": ("transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "split_sign",
                           "positive_code", "transform_max_iter"),
@@ -173,8 +150,6 @@ PARAMS_BY_NAME = {
     "SparsePCA": ("ridge_alpha",),
     "MiniBatchSparsePCA": ("ridge_alpha",),
     "IncrementalPCA": ("whiten",),
-    # predict / decision_function / score_samples exist only with novelty=True
-    "LocalOutlierFactor": ("novelty",),
     # the hidden layers' activation (the fitted weights do not say which one predict applies)
     "_BaseMLP": ("activation",),
     # the recurrent network the flat `params_` block belongs to (its length alone does not say), and the
@@ -185,11 +160,6 @@ PARAMS_BY_NAME = {
     "RNNRegressor": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
     # the network the fitted weights belong to: pooling and input layout are not in the weights' shapes
     "CNNClassifier": ("input_shape", "conv_channels", "kernel_size", "pool_size"),
-    # k-NN: hashed by its save schema; these are for a fitted model the file does not carry (string class
-    # labels), which is hashed by rule 3 with the private index and labels of EXTRA_BY_NAME
-    "NearestNeighbors": ("n_neighbors", "radius", "metric", "p", "algorithm"),
-    "KNeighborsClassifier": ("n_neighbors", "weights", "metric", "p", "algorithm"),
-    "KNeighborsRegressor": ("n_neighbors", "weights", "metric", "p", "algorithm"),
 }
 
 #: Public names (ending in "_") that record how a call ran, not what was

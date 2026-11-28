@@ -18,6 +18,7 @@ from ._lazy_out import _empty_out
 from ._mode import NumericModeMixin, available_if
 from . import _native_family_bridge
 from ._native_method_marker import native_method as _native_local_method
+from . import _digest_rows_neighbors  # noqa: F401 - the neighbors family's digest and validation rows, before any class
 
 # The compiled family owner (bindings/neighbors_native_unpack.mojo), connected once
 # at import: PolynomialCountSketch's `fit`, `transform` and `fit_transform`

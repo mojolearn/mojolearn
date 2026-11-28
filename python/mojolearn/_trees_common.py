@@ -23,6 +23,7 @@ from .randomforest import (
     _MODEL_FORMATS as _RF_MODEL_FORMATS, _SAVE_SCHEMA as _RF_SAVE_SCHEMA,
 )
 from . import _digest_fields, _native_archive_bridge, _native_trees_bridge
+from . import _digest_rows_trees_expansion  # noqa: F401 - the tree expansion's digest and validation rows, before any class
 
 # The compiled saved-model owner, connected once at import: a tree's `save`
 # is one native call.
