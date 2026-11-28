@@ -46,7 +46,8 @@ struct OperationNames(Defaultable, Movable):
 
 
 # Bump with `MojolearnOperationCodesV<n>` (the codes are that table's indices).
-# V2 with `MojolearnOperationCodesV5` (the table's `doors` column, lane composition-state-1).
+# V2 with `MojolearnOperationCodesV5` (the table gained its `doors` column, lane family-host-split-1; this slot holds
+# an `OperationTable` by value, so its layout moved with it: lane composition-state-1).
 comptime _OPERATION_NAMES = SharedSlot[OperationNames, "MojolearnOperationNamesV2"]
 
 

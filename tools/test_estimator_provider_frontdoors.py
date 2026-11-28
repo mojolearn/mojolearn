@@ -51,8 +51,14 @@ def test_one_shared_admission_helper_keeps_explicit_internal_arguments():
     assert 'if len(args) == 0 or args[0] is not None:' in source
     assert 'estimator_binding(model, name, context)' in source
     family = (ROOT / 'bindings/family_native_door.mojo').read_text()
-    for name in ('_mojolearn_svm', '_mojolearn', '_mojolearn_x_neighbors'):
+    # lane family-host-split-1: the family door by release family; k-means' and the neighbor family's step
+    # moved whole to the cluster door, SVC/SVR's and OneClassSVM's stay in the kernel door
+    cluster = (ROOT / 'bindings/classical_cluster_door.mojo').read_text()
+    for name in ('_mojolearn_svm', '_mojolearn_x_neighbors'):
         assert f'estimator_arguments(model, "{name}", args, context)' in family
+    for name in ('_mojolearn', '_mojolearn_x_neighbors'):
+        assert f'estimator_arguments(model, "{name}", args, context)' in cluster
+    family += cluster
     # 37eb54d381: LinearSVC / LinearSVR hold their driver on the device route
     # (linear_svc_route); the per-call `_mojolearn_estimators` step is gone.
     assert 'estimator_arguments(model, "_mojolearn_estimators", args, context)' not in family

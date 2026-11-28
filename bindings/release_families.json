@@ -22,8 +22,12 @@
   "`_mojolearn_tokenizer_host` is `shared`, not tokenizer: it is the host owner every runtime owner binding is connected into",
   "(python/mojolearn/host_surface.py HOST_IMPORT_ALIASES) and it registers the attribute, parameter, constructor, array, optimizer",
   "and embedding-layer entries every family's estimators call, so every lane loads it. `_mojolearn_runtime_family_host` (kernel)",
-  "also carries the clustering and density doors and `_mojolearn_runtime_trees_host` (trees) the density, neighbor-predict and",
-  "archive doors: a lane that loads one of them with another family's binding carries both families in its set (derive).",
+  "held the family owners of five families until lane family-host-split-1 (2026-11-28): the clustering, mixture, density and",
+  "neighbor owners are `_mojolearn_runtime_cluster_host` (cluster), the metric functions `_mojolearn_runtime_metrics_host`",
+  "(metrics), Cholesky, the low-bit weights and the linalg functions `_mojolearn_runtime_linalg_host` (linalg), the parallel",
+  "drivers `_mojolearn_runtime_parallel_host` (shared); it keeps the kernel owners, with LinearSVC/LinearSVR's queries and",
+  "GaussianMixture.sample (one owner file with them). `_mojolearn_runtime_trees_host` (trees) carries the density,",
+  "neighbor-predict and archive doors: a lane that loads it with another family's binding carries both families in its set (derive).",
   "`metrics` and `linalg` (2026-11-28, lane lane-loads-2). Scoring is not preprocessing: every estimator's score() connects",
   "`_mojolearn_metrics` (r2, accuracy) at import, so with the metrics bindings in `prep` a scaler edit recorded every lane.",
   "`metrics` holds the four metrics bindings (the kernel metrics and the metric programs, device and host). `linalg` holds",
@@ -81,7 +85,8 @@
    "_mojolearn_solver",
    "_mojolearn_solver_host",
    "_mojolearn_linalg",
-   "_mojolearn_linalg_host"
+   "_mojolearn_linalg_host",
+   "_mojolearn_runtime_linalg_host"
   ],
   "prep": [
    "_mojolearn_preprocessing",
@@ -94,7 +99,8 @@
    "_mojolearn_metrics",
    "_mojolearn_metrics_host",
    "_mojolearn_x_metrics",
-   "_mojolearn_x_metrics_host"
+   "_mojolearn_x_metrics_host",
+   "_mojolearn_runtime_metrics_host"
   ],
   "trees": [
    "_mojolearn_gbdt",
@@ -142,7 +148,8 @@
    "_mojolearn_x_neighbors",
    "_mojolearn_x_neighbors_host",
    "_mojolearn_x_ann",
-   "_mojolearn_x_ann_host"
+   "_mojolearn_x_ann_host",
+   "_mojolearn_runtime_cluster_host"
   ],
   "decomp": [
    "_mojolearn_x_decomp",

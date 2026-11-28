@@ -14,7 +14,11 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_is_f32, classical_cast_kind, classical_c_order, classical_wrap_array
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, native_pandas_f32
 from bindings.native_torch_admission_door import native_torch_numpy
-from bindings.host_archive_native_door import host_archive_check_layout, host_archive_typed, host_archive_allocate, host_archive_class_values, host_archive_gbdt_state, host_archive_category_map
+# Lane family-host-split-1 (2026-11-28): read from the modules that define them, not through
+# bindings/host_archive_native_door.mojo (the loader of every family's saved model), which this door no longer imports.
+from bindings.host_input_native_door import host_archive_check_layout, host_archive_class_values
+from bindings.host_array_native_pack import host_archive_typed
+from bindings.host_archive_helpers_door import host_archive_allocate, host_archive_gbdt_state, host_archive_category_map
 from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
 from bindings.host_archive_lifetime_door import host_archive_finalize
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype

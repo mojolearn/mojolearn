@@ -88,15 +88,14 @@ comptime CLASSICAL_LEAF_FAMILY_DOOR = -3
 #: A `trees_*` table name of the composition door (bindings/classical_door_routes.mojo
 #: `classical_composition_trees_leaf`; lane host-split-1, 2026-11-28).
 comptime CLASSICAL_LEAF_COMPOSITION_DOOR = -4
-#: A name of THIS file that the composition door serves: the host archive
-#: readers (bindings/classical_door_routes.mojo `classical_composition_classical_leaf`).
-#: Stored in the operation table's `doors` column, decided once when the table
-#: is built (lane composition-state-1, 2026-11-28). Negative like every door
-#: word (a str caller's own leaves are 0 and up, so its one `< 0` test covers
-#: both composition answers and OP_LEAF_NONE), and apart from
-#: CLASSICAL_LEAF_COMPOSITION_DOOR, so a coded caller (these names are never
-#: handed out as codes) is still refused.
-comptime CLASSICAL_LEAF_COMPOSITION_ARCHIVE = -5
+#: A `family_*` table name of a family door other than the kernel one (lane family-host-split-1,
+#: 2026-11-28): CLASSICAL_LEAF_COMPOSITION_DOOR minus the owner's `FAMILY_DOOR_*`
+#: (bindings/native_operation_codes.mojo `family_owner_door`); CLASSICAL_LEAF_FAMILY_DOOR stays the
+#: kernel door's.
+comptime CLASSICAL_LEAF_CLUSTER_DOOR = -5
+comptime CLASSICAL_LEAF_METRICS_DOOR = -6
+comptime CLASSICAL_LEAF_LINALG_DOOR = -7
+comptime CLASSICAL_LEAF_PARALLEL_DOOR = -8
 
 
 def operation_names_classical(mut names: List[String], mut leaves: List[Int]):
