@@ -16,11 +16,14 @@ through `st` (x_prep/common.mojo), every int word through `sti`.
 
 Layouts. A dense X is n x d float32 row-major. A CSR X is INDPTR (n + 1 int words), INDICES and DATA (nnz words
 each, int and float); a unit with a MODE word reads dense (0) or CSR (1). Per-batch gene arrays are b*d + g. The
-column statistics read a gene-major, batch-ordered block G (dc genes x n rows, `sp_gather_*`): the door builds it in
-blocks of genes, a memory bound only (every gene's units read only its column, so the blocks change no bit).
+column statistics read a gene-major, batch-ordered block G (dc genes x n rows, `sp_gather_*`): one program gathers
+it block of genes after block of genes into the same device words, a memory bound only (every gene's units read
+only its column, so the blocks change no bit), and each block's units write their genes' words of the whole-gene
+result in place.
 
-Ranks are counted (`sp_rank`: the position of a key among the keys of its batch and group, ties by index): one
-thread per gene, O(d) each. They are the order every median, percentile and top-n choice reads.
+No unit walks every row or every gene on one thread where the work can be cut: the row order is a counting sort
+over blocks of rows (THE ROW ORDER), ranks and the top-n choices come from sorted chunks (THE RANK, THE TOP-N
+CHOICES). Each is an exact order or an exact count, so the words are those of the serial forms they replace.
 """
 from checks.numerics import ftz, portable_log1pf
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan, canon, key

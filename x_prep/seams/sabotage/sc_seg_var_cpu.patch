@@ -1,7 +1,7 @@
 diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
 --- a/x_prep/sc_prep.mojo
 +++ b/x_prep/sc_prep.mojo
-@@ -400,6 +400,9 @@ def sp_seg_stats_unit(t: Int, f: FP, q: IP):
+@@ -475,6 +475,9 @@ def sp_seg_stats_unit(t: Int, f: FP, q: IP):
          f.unsafe_store(o + ns * w + s * w + c, _nan())
          return
      var ss = seg_ss(f, base, lo, hi, mean, Float32(0))
