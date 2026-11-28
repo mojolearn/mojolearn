@@ -11,7 +11,14 @@ all of it by hand, which is how it came to say k-NN had no CPU path the day
 after the k-NN host lane merged. This file is the one source; everything
 else READS it:
 
-  `_backend._HOST_MODULES`           is `routed_modules()`
+  `_backend._HOST_MODULES`           is `routed_modules()`, through the
+                                     generated table _host_routes.py
+                                     (tools/host_routes_table.py --write
+                                     after an edit to a route, an inference
+                                     route, ADAPTED_MODULES, an expansion GPU
+                                     binding or HOST_IMPORT_ALIASES; --check
+                                     refuses a stale table). `import mojolearn`
+                                     reads that table, never this file
   .github/workflows/cpu-identity-gate.yml
                                      fills COVERED_LANES, HOST_FAMILIES,
                                      HOST_BINDINGS and CLASSICAL_RECORDED
