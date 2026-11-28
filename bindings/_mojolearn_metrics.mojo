@@ -683,8 +683,9 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[metrics_vendor_binding]("metrics_vendor")
-        # `umap_numeric_mode` stays registered here as the tier read-back the score doors fall back to
-        # (bindings/classical_labels_door.mojo, trees_public_score_door.mojo); the UMAP entries left with
+        # `umap_numeric_mode` stays registered here as the tier read-back alias (the score doors read
+        # `score_numeric_mode` of `_mojolearn_score` since lane metrics-split-1; audit-8 removed their fallback
+        # to this name, which their tables never held); the UMAP entries left with
         # their bodies for bindings/_mojolearn_umap.mojo (lane binding-split-3).
         m.def_function[umap_numeric_mode_binding]("umap_numeric_mode")
         m.def_function[accuracy_score_binding]("accuracy_score")

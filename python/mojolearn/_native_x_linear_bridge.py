@@ -200,7 +200,7 @@ def _load_cpu_device(context, with_solver):
     try:
         module = host(metrics_name)
         r2 = {}
-        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
             entry = getattr(module, name, None)
             if isinstance(entry, BuiltinFunctionType):
                 r2[name] = entry

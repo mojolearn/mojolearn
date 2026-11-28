@@ -1325,9 +1325,8 @@ def labels_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyt
     # same table is one dict read and one identity compare, never a call
     # into the binary. A table for another mode is verified again.
     if py_get(context, nk[].k_metrics_mode_verified) is not metrics:
+        # (audit-8: the dead `umap_numeric_mode` fallback read went; the score images register no such entry)
         var read_mode = labels_entry(metrics, "score_numeric_mode")
-        if read_mode is None:
-            read_mode = labels_entry(metrics, "umap_numeric_mode")
         if read_mode is not None:
             var code = Int(py=py_call_typed(read_mode))
             var actual = String("fast") if code == 0 else (String("identical") if code == 1 else String("None"))

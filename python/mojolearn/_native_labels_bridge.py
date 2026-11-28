@@ -63,7 +63,7 @@ def _metrics():
             module = _backend.binding("_mojolearn_score", mode)
             _connect_store(_backend, mode)  # the resident store entry the GPU slots resolve (bindings/metrics_slot_door.mojo)
             table = {}
-            for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+            for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
                 entry = getattr(module, name, None)
                 if isinstance(entry, BuiltinFunctionType):
                     table[name] = entry
@@ -96,7 +96,7 @@ def _metrics_cpu():
     try:
         module = _backend.load_host_module("_mojolearn_score_host")
         table = {}
-        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
             entry = getattr(module, name, None)
             if isinstance(entry, BuiltinFunctionType):
                 table[name] = entry

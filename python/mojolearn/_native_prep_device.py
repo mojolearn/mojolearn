@@ -148,7 +148,7 @@ def cpu_label_overrides(context, load):
     try:
         module = load("_mojolearn_score_host")
         table = {}
-        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
             entry = getattr(module, name, None)
             if isinstance(entry, BuiltinFunctionType):
                 table[name] = entry

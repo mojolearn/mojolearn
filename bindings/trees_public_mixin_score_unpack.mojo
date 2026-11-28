@@ -35,9 +35,9 @@ def _metrics_table(mode: PythonObject, context: PythonObject) raises -> PythonOb
     requested mode, refused when the binary reports another."""
     var selected = _metrics_mode(mode, context)
     var metrics = trees_table(context, selected, "_mojolearn_score")
+    # (audit-8, 2026-11-28: the `umap_numeric_mode` fallback read stood here; the score images register
+    # `score_numeric_mode` on both columns and no `umap_numeric_mode`, so it never found an entry)
     var read_mode = trees_entry(metrics, "score_numeric_mode")
-    if read_mode is None:
-        read_mode = trees_entry(metrics, "umap_numeric_mode")
     if read_mode is not None:
         var code = Int(py=py_call_typed(read_mode))
         var actual = String("fast") if code == 0 else (String("identical") if code == 1 else String("None"))

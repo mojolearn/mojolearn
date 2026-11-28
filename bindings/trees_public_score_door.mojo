@@ -213,9 +213,8 @@ def trees_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyth
                     + "y_pred has " + String(yh.rows) + "; they must be the same length")
     var selected = _metrics_mode(mode, context)
     var metrics = trees_table(context, selected, "_mojolearn_score")
+    # (audit-8: the dead `umap_numeric_mode` fallback read went; the score images register no such entry)
     var read_mode = trees_entry(metrics, "score_numeric_mode")
-    if read_mode is None:
-        read_mode = trees_entry(metrics, "umap_numeric_mode")
     if read_mode is not None:
         var code = Int(py=py_call_typed(read_mode))
         var actual = String("fast") if code == 0 else (String("identical") if code == 1 else String("None"))
