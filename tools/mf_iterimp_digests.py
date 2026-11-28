@@ -104,6 +104,11 @@ HOSTS = {
     "lassoh": ("host", "HostLasso", {}),
     "logregh": ("host", "HostLogisticRegression", {}), "logregc": ("ml", "LogisticRegression", dict(device="cpu")),
 }
+#: Host* class -> the family host module that defines it (python/mojolearn/_classical_host.py `_FAMILY_NAMES`)
+_HOST_MODULE = {
+    "HostRidge": "_host_linear", "HostLinearRegression": "_host_linear", "HostLogisticRegression": "_host_linear",
+    "HostKernelRidge": "_host_kernel", "HostGaussianProcessRegressor": "_host_kernel", "HostLasso": "_host_solver",
+}
 POSTERIOR = ("sigma_", "X_offset_", "X_scale_")
 
 
@@ -137,7 +142,9 @@ def _estimator(name):
     if name in HOSTS:
         where, cls, kw = HOSTS[name]
         if where == "host":
-            from mojolearn import _classical_host as host
+            # the class's own family host module (lane py-tables-1): only the case's family is imported
+            import importlib
+            host = importlib.import_module("mojolearn." + _HOST_MODULE[cls])
             return getattr(host, cls)(**kw)
         return getattr(ml, cls)(**kw)
     if name == "gnb":
