@@ -55,7 +55,10 @@ from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_ops_entry, umap_fit_call, umap_fit_ex_call, umap_transform_call, umap_fit_graph_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
+    UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN, UMAP_METRIC_PRECOMPUTED, umap_fit_supplied_call,
 )
+from bindings.umap_graph_input_unpack import umap_graph_input
+from core.cast_in import CastIn, NPY_FLOAT
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from bindings.label_input_sources_unpack import labels_list_scalar_kind, LABELS_LIST_INT, LABELS_LIST_FLOAT, LABELS_LIST_BOOL
 from bindings.p3_labels_metrics_native_door import p3_text_codes, P3_TEXT_OK
@@ -394,6 +397,11 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var validated = umap_parameters_fields(settings.values, context)
     var config = validated[0]
     var extras = validated[1]
+    # `graph=` (lane sc-umap-graph-1, 2026-11-28): the fit from a supplied graph, decided here once by one identity
+    # test; a fit from X runs on from here as before.
+    var supplied = args[2]
+    if supplied is not None:
+        return _umap_fit_supplied(model, settings, source, y, supplied, config, extras, binding, context)
     var x_pin = ArrayPin()
     var x = admit_family_meta(source, 2, "X", context, x_pin)
     var b = native_loaded_module("builtins")
@@ -533,6 +541,148 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     return embedding
 
 
+#: The marker a fit from a supplied graph without X leaves (lane sc-umap-graph-1): read only on transform's
+#: refusal path, to name the reason.
+comptime _UMAP_SUPPLIED_NO_X = "_umap_supplied_graph_no_x"
+
+
+def _umap_fit_supplied(model: PythonObject, settings: ManifoldSettings, source: PythonObject, y: PythonObject,
+                       supplied: PythonObject, config: PythonObject, extras: PythonObject, binding: PythonObject,
+                       context: PythonObject) raises -> PythonObject:
+    """`UMAP.fit(X, y, graph=G)` (lane sc-umap-graph-1, 2026-11-28): the fit
+    from a supplied n x n CSR graph, which starts after the stage it holds.
+    With `metric="precomputed"` G holds k-NN distances (scikit-learn's sparse
+    precomputed graph, Scanpy's `obsp['distances']`) and enters at the fuzzy
+    simplicial set (UMAP_OP_FIT_KNN); with any other metric G is the
+    symmetric fuzzy graph (Scanpy's `obsp['connectivities']`, a model's
+    `graph_`) and enters at the layout (UMAP_OP_FIT_CONN). X is optional:
+    given, it must have G's rows, `init="pca"` may use it and `transform`
+    searches it; absent, `transform` is refused by name. A target `y` is
+    taken with distances only. Returns the embedding; `graph_` is the fitted
+    graph, built during this fit."""
+    var b = native_loaded_module("builtins")
+    var nk = mani_keys()
+    var cfg = _umap_config_words(config, extras)
+    var precomputed = cfg.metric == UMAP_METRIC_PRECOMPUTED
+    var has_x = source is not None
+    if precomputed and has_x:
+        raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph= and no X: "
+                    + "call fit(None, graph=D)")
+    if not precomputed and not (y is None):
+        raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y "
+                    + "(a supervised fit needs the k-NN distances: metric='precomputed')")
+    var g = umap_graph_input(supplied, context)
+    var n = g.n
+    var nc = Int(py=config[1])
+    umap_check_neighbors(Int(py=config[0]), n)
+    var x_pin = ArrayPin()
+    var x = ArrayMetadata(List[Int](), CastIn(0, CAST_KIND_FLOAT, 4, 0, 0, 0, 0), 0, NPY_FLOAT, True, True, False,
+                          False)
+    var d = n
+    var copied = False
+    if has_x:
+        x = admit_family_meta(source, 2, "X", context, x_pin)
+        var source_type = py_type(source)
+        copied = True
+        if source_type is py_get(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class):
+            copied = x.copied
+        elif source_type is b.memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b.bytearray:
+            copied = pca_copied(source, context)
+        umap_check_input(x.source.addr, x.count)
+        if x.source.rows != n:
+            raise Error("ValueError: UMAP X has " + String(x.source.rows) + " rows but the graph has " + String(n))
+        d = x.source.cols
+    else:
+        var init_field = mani_field(settings.values, nk[].k_init, "init")
+        if family_is_str(init_field) and String(py=init_field) == "pca":
+            raise Error("ValueError: UMAP init='pca' needs the rows X; pass fit(X, graph=...) or another init")
+    var initial_pin = ArrayPin()
+    var init_options = 0
+    var initial = _umap_initial(model, settings, x, n, nc, config[7], context, initial_pin, init_options)
+    umap_check_spectral_samples(True if initial else False, n, nc)
+    var target = PythonObject(None)
+    if not (y is None):
+        target = _umap_target(settings, y, n, context)
+    var embedding = family_array(Python.tuple(n, nc), "<f4", context)
+    var embedding_address = Int(py=classical_address(embedding))
+    var mode = _umap_mode(settings, context)
+    var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with requested mode")
+    var target_words = UmapTargetWords.none()
+    if not (target is None):
+        target_words = UmapTargetWords(Int(py=target[0]), Int(py=target[1]), Int(py=target[3]),
+                                       Float64(py=target[4]), Int(py=target[6]))
+    # The fitted graph comes out of this fit (the record `graph_` rebuilds from does not exist without X):
+    # a distance graph's fuzzy set bounded as a fit's, a supplied fuzzy graph its own size.
+    var cap = g.nnz if g.nnz > 0 else 1
+    if precomputed:
+        var tkp = target_words.n_neighbors if target_words.n_neighbors > 0 else cfg.n_neighbors
+        cap = umap_graph_capacity(n, cfg.n_neighbors, target_words.kind, tkp)
+    var g_stores = umap_graph_stores(n, cap)
+    var g_ab = native_array_unfilled(native_array_code("<f4"),
+                                     _UMAP_CURVE_WORDS + (init_options // UMAP_FIT_WORD_COMPONENTS) * _UMAP_NOTICE_WORDS)
+    var ab_address = umap_store_address(g_ab)
+    var ptr_address = umap_store_address(g_stores[0])
+    var idx_address = umap_store_address(g_stores[1])
+    var val_address = umap_store_address(g_stores[2])
+    # nothing is searched: the kernels take the euclidean word (the decode refuses any other metric code)
+    var send = cfg.copy()
+    send.metric = -1
+    var operation = UMAP_OP_FIT_KNN if precomputed else UMAP_OP_FIT_CONN
+    var entry = umap_ops_entry(key)
+    var initial_address = 0 if not initial else initial.value().source.addr
+    var g_indptr = g.indptr.addr
+    var g_indices = g.indices.addr
+    var g_data = g.data.addr
+    var g_nnz = g.nnz
+    var columns = 0
+    with GILReleased(Python()):
+        columns = umap_fit_supplied_call(entry, operation, embedding_address, initial_address, n, send, target_words,
+                                         init_options, g_indptr, g_indices, g_data, g_nnz, ptr_address, idx_address,
+                                         val_address, ab_address)
+    _ = g^  # the admitted graph vectors stay pinned through RUN
+    if init_options != 0:
+        # init='multi_component': the start's notice words, as `_umap_fit` raises them (the embedding check first)
+        umap_check_embedding(columns == nc, embedding_address, n * nc)
+        var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address + 4 * _UMAP_CURVE_WORDS)
+        var init_fallback = Int(notice[0])
+        var init_components = Int(notice[1])
+        if init_fallback > 0:
+            metric_warn(umap_init_fallback_words(init_fallback, init_components), b.UserWarning, context)
+    _ = target  # keep the Python object alive through the native call above
+    _ = initial^
+    _ = initial_pin^
+    umap_check_embedding(columns == nc, embedding_address, n * nc)
+    var abp = FAMILY_F32P(unsafe_from_address=ab_address)
+    var curve_a = Float64(abp[0])
+    var curve_b = Float64(abp[1])
+    _ = g_ab^
+    var graph = umap_graph_pack(g_stores, n, cap, context)
+    py_setitem(settings.fields, nk[].k_embedding_, embedding)
+    py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(d))
+    py_setitem(settings.fields, nk[].k_input_copied_, PythonObject(copied))
+    if has_x:
+        var training = _umap_copy(array_python_shape(x), x.source.addr, x.count, context)
+        var frozen = _umap_copy(Python.tuple(n, nc), embedding_address, n * nc, context)
+        py_setitem(settings.fields, nk[].k__transform_training, training)
+        py_setitem(settings.fields, nk[].k__transform_embedding, frozen)
+        py_setitem(settings.fields, nk[].k__transform_config, _umap_concat_tuple(config, extras))
+        py_setitem(settings.fields, nk[].k__transform_mode, PythonObject(mode))
+    else:
+        # no training rows: an earlier fit's transform state goes, and transform names the reason
+        _ = py_call(settings.fields.pop, nk[].k__transform_training, PythonObject(None))
+        _ = py_call(settings.fields.pop, nk[].k__transform_embedding, PythonObject(None))
+        _ = py_call(settings.fields.pop, nk[].k__transform_config, PythonObject(None))
+        _ = py_call(settings.fields.pop, nk[].k__transform_mode, PythonObject(None))
+        py_setitem(settings.fields, PythonObject(_UMAP_SUPPLIED_NO_X), PythonObject(True))
+    _ = x^
+    _ = x_pin^  # the door's pin held X through the copies above
+    py_setitem(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
+    py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
+    py_setitem(settings.fields, nk[].k_a_, PythonObject(curve_a))
+    py_setitem(settings.fields, nk[].k_b_, PythonObject(curve_b))
+    return embedding
+
+
 #: The private fields of `graph_` (lane sc-leftovers-1): the fit's record and the graph once it is built.
 comptime _UMAP_GRAPH_RECORD = "_umap_graph_record"
 comptime _UMAP_GRAPH_CACHE = "_umap_graph_cache"
@@ -626,6 +776,10 @@ def _umap_transform(model: PythonObject, settings: ManifoldSettings, args: Pytho
     var op = native_loaded_module("operator")
     var nk = mani_keys()
     if not py_contains(settings.values, nk[].k__transform_training):
+        # the refusal's own path (lane sc-umap-graph-1): a model fitted from a supplied graph alone has no rows
+        if py_contains(settings.values, PythonObject(_UMAP_SUPPLIED_NO_X)):
+            raise Error("ValueError: UMAP transform needs the training rows: this model was fitted from a graph "
+                        + "without X; fit(X, graph=...) keeps X for transform")
         raise Error("UMAP transform requires a successful fit")
     var validated = umap_parameters_fields(settings.values, context)
     var config = validated[0]
