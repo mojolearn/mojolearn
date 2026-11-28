@@ -5276,7 +5276,7 @@ def _(ml, X, yc, yr, Xh=None):
         "Tweedie": dict(loss_variance_power=1.5), "Huber": dict(loss_delta=1.0),
     }
     # lane verify-light-1, 2026-11-28 (`_Dealer`): Quantile is the anchor on every cell, the other nine losses are
-    # dealt one a fixture
+    # dealt to `base` and one other fixture each (lane verify-strength-1)
     parts, first, deal = {}, None, _Dealer()
     for loss, kw in deal.units(list(fits.items())):
         m = _gbdt(ml.GradientBoosting, n_estimators=8, max_depth=4, loss=loss, **kw).fit(X, y)
@@ -6533,7 +6533,7 @@ def _(ml, X, yc, yr, Xh=None):
         ("lossguide_rmse", yr, yrn, dict(lg, loss="RMSE", score_function="NewtonL2", boost_from_average=False)),
     ]
     # lane verify-light-1, 2026-11-28 (`_Dealer`): each shape's plain fit and its detector-and-shrink pair are two
-    # units dealt over the nine fixtures (the first plain fit is the anchor); the stop fits take 12 trees (was 30):
+    # units dealt to `base` and one other fixture each (the first plain fit is the anchor); the stop fits take 12 trees (was 30):
     # at rate 1.0 and depth 6 on the noisy held-out labels the detector fires and the shrink cuts within the first
     # few trees, and the checks below still refuse a fit on which either goes inert.
     parts, first, deal = {}, None, _Dealer()

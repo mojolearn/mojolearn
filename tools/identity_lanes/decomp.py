@@ -80,7 +80,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-decomp-fastica")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the parallel logcosh fit is the anchor on every cell; the
-    # deflation exp and the cube fits are dealt over the nine fixtures, each once per side (12 s on the worst 0.9.0
+    # deflation exp and the cube fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1) (12 s on the worst 0.9.0
     # Apple cell). Every size, option and iteration count is unchanged.
     deal = _Dealer()
     S = X[:3000]
@@ -109,7 +109,7 @@ def _(ml, X, yc, yr, Xh=None):
     # same SVD / Gram update and the same tolerance test, so 16, 12 and 8 still repeat it and still read the test;
     # the rows (the n >= d QR, one pass) and every rotation are unchanged.
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the main fit is the anchor on every cell; the varimax, the
-    # quartimax and the fit_transform fits are dealt one fixture each (62 s on the worst 0.9.0 Apple cell)
+    # quartimax and the fit_transform fits are dealt to `base` and one other fixture each (lane verify-strength-1) (62 s on the worst 0.9.0 Apple cell)
     deal = _Dealer()
     m = ml.FactorAnalysis(n_components=4, max_iter=16).fit(X[:5000])
     parts = dict(comp=_h(m.components_), psi=_h(m.noise_variance_), ll=_h(np.float64(m.loglike_)),
@@ -200,7 +200,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-decomp-pls")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the PLSRegression is the anchor on every cell; the canonical, CCA,
-    # svd-canonical and two-target fits are dealt over the nine fixtures, each once per side with its own score
+    # svd-canonical and two-target fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1) with its own score
     # (13 s on the worst 0.9.0 Apple cell). Every size and option is unchanged.
     deal = _Dealer()
     m = ml.PLSRegression(n_components=3).fit(X[:2000], yr[:2000])
@@ -233,8 +233,9 @@ _batch_decl(_rows_calls("predict", "transform", sl=slice(0, 256)), "x-decomp-pls
 @lane("x-decomp-dict-learning")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the first DictionaryLearning and the three SparseCoders over its
-    # dictionary are the anchor on every cell; the cd, threshold and mini-batch fits are dealt over the nine
-    # fixtures, each once per side (11 s on the worst 0.9.0 Apple cell). Every size and option is unchanged.
+    # dictionary are the anchor on every cell; the cd, threshold and mini-batch fits are dealt to `base` and one of
+    # the other eight fixtures each (lane verify-strength-1), each twice per side (11 s on the worst 0.9.0 Apple
+    # cell). Every size and option is unchanged.
     deal = _Dealer()
     S = X[:300]
     m = ml.DictionaryLearning(n_components=6, alpha=0.5, max_iter=8, random_state=0)
@@ -306,8 +307,8 @@ def _(ml, X, yc, yr, Xh=None):
     # on the 0.9.0 Apple record against 1.3 s on the CPU column): each iteration is the same Guttman step and
     # stress test, n_init stays 2 (the best-of-inits choice). Every Isomap and LLE fit is unchanged.
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the first Isomap fit is the anchor on every cell (it answers the
-    # infer and batch columns and sets the radius below); the other fourteen fits are dealt over the nine fixtures,
-    # each once per side (38 s on the worst 0.9.0 Apple cell). Every size, option and iteration count is unchanged.
+    # infer and batch columns and sets the radius below); the other fourteen fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1),
+    # each twice per side (38 s on the worst 0.9.0 Apple cell). Every size, option and iteration count is unchanged.
     rad = float(np.asarray(iso.dist_matrix_).max()) * 0.25
 
     def md_part():
@@ -416,7 +417,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-decomp-pca-randomized")
 def _(ml, X, yc, yr, Xh=None):
     # lane verify-light-1, 2026-11-28 (`_Dealer`): the randomized PCA is the anchor on every cell (it answers the
-    # infer and batch columns); the six other fits are dealt over the nine fixtures, each once per side (17 s on the
+    # infer and batch columns); the six other fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1) (17 s on the
     # worst 0.9.0 Apple cell). Every size and option is unchanged.
     deal = _Dealer()
     p = ml.PCA(n_components=4, svd_solver="randomized", random_state=3).fit(X[:4000])
@@ -466,7 +467,7 @@ def _(ml, X, yc, yr, Xh=None):
     Z = X[:192, :8]
     lab = (yc[:192] % 3).astype(np.int64)
     # lane verify-light-1, 2026-11-28 (`_spread`): the n_components 5 fit is the anchor on every cell (it answers the
-    # infer and batch columns); the eleven other option fits are dealt over the nine fixtures, each once per side
+    # infer and batch columns); the eleven other option fits are dealt to `base` and one of the other eight fixtures each (lane verify-strength-1)
     # (30 s on the worst 0.9.0 Apple cell). Every option, size and epoch count is unchanged.
     u = dict(n_neighbors=8, n_epochs=4, random_state=3)
     fits = dict(
