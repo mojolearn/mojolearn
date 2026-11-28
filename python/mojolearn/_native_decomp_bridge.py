@@ -9,12 +9,14 @@ def connect(classes, neighbors=False, metadata=None):
     # plain constant data the caller's module defines (merged as is)
     from types import BuiltinFunctionType
     from . import _backend
-    from .linear_model import LinearRegression, Ridge
-    from ._native_classical_bridge import connect as connect_classical, _numpy_free_context
+    from ._native_classical_bridge import connect_shared as connect_classical, _numpy_free_context
     from ._native_host_owner import _binding
     from ._native_decomp_kit_bridge import _entries as _kit_entries
 
-    _, shared = connect_classical(Ridge, LinearRegression)
+    # The class-free classical connection (lane host-glue-finish-1): it was
+    # `connect(Ridge, LinearRegression)`, which imported `linear_model` for
+    # class keys no decomposition owner reads.
+    _, shared = connect_classical()
     context = dict(shared)
     decomp = {}
     nmf = {}

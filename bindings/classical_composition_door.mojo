@@ -18,7 +18,7 @@
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.classical_error_boundary_pack import classical_python_error
-from bindings.host_archive_native_door import host_archive_build, host_archive_format
+from bindings.host_archive_native_door import host_archive_build
 from bindings.host_archive_predict_native_pack import host_archive_predict
 from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_DOOR_NONE, OP_DOOR_COMPOSITION
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
@@ -29,7 +29,7 @@ from bindings.classical_door_routes import classical_composition_operation, clas
 from bindings.classical_keys_unpack import classical_keys
 from bindings.operation_names_classical import (
     CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL, CLASSICAL_OPN_HOST_ARCHIVE_LOAD, CLASSICAL_OPN_HOST_ARCHIVE_MODEL,
-    CLASSICAL_OPN_HOST_ARCHIVE_PREDICT, CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA, CLASSICAL_OPN_HOST_ARCHIVE_FORMAT,
+    CLASSICAL_OPN_HOST_ARCHIVE_PREDICT, CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA,
 )
 from providers.python.device_route_boundary_door import archive_load_device
 
@@ -75,13 +75,6 @@ def _composition_leaf(model: PythonObject, operation: Int, name: String, args: P
         if operation == CLASSICAL_OPN_HOST_ARCHIVE_LOAD and len(args) > 1:
             archive_load_device(loaded, args[1], context)
         return loaded
-    if operation == CLASSICAL_OPN_HOST_ARCHIVE_FORMAT:
-        # The saved file's format tag alone (lane host-glue-finish-1): tested after the
-        # readers above, so a load or a prediction makes the compares it made before.
-        var format_context = py_get(context, nk[].k_host_archive_context)
-        if format_context is None:
-            raise Error("RuntimeError: native host archive schemas are not connected")
-        return host_archive_format(args[0], format_context)
     raise Error("RuntimeError: unknown native tree operation " + name)
 
 

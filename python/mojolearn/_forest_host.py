@@ -236,7 +236,7 @@ class HostForest:
 
 
 # Fixed public archive owner connected at import, after host classes exist.
-from .linear_model import _native_classical as _native_host_archive, _CLASSICAL as _ARCHIVE_CONTEXT
+from ._classical_owner import _native_classical as _native_host_archive, _CLASSICAL as _ARCHIVE_CONTEXT
 #: The classical context under the name the compiled gradient-boosting door
 #: reads from this module's fields (bindings/trees_public_gbdt_door.mojo
 #: `gbdt_host_tree_context`, held key `_CLASSICAL`): the door imports THIS
@@ -309,8 +309,8 @@ def _register_tree_twins():
 
 _register_tree_twins()
 del _register_tree_twins
-# The forest and gradient-boosting formats are registered: the loaders read no
-# format tag on their account any more (`_host_common._import_format_family`).
+# The forest and gradient-boosting formats are registered: their waiting
+# records are withdrawn (`_host_common._PENDING_FORMATS`).
 _archive_registry.format_family_loaded("_forest_host")
 
 # TreeExplainer's native owner (bindings/trees_explainer_native_door.mojo) reads a

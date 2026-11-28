@@ -609,8 +609,7 @@ struct OperationTable(Defaultable, Movable):
 # OP_ROUTE_CLASSICAL names at the end; the integrator bumps once per wave.)
 # V5 (lane family-host-split-1): the `doors` column.
 # V6 (lane sc-hotpath-fix-1): the `sent` column.
-# V7 (lane host-glue-finish-1): the name `host_archive_format` (the `host_infer_*` indices moved by one).
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV7"]
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV6"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

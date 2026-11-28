@@ -65,7 +65,8 @@ def connect(tables, solver=None):
             cd_modes[other] = _refusal(error)
         # an explicit host Lasso / ElasticNet predicts through the classical
         # door's host entry (`_HostCD.predict`)
-        from .linear_model import _native_classical, _CLASSICAL
+        # the family-neutral owner (lane host-glue-finish-1: it was imported from `linear_model`)
+        from ._classical_owner import _native_classical, _CLASSICAL
         host_predict = (_native_classical, _CLASSICAL)
     call = _binding()._module.x_linear_native_call
     if not isinstance(call, BuiltinFunctionType):

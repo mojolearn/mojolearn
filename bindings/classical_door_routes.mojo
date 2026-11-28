@@ -20,7 +20,7 @@ from bindings.operation_names_trees import (
 )
 from bindings.operation_names_classical import (
     CLASSICAL_OPN_HOST_ARCHIVE_PREDICT, CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA, CLASSICAL_OPN_HOST_ARCHIVE_MODEL,
-    CLASSICAL_OPN_HOST_ARCHIVE_LOAD, CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL, CLASSICAL_OPN_HOST_ARCHIVE_FORMAT,
+    CLASSICAL_OPN_HOST_ARCHIVE_LOAD, CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL,
 )
 
 
@@ -99,14 +99,12 @@ def classical_composition_classical_leaf(leaf: Int) -> Bool:
     """Whether a leaf of bindings/operation_names_classical.mojo is the
     composition door's: the host archive readers that restore any estimator
     (`host_archive_predict`, `host_archive_predict_proba`, `host_archive_model`,
-    `host_archive_load`, `host_archive_classical_model`) and the one that reads
-    a saved file's format tag (`host_archive_format`). Two integer compares."""
+    `host_archive_load`, `host_archive_classical_model`). Two integer compares."""
     comptime assert CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 1, "classical leaves: the archive readers are one block"
     comptime assert CLASSICAL_OPN_HOST_ARCHIVE_MODEL == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 2, "classical leaves: the archive readers are one block"
     comptime assert CLASSICAL_OPN_HOST_ARCHIVE_LOAD == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 3, "classical leaves: the archive readers are one block"
     comptime assert CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 4, "classical leaves: the archive readers are one block"
-    comptime assert CLASSICAL_OPN_HOST_ARCHIVE_FORMAT == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 5, "classical leaves: the archive readers are one block"
-    return leaf >= CLASSICAL_OPN_HOST_ARCHIVE_PREDICT and leaf <= CLASSICAL_OPN_HOST_ARCHIVE_FORMAT
+    return leaf >= CLASSICAL_OPN_HOST_ARCHIVE_PREDICT and leaf <= CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL
 
 
 def classical_composition_operation(operation: String) -> Bool:
