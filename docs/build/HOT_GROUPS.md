@@ -325,7 +325,9 @@ compiled calls, and nothing is looked up at run time that was not before.
 
 `classical_native_call` forwards a composition operation to `context["classical_composition_door"]` exactly as it
 forwards the tree and family operations; which operation is one is a range test on its leaf code
-(`bindings/classical_door_routes.mojo`). IterativeImputer and RFE call `prep_composition_native_call`, resolved once at
+(`bindings/classical_door_routes.mojo`), run once when the operation table is built and stored in its `doors` column
+(`bindings/native_operation_codes.mojo`): the classical door and the composition door read that word on a call.
+IterativeImputer and RFE call `prep_composition_native_call`, resolved once at
 import (`python/mojolearn/_native_prep_encode_bridge.py` `connect_composition`). DART and RandomTreesEmbedding share
 the boost owner's file and operation names with Bagging and AdaBoost, so they are served there too.
 

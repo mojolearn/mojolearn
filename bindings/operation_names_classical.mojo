@@ -91,10 +91,11 @@ comptime CLASSICAL_LEAF_COMPOSITION_DOOR = -4
 #: A name of THIS file that the composition door serves: the host archive
 #: readers (bindings/classical_door_routes.mojo `classical_composition_classical_leaf`).
 #: Stored in the operation table's `doors` column, decided once when the table
-#: is built (lane composition-state-1, 2026-11-28). Kept below
-#: CLASSICAL_LEAF_COMPOSITION_DOOR, so a str caller tests both composition
-#: answers with one compare, and apart from it, so a coded caller (these names
-#: are never handed out as codes) is still refused.
+#: is built (lane composition-state-1, 2026-11-28). Negative like every door
+#: word (a str caller's own leaves are 0 and up, so its one `< 0` test covers
+#: both composition answers and OP_LEAF_NONE), and apart from
+#: CLASSICAL_LEAF_COMPOSITION_DOOR, so a coded caller (these names are never
+#: handed out as codes) is still refused.
 comptime CLASSICAL_LEAF_COMPOSITION_ARCHIVE = -5
 
 
