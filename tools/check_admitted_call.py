@@ -114,6 +114,7 @@ DEBT = {
     'bindings/arena_prog_native_door.mojo': {'cpython': 2, 'native_loaded_module': 1},
     'bindings/array_from_buffer_native_door.mojo': {'cpython': 2, 'native_loaded_module': 3},
     'bindings/array_native_door.mojo': {'cpython': 6, 'native_loaded_module': 25},
+    'bindings/arrow_table_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},  # new 2026-11-28 (lane dataframe-1): the Arrow table admission, reached on the refusal path only
     'bindings/backend_public_native_door.mojo': {'cpython': 2},
     'bindings/boundary_read_door.mojo': {'cpython': 2},
     'bindings/byte_checkpoint_io_unpack.mojo': {'cpython': 2},
@@ -174,6 +175,7 @@ DEBT = {
     'bindings/family_common_unpack.mojo': {'native_loaded_module': 7},
     'bindings/family_raw_attr_pack.mojo': {'cpython': 2},
     'bindings/fitted_resident_door.mojo': {'native_loaded_module': 2},
+    'bindings/frame_output_pack.mojo': {'cpython': 2, 'import_module': 2, 'native_loaded_module': 6},  # new 2026-11-28 (lane frame-output-1): set_output and its wrapped method, opt-in
     'bindings/full_reset_constructor_native_door.mojo': {'native_loaded_module': 4},
     'bindings/full_reset_params_native_door.mojo': {'cpython': 3, 'native_loaded_module': 6},
     'bindings/generation_buffers_door.mojo': {'native_loaded_module': 2},
@@ -328,7 +330,7 @@ DEBT = {
     'bindings/native_mode_recipe_pack.mojo': {'cpython': 1},
     'bindings/native_numpy_metadata_pack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/native_ops_key_ann_unpack.mojo': {'native_loaded_module': 1},
-    'bindings/native_owner_lifetime_door.mojo': {'cpython': 1},
+    'bindings/native_owner_lifetime_door.mojo': {'cpython': 1, 'native_loaded_module': 2},  # raised 2026-11-28 (lane frame-output-1): the reset drops a FrameOutputMethod, refusal path only
     'bindings/native_posix_transport_unpack.mojo': {'cpython': 2},
     'bindings/native_process_pool_door.mojo': {'import_module': 1, 'native_loaded_module': 1},
     'bindings/native_resident_capsule_pack.mojo': {'cpython': 1},
@@ -460,7 +462,7 @@ DEBT = {
     'bindings/sequential_checkpoint_door.mojo': {'native_loaded_module': 1},
     'bindings/sequential_execution_pack.mojo': {'native_loaded_module': 2},
     'bindings/sequential_inputs_door.mojo': {'cpython': 1},
-    'bindings/sequential_native_pack.mojo': {'native_loaded_module': 2},  # raised fx-tooltests 2026-11-21
+    'bindings/sequential_native_pack.mojo': {'native_loaded_module': 3},  # raised fx-tooltests 2026-11-21; raised 2026-11-28 (lane nn-unet-2: UNet construction)
     'bindings/sequential_weights_pack.mojo': {'native_loaded_module': 2},  # raised fx-tooltests 2026-11-21
     'bindings/sha256_door.mojo': {'native_loaded_module': 3},
     'bindings/small_mlp_items_door.mojo': {'cpython': 5, 'native_loaded_module': 2},
