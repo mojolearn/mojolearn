@@ -17,6 +17,8 @@ mojolearn/_mojolearn_metrics.so
 # lane binding-split-3 (2026-11-28): the spectral and UMAP bindings out of the metrics binding.
 mojolearn/_mojolearn_spectral.so
 mojolearn/_mojolearn_umap.so
+# lane metrics-split-1 (2026-11-28): the estimators' score binding out of the metrics binding.
+mojolearn/_mojolearn_score.so
 mojolearn/_mojolearn_preprocessing.so
 mojolearn/_mojolearn_tsa.so
 mojolearn/_mojolearn_linalg.so

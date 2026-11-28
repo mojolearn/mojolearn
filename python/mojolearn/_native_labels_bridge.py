@@ -2,7 +2,7 @@
 """Import-time connection of the shared native label, weight and score steps
 (bindings/classical_labels_door.mojo) that the classical owners call inside their
 one native operation: the GPU base binding whose label provider they
-connect (or False on an install without one), the metrics binding of both
+connect (or False on an install without one), the score binding of both
 numeric modes and fixed type metadata. Nothing here
 runs when a public method is called."""
 
@@ -50,7 +50,9 @@ def _base_binding():
 
 
 def _metrics():
-    # glue: the metrics binding's compiled entries of both numeric modes
+    # glue: the score binding's compiled entries of both numeric modes (the
+    # metrics binding's until lane metrics-split-1, 2026-11-28: the same R^2
+    # entries, bindings/_mojolearn_score.mojo)
     from types import BuiltinFunctionType
     from . import _backend
     from ._native_arena_prog import _connect_store
@@ -58,16 +60,16 @@ def _metrics():
     connected = {}
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: the two numeric modes
         try:
-            module = _backend.binding("_mojolearn_metrics", mode)
+            module = _backend.binding("_mojolearn_score", mode)
             _connect_store(_backend, mode)  # the resident store entry the GPU slots resolve (bindings/metrics_slot_door.mojo)
             table = {}
-            for name in ("r2_score", "r2_score_weighted", "metrics_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+            for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
                 entry = getattr(module, name, None)
                 if isinstance(entry, BuiltinFunctionType):
                     table[name] = entry
-            connected[mode] = {"_mojolearn_metrics": table}
+            connected[mode] = {"_mojolearn_score": table}
         except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
-            connected[mode] = {"_mojolearn_metrics": _refusal(error)}
+            connected[mode] = {"_mojolearn_score": _refusal(error)}
     return connected
 
 
@@ -86,21 +88,21 @@ def label_context():
 
 
 def _metrics_cpu():
-    # glue: the CPU identical metrics image's compiled entries, under both
+    # glue: the CPU identical score image's compiled entries, under both
     # mode words (device="cpu" is identical only); a recorded refusal when the
     # image does not load
     from types import BuiltinFunctionType
     from . import _backend
     try:
-        module = _backend.load_host_module("_mojolearn_metrics_host")
+        module = _backend.load_host_module("_mojolearn_score_host")
         table = {}
-        for name in ("r2_score", "r2_score_weighted", "metrics_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
             entry = getattr(module, name, None)
             if isinstance(entry, BuiltinFunctionType):
                 table[name] = entry
     except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
         table = _refusal(error)
-    return {"identical": {"_mojolearn_metrics": table}, "fast": {"_mojolearn_metrics": table}}
+    return {"identical": {"_mojolearn_score": table}, "fast": {"_mojolearn_score": table}}
 
 
 def cpu_metrics_entries():

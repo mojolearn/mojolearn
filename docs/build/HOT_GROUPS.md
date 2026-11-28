@@ -429,3 +429,25 @@ the metrics DeviceContext slot ("MojolearnMetricsContext*V3"); both new device b
 (tier, vendor) key with the shared table's entry, so the second publication is the idempotent repeat
 `core/entry_table.mojo` accepts. The metrics host's `_index` is the leaf `bindings/host_metrics_index_unpack.mojo`; each
 host binding's sabotage probe answers for its own oracles.
+
+Lane metrics-split-1 (2026-11-28) took the estimators' score part out of the same two bindings:
+
+| entries | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted` (the estimators' `score()`), the native R^2 table (`core/metrics_entry_table.mojo`) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_score` (`_mojolearn_native_score`), `_mojolearn_score_host` (`_mojolearn_native_score_host`), shared | the metrics binding's (a `darwin_metal1` member; the host column's `build_host_family.sh`) |
+
+Every estimator family's hub imports `python/mojolearn/_metrics_common.py`, which connected the whole metrics binding
+for these four entries and the R^2 table it published; it now connects the score binding, and the metric functions'
+owner (`_metrics_door.py`) connects `_mojolearn_metrics` itself. The four Python entries are one body for both bindings
+on each column (`bindings/score_entries_pack.mojo`, `bindings/score_entries_host_pack.mojo`; `_want` is the leaf
+`bindings/metrics_params_unpack.mojo`); the metrics bindings still register them for `mojolearn.metrics`. The R^2 table
+is published by the score bindings only: `core/entry_table.mojo` refuses a second publication of a key with other
+endpoints, and its native readers (the x_linear fold scores, the sequence scores, the members, the search RUN) are
+estimator paths. The score device binding launches on the metrics DeviceContext slot ("MojolearnMetricsContext*V3").
+Its kernels' host-list bodies (`accuracy_score_host`, `accuracy_score_weighted_host`, `r2_score_host`,
+`r2_score_weighted_host`, `regression_error_host`) left `metrics/estimator.mojo` for `metrics/score_estimator.mojo`
+and the address loads left `metrics/mojolearn_metrics_run.mojo` for `metrics/metrics_loads_run.mojo`, so the device
+score binding's source closure holds no other metric's kernel. The score host binding still compiles
+`metrics/host/metrics_oracle.mojo` and `metrics/host/classification_oracle.mojo` whole (DOUBT: a host oracle edit
+rebuilds it).
+The metric programs the score runs (accuracy's COUNT tail, `_mojolearn_x_metrics`) stay in the metrics family.

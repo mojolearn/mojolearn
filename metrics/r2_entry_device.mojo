@@ -16,7 +16,7 @@ from core.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, metrics_r2_check_spans,
     metrics_r2_publish, metrics_vendor_word,
 )
-from metrics.estimator import r2_score_host, r2_score_weighted_host, regression_error_host
+from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
 
 
 def _r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float32:

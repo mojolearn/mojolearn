@@ -45,12 +45,14 @@ def _sequence_image(module):
 
 
 def _metrics_image(module):
-    # glue: once per image at import, the metrics image's (tier, vendor) key
+    # glue: once per image at import, the score image's (tier, vendor) key
     # of its native R^2 table (core/metrics_entry_table.mojo, lane
-    # calltable-xseq); the sequence scores call that entry, not the image's
-    # Python r2_score entries. The module is kept to pin the image.
-    vendor = _NATIVE_VENDORS.get(str(module.metrics_vendor()), -1)  # import-time: the image's vendor
-    return (int(module.metrics_numeric_mode()), vendor, module)  # import-time: the compiled tier
+    # calltable-xseq; the metrics image published it until lane
+    # metrics-split-1, bindings/_mojolearn_score.mojo publishes it now); the
+    # sequence scores call that entry, not the image's Python r2_score
+    # entries. The module is kept to pin the image.
+    vendor = _NATIVE_VENDORS.get(str(module.score_vendor()), -1)  # import-time: the image's vendor
+    return (int(module.score_numeric_mode()), vendor, module)  # import-time: the compiled tier
 
 
 def _connect_cpu_device(context):
@@ -90,7 +92,7 @@ def _load_cpu_device(context):
         bindings["identical"] = keys["identical"] = type(error).__name__ + ": " + str(error)
     try:
         metrics["identical"] = _metrics_image(
-            _backend.load_host_module(routed["_mojolearn_metrics"]))  # first CPU admission: the CPU image
+            _backend.load_host_module(routed["_mojolearn_score"]))  # first CPU admission: the CPU image
     except errors as error:
         metrics["identical"] = type(error).__name__ + ": " + str(error)
     context.update(xseq_cpu_bindings=bindings, xseq_cpu_native_keys=keys, xseq_cpu_metrics=metrics)
@@ -147,7 +149,7 @@ def connect():
     metrics = {}
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: the two numeric modes, connected once
         try:
-            metrics[mode] = _metrics_image(_backend.binding("_mojolearn_metrics", mode))
+            metrics[mode] = _metrics_image(_backend.binding("_mojolearn_score", mode))
         except (ImportError, AttributeError, ValueError, RuntimeError, TypeError) as error:
             metrics[mode] = type(error).__name__ + ": " + str(error)
     r2_options = None

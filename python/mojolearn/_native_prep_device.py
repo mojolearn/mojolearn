@@ -138,21 +138,22 @@ def cpu_prog_context(prog_context, load, family="x_prep"):
 def cpu_label_overrides(context, load):
     """The label steps of a CPU context: the host bodies in-process (what a
     CPU-only installation runs, `labels_base_binding` False) and the host
-    metrics image as the identical metrics table. Empty for a context
+    score image as the identical score table (the host metrics image until
+    lane metrics-split-1). Empty for a context
     without label steps."""
     # glue: the label context keys a CPU context replaces
     from types import BuiltinFunctionType
     if "labels_base_binding" not in context:
         return {}
     try:
-        module = load("_mojolearn_metrics_host")
+        module = load("_mojolearn_score_host")
         table = {}
-        for name in ("r2_score", "r2_score_weighted", "metrics_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
             entry = getattr(module, name, None)
             if isinstance(entry, BuiltinFunctionType):
                 table[name] = entry
     except (ImportError, AttributeError, TypeError, ValueError, RuntimeError, OSError) as error:
         table = type(error).__name__ + ": " + str(error)
     return dict(labels_base_binding=False,
-                labels_bindings={"identical": {"_mojolearn_metrics": table},
-                                 "fast": {"_mojolearn_metrics": "ValueError: " + _FAST_ON_CPU}})
+                labels_bindings={"identical": {"_mojolearn_score": table},
+                                 "fast": {"_mojolearn_score": "ValueError: " + _FAST_ON_CPU}})

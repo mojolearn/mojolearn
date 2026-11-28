@@ -2652,6 +2652,44 @@ FAMILIES = (
         ships_in_wheel=True,
     ),
     dict(
+        # lane metrics-split-1 (2026-11-28): the estimators' score() entries on
+        # their own host binding, split from the metrics family's
+        # (bindings/_mojolearn_score_host.mojo); it routes `_mojolearn_score`
+        # on a CPU-only install and serves a device="cpu" estimator's score
+        # beside a GPU set. The same four entries stay registered by the
+        # metrics host binding for the metric functions (one body,
+        # bindings/score_entries_host_pack.mojo), so the metrics spec above
+        # keeps them; this binding also publishes the CPU R^2 table
+        # (core/metrics_entry_table.mojo), which the metrics host no longer does.
+        # No lane or class of its own: every estimator lane's score runs it.
+        family="score",
+        binding="_mojolearn_score_host",
+        routes="_mojolearn_score",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(),
+        display="the estimators' score R^2 and accuracy entries",
+        host_modules=(
+            "metrics/host/metrics_oracle.mojo",
+            "metrics/host/r2_entry_host.mojo",
+        ),
+        exports=(
+            "score_host_numeric_mode", "score_host_vendor",
+            "score_host_column", "score_host_sabotage",
+            "score_vendor", "score_numeric_mode",
+            "accuracy_score", "accuracy_score_weighted",
+            "r2_score", "r2_score_weighted",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the R^2 and accuracy entries every estimator's score() runs on the CPU."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
         # lane binding-split-3 (2026-11-28): spectral clustering, spectral
         # embedding and the diffusion map on their own host binding, split
         # from the metrics family's (bindings/_mojolearn_spectral_host.mojo);

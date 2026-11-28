@@ -44,8 +44,8 @@ wrappers without a leg to point at.
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_base import BASE_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
 from metrics.mojolearn_metrics_run import (
-    _f32_ptr, _i32_ptr, _load_i32, _load_f32,
     precision_recall_curve_run, confusion_matrix_run,
 )
 from std.os import abort
@@ -61,7 +61,15 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 # spectral modules (the UMAP and spectral modules now in their own bindings,
 # bindings/_mojolearn_umap.mojo and _mojolearn_spectral.mojo, lane
 # binding-split-3: one named slot per process whichever binary creates it).
-from metrics.r2_entry_device import _r2_value, _r2_weighted_value, publish_metrics_r2_device
+# lane metrics-split-1 (2026-11-28): the R^2 table (core/metrics_entry_table.mojo,
+# `publish_metrics_r2_device`) is published by the score binding (bindings/_mojolearn_score.mojo)
+# alone: one publisher per (tier, vendor) key, and the native callers that read it (the x_linear
+# fold scores, the sequence scores, the members, the search RUN) are estimator paths. The four
+# R^2 and accuracy entries and `_want` are one body with that binding's.
+from bindings.metrics_params_unpack import _want
+from bindings.score_entries_pack import (
+    accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
+)
 
 from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import neighbors_vendor_word
@@ -74,8 +82,6 @@ from core.metrics_cluster_table import (
 )
 
 from metrics.estimator import (
-    accuracy_score_host,
-    accuracy_score_weighted_host,
     adjusted_rand_score_host,
     completeness_score_host,
     entropy_host,
@@ -83,9 +89,6 @@ from metrics.estimator import (
     homogeneity_score_host,
     kl_divergence_host,
     mutual_info_score_host,
-    r2_score_host,
-    r2_score_weighted_host,
-    regression_error_host,
     log_loss_host,
     binary_ranking_host,
     precision_recall_fscore_host,
@@ -95,17 +98,15 @@ from metrics.estimator import (
     v_measure_score_host,
     homogeneity_completeness_v_measure_host,
 )
+# lane metrics-split-1: r2_score_host, r2_score_weighted_host and regression_error_host moved verbatim to
+# metrics/score_estimator.mojo (with the two accuracy bodies the score entries call).
+from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_HCV
 from metrics.slot_inputs import metric_slot_create
 
 
-def _want(name: String, params: PythonObject, k: Int) raises:
-    if len(params) != k:
-        raise Error(
-            name + ": params must contain " + String(k) + " values, got "
-            + String(len(params))
-        )
+# `_want` moved whole to bindings/metrics_params_unpack.mojo (lane metrics-split-1), imported above.
 
 def _cluster_export(operation: Int, y_true_addr: PythonObject, y_pred_addr: PythonObject, n: Int, lower: Int,
                     upper: Int, beta: Float64) raises -> PythonObject:
@@ -130,26 +131,8 @@ def _cluster_export(operation: Int, y_true_addr: PythonObject, y_pred_addr: Pyth
 # ===========================================================================
 
 
-def accuracy_score_binding(
-    y_true_addr: PythonObject,
-    y_pred_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ML::Metrics::accuracy_score_py`: the fraction of agreeing positions.
-
-    `params`, in this exact order (mirrored in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n
-    """
-    _want(String("accuracy_score"), params, 1)
-    var n = Int(py=params[0])
-    var yt = _load_i32(Int(py=y_true_addr), n)
-    var yp = _load_i32(Int(py=y_pred_addr), n)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = accuracy_score_host(yt, yp, n)
-    return PythonObject(Float64(out))
+# lane metrics-split-1 (2026-11-28): `accuracy_score_binding` moved verbatim to
+# bindings/score_entries_pack.mojo.
 
 
 def rand_score_binding(
@@ -239,54 +222,8 @@ def mutual_info_score_binding(
     return _cluster_export(CLUSTER_OP_MUTUAL_INFO, y_true_addr, y_pred_addr, n, lower, upper, beta)
 
 
-def accuracy_score_weighted_binding(
-    y_true_addr: PythonObject,
-    y_pred_addr: PythonObject,
-    w_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Weighted accuracy (`metrics/impl/weighted_scores.mojo`), scikit-learn's
-    `np.average(y_true == y_pred, weights=w)` in Float32.
-
-    `params`, in this exact order (matched in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n
-    """
-    _want(String("accuracy_score_weighted"), params, 1)
-    var n = Int(py=params[0])
-    var yt = _load_i32(Int(py=y_true_addr), n)
-    var yp = _load_i32(Int(py=y_pred_addr), n)
-    var w = _load_f32(Int(py=w_addr), n)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = accuracy_score_weighted_host(yt, yp, w, n)
-    return PythonObject(Float64(out))
-
-
-def r2_score_weighted_binding(
-    y_addr: PythonObject,
-    y_hat_addr: PythonObject,
-    w_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Weighted R2 (`metrics/impl/weighted_scores.mojo`), scikit-learn's
-    weighted `r2_score` with `force_finite=True`, Float32.
-
-    `params`, in this exact order (matched in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n
-    """
-    _want(String("r2_score_weighted"), params, 1)
-    var n = Int(py=params[0])
-    var y_word = Int(py=y_addr)
-    var yh_word = Int(py=y_hat_addr)
-    var w_word = Int(py=w_addr)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = _r2_weighted_value(y_word, yh_word, w_word, n)
-    return PythonObject(Float64(out))
+# lane metrics-split-1 (2026-11-28): `accuracy_score_weighted_binding` and
+# `r2_score_weighted_binding` moved verbatim to bindings/score_entries_pack.mojo.
 
 
 def fowlkes_mallows_score_binding(
@@ -402,26 +339,8 @@ def homogeneity_completeness_v_measure_binding(
 # ===========================================================================
 
 
-def r2_score_binding(
-    y_true_addr: PythonObject,
-    y_pred_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ML::Metrics::r2_score_py`, the float overload (DEVIATIONS 653, 657).
-
-    `params`, in this exact order (mirrored in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n
-    """
-    _want(String("r2_score"), params, 1)
-    var n = Int(py=params[0])
-    var y_word = Int(py=y_true_addr)
-    var yh_word = Int(py=y_pred_addr)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = _r2_value(y_word, yh_word, n)
-    return PythonObject(Float64(out))
+# lane metrics-split-1 (2026-11-28): `r2_score_binding` moved verbatim to
+# bindings/score_entries_pack.mojo (imported above; registered below and by the score binding).
 
 
 
@@ -752,9 +671,10 @@ def build__mojolearn_metrics() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_metrics")
-        # R^2 for native callers in other modules (core/metrics_entry_table.mojo);
-        # the Python r2_score entries below stay for mojolearn.metrics.
-        publish_metrics_r2_device()
+        # lane metrics-split-1 (2026-11-28): `publish_metrics_r2_device()` (the R^2 table for native callers in
+        # other modules, core/metrics_entry_table.mojo) stood here; the score binding publishes it
+        # (bindings/_mojolearn_score.mojo), which `_metrics_common.py` loads before any metric function's door.
+        # The Python r2_score entries below stay for mojolearn.metrics.
         # TOMBSTONE: metrics_store_v1 export (dead export: no caller since the members resolve the store in process, core/metrics_store_ref.mojo) deleted 2026-11-24 by lane vdf2-native; code recoverable at 2da8727c02.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/dead_export_metrics_store_v1.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.

@@ -124,9 +124,10 @@ def _x_metrics_table(module):
 
 #: The CPU identical images `device="cpu"` runs on a GPU installation, by the
 #: device binding each one is the CPU column of: the x_linear operations, the
-#: coordinate-descent solver (Lasso / ElasticNet), and the two metrics images
-#: a score runs (the metric programs of accuracy and R^2, the R^2 kernel).
-_CPU_DEVICE_BINDINGS = ("_mojolearn_x_linear", "_mojolearn_solver", "_mojolearn_x_metrics", "_mojolearn_metrics")
+#: coordinate-descent solver (Lasso / ElasticNet), and the two images a score
+#: runs (the metric programs of accuracy and R^2; the R^2 kernel and table of
+#: the score image, the metrics image's until lane metrics-split-1).
+_CPU_DEVICE_BINDINGS = ("_mojolearn_x_linear", "_mojolearn_solver", "_mojolearn_x_metrics", "_mojolearn_score")
 
 
 def _connect_cpu_device(context, with_solver):
@@ -199,7 +200,7 @@ def _load_cpu_device(context, with_solver):
     try:
         module = host(metrics_name)
         r2 = {}
-        for name in ("r2_score", "r2_score_weighted", "metrics_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
+        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode", "umap_numeric_mode"):  # glue: fixed native exports
             entry = getattr(module, name, None)
             if isinstance(entry, BuiltinFunctionType):
                 r2[name] = entry
@@ -213,7 +214,7 @@ def _load_cpu_device(context, with_solver):
     # device="cpu" is identical only: both mode words name the CPU identical tables.
     scope.update(vendor="cpu", classical_metrics={"identical": x_metrics, "fast": x_metrics},
                  labels_base_binding=False,  # the label steps of this scope run the host kernels (label door: the context decides)
-                 labels_bindings={"identical": {"_mojolearn_metrics": r2}, "fast": {"_mojolearn_metrics": r2}},
+                 labels_bindings={"identical": {"_mojolearn_score": r2}, "fast": {"_mojolearn_score": r2}},
                  # the accuracy COUNT tail of a classifier's score runs on the CPU
                  # x_metrics image (bindings/classical_labels_door.mojo `_accuracy_codes`)
                  labels_metrics_entries=_labels_cpu_metrics_entries())

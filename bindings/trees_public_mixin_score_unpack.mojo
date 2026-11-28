@@ -34,8 +34,8 @@ def _metrics_table(mode: PythonObject, context: PythonObject) raises -> PythonOb
     """`_metrics_impl._get_binding(numeric_mode)`: the metrics binding of the
     requested mode, refused when the binary reports another."""
     var selected = _metrics_mode(mode, context)
-    var metrics = trees_table(context, selected, "_mojolearn_metrics")
-    var read_mode = trees_entry(metrics, "metrics_numeric_mode")
+    var metrics = trees_table(context, selected, "_mojolearn_score")
+    var read_mode = trees_entry(metrics, "score_numeric_mode")
     if read_mode is None:
         read_mode = trees_entry(metrics, "umap_numeric_mode")
     if read_mode is not None:

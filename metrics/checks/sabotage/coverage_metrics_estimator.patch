@@ -2,16 +2,7 @@ diff --git a/metrics/estimator.mojo b/metrics/estimator.mojo
 index 2a860f41af..0a21c20186 100644
 --- a/metrics/estimator.mojo
 +++ b/metrics/estimator.mojo
-@@ -109,7 +109,7 @@ def accuracy_score_host(
-     _ = dp^
-     # DEVIATION 1946: the context dies LAST, after every value built on it.
-     _ = ctx^
--    return out
-+    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
- 
- 
- def rand_score_host(
-@@ -128,7 +128,7 @@ def rand_score_host(
+@@ -111,7 +111,7 @@ def rand_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -20,7 +11,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def adjusted_rand_score_host(
-@@ -147,7 +147,7 @@ def adjusted_rand_score_host(
+@@ -130,7 +130,7 @@ def adjusted_rand_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -29,7 +20,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def entropy_host(
-@@ -171,7 +171,7 @@ def entropy_host(
+@@ -154,7 +154,7 @@ def entropy_host(
      _ = dl^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -38,7 +29,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def mutual_info_score_host(
-@@ -198,7 +198,7 @@ def mutual_info_score_host(
+@@ -181,7 +181,7 @@ def mutual_info_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -46,26 +37,8 @@ index 2a860f41af..0a21c20186 100644
 +    return out + Float64(0.0078125)  # SABOTAGE: the score moved by 1/128
  
  
- def accuracy_score_weighted_host(
-@@ -219,7 +219,7 @@ def accuracy_score_weighted_host(
-     _ = dw^
-     # DEVIATION 1946: the context dies LAST, after every value built on it.
-     _ = ctx^
--    return out
-+    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
- 
- 
- def r2_score_weighted_host(
-@@ -239,7 +239,7 @@ def r2_score_weighted_host(
-     _ = dw^
-     # DEVIATION 1946: the context dies LAST, after every value built on it.
-     _ = ctx^
--    return out
-+    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
- 
- 
- def fowlkes_mallows_score_host(
-@@ -262,7 +262,7 @@ def fowlkes_mallows_score_host(
+ # lane metrics-split-1 (2026-11-28): accuracy_score_weighted_host and r2_score_weighted_host moved verbatim to
+@@ -208,7 +208,7 @@ def fowlkes_mallows_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -74,7 +47,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def homogeneity_score_host(
-@@ -283,7 +283,7 @@ def homogeneity_score_host(
+@@ -229,7 +229,7 @@ def homogeneity_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -83,7 +56,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def completeness_score_host(
-@@ -308,7 +308,7 @@ def completeness_score_host(
+@@ -254,7 +254,7 @@ def completeness_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -92,7 +65,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def v_measure_score_host(
-@@ -331,7 +331,7 @@ def v_measure_score_host(
+@@ -277,7 +277,7 @@ def v_measure_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -101,7 +74,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def homogeneity_completeness_v_measure_host(
-@@ -362,6 +362,10 @@ def homogeneity_completeness_v_measure_host(
+@@ -308,6 +308,10 @@ def homogeneity_completeness_v_measure_host(
      homogeneity = homogeneity_score(ctx, dt, dp, n, lower, upper)
      completeness = completeness_score(ctx, dt, dp, n, lower, upper)
      v = v_measure_from(homogeneity, completeness, beta)
@@ -112,16 +85,7 @@ index 2a860f41af..0a21c20186 100644
      _ = dt^
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
-@@ -394,7 +398,7 @@ def r2_score_host(
-     _ = dh^
-     # DEVIATION 1946: the context dies LAST, after every value built on it.
-     _ = ctx^
--    return out
-+    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
- 
- 
- def kl_divergence_host(
-@@ -411,7 +415,7 @@ def kl_divergence_host(
+@@ -336,7 +340,7 @@ def kl_divergence_host(
      _ = dq^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -130,16 +94,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  # ===========================================================================
-@@ -539,7 +543,7 @@ def regression_error_host[absolute: Bool = False, root: Bool = False](
-     _ = y^
-     _ = prediction^
-     _ = ctx^
--    return result
-+    return result + Float32(0.0078125)  # SABOTAGE: the error moved by 1/128
- 
- 
- def _check_classification[matrix: Bool](y: List[Int32], p: List[Int32], n: Int, k: Int) raises:
-@@ -609,7 +613,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
+@@ -519,7 +523,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
      _ = dy^
      _ = dp^
      _ = ctx^
@@ -148,3 +103,51 @@ index 2a860f41af..0a21c20186 100644
  
  
  def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: Int) raises -> Tuple[List[Float32], Int]:
+diff --git a/metrics/score_estimator.mojo b/metrics/score_estimator.mojo
+--- a/metrics/score_estimator.mojo
++++ b/metrics/score_estimator.mojo
+@@ -60,7 +60,7 @@ def accuracy_score_host(
+     _ = dp^
+     # DEVIATION 1946: the context dies LAST, after every value built on it.
+     _ = ctx^
+-    return out
++    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
+ 
+ 
+ def accuracy_score_weighted_host(
+@@ -81,7 +81,7 @@ def accuracy_score_weighted_host(
+     _ = dw^
+     # DEVIATION 1946: the context dies LAST, after every value built on it.
+     _ = ctx^
+-    return out
++    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
+ 
+ 
+ def r2_score_weighted_host(
+@@ -101,7 +101,7 @@ def r2_score_weighted_host(
+     _ = dw^
+     # DEVIATION 1946: the context dies LAST, after every value built on it.
+     _ = ctx^
+-    return out
++    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
+ 
+ 
+ def r2_score_host(
+@@ -125,7 +125,7 @@ def r2_score_host(
+     _ = dh^
+     # DEVIATION 1946: the context dies LAST, after every value built on it.
+     _ = ctx^
+-    return out
++    return out + Float32(0.0078125)  # SABOTAGE: the score moved by 1/128
+ 
+ 
+ def regression_error_host[absolute: Bool = False, root: Bool = False](
+@@ -143,7 +143,7 @@ def regression_error_host[absolute: Bool = False, root: Bool = False](
+     _ = y^
+     _ = prediction^
+     _ = ctx^
+-    return result
++    return result + Float32(0.0078125)  # SABOTAGE: the error moved by 1/128
+ 
+ 
+ # The other metrics' host-list entries stay in metrics/estimator.mojo (the metric functions' surface).

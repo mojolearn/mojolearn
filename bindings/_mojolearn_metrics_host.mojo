@@ -79,7 +79,12 @@ from core.hostptr import i32_ptr
 from metrics.mojolearn_metrics_host_run import (
     homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run, confusion_matrix_run,
 )
-from metrics.host.r2_entry_host import _r2_value, _r2_weighted_value, publish_metrics_r2_host
+# lane metrics-split-1 (2026-11-28): the CPU R^2 table (`publish_metrics_r2_host`) is published by the
+# score host binding (bindings/_mojolearn_score_host.mojo) alone; the four R^2 and accuracy entries are one
+# body with that binding's (bindings/score_entries_host_pack.mojo).
+from bindings.score_entries_host_pack import (
+    accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
+)
 from bindings.py_balanced import py_setattr
 from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_run, metrics_cluster_host_v1
 from core.metrics_cluster_table import (
@@ -220,20 +225,8 @@ def metrics_numeric_mode_binding() raises -> PythonObject:
 # ===========================================================================
 
 
-def accuracy_score_binding(
-    y_true_addr: PythonObject,
-    y_pred_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ML::Metrics::accuracy_score_py` on the host. `params`: `0 n`."""
-    _want(String("accuracy_score"), params, 1)
-    var n = _index(params[0])
-    var yt = i32_ptr(_index(y_true_addr))
-    var yp = i32_ptr(_index(y_pred_addr))
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = host_accuracy_score_ptr(yt, yp, n)
-    return PythonObject(Float64(out))
+# lane metrics-split-1 (2026-11-28): `accuracy_score_binding` moved verbatim to
+# bindings/score_entries_host_pack.mojo.
 
 
 def adjusted_rand_score_binding(
@@ -286,42 +279,8 @@ def mutual_info_score_binding(
     return _cluster_export(CLUSTER_OP_MUTUAL_INFO, y_true_addr, y_pred_addr, n, lower, upper, beta)
 
 
-def accuracy_score_weighted_binding(
-    y_true_addr: PythonObject,
-    y_pred_addr: PythonObject,
-    w_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Weighted accuracy on the host. `params`: `0 n`."""
-    _want(String("accuracy_score_weighted"), params, 1)
-    var n = _index(params[0])
-    var yt = i32_ptr(_index(y_true_addr))
-    var yp = i32_ptr(_index(y_pred_addr))
-    var w = f32_ptr(_index(w_addr))
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        if n <= 0:
-            raise Error("metrics: n must be positive, got " + String(n))
-        out = host_weighted_accuracy_ptr(yt, yp, w, n)
-    return PythonObject(Float64(out))
-
-
-def r2_score_weighted_binding(
-    y_addr: PythonObject,
-    y_hat_addr: PythonObject,
-    w_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Weighted R2 on the host (`force_finite=True`). `params`: `0 n`."""
-    _want(String("r2_score_weighted"), params, 1)
-    var n = _index(params[0])
-    var y_word = _index(y_addr)
-    var yh_word = _index(y_hat_addr)
-    var w_word = _index(w_addr)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = _r2_weighted_value(y_word, yh_word, w_word, n)
-    return PythonObject(Float64(out))
+# lane metrics-split-1 (2026-11-28): `accuracy_score_weighted_binding` and
+# `r2_score_weighted_binding` moved verbatim to bindings/score_entries_host_pack.mojo.
 
 
 def fowlkes_mallows_score_binding(
@@ -408,21 +367,8 @@ def homogeneity_completeness_v_measure_binding(
 # ===========================================================================
 
 
-def r2_score_binding(
-    y_true_addr: PythonObject,
-    y_pred_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ML::Metrics::r2_score_py` on the host, the float overload
-    (DEVIATIONS 653, 657). `params`: `0 n`."""
-    _want(String("r2_score"), params, 1)
-    var n = _index(params[0])
-    var y_word = _index(y_true_addr)
-    var yh_word = _index(y_pred_addr)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = _r2_value(y_word, yh_word, n)
-    return PythonObject(Float64(out))
+# lane metrics-split-1 (2026-11-28): `r2_score_binding` moved verbatim to
+# bindings/score_entries_host_pack.mojo.
 
 
 # ===========================================================================
@@ -700,9 +646,9 @@ def build__mojolearn_metrics_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_metrics_host")
-        # R^2 for native callers in other modules (core/metrics_entry_table.mojo);
-        # the Python r2_score entries below stay for mojolearn.metrics.
-        publish_metrics_r2_host()
+        # lane metrics-split-1 (2026-11-28): `publish_metrics_r2_host()` (the CPU R^2 table for native callers in
+        # other modules, core/metrics_entry_table.mojo) stood here; the score host binding publishes it.
+        # The Python r2_score entries below stay for mojolearn.metrics.
         module.def_function[metrics_host_numeric_mode_binding]("metrics_host_numeric_mode")
         module.def_function[metrics_host_vendor_binding]("metrics_host_vendor")
         module.def_function[metrics_host_column_binding]("metrics_host_column")

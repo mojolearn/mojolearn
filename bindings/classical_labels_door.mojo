@@ -1317,7 +1317,7 @@ def labels_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyt
         raise Error("mojolearn metrics: y_true has " + String(y.rows) + " entries and "
                     + "y_pred has " + String(yh.rows) + "; they must be the same length")
     var selected = _metrics_mode(mode, context)
-    var metrics = labels_table(context, selected, "_mojolearn_metrics")
+    var metrics = labels_table(context, selected, "_mojolearn_score")
     var nk = classical_keys()
     # The metrics binary's numeric-mode probe runs once per scope and table
     # (lane fx-audit, audit-classical minor 1): the scope (a long-lived
@@ -1325,7 +1325,7 @@ def labels_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyt
     # same table is one dict read and one identity compare, never a call
     # into the binary. A table for another mode is verified again.
     if py_get(context, nk[].k_metrics_mode_verified) is not metrics:
-        var read_mode = labels_entry(metrics, "metrics_numeric_mode")
+        var read_mode = labels_entry(metrics, "score_numeric_mode")
         if read_mode is None:
             read_mode = labels_entry(metrics, "umap_numeric_mode")
         if read_mode is not None:

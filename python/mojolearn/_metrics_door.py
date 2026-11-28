@@ -16,6 +16,16 @@ this connection was part of `_metrics_common.py`, which the hub imports.
 # x_metrics program through it.
 from . import _metrics_common  # noqa: F401
 
+# The metrics binding's connection in the shared context (its device and CPU
+# images by mode, `family_binding_connections`), which the metric functions'
+# doors resolve by name (`estimator_binding*("_mojolearn_metrics", ...)`:
+# providers/python/metric_binding_pyapi_pack.mojo, bindings/metric_resident_labels_door.mojo).
+# `_metrics_common.py` made it until lane metrics-split-1 (2026-11-28), at this
+# point of this import; it now connects the score binding only, so the metric
+# functions connect their own binding here, once, before their door.
+from . import _native_family_bridge  # noqa: E402
+_native_family_bridge.connect_bindings("_mojolearn_metrics")
+
 # The compiled family owner (bindings/metrics_reg_door.mojo, reached from
 # the classical door): the regression metrics above are one native call each.
 # It builds each x_metrics program in Mojo, with the typed op and term codes

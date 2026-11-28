@@ -41,7 +41,7 @@ from std.memory import bitcast
 from checks.native_tests.tsa_metrics_fixture_words import METRICS_FIXTURE_DIR
 from metrics.host.metrics_oracle import host_weighted_accuracy_ptr
 from metrics.host.r2_entry_host import _r2_weighted_value
-from metrics.estimator import accuracy_score_weighted_host
+from metrics.score_estimator import accuracy_score_weighted_host
 from metrics.r2_entry_device import _r2_weighted_value as _r2_weighted_value_gpu
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixture_i32, require, check_cases_serial
