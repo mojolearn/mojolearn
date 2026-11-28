@@ -92,6 +92,9 @@
       "metrics": [
         "_mojolearn_metrics"
       ],
+      "score": [
+        "_mojolearn_score"
+      ],
       "preprocessing": [
         "_mojolearn_preprocessing"
       ],
@@ -225,6 +228,9 @@
       ],
       "metrics": [
         "_mojolearn_metrics_host"
+      ],
+      "score": [
+        "_mojolearn_score_host"
       ],
       "preprocessing": [
         "_mojolearn_preprocessing_host"

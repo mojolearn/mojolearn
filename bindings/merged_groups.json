@@ -50,6 +50,11 @@
   "_mojolearn_native_parallel_host (shared) gains the parallel drivers of classical_native_call and, for their static owner",
   "calls, the four family dispatchers: its sources grow by what _mojolearn_native_classical_family_host compiled before the split,",
   "so its peak is bounded by its recorded peak plus that group's until a build records it.",
+  "2026-11-28 (lane metrics-split-1): _mojolearn_native_score and _mojolearn_native_score_host hold the score bindings",
+  "(_mojolearn_score, _mojolearn_score_host; release family shared): the estimators' R^2 and accuracy entries and the R^2",
+  "table, out of _mojolearn_metrics / _mojolearn_metrics_host. Their sources are a subset of what _mojolearn_native_metrics",
+  "and _mojolearn_native_metrics_host compiled, so each peak is bounded by that group's until a build records it. On macOS",
+  "_mojolearn_score is a Metal 1 member (its _m1 file alone), as _mojolearn_metrics is.",
   "dirs.<dir>.optional: member -> {group, platforms}: it joins that group on those platforms when MOJOLEARN_PACKAGE_BYTE_LM=1.",
   "darwin_metal1: members whose per-binding script passes --target-accelerator metal:1 on macOS;",
   "on macOS they compile into <stem>_m1 so every member keeps its own compile flags.",
@@ -78,6 +83,9 @@
     "_mojolearn_native_metrics": [
      "_mojolearn_metrics",
      "_mojolearn_x_metrics"
+    ],
+    "_mojolearn_native_score": [
+     "_mojolearn_score"
     ],
     "_mojolearn_native_trees": [
      "_mojolearn_gbdt",
@@ -155,6 +163,9 @@
      "_mojolearn_metrics",
      "_mojolearn_x_metrics"
     ],
+    "_mojolearn_native_score": [
+     "_mojolearn_score"
+    ],
     "_mojolearn_native_trees": [
      "_mojolearn_gbdt",
      "_mojolearn_rf",
@@ -228,6 +239,9 @@
     ],
     "_mojolearn_native_metrics_host": [
      "_mojolearn_metrics_host"
+    ],
+    "_mojolearn_native_score_host": [
+     "_mojolearn_score_host"
     ],
     "_mojolearn_native_classical_host": [
      "_mojolearn_runtime_classical_host"
@@ -354,6 +368,7 @@
  "darwin_metal1": [
   "_mojolearn_estimators",
   "_mojolearn_metrics",
+  "_mojolearn_score",
   "_mojolearn_tsa",
   "_mojolearn_preprocessing",
   "_mojolearn_x_linear",

@@ -30,6 +30,9 @@
   "neighbor-predict and archive doors: a lane that loads it with another family's binding carries both families in its set (derive).",
   "`metrics` and `linalg` (2026-11-28, lane lane-loads-2). Scoring is not preprocessing: every estimator's score() connects",
   "`_mojolearn_metrics` (r2, accuracy) at import, so with the metrics bindings in `prep` a scaler edit recorded every lane.",
+  "`_mojolearn_score` / `_mojolearn_score_host` (2026-11-28, lane metrics-split-1) are `shared`: those r2 and accuracy entries",
+  "and the native R^2 table left the metrics bindings for them, and every estimator's score() connects them at import",
+  "(`_metrics_common.py`), so a metric function edit no longer reaches the estimator lanes through `_mojolearn_metrics`.",
   "`metrics` holds the four metrics bindings (the kernel metrics and the metric programs, device and host). `linalg` holds",
   "`_mojolearn_linalg` (gemm, QR, eigh, SVD, Cholesky, the BF16 and integer codecs) and `_mojolearn_solver`, which is not",
   "only general algebra: it holds coordinate descent (cd_fit, cd_predict: Lasso, ElasticNet) and the agglomerative linkage",
@@ -78,7 +81,9 @@
    "_mojolearn_runtime_model_selection_host",
    "_mojolearn_runtime_composition_host",
    "_mojolearn_tokenizer_host",
-   "_mojolearn_tokenizer_fast"
+   "_mojolearn_tokenizer_fast",
+   "_mojolearn_score",
+   "_mojolearn_score_host"
   ],
   "linear": [
    "_mojolearn_estimators",

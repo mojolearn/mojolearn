@@ -342,6 +342,12 @@ UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_linalg_host", "cuda"): 14, ("host", "_mojolearn_native_linalg_host", "hip"): 13,
     # _mojolearn_native_x_metrics_host left _mojolearn_native_series_host, which has no row of its own (it plans at
     # the tier's largest row, unit_peak_gib); so does it.
+    # lane metrics-split-1 (2026-11-28): the score groups compile a subset of the metrics groups' sources (the R^2
+    # and accuracy entries and the R^2 table out of `_mojolearn_metrics` / `_mojolearn_metrics_host`) and start at
+    # their rows; no RECORDED_UNIT_PEAK_GIB row, so each gets a runner of its own until a build records its peak.
+    ("identical", "_mojolearn_native_score", "cuda"): 13, ("identical", "_mojolearn_native_score", "hip"): 13,
+    ("fast", "_mojolearn_native_score", "cuda"): 11, ("fast", "_mojolearn_native_score", "hip"): 11,
+    ("host", "_mojolearn_native_score_host", "cuda"): 14, ("host", "_mojolearn_native_score_host", "hip"): 13,
 }
 #: THE RECORDED PEAK OF ONE MERGED UNIT ON A FREE RUNNER, GiB (lane fx-build-tools, 2026-11-18): the largest
 #: cgroup peak plus swap (GHA/shards/<i>/memory.txt) of a shard job that compiled that one unit, over every leg
