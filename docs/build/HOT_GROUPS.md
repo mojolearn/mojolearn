@@ -413,3 +413,19 @@ Both new device bindings launch on the estimators binding's named DeviceContext 
 binding's saved-model copies (the scalers' transforms, `cd_predict`, the kernel methods' predict and transforms) are
 deleted: the preprocessing, solver and kernel methods host bindings ship and serve the same entries. The decomp device
 group's recorded peak is withdrawn; the host groups keep theirs (DOUBT, `tools/release_github_build.py`).
+
+Lane binding-split-3 (2026-11-28) split `_mojolearn_metrics` and `_mojolearn_metrics_host` (metrics) the same way:
+
+| estimators | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| SpectralClustering, SpectralEmbedding (`spectral_native_api_v1`, `spectral_predict_count`, the spectral member entry) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_spectral` (`_mojolearn_native_cluster`), `_mojolearn_spectral_host` (`_mojolearn_native_cluster_host`), cluster | as before: `darwin_metal1` members, as the metrics binding is |
+| UMAP (the four UMAP exports, the UMAP operations table, `umap_native_key`, the manifold member entry) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_umap` (`_mojolearn_native_decomp`), `_mojolearn_umap_host` (`_mojolearn_native_x_decomp_host`), decomp | as before |
+
+Two bindings, not one: the spectral lanes never execute UMAP, and UMAP calls no entry of the spectral binding (its
+spectral start compiles the spectral kernels it needs into its own binary). The metrics bindings keep the cluster
+label-pair table (`_publish_cluster_ops`, the half of `_publish_umap_ops` that was not UMAP's) and `umap_numeric_mode` as
+a tier read-back alias. The resident store both members share (`metrics/metrics_store.mojo`) stays one named slot on
+the metrics DeviceContext slot ("MojolearnMetricsContext*V3"); both new device bindings publish it under the same
+(tier, vendor) key with the shared table's entry, so the second publication is the idempotent repeat
+`core/entry_table.mojo` accepts. The metrics host's `_index` is the leaf `bindings/host_metrics_index_unpack.mojo`; each
+host binding's sabotage probe answers for its own oracles.

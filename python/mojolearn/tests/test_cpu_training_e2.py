@@ -70,8 +70,9 @@ def test_spectral_runs_on_the_host_when_built():
     if _backend._CPU_ONLY is None:
         print("SKIP: a GPU set loaded; the host route is not taken here")
         return
-    if "_mojolearn_metrics_host" not in _backend.host_families_built():
-        print("SKIP: the metrics host binding is not built")
+    # lane binding-split-3: SpectralClustering's host entry is the spectral host binding's.
+    if "_mojolearn_spectral_host" not in _backend.host_families_built():
+        print("SKIP: the spectral host binding is not built")
         return
     import numpy as np
     rng = np.random.default_rng(2)

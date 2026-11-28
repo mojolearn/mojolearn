@@ -17,7 +17,7 @@ row, labels in range and finite embeddings) is the Mojo check
 `checks/native_tests/spectral_prediction_*` (`pixi run
 check-native-spectral-prediction-cpu` / `-gpu`).
 
-When `MOJOLEARN_HOST_DIR` holds `_mojolearn_metrics_host.so` the HOST arm
+When `MOJOLEARN_HOST_DIR` holds `_mojolearn_spectral_host.so` the HOST arm
 loads each saved model through `_host_common.host_classical_model` and holds the
 CPU host binding's answers to the GPU binding's bytes.
 
@@ -135,7 +135,7 @@ def arm_precomputed(rep):
 def arm_host(rep, nn_model, x, pre_model, A):
     try:
         from mojolearn import _backend, _host_common
-        _backend.load_host_module("_mojolearn_metrics_host")
+        _backend.load_host_module("_mojolearn_spectral_host")
     except Exception as exc:  # noqa: BLE001
         rep.report_only("HOST", False, f"host binding not loadable ({exc}); set MOJOLEARN_HOST_DIR")
         return
@@ -154,7 +154,7 @@ def arm_host(rep, nn_model, x, pre_model, A):
 
 
 def main(out=sys.stdout):
-    bind_or_exit("_mojolearn_metrics", "build_metrics.sh")
+    bind_or_exit("_mojolearn_spectral", "build_spectral.sh")
     rep = Report("test_spectral_predict")
     state = {}
 

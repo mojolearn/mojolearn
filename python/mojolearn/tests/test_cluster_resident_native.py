@@ -94,9 +94,10 @@ def test_x_cluster_centers_resident(x_cluster, make):
 
 @pytest.fixture(scope="module")
 def metrics():
-    b = _gpu_binding("_mojolearn_metrics")
+    # lane binding-split-3: the resident spectral doors' count is the spectral binding's.
+    b = _gpu_binding("_mojolearn_spectral")
     if b is None or not hasattr(b, "spectral_predict_count"):
-        pytest.skip("no GPU metrics binding with the resident spectral doors in this install")
+        pytest.skip("no GPU spectral binding with the resident spectral doors in this install")
     return b
 
 
