@@ -23,7 +23,8 @@ from x_prep.sc_prep import (
     SP_HV_CUT, SP_COMBINE, SP_HV_BATCH, SP_V3_KEY, SP_LOESS, SP_COUNT, SP_V3_CLIPVAL, SP_V3_NORMVAR,
     SP_V3_SELECT, SP_V3_HV, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_COMPACT, SP_COL_SELECT, SP_CSR_SELECT,
     SP_SCALE_APPLY, SP_SCALE_CSR, SP_PINV, SP_DENSIFY, SP_RESID, SP_RANK_KEYS, SP_RANK_SORT, sp_rank_chunks,
-    SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks,
+    SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks, SP_MINMAX_PART, SP_BIN_PART,
+    sp_gene_blocks,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
     SP_CR_EDGES,
 )
@@ -363,8 +364,16 @@ def sp_rank_stages(mut prog: EncProgram, key: Int, group: Int, d: Int, nb: Int, 
     """RANK (nb x d int words) of the keys at `key` within their `group` words (-1: one group), ascending or
     descending (`desc` 1), ties by gene: the three stages of x_prep/sc_prep.mojo THE RANK over one work block of
     2 nb d pair words (lane sc-leftovers-1; before, one SP_RANK stage counted d^2 per batch)."""
+    _ = sp_rank_pairs_stages(prog, key, group, d, nb, desc, rank)
+
+
+def sp_rank_pairs_stages(mut prog: EncProgram, key: Int, group: Int, d: Int, nb: Int, desc: Int,
+                         rank: Int) -> Int:
+    """`sp_rank_stages`, returning PAIRS (the sorted chunks the rank read) for a stage that reads them too (the
+    group starts, x_prep/sc_prep.mojo `sp_group_start_unit`)."""
     var pairs = sp_sorted_pairs(prog, key, group, d, nb, desc)
     prep_program_stage(prog.program, SP_RANK, nb * d, key, group, d, desc, rank, pairs)
+    return pairs
 
 
 def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersionPlan:
@@ -378,11 +387,16 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
     var disp = prog.alloc(total) if single else prog.work(total)
     prep_program_stage(prog.program, SP_DISP, total, mean, var_, r.flavor, m, disp)
     var bins = prog.work(total)
+    var gblk = sp_gene_blocks(d)
     var ng: Int
     if r.flavor == SP_SEURAT:
         ng = r.n_bins
+        # each batch's range: the extremes of its blocks of genes, then their fold (x_prep/sc_prep.mojo THE GENE
+        # BLOCKS OF A BATCH)
         var mm = prog.work(2 * nb)
-        prep_program_stage(prog.program, SP_MINMAX, nb, m, d, mm)
+        var mpart = prog.work(2 * nb * gblk)
+        prep_program_stage(prog.program, SP_MINMAX_PART, nb * gblk, m, d, mpart)
+        prep_program_stage(prog.program, SP_MINMAX, nb, mpart, gblk, mm)
         prep_program_stage(prog.program, SP_BIN_SEURAT, total, m, d, mm, ng, bins)
     else:
         ng = SP_CR_EDGES + 1
@@ -393,14 +407,21 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
     var avg = prog.work(nb * ng)
     var dev = prog.work(nb * ng)
     if r.flavor == SP_SEURAT:
-        prep_program_stage(prog.program, SP_BIN_STATS, nb * ng, disp, bins, d, ng, avg, dev)
+        # each bin's mean, then its deviation about that mean: per pass, the blocks of genes add into their own
+        # words per bin and one unit per (batch, bin) folds the blocks (THE GENE BLOCKS OF A BATCH)
+        var bpart = prog.work(2 * nb * gblk * ng)
+        var bmean = prog.work(nb * ng)
+        var bcnt = prog.work(nb * ng)
+        for which in range(2):  # small-loop(passes: the mean, then the deviation)
+            prep_program_stage(prog.program, SP_BIN_PART, nb * gblk, disp, bins, d, ng, bmean, bpart, which)
+            prep_program_stage(prog.program, SP_BIN_STATS, nb * ng, bpart, d, ng, bmean, bcnt, avg, dev, which)
     else:
         # the bin medians of the dispersions, then of the absolute deviations (statsmodels `mad`)
         var rank = prog.work(total)
         var start = prog.work(nb * (ng + 1))
         var seg = prog.work(total)
-        sp_rank_stages(prog, disp, bins, d, nb, 0, rank)
-        prep_program_stage(prog.program, SP_GROUP_START, nb * (ng + 1), disp, bins, d, ng, start)
+        var pairs = sp_rank_pairs_stages(prog, disp, bins, d, nb, 0, rank)
+        prep_program_stage(prog.program, SP_GROUP_START, nb * (ng + 1), disp, bins, d, ng, start, pairs)
         prep_program_stage(prog.program, SP_SCATTER, total, disp, bins, rank, d, ng, start, seg)
         prep_program_stage(prog.program, SP_SEG_MEDIAN, nb * ng, seg, d, ng, start, avg)
         var dabs = prog.work(total)
@@ -408,8 +429,8 @@ def hvg_dispersion_stage(mut prog: EncProgram, r: HvgDispersion) -> HvgDispersio
         var rank2 = prog.work(total)
         var start2 = prog.work(nb * (ng + 1))
         var seg2 = prog.work(total)
-        sp_rank_stages(prog, dabs, bins, d, nb, 0, rank2)
-        prep_program_stage(prog.program, SP_GROUP_START, nb * (ng + 1), dabs, bins, d, ng, start2)
+        var pairs2 = sp_rank_pairs_stages(prog, dabs, bins, d, nb, 0, rank2)
+        prep_program_stage(prog.program, SP_GROUP_START, nb * (ng + 1), dabs, bins, d, ng, start2, pairs2)
         prep_program_stage(prog.program, SP_SCATTER, total, dabs, bins, rank2, d, ng, start2, seg2)
         prep_program_stage(prog.program, SP_SEG_MEDIAN, nb * ng, seg2, d, ng, start2, dev)
     var dn = prog.alloc(total) if single else prog.work(total)

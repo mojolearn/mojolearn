@@ -32,7 +32,7 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 51
+comptime SP_N = 53
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -88,6 +88,9 @@ comptime SP_ORDER_FOLD = SP_BASE + 48
 #: The sort keys of the two top-n choices that order by two words (lane sc-kernels-fix-1; THE TOP-N CHOICES).
 comptime SP_HVB_KEYS = SP_BASE + 49
 comptime SP_V3_KEYS = SP_BASE + 50
+#: The per-block parts of seurat's range and bin statistics (lane sc-kernels-fix-1; THE GENE BLOCKS OF A BATCH).
+comptime SP_MINMAX_PART = SP_BASE + 51
+comptime SP_BIN_PART = SP_BASE + 52
 
 #: Input layout words.
 comptime SP_DENSE = 0
@@ -534,12 +537,38 @@ def sp_disp_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 3) + t, m)
 
 
-def sp_minmax_unit(t: Int, f: FP, q: IP):
-    """q = [M, d, OUT]; t = batch b. OUT[2b], OUT[2b + 1] = the minimum and maximum of batch b's non-NaN means."""
-    var M = p(q, 0) + t * p(q, 1)
+# THE GENE BLOCKS OF A BATCH (lane sc-kernels-fix-1, 2026-11-28). Seurat's range and bin statistics were one unit
+# per batch, or per (batch, bin), walking all d genes (recoverable at this lane's parent sha). They are now a part
+# stage of one unit per (batch, block of SP_SCAN_BLOCK genes) and a fold of one unit per batch, or per (batch,
+# bin), over the blocks' words, blocks ascending (a short pass: d / SP_SCAN_BLOCK words).
+#   the range   the minimum and maximum take a value only when it is strictly beyond the one held, genes
+#               ascending, so a block's own extremes folded in block order are the serial walk's words.
+#   the bins    each block adds its genes into its own counters per bin (genes ascending); the fold adds the
+#               blocks' sums in block order. The sums are float32 folds, so THE FOLD ORDER CHANGES against the
+#               serial walk when a batch has more than one block of genes (d > SP_SCAN_BLOCK): bits change, on
+#               every column together (host and device run these units).
+
+
+@always_inline
+def sp_gene_blocks(d: Int) -> Int:
+    """Blocks of SP_SCAN_BLOCK genes of one batch (at least one)."""
+    var b = (d + SP_SCAN_BLOCK - 1) // SP_SCAN_BLOCK
+    return b if b > 1 else 1
+
+
+def sp_minmax_part_unit(t: Int, f: FP, q: IP):
+    """q = [M, d, PART]; t = b*NBLK + blk (NBLK = `sp_gene_blocks(d)`). PART[2t], PART[2t + 1] = the minimum and
+    maximum of the block's non-NaN means of batch b, genes ascending (NaN when it has none)."""
+    var d = p(q, 1)
+    var nblk = sp_gene_blocks(d)
+    var b = t // nblk
+    var blk = t - b * nblk
+    var M = p(q, 0) + b * d
+    var glo = blk * SP_SCAN_BLOCK
+    var ghi = min(d, glo + SP_SCAN_BLOCK)
     var lo = _nan()
     var hi = _nan()
-    for g in range(p(q, 1)):
+    for g in range(glo, ghi):
         var v = ld(f, M + g)
         if is_nan(v):
             continue
@@ -547,6 +576,24 @@ def sp_minmax_unit(t: Int, f: FP, q: IP):
             lo = v
         if is_nan(hi) or v > hi:
             hi = v
+    f.unsafe_store(p(q, 2) + 2 * t, lo)
+    f.unsafe_store(p(q, 2) + 2 * t + 1, hi)
+
+
+def sp_minmax_unit(t: Int, f: FP, q: IP):
+    """q = [PART, NBLK, OUT]; t = batch b. OUT[2b], OUT[2b + 1] = the minimum and maximum of batch b's non-NaN
+    means: the blocks' extremes (SP_MINMAX_PART) folded in block order (THE GENE BLOCKS OF A BATCH)."""
+    var nblk = p(q, 1)
+    var part = p(q, 0) + 2 * t * nblk
+    var lo = _nan()
+    var hi = _nan()
+    for blk in range(nblk):
+        var a = raw(f, part + 2 * blk)
+        var z = raw(f, part + 2 * blk + 1)
+        if not is_nan(a) and (is_nan(lo) or a < lo):
+            lo = a
+        if not is_nan(z) and (is_nan(hi) or z > hi):
+            hi = z
     f.unsafe_store(p(q, 2) + 2 * t, lo)
     f.unsafe_store(p(q, 2) + 2 * t + 1, hi)
 
@@ -646,46 +693,85 @@ def sp_bin_cr_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 3) + t, below)
 
 
-def sp_bin_stats_unit(t: Int, f: FP, q: IP):
-    """q = [D, BIN, d, NBINS, AVG, DEV]; t = b*NBINS + k. Seurat's bin statistics over batch b's genes in bin k
-    with a non-NaN dispersion, genes ascending: the mean and the standard deviation (ddof 1). Scanpy's
-    `_postprocess_dispersions_seurat`: a bin whose deviation is NaN (one gene) takes DEV = its mean, AVG = 0."""
+def sp_bin_part_unit(t: Int, f: FP, q: IP):
+    """q = [D, BIN, d, NBINS, MEAN, PART, PASS]; t = b*NBLK + blk (NBLK = `sp_gene_blocks(d)`). The block's genes
+    of batch b with a bin in [0, NBINS) and a non-NaN dispersion, genes ascending, added into the block's own two
+    words per bin at PART[2*(t*NBINS + k)]: PASS 0 the count (an int word) and the sum; PASS 1 (the second word)
+    the sum of squared deviations about MEAN[b*NBINS + k], the bin's mean of PASS 0's fold."""
     var d = p(q, 2)
-    var nb = p(q, 3)
-    var b = t // nb
-    var k = t - b * nb
+    var nbins = p(q, 3)
+    var nblk = sp_gene_blocks(d)
+    var b = t // nblk
+    var blk = t - b * nblk
     var D = p(q, 0) + b * d
     var B = p(q, 1) + b * d
-    var cnt = 0
-    var sm = Float32(0)
-    for g in range(d):
+    var mean = p(q, 4) + b * nbins
+    var part = p(q, 5) + 2 * t * nbins
+    var second = p(q, 6) != 0
+    for k in range(nbins):
+        if not second:
+            sti(f, part + 2 * k, 0)
+        f.unsafe_store(part + 2 * k + 1, Float32(0))
+    var glo = blk * SP_SCAN_BLOCK
+    var ghi = min(d, glo + SP_SCAN_BLOCK)
+    for g in range(glo, ghi):
         var v = ld(f, D + g)
-        if ldi(f, B + g) == k and not is_nan(v):
-            cnt += 1
-            sm = add(sm, v)
-    var avg = _nan()
+        var k = ldi(f, B + g)
+        if k < 0 or k >= nbins or is_nan(v):
+            continue
+        var at = part + 2 * k
+        if second:
+            var e = sub(v, raw(f, mean + k))
+            f.unsafe_store(at + 1, add(raw(f, at + 1), mul(e, e)))
+        else:
+            sti(f, at, ldi(f, at) + 1)
+            f.unsafe_store(at + 1, add(raw(f, at + 1), v))
+
+
+def sp_bin_stats_unit(t: Int, f: FP, q: IP):
+    """q = [PART, d, NBINS, MEAN, CNT, AVG, DEV, PASS]; t = b*NBINS + k. Seurat's bin statistics over batch b's
+    genes in bin k with a non-NaN dispersion, from the blocks' words (SP_BIN_PART), blocks ascending (THE GENE
+    BLOCKS OF A BATCH). PASS 0: CNT[t] the bin's genes (an int word), MEAN[t] their mean (NaN for none), the
+    word as it is. PASS 1: the standard deviation (ddof 1) from the blocks' squared deviations, then Scanpy's
+    `_postprocess_dispersions_seurat`: a bin whose deviation is NaN (one gene) takes DEV = its mean, AVG = 0."""
+    var d = p(q, 1)
+    var nbins = p(q, 2)
+    var nblk = sp_gene_blocks(d)
+    var b = t // nbins
+    var k = t - b * nbins
+    var part = p(q, 0) + 2 * (b * nblk * nbins + k)
+    var stride = 2 * nbins
+    if p(q, 7) == 0:
+        var total = 0
+        var sm = Float32(0)
+        for blk in range(nblk):
+            total += ldi(f, part + blk * stride)
+            sm = add(sm, raw(f, part + blk * stride + 1))
+        sti(f, p(q, 4) + t, total)
+        if total > 0:
+            f.unsafe_store(p(q, 3) + t, div(sm, Float32(total)))
+        else:
+            f.unsafe_store(p(q, 3) + t, _nan())
+        return
+    var cnt = ldi(f, p(q, 4) + t)
+    var avg = raw(f, p(q, 3) + t)
     var dev = _nan()
-    if cnt > 0:
-        avg = div(sm, Float32(cnt))
     if cnt > 1:
         var ss = Float32(0)
-        for g in range(d):
-            var v = ld(f, D + g)
-            if ldi(f, B + g) == k and not is_nan(v):
-                var e = sub(v, avg)
-                ss = add(ss, mul(e, e))
+        for blk in range(nblk):
+            ss = add(ss, raw(f, part + blk * stride + 1))
         dev = sqrtf(div(ss, Float32(cnt - 1)))
     if is_nan(dev):
         dev = avg
         avg = Float32(0)
     if is_nan(avg):
-        f.unsafe_store(p(q, 4) + t, _nan())
-    else:
-        st(f, p(q, 4) + t, avg)
-    if is_nan(dev):
         f.unsafe_store(p(q, 5) + t, _nan())
     else:
-        st(f, p(q, 5) + t, dev)
+        st(f, p(q, 5) + t, avg)
+    if is_nan(dev):
+        f.unsafe_store(p(q, 6) + t, _nan())
+    else:
+        st(f, p(q, 6) + t, dev)
 
 
 # THE RANK (lane sc-leftovers-1, 2026-11-28). RANK[b*d + g] = the genes of batch b in g's group (GROUP < 0: one
@@ -870,17 +956,18 @@ def sp_rank_unit(t: Int, f: FP, q: IP):
 
 
 def sp_group_start_unit(t: Int, f: FP, q: IP):
-    """q = [KEY, GROUP, d, NG, START]; t = b*(NG + 1) + k. START[t] = batch b's genes with a non-NaN key whose
-    group is below k (k = NG: all of them), the start of group k's run in the batch's sorted block."""
+    """q = [KEY, GROUP, d, NG, START, PAIRS]; t = b*(NG + 1) + k. START[t] = batch b's genes with a non-NaN key
+    whose group is in [0, k) (k = NG: all of them), the start of group k's run in the batch's sorted block: the
+    pairs of the batch's sorted chunks (THE RANK, sorted by this KEY and GROUP) whose class is below k, one
+    binary search per chunk (lane sc-kernels-fix-1; before, one unit per (batch, group) walked all d genes). An
+    exact count: the same words."""
     var d = p(q, 2)
     var ng = p(q, 3)
     var b = t // (ng + 1)
     var k = t - b * (ng + 1)
-    var cnt = 0
-    for g in range(d):
-        var grp = ldi(f, p(q, 1) + b * d + g)
-        if grp >= 0 and grp < k and not is_nan(ld(f, p(q, 0) + b * d + g)):
-            cnt += 1
+    var kb = p(q, 0) + b * d
+    var grp = p(q, 1)
+    var cnt = _rank_before(f, kb, grp, grp + b * d, p(q, 5) + 2 * b * d, d, UInt64(UInt32(k)), UInt64(0))
     sti(f, p(q, 4) + t, cnt)
 
 
@@ -1470,6 +1557,10 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_disp_unit(t, f, q)
     comptime if OP == SP_MINMAX:
         sp_minmax_unit(t, f, q)
+    comptime if OP == SP_MINMAX_PART:
+        sp_minmax_part_unit(t, f, q)
+    comptime if OP == SP_BIN_PART:
+        sp_bin_part_unit(t, f, q)
     comptime if OP == SP_BIN_SEURAT:
         sp_bin_seurat_unit(t, f, q)
     comptime if OP == SP_PERCENTILES:
