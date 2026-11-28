@@ -96,6 +96,8 @@ def _gp_classifier_target(source: PythonObject, rows: Int, name: String, context
             classical_warn_column(context)
     var flat = _flatten_labels(values, context)
     var nk = gp_keys()
+    # the ndarray type is read from the context once, not once per label (lane loop-audit-10)
+    var ndarray_type = py_get(context, nk[].k_ndarray)
     for i in range(len(flat)):  # driver-loop: admitted scalar labels before native encoder/comparison
         var item = host_inference_primitive_number(flat[i], context)
         if py_type(item) is b.float:
@@ -109,6 +111,6 @@ def _gp_classifier_target(source: PythonObject, rows: Int, name: String, context
         # 48664c4c59); writing the converted number back replaced NumPy scalar
         # labels with new Python numbers (1ec92cef40; smoke 2026-11-15). A 0-d
         # ndarray label is not a scalar the encoder admits: it keeps the number.
-        if py_type(flat[i]) is py_get(context, nk[].k_ndarray):
+        if py_type(flat[i]) is ndarray_type:
             py_setitem(flat, i, item)
     return flat
