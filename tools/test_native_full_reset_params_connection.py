@@ -63,7 +63,8 @@ def fixture():
     # The connector and the inherited-setter reconstruction recipes are real
     # fixture modules: install/connect import them relative to the package.
     connector = ModuleType('full_reset_fixture._native_full_reset_params')
-    archive = ModuleType('full_reset_fixture._native_archive_bridge')
+    # `_install` reads the saved-model context without the door (lane hub-reach-2)
+    archive = ModuleType('full_reset_fixture._native_archive_context')
     archive_context = {}
     archive.connect = lambda: (None, {'host_archive_context': archive_context})
     reconstruction = ModuleType('full_reset_fixture._native_mode_reconstruction')

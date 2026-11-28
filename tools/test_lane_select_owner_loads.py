@@ -160,3 +160,31 @@ def test_import_mojolearn_alone_gives_evidence_of_the_door_owners_at_most():
     closure = [rel for rel in ls.package_import_time_closure() if rel.endswith(".py")]
     unloaded = ls.lane_unloaded_owners(closure)
     assert FAMILY <= unloaded, sorted(FAMILY - unloaded)
+
+
+METRICS, COMPOSITION = "_mojolearn_runtime_metrics_host", "_mojolearn_runtime_composition_host"
+
+
+def test_the_score_tables_and_the_saved_model_context_connect_no_door():
+    # Lane hub-reach-2 (2026-11-28): every estimator family's pass imports the score tables
+    # (`_metrics_common.py`) and `digest_` / reset-params read the saved-model context
+    # (`_native_archive_context.py`); neither connects a door. The metric functions' door is
+    # `_metrics_door.py`'s, the composition door `_native_archive_bridge.py`'s.
+    late = ls.late_alias_owners()
+    def evidence(name):
+        found = ls.owner_evidence(os.path.join(PKG, name), late)
+        assert found is not None, name
+        return found
+    assert METRICS not in evidence("_metrics_common.py")
+    assert METRICS in evidence("_metrics_door.py")
+    assert COMPOSITION not in evidence("_native_archive_context.py")
+    assert COMPOSITION in evidence("_native_archive_bridge.py")
+
+
+def test_import_mojolearn_alone_loads_neither_the_metrics_nor_the_composition_owner():
+    # Lane hub-reach-2: `import mojolearn` and the estimator hub's pass connect the metrics tables and the
+    # saved-model context only; the metrics and composition owners are charged to the lanes whose imports
+    # connect their doors (a metric function, model selection, a save/load module, a composition estimator).
+    closure = [rel for rel in ls.package_import_time_closure() if rel.endswith(".py")]
+    unloaded = ls.lane_unloaded_owners(closure)
+    assert {METRICS, COMPOSITION} <= unloaded, sorted({METRICS, COMPOSITION} - unloaded)

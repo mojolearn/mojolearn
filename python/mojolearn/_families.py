@@ -320,19 +320,16 @@ def _connect_pass(package):
     _check_doors(package)
     _import_dependencies()
     hub = _hub_needed()
-    if hub and loaded("_metrics_impl") is None:
-        # The metrics every score method reads: `_metrics_impl` (the metrics
-        # binding's connection, `family_mcls_labels`) and the runner of
-        # `_expansion_metrics` it imports (`family_metrics_prog_context`). The
-        # hub used to load both through model selection's import (its scorer
-        # table imports them) and DEPENDS["model_selection"]; an estimator
-        # family loads them as before, without model selection (lane py-tables-1).
-        # Lane hub-reach-1 (2026-11-28): a plain relative import, the same
-        # import, so tools/lane_select.py reads the edge (a name built from
-        # `_PKG` is not resolved there): every estimator family loads the
-        # metrics module here, and the selector charges that to every lane
-        # instead of only through model selection's import.
-        from . import _metrics_impl  # noqa: F401 - its import connects the metrics tables
+    if hub and loaded("_metrics_common") is None:
+        # The metrics tables every score method reads: the x_metrics program
+        # runner (`_PROG_CONTEXT`, `family_metrics_prog_context`), the warning
+        # class (`family_metrics_undefined`) and the metrics binding's
+        # connection. A family's `score` runs in its own owner and calls no
+        # metrics door, so the hub loads the tables only (lane hub-reach-2,
+        # 2026-11-28): `_metrics_impl`, which it imported before, also
+        # connects the metric functions' door and loads every metric module.
+        # A plain relative import, which tools/lane_select.py reads.
+        from . import _metrics_common  # noqa: F401 - its import connects the metrics tables
     hub_entry, hub_context = _estimator_hub() if hub else (None, None)
     if hub:
         # The DeviceRows / DeviceCache / resident() door, connected at the

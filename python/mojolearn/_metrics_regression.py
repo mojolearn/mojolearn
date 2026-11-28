@@ -4,9 +4,9 @@
 
 Their public names are held by `_expansion_metrics.py`, which imports this
 module (`_metrics_impl.py` re-exports them under `mojolearn.metrics`);
-`_metrics_common.py` holds the native owner connection.
+`_metrics_door.py` holds the native owner connection.
 """
-from ._metrics_common import _NATIVE, _NATIVE_CONTEXT, _OP
+from ._metrics_door import _NATIVE, _NATIVE_CONTEXT, _OP
 
 
 # ---------------------------------------------------------------------------

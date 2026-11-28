@@ -1,8 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The metrics expansion's shared part: `UndefinedMetricWarning` and the one
-import-time connection of the native metric owners (`_NATIVE`,
-`_NATIVE_CONTEXT`, `_OP`, `_PROG_CONTEXT`) every metric function calls.
+"""The metrics' score tables: `UndefinedMetricWarning` and the one
+import-time connection of the shared x_metrics program runner
+(`_PROG_CONTEXT`), with the shared-context tables every estimator's `score`
+reads (`family_metrics_prog_context`, `family_metrics_undefined`, the
+`_mojolearn_metrics` binding connection).
+
+An estimator's `score` (R^2, accuracy) runs inside its own family's compiled
+owner: the label door reads `_PROG_CONTEXT` from this module
+(bindings/classical_labels_door.mojo `_accuracy_context`) and the family
+doors read the shared-context keys (bindings/metrics_program_door.mojo,
+bindings/metrics_native_support_door.mojo). None of them calls the metrics
+door, so this module does not connect it: the metric FUNCTIONS' native owner
+is `_metrics_door.py`, imported by the metric function modules only (lane
+hub-reach-2, 2026-11-28). The estimator hub imports this module
+(`_families._connect_pass`), so an edit to a metric function selects the
+lanes that run metric functions, not every estimator lane.
 
 `_expansion_metrics.py` is the door that holds the public names; each group
 of metric functions lives in its own module (`_metrics_<group>.py`) so an edit
@@ -26,21 +39,15 @@ class UndefinedMetricWarning(UserWarning):
 from ._native_arena_prog import connect as _connect_arena_prog
 _PROG_CONTEXT = _connect_arena_prog("x_metrics", None)[1]
 
-# The compiled family owner (bindings/metrics_reg_door.mojo, reached from
-# the classical door): the regression metrics above are one native call each.
-# It builds each x_metrics program in Mojo, with the typed op and term codes
-# (core/metrics_program_plan.mojo), and runs it through the shared program
-# runner connected above.
+# The tables the family doors read from the shared context, once, at import.
 from . import _native_family_bridge  # noqa: E402
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("metrics")
-# Lane ne1-h-labels: operations pass as integer codes from the one native
-# table (bindings/native_operation_codes.mojo), read once at import.
-from ._native_ops import codes as _operation_codes  # noqa: E402
-_OP = _operation_codes()
 _native_family_bridge.tables(family_metrics_prog_context=_PROG_CONTEXT,
                              family_metrics_undefined=UndefinedMetricWarning)
 # TOMBSTONE: family_metrics_real, family_mexp_integral (dead context entries: no native owner read them) deleted 2026-11-09 by cb99d1b18c; code recoverable at cb99d1b18c^.
 # Restore: git apply experiments/removed/dead_code_p5_20261109.patch
-
-from ._native_owner_lifetime import connect_owner_context as _connect_metric_owners
-_connect_metric_owners(_NATIVE_CONTEXT)
+# The metrics binding's connection in the shared context (its device and CPU
+# images by mode, `family_binding_connections`), which estimator doors resolve
+# by name (`estimator_binding*("_mojolearn_metrics", ...)`). It was connected
+# by `_metrics_impl`'s import, which the estimator hub ran for every estimator
+# family; connected here, at the same point, so every family reads what it read.
+_native_family_bridge.connect_bindings("_mojolearn_metrics")

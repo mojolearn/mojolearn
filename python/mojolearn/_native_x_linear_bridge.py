@@ -77,7 +77,7 @@ def connect(tables, solver=None):
     import decimal
     from ._buffer import _native
     from ._portable_math import _POW_CONTEXT
-    from ._expansion_metrics import UndefinedMetricWarning
+    from ._metrics_common import UndefinedMetricWarning  # the class only, not the metric functions (lane hub-reach-2)
     helpers = {}
     for name in _BASE_HELPERS:  # glue: the fixed helper names, resolved once
         try:

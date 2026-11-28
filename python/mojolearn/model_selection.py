@@ -2170,3 +2170,8 @@ _native_family_bridge.tables(
 
 from ._native_msel_inputs import connect as _connect_msel_inputs  # noqa: E402
 _connect_msel_inputs(_NATIVE_CONTEXT, _RESIDENT_CONTEXT)
+# The scorers' metric plans, connected by the estimator hub's pass when this
+# module is loaded (`_native_msel_dispatch.connect`, through this name): this
+# module names the connector, so the metric functions it reaches are charged to
+# the lanes that import model selection, not to every estimator (lane hub-reach-2).
+from ._native_msel_scorers import connect as _connect_msel_scorers  # noqa: E402

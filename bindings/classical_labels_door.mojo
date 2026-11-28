@@ -1515,8 +1515,11 @@ def _refuse_multilabel(y: PythonObject, name: String, caller: String, context: P
 def _accuracy_context(context: PythonObject) raises -> PythonObject:
     # UNPACK the connected runner context once. All stage/offset state is
     # already native; the existing runner retains resident/range behavior.
+    # The score tables' module (python/mojolearn/_metrics_common.py), which the
+    # estimator hub imports; `_expansion_metrics` holds the same object but
+    # loads the metric functions and their door (lane hub-reach-2).
     var sys = native_loaded_module("sys")
-    var module = py_get(sys.modules, "mojolearn._expansion_metrics")
+    var module = py_get(sys.modules, "mojolearn._metrics_common")
     if module is None:
         raise Error("ImportError: mojolearn: the metrics programs are not connected")
     var nk = classical_keys()
