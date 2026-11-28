@@ -36,7 +36,7 @@ _TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_x_trees", "_m
 #: The bindings of one kind of tree class only, connected into the same tables
 #: when the first class of that kind registers (lane py-tables-1, 2026-11-28;
 #: before, every tree class's import loaded them): IsolationForest's entry
-#: (core/iforest_entry.mojo) is the svm image's (bindings/trees_public_iforest_door.mojo);
+#: (core/iforest_entry.mojo) is the iforest image's (bindings/trees_public_iforest_door.mojo; lane binding-split-1);
 #: the meta-estimators' one-program ridge reads the estimators image
 #: (bindings/trees_public_meta_door.mojo `_ridge_multi_entry`, `multioutput_ridge_ref`).
 #: In connection order; `_TREE_BINDINGS` + these are the connected set.
@@ -101,8 +101,9 @@ _NATIVE_KEYED = {
     "_mojolearn_rf": ("rf_numeric_mode", "rf_vendor", "rf_native_key"),
     "_mojolearn_trees": ("trees_numeric_mode", "trees_vendor", "trees_native_key"),
     # IsolationForest's native entry (core/iforest_entry.mojo), published by
-    # the svm image of the tier (`_mojolearn_svm_host` on the CPU column).
-    "_mojolearn_svm": ("svm_numeric_mode", "svm_vendor", "svm_native_key"),
+    # the iforest image of the tier (`_mojolearn_iforest_host` on the CPU
+    # column; the svm image until lane binding-split-1, 2026-11-28).
+    "_mojolearn_iforest": ("iforest_numeric_mode", "iforest_vendor", "iforest_native_key"),
 }
 
 
@@ -469,7 +470,7 @@ def register(cls, kind, **tables):
         context['trees_state_layouts'][cls] = {
             'classical_public_layouts': {cls: _layout(cls, None)}, 'classical_public_installed': True}
     elif kind == "iforest":
-        _connect_kind(context, ("_mojolearn_svm",))
+        _connect_kind(context, ("_mojolearn_iforest",))
         _connect_public_iforest(cls)
 
 

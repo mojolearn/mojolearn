@@ -33,7 +33,7 @@ def test_pca_uses_native_provider_without_legacy_python_dispatch(solver, method,
         calls.append(True)
         raise AssertionError("legacy Python PCA dispatch executed")
 
-    binding = _backend.binding("_mojolearn_estimators", "identical")
+    binding = _backend.binding("_mojolearn_decomp", "identical")  # lane binding-split-2: PCA's own binding
     for name in (
         "pca_fit_owned", "pca_fit_full", "pca_fit_randomized", "pca_transform", "inverse_transform",
         "pca_whiten_transform", "pca_whiten_inverse_transform",

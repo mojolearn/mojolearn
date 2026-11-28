@@ -30,6 +30,7 @@ def ann_ops_key(binding: PythonObject) raises -> NeighborsEntryKey:
 
 
 def decomp_pca_ops_key(binding: PythonObject) raises -> NeighborsEntryKey:
-    """The PCA owned-fit table key of `_mojolearn_estimators` /
-    `_mojolearn_estimators_host` (`decomp_pca_native_key`)."""
-    return _module_key(binding, "decomp_pca_native_key", "estimators")
+    """The PCA owned-fit table key of `_mojolearn_decomp` /
+    `_mojolearn_decomp_host` (`decomp_pca_native_key`; the estimators
+    binding's until lane binding-split-2)."""
+    return _module_key(binding, "decomp_pca_native_key", "decomp")

@@ -2,9 +2,10 @@
 """CPU inference for saved ElasticNet and Lasso models: the coordinate
 descent family's host classes (moved whole from `_classical_host.py` by lane
 host-glue-split-1, 2026-11-28; the shared base is `_host_common.py`). Their
-saved-model entry (`cd_predict`) is served by the shipped estimators host
-binding (lane/inference-linear-svm, 2026-09-15): the reference-only training
-binding does not ship in a wheel. This module holds no arithmetic.
+saved-model entry (`cd_predict`) is served by the solver host binding, which
+ships (lane binding-split-2, 2026-11-28; the estimators host binding served a
+copy of it from lane/inference-linear-svm, 2026-09-15, while the training
+binding did not ship). This module holds no arithmetic.
 """
 from . import _host_common as _c
 from ._host_common import _CLASSICAL, _native_classical, _native_host_inference_method
@@ -14,7 +15,7 @@ from ._solver_impl import ElasticNet, Lasso, _CD_FORMAT
 #: GPU family -> the host binding a host subclass of that family binds
 #: (this family's rows of `_host_common._HOST_BASENAMES`).
 _HOST_BASENAMES = {
-    "_mojolearn_solver": "_mojolearn_estimators_host",
+    "_mojolearn_solver": "_mojolearn_solver_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
@@ -80,7 +81,9 @@ _c.register_formats({
 })
 
 # Import-time connection of this family's complete explicit CPU prediction owner.
-_c.host_entries("_mojolearn_estimators_host", ("cd_predict", "py2mojo_rows", "py2mojo_linear_flags"))  # glue: fixed CPU prediction ABI
+# lane binding-split-2: this family's binary only. `py2mojo_rows` and `py2mojo_linear_flags` (the
+# estimators host's) are recorded by `_host_linear`; no compiled owner reads them from this table.
+_c.host_entries("_mojolearn_solver_host", ("cd_predict",))  # glue: fixed CPU prediction ABI
 _c.register_inference({HostElasticNet: "cd", HostLasso: "cd"}, (HostElasticNet, HostLasso))
 
 # Complete fixed recipes, after the class descriptors above have finished setup.

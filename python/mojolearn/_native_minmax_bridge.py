@@ -67,7 +67,8 @@ def connect_host(cls, context, prep, xprep, training):
     from types import BuiltinFunctionType
     host = dict(context)
     entries = {"minmax_transform": prep.minmax_transform,
-               "preprocessing_numeric_mode": prep.estimators_numeric_mode,
+               # lane binding-split-2: `prep` is the preprocessing host binding (was the estimators host's copy)
+               "preprocessing_numeric_mode": prep.preprocessing_numeric_mode,
                "x_prep_run": xprep.x_prep_run,
                "x_prep_numeric_mode": xprep.x_prep_numeric_mode,
                "x_prep_vendor": xprep.x_prep_vendor}

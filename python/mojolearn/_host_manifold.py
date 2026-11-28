@@ -2,8 +2,9 @@
 """CPU inference for saved UMAP embeddings: the manifold family's host class
 (moved whole from `_classical_host.py` by lane host-glue-split-1, 2026-11-28;
 the shared base is `_host_common.py`). It binds
-`mojolearn/host/_mojolearn_metrics_host.so` (lane/inference-forecast-umap-pca,
-2026-09-15). This module holds no arithmetic.
+`mojolearn/host/_mojolearn_umap_host.so` (lane/inference-forecast-umap-pca,
+2026-09-15; the metrics host binding's UMAP entries until lane
+binding-split-3, 2026-11-28). This module holds no arithmetic.
 """
 from . import _host_common as _c
 from ._umap_impl import UMAP, _METRICS, _UMAP_FORMAT
@@ -11,13 +12,13 @@ from ._umap_impl import UMAP, _METRICS, _UMAP_FORMAT
 #: GPU family -> the host binding a host subclass of that family binds
 #: (this family's rows of `_host_common._HOST_BASENAMES`).
 _HOST_BASENAMES = {
-    "_mojolearn_metrics": "_mojolearn_metrics_host",
+    "_mojolearn_umap": "_mojolearn_umap_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
 
 class HostUMAP(_c._NativeArchiveLoad, _c._HostBound, UMAP):
-    """A saved UMAP embedding on the metrics host binding. `transform`
+    """A saved UMAP embedding on the UMAP host binding. `transform`
     answers the GPU's bytes for a row whatever else is asked in the same
     batch: since lane/umap-batch-fix (2026-09-16) a batch of N is the
     concatenation of N batches of one (umap/transform.mojo)."""

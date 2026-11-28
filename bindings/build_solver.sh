@@ -1,8 +1,10 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
-# Build the coordinate-descent / single-linkage CPython extension into
+# Build the coordinate-descent CPython extension into
 # python/mojolearn/_mojolearn_solver.so. Run from anywhere; requires pixi.
+# The single linkage left it for `build_linkage.sh` (lane binding-split-1,
+# 2026-11-28).
 #
 # WHY A SIXTH EXTENSION. bindings/build.sh states the rule: each binding is
 # built separately so an independently changing one does not become a merge
@@ -239,7 +241,7 @@ kernels_plausible() {
     # floor in this file was written from a source count rather than a build.
     printf '  AIR blobs by subsystem (total %s):\n' \
         "$(printf '%s\n' "$_air" | grep -c . || true)"
-    for _s in solver hierarchy core; do
+    for _s in solver core; do
         printf '    %-18s %s\n' "$_s" \
             "$(printf '%s\n' "$_air" | grep -c "^${_s}" || true)"
     done
@@ -248,7 +250,9 @@ kernels_plausible() {
     # stood here failed a good artifact. Floors are now under the measured
     # numbers with slack; the gate that actually proves the build is
     # run_smoke below, which launches a kernel from each estimator.
-    for _pair in solver:1 hierarchy:4 core:0; do
+    # lane binding-split-1: the hierarchy floor moved to build_linkage.sh with
+    # its kernels.
+    for _pair in solver:1 core:0; do
         _sub=${_pair%%:*}
         _min=${_pair#*:}
         _n=$(printf '%s\n' "$_air" | grep -c "^${_sub}" || true)
@@ -304,7 +308,7 @@ shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
                 os.path.join(pkg, "_mojolearn_solver.so"))
 sys.path.insert(0, tmp)
 import numpy as np
-from mojolearn import _hierarchy_impl, _solver_impl
+from mojolearn import _solver_impl
 
 X = np.random.default_rng(0).random((96, 3), dtype=np.float32)
 y = np.ascontiguousarray(X[:, 0])
@@ -313,10 +317,9 @@ las = _solver_impl.Lasso(alpha=0.01, max_iter=20).fit(X, y)
 las.predict(X)
 enet = _solver_impl.ElasticNet(alpha=0.01, l1_ratio=0.5, max_iter=20).fit(X, y)
 enet.predict(X)
-agg = _hierarchy_impl.AgglomerativeClustering(n_clusters=3).fit(X)
-assert agg.labels_.shape == (96,), agg.labels_.shape
-assert agg.children_.shape == (95, 2), agg.children_.shape
-print("  smoke: lasso, elasticnet and single linkage each launched")
+# The single-linkage row moved to build_linkage.sh with its kernels (lane
+# binding-split-1, 2026-11-28).
+print("  smoke: lasso and elasticnet each launched")
 shutil.rmtree(tmp, ignore_errors=True)
 PY
 }

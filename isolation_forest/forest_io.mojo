@@ -19,7 +19,7 @@ node ids), `offsets[n_trees]` nodes each. It is exactly the four node arrays
 (`tree_n_nodes_host`) and none of the unused capacity, so the import scores
 with the same kernels in the same tree order: the same bits. The host oracle
 forest (`isolation_forest/checks/if_oracle.mojo`, the CPU column) has the
-same four arrays per tree (`svm/host/iforest_forest_io_host.mojo`), so a file
+same four arrays per tree (`isolation_forest/forest_io_host.mojo`), so a file
 saved on one column loads on every other.
 
 Typed Mojo only, no Python import (RUN)."""

@@ -25,8 +25,10 @@ contract (`x` COLUMN-MAJOR `n_rows x n_cols`; the nine-value and
 three-value params lists mirrored word for word in `_solver_impl.py`), and
 `solver_vendor` answering "cpu".
 
-`linkage_fit` (agglomerative, 2026-09-14; brief section 1.1 agglomerative)
-is `hierarchy/checks/linkage_oracle.mojo`'s whole fit under the GPU
+`linkage_fit` (agglomerative, 2026-09-14) moved, with this paragraph's entry,
+to `bindings/_mojolearn_linkage_host.mojo` (lane binding-split-1,
+2026-11-28). What it described: `linkage_fit` (brief section 1.1 agglomerative)
+was `hierarchy/checks/linkage_oracle.mojo`'s whole fit under the GPU
 binding's address contract: `host_pinned_distance_matrix` (the IDENTICAL
 tile's arithmetic, `core/row_norms` fold then the `-2 dot + (n_i + n_j)`
 epilogue through `identical_mul_add` / `ftz` / `identical_sqrt`),
@@ -51,17 +53,15 @@ literal `single_linkage.mojo` returns on the pairwise arm.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call as _balanced_call
-from bindings.py_balanced import py_type as _balanced_type
-from solver.mojolearn_solver_host_impl import linkage_fit_host_into, cd_predict_host_into, cd_fit_host_into
+# `_index` (an int argument of a host entry): moved whole to the leaf below by
+# lane binding-split-1, which the linkage host binding imports too.
+from bindings.host_solver_index_unpack import _index
+from solver.mojolearn_solver_host_impl import cd_predict_host_into, cd_fit_host_into
 from core.solver_entry_table import SolverEntryKey, solver_ops_publish
 from core.cd_member import cd_member_publish
 from solver.ops_entry_host import SOLVER_OPS_HOST_API, solver_ops_host_v1
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from hierarchy.solver_descriptor_host import HIERARCHY_SOLVER_HOST_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from checks.kernel_matrix import (
@@ -75,38 +75,10 @@ from gemm.host.identical_gemm import (
     OP_TN,
     gemm_oracle,
 )
-from hierarchy.checks.linkage_oracle import host_extract_flattened_clusters
-from hierarchy.host.linkage_host import host_dendrogram_fast, host_prim_mst
-from hierarchy.impl.cluster.detail.connectivities import (
-    DISTANCE_L2_EXPANDED,
-    DISTANCE_L2_SQRT_EXPANDED,
-    PAIRWISE_MAX_ROWS,
-)
 from solver.host.cd_oracle import CdOracleResult, cd_oracle_fit, cd_oracle_fit_weighted
 from solver.impl.cd_gram_rule import cd_idn_gram_shape
 from std.os import getenv
 
-
-def hierarchy_solver_native_api_v1_binding() raises -> PythonObject:
-    var api = HIERARCHY_SOLVER_HOST_API.get_or_create_ptr()
-    return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def _index(value: PythonObject) raises -> Int:
-    # Exact Python int (every buffer address and size the owners pass): one
-    # type-pointer compare and a native integer read; no class-name strings,
-    # module lookup or operator.index call. bool is its own class, so it
-    # never takes this path. Anything else keeps the full admission below.
-    if _balanced_type(value) is _balanced_type(PythonObject(0)):
-        return Int(py=value)
-    var type_name = String(py=value.__class__.__name__)
-    if type_name == "bool" or type_name == "bool_":
-        raise Error("solver host: integers expected, not booleans")
-    var operator_module = native_loaded_module("operator")
-    # operator.index through the balanced call: PythonObject.__call__ keeps one
-    # reference on each argument (bindings/py_balanced.mojo), which leaked every
-    # buffer address passed to a host entry.
-    return Int(py=_balanced_call(operator_module.index, value))
 
 
 def solver_host_numeric_mode_binding() raises -> PythonObject:
@@ -254,49 +226,6 @@ def cd_predict_binding(
     return PythonObject(0)
 
 
-def linkage_fit_binding(
-    x_addr: PythonObject,
-    children_addr: PythonObject,
-    labels_addr: PythonObject,
-    info_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """Single-linkage agglomerative clustering on the host, the GPU
-    binding's contract (`bindings/_mojolearn_solver.mojo::linkage_fit_binding`):
-    writes `(n_rows - 1) * 2` int32 to `children_addr`, `n_rows` int32 to
-    `labels_addr`, two int32 to `info_addr` (`[0]` the Boruvka round count,
-    -1 HERE because the host runs Kruskal, see the module docstring; `[1]`
-    `n_connected_components`, 1), and returns `info[0]`.
-
-    `x_addr` is ROW-MAJOR `n_rows x n_cols` float32. `params` is, in this
-    exact order (mirrored in `python/mojolearn/_hierarchy_impl.py`):
-
-        0  n_rows
-        1  n_cols
-        2  n_clusters
-        3  metric    (1 = L2SqrtExpanded, 0 = L2Expanded; every other code
-                      is REFUSED BY NAME as on the device)
-        4  use_knn   (0/1; 1 is REFUSED BY NAME as on the device)
-    """
-    if len(params) != 5:
-        raise Error(
-            "linkage_fit: params must contain 5 values, got "
-            + String(len(params))
-        )
-    var x_address = _index(x_addr)
-    var chp = i32_ptr(_index(children_addr))
-    var lp = i32_ptr(_index(labels_addr))
-    var ip = i32_ptr(_index(info_addr))
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var n_clusters = _index(params[2])
-    var metric = _index(params[3])
-    var use_knn = _index(params[4]) != 0
-    with GILReleased(Python()):
-        linkage_fit_host_into(x_address, chp, lp, ip, n_rows, n_cols, n_clusters, metric, use_knn)
-    return PythonObject(-1)
-
-
 def _publish_solver_ops() raises:
     # The CPU column of the solver operations table
     # (core/solver_entry_table.mojo): the linear owner's ElasticNet / Lasso
@@ -322,8 +251,8 @@ def build__mojolearn_solver_host() -> PythonObject:
         module.def_function[solver_vendor_binding]("solver_vendor")
         module.def_function[cd_fit_binding]("cd_fit")
         module.def_function[cd_predict_binding]("cd_predict")
-        module.def_function[linkage_fit_binding]("linkage_fit")
-        module.def_function[hierarchy_solver_native_api_v1_binding]("hierarchy_solver_native_api_v1")
+        # linkage_fit and hierarchy_solver_native_api_v1 moved with their bodies to
+        # bindings/_mojolearn_linkage_host.mojo (lane binding-split-1, 2026-11-28).
         var published_module = module.finalize()
         _publish_solver_ops()
         return published_module

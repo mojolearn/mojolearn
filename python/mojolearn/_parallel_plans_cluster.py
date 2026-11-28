@@ -18,7 +18,7 @@ def _kmeans(add, meta):
 def _dbscan(add, meta):
     # glue: import-time plan rows of density's DBSCAN.
     from . import density as den
-    add('fit_dbscan',den.DBSCAN,'dbscan_fit','family_cfb_dbscan_fit',(bind('_mojolearn_estimators'),a,arg(2)),('_mojolearn_estimators',))
+    add('fit_dbscan',den.DBSCAN,'dbscan_fit','family_cfb_dbscan_fit',(bind('_mojolearn_density'),a,arg(2)),('_mojolearn_density',))
 
 
 def _mixture(add, meta):

@@ -239,13 +239,13 @@ def _exec_binding(loader, module):
 # the numbers will be quietly wrong.
 _MODULES = (
     "_mojolearn",
-    "_mojolearn_estimators",
+    "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density",
     "_mojolearn_gbdt",
     "_mojolearn_rf",
     "_mojolearn_trees",
-    "_mojolearn_svm",
-    "_mojolearn_solver",
-    "_mojolearn_metrics",
+    "_mojolearn_svm", "_mojolearn_iforest",
+    "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap",
     "_mojolearn_preprocessing",
     "_mojolearn_tsa",
     "_mojolearn_linalg",
@@ -360,10 +360,10 @@ _TIERED = frozenset({
 #: everywhere; FAST is opt-in and promises speed and quality, not bits.
 _CLASSICAL_FAST = frozenset({
     "_mojolearn",  # k-means and k-NN; buffer helpers stay IDENTICAL
-    "_mojolearn_estimators",
-    "_mojolearn_svm",
-    "_mojolearn_solver",
-    "_mojolearn_metrics",
+    "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density",
+    "_mojolearn_svm", "_mojolearn_iforest",
+    "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap",
     "_mojolearn_preprocessing",
     "_mojolearn_tsa",
     "_mojolearn_linalg",

@@ -160,7 +160,7 @@ class TruncatedSVDLifecycle(unittest.TestCase):
     def test_lifecycle(self):
         import numpy as np
         from mojolearn import TruncatedSVD
-        self.mod = _binding("_mojolearn_estimators", "tsvd_resident_stats")
+        self.mod = _binding("_mojolearn_decomp", "tsvd_resident_stats")  # lane binding-split-2
         X = _data()
         model = TruncatedSVD(n_components=3, algorithm="covariance_eigh").fit(X)
         live0, _, _, up0, _ = self.stats()

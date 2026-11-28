@@ -2,7 +2,7 @@
 """KernelDensity typed host provider over the unchanged host executor."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import f32_ptr, read_f32
-from glm.estimators_host_impl import kde_score_samples_host_run
+from dbscan.density_host_impl import kde_score_samples_host_run  # lane binding-split-2: out of glm/estimators_host_impl.mojo
 from core.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY
 
 

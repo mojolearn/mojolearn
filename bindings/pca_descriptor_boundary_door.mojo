@@ -107,8 +107,8 @@ def pca_route(model: PythonObject, fields: PythonObject, mode: PythonObject, con
         bindings = py_item(context, nk[].k_pca_bindings)
     var factory = _pca_table(bindings, name)
     if factory is None:
-        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_estimators does not export "
-                    + "pca_native_api_v1; rebuild it with bindings/build_estimators.sh")
+        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
+                    + "pca_native_api_v1; rebuild it with bindings/build_decomp.sh")
     var route = DecompRoute(device, _pca_connect(factory, decomp_route_expected_vendor(device, context), tier), tier)
     decomp_route_keep(model, route, mode, context, factory)
     return route

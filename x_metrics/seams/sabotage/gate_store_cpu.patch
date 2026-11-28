@@ -2,7 +2,7 @@ diff --git a/bindings/_mojolearn_metrics_host.mojo b/bindings/_mojolearn_metrics
 index 02cc99c3f0..9c69d5ed08 100644
 --- a/bindings/_mojolearn_metrics_host.mojo
 +++ b/bindings/_mojolearn_metrics_host.mojo
-@@ -61,6 +61,8 @@ from bindings.p3_labels_metrics_native_door import p3_type_word
+@@ -65,6 +65,8 @@ lands them.
  from core.experiment_guards_base import BASE_GUARDS_OK
  from std.math import isfinite
  from std.memory import unsafe_memcpy
@@ -10,11 +10,11 @@ index 02cc99c3f0..9c69d5ed08 100644
 +from std.sys.compile import is_defined
  from std.os import abort
  from std.python import Python, PythonObject
- from bindings.native_loaded_module_door import native_loaded_module
-@@ -155,6 +157,27 @@ def _index(value: PythonObject) raises -> Int:
-     return Int(py=_balanced_call(operator_module.index, value))
- 
- 
+ # `_index`: this binding's, now the leaf the UMAP host binding imports too (lane binding-split-3).
+@@ -134,6 +136,27 @@ from metrics.host.classification_oracle import (
+ # `_index` moved whole to bindings/host_metrics_index_unpack.mojo (lane binding-split-3), imported above.
+
+
 +
 +@always_inline
 +def _sab_up32(v: Float32) -> Float32:
@@ -39,7 +39,7 @@ index 02cc99c3f0..9c69d5ed08 100644
  def _want(name: String, params: PythonObject, k: Int) raises:
      """`_want`, `bindings/_mojolearn_metrics.mojo`, verbatim."""
      if len(params) != k:
-@@ -291,7 +314,7 @@ def entropy_binding(
+@@ -267,7 +290,7 @@ def entropy_binding(
          if n <= 0:
              raise Error("entropy: n must be positive, got " + String(n))
          _check_range(lower, upper)
@@ -48,7 +48,7 @@ index 02cc99c3f0..9c69d5ed08 100644
      return PythonObject(out)
  
  
-@@ -475,7 +498,9 @@ def silhouette_binding(
+@@ -451,7 +474,9 @@ def silhouette_binding(
      var sp = f32_ptr(_index(scores_addr))
      var mean = Float32(0.0)
      with GILReleased(Python()):
@@ -59,7 +59,7 @@ index 02cc99c3f0..9c69d5ed08 100644
      return PythonObject(Float64(mean))
  
  
-@@ -666,7 +691,7 @@ def kl_divergence_binding(
+@@ -642,7 +667,7 @@ def kl_divergence_binding(
      var out = Float32(0.0)
      with GILReleased(Python()):
          _check_float_pair(p, q, n)
@@ -68,7 +68,7 @@ index 02cc99c3f0..9c69d5ed08 100644
      return PythonObject(Float64(out))
  
  
-@@ -693,7 +718,7 @@ def trustworthiness_binding(
+@@ -669,7 +694,7 @@ def trustworthiness_binding(
                  "trustworthiness: n, n_features and n_components must all be"
                  " positive, got " + String(n) + ", " + String(m) + ", " + String(d)
              )

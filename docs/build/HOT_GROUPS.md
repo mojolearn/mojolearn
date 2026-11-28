@@ -376,3 +376,56 @@ Left in the kernel host by file: `bindings/svm_mixture_native_door.mojo` (FR_SVM
 queries (linear family) and `GaussianMixture.sample` (cluster) from one file. Left in the linalg host by file:
 `family_rs_*` (resampling) and `family_pg_*` (parallel graph) share `bindings/linalg_ops_native_unpack.mojo` with the
 linalg functions.
+
+## 10. The 2026-11-28 device binding split: a second family's estimator leaves a device binding
+
+Two device bindings and their host twins compiled an estimator of a second release family, so a change to either
+family rebuilt and re-recorded both. Each moved estimator now has bindings of its own family; the entry bodies moved
+character for character, under the same Python-visible entry names; only the read-back probes are new.
+
+| estimator | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| IsolationForest | `_mojolearn_svm`, `_mojolearn_svm_host` (kernel) | `_mojolearn_iforest` (`_mojolearn_native_trees`), `_mojolearn_iforest_host` (`_mojolearn_native_forest_host`), trees | as before: neither binding is a `darwin_metal1` member |
+| single linkage (AgglomerativeClustering's Boruvka route) | `_mojolearn_solver`, `_mojolearn_solver_host` (linalg) | `_mojolearn_linkage` (`_mojolearn_native_cluster`), `_mojolearn_linkage_host` (`_mojolearn_native_cluster_host`), cluster | as before |
+
+The host code moved with them: `isolation_forest/iforest_host_impl.mojo`, `iforest_host_binding_run.mojo`,
+`forest_io_host.mojo`, `iforest_binding_run.mojo` (out of `svm/`), `hierarchy/linkage_fit_host_impl.mojo` (out of
+`solver/`). The svm and solver host bindings' `_index` helpers are leaves both twins import
+(`bindings/host_index_unpack.mojo`, `bindings/host_solver_index_unpack.mojo`). The entries are published under the same
+(tier, vendor) keys, and the process state they use is named SharedSlots (the resident forest stores, the entry and
+member tables, the solver DeviceContext slot the linkage launches on), so nothing is held per binary. The trees and
+cluster merged groups now compile a binding they did not compile when their peaks were recorded; their recorded device
+peaks are withdrawn in `tools/release_github_build.py` until a build records them.
+
+Lane binding-split-2 (2026-11-28) split `_mojolearn_estimators` and `_mojolearn_estimators_host` (linear) the same way:
+
+| estimators | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| PCA, TruncatedSVD (and the PCA / TruncatedSVD member entry) | `_mojolearn_estimators`, `_mojolearn_estimators_host` (linear) | `_mojolearn_decomp` (`_mojolearn_native_decomp`), `_mojolearn_decomp_host` (`_mojolearn_native_x_decomp_host`), decomp | as before: `darwin_metal1` members, as the estimators binding is |
+| DBSCAN, KernelDensity, the labeled-reference queries of DBSCAN and AgglomerativeClustering (and their member entries) | `_mojolearn_estimators`, `_mojolearn_estimators_host` (linear) | `_mojolearn_density` (`_mojolearn_native_cluster`), `_mojolearn_density_host` (`_mojolearn_native_cluster_host`), cluster | as before |
+
+The host bodies left `glm/estimators_host_impl.mojo` (which compiled every family's host body into each binding that
+imported one) for `decomposition/decomp_host_impl.mojo` and `dbscan/density_host_impl.mojo`; `_positive` for
+`core/estimators_host_positive.mojo`; the estimators host's `_index` for `bindings/host_estimators_index_unpack.mojo`.
+Both new device bindings launch on the estimators binding's named DeviceContext slot
+("MojolearnEstimatorsContext*V3", `decomposition/mojolearn_decomp_run.mojo`, `dbscan/mojolearn_density_run.mojo`), and
+`estimators_store_v1` is exported by the estimators and density bindings over the one named store. The estimators host
+binding's saved-model copies (the scalers' transforms, `cd_predict`, the kernel methods' predict and transforms) are
+deleted: the preprocessing, solver and kernel methods host bindings ship and serve the same entries. The decomp device
+group's recorded peak is withdrawn; the host groups keep theirs (DOUBT, `tools/release_github_build.py`).
+
+Lane binding-split-3 (2026-11-28) split `_mojolearn_metrics` and `_mojolearn_metrics_host` (metrics) the same way:
+
+| estimators | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| SpectralClustering, SpectralEmbedding (`spectral_native_api_v1`, `spectral_predict_count`, the spectral member entry) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_spectral` (`_mojolearn_native_cluster`), `_mojolearn_spectral_host` (`_mojolearn_native_cluster_host`), cluster | as before: `darwin_metal1` members, as the metrics binding is |
+| UMAP (the four UMAP exports, the UMAP operations table, `umap_native_key`, the manifold member entry) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_umap` (`_mojolearn_native_decomp`), `_mojolearn_umap_host` (`_mojolearn_native_x_decomp_host`), decomp | as before |
+
+Two bindings, not one: the spectral lanes never execute UMAP, and UMAP calls no entry of the spectral binding (its
+spectral start compiles the spectral kernels it needs into its own binary). The metrics bindings keep the cluster
+label-pair table (`_publish_cluster_ops`, the half of `_publish_umap_ops` that was not UMAP's) and `umap_numeric_mode` as
+a tier read-back alias. The resident store both members share (`metrics/metrics_store.mojo`) stays one named slot on
+the metrics DeviceContext slot ("MojolearnMetricsContext*V3"); both new device bindings publish it under the same
+(tier, vendor) key with the shared table's entry, so the second publication is the idempotent repeat
+`core/entry_table.mojo` accepts. The metrics host's `_index` is the leaf `bindings/host_metrics_index_unpack.mojo`; each
+host binding's sabotage probe answers for its own oracles.

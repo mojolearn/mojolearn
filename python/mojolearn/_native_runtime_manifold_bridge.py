@@ -38,11 +38,11 @@ def native_lifecycle(method):
 #: The binding routes each caller's estimators read (`estimator_binding_routed`):
 #: Isomap, MDS, ClassicalMDS and LocallyLinearEmbedding `_mojolearn_x_decomp`
 #: (bindings/mani_decomp_native_door.mojo); TSNE `_mojolearn_x_ann` and
-#: `_mojolearn_estimators` (bindings/mani_tsne_native_unpack.mojo:117-118); UMAP
-#: `_mojolearn_x_decomp` and `_mojolearn_metrics` (bindings/mani_umap_native_door.mojo).
+#: `_mojolearn_decomp` (bindings/mani_tsne_native_unpack.mojo:117-118); UMAP
+#: `_mojolearn_x_decomp` and `_mojolearn_umap` (bindings/mani_umap_native_door.mojo).
 #: A caller names its own (lane py-tables-1); a caller that names none still
 #: connects all four, as every caller did before.
-_ALL_ROUTES = ("_mojolearn_x_decomp", "_mojolearn_x_ann", "_mojolearn_estimators", "_mojolearn_metrics")
+_ALL_ROUTES = ("_mojolearn_x_decomp", "_mojolearn_x_ann", "_mojolearn_decomp", "_mojolearn_umap")
 _CONNECTED = set()
 
 

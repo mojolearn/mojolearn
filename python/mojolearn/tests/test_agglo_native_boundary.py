@@ -36,10 +36,10 @@ def test_agglo_typed_requests_bypass_legacy_compute_entries(options, monkeypatch
         raise AssertionError("legacy numerical entry was called")
 
     for name, entries in {
-        "_mojolearn_solver": ("linkage_fit",),
+        "_mojolearn_linkage": ("linkage_fit",),
         "_mojolearn_x_cluster": ("x_cluster_call",),
         "_mojolearn_x_neighbors": ("x_neighbors_call",),
-        "_mojolearn_estimators": ("labeled_reference_prepare", "labeled_reference_predict", "labeled_reference_predict_resident"),
+        "_mojolearn_density": ("labeled_reference_prepare", "labeled_reference_predict", "labeled_reference_predict_resident"),
     }.items():
         binding = _backend.binding(name, "identical")
         for entry in entries:
@@ -53,9 +53,9 @@ def test_agglo_typed_requests_bypass_legacy_compute_entries(options, monkeypatch
 
 
 @pytest.mark.parametrize("route,module,factory", [
-    ("solver", "_mojolearn_solver", "hierarchy_solver_native_api_v1"),
+    ("solver", "_mojolearn_linkage", "hierarchy_solver_native_api_v1"),
     ("cluster", "_mojolearn_x_cluster", "hierarchy_cluster_native_api_v1"),
-    ("predict", "_mojolearn_estimators", "dbscan_native_api_v1"),
+    ("predict", "_mojolearn_density", "dbscan_native_api_v1"),
 ])
 def test_agglo_python_descriptor_factory_is_refused_without_call(route, module, factory, monkeypatch):
     from mojolearn import _backend
@@ -186,7 +186,7 @@ def test_agglo_legacy_internal_predict_keeps_direct_uploads():
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
     model._resident_holder = None
-    binding = _backend.exact_host_module(_backend.binding("_mojolearn_estimators", "identical"))
+    binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     result = _hierarchy_impl._NATIVE(model, "family_xc_agglo_predict", (binding, _x()), _hierarchy_impl._NATIVE_CONTEXT)
     np.testing.assert_array_equal(np.asarray(result), expected)
     assert model._resident_holder is None

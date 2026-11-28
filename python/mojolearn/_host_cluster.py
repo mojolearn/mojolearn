@@ -4,11 +4,13 @@ KMeans, GaussianMixture, HDBSCAN and SpectralClustering models: the clustering
 and density family's host classes (moved whole from `_classical_host.py` by
 lane host-glue-split-1, 2026-11-28; the shared base is `_host_common.py`).
 
-KernelDensity, DBSCAN and AgglomerativeClustering bind the estimators host
-binding, KMeans the core host binding, GaussianMixture and HDBSCAN their
+KernelDensity, DBSCAN and AgglomerativeClustering bind the density host
+binding (the estimators host binding's entries until lane binding-split-2,
+2026-11-28), KMeans the core host binding, GaussianMixture and HDBSCAN their
 inference-only bindings (the binding a wheel ships, never the reference one,
 so a GPU box checks the binary a CPU-only install runs) and
-SpectralClustering the metrics host binding. This module holds no arithmetic.
+SpectralClustering the spectral host binding (the metrics host binding's
+entry until lane binding-split-3, 2026-11-28). This module holds no arithmetic.
 """
 from . import _host_common as _c
 from . import _hierarchy_impl, _spectral_impl, density, mixture
@@ -27,13 +29,13 @@ from .mixture import GaussianMixture, _GMM_FORMAT
 #: GPU family -> the host binding a host subclass of that family binds
 #: (this family's rows of `_host_common._HOST_BASENAMES`).
 _HOST_BASENAMES = {
-    "_mojolearn_estimators": "_mojolearn_estimators_host",
+    "_mojolearn_density": "_mojolearn_density_host",
     "_mojolearn": "_mojolearn_core_host",
     # The inference-only binding a wheel ships, never the reference one, so
     # a GPU box checks the binary a CPU-only install runs.
     "_mojolearn_mixture": "_mojolearn_mixture_infer_host",
     "_mojolearn_hdbscan": "_mojolearn_hdbscan_infer_host",
-    "_mojolearn_metrics": "_mojolearn_metrics_host",
+    "_mojolearn_spectral": "_mojolearn_spectral_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
@@ -196,7 +198,7 @@ class HostKernelDensity(_c._NativeArchiveLoad, _c._HostBound, KernelDensity):
 
 class HostDBSCAN(_c._NativeArchiveLoad, _c._HostBound, DBSCAN):
     """`DBSCAN.predict` from a saved `prediction_data=True` model through
-    `_mojolearn_estimators_host.labeled_reference_predict`
+    `_mojolearn_density_host.labeled_reference_predict`
     (lane/inference-transductive-predict, 2026-09-15, DEVIATION 2740)."""
     __module__ = _c._FACADE
     _HOST_ARRAYS = ("components_", "core_sample_indices_", "_core_labels")
@@ -281,10 +283,10 @@ class HostHDBSCAN(_c._NativeArchiveLoad, _c._HostBound, HDBSCAN):
 
 class HostSpectralClustering(_c._NativeArchiveLoad, _c._HostBound, SpectralClustering):
     """`SpectralClustering.predict` from a saved `prediction_data=True`
-    model through `_mojolearn_metrics_host.spectral_predict`, which runs no
+    model through `_mojolearn_spectral_host.spectral_predict`, which runs no
     fit (lane/spectral-predict, 2026-09-15, DEVIATION 2860)."""
     __module__ = _c._FACADE
-    _BINDING = "_mojolearn_metrics"
+    _BINDING = "_mojolearn_spectral"
     _HOST_ARRAYS = ("_pd_eigenvalues", "_pd_eigenvectors", "_pd_diag", "_pd_centroids", "_fit_X", "labels_")
     # Its own member mark and the HOST-ONLY word (lane mf-iterimp3b, 2026-11-23, the pattern of lane
     # mf-cal3b): a meta-estimator (IterativeImputer, CalibratedClassifierCV, SHAP) fits and predicts it as a
@@ -319,7 +321,9 @@ _c.register_formats({
 })
 
 # Import-time connection of this family's complete explicit CPU prediction owners.
-_c.host_entries("_mojolearn_estimators_host", ("kde_score_samples", "py2mojo_rows", "py2mojo_linear_flags"))  # glue: fixed CPU prediction ABI
+# lane binding-split-2: this family's binary only. `py2mojo_rows` and `py2mojo_linear_flags` (the
+# estimators host's) are recorded by `_host_linear`; no compiled owner reads them from this table.
+_c.host_entries("_mojolearn_density_host", ("kde_score_samples",))  # glue: fixed CPU prediction ABI
 _c.host_entries("_mojolearn_core_host", ("kmeans_predict", "kmeans_transform"))  # glue: fixed CPU prediction ABI
 # CPU training is public. Replace only this complete native fit after
 # mixin class setup; inherited/overridden operations keep their guards.
@@ -330,7 +334,7 @@ _c.register_inference({HostKMeans: "kmeans", HostKernelDensity: "kde"}, (HostKMe
 # Complete fixed recipes are connected only after every host owner and class
 # descriptor above has finished setup. Public prediction performs no imports.
 _mixture_host = _c.load_binding(_HOST_BASENAMES[HostGaussianMixture._BINDING])
-_estimators_host = _c.load_binding(_HOST_BASENAMES["_mojolearn_estimators"])
+_estimators_host = _c.load_binding(_HOST_BASENAMES["_mojolearn_density"])  # lane binding-split-2: the density host
 _spectral_host = _c.load_binding(_HOST_BASENAMES[HostSpectralClustering._BINDING])
 _c.register_predictions(
     {"HostKernelDensity": HostKernelDensity, "HostDBSCAN": HostDBSCAN,
@@ -357,7 +361,7 @@ _c.register_predictions(
 # of the installation's selected GPU mode. Runtime never calls _HostBound._bind.
 from ._native_host_archive_predict import connect_host_routes as _connect_host_routes  # noqa: E402
 _connect_host_routes(_CLASSICAL, (  # glue: three fixed CPU owner connections at import
-    (HostDBSCAN, "_mojolearn_estimators", _estimators_host, "estimators_numeric_mode"),
-    (HostAgglomerativeClustering, "_mojolearn_estimators", _estimators_host, "estimators_numeric_mode"),
-    (HostSpectralClustering, "_mojolearn_metrics", _spectral_host, "metrics_numeric_mode")))
+    (HostDBSCAN, "_mojolearn_density", _estimators_host, "density_numeric_mode"),
+    (HostAgglomerativeClustering, "_mojolearn_density", _estimators_host, "density_numeric_mode"),
+    (HostSpectralClustering, "_mojolearn_spectral", _spectral_host, "spectral_numeric_mode")))
 del _mixture_host, _estimators_host, _spectral_host, _connect_host_routes

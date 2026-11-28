@@ -156,17 +156,18 @@ def test_a_binding_table_read_as_code_routes_the_saved_model_classes():
     assert {"_mojolearn_gp_infer_host", "_mojolearn_hdbscan_infer_host", "_mojolearn_mixture_infer_host",
             "_mojolearn_estimators_host"} <= names, sorted(names)
     routes = lane_select.host_class_routes()
-    assert routes.get("StandardScaler") == {"_mojolearn_estimators_host"}, routes.get("StandardScaler")
+    # lane binding-split-2: a saved scaler loads through the preprocessing host binding.
+    assert routes.get("StandardScaler") == {"_mojolearn_preprocessing_host"}, routes.get("StandardScaler")
     assert routes.get("GaussianMixture") == {"_mojolearn_mixture_infer_host"}, routes.get("GaussianMixture")
     assert "NumericModeMixin" not in routes, "an estimator's own _BINDING is not a host route"
     # the scaler lanes are DECLARED for the estimators host binding by that
     # route (their saved model loads through it); a lane that only resolves
     # the binding through a shared door carries its source and no more
     _, why = lane_select.lane_sources()
-    assert "_mojolearn_estimators_host" in why["standard-scaler"]["declared"], why["standard-scaler"]["declared"]
-    undeclared = [lane for lane, ev in why.items() if "_mojolearn_estimators_host" not in ev["declared"]]
+    assert "_mojolearn_preprocessing_host" in why["standard-scaler"]["declared"], why["standard-scaler"]["declared"]
+    undeclared = [lane for lane, ev in why.items() if "_mojolearn_preprocessing_host" not in ev["declared"]]
     assert "byte-lm" in undeclared and len(undeclared) > len(why) // 2, len(undeclared)
-    sel = lane_select.select(["bindings/_mojolearn_estimators_host.mojo"])
+    sel = lane_select.select(["bindings/_mojolearn_preprocessing_host.mojo"])
     assert "standard-scaler" in sel["lanes"], sel["lanes"][:8]
     sel = lane_select.select(["preprocessing/host/scaler_oracle.mojo"])
     assert "standard-scaler" in sel["lanes"], sel["lanes"][:8]

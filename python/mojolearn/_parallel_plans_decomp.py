@@ -16,7 +16,7 @@ def _decomposition(add, meta):
         (dec.TruncatedSVD,dec._TSVD_ENTRY,'fit',dec._TSVD_CONTEXT,2),
     ):
         add('fit_gram_estimator',cls,'gram_fit',op,(a,y,arg(3))[:arity],
-            ('_mojolearn_estimators','_mojolearn_x_linear','_mojolearn_x_decomp'),entry=entry,owner=owner,check='gram',
+            ('_mojolearn_decomp','_mojolearn_x_linear','_mojolearn_x_decomp'),entry=entry,owner=owner,check='gram',
             error='fit_gram_estimator requires LinearRegression, Ridge, PCA or TruncatedSVD')
     meta.update(pca=dec.PCA,dense_solvers=tuple(dec.PCA._DENSE_SOLVERS),decompositions=(dec.PCA,dec.TruncatedSVD))
 

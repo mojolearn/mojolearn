@@ -43,7 +43,7 @@ SOURCE_FILES = (
     "neighbors/impl/detail/knn_brute_force.mojo", "neighbors/estimator.mojo",
     "neighbors/checks/pinned_distance_tile.mojo",
     "neighbors/checks/select_radix_identical.mojo", "core/row_norms.mojo",
-    "checks/numerics.mojo", "bindings/_mojolearn_metrics.mojo",
+    "checks/numerics.mojo", "bindings/_mojolearn_umap.mojo",
     "python/mojolearn/_umap_impl.py",
 )
 

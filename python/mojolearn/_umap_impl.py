@@ -19,7 +19,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # `fit_transform` and `transform` are one native call each
 # (bindings/mani_umap_native_door.mojo).
 from . import _native_runtime_manifold_bridge
-_NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect("_mojolearn_x_decomp", "_mojolearn_metrics")
+_NATIVE, _NATIVE_CONTEXT = _native_runtime_manifold_bridge.connect("_mojolearn_x_decomp", "_mojolearn_umap")
 
 
 #: scikit-learn / umap-learn metric names -> the kNN's cuVS DistanceType
@@ -185,7 +185,7 @@ class UMAP(NumericModeMixin):
     >>> Y = model.transform(X[:10])
     """
 
-    _BINDING = "_mojolearn_metrics"
+    _BINDING = "_mojolearn_umap"
 
     #: Every public operation is one native call: the constructor and
     #: set_params are the full-reset native constructor, which validates the

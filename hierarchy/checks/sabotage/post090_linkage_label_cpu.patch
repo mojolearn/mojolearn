@@ -1,7 +1,7 @@
-diff --git a/solver/mojolearn_solver_host_impl.mojo b/solver/mojolearn_solver_host_impl.mojo
---- a/solver/mojolearn_solver_host_impl.mojo
-+++ b/solver/mojolearn_solver_host_impl.mojo
-@@ -94,11 +94,11 @@
+diff --git a/hierarchy/linkage_fit_host_impl.mojo b/hierarchy/linkage_fit_host_impl.mojo
+--- a/hierarchy/linkage_fit_host_impl.mojo
++++ b/hierarchy/linkage_fit_host_impl.mojo
+@@ -82,10 +82,10 @@
      if len(children) != (n_rows - 1) * 2 or len(labels) != n_rows:
          raise Error("linkage_fit: the host dendrogram or labels have an unexpected length; nothing written")
      for i in range((n_rows - 1) * 2):
@@ -13,4 +13,3 @@ diff --git a/solver/mojolearn_solver_host_impl.mojo b/solver/mojolearn_solver_ho
      ip[1] = Int32(1)
 
 
- def cd_predict_host_into(

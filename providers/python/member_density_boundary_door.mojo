@@ -21,7 +21,7 @@ refusal; a precomputed X is checked square and non-negative at fit.
     reads and refusals in its fit's order
     (bindings/dbscan_public_native_unpack.mojo `dbscan_fit_settings`,
     `dbscan_fit_budget`), its binding through the estimator's own binding
-    route (`estimator_binding(model, "_mojolearn_estimators")`) and that
+    route (`estimator_binding(model, "_mojolearn_density")`) and that
     binding's `dbscan_native_api_v1` entry as the route's `entry`, its
     capability word in `route.flags`.
   * `density_member_pack` (PACK): the attributes `_dbscan_fit` publishes
@@ -100,7 +100,7 @@ def _kde_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
         py_get(fields, PythonObject("bandwidth"), PythonObject(None))))
     # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
     # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
-    var binding = estimator_member_binding(model, "_mojolearn_estimators", context)
+    var binding = estimator_member_binding(model, "_mojolearn_density", context)
     var connection = KDEConnection(binding)
     var mode = connection.driver.metadata(KDE_MODE)
     var vendor = connection.driver.metadata(KDE_VENDOR) - 1
@@ -151,7 +151,7 @@ def density_member_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     var budget = dbscan_fit_budget(fields, builtins, context)
     # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
     # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
-    var binding = estimator_member_binding(model, "_mojolearn_estimators", context)
+    var binding = estimator_member_binding(model, "_mojolearn_density", context)
     var connection = DBSCANConnection(binding)
     var mode = connection.driver.metadata(DBSCAN_MODE)
     # The entry's vendor word is 1 + the member vendor (0: no vendor).

@@ -149,11 +149,17 @@ def minmax_transform_binding(
     var lower = Float32(Float64(py=params[4]))
     var upper = Float32(Float64(py=params[5]))
     validate_dimensions(n, d, lower, upper)
-    var x = load(_index(x_addr), n * d)
-    var scale = load(_index(scale_addr), d)
-    var offset = load(_index(min_addr), d)
+    var x_address = _index(x_addr)
+    var scale_address = _index(scale_addr)
+    var offset_address = _index(min_addr)
     var output = ptr(_index(out_addr))
     with GILReleased(Python()):
+        # The owned copies are taken with the GIL released (native memcpy only), as the
+        # estimators host binding's copy of this entry did for saved models (lane
+        # binding-split-2 made this entry the one HostMinMaxScaler calls).
+        var x = load(x_address, n * d)
+        var scale = load(scale_address, d)
+        var offset = load(offset_address, d)
         minmax_transform_host_into(x, scale, offset, output, n, d, inverse, clip, lower, upper)
     return PythonObject(n * d)
 
@@ -189,11 +195,17 @@ def standard_transform_binding(
     var with_mean = _index(params[3])
     var with_std = _index(params[4])
     validate_standard(n, d, with_mean, with_std)
-    var x = load(_index(x_addr), n * d)
-    var mean = load(_index(mean_addr), d)
-    var scale = load(_index(scale_addr), d)
+    var x_address = _index(x_addr)
+    var mean_address = _index(mean_addr)
+    var scale_address = _index(scale_addr)
     var output = ptr(_index(out_addr))
     with GILReleased(Python()):
+        # The owned copies are taken with the GIL released (native memcpy only), as the
+        # estimators host binding's copy of this entry did for saved models (lane
+        # binding-split-2 made this entry the one HostStandardScaler calls).
+        var x = load(x_address, n * d)
+        var mean = load(mean_address, d)
+        var scale = load(scale_address, d)
         standard_transform_host_into(x, mean, scale, output, n, d, inverse, with_mean, with_std)
     return PythonObject(n * d)
 

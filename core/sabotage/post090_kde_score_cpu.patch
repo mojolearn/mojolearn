@@ -1,7 +1,7 @@
-diff --git a/glm/estimators_host_impl.mojo b/glm/estimators_host_impl.mojo
---- a/glm/estimators_host_impl.mojo
-+++ b/glm/estimators_host_impl.mojo
-@@ -104,9 +104,9 @@
+diff --git a/dbscan/density_host_impl.mojo b/dbscan/density_host_impl.mojo
+--- a/dbscan/density_host_impl.mojo
++++ b/dbscan/density_host_impl.mojo
+@@ -62,9 +62,9 @@
      if want_total:
          var scores = List[Float32](capacity=n_query)
          for i in range(n_query):
@@ -11,4 +11,4 @@ diff --git a/glm/estimators_host_impl.mojo b/glm/estimators_host_impl.mojo
      return 0.0
 
 
- def pca_fit_host_run(
+ def labeled_reference_predict_host_run(

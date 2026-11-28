@@ -7,7 +7,7 @@ from core.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery,
 )
-from glm.estimators_host_impl import dbscan_fit_host_run, labeled_reference_predict_host_run
+from dbscan.density_host_impl import dbscan_fit_host_run, labeled_reference_predict_host_run  # lane binding-split-2: out of glm/estimators_host_impl.mojo
 from dbscan.py2mojo_cluster_est_impl import dbscan_core_count, dbscan_core_gather
 
 

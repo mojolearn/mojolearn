@@ -14,7 +14,7 @@ to those components, or importing under
 | Component | Public import | Native extension | Implemented scope |
 | --- | --- | --- | --- |
 | FP32 GEMM | `mojolearn.linalg.matmul` or `mojolearn.matmul` | `_mojolearn_linalg` | NN, NT and TN matrix products; optional output buffer |
-| UMAP | `mojolearn.umap.UMAP` or `mojolearn.UMAP` | `_mojolearn_metrics` | Dense Euclidean fit/fit_transform, CSR graph storage, held-out transform, 2D/3D spectral initialization |
+| UMAP | `mojolearn.umap.UMAP` or `mojolearn.UMAP` | `_mojolearn_umap` | Dense Euclidean fit/fit_transform, CSR graph storage, held-out transform, 2D/3D spectral initialization |
 | Transformer | `mojolearn.transformer.TransformerBlock`, `TransformerState` | `_mojolearn_transformer` | Supplied-weight FP32 decoder-block forward, prefill and decode with explicit KV state |
 | Mamba | `mojolearn.mamba.Mamba1Block`, `Mamba2Block`, `Mamba3Block` and their state classes | `_mojolearn_mamba` | Explicit-weight block operations and recurrent states; each class documents its supported configuration |
 | Optimizers and losses | `mojolearn.training` | `_mojolearn_training` | SGD, Adam, AdamW, L2 gradient clipping, class-index cross entropy with optional logits gradient |

@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """GPU dimensionality reduction."""
 
-from . import _backend, _mojolearn_estimators, _native_archive_bridge, _native_pca_bridge, _native_tsvd_bridge
+from . import _backend, _mojolearn_decomp, _native_archive_bridge, _native_pca_bridge, _native_tsvd_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin
 
 #: The model file formats (the classical host inference lane, 2026-09-13).
@@ -137,7 +137,7 @@ class PCA(_NumericModeMixin):
     """
 
     #: This family's binding, for `NumericModeMixin._bind`.
-    _BINDING = "_mojolearn_estimators"
+    _BINDING = "_mojolearn_decomp"
 
     #: The three names for the COVARIANCE arm. 'covariance_eigh' is
     #: scikit-learn's name for it, 'jacobi' is cuML's (pca.pyx:398 ->
@@ -412,7 +412,7 @@ class TruncatedSVD(_NumericModeMixin):
     """
 
     #: This family's binding, for `NumericModeMixin._bind`.
-    _BINDING = "_mojolearn_estimators"
+    _BINDING = "_mojolearn_decomp"
 
     #: The two names for the ONE exact arm this class runs (see
     #: `PCA._SOLVERS`) and 'randomized'. 'arpack' is refused by name.

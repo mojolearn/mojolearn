@@ -209,8 +209,8 @@ SVR_CACHE_MB = 2000.0
 
 #: lane -> (block, the binding its estimator answers from, datasets)
 LANES = {
-    "umap": ("manifold", "_mojolearn_metrics", ("taxi", "istella")),
-    "spectral-embedding": ("manifold", "_mojolearn_metrics", ("taxi", "istella")),
+    "umap": ("manifold", "_mojolearn_umap", ("taxi", "istella")),
+    "spectral-embedding": ("manifold", "_mojolearn_spectral", ("taxi", "istella")),
     "gmm": ("reg", "_mojolearn_mixture", ("taxi", "istella")),
     "logreg": ("cls", "_mojolearn_estimators", ("taxi", "istella")),
     "linearsvc": ("cls", "_mojolearn_estimators", ("taxi", "istella")),
@@ -221,7 +221,7 @@ LANES = {
     "tsvd": ("tsvd", "_mojolearn_estimators", ("taxi", "istella")),
     "knn-clf": ("cls", "_mojolearn", ("taxi", "istella")),
     "knn-reg": ("reg", "_mojolearn", ("taxi", "istella")),
-    "spectral": ("cls", "_mojolearn_metrics", ("taxi", "istella")),
+    "spectral": ("cls", "_mojolearn_spectral", ("taxi", "istella")),
     "agglomerative": ("cls", "_mojolearn_estimators", ("taxi", "istella")),
     "gpr": ("reg", "_mojolearn_gp", ("taxi", "istella")),
     "gpc": ("cls", "_mojolearn_gp", ("taxi", "istella")),
@@ -244,7 +244,9 @@ FAST_BINDINGS = frozenset({
     "_mojolearn_metrics", "_mojolearn_preprocessing", "_mojolearn_tsa",
     "_mojolearn_linalg", "_mojolearn_arima", "_mojolearn_gp",
     "_mojolearn_kernel_methods", "_mojolearn_mixture", "_mojolearn_hdbscan",
-    "_mojolearn_resample", "_mojolearn_ivf"})
+    "_mojolearn_resample", "_mojolearn_ivf",
+    # lane binding-split-3: the spectral and UMAP entries left the metrics binding.
+    "_mojolearn_spectral", "_mojolearn_umap"})
 
 
 def has_fast(lane):

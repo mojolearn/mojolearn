@@ -104,10 +104,16 @@ def load_lanes(repo):
 PER_BINDING = {
     "_mojolearn": lambda ml: ml.KMeans(n_clusters=2),
     "_mojolearn_gbdt": lambda ml: ml.GradientBoosting(n_estimators=1),
-    "_mojolearn_estimators": lambda ml: ml.PCA(n_components=1),
+    # lane binding-split-2 (2026-11-28): PCA's own binding; the estimators binding
+    # is read through LinearRegression, one of the classes it still serves.
+    "_mojolearn_estimators": lambda ml: ml.LinearRegression(),
+    "_mojolearn_decomp": lambda ml: ml.PCA(n_components=1),
+    "_mojolearn_density": lambda ml: ml.DBSCAN(),
     "_mojolearn_rf": lambda ml: ml.RandomForestClassifier(n_estimators=1),
     "_mojolearn_trees": lambda ml: ml.ExtraTreesRegressor(n_estimators=1),
     "_mojolearn_svm": lambda ml: ml.SVC(),
+    # lane binding-split-1 (2026-11-28): IsolationForest's own binding.
+    "_mojolearn_iforest": lambda ml: ml.IsolationForest(),
     "_mojolearn_gp": lambda ml: ml.GaussianProcessRegressor(),
     # Workstream D, 2026-09-14. `KernelRidge`, `GaussianMixture` and
     # `HDBSCAN` take trivial constructors; the resample binding exports
@@ -137,9 +143,9 @@ PER_BINDING = {
 # math, and it does prove the extension is PRESENT, LOADS, and reports the
 # tier it was filed under, which is what a release smoke is for.
 ALL_BINDINGS = (
-    "_mojolearn", "_mojolearn_gbdt", "_mojolearn_estimators", "_mojolearn_rf",
-    "_mojolearn_trees", "_mojolearn_svm", "_mojolearn_solver",
-    "_mojolearn_metrics", "_mojolearn_preprocessing", "_mojolearn_tsa", "_mojolearn_linalg",
+    "_mojolearn", "_mojolearn_gbdt", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_rf",
+    "_mojolearn_trees", "_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_preprocessing", "_mojolearn_tsa", "_mojolearn_linalg",
     "_mojolearn_arima", "_mojolearn_training", "_mojolearn_gp",
     "_mojolearn_mamba", "_mojolearn_transformer",
     # Workstream D, 2026-09-14: the four door-less families given a binding.
@@ -166,8 +172,8 @@ IDENTICAL_ONLY_BINDINGS = frozenset({
 })
 #: Classical ML (2026-09-25): loads under fast and identical. Checked against `_backend._CLASSICAL_FAST` in main().
 CLASSICAL_FAST_BINDINGS = frozenset({
-    "_mojolearn", "_mojolearn_estimators", "_mojolearn_svm", "_mojolearn_solver",
-    "_mojolearn_metrics", "_mojolearn_preprocessing", "_mojolearn_tsa",
+    "_mojolearn", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_preprocessing", "_mojolearn_tsa",
     "_mojolearn_linalg", "_mojolearn_arima", "_mojolearn_gp",
     "_mojolearn_kernel_methods", "_mojolearn_mixture", "_mojolearn_hdbscan",
     "_mojolearn_resample", "_mojolearn_ivf",

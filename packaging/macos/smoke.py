@@ -172,10 +172,10 @@ def _knn():                                               # _mojolearn
     _launched["knn tile"] = nn.used_query_tile_
 
 
-def _estimators():                                        # _mojolearn_estimators
-    from mojolearn.decomposition import PCA, TruncatedSVD
+def _density():                                           # _mojolearn_density
+    # lane binding-split-2 (2026-11-28): DBSCAN's own binding; the checks are
+    # `_estimators`' DBSCAN checks as they stood.
     from mojolearn.density import DBSCAN
-    from mojolearn.linear_model import LinearRegression
 
     clouds = np.vstack([
         rng.normal((-4, -4), 0.08, (40, 2)),
@@ -186,6 +186,23 @@ def _estimators():                                        # _mojolearn_estimator
     assert len(set(labels[:40].tolist())) == 1 and len(set(labels[40:80].tolist())) == 1
     assert labels[0] != labels[40] and (labels[-4:] == -1).all(), "DBSCAN wrong"
 
+
+def _estimators():                                        # _mojolearn_estimators
+    from mojolearn.linear_model import LinearRegression
+
+    xc = rng.normal(size=(512, 6)).astype(np.float32)
+    xc[:, 1] += 0.7 * xc[:, 0]
+    # lane binding-split-2: the PCA and TruncatedSVD checks are `_decomp` below.
+    coef = np.array([1.5, -2.0, 0.25, 4.0, -1.0, 0.5], dtype=np.float32)
+    ols = LinearRegression().fit(xc, xc @ coef + np.float32(3.25))
+    np.testing.assert_allclose(ols.coef_, coef, rtol=3e-3, atol=3e-3)
+
+
+def _decomp():                                            # _mojolearn_decomp
+    # lane binding-split-2 (2026-11-28): PCA and TruncatedSVD's own binding; the
+    # checks are `_estimators`' as they stood, over a matrix of the same shape.
+    from mojolearn.decomposition import PCA, TruncatedSVD
+
     xc = rng.normal(size=(512, 6)).astype(np.float32)
     xc[:, 1] += 0.7 * xc[:, 0]
     pca = PCA(n_components=6).fit(xc)
@@ -195,17 +212,24 @@ def _estimators():                                        # _mojolearn_estimator
     svd = TruncatedSVD(n_components=6).fit(xc)
     np.testing.assert_allclose(
         svd.singular_values_, np.linalg.svd(xc, compute_uv=False), rtol=2e-3, atol=2e-3)
-    coef = np.array([1.5, -2.0, 0.25, 4.0, -1.0, 0.5], dtype=np.float32)
-    ols = LinearRegression().fit(xc, xc @ coef + np.float32(3.25))
-    np.testing.assert_allclose(ols.coef_, coef, rtol=3e-3, atol=3e-3)
 
 
 def _solver():                                            # _mojolearn_solver
+    # lane binding-split-1: the solver binding holds coordinate descent alone;
+    # AgglomerativeClustering's single linkage is `_linkage` below.
+    mojolearn.Lasso(alpha=0.01, max_iter=20).fit(xs, xs[:, 0].copy())
+
+
+def _linkage():                                           # _mojolearn_linkage
     mojolearn.AgglomerativeClustering(n_clusters=2).fit(xs)
 
 
 def _svm():                                               # _mojolearn_svm
     mojolearn.SVC().fit(xs, ys)
+
+
+def _iforest():                                           # _mojolearn_iforest
+    mojolearn.IsolationForest(n_estimators=4).fit(xs)
 
 
 def _tsa():                                               # _mojolearn_tsa
@@ -371,8 +395,12 @@ def _embedding():                                         # _mojolearn_embedding
 IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn", _kmeans), ("_mojolearn", _knn),
     ("_mojolearn_estimators", _estimators),
+    ("_mojolearn_decomp", _decomp),
+    ("_mojolearn_density", _density),
     ("_mojolearn_solver", _solver),
+    ("_mojolearn_linkage", _linkage),
     ("_mojolearn_svm", _svm),
+    ("_mojolearn_iforest", _iforest),
     ("_mojolearn_tsa", _tsa),
     ("_mojolearn_metrics", _metrics),
     ("_mojolearn_preprocessing", _preprocessing),

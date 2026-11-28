@@ -28,10 +28,10 @@ def _isolation_forest(add, meta):
     # glue: import-time plan rows of IsolationForest.
     from . import _iforest_impl as ifo
     add('fit_isolation_forest',ifo.IsolationForest,'iforest_fit','trees_iforest_fit',(a,const(None)),
-        ('_mojolearn_svm',),entry=ifo._TREES,owner=ifo._TREES_CONTEXT,check='iforest')
+        ('_mojolearn_iforest',),entry=ifo._TREES,owner=ifo._TREES_CONTEXT,check='iforest')
     add('score_isolation_forest',ifo.IsolationForest,'iforest_score',
         {'score_samples':'trees_iforest_score_samples','decision_function':'trees_iforest_decision_function','predict':'trees_iforest_predict'},
-        (a,),('_mojolearn_svm',),entry=ifo._TREES,owner=ifo._TREES_CONTEXT,method_arg=2,output='argument')
+        (a,),('_mojolearn_iforest',),entry=ifo._TREES,owner=ifo._TREES_CONTEXT,method_arg=2,output='argument')
 
 
 def _forests(add, meta):

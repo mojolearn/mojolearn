@@ -1496,7 +1496,7 @@
    ],
    "builds": [
     "build_hdbscan",
-    "build_solver"
+    "build_linkage"
    ],
    "columns": [
     "device"
@@ -2471,7 +2471,8 @@
     "coverage-x_cluster-e2e_agglomerative_roots"
    ],
    "builds": [
-    "build_solver"
+    "build_solver",
+    "build_linkage"
    ],
    "columns": [
     "device"
@@ -2511,7 +2512,7 @@
     "coverage-gate-isolation_forest-score_label-gpu"
    ],
    "builds": [
-    "build_svm"
+    "build_iforest"
    ],
    "columns": [
     "device"

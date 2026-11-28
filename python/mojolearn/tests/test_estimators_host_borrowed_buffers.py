@@ -23,7 +23,11 @@ def _addr(array):
 
 
 def test_borrowed_linear_and_decomposition_buffers_are_exact_and_live():
-    binding = _binding()
+    # lane binding-split-2: tsvd_transform and pca_transform are the decomp host binding's.
+    from mojolearn import _backend
+    if not os.path.exists(_backend.host_module_path("_mojolearn_decomp_host")):
+        pytest.skip("_mojolearn_decomp_host.so is not built")
+    binding = _backend.load_host_module("_mojolearn_decomp_host")
     x = np.array([[1, 2, 3], [-1, 1, 2]], dtype=np.float32)
     components = np.array([[1, 0, 1], [0, 2, -1]], dtype=np.float32)
     mean = np.array([1, 1, 1], dtype=np.float32)

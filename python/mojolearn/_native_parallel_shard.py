@@ -62,7 +62,8 @@ _WORKER_BINDINGS = {
         "_mojolearn", ("knn_classify", "knn_regress"),
         ("knn_index_prepare", "knn_index_release", "knn_classify_resident", "knn_regress_resident")),
     "_mojolearn_x_neighbors": _connect_binding("_mojolearn_x_neighbors", ("x_neighbors_native_api_v1",)),
-    "neighbor_density": _connect_binding("_mojolearn_estimators", ("kde_score_samples",),
+    # lane binding-split-2: KernelDensity's entries are the density binding's (out of the estimators binding).
+    "neighbor_density": _connect_binding("_mojolearn_density", ("kde_score_samples",),
         ("kde_fit_prepare", "kde_fit_release", "kde_score_samples_resident")),
     # The shard worker calls the image's IVF-Flat operations table (the
     # module's `ivf_native_key`), not exports by name.
@@ -122,7 +123,12 @@ PLAN_BINDINGS = ('_mojolearn', '_mojolearn_estimators', '_mojolearn_gbdt', '_moj
                  '_mojolearn_linalg', '_mojolearn_metrics', '_mojolearn_mixture', '_mojolearn_resample',
                  '_mojolearn_rf', '_mojolearn_solver', '_mojolearn_trees', '_mojolearn_x_ann', '_mojolearn_x_cluster',
                  '_mojolearn_x_decomp', '_mojolearn_x_linear', '_mojolearn_x_neighbors', '_mojolearn_kernel_methods',
-                 '_mojolearn_gp', '_mojolearn_svm')
+                 '_mojolearn_gp', '_mojolearn_svm', '_mojolearn_iforest',
+                 # lane binding-split-2: the bindings split out of the estimators and solver bindings
+                 # register the same three exports.
+                 '_mojolearn_decomp', '_mojolearn_density', '_mojolearn_linkage',
+                 # lane binding-split-3: the bindings split out of the metrics binding.
+                 '_mojolearn_spectral', '_mojolearn_umap')
 
 
 def register(**fixed):

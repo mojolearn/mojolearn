@@ -202,7 +202,8 @@ include-package-data = false
 # `_mojolearn_trees.so` (extra trees), `_mojolearn_svm.so` (SVC),
 # `_mojolearn_solver.so` (Lasso, ElasticNet, AgglomerativeClustering),
 # `_mojolearn_preprocessing.so` (MinMaxScaler),
-# `_mojolearn_metrics.so` (metrics, SpectralClustering), `_mojolearn_tsa.so`
+# `_mojolearn_metrics.so` (metrics; SpectralClustering and UMAP since in
+# `_mojolearn_spectral.so` and `_mojolearn_umap.so`), `_mojolearn_tsa.so`
 # (Holt-Winters, KPSS), `_mojolearn_linalg.so` (the identical GEMM),
 # `_mojolearn_arima.so` (the batched ARIMA), `_mojolearn_training.so`
 # (the optimizer step, the gradient-norm clip and the cross-entropy loss),

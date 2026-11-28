@@ -123,7 +123,7 @@ def test_scaler_route_annotations_preserve_host_infer_execution_debt():
         status, lanes, reason = audit.ANNOTATIONS_BY_SRC[entry, 'bindings/_mojolearn_preprocessing_host.mojo']
         assert status == 'covered' and len(lanes) == 1
         assert 'MOJOLEARN_VENDOR=cpu' in reason and 'not execution' in reason
+    # lane binding-split-2: the estimators host binding no longer registers saved-model
+    # copies of these entries, so it has no annotation for them.
     for entry in ('standard_transform', 'minmax_transform'):
-        status, lanes, reason = audit.ANNOTATIONS_BY_SRC[entry, 'bindings/_mojolearn_estimators_host.mojo']
-        assert status == 'owed' and len(lanes) == 1
-        assert 'MOJOLEARN_IDENTITY_HOST_INFER=' in reason and 'still owed' in reason
+        assert (entry, 'bindings/_mojolearn_estimators_host.mojo') not in audit.ANNOTATIONS_BY_SRC

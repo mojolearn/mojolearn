@@ -5,7 +5,7 @@ UNPACK / PACK for core/isolation_forest_member.mojo.
 ADMIT: the estimator's own parameter checks on a scratch copy of its
 instance dictionary (the unfitted template is never written) give the
 thirteen NEW words; the route's `entry` is the native iforest entry of the
-svm image the bridge connected for the estimator's tier
+iforest image the bridge connected for the estimator's tier
 (core/iforest_entry.mojo). DEVICE PLAN (item 28): on a GPU route the admit
 reads the public thread's IsolationForest plan once
 (`device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")`, what the

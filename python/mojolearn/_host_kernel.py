@@ -5,9 +5,8 @@ family's host classes (moved whole from `_classical_host.py` by lane
 host-glue-split-1, 2026-11-28; the shared base is `_host_common.py`).
 
 SVC and SVR bind the svm host binding (`svc_predict`, `svr_predict`), the
-kernel methods the shipped estimators host binding (their reference-only
-training binding does not ship in a wheel; lane/inference-linear-svm,
-2026-09-15) and the Gaussian processes their inference-only binding. This
+kernel methods the kernel methods host binding (lane binding-split-2,
+2026-11-28; the estimators host binding until then) and the Gaussian processes their inference-only binding. This
 module holds no arithmetic.
 """
 import os
@@ -28,18 +27,19 @@ from .kernel_methods import (
 )
 
 #: GPU family -> the host binding a host subclass of that family binds
-#: (this family's rows of `_host_common._HOST_BASENAMES`). The kernel methods
-#: have a reference-only training binding that does not ship in a wheel; their
+#: (this family's rows of `_host_common._HOST_BASENAMES`). The kernel methods'
 #: saved-model entries (`kernel_ridge_predict`, `nystroem_transform`,
-#: `rbf_sampler_transform`) are served by the shipped estimators host binding
-#: (lane/inference-linear-svm, 2026-09-15).
+#: `rbf_sampler_transform`) are served by the kernel methods host binding, which
+#: ships (lane binding-split-2, 2026-11-28; the estimators host binding served
+#: copies of them from lane/inference-linear-svm, 2026-09-15, while the training
+#: binding did not ship).
 _HOST_BASENAMES = {
     "_mojolearn_svm": "_mojolearn_svm_host",
     "_mojolearn": "_mojolearn_core_host",
     # The inference-only binding a wheel ships, never the reference one, so
     # a GPU box checks the binary a CPU-only install runs.
     "_mojolearn_gp": "_mojolearn_gp_infer_host",
-    "_mojolearn_kernel_methods": "_mojolearn_estimators_host",
+    "_mojolearn_kernel_methods": "_mojolearn_kernel_methods_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
@@ -391,8 +391,10 @@ _c.register_formats({
 # Import-time connection of this family's complete explicit CPU prediction owners.
 def _connect_host_inference():
     from ._native_host_owner import _binding
-    _c.host_entries("_mojolearn_estimators_host", (  # glue: fixed CPU prediction ABI
-        "kernel_ridge_predict", "nystroem_transform", "rbf_sampler_transform", "py2mojo_rows", "py2mojo_linear_flags"))
+    # lane binding-split-2: this family's binary only. `py2mojo_rows` and `py2mojo_linear_flags` (the
+    # estimators host's) are recorded by `_host_linear`; no compiled owner reads them from this table.
+    _c.host_entries("_mojolearn_kernel_methods_host", (  # glue: fixed CPU prediction ABI
+        "kernel_ridge_predict", "nystroem_transform", "rbf_sampler_transform"))
     _c.host_entries("_mojolearn_svm_host", ("svr_predict", "svc_predict", "svc_pair_epilogue", "svc_dual_gemv"))  # glue: fixed CPU prediction ABI
     _c.register_inference({HostKernelRidge: "kernel_ridge", HostNystroem: "nystroem", HostRBFSampler: "rbf_sampler",
                            HostSVR: "svr", HostSVC: "svc"},

@@ -52,7 +52,7 @@ def verify(wheel, results, source_root, expected_version):
             raise ValueError('Wheel wrapper differs from the qualified source')
         for mode, code in modes.items():
             member = ('mojolearn/' + (mode + '/' if mode != 'fast' else '') +
-                      '_mojolearn_metrics.so')
+                      '_mojolearn_umap.so')
             if mode != 'identical':
                 # DEVIATION 2490: UMAP ships IDENTICAL only. The wheel must not
                 # carry a lower-tier metrics binding, and each lower-tier job
@@ -65,7 +65,7 @@ def verify(wheel, results, source_root, expected_version):
                     if (installed.get('version') != expected_version or
                             installed.get('mode') != mode or
                             installed.get('refused') is not True or
-                            '_mojolearn_metrics' not in installed.get('refusal', '') or
+                            '_mojolearn_umap' not in installed.get('refusal', '') or
                             installed.get('wrapper_sha256') != wrapper_sha):
                         raise ValueError('Lower tier was not refused by the installed wheel: ' + name)
                 continue

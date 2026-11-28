@@ -7,7 +7,7 @@ not a member (no transform of new rows).
     (bindings/umap_parameters_native_door.mojo `umap_parameters_fields`, its
     refusals in its order) on an operation-local copy of the context, as
     bindings/manifold_native_pack.mojo builds one; the door's mode word and
-    route (`estimator_binding_routed(model, mode, "_mojolearn_metrics")`,
+    route (`estimator_binding_routed(model, mode, "_mojolearn_umap")`,
     the image the estimator's own fit calls, and `_umap_check_mode`'s key
     and refusal) -> `route.entry` = that image's UMAP operations entry,
     `route.mode` / `route.vendor` = the key's words; the 20 NEW words. The
@@ -133,8 +133,8 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     # An explicit HostUMAP (its own host-only word, lane mf-iterimp3b): the CPU identical metrics image its
     # own methods bind (`estimator_binding_host`, its refusal of a saved non-identical mode first), never the
     # device one; any other class: its binding route for the mode object, as before.
-    var binding = (estimator_binding_host(model, "_mojolearn_metrics", local, False) if member_host_only(model)
-                   else estimator_binding_routed(model, mode_object, "_mojolearn_metrics", local, False))
+    var binding = (estimator_binding_host(model, "_mojolearn_umap", local, False) if member_host_only(model)
+                   else estimator_binding_routed(model, mode_object, "_mojolearn_umap", local, False))
     var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with requested mode")
     var route = DeviceRoute(DEVICE_CPU if key.vendor == 0 else DEVICE_GPU)
     route.mode = key.mode

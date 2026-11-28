@@ -257,8 +257,8 @@ EXT_NAMES = (
 #: the numbers are on `_TIERED` in python/mojolearn/_backend.py.
 #: CLASSICAL ML (2026-09-25): fast and identical.
 FAST_CLASSICAL_NAMES = (
-    "_mojolearn", "_mojolearn_estimators", "_mojolearn_svm", "_mojolearn_solver",
-    "_mojolearn_metrics", "_mojolearn_preprocessing", "_mojolearn_tsa",
+    "_mojolearn", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_preprocessing", "_mojolearn_tsa",
     "_mojolearn_linalg", "_mojolearn_arima", "_mojolearn_gp",
     "_mojolearn_kernel_methods", "_mojolearn_mixture", "_mojolearn_hdbscan",
     "_mojolearn_resample", "_mojolearn_ivf",

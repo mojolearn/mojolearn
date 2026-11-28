@@ -38,7 +38,7 @@ class QualificationArtifactTests(unittest.TestCase):
         jobs = [{'name': name, 'exit_code': 0, 'timed_out': False} for name in
                 ('create-venv', 'install-wheel', 'check-dependencies',
                  'install-test-dependencies', 'installed-packages')]
-        # DEVIATION 2490: UMAP (the metrics binding) ships IDENTICAL only. The
+        # DEVIATION 2490: UMAP (the umap binding) ships IDENTICAL only. The
         # fixture wheel carries the identical binding and, as the tree lanes
         # do, a lower-tier binding of some OTHER name; the lower-tier UMAP jobs
         # are refusal records, not runs.
@@ -47,7 +47,7 @@ class QualificationArtifactTests(unittest.TestCase):
             archive.write(self.root / 'python/mojolearn/_umap_impl.py', 'mojolearn/_umap_impl.py')
             archive.writestr('mojolearn/_mojolearn_gbdt.so', b'fixture binary fast trees')
             binary = b'fixture binary identical'
-            archive.writestr('mojolearn/identical/_mojolearn_metrics.so', binary)
+            archive.writestr('mojolearn/identical/_mojolearn_umap.so', binary)
             for mode, code in {'fast': 0, 'identical': 1}.items():
                 for surface in ('fit', 'transform', 'quality'):
                     if mode == 'identical':
@@ -57,7 +57,7 @@ class QualificationArtifactTests(unittest.TestCase):
                     else:
                         installed = {'version': '0.6.0', 'mode': mode, 'refused': True,
                                      'wrapper_sha256': wrapper_sha,
-                                     'refusal': "mojolearn: _mojolearn_metrics has no '" + mode
+                                     'refusal': "mojolearn: _mojolearn_umap has no '" + mode
                                                 + "' tier. ... IDENTICAL only (DEVIATION 2490)."}
                     jobs.append({'name': f'{surface}-{mode}', 'exit_code': 0,
                                  'timed_out': False, 'installed': installed})
@@ -120,7 +120,7 @@ class QualificationArtifactTests(unittest.TestCase):
     def test_lower_tier_umap_binding_or_unrefused_run_is_refused(self):
         # DEVIATION 2490: a metrics binding outside identical/ is a packing defect.
         with zipfile.ZipFile(self.wheel, 'a') as archive:
-            archive.writestr('mojolearn/_mojolearn_metrics.so', b'stray fast metrics')
+            archive.writestr('mojolearn/_mojolearn_umap.so', b'stray fast umap')
         self.record['wheel_sha256'] = sha(self.wheel)
         with self.assertRaisesRegex(ValueError, 'identical-only binding in a lower tier'):
             self.check()

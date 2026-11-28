@@ -352,8 +352,13 @@ UNIT_PEAK_GIB = {
 #: a time at 9.5 GiB. Used only to put units side by side on one runner (pack_units); a packed job's swap is
 #: still sized from UNIT_PEAK_GIB, and a unit not named here gets a runner of its own.
 RECORDED_UNIT_PEAK_GIB = {
-    ("identical", "_mojolearn_native", "cuda"): 12.5, ("identical", "_mojolearn_native_trees", "cuda"): 11.5,
-    ("identical", "_mojolearn_native_cluster", "cuda"): 11.0, ("identical", "_mojolearn_native_sequence", "cuda"): 10.0,
+    # lane binding-split-1 (2026-11-28): the trees group's recorded 11.5 is withdrawn. It now also compiles
+    # `_mojolearn_iforest` (the isolation forest, out of `_mojolearn_svm` in the kernel group), so it is no longer a
+    # subset of what it compiled when recorded; it gets a runner of its own until a build records its peak.
+    ("identical", "_mojolearn_native", "cuda"): 12.5,
+    # lane binding-split-1: the cluster group's recorded 11.0 is withdrawn for the same reason as the trees group's
+    # (it now also compiles `_mojolearn_linkage`, out of `_mojolearn_solver` in the linalg group).
+    ("identical", "_mojolearn_native_sequence", "cuda"): 10.0,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 11.0,
     ("host", "_mojolearn_native_neural_host", "cuda"): 10.5,
     # lane family-host-split-1 (2026-11-28, section 9): the parallel host's recorded 10.5 is withdrawn. It now also
@@ -367,6 +372,10 @@ RECORDED_UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_xseq_host", "cuda"): 8.5,
     ("host", "_mojolearn_native_byte_trainer_host", "cuda"): 7.5,
     ("host", "_mojolearn_native_classical_decomp_host", "cuda"): 7.5,
+    # lane binding-split-1: the forest host group keeps its 6.5 although it gains `_mojolearn_iforest_host` (the
+    # isolation forest's oracle host code, out of the kernel host group): a shard of cache hits alone recorded 6.3
+    # GiB, and the added closure is a fraction of the kernel host group's, recorded at the same 6.5. DOUBT: a
+    # build records the real figure.
     ("host", "_mojolearn_native_forest_host", "cuda"): 6.5, ("host", "_mojolearn_native_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_catalog_host", "cuda"): 6.0, ("host", "_mojolearn_native_classical_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_series_host", "cuda"): 5.5,
@@ -377,16 +386,31 @@ RECORDED_UNIT_PEAK_GIB = {
     ("identical", "_mojolearn_native_kernel", "cuda"): 11.5,
     ("identical", "_mojolearn_native_series", "cuda"): 11.5,
     ("identical", "_mojolearn_native_tokenizer", "cuda"): 11.0,
-    ("identical", "_mojolearn_native_decomp", "cuda"): 11.0,
+    # lane binding-split-2 (2026-11-28): the decomp group's recorded 11.0 is withdrawn for the same reason as the
+    # trees group's (it now also compiles `_mojolearn_decomp`, PCA and TruncatedSVD out of `_mojolearn_estimators`
+    # in the linear group); it gets a runner of its own until a build records its peak.
     ("host", "_mojolearn_native_linear_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_prep_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_classical_linear_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_metrics_host", "cuda"): 5.5,
     ("host", "_mojolearn_native_kernel_host", "cuda"): 6.5,
+    # lane binding-split-1: kept although the group gains `_mojolearn_linkage_host` (the host linkage, out of the
+    # linalg host group), as for the forest host group above. DOUBT: a build records the real figure.
+    # lane binding-split-2: it also gains `_mojolearn_density_host` (KernelDensity, DBSCAN, the labeled
+    # reference, out of the linear host group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device
+    # cluster group (no recorded peak since binding-split-1) also gains `_mojolearn_density`.
+    # lane binding-split-3: it also gains `_mojolearn_spectral_host` (the spectral host oracle, out of the metrics
+    # host group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device cluster group also gains
+    # `_mojolearn_spectral`.
     ("host", "_mojolearn_native_cluster_host", "cuda"): 6.5,
     ("host", "_mojolearn_native_byte_lm_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_manifold_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_linear_host", "cuda"): 9.0,
+    # lane binding-split-2: kept although the group gains `_mojolearn_decomp_host` (the host PCA and TruncatedSVD,
+    # out of the linear host group, recorded at 6.0), as for the forest host group above. DOUBT: a build records it.
+    # lane binding-split-3: it also gains `_mojolearn_umap_host` (the UMAP host oracle, out of the metrics host
+    # group, recorded at 6.0); kept on the same reasoning, same DOUBT. The device decomp group (no recorded peak
+    # since binding-split-2) also gains `_mojolearn_umap`.
     ("host", "_mojolearn_native_x_decomp_host", "cuda"): 9.0,
     ("host", "_mojolearn_native_x_prep_host", "cuda"): 9.0,
     # 2026-11-28 (lane lane-loads-2): metrics and linalg, at their parents' figures until their own jobs record one

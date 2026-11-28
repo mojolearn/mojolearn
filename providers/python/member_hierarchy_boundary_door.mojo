@@ -178,7 +178,7 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
     var fast = _fast_mst(0) if solver_route else False
     # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
     # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
-    var binding = estimator_member_binding(model, "_mojolearn_estimators", context)
+    var binding = estimator_member_binding(model, "_mojolearn_density", context)
     var connection = DBSCANConnection(binding)
     var mode = connection.driver.metadata(DBSCAN_MODE)
     var vendor = connection.driver.metadata(DBSCAN_VENDOR) - 1
@@ -199,8 +199,9 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
         # The solver keeps the process default mode it always ran in (requested None). An explicit Host*
         # class (lane mf-iterimp3b): the CPU identical solver beside its host estimators image, never the
         # device one (the route's vendor word above is the host image's).
-        var solver_binding = (estimator_binding_host(model, "_mojolearn_solver", context) if host_only
-                              else estimator_binding_routed(model, PythonObject(None), "_mojolearn_solver", context))
+        # lane binding-split-1: the linkage binding (the solver binding's entries until then).
+        var solver_binding = (estimator_binding_host(model, "_mojolearn_linkage", context) if host_only
+                              else estimator_binding_routed(model, PythonObject(None), "_mojolearn_linkage", context))
         var solver = AggloSolverConnection(solver_binding)
         var solver_mode = solver.provider.downcast_value_ptr[CompiledBindingSnapshot]()[].mode
         route.second = EntryRef(solver.driver.entry, entry_ref_word(solver_mode, vendor, HIERARCHY_SOLVER_OPERATIONS))

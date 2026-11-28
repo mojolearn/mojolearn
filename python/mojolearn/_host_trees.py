@@ -2,7 +2,8 @@
 """CPU inference and fit for saved IsolationForest models: the isolation
 forest's host class (moved whole from `_classical_host.py` by lane
 host-glue-split-1, 2026-11-28; the shared base is `_host_common.py`). It binds
-the svm host binding, which carries the isolation forest entries. The random
+the iforest host binding, which carries the isolation forest entries (the svm
+host binding did until lane binding-split-1, 2026-11-28). The random
 forest, extra-trees and gradient-boosting twins are `_forest_host.py` and
 `_gbdt_host.py`. This module holds no arithmetic.
 """
@@ -17,7 +18,7 @@ from ._iforest_impl import IsolationForest, _IFOREST_FORMAT, _IFOREST_FORMAT_FOR
 #: GPU family -> the host binding a host subclass of that family binds
 #: (this family's rows of `_host_common._HOST_BASENAMES`).
 _HOST_BASENAMES = {
-    "_mojolearn_svm": "_mojolearn_svm_host",
+    "_mojolearn_iforest": "_mojolearn_iforest_host",
 }
 _c.register_basenames(_HOST_BASENAMES)
 
@@ -231,7 +232,7 @@ _c.register_formats({
 })
 
 # Import-time connection of this family's complete explicit CPU prediction owner.
-_c.host_entries("_mojolearn_svm_host", ("iforest_resident_release",))  # glue: fixed CPU prediction ABI
+_c.host_entries("_mojolearn_iforest_host", ("iforest_resident_release",))  # glue: fixed CPU prediction ABI
 # CPU training is public. Replace only this complete native fit after
 # mixin class setup; inherited/overridden operations keep their guards.
 HostIsolationForest.fit = _NATIVE_HOST_FITS["HostIsolationForest.fit"]

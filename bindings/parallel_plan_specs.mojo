@@ -281,7 +281,7 @@ def par_spec_rebuild(driver: Int) -> StaticString:
     if driver == PARALLEL_DRIVER_OPN_KMEANS_FIT:
         return "rebuild base binding for cooperative KMeans"
     if driver == PARALLEL_DRIVER_OPN_DBSCAN_FIT:
-        return "rebuild estimators binding for parallel DBSCAN neighborhoods"
+        return "rebuild density binding for parallel DBSCAN neighborhoods"  # lane binding-split-2: DBSCAN's binding
     if driver == PARALLEL_DRIVER_OPN_GMM_FIT or driver == PARALLEL_DRIVER_OPN_GMM_PREDICT:
         return "rebuild mixture binding for row-sharded GaussianMixture E-steps"
     if driver == PARALLEL_DRIVER_OPN_HDBSCAN_FIT:
@@ -293,7 +293,7 @@ def par_spec_rebuild(driver: Int) -> StaticString:
     if driver == PARALLEL_DRIVER_OPN_GBDT_FIT or driver == PARALLEL_DRIVER_OPN_ORDERED_RMSE_FIT:
         return "rebuild GBDT binding for feature-parallel training"
     if driver == PARALLEL_DRIVER_OPN_IFOREST_FIT or driver == PARALLEL_DRIVER_OPN_IFOREST_SCORE:
-        return "rebuild SVM binding for parallel IsolationForest"
+        return "rebuild iforest binding for parallel IsolationForest"
     if driver == PARALLEL_DRIVER_OPN_FOREST_PREDICT:
         return "rebuild RF/ET binding for pooled forest inference"
     return "rebuild the binding for multi-GPU drivers"

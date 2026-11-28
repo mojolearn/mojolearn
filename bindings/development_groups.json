@@ -26,11 +26,29 @@
       "estimators": [
         "_mojolearn_estimators"
       ],
+      "decomp": [
+        "_mojolearn_decomp"
+      ],
+      "density": [
+        "_mojolearn_density"
+      ],
+      "spectral": [
+        "_mojolearn_spectral"
+      ],
+      "umap": [
+        "_mojolearn_umap"
+      ],
       "svm": [
         "_mojolearn_svm"
       ],
+      "iforest": [
+        "_mojolearn_iforest"
+      ],
       "solver": [
         "_mojolearn_solver"
+      ],
+      "linkage": [
+        "_mojolearn_linkage"
       ],
       "linalg": [
         "_mojolearn_linalg"
@@ -136,11 +154,29 @@
       "estimators": [
         "_mojolearn_estimators_host"
       ],
+      "decomp": [
+        "_mojolearn_decomp_host"
+      ],
+      "density": [
+        "_mojolearn_density_host"
+      ],
+      "spectral": [
+        "_mojolearn_spectral_host"
+      ],
+      "umap": [
+        "_mojolearn_umap_host"
+      ],
       "solver": [
         "_mojolearn_solver_host"
       ],
+      "linkage": [
+        "_mojolearn_linkage_host"
+      ],
       "svm": [
         "_mojolearn_svm_host"
+      ],
+      "iforest": [
+        "_mojolearn_iforest_host"
       ],
       "gp": [
         "_mojolearn_gp_host"

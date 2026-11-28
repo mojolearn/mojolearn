@@ -12,7 +12,7 @@ def test_spectral_refuses_python_metrics_factory_without_calling_it(monkeypatch,
     # The estimator takes this image from its own binding route (10c4af8328), the exact compiled
     # module connected for its device, not the process context's binding; the replacement goes there.
     from mojolearn import _backend
-    binding = _backend.exact_host_module(_backend.binding("_mojolearn_metrics", "identical"))
+    binding = _backend.exact_host_module(_backend.binding("_mojolearn_spectral", "identical"))
     calls = []
 
     def hook():

@@ -208,14 +208,14 @@ def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     if randomized:
         _randomized_words(fields, "iterated_power", context, words)
         if (capabilities & PCA_CAP_RANDOMIZED) == 0:
-            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_estimators does not export "
-                        + "pca_fit_randomized; rebuild it with bindings/build_estimators.sh")
+            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
+                        + "pca_fit_randomized; rebuild it with bindings/build_decomp.sh")
     elif (capabilities & PCA_CAP_EXACT) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_estimators does not export "
-                    + "pca_fit_owned; rebuild it with bindings/build_estimators.sh")
+        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
+                    + "pca_fit_owned; rebuild it with bindings/build_decomp.sh")
     if solver == "full" and (capabilities & PCA_CAP_FULL) == 0:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs the dense arm and this build of "
-                    + "_mojolearn_estimators does not export it; rebuild it with bindings/build_estimators.sh")
+                    + "_mojolearn_decomp does not export it; rebuild it with bindings/build_decomp.sh")
     var vendor = pca_vendor_code(pca_vendor(connection))
     var route = _route_of(held, vendor)
     route.entry = EntryRef(pca_driver(connection).entry, entry_ref_word(route.mode, route.vendor, PCA_NATIVE_COUNT))

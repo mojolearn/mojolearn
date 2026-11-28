@@ -117,6 +117,8 @@
    "_mojolearn_trees_host",
    "_mojolearn_x_trees",
    "_mojolearn_x_trees_host",
+   "_mojolearn_iforest",
+   "_mojolearn_iforest_host",
    "_mojolearn_forest_host",
    "_mojolearn_runtime_trees_host"
   ],
@@ -155,11 +157,21 @@
    "_mojolearn_x_neighbors_host",
    "_mojolearn_x_ann",
    "_mojolearn_x_ann_host",
+   "_mojolearn_linkage",
+   "_mojolearn_linkage_host",
+   "_mojolearn_density",
+   "_mojolearn_density_host",
+   "_mojolearn_spectral",
+   "_mojolearn_spectral_host",
    "_mojolearn_runtime_cluster_host"
   ],
   "decomp": [
    "_mojolearn_x_decomp",
    "_mojolearn_x_decomp_host",
+   "_mojolearn_decomp",
+   "_mojolearn_decomp_host",
+   "_mojolearn_umap",
+   "_mojolearn_umap_host",
    "_mojolearn_runtime_decomp_host",
    "_mojolearn_runtime_manifold_host"
   ],
@@ -8760,11 +8772,11 @@
    ],
    [
     "_host_manifold.py",
-    "metrics"
+    "decomp"
    ],
    [
     "_host_trees.py",
-    "kernel"
+    "trees"
    ],
    [
     "_host_linear.py",
@@ -8772,19 +8784,19 @@
    ],
    [
     "_host_solver.py",
-    "shared"
+    "linalg"
    ],
    [
     "_host_decomp.py",
-    "linear"
+    "decomp"
    ],
    [
     "_host_cluster.py",
-    "shared"
+    "cluster"
    ],
    [
     "_host_kernel.py",
-    "shared"
+    "kernel"
    ],
    [
     "_host_neighbors.py",
@@ -8792,7 +8804,7 @@
    ],
    [
     "_host_prep.py",
-    "shared"
+    "prep"
    ],
    [
     "_device_table.py",

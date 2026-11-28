@@ -30,7 +30,7 @@ def connect(pca_class):
     selected = _backend.default_mode()
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: fixed numeric-mode ABI connection
         try:
-            binding = _backend.binding("_mojolearn_estimators", mode)
+            binding = _backend.binding("_mojolearn_decomp", mode)  # lane binding-split-2: PCA's own binding
             factory = binding.pca_native_api_v1
             if not isinstance(factory, BuiltinFunctionType):
                 raise TypeError("PCA owner requires compiled pca_native_api_v1")
@@ -87,8 +87,8 @@ def connect(pca_class):
         store[mode] = factory if isinstance(factory, BuiltinFunctionType) else None
     context["pca_decomp_store"] = store
     # glue: the CPU image of `device="cpu"`, registered now and loaded at the first device="cpu" admission (fx-host-import)
-    from ._native_decomp_device_bridge import connect_cpu_device, ESTIMATORS_HOST
-    connect_cpu_device(context, ESTIMATORS_HOST, {"pca_native_api_v1": "pca_cpu_bindings"})
+    from ._native_decomp_device_bridge import connect_cpu_device, DECOMP_HOST
+    connect_cpu_device(context, DECOMP_HOST, {"pca_native_api_v1": "pca_cpu_bindings"})
     from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
     connect_owners("_mojolearn_runtime_decomp_host")
     entry = _binding()._module.pca_native_call

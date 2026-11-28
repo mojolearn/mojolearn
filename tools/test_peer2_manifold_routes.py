@@ -18,9 +18,9 @@ def test_route_connections_are_import_time_and_cover_both_families():
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute) and n.func.attr == "connect_bindings"]
     assert len(calls) == 1
-    # `_mojolearn_metrics`: UMAP's image, from the estimator's binding route.
+    # `_mojolearn_umap`: UMAP's image, from the estimator's binding route.
     assert {ast.literal_eval(arg) for arg in calls[0].args} == {
-        "_mojolearn_x_decomp", "_mojolearn_x_ann", "_mojolearn_estimators", "_mojolearn_metrics"}
+        "_mojolearn_x_decomp", "_mojolearn_x_ann", "_mojolearn_decomp", "_mojolearn_umap"}
 
 
 def test_native_manifold_selects_fitted_and_default_modes():
@@ -38,7 +38,7 @@ def test_native_manifold_selects_fitted_and_default_modes():
 def test_native_tsne_resolves_both_optional_binding_slots():
     source = _source("bindings/mani_tsne_native_unpack.mojo")
     assert 'estimator_binding_routed(model, settings.mode, "_mojolearn_x_ann", context) if args[0] is None else args[0]' in source
-    assert 'estimator_binding_routed(model, settings.mode, "_mojolearn_estimators", context) if args[1] is None else args[1]' in source
+    assert 'estimator_binding_routed(model, settings.mode, "_mojolearn_decomp", context) if args[1] is None else args[1]' in source
     # The PCA start calls the typed decomposition entry table (core.decomp_entry_table_pca), not a
     # by-name optional entry of the estimators binding.
     assert 'pca_ops_entry(decomp_pca_ops_key(estimators))' in source

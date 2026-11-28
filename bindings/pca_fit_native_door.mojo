@@ -115,7 +115,7 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
     var dense = solver == "full" and cols >= 2
     if dense and (capabilities & PCA_CAP_FULL) == 0:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs the dense arm and this build of "
-                    + "_mojolearn_estimators does not export it; rebuild it with bindings/build_estimators.sh")
+                    + "_mojolearn_decomp does not export it; rebuild it with bindings/build_decomp.sh")
     if rows < 2 or (randomized and cols < 2):
         raise Error(pca_too_small(rows, cols))
     if dense and rows < cols and pca_mode(connection) != 1:
@@ -168,14 +168,14 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
             power = settings[power_setting].convert(operation, context, True)
             iterations = Int(py=power)
         if (capabilities & PCA_CAP_RANDOMIZED) == 0:
-            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_estimators does not export "
-                        + "pca_fit_randomized; rebuild it with bindings/build_estimators.sh")
+            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
+                        + "pca_fit_randomized; rebuild it with bindings/build_decomp.sh")
         # Exact immutable native integer, frozen before any input/reader work.
         if seed_value is not None:
             seed = Int(py=py_call(py_item(b.int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
     elif (capabilities & PCA_CAP_EXACT) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_estimators does not export "
-                    + "pca_fit_owned; rebuild it with bindings/build_estimators.sh")
+        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
+                    + "pca_fit_owned; rebuild it with bindings/build_decomp.sh")
     var components = PCAFitOutput(count, cols, context)
     var mean = PCAFitOutput(cols, 0, context)
     var variance = PCAFitOutput(count, 0, context)

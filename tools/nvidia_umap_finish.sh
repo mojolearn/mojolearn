@@ -46,10 +46,10 @@ run admission-checks 60 "$PY" -m unittest discover -s tools -p 'test_nvidia_*fin
 mkdir -p "$OUT/bindings"
 for mode in identical fast; do
     export MOJOLEARN_NUMERIC_MODE=$mode
-    run "build-metrics-$mode" 600 bash bindings/build_metrics.sh || continue
+    run "build-metrics-$mode" 600 bash bindings/build_umap.sh || continue
     run "umap-api-$mode" 240 "$PY" -m unittest mojolearn.tests.test_umap_surface mojolearn.tests.test_umap_transform
-    binding="$ROOT/python/mojolearn/_mojolearn_metrics.so"
-    [[ "$mode" != identical ]] || binding="$ROOT/python/mojolearn/identical/_mojolearn_metrics.so"
+    binding="$ROOT/python/mojolearn/_mojolearn_umap.so"
+    [[ "$mode" != identical ]] || binding="$ROOT/python/mojolearn/identical/_mojolearn_umap.so"
     run "retain-metrics-$mode" 30 cp "$binding" "$OUT/bindings/metrics-$mode.so"
 done
 run compare-umap 600 "$PY" tools/nvidia_public_compare.py --lane umap --umap-rows 1024 --umap-epochs 50 --out "$OUT/umap-three-arm"
