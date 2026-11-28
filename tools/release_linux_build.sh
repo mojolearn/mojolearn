@@ -84,7 +84,7 @@ done
 die() { printf 'REFUSED: %s\n' "$*" >&2; exit 1; }
 printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || die "a full 40-hex commit is required"
 git -C "$ROOT" cat-file -e "$COMMIT^{commit}" 2>/dev/null || die "commit $COMMIT is not in this repository (git fetch first)"
-for a in $ARCHS; do case "$a" in sm_90a|sm_89|sm_80|gfx942) ;; *) die "unknown arch $a" ;; esac; done  # sm_80: the PTX slot
+for a in $ARCHS; do case "$a" in sm_90a|sm_89|sm_80|gfx942|gfx950) ;; *) die "unknown arch $a" ;; esac; done  # sm_80: the PTX slot; gfx950: opt-in
 # ------------------------------------------------------------ the layout sizes the pod
 LAYOUT=$(python3 "$ROOT/tools/release_github_build.py" layout --commit "$COMMIT") \
     || die "the source's binding layout could not be read (MOJOLEARN_MERGED_BINDINGS=${MOJOLEARN_MERGED_BINDINGS:-unset})"

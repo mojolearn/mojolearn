@@ -191,6 +191,23 @@ class PluginLoader(unittest.TestCase):
         self.plugin("hip", ["gfx942"])
         self.assertEqual(self.layout(hip=True), ("vendor", str(self.pkg / "hip_native" / "gfx942")))
 
+    def test_an_mi350_takes_its_gfx950_set_and_a_gfx942_wheel_refuses_it(self):
+        # lane amd-gfx950-1 (2026-11-28): gfx950 is a registered optional set beside the gfx942 slot. gfx code
+        # objects are ISA-exact, so each device takes its own set and nothing else; no rule beyond the name.
+        self.split_core()
+        self.plugin("hip", ["gfx942"])
+        self.box(hip=True)
+        self.B._device_arch = lambda vendor: ("gfx950", "fixture")
+        with self.assertRaises(ImportError) as ctx:   # today's refusal for an MI350, unchanged
+            self.B._layout()
+        self.assertIn("this device is gfx950", str(ctx.exception))
+        self.assertIn("ISA-exact", str(ctx.exception))
+        self.plugin("hip", ["gfx942", "gfx950"])
+        self.box(hip=True)
+        self.B._device_arch = lambda vendor: ("gfx950", "fixture")
+        self.assertEqual(self.B._layout(), ("vendor", str(self.pkg / "hip_native" / "gfx950")))
+        self.assertEqual(self.layout(hip=True), ("vendor", str(self.pkg / "hip_native" / "gfx942")))
+
     def test_no_gpu_no_plugin_is_the_cpu_only_install(self):
         self.split_core()
         exc = self.refusal()

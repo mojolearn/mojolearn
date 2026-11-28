@@ -671,7 +671,7 @@ def untimed_record(plan, targets):
         if r.get("decision") == "REUSE" and str(r.get("reason", "")).startswith("untimed set:"):
             untimed.setdefault(f"{r['vendor']}/{r['arch']}", []).append(r["name"])
     import release_reuse
-    for vendor, arch in release_reuse.ALL_LINUX_SETS:
+    for vendor, arch in release_reuse.ALL_LINUX_SETS + release_reuse.OPTIONAL_LINUX_SETS:
         if arch in targets and arch not in timed:
             untimed.setdefault(f"{vendor}/{arch}", [])
     return dict(timed_on=list(timed), untimed_from_base={k: sorted(v) for k, v in sorted(untimed.items())})
@@ -726,7 +726,9 @@ def parse(argv):
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     ap.add_argument("--commit", required=True, help="the exact source commit (40 hex), pushed to origin")
     ap.add_argument("--targets", default="", help="Linux sets to build, a comma list of sm_89, sm_80, gfx942 (default "
-                    "all three; sm_89,sm_80 is the NVIDIA-only build: the nvidia wheel needs its PTX slot)")
+                    "all three; sm_89,sm_80 is the NVIDIA-only build: the nvidia wheel needs its PTX slot), plus the "
+                    "opt-in gfx950 (MI350X/MI355X, never a default: sm_89,sm_80,gfx942,gfx950 packs it into the amd "
+                    "wheel beside gfx942; release_reuse.OPTIONAL_LINUX_SETS)")
     ap.add_argument("--vendors", default="", help="vendor wheels to validate and stage (default: the wheels of the "
                     "targets, nvidia,amd for every target)")
     ap.add_argument("--defines", default="", help="B set: '-D NAME=V -D NAME2' or NAME=V,NAME2 (MOJOLEARN_BUILD_DEFINES)")

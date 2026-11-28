@@ -47,7 +47,13 @@ PLUGINS = {
         directory="cuda_native", code_format="native", release_enabled=True),
     "hip": dict(distribution="mojolearn-amd", wheel_name="mojolearn_amd",
         profile="amd", label="AMD (ROCm/HIP)", vendor="hip", role="vendor",
-        arches=("gfx942",), slots=(("gfx942",),), directory="hip_native", ptx=None,
+        # gfx950 (MI350X/MI355X, lane amd-gfx950-1, 2026-11-28) is a registered OPTIONAL architecture, as
+        # sm_90a is for NVIDIA: the only slot stays gfx942, so a gfx942-only wheel is complete exactly as
+        # before, and a wheel that also carries hip_native/gfx950 loads it on a gfx950 device (the loader
+        # matches gfx code objects exactly, _backend._pick_arch). A gfx950 set is built only when a
+        # measurement build names it (tools/release.py candidate --targets ...,gfx950;
+        # release_reuse.OPTIONAL_LINUX_SETS): no gfx950 device has run one yet.
+        arches=("gfx942", "gfx950"), slots=(("gfx942",),), directory="hip_native", ptx=None,
         code_format="native", release_enabled=True),
 }
 PAYLOADS = {row["profile"]: row for row in PLUGINS.values()}  # glue: index vendor package metadata by release profile

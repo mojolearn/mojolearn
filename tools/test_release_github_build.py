@@ -402,6 +402,11 @@ class MergedPlan(unittest.TestCase):
         self.assertLess(len([r for r in rows if r["arch"] == "sm_89"]), len(want))
         self.assertEqual(len([r for r in rows if r["arch"] == "gfx942"]), len(want))
         self.assertEqual(doc["estimate"]["total"]["jobs"], 1 + len(rows) + 3)
+        # the opt-in gfx950 set (lane amd-gfx950-1) plans exactly as gfx942: hip, every unit, one job each
+        amd = rgb.build_plan(ROOT, ["gfx942", "gfx950"], 6, ("identical",))["matrix"]["include"]
+        for arch in ("gfx942", "gfx950"):
+            self.assertEqual({r["vendor"] for r in amd if r["arch"] == arch}, {"hip"})
+            self.assertEqual(sorted(e for r in amd if r["arch"] == arch for e in r["only"].split()), want)
 
     def test_layout_reads_the_commit_without_a_checkout(self):
         head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -715,6 +720,9 @@ class Run(unittest.TestCase):
     def test_amd_refuses_to_build_cold(self):
         with self.assertRaisesRegex(SystemExit, "allow-cold-amd"):
             rgb.main(["run", "--commit", C, "--arch", "gfx942", "--out", str(self.d / "o2"), "--no-bincache"])
+        # the opt-in MI350 set (lane amd-gfx950-1) is AMD codegen too: the same refusal
+        with self.assertRaisesRegex(SystemExit, "gfx950 without the binding cache.*allow-cold-amd"):
+            rgb.main(["run", "--commit", C, "--arch", "gfx950", "--out", str(self.d / "o4"), "--no-bincache"])
 
 
 class StatusReadRecovery(unittest.TestCase):

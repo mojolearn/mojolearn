@@ -38,15 +38,21 @@ def test_amd_routing_discards_cuda_state_and_uses_actual_allocation(arch):
     assert inherited['MOJOLEARN_CUDA_CODE_FORMAT'] == 'ptx'
 
 
-@pytest.mark.parametrize('mode,expected', [
-    ('development', 'MOJOLEARN_COMMIT must be a full SHA'),
-    ('shard', 'unknown arch gfx950'),
+@pytest.mark.parametrize('mode,arch,expected', [
+    ('development', 'gfx950', 'MOJOLEARN_COMMIT must be a full SHA'),
+    # lane amd-gfx950-1 (2026-11-28): gfx950 is the opt-in AMD set of a measurement build
+    # (release_reuse.OPTIONAL_LINUX_SETS), so the release route's shard and assemble jobs take it like gfx942
+    ('shard', 'gfx950', 'MOJOLEARN_COMMIT must be a full SHA'),
+    ('assemble', 'gfx950', 'MOJOLEARN_COMMIT must be a full SHA'),
+    ('shard', 'gfx942', 'MOJOLEARN_COMMIT must be a full SHA'),
+    # an architecture no route builds is still refused by name
+    ('shard', 'gfx90a', 'unknown arch gfx90a'),
 ])
-def test_gfx950_box_selection_is_limited_to_development(mode, expected):
+def test_gfx_box_selection(mode, arch, expected):
     # Fail at source admission before any directories, network or compiler
     # work. This exercises the actual shell dispatcher, not a copied parser.
     root = Path(wrapper.__file__).resolve().parents[1]
-    result = subprocess.run(['bash', str(root / 'tools/gha_release_box.sh'), mode, 'gfx950'],
+    result = subprocess.run(['bash', str(root / 'tools/gha_release_box.sh'), mode, arch],
                             env=dict(os.environ, MOJOLEARN_COMMIT='not-a-commit'),
                             text=True, capture_output=True)
     assert result.returncode == 2

@@ -142,5 +142,20 @@ class PluginArches(unittest.TestCase):
         self.assertEqual(gate.plugin_arch_set_ok('cuda', ['cuda/sm_89', 'cuda/sm_80']), ptx)
         self.assertFalse(gate.plugin_arch_set_ok('cuda', ['cuda/sm_89', 'hip/gfx942']))
 
+    def test_gfx950_is_an_optional_amd_set(self):
+        # lane amd-gfx950-1 (2026-11-28): MI350X/MI355X ride beside the gfx942 slot, as sm_90a beside sm_89
+        self.assertEqual(gate.OPTIONAL_ARCHES['hip'], frozenset({'hip/gfx950'}))
+        self.assertNotIn('hip/gfx950', gate.RELEASE_ARCHES)
+        self.assertIn('hip/gfx950', gate.REGISTERED_ARCHES)
+        self.assertTrue(gate.plugin_arch_set_ok('hip', ['hip/gfx942']))
+        self.assertTrue(gate.plugin_arch_set_ok('hip', ['hip/gfx942', 'hip/gfx950']))
+        self.assertFalse(gate.plugin_arch_set_ok('hip', ['hip/gfx950']))
+        self.assertFalse(gate.plugin_arch_set_ok('hip', ['hip/gfx942', 'hip/gfx90a']))
+        plugins = gate.load_gpu_plugins()
+        self.assertTrue(plugins.valid_arches('amd', ['gfx942']))
+        self.assertTrue(plugins.valid_arches('amd', ['gfx942', 'gfx950']))
+        self.assertFalse(plugins.valid_arches('amd', ['gfx950']))
+        self.assertEqual(plugins.required_sets('hip'), {('hip', 'gfx942')})
+
 if __name__ == '__main__':
     unittest.main()

@@ -146,6 +146,27 @@ class Targets(unittest.TestCase):
                 release_reuse.scope_linux_sets(bad)
             self.assertEqual(release_reuse.LINUX_SETS, release_reuse.ALL_LINUX_SETS)
 
+    def test_gfx950_is_opt_in_beside_gfx942(self):
+        # lane amd-gfx950-1 (2026-11-28): the MI350 set is built only by name, after the required sets, and never
+        # without gfx942 (the amd wheel's one slot); the default and every release stay the three required sets
+        self.assertNotIn(("hip", "gfx950"), release_reuse.ALL_LINUX_SETS)
+        self.assertEqual(release_reuse.scope_linux_sets("gfx950,sm_89,sm_80,gfx942"),
+                         (("cuda", "sm_89"), ("cuda", "sm_80"), ("hip", "gfx942"), ("hip", "gfx950")))
+        self.assertEqual(release_reuse.scoped_wheels(), ["nvidia", "amd"])
+        legs = release.github_legs(SimpleNamespace(rel=Path("/w/c"), commit=SHA, args=SimpleNamespace()))
+        self.assertEqual([l.name for l in legs], ["cuda-sm_89", "cuda-sm_80", "hip-gfx942", "hip-gfx950"])
+        gfx950 = legs[-1].command
+        self.assertEqual(gfx950[gfx950.index("--arch") + 1], "gfx950")
+        self.assertEqual(release.scoped_sets(), ["cuda/sm_89", "cuda/sm_80", "hip/gfx942", "hip/gfx950"])
+        names = {(b.vendor, b.arch) for b in release_reuse.bindings(release_reuse.LINUX) if b.tier != "host"}
+        self.assertEqual(names, {("cuda", "sm_89"), ("cuda", "sm_80"), ("hip", "gfx942"), ("hip", "gfx950")})
+        self.assertEqual(release_reuse.timed_sets("gfx950"), {("hip", "gfx950")})
+        release_reuse.scope_linux_sets("")
+        for bad in ("sm_89,sm_80,gfx950", "gfx950", "sm_89,sm_80,gfx942,gfx950,gfx950"):
+            with self.assertRaises(SystemExit, msg=bad):
+                release_reuse.scope_linux_sets(bad)
+            self.assertEqual(release_reuse.LINUX_SETS, release_reuse.ALL_LINUX_SETS)
+
     def test_release_refuses_scoped_sets(self):
         release_reuse.scope_linux_sets("sm_89,sm_80")
         args = release.release_parser().parse_args(["0.8.67", "--state-dir", "/nonexistent-x"])
