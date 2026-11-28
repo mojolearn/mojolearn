@@ -42,7 +42,9 @@ def umap_graph_capacity(n: Int, k: Int, target_kind: Int, target_k: Int) -> Int:
 @fieldwise_init
 struct UmapFitOut(Copyable, Movable):
     """The caller's output addresses (0: not asked): `indptr` n + 1 int64,
-    `indices` capacity int32, `data` capacity float32, `ab` 2 float32."""
+    `indices` capacity int32, `data` capacity float32, `ab` 4 words of 4
+    bytes: the curve's two float32, then two Int32 the caller zeroed
+    (`umap_publish_init_notice`)."""
     var indptr: Int
     var indices: Int
     var data: Int
@@ -81,6 +83,21 @@ def umap_publish_curve(a: Float32, b: Float32, dst: UmapFitOut):
     var p = _F32P(unsafe_from_address=dst.ab)
     p[0] = a
     p[1] = b
+
+
+def umap_publish_init_notice(n_fallback: Int, n_graph_components: Int, dst: UmapFitOut):
+    """The spectral start's stated fallback (umap/spectral_init.mojo: a
+    component whose bounded solve was not accepted keeps its uniform draw)
+    into the two Int32 words after the curve's (`ab` words 2 and 3: the
+    count of such components, the graph's component count), for the door to
+    raise as a UserWarning. Written ONLY when there is a fallback: the door
+    zeroes both words before the call, so a fit without one (every
+    one-component graph) writes nothing here."""
+    if dst.ab == 0 or n_fallback <= 0:
+        return
+    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst.ab + 8)
+    p[0] = Int32(n_fallback)
+    p[1] = Int32(n_graph_components)
 
 
 @always_inline

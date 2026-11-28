@@ -252,6 +252,16 @@ def umap_neighbors_code(fields: PythonObject, metric_code: Int) raises -> Int:
     return 1
 
 
+def umap_neighbors_validated_code(value: PythonObject) raises -> Int:
+    """`umap_neighbors_code`'s answer for a `neighbors` value that
+    `umap_parameters_fields` has ALREADY validated in this public call (a
+    string, 'exact' or 'ivf', 'ivf' with the euclidean metric): 1 for 'ivf',
+    else 0. One string compare; no second validation, no key built."""
+    if String(value) == "ivf":
+        return 1
+    return 0
+
+
 def umap_parameters_fields(fields: PythonObject, context: PythonObject) raises -> Tuple[PythonObject, PythonObject]:
     var neighbors = umap_integer(_field(fields, "n_neighbors"), "n_neighbors", 2, UMAP_I64_MAX, context)
     var components = umap_integer(_field(fields, "n_components"), "n_components", 1, 32, context)

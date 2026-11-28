@@ -828,9 +828,10 @@ def laplacian_device_coo(
     2026-11-27, split so a caller can tell an input refusal from an eigen
     solve failure): the device-input Laplacian with its value refusal, the
     normalization into `diagonal` (`n` floats), the negation, the records.
-    Returns the negated Laplacian with the queue drained."""
-    if n <= 0:
-        raise Error("spectral: connectivity_graph must have n > 0")
+    Returns the negated Laplacian with the queue drained. `n > 0` is the
+    CALLER'S refusal (`transform_device_coo_device` makes it before it sizes
+    `diagonal`; umap/spectral_init.mojo's callers hold n >= 2: one test per
+    solve, as before the split)."""
     var lap = compute_graph_laplacian_device_input(
         ctx, n, nnz, rows^, cols^, vals^, True, laplacian_tpb
     )

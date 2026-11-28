@@ -73,9 +73,13 @@ struct GraphCpu(GExec):
         )
 
     def run(mut self, stage: Int, count: Int, g: GA) raises:
+        # the chain leaves at its match (x_neighbors/graph_dev.mojo `run`,
+        # lane sc-hotpath-fix-1): stage s costs s + 1 compares, so the 50
+        # PageRank and Louvain stages never pay the ids added after them
         comptime for s in range(GP_NST):
             if stage == s:
                 gp_host_run[s](count, g)
+                return
 
     def get_i(mut self, slot: Int, idx: Int) raises -> Int:
         return Int(self.li[Int(self.llay[slot]) + idx])

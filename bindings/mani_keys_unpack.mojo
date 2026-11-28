@@ -107,6 +107,13 @@ struct ManiKeys(Defaultable, Movable):
     var k_a: PythonObject
     var k_b: PythonObject
     var k__mojolearn_fitting: PythonObject
+    # UMAP fit publication (lane sc-hotpath-fix-1: built per fit before)
+    var k__umap_graph_record: PythonObject
+    var k__umap_graph_cache: PythonObject
+    var k_a_: PythonObject
+    var k_b_: PythonObject
+    var k_neighbors: PythonObject
+    var k_exact: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -203,9 +210,15 @@ struct ManiKeys(Defaultable, Movable):
         self.k_a = PythonObject(None)
         self.k_b = PythonObject(None)
         self.k__mojolearn_fitting = PythonObject(None)
+        self.k__umap_graph_record = PythonObject(None)
+        self.k__umap_graph_cache = PythonObject(None)
+        self.k_a_ = PythonObject(None)
+        self.k_b_ = PythonObject(None)
+        self.k_neighbors = PythonObject(None)
+        self.k_exact = PythonObject(None)
 
 
-comptime _MANI_KEYS = SharedSlot[ManiKeys, "MojolearnManiKeysV1"]
+comptime _MANI_KEYS = SharedSlot[ManiKeys, "MojolearnManiKeysV2"]
 
 
 def _mani_keys_fill(nk: UnsafePointer[ManiKeys, MutUntrackedOrigin]) raises:
@@ -303,6 +316,12 @@ def _mani_keys_fill(nk: UnsafePointer[ManiKeys, MutUntrackedOrigin]) raises:
     nk[].k_a = py_key("a")
     nk[].k_b = py_key("b")
     nk[].k__mojolearn_fitting = py_key("_mojolearn_fitting")
+    nk[].k__umap_graph_record = py_key("_umap_graph_record")
+    nk[].k__umap_graph_cache = py_key("_umap_graph_cache")
+    nk[].k_a_ = py_key("a_")
+    nk[].k_b_ = py_key("b_")
+    nk[].k_neighbors = py_key("neighbors")
+    nk[].k_exact = py_key("exact")
     var ops = Python.dict()
     nk[].ops = ops
     nk[].ready = True

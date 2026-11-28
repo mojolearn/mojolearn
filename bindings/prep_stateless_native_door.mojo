@@ -712,9 +712,17 @@ def _power_apply(model: PythonObject, values: PythonObject, inverse: Bool, conte
 
 def _stateless_dispatch(model: PythonObject, kind: String, operation: String, args: PythonObject,
                         context: PythonObject) raises -> PythonObject:
-    var result = PythonObject(None)
+    """The count-data transformers (kinds "sc_*", lane sc-prep-1) or the
+    stateless kinds this door always had: the route of a call that has not
+    already tested the kind (the non-public operations)."""
     if kind.startswith("sc_"):
         return scprep_dispatch(model, kind, operation, args, context)
+    return _stateless_kinds(model, kind, operation, args, context)
+
+
+def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject,
+                     context: PythonObject) raises -> PythonObject:
+    var result = PythonObject(None)
     if operation == "get_support" and (kind == "variance_threshold" or kind == "selector"):
         result = prep_support(model, args[0], context)
     elif operation == "transform" and kind == "normalizer":
@@ -806,7 +814,11 @@ def prep_stateless_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
         var depth = lifecycle_begin(model, operation, args[0], x_checks, count_data, True, context)
         var result = PythonObject(None)
         try:
-            result = _stateless_dispatch(model, kind, operation, args, context)
+            # one "sc_" test per call (count_data above), not a second one inside the dispatch
+            if count_data:
+                result = scprep_dispatch(model, kind, operation, args, context)
+            else:
+                result = _stateless_kinds(model, kind, operation, args, context)
         finally:
             lifecycle_end(model, operation, depth)
         lifecycle_complete(model, operation, args[0], False, context)

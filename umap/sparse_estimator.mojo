@@ -23,8 +23,11 @@ from umap.sparse_optimizer import optimize_sparse_layout
 from umap.optimizer_identical_device import umap_positive_coo_device
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
-from umap.graph_out import UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve
-from umap.spectral_init import spectral_initialize_device_coo
+from umap.graph_out import (
+    UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
+)
+from umap.spectral_init import spectral_initialize_device_coo_report
+from umap.spectral_components_math import SpectralInitReport
 
 
 def sparse_fuzzy_graph_from_data(
@@ -159,13 +162,27 @@ def sparse_spectral_initialize(
     """Feed the exact dense adapter's positive row-major COO to its solver.
     The graph's validation and the COO run on the device and the COO stays
     there (`umap_positive_coo_device`, lane cpu3-neighbors)."""
+    var report = sparse_spectral_initialize_report(ctx, graph, n_components, seed)
+    var embedding = List[Float32]()
+    swap(embedding, report.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+    return embedding^
+
+
+def sparse_spectral_initialize_report(
+    ctx: DeviceContext, graph: SparseFuzzySimplicialGraph,
+    n_components: Int, seed: UInt64,
+) raises -> SpectralInitReport:
+    """`sparse_spectral_initialize` with how the start was formed
+    (umap/spectral_components_math.mojo `SpectralInitReport`): the fit
+    publishes its fallback count for the door's UserWarning; nothing is
+    printed from native code."""
     var coo = umap_positive_coo_device(
         ctx, graph.offsets, graph.indices, graph.values, graph.n_samples
     )
     var nnz = coo.nnz
     # shared handles (DeviceBuffer copies retain the same allocation, no data
     # copy): moving fields out of coo is refused (box-run-2 compile fix)
-    var res = spectral_initialize_device_coo(
+    var res = spectral_initialize_device_coo_report(
         ctx, graph.n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
         n_components, graph.n_neighbors, seed,
     )
@@ -280,9 +297,12 @@ def _sparse_fit_layout(
     if len(initial_given) > 0:
         initial = initial_given.copy()
     else:
-        initial = sparse_spectral_initialize(
+        var start = sparse_spectral_initialize_report(
             ctx, graph.copy(), params.n_components, params.random_seed
         )
+        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
+        initial = List[Float32]()
+        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
     var epochs = params.n_epochs
     if epochs == 0:
         epochs = 200

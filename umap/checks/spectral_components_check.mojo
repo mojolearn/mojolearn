@@ -143,8 +143,10 @@ def one_component(ctx: DeviceContext) raises:
         raise Error("one component: found " + String(rep.n_graph_components))
     _all_finite(rep.embedding, "one")
     comptime if SC_SABOTAGE_SOLVE:
-        if rep.n_fallback != 1 or rep.message.byte_length() == 0:
-            raise Error("one component: the sabotaged solve did not fall back")
+        # lane sc-hotpath-fix-1: one component is the whole-graph route as it was, with its errors and
+        # no fallback; the sabotage reaches component solves only (case 1)
+        if rep.n_fallback != 0 or rep.n_solved != 1:
+            raise Error("one component: the whole-graph route fell back")
     else:
         if rep.n_fallback != 0:
             raise Error("one component: fell back")

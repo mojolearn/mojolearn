@@ -21,18 +21,26 @@ spectral_initialize_device_coo_report`; both call the bodies in
 
 SPLIT ACROSS THE HOST CORES: the components (`_host_components`: hook rounds
 over edge chunks, jumps and the root numbering over node chunks; lane
-sc-leftovers-1, 2026-11-28, replacing a serial union-find), the centroid
-ranges, the uniform draws and the per-component eigen solves
-(`host_parallelize`).
+sc-leftovers-1, 2026-11-28, replacing a serial union-find), the stable
+grouping of vertices and edges by component (lane sc-hotpath-fix-1,
+2026-11-28: core/sparse_coo_csr_impl.mojo's parallel stable counting sort
+with the component as the key, its per-task count tables capped by memory
+there; before, one serial sweep each), the centroids and their ranges, the
+uniform draws and the per-component eigen solves (`host_parallelize`).
 
-SERIAL, AND WHY: the stable grouping of vertices and edges by component (the
-counting passes below) is one O(n + nnz) sweep whose order is the contract.
-Splitting it needs a count table per task of n_comp words (n_comp reaches n
-when most vertices are alone), the shape core/sparse_coo_csr_impl.mojo caps by
-memory; that split is OWED, not refused.
+SERIAL, AND WHY: the tally of one outcome word per component after the tasks
+(integer counts and the first error in component order: the order is the
+contract and the work is one compare per component).
+
+ONE COMPONENT is the whole graph's route as it was before the components
+existed (`oracle_embedding` at cuVS's own bound, its errors raised, no
+fallback). The stated fallback (a component whose bounded solve was not
+accepted keeps its uniform draw) exists only for a graph of several
+components; every solver error still raises (`_SC_RAISED`).
 """
 
-from spectral.host.spectral_oracle import oracle_embedding_capped
+from spectral.host.spectral_oracle import oracle_embedding, oracle_embedding_capped
+from core.sparse_coo_csr_impl import sparse_coo_to_csr
 from spectral.impl.sparse.coo import CooGraph
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
 from core.host_parallel import host_parallelize
@@ -164,32 +172,73 @@ def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
     _ = len(coo.rows)
     return n_comp
 
-def _host_solve(
+comptime _SC_I32Q = MutPointer[Int32, MutUntrackedOrigin]
+comptime _SC_F32Q = MutPointer[Float32, MutUntrackedOrigin]
+
+#: How one component of a multi-component graph ended (`_component` below).
+comptime _SC_SMALL = 0  # too small for a solve: its uniform draw (`sc_component_solved`)
+comptime _SC_OK = 1  # solved and placed
+comptime _SC_NOT_ACCEPTED = 2  # the stated fallback: stopped at the restart bound above the residual
+comptime _SC_NONFINITE = 3  # the solver returned a non-finite value: raised after the tasks
+comptime _SC_ZERO = 4  # the solver returned a zero component: raised after the tasks
+comptime _SC_RAISED = 5  # the solve raised: solved again after the tasks so its own error propagates
+
+
+def _host_solve_raising(
     g: CooGraph, dim: Int, seed: UInt64, mut emb: List[Float32], mut restarts: Int,
-) -> Bool:
-    """`_sc_solve` on the host: the bounded eigen solve of one graph into
-    `emb` (`n x dim`); False when it raised, came back the wrong shape or
-    was not accepted (`sc_accept`)."""
-    try:
-        var res = oracle_embedding_capped[DType.float32](
-            g, dim + 1, True, True, Float32(1e-5), seed, SC_MAX_RESTARTS
-        )
-        restarts = res.restarts
-        var resid = Float32(0.0)
-        if len(res.restart_res) > 0:
-            resid = res.restart_res[len(res.restart_res) - 1]
-        if res.n_out != dim or len(res.embedding) != g.n * dim:
-            return False
-        if not sc_accept(res.converged, resid):
-            return False
-        comptime if SC_SABOTAGE_SOLVE:
-            return False
+) raises -> Bool:
+    """`_sc_solve` (umap/spectral_init.mojo) on the host: one COMPONENT's
+    bounded eigen solve into `emb` (`n x dim`). Every error raises (the
+    solver's own, and "UMAP spectral solver returned the wrong shape");
+    False only for the stated fallback (`sc_accept`)."""
+    var res = oracle_embedding_capped[DType.float32](
+        g, dim + 1, True, True, Float32(1e-5), seed, SC_MAX_RESTARTS
+    )
+    restarts = res.restarts
+    var resid = Float32(0.0)
+    if len(res.restart_res) > 0:
+        resid = res.restart_res[len(res.restart_res) - 1]
+    if res.n_out != dim or len(res.embedding) != g.n * dim:
+        raise Error("UMAP spectral solver returned the wrong shape")
+    var ok = sc_accept(res.converged, resid)
+    comptime if SC_SABOTAGE_SOLVE:
+        ok = False
+    if ok:
         emb = List[Float32](capacity=g.n * dim)
         for i in range(len(res.embedding)):  # small-loop(one component's embedding words, a copy)
             emb.append(res.embedding[i])
-        return True
+    return ok
+
+
+def _host_solve(
+    g: CooGraph, dim: Int, seed: UInt64, mut emb: List[Float32], mut restarts: Int,
+) -> Int:
+    """`_host_solve_raising` for a host task (a task cannot raise):
+    `_SC_OK`, `_SC_NOT_ACCEPTED`, or `_SC_RAISED`, which the caller turns
+    back into the solve's own error after the tasks (it never becomes a
+    fallback)."""
+    try:
+        if _host_solve_raising(g, dim, seed, emb, restarts):
+            return _SC_OK
+        return _SC_NOT_ACCEPTED
     except:
-        return False
+        return _SC_RAISED
+
+
+def _component_graph(sr_at: Int, sc_at: Int, sv_at: Int, e0: Int, nnz_c: Int, size: Int) -> CooGraph:
+    """One component's local COO out of the grouped edges (a copy of its
+    own edges: the host solver owns its graph)."""
+    var sr = _SC_I32Q(unsafe_from_address=sr_at)
+    var sc = _SC_I32Q(unsafe_from_address=sc_at)
+    var sv = _SC_F32Q(unsafe_from_address=sv_at)
+    var rows_c = List[Int32](capacity=nnz_c)
+    var cols_c = List[Int32](capacity=nnz_c)
+    var vals_c = List[Float32](capacity=nnz_c)
+    for q in range(nnz_c):  # small-loop(one component's edges, a copy)
+        rows_c.append(sr.unsafe_load(e0 + q))
+        cols_c.append(sc.unsafe_load(e0 + q))
+        vals_c.append(sv.unsafe_load(e0 + q))
+    return CooGraph(size, rows_c^, cols_c^, vals_c^)
 
 
 def host_spectral_initialize_report(
@@ -210,164 +259,227 @@ def host_spectral_initialize_report(
     var comp = List[Int32]()
     var n_comp = _host_components(coo, comp)
     if n_comp <= 1:
-        var emb1 = List[Float32]()
-        var restarts1 = 0
-        if _host_solve(coo, dim, seed, emb1, restarts1):
-            try:
-                host_spectral_post_pass(emb1, n, dim)
-                return SpectralInitReport(emb1^, 1, 1, 0, 0, restarts1, String(""))
-            except:
-                pass
-        var rnd = List[Float32](length=n * dim, fill=Float32(0.0))
-        var rp = rnd.unsafe_ptr()
-        def _single(v: Int) {imm rp, imm dim, imm seed_lo, imm seed_hi}:
-            for d in range(dim):  # small-loop(dim: output coordinates)
-                var h = sc_hash(seed_lo, seed_hi, SC_STREAM_LAYOUT, UInt32(v), UInt32(d))
-                rp.unsafe_store(v * dim + d, sc_random_cell(h, Float32(10.0), Float32(0.0)))
-        host_parallelize(_single, n)
-        _ = len(rnd)
-        host_spectral_post_pass(rnd, n, dim)
-        return SpectralInitReport(rnd^, 1, 0, 0, 1, restarts1, sc_fallback_message(1, 1))
-    # vertices and edges grouped by component (stable), local indices
-    var vstart = List[Int](length=n_comp + 1, fill=0)
-    var estart = List[Int](length=n_comp + 1, fill=0)
-    for i in range(n):
-        vstart[Int(comp[i]) + 1] += 1
-    for e in range(nnz):
-        estart[Int(comp[Int(coo.rows[e])]) + 1] += 1
-    for c in range(n_comp):
-        vstart[c + 1] += vstart[c]
-        estart[c + 1] += estart[c]
-    var cursor = List[Int](length=n_comp, fill=0)
+        # ONE component: the whole graph's route as it was before the
+        # components (the host `transform_graph` at cuVS's own bound, the
+        # wrong-shape error, the post-pass with its errors). No fallback.
+        var res1 = oracle_embedding[DType.float32](coo, dim + 1, True, True, Float32(1e-5), seed)
+        var emb1 = List[Float32](capacity=len(res1.embedding))
+        for i in range(len(res1.embedding)):  # the route's own copy of the embedding words
+            emb1.append(res1.embedding[i])
+        if res1.n_out != dim or len(emb1) != n * dim:
+            raise Error("UMAP spectral solver returned the wrong shape")
+        host_spectral_post_pass(emb1, n, dim)
+        return SpectralInitReport(emb1^, 1, 1, 0, 0, res1.restarts, String(""))
+    # Vertices and edges grouped by component (stable), local indices: the
+    # parallel stable counting sort of core/sparse_coo_csr_impl.mojo with the
+    # component as its row key (lane sc-hotpath-fix-1, 2026-11-28; before, one
+    # serial sweep over the vertices and one over the edges). Its per-task
+    # count tables are capped by memory there (fewer tasks when n_comp is
+    # large), so the split never costs more than its `_COUNTER_BYTES`.
+    var vstart = List[Int32](length=n_comp + 1, fill=Int32(0))
+    var estart = List[Int32](length=n_comp + 1, fill=Int32(0))
+    var vidx = List[Int32](length=n, fill=Int32(0))
+    var perm = List[Int32](length=n, fill=Int32(0))
     var local = List[Int32](length=n, fill=Int32(0))
-    var perm = List[Int](length=n, fill=0)
-    for i in range(n):
-        var c = Int(comp[i])
-        local[i] = Int32(cursor[c])
-        perm[vstart[c] + cursor[c]] = i
-        cursor[c] += 1
+    var nt = _sc_host_tasks(n)
+    var nchunk = (n + nt - 1) // nt
+    var cq = _SC_I32Q(unsafe_from_address=Int(comp.unsafe_ptr()))
+    var vi = _SC_I32Q(unsafe_from_address=Int(vidx.unsafe_ptr()))
+    var pq = _SC_I32Q(unsafe_from_address=Int(perm.unsafe_ptr()))
+    var lq = _SC_I32Q(unsafe_from_address=Int(local.unsafe_ptr()))
+    var vsq = _SC_I32Q(unsafe_from_address=Int(vstart.unsafe_ptr()))
+    var esq = _SC_I32Q(unsafe_from_address=Int(estart.unsafe_ptr()))
+    def _iota(t: Int) {imm vi, imm nchunk, imm n}:
+        var hi = min(t * nchunk + nchunk, n)
+        for v in range(t * nchunk, hi):
+            vi.unsafe_store(v, Int32(v))
+    host_parallelize(_iota, nt)
+    if sparse_coo_to_csr(
+        n_comp, n, n, Int(comp.unsafe_ptr()), Int(vidx.unsafe_ptr()), 0,
+        Int(vstart.unsafe_ptr()), Int(perm.unsafe_ptr()), 0,
+    ) != 0:
+        raise Error("UMAP spectral initialization: the vertex grouping was refused")
+    def _local(t: Int) {imm pq, imm lq, imm vsq, imm cq, imm nchunk, imm n}:
+        var hi = min(t * nchunk + nchunk, n)
+        for p in range(t * nchunk, hi):
+            var v = Int(pq.unsafe_load(p))
+            lq.unsafe_store(v, Int32(p) - vsq.unsafe_load(Int(cq.unsafe_load(v))))
+    host_parallelize(_local, nt)
     var ne = nnz if nnz > 0 else 1
+    var ekey = List[Int32](length=ne, fill=Int32(0))
+    var eidx = List[Int32](length=ne, fill=Int32(0))
+    var eperm = List[Int32](length=ne, fill=Int32(0))
     var srows = List[Int32](length=ne, fill=Int32(0))
     var scols = List[Int32](length=ne, fill=Int32(0))
     var svals = List[Float32](length=ne, fill=Float32(0.0))
-    for c in range(n_comp):
-        cursor[c] = 0
-    for e in range(nnz):
-        var r = Int(coo.rows[e])
-        var c = Int(comp[r])
-        var q = estart[c] + cursor[c]
-        cursor[c] += 1
-        srows[q] = local[r]
-        scols[q] = local[Int(coo.cols[e])]
-        svals[q] = coo.vals[e]
+    var et = _sc_host_tasks(nnz)
+    var echunk = (nnz + et - 1) // et if nnz > 0 else 1
+    var rq = _SC_I32Q(unsafe_from_address=Int(coo.rows.unsafe_ptr()))
+    var kq = _SC_I32Q(unsafe_from_address=Int(coo.cols.unsafe_ptr()))
+    var wq = _SC_F32Q(unsafe_from_address=Int(coo.vals.unsafe_ptr()))
+    var ekq = _SC_I32Q(unsafe_from_address=Int(ekey.unsafe_ptr()))
+    var eiq = _SC_I32Q(unsafe_from_address=Int(eidx.unsafe_ptr()))
+    var epq = _SC_I32Q(unsafe_from_address=Int(eperm.unsafe_ptr()))
+    var sr = _SC_I32Q(unsafe_from_address=Int(srows.unsafe_ptr()))
+    var sc = _SC_I32Q(unsafe_from_address=Int(scols.unsafe_ptr()))
+    var sv = _SC_F32Q(unsafe_from_address=Int(svals.unsafe_ptr()))
+    def _edge_keys(t: Int) {imm rq, imm cq, imm ekq, imm eiq, imm echunk, imm nnz}:
+        var hi = min(t * echunk + echunk, nnz)
+        for e in range(t * echunk, hi):
+            ekq.unsafe_store(e, cq.unsafe_load(Int(rq.unsafe_load(e))))
+            eiq.unsafe_store(e, Int32(e))
+    def _edge_gather(t: Int) {imm rq, imm kq, imm wq, imm epq, imm lq, imm sr, imm sc, imm sv, imm echunk, imm nnz}:
+        var hi = min(t * echunk + echunk, nnz)
+        for q in range(t * echunk, hi):
+            var e = Int(epq.unsafe_load(q))
+            sr.unsafe_store(q, lq.unsafe_load(Int(rq.unsafe_load(e))))
+            sc.unsafe_store(q, lq.unsafe_load(Int(kq.unsafe_load(e))))
+            sv.unsafe_store(q, wq.unsafe_load(e))
+    if nnz > 0:
+        host_parallelize(_edge_keys, et)
+        if sparse_coo_to_csr(
+            n_comp, nnz, nnz, Int(ekey.unsafe_ptr()), Int(eidx.unsafe_ptr()), 0,
+            Int(estart.unsafe_ptr()), Int(eperm.unsafe_ptr()), 0,
+        ) != 0:
+            raise Error("UMAP spectral initialization: the edge grouping was refused")
+        host_parallelize(_edge_gather, et)
     # centroids, ranges, every cell's uniform draw
     var meta = List[Float32](length=n_comp * dim, fill=Float32(0.0))
-    for i in range(n_comp * dim):
-        meta[i] = sc_meta_coord(i // dim, i % dim, n_comp, dim, seed_lo, seed_hi)
     var drange = List[Float32](length=n_comp, fill=Float32(0.0))
-    var mp = meta.unsafe_ptr()
-    var dp = drange.unsafe_ptr()
+    var mp = _SC_F32Q(unsafe_from_address=Int(meta.unsafe_ptr()))
+    var dp = _SC_F32Q(unsafe_from_address=Int(drange.unsafe_ptr()))
+    def _meta(c: Int) {imm mp, imm n_comp, imm dim, imm seed_lo, imm seed_hi}:
+        for d in range(dim):  # small-loop(dim: output coordinates)
+            mp.unsafe_store(c * dim + d, sc_meta_coord(c, d, n_comp, dim, seed_lo, seed_hi))
+    host_parallelize(_meta, n_comp)
     def _range(c: Int) {imm mp, imm dp, imm n_comp, imm dim}:
         var best = Float32(-1.0)
         for j in range(n_comp):  # small-loop(n_comp: the other centroids, the device thread's order)
             var acc = Float32(0.0)
             for d in range(dim):  # small-loop(dim: output coordinates)
-                acc = sc_sq_step(acc, mp[c * dim + d], mp[j * dim + d])
+                acc = sc_sq_step(acc, mp.unsafe_load(c * dim + d), mp.unsafe_load(j * dim + d))
             if acc > Float32(0.0) and (best < Float32(0.0) or acc < best):
                 best = acc
         dp.unsafe_store(c, sc_data_range(best))
     host_parallelize(_range, n_comp)
     var out = List[Float32](length=n * dim, fill=Float32(0.0))
-    var op = out.unsafe_ptr()
-    var cp = comp.unsafe_ptr()
-    def _draw(v: Int) {imm op, imm cp, imm mp, imm dp, imm dim, imm seed_lo, imm seed_hi}:
-        var c = Int(cp[v])
+    var op = _SC_F32Q(unsafe_from_address=Int(out.unsafe_ptr()))
+    def _draw(v: Int) {imm op, imm cq, imm mp, imm dp, imm dim, imm seed_lo, imm seed_hi}:
+        var c = Int(cq.unsafe_load(v))
         for d in range(dim):  # small-loop(dim: output coordinates)
             var h = sc_hash(seed_lo, seed_hi, SC_STREAM_LAYOUT, UInt32(v), UInt32(d))
-            op.unsafe_store(v * dim + d, sc_random_cell(h, dp[c], mp[c * dim + d]))
+            op.unsafe_store(v * dim + d, sc_random_cell(h, dp.unsafe_load(c), mp.unsafe_load(c * dim + d)))
     host_parallelize(_draw, n)
-    # the solved components, one task each
-    var solved = List[Int]()
-    var n_small = 0
-    for c in range(n_comp):
-        if sc_component_solved(vstart[c + 1] - vstart[c], dim):
-            solved.append(c)
-        else:
-            n_small += 1
-    var n_tasks = len(solved)
-    var outcome = List[Int](length=n_tasks if n_tasks > 0 else 1, fill=0)
-    var taken = List[Int](length=n_tasks if n_tasks > 0 else 1, fill=0)
-    var solved_at = Int(solved.unsafe_ptr())
+    # every component, one task each: a small one keeps its draw, the rest
+    # get their own bounded solve (the device's loop, in parallel here)
+    var outcome = List[Int](length=n_comp, fill=_SC_SMALL)
+    var taken = List[Int](length=n_comp, fill=0)
     var outcome_at = Int(outcome.unsafe_ptr())
     var taken_at = Int(taken.unsafe_ptr())
-    var vstart_at = Int(vstart.unsafe_ptr())
-    var estart_at = Int(estart.unsafe_ptr())
-    var perm_at = Int(perm.unsafe_ptr())
-    var sr = srows.unsafe_ptr()
-    var sc = scols.unsafe_ptr()
-    var sv = svals.unsafe_ptr()
-    def _component(t: Int) {imm solved_at, imm outcome_at, imm taken_at, imm vstart_at, imm estart_at,
-                             imm perm_at, imm sr, imm sc, imm sv, imm op, imm mp, imm dp, imm dim, imm seed}:
-        var c = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=solved_at)[t]
-        var vs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=vstart_at)
-        var es = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=estart_at)
-        var pp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=perm_at)
-        var size = vs[c + 1] - vs[c]
-        var e0 = es[c]
-        var nnz_c = es[c + 1] - e0
-        var rows_c = List[Int32](capacity=nnz_c)
-        var cols_c = List[Int32](capacity=nnz_c)
-        var vals_c = List[Float32](capacity=nnz_c)
-        for q in range(nnz_c):  # small-loop(one component's edges, a copy)
-            rows_c.append(sr[e0 + q])
-            cols_c.append(sc[e0 + q])
-            vals_c.append(sv[e0 + q])
-        var g = CooGraph(size, rows_c^, cols_c^, vals_c^)
+    var sr_at = Int(srows.unsafe_ptr())
+    var sc_at = Int(scols.unsafe_ptr())
+    var sv_at = Int(svals.unsafe_ptr())
+    def _component(c: Int) {imm outcome_at, imm taken_at, imm vsq, imm esq, imm pq, imm sr_at, imm sc_at,
+                             imm sv_at, imm op, imm mp, imm dp, imm dim, imm seed}:
+        var first = Int(vsq.unsafe_load(c))
+        var size = Int(vsq.unsafe_load(c + 1)) - first
+        if not sc_component_solved(size, dim):
+            return
+        var how = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outcome_at)
+        var e0 = Int(esq.unsafe_load(c))
+        var nnz_c = Int(esq.unsafe_load(c + 1)) - e0
+        if nnz_c <= 0:
+            how[c] = _SC_NOT_ACCEPTED
+            return
+        var g = _component_graph(sr_at, sc_at, sv_at, e0, nnz_c, size)
         var emb = List[Float32]()
         var restarts_c = 0
-        var ok = nnz_c > 0 and _host_solve(g, dim, seed, emb, restarts_c)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=taken_at)[t] = restarts_c
+        var code = _host_solve(g, dim, seed, emb, restarts_c)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=taken_at)[c] = restarts_c
+        if code != _SC_OK:
+            how[c] = code
+            return
+        # the device's `sc_peak_kernel`: a non-finite cell anywhere, else the
+        # largest magnitude bits
         var peak = Int32(0)
-        if ok:
-            for i in range(size * dim):  # small-loop(one component's embedding words)
-                if sc_nonfinite(emb[i]):
-                    ok = False
-                    break
+        var nonfinite = False
+        for i in range(size * dim):  # small-loop(one component's embedding words)
+            if sc_nonfinite(emb[i]):
+                nonfinite = True
+            else:
                 var m = sc_mag_bits(emb[i])
                 if m > peak:
                     peak = m
-            if peak == Int32(0):
-                ok = False
-        if ok:
-            var expansion = sc_expansion(dp[c], bitcast[DType.float32](peak))
-            for p in range(size):  # small-loop(one component's rows)
-                var v = pp[vs[c] + p]
-                for d in range(dim):  # small-loop(dim: output coordinates)
-                    op.unsafe_store(v * dim + d, sc_spectral_cell(emb[p * dim + d], expansion, mp[c * dim + d]))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outcome_at)[t] = 1
-        else:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outcome_at)[t] = 2
-    host_parallelize(_component, n_tasks)
-    _ = len(solved)
-    _ = len(vstart)
+        if nonfinite:
+            how[c] = _SC_NONFINITE
+            return
+        if peak == Int32(0):
+            how[c] = _SC_ZERO
+            return
+        var expansion = sc_expansion(dp.unsafe_load(c), bitcast[DType.float32](peak))
+        for p in range(size):  # small-loop(one component's rows)
+            var v = Int(pq.unsafe_load(first + p))
+            for d in range(dim):  # small-loop(dim: output coordinates)
+                op.unsafe_store(v * dim + d, sc_spectral_cell(emb[p * dim + d], expansion, mp.unsafe_load(c * dim + d)))
+        how[c] = _SC_OK
+    host_parallelize(_component, n_comp)
+    _ = len(vstart)  # every list a task read through a pointer outlives the tasks
     _ = len(estart)
+    _ = len(vidx)
     _ = len(perm)
+    _ = len(local)
+    _ = len(ekey)
+    _ = len(eidx)
+    _ = len(eperm)
     _ = len(srows)
     _ = len(scols)
     _ = len(svals)
     _ = len(meta)
     _ = len(drange)
     _ = len(comp)
+    _ = len(coo.rows)
     var n_solved = 0
+    var n_small = 0
     var n_fallback = 0
     var max_restarts = 0
-    for t in range(n_tasks):  # small-loop(one outcome per solved component)
-        if outcome[t] == 1:
+    var first_raised = -1
+    var any_nonfinite = False
+    var any_zero = False
+    for c in range(n_comp):  # small-loop(one outcome word per component: integer tallies, the device's host counters)
+        var code = outcome[c]
+        if code == _SC_OK:
             n_solved += 1
-        else:
+        elif code == _SC_SMALL:
+            n_small += 1
+        elif code == _SC_NOT_ACCEPTED:
             n_fallback += 1
-        if taken[t] > max_restarts:
-            max_restarts = taken[t]
+        elif code == _SC_NONFINITE:
+            any_nonfinite = True
+        elif code == _SC_ZERO:
+            any_zero = True
+        elif first_raised < 0:
+            first_raised = c
+        if taken[c] > max_restarts:
+            max_restarts = taken[c]
+    # The errors, in the device's order: the first component whose solve
+    # raised (the device stops there), then the two post-pass errors.
+    if first_raised >= 0:
+        var e0r = Int(estart[first_raised])
+        var gr = _component_graph(
+            sr_at, sc_at, sv_at, e0r, Int(estart[first_raised + 1]) - e0r,
+            Int(vstart[first_raised + 1]) - Int(vstart[first_raised]),
+        )
+        var emb_r = List[Float32]()
+        var restarts_r = 0
+        _ = _host_solve_raising(gr, dim, seed, emb_r, restarts_r)  # raises the solve's own error again
+        raise Error("UMAP spectral solver failed in a host task and not when solved again")
+    if any_nonfinite:
+        raise Error("UMAP spectral solver returned a non-finite value")
+    if any_zero:
+        raise Error("UMAP spectral solver returned a zero component")
+    _ = len(srows)
+    _ = len(scols)
+    _ = len(svals)
     host_spectral_post_pass(out, n, dim)
     var msg = String("")
     if n_fallback > 0:

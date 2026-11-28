@@ -65,11 +65,10 @@ from std.atomic import Atomic, Ordering
 from std.memory import ArcPointer
 from core.arena_state import (
     ARENA_CACHES, ARENA_SCOPES, ARENA_HANDLE_NONE, ARENA_STORE_ID_DEFERRED, ArenaStoreEntry, ArenaScopeState,
-    DeviceCacheState, arena_handle, arena_handle_word,
+    DeviceCacheState, ArenaScopeCache, arena_handle, arena_handle_word,
 )
-from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor
+from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, ENTRY_REF_GIL_FREE_SHIFT
 from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
-from core.store_entry_table import xp_store_ref
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE, XP_DEV_TAKE_ROWS, XP_DEV_READ
 
@@ -159,19 +158,33 @@ def arena_cache_route(store: EntryRef) -> Int:
 
 
 def arena_cache_store(route: Int) raises -> EntryRef:
-    """The transport entry a route word names (resolved once per scope
-    close; a cache owner object holds its own). The store entry of the
-    route's base binding (core/store_entry_table.mojo; lane lane-loads-3,
-    2026-11-28); when that tier's base binding is not loaded, the x_prep
-    transport of the route, as before: a cache put through the x_prep image's
-    own ref (bindings/x_prep_native_owner_door.mojo `xprep_key`, a
-    `DeviceCache` on that binding) is on the same store, and that image is
-    then loaded. Both entries run one store body on one store; the refusal
-    when neither is published is the x_prep table's, in its old words."""
-    try:
-        return xp_store_ref((route >> 8) & 0xFF, route & 0xFF)
-    except:
-        return xp_transport_ref(PrepEntryKey((route >> 8) & 0xFF, route & 0xFF))
+    """The x_prep transport entry a route word names: the store of an
+    x_prep scope cache whose row holds no store entry of its own
+    (`_scope_cache_store`; a cache owner object holds its own). A scope's
+    close does not come here for a cache `arena_scope_cache` made: it frees
+    through the entry the cache was created on (lane sc-hotpath-fix-1,
+    2026-11-28). Before that, lane lane-loads-3 probed the base binding's
+    store entry here first and caught its refusal to fall back to this one:
+    with only the x_prep binding loaded every scope close resolved twice
+    and raised and caught an Error, and a failing store lookup lost its own
+    text. One resolve, and its refusal raises."""
+    return xp_transport_ref(PrepEntryKey((route >> 8) & 0xFF, route & 0xFF))
+
+
+def _scope_cache_store(row: ArenaScopeCache) raises -> _FamilyStore:
+    """The store a scope cache is closed through and its operation numbers.
+    An x_prep cache: the resolved entry it was created on, kept in its row
+    (core/arena_state.mojo `ArenaScopeCache.store`), the transport numbering;
+    no lookup, nothing raised. Another family: its recorded store and
+    numbers (`arena_family_store`, as before). A row with no entry (word 0)
+    resolves by route, as every x_prep row did. The entry is used WITHOUT a
+    creator's GIL-free mark (core/entry_table.mojo `entry_ref_gil_free`): the
+    route-resolved entry the close used before carried none, so the frees
+    treat the GIL exactly as they did."""
+    if row.store.word != 0 and row.prefix == ARENA_PREFIX_X_PREP:
+        var store = EntryRef(row.store.call, row.store.word & ~(1 << ENTRY_REF_GIL_FREE_SHIFT))
+        return _FamilyStore(row.prefix.copy(), row.route, store, arena_store_ops_transport())
+    return arena_family_store(row.prefix, row.route)
 
 
 def arena_cache_store(prefix: String, route: Int) raises -> EntryRef:
@@ -511,7 +524,7 @@ def arena_scope_cache(scope: Int, store: EntryRef, ops: ArenaStoreOps, prefix: S
         # THE FOLDS OF A WAVE SHARE THE SCOPE (rel-fix-1, core/arena_state.mojo ArenaScopeState): two first calls
         # may race here; the scope keeps one cache and the loser releases its own (still empty: nothing to free)
         var made = arena_cache_new(store, prefix)
-        cache = lease[].add_cache_if_absent(prefix, route, made)
+        cache = lease[].add_cache_if_absent(prefix, route, made, store)  # the close frees through this entry
         if cache != made:
             ARENA_CACHES.release(arena_handle(made))
     return cache
@@ -577,7 +590,7 @@ def arena_scope_close(scope: Int) raises -> ArenaCacheReleased:
     for i in range(len(taken)):  # driver-loop: close every independent cache of the scope (one per family and mode)
         var failed = False
         try:
-            var family = arena_family_store(taken[i].prefix, taken[i].route)
+            var family = _scope_cache_store(taken[i])
             var closed = arena_cache_close(taken[i].cache, family.store, family.ops)
             for j in range(len(closed.pins)):  # driver-loop: over the freed entries' pins
                 released.pins.append(closed.pins[j])
@@ -590,7 +603,7 @@ def arena_scope_close(scope: Int) raises -> ArenaCacheReleased:
             released.keep(String(error))
             failed = True
         if failed:
-            lease[].add_cache(taken[i].prefix, taken[i].route, taken[i].cache)
+            lease[].add_cache(taken[i].prefix, taken[i].route, taken[i].cache, taken[i].store)
     return released^
 
 
@@ -604,7 +617,7 @@ def arena_scope_finalize(scope: Int) -> List[Int]:
         var taken = lease[].take_caches()
         for i in range(len(taken)):  # driver-loop: over the caches the scope still lists
             try:
-                var family = arena_family_store(taken[i].prefix, taken[i].route)
+                var family = _scope_cache_store(taken[i])
                 var dropped = arena_cache_finalize(taken[i].cache, family.store, family.ops)
                 for j in range(len(dropped)):  # driver-loop: over the freed entries' pins
                     pins.append(dropped[j])
