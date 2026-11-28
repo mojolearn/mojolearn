@@ -70,6 +70,7 @@ needs both, and refuses with an install hint when either is missing
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 """
 import copy as _copy
+import operator as _operator
 import os as _os
 
 from .._optional_numpy import require_numpy as _require_numpy
@@ -81,7 +82,9 @@ __all__ = ["MedicalImage", "read_image", "read_mask", "read_pairs", "one_hot", "
 def _import_readers():
     try:
         import nibabel
-        import pydicom
+        import pydicom.dataset
+        import pydicom.sequence
+        import pydicom.uid
         from nibabel.nicom import dicomwrappers
     except ImportError as exc:
         raise ImportError(
@@ -98,9 +101,11 @@ from .. import ops as _ops  # noqa: E402  (after the refusal above, so a missing
 #: The world axes of a DICOM affine are the patient's LPS axes: x grows to the patient's left, y to posterior, z
 #: to superior. `nibabel.aff2axcodes` takes the (negative, positive) label pair of each world axis.
 _LPS_LABELS = (("R", "L"), ("A", "P"), ("I", "S"))
-#: Display elements of the source slices that do not describe a label image; write_dicom leaves them out.
-_DISPLAY_ELEMENTS = ("WindowCenter", "WindowWidth", "WindowCenterWidthExplanation", "VOILUTSequence",
-                     "ModalityLUTSequence", "RescaleType")
+#: Elements of the source slices that describe the source's pixel values, not a label image (display windows,
+#: lookup tables, value ranges, padding values); write_dicom leaves them out.
+_SOURCE_PIXEL_ELEMENTS = ("WindowCenter", "WindowWidth", "WindowCenterWidthExplanation", "VOILUTSequence",
+                          "ModalityLUTSequence", "RescaleType", "SmallestImagePixelValue", "LargestImagePixelValue",
+                          "PixelPaddingValue", "PixelPaddingRangeLimit")
 
 
 class MedicalImage:
@@ -183,9 +188,13 @@ def _dicom_files(source):
 
 
 def _slice_axis(slice_axis):
-    if slice_axis not in (0, 1, 2, -1, -2, -3) or isinstance(slice_axis, bool):
+    try:
+        axis = None if isinstance(slice_axis, bool) else _operator.index(slice_axis)
+    except TypeError:
+        axis = None
+    if axis is None or not -3 <= axis <= 2:
         raise ValueError(f"slice_axis must be 0, 1 or 2; got {slice_axis!r}")
-    return slice_axis % 3
+    return axis % 3
 
 
 def _slices(data, axis, channels_first):
@@ -311,7 +320,7 @@ def one_hot(labels, classes, *, device=None):
     numpy.ndarray
         ``(n_samples, classes, *spatial)`` float32: channel ``c`` is 1.0
         where the label is ``c`` and 0.0 elsewhere. A label outside
-        ``[0, classes)`` raises ``ValueError``.
+        ``[0, classes)`` raises an error that names it and its position.
     """
     labels = _np.ascontiguousarray(labels)
     if labels.dtype.kind not in "iu":
@@ -437,9 +446,10 @@ def write_nifti(labels, like, path, *, dtype="uint8"):
     if tuple(volume.shape) != like._voxel_shape[:volume.ndim]:
         raise ValueError(f"labels of shape {tuple(labels.shape)} do not match the image's voxels "
                          f"{like._voxel_shape}")
-    header = like.header.copy()
-    header.set_data_dtype(_np.dtype(dtype))
-    image = like._image_class(volume, like.affine, header)
+    # The new image takes the source's affine and a copy of its header (nibabel resets the scaling and sets the
+    # shape from the labels); the stored type is set on the new image's own header, and nibabel converts on save.
+    image = like._image_class(volume, like.affine, like.header)
+    image.header.set_data_dtype(_np.dtype(dtype))
     _nib.save(image, _os.fspath(path))
     return _os.fspath(path)
 
@@ -482,9 +492,11 @@ def write_dicom(labels, like, directory, *, series_description="Mojolearn segmen
     written = []
     for k, source in enumerate(like.datasets):  # glue: over the slices, one file each
         ds = _copy.deepcopy(source)
-        for keyword in _DISPLAY_ELEMENTS:  # glue: over element names
+        for keyword in _SOURCE_PIXEL_ELEMENTS:  # glue: over element names
             if keyword in ds:
                 delattr(ds, keyword)
+        if getattr(ds, "file_meta", None) is None:
+            ds.file_meta = _pydicom.dataset.FileMetaDataset()
         ds.set_pixel_data(pixels[k], "MONOCHROME2", 16)  # Rows, Columns, bits, transfer syntax, a new SOP UID
         if "RescaleSlope" in ds or "RescaleIntercept" in ds:
             ds.RescaleSlope, ds.RescaleIntercept = 1, 0
@@ -495,8 +507,6 @@ def write_dicom(labels, like, directory, *, series_description="Mojolearn segmen
         reference.ReferencedSOPClassUID = source.SOPClassUID
         reference.ReferencedSOPInstanceUID = source.SOPInstanceUID
         ds.SourceImageSequence = _pydicom.sequence.Sequence([reference])
-        if not hasattr(ds, "file_meta"):
-            ds.file_meta = _pydicom.dataset.FileMetaDataset()
         ds.file_meta.MediaStorageSOPClassUID = ds.SOPClassUID
         ds.file_meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
         if "TransferSyntaxUID" not in ds.file_meta:

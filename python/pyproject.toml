@@ -142,6 +142,11 @@ verify = ["numpy>=1.26.4"]
 # ONNX export is explicit caller preparation; these extras also supply its tools.
 torch = ["torch>=2.13,<2.14", "onnx>=1.18", "onnxscript>=0.5"]
 max = ["max==26.7.0"]
+# The medical image front-end (mojolearn.adapters.medimage): NIfTI and DICOM
+# files to and from the arrays of the convolution layers and UNet. It ships in
+# every wheel and is pure Python glue; this extra installs the readers (nibabel
+# brings NumPy). pydicom 3 is the first with Dataset.set_pixel_data.
+medimage = ["nibabel>=5.3", "pydicom>=3.0"]
 
 [project.urls]
 Paper = "https://mojolearn.org/paper.pdf"
