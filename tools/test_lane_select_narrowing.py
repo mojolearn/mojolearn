@@ -1153,7 +1153,9 @@ import boundary_keys_plain as bkp                               # noqa: E402
 import door_routes as dr                                        # noqa: E402
 
 _DOOR_ENTRY = {"trees": "trees_native_call", "family": "family_native_call",
-               "composition": "composition_native_call"}
+               "composition": "composition_native_call", "cluster": "family_cluster_native_call",
+               "metrics": "family_metrics_native_call", "linalg": "family_linalg_native_call",
+               "parallel": "family_parallel_native_call"}
 
 
 def _door_state(read=None, files=lambda: []):
@@ -1169,6 +1171,10 @@ def _door_of(model, name):
     """The door `classical_c` forwards the operation NAME to, from the product's own functions: read here from
     the source of `classical_c` once more, independently of the walk."""
     ns = model.ns
+
+    def family_door(word):
+        return {ns["OP_DOOR_FAMILY"]: "family", ns["OP_DOOR_CLUSTER"]: "cluster", ns["OP_DOOR_METRICS"]: "metrics",
+                ns["OP_DOOR_LINALG"]: "linalg"}.get(word, "parallel")
     leaf = ns["classical_operation_leaf"](dr._Name(name))
     if leaf == ns["CLASSICAL_LEAF_COMPOSITION_DOOR"] or ns["classical_composition_classical_leaf"](leaf):
         return "composition"
@@ -1176,15 +1182,25 @@ def _door_of(model, name):
         return "trees"
     if leaf == ns["CLASSICAL_LEAF_FAMILY_DOOR"]:
         return "family"
+    if leaf <= ns["CLASSICAL_LEAF_CLUSTER_DOOR"]:
+        return family_door(ns["CLASSICAL_LEAF_TREES_DOOR"] - leaf)
     if leaf == ns["OP_LEAF_NONE"]:
-        for door, test in (("composition", "classical_composition_operation"), ("trees", "classical_trees_operation"),
-                           ("family", "classical_family_operation")):
-            if ns[test](name):
-                return door
+        if ns["classical_composition_operation"](name):
+            return "composition"
+        if ns["classical_trees_operation"](name):
+            return "trees"
+        if ns["classical_family_operation"](name):
+            return family_door(ns["family_route_door"](ns["family_route"](name)))
     return "own"
 
 
-def _doors_kept(text):
+def _doors_kept(ops):
+    """The doors `classical_c` keeps for the operations `ops`: the entries its view names, and those of
+    `classical_family_door_call` when the view still calls it."""
+    defs = ls._mojo_defs_for(dr.PACK)[0]
+    text = ls.dispatch_view(defs["classical_c"], ops)[0]
+    if "classical_family_door_call" in _idents(text):
+        text += "\n" + ls.dispatch_view(defs["classical_family_door_call"], ops)[0]
     return {door for door, entry in _DOOR_ENTRY.items() if entry in _idents(text)}
 
 
@@ -1249,28 +1265,28 @@ def test_a_lane_is_charged_with_the_one_classical_door_its_operations_enter():
     doors = {}
     for name in m.table.names:
         doors.setdefault(_door_of(m, name), []).append(name)
-    assert all(doors.get(k) for k in ("trees", "family", "composition", "own")), sorted(doors)
+    assert all(doors.get(k) for k in list(_DOOR_ENTRY) + ["own"]), sorted(doors)
     assert ls.door_route_report()[0].startswith("DOOR-ROUTES ok"), ls.door_route_report()
-    body = ls._mojo_defs_for(dr.PACK)[0]["classical_c"]
-    assert dr.DOOR_VAR in body
+    defs = ls._mojo_defs_for(dr.PACK)[0]
+    assert dr.DOOR_VAR in defs["classical_c"] and dr.DOOR_VAR in defs["classical_family_door_call"]
     for door, names in sorted(doors.items()):
         for name in sorted({names[0], names[len(names) // 2], names[-1]}):
-            text, _ = ls.dispatch_view(body, _door_ops(dr.PACK, name))
-            assert _doors_kept(text) == ({door} if door in _DOOR_ENTRY else set()), (name, door, _doors_kept(text))
+            kept = _doors_kept(_door_ops(dr.PACK, name))
+            assert kept == ({door} if door in _DOOR_ENTRY else set()), (name, door, kept)
     # a name the table does not hold goes by its prefix, like the product's `classical_family_operation`
-    text, _ = ls.dispatch_view(body, _door_ops(dr.PACK, "family_not_in_the_table"))
-    assert _doors_kept(text) == {"family"}
+    assert _doors_kept(_door_ops(dr.PACK, "family_not_in_the_table")) == {_door_of(m, "family_not_in_the_table")}
+    assert _door_of(m, "family_not_in_the_table") == "family"
     # a stem (`"trees_" + name`) keeps every door a longer string could enter
-    text, _ = ls.dispatch_view(body, _door_ops(dr.PACK, "trees_"))
-    assert {"trees", "composition"} <= _doors_kept(text)
-    # a lane that passes no door operation is charged with none of the three hosts
-    text, _ = ls.dispatch_view(body, _door_ops(dr.PACK, "an_unrelated_name"))
-    assert _doors_kept(text) == set()
-    text, _ = ls.dispatch_view(body, _door_ops(dr.PACK, "ridge_fit", "vendor_used", "archive_save"))
-    assert _doors_kept(text) == set() and "classical_ridge_fit" in _idents(text)
+    assert {"trees", "composition"} <= _doors_kept(_door_ops(dr.PACK, "trees_"))
+    assert len(_doors_kept(_door_ops(dr.PACK, "family_"))) >= 5
+    # a lane that passes no door operation is charged with none of the hosts behind the door
+    assert _doors_kept(_door_ops(dr.PACK, "an_unrelated_name")) == set()
+    ops = _door_ops(dr.PACK, "ridge_fit", "vendor_used", "archive_save")
+    assert _doors_kept(ops) == set()
+    assert "classical_ridge_fit" in _idents(ls.dispatch_view(defs["classical_c"], ops)[0])
 
 
-def test_the_family_door_keeps_the_owner_of_the_operation_only():
+def test_a_family_door_keeps_the_owner_of_the_operation_only():
     state = _door_state()
     assert state.refusal is None, state.refusal
     m = state.model
@@ -1279,22 +1295,33 @@ def test_the_family_door_keeps_the_owner_of_the_operation_only():
     for name in m.table.names:
         if name.startswith("family_"):
             by_owner.setdefault(owner_of(name), []).append(name)
-    kmeans, km, par = (m.ns[k] for k in ("FR_KMEANS", "FR_KM", "FR_PAR_RUN"))
-    assert by_owner.get(kmeans) and by_owner.get(km) and by_owner.get(par)
-    defs = ls._mojo_defs_for(dr.FAMILY_DOOR)[0]
-    first = defs["_family_owner_first"]
+    kmeans, mix, km, svm, par = (m.ns[k] for k in ("FR_KMEANS", "FR_MIX", "FR_KM", "FR_SVM", "FR_PAR_RUN"))
+    assert all(by_owner.get(k) for k in (kmeans, mix, km, svm, par))
+    # the kernel door (bindings/family_native_door.mojo)
+    first = ls._mojo_defs_for(dr.FAMILY_DOOR)[0]["_family_owner_first"]
     assert dr.DOOR_VAR in first
-    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[kmeans][0]))
-    assert "kmeans_operation" in _idents(text)
-    assert not ({"kernel_methods_operation", "linalg_operation", "svm_mixture_operation"} & _idents(text))
     text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[km][0]))
-    assert "kernel_methods_operation" in _idents(text) and "kmeans_operation" not in _idents(text)
-    # the parallel driver runs another owner's operation, named by an argument this walk does not hold: every owner
-    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[par][0]))
-    assert {"kmeans_operation", "kernel_methods_operation", "linalg_operation"} <= _idents(text)
-    # a lane with no family operation enters no owner
+    assert "kernel_methods_operation" in _idents(text) and "svm_mixture_operation" not in _idents(text)
+    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[svm][0]))
+    assert "svm_mixture_operation" in _idents(text) and "kernel_methods_operation" not in _idents(text)
     text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, "ridge_fit"))
-    assert not ({"kmeans_operation", "kernel_methods_operation", "linalg_operation"} & _idents(text))
+    assert not ({"kernel_methods_operation", "svm_mixture_operation"} & _idents(text))
+    # the cluster door (bindings/classical_cluster_door.mojo)
+    owner = ls._mojo_defs_for(dr.CLUSTER_C)[0]["_cluster_owner"]
+    assert dr.DOOR_VAR in owner
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, by_owner[kmeans][0]))
+    assert "kmeans_operation" in _idents(text)
+    assert not ({"mixture_operation", "density_public_operation", "neighbors_operation"} & _idents(text))
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, by_owner[mix][0]))
+    assert "mixture_operation" in _idents(text) and "kmeans_operation" not in _idents(text)
+    # the parallel driver runs another owner's operation, named by an argument this walk does not hold: every owner
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, by_owner[par][0]))
+    assert {"kmeans_operation", "mixture_operation", "density_public_operation"} <= _idents(text)
+    text, _ = ls.dispatch_view(first, _door_ops(dr.FAMILY_DOOR, by_owner[par][0]))
+    assert {"kernel_methods_operation", "svm_mixture_operation"} <= _idents(text)
+    # a lane with no family operation enters no owner
+    text, _ = ls.dispatch_view(owner, _door_ops(dr.CLUSTER_C, "ridge_fit"))
+    assert not ({"kmeans_operation", "mixture_operation", "density_public_operation"} & _idents(text))
 
 
 def test_the_door_view_refuses_what_it_cannot_read_and_keeps_every_branch():

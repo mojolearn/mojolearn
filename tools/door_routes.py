@@ -4,12 +4,12 @@
 """Which branch of a classical door an operation NAME enters, read from the product's own table and tests.
 
 WHY (lane selector-shared-1, 2026-11-28). `classical_c` (bindings/classical_native_pack.mojo) forwards a call to the
-tree, family or composition host by integer tests on the operation's leaf code and route
-(`classical_coded_door`, `classical_composition_trees_leaf`, `operation >= CLASSICAL_TREES_FIRST`), and the family door
-(bindings/family_native_door.mojo) switches on the packed route word (`owner == FR_KMEANS`). tools/lane_select.py
-narrows a dispatcher only on comparisons of an operation STRING (`operation == "ridge_fit"`), so it kept every one of
-those branches for every lane: a lane that called `classical_native_call` at all was charged with the tree, kernel
-and composition hosts and with every family owner.
+tree, composition, kernel, cluster, metrics, linalg or parallel host by integer tests on the operation's leaf code
+and door word (`classical_coded_door`, the table's `doors` column, `operation >= CLASSICAL_TREES_FIRST`,
+`classical_family_door_call`), and each family door switches on the packed route word (`owner == FR_KMEANS`).
+tools/lane_select.py narrows a dispatcher only on comparisons of an operation STRING (`operation == "ridge_fit"`), so
+it kept every one of those branches for every lane: a lane that called `classical_native_call` at all was charged
+with every host behind it and with every family owner.
 
 WHAT THIS DOES. `view(path, plain, read, files)` returns the door file's text with each such branch condition written
 as a condition on the operation name, in the grammar the selector already narrows
@@ -54,13 +54,20 @@ FAMILY_C = "bindings/classical_family_door.mojo"
 FAMILY_DOOR = "bindings/family_native_door.mojo"
 TREES_C = "bindings/classical_trees_door.mojo"
 COMPOSITION_C = "bindings/classical_composition_door.mojo"
+# the family doors by release family (lane family-host-split-1, 2026-11-28; docs/build/HOT_GROUPS.md section 9)
+CLUSTER_C = "bindings/classical_cluster_door.mojo"
+METRICS_C = "bindings/classical_metrics_door.mojo"
+LINALG_C = "bindings/classical_linalg_door.mojo"
+PARALLEL_C = "bindings/classical_parallel_door.mojo"
 
 #: door file -> its compiled entry `entry(model, operation, args, context)`: the operation is argument 1 and the
 #: context dictionary argument 3 (the four arguments `classical_native_call` receives and forwards unchanged)
 ENTRIES = {PACK: "classical_c", FAMILY_C: "classical_family_c", TREES_C: "classical_trees_c",
-           COMPOSITION_C: "classical_composition_c"}
-#: the files whose definitions are walked and rewritten
-DOOR_FILES = (PACK, FAMILY_C, FAMILY_DOOR, TREES_C, COMPOSITION_C)
+           COMPOSITION_C: "classical_composition_c", CLUSTER_C: "classical_cluster_c",
+           METRICS_C: "classical_metrics_c", LINALG_C: "classical_linalg_c", PARALLEL_C: "classical_parallel_c"}
+#: the files whose definitions are walked and rewritten (a definition of one may call a definition of another: the
+#: parallel door runs the cluster, metrics, linalg and kernel dispatchers)
+DOOR_FILES = (PACK, FAMILY_C, FAMILY_DOOR, TREES_C, COMPOSITION_C, CLUSTER_C, METRICS_C, LINALG_C, PARALLEL_C)
 #: definitions of a door file that are part of the model (pure functions of the table), not walked
 MODEL_DEFS = {PACK: ("classical_operation_leaf",)}
 #: the most comparisons one rewritten condition may hold; a longer one is left as written (kept for every lane)
@@ -474,6 +481,8 @@ class Model:
         except Exception as exc:  # noqa: BLE001 - any failure of the product's own fill is a refusal
             raise _Refuse("the operation table did not fill: %s: %s" % (type(exc).__name__, exc))
         sizes = {len(table.names), len(table.routes), len(table.leaves), len(table.family_routes)}
+        if hasattr(table, "doors"):
+            sizes.add(len(table.doors))
         if len(sizes) != 1 or not table.names:
             raise _Refuse("the operation table's columns differ in length")
         self.index = {}
