@@ -294,7 +294,7 @@ _LAZY_NAMES = {
     "CrostonClassic": "._expansion_sequence", "CrostonOptimized": "._expansion_sequence",
     "CrostonSBA": "._expansion_sequence", "ETS": "._expansion_sequence", "DampedETS": "._expansion_sequence",
     "GARCH": "._expansion_sequence", "ProphetForecaster": "._expansion_sequence",
-    "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence",
+    "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence", "UNet": "._expansion_sequence",
     # _expansion_trees
     "DecisionTreeClassifier": "._expansion_trees", "DecisionTreeRegressor": "._expansion_trees",
     "BaggingClassifier": "._expansion_trees", "BaggingRegressor": "._expansion_trees",
