@@ -2114,7 +2114,9 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=None, n_permutati
 
 
 # Import-time connection; constructing and sizing DeviceRows each hand off once.
-from ._native_arena_rows import connect as _connect_arena_rows
+# The rows door may already be connected by the estimator hub (lane
+# py-tables-1); this adds the resident row store's keys either way.
+from ._native_arena_rows import connect_resident as _connect_arena_rows
 _connect_arena_rows()
 
 # The compiled family owner (bindings/model_selection_native_door.mojo), connected

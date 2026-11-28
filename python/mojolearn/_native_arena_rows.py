@@ -3,7 +3,15 @@
 
 
 def connect():
-    # glue: retain native entry and immutable slot identities during import
+    # glue: retain native entry and immutable slot identities during import.
+    # Once per process: by the estimator hub's first connection pass
+    # (_families._connect_pass) or by model selection's import, whichever is
+    # first (lane py-tables-1: the hub no longer imports model selection, and
+    # a family import connected this door through it). The resident row
+    # store's keys are model selection's (`connect_resident`).
+    from . import _arena_io
+    if _arena_io._ROWS_CONTEXT is not None:
+        return _arena_io._ROWS_CONTEXT
     # The compound upload-error path constructs this exception natively.
     # Admit the immutable CPython builtin before retaining it: a replacement
     # installed before package import must never become a constructor hook.
@@ -26,7 +34,7 @@ def connect():
     import re
     import sys
     from ._native_classical_warnings import connect_warnings
-    from . import _arena_io, model_selection, _backend
+    from . import _backend
     from ._buffer import _native
     from ._array import Array
     from ._native_classical_bridge import _numpy_free_context
@@ -54,12 +62,18 @@ def connect():
     # replacing it with an arena-only subset broke NumPy-free cross_val_score
     # with a missing ('memoryview',) lookup before the first fold could run.
     native_types = context["owner_native_types"]
+    # The resident row store's four keys (model_selection._Resident) are
+    # None until model selection's import connects them (`connect_resident`):
+    # no `_Resident` exists before it, so no reader can meet one
+    # (bindings/arena_rows_native_door.mojo compares a take by identity;
+    # arena_resident_native_door.mojo and arena_owner_door.mojo serve a
+    # `_Resident` only).
     context.update(arena_native_types=native_types, native_module_type=ModuleType, arena_memoryview=memoryview,
                    arena_half_copy_canonical=half_copy_canonical,
-                   arena_resident_class=model_selection._Resident,
-                   arena_resident_owner_get=vars(model_selection._Resident)['_owner'].__get__,
-                   arena_resident_owner_set=vars(model_selection._Resident)['_owner'].__set__,
-                   arena_resident_take=vars(model_selection._Resident)['take'],
+                   arena_resident_class=None,
+                   arena_resident_owner_get=None,
+                   arena_resident_owner_set=None,
+                   arena_resident_take=None,
                    arena_cast=entries['cast'],
                    maxabs_rows_class=_arena_io.DeviceRows,
                    maxabs_rows_owner=vars(_arena_io.DeviceRows)['_owner'].__get__,
@@ -131,5 +145,18 @@ def connect():
                    cache_local=_arena_io._LOCAL, cache_object_new=object.__new__)
     _arena_io._ROWS_CALL = call
     _arena_io._ROWS_CONTEXT = context
-    model_selection._RESIDENT_CALL = call
+    return context
+
+
+def connect_resident():
+    # glue: once, at model selection's import: the door above (connected
+    # first when nothing did) and model selection's resident row store, the
+    # keys and the two names its methods call through.
+    from . import _arena_io, model_selection
+    context = connect()
+    context.update(arena_resident_class=model_selection._Resident,
+                   arena_resident_owner_get=vars(model_selection._Resident)['_owner'].__get__,
+                   arena_resident_owner_set=vars(model_selection._Resident)['_owner'].__set__,
+                   arena_resident_take=vars(model_selection._Resident)['take'])
+    model_selection._RESIDENT_CALL = _arena_io._ROWS_CALL
     model_selection._RESIDENT_CONTEXT = context

@@ -320,8 +320,11 @@ def connect_host_tree_member(cls):
     # selection hub connected its marked classes: the class is registered here, at its own import, with the
     # register function and registry the hub's connection kept (python/mojolearn/_native_msel_dispatch.py
     # `family_msel_register`). Before the hub exists nothing is done: its first connection scans this module.
-    selection = sys.modules.get(__package__ + '.model_selection')
-    context = vars(selection).get('_NATIVE_CONTEXT') if selection is not None else None
+    # The hub's context is the family owners' shared context (the same object
+    # as model_selection._NATIVE_CONTEXT), which the hub connects without
+    # importing model selection (lane py-tables-1, _families._estimator_hub).
+    bridge = sys.modules.get(__package__ + '._native_family_bridge')
+    context = vars(bridge).get('_CONTEXT') if bridge is not None else None
     if type(context) is not dict:
         return
     register = context.get('family_msel_register')

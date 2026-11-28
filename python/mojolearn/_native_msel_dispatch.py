@@ -161,7 +161,9 @@ def connect(context, package):
     # The search layouts before the member scan (lane w3f3-b): `_connect_search_members` registers the marked
     # search classes from them, so on a first pass without them GridSearchCV / RandomizedSearchCV stayed waiting
     # (and listed as pending migration) until a later pass.
-    if 'family_msel_search_layouts' not in context:
+    # The search classes are model selection's: connected in the first pass
+    # after it is imported (it is not the estimator hub; lane py-tables-1).
+    if 'family_msel_search_layouts' not in context and loaded('model_selection') is not None:
         from ._native_msel_search import connect as connect_search
         connect_search(context, loaded('model_selection'))
     # The register function is kept for a marked class whose module loads lazily after this connection and
@@ -192,7 +194,16 @@ def connect(context, package):
                                                         if value not in registry),
                    family_msel_backend_fields=vars(_backend))
 
+    # The scorers' metric plans (_native_msel_metric_plans) and the parallel
+    # CV metadata serve model selection's scorers and searches only: connected
+    # once model selection is imported, never by another family's import
+    # (lane py-tables-1). Their readers: bindings/msel_scorer_native_door.mojo,
+    # msel_search_state_door.mojo, providers/python/member_ensemble_boundary_door.mojo
+    # `_scorer_kwargs` (a `scoring=` value, which only model selection makes),
+    # and bindings/parallel_cv_native_door.mojo (parallel_model_selection).
     selection = loaded('model_selection')
+    if selection is None:
+        return
     if 'family_msel_metric_plans' not in context:
         from ._native_msel_scorers import connect as connect_scorers
         connect_scorers(context, selection)
