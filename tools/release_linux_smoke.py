@@ -141,7 +141,7 @@ PER_BINDING = {
 # tier it was filed under, which is what a release smoke is for.
 ALL_BINDINGS = (
     "_mojolearn", "_mojolearn_gbdt", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_rf",
-    "_mojolearn_trees", "_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn_trees", "_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_dart", "_mojolearn_solver", "_mojolearn_linkage",
     "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_score", "_mojolearn_preprocessing", "_mojolearn_tsa", "_mojolearn_linalg",
     "_mojolearn_arima", "_mojolearn_training", "_mojolearn_gp",
     "_mojolearn_mamba", "_mojolearn_transformer",
@@ -170,7 +170,7 @@ IDENTICAL_ONLY_BINDINGS = frozenset({
 #: Classical ML (2026-09-25): loads under fast and identical. Checked against `_backend._CLASSICAL_FAST` in main(),
 #: and kept equal to packaging/linux/smoke.py's set.
 CLASSICAL_FAST_BINDINGS = frozenset({
-    "_mojolearn", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_solver", "_mojolearn_linkage",
+    "_mojolearn", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_dart", "_mojolearn_solver", "_mojolearn_linkage",
     "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_score", "_mojolearn_preprocessing", "_mojolearn_tsa",
     "_mojolearn_linalg", "_mojolearn_arima", "_mojolearn_gp",
     "_mojolearn_kernel_methods", "_mojolearn_mixture", "_mojolearn_hdbscan",

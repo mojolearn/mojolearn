@@ -243,7 +243,7 @@ _MODULES = (
     "_mojolearn_gbdt",
     "_mojolearn_rf",
     "_mojolearn_trees",
-    "_mojolearn_svm", "_mojolearn_iforest",
+    "_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_dart",
     "_mojolearn_solver", "_mojolearn_linkage",
     "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_score",
     "_mojolearn_preprocessing",
@@ -361,7 +361,7 @@ _TIERED = frozenset({
 _CLASSICAL_FAST = frozenset({
     "_mojolearn",  # k-means and k-NN; buffer helpers stay IDENTICAL
     "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density",
-    "_mojolearn_svm", "_mojolearn_iforest",
+    "_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_dart",
     "_mojolearn_solver", "_mojolearn_linkage",
     "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_score",
     "_mojolearn_preprocessing",

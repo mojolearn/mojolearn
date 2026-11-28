@@ -15,8 +15,8 @@ from std.python.bindings import PythonModuleBuilder
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.dart_runs_host import publish_x_trees_dart_host
-from gbdt.dart_member import dart_member_publish_image
+# The DART entry and the DART member entry moved to bindings/_mojolearn_dart_host.mojo
+# (lane binding-split-e-1, 2026-11-28), with their two publication lines.
 from core.ensemble_member import ensemble_member_publish_image
 from providers.python.xtrees_api_pyapi_door import register, tree_shap_cache_create_args, tree_shap_cache_values_args
 from xtrees import shap_host as shap_cpu
@@ -99,14 +99,6 @@ def tree_shap_binding(forest: PythonObject, tscale: PythonObject, cover: PythonO
     return PythonObject(p[0])
 
 
-# ---- DART, host twin: no Python entries since lane calltable-gbdt-forest-dart
-# (2026-11-11). The round (under DART_HOST) and the predict run through this
-# image's native DART entry (xtrees/dart_runs_host.mojo, published at init
-# below; callers in bindings/trees_public_boost_door.mojo). Removed with them: the
-# x_trees_dart_{open,step,add,close,predict} Python entries and their
-# parameter-list unpacking.
-
-
 def tree_shap_cache_create_binding(forest: PythonObject, tscale: PythonObject,
                                    cover: PythonObject, params: PythonObject) raises -> PythonObject:
     var a = tree_shap_cache_create_args(forest, params)
@@ -153,9 +145,7 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         m.def_function[tree_shap_cache_release_binding]("x_trees_tree_shap_cache_release")
         m.def_function[tree_shap_prepare_binding]("x_trees_tree_shap_prepare")
         m.def_function[tree_shap_binding]("x_trees_tree_shap")
-        # The DART entry, the GPU binding's host twin (xtrees/dart_runs_host.mojo).
-        publish_x_trees_dart_host(0)
-        dart_member_publish_image(0)
+        # The DART entry and the DART member entry: bindings/_mojolearn_dart_host.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.
         ensemble_member_publish_image(0)
         # TOMBSTONE: x_trees_dart_idn (dead native entry: a capability probe nothing reads; the DART owner probes x_trees_dart_open) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.

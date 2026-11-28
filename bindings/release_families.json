@@ -128,6 +128,8 @@
    "_mojolearn_x_trees_host",
    "_mojolearn_iforest",
    "_mojolearn_iforest_host",
+   "_mojolearn_dart",
+   "_mojolearn_dart_host",
    "_mojolearn_forest_host",
    "_mojolearn_runtime_trees_host"
   ],

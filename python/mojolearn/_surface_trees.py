@@ -34,9 +34,8 @@ FAMILIES = (
             "trees-bagging-reg",
             "trees-adaboost-clf",
             "trees-adaboost-reg",
-            "trees-dart-reg",
-            "trees-dart-clf",
-            "trees-dart-options",
+            # trees-dart-reg, trees-dart-clf, trees-dart-options, m-dart-score: the `dart` family
+            # (python/mojolearn/host_surface.py; lane binding-split-e-1, 2026-11-28)
             "trees-random-embedding",
             "trees-voting-clf",
             "trees-voting-reg",
@@ -59,7 +58,6 @@ FAMILIES = (
                         "generic-digest-trees",
                         "generic-params-trees",
                         "generic-pickle-trees",
-                        "m-dart-score",
                         "m-dt-reg-methods",
                         "m-multioutput-clf-score",
                         "m-multioutput-ridge-score",
@@ -87,8 +85,6 @@ FAMILIES = (
             "BaggingRegressor",
             "AdaBoostClassifier",
             "AdaBoostRegressor",
-            "DARTRegressor",
-            "DARTClassifier",
             "RandomTreesEmbedding",
             "VotingClassifier",
             "VotingRegressor",
@@ -103,8 +99,7 @@ FAMILIES = (
             "PermutationExplainer",
         ),
         display="the trees expansion lane's ensemble glue",
-        host_modules=("xtrees/ops.mojo", "providers/python/xtrees_api_pyapi_door.mojo", "xtrees/api_kernels.mojo", "xtrees/shap.mojo", "xtrees/agnostic.mojo", "xtrees/agnostic_host.mojo",
-                      "xtrees/dart_units.mojo", "xtrees/dart_host.mojo"),
+        host_modules=("xtrees/ops.mojo", "providers/python/xtrees_api_pyapi_door.mojo", "xtrees/api_kernels.mojo", "xtrees/shap.mojo", "xtrees/agnostic.mojo", "xtrees/agnostic_host.mojo"),
         exports=(
             # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
             "label_weights_native_api_v1",

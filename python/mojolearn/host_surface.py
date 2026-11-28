@@ -3019,6 +3019,34 @@ FAMILIES = (
         ships_in_wheel=True,
     ),
     dict(
+        # lane binding-split-e-1 (2026-11-28): DARTRegressor and DARTClassifier's own
+        # host binding, split from the trees expansion lane's x_trees family
+        # (bindings/_mojolearn_dart_host.mojo: the DART entry and the DART member entry);
+        # it routes `_mojolearn_dart` on a CPU-only install. The DART lanes, classes and
+        # host modules below were the x_trees family's (python/mojolearn/_surface_trees.py).
+        family="dart",
+        binding="_mojolearn_dart_host",
+        routes="_mojolearn_dart",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("trees-dart-reg", "trees-dart-clf", "trees-dart-options",
+                        # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
+                        # RECORD OWED: the release's one verification records them
+                        "m-dart-score",),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("DARTRegressor", "DARTClassifier"),
+        display="the DART boosted trees",
+        host_modules=("xtrees/dart_units.mojo", "xtrees/dart_host.mojo"),
+        exports=(
+            "dart_host_numeric_mode", "dart_host_vendor", "dart_host_column", "dart_host_sabotage",
+            "dart_numeric_mode", "dart_vendor",
+        ),
+        gate="tools/algos_lane_check.sh",
+        wheel_note="Ships: the DART boosting round and predict on a CPU.",
+        ships_in_wheel=True,
+    ),
+    dict(
         family="trees",
         binding="_mojolearn_trees_host",
         routes="_mojolearn_trees",

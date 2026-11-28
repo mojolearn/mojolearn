@@ -232,6 +232,10 @@ def _iforest():                                           # _mojolearn_iforest
     mojolearn.IsolationForest(n_estimators=4).fit(xs)
 
 
+def _dart():                                              # _mojolearn_dart
+    mojolearn.DARTClassifier(n_estimators=2).fit(xs, ys)
+
+
 def _tsa():                                               # _mojolearn_tsa
     mojolearn.kpss_test(series)
 
@@ -401,6 +405,7 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_linkage", _linkage),
     ("_mojolearn_svm", _svm),
     ("_mojolearn_iforest", _iforest),
+    ("_mojolearn_dart", _dart),
     ("_mojolearn_tsa", _tsa),
     ("_mojolearn_metrics", _metrics),
     ("_mojolearn_preprocessing", _preprocessing),

@@ -11,8 +11,8 @@ from std.python.bindings import PythonModuleBuilder
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from xtrees.glue_runs import publish_x_trees_glue, x_trees_glue_vendor
-from xtrees.dart_runs_device import publish_x_trees_dart_device
-from gbdt.dart_member import dart_member_publish_image
+# The DART entry and the DART member entry moved to bindings/_mojolearn_dart.mojo
+# (lane binding-split-e-1, 2026-11-28), with their two publication lines.
 from core.ensemble_member import ensemble_member_publish_image
 from providers.python.xtrees_api_pyapi_door import register, tree_shap_cache_values_args
 from xtrees import shap_device as shap_dev
@@ -84,15 +84,6 @@ def tree_shap_binding(forest: PythonObject, tscale: PythonObject, cover: PythonO
     return PythonObject(p[0])
 
 
-# ---- DART (round, predict and the kept forest): no Python entries since lane
-# calltable-gbdt-forest-dart (2026-11-11). Their bodies run through this image's
-# native DART entry (xtrees/dart_runs_device.mojo, published at init below;
-# callers in bindings/trees_public_boost_door.mojo through xtrees/dart_calls.mojo).
-# Removed with them: the x_trees_dart_{open,step,add,close,predict} and
-# x_trees_dart_forest_{prepare,predict,release} Python entries and their
-# parameter-list unpacking; the DART door was their only caller.
-
-
 def tree_shap_prepare_retain_binding(forest: PythonObject, tscale: PythonObject, bg: PythonObject,
                                      cover: PythonObject, ev: PythonObject, meta: PythonObject,
                                      params: PythonObject) raises -> PythonObject:
@@ -140,9 +131,7 @@ def build__mojolearn_x_trees() -> PythonObject:
         m.def_function[tree_shap_binding]("x_trees_tree_shap")
         m.def_function[numeric_mode_binding]("x_trees_numeric_mode")
         m.def_function[vendor_binding]("x_trees_vendor")
-        # The DART entry (round under DART_DEVICE, predict and kept forest always).
-        publish_x_trees_dart_device(x_trees_glue_vendor(COMPILED_VENDOR))
-        dart_member_publish_image(x_trees_glue_vendor(COMPILED_VENDOR))
+        # The DART entry and the DART member entry: bindings/_mojolearn_dart.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.
         ensemble_member_publish_image(x_trees_glue_vendor(COMPILED_VENDOR))
         # TOMBSTONE: x_trees_dart_idn (dead native entry: a capability probe nothing reads; the DART owner probes x_trees_dart_open) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
