@@ -60,14 +60,24 @@ __all__ = ["DeviceCache", "DeviceRows", "resident", "RESIDENT_MIN_WORDS"]
 
 
 def _connect_rows(owner, operation, args, context):
-    # glue: the native rows / cache door is connected by model_selection's
-    # import (_native_arena_rows.connect replaces this name and
-    # _ROWS_CONTEXT). A `resident()` block, a DeviceCache or a DeviceRows used
-    # before anything imported model_selection raised NameError: '_ROWS_CALL'
-    # is not defined (74 GPU verify lanes entering resident() first, L40S
-    # smoke of main 3cd641b37e; lane gs-fix). The first such use imports it
-    # once; every later call goes straight to the native entry.
-    from . import model_selection  # noqa: F401 -- its import connects the door
+    # glue: the native rows / cache door is connected by the estimator hub's
+    # first connection pass or by model_selection's import
+    # (_native_arena_rows.connect replaces this name and _ROWS_CONTEXT). A
+    # `resident()` block, a DeviceCache or a DeviceRows used before anything
+    # imported model_selection raised NameError: '_ROWS_CALL' is not defined
+    # (74 GPU verify lanes entering resident() first, L40S smoke of main
+    # 3cd641b37e; lane gs-fix). The first such use connects the door once;
+    # every later call goes straight to the native entry.
+    # Lane hub-reach-1 (2026-11-28): the door itself, not model selection's
+    # import, which only reached it through `_native_arena_rows.connect`
+    # (since lane py-tables-1 that connection needs no model selection). The
+    # import made every file that names `_arena_io` (the shared family
+    # context, the label and arena program bridges: what `import mojolearn`
+    # runs) a static importer of model selection and, through it, of the
+    # trees, metrics and kernel modules (tools/lane_select.py
+    # `package_import_time_closure`).
+    from ._native_arena_rows import connect
+    connect()
     if _ROWS_CALL is _connect_rows:
         raise ImportError("mojolearn._arena_io: the native DeviceRows door did not connect")
     return _ROWS_CALL(owner, operation, args, _ROWS_CONTEXT)
