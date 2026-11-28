@@ -10136,15 +10136,20 @@ def harness_lanes(ref, path=HARNESS):
             retired = retired_lane_subtraction(old, new, path)
             if retired is not None:
                 HARNESS_WHY[key] = RETIRED_WHY.get(path, "lanes retired")
-                return retired
+                # a lane that runs an edited surviving lane moves with it (`with_lane_runners`)
+                return sorted(with_lane_runners(retired))
             # A shared statement moved. Before answering every lane, ask the
             # call graph WHICH lanes reach what moved (2026-09-22).
             lanes, why = harness_closure_lanes(old, new, path)
             HARNESS_WHY[key] = why
-            return lanes
+            if lanes is None or lanes == EVERY_LANE:
+                return lanes
+            # a lane that runs a selected lane (`LANES["kde"]`) moves with it (`with_lane_runners`)
+            return sorted(with_lane_runners(lanes))
     HARNESS_WHY[key] = "lane bodies, additions and lane-keyed prose only"
-    return sorted(prose | {n for n in set(old_lanes) | set(new_lanes)
-                           if old_lanes.get(n) != new_lanes.get(n)})
+    # a lane that runs an edited lane (`LANES["kde"]`) moves with it (`with_lane_runners`)
+    return sorted(with_lane_runners(prose | {n for n in set(old_lanes) | set(new_lanes)
+                                             if old_lanes.get(n) != new_lanes.get(n)}))
 
 
 def _lane_keyed_prose(old_others, new_others, lane_names):
@@ -11088,6 +11093,33 @@ def _fragment_refs(top):
     return out
 
 
+_LANE_RUNS = {}
+_CACHES.append(_LANE_RUNS)
+
+
+def lane_runs():
+    """{lane: the other lanes its code runs through the registry (`LANES["kde"](ml, ...)`), transitively}, from
+    the IMPORTED harness, by the same walk that seeds the lane (`_code_names`, which follows the registry)."""
+    if not _LANE_RUNS:
+        ib = identity_break()
+        registry = ib.LANES
+        name_of = {id(fn): name for name, fn in registry.items()}
+        for lane, fn in registry.items():
+            funcs = []
+            _code_names(fn, vars(ib), funcs=funcs)
+            _LANE_RUNS[lane] = frozenset(name_of[id(f)] for f in funcs if id(f) in name_of) - {lane}
+    return _LANE_RUNS
+
+
+def with_lane_runners(lanes):
+    """`lanes` plus every lane that RUNS one of them (`lane_runs`). A harness or fragment edit to the body of
+    `kde`, or to a helper only `kde` calls, moves `kde-score` too: kde-score fits by calling `LANES["kde"]`
+    (lane shared-lanes-1, 2026-11-28; the harness call graph and the fragment rule placed such an edit on
+    the edited lane alone)."""
+    lanes = set(lanes)
+    return lanes | {n for n, runs in lane_runs().items() if runs & lanes}
+
+
 def fragment_lanes(path, ref, every):
     """The lanes a change to expansion fragment `path` can move: the lanes
     its expansion lane's identity fragment registers now, the lanes any
@@ -11125,7 +11157,7 @@ def fragment_lanes(path, ref, every):
                 core_texts.append(old)
         for text in core_texts:
             named |= {ln.split("#", 1)[0].strip() for ln in text.splitlines()} - {""}
-    return sorted(n for n in named if n in every)
+    return sorted(n for n in with_lane_runners(named) if n in every)
 
 
 def harness_closure_lanes(old_text, new_text, path=HARNESS):
