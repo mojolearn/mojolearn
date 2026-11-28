@@ -3,7 +3,7 @@
 family's host classes (moved whole from `_classical_host.py` by lane
 host-glue-split-1, 2026-11-28; the shared base is `_host_common.py`). They
 bind `mojolearn/host/_mojolearn_decomp_host.so` (the PCA and TruncatedSVD
-entries left `_mojolearn_estimators_host.so` for it with lane binding-split-2,
+entries left the estimators host binary for it with lane binding-split-2,
 2026-11-28). This module holds no arithmetic.
 """
 from . import _host_common as _c

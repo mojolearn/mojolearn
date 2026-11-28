@@ -67,7 +67,6 @@ from core.logistic_native_api import (
 )
 from glm.host.logistic_native_host import QnHostKernels, LOGISTIC_HOST_API
 from glm.mojolearn_estimators_host_run import (
-    _pp_load, _pp_out,
     _publish_linear_entry_table, _publish_estimators_qn_table,
 )
 from glm.host.linear_svc_native_host import LINEAR_SVC_HOST_API
@@ -104,25 +103,11 @@ from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE, OP_TN, gemm_orac
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
 from glm.host.qn_oracle import QN_ORACLE_HOST_SABOTAGE, host_qn_fit
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_predict_task_count
-from kernel_methods.host.km_host_oracle import (
-    kmh_kernel_ridge_predict,
-    kmh_nystroem_transform,
-    kmh_rbf_sampler_transform,
-)
-from preprocessing.host.scaler_oracle import (
-    SCALER_ORACLE_HOST_SABOTAGE,
-    host_minmax_transform,
-    host_standard_transform,
-)
+# Lane binding-split-2: the kernel-methods and scaler oracle imports and the saved-model host
+# bodies went with the deleted saved-model copies (see below).
 from glm.estimators_host_impl import (
-    cd_predict_host_run,
-    kernel_ridge_predict_host_run,
-    minmax_transform_host_run,
-    nystroem_transform_host_run,
     ols_fit_host_run,
-    rbf_sampler_transform_host_run,
     ridge_fit_host_run,
-    standard_transform_host_run,
 )
 # Lane binding-split-2: the PCA and TruncatedSVD imports (decomposition host oracles and
 # APIs, the PCA ops table, the classical transforms, the host bodies) went with their
@@ -167,11 +152,11 @@ def estimators_host_sabotage_binding() raises -> PythonObject:
     # (bindings/_mojolearn_decomp_host.mojo answers for it), KDE_ORACLE_,
     # DBSCAN_ORACLE_ and LABELED_PREDICT_HOST_SABOTAGE with the density entries
     # (bindings/_mojolearn_density_host.mojo); every arm reads the one define,
-    # so the answer is unchanged.
+    # so the answer is unchanged. SCALER_ORACLE_HOST_SABOTAGE left with the saved
+    # scaler copies (the preprocessing host binding answers for it).
     return PythonObject(
         CLASSICAL_HOST_SABOTAGE
         or QN_ORACLE_HOST_SABOTAGE
-        or SCALER_ORACLE_HOST_SABOTAGE
         or GEMM_ORACLE_HOST_SABOTAGE
     )
 
@@ -497,231 +482,14 @@ def qn_sigmoid_binding(
     return PythonObject(0)
 
 
-# ===========================================================================
-# SAVED-MODEL INFERENCE FOR THE SCALERS, COORDINATE DESCENT AND THE KERNEL
-# METHODS (lane/inference-linear-svm, 2026-09-15). Their training bindings
-# (preprocessing, solver, kernel_methods) are reference-only and do not ship
-# in a wheel, so the transform and predict entries a saved model needs are
-# served from this shipped binding under the GPU bindings' names and
-# contracts. Each entry below repeats the reference host binding's guards
-# and calls the same host restatement:
-#   standard_transform, minmax_transform  bindings/_mojolearn_preprocessing_host.mojo
-#                                         over preprocessing/host/scaler_oracle.mojo
-#   cd_predict                            bindings/_mojolearn_solver_host.mojo
-#                                         (gemm_oracle at OP_TN, then ftz(v + intercept))
-#   kernel_ridge_predict, nystroem_transform, rbf_sampler_transform
-#                                         bindings/_mojolearn_kernel_methods_host.mojo
-#                                         over kernel_methods/host/km_host_oracle.mojo
-# No fit entry of those families is compiled here; the fits stay in the
-# reference bindings.
-# ===========================================================================
-
-
-def standard_transform_binding(
-    x_addr: PythonObject, mean_addr: PythonObject, scale_addr: PythonObject,
-    out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`standard_transform`, the preprocessing host binding's entry and
-    contract: params=[n,d,inverse,with_mean,with_std]; output n*d row-major
-    by `host_standard_transform`. Returns n*d."""
-    if len(params) != 5:
-        raise Error("standard_transform: requires 5 parameters")
-    var n = _index(params[0])
-    var d = _index(params[1])
-    var inverse = _index(params[2])
-    var with_mean = _index(params[3])
-    var with_std = _index(params[4])
-    if n <= 0 or d <= 0 or d > 2147483647 or n > 2147483647 // d:
-        raise Error("StandardScaler: positive dimensions with n*d<=Int32.max required")
-    if with_mean < 0 or with_mean > 1 or with_std < 0 or with_std > 1:
-        raise Error("StandardScaler: flags must be 0 or 1")
-    var x_address = _index(x_addr)
-    var mean_address = _index(mean_addr)
-    var scale_address = _index(scale_addr)
-    var output = _pp_out(_index(out_addr))
-    with GILReleased(Python()):
-        # The owned copies are taken with the GIL released (native memcpy only).
-        var x = _pp_load(x_address, n * d)
-        var mean = _pp_load(mean_address, d)
-        var scale = _pp_load(scale_address, d)
-        standard_transform_host_run(x, mean, scale, output, n, d, inverse, with_mean, with_std)
-    return PythonObject(n * d)
-
-
-def minmax_transform_binding(
-    x_addr: PythonObject, scale_addr: PythonObject, min_addr: PythonObject,
-    out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`minmax_transform`, the preprocessing host binding's entry and
-    contract: params=[n,d,inverse,clip,feature_min,feature_max]; output n*d
-    row-major by `host_minmax_transform`. Returns n*d."""
-    if len(params) != 6:
-        raise Error("minmax_transform: requires 6 parameters")
-    var n = _index(params[0])
-    var d = _index(params[1])
-    var inverse = _index(params[2])
-    var clip = _index(params[3])
-    var lower = Float32(Float64(py=params[4]))
-    var upper = Float32(Float64(py=params[5]))
-    if n <= 0 or d <= 0 or d > 2147483647 or n > 2147483647 // d:
-        raise Error("MinMaxScaler: positive dimensions with n*d<=Int32.max required")
-    if not isfinite(lower) or not isfinite(upper) or lower >= upper:
-        raise Error("MinMaxScaler: finite increasing Float32 feature range required")
-    var x_address = _index(x_addr)
-    var scale_address = _index(scale_addr)
-    var offset_address = _index(min_addr)
-    var output = _pp_out(_index(out_addr))
-    with GILReleased(Python()):
-        # The owned copies are taken with the GIL released (native memcpy only).
-        var x = _pp_load(x_address, n * d)
-        var scale = _pp_load(scale_address, d)
-        var offset = _pp_load(offset_address, d)
-        minmax_transform_host_run(x, scale, offset, output, n, d, inverse, clip, lower, upper)
-    return PythonObject(n * d)
-
-
-def cd_predict_binding(
-    x_addr: PythonObject,
-    coef_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`cd_predict`, the solver host binding's entry and contract: `x_addr`
-    COLUMN-MAJOR `n_rows x n_cols`, params [n_rows, n_cols, intercept],
-    `pred = gemm_oracle(x, coef, OP_TN, n_rows, 1, n_cols)` then
-    `ftz(v + intercept)` when the intercept is not zero. Returns 0."""
-    if len(params) != 3:
-        raise Error(
-            "cd_predict: params must contain n_rows, n_cols, intercept"
-        )
-    var x_address = _index(x_addr)
-    var coef_address = _index(coef_addr)
-    var op = f32_ptr(_index(out_addr))
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var intercept = Float32(Float64(py=params[2]))
-    with GILReleased(Python()):
-        cd_predict_host_run(x_address, coef_address, op, n_rows, n_cols, intercept)
-    return PythonObject(0)
-
-
-def kernel_ridge_predict_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`kernel_ridge_predict`, the kernel_methods host binding's entry and
-    contract. `addrs`: 0 x_fit, 1 dual, 2 x_new, 3 out. `params`: 0 n, 1 d,
-    2 t, 3 kernel, 4 degree, 5 gamma, 6 coef0, 7 alpha, 8 info, 9 q.
-    Returns 0."""
-    if len(addrs) != 4:
-        raise Error(
-            "kernel_ridge_predict: addrs must contain 4 addresses (x_fit,"
-            " dual, x_new, out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 10:
-        raise Error(
-            "kernel_ridge_predict: params must contain 10 values (n, d, t,"
-            " kernel, degree, gamma, coef0, alpha, info, q), got "
-            + String(len(params))
-        )
-    var op = f32_ptr(Int(py=addrs[3]))
-    var n = Int(py=params[0])
-    var d = Int(py=params[1])
-    var t = Int(py=params[2])
-    var kernel = Int(py=params[3])
-    var degree = Int(py=params[4])
-    var gamma = Float64(py=params[5])
-    var coef0 = Float64(py=params[6])
-    var q = Int(py=params[9])
-    var x_fit_address = Int(py=addrs[0])
-    var dual_address = Int(py=addrs[1])
-    var x_new_address = Int(py=addrs[2])
-    with GILReleased(Python()):
-        # The owned copies are taken with the GIL released (native memcpy only).
-        var x_fit = read_f32(x_fit_address, max(0, n * d))
-        var dual = read_f32(dual_address, max(0, n * t))
-        var x_new = read_f32(x_new_address, max(0, q * d))
-        kernel_ridge_predict_host_run(
-            op, x_fit, dual, x_new, n, d, t, kernel, degree, gamma, coef0, q
-        )
-    return PythonObject(0)
-
-
-def nystroem_transform_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`nystroem_transform`, the kernel_methods host binding's entry and
-    contract. `addrs`: 0 components, 1 indices, 2 normalization,
-    3 eigenvalues, 4 eigenvectors, 5 x, 6 out. `params`: 0 q, 1 d, 2 kernel,
-    3 degree, 4 gamma, 5 coef0, 6 seed, 7 sweeps, 8 m. Returns 0."""
-    if len(addrs) != 7:
-        raise Error(
-            "nystroem_transform: addrs must contain 7 addresses (components,"
-            " indices, normalization, eigenvalues, eigenvectors, x, out),"
-            " got "
-            + String(len(addrs))
-        )
-    if len(params) != 9:
-        raise Error(
-            "nystroem_transform: params must contain 9 values (q, d, kernel,"
-            " degree, gamma, coef0, seed, sweeps, m), got "
-            + String(len(params))
-        )
-    var q = Int(py=params[0])
-    var d = Int(py=params[1])
-    var kernel = Int(py=params[2])
-    var degree = Int(py=params[3])
-    var gamma = Float64(py=params[4])
-    var coef0 = Float64(py=params[5])
-    var m = Int(py=params[8])
-    var components_address = Int(py=addrs[0])
-    var normalization_address = Int(py=addrs[2])
-    var x_address = Int(py=addrs[5])
-    var op = f32_ptr(Int(py=addrs[6]))
-    with GILReleased(Python()):
-        # The owned copies are taken with the GIL released (native memcpy only).
-        var components = read_f32(components_address, max(0, q * d))
-        var normalization = read_f32(normalization_address, max(0, q * q))
-        var x = read_f32(x_address, max(0, m * d))
-        nystroem_transform_host_run(
-            op, components, normalization, x, q, d, kernel, degree, gamma, coef0, m
-        )
-    return PythonObject(0)
-
-
-def rbf_sampler_transform_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`rbf_sampler_transform`, the kernel_methods host binding's entry and
-    contract. `addrs`: 0 weights, 1 offset, 2 x, 3 out. `params`: 0 d, 1 q,
-    2 gamma, 3 seed, 4 sigma, 5 scale, 6 m. Returns 0."""
-    if len(addrs) != 4:
-        raise Error(
-            "rbf_sampler_transform: addrs must contain 4 addresses (weights,"
-            " offset, x, out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 7:
-        raise Error(
-            "rbf_sampler_transform: params must contain 7 values (d, q,"
-            " gamma, seed, sigma, scale, m), got "
-            + String(len(params))
-        )
-    var d = Int(py=params[0])
-    var q = Int(py=params[1])
-    var scale = Float32(Float64(py=params[5]))
-    var m = Int(py=params[6])
-    var weights_address = Int(py=addrs[0])
-    var offset_address = Int(py=addrs[1])
-    var x_address = Int(py=addrs[2])
-    var op = f32_ptr(Int(py=addrs[3]))
-    with GILReleased(Python()):
-        # The owned copies are taken with the GIL released (native memcpy only).
-        var weights = read_f32(weights_address, max(0, d * q))
-        var offset = read_f32(offset_address, max(0, q))
-        var x = read_f32(x_address, max(0, m * d))
-        rbf_sampler_transform_host_run(op, weights, offset, x, d, q, scale, m)
-    return PythonObject(0)
+# Lane binding-split-2 (2026-11-28): the SAVED-MODEL INFERENCE copies for the scalers,
+# coordinate descent and the kernel methods (standard_transform, minmax_transform, cd_predict,
+# kernel_ridge_predict, nystroem_transform, rbf_sampler_transform; lane/inference-linear-svm,
+# 2026-09-15) are deleted: their families' own host bindings ship now and serve the same names,
+# contracts, refusal texts and arithmetic (bindings/_mojolearn_preprocessing_host.mojo, whose two
+# transforms now also copy with the GIL released as these did; _mojolearn_solver_host.mojo;
+# _mojolearn_kernel_methods_host.mojo), and _host_prep.py, _host_solver.py and _host_kernel.py
+# connect those. Code recoverable at 73409886c4.
 
 
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_estimators_host.mojo
@@ -772,12 +540,8 @@ def build__mojolearn_estimators_host() -> PythonObject:
         module.def_function[qn_predict_binary_binding]("qn_predict_binary")
         module.def_function[qn_sigmoid_binding]("qn_sigmoid")
         module.def_function[qn_softmax_binding]("qn_softmax")
-        module.def_function[standard_transform_binding]("standard_transform")
-        module.def_function[minmax_transform_binding]("minmax_transform")
-        module.def_function[cd_predict_binding]("cd_predict")
-        module.def_function[kernel_ridge_predict_binding]("kernel_ridge_predict")
-        module.def_function[nystroem_transform_binding]("nystroem_transform")
-        module.def_function[rbf_sampler_transform_binding]("rbf_sampler_transform")
+        # Lane binding-split-2: the six saved-model copies (standard_transform ... rbf_sampler_transform)
+        # are deleted; their families' host bindings serve them (see above).
         var published_module = module.finalize()
         _publish_linear_entry_table()
         _publish_estimators_qn_table()

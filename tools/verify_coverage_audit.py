@@ -1650,17 +1650,10 @@ ANNOTATIONS_BY_SRC = {
                            ("standard_transform", "standard-scaler"),
                            ("minmax_fit", "minmax-scaler"),
                            ("minmax_transform", "minmax-scaler"))},
-    **{(entry, "bindings/_mojolearn_estimators_host.mojo"): (
-        "owed", [lane],
-        "Source reach requires MOJOLEARN_IDENTITY_HOST_INFER=" + lane +
-        ": the lane saves its scaler, host_model loads Host" + estimator +
-        ", and the held-out transform uses the estimators_host entry. Ordinary "
-        "CPU records exercise preprocessing_host instead. Bounded local CPU host-infer "
-        "execution passed at e7c23510b (base fixture, one repeat; retained "
-        "scaler-host-infer-cpu-e7c23510b.result.json). Matching installed-package and "
-        "reference qualification are still owed; this is not full fixture coverage.")
-       for entry, lane, estimator in (("standard_transform", "standard-scaler", "StandardScaler"),
-                                     ("minmax_transform", "minmax-scaler", "MinMaxScaler"))},
+    # Lane binding-split-2 (2026-11-28): the estimators host binding's saved-model copies of
+    # standard_transform / minmax_transform are deleted (HostStandardScaler and HostMinMaxScaler
+    # call the preprocessing host binding's entries annotated above), so their two "owed" rows
+    # went with them.
     **{(e, "bindings/_mojolearn_training_host.mojo"): ("n/a", [], _HOST_SLOT)
        for e in ("optimizer_resident_open", "optimizer_resident_download",
                  "optimizer_resident_upload")},

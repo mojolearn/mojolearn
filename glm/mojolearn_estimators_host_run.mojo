@@ -24,16 +24,8 @@ from core.hostptr import f32_ptr, read_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE
 
 
-def _pp_load(addr: Int, n: Int) raises -> List[Float32]:
-    if addr == 0:
-        raise Error("preprocessing: null Float32 pointer")
-    return read_f32(addr, max(0, n))
-
-
-def _pp_out(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("preprocessing: null Float32 pointer")
-    return f32_ptr(addr)
+# Lane binding-split-2: `_pp_load` and `_pp_out` (the saved scaler copies' address reads) are
+# deleted with those copies; code recoverable at 73409886c4.
 
 
 def _publish_linear_entry_table() raises:

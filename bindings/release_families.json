@@ -8424,11 +8424,11 @@
    ],
    [
     "_host_solver.py",
-    "shared"
+    "linalg"
    ],
    [
     "_host_decomp.py",
-    "linear"
+    "decomp"
    ],
    [
     "_host_cluster.py",
@@ -8436,7 +8436,7 @@
    ],
    [
     "_host_kernel.py",
-    "shared"
+    "kernel"
    ],
    [
     "_host_neighbors.py",
@@ -8444,7 +8444,7 @@
    ],
    [
     "_host_prep.py",
-    "shared"
+    "prep"
    ],
    [
     "_device_table.py",
