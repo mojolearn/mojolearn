@@ -122,7 +122,7 @@ PLAN_BINDINGS = ('_mojolearn', '_mojolearn_estimators', '_mojolearn_gbdt', '_moj
                  '_mojolearn_linalg', '_mojolearn_metrics', '_mojolearn_mixture', '_mojolearn_resample',
                  '_mojolearn_rf', '_mojolearn_solver', '_mojolearn_trees', '_mojolearn_x_ann', '_mojolearn_x_cluster',
                  '_mojolearn_x_decomp', '_mojolearn_x_linear', '_mojolearn_x_neighbors', '_mojolearn_kernel_methods',
-                 '_mojolearn_gp', '_mojolearn_svm')
+                 '_mojolearn_gp', '_mojolearn_svm', '_mojolearn_iforest')
 
 
 def register(**fixed):

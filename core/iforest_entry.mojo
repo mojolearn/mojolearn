@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """IsolationForest's native entry (lane ma-pub-trees unit 3, 2026-11-21).
 
-The two svm images (`_mojolearn_svm` on a GPU vendor, `_mojolearn_svm_host`
-on the CPU column) each define an `IFImage` (their own fit-and-score over the
+The two iforest images (`_mojolearn_iforest` on a GPU vendor,
+`_mojolearn_iforest_host` on the CPU column; the svm images until lane
+binding-split-1, 2026-11-28) each define an `IFImage` (their own fit-and-score over the
 same request) and an `abi("C")` entry that calls `if_entry_dispatch` with it,
 and publish that entry at module init with `if_entry_publish` under (their
 tier, their vendor word). A caller resolves the slot ONCE (`if_entry_ref`:
@@ -14,7 +15,7 @@ This replaces the Python binding `iforest_run` (its sixteen / seventeen
 params list became `IFRunRequest`; the words and their meaning are the same).
 The caller releases the GIL around the call: the resident store's take and
 put now hold the store's own lock (isolation_forest/estimator.mojo,
-svm/host/svm_host_impl.mojo), so the fit and the scoring run unlocked as they
+isolation_forest/iforest_host_impl.mojo), so the fit and the scoring run unlocked as they
 did inside the old binding.
 
 Operations:

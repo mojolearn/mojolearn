@@ -293,7 +293,7 @@ def par_spec_rebuild(driver: Int) -> StaticString:
     if driver == PARALLEL_DRIVER_OPN_GBDT_FIT or driver == PARALLEL_DRIVER_OPN_ORDERED_RMSE_FIT:
         return "rebuild GBDT binding for feature-parallel training"
     if driver == PARALLEL_DRIVER_OPN_IFOREST_FIT or driver == PARALLEL_DRIVER_OPN_IFOREST_SCORE:
-        return "rebuild SVM binding for parallel IsolationForest"
+        return "rebuild iforest binding for parallel IsolationForest"
     if driver == PARALLEL_DRIVER_OPN_FOREST_PREDICT:
         return "rebuild RF/ET binding for pooled forest inference"
     return "rebuild the binding for multi-GPU drivers"

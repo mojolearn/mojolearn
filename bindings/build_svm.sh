@@ -1,10 +1,11 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
-# Build the C-SVC / epsilon-SVR / Isolation Forest CPython extension into
+# Build the C-SVC / epsilon-SVR CPython extension into
 # python/mojolearn/_mojolearn_svm.so. Run from anywhere; requires pixi.
 #
-# THIS EXTENSION IS svm/ (SVC AND SVR) AND isolation_forest/. It is separate from
+# THIS EXTENSION IS svm/ (SVC AND SVR). isolation_forest/ left it for
+# `build_iforest.sh` (lane binding-split-1, 2026-11-28). It is separate from
 # `bindings/build.sh` (k-means, k-NN), `build_gbdt.sh`, `build_rf.sh`,
 # `build_trees.sh` and `build_estimators.sh` (DBSCAN, KDE, PCA, tSVD, OLS,
 # Ridge, logistic) for the reason the estimators binding's header gives:
@@ -244,7 +245,7 @@ if [ "$(uname)" = "Darwin" ]; then
     _air=$(air_blobs "$out")
     _total=$(printf '%s\n' "$_air" | grep -c . || true)
     printf '  AIR blobs by subsystem (total %s):\n' "$_total"
-    for _sub in svm isolation_forest gemm core; do
+    for _sub in svm gemm core; do
         printf '    %-18s %s\n' "$_sub" "$(printf '%s\n' "$_air" | grep -c "^${_sub}" || true)"
     done
 
@@ -266,7 +267,9 @@ if [ "$(uname)" = "Darwin" ]; then
     # THE GATE THAT ACTUALLY PROVES THE ARTIFACT IS run_smoke BELOW. A blob
     # count is a pre-filter, and build.sh records an artifact that kept 1 of 85
     # gbdt blobs and passed a presence-of-one check.
-    for _pair in svm:8 isolation_forest:2; do
+    # lane binding-split-1 (2026-11-28): the isolation_forest floor moved to
+    # build_iforest.sh with its kernels.
+    for _pair in svm:8; do
         _s=${_pair%%:*}
         _min=${_pair#*:}
         _n=$(printf '%s\n' "$_air" | grep -c "^${_s}" || true)
@@ -353,7 +356,7 @@ shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
 sys.path.insert(0, tmp)
 import numpy as np
 
-from mojolearn import _iforest_impl, _svm_impl
+from mojolearn import _svm_impl
 
 rng = np.random.default_rng(0)
 X = rng.random((128, 4), dtype=np.float32)
@@ -389,24 +392,9 @@ assert svr.score(X, yr) > 0.9, svr.score(X, yr)
 wide = _svm_impl.SVR(kernel="linear", C=10.0, epsilon=0.5).fit(X, yr)
 assert wide.n_support_ <= svr.n_support_, (wide.n_support_, svr.n_support_)
 
-f = _iforest_impl.IsolationForest(
-    n_estimators=4, max_samples=64, random_state=0
-).fit(X)
-assert f.score_samples(X[:8]).shape == (8,)
-assert f.offset_ == -0.5, f.offset_
-lab = f.predict(X[:8])
-assert set(np.unique(lab)).issubset({-1, 1}), lab
-
-# contamination as a float takes the quantile path, which scores the whole
-# training set during fit and moves offset_ off -0.5
-fc = _iforest_impl.IsolationForest(
-    n_estimators=4, max_samples=64, random_state=0, contamination=0.1
-).fit(X)
-assert fc.offset_ != -0.5, fc.offset_
-assert fc.decision_function(X[:8]).shape == (8,)
-
-print("  smoke: SVC linear, SVC rbf, SVR linear, IsolationForest "
-      "score/predict/quantile each launched")
+# The IsolationForest rows moved to build_iforest.sh with its kernels (lane
+# binding-split-1, 2026-11-28).
+print("  smoke: SVC linear, SVC rbf, SVR linear each launched")
 shutil.rmtree(tmp, ignore_errors=True)
 PY
 

@@ -29,6 +29,9 @@
       "svm": [
         "_mojolearn_svm"
       ],
+      "iforest": [
+        "_mojolearn_iforest"
+      ],
       "solver": [
         "_mojolearn_solver"
       ],
@@ -141,6 +144,9 @@
       ],
       "svm": [
         "_mojolearn_svm_host"
+      ],
+      "iforest": [
+        "_mojolearn_iforest_host"
       ],
       "gp": [
         "_mojolearn_gp_host"

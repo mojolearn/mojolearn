@@ -117,6 +117,8 @@
    "_mojolearn_trees_host",
    "_mojolearn_x_trees",
    "_mojolearn_x_trees_host",
+   "_mojolearn_iforest",
+   "_mojolearn_iforest_host",
    "_mojolearn_forest_host",
    "_mojolearn_runtime_trees_host"
   ],

@@ -208,6 +208,10 @@ def _svm():                                               # _mojolearn_svm
     mojolearn.SVC().fit(xs, ys)
 
 
+def _iforest():                                           # _mojolearn_iforest
+    mojolearn.IsolationForest(n_estimators=4).fit(xs)
+
+
 def _tsa():                                               # _mojolearn_tsa
     mojolearn.kpss_test(series)
 
@@ -373,6 +377,7 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_estimators", _estimators),
     ("_mojolearn_solver", _solver),
     ("_mojolearn_svm", _svm),
+    ("_mojolearn_iforest", _iforest),
     ("_mojolearn_tsa", _tsa),
     ("_mojolearn_metrics", _metrics),
     ("_mojolearn_preprocessing", _preprocessing),

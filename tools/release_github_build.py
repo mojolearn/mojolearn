@@ -352,7 +352,10 @@ UNIT_PEAK_GIB = {
 #: a time at 9.5 GiB. Used only to put units side by side on one runner (pack_units); a packed job's swap is
 #: still sized from UNIT_PEAK_GIB, and a unit not named here gets a runner of its own.
 RECORDED_UNIT_PEAK_GIB = {
-    ("identical", "_mojolearn_native", "cuda"): 12.5, ("identical", "_mojolearn_native_trees", "cuda"): 11.5,
+    # lane binding-split-1 (2026-11-28): the trees group's recorded 11.5 is withdrawn. It now also compiles
+    # `_mojolearn_iforest` (the isolation forest, out of `_mojolearn_svm` in the kernel group), so it is no longer a
+    # subset of what it compiled when recorded; it gets a runner of its own until a build records its peak.
+    ("identical", "_mojolearn_native", "cuda"): 12.5,
     ("identical", "_mojolearn_native_cluster", "cuda"): 11.0, ("identical", "_mojolearn_native_sequence", "cuda"): 10.0,
     ("host", "_mojolearn_native_classical_family_host", "cuda"): 11.0,
     ("host", "_mojolearn_native_neural_host", "cuda"): 10.5,
@@ -367,6 +370,10 @@ RECORDED_UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_xseq_host", "cuda"): 8.5,
     ("host", "_mojolearn_native_byte_trainer_host", "cuda"): 7.5,
     ("host", "_mojolearn_native_classical_decomp_host", "cuda"): 7.5,
+    # lane binding-split-1: the forest host group keeps its 6.5 although it gains `_mojolearn_iforest_host` (the
+    # isolation forest's oracle host code, out of the kernel host group): a shard of cache hits alone recorded 6.3
+    # GiB, and the added closure is a fraction of the kernel host group's, recorded at the same 6.5. DOUBT: a
+    # build records the real figure.
     ("host", "_mojolearn_native_forest_host", "cuda"): 6.5, ("host", "_mojolearn_native_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_catalog_host", "cuda"): 6.0, ("host", "_mojolearn_native_classical_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_series_host", "cuda"): 5.5,

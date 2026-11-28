@@ -15,8 +15,8 @@ image writes them after the fit (`fit_loop_put`). Checked per estimator:
 - ExtraTreesClassifier / ExtraTreesRegressor: the ET host image's XF_FIT
   (`et_host_fit_handle`, core/mojolearn_et_host_run.mojo), the same checks.
 - IsolationForest: the host column's fit-and-score (`iforest_run_host`,
-  svm/host/svm_host_impl.mojo) records [K, ns >= 0], and `fit_loop_put`
-  writes it as the svm host image does for IF_A_LOOP.
+  isolation_forest/iforest_host_impl.mojo) records [K, ns >= 0], and `fit_loop_put`
+  writes it as the iforest host image does for IF_A_LOOP.
 - The ABI: XF_W_LOOP survives `forest_fit_words` / `forest_fit_args_at`; a
   loop that was not recorded (a resident score, an imported forest) and a
   zero address leave the caller's words as they are.
@@ -35,7 +35,7 @@ from bindings.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
 from ensemble.mojolearn_rf_host_run import RF_HOST_EXPORTS, rf_host_fit_handle
 from extratrees.mojolearn_et_host_run import ET_HOST_EXPORTS, et_host_fit_handle
-from svm.host.svm_host_impl import iforest_run_host
+from isolation_forest.iforest_host_impl import iforest_run_host
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config
 

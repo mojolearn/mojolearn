@@ -83,7 +83,7 @@ comptime _TOKEN_SLOT = "trees_iforest_resident_v1"
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IF_FIT_EXPORT.patch; record in docs/TOMBSTONES.md.
 # Lane restore-iforest-kde (history audit row 4): `want` + 3 asks a binary
 # whose typed entry caps (if_entry_caps) carry the float64-scores bit
-# (bindings/_mojolearn_svm.mojo `_IF_WIDE_ROUTE`).
+# (bindings/_mojolearn_iforest.mojo `_IF_WIDE_ROUTE`; the svm binding's until lane binding-split-1).
 comptime _WANT_WIDE_BASE = 3
 # Lane fix-iforest-save-device-forest (2026-11-13): the fitted forest itself,
 # as the compact host form (isolation_forest/forest_io.mojo): a tuple of five
@@ -272,13 +272,13 @@ def _release(model: PythonObject, fields: PythonObject) raises:
 
 
 def _iforest_entry(svm: PythonObject) raises -> EntryRef:
-    """The native iforest entry (core/iforest_entry.mojo) of the svm image
-    the bridge connected for this tier (its `svm_native_key`), resolved
+    """The native iforest entry (core/iforest_entry.mojo) of the iforest image
+    the bridge connected for this tier (its `iforest_native_key`), resolved
     once per operation: one dictionary read and the table's slot read, no
     CPython call."""
-    var key = py_get(svm, trees_keys()[].k_svm_native_key)
+    var key = py_get(svm, trees_keys()[].k_iforest_native_key)
     if key is None:
-        raise Error("ImportError: mojolearn: the svm binding publishes no native iforest entry")
+        raise Error("ImportError: mojolearn: the iforest binding publishes no native iforest entry")
     return if_entry_ref(Int(py=key[0]), Int(py=key[1]))
 
 
@@ -290,7 +290,7 @@ def _run(model: PythonObject, fields: PythonObject, x: AdmittedX, train: PythonO
     with `wide` (a public caller's score_samples / decision_function) the
     float64 scores when the binary writes them (`iforest_scores_f64`),
     else the float32 scores the public door widens."""
-    var svm = trees_table(context, _mode(fields, context), "_mojolearn_svm")
+    var svm = trees_table(context, _mode(fields, context), "_mojolearn_iforest")
     var entry = _iforest_entry(svm)
     return _run_on(model, fields, x, train, want, fresh, wide, context, svm, entry, if_entry_caps(entry))
 
@@ -422,7 +422,7 @@ def _as_array(x: AdmittedX, context: PythonObject) raises -> PythonObject:
 def _device_scan(fields: PythonObject, context: PythonObject) raises -> Bool:
     """A binary that scans the uploaded X on the device (IF_CAP_DEVICE_SCAN:
     the former `iforest_device_scan` or `iforest_device_finite_scan`)."""
-    var svm = trees_table(context, _mode(fields, context), "_mojolearn_svm")
+    var svm = trees_table(context, _mode(fields, context), "_mojolearn_iforest")
     return (if_entry_caps(_iforest_entry(svm)) & IF_CAP_DEVICE_SCAN) != 0
 
 
@@ -468,7 +468,7 @@ def _fit(model: PythonObject, X: PythonObject, want: Int, context: PythonObject,
     # The svm image, its iforest entry and capability word, resolved once for
     # the whole fit (lane fx-audit, audit-trees minor: the device-scan
     # question, the borrow rule and the run each resolved them).
-    var svm = trees_table(context, _mode(fields, context), "_mojolearn_svm")
+    var svm = trees_table(context, _mode(fields, context), "_mojolearn_iforest")
     var entry = _iforest_entry(svm)
     var caps = if_entry_caps(entry)
     var device_scan = (caps & IF_CAP_DEVICE_SCAN) != 0
@@ -671,7 +671,7 @@ def _run_forest(model: PythonObject, fields: PythonObject, x: AdmittedX, want: I
     once, then kept under a token like a fitted one); no fit, and `offset_`
     / `max_samples_` are the saved ones."""
     var n_query = x.rows
-    var svm = trees_table(context, _mode(fields, context), "_mojolearn_svm")
+    var svm = trees_table(context, _mode(fields, context), "_mojolearn_iforest")
     var entry = _iforest_entry(svm)
     var forest = fields[_FOREST_FIELD]
     var unpacked = iforest_forest_words(forest, context)
@@ -733,7 +733,7 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
     var nk = trees_keys()
     if not py_contains(fields, nk[].k__x):
         raise Error("RuntimeError: " + _PREFIX + "this estimator is not fitted yet")
-    var svm = trees_table(context, _mode(fields, context), "_mojolearn_svm")
+    var svm = trees_table(context, _mode(fields, context), "_mojolearn_iforest")
     var entry = _iforest_entry(svm)
     var train = py_item(fields, nk[].k__x)
     var request = _request(model, fields, Int(py=train.shape[0]), Int(py=train.shape[1]), 1, _WANT_SCORE_SAMPLES,
@@ -833,16 +833,16 @@ def iforest_member_words(model: PythonObject, fields: PythonObject, context: Pyt
     SCRATCH copy of the instance dictionary (the admit never writes the
     caller's unfitted template), then the thirteen NEW words of
     core/isolation_forest_member.mojo, then two more: the tier and vendor of
-    the svm image the bridge connected for the estimator's tier (its
-    `svm_native_key`). One dictionary copy per admit (once per member
+    the iforest image the bridge connected for the estimator's tier (its
+    `iforest_native_key`). One dictionary copy per admit (once per member
     estimator at a caller's UNPACK, never per fold)."""
     var scratch = py_call(trees_builtins().dict, fields)
     iforest_validate(model, scratch, context)
     var r = _request(model, scratch, 0, 0, 0, 0, context)
-    var svm = trees_table(context, _mode(scratch, context), "_mojolearn_svm")
-    var key = py_get(svm, trees_keys()[].k_svm_native_key)
+    var svm = trees_table(context, _mode(scratch, context), "_mojolearn_iforest")
+    var key = py_get(svm, trees_keys()[].k_iforest_native_key)
     if key is None:
-        raise Error("ImportError: mojolearn: the svm binding publishes no native iforest entry")
+        raise Error("ImportError: mojolearn: the iforest binding publishes no native iforest entry")
     var words: List[Float64] = [
         0.0, Float64(r.n_estimators), Float64(r.max_samples_mode), Float64(r.max_samples_int), r.max_samples_frac,
         Float64(r.max_depth), Float64(r.max_features_mode), Float64(r.max_features_int), r.max_features_frac,

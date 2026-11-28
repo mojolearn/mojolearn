@@ -180,7 +180,7 @@ def host_iforest_owned_x(fields: PythonObject) raises -> Bool:
 
 def host_iforest_entry() raises -> EntryRef:
     """The CPU image's native iforest entry (core/iforest_entry.mojo;
-    `_mojolearn_svm_host` publishes it under identical / CPU, the only tier
+    `_mojolearn_iforest_host` publishes it under identical / CPU, the only tier
     that image builds), resolved once per operation: the table's slot read,
     no CPython call."""
     return if_entry_ref(1, 0)

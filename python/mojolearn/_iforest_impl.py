@@ -160,10 +160,10 @@ class IsolationForest(NumericModeMixin):
     # scikit-learn tags, read by `_mode.sklearn_tags`
     _estimator_type = "outlier_detector"
 
-    #: The binding `_run` asks through `NumericModeMixin._bind`, which is
-    #: `_svm_impl._extension`'s own `_backend.binding` call; a host subclass
-    #: answers the svm host binding here.
-    _BINDING = "_mojolearn_svm"
+    #: The binding `_run` asks through `NumericModeMixin._bind`; a host
+    #: subclass answers the iforest host binding here. IsolationForest's own
+    #: binding since lane binding-split-1 (2026-11-28); it was the svm one.
+    _BINDING = "_mojolearn_iforest"
 
     #: This class takes `device=` (the keyword and its check are the shared
     #: constructor wrapper's, `_mode.install_device`) and its operations run

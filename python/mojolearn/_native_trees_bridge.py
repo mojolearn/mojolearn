@@ -27,7 +27,7 @@ _PUBLIC_FOREST_KINDS = ("rf_classifier", "rf_regressor", "et_classifier", "et_re
 
 #: The tree bindings the owner launches, by numeric mode.
 _TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_x_trees", "_mojolearn_metrics",
-                  "_mojolearn_svm", "_mojolearn_gbdt", "_mojolearn_estimators", "_mojolearn_x_neighbors")
+                  "_mojolearn_iforest", "_mojolearn_gbdt", "_mojolearn_estimators", "_mojolearn_x_neighbors")
 #: The base binding's input and label helpers (`_buffer._native`), always the
 #: identical binary (they are byte moves and comparisons with no tier).
 _BASE_HELPERS = ("cast_f64_to_f32", "all_finite_f32",
@@ -86,8 +86,9 @@ _NATIVE_KEYED = {
     "_mojolearn_rf": ("rf_numeric_mode", "rf_vendor", "rf_native_key"),
     "_mojolearn_trees": ("trees_numeric_mode", "trees_vendor", "trees_native_key"),
     # IsolationForest's native entry (core/iforest_entry.mojo), published by
-    # the svm image of the tier (`_mojolearn_svm_host` on the CPU column).
-    "_mojolearn_svm": ("svm_numeric_mode", "svm_vendor", "svm_native_key"),
+    # the iforest image of the tier (`_mojolearn_iforest_host` on the CPU
+    # column; the svm image until lane binding-split-1, 2026-11-28).
+    "_mojolearn_iforest": ("iforest_numeric_mode", "iforest_vendor", "iforest_native_key"),
 }
 
 
