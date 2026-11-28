@@ -25,9 +25,12 @@ from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_typed
 from bindings.native_buffer_address_unpack import native_buffer_address
-from bindings.admitted_input_unpack import admit_x, AdmittedX, admitted_finite_refuse
+from bindings.admitted_input_unpack import admit_x, AdmittedX, admitted_finite_refuse, admit_x_unrecorded
 from bindings.device_rows_door import door_rows_refuse
 from bindings.decomp_inputs_unpack import decomp_admit, decomp_input_copied
+from bindings.host_sparse_native_door import host_sparse_format
+from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
+from bindings.decomp_csr_door import decomp_csr_capable, decomp_csr_fit, decomp_csr_project
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
 from x_decomp.tsvd_run import _too_small
@@ -405,9 +408,88 @@ def _exact(model: PythonObject, fields: PythonObject, admitted: AdmittedX, rows:
     _ = ratio
 
 
-def tsvd_fit(model: PythonObject, source: PythonObject, context: PythonObject, fold: Bool = False) raises -> AdmittedX:
-    """Return the native admitted view/dimensions for fit_transform reuse.
+def _csr_fit(model: PythonObject, fields: PythonObject, source: PythonObject, route: DecompRoute,
+             context: PythonObject, project: Bool) raises -> PythonObject:
+    """algorithm='randomized' on a SciPy CSR X (lane sc-sparse-pca-1): the
+    uncentred randomized solver of x_decomp/csr_pca.mojo on the caller's
+    CSR, never densified (bindings/decomp_csr_door.mojo), its arrays stored
+    under the dense randomized fit's names, shapes and types; with `project`
+    the fitted projection X components_^T is returned (else None)."""
+    var nk = tsvd_keys()
+    var b = native_loaded_module("builtins")
+    var x = DecompCsr(source, _TSVD_EST, context)
+    py_setitem(fields, nk[].k_input_copied_, PythonObject(x.copied()))
+    var rows = x.rows
+    var cols = x.cols
+    if rows < 2 or cols < 2:
+        raise Error(_too_small(rows, cols))
+    var nc = _components(fields, rows, cols, context)
+    # `_randomized`'s option refusals, in its order and words
+    var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
+    var name = String(normalizer) if py_type(normalizer) is b.str else String("")
+    if name != "auto" and name != "QR" and name != "LU" and name != "none":
+        raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
+    var n_iter = py_item(fields, nk[].k_n_iter)
+    var auto = py_type(n_iter) is b.str and String(n_iter) == "auto"
+    var iterations = 0 if auto else _int(n_iter, context)
+    var oversamples = _int(py_item(fields, nk[].k_n_oversamples), context)
+    var seed = py_item(fields, nk[].k_random_state)
+    if seed is None:
+        seed = PythonObject(0)
+    elif py_type(seed) is not b.int:
+        raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
+    var word = py_call(py_item(b.int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
+    var components = _f32(Python.tuple(nc, cols), context)
+    var singular = _f32(Python.tuple(nc), context)
+    var variance = _f32(Python.tuple(nc), context)
+    var ratio = _f32(Python.tuple(nc), context)
+    var projection = PythonObject(None)
+    var projection_address = 0
+    if project:
+        projection = _f32(Python.tuple(rows, nc), context)
+        projection_address = _address(projection, context)
+    _ = decomp_csr_fit(route.extra, x, False, False, nc, oversamples, iterations, auto, Int(py=word),
+        _address(components, context), 0, _address(variance, context), _address(ratio, context),
+        _address(singular, context), projection_address, _TSVD_EST)
+    x.keep_alive()
+    py_setitem(fields, nk[].k_components_, components)
+    py_setitem(fields, nk[].k_singular_values_, singular)
+    py_setitem(fields, nk[].k_explained_variance_, variance)
+    py_setitem(fields, nk[].k_explained_variance_ratio_, ratio)
+    py_setitem(fields, nk[].k_n_components_, PythonObject(nc))
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    return projection
+
+
+def _csr_transform(model: PythonObject, fields: PythonObject, source: PythonObject, connection: Int,
+                   context: PythonObject) raises -> PythonObject:
+    """`transform` of a SciPy CSR X (lane sc-sparse-pca-1): X components_^T
+    by the sparse projection, never densified."""
+    var nk = tsvd_keys()
+    var x = DecompCsr(source, _TSVD_EST, context)
+    if x.cols != _int(_attr(model, fields, "n_features_in_"), context):
+        raise Error("mojolearn TruncatedSVD feature count differs from fit")
+    var nc = _int(_attr(model, fields, "n_components_"), context)
+    var stored = py_item(fields, nk[].k_components_)
+    var components = admit_x(stored, 2, "components_", context)
+    if Int(py=components.shape[0]) != nc or Int(py=components.shape[1]) != x.cols:
+        raise Error("mojolearn TruncatedSVD components_ shape differs from fit")
+    var out = _f32(Python.tuple(x.rows, nc), context)
+    decomp_csr_project(connection, x, _address(components, context), 0, _address(out, context), nc, _TSVD_EST)
+    x.keep_alive()
+    _ = components  # keep the Python object alive through the native call above
+    _ = stored
+    return out
+
+
+def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, context: PythonObject,
+                                    fold: Bool = False) raises -> PythonObject:
+    """Fit; with PROJECT (fit_transform) return the projection of the X the
+    fit converted (`_project`, no second conversion), else None.
     Fit-only resident folds retain their native store descriptor, with no host X.
+    Lane sc-sparse-pca-1: the projection moved here from `tsvd_c` (the same
+    `_project` call on the same admitted X and the same fields dictionary,
+    one `py_fields` read fewer), so a CSR fit can return its own.
     """
     var nk = tsvd_keys()
     var b = native_loaded_module("builtins")
@@ -443,7 +525,21 @@ def tsvd_fit(model: PythonObject, source: PythonObject, context: PythonObject, f
     var fold_entry = py_get(context, nk[].k_tsvd_fold_factory)
     var fold_ok = (fold and fold_entry is not None and not host and routed.route.mode == 1
                    and routed.route.device != DEVICE_CPU and algorithm != "randomized")
-    var admitted = decomp_admit(source, "TruncatedSVD", context, device_x=fold_ok, defer_finite=True)
+    # Lane sc-sparse-pca-1: the input's kind, read once here where decomp_admit read it. A SciPy CSR X of a
+    # randomized fit is fitted without densifying (`_csr_fit`) when the route's decomposition image exports the
+    # CSR routes; every other sparse X is densified as before; a dense X is admitted exactly as decomp_admit
+    # admitted it (one format read, one test).
+    var format = host_sparse_format(source)
+    var admitted: AdmittedX
+    if format.byte_length() > 0:
+        if format == "csr" and algorithm == "randomized" and not host:
+            var resolved = _route_resolve(model, routed, context)
+            routed = TSVDRouted(True, resolved, routed.mode)
+            if decomp_csr_capable(resolved.extra):
+                return _csr_fit(model, fields, source, resolved, context, PROJECT)
+        admitted = decomp_admit_densified(source, format, context)
+    else:
+        admitted = admit_x_unrecorded(source, "TruncatedSVD", context, defer_finite=True, device_x=fold_ok)
     py_setitem(fields, nk[].k_input_copied_, PythonObject(decomp_input_copied(admitted, context)))
     var rows = admitted.rows
     var cols = admitted.cols
@@ -471,7 +567,11 @@ def tsvd_fit(model: PythonObject, source: PythonObject, context: PythonObject, f
         py_setitem(fields, nk[].k_explained_variance_ratio_, ratio)
         py_setitem(fields, nk[].k_n_components_, PythonObject(nc))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
-        return admitted^
+        comptime if PROJECT:
+            return _project(model, fields, admitted, context)
+        else:
+            _ = admitted^
+            return PythonObject(None)
     var x = admitted.array
     # The explicit host class keeps its own CPU connection and its late mode
     # refusal; its route stays unresolved (the x_decomp image is connected by
@@ -489,7 +589,15 @@ def tsvd_fit(model: PythonObject, source: PythonObject, context: PythonObject, f
         _exact(model, fields, admitted, rows, cols, nc, route, connection, context)
     py_setitem(fields, nk[].k_n_components_, PythonObject(nc))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
-    return admitted^
+    comptime if PROJECT:
+        var projected = _project(model, fields, admitted, context)
+        _ = x^
+        _ = admitted^
+        return projected
+    else:
+        _ = x^
+        _ = admitted^
+        return PythonObject(None)
 
 
 def _resident_lease(model: PythonObject, connection: Int, stored: PythonObject,
@@ -553,7 +661,20 @@ def tsvd_transform(model: PythonObject, source: PythonObject, context: PythonObj
     if not py_contains(fields, nk[].k_components_):
         raise Error("mojolearn TruncatedSVD: call fit before transform")
     # Lane a7d: no host scan of a borrowed X; the transform entry tests it.
-    var admitted = decomp_admit(source, _TSVD_EST, context, defer_finite=True)
+    # Lane sc-sparse-pca-1: the input's kind, read once here where decomp_admit read it. A SciPy CSR X is
+    # projected without densifying (`_csr_transform`) when the route's decomposition image exports the CSR
+    # routes; every other sparse X is densified as before; a dense X is admitted exactly as before.
+    var format = host_sparse_format(source)
+    var admitted: AdmittedX
+    if format.byte_length() > 0:
+        # an explicit host inference class keeps its densified projection (its saved-model contract)
+        if format == "csr" and not _host_only(model):
+            var route = _route(model, fields, context)
+            if decomp_csr_capable(route.extra):
+                return _csr_transform(model, fields, source, route.extra, context)
+        admitted = decomp_admit_densified(source, format, context)
+    else:
+        admitted = admit_x_unrecorded(source, _TSVD_EST, context, defer_finite=True)
     var x = admitted.array
     var out = _project(model, fields, admitted, context, not admitted.finite)
     _ = x^
@@ -626,10 +747,8 @@ def tsvd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
                 _ = tsvd_fit(model, args[0], context, True)
                 result = model
             elif operation == TSVD_OPN_FIT_TRANSFORM:
-                # the transform projects the X the fit converted: one conversion
-                var admitted = tsvd_fit(model, args[0], context)
-                result = _project(model, py_fields(model), admitted, context)
-                _ = admitted^
+                # the transform projects the X the fit converted: one conversion (inside tsvd_fit)
+                result = tsvd_fit[True](model, args[0], context)
             elif operation == TSVD_OPN_TRANSFORM:
                 result = tsvd_transform(model, args[0], context)
             else:

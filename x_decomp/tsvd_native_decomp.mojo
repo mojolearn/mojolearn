@@ -6,6 +6,7 @@ from x_decomp.exec_trait import Exec
 from x_decomp.cells import F32Ptr
 from x_decomp.pca_randomized import RDev
 from x_decomp.tsvd_owner import tsvd_randomized_fit_run, tsvd_tsqr_components_run
+from x_decomp.csr_pca import tsvd_csr_fit
 from x_decomp.qfix import TSVD_QFIX as TSVD_QFIX_ENABLED
 from core.pca_native_api import pca_vendor_code
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -14,6 +15,7 @@ from core.tsvd_native_api import (
     TSVD_RANDOMIZED, TSVD_TSQR, TSVDNativeKernels, TSVDFitRequest, TSVDFitResult,
     TSVDQueryRequest, tsvd_native_dispatch,
 )
+from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
 
 
 def _decomp_pointer(address: Int) raises -> F32Ptr:
@@ -38,7 +40,8 @@ struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
 
     @staticmethod
     def capabilities() -> Int:
-        return TSVD_CAP_RANDOMIZED | (TSVD_CAP_TSQR if Self.RES else TSVD_CAP_HOST)
+        # TSVD_CAP_CSR (lane sc-sparse-pca-1): the CSR fit and projection of x_decomp/csr_pca.mojo, both columns
+        return TSVD_CAP_RANDOMIZED | (TSVD_CAP_TSQR if Self.RES else TSVD_CAP_HOST) | TSVD_CAP_CSR
 
     @staticmethod
     def qfix() -> Int:
@@ -47,6 +50,10 @@ struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
     @staticmethod
     def fit(r: TSVDFitRequest) raises -> TSVDFitResult:
         if r.route != TSVD_RANDOMIZED and r.route != TSVD_TSQR:
+            # The CSR routes (lane sc-sparse-pca-1) sit inside the refusal branch: the randomized and TSQR
+            # routes run exactly the compares they ran before.
+            if r.route == TSVD_CSR_FIT or r.route == TSVD_CSR_PROJECT or r.route == TSVD_CSR_COV:
+                return tsvd_csr_fit[Self.E, Self.D, Self.RES](r)
             raise Error("TruncatedSVD decomposition provider does not provide this fit route")
         if r.route == TSVD_TSQR and not Self.RES:
             raise Error("TruncatedSVD host decomposition provider does not provide TSQR components")

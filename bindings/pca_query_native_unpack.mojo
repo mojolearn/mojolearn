@@ -18,9 +18,48 @@ from core.pca_native_api import PCAQueryRequest, PCAFoldStore
 from providers.python.pca_model_pyapi_unpack import pca_query_admitted
 from providers.python.pca_input_pyapi_unpack import pca_state_snapshot
 from providers.python.array_metadata_pyapi_door import ArrayPin
-from bindings.decomp_inputs_unpack import decomp_admit
+from bindings.admitted_input_unpack import admit_x_unrecorded, AdmittedX
+from bindings.host_sparse_native_door import host_sparse_format
+from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
+from bindings.decomp_csr_door import decomp_csr_project
+from bindings.pca_csr_fit_door import pca_csr_query_connection
+from providers.python.pca_fit_model_pyapi_unpack import pca_fit_host_only
 from bindings.pca_keys_unpack import pca_keys
 from bindings.py_balanced import py_item
+
+
+@fieldwise_init
+struct _PCACsrQuery(Movable):
+    """`taken` False: this build's decomposition image does not export the
+    CSR routes; the query densifies X as before."""
+    var taken: Bool
+    var result: PythonObject
+
+
+def _pca_csr_query(fields: PythonObject, source: PythonObject, features: Int, count: Int, connection: Int,
+                   context: PythonObject) raises -> _PCACsrQuery:
+    """`transform` of a SciPy CSR X by an unwhitened model (lane
+    sc-sparse-pca-1): X W^T - 1 (mean W^T), never densified, into the
+    query's own float32 output (bindings/pca_csr_fit_door.mojo)."""
+    var nk = pca_keys()
+    var csr_connection = pca_csr_query_connection(pca_vendor(connection), pca_mode(connection), context)
+    if csr_connection < 0:
+        return _PCACsrQuery(False, PythonObject(None))
+    var x = DecompCsr(source, "PCA", context)
+    classical_check_width(x.cols, features, "PCA")
+    var components_pin = ArrayPin()
+    var mean_pin = ArrayPin()
+    var components = pca_state_snapshot(fields, "components_", [count, features], context, components_pin, False)
+    var mean = pca_state_snapshot(fields, "mean_", [features], context, mean_pin, False)
+    var output = _pca_output(Python.tuple(x.rows, count), py_item(context, nk[].k_float32), context)
+    decomp_csr_project(csr_connection, x, components.source.addr, mean.source.addr,
+                       Int(py=sequential_address(output)), count, "PCA")
+    x.keep_alive()
+    _ = components^
+    _ = mean^
+    _ = components_pin^  # the pins hold the fitted state through the RUN read
+    _ = mean_pin^
+    return _PCACsrQuery(True, output)
 
 
 def _pca_output(shape: PythonObject, dtype: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -77,7 +116,20 @@ def pca_query_operation(model: PythonObject, source: PythonObject, inverse: Bool
     # The plain transform's entry tests a borrowed X on the device after its
     # upload and returns the finite word (lane a6, defer_finite): no host
     # scan of X here.
-    var x = decomp_admit(source, "PCA", context, fold_ok, not inverse and not whiten)
+    # Lane sc-sparse-pca-1: the input's kind, read once here where decomp_admit read it. A SciPy CSR X of an
+    # unwhitened transform is projected without densifying (bindings/pca_csr_fit_door.mojo); every other sparse
+    # X is densified as before; a dense X is admitted exactly as decomp_admit admitted it.
+    var format = host_sparse_format(source)
+    var x: AdmittedX
+    if format.byte_length() > 0:
+        # an explicit host inference class (HostPCA) keeps its densified projection (its saved-model contract)
+        if format == "csr" and not inverse and not whiten and not pca_fit_host_only(model):
+            var sparse = _pca_csr_query(fields, source, features, count, connection, context)
+            if sparse.taken:
+                return sparse.result
+        x = decomp_admit_densified(source, format, context)
+    else:
+        x = admit_x_unrecorded(source, "PCA", context, defer_finite=not inverse and not whiten, device_x=fold_ok)
     var rows = x.rows
     if x.cols != (count if inverse else features):
         if inverse:

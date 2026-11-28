@@ -58,15 +58,30 @@ class PCA(_NumericModeMixin):
     """Principal component analysis.
 
     Centers the data and projects it onto its leading principal axes. Input
-    is converted to C-order float32; a scipy.sparse matrix is densified. Use
-    :class:`IncrementalPCA` for fitting in batches.
+    is converted to C-order float32. Use :class:`IncrementalPCA` for fitting
+    in batches.
 
-    The default ``svd_solver="auto"`` always runs the covariance
-    eigendecomposition (covariance matrix, then a Jacobi eigensolver), unlike
+    The default ``svd_solver="auto"`` runs the covariance eigendecomposition
+    (covariance matrix, then a Jacobi eigensolver) on dense input, unlike
     scikit-learn, where ``"auto"`` chooses a solver from the data shape.
     ``svd_solver="full"`` is a different algorithm, an SVD of the centered
     data that never forms the covariance and so is more accurate on
     ill-conditioned data.
+
+    A scipy.sparse CSR matrix (``csr_matrix`` or ``csr_array``) is fitted
+    without forming the dense or the centered matrix when ``whiten=False``
+    and ``n_components`` is None or an int. ``"covariance_eigh"`` and
+    ``"jacobi"`` build the feature covariance from the sparse matrix and
+    solve it exactly, as on dense input. ``"randomized"`` runs the
+    randomized solver on the sparse matrix, the centering applied inside
+    each product. ``"auto"`` takes the exact covariance solver up to 8192
+    features and the randomized solver on wider input, where
+    ``n_components=None`` keeps ``min(n_samples, n_features) - 1``
+    components, as scikit-learn does for sparse input. ``transform`` of a
+    CSR matrix by a model fitted without whitening is computed on the
+    sparse matrix too. Every other sparse input (``"full"``, whitening, a
+    float or ``"mle"`` ``n_components``, other sparse formats) is densified
+    first.
 
     Parameters
     ----------
@@ -359,9 +374,15 @@ class TruncatedSVD(_NumericModeMixin):
     """Dimensionality reduction by truncated singular value decomposition.
 
     Unlike :class:`PCA`, the data is not centered, so this works on raw term
-    counts or TF-IDF matrices (a scipy.sparse input is densified). Input is
-    converted to C-order float32. The default ``algorithm`` is the exact
-    ``"covariance_eigh"`` solver, not scikit-learn's ``"randomized"``.
+    counts or TF-IDF matrices. Input is converted to C-order float32. The
+    default ``algorithm`` is the exact ``"covariance_eigh"`` solver, not
+    scikit-learn's ``"randomized"``.
+
+    With ``algorithm="randomized"``, a scipy.sparse CSR matrix
+    (``csr_matrix`` or ``csr_array``) is fitted without forming the dense
+    matrix, and ``transform`` of a CSR matrix is computed on the sparse
+    matrix whatever the algorithm. The exact solvers densify sparse input
+    first, as does every other sparse format.
 
     Parameters
     ----------

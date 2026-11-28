@@ -79,16 +79,27 @@ def connect(pca_class):
     # (`x_decomp_store_v1`), per mode: a randomized PCA member takes a fold's rows there. A host-only
     # build exports none and the member keeps host rows.
     store = {}
+    # glue (lane sc-sparse-pca-1): the same image's TruncatedSVD ABI factory, per mode, for the sparse (CSR)
+    # fit and transform (bindings/pca_csr_fit_door.mojo); an image without it keeps the refusal text and a
+    # CSR X is densified as before.
+    csr = {}
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: fixed native provider images
         try:
-            factory = getattr(_backend.binding("_mojolearn_x_decomp", mode), "x_decomp_store_v1")
+            image = _backend.binding("_mojolearn_x_decomp", mode)
+            factory = getattr(image, "x_decomp_store_v1")
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError):
+            image = None
             factory = None
         store[mode] = factory if isinstance(factory, BuiltinFunctionType) else None
+        csr_factory = getattr(image, "tsvd_decomp_native_api_v1", None)
+        csr[mode] = (csr_factory if isinstance(csr_factory, BuiltinFunctionType)
+                     else "ImportError: the decomposition image exports no tsvd_decomp_native_api_v1")
     context["pca_decomp_store"] = store
+    context["pca_csr_decomp"] = csr
     # glue: the CPU image of `device="cpu"`, registered now and loaded at the first device="cpu" admission (fx-host-import)
-    from ._native_decomp_device_bridge import connect_cpu_device, DECOMP_HOST
+    from ._native_decomp_device_bridge import connect_cpu_device, DECOMP_HOST, X_DECOMP_HOST
     connect_cpu_device(context, DECOMP_HOST, {"pca_native_api_v1": "pca_cpu_bindings"})
+    connect_cpu_device(context, X_DECOMP_HOST, {"tsvd_decomp_native_api_v1": "pca_csr_cpu_decomp"})  # lane sc-sparse-pca-1
     from ._host_import_aliases import connect_owners  # the decomposition owner, at its family's import (lane host-owner-load-1)
     connect_owners("_mojolearn_runtime_decomp_host")
     entry = _binding()._module.pca_native_call

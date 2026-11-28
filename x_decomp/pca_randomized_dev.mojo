@@ -29,6 +29,10 @@ from x_decomp.device import xd_ctx
 from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS, dev_orth_ws_run
 from x_decomp.select_dev import dev_order_f_run, dev_order_small_run, dev_reduce_run
 from x_decomp.member_store import xd_store_words
+from x_decomp.csr_device import (
+    dev_csr_cov_run, dev_csr_mm_run, dev_csr_segment_css_run, dev_csr_segment_sums_run, dev_csr_transpose_run,
+)
+from decomposition.impl.linalg.detail.pca import eig_and_truncate
 
 
 struct DevRDev(RDev):
@@ -130,3 +134,48 @@ struct DevRDev(RDev):
     @staticmethod
     def held_words(id: Int) raises -> Int:
         return xd_store_words(id)
+
+    # The sparse (CSR) entries (lane sc-sparse-pca-1): x_decomp/csr_device.mojo, enqueued, no sync.
+    @staticmethod
+    def csr_mm(ptr: Int, idx: Int, val: Int, q: Int, dst: Int, rows: Int, inner: Int, l: Int, nnz: Int) raises:
+        dev_csr_mm_run(ptr, idx, val, q, dst, rows, inner, l, nnz)
+
+    @staticmethod
+    def csr_transpose(ptr: Int, idx: Int, val: Int, tptr: Int, trow: Int, tval: Int, rows: Int, cols: Int,
+                      nnz: Int) raises:
+        dev_csr_transpose_run(ptr, idx, val, tptr, trow, tval, rows, cols, nnz)
+
+    @staticmethod
+    def csr_segment_sums(ptr: Int, val: Int, dst: Int, segments: Int, nnz: Int) raises:
+        dev_csr_segment_sums_run(ptr, val, dst, segments, nnz)
+
+    @staticmethod
+    def csr_segment_css(ptr: Int, val: Int, mean: Int, dst: Int, segments: Int, rows: Int, nnz: Int) raises:
+        dev_csr_segment_css_run(ptr, val, mean, dst, segments, rows, nnz)
+
+    @staticmethod
+    def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
+                cols: Int, nnz: Int, inv: Float32) raises:
+        dev_csr_cov_run(cptr, crow, cval, ptr, idx, val, mean, dst, rows, cols, nnz, inv)
+
+    @staticmethod
+    def cov_eig_into(cov: Int, cols: Int, components: Int, scale: Int, components_out: F32Ptr,
+                     explained_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr) raises -> Float64:
+        # THE dense covariance solver's body (decomposition/impl/linalg/detail/pca.mojo `eig_and_truncate`, the
+        # Jacobi with its range scale, the sign flip, the truncation), on the family context that wrote `cov`
+        # (in order: the covariance kernels finish first); the arrays published as `pca_fit_cov_device_x`
+        # publishes them (one Float32 conversion each).
+        var ctx = xd_ctx()
+        var pooled = pool_buffer(cov, cols * cols)
+        # exactly cols x cols words (a pool buffer's size class is larger; the solver copies its whole buffer)
+        var buffer = pooled.create_sub_buffer[DType.float32](0, cols * cols)
+        var result = eig_and_truncate(ctx, buffer, cols, components, scale)
+        _ = pooled^
+        for i in range(components * cols):  # driver-loop: over the fitted components' host words (the publish)
+            components_out.unsafe_store(i, Float32(result.components[i]))
+        for i in range(components):  # driver-loop: over the fitted components (the publish)
+            explained_out.unsafe_store(i, Float32(result.explained_var[i]))
+            ratio_out.unsafe_store(i, Float32(result.explained_var_ratio[i]))
+            singular_out.unsafe_store(i, Float32(result.singular_vals[i]))
+        _ = buffer^
+        return result.noise_var

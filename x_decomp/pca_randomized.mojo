@@ -23,7 +23,10 @@ buffers; the caller's X is read in place and never written.
 from std.memory import unsafe_memcpy
 
 from x_decomp.api import absmax_sign_run, ew_run, gemm_run, move_run, order_f_run, rand_run, svd_run
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, I32Ptr, div0
+from x_decomp.csr_host import (
+    csr_cov_host, csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host,
+)
 from x_decomp.exec_trait import Exec
 from x_decomp.select_ops import order_small_run
 
@@ -146,6 +149,42 @@ trait RDev:
         make: a resident source's rows are bounded by it, never by the class padding."""
         ...
 
+    # The sparse (CSR) entries (lane sc-sparse-pca-1, 2026-11-28; x_decomp/csr_device.mojo). A CSR array is a
+    # pool id holding its raw words (int32 offsets and columns bit for bit, float32 values).
+    @staticmethod
+    def csr_mm(ptr: Int, idx: Int, val: Int, q: Int, dst: Int, rows: Int, inner: Int, l: Int, nnz: Int) raises:
+        """dst (rows x l) = X q, X the CSR in ptr / idx / val, q dense (inner x l)."""
+        ...
+
+    @staticmethod
+    def csr_transpose(ptr: Int, idx: Int, val: Int, tptr: Int, trow: Int, tval: Int, rows: Int, cols: Int,
+                      nnz: Int) raises:
+        """The CSC form (tptr / trow / tval) of the rows x cols CSR."""
+        ...
+
+    @staticmethod
+    def csr_segment_sums(ptr: Int, val: Int, dst: Int, segments: Int, nnz: Int) raises:
+        """dst[c] = the stored values' sum of segment c (a CSC column)."""
+        ...
+
+    @staticmethod
+    def csr_segment_css(ptr: Int, val: Int, mean: Int, dst: Int, segments: Int, rows: Int, nnz: Int) raises:
+        """dst[c] = column c's centred sum of squares about mean[c] (`rows` rows, zeros implicit)."""
+        ...
+
+    @staticmethod
+    def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
+                cols: Int, nnz: Int, inv: Float32) raises:
+        """dst (cols x cols) = the centred covariance (X^T X - n mean^T mean) * inv of the CSR and its CSC form."""
+        ...
+
+    @staticmethod
+    def cov_eig_into(cov: Int, cols: Int, components: Int, scale: Int, components_out: F32Ptr,
+                     explained_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr) raises -> Float64:
+        """The dense covariance solver's eigen-solve and truncation (decomposition/impl/linalg/detail/pca.mojo
+        `eig_and_truncate`) of the resident covariance `cov`, its four arrays written; the noise variance."""
+        ...
+
 
 struct NoRDev(RDev):
     """The host binding: no resident entries (a kit with RES False never
@@ -235,6 +274,33 @@ struct NoRDev(RDev):
 
     @staticmethod
     def held_words(id: Int) raises -> Int:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def csr_mm(ptr: Int, idx: Int, val: Int, q: Int, dst: Int, rows: Int, inner: Int, l: Int, nnz: Int) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def csr_transpose(ptr: Int, idx: Int, val: Int, tptr: Int, trow: Int, tval: Int, rows: Int, cols: Int,
+                      nnz: Int) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def csr_segment_sums(ptr: Int, val: Int, dst: Int, segments: Int, nnz: Int) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def csr_segment_css(ptr: Int, val: Int, mean: Int, dst: Int, segments: Int, rows: Int, nnz: Int) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
+                cols: Int, nnz: Int, inv: Float32) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def cov_eig_into(cov: Int, cols: Int, components: Int, scale: Int, components_out: F32Ptr,
+                     explained_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr) raises -> Float64:
         raise Error("x_decomp: no resident matrices on the host binding")
 
 
@@ -748,6 +814,177 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
         unsafe_memcpy(dest=self.ptr(out), src=src, count=old_rows * cols)
         return out
 
+    # ---- the sparse (CSR) steps (lane sc-sparse-pca-1, 2026-11-28). A CSR array is a kit matrix of `count x 1`
+    # raw words (int32 offsets and columns stored bit for bit, float32 values): uploaded once by `device`, read
+    # through an int32 view on the host. The arithmetic is x_decomp/csr_cells.mojo's, on either column.
+
+    def csr_mm(mut self, ptr: Int, idx: Int, val: Int, q: Int, rows: Int) raises -> Int:
+        """X Q (rows x l) for the CSR X of `rows` rows in kit matrices `ptr`
+        (rows + 1 offsets), `idx`, `val` and the dense Q (X's width x l)."""
+        var inner = self.mats[q].rows
+        var l = self.mats[q].cols
+        var nnz = self.mats[val].rows * self.mats[val].cols
+        comptime if Self.RES:
+            if rows * l:
+                var out = self.device_output(rows, l)
+                var dp = self.device(ptr)
+                var di = self.device(idx)
+                var dv = self.device(val)
+                var dq = self.device(q)
+                Self.D.csr_mm(dp, di, dv, dq, self.mats[out].dev, rows, inner, l, nnz)
+                return out
+        var out = self.zeros(rows, l)
+        if rows * l:
+            var pp = I32Ptr(unsafe_from_address=self.host(ptr))
+            var pi = I32Ptr(unsafe_from_address=self.host(idx))
+            var pv = self.ptr(val)
+            var pq = self.ptr(q)
+            csr_mm_host(pp, pi, pv, pq, self.ptr(out), rows, l)
+        return out
+
+    def csr_transpose(mut self, ptr: Int, idx: Int, val: Int, rows: Int, cols: Int) raises -> Tuple[Int, Int, Int]:
+        """The CSC form of the rows x cols CSR: (offsets cols + 1, rows nnz,
+        values nnz), each column's entries in ascending row order."""
+        var nnz = self.mats[val].rows * self.mats[val].cols
+        comptime if Self.RES:
+            var tptr = self.device_output(cols + 1, 1)
+            var trow = self.device_output(nnz, 1)
+            var tval = self.device_output(nnz, 1)
+            var dp = self.device(ptr)
+            var di = self.device(idx)
+            var dv = self.device(val)
+            Self.D.csr_transpose(dp, di, dv, self.mats[tptr].dev, self.mats[trow].dev, self.mats[tval].dev,
+                                 rows, cols, nnz)
+            return (tptr, trow, tval)
+        else:
+            var tptr = self.zeros(cols + 1, 1)
+            var trow = self.zeros(nnz, 1)
+            var tval = self.zeros(nnz, 1)
+            var pp = I32Ptr(unsafe_from_address=self.host(ptr))
+            var pi = I32Ptr(unsafe_from_address=self.host(idx))
+            var pv = self.ptr(val)
+            var ptp = I32Ptr(unsafe_from_address=self.host(tptr))
+            var ptr_rows = I32Ptr(unsafe_from_address=self.host(trow))
+            csr_transpose_host(pp, pi, pv, ptp, ptr_rows, self.ptr(tval), rows, cols)
+            return (tptr, trow, tval)
+
+    def csr_segment_sums(mut self, ptr: Int, val: Int, segments: Int) raises -> Int:
+        """1 x segments: the stored values' sum of each segment (CSC column)."""
+        var nnz = self.mats[val].rows * self.mats[val].cols
+        comptime if Self.RES:
+            var out = self.device_output(1, segments)
+            var dp = self.device(ptr)
+            var dv = self.device(val)
+            Self.D.csr_segment_sums(dp, dv, self.mats[out].dev, segments, nnz)
+            return out
+        else:
+            var out = self.zeros(1, segments)
+            csr_segment_sums_host(I32Ptr(unsafe_from_address=self.host(ptr)), self.ptr(val), self.ptr(out), segments)
+            return out
+
+    def csr_segment_css(mut self, ptr: Int, val: Int, mean: Int, segments: Int, rows: Int) raises -> Int:
+        """1 x segments: each column's centred sum of squares about `mean`
+        (1 x segments) over `rows` rows, its zeros implicit."""
+        var nnz = self.mats[val].rows * self.mats[val].cols
+        comptime if Self.RES:
+            var out = self.device_output(1, segments)
+            var dp = self.device(ptr)
+            var dv = self.device(val)
+            var dm = self.device(mean)
+            Self.D.csr_segment_css(dp, dv, dm, self.mats[out].dev, segments, rows, nnz)
+            return out
+        else:
+            var out = self.zeros(1, segments)
+            csr_segment_css_host(I32Ptr(unsafe_from_address=self.host(ptr)), self.ptr(val), self.ptr(mean),
+                                 self.ptr(out), segments, rows)
+            return out
+
+    def csr_covariance(mut self, tptr: Int, trow: Int, tval: Int, ptr: Int, idx: Int, val: Int, mean: Int,
+                       rows: Int, cols: Int) raises -> Int:
+        """cols x cols: the centred covariance of the CSR (kit matrices of its
+        CSR and CSC forms; `mean` 1 x cols), x_decomp/csr_cells.mojo
+        `csr_gram_block_cell` and `csr_cov_cell` on either column."""
+        var nnz = self.mats[val].rows * self.mats[val].cols
+        var inv = div0(Float32(1), Float32(rows - 1))
+        comptime if Self.RES:
+            var out = self.device_output(cols, cols)
+            var dcp = self.device(tptr)
+            var dcr = self.device(trow)
+            var dcv = self.device(tval)
+            var dp = self.device(ptr)
+            var di = self.device(idx)
+            var dv = self.device(val)
+            var dm = self.device(mean)
+            Self.D.csr_cov(dcp, dcr, dcv, dp, di, dv, dm, self.mats[out].dev, rows, cols, nnz, inv)
+            return out
+        else:
+            var out = self.zeros(cols, cols)
+            csr_cov_host(I32Ptr(unsafe_from_address=self.host(tptr)), I32Ptr(unsafe_from_address=self.host(trow)),
+                         self.ptr(tval), I32Ptr(unsafe_from_address=self.host(ptr)),
+                         I32Ptr(unsafe_from_address=self.host(idx)), self.ptr(val), self.ptr(mean), self.ptr(out),
+                         rows, cols, inv)
+            return out
+
+
+struct CsrOperand(ImplicitlyCopyable, Movable):
+    """The sparse operand of the randomized core (lane sc-sparse-pca-1): the
+    n x d CSR X and its CSC form as kit matrices, and `mean` the 1 x d kit
+    matrix of the column means for the implicitly centred C = X - 1 mean
+    (-1: C = X, uncentred). The dense core takes the empty operand."""
+
+    var rows: Int
+    var cols: Int
+    var ptr: Int
+    var idx: Int
+    var val: Int
+    var tptr: Int
+    var tidx: Int
+    var tval: Int
+    var mean: Int
+
+    def __init__(out self):
+        self.rows = 0
+        self.cols = 0
+        self.ptr = -1
+        self.idx = -1
+        self.val = -1
+        self.tptr = -1
+        self.tidx = -1
+        self.tval = -1
+        self.mean = -1
+
+    def __init__(out self, rows: Int, cols: Int, ptr: Int, idx: Int, val: Int, tptr: Int, tidx: Int, tval: Int,
+                 mean: Int):
+        self.rows = rows
+        self.cols = cols
+        self.ptr = ptr
+        self.idx = idx
+        self.val = val
+        self.tptr = tptr
+        self.tidx = tidx
+        self.tval = tval
+        self.mean = mean
+
+
+def csr_apply[E: Exec, D: RDev, RES: Bool](
+    mut kit: RKit[E, D, RES], op: CsrOperand, q: Int, transposed: Bool
+) raises -> Int:
+    """C q (q: d x l, the result n x l) or, `transposed`, C^T q (q: n x l, the
+    result d x l), C = X - 1 mean never formed: C q = X q - 1 (mean q) and
+    C^T q = X^T q - mean^T (1^T q), X^T q the row product of the CSC form."""
+    if transposed:
+        var y = kit.csr_mm(op.tptr, op.tidx, op.tval, q, op.cols)
+        if op.mean < 0:
+            return y
+        var sums = kit.sum(q, True)
+        var outer = kit.mm(op.mean, sums, ta=True)
+        return kit.ew(_OP_SUB, y, outer)
+    var y = kit.csr_mm(op.ptr, op.idx, op.val, q, op.rows)
+    if op.mean < 0:
+        return y
+    var shift = kit.mm(op.mean, q)
+    return kit.ew(_OP_SUB, y, shift)
+
 
 def pca_randomized_core[E: Exec, D: RDev, RES: Bool](
     mut kit: RKit[E, D, RES], original: Int, components: Int, oversamples: Int, iterations: Int, seed: Int
@@ -766,19 +1003,54 @@ def pca_randomized_core[E: Exec, D: RDev, RES: Bool](
     transpose, flip_sign=False, seed)` with the orientation given: the
     sketch runs on A^T when `transposed` (the public randomized_svd's
     transpose=True, or 'auto' on a wide A). (U, S, Vt) of A either way."""
-    var a = kit.transpose(original) if transposed else original
-    var rows = kit.r(a)
-    var cols = kit.c(a)
+    return randomized_core_body[E, D, RES, False](kit, original, CsrOperand(), components, oversamples, iterations,
+                                                  seed, transposed)
+
+
+@always_inline
+def randomized_core_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
+    mut kit: RKit[E, D, RES], original: Int, op: CsrOperand, components: Int, oversamples: Int, iterations: Int,
+    seed: Int, transposed: Bool,
+) raises -> Tuple[Int, Int, Int]:
+    """THE ONE BODY of the randomized range finder (lane sc-sparse-pca-1,
+    2026-11-28: the dense core's lines, the operand's three products
+    chosen at compile time). SPARSE False: A is the dense kit matrix
+    `original` (the former `pca_randomized_core` body, the same calls in
+    the same order). SPARSE True: A is the implicitly centred CSR `op`
+    (`original` unused), each product `csr_apply`; A^T's products swap the
+    CSR and CSC forms, so nothing is ever transposed or densified."""
+    var a = original
+    var rows: Int
+    var cols: Int
+    comptime if SPARSE:
+        rows = op.cols if transposed else op.rows
+        cols = op.rows if transposed else op.cols
+    else:
+        a = kit.transpose(original) if transposed else original
+        rows = kit.r(a)
+        cols = kit.c(a)
     var width = min(components + oversamples, min(rows, cols))
     if width < components:
         raise Error("randomized PCA: the sketch is narrower than n_components")
     var q = kit.rand(cols, width, seed)
     for _ in range(max(iterations, 0)):  # driver-loop: over the requested randomized-SVD power iterations
-        var aq = kit.mm(a, q)
+        var aq: Int
+        comptime if SPARSE:
+            aq = csr_apply(kit, op, q, transposed)
+        else:
+            aq = kit.mm(a, q)
         q = kit.orth(aq)
-        var atq = kit.mm(a, q, ta=True)
+        var atq: Int
+        comptime if SPARSE:
+            atq = csr_apply(kit, op, q, not transposed)
+        else:
+            atq = kit.mm(a, q, ta=True)
         q = kit.orth(atq)
-    var aq = kit.mm(a, q)
+    var aq: Int
+    comptime if SPARSE:
+        aq = csr_apply(kit, op, q, transposed)
+    else:
+        aq = kit.mm(a, q)
     q = kit.orth(aq)
     # The orth rank guard leaves a numerically dependent column of the
     # range exactly 0; the small SVD runs on the live columns only and the
@@ -797,7 +1069,12 @@ def pca_randomized_core[E: Exec, D: RDev, RES: Bool](
         var order = kit.order_small(dead)
         q = kit.move(q, order, rows, nlive, _MV_TAKE_COLS, rows * nlive, nlive, full, 0, 0, 0,
                      rows * full, rows * nlive, nlive, RES)
-    var small = kit.mm(q, a, ta=True)
+    var small: Int
+    comptime if SPARSE:
+        # Q^T A = (A^T Q)^T
+        small = kit.transpose(csr_apply(kit, op, q, not transposed))
+    else:
+        small = kit.mm(q, a, ta=True)
     var decomposed = kit.thin_svd(small)
     var uh = decomposed[0]
     var s = decomposed[1]
