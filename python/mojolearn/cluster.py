@@ -4,6 +4,7 @@
 
 from . import _mojolearn, _native_archive_bridge, _native_family_bridge
 from ._mode import NumericModeMixin as _NumericModeMixin
+from ._feature_names import names_rule as _names_rule, PREFIXED as _PREFIXED
 
 #: The saved k-means model (lane/kmeans-save, 2026-09-16), read by
 #: `mojolearn.host_model` through `_classical_host.HostKMeans`. One format
@@ -213,6 +214,10 @@ class KMeans(_NumericModeMixin):
     # get_params reads these defaults (as `device` does).
     verbose = 0
     copy_x = True
+
+    #: Output names `kmeans0`, ..., one per cluster, scikit-learn's (bindings/feature_names_pack.mojo); with
+    #: it the class has `set_output`.
+    get_feature_names_out = _names_rule(_PREFIXED, "cluster_centers_", 0)
 
     def __init__(
         self,

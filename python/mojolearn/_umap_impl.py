@@ -5,6 +5,7 @@
 from . import _native_archive_bridge, _native_family_bridge
 
 from ._mode import NumericModeMixin
+from ._feature_names import names_rule, PREFIXED
 
 
 #: The saved-model format tag (`UMAP.save`, lane/inference-forecast-umap-pca).
@@ -300,6 +301,10 @@ class UMAP(NumericModeMixin):
             The float32 embedding, sharing memory with ``embedding_``.
         """
         return _NATIVE(self, "family_mani_umap_fit_transform", (X, y, graph), _NATIVE_CONTEXT)
+
+    #: Output names `umap0`, `umap1`, ... (the class-prefixed form of scikit-learn's embeddings;
+    #: bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "embedding_", 1)
 
     def transform(self, X):
         """Embed new rows in the fitted coordinate system without refitting.

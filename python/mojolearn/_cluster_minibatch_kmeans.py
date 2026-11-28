@@ -6,6 +6,7 @@ Its public name is held by `_expansion_cluster.py`, which imports this
 module; `_cluster_common.py` holds the bases and the family owner.
 """
 from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _CentersMixin, _enter_cluster_class
+from ._feature_names import names_rule, PREFIXED
 from . import _native_family_bridge
 
 # Reference: scikit-learn `cluster/_kmeans.py` (MiniBatchKMeans),
@@ -106,6 +107,10 @@ class MiniBatchKMeans(_CentersMixin, _XCluster):
     _mojolearn_device = True
     #: Member ABI family 25 (XCluster), kind 0 (x_cluster/xcluster_member.mojo).
     _mojolearn_member = (25, 0)
+
+    #: Output names `minibatchkmeans0`, ..., one per cluster, scikit-learn's (bindings/feature_names_pack.mojo);
+    #: with it the class has `set_output`.
+    get_feature_names_out = names_rule(PREFIXED, "cluster_centers_", 0)
 
     def __init__(self, n_clusters=8, *, init="k-means++", max_iter=100, batch_size=1024,
                  verbose=0, compute_labels=True, random_state=None, tol=0.0,

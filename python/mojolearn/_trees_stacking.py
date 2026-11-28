@@ -8,6 +8,7 @@ the meta-estimator bases and the owner.
 """
 from ._trees_common import (_TREES, _TREES_CONTEXT, _OP, _FitTransformMixin, _MetaClassifierScore,
                             _MetaRegressorScore, _TreesWrapperBase)
+from ._feature_names import names_rule, STACKING
 
 # ---------------------------------------------------------------- Stacking
 # Reference: scikit-learn `sklearn/ensemble/_stacking.py` (_BaseStacking.fit
@@ -31,6 +32,11 @@ class _StackingBase(_FitTransformMixin, _TreesWrapperBase):
         self.n_jobs = n_jobs
         self.passthrough = passthrough
         self.verbose = verbose
+
+    #: Output names `<class name lowercased>_<name>` per member output column, then the input names with
+    #: `passthrough`, scikit-learn's (bindings/feature_names_pack.mojo); with it both stacking ensembles have
+    #: `set_output`.
+    get_feature_names_out = names_rule(STACKING)
 
     def transform(self, X):
         """The meta features the final estimator reads.

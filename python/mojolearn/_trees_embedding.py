@@ -8,6 +8,7 @@ and the owner.
 """
 from . import _native_trees_bridge
 from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
+from ._feature_names import names_rule, TREES_EMBEDDING
 
 # ----------------------------------------------------- RandomTreesEmbedding
 # Reference: scikit-learn `sklearn/ensemble/_forest.py` RandomTreesEmbedding
@@ -132,6 +133,10 @@ class RandomTreesEmbedding(_TreesEnsembleBase):
         numbered within each tree.
         """
         return _TREES(self, _OP.trees_public_boost_apply, (X,), _TREES_CONTEXT)
+
+    #: Output names `randomtreesembedding_<tree>_<leaf>`, scikit-learn's (bindings/feature_names_pack.mojo);
+    #: with it the class has `set_output`.
+    get_feature_names_out = names_rule(TREES_EMBEDDING)
 
     def transform(self, X):
         """One-hot encode the leaves of ``X``.

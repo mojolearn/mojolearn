@@ -6,6 +6,7 @@ Its public name is held by `_expansion_linear.py` (and `isotonic.py`), which
 imports this module; `_linear_common.py` holds the native owner.
 """
 from ._mode import NumericModeMixin
+from ._feature_names import names_rule, PREFIXED, AXIS_ONE
 from ._linear_common import _BINDING, _XL_CALL, _XL_CONTEXT
 
 # --------------------------------------------------------------- Isotonic
@@ -120,6 +121,11 @@ class IsotonicRegression(NumericModeMixin):
             Interpolated fitted values.
         """
         return _XL_CALL(self, "isotonic_predict", (T,), _XL_CONTEXT)
+
+    #: Output name `isotonicregression0`, scikit-learn's (bindings/feature_names_pack.mojo); with it the
+    #: class has `set_output` (its transform returns a 1-D array, which stays an array, as in scikit-learn's
+    #: own set_output tables of a 2-D result only).
+    get_feature_names_out = names_rule(PREFIXED, "y_thresholds_", AXIS_ONE)
 
     def transform(self, T):
         """Interpolate the fitted function at ``T``.
