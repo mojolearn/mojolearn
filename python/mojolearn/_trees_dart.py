@@ -6,9 +6,6 @@ Their public names are held by `_expansion_trees.py`, which imports this
 module, registers them with the native owner and connects their native
 constructors; `_trees_common.py` holds the bases and the owner.
 """
-# glue: once at import: the classes keep `mojolearn._expansion_trees` as their
-# module (`_trees_common`).
-globals()["__name__"] = __package__ + "._expansion_trees"
 from . import _native_trees_bridge
 from ._trees_common import (_TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase, _BoostClassifierScore,
                             _BoostRegressorScore)
@@ -330,5 +327,19 @@ class DARTClassifier(_DARTBase):
 # registers them with the native owner and runs the family's class
 # connections; imported first, this module imports it, and it imports every
 # tree algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_trees")
+# The boosted ensembles' native owner (bindings/trees_public_boost_door.mojo):
+# each class's schema, once at import.
+_native_trees_bridge.register_boost(DARTClassifier, "dart_classifier")
+_native_trees_bridge.register_boost(DARTRegressor, "dart_regressor")
+# glue: set_params rebuilds these through their native constructors with no
+# Python __init__ frame (python/mojolearn/_mode.py `_connect_native_init`);
+# the argument tuple mirrors the __init__ body of the classes above.
+from ._mode import _connect_native_init  # noqa: E402
+_DART_INIT_ARGS = (
+    "n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin",
+    "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state",
+    "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed",
+    "bagging_seed", "numeric_mode", "device")
+_connect_native_init(DARTRegressor, _TREES, _OP.trees_dart_construct, _DART_INIT_ARGS, _TREES_CONTEXT)
+_connect_native_init(DARTClassifier, _TREES, _OP.trees_dart_construct, _DART_INIT_ARGS, _TREES_CONTEXT)
+from . import _expansion_trees  # noqa: E402,F401

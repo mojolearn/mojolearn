@@ -6,9 +6,6 @@ penalty chosen by cross-validation (x_linear/cd.mojo).
 Their public names are held by `_expansion_linear.py`, which imports this
 module; `_linear_common.py` holds the mixins and the native owner.
 """
-# glue: once at import: the classes keep `mojolearn._expansion_linear` as their
-# module (`_linear_common`).
-globals()["__name__"] = __package__ + "._expansion_linear"
 from ._mode import NumericModeMixin
 from ._linear_common import _BINDING, _LinearRegressorMixin, _XL_CALL, _XL_CONTEXT
 
@@ -266,5 +263,4 @@ class ElasticNetCV(_LinearRegressorMixin, NumericModeMixin):
 # glue: once at import. The linear door holds these classes' public names and
 # runs the family's class connections; imported first, this module imports it,
 # and it imports every linear algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_linear")
+from . import _expansion_linear  # noqa: E402,F401

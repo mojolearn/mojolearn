@@ -30,10 +30,12 @@ The classes are defined one module per algorithm (`_trees_decision_tree.py`,
 `_trees_embedding.py`, `_trees_voting.py`, `_trees_stacking.py`,
 `_trees_multioutput.py`, `_trees_one_vs_rest.py`, `_trees_calibration.py`,
 `_trees_explainers.py`) over the shared part `_trees_common.py`; this door
-imports every one of them once, at its import, holds every name it held when
-the classes were defined here (same identity, `__module__`
-`mojolearn._expansion_trees`), and then registers the ensembles and
-meta-estimators and connects the native constructors, as it did after them.
+loads every one of them once, at its import (`_hub_parts.load`, the declared
+hub part load), and holds every name it held when the classes were defined
+here, with the same identity. Each class's `__module__` is the module that
+defines it, and each module registers its own classes with the native owners
+(the boost and meta schemas, the native constructors) at its end, in the
+order this file registered them.
 """
 from ._trees_common import (  # noqa: F401 - the shared names this door always held
     weakref, _mojolearn_rf, _mojolearn_x_trees, Array, NumericModeMixin, available_if, _trees_x_bind,
@@ -69,9 +71,14 @@ __all__ = [
     "PermutationExplainer",
 ]
 
-#: name -> the algorithm module that defines it, in the order the names were
-#: defined in this file before the classes moved to one module per algorithm.
-_PARTS = {
+# THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
+# algorithm module that defines it, a literal, in the order the names were
+# defined in this file before the classes moved to one module per algorithm.
+# tools/lane_select.py charges a name a lane uses to its module, and nothing
+# else of this table; tools/release_families.py check keeps every listed
+# module's top level to definitions and its own registrations.
+from . import _hub_parts  # noqa: E402
+_hub_parts.load(__name__, {
     "_TreeSave": "_trees_decision_tree", "DecisionTreeClassifier": "_trees_decision_tree",
     "DecisionTreeRegressor": "_trees_decision_tree", "_TREE_SAVE_SCHEMA": "_trees_decision_tree",
     "_TREE_DIGEST_SCHEMA": "_trees_decision_tree",
@@ -79,6 +86,7 @@ _PARTS = {
     "_AdaBoostBase": "_trees_adaboost", "AdaBoostClassifier": "_trees_adaboost",
     "AdaBoostRegressor": "_trees_adaboost",
     "_DARTBase": "_trees_dart", "DARTRegressor": "_trees_dart", "DARTClassifier": "_trees_dart",
+    "_DART_INIT_ARGS": "_trees_dart",
     "RandomTreesEmbedding": "_trees_embedding",
     "VotingClassifier": "_trees_voting", "VotingRegressor": "_trees_voting",
     "_StackingBase": "_trees_stacking", "StackingClassifier": "_trees_stacking",
@@ -88,71 +96,5 @@ _PARTS = {
     "CalibratedClassifierCV": "_trees_calibration",
     "TreeExplainer": "_trees_explainers", "KernelExplainer": "_trees_explainers",
     "PermutationExplainer": "_trees_explainers", "_connect_explainers": "_trees_explainers",
-}
-
-
-def _load_parts(namespace):
-    # glue: once at import, the door's fixed algorithm modules, then their
-    # names in their old order. By a name built at run time, not a static
-    # import: tools/lane_select.py follows static imports, and a static edge
-    # from this door (which every tree lane reaches through `__init__.py`)
-    # would hand every lane that runs one tree algorithm every other one's
-    # module. Each algorithm module imports this door back
-    # (`__package__ + "._expansion_trees"`, an edge the selector follows).
-    import importlib
-    modules = {}
-    for part in dict.fromkeys(_PARTS.values()):  # glue: the door's algorithm modules, once at import
-        modules[part] = vars(importlib.import_module(f"{__package__}.{part}"))
-    for name, part in _PARTS.items():  # glue: the names this door holds, once at import
-        namespace[name] = modules[part][name]
-
-
-_load_parts(globals())
-del _load_parts, _PARTS
-
-
-# The registrations below name classes of several algorithm modules; they run
-# here, once at import, after every class exists (the names are this door's,
-# bound by `_load_parts`).
-# The bagged and boosted ensembles' native owner (bindings/trees_public_boost_door.mojo):
-# each class's schema, the member classes it assembles and their fixed tables.
-_BOOST_MEMBERS = dict(trees_dt_classifier=DecisionTreeClassifier, trees_dt_regressor=DecisionTreeRegressor,
-                      trees_rf_classifier=RandomForestClassifier, trees_rf_regressor=RandomForestRegressor,
-                      trees_ada_losses=AdaBoostRegressor._LOSSES)
-_native_trees_bridge.register_boost(BaggingClassifier, "bagging_classifier", **_BOOST_MEMBERS)
-_native_trees_bridge.register_boost(BaggingRegressor, "bagging_regressor")
-_native_trees_bridge.register_boost(AdaBoostClassifier, "ada_classifier")
-_native_trees_bridge.register_boost(AdaBoostRegressor, "ada_regressor")
-_native_trees_bridge.register_boost(DARTClassifier, "dart_classifier")
-_native_trees_bridge.register_boost(DARTRegressor, "dart_regressor")
-_native_trees_bridge.register_boost(RandomTreesEmbedding, "rte")
-
-
-# The meta-estimators' native owner (bindings/trees_public_meta_door.mojo): each
-# class's schema.
-_native_trees_bridge.register_meta(VotingClassifier, "voting_classifier")
-_native_trees_bridge.register_meta(VotingRegressor, "voting_regressor")
-_native_trees_bridge.register_meta(StackingClassifier, "stacking_classifier")
-_native_trees_bridge.register_meta(StackingRegressor, "stacking_regressor")
-_native_trees_bridge.register_meta(MultiOutputRegressor, "multioutput_regressor")
-_native_trees_bridge.register_meta(MultiOutputClassifier, "multioutput_classifier")
-_native_trees_bridge.register_meta(OneVsRestClassifier, "ovr")
-_native_trees_bridge.register_meta(CalibratedClassifierCV, "calibrated")
-
-
-# glue: set_params rebuilds these through their native constructors with no
-# Python __init__ frame (python/mojolearn/_mode.py `_connect_native_init`);
-# each argument tuple mirrors the __init__ body of its class above.
-_DART_INIT_ARGS = (
-    "n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin",
-    "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state",
-    "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed",
-    "bagging_seed", "numeric_mode", "device")
-_connect_native_init(DARTRegressor, _TREES, _OP.trees_dart_construct, _DART_INIT_ARGS, _TREES_CONTEXT)
-_connect_native_init(DARTClassifier, _TREES, _OP.trees_dart_construct, _DART_INIT_ARGS, _TREES_CONTEXT)
-_connect_native_init(TreeExplainer, _TREES, _OP.trees_explainer_init,
-                     ("model", "data", "feature_perturbation", "model_output", "numeric_mode", "device"), _TREES_CONTEXT)
-_connect_native_init(KernelExplainer, _TREES, _OP.trees_agnostic_kernel_init,
-                     ("model", "data", "random_state", "link", "numeric_mode", "device"), _TREES_CONTEXT)
-_connect_native_init(PermutationExplainer, _TREES, _OP.trees_agnostic_permutation_init,
-                     ("model", "data", "random_state", None, "numeric_mode", "device"), _TREES_CONTEXT)
+})
+del _hub_parts

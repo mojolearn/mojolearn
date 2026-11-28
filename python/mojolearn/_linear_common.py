@@ -9,11 +9,6 @@ SGD name tables and the one native owner connection (`_XL_CALL`,
 algorithm's classes live in their own module (`_linear_<algorithm>.py`) so an
 edit to one algorithm is an edit to that algorithm's file only.
 """
-# glue: once at import. The classes and functions defined below keep
-# `mojolearn._expansion_linear` as their module, as when they were defined in
-# that file: pickles, the device table rows, `_native_*` recipe keys and the
-# generated API pages all name them there.
-globals()["__name__"] = __package__ + "._expansion_linear"
 from . import _backend
 from ._mode import NumericModeMixin, available_if
 from ._native_params_setter import NativeParamsSetter

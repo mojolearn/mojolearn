@@ -7,9 +7,6 @@ Their public names are held by `_expansion_trees.py`, which imports this
 module and connects their native constructors; `_trees_common.py` holds the
 base and the owner.
 """
-# glue: once at import: the classes keep `mojolearn._expansion_trees` as their
-# module (`_trees_common`).
-globals()["__name__"] = __package__ + "._expansion_trees"
 from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
 
 # -------------------------------------------------------------------- SHAP
@@ -333,5 +330,14 @@ _connect_explainers()
 # glue: once at import. The trees door holds these classes' public names and
 # runs the family's class connections; imported first, this module imports
 # it, and it imports every tree algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_trees")
+# glue: set_params rebuilds these through their native constructors with no
+# Python __init__ frame (python/mojolearn/_mode.py `_connect_native_init`);
+# each argument tuple mirrors the __init__ body of its class above.
+from ._mode import _connect_native_init  # noqa: E402
+_connect_native_init(TreeExplainer, _TREES, _OP.trees_explainer_init,
+                     ("model", "data", "feature_perturbation", "model_output", "numeric_mode", "device"), _TREES_CONTEXT)
+_connect_native_init(KernelExplainer, _TREES, _OP.trees_agnostic_kernel_init,
+                     ("model", "data", "random_state", "link", "numeric_mode", "device"), _TREES_CONTEXT)
+_connect_native_init(PermutationExplainer, _TREES, _OP.trees_agnostic_permutation_init,
+                     ("model", "data", "random_state", None, "numeric_mode", "device"), _TREES_CONTEXT)
+from . import _expansion_trees  # noqa: E402,F401

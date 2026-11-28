@@ -25,9 +25,10 @@ The classes are defined one module per algorithm (`_linear_sgd.py`,
 `_linear_glm.py`, `_linear_huber.py`, `_linear_bayes.py`, `_linear_lars.py`,
 `_linear_quantile.py`, `_linear_ridge.py`, `_linear_cv.py`,
 `_linear_logistic_cv.py`, `_linear_isotonic.py`) over the shared part
-`_linear_common.py`; this door imports every one of them once, at its import,
-and holds every name it held when the classes were defined here, with the
-same identity and `__module__` (`mojolearn._expansion_linear`).
+`_linear_common.py`; this door loads every one of them once, at its import
+(`_hub_parts.load`, the declared hub part load), and holds every name it held
+when the classes were defined here, with the same identity. Each class's
+`__module__` is the module that defines it.
 """
 from ._linear_common import (  # noqa: F401 - the shared names this door always held
     _backend, NumericModeMixin, available_if, NativeParamsSetter, _BINDING,
@@ -50,9 +51,14 @@ __all__ = ["SGDClassifier", "SGDRegressor", "PoissonRegressor", "GammaRegressor"
            "LassoCV", "ElasticNetCV", "LogisticRegressionCV",
            "IsotonicRegression"]
 
-#: name -> the algorithm module that defines it, in the order the names were
-#: defined in this file before the classes moved to one module per algorithm.
-_PARTS = {
+# THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
+# algorithm module that defines it, a literal, in the order the names were
+# defined in this file before the classes moved to one module per algorithm.
+# tools/lane_select.py charges a name a lane uses to its module, and nothing
+# else of this table; tools/release_families.py check keeps every listed
+# module's top level to definitions and its own registrations.
+from . import _hub_parts  # noqa: E402
+_hub_parts.load(__name__, {
     "SGDClassifier": "_linear_sgd", "SGDRegressor": "_linear_sgd",
     "_GLMBase": "_linear_glm", "_glm_init": "_linear_glm", "PoissonRegressor": "_linear_glm",
     "GammaRegressor": "_linear_glm", "TweedieRegressor": "_linear_glm",
@@ -66,24 +72,5 @@ _PARTS = {
     "LassoCV": "_linear_cv", "ElasticNetCV": "_linear_cv",
     "LogisticRegressionCV": "_linear_logistic_cv",
     "IsotonicRegression": "_linear_isotonic",
-}
-
-
-def _load_parts(namespace):
-    # glue: once at import, the door's fixed algorithm modules, then their
-    # names in their old order. By a name built at run time, not a static
-    # import: tools/lane_select.py follows static imports, and a static edge
-    # from this door (which every linear lane reaches through `__init__.py`)
-    # would hand every lane that runs one linear algorithm every other one's
-    # module. Each algorithm module imports this door back
-    # (`__package__ + "._expansion_linear"`, an edge the selector follows).
-    import importlib
-    modules = {}
-    for part in dict.fromkeys(_PARTS.values()):  # glue: the door's algorithm modules, once at import
-        modules[part] = vars(importlib.import_module(f"{__package__}.{part}"))
-    for name, part in _PARTS.items():  # glue: the names this door holds, once at import
-        namespace[name] = modules[part][name]
-
-
-_load_parts(globals())
-del _load_parts, _PARTS
+})
+del _hub_parts

@@ -9,11 +9,6 @@ ensemble, meta-estimator and explainer modules share.
 the ensembles and meta-estimators with the native owner; each algorithm's
 classes live in their own module (`_trees_<algorithm>.py`).
 """
-# glue: once at import. The classes defined below keep
-# `mojolearn._expansion_trees` as their module, as when they were defined in
-# that file: pickles, the device table rows, `_native_*` recipe keys and the
-# generated API pages all name them there.
-globals()["__name__"] = __package__ + "._expansion_trees"
 import weakref
 
 from . import _mojolearn_rf, _mojolearn_x_trees  # noqa: F401  the bindings this door resolves; name NO other (lane_select counts > 3 as a registry)

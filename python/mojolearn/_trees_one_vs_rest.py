@@ -6,9 +6,6 @@ Its public name is held by `_expansion_trees.py` (and `multiclass.py`),
 which imports this module and registers it with the native owner;
 `_trees_common.py` holds the meta-estimator bases and the owner.
 """
-# glue: once at import: the class keeps `mojolearn._expansion_trees` as its
-# module (`_trees_common`).
-globals()["__name__"] = __package__ + "._expansion_trees"
 from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _MetaClassifierScore, _TreesWrapperBase
 
 # --------------------------------------------------------------- OneVsRest
@@ -128,5 +125,8 @@ class OneVsRestClassifier(_MetaClassifierScore, _TreesWrapperBase):
 # registers it with the native owner and runs the family's class
 # connections; imported first, this module imports it, and it imports every
 # tree algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_trees")
+# The meta-estimators' native owner (bindings/trees_public_meta_door.mojo):
+# the class's schema, once at import.
+from . import _native_trees_bridge  # noqa: E402
+_native_trees_bridge.register_meta(OneVsRestClassifier, "ovr")
+from . import _expansion_trees  # noqa: E402,F401

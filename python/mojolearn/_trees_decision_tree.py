@@ -6,9 +6,6 @@ forest builder, their save and digest schemas and their native registration.
 Their public names are held by `_expansion_trees.py` (and `tree.py`), which
 imports this module; `_trees_common.py` holds the native owners.
 """
-# glue: once at import: the classes keep `mojolearn._expansion_trees` as their
-# module (`_trees_common`).
-globals()["__name__"] = __package__ + "._expansion_trees"
 from .randomforest import (
     RandomForestClassifier, RandomForestRegressor,
     _MODEL_FORMATS as _RF_MODEL_FORMATS, _SAVE_SCHEMA as _RF_SAVE_SCHEMA,
@@ -370,5 +367,4 @@ _native_trees_bridge.register(DecisionTreeRegressor, "dt_regressor")
 # registers the ensembles with the native owner and runs the family's class
 # connections; imported first, this module imports it, and it imports every
 # tree algorithm module (this one included).
-import importlib as _importlib  # noqa: E402
-_importlib.import_module(__package__ + "._expansion_trees")
+from . import _expansion_trees  # noqa: E402,F401
