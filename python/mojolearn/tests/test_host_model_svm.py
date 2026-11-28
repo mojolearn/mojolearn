@@ -30,7 +30,10 @@ def _rows(n=256, d=6, seed=5):
 
 def test_svr_format_is_a_host_model_format():
     assert "mojolearn-svr-1" in _classical_host.CLASSICAL_FORMATS
-    assert _classical_host._FORMATS["mojolearn-svr-1"] == {"SVR": _classical_host.HostSVR}
+    # the kernel family's rows are registered when its host module is imported
+    # (lane host-glue-split-1): name the class first, then read the registry
+    host_svr = _classical_host.HostSVR
+    assert _classical_host._FORMATS["mojolearn-svr-1"] == {"SVR": host_svr}
 
 
 def test_unfitted_svr_refuses_save():

@@ -134,7 +134,7 @@ def _config(name):
     if name == "gmm_bad_init":
         return mojolearn.GaussianMixture(n_components=3, init_params="bogus"), X, y, None, ["means_"]
     if name == "gmm_host":
-        from mojolearn._classical_host import HostGaussianMixture
+        from mojolearn._host_cluster import HostGaussianMixture
         return HostGaussianMixture(n_components=3), X, y, None, ["means_"]
     raise ValueError(name)
 

@@ -26,6 +26,8 @@ class HostEmbedding(_c._NativeArchiveLoad, _c._HostBound, Embedding):
 
 
 _c.publish(HostEmbedding=HostEmbedding)
-_c.register_formats({_EMBEDDING_FORMAT: {"Embedding": HostEmbedding}})
+_c.register_formats({
+    _EMBEDDING_FORMAT: {"Embedding": HostEmbedding},
+})
 # The saved table has neither predict nor predict_proba.
 _c.register_predictions({"HostEmbedding": HostEmbedding}, _c.no_prediction(("HostEmbedding",)))

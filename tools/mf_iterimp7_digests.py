@@ -49,7 +49,7 @@ def _data(seed=0, n=300, d=4, low=-1, high=3, ints=True):
 
 def _estimator(name):
     import mojolearn as ml
-    from mojolearn import _classical_host as host
+    from mojolearn import _host_solver as host
     from mojolearn.model_selection import GridSearchCV
     if name == "ridge":
         return ml.Ridge(alpha=1.0)

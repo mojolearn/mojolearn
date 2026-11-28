@@ -35,6 +35,8 @@ _c.publish(HostUMAP=HostUMAP)
 # This family's fixed archive metadata (the compiled owner's saved-metric
 # admission), then its saved format.
 _c.publish_archive(host_archive_umap_metrics=dict(_METRICS))
-_c.register_formats({_UMAP_FORMAT: {"UMAP": HostUMAP}})
+_c.register_formats({
+    _UMAP_FORMAT: {"UMAP": HostUMAP},
+})
 # The saved embedding has neither predict nor predict_proba.
 _c.register_predictions({"HostUMAP": HostUMAP}, _c.no_prediction(("HostUMAP",)))

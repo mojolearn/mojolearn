@@ -75,7 +75,9 @@ class HostLasso(_c._NativeArchiveLoad, _HostCD, Lasso):
 
 
 _c.publish(_HostCD=_HostCD, HostElasticNet=HostElasticNet, HostLasso=HostLasso)
-_c.register_formats({_CD_FORMAT: {"ElasticNet": HostElasticNet, "Lasso": HostLasso}})
+_c.register_formats({
+    _CD_FORMAT: {"ElasticNet": HostElasticNet, "Lasso": HostLasso},
+})
 
 # Import-time connection of this family's complete explicit CPU prediction owner.
 _c.host_entries("_mojolearn_estimators_host", ("cd_predict", "py2mojo_rows", "py2mojo_linear_flags"))  # glue: fixed CPU prediction ABI

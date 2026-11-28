@@ -106,7 +106,7 @@ def _config(name):
         return (mojolearn.RBFSampler(gamma="scale", n_components=8, random_state=3, numeric_mode="fast"), X, None,
                 None, ["random_weights_", "random_offset_"], "transform")
     if name == "hostlasso":
-        from mojolearn._classical_host import HostLasso
+        from mojolearn._host_solver import HostLasso
         return (HostLasso(), X, y, "r2", ["coef_"], "predict")
     if name == "linearsvc_binary":
         return (mojolearn.LinearSVC(), X, labels, "accuracy", ["coef_", "intercept_"], "predict")

@@ -584,9 +584,12 @@ def test_saved_model_inference_owed_names_real_lanes_and_remaining_debt():
     defined = set(re.findall(r'^@lane\("([a-z0-9-]+)"\)', text, re.M))
     defined |= set(re.findall(r'^lane\("([a-z0-9-]+)"\)\(', text, re.M))
     defined |= _loop_registered_lanes(text)
-    host_src = _read("python/mojolearn/_classical_host.py")
+    # The family host modules (`_host_<family>.py`, lane host-glue-split-1,
+    # 2026-11-28: `_classical_host.py` held every family's registry rows before).
+    host_src = "\n".join(p.read_text(encoding="utf-8")
+                         for p in sorted((ROOT / "python" / "mojolearn").glob("_host_*.py")))
     # The format STRINGS are defined in the impl modules (density.py,
-    # _spectral_impl.py, _hierarchy_impl.py) and _classical_host.py dispatches
+    # _spectral_impl.py, _hierarchy_impl.py) and the family host modules dispatch
     # them by SYMBOL. host_surface.py is excluded on purpose: it carries these
     # notes, and a search that found its own text would pass whatever it said.
     package = ROOT / "python" / "mojolearn"
