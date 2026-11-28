@@ -24,6 +24,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_arrays_door import classical_address, classical_dtype_str, classical_typed, classical_c_order
 from bindings.prep_encode_prog_run import enc_input
 from core.preprocessing_program import prep_program_stage
+from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from bindings.admitted_input_unpack import classical_view
 from bindings.family_common_pack import family_array
 from bindings.scaler_native_door import _ptr
@@ -144,10 +145,14 @@ struct _SpX(Movable):
     var indptr: PythonObject
     var indices: PythonObject
     var data: PythonObject
+    # the selection X was read under (`stateless_entries`), kept so a fit_transform runs its transform on the
+    # one it already resolved (lane sc-hotpath-fix-1: it resolved the selection a second time)
+    var entries: PythonObject
 
     def __init__(out self, source: PythonObject, entries: PythonObject, b: PythonObject,
                  context: PythonObject) raises:
         self.csr = scprep_csr_like(source, b)
+        self.entries = entries
         self.cls = py_type(source)
         self.values = PythonObject(None)
         self.indptr = PythonObject(None)
@@ -175,6 +180,14 @@ struct _SpX(Movable):
             # rank_genes_groups' own admission made before it shared this one)
             if self.nnz > 0 and Int(py=py_call(b.len, self.data)) != self.nnz:
                 raise Error("ValueError: a CSR input's data and indices differ in length")
+            # THE STRUCTURE, ONCE, HERE (lane sc-hotpath-fix-1; core/csr_structure_check.mojo, split across the
+            # host cores): the offsets start at 0, end at nnz and never decrease, and every column is in
+            # [0, n_features). The kernels index DATA and the columns by these words and do not test them.
+            var indices_address = Int(py=classical_address(self.indices)) if self.nnz > 0 else 0
+            var structure = csr_structure_code(Int(py=classical_address(self.indptr)), indices_address, self.n,
+                                               self.d, self.nnz)
+            if structure != CSR_STRUCTURE_OK:
+                raise Error("ValueError: " + csr_structure_words(structure, self.n, self.d, self.nnz))
         else:
             self.values = xprep_values(source, entries, context)
             self.n = Int(py=self.values[3])
@@ -791,7 +804,7 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
         if operation == "fit":
             _ = x^
             return model
-        var entries = stateless_entries(model, fields["numeric_mode_"], context)
+        var entries = x.entries  # the selection the fit resolved (same model, same mode, same context)
         mods.released()  # the fit above ran its programs (a GIL window): re-check on this request
         b = mods.module("builtins")
         var result = _transform(model, kind, x, entries, b, context)
