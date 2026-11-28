@@ -220,8 +220,8 @@ comptime LOSS_CTC = 9
 # nn-losses-2 end
 # nn-unet-2 begin: the segmentation losses of autograd/nn_seg_losses.mojo (MONAI's DiceLoss and DiceCELoss) on the
 # (C, *spatial) logits of a model ending in a convolution (model_seg_output), dense mask targets of the output's
-# shape (TARGET_DENSE); (C, S) resolved by model_seg_dims. Codes above LOSS_CTC: check_fit and _fit_loss reach
-# them only past the range tests every older loss already makes, so an older loss pays no new compare.
+# shape (TARGET_DENSE). Codes above LOSS_CTC: check_fit admits them inside its range test, and the batch loss
+# reaches them at the end of model_loss's code chain, so no older loss makes a new compare per batch.
 comptime LOSS_DICE = 10
 comptime LOSS_DICE_CE = 11
 comptime LOSS_LAST = LOSS_DICE_CE
@@ -695,7 +695,8 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     elif cur.ndim != 1:
         # nn-unet-2: a final convolution's (C, *spatial) logits are the output, that sample flat (n_samples,
         # C * S) in the layer's row-major order, like lm_head's: the dice losses' input (model_seg_dims). Tested
-        # only on this refusal's path, so a model with a vector output does the same work as before.
+        # only on this refusal's path, so a model with a vector output does the same work as before. A fit under
+        # any other loss is refused by check_fit with this refusal's words.
         if not model_seg_output(s.kinds[len(s.kinds) - 1], cur):
             raise Error("model: the output must be one vector per sample; add flatten() before the last "
                         + "linear layer")
@@ -788,6 +789,14 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     """User-facing refusals of a fit's options against its model."""
     var O = spec.out_features()
     var last = spec.kinds[spec.n_layers() - 1]
+    # nn-unet-2: parse_model_v2 admits a model ending in a convolution (its (C, *spatial) output flat) for the dice
+    # losses only; under every other loss the fit is refused here, first, with the words parse gave it before. Two
+    # Int compares per fit for every other model (a version-1 model has no convolution, so its out_shape is not read).
+    if (last == LAYER_CONV2D or last == LAYER_CONV1D) and cfg.loss <= LOSS_CTC:
+        if not _model_has_projection(spec):
+            raise Error("model: add at least one Linear layer")
+        raise Error("model: the output must be one vector per sample; add flatten() before the last "
+                    + "linear layer")
     if N < 1 or N >= MODEL_MAX_ROWS:
         raise Error("model fit: the number of samples must be between 1 and 2^24 - 1")
     # nn-unet-2: the range test of every older code (LOSS_CTC was LOSS_LAST); the dice codes are admitted inside it
@@ -1271,18 +1280,11 @@ def _fit_loss[E: Exec](
         return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], y_out,
                                   target, train)
     # nn-losses-2 begin
-    # nn-unet-2: `>=` where the test was `==`, so every loss below ctc makes the one compare it made; ctc makes
-    # one more (below), the dice codes two or three
-    if cfg.loss >= LOSS_CTC:
-        if cfg.loss == LOSS_CTC:
-            return ctc_loss(tape, ex, y_out, target, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta),
-                            cfg.reduction, ctc_zero_infinity_of(cfg.huber_delta))
-        # nn-unet-2: the dice output's (C, S), from the parsed spec (no loop over data, no launch)
-        var seg = model_seg_dims(spec)
-        if cfg.loss == LOSS_DICE:
-            return seg_dice_loss(tape, ex, y_out, target, seg[0], seg[1], cfg.reduction)
-        return seg_dice_ce_loss(tape, ex, y_out, target, seg[0], seg[1], cfg.reduction)
+    if cfg.loss == LOSS_CTC:
+        return ctc_loss(tape, ex, y_out, target, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta), cfg.reduction,
+                        ctc_zero_infinity_of(cfg.huber_delta))
     # nn-losses-2 end
+    # nn-unet-2: dice and dice_ce are dispatched at the end of model_loss's code chain, past every older loss's test
     return model_loss(tape, ex, cfg, y_out, target)
 
 
@@ -1324,29 +1326,50 @@ def model_loss[E: Exec](
         if cfg.reduction == REDUCTION_SUM:
             return tape.scale(ex, ce, Float32(tape.rows(pred)))
         return ce
-    var kind = model_loss_kind(cfg.loss)
+    # nn-losses: the elementwise loss kind of the code. nn-unet-2: this chain was model_loss_kind (its only caller
+    # was this line); it is inlined so the dice codes take its final branch, where the refusal of a code with no
+    # elementwise kind was: every older loss makes the same compares in the same order as before (and no call).
+    var kind: Int
+    if cfg.loss == LOSS_MSE:
+        kind = LS_MSE
+    elif cfg.loss == LOSS_BCE_WITH_LOGITS:
+        kind = LS_BCE_LOGITS
+    elif cfg.loss == LOSS_HUBER:
+        kind = LS_HUBER
+    elif cfg.loss == LOSS_L1:
+        kind = LS_MAE
+    elif cfg.loss == LOSS_SMOOTH_L1:
+        kind = LS_SMOOTH_L1
+    elif cfg.loss == LOSS_NLL:
+        kind = LS_NLL
+    elif cfg.loss == LOSS_KL_DIV:
+        kind = LS_KL_DIV
+    else:
+        return _seg_model_loss(tape, ex, cfg, pred, target)
     var averaged = cfg.reduction != REDUCTION_SUM
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
 
 
+# nn-unet-2 begin
+def _seg_model_loss[E: Exec](
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
+) raises -> Tensor:
+    """dice or dice_ce on the model's (B, C, *spatial) output (check_fit admitted the model and the target): C is
+    the output's second axis, S the pixels of a sample, read from the output's rank-N shape (no spec, no data)."""
+    if cfg.loss != LOSS_DICE and cfg.loss != LOSS_DICE_CE:
+        raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+    var sh = tape.shape_of(pred)
+    if sh.ndim < 3:
+        raise Error("model fit: dice and dice_ce take (channels, height, width) logits per sample")
+    var C = sh.d[1]
+    var S = sh.count() // (sh.d[0] * C)
+    if cfg.loss == LOSS_DICE:
+        return seg_dice_loss(tape, ex, pred, target, C, S, cfg.reduction)
+    return seg_dice_ce_loss(tape, ex, pred, target, C, S, cfg.reduction)
+# nn-unet-2 end
+
+
 # nn-losses begin
-def model_loss_kind(loss: Int) raises -> Int:
-    """The elementwise loss kind of a Sequential loss code."""
-    if loss == LOSS_MSE:
-        return LS_MSE
-    if loss == LOSS_BCE_WITH_LOGITS:
-        return LS_BCE_LOGITS
-    if loss == LOSS_HUBER:
-        return LS_HUBER
-    if loss == LOSS_L1:
-        return LS_MAE
-    if loss == LOSS_SMOOTH_L1:
-        return LS_SMOOTH_L1
-    if loss == LOSS_NLL:
-        return LS_NLL
-    if loss == LOSS_KL_DIV:
-        return LS_KL_DIV
-    raise Error("model: loss code " + String(loss) + " is not an elementwise loss")
 
 
 def model_curve_factor(cfg: FitConfig, rows: Int) -> Float32:
@@ -2291,6 +2314,16 @@ def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
                     + "Sigmoid)")
     var o = spec.out_shape[last]
     return (o.d[0], o.count() // o.d[0])
+
+
+def _model_has_projection(spec: ModelSpec) -> Bool:
+    """parse_model_v2's has_linear, recomputed on a refusal's path only: a Linear, an lm_head or a transposed
+    convolution layer."""
+    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, refusal path only)
+        var k = spec.kinds[i]
+        if k == LAYER_LINEAR or k == LAYER_LM_HEAD or nnc_is_projection(k):
+            return True
+    return False
 
 
 def _check_seg_fit(spec: ModelSpec, cfg: FitConfig) raises:

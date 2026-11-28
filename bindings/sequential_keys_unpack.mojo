@@ -227,7 +227,8 @@ struct SequentialKeys(Defaultable, Movable):
         # nn-losses end
 
 
-comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV1"]
+# V2 (lane nn-unet-2, 2026-11-28): the ops dict gained "unet"; a binary built from older sources fills V1 only.
+comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV2"]
 
 
 def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises:

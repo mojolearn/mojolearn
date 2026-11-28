@@ -156,6 +156,14 @@ def test_a_linear_layer_output_is_still_one_vector_per_sample():
         m.fit(np.zeros((2, 3, 5), np.float32), np.zeros((2, 12), np.float32), epochs=1)
 
 
+@pytest.mark.parametrize("bilinear, words", [(False, "one vector per sample"), (True, "add at least one Linear")])
+def test_a_convolution_output_under_another_loss_is_refused_as_before(bilinear, words):
+    # the parse refusals of before UNet, word for word, for every loss but dice and dice_ce
+    m = UNet(1, 2, 4, depth=1, base_channels=2, upsampling="bilinear" if bilinear else "transposed")
+    with pytest.raises(Exception, match=words):
+        m.compile(loss="mse").fit(images(4, 4), masks(4, 2, 4).reshape(4, -1), epochs=1)
+
+
 def test_unet_checkpoint_and_export_round_trip(tmp_path):
     x = images(4, 4, seed=12)
     y = masks(4, 3, 4, seed=13)
