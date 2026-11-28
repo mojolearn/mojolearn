@@ -23,32 +23,46 @@ def fixture():
     prep = ModuleType(package.__name__ + '._expansion_prep')
     prep.available_if = mode.available_if
     prep.SklearnTagsMixin = mode.PublicOutputsMixin
-    tree = ast.parse((ROOT / 'python/mojolearn/_expansion_prep.py').read_text())
-    declarations = []
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef):
-            body = []
-            for member in node.body:
-                if isinstance(member, ast.FunctionDef):
-                    # Copy source descriptor kinds and Python method identities;
-                    # no body, default expression or constructor is executed.
-                    args = ast.arguments(posonlyargs=[], args=[ast.arg(arg='self')],
-                        kwonlyargs=[], kw_defaults=[], defaults=[])
-                    body.append(ast.FunctionDef(name=member.name, args=args,
-                        body=[ast.Raise(exc=ast.Call(func=ast.Name(id='AssertionError', ctx=ast.Load()),
-                            args=[ast.Constant(value='product method executed')], keywords=[]))],
-                        decorator_list=[d for d in member.decorator_list if (isinstance(d, ast.Name) and d.id in ('classmethod', 'staticmethod', 'property')) or (isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == 'available_if')], returns=None, type_comment=None))
-            declarations.append(ast.ClassDef(name=node.name, bases=node.bases, keywords=[],
-                body=body or [ast.Pass()], decorator_list=[]))
-        elif isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '__all__' for t in node.targets):
-            declarations.append(node)
-    # Source class inheritance and descriptor declarations, without imports,
-    # native binding construction or execution of any product method body.
-    exec(compile(ast.fix_missing_locations(ast.Module(body=declarations, type_ignores=[])),
-                 'prep declarations fixture', 'exec'), vars(prep))
-    for name in prep.__all__:
-        vars(prep).setdefault(name, object())
-    modules[prep.__name__] = prep
+    # The door and the modules the prep classes live in (lane py-algo-b,
+    # 2026-11-28): every file's declarations run in `prep`'s namespace (a base
+    # can come from another file), and each file's module holds its own classes
+    # and its own `__all__`, as the connection reads them.
+    stems = ('_expansion_prep', '_prep_common', '_prep_stateless', '_prep_classify', '_prep_maxabs',
+             '_prep_robust', '_prep_encode')
+    owned = {}
+    for stem in stems:
+        tree = ast.parse((ROOT / 'python/mojolearn' / (stem + '.py')).read_text())
+        declarations, public = [], ()
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef):
+                body = []
+                for member in node.body:
+                    if isinstance(member, ast.FunctionDef):
+                        # Copy source descriptor kinds and Python method identities;
+                        # no body, default expression or constructor is executed.
+                        args = ast.arguments(posonlyargs=[], args=[ast.arg(arg='self')],
+                            kwonlyargs=[], kw_defaults=[], defaults=[])
+                        body.append(ast.FunctionDef(name=member.name, args=args,
+                            body=[ast.Raise(exc=ast.Call(func=ast.Name(id='AssertionError', ctx=ast.Load()),
+                                args=[ast.Constant(value='product method executed')], keywords=[]))],
+                            decorator_list=[d for d in member.decorator_list if (isinstance(d, ast.Name) and d.id in ('classmethod', 'staticmethod', 'property')) or (isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == 'available_if')], returns=None, type_comment=None))
+                declarations.append(ast.ClassDef(name=node.name, bases=node.bases, keywords=[],
+                    body=body or [ast.Pass()], decorator_list=[]))
+            elif isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '__all__' for t in node.targets):
+                public = tuple(ast.literal_eval(node.value))
+        # Source class inheritance and descriptor declarations, without imports,
+        # native binding construction or execution of any product method body.
+        exec(compile(ast.fix_missing_locations(ast.Module(body=declarations, type_ignores=[])),
+                     'prep declarations fixture', 'exec'), vars(prep))
+        owned[stem] = (tuple(node.name for node in declarations), public)
+    for stem, (names, public) in owned.items():
+        module = prep if stem == '_expansion_prep' else ModuleType(package.__name__ + '.' + stem)
+        for name in names:
+            vars(module)[name] = vars(prep)[name]
+        module.__all__ = list(public)
+        for name in public:
+            vars(module).setdefault(name, vars(prep).setdefault(name, object()))
+        modules[module.__name__] = module
     return package, mode, ns, context, modules, original, prep
 
 

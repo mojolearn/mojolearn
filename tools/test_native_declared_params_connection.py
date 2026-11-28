@@ -15,8 +15,15 @@ def families():
     names = {node.targets[0].id: ast.literal_eval(node.value) for node in tests.body
              if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
              and node.targets[0].id in ('PREP_CLASSES', 'DECOMP_CLASSES')}
-    return (('_expansion_prep', '_PrepBase', names['PREP_CLASSES'], 'prep'),
-            ('_expansion_decomp', '_Base', names['DECOMP_CLASSES'], 'decomp'))
+    # (base module, base, classes, style, the source files of the family (the door's
+    # `__all__` first), the module the fixture holds the classes in): the prep
+    # classes live one module per native owner over `_prep_common` (lane
+    # py-algo-b, 2026-11-28).
+    prep_files = ('_expansion_prep', '_prep_common', '_prep_maxabs', '_prep_robust', '_prep_stateless',
+                  '_prep_classify', '_prep_encode')
+    return (('_prep_common', '_PrepBase', names['PREP_CLASSES'], 'prep', prep_files, '_prep_encode'),
+            ('_expansion_decomp', '_Base', names['DECOMP_CLASSES'], 'decomp', ('_expansion_decomp',),
+             '_expansion_decomp'))
 
 
 def setter(module_name, base_name):
@@ -26,7 +33,7 @@ def setter(module_name, base_name):
 
 
 def test_both_public_setters_are_one_native_call_preserving_keywords():
-    for module, base, _, _ in families():
+    for module, base, *_ in families():
         method = setter(module, base)
         body = method.body[1:]
         assert len(body) == 1 and isinstance(body[0], ast.Return)
@@ -43,8 +50,10 @@ def test_both_public_setters_are_one_native_call_preserving_keywords():
 
 
 def test_runtime_matrix_covers_every_inherited_public_setter():
-    for module, base, expected, _ in families():
-        tree = ast.parse((ROOT / ('python/mojolearn/' + module + '.py')).read_text())
+    for module, base, expected, _, files, _ in families():
+        tree = ast.Module(body=[node for name in files
+                                for node in ast.parse((ROOT / ('python/mojolearn/' + name + '.py')).read_text()).body],
+                          type_ignores=[])
         classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
         public = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
                       and any(isinstance(target, ast.Name) and target.id == '__all__' for target in node.targets))
@@ -79,21 +88,22 @@ def test_actual_connector_retains_schemas_and_owners_without_calling_models():
 
     metadata = dict(plans={})
     expected = {}
-    for name, base_name, classes, style in families():
+    for name, base_name, classes, style, _, holder_name in families():
         owner = module(name)
+        holder = owner if holder_name == name else module(holder_name)
         base = type(base_name, (), dict(set_params=forbidden))
         setattr(owner, base_name, base)
-        owner.__all__ = list(classes)
+        holder.__all__ = list(classes)
         for class_name in classes:
             cls = type(class_name, (base,), dict(__init__=forbidden, _parameters=('alpha', 'estimator')))
-            setattr(owner, class_name, cls)
+            setattr(holder, class_name, cls)
             metadata['plans'][cls] = dict(kind='declared', recurse=False, names=cls._parameters)
             expected[cls] = style
         # An explicit override and a public function must not inherit this ABI.
-        owner.OwnSetter = type('OwnSetter', (base,), dict(set_params=lambda self: forbidden()))
-        owner.utility = forbidden
-        owner.__all__ += ['OwnSetter', 'utility']
-    package._expansion_prep._ENCODE_CONTEXT = {'prep_encode_scores': {len: 'score'}}
+        holder.OwnSetter = type('OwnSetter', (base,), dict(set_params=lambda self: forbidden()))
+        holder.utility = forbidden
+        holder.__all__ += ['OwnSetter', 'utility']
+    package._prep_encode._ENCODE_CONTEXT = {'prep_encode_scores': {len: 'score'}}
     module('_native_classical_bridge', _numpy_free_context=lambda: {})
     module('_native_owner_lifetime', connect_owner_context=lambda context: context.update(owners_ready=True))
     module('_native_public_attributes', _archive_finalizers=lambda package: [],
