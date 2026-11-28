@@ -20,7 +20,7 @@
 from bindings.function_scope_door import FunctionScope, ScopeBlock
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from std.python import Python, PythonObject
-from bindings.graph_record_type import GRAPH_RECORD_TYPE
+from bindings.graph_record_type_unpack import GRAPH_RECORD_TYPE
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
@@ -577,7 +577,7 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
 # ---------------------------------------------------------------- shared-nearest-neighbor graph
 
 
-# The record type's struct and slot live in bindings/graph_record_type.mojo (same slot name and layout), which
+# The record type's struct and slot live in bindings/graph_record_type_unpack.mojo (same slot name and layout), which
 # the graph lifecycle's exact-type admission reads too (history-audit-6).
 def _graph_record_type() raises -> PythonObject:
     """`types.SimpleNamespace`: one slot fetch and one flag test per call (lane sc-kernels-fix-1; before, every

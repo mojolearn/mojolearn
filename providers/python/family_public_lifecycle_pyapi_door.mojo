@@ -18,7 +18,7 @@ from bindings.admitted_family_door import admit_family_meta, admit_family_owned
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.admitted_call_door import AdmittedCall, admitted_input_dense, admitted_input_shape, ADMITTED_ITEM_F32, ADMITTED_SPARSE_OTHER, ADMITTED_GRAPH_TUPLE
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
-from bindings.graph_record_type import graph_record_type_admitted
+from bindings.graph_record_type_unpack import graph_record_type_admitted
 from bindings.mode_metadata_native_door import _fields, _fitted
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_validate_unpack import classical_estimator_name
@@ -64,7 +64,7 @@ def _graph_duck_shape(source: PythonObject, b: PythonObject) raises -> PythonObj
     object is refused with the dense admission's own error, as it was before
     this path existed: an attribute read on a user's type could run its
     property or `__getattr__` (history-audit-6)."""
-    # The type is resolved once per process (bindings/graph_record_type.mojo:
+    # The type is resolved once per process (bindings/graph_record_type_unpack.mojo:
     # one slot fetch and one flag test here).
     if py_type(source) is not graph_record_type_admitted(b):
         return PythonObject(None)
