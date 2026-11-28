@@ -18,6 +18,7 @@ from spectral.estimator import (
     spectral_embedding_graph_host, spectral_embedding_dense_host, spectral_predict_host,
     spectral_embedding_rbf_host, spectral_embedding_knn_host,
     spectral_fit_predict_rbf_host, spectral_fit_predict_knn_host, spectral_diffmap_graph_host,
+    spectral_dpt_host,
 )
 from spectral.impl.spectral_predict_resident import (
     spectral_resident_prepare, spectral_resident_predict, spectral_resident_release,
@@ -142,6 +143,13 @@ struct SpectralDeviceBackend(SpectralBackend):
         result.columns = spectral_diffmap_graph_host(
             rows, columns, values, r.input.rows, r.options.lanczos_components, UInt64(r.options.seed),
             result.embedding, result.eigenvalues, Float32(r.options.tolerance),
+        )
+
+    @staticmethod
+    def embed_dpt(r: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises:
+        result.columns = spectral_dpt_host(
+            r.input.source, r.input.graph_values, r.input.rows, r.options.lanczos_components,
+            r.input.features, r.options.neighbors, result.embedding, result.eigenvalues,
         )
 
     @staticmethod

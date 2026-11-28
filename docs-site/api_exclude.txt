@@ -313,3 +313,7 @@ Sequential.compile:loss=dice	not yet in a release verification
 Sequential.compile:loss=dice_ce	not yet in a release verification
 UNet	not yet in a release verification
 # nn-unet-2 end
+# sc-dpt-1 begin: the diffusion pseudotime
+DiffusionMap.pseudotime	not yet in a release verification
+diffusion_pseudotime	not yet in a release verification
+# sc-dpt-1 end

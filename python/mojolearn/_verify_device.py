@@ -95,7 +95,9 @@ NON_COMPUTING = frozenset((
 #: CPU-side reload of lanes hdbscan and hdbscan-leaf ("given device='cpu' but
 #: its HDBSCAN was constructed with device=None") and the cross-check, whose
 #: GPU-view probe queried the CPU saved model with device='gpu'. Short names.
-MODEL_BOUND = frozenset(("approximate_predict", "membership_vector", "all_points_membership_vectors"))
+MODEL_BOUND = frozenset(("approximate_predict", "membership_vector", "all_points_membership_vectors",
+                         # lane sc-dpt-1 (2026-11-28): it queries the fitted DiffusionMap handed to it
+                         "diffusion_pseudotime"))
 
 
 class NoDevice(TypeError):

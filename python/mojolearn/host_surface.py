@@ -1422,6 +1422,7 @@ TRAINING_LANE_NAMES = {
     "rbf-sampler-fit-transform": "RBFSampler: fit_transform",
     "spectral-embedding-fit-transform": "SpectralEmbedding: fit_transform",
     "spectral-diffmap": "DiffusionMap: fit and fit_transform",
+    "spectral-dpt": "DiffusionMap.pseudotime and manifold.diffusion_pseudotime",
     "spectral-fit-predict": "SpectralClustering: fit_predict",
     "tsvd-inverse-fit-transform": "TruncatedSVD: fit_transform",
     "umap-fit-transform": "UMAP: fit_transform",
@@ -2707,6 +2708,8 @@ FAMILIES = (
                         "spectral-embedding-fit-transform",
                         # lane sc-graph-1 (2026-11-28): DiffusionMap; RECORD OWED (the next release record)
                         "spectral-diffmap",
+                        # lane sc-dpt-1 (2026-11-28): diffusion pseudotime; RECORD OWED (the next release record)
+                        "spectral-dpt",
                         "spectral-fit-predict",),
         # SpectralClustering.predict (lane/saved-model-reference-gaps,
         # 2026-09-16, DEVIATION 2860): the Nystrom extension from a saved
@@ -2714,7 +2717,8 @@ FAMILIES = (
         # binding, for both affinities the estimator accepts.
         inference_lanes=("spectral", "spectral-precomputed"),
         forest_kinds=(),
-        classes=("SpectralClustering", "SpectralEmbedding", "manifold.spectral_embedding", "manifold.DiffusionMap"),
+        classes=("SpectralClustering", "SpectralEmbedding", "manifold.spectral_embedding", "manifold.DiffusionMap",
+                 "manifold.diffusion_pseudotime"),
         display="spectral clustering",
         host_modules=(
             "spectral/host/spectral_oracle.mojo",
@@ -5601,6 +5605,8 @@ PUBLIC_PENDING_LANES = {
     "spectral-embedding-fit-transform": "no reference",
     # lane sc-graph-1 (2026-11-28): RECORD OWED (the next release record)
     "spectral-diffmap": "no reference",
+    # lane sc-dpt-1 (2026-11-28): RECORD OWED (the next release record)
+    "spectral-dpt": "no reference",
     "spectral-fit-predict": "no reference",
     "trees-adaboost-clf-methods": "no reference",
     "trees-adaboost-reg-score": "no reference",

@@ -11,7 +11,7 @@ METHODS = frozenset(('score', 'fit_transform', 'fit_predict', 'inverse_transform
     'partial_fit', '__getstate__', '__setstate__', 'apply', 'get_leaf_values',
     'get_tree_leaf_counts', 'predict_with_leaves', 'staged_predict', 'predict_classes',
     'get_depth', 'classes_:get', 'n_candidate_distances_', 'used_query_tile_',
-    'estimators_:get', 'estimators_:set', 'fit', 'transform', 'set_output'))
+    'estimators_:get', 'estimators_:set', 'fit', 'transform', 'set_output', 'pseudotime'))
 
 # Neural/stateful programs and raw arrays have their own tiny shape contracts.
 SEPARATE = ('Adam', 'SGD', 'Adagrad', 'Adamax', 'Adafactor', 'Lion', 'LAMB', 'RMSprop',
@@ -33,6 +33,15 @@ def applicable(public, methods):
             and '.importers.' not in public and '.models.' not in public
             and 'Trainer' not in name and name not in ('Array', 'ExponentialSmoothing')
             and not any(n in name for n in ('Pool', 'BasicBlock', 'Dropout', 'BatchNorm')))
+
+
+def dpt_path_map(diffmap):
+    """`diffmap` fitted on the path 0-1-2-3 (lane sc-dpt-1): the diffusion pseudotime's own graph. The generic
+    four-cycle's nontrivial eigenvalues are 0, which weight every component by 0, so every distance would be 0;
+    the path's top two are 1 (the stationary one) and 2/3 (weight 2), so the four pseudotimes differ."""
+    import numpy as np
+    path = np.array([[0,1,0,0],[1,0,1,0],[0,1,0,1],[0,0,1,0]], np.float32)
+    return diffmap.fit(path)
 
 
 def dataset(public):
@@ -299,6 +308,8 @@ def estimator_checks(recorder, public, methods):
             # table library, which verify does not install); set_output returns the estimator.
             assert m.set_output(transform='default') is m
             return m.transform(x)
+        if method=='pseudotime':
+            return dpt_path_map(factory(public, n_comps=2)).pseudotime(0)
         return getattr(m,method)()
 
     # Fit-returning methods execute once and provide state for read-only doors.

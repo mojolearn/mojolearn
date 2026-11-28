@@ -83,6 +83,10 @@ from spectral.impl.sparse.op.coo_ops import (
 )
 from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LANCZOS_SA
 from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
+from spectral.diffmap_words import (
+    DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, DPT_NO_SCALE,
+)
+from core.hostptr import f32_ptr
 
 
 # THE HOST FILE (workstream E batch 2, lane/cpu-training-e2, 2026-09-14).
@@ -1330,3 +1334,63 @@ def host_spectral_diffmap_coo(
     _ = lw^
     _ = res^
     return k
+
+
+# ---------------------------------------------------------------------------
+# The diffusion pseudotime on the host (lane sc-dpt-1, 2026-11-28)
+# ---------------------------------------------------------------------------
+#
+# `spectral_dpt_host` (spectral/estimator.mojo) restated: the same `dpt_*` words of `spectral/diffmap_words.mojo`
+# per cell, split across the host's cores; the scale is the maximum of DPT_HOST_PARTS fixed chunks of cells, each
+# chunk's running maximum on one task, folded in chunk order (a maximum is exact in any grouping: the device's
+# word); then the scale per cell, split across the cores.
+
+#: The fixed chunks of the host column's maximum (cells split as evenly as `ceil(n / parts)` allows).
+comptime DPT_HOST_PARTS = 64
+
+
+def host_spectral_dpt(
+    eigenvalues: Int,
+    eigenvectors: Int,
+    n_samples: Int,
+    stride: Int,
+    n_dcs: Int,
+    root: Int,
+    mut pseudotime: List[Float32],
+    mut scale: List[Float32],
+) raises -> Int:
+    """The host column of `spectral_dpt_host`. Returns 1."""
+    var n = n_samples
+    var pp: DptPtr = f32_ptr(eigenvectors).unsafe_origin_cast[MutAnyOrigin]()
+    var lp: DptPtr = f32_ptr(eigenvalues).unsafe_origin_cast[MutAnyOrigin]()
+    pseudotime = List[Float32](length=n, fill=Float32(0))
+    var dp: DptPtr = pseudotime.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def distance(x: Int) {imm pp, imm lp, imm dp, imm stride, imm n_dcs, imm root}:
+        dp.unsafe_store(x, dpt_distance_cell(pp, lp, stride, n_dcs, root, x))
+
+    host_parallelize(distance, n)
+    var parts = min(DPT_HOST_PARTS, n)
+    var chunk = (n + parts - 1) // parts
+    var partial = List[Float32](length=parts, fill=DPT_NO_SCALE)
+    var mp: DptPtr = partial.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def chunk_max(c: Int) {imm dp, imm mp, imm chunk, imm n}:
+        var m = DPT_NO_SCALE
+        var hi = min(n, (c + 1) * chunk)
+        for x in range(c * chunk, hi):  # the chunk's cells, ascending
+            m = dpt_max_step(m, dp[x])
+        mp.unsafe_store(c, m)
+
+    host_parallelize(chunk_max, parts)
+    var m = DPT_NO_SCALE
+    for c in range(parts):  # driver-loop: over the DPT_HOST_PARTS fixed chunks, in order
+        m = dpt_max_pair(m, partial[c])
+
+    def scaled(x: Int) {imm dp, imm m}:
+        dp.unsafe_store(x, dpt_scale(dp[x], m))
+
+    host_parallelize(scaled, n)
+    scale = List[Float32](length=1, fill=m)
+    _ = partial^
+    return 1

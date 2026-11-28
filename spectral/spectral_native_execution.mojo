@@ -13,7 +13,7 @@ from core.spectral_native_api import (
     SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest,
     SpectralResidentQueryRequest, SpectralNativeKernels,
     SPECTRAL_DATASET, SPECTRAL_GRAPH, SPECTRAL_DENSE, SPECTRAL_RBF, SPECTRAL_KNN, SPECTRAL_DATASET_STORE,
-    SPECTRAL_DIFFMAP,
+    SPECTRAL_DIFFMAP, SPECTRAL_DPT,
 )
 from spectral.impl.spectral_predict_common import (
     SpectralPredictionState, SpectralPrediction, spectral_predict_validate,
@@ -133,6 +133,27 @@ def spectral_write_diffmap_eigenvalues(request: SpectralEmbeddingRequest,
     _ = result
 
 
+def spectral_dpt_check(request: SpectralEmbeddingRequest) raises:
+    """SPECTRAL_DPT's words (lane sc-dpt-1): at least one cell, 1 <= components used <= the row stride, an output
+    width of 1, the root a row, and the three host addresses present. The door refuses each case by name first;
+    this is the image's own guard."""
+    var rows = request.input.rows
+    var used = request.input.features
+    var stride = request.options.lanczos_components
+    var root = request.options.neighbors
+    if rows < 1:
+        raise Error("diffusion pseudotime: the map must hold at least one cell, got " + String(rows))
+    if used < 1 or used > stride:
+        raise Error("diffusion pseudotime: " + String(used) + " components used of a stride of " + String(stride))
+    if request.options.output_components != 1:
+        raise Error("diffusion pseudotime: the output width must be 1, got " + String(request.options.output_components))
+    if root < 0 or root >= rows:
+        raise Error("diffusion pseudotime: root " + String(root) + " is not a row of " + String(rows))
+    _ = f32_ptr(request.input.source)
+    _ = f32_ptr(request.input.graph_values)
+    _ = f32_ptr(request.input.status)
+
+
 def spectral_write_prediction(result: SpectralPrediction, labels: Int, embedding: Int,
                               shape: SpectralQueryShape, check_output: Bool) raises:
     if check_output and (len(result.labels) != shape.rows or len(result.embedding) != shape.rows * shape.components):
@@ -177,6 +198,10 @@ trait SpectralBackend:
     @staticmethod
     def embed_diffmap(request: SpectralEmbeddingRequest, rows: List[Int32], columns: List[Int32],
                       values: List[Float32], mut result: SpectralEmbeddingResult) raises: ...
+    # SPECTRAL_DPT (lane sc-dpt-1): the diffusion pseudotime of a fitted map; `result.embedding` receives the
+    # rows pseudotimes and `result.eigenvalues` the one scale word.
+    @staticmethod
+    def embed_dpt(request: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises: ...
     @staticmethod
     def query(source: List[Float32], training: List[Float32], shape: SpectralQueryShape,
               state: SpectralPredictionState) raises -> SpectralPrediction: ...
@@ -294,6 +319,16 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             # its eigenvalues here, behind the released routes' tests (the
             # embedding itself is written by `spectral_write_embedding`)
             spectral_write_diffmap_eigenvalues(r, result)
+        elif r.input.route == SPECTRAL_DPT:
+            # lane sc-dpt-1: the diffusion pseudotime, tested after every other route (no released route pays
+            # its compare). The pseudotimes are written by `spectral_write_embedding` (width 1); the scale here.
+            spectral_dpt_check(r)
+            _ = f32_ptr(r.embedding)
+            Self.B.embed_dpt(r, result)
+            if len(result.eigenvalues) != 1:
+                raise Error("diffusion pseudotime: the kernel returned " + String(len(result.eigenvalues))
+                            + " scale words where 1 was expected")
+            f32_ptr(r.input.status).unsafe_store(0, result.eigenvalues[0])
         else:
             raise Error("Spectral native ABI: unknown embedding input route")
         return result^

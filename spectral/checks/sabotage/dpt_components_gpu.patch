@@ -1,0 +1,13 @@
+diff --git a/spectral/impl/preprocessing/detail/diffmap.mojo b/spectral/impl/preprocessing/detail/diffmap.mojo
+--- a/spectral/impl/preprocessing/detail/diffmap.mojo
++++ b/spectral/impl/preprocessing/detail/diffmap.mojo
+@@ -150,6 +150,9 @@ def dpt_distance_kernel(
+     if x >= Int(n_in):
+         return
+     dist.unsafe_store(x, dpt_distance_cell(psi, lam, Int(stride_in), Int(k_in), Int(root_in), x))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE dpt-gpu (lane sc-dpt-1): the last component dropped from every distance, the GPU bindings only
++        dist.unsafe_store(x, dpt_distance_cell(psi, lam, Int(stride_in), max(1, Int(k_in) - 1), Int(root_in), x))
+
+
+ def dpt_max_kernel(

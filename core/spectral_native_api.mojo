@@ -63,6 +63,14 @@ comptime SPECTRAL_DATASET_STORE = 5
 #: output_components, seed, tolerance; the Laplacian is normalized and
 #: nothing is dropped.
 comptime SPECTRAL_DIFFMAP = 6
+#: `embed` only (lane sc-dpt-1, 2026-11-28): the diffusion pseudotime (Haghverdi et al. 2016; Scanpy `tl.dpt`,
+#: n_branchings 0) of a fitted diffusion map to one root cell. `source` = the host float32 eigenvalues (at least
+#: `features` of them), `graph_values` = the host rows x lanczos_components row-major eigenvectors (the map's
+#: `embedding_`), `features` = the components used (the first n_dcs), `options.neighbors` = the root row,
+#: `output_components` = 1, `embedding` = the rows float32 pseudotimes, `status` = one host float32 word that
+#: receives the scale (the largest finite distance; -1 when no distance is finite). graph_rows / graph_columns
+#: are 0. Tested after every other embedding route.
+comptime SPECTRAL_DPT = 7
 #: `embed`'s and `fit`'s return when the kNN affinity refused (the words are
 #: in status).
 comptime SPECTRAL_KNN_REFUSED = -4

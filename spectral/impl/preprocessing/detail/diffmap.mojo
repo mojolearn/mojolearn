@@ -17,9 +17,17 @@ THE SEQUENCE, EVERY PIECE THE SPECTRAL EMBEDDING'S OWN
 No host step between the upload of W and the one download of the pairs."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
+from std.memory import stack_allocation
 
 from core.identity_trace import IdentityTrace
-from spectral.diffmap_words import diffmap_density_value
+from core.hostptr import f32_ptr
+from core.transfer import transfer_upload_ptr
+from spectral.checks.device_io import download_f32
+from spectral.diffmap_words import (
+    diffmap_density_value, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, DPT_NO_SCALE,
+)
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.spectral_predict_common import SpectralPredictionState
 from spectral.impl.sparse.matrix.detail.diagonal import coo_diagonal_kernel
@@ -112,3 +120,116 @@ def transform_diffmap_keep(
     _ = diagonal^
     _ = lap_k^
     return n_out
+
+
+# ---------------------------------------------------------------- diffusion pseudotime (lane sc-dpt-1, 2026-11-28)
+# Scanpy `tl.dpt`, n_branchings = 0; the arithmetic is `spectral/diffmap_words.mojo`'s (`dpt_*`), the host column
+# is `host_spectral_dpt` (spectral/host/spectral_oracle.mojo). Three launches, no host step between the upload of
+# the map and the one download of the pseudotimes:
+#   dpt_distance_kernel  one thread per cell: its fixed fold over the components
+#   dpt_max_kernel       one block: each thread's strided running maximum, then the shared-memory tree in a
+#                        fixed order (a maximum is exact in any grouping, so this is the host column's word)
+#   dpt_scale_kernel     one thread per cell: distance / scale, in place
+
+#: Threads per block of the three launches. The maximum's shared page is DPT_TPB float32 words (1 KiB: inside
+#: every vendor's shared-memory limit, Metal's 32 KiB included).
+comptime DPT_TPB = 256
+
+
+def dpt_distance_kernel(
+    psi: MutPointer[Float32, MutAnyOrigin],
+    lam: MutPointer[Float32, MutAnyOrigin],
+    dist: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    stride_in: Int32,
+    k_in: Int32,
+    root_in: Int32,
+):
+    """`dist[x]` = the DPT distance of cell x to the root (`dpt_distance_cell`). Writes only its own word."""
+    var x = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if x >= Int(n_in):
+        return
+    dist.unsafe_store(x, dpt_distance_cell(psi, lam, Int(stride_in), Int(k_in), Int(root_in), x))
+
+
+def dpt_max_kernel(
+    dist: MutPointer[Float32, MutAnyOrigin],
+    scale: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """One block of DPT_TPB threads: `scale[0]` = the largest finite distance (`dpt_max_step` over cells t,
+    t + DPT_TPB, ... per thread, then the halving tree `dpt_max_pair`), DPT_NO_SCALE when none is finite."""
+    comptime assert DPT_TPB * 4 <= 32768, "dpt_max_kernel: shared page exceeds 32 KiB"
+    var part = stack_allocation[DPT_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var t = Int(thread_idx.x)
+    var n = Int(n_in)
+    var m = DPT_NO_SCALE
+    var j = t
+    while j < n:
+        m = dpt_max_step(m, dist.unsafe_load(j))
+        j += DPT_TPB
+    part[t] = m
+    barrier()
+    var w = DPT_TPB // 2
+    while w >= 1:
+        if t < w:
+            part[t] = dpt_max_pair(part[t], part[t + w])
+        barrier()
+        w = w // 2
+    if t == 0:
+        scale.unsafe_store(0, part[0])
+
+
+def dpt_scale_kernel(
+    dist: MutPointer[Float32, MutAnyOrigin],
+    scale: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """`dist[x]` = `dpt_scale(dist[x], scale[0])` in place (the scale was checked by nobody here: a
+    DPT_NO_SCALE scale leaves only non-finite distances, which `dpt_scale` returns unchanged)."""
+    var x = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if x >= Int(n_in):
+        return
+    dist.unsafe_store(x, dpt_scale(dist.unsafe_load(x), scale.unsafe_load(0)))
+
+
+def transform_dpt(
+    ctx: DeviceContext,
+    eigenvalues: Int,
+    eigenvectors: Int,
+    n: Int,
+    stride: Int,
+    k: Int,
+    root: Int,
+    mut pseudotime: List[Float32],
+    mut trace: IdentityTrace,
+) raises -> Float32:
+    """The pseudotimes of the `n` cells to `root` from the host eigenvalues (`k` words used) and the host
+    n x stride eigenvectors at the given addresses (the caller keeps both alive for the call): one upload of
+    each, the three launches, one download. `pseudotime` receives the n words; returns the scale."""
+    var psi = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvectors), n * stride, n * stride)
+    var lam = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvalues), k, k)
+    var dist = ctx.enqueue_create_buffer[DType.float32](n)
+    var scale = ctx.enqueue_create_buffer[DType.float32](1)
+    var grid = (n + DPT_TPB - 1) // DPT_TPB
+    ctx.enqueue_function[dpt_distance_kernel](
+        psi.unsafe_ptr(), lam.unsafe_ptr(), dist.unsafe_ptr(), Int32(n), Int32(stride), Int32(k), Int32(root),
+        grid_dim=(grid, 1, 1), block_dim=(DPT_TPB, 1, 1),
+    )
+    ctx.enqueue_function[dpt_max_kernel](
+        dist.unsafe_ptr(), scale.unsafe_ptr(), Int32(n),
+        grid_dim=(1, 1, 1), block_dim=(DPT_TPB, 1, 1),
+    )
+    ctx.enqueue_function[dpt_scale_kernel](
+        dist.unsafe_ptr(), scale.unsafe_ptr(), Int32(n),
+        grid_dim=(grid, 1, 1), block_dim=(DPT_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = psi^  # read by the distance launch above; drained before release
+    _ = lam^
+    trace.record_device[DType.float32](ctx, "dpt.pseudotime", dist, n)
+    pseudotime = download_f32(ctx, dist, n)
+    var words = download_f32(ctx, scale, 1)
+    _ = dist^
+    _ = scale^
+    return words[0]

@@ -119,6 +119,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 |---|---|---|---|---|---|---|---|---|
 | `rank_genes_groups(X, groups, method=, reference=, tie_correct=, corr_method=)` | x_prep (sc-stats-1; identity sc-rank-identity-1) | fn-rank-genes-groups (exactly and nearly tied genes, unequal groups; RECORD OWED) | not checked by this lane | `coverage-x_prep-rank-genes-expected-{cpu,gpu}`, `coverage-x_prep-rank-genes-ranksum-bit-{cpu,gpu}` | none | x_prep_markers_check (the top-N total order on a tied fixture) | test_rank_genes_groups.py | every GPU column |
 
+## Diffusion pseudotime (2026-11-28, lane sc-dpt-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `DiffusionMap.pseudotime(root, n_dcs=, n_branchings=0)`, `manifold.diffusion_pseudotime(map, root, n_dcs=, n_branchings=0, device=)` (Scanpy `tl.dpt`, n_branchings 0) | spectral (sc-dpt-1) | spectral-dpt (RECORD OWED) | yes (`DiffusionMap.pseudotime`, `manifold.diffusion_pseudotime.call`) | `coverage-spectral-dpt-components-{cpu,gpu}` | none | spectral_dpt_check | diffusion_pseudotime | spectral_dpt_check device column (device words == host words); spectral-dpt on the L40S |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.

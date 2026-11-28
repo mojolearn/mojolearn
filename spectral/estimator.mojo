@@ -44,7 +44,7 @@ it must not: `compute_graph_laplacian` sorts it itself through
 name (DEVIATIONS 775/777), which is the behavior a caller has to see.
 
 DEVIATIONS 890-899 are this surface's, shared with `metrics/estimator.mojo`.
-Three are spent, the first two on the SURFACE and neither on arithmetic:
+Four are spent, the first two on the SURFACE and neither on arithmetic:
 
   * **890**, on `_config` below: a non-positive `eigen_tol` is refused by
     name instead of mirroring cuML's `'auto' -> 0.0`, which overwrites
@@ -60,6 +60,11 @@ Three are spent, the first two on the SURFACE and neither on arithmetic:
     transitions (the LA Lanczos on the negated normalized Laplacian of the
     density-normalized kernel, float32) where Scanpy's `eigsh` takes the
     largest magnitude in double (spectral/NOT_IMPLEMENTED.tsv).
+  * **893**, on `spectral_dpt_host` (lane sc-dpt-1): the diffusion
+    pseudotime's n_dcs=None means every component of the map (Scanpy's
+    `tl.dpt` defaults to 10); an all-zero scale gives the one quiet NaN word
+    on every column and an empty one is refused (numpy: NaN, and the empty
+    maximum's ValueError) (spectral/NOT_IMPLEMENTED.tsv).
 
 Nothing else in this file computes.
 """
@@ -106,7 +111,7 @@ from core.dense_coo_device import knn_affinity_f32_device_into
 from core.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.sparse.op.coo_ops import coo_remove_diagonal
-from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep
+from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, transform_dpt
 from spectral.diffmap_words import diffmap_eigenvalue
 
 
@@ -578,6 +583,33 @@ def spectral_diffmap_graph_host(
     trace.record_list_f32("diffmap.eigenvalues", eigenvalues)
     trace.record_list_f32("diffmap.eigenvectors", eigenvectors)
     return k
+
+
+def spectral_dpt_host(
+    eigenvalues: Int,
+    eigenvectors: Int,
+    n_samples: Int,
+    stride: Int,
+    n_dcs: Int,
+    root: Int,
+    mut pseudotime: List[Float32],
+    mut scale: List[Float32],
+) raises -> Int:
+    """The diffusion pseudotime (lane sc-dpt-1, 2026-11-28; Scanpy `tl.dpt`, n_branchings 0) of a fitted
+    diffusion map to cell `root`: `eigenvalues` / `eigenvectors` the host addresses of the map's eigenvalues and
+    its n_samples x stride eigenvectors, the first `n_dcs` components used
+    (`spectral/impl/preprocessing/detail/diffmap.mojo` `transform_dpt` on this binding's context). `pseudotime`
+    comes back with n_samples words and `scale` with one (the largest finite distance, -1 for none). Returns 1,
+    the output width. The shapes were checked by the caller (`spectral_dpt_check`)."""
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var trace = IdentityTrace()
+    trace.header(
+        "diffusion pseudotime: n_samples=" + String(n_samples) + " stride=" + String(stride)
+        + " n_dcs=" + String(n_dcs) + " root=" + String(root)
+    )
+    var m = transform_dpt(ctx, eigenvalues, eigenvectors, n_samples, stride, n_dcs, root, pseudotime, trace)
+    scale = List[Float32](length=1, fill=m)
+    return 1
 
 
 # ---- dense affinity routes (lane cpu2-l9-neighbors, 2026-10-04) ----------

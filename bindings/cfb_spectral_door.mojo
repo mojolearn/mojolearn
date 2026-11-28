@@ -4,13 +4,15 @@
 # Arrays and provider images remain boundary pins. Normalized scalar fields
 # retain archive/attribute compatibility; execution consumes native config.
 from providers.python.function_device_boundary_door import function_device_admit
+from providers.python.device_route_boundary_door import device_request
+from core.function_device_fitted import function_device_fitted
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from core.function_device import function_device_default
 from std.math import isinf
 from core.spectral_native_api import (
     SPECTRAL_CAP_DENSE, SPECTRAL_CAP_RESIDENT, SPECTRAL_DATASET, SPECTRAL_GRAPH, SPECTRAL_DENSE,
     SPECTRAL_CAP_AFFINITY, SPECTRAL_RBF, SPECTRAL_KNN, SPECTRAL_KNN_REFUSED,
-    SPECTRAL_CAP_DEV_STORE, SPECTRAL_DATASET_STORE, SPECTRAL_MODE, SPECTRAL_DIFFMAP,
+    SPECTRAL_CAP_DEV_STORE, SPECTRAL_DATASET_STORE, SPECTRAL_MODE, SPECTRAL_DIFFMAP, SPECTRAL_DPT,
     SpectralInput, SpectralFitOptions, SpectralFitRequest,
     SpectralEmbeddingOptions, SpectralEmbeddingRequest, SpectralQueryShape,
     SpectralQueryRequest, SpectralPrepareRequest, SpectralResidentQueryRequest,
@@ -98,7 +100,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.classical_validate_run import classical_check_width
-from bindings.classical_exceptions_door import classical_require_fitted
+from bindings.classical_exceptions_door import classical_require_fitted, classical_not_fitted_class
 from bindings.native_array_view_pack import native_array_ndarray_view
 from bindings.native_owner_lifetime_door import native_release_admit
 from providers.python.spectral_lifecycle_pyapi_unpack import spectral_input
@@ -1757,3 +1759,98 @@ def cfb_diffmap_operation(model: PythonObject, operation: Int, args: PythonObjec
     if outside:
         return native_array_ndarray_view(embedding, context)
     return embedding
+
+
+# ---------------------------------------------------------------- diffusion pseudotime
+# Lane sc-dpt-1 (2026-11-28; Haghverdi et al. 2016, Scanpy `tl.dpt` with n_branchings 0). UNPACK: the map (an
+# instance of the class the shell passes, fitted), root, n_dcs and n_branchings refused by name, the fitted
+# eigenvalues and eigenvectors admitted as float32 (the fitted Arrays themselves: nothing is copied for a map
+# `fit` made); RUN: the map's own spectral image (its device), route SPECTRAL_DPT, one GIL release; PACK: the
+# pseudotimes, and the refusal of a map with no finite distance (Scanpy's empty maximum). Nothing of
+# `cfb_diffmap_operation` runs here, and nothing here runs on `fit`.
+
+
+def _dpt_index(value: PythonObject, name: String, context: PythonObject) raises -> Int:
+    """An integer argument: an admitted scalar (a Python int or a NumPy integer, `operator.index`), a bool
+    refused."""
+    var b = _builtins()
+    host_inference_scalar(value, context, False)
+    if py_type(value) is b.bool:
+        raise Error("TypeError: diffusion_pseudotime: " + name + " must be an integer, got a bool")
+    var index = PythonObject(None)
+    try:
+        index = family_call(native_loaded_module("operator").index, value)
+    except:
+        raise Error("TypeError: diffusion_pseudotime: " + name + " must be an integer, got " + family_repr(value))
+    return Int(py=index)
+
+
+def cfb_dpt_operation(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`DiffusionMap.pseudotime(root, ...)` and `manifold.diffusion_pseudotime(map, root, ..., device)`: args =
+    (the DiffusionMap class, map, root, n_dcs, n_branchings, device; None for the method)."""
+    classical_connect_numpy(context)
+    var b = _builtins()
+    if py_type(args) is not b.tuple or len(args) != 6:
+        raise Error("TypeError: diffusion_pseudotime public arguments require an exact tuple of six")
+    var dm = args[1]
+    if not Bool(py=family_call(b.isinstance, dm, args[0])):
+        raise Error("TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got "
+                    + family_repr(py_type(dm)))
+    if args[5] is not None:
+        # A query of a fitted map runs where the map lives (its own route, below); an explicit `device` only
+        # states the side the caller expects, and a disagreement is refused before any work
+        # (core/function_device_fitted.mojo, as hdbscan.approximate_predict). None is one identity compare.
+        var device = function_device_admit(args[5], "diffusion_pseudotime", True, True, context, b)
+        function_device_fitted(device, device_request(py_fields(dm), b), "diffusion_pseudotime", "DiffusionMap")
+    # n_branchings first: branch detection (Scanpy's n_branchings > 0) is another algorithm
+    var n_branchings = _dpt_index(args[4], "n_branchings", context)
+    if n_branchings < 0:
+        raise Error("ValueError: diffusion_pseudotime: n_branchings must be 0, got " + String(n_branchings))
+    if n_branchings > 0:
+        raise Error("NotImplementedError: diffusion_pseudotime: n_branchings=" + String(n_branchings)
+                    + " (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0")
+    var fields = py_fields(dm)
+    if not py_contains(fields, "embedding_") or not py_contains(fields, "eigenvalues_"):
+        _ = classical_not_fitted_class(context)
+        raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using pseudotime.")
+    var vectors = admit_typed(py_get(fields, "embedding_"), "<f4", 2, "embedding_", context)
+    var values = admit_typed(py_get(fields, "eigenvalues_"), "<f4", 1, "eigenvalues_", context)
+    var n = vectors.shape[0]
+    var stride = vectors.shape[1]
+    if values.shape[0] != stride:
+        raise Error("ValueError: diffusion_pseudotime: the map holds " + String(values.shape[0])
+                    + " eigenvalues for " + String(stride) + " components")
+    var root = _dpt_index(args[2], "root", context)
+    if root < 0 or root >= n:
+        raise Error("ValueError: diffusion_pseudotime: root=" + String(root) + " is not a cell of the map (it has "
+                    + String(n) + ")")
+    var used = stride
+    if args[3] is not None:
+        used = _dpt_index(args[3], "n_dcs", context)
+        if used < 1 or used > stride:
+            raise Error("ValueError: diffusion_pseudotime: n_dcs=" + String(used) + " must be in [1, "
+                        + String(stride) + "], the map's components; compute the map with more components first")
+    var pseudotime = family_array(Python.tuple(n), "<f4", context)
+    var scale = family_array(Python.tuple(1), "<f4", context)
+    var connection = SpectralConnection(
+        _routed(dm, "spectral", "_mojolearn_spectral", PythonObject(None), context), context)
+    var request = SpectralEmbeddingRequest(
+        SpectralInput(values.addr, 0, 0, vectors.addr, SPECTRAL_DPT, n, used, 0, 0,
+                      Int(py=classical_address(scale))),
+        Int(py=classical_address(pseudotime)), SpectralEmbeddingOptions(stride, 1, root, False, False, 0, 0.0))
+    # RUN
+    var n_out = spectral_embedding_run(connection, request)
+    _ = vectors^  # keep the admitted eigenvectors alive through the native call above
+    _ = values^
+    if n_out != 1:
+        raise Error("RuntimeError: mojolearn diffusion_pseudotime: the kernel returned " + String(n_out)
+                    + " columns where 1 was expected")
+    # PACK
+    var m = FAMILY_F32P(unsafe_from_address=Int(py=classical_address(scale)))[0]
+    _ = scale  # read through its address on the line above
+    if not (m >= Float32(0)):
+        raise Error("ValueError: diffusion_pseudotime: no cell has a finite distance to the root")
+    if estimator_outside():
+        return native_array_ndarray_view(pseudotime, context)
+    return pseudotime

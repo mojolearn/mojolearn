@@ -177,6 +177,16 @@ def _(ml, X, yc, yr, Xh=None):
                      ev_b=_m_transform_h(b.eigenvalues_)))
 
 
+@lane("spectral-dpt")
+def _(ml, X, yc, yr, Xh=None):
+    """Diffusion pseudotime (lane sc-dpt-1, 2026-11-28; RECORD OWED): a 6-component map of the bin graph (its
+    first component the stationary one, eigenvalue 1, the unweighted sum; the other five weighted), the method
+    from cell 0 over every component and the function from cell 17 over the first 4 (Scanpy's n_dcs)."""
+    m = ml.manifold.DiffusionMap(n_comps=6).fit(_m_transform_bin_graph(X))
+    return _fit(dict(pseudotime=_m_transform_h(m.pseudotime(0)),
+                     n_dcs=_m_transform_h(ml.manifold.diffusion_pseudotime(m, 17, n_dcs=4))))
+
+
 # ---------------------------------------------------------------- decompositions
 
 @lane("tsvd-inverse-fit-transform")
@@ -497,6 +507,7 @@ _batch_decl("n/a:fit-endpoint (fit_transform, fit_predict, partial_fit or the in
             "umap-fit-transform",
             "spectral-embedding-fit-transform",
             "spectral-diffmap",
+            "spectral-dpt",
             "tsvd-inverse-fit-transform",
             "x-decomp-ipca-fit-calls",
             "x-decomp-lda-fit-calls",
