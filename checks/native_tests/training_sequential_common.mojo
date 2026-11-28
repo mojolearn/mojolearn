@@ -410,9 +410,10 @@ struct SeqModel(Movable):
         elif transform == OUT_ARGMAX or transform == OUT_THRESHOLD:
             width = 1
         var out = List[Float32](length=rows * width, fill=Float32(-7.0))
-        model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), rows, features), rows,
-                      FP(unsafe_from_address=Int(self.params.unsafe_ptr())), FP(unsafe_from_address=Int(out.unsafe_ptr())),
-                      PREDICT_CHUNK, transform, 0, 0, 0,
+        _ = model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), rows, features), rows,
+                          FP(unsafe_from_address=Int(self.params.unsafe_ptr())),
+                          FP(unsafe_from_address=Int(out.unsafe_ptr())),
+                          PREDICT_CHUNK, transform, 0, 0, 0,
                       Optional[FP](FP(unsafe_from_address=Int(self.predict_lengths.unsafe_ptr())))
                       if len(self.predict_lengths) > 0 else Optional[FP]())
         ex.sync()
