@@ -43,6 +43,10 @@ comptime CFB_OPN_FAMILY_CFB_SPECTRAL_VENDOR_USED = 20
 # before the range tests.
 comptime CFB_OPN_FAMILY_CFB_DM_FIT = 21
 comptime CFB_OPN_FAMILY_CFB_DM_FIT_TRANSFORM = 22
+# The diffusion pseudotime (lane sc-dpt-1, 2026-11-28): DiffusionMap.pseudotime and
+# manifold.diffusion_pseudotime, bindings/cfb_spectral_door.mojo `cfb_dpt_operation`, tested by
+# the owner after every range test (above all of them: no existing operation pays its compare).
+comptime CFB_OPN_FAMILY_CFB_DM_PSEUDOTIME = 23
 
 def operation_names_cfb(mut names: List[String], mut leaves: List[Int]):
     """Straight-line appends, once per process."""
@@ -64,6 +68,8 @@ def operation_names_cfb(mut names: List[String], mut leaves: List[Int]):
     leaves.append(CFB_OPN_FAMILY_CFB_DM_FIT)
     names.append("family_cfb_dm_fit_transform")
     leaves.append(CFB_OPN_FAMILY_CFB_DM_FIT_TRANSFORM)
+    names.append("family_cfb_dm_pseudotime")
+    leaves.append(CFB_OPN_FAMILY_CFB_DM_PSEUDOTIME)
     names.append("family_cfb_dbscan_fit")
     leaves.append(CFB_OPN_FAMILY_CFB_DBSCAN_FIT)
     names.append("family_cfb_dbscan_fit_predict")
