@@ -2205,6 +2205,12 @@ class Sequential(_CheckMixin):
     def _forward(self, X, transform, width=None):
         return _SEQUENTIAL_ENTRY(self, "forward", (X, transform, width), _SEQUENTIAL_CONTEXT)
 
+    def _predict_labels(self, X):
+        # medimage.predict_labels: a segmentation model's (n_samples, *spatial) int32 label map, the argmax over
+        # the class channels on the model's executor (bindings/sequential_execution_pack.mojo
+        # sequential_predict_seg_labels); one binding call
+        return _SEQUENTIAL_ENTRY(self, "predict_seg_labels", (X,), _SEQUENTIAL_CONTEXT)
+
     def vendor_used(self):
         """The accelerator API of the compiled binary this model runs on.
 

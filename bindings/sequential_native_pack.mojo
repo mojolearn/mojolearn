@@ -42,8 +42,10 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_TABLE,
     SEQUENTIAL_OPN_TARGETS,
     SEQUENTIAL_OPN_UNET,
+    SEQUENTIAL_OPN_PREDICT_SEG_LABELS,  # lane small-fixes-1
     SequentialKeys,
 )
+from bindings.sequential_execution_pack import sequential_predict_seg_labels  # lane small-fixes-1
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
     unet_input_shape,
@@ -156,6 +158,10 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                                   nk, context)
             sequential_unet_layers(mods, created, plan, context)
             result = created
+        elif operation == SEQUENTIAL_OPN_PREDICT_SEG_LABELS:
+            # lane small-fixes-1: medimage.predict_labels (Sequential._predict_labels), one native predict that
+            # returns the per-pixel labels. After the last branch, so every other operation's dispatch is unchanged.
+            result = sequential_predict_seg_labels(mods, model, args[0], context)
         else:
             raise Error("Sequential: unknown native operation")
         return result.steal_data()

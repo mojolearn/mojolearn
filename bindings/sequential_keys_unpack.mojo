@@ -33,6 +33,8 @@ comptime SEQUENTIAL_OPN_EXPORT_WEIGHTS = 17
 comptime SEQUENTIAL_OPN_TO = 18
 # lane nn-unet-2 (2026-11-28): UNet(...), a new Sequential holding the U-Net's layers (bindings/sequential_unet_unpack.mojo)
 comptime SEQUENTIAL_OPN_UNET = 19
+# lane small-fixes-1 (2026-11-28): a segmentation model's per-pixel labels (medimage.predict_labels)
+comptime SEQUENTIAL_OPN_PREDICT_SEG_LABELS = 20
 
 
 struct SequentialKeys(Defaultable, Movable):
@@ -130,6 +132,8 @@ struct SequentialKeys(Defaultable, Movable):
     var k_reduction: PythonObject
     var k_reduction_codes: PythonObject
     # nn-losses end
+    # lane small-fixes-1: the dtype of the per-pixel labels (SEQUENTIAL_OPN_PREDICT_SEG_LABELS)
+    var k_int32: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -225,10 +229,12 @@ struct SequentialKeys(Defaultable, Movable):
         self.k_reduction = PythonObject(None)
         self.k_reduction_codes = PythonObject(None)
         # nn-losses end
+        self.k_int32 = PythonObject(None)
 
 
 # V2 (lane nn-unet-2, 2026-11-28): the ops dict gained "unet"; a binary built from older sources fills V1 only.
-comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV2"]
+# V3 (lane small-fixes-1, 2026-11-28): the ops dict gained "predict_seg_labels" and the struct k_int32.
+comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV3"]
 
 
 def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises:
@@ -325,6 +331,7 @@ def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin])
     nk[].k_reduction = py_key("reduction")
     nk[].k_reduction_codes = py_key("reduction_codes")
     # nn-losses end
+    nk[].k_int32 = py_key("int32")
     var ops = Python.dict()
     py_op_add(ops, "initialize", SEQUENTIAL_OPN_INITIALIZE)
     py_op_add(ops, "construct", SEQUENTIAL_OPN_CONSTRUCT)
@@ -346,6 +353,7 @@ def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin])
     py_op_add(ops, "export_weights", SEQUENTIAL_OPN_EXPORT_WEIGHTS)
     py_op_add(ops, "to", SEQUENTIAL_OPN_TO)
     py_op_add(ops, "unet", SEQUENTIAL_OPN_UNET)  # lane nn-unet-2
+    py_op_add(ops, "predict_seg_labels", SEQUENTIAL_OPN_PREDICT_SEG_LABELS)  # lane small-fixes-1
     nk[].ops = ops
     nk[].ready = True
 

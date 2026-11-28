@@ -2,10 +2,11 @@
 # Element bodies of the model-description trainer (autograd/model.mojo),
 # shared by HostExec and DeviceExec through sequence/dispatch.mojo.
 #
-# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1045) are this family. They sit
+# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1046) are this family. They sit
 # above the autograd tape range (autograd/ops.mojo, 1000..1010) with room for
 # that family to grow; sequence/dispatch.mojo asserts the two ranges and the
 # recurrent scan codes do not collide.
+from std.memory import bitcast
 from sequence.lengths import recurrent_length_valid
 from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
 from core.philox import philox4x32_10
@@ -16,8 +17,10 @@ comptime OP_AGM_THRESHOLD = 1042
 comptime OP_AGM_LENGTH_INVALID = 1043
 comptime OP_AGM_PAD_MASK = 1044
 comptime OP_AGM_PAD_MASK_BT = 1045
+# lane small-fixes-1 (2026-11-28): a segmentation model's per-pixel labels (model_predict OUT_SEG_ARGMAX)
+comptime OP_AGM_SEG_ARGMAX = 1046
 comptime OP_AGM_FIRST = OP_AGM_INIT_UNIFORM
-comptime OP_AGM_LAST = OP_AGM_PAD_MASK_BT
+comptime OP_AGM_LAST = OP_AGM_SEG_ARGMAX
 
 # Third counter word of every parameter-initialisation draw ("MODE"), so the
 # initialisation stream never shares a counter with another Philox user that
@@ -60,21 +63,39 @@ def op_agm_init_uniform(t: Int, a: Args):
 
 
 @always_inline
+def agm_first_max(p: FP, base: Int, count: Int, stride: Int) -> Int:
+    """The one argmax body of this family: the position k < count of the largest of p[base + k * stride], first
+    max wins (strict >, from k = 0), so ties keep the lowest position and a NaN never replaces. O(count)."""
+    var best = ld(p, base)
+    var at = 0
+    for k in range(1, count):
+        var v = ld(p, base + k * stride)
+        if v > best:
+            best = v
+            at = k
+    return at
+
+
+@always_inline
 def op_agm_row_argmax(t: Int, a: Args):
     """p1[t] = the column of row t's largest score in p0 (rows of i0
     columns) as a float32 code: first max wins (strict >, from column 0),
     so ties keep the lowest column and a NaN never replaces. Thread t =
     row t, O(cols) each."""
     var cols = a.i0
-    var base = t * cols
-    var best = ld(a.p0, base)
-    var at = 0
-    for c in range(1, cols):
-        var v = ld(a.p0, base + c)
-        if v > best:
-            best = v
-            at = c
-    st(a.p1, t, Float32(at))
+    st(a.p1, t, Float32(agm_first_max(a.p0, t * cols, cols, 1)))
+
+
+@always_inline
+def op_agm_seg_argmax(t: Int, a: Args):
+    """p1[t] = the int32 label of pixel t (sample n = t // i1, pixel s = t % i1) of (n, i0 channels, i1 pixels)
+    logits in p0: the channel of its largest logit, by the row argmax's body (first max wins, ties keep the lowest
+    channel). Stored as the int32 bit pattern (not through `st`, whose flush to zero would erase small patterns),
+    so the host buffer is int32 labels. Thread t = pixel t of the batch, O(channels) each."""
+    var pixels = a.i1
+    var n = t // pixels
+    var at = agm_first_max(a.p0, n * a.i0 * pixels + (t - n * pixels), a.i0, pixels)
+    a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at)))
 
 
 @always_inline
@@ -103,3 +124,5 @@ def apply_model_ops[OP: Int](t: Int, a: Args):
         var step = outer if OP == OP_AGM_PAD_MASK else inner
         var row = inner if OP == OP_AGM_PAD_MASK else outer
         st(a.p1, t, Float32(1 if recurrent_step_padded(step, ld(a.p0, row)) else 0))
+    elif OP == OP_AGM_SEG_ARGMAX:
+        op_agm_seg_argmax(t, a)
