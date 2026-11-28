@@ -72,10 +72,11 @@ def oracle(cls, *args, owner=None, **kwargs):
     return model
 
 
-def original_again(cls, model, **kwargs):
+def original_again(cls, model, /, **kwargs):
     """The retained original run again on `model` (a reinitialization), with
     an installer-added `device` stored in place as the compiled constructor
-    stores it: the original body has no such parameter."""
+    stores it: the original body has no such parameter. `cls` and `model` are
+    positional-only: a constructor may itself take a `model` parameter (PAGA)."""
     added = device_added(cls)
     device = kwargs.pop('device', None) if added else None
     CONTEXTS[cls]['originals'][cls](model, **kwargs)
