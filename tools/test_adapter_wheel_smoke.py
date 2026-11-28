@@ -163,3 +163,29 @@ def test_install_phases_get_the_install_bound_and_the_others_the_phase_bound(tmp
     smoke.main(["--python", "/py", "--out", str(tmp_path / "o2"), "--install", "torch", "--seconds", "5",
                 "--install-seconds", "7"])
     assert bounds["install-torch"] == 7 and bounds["torch-compile"] == 5
+
+
+def test_the_medimage_front_end_runs_as_its_own_phase(tmp_path):
+    # med-image-io-1: the medical image front-end is a phase of its own when nibabel and pydicom import, recorded
+    # under `frontends` so the frameworks' verdict (torch, max) is the same with or without it
+    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+                                          medimage_importable=True), "--require", "medimage")
+    assert (code, report["status"]) == (0, "PASSED")
+    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frontends"] == dict(medimage="ran")
+    argv = json.loads((tmp_path / "out" / "medimage.log").read_text().splitlines()[0][len("argv: "):])
+    assert argv[1].endswith("check_medimage_adapter.py")
+
+
+def test_a_required_absent_medimage_fails(tmp_path):
+    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
+                           "--require", "medimage")
+    assert (code, report["status"]) == (1, "FAILED")
+    assert report["frontends"] == dict(medimage="absent")
+    assert "--require medimage: absent" in report["problems"]
+
+
+def test_the_medimage_extra_installs_from_the_wheel_metadata():
+    cmds = smoke.install_commands("py", ADAPTERS, ["medimage"], dict(medimage=["nibabel>=5.3", "pydicom>=3.0"]))
+    assert cmds == {"install-medimage": ["py", "-m", "pip", "install", "--disable-pip-version-check",
+                                         "nibabel>=5.3", "pydicom>=3.0"]}
