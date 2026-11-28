@@ -19,7 +19,9 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.neighbors_entry_table_umap import (
     UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_layout, umap_ops_check_spans,
+    UMAP_OP_FIT_KNN,
 )
+from umap.supplied_graph import umap_fit_from_knn_csr, umap_fit_from_connectivities
 from metrics.metrics_entries_impl import device_finite_f32_list
 from umap.estimator import fit_transform as umap_fit_transform
 from umap.sparse_estimator import sparse_fit_transform, sparse_fit_transform_device
@@ -29,6 +31,7 @@ from core.fold_x_word import fold_x_slot
 from metrics.metrics_store import metrics_store_buffer
 from umap.ops_entry_words import (
     UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config, umap_graph_config, umap_fit_graph_config,
+    umap_fit_supplied_config,
 )
 from umap.graph_out import UmapFitOut
 from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
@@ -212,6 +215,10 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
                                                     UmapFitOut(a[4], a[5], a[6], 0))
             _ = gx^
             return edges
+        if operation >= UMAP_OP_FIT_KNN:
+            # the fits from a supplied graph (lane sc-umap-graph-1, ids 6 and 7; the layout check admitted no
+            # other id above 5). The one compare above is the only step `graph_`'s operation gains.
+            return _fit_supplied_device(operation, a, p, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
         if a[0] < 0:
@@ -261,6 +268,43 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         raise Error("UMAP transform returned an unexpected shape")
     if not _device_finite(embedding):
         raise Error("UMAP transform returned a non-finite embedding")
+    _store(output, embedding)
+    return config.n_components
+
+
+def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+    """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN (core/neighbors_entry_table_umap.mojo): the fit's refusals over its
+    words, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the entry's body
+    (umap/supplied_graph.mojo), the embedding's checks and store as the fits make them."""
+    var config = umap_fit_supplied_config(a, p, f)
+    var n = p[0]
+    var tkind = p[8]
+    var tdims = p[9]
+    var nnz = p[12]
+    var init = List[Float32]()
+    if a[1] != 0:
+        init = _load(a[1], n * config.n_components)
+        if not _device_finite(init):
+            raise Error("UMAP initial embedding must be finite")
+    var fo = UmapFitOut(a[6], a[7], a[8], a[9])
+    var output = f32_ptr(a[0])
+    var embedding = List[Float32]()
+    if operation == UMAP_OP_FIT_KNN:
+        var target = List[Float32]()
+        if tkind != 0:
+            target = _load(a[2], n * tdims)
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = umap_fit_from_knn_csr(ctx, a[3], a[4], a[5], n, nnz, config, init, target, tkind, tdims,
+                                              p[10], Float32(f[9]), fo)
+    else:
+        if tkind != 0:
+            raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = umap_fit_from_connectivities(ctx, a[3], a[4], a[5], n, nnz, config, init, fo)
+    if len(embedding) != n * config.n_components:
+        raise Error("UMAP returned an unexpected embedding shape")
+    if not _device_finite(embedding):
+        raise Error("UMAP returned a non-finite embedding")
     _store(output, embedding)
     return config.n_components
 

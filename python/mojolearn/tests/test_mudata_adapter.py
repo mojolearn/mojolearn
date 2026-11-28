@@ -248,19 +248,30 @@ def test_joint_clustering_without_a_joint_graph_names_the_multiplex_gap():
         mlm.tl.louvain(_mdata())
 
 
-def test_joint_umap_takes_the_representation_pp_neighbors_recorded():
+def test_joint_umap_lays_out_the_joint_graph():
     mdata = _mdata()
     mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
+    mlm.tl.umap(mdata, maxiter=30)
+    z = mojolearn.UMAP(n_neighbors=10, metric="euclidean", n_epochs=30, min_dist=0.5).fit_transform(
+        None, graph=mdata.obsp["connectivities"])
+    assert _same(mdata.obsm["X_umap"], z)
+
+
+def test_joint_umap_takes_the_representation_pp_neighbors_recorded():
+    # no joint graph stored: UMAP builds its own from the recorded representation
+    mdata = _mdata()
+    mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
+    del mdata.obsp["connectivities"]
     mlm.tl.umap(mdata, maxiter=30)
     z = mojolearn.UMAP(n_neighbors=10, metric="euclidean", n_epochs=30, min_dist=0.5).fit_transform(
         mdata.obsm["X_joint"])
     assert _same(mdata.obsm["X_umap"], z)
 
 
-def test_joint_umap_of_a_graph_without_a_representation_names_the_gap():
+def test_joint_umap_without_a_graph_or_a_representation_names_the_gap():
     mdata = _mdata()
     mdata.uns["neighbors"] = {"params": {"n_neighbors": 10, "metric": "euclidean"}}  # as a joint graph records it
-    with pytest.raises(ValueError, match="UMAP layout of a given joint graph"):
+    with pytest.raises(ValueError, match="joint graph in mdata.obsp"):
         mlm.tl.umap(mdata)
 
 

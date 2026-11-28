@@ -53,7 +53,7 @@ adata.write_h5ad("pbmc3k_mojolearn.h5ad")
 | `pp.neighbors(adata)` | `neighbors_graph` | `obsm['X_pca']`, or `use_rep` | `obsp['distances']`, `obsp['connectivities']`, `uns['neighbors']` |
 | `pp.shared_neighbors(adata)` | `shared_neighbors_graph` | `obsp['distances']` | `obsp['snn']` |
 | `pp.harmony_integrate(adata, key)` | `Harmony` | `obsm['X_pca']` (`basis`), `obs[key]` | `obsm['X_pca_harmony']` (`adjusted_basis`) |
-| `tl.umap(adata)` | `UMAP` | `obsm['X_pca']`, or `use_rep` | `obsm['X_umap']`, `uns['umap']` |
+| `tl.umap(adata)` | `UMAP` | `obsp['connectivities']`; without it `obsm['X_pca']`, or `use_rep` | `obsm['X_umap']`, `uns['umap']` |
 | `tl.tsne(adata)` | `TSNE` | `obsm['X_pca']`, or `use_rep` | `obsm['X_tsne']`, `uns['tsne']` |
 | `tl.leiden(adata)` | `Leiden` | `obsp['connectivities']`, or `adjacency` | `obs['leiden']`, `uns['leiden']` |
 | `tl.louvain(adata)` | `Louvain` | `obsp['connectivities']`, or `adjacency` | `obs['louvain']`, `uns['louvain']` |
@@ -78,10 +78,12 @@ not take raises a `TypeError` that names it.
   nearest other cells) and `obsp['connectivities']` (UMAP's fuzzy graph of them). Its `method` is `"exact"`, or
   `"ivf"` for the faster approximate search on large data. The graphs are SciPy CSR matrices, as in Scanpy,
   whether `X` is dense or sparse.
-- `tl.umap` takes `n_neighbors`, `metric`, `use_rep` and `n_pcs` from `uns['neighbors']['params']` when you
-  leave them out, as Scanpy does. Mojolearn's UMAP builds its own neighbor graph from that representation, the
-  same graph as `obsp['connectivities']` for the same settings. Its `min_dist` defaults to 0.5, Scanpy's choice
-  for `tl.umap`; `mojolearn.UMAP` itself defaults to umap-learn's 0.1.
+- `tl.umap` lays out the graph `pp.neighbors` stored in `obsp['connectivities']` (the `connectivities_key` of
+  `uns[neighbors_key]`), as Scanpy does, without searching the neighbors again. When no graph is stored, UMAP
+  builds its own from the representation, taking `n_neighbors`, `metric`, `use_rep` and `n_pcs` from
+  `uns['neighbors']['params']` when you leave them out. `init_pos` may name an `obsm` embedding to start from.
+  Its `min_dist` defaults to 0.5, Scanpy's choice for `tl.umap`; `mojolearn.UMAP` itself defaults to
+  umap-learn's 0.1.
 - `tl.leiden` and `tl.louvain` cluster the graph in `obsp['connectivities']` (or the `connectivities_key` that
   `uns[neighbors_key]` names, or the symmetric sparse matrix you pass as `adjacency`, such as
   `obsp['snn']`). `tl.leiden` uses the edge weights; `tl.louvain` with its default `use_weights=False` counts

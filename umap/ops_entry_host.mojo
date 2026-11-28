@@ -16,12 +16,15 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.neighbors_entry_table_umap import (
     UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_layout, umap_ops_check_spans,
+    UMAP_OP_FIT_KNN,
 )
 from metrics.host.metrics_host_entries_impl import require_finite_f32
 from umap.host.umap_oracle import host_umap_fit_transform, host_umap_transform, host_umap_neighbors_graph, host_umap_fit_graph
+from umap.host.supplied_graph_host import host_umap_fit_from_knn_csr, host_umap_fit_from_connectivities
 from umap.graph_out import UmapFitOut
 from umap.ops_entry_words import (
     UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config, umap_graph_config, umap_fit_graph_config,
+    umap_fit_supplied_config,
 )
 
 
@@ -58,6 +61,11 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
             var gd = p[1]
             var gx = read_f32(a[0], gn * gd)
             return host_umap_neighbors_graph(gx, gn, gd, gconfig, a[1], a[2], a[3], UmapFitOut(a[4], a[5], a[6], 0))
+        if operation >= UMAP_OP_FIT_KNN:
+            # the fits from a supplied graph (lane sc-umap-graph-1, ids 6 and 7; the layout check admitted no
+            # other id above 5). Their first address is the embedding's (never a slot word). The one compare
+            # above is the only step `graph_`'s operation gains.
+            return _fit_supplied_host(operation, a, p, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
         var fgconfig = umap_fit_graph_config(a, p, np, f)
@@ -127,6 +135,38 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
     if len(embedding) != rows * config.n_components:
         raise Error("UMAP transform returned an unexpected shape")
     require_finite_f32(embedding, "UMAP transform returned a non-finite embedding")
+    _store(output, embedding)
+    return config.n_components
+
+
+def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+    """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN on the CPU column: the device's `_fit_supplied_device` with the host
+    bodies (umap/host/supplied_graph_host.mojo) and the host finiteness checks the fits make."""
+    var config = umap_fit_supplied_config(a, p, f)
+    var n = p[0]
+    var tkind = p[8]
+    var tdims = p[9]
+    var nnz = p[12]
+    var init = List[Float32]()
+    if a[1] != 0:
+        init = read_f32(a[1], n * config.n_components)
+        require_finite_f32(init, "UMAP initial embedding must be finite")
+    var fo = UmapFitOut(a[6], a[7], a[8], a[9])
+    var output = f32_ptr(a[0])
+    var embedding: List[Float32]
+    if operation == UMAP_OP_FIT_KNN:
+        var target = List[Float32]()
+        if tkind != 0:
+            target = read_f32(a[2], n * tdims)
+        embedding = host_umap_fit_from_knn_csr(a[3], a[4], a[5], n, nnz, config, init, target, tkind, tdims, p[10],
+                                               Float32(f[9]), fo)
+    else:
+        if tkind != 0:
+            raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
+        embedding = host_umap_fit_from_connectivities(a[3], a[4], a[5], n, nnz, config, init, fo)
+    if len(embedding) != n * config.n_components:
+        raise Error("UMAP returned an unexpected embedding shape")
+    require_finite_f32(embedding, "UMAP returned a non-finite embedding")
     _store(output, embedding)
     return config.n_components
 

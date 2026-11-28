@@ -331,7 +331,9 @@ def test_dense_x_neighbors_leiden_umap():
     labels = mojolearn.Leiden(label_order="size").fit(adata.obsp["connectivities"]).labels_
     assert _same(adata.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
     mla.tl.umap(adata, maxiter=20)
-    z = mojolearn.UMAP(n_neighbors=10, n_epochs=20, min_dist=0.5).fit_transform(adata.obsm["X_pca"])
+    # tl.umap lays out the graph pp.neighbors stored, as Scanpy does (no second neighbor search)
+    z = mojolearn.UMAP(n_neighbors=10, n_epochs=20, min_dist=0.5).fit_transform(
+        None, graph=adata.obsp["connectivities"])
     assert _same(adata.obsm["X_umap"], z)
 
 
@@ -370,8 +372,32 @@ def test_harmony_corrects_x_pca_by_the_batch_column():
 
 # ------------------------------------------------------------------------------------------------- tl.umap / tl.tsne
 
-def test_umap_takes_the_neighbor_settings_pp_neighbors_recorded():
+def test_umap_lays_out_the_stored_graph():
     adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=8, key_added="knn")
+    mla.tl.umap(adata, neighbors_key="knn", maxiter=30, random_state=3)
+    direct = mojolearn.UMAP(n_neighbors=8, n_epochs=30, min_dist=0.5, random_state=3)
+    z = direct.fit_transform(None, graph=adata.obsp["knn_connectivities"])
+    assert _same(adata.obsm["X_umap"], z)
+    assert adata.uns["umap"]["params"] == {"a": direct.a_, "b": direct.b_}
+
+
+def test_umap_init_pos_names_an_obsm_embedding():
+    adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.pp.neighbors(adata, n_neighbors=8)
+    adata.obsm["start"] = np.ascontiguousarray(adata.obsm["X_pca"][:, :2])
+    mla.tl.umap(adata, init_pos="start", maxiter=20)
+    z = mojolearn.UMAP(n_neighbors=8, n_epochs=20, min_dist=0.5, init=adata.obsm["start"]).fit_transform(
+        None, graph=adata.obsp["connectivities"])
+    assert _same(adata.obsm["X_umap"], z)
+
+
+def test_umap_takes_the_neighbor_settings_pp_neighbors_recorded():
+    # no stored graph: UMAP builds its own from the representation, with the recorded settings
+    adata = _adata()
+    del adata.obsp["connectivities"]
     mla.pp.pca(adata, n_comps=6)
     adata.uns["neighbors"] = {"params": {"n_neighbors": 8, "metric": "cosine", "use_rep": "X_pca"}}
     mla.tl.umap(adata, maxiter=30)
@@ -383,6 +409,7 @@ def test_umap_takes_the_neighbor_settings_pp_neighbors_recorded():
 
 def test_umap_explicit_arguments_win_and_n_pcs_slices():
     adata = _adata()
+    del adata.obsp["connectivities"]
     mla.pp.pca(adata, n_comps=6)
     adata.uns["neighbors"] = {"params": {"n_neighbors": 8}}
     mla.tl.umap(adata, n_neighbors=12, n_pcs=4, maxiter=30, min_dist=0.3, key_added="umap4")
@@ -393,6 +420,7 @@ def test_umap_explicit_arguments_win_and_n_pcs_slices():
 
 def test_umap_without_pca_uses_x():
     adata = _adata()
+    del adata.obsp["connectivities"]
     mla.tl.umap(adata, n_neighbors=10, maxiter=20)
     assert _same(adata.obsm["X_umap"], mojolearn.UMAP(n_neighbors=10, n_epochs=20, min_dist=0.5).fit_transform(adata.X))
 

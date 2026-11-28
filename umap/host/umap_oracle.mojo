@@ -892,6 +892,22 @@ def host_umap_fit_transform(
         raise Error("UMAP fit_transform has too few samples for spectral init")
     var fit_out = UmapFitOut(out_indptr, out_indices, out_data, out_ab)
     var graph = host_umap_fuzzy_graph(x_rowmajor, n_samples, n_features, params)
+    return host_umap_fit_layout(graph^, n_samples, params, given, initial_given, target, target_kind, target_dims,
+                                target_n_neighbors, target_weight, fit_out)
+
+
+@always_inline
+def host_umap_fit_layout(
+    var graph: SparseFuzzySimplicialGraph, n_samples: Int, params: UMAPParams, given: Bool,
+    initial_given: List[Float32], target: List[Float32], target_kind: Int, target_dims: Int,
+    target_n_neighbors: Int, target_weight: Float32, fit_out: UmapFitOut,
+) raises -> List[Float32]:
+    """Everything of `host_umap_fit_transform` after the data's graph (the
+    device's `_sparse_fit_layout`): the supervised intersection, the start,
+    the optimizer. Its statements moved here verbatim (lane sc-umap-graph-1,
+    2026-11-28) so the supplied-graph entries (umap/host/supplied_graph_host.mojo)
+    run the same body; inlined into the fit, which executes what it did.
+    `given`: `len(initial_given) > 0`, the caller's test."""
     graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                                target_weight, fit_out)
     var initial: List[Float32]

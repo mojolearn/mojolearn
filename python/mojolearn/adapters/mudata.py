@@ -21,11 +21,12 @@
 # over modalities, parameters and table rows (model structure).
 #
 # NOT WRITTEN (kernel gaps; none is computed in Python): muon's multimodal `pp.neighbors` (weighted nearest
-# neighbours), `tl.mofa` (MOFA+), `tl.umap` of a given joint graph, the multiplex `tl.leiden` / `tl.louvain` over the
-# modalities' graphs, `tl.snf`. What each kernel would need is in the lane mudata-1 report (the user guide documents
-# only what is live). At the MuData level `pp.neighbors` and `tl.umap` need a named joint representation (`use_rep=`, or
-# the one pp.neighbors recorded) and refuse otherwise, naming the gap, so a muon call never silently means a
-# different method.
+# neighbours), `tl.mofa` (MOFA+), the multiplex `tl.leiden` / `tl.louvain` over the modalities' graphs, `tl.snf`.
+# What each kernel would need is in the lane mudata-1 report (the user guide documents only what is live). At the
+# MuData level `pp.neighbors` needs a named joint representation (`use_rep=`, or the one pp.neighbors recorded) and
+# refuses otherwise, naming the gap, so a muon call never silently means a different method. `tl.umap` lays out the
+# joint graph `mdata.obsp` holds (lane sc-umap-graph-1: UMAP's layout stage on a supplied graph), and without one
+# needs a named joint representation as `pp.neighbors` does.
 #
 # QUALIFICATION. As the AnnData front-end: no identity lanes, verifier rows or sabotage arms; boundary tests
 # (python/mojolearn/tests/test_mudata_adapter.py) and the installed-wheel smoke phase `mudata` of
@@ -44,8 +45,9 @@ the same names, with one more keyword, ``mod``:
 - ``tl.leiden(mdata)`` (no ``mod``) runs on ``mdata``'s own slots: its joint
   graph ``mdata.obsp['connectivities']``, a joint representation in
   ``mdata.obsm``, its ``obs`` columns. This is offered for the functions that
-  read a representation or a graph: ``pp.neighbors`` and ``tl.umap`` (with a
-  named ``use_rep``), ``tl.tsne``, ``pp.shared_neighbors``,
+  read a representation or a graph: ``pp.neighbors`` (with a named
+  ``use_rep``), ``tl.umap`` (the joint graph in ``mdata.obsp``, else a named
+  ``use_rep``), ``tl.tsne``, ``pp.shared_neighbors``,
   ``pp.harmony_integrate``, ``tl.leiden``, ``tl.louvain``, ``tl.diffmap``
   and ``tl.paga``.
 
@@ -99,12 +101,12 @@ from . import anndata as _ad  # noqa: E402  (after the refusal above, so a missi
 
 #: The input forms of the AnnData front-end's table (`anndata._SOURCES`) that read only obsm, obsp, obs and uns:
 #: their rows also run on the MuData object's own slots (mod=None).
-_JOINT_SOURCES = frozenset({"rep", "rep+batch", "graph", "knn", "knn+groups"})
+_JOINT_SOURCES = frozenset({"rep", "rep+batch", "graph", "knn", "knn+groups", "umap"})
 
 #: Row name -> why its muon namesake is not this function at the MuData level (the refusal names it).
 _NOT_OFFERED = {
     "pp.neighbors": "muon's multimodal pp.neighbors (weighted nearest neighbours across modalities) is not offered",
-    "tl.umap": "a UMAP layout of a given joint graph (such as muon's weighted nearest neighbour graph) is not offered",
+    "tl.umap": "a joint graph in mdata.obsp (such as muon's weighted nearest neighbour graph) is laid out when present",
     "tl.leiden": "clustering the modalities' graphs together (muon's multiplex tl.leiden) is not offered",
     "tl.louvain": "clustering the modalities' graphs together (muon's multiplex tl.louvain) is not offered",
 }
@@ -145,8 +147,13 @@ def _modality(mdata, mod):
 
 def _joint_input(row, mdata, arguments):
     """Refusals of a row run on the MuData object itself, before any work: a representation row needs a named joint
-    representation (the MuData object has no X), a graph row a joint graph."""
-    if row.source == "rep":
+    representation (the MuData object has no X), a graph row a joint graph. tl.umap (source "umap") lays out the
+    joint graph `mdata.obsp` holds; without one it reads a named joint representation, as a representation row."""
+    source = row.source
+    if source == "umap":
+        key = _ad._neighbors_meta(mdata, arguments).get("connectivities_key", "connectivities")
+        source = "rep" if key not in mdata.obsp else "umap"
+    if source == "rep":
         use_rep = arguments.get("use_rep")
         if use_rep is None and any(p.name == "use_rep" and p.inherit for p in row.params):  # over the row's params
             use_rep = _ad._neighbors_meta(mdata, arguments).get("params", {}).get("use_rep")
@@ -155,7 +162,7 @@ def _joint_input(row, mdata, arguments):
             raise ValueError(f"{row.name} on the MuData object itself reads a joint representation: name it with "
                              f"use_rep= (a key of mdata.obsm), or pass mod= to run it on one modality"
                              + ("" if why is None else f"; {why}"))
-    elif row.source == "graph" and arguments.get("adjacency") is None:
+    elif source == "graph" and arguments.get("adjacency") is None:
         key = _ad._neighbors_meta(mdata, arguments).get("connectivities_key", "connectivities")
         if key not in mdata.obsp:
             why = _NOT_OFFERED.get(row.name)

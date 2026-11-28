@@ -33,7 +33,8 @@ def _spectral(add, meta):
 def _umap(add, meta):
     # glue: import-time plan rows of UMAP.
     from . import _umap_impl as umap
-    add('fit_graph',umap.UMAP,'graph_fit','family_mani_umap_fit',(a,const(None)),umap_graph_modules,mode='effective')
+    # (X, y, graph): UMAP's fit takes `graph=` as its third word (lane sc-umap-graph-1); None here
+    add('fit_graph',umap.UMAP,'graph_fit','family_mani_umap_fit',(a,const(None),const(None)),umap_graph_modules,mode='effective')
     add('transform_umap',umap.UMAP,'umap_transform','family_mani_umap_transform',
         (a,),umap_graph_modules,mode=None,check='umap_transform',output='transform')
 

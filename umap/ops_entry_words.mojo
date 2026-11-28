@@ -59,6 +59,16 @@ def umap_fit_graph_config(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatP
     return _fit_ex_params(True, a[1], p, np, f)
 
 
+def umap_fit_supplied_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
+    """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN (lane sc-umap-graph-1): a
+    [embedding, initial, target, graph indptr, indices, data, out indptr,
+    indices, data, ab], p UMAP_OP_FIT_EX's twelve Int words (the option word
+    always sent; `d` is n, the graph's columns) and the graph's stored
+    entry count, f UMAP_OP_FIT_EX's ten. The fit's decoding of the first
+    twelve."""
+    return _fit_ex_params(a[1] != 0, a[2], p, 12, f)
+
+
 def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int,
                    f: UmapFloatPtr) raises -> UMAPParams:
     """The one decoding of UMAP_OP_FIT_EX's words (the fit and `graph_`)."""

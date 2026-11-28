@@ -139,6 +139,14 @@ def _reference_code(adata, args, value):
     return int(categories.get_loc(value))
 
 
+def _init_pos(adata, args, value):
+    """`init_pos` of tl.umap: an `obsm` key names that embedding as the start (Scanpy's form); any other value
+    is UMAP's `init`."""
+    if isinstance(value, str) and value in adata.obsm:
+        return adata.obsm[value]
+    return value
+
+
 FUNCTIONS = (
     Row("pp.normalize_total", "TotalCountNormalizer", "fit_transform", "X",
         (P("target_sum", None, "target_sum"), P("exclude_highly_expressed", False, "exclude_highly_expressed"),
@@ -399,12 +407,12 @@ FUNCTIONS = (
         copy : bool, default False
             Return a modified copy instead of modifying ``adata``.
         """),
-    Row("tl.umap", "UMAP", "fit_transform", "rep",
+    Row("tl.umap", "UMAP", "fit_transform", "umap",
         (P("n_neighbors", None, "n_neighbors", True), P("metric", None, "metric", True),
          P("use_rep", None, None, True), P("n_pcs", None, None, True),
          P("min_dist", 0.5, "min_dist"), P("spread", 1.0, "spread"), P("n_components", 2, "n_components"),
          P("maxiter", None, "n_epochs"), P("alpha", 1.0, "learning_rate"), P("gamma", 1.0, "repulsion_strength"),
-         P("negative_sample_rate", 5, "negative_sample_rate"), P("init_pos", "spectral", "init"),
+         P("negative_sample_rate", 5, "negative_sample_rate"), P("init_pos", "spectral", "init", admit=_init_pos),
          P("random_state", 0, "random_state"), P("a", None, "a"), P("b", None, "b"),
          P("neighbors", "exact", "neighbors"), _NEIGHBORS_KEY, _KEY_ADDED, _COPY),
         (O("obsm", "X_umap", "{key_added}", ("result", None)),
@@ -412,13 +420,14 @@ FUNCTIONS = (
         "main",
         """UMAP embedding of the cells, as Scanpy's ``tl.umap``.
 
-        Runs :class:`mojolearn.UMAP` on the representation ``use_rep`` (``obsm['X_pca']`` when present,
-        else ``X``) and writes ``obsm['X_umap']`` and ``uns['umap']`` (the curve parameters ``a`` and ``b``
-        the layout used). ``n_neighbors``, ``metric``, ``use_rep`` and ``n_pcs`` left as None take the
-        values ``pp.neighbors`` recorded in ``uns['neighbors']['params']``; Mojolearn's UMAP builds its own
-        neighbor graph from that representation, the same graph as ``obsp['connectivities']`` for the same
-        settings. ``min_dist`` defaults to 0.5, Scanpy's choice (``mojolearn.UMAP`` itself defaults to
-        umap-learn's 0.1).
+        Lays out the neighbor graph ``pp.neighbors`` stored, as Scanpy does: :class:`mojolearn.UMAP`
+        optimizes the embedding on ``obsp['connectivities']`` (the key ``uns[neighbors_key]`` names)
+        without searching the neighbors again, and writes ``obsm['X_umap']`` and ``uns['umap']`` (the
+        curve parameters ``a`` and ``b`` the layout used). When no graph is stored, UMAP builds its own
+        from the representation ``use_rep`` (``obsm['X_pca']`` when present, else ``X``), with
+        ``n_neighbors``, ``metric``, ``use_rep`` and ``n_pcs`` left as None taking the values recorded in
+        ``uns['neighbors']['params']``. ``min_dist`` defaults to 0.5, Scanpy's choice (``mojolearn.UMAP``
+        itself defaults to umap-learn's 0.1).
 
         Parameters
         ----------
@@ -437,10 +446,10 @@ FUNCTIONS = (
             Initial learning rate (``learning_rate``).
         gamma : float, default 1.0
             Weight of the negative samples (``repulsion_strength``).
-        init_pos : {"spectral", "multi_component", "random", "pca"} or array, default "spectral"
-            Initial layout (``init``).
+        init_pos : {"spectral", "multi_component", "random", "pca"}, an ``obsm`` key or array, default "spectral"
+            Initial layout (``init``); an ``obsm`` key starts from that embedding.
         neighbors : {"exact", "ivf"}, default "exact"
-            The neighbor search of the graph; ``"ivf"`` is faster on large data.
+            The neighbor search when no graph is stored; ``"ivf"`` is faster on large data.
         neighbors_key : str or None, default None
             The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).
         key_added : str or None, default None
@@ -687,6 +696,19 @@ def _knn(adata, args):
     return adata.obsp[key]
 
 
+def _umap_inputs(adata, args):
+    """tl.umap's call: the stored graph, as Scanpy's tl.umap lays out `obsp[connectivities_key]` of
+    `uns[neighbors_key]` (UMAP's layout stage on it, `fit_transform(X, graph=...)`); X is the representation only
+    when `init_pos='pca'` needs its rows, else None. With no stored graph (pp.neighbors not run, or its graph
+    removed) the representation itself, as before: UMAP builds its own graph from it."""
+    key = _neighbors_meta(adata, args).get("connectivities_key", "connectivities")
+    if key not in adata.obsp:
+        return (_representation(adata, args),), {}
+    init = args.get("init_pos")
+    rows = _representation(adata, args) if isinstance(init, str) and init == "pca" else None
+    return (rows,), {"graph": adata.obsp[key]}
+
+
 def _codes(adata, key):
     """The int codes of the categorical obs column KEY (its categories in order are the labels 0, 1, ...)."""
     if key is None:
@@ -732,6 +754,11 @@ _SOURCES = {
                                     else (_matrix(adata, args), _codes(adata, args["batch_key"]))),
     "X+covariates": lambda adata, args: (_matrix(adata, args), _covariates(adata, args["keys"])),
     "rep+batch": lambda adata, args: (adata.obsm[args["basis"]], _batches(adata, args["key"])),
+}
+
+#: Input forms that also give keywords of the one call: form -> (adata, args) -> (positional, keywords).
+_KEYWORD_SOURCES = {
+    "umap": _umap_inputs,
 }
 
 
@@ -863,13 +890,17 @@ def _run(row, args, admit=_admit):
             value = args[p.name] = meta.get(p.name)
         if p.target is not None and not (value is None and p.inherit):
             keywords[p.target] = value if p.admit is None or value is None else p.admit(adata, args, value)
-    inputs = _SOURCES[row.source](adata, args)
+    extra = {}
+    if row.source in _KEYWORD_SOURCES:
+        inputs, extra = _KEYWORD_SOURCES[row.source](adata, args)
+    else:
+        inputs = _SOURCES[row.source](adata, args)
     api = _api(row.api)
     if row.method is None:
         model, result = None, api(*inputs, **keywords)
     else:
         model = api(**keywords)
-        result = getattr(model, row.method)(*inputs)
+        result = getattr(model, row.method)(*inputs, **extra)
     fresh = set()
     for output in row.outputs:  # over the row's output slots
         _write(adata, args, output, _pack(adata, args, model, result, output.value), fresh)

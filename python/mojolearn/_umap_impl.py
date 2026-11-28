@@ -89,7 +89,8 @@ class UMAP(NumericModeMixin):
         Input distance: ``"euclidean"`` (``"l2"``), ``"sqeuclidean"``,
         ``"cosine"``, ``"manhattan"`` (``"l1"``, ``"cityblock"``,
         ``"taxicab"``), ``"chebyshev"`` (``"linf"``, ``"linfinity"``,
-        ``"infinity"``) or ``"minkowski"``. A callable or any other name
+        ``"infinity"``) or ``"minkowski"``; ``"precomputed"`` takes k-NN
+        distances through ``fit``'s ``graph``. A callable or any other name
         raises ``ValueError``.
     init : {"spectral", "multi_component", "random", "pca"} or array, default "spectral"
         Initial layout. ``"spectral"`` uses the leading eigenvectors of the
@@ -159,8 +160,9 @@ class UMAP(NumericModeMixin):
         float32, one entry per stored edge, columns ascending within a row.
         The graph is symmetric. Pass it to graph clustering or diffusion as
         the weighted adjacency Scanpy calls ``connectivities``. Computed
-        the first time it is read after ``fit``, then kept until the next
-        ``fit``. Not saved by ``save``.
+        the first time it is read after ``fit`` (during ``fit`` when a
+        ``graph`` was given), then kept until the next ``fit``. Not saved
+        by ``save``.
     a_, b_ : float
         Curve parameters the layout optimizer used: `a` and `b` when given,
         otherwise the values derived from `min_dist` and `spread`.
@@ -236,17 +238,32 @@ class UMAP(NumericModeMixin):
         self.numeric_mode = numeric_mode
         self.device = device
 
-    def fit(self, X, y=None):
-        """Fit the embedding to ``X``.
+    def fit(self, X, y=None, *, graph=None):
+        """Fit the embedding to ``X``, or to a neighbor graph computed earlier.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
+        X : array-like of shape (n_samples, n_features) or None
             Training data; converted to C-order float32 and must be finite.
+            May be None when ``graph`` is given; then ``transform`` is not
+            available and ``init="pca"`` is refused.
         y : array-like of shape (n_samples,) or (n_samples, n_targets), optional
             Target for supervised UMAP. Categorical labels (one per row, -1
             for unknown) or, with ``target_metric="l2"``, finite continuous
             values.
+        graph : sparse matrix of shape (n_samples, n_samples) or None, default None
+            A neighbor graph to start from instead of searching ``X``: a SciPy
+            CSR matrix (or an ``(indptr, indices, data)`` tuple such as
+            ``graph_``). With ``metric="precomputed"`` it holds the k-NN
+            distances (row ``i`` stores the distance from row ``i`` to each of
+            its neighbors, at least ``n_neighbors - 1`` per row, as scikit-learn's
+            ``KNeighborsTransformer`` and Scanpy's ``obsp['distances']``); the
+            ``n_neighbors - 1`` nearest of each row build the fuzzy graph, and
+            ``X`` must be None. With any other metric it is the symmetric
+            fuzzy graph itself (Scanpy's ``obsp['connectivities']``, or another
+            model's ``graph_``), and the layout is optimized on it directly;
+            ``y`` is then refused. ``metric`` and ``neighbors`` do not apply to
+            a supplied graph.
 
         Returns
         -------
@@ -263,24 +280,26 @@ class UMAP(NumericModeMixin):
             For ``densmap=True``, a non-euclidean ``output_metric`` or an
             unsupported ``target_metric``.
         """
-        return _NATIVE(self, "family_mani_umap_fit", (X, y), _NATIVE_CONTEXT)
+        return _NATIVE(self, "family_mani_umap_fit", (X, y, graph), _NATIVE_CONTEXT)
 
-    def fit_transform(self, X, y=None):
-        """Fit to ``X`` and return the training embedding.
+    def fit_transform(self, X, y=None, *, graph=None):
+        """Fit to ``X`` (or ``graph``) and return the training embedding.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Training data.
+        X : array-like of shape (n_samples, n_features) or None
+            Training data (see ``fit``).
         y : array-like, optional
             Target for supervised UMAP (see ``fit``).
+        graph : sparse matrix of shape (n_samples, n_samples) or None, default None
+            A neighbor graph to start from (see ``fit``).
 
         Returns
         -------
         embedding : Array of shape (n_samples, n_components)
             The float32 embedding, sharing memory with ``embedding_``.
         """
-        return _NATIVE(self, "family_mani_umap_fit_transform", (X, y), _NATIVE_CONTEXT)
+        return _NATIVE(self, "family_mani_umap_fit_transform", (X, y, graph), _NATIVE_CONTEXT)
 
     def transform(self, X):
         """Embed new rows in the fitted coordinate system without refitting.

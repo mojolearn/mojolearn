@@ -45,6 +45,14 @@ rounding the Python exports apply, so the bits are unchanged.
                                                                         -> the fitted graph's edge count
                      (`UMAP.graph_`, read after the fit: the same graph body and supervised intersection as the
                      fit, published into the caller's `umap_graph_capacity` arrays, no layout)
+  UMAP_OP_FIT_KNN    a [embedding, initial (0: spectral), target (0: none), graph indptr, graph indices,
+                        graph data, out indptr, out indices, out data, ab]
+  UMAP_OP_FIT_CONN   p UMAP_OP_FIT_EX's 12 Int words (the option word always sent; d = n) + [graph nnz]
+                     f UMAP_OP_FIT_EX's 10 float words                  -> n_components
+                     (lane sc-umap-graph-1: the graph is an n x n CSR of n + 1 int64, nnz int32 and nnz float32
+                     words; FIT_KNN's holds the neighbours' distances and enters at the fuzzy set, FIT_CONN's
+                     is the fuzzy graph and enters at the layout. The fitted graph is published into `out`
+                     when its indptr is not 0, as the fits publish it.)
 
 THE FITTED OUTPUTS (lane sc-ann-1-umap, 2026-11-28): UMAP_OP_FIT and UMAP_OP_FIT_EX take four more addresses
 after their own (6 and 8 in all): the fitted graph's CSR `indptr` (n + 1 int64), `indices` (int32) and `data`
@@ -85,7 +93,15 @@ comptime UMAP_OP_ROWS_READ = 3
 comptime UMAP_OP_GRAPH = 4
 #: `UMAP.graph_` (lane sc-leftovers-1): the fit's graph rebuilt when the attribute is read, not on every fit.
 comptime UMAP_OP_FIT_GRAPH = 5
-comptime UMAP_OPERATION_COUNT = 6
+#: UMAP from a supplied graph (lane sc-umap-graph-1, umap/supplied_graph_cells.mojo): a precomputed k-NN distance
+#: CSR entering at the fuzzy-set stage (`metric="precomputed"`), a connectivities CSR entering at the layout
+#: (`fit(X, graph=...)`).
+comptime UMAP_OP_FIT_KNN = 6
+comptime UMAP_OP_FIT_CONN = 7
+comptime UMAP_OPERATION_COUNT = 8
+#: The door's metric code of `metric="precomputed"` (bindings/umap_parameters_native_door.mojo). Never sent to a
+#: kernel: the supplied-graph operations send the euclidean word (-1), as they search nothing.
+comptime UMAP_METRIC_PRECOMPUTED = -3
 
 #: The transform's optional tails: the eight legacy words only, plus
 #: learning_rate / repulsion_strength / negative_sample_rate, plus the
@@ -122,6 +138,10 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
             return
     elif operation == UMAP_OP_FIT_GRAPH:
         if na == 5 and (np == 11 or np == 12) and nf == 10:
+            return
+    # the supplied-graph fits after every earlier operation (lane sc-umap-graph-1): the others' tests are unchanged
+    elif operation == UMAP_OP_FIT_KNN or operation == UMAP_OP_FIT_CONN:
+        if na == 10 and np == 13 and nf == 10:
             return
     else:
         raise Error("umap ops: unknown operation " + String(operation))
@@ -301,6 +321,35 @@ def umap_fit_graph_call(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, cfg
     var floats = List[Float64]()
     _fit_ex_words(ints, floats, cfg, target, neighbors)
     return native_descriptor_call(entry, UMAP_OP_FIT_GRAPH, addresses, ints, floats)
+
+
+def umap_fit_supplied_call(entry: NativeDescriptorCall, operation: Int, embedding: Int, initial: Int, n: Int,
+                           cfg: UmapConfigWords, target: UmapTargetWords, options: Int, graph_indptr: Int,
+                           graph_indices: Int, graph_data: Int, nnz: Int, out_indptr: Int, out_indices: Int,
+                           out_data: Int, out_ab: Int) raises -> Int:
+    """UMAP_OP_FIT_KNN or UMAP_OP_FIT_CONN (`operation`, module
+    docstring): the fit from a supplied n x n CSR graph. `cfg` as the fit
+    sends it (its metric word is the euclidean -1: nothing is searched);
+    `options` the fit's option word, sent always. Returns n_components."""
+    var addresses: List[Int] = [embedding, initial, target.address, graph_indptr, graph_indices, graph_data,
+                                out_indptr, out_indices, out_data, out_ab]
+    var ints: List[Int] = [n, n]
+    var floats = List[Float64]()
+    _base_words(ints, floats, cfg)
+    ints.append(cfg.negative_sample_rate)
+    ints.append(cfg.metric)
+    ints.append(target.kind)
+    ints.append(target.dims)
+    ints.append(target.n_neighbors)
+    ints.append(options)
+    ints.append(nnz)
+    floats.append(cfg.learning_rate)
+    floats.append(cfg.repulsion_strength)
+    floats.append(cfg.metric_arg)
+    floats.append(cfg.curve_a)
+    floats.append(cfg.curve_b)
+    floats.append(target.weight)
+    return native_descriptor_call(entry, operation, addresses, ints, floats)
 
 
 def _fit_ex_words(mut ints: List[Int], mut floats: List[Float64], cfg: UmapConfigWords, target: UmapTargetWords,

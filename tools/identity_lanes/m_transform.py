@@ -139,6 +139,20 @@ def _(ml, X, yc, yr, Xh=None):
                      graph=_m_transform_h(graph)))
 
 
+@lane("umap-supplied-graph")
+def _(ml, X, yc, yr, Xh=None):
+    """UMAP from a supplied graph (lane sc-umap-graph-1, 2026-11-28; RECORD OWED): 256 x 8 rows at n_neighbors 8,
+    8 epochs. `knn`: UMAP(metric='precomputed').fit(None, graph=D) on neighbors_graph's distances CSR (its rows in
+    distance order, so the row body's selection reorders nothing and checks every entry), the embedding and the
+    fuzzy graph the fit built; `conn`: UMAP().fit(None, graph=C) on the connectivities, the layout alone."""
+    R = np.ascontiguousarray(X[:256, :8])
+    dist, conn = ml.neighbors_graph(R, 8)
+    knn = ml.UMAP(n_neighbors=8, n_components=2, n_epochs=8, random_state=3, metric="precomputed")
+    E = knn.fit_transform(None, graph=dist)
+    F = ml.UMAP(n_neighbors=8, n_components=2, n_epochs=8, random_state=3).fit_transform(None, graph=conn)
+    return _fit(dict(knn=_m_transform_h(E), knn_graph=_m_transform_h(knn.graph_), conn=_m_transform_h(F)))
+
+
 @lane("spectral-embedding-fit-transform")
 def _(ml, X, yc, yr, Xh=None):
     """Fit both the nearest-neighbor graph and the four-row full eigenspace."""
@@ -547,7 +561,7 @@ def _m_transform_batch_label_inverse(ml, e, Xh):
 # after this file).
 _batch_decl(_rows_calls("transform", sl=slice(0, 72)), "x-decomp-eigh-wide-kpca-fit")
 _batch_decl("n/a:whole-set (the neighbor graph of every row is computed over the whole set)", "umap-neighbors-graph",
-            "umap-neighbors-graph-ivf")
+            "umap-neighbors-graph-ivf", "umap-supplied-graph")
 _batch_decl(_m_transform_batch_label_inverse, "x-prep-label-encoder-inverse")
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_nan_first_eight(Xh)),
             "x-prep-iterative-imputer-fit")
