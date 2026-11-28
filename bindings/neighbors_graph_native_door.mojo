@@ -20,7 +20,7 @@
 from bindings.function_scope_door import FunctionScope, ScopeBlock
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from std.python import Python, PythonObject
-from core.shared_slot import SharedSlot
+from bindings.graph_record_type import GRAPH_RECORD_TYPE
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
@@ -577,25 +577,13 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
 # ---------------------------------------------------------------- shared-nearest-neighbor graph
 
 
-struct _GraphRecordType(Defaultable, Movable):
-    # The C type `types.SimpleNamespace` only: no model, state or user data. Resolved once per process and held
-    # strongly, so the object is the one resolved.
-    var ready: Bool
-    var record: PythonObject
-
-    def __init__(out self):
-        self.ready = False
-        self.record = PythonObject(None)
-
-
-comptime _GRAPH_RECORD_TYPE = SharedSlot[_GraphRecordType, "MojolearnGraphRecordTypeV1"]
-
-
+# The record type's struct and slot live in bindings/graph_record_type.mojo (same slot name and layout), which
+# the graph lifecycle's exact-type admission reads too (history-audit-6).
 def _graph_record_type() raises -> PythonObject:
     """`types.SimpleNamespace`: one slot fetch and one flag test per call (lane sc-kernels-fix-1; before, every
     CSR result imported `types` and read the attribute again). `ready` is set last, so a resolve that raised is
     run again whole by the next call."""
-    var slot = _GRAPH_RECORD_TYPE.get_or_create_ptr()
+    var slot = GRAPH_RECORD_TYPE.get_or_create_ptr()
     if not slot[].ready:
         # `builtins.__import__` (a C function) returns the `types` module from sys.modules when it is there and
         # imports it otherwise: the same object the former sys.modules read gave, through the builtins this door
