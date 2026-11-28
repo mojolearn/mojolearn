@@ -100,6 +100,12 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `compile(loss="ctc", blank=, zero_infinity=)`, `fit(target_lengths=)` | losses (nn-losses-2) | sequence-composed-log-softmax-ctc | yes (`compile:loss=ctc`) | `MOJOLEARN_NN_LOSSES_SABOTAGE_CTC_REPEAT` | seq-ctc | nn_losses_2 | sequential_ctc | nn_losses_2 device column |
 | `compile(loss="l1" / "smooth_l1" / "nll" / "kl_div" / "bce_with_logits")`, `pos_weight=`, `beta=`, `reduction=` | losses (nn-losses) | sequence-composed-losses (and -log-softmax-ctc for nll, kl_div) | yes (`compile:loss=<name>`, added by nn-losses-2) | `MOJOLEARN_NN_LOSSES_SABOTAGE_SMOOTH_L1_HALF` | seq-l1, seq-smooth-l1, seq-nll-log-softmax | nn_losses, nn_losses_2 | sequential_losses | nn_losses device column |
 
+## Table output (2026-11-28, lane frame-output-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `set_output(transform="pandas" / "polars" / "arrow" / "default")` on `KNNImputer`, `KernelPCA`, `PolynomialCountSketch`, `AdditiveChi2Sampler`, `SkewedChi2Sampler` | shared boundary (frame-output-1) | none: the table holds the transform's array bytes, which the transformers' own lanes record (coverage_declared `frame_output_*_native_call` n/a) | yes (`<Class>.set_output`, the default container) | none (no arithmetic of its own) | none | none (no kernel) | dataframe_boundary | none |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.
