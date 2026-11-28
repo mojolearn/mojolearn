@@ -17,7 +17,7 @@ __all__ = ["catalog", "verify_catalog_entry"]
 from .._host_import_aliases import connect_owners as _connect_owners
 _connect_owners("_mojolearn_runtime_catalog_host")
 _NATIVE = _binding()._module
-_CATALOG =Path(__file__).resolve().parent / "catalog.json"
+_CATALOG = Path(__file__).resolve().parent / "catalog.json"
 
 
 def catalog():
