@@ -396,3 +396,20 @@ The host code moved with them: `isolation_forest/iforest_host_impl.mojo`, `ifore
 member tables, the solver DeviceContext slot the linkage launches on), so nothing is held per binary. The trees and
 cluster merged groups now compile a binding they did not compile when their peaks were recorded; their recorded device
 peaks are withdrawn in `tools/release_github_build.py` until a build records them.
+
+Lane binding-split-2 (2026-11-28) split `_mojolearn_estimators` and `_mojolearn_estimators_host` (linear) the same way:
+
+| estimators | was | now (merged file, release family) | kernels' compile flags |
+|---|---|---|---|
+| PCA, TruncatedSVD (and the PCA / TruncatedSVD member entry) | `_mojolearn_estimators`, `_mojolearn_estimators_host` (linear) | `_mojolearn_decomp` (`_mojolearn_native_decomp`), `_mojolearn_decomp_host` (`_mojolearn_native_x_decomp_host`), decomp | as before: `darwin_metal1` members, as the estimators binding is |
+| DBSCAN, KernelDensity, the labeled-reference queries of DBSCAN and AgglomerativeClustering (and their member entries) | `_mojolearn_estimators`, `_mojolearn_estimators_host` (linear) | `_mojolearn_density` (`_mojolearn_native_cluster`), `_mojolearn_density_host` (`_mojolearn_native_cluster_host`), cluster | as before |
+
+The host bodies left `glm/estimators_host_impl.mojo` (which compiled every family's host body into each binding that
+imported one) for `decomposition/decomp_host_impl.mojo` and `dbscan/density_host_impl.mojo`; `_positive` for
+`core/estimators_host_positive.mojo`; the estimators host's `_index` for `bindings/host_estimators_index_unpack.mojo`.
+Both new device bindings launch on the estimators binding's named DeviceContext slot
+("MojolearnEstimatorsContext*V3", `decomposition/mojolearn_decomp_run.mojo`, `dbscan/mojolearn_density_run.mojo`), and
+`estimators_store_v1` is exported by the estimators and density bindings over the one named store. The estimators host
+binding's saved-model copies (the scalers' transforms, `cd_predict`, the kernel methods' predict and transforms) are
+deleted: the preprocessing, solver and kernel methods host bindings ship and serve the same entries. The decomp device
+group's recorded peak is withdrawn; the host groups keep theirs (DOUBT, `tools/release_github_build.py`).

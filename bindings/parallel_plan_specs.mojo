@@ -281,7 +281,7 @@ def par_spec_rebuild(driver: Int) -> StaticString:
     if driver == PARALLEL_DRIVER_OPN_KMEANS_FIT:
         return "rebuild base binding for cooperative KMeans"
     if driver == PARALLEL_DRIVER_OPN_DBSCAN_FIT:
-        return "rebuild estimators binding for parallel DBSCAN neighborhoods"
+        return "rebuild density binding for parallel DBSCAN neighborhoods"  # lane binding-split-2: DBSCAN's binding
     if driver == PARALLEL_DRIVER_OPN_GMM_FIT or driver == PARALLEL_DRIVER_OPN_GMM_PREDICT:
         return "rebuild mixture binding for row-sharded GaussianMixture E-steps"
     if driver == PARALLEL_DRIVER_OPN_HDBSCAN_FIT:
