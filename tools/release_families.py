@@ -696,6 +696,133 @@ def python_problems(fam, root=ROOT, files=None, workers=None):
     return problems
 
 
+#: HUB PART LOAD (python/mojolearn/_hub_parts.py; tools/lane_select.py `_hub_part_table`). The import-time calls a
+#: listed part module may make at its top level: registrations and connections of its OWN classes and owner, each
+#: written once per class or once per module, read by the native owners through the class (a dict keyed by the
+#: class, or a family table that only the part's classes reach). Nothing on this list runs an estimator, reads
+#: user data or calls back into another part. A new kind of top-level call is added here, by name, with its reason.
+HUB_PART_CALLS = frozenset((
+    "_native_trees_bridge.register", "_native_trees_bridge.register_boost", "_native_trees_bridge.register_meta",
+    "_native_archive_bridge.register", "_native_archive_bridge.lifetime", "_digest_fields.schema",
+    "_native_family_bridge.tables", "_native_family_bridge.connect", "_native_family_bridge.connect_bindings",
+    "_native_decomp_bridge.connect_public", "_native_runtime_manifold_bridge.connect", "_connect_native_init",
+    "_connect_explainers", "_enter_cluster_class",
+))
+#: builtins a literal value may be built with (no code of the package runs)
+_HUB_LITERAL_CALLS = frozenset(("dict", "frozenset", "tuple", "set", "list"))
+
+
+def _hub_literal(node):
+    """A value whose evaluation runs no package code: constants, containers of literals, names and attributes
+    (already bound objects), and the builtin containers over literals."""
+    if isinstance(node, (ast.Constant, ast.Name)):
+        return True
+    if isinstance(node, ast.Attribute):
+        return _hub_literal(node.value)
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return all(_hub_literal(e) for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(k is None or _hub_literal(k) for k in node.keys) and all(_hub_literal(v) for v in node.values)
+    if isinstance(node, ast.Starred):
+        return _hub_literal(node.value)
+    if isinstance(node, ast.BinOp):
+        return _hub_literal(node.left) and _hub_literal(node.right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _HUB_LITERAL_CALLS:
+        return all(_hub_literal(a) for a in node.args) and all(_hub_literal(k.value) for k in node.keywords)
+    return False
+
+
+def _hub_call_name(call):
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+        return func.value.id + "." + func.attr
+    return None
+
+
+def _hub_part_statement(top):
+    """None when one top-level statement of a listed part is allowed, else why not."""
+    if isinstance(top, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if getattr(top, "decorator_list", None):
+            return "a decorated top-level definition (`%s`)" % top.name
+        if isinstance(top, ast.ClassDef) and (top.keywords or not all(_hub_literal(b) for b in top.bases)):
+            return "a class statement with a metaclass, keywords or computed bases (`%s`)" % top.name
+        return None
+    if isinstance(top, ast.Delete) or (isinstance(top, ast.Expr) and isinstance(top.value, ast.Constant)):
+        return None
+    value = top.value if isinstance(top, (ast.Assign, ast.AnnAssign, ast.Expr)) else None
+    if value is None:
+        return "a %s statement" % type(top).__name__
+    if isinstance(top, (ast.Assign, ast.AnnAssign)):
+        targets = top.targets if isinstance(top, ast.Assign) else [top.target]
+        for target in targets:
+            if not all(isinstance(n, (ast.Name, ast.Tuple, ast.List, ast.Store)) for n in ast.walk(target)):
+                return "an assignment to something other than a module name"
+    if _hub_literal(value):
+        return None
+    if isinstance(value, ast.Call) and _hub_call_name(value) in HUB_PART_CALLS:
+        return None
+    return "a call or computed value at import (%s)" % (_hub_call_name(value) if isinstance(value, ast.Call)
+                                                       else type(value).__name__)
+
+
+def hub_part_problems(root=ROOT, py_root="python/mojolearn"):
+    """[problem] of every hub part load in the package (lane py-algo-a2, 2026-11-28): the door's table must be a
+    literal of string constants naming package modules that define each name at their top level, and each listed
+    module's top level must hold only what `_hub_part_statement` allows. This is the premise of the selector's rule
+    (a part none of whose names a lane uses is not charged to it); a statement outside it is refused here, so the
+    rule cannot silently under-select."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import lane_select
+    base = Path(root) / py_root
+    problems = []
+    for door in sorted(base.glob("*.py")):
+        text = door.read_text(encoding="utf-8", errors="replace")
+        if "_hub_parts.load(" not in text:
+            continue
+        rel = "%s/%s" % (py_root, door.name)
+        tree = ast.parse(text)
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                 and n.func.attr == "load" and isinstance(n.func.value, ast.Name) and n.func.value.id == "_hub_parts"]
+        tables = []
+        for call in calls:
+            table = lane_select._hub_part_table(rel, call)
+            on_top = any(isinstance(t, ast.Expr) and t.value is call for t in tree.body)
+            if table is None or not on_top:
+                problems.append("hub part load in %s:%d is not a top-level `_hub_parts.load(__name__, {literal})`"
+                                % (rel, call.lineno))
+                continue
+            tables.append(table)
+        for table in tables:
+            for module in sorted(set(table.values())):
+                path = base.joinpath(*module.split(".")).with_suffix(".py")
+                if not path.is_file():
+                    problems.append("hub part load in %s names %s, which is not a package module" % (rel, module))
+                    continue
+                part = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+                defined = set()
+                for top in part.body:
+                    why = _hub_part_statement(top)
+                    if why is not None:
+                        problems.append("hub part %s (listed by %s) line %d: %s; only imports, definitions, literal "
+                                        "assignments and HUB_PART_CALLS may run at its import"
+                                        % (path.name, rel, top.lineno, why))
+                    if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                        defined.add(top.name)
+                    elif isinstance(top, (ast.Assign, ast.AnnAssign)):
+                        for target in (top.targets if isinstance(top, ast.Assign) else [top.target]):
+                            defined.update(n.id for n in ast.walk(target) if isinstance(n, ast.Name))
+                    elif isinstance(top, ast.ImportFrom):
+                        defined.update(a.asname or a.name for a in top.names)
+                for name, where in table.items():
+                    if where == module and name not in defined:
+                        problems.append("hub part load in %s maps %s to %s, which does not bind it at its top level"
+                                        % (rel, name, module))
+    return problems
+
+
 # ---------------------------------------------------------------- the family plan
 def _new(name):
     return dict(family=name, decision="REUSE", reason="every binding identity unchanged", bindings=0, built=0,
@@ -1508,6 +1635,7 @@ def main(argv=None):
                          lane_shared_loads(fam, set(lanes)) if a.loads else None)
         problems += merged_span_problems(fam)
         problems += python_problems(fam)
+        problems += hub_part_problems()
         # THE HARNESS (shown, not a map problem): the lanes whose recorded cells ran another fixture revision or
         # another harness; a release records them whatever their family's verdict (settle).
         for line in harness_lines(harness_owed(lanes, fam)):
