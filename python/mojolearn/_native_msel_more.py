@@ -17,8 +17,15 @@ def connect(context, register, registry):
         # device="cpu" admission held no CPU table set, and a device="cpu"
         # GradientBoostingRegressor in cross_val_score was refused ("device='cpu'
         # is not connected", proving suite 2026-11-22).
-        from . import _native_trees_bridge
-        owner = _native_trees_bridge.derive(source) if source is _native_trees_bridge.connect()[1] else dict(source)
+        # The trees context can be `source` only when the trees bridge is
+        # imported (the boosting adapters import it first): read it from the
+        # loaded modules (lane hub-reach-1, 2026-11-28). GaussianNB's owner is
+        # copied as before, without importing and connecting the trees owner
+        # for a family that has no tree, and this hub connection names no tree
+        # module (tools/lane_select.py).
+        trees_bridge = sys.modules.get(__package__ + '._native_trees_bridge')
+        owner = (trees_bridge.derive(source) if trees_bridge is not None and source is trees_bridge.connect()[1]
+                 else dict(source))
         layout = _layout(cls, None)
         owner['cv_fixed_owner'] = dict(
             **{'class': cls}, name=cls.__name__, parameters=tuple(names), consumed=tuple(consumed),
@@ -304,8 +311,9 @@ def _register_host_tree(cls, registry, register):
         return False
     if cls in registry:
         return True
-    from . import _native_trees_bridge
-    entry, trees = _native_trees_bridge.connect()
+    # HostForest's module imports the trees bridge, and HostGBDT's imports
+    # HostForest's: read it from the loaded modules (lane hub-reach-1).
+    entry, trees = sys.modules[__package__ + '._native_trees_bridge'].connect()
     register(cls, entry, trees, (), None, {})
     plan = registry[cls]
     plan['member_only'] = True

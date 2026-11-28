@@ -135,7 +135,12 @@ def connect(context, package):
         (loaded('_expansion_trees'), ('DecisionTreeClassifier', 'DecisionTreeRegressor')))
         if module is not None for name in names)
     if any(cls not in registry for cls in forests):
-        from . import _native_trees_bridge
+        # A forest class exists only once its module is imported, and each of
+        # those modules (randomforest, extratrees, the tree door's parts)
+        # imports the trees bridge first: read it from the loaded modules
+        # (lane hub-reach-1, 2026-11-28), so this hub connection, which every
+        # family's pass runs, names no tree module (tools/lane_select.py).
+        _native_trees_bridge = loaded('_native_trees_bridge')
         entry, trees = _native_trees_bridge.connect()
         for cls in forests:  # glue: exact native forest schemas
             if register(cls, entry, trees, getattr(cls, '_parameter_names', ()), None, {
