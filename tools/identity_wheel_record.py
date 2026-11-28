@@ -523,14 +523,19 @@ class Run:
         want = (self.a.record_families or "").strip()
         if want == "all":
             return lanes, 0
-        families = [] if want in ("", "none") else [f for f in want.split(",") if f]
+        if not want:
+            # AN EMPTY VALUE IS NOT `none` (audit finding 5, 2026-11-28): an unset variable expanded into the
+            # flag read as "record nothing" and the run ended with exit 0. Only the word `none` means none.
+            raise SystemExit("identity_wheel_record: --record-families is empty; name the families (a,b), "
+                             "`all`, or `none` to record no lane")
+        entries = [] if want == "none" else [f for f in want.split(",") if f]
         import release_families as RF
         fam = RF.load()
-        unknown = [f for f in families if f not in fam.families]
+        # an entry with a dot is a changed shared item or a lane the harness owes (RF.record_tokens)
+        unknown = [f for f in entries if "." not in f and f not in fam.families]
         if unknown:
             raise SystemExit("identity_wheel_record: --record-families names unknown famil(y/ies): " + ", ".join(unknown))
-        picked = RF.lanes_to_record(dict(families=[dict(family=f, record=f in families) for f in fam.names()]),
-                                    lanes, fam)
+        picked = RF.lanes_to_record(RF.plan_of_tokens(entries, fam), lanes, fam)
         return picked, len(lanes) - len(picked)
 
     def main(self):

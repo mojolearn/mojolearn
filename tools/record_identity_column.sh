@@ -310,7 +310,10 @@ if [ -z "${ONLY_CHANGED:-}" ] && [ -z "${LANES:-}" ] && [ -z "${SHARD:-}" ]; the
         "${PY[@]}" tools/identity_columns.py lanes --scope "${SCOPE:-routine}" > "$OUT/$LABEL.scope-lanes.txt" \
             || die "could not list the ${SCOPE:-routine} lanes"
         if [ -n "${FAMILIES+set}" ]; then
-            fam_args=(--families "${FAMILIES:-none}")
+            # An empty FAMILIES is refused (audit finding 5, 2026-11-28): it read as `none`, recorded nothing and
+            # exited 0. Only the word `none` means no family.
+            [ -n "$FAMILIES" ] || die "FAMILIES is set but empty: name the families (a,b) or FAMILIES=none to record no lane"
+            fam_args=(--families "$FAMILIES")
         else
             "${PY[@]}" tools/release_families.py plan --commit HEAD --json "$OUT/$LABEL.family-plan.json" \
                 > "$OUT/$LABEL.family-plan.txt" 2>&1 \

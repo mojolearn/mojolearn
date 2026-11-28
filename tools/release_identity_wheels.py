@@ -273,7 +273,10 @@ class IdentityOnWheels:
         record, lanes, fplan = self.family_lanes()
         if not fplan:
             return "all"   # no family decision in the plan: every lane records (family_lanes)
-        return ",".join(RF.recording(fplan)) or "none"
+        # the families, and with them the changed shared items (`shared.<binding>`, `sharedpy.<token>`) and the
+        # lanes the harness owes (`lane.<name>`): RF.record_tokens; a recorder reads them back over the same map
+        # (RF.plan_of_tokens), so it selects exactly the lanes family_lanes decided here
+        return ",".join(RF.record_tokens(fplan)) or "none"
 
     def lanes_owed(self, column):
         """[lanes] COLUMN records at this freeze: the lanes of every family that records (family_lanes), the same on

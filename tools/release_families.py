@@ -30,9 +30,30 @@ diff). `apply` turns its per-binding REUSE/BUILD rows into whole families:
   * `shared` builds when the Linux runtime closure (.libs) builds;
   * --rebuild-all builds every family;
   * every row of a BUILD family becomes BUILD; a REUSE family ships the previous release's bytes.
-A family RECORDS on every device when it builds and when `shared` builds (every family loads it). A LANE records when
-any family of its set records (lanes_to_record): a lane that loads linear and trees keeps its columns through a
-release that changed only neural. `shared`'s own lanes (unknown loads) record whenever any family records.
+A family RECORDS on every device when it builds. A LANE records when any family of its set records (lanes_to_record):
+a lane that loads linear and trees keeps its columns through a release that changed only neural. `shared`'s own lanes
+(unknown loads) record whenever any family records.
+
+`shared` IS DECIDED PER BINDING (lane selector-shared-1, 2026-11-28). `shared` holds hosts whose closures carry code
+of every family (`_mojolearn_runtime_composition_host`, `_mojolearn_runtime_parallel_host`), so an edit in one
+family's code changes their identity; when that recorded every family, the family rule saved nothing. The map names,
+per lane, the shared ITEMS the lane loads (`lane_shared`, written by `derive --write`): the shared bindings among
+what it loads (lane_loads) and what `import mojolearn` itself runs (lane_select.import_called_bindings), and the
+shared `python.rules` patterns that match a Python file it runs. Then:
+  * a changed shared binding builds alone, with the members of its merged file (the other shared rows stay REUSE);
+  * a lane records for a shared change only when a changed item is in its set (`shared_changed` in the plan); when a
+    host's identity changes because of a file that also belongs to a family's own bindings, the lanes are the union
+    of that family's lanes and the host's loaders, nothing more;
+  * unknown is every lane: a lane with no set, an item the map did not know when the sets were written
+    (`shared_items`), the Linux runtime closure (.libs), --rebuild-all, a changed Python file no rule matches.
+A map with no `lane_shared` at all behaves as before: a shared change records every family.
+
+THE HARNESS IS IN THE DECISION TOO (audit finding 3, 2026-11-28). A lane records, whatever its families' verdict,
+when its fixture revision in the harness (tools/identity_break.py LANE_REVISIONS, and the `revision=` of its
+`_batch_decl`) differs from the revision the reference table holds for it, and every lane records when the harness
+code itself (HARNESS_PATHS, compared as syntax trees without the revision values, comments and docstrings) differs
+from the harness at the commit a kept cell was recorded at (harness_owed, folded in by settle): a change to a shared
+harness function is not expressed per lane, so nothing says which lane it left alone.
 `settle` then refuses to keep a family whose recorded columns do not rest on the bytes shipped (`kept_refusals`): every cell of every lane of a kept
 family must come from a record that ran installed release wheels, taken at a commit where each of the family's
 bindings had today's identity. Anything else records.
@@ -40,6 +61,7 @@ bindings had today's identity. Anything else records.
 Nothing here builds, rents or records. Tests: tools/test_release_reuse_families.py.
 """
 import argparse
+import ast
 import fnmatch
 import hashlib
 import json
@@ -63,6 +85,14 @@ TABLE = "python/mojolearn/verify_reference/table.json"
 RECORDS = "verification/records/identity"
 #: identity column class -> the published wheel (release_reuse.previous_release key) its device bytes ship in
 CLASS_WHEEL = {"nvidia": "nvidia", "ptx": "nvidia", "amd": "amd", "apple": "macos", "cpu": "linux"}
+#: a shared item that is a `python.rules` pattern is written with this prefix; a shared binding is its own name
+SHARED_PY = "py:"
+#: the shared item of a changed Python file that no rule of the map matches: no lane's set holds it (every lane records)
+SHARED_PY_UNMATCHED = "py:<no rule>"
+#: the verification harness: the file, the lane fragments and, under python.root, the verifier modules
+HARNESS = "tools/identity_break.py"
+HARNESS_PATHS = (HARNESS, "tools/identity_lanes")
+HARNESS_PY = "_verify*.py"
 
 
 class Families:
@@ -100,6 +130,39 @@ class Families:
         py = doc.get("python") or {}
         self.py_root = str(py.get("root") or "python/mojolearn").strip("/")
         self.py_rules = [tuple(r) for r in (py.get("rules") or [])]
+        #: lane -> the frozenset of `shared` items it loads (`derive --write`: `lane_shared` names a list of
+        #: `shared_sets`, or holds the list). A lane it does not name, or names badly, is unknown: it records on any
+        #: shared change.
+        sets = doc.get("shared_sets") or {}
+        self.lane_shared = {}
+        for lane, ref in (doc.get("lane_shared") or {}).items():
+            items = sets.get(ref) if isinstance(ref, str) else ref
+            if isinstance(items, (list, tuple)) and all(isinstance(i, str) for i in items):
+                self.lane_shared[lane] = frozenset(items)
+        #: the shared items the map knew when the sets were written; any other item is loaded by every lane
+        self.shared_known = frozenset(i for i in (doc.get("shared_items") or []) if isinstance(i, str))
+
+    def base(self, name):
+        """The binding NAME without the Metal 1 suffix, when only the suffixed form is not in the map."""
+        if name not in self.by_binding and self.metal1_suffix and name.endswith(self.metal1_suffix):
+            return name[:-len(self.metal1_suffix)]
+        return name
+
+    def shared_items(self, lane):
+        """The frozenset of shared items the lane loads, or None when the map does not say (unknown)."""
+        return self.lane_shared.get(lane)
+
+    def python_rule(self, rel):
+        """(pattern, family) of the first `python.rules` rule that matches REL, or None."""
+        for pattern, fam in self.py_rules:
+            if fnmatch.fnmatchcase(rel, pattern):
+                return pattern, fam
+        return None
+
+    def current_shared_items(self):
+        """Every shared item of this map: the bindings of `shared` and its `python.rules` patterns."""
+        return {self.base(b) for b in self.families[SHARED]} | {
+            SHARED_PY + pattern for pattern, fam in self.py_rules if fam == SHARED}
 
     def names(self):
         """The families, shared first, the rest in map order."""
@@ -226,15 +289,36 @@ def all_lanes(root=ROOT, python=None):
     return [x for x in text.splitlines()[-1].split(",") if x]
 
 
-def check(fam, bindings, lanes, lane_bindings=None):
+def check(fam, bindings, lanes, lane_bindings=None, lane_shared=None):
     """[problem] for every binding or lane with no family; with lane_bindings ({lane: [binding]}) also every
     lane that loads a binding outside its set of families and shared (a lane mapped to `shared`, whose loads are
     unknown, may load any). That is the dangerous direction: such a lane would keep its columns when the family
-    it loads and is not mapped to changes."""
+    it loads and is not mapped to changes.
+
+    THE SHARED SETS (only for a map that has them): a shared item of the map that was not known when the sets were
+    written (it is then loaded by every lane, so the sets save nothing until `derive --write` runs again); and,
+    with lane_shared ({lane: [shared item] or None}, lane_shared_loads), every lane whose map set lacks a shared
+    item it loads, or whose loads are not known although the map gives it a set: the same dangerous direction."""
     problems = ["binding %s has no family (bindings/release_families.json)" % b for b in bindings
                 if fam.binding(b) is None]
     problems += ["lane %s has no family (bindings/release_families.json; tools/release_families.py derive --write)"
                  % lane for lane in lanes if fam.lane_families(lane) is None]
+    if fam.lane_shared:
+        new = sorted(fam.current_shared_items() - fam.shared_known)
+        if new:
+            problems.append("shared item(s) %s are not in the map's shared_items: every lane records when one "
+                            "changes (tools/release_families.py derive --write)" % ", ".join(new[:8]))
+    for lane, loaded in sorted((lane_shared or {}).items()):
+        own = fam.shared_items(lane)
+        if own is None:
+            continue
+        if loaded is None:
+            problems.append("lane %s has a shared set in the map but its shared loads are not known "
+                            "(tools/release_families.py derive --write)" % lane)
+            continue
+        outside = sorted(set(loaded) - own)
+        if outside:
+            problems.append("lane %s loads shared item(s) outside its shared set: %s" % (lane, ", ".join(outside[:6])))
     for lane, loaded in sorted((lane_bindings or {}).items()):
         own = fam.lane_families(lane)
         if own is None or SHARED in own:
@@ -261,6 +345,83 @@ def lane_loads(lanes=None):
         if lanes is None or lane in lanes:
             out[lane] = sorted(set(w.get("bindings") or ()) | set(w.get("declared") or ())
                                | set(called.get(lane) or ()))
+    return out
+
+
+def lane_shared_loads(fam, lanes=None):
+    """{lane: sorted [shared item] the lane loads, or None when that is not known}, from tools/lane_select.py:
+
+      * the shared bindings among what the lane loads (the bindings of lane_loads) and among what `import mojolearn`
+        itself runs in every lane's process (lane_select.import_called_bindings: derived from the package's
+        import-time code, not a list);
+      * `py:<pattern>` for every shared `python.rules` pattern that matches a Python file the lane runs: the files
+        of its derived sources under python.root and the files `import mojolearn` executes
+        (lane_select.package_import_time_closure).
+    None (unknown: the lane records on any shared change) when a file it runs is shared's because no rule matches
+    it. The expensive derivation, shared with lane_loads (memoized by lane_select)."""
+    import lane_select
+    sources, why = lane_select.lane_sources()
+    called = lane_select.lane_called_bindings()
+    at_import = set(lane_select.import_called_bindings())
+    prefix = fam.py_root + "/"
+    always = {p.replace(os.sep, "/") for p in lane_select.package_import_time_closure()}
+    rule_of = {}
+
+    def item(path):
+        """The shared item of one Python path: None (not shared's), a `py:` item, or False (shared's by no rule)."""
+        if path not in rule_of:
+            rel = path[len(prefix):]
+            if python_owner(fam, rel) != SHARED:
+                rule_of[path] = None
+            else:
+                rule = fam.python_rule(rel)
+                rule_of[path] = SHARED_PY + rule[0] if rule and rule[1] == SHARED else False
+        return rule_of[path]
+    out = {}
+    for lane, w in why.items():
+        if lanes is not None and lane not in lanes:
+            continue
+        loaded = set(w.get("bindings") or ()) | set(w.get("declared") or ()) | set(called.get(lane) or ()) | at_import
+        items = {fam.base(b) for b in loaded if fam.binding(b) == SHARED}
+        known = True
+        for path in {p.replace(os.sep, "/") for p in sources.get(lane) or ()} | always:
+            if not path.startswith(prefix):
+                continue
+            got = item(path)
+            if got is False:
+                known = False
+                break
+            if got:
+                items.add(got)
+        out[lane] = sorted(items) if known else None
+    return out
+
+
+def shared_sets(shared):
+    """(shared_sets, lane_shared) as `derive --write` stores {lane: [item] or None}: each distinct list once, under
+    a name, and each lane with a known list naming it. A lane whose loads are not known is left out (unknown)."""
+    names, sets, lanes = {}, {}, {}
+    for lane, items in sorted(shared.items()):
+        if items is None:
+            continue
+        key = tuple(sorted(items))
+        if key not in names:
+            names[key] = "s%03d" % len(names)
+            sets[names[key]] = list(key)
+        lanes[lane] = names[key]
+    return sets, lanes
+
+
+def derive_shared_table(fam, shared):
+    """The lines `derive` prints about the shared sets: per shared item, the lanes that record when it alone
+    changes (the lanes that load it and the lanes whose shared loads are not known)."""
+    unknown = sorted(lane for lane, items in shared.items() if items is None)
+    out = ["DERIVED-SHARED-SETS %d lane(s) with a known set, %d unknown (they record on any shared change)" % (
+        len(shared) - len(unknown), len(unknown))]
+    for it in sorted(fam.current_shared_items()):
+        own = sum(1 for items in shared.values() if items is not None and it in items)
+        out.append("DERIVED-SHARED %-44s records %4d of %d lane(s) when it alone changes (%d load it, %d unknown)" % (
+            it, own + len(unknown), len(shared), own, len(unknown)))
     return out
 
 
@@ -417,14 +578,29 @@ def python_digests(fam, tree):
     return {name: hashlib.sha256("".join(rows).encode()).hexdigest() for name, rows in lines.items()}
 
 
+def python_rule_digests(fam, tree):
+    """{shared item: sha256} of the shared Python glue of a python_tree, per `python.rules` pattern (`py:<pattern>`:
+    path and blob of every file the rule gives to shared, sorted); the shared files no rule matches are under
+    SHARED_PY_UNMATCHED. What a lane with a known shared set is compared on (kept_refusals)."""
+    lines = {}
+    for rel, blob in sorted(tree.items()):
+        if python_owner(fam, rel) != SHARED:
+            continue
+        rule = fam.python_rule(rel)
+        key = SHARED_PY + rule[0] if rule and rule[1] == SHARED else SHARED_PY_UNMATCHED
+        lines.setdefault(key, []).append("%s\0%s\n" % (rel, blob))
+    return {key: hashlib.sha256("".join(rows).encode()).hexdigest() for key, rows in lines.items()}
+
+
 def python_glue(fam, commit, prev_commit, root=ROOT):
-    """The Python glue facts `apply` takes: dict(changed={family: [files]}, digests={family: sha256}).
+    """The Python glue facts `apply` takes: dict(changed={family: [files]}, digests={family: sha256},
+    rule_digests={shared item: sha256}).
 
     `changed` names, per family, the glue files added, removed or edited between PREV_COMMIT (the source commit of the
     release whose bytes are reused) and COMMIT, both read with the map of COMMIT. With no previous commit, or one this
     clone cannot read, the glue is not known to be unchanged: `shared` is marked changed, so every lane records."""
     now = python_tree(commit, root, fam.py_root)
-    out = dict(changed={}, digests=python_digests(fam, now))
+    out = dict(changed={}, digests=python_digests(fam, now), rule_digests=python_rule_digests(fam, now))
     try:
         if not prev_commit:
             raise ValueError("the previous release names no source commit")
@@ -556,11 +732,11 @@ def apply(plan, fam=None, merged=None, rebuild_all=False, python=None):
         fams[SHARED].update(decision="BUILD", reason="runtime .libs: " + str(rt.get("reason")))
     # A MERGED FILE IS ONE BUILD: when one of its members builds, the leg builds the whole file and its other members'
     # bytes are the leg's (release_reuse.place_merged), so their families' recorded columns no longer hold.
-    files = merged_files(merged if merged is not None else getattr(fam, "merged", None))
+    files_merged = merged_files(merged if merged is not None else getattr(fam, "merged", None))
     moved = True
     while moved:
         moved = False
-        for key, members in files:
+        for key, members in files_merged:
             here = sorted({fam.binding(m) for m in members} - {None})
             building = [f for f in here if fams[f]["decision"] == "BUILD"]
             for f in here:
@@ -579,31 +755,84 @@ def apply(plan, fam=None, merged=None, rebuild_all=False, python=None):
 
     for name, files in glue.items():
         fams[name]["python_changed"] = sorted(files)
+    # WHAT OF `shared` CHANGED, PER ITEM (the module docstring): the bindings with a BUILD row, closed over their
+    # merged files, and the `python.rules` patterns of the changed shared files. `whole` (a reason) when no item
+    # list says it: --rebuild-all, the runtime closure, shared built only through a merged file of another
+    # family (a layout `check` refuses), a changed file of unknown state.
+    changed = dict(whole="", bindings={}, python={})
+    if rebuild_all:
+        changed["whole"] = "--rebuild-all"
+    elif rt.get("decision") == "BUILD":
+        changed["whole"] = "runtime .libs: " + str(rt.get("reason"))
+    else:
+        for r in rows:
+            if r["family"] == SHARED and r["decision"] == "BUILD":
+                changed["bindings"].setdefault(fam.base(r["name"]), "%s: %s" % (r["key"], r["reason"]))
+        if fams[SHARED]["decision"] == "BUILD" and not changed["bindings"]:
+            changed["whole"] = str(fams[SHARED]["reason"])
+        moved = bool(changed["bindings"])
+        while moved:
+            moved = False
+            for key, members in files_merged:
+                here = [fam.base(m) for m in members if fam.binding(m) == SHARED]
+                built = [m for m in here if m in changed["bindings"]]
+                for m in here:
+                    if built and m not in changed["bindings"]:
+                        changed["bindings"][m] = "shares the merged file %s with %s (BUILD)" % (key, built[0])
+                        moved = True
+        for rel in glue.get(SHARED) or ():
+            rule = None if rel.startswith("<") else fam.python_rule(rel)
+            if rel.startswith("<"):
+                changed["whole"] = changed["whole"] or "the Python glue is not known to be unchanged (%s)" % rel
+            elif rule is None or rule[1] != SHARED:
+                changed["python"].setdefault(SHARED_PY_UNMATCHED[len(SHARED_PY):], []).append(rel)
+            else:
+                changed["python"].setdefault(rule[0], []).append(rel)
+    # PER ITEM ONLY WHEN THE MAP NAMES THE LANES' SHARED LOADS (`lane_shared`, derive --write). Without them every
+    # lane's shared loads are unknown, so a shared change records every family, as it always did.
+    per_item = bool(fam.lane_shared) and not changed["whole"]
+    shared_moved = bool(changed["whole"] or changed["bindings"] or changed["python"])
     for f in fams.values():
+        own = f["family"]
         if f["decision"] == "BUILD":
             f.update(record=True, record_reason="it builds")
-        elif fams[SHARED]["decision"] == "BUILD":
+        elif shared_moved and not per_item and fams[SHARED]["decision"] == "BUILD":
             f.update(record=True, record_reason="shared builds (every family loads it)")
-        elif glue.get(SHARED):
+        elif shared_moved and not per_item and glue.get(SHARED):
             f.update(record=True, record_reason="the shared Python glue changed (%s); every family runs it"
                      % named(glue[SHARED]))
-        elif glue.get(f["family"]):
+        elif own != SHARED and glue.get(own):
             f.update(record=True, record_reason="its Python glue changed (%s); its binaries are reused"
-                     % named(glue[f["family"]]))
-        elif f["family"] == SHARED and any_build:
+                     % named(glue[own]))
+        elif own == SHARED and glue.get(SHARED):
+            f.update(record=True, record_reason="the shared Python glue changed (%s); the lanes that run it, and "
+                     "the lanes of unknown loads, record" % named(glue[SHARED]))
+        elif own == SHARED and any_build:
             f.update(record=True, record_reason="its lanes' loads are unknown, and one builds")
     if not fams[SHARED]["record"] and any(f["record"] for f in fams.values()):
         fams[SHARED].update(record=True, record_reason="its lanes' loads are unknown, and one records")
     for r in rows:
         f = fams[r["family"]]
         if f["decision"] == "BUILD" and r["decision"] == "REUSE":
+            if per_item and r["family"] == SHARED:
+                # a shared binding builds alone (with its merged file): the others ship the bytes their loaders'
+                # columns were recorded from
+                why = changed["bindings"].get(fam.base(r["name"]))
+                if why is None:
+                    continue
+                r.update(decision="BUILD", reason="shared binding %s builds on every target: %s" % (
+                    fam.base(r["name"]), why), reuse_from=None)
+                continue
             r.update(decision="BUILD", reason="family %s builds whole: %s" % (f["family"], f["reason"]),
                      reuse_from=None)
     if rebuild_all and rt:
         rt.update(decision="BUILD", reason="--rebuild-all", reuse_from=None)
-    out = dict(schema=PLAN_SCHEMA, rebuild_all=bool(rebuild_all), families=[fams[n] for n in fam.names()])
+    out = dict(schema=PLAN_SCHEMA, rebuild_all=bool(rebuild_all), families=[fams[n] for n in fam.names()],
+               shared_changed=dict(changed, per_item=per_item))
     if (python or {}).get("digests"):
         out["python_digests"] = dict(python["digests"])
+    if (python or {}).get("rule_digests"):
+        out["python_rule_digests"] = dict(python["rule_digests"])
     plan["families"] = out
     return out
 
@@ -615,15 +844,154 @@ def by_name(fplan):
 def lanes_to_record(fplan, lanes, fam=None):
     """The lanes (in the given order) that record: a lane records when ANY family of its set records
     (`Families.lane_families`). A lane mapped to `shared` (unknown loads) records when `shared` records, which
-    `apply` and `settle` make true whenever any family records. When the shared core itself changes, `apply`
-    marks every family, so every lane of every set records."""
+    `apply` and `settle` make true whenever any family records. When the shared core changes whole (or the map
+    names no lane's shared loads), `apply` marks every family, so every lane of every set records.
+
+    A LANE ALSO RECORDS FOR A CHANGED SHARED ITEM IT LOADS (`shared_changed` of the plan, `Families.shared_items`),
+    or whose loads it does not know, and when the harness owes it (`harness_owed` of a settled plan).
+    `lane_reasons` is the same decision with its reason per lane."""
+    return [lane for lane, _group, _why in lane_reasons(fplan, lanes, fam) if _group != "kept"]
+
+
+def shared_changed_items(fplan):
+    """(the shared items a plan says changed, the reason `shared` changed whole or "")."""
+    sc = (fplan or {}).get("shared_changed") or {}
+    items = set(sc.get("bindings") or ()) | {SHARED_PY + p for p in (sc.get("python") or ())}
+    return items, str(sc.get("whole") or "")
+
+
+def lane_reasons(fplan, lanes, fam=None):
+    """[(lane, group, reason)] for LANES in order: why each records, or ("kept", ...). The groups, first match:
+
+      harness   its fixture revision, or the harness code, differs from what its recorded cells ran (harness_owed)
+      family    a family of its set records (the reason names the family and why it records)
+      unknown   its loads are unknown (`shared`): it records because something else does
+      shared    a changed shared item is in its shared set, or is not known to the map, or the lane has no set
+      kept      nothing it loads changed
+    SystemExit for a lane the map does not have."""
     fam = fam or load()
-    rec = {n for n, f in by_name(fplan).items() if f.get("record")}
+    fams = by_name(fplan)
+    rec = {n for n, f in fams.items() if f.get("record")}
     unmapped = [lane for lane in lanes if fam.lane_families(lane) is None]
     if unmapped:
         raise SystemExit("release_families: lane(s) with no family: %s (tools/release_families.py derive --write)"
                          % ", ".join(unmapped[:20]))
-    return [lane for lane in lanes if rec.intersection(fam.lane_families(lane))]
+    items, whole = shared_changed_items(fplan)
+    harness = (fplan or {}).get("harness_owed") or {}
+    harness_all = harness.get("all") or ""
+    harness_lanes = harness.get("lanes") or {}
+    new = sorted(items - fam.shared_known)
+    out = []
+    for lane in lanes:
+        own = fam.lane_families(lane)
+        hit = sorted(rec.intersection(own))
+        if harness_all or lane in harness_lanes:
+            out.append((lane, "harness", harness_all or harness_lanes[lane]))
+        elif hit and hit != [SHARED]:
+            f = fams[[n for n in hit if n != SHARED][0]]
+            out.append((lane, "family", "family %s records: %s" % (f["family"], f.get("record_reason") or "")))
+        elif hit:
+            out.append((lane, "unknown", "its loads are unknown (shared): %s" % (
+                fams[SHARED].get("record_reason") or "")))
+        elif items or whole:
+            mine = fam.shared_items(lane)
+            if whole:
+                why = "shared changed whole (%s)" % whole
+            elif new:
+                why = "shared item %s is not in the map's shared_items: every lane is taken to load it" % new[0]
+            elif mine is None:
+                why = "its shared loads are unknown, and %s changed" % sorted(items)[0]
+            elif mine & items:
+                why = "it loads the changed shared item %s" % ", ".join(sorted(mine & items)[:3])
+            else:
+                why = None
+            out.append((lane, "kept", "no changed shared item is in its set") if why is None
+                       else (lane, "shared", why))
+        else:
+            out.append((lane, "kept", "nothing it loads changed"))
+    return out
+
+
+def selection_lines(fplan, lanes, fam=None, limit=12):
+    """The lines that explain a selection: per group and reason, the number of lanes and the first LIMIT of them;
+    then, per changed shared item, why it changed and how many lanes it brings."""
+    fam = fam or load()
+    groups = {}
+    for lane, group, why in lane_reasons(fplan, lanes, fam):
+        groups.setdefault((group, why), []).append(lane)
+    order = {"harness": 0, "family": 1, "unknown": 2, "shared": 3, "kept": 4}
+    n_rec = sum(len(v) for (g, _), v in groups.items() if g != "kept")
+    out = ["SELECTED %d of %d lane(s) record" % (n_rec, len(lanes))]
+    for (group, why), names in sorted(groups.items(), key=lambda kv: (order.get(kv[0][0], 9), kv[0][1])):
+        out.append("SELECTED-GROUP %-7s %4d lane(s): %s [%s%s]" % (
+            group, len(names), why[:300], ", ".join(names[:limit]),
+            "" if len(names) <= limit else ", and %d more" % (len(names) - limit)))
+    sc = (fplan or {}).get("shared_changed") or {}
+    for name, why in sorted((sc.get("bindings") or {}).items()):
+        loaders = [lane for lane in lanes if fam.shared_items(lane) is not None and name in fam.shared_items(lane)]
+        unknown = sum(1 for lane in lanes if fam.shared_items(lane) is None)
+        out.append("SHARED-CHANGED %s: %s; %d lane(s) load it, %d lane(s) have no shared set%s" % (
+            name, str(why)[:300], len(loaders), unknown,
+            "" if name in fam.shared_known else "; NOT in the map's shared_items: every lane records"))
+    for pattern, files in sorted((sc.get("python") or {}).items()):
+        it = SHARED_PY + pattern
+        loaders = [lane for lane in lanes if fam.shared_items(lane) is not None and it in fam.shared_items(lane)]
+        out.append("SHARED-CHANGED %s: %s; %d lane(s) run a file of it%s" % (
+            it, ", ".join(sorted(files)[:4]) + (" and %d more" % (len(files) - 4) if len(files) > 4 else ""),
+            len(loaders), "" if it in fam.shared_known else "; NOT in the map's shared_items: every lane records"))
+    if sc.get("whole"):
+        out.append("SHARED-CHANGED whole: %s; every lane records" % sc["whole"])
+    return out
+
+
+def record_tokens(fplan, lanes=None):
+    """The --record-families value of a plan, as a list: the families that record, `shared.<binding>` and
+    `sharedpy.<token>` for each changed shared item, and `lane.<name>` for each lane the harness owes; ["all"] when
+    the harness owes every lane. tools/identity_wheel_record.py reads it back with plan_of_tokens, over the same
+    map, so the Mac and every box select the same lanes."""
+    harness = (fplan or {}).get("harness_owed") or {}
+    if harness.get("all"):
+        return ["all"]
+    items, _whole = shared_changed_items(fplan)
+    out = list(recording(fplan))
+    out += sorted("shared." + i for i in items if not i.startswith(SHARED_PY))
+    out += sorted("sharedpy." + _py_token(i[len(SHARED_PY):]) for i in items if i.startswith(SHARED_PY))
+    out += ["lane." + lane for lane in sorted(harness.get("lanes") or {})]
+    return out
+
+
+def _py_token(pattern):
+    """A `python.rules` pattern as a word safe in a command line and a workflow field."""
+    return hashlib.sha256(pattern.encode()).hexdigest()[:12]
+
+
+def plan_of_tokens(tokens, fam):
+    """The family plan a --record-families list names (record_tokens): the families, the changed shared items and
+    the lanes the harness owes. SystemExit for a family the map does not have. A `sharedpy.` token no shared rule
+    of this map has is read as the unmatched item, which every lane records for (the safe side)."""
+    names = [t for t in tokens if "." not in t]
+    unknown = [f for f in names if f not in fam.families]
+    if unknown:
+        raise SystemExit("release_families: unknown famil(y/ies) %s" % ", ".join(unknown))
+    by_token = {_py_token(p): p for p, own in fam.py_rules if own == SHARED}
+    changed = dict(whole="", bindings={}, python={})
+    owed = {}
+    for t in tokens:
+        kind, _, rest = t.partition(".")
+        if not rest:
+            continue
+        if kind == "shared":
+            changed["bindings"][rest] = "named by --record-families"
+        elif kind == "sharedpy":
+            changed["python"].setdefault(by_token.get(rest, SHARED_PY_UNMATCHED[len(SHARED_PY):]), [])
+        elif kind == "lane":
+            owed[rest] = "named by --record-families (the harness owes it)"
+        else:
+            raise SystemExit("release_families: unknown --record-families entry %r" % t)
+    plan = dict(families=[dict(family=f, record=f in names) for f in fam.names()], shared_changed=changed)
+    if owed:
+        plan["harness_owed"] = dict(all="", lanes=owed)
+    return plan
 
 
 def recording(fplan):
@@ -643,7 +1011,262 @@ def render(fplan):
             "%d/%d" % (f.get("built", 0), f.get("bindings", 0)), str(f.get("reason", ""))[:220],
             "" if not f.get("record") or f.get("decision") == "BUILD"
             else "; records: " + str(f.get("record_reason", ""))[:220]))
+    sc = (fplan or {}).get("shared_changed") or {}
+    if sc.get("whole"):
+        out.append("   shared changed whole (%s): every lane records" % str(sc["whole"])[:220])
+    elif sc.get("bindings") or sc.get("python"):
+        out.append("   shared changed in %s: %s" % (
+            "these items; a lane records when one is in its shared set" if sc.get("per_item")
+            else "these items; the map names no lane's shared loads, so every family records",
+            ", ".join(sorted(sc.get("bindings") or ()) + [SHARED_PY + p for p in sorted(sc.get("python") or ())])[:600]))
+    harness = (fplan or {}).get("harness_owed") or {}
+    if harness.get("all") or harness.get("lanes"):
+        out += ["   " + line for line in harness_lines(harness, limit=6)]
     return out
+
+
+# ---------------------------------------------------------------- the harness is in the decision
+_REVISION_MUTATORS = ("update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__")
+
+
+def _is_name(node, name):
+    return isinstance(node, ast.Name) and node.id == name
+
+
+def harness_revisions(root=ROOT):
+    """(lane revisions, batch revisions, None) of the harness under ROOT, read from its source without running it:
+    the literal `LANE_REVISIONS = {...}` of tools/identity_break.py, and `{lane: revision}` of every
+    `_batch_decl(spec, "lane", ..., revision="...")` there and in tools/identity_lanes/*.py (what fills
+    BATCH_REVISIONS). (None, None, why) when either cannot be read with certainty: LANE_REVISIONS not one literal
+    dict of strings, or changed by code; a `_batch_decl` with a revision whose lane names or revision are not
+    string constants; BATCH_REVISIONS written anywhere but in `_batch_decl`."""
+    root = Path(root)
+    paths = [root / HARNESS] + sorted((root / "tools" / "identity_lanes").glob("*.py"))
+    lane_revs, batch, batch_writes = None, {}, 0
+    for path in paths:
+        rel = str(path.relative_to(root))
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, SyntaxError) as exc:
+            return None, None, "%s is not read (%s)" % (rel, type(exc).__name__)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if any(_is_name(t, "LANE_REVISIONS") for t in targets):
+                    if rel != HARNESS or lane_revs is not None or not isinstance(node, ast.Assign):
+                        return None, None, "LANE_REVISIONS is assigned more than once (%s)" % rel
+                    try:
+                        lane_revs = ast.literal_eval(node.value)
+                    except (ValueError, SyntaxError):
+                        return None, None, "LANE_REVISIONS is not a literal"
+            if isinstance(node, ast.Subscript) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                if _is_name(node.value, "LANE_REVISIONS"):
+                    return None, None, "LANE_REVISIONS is changed by code (%s)" % rel
+                if _is_name(node.value, "BATCH_REVISIONS"):
+                    batch_writes += 1
+            if isinstance(node, ast.Call):
+                f = node.func
+                if isinstance(f, ast.Attribute) and f.attr in _REVISION_MUTATORS and (
+                        _is_name(f.value, "LANE_REVISIONS") or _is_name(f.value, "BATCH_REVISIONS")):
+                    return None, None, "%s is changed by code (%s)" % (f.value.id, rel)
+                if _is_name(f, "_batch_decl"):
+                    rev = [k.value for k in node.keywords if k.arg == "revision"]
+                    if any(k.arg is None for k in node.keywords):
+                        return None, None, "a _batch_decl takes ** arguments (%s)" % rel
+                    if not rev or (isinstance(rev[0], ast.Constant) and rev[0].value is None):
+                        continue
+                    names = node.args[1:]
+                    if not (isinstance(rev[0], ast.Constant) and isinstance(rev[0].value, str)) or not all(
+                            isinstance(n, ast.Constant) and isinstance(n.value, str) for n in names):
+                        return None, None, "a _batch_decl revision or lane name is not a string constant (%s line %d)" % (
+                            rel, node.lineno)
+                    for n in names:
+                        batch[n.value] = rev[0].value
+    if not isinstance(lane_revs, dict) or not all(isinstance(k, str) and isinstance(v, str)
+                                                  for k, v in lane_revs.items()):
+        return None, None, "LANE_REVISIONS is not a dict of strings"
+    if batch_writes != 1:
+        return None, None, "BATCH_REVISIONS is written in %d places (one expected, in _batch_decl)" % batch_writes
+    return lane_revs, batch, None
+
+
+def _harness_code(text):
+    """sha256 of a harness Python text as code: its syntax tree without docstrings, without the LANE_REVISIONS
+    value and without the `revision=` of a `_batch_decl` (those are compared per lane, harness_revisions).
+    Comments and layout are not in a syntax tree. The sha256 of the bytes for a text that does not parse."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return "bytes:" + hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body \
+                and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
+                and isinstance(body[0].value.value, str):
+            node.body = body[1:] or [ast.Pass()]
+        if isinstance(node, ast.Assign) and any(_is_name(t, "LANE_REVISIONS") for t in node.targets):
+            node.value = ast.Constant(value=None)
+        if isinstance(node, ast.Call) and _is_name(node.func, "_batch_decl"):
+            for k in node.keywords:
+                if k.arg == "revision":
+                    k.value = ast.Constant(value=None)
+    return hashlib.sha256(ast.dump(tree).encode()).hexdigest()
+
+
+def _harness_blob_code(job):
+    """(blob, _harness_code of the blob's text) for one (root, path, blob) unit; runs in a worker process."""
+    root, path, blob = job
+    p = subprocess.run(["git", "-C", root, "cat-file", "blob", blob], capture_output=True)
+    if p.returncode != 0:
+        return blob, None
+    data = p.stdout
+    if not path.endswith(".py"):
+        return blob, "bytes:" + hashlib.sha256(data).hexdigest()
+    return blob, _harness_code(data.decode("utf-8", "replace"))
+
+
+def _is_harness_path(fam, path):
+    if path == HARNESS or path.startswith("tools/identity_lanes/"):
+        return True
+    prefix = fam.py_root + "/"
+    return path.startswith(prefix) and fnmatch.fnmatchcase(path[len(prefix):], HARNESS_PY)
+
+
+def harness_tree(fam, commit, root=ROOT):
+    """{path: blob sha} of the harness files (HARNESS_PATHS, and HARNESS_PY under python.root) tracked at COMMIT."""
+    p = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", commit, "--", HARNESS_PATHS[0],
+                        HARNESS_PATHS[1], fam.py_root], capture_output=True, text=True)
+    if p.returncode != 0:
+        raise ValueError("git ls-tree %s: %s" % (commit, (p.stderr or "").strip()[-200:]))
+    out = {}
+    for ent in p.stdout.split("\0"):
+        meta, _, path = ent.partition("\t")
+        parts = meta.split()
+        if len(parts) == 3 and parts[1] == "blob" and _is_harness_path(fam, path):
+            out[path] = parts[2]
+    return out
+
+
+def harness_today(fam, root=ROOT):
+    """{path: (git blob sha, bytes)} of the harness files in ROOT's working tree (the tracked ones, as they are on
+    disk: a harness edit counts before it is committed)."""
+    p = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", HARNESS_PATHS[0], HARNESS_PATHS[1],
+                        fam.py_root], capture_output=True, text=True)
+    if p.returncode != 0:
+        raise ValueError("git ls-files: %s" % (p.stderr or "").strip()[-200:])
+    out = {}
+    for path in p.stdout.split("\0"):
+        if path and _is_harness_path(fam, path):
+            data = (Path(root) / path).read_bytes()
+            out[path] = (hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), data)
+    return out
+
+
+def harness_owed(lanes, fam=None, source_root=ROOT, table=None, workers=None):
+    """dict(all=reason or "", lanes={lane: reason}): the LANES that record because of the harness, whatever their
+    families' verdict (audit finding 3, 2026-11-28). Over SOURCE_ROOT's harness, reference table and git history.
+
+      * PER LANE: the lane's revision in the harness (LANE_REVISIONS, and its `_batch_decl` revision) differs from
+        the one the reference table holds for it (`lane_revisions`, `batch_revisions`): its recorded cells hashed
+        another fixture.
+      * HARNESS CODE: a harness file differs, as code (_harness_code), from the same file at the commit a cell of
+        the lane was recorded at. A shared harness function is not expressed as a per-lane revision, so nothing
+        says which lanes such a change left alone: every lane with a cell from that commit records.
+      * `all` when the harness revisions cannot be read (harness_revisions): every lane records.
+    Unreadable history (a commit this clone lacks) records the lane. A lane with no cell is kept_refusals' to
+    refuse. One unit per distinct old harness blob, hashed across the cores (workers = cpu count, capped by the
+    unit count; a unit holds one source file)."""
+    fam = fam or load()
+    root = Path(source_root)
+    out = dict(all="", lanes={})
+    table = table if table is not None else read_json(root / TABLE)
+    if not table or not lanes:
+        return out
+    lane_revs, batch_revs, why = harness_revisions(root)
+    if why:
+        out["all"] = "the harness revisions are not read (%s): every lane records" % why
+        return out
+    t_lane, t_batch = table.get("lane_revisions") or {}, table.get("batch_revisions") or {}
+    for lane in lanes:
+        if lane_revs.get(lane) != t_lane.get(lane):
+            out["lanes"][lane] = "fixture revision changed: the harness says %r, its recorded cells %r" % (
+                lane_revs.get(lane), t_lane.get(lane))
+        elif batch_revs.get(lane) != t_batch.get(lane):
+            out["lanes"][lane] = "batch revision changed: the harness says %r, its recorded cells %r" % (
+                batch_revs.get(lane), t_batch.get(lane))
+    rest = [lane for lane in lanes if lane not in out["lanes"]]
+    records = table.get("records") or []
+    commits_of = {}
+    for lane, cells in _cell_commits(table, rest).items():
+        commits_of[lane] = sorted({str((records[idx] or {}).get("commit") or "") for _cls, idx in cells
+                                   if 0 <= idx < len(records)})
+    try:
+        today = harness_today(fam, root)
+    except (OSError, ValueError) as exc:
+        for lane in rest:
+            out["lanes"][lane] = "the harness is not read (%s)" % str(exc)[:160]
+        return out
+    trees = {}
+    for commit in sorted({c for cs in commits_of.values() for c in cs}):
+        try:
+            trees[commit] = harness_tree(fam, commit, root) if commit else None
+        except (ValueError, OSError):
+            trees[commit] = None
+    # the old blobs that are not today's bytes: hashed as code, once each
+    jobs = sorted({(str(root), path, blob) for tree in trees.values() if tree for path, blob in tree.items()
+                   if path in today and today[path][0] != blob})
+    codes = {}
+    if jobs:
+        n = max(1, min(len(jobs), int(workers or os.cpu_count() or 1)))
+        if n == 1:
+            codes = dict(_harness_blob_code(j) for j in jobs)
+        else:
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=n) as pool:
+                codes = dict(pool.map(_harness_blob_code, jobs))
+    now_code = {}
+
+    def differs(commit):
+        """The first harness path whose code at COMMIT is not today's, "" when none, or a reason it is not known."""
+        tree = trees.get(commit)
+        if tree is None:
+            return "the harness at %s is not readable" % (commit[:12] or "an unnamed commit")
+        for path in sorted(set(tree) | set(today)):
+            if path not in tree or path not in today:
+                return "%s was %s" % (path, "added since" if path in today else "removed since")
+            if tree[path] == today[path][0]:
+                continue
+            if path not in now_code:
+                data = today[path][1]
+                now_code[path] = _harness_code(data.decode("utf-8", "replace")) if path.endswith(".py") \
+                    else "bytes:" + hashlib.sha256(data).hexdigest()
+            if codes.get(tree[path]) != now_code[path]:
+                return path
+        return ""
+    verdict = {commit: differs(commit) for commit in trees}
+    for lane in rest:
+        for commit in commits_of.get(lane) or ():
+            if verdict[commit]:
+                out["lanes"][lane] = "the harness code differs from the harness at %s, where its cells were " \
+                    "recorded (%s): a change not expressed as a per-lane revision records" % (
+                        commit[:12] or "?", verdict[commit])
+                break
+    return out
+
+
+def harness_lines(owed, limit=12):
+    """The lines a command prints about harness_owed."""
+    if not owed or not (owed.get("all") or owed.get("lanes")):
+        return ["HARNESS ok: every lane's fixture revision and harness code are those of its recorded cells"]
+    if owed.get("all"):
+        return ["HARNESS every lane records: %s" % owed["all"]]
+    groups = {}
+    for lane, why in sorted(owed["lanes"].items()):
+        kind = why.split(":", 1)[0] if why.startswith(("fixture", "batch")) else why
+        groups.setdefault(kind, []).append(lane)
+    return ["HARNESS %d lane(s) record: %s [%s%s]" % (
+        len(names), kind[:260], ", ".join(names[:limit]),
+        "" if len(names) <= limit else ", and %d more" % (len(names) - limit)) for kind, names in sorted(groups.items())]
 
 
 # ---------------------------------------------------------------- a kept family's columns rest on the shipped bytes
@@ -697,7 +1320,20 @@ def kept_refusals(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
     rows_of = {n: [r for r in plan["rows"] if r.get("family") == n] for n in kept}
     # A LANE OF SEVERAL FAMILIES IS CHECKED UNDER EACH OF THEM: it keeps its columns only when every family of
     # its set is kept, and each kept one must find the lane's cells resting on its own bindings and glue.
-    lanes_of = {n: [lane for lane in lanes if n in (fam.lane_families(lane) or ())] for n in kept}
+    # A LANE THAT ALREADY RECORDS FOR A CHANGED SHARED ITEM (lane_reasons, group `shared`) is not what keeps a
+    # family: its old cells rest on the old bytes of that item by definition and are recorded again anyway.
+    try:
+        shared_owed = {lane for lane, group, _why in lane_reasons(plan.get("families"), lanes, fam)
+                       if group == "shared"}
+    except SystemExit:
+        shared_owed = set()         # a lane with no family: lanes_to_record refuses it; nothing is skipped here
+    lanes_of = {n: [lane for lane in lanes if n in (fam.lane_families(lane) or ()) and lane not in shared_owed]
+                for n in kept}
+    # A LANE WITH A KNOWN SHARED SET rests on the shared bindings of that set too: their identity at the record's
+    # commit must be today's (a shared binding outside its set may have changed since; that is the per-binding rule).
+    rows_shared = [r for r in plan["rows"] if r.get("family") == SHARED] if fam.lane_shared else []
+    rule_today = (plan.get("families") or {}).get("python_rule_digests") or {}
+    rules_at = {}
     cells = _cell_commits(table, [lane for n in kept for lane in lanes_of[n]])
     records = table.get("records") or []
     refusals, digests, glue_at = {}, {}, {}
@@ -719,10 +1355,15 @@ def kept_refusals(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
                 if why is None:
                     commit = rec.get("commit") or ""
                     want = {r["key"]: r.get("identity_digest") for r in rows_of[n]}
+                    mine = fam.shared_items(lane)
+                    if mine is not None and n != SHARED:
+                        want.update((r["key"], r.get("identity_digest")) for r in rows_shared
+                                    if fam.base(r["name"]) in mine)
                     if commit not in digests:
                         try:
                             digests[commit] = _family_digests(
-                                [r for k in kept for r in rows_of[k]], commit, cache_dir, source_root, host_toolchain)
+                                [r for k in kept for r in rows_of[k]] + [r for r in rows_shared if SHARED not in kept],
+                                commit, cache_dir, source_root, host_toolchain)
                         except (SystemExit, OSError, ValueError, subprocess.CalledProcessError) as exc:
                             digests[commit] = "%s: %s" % (type(exc).__name__, exc)
                     got = digests[commit]
@@ -736,14 +1377,27 @@ def kept_refusals(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
                     if why is None and today_glue:
                         if commit not in glue_at:
                             try:
-                                glue_at[commit] = python_digests(fam, python_tree(commit, source_root, fam.py_root))
+                                tree_then = python_tree(commit, source_root, fam.py_root)
+                                glue_at[commit] = python_digests(fam, tree_then)
+                                rules_at[commit] = python_rule_digests(fam, tree_then)
                             except (OSError, ValueError) as exc:
                                 glue_at[commit] = "%s: %s" % (type(exc).__name__, exc)
                         then = glue_at[commit]
                         if isinstance(then, str):
                             why = "lane %s: the Python glue at %s is unreadable (%s)" % (lane, commit[:12], then[:160])
                         else:
-                            off = [f for f in (n, SHARED) if then.get(f) != today_glue.get(f)]
+                            off = [f for f in (n,) if then.get(f) != today_glue.get(f)]
+                            if mine is not None and rule_today and n != SHARED:
+                                # per item: the shared Python the lane runs (its `py:` items; the files no rule
+                                # matches count for every lane), not the whole of shared's glue
+                                then_rules = rules_at.get(commit) or {}
+                                moved_rules = [i for i in sorted(set(rule_today) | set(then_rules))
+                                               if (i in mine or i == SHARED_PY_UNMATCHED)
+                                               and then_rules.get(i) != rule_today.get(i)]
+                                if moved_rules:
+                                    off.append("%s (%s)" % (SHARED, moved_rules[0]))
+                            elif then.get(SHARED) != today_glue.get(SHARED):
+                                off.append(SHARED)
                             if off:
                                 why = "lane %s: its %s cells rest on %s, where the Python glue of %s was different" % (
                                     lane, cls, commit[:12], off[0])
@@ -790,6 +1444,12 @@ def settle(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
     if refusals and not fams[SHARED].get("record"):
         fams[SHARED].update(record=True, record_reason="its lanes' loads are unknown, and one records")
     plan["families"]["kept_refusals"] = refusals
+    # THE HARNESS (harness_owed): asked only of the lanes that would otherwise keep their columns.
+    plan["families"].pop("harness_owed", None)
+    recording_now = set(lanes_to_record(plan["families"], lanes, fam))
+    owed = harness_owed([lane for lane in lanes if lane not in recording_now], fam, source_root)
+    if owed["all"] or owed["lanes"]:
+        plan["families"]["harness_owed"] = owed
     return lanes_to_record(plan["families"], lanes, fam)
 
 
@@ -841,9 +1501,14 @@ def main(argv=None):
 
     if a.cmd == "check":
         lanes = given_lanes(a.lanes_file)
-        problems = check(fam, known_bindings(), lanes, lane_loads(set(lanes)) if a.loads else None)
+        problems = check(fam, known_bindings(), lanes, lane_loads(set(lanes)) if a.loads else None,
+                         lane_shared_loads(fam, set(lanes)) if a.loads else None)
         problems += merged_span_problems(fam)
         problems += python_problems(fam)
+        # THE HARNESS (shown, not a map problem): the lanes whose recorded cells ran another fixture revision or
+        # another harness; a release records them whatever their family's verdict (settle).
+        for line in harness_lines(harness_owed(lanes, fam)):
+            print(line)
         for line in problems:
             print("REFUSED " + line)
         print("FAMILIES-CHECK %s: %d binding(s), %d lane(s), %d merged file(s), %d python rule(s), %d problem(s)" % (
@@ -860,6 +1525,18 @@ def main(argv=None):
         print("DERIVED %d lane(s): %s" % (len(lanes), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
         for line in derive_table(fam, lanes):
             print(line)
+        # THE SHARED SETS and what they rest on: the door view of the selector (which classical door an operation
+        # enters; refused means every door is charged to every lane) and, per runtime owner, the lanes that load it.
+        shared = lane_shared_loads(fam)
+        for line in derive_shared_table(fam, shared):
+            print(line)
+        import lane_select
+        for line in lane_select.door_route_report():
+            print(line)
+        for name in sorted(b for b in fam.by_binding if b.startswith("_mojolearn_runtime_")
+                           or b == "_mojolearn_tokenizer_host"):
+            print("DERIVED-BINDING %-44s (%s): %4d of %d lane(s) load it" % (
+                name, fam.binding(name), sum(1 for loaded in loads.values() if name in loaded), len(loads)))
         if a.list_unknown:
             for line in unknown_lines(fam, loads, lanes):
                 print(line)
@@ -871,7 +1548,9 @@ def main(argv=None):
         if a.write and not problems:
             # NO CATCH-ALL RULE ONCE THE LANES ARE WRITTEN: a lane the map does not name is refused (check,
             # lanes_to_record), never silently kept or silently shared.
-            doc = dict(fam.doc, lanes=lanes, lane_rules=[])
+            sets, lane_sets = shared_sets(shared)
+            doc = dict(fam.doc, lanes=lanes, lane_rules=[], shared_items=sorted(fam.current_shared_items()),
+                       shared_sets=sets, lane_shared=lane_sets)
             MAP.write_text(json.dumps(doc, indent=1) + "\n")
             print("wrote %s" % MAP)
         return 0 if not problems else 1
@@ -879,17 +1558,24 @@ def main(argv=None):
         import release_reuse as RR
         plan = RR.make_plan(a.commit, a.cache_dir, rebuild_all=a.rebuild_all)
         print(RR.render(plan))
+        # WHICH LANES, AND WHY (before the kept-column and harness checks, which `lanes --settle` adds): per group
+        # the reason, and per changed shared binding the file that changed its identity and the lanes it brings.
+        if isinstance(plan.get("families"), dict):
+            try:
+                listed = all_lanes()
+                for line in selection_lines(plan["families"], listed, load_at(a.commit)):
+                    print(line)
+            except SystemExit as exc:
+                print("SELECTED not listed: %s" % exc)
         if a.json:
             RR.atomic_write_text(a.json, json.dumps(plan, indent=1, sort_keys=True) + "\n")
         return 0
     if a.cmd == "lanes":
         lanes = given_lanes(a.lanes_file)
         if a.families:
+            # families, and the `shared.<binding>`, `sharedpy.<token>` and `lane.<name>` entries of record_tokens
             want = [] if a.families == "none" else [f for f in a.families.split(",") if f]
-            unknown = [f for f in want if f not in fam.families]
-            if unknown:
-                raise SystemExit("release_families: unknown famil(y/ies) %s" % ", ".join(unknown))
-            fplan = dict(families=[dict(family=f, record=f in want) for f in fam.names()])
+            fplan = plan_of_tokens(want, fam)
         else:
             doc = read_json(a.plan) if a.plan else None
             if not doc:
@@ -901,6 +1587,8 @@ def main(argv=None):
             fplan = doc.get("families") if isinstance(doc.get("families"), dict) else doc
         for line in render(fplan):
             print("FAMILY " + line.strip(), file=sys.stderr)
+        for line in selection_lines(fplan, lanes, fam):
+            print(line, file=sys.stderr)
         print(",".join(lanes_to_record(fplan, lanes, fam)))
         return 0
     return 2
