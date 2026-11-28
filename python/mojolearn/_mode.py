@@ -653,6 +653,10 @@ class PublicOutputsMixin(CheckMixin):
         if ("get_feature_names_out" in cls.__dict__ and "set_output" not in cls.__dict__
                 and not _application_subclass(cls)):
             cls.set_output = _frame_set_output
+            # decisions-fix-1: the setter a configured estimator's copy state
+            # assigns, so a copy's stored methods name the copy (_frame_output.py).
+            # Read by nothing else; an estimator without set_output never meets it.
+            cls._mojolearn_frame_output_restore = _frame_output_restore
         # Resolved once, at class creation: a package class's public methods
         # are one-call native doors whose packs return the public result
         # (bindings/classical_caller_unpack.mojo reads the caller natively), so
@@ -1007,7 +1011,7 @@ from ._native_mode_metadata import connect_generic_params as _connect_generic_pa
 _GENERIC_PARAMS, _GENERIC_PARAMS_CONTEXT = _connect_generic_params()
 # `set_output` (PublicOutputsMixin.__init_subclass__ installs it): its two
 # compiled entries of the shared host owner, connected once here.
-from ._frame_output import set_output as _frame_set_output
+from ._frame_output import set_output as _frame_set_output, frame_output_restore as _frame_output_restore
 
 
 def _connect_native_init(cls, entry, operation, names, owner):

@@ -44,6 +44,45 @@ class FrameOutputMethod(tuple):
         return _CALL(self, args, kwargs, _CONTEXT)
 
 
+# decisions-fix-1 (2026-11-28): copies of a configured estimator. Before, a
+# shallow copy (`copy.copy`) kept the original's `FrameOutputMethod` entries, so
+# the copy's `transform` ran on the ORIGINAL's fitted state. `set_output` now
+# also stores a `FrameOutputState` under `__getstate__`, which CPython's
+# `object.__reduce_ex__` reads from the instance; its state names the table
+# kind as slot state, and reconstruction assigns that to the class's
+# `FrameOutputRestore`, whose setter stores records bound to the new estimator
+# (bindings/frame_output_pack.mojo `_frame_state`, `_frame_restore`). An
+# estimator that never called `set_output` has no such entry and copies,
+# pickles and deep-copies with the instructions it ran before.
+class FrameOutputState(tuple):
+    """``__getstate__`` of an estimator configured with ``set_output``.
+
+    Holds ``(estimator, table kind)``.
+    """
+
+    __slots__ = ()
+    # Read by the native owner release, as for FrameOutputMethod.
+    _mojolearn_frame_output = True
+
+    def __call__(self):
+        return _STATE(self, _CONTEXT)
+
+
+class FrameOutputRestore:
+    """Class attribute ``_mojolearn_frame_output_restore`` of the transformers
+    with ``set_output``: assigning a table kind (what a copy or an unpickled
+    estimator's state does) stores ``set_output``'s records bound to that
+    estimator."""
+
+    __slots__ = ()
+
+    def __set__(self, model, kind):
+        _RESTORE(model, kind, _CONTEXT)
+
+
+frame_output_restore = FrameOutputRestore()
+
+
 def set_output(self, *, transform=None):
     """Choose the container ``transform`` and ``fit_transform`` return.
 
@@ -82,12 +121,13 @@ def set_output(self, *, transform=None):
 
 
 def _connect():
-    # glue: the two compiled entries and their context, connected once at import
+    # glue: the four compiled entries and their context, connected once at import
     module = _binding()._module
-    entries = (module.frame_output_set_native_call, module.frame_output_call_native_call)
-    if type(entries[0]) is not BuiltinFunctionType or type(entries[1]) is not BuiltinFunctionType:
+    entries = (module.frame_output_set_native_call, module.frame_output_call_native_call,
+               module.frame_output_state_native_call, module.frame_output_restore_native_call)
+    if any(type(entry) is not BuiltinFunctionType for entry in entries):  # glue: four import-time entries
         raise TypeError("set_output requires its compiled entries")
-    return entries[0], entries[1], dict(method_type=FrameOutputMethod, libraries={})
+    return entries + (dict(method_type=FrameOutputMethod, state_type=FrameOutputState, libraries={}),)
 
 
-_SET, _CALL, _CONTEXT = _connect()
+_SET, _CALL, _STATE, _RESTORE, _CONTEXT = _connect()

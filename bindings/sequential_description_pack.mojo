@@ -24,6 +24,14 @@ from bindings.py_balanced import py_item
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_compile_groups
 # nn-blocks-pgseq end
+# decisions-fix-1: the segmentation output word of a description ending in a convolution (_segmentation_output).
+# autograd/model.mojo is already in this module's closure (nn_pgseq_compile_pack imports parse_model).
+from bindings.py_balanced import py_get
+from autograd.model import LAYER_CONV1D, LAYER_CONV2D, SPEC2_HEADER, SPEC2_RECORD, SPEC2_SEG_OUTPUT
+
+# decisions-fix-1: the scalar of a UNet builder's final convolution (a convolution's scalar is otherwise 0.0 and
+# read by nothing): the model is a segmentation model before it is compiled (bindings/sequential_unet_unpack.mojo).
+comptime SEQUENTIAL_UNET_OUTPUT_MARK: Float64 = 1.0
 
 
 def _shape(mut mods: NativeModules, value: PythonObject, name: String, infer: Bool, context: PythonObject) raises -> PythonObject:
@@ -908,6 +916,27 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     return model
 
 
+def _segmentation_output(model: PythonObject, mut description: SequentialDescription) raises:
+    """A description ending in a convolution: its last word SPEC2_SEG_OUTPUT (autograd/model.mojo) when the model
+    is compiled with dice or dice_ce, or, not compiled yet, is a UNet builder's (its final convolution's scalar
+    SEQUENTIAL_UNET_OUTPUT_MARK, bindings/sequential_unet_unpack.mojo); otherwise the parse refuses it with the
+    words of before UNet. Never cached: the answer follows the compiled loss, which a later compile changes without
+    touching the layers the cache is keyed by. Only models ending in a convolution reach this."""
+    description.cacheable = False
+    var nk = sequential_keys()
+    var options = py_get(sequential_fields(model), nk[].k__options)
+    var admitted = False
+    if options is None:
+        admitted = description.scalars[len(description.scalars) - 1] == SEQUENTIAL_UNET_OUTPUT_MARK
+    else:
+        var loss = py_get(options, nk[].k_loss)
+        if loss is not None:
+            var name = String(loss)
+            admitted = name == "dice" or name == "dice_ce"
+    if admitted:
+        description.program[len(description.program) - 1] = SPEC2_SEG_OUTPUT
+
+
 def sequential_native_description(mut mods: NativeModules, model: PythonObject,
                                   n_features: PythonObject, sample: PythonObject) raises -> PythonObject:
     var nk = sequential_keys()
@@ -922,6 +951,16 @@ def sequential_native_description(mut mods: NativeModules, model: PythonObject,
         if retained[].input_width == width and retained[].identities.matches(layers, offset) and retained[].identities.complete(offset) and retained[].matches_sample(sample):
             return cached
     var description = SequentialDescription(mods, layers, width, sample)
+    # decisions-fix-1 (2026-11-28): a ranked description whose final layer is a convolution (refused at every parse
+    # before UNet) carries SPEC2_SEG_OUTPUT when it is a segmentation model (_segmentation_output). On this build
+    # path only (a cached description is returned above): one Bool test, one Int compare and the final code's two
+    # Int compares per built description. A call that finds its description cached, and every batch, pays nothing;
+    # a call that builds it (the first call after the layers change, or every call of an uncacheable description)
+    # pays these four compares once.
+    if description.ranked and len(description.program) > SPEC2_HEADER:
+        var code = description.program[len(description.program) - SPEC2_RECORD]
+        if code == LAYER_CONV2D or code == LAYER_CONV1D:
+            _segmentation_output(model, description)
     var stable = description.cacheable and not description.identities.retains(model)
     var result = PythonObject(alloc=description^)
     if stable:

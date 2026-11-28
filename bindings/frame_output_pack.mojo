@@ -21,6 +21,19 @@ python boundary". Two entries, registered in the shared host owner
   table built around that array by the library's constructor, with the column
   names of `get_feature_names_out()` and, for pandas, the row index of a pandas
   input.
+- `frame_output_state_native_call(record, context)` and
+  `frame_output_restore_native_call(model, kind, context)` (decisions-fix-1,
+  2026-11-28; Andrew approved the audit's recommendation): copies. `set_output`
+  also stores a `FrameOutputState` under `__getstate__`, which CPython's
+  `object.__reduce_ex__` reads from the instance (copy.copy, copy.deepcopy,
+  pickle). The state is the instance fields without the stored records, and
+  the slot state `{"_mojolearn_frame_output_restore": kind}`; reconstruction
+  assigns it to the class's `FrameOutputRestore` descriptor, whose setter
+  stores records bound to the NEW estimator. Before, a shallow copy's records
+  still named the original, so `copy.copy(est).transform` ran on the
+  original's fitted state. An estimator that never called `set_output` has no
+  `__getstate__` entry: its copy, pickle and deepcopy read `object.__getstate__`
+  and run the instructions they ran before.
 
 WHY THE INSTANCE DICTIONARY (the zero-cost form). Every attribute door of the
 package (bindings/classical_attributes_door.mojo `_classical_getattribute_impl`,
@@ -151,9 +164,15 @@ def _frame_set(model: PythonObject, transform: PythonObject, context: PythonObje
         # A missing library is refused here, before anything is written.
         _ = _library(kind, context)
     var method_type = py_item(context, PythonObject("method_type"))
+    var state_type = py_item(context, PythonObject("state_type"))
     var fields = py_fields(model)
     var names = Python.tuple("transform", "fit_transform")
+    var state_name = PythonObject("__getstate__")
     # First pass: refuse before any write.
+    var held_state = py_get(fields, state_name)
+    if held_state is not None and py_type(held_state) is not state_type:
+        raise Error("TypeError: set_output: this estimator's instance attribute '__getstate__' replaces its "
+                    + "copy state; set_output cannot configure it")
     for i in range(2):  # driver-loop: over the two methods set_output configures
         var name = names[i]
         var current = py_get(fields, name)
@@ -181,6 +200,13 @@ def _frame_set(model: PythonObject, transform: PythonObject, context: PythonObje
         if _class_function(model, name) is None:
             continue
         py_setitem(fields, name, py_call(method_type, Python.tuple(model, name, transform)))
+    # The copy state (decisions-fix-1): with a table, a `FrameOutputState` bound to this estimator; "default"
+    # removes it, so the estimator copies with `object.__getstate__` again.
+    if kind == "default":
+        if held_state is not None:
+            _ = py_call(fields.pop, state_name)
+    else:
+        py_setitem(fields, state_name, py_call(state_type, Python.tuple(model, transform)))
     var config = Python.dict()
     py_setitem(config, PythonObject("transform"), transform)
     py_setitem(fields, PythonObject("_sklearn_output_config"), config)
@@ -256,6 +282,72 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     var parts = py_call(b.list, result)
     py_setitem(parts, PythonObject(0), table)
     return py_call(b.tuple, parts)
+
+
+def _frame_state(record: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`__getstate__` of an estimator configured with `set_output` (`record` is
+    its `FrameOutputState`, `(estimator, kind)`): a copy of the instance fields
+    without the records `set_output` stored, and as the slot state the kind,
+    which reconstruction assigns to `_mojolearn_frame_output_restore`."""
+    var model = record[0]
+    var b = native_loaded_module("builtins")
+    var state = py_call(b.dict, py_fields(model))
+    var method_type = py_item(context, PythonObject("method_type"))
+    var state_type = py_item(context, PythonObject("state_type"))
+    var names = Python.tuple("transform", "fit_transform", "__getstate__")
+    for i in range(3):  # driver-loop: over the three names set_output stores, not the fields
+        var name = names[i]
+        var held = py_get(state, name)
+        if held is not None and (py_type(held) is method_type or py_type(held) is state_type):
+            _ = py_call(state.pop, name)
+    var slot = Python.dict()
+    py_setitem(slot, PythonObject("_mojolearn_frame_output_restore"), record[1])
+    return Python.tuple(state, slot)
+
+
+def _frame_restore(model: PythonObject, kind_value: PythonObject, context: PythonObject) raises:
+    """The copy's or unpickled estimator's records, bound to `model`: a method
+    record where the state left the name free and the class defines it, and
+    the copy state. Nothing is imported here: as before, a missing library
+    is met at the copy's first table call."""
+    var b = native_loaded_module("builtins")
+    var kind = String("")
+    if py_type(kind_value) is b.str:
+        kind = String(kind_value)
+    if kind != "pandas" and kind != "polars" and kind != "arrow":
+        raise Error("ValueError: set_output: a copied estimator's table kind must be 'pandas', 'polars' or 'arrow', got "
+                    + String(py_call(b.repr, kind_value)))
+    var method_type = py_item(context, PythonObject("method_type"))
+    var state_type = py_item(context, PythonObject("state_type"))
+    var fields = py_fields(model)
+    var names = Python.tuple("transform", "fit_transform")
+    for i in range(2):  # driver-loop: over the two methods set_output configures
+        var name = names[i]
+        if py_contains(fields, name) or _class_function(model, name) is None:
+            continue
+        py_setitem(fields, name, py_call(method_type, Python.tuple(model, name, kind_value)))
+    py_setitem(fields, PythonObject("__getstate__"), py_call(state_type, Python.tuple(model, kind_value)))
+
+
+def frame_output_state_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """A `FrameOutputState` call: (record, context) -> (fields, slot state)."""
+    try:
+        var args = PythonObject(from_borrowed=args_ptr)
+        var result = _frame_state(args[0], args[1])
+        return result.steal_data()
+    except error:
+        return _frame_error(error)
+
+
+def frame_output_restore_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """The `FrameOutputRestore` setter: (model, kind, context) -> None."""
+    try:
+        var args = PythonObject(from_borrowed=args_ptr)
+        _frame_restore(args[0], args[1], args[2])
+        var none = PythonObject(None)
+        return none.steal_data()
+    except error:
+        return _frame_error(error)
 
 
 def frame_output_set_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
