@@ -175,7 +175,8 @@ trait RDev:
     @staticmethod
     def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
                 cols: Int, nnz: Int, inv: Float32) raises:
-        """dst (cols x cols) = the centred covariance (X^T X - n mean^T mean) * inv of the CSR and its CSC form."""
+        """dst (cols x cols) = the centred covariance (X - 1 mean)^T (X - 1 mean) * inv of the CSR and its CSC form
+        (from centred sums only, x_decomp/csr_cells.mojo `csr_cov_cell`)."""
         ...
 
     @staticmethod

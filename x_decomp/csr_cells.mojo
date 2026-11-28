@@ -28,6 +28,7 @@ IDENTICAL ON EVERY VENDOR AND THE HOST COLUMN:
   * the column moments are folds of the same block rule over a column's
     stored entries, plus one pinned term for its implicit zeros.
 """
+from std.memory import bitcast
 from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, I32Ptr, FOLD_BLOCK, add, mul, sub
 
@@ -42,8 +43,20 @@ comptime CSC_COUNT_WORDS = 1 << 24
 #: The sparse covariance's row blocks (lane sc-sparse-pca-1, the orchestrator's addition of 2026-11-28): at
 #: least this many rows each (a size rule over the work grain), and ...
 comptime CSR_GRAM_MIN_ROWS = 2048
-#: ... at most this many partial-Gram words in all (blocks x d x d), a bounded workspace at any width.
+#: ... at most this many partial-Gram words in all (CSR_GRAM_TABLES x blocks x d x d), a bounded workspace at
+#: any width (one block when even one block's tables exceed it).
 comptime CSR_GRAM_PARTIAL_WORDS = 1 << 26
+#: audit-9 (2026-11-28): the partial workspace holds three d x d tables per row block, at word offsets
+#: 0, R and 2R (R = blocks x d x d): P, the centred products; U, the centred values of the row's column; K, the
+#: co-occurrence counts (int32 bit patterns). `csr_cov_cell` forms the covariance from centred sums only.
+comptime CSR_GRAM_TABLES = 3
+
+
+@always_inline
+def csr_gram_words(rows: Int, cols: Int) -> Int:
+    """The words of the sparse covariance's partial workspace (all three
+    tables of every row block)."""
+    return CSR_GRAM_TABLES * csr_gram_blocks(rows, cols) * cols * cols
 
 
 @always_inline
@@ -52,7 +65,7 @@ def csr_gram_blocks(rows: Int, cols: Int) -> Int:
     of the device): it fixes how each Gram entry's fold is grouped, so the
     same on every vendor and the host column."""
     var by_rows = (rows + CSR_GRAM_MIN_ROWS - 1) // CSR_GRAM_MIN_ROWS
-    var by_words = CSR_GRAM_PARTIAL_WORDS // max(cols * cols, 1)
+    var by_words = CSR_GRAM_PARTIAL_WORDS // max(CSR_GRAM_TABLES * cols * cols, 1)
     if by_words < 1:
         by_words = 1
     var blocks = min(by_rows, by_words)
@@ -76,42 +89,92 @@ def csr_lower_bound(rows_of: I32Ptr, p0: Int, p1: Int, r: Int) -> Int:
 
 @always_inline
 def csr_gram_block_cell(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr,
-                        part: F32Ptr, blk: Int, a: Int, chunk_rows: Int, rows: Int, cols: Int):
-    """Row a of block blk's partial Gram (zeroed before): for each stored
-    entry (r, x[r, a]) of column a with r in the block's rows, ascending r,
-    and each stored entry (b, x[r, b]) of row r in storage order,
-    part[a, b] += x[r, a] x[r, b] by one pinned multiply-add (operands and
-    result through `ftz`). One thread owns part row a, so every entry is
-    one fixed fold over the block's rows, ascending; part[b, a] folds the
-    same products in the same row order (the multiply-add's product is
-    symmetric), so the partial is exactly symmetric."""
+                        mean: F32Ptr, part: F32Ptr, blocks: Int, blk: Int, a: Int, chunk_rows: Int, rows: Int,
+                        cols: Int):
+    """Row a of block blk's three partial tables (zeroed before): for each
+    stored entry (r, x[r, a]) of column a with r in the block's rows,
+    ascending r, and each stored entry (b, x[r, b]) of row r in storage
+    order, with the centred values ca = x[r, a] - mean_a and
+    cb = x[r, b] - mean_b (pinned flushed subtractions):
+    P[a, b] += ca cb by one pinned multiply-add, U[a, b] += ca, K[a, b] += 1
+    (an int32 bit pattern, exact). One thread owns row a of each table, so
+    every entry is one fixed fold over the block's rows, ascending; P[b, a]
+    folds the same products in the same row order (the multiply-add's
+    product is symmetric), so P and K are exactly symmetric.
+    audit-9 (2026-11-28): centred products, as the dense covariance arm
+    centres X before its Gram (decomposition/impl/linalg/detail/pca.mojo
+    `compute_covariance`), where X^T X - n mean mean^T lost the digits a
+    large mean shares with the products."""
     var r0 = blk * chunk_rows
     var r1 = min(rows, r0 + chunk_rows)
+    var region = blocks * cols * cols
     var base = (blk * cols + a) * cols
+    var mu_a = mean.unsafe_load(a)
     var p0 = Int(cptr.unsafe_load(a))
     var p1 = Int(cptr.unsafe_load(a + 1))
     var s = csr_lower_bound(crow, p0, p1, r0)
     var e = csr_lower_bound(crow, s, p1, r1)
     for q in range(s, e):
         var r = Int(crow.unsafe_load(q))
-        var va = ftz(cval.unsafe_load(q))
+        var ca = sub(cval.unsafe_load(q), mu_a)
         for p in range(Int(ptr.unsafe_load(r)), Int(ptr.unsafe_load(r + 1))):
-            var slot = base + Int(idx.unsafe_load(p))
-            part.unsafe_store(slot, ftz(identical_mul_add(va, ftz(val.unsafe_load(p)), part.unsafe_load(slot))))
+            var b = Int(idx.unsafe_load(p))
+            var slot = base + b
+            var cb = sub(val.unsafe_load(p), mean.unsafe_load(b))
+            part.unsafe_store(slot, ftz(identical_mul_add(ca, cb, part.unsafe_load(slot))))
+            part.unsafe_store(region + slot, add(part.unsafe_load(region + slot), ca))
+            var k = 2 * region + slot
+            part.unsafe_store(k, bitcast[DType.float32](bitcast[DType.int32](part.unsafe_load(k)) + Int32(1)))
+
+
+@always_inline
+def _csr_count(part: F32Ptr, slot: Int) -> Int:
+    """A K word of the sparse covariance's tables (an int32 bit pattern)."""
+    return Int(bitcast[DType.int32](part.unsafe_load(slot)))
 
 
 @always_inline
 def csr_cov_cell(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, rows: Int, inv: Float32, a: Int,
                  b: Int) -> Float32:
-    """The centred covariance entry (a, b): the blocks' partials added in
-    ascending block order (G = X^T X), then (G - n mean_a mean_b) * inv with
-    inv = 1 / (n - 1), every step a flushed pinned operation (symmetric in
-    a and b, so the covariance is exactly symmetric)."""
-    var acc = Float32(0)
+    """The centred covariance entry (a, b) from centred sums only (audit-9,
+    2026-11-28). With A, B the rows storing columns a, b, and the tables of
+    `csr_gram_block_cell` added over the blocks in ascending block order
+    (P, U as pinned adds, K exactly):
+      (n - 1) C[a, b] = P[a, b]                       rows in A and B
+                      - mean_a (U[b, b] - U[b, a])    rows in B only
+                      - mean_b (U[a, a] - U[a, b])    rows in A only
+                      + (n - K[a, a] - K[b, b] + K[a, b]) mean_a mean_b   rows in neither
+    then times inv = 1 / (n - 1). Every term is a sum of the centred
+    products the dense arm sums, so no large uncentred Gram is differenced.
+    The two one-sided terms are added by one commutative add and the
+    products are commutative, so C[a, b] and C[b, a] are the same word."""
+    var region = blocks * cols * cols
+    var p = Float32(0)
+    var u_ab = Float32(0)
+    var u_ba = Float32(0)
+    var u_aa = Float32(0)
+    var u_bb = Float32(0)
+    var k_ab = 0
+    var k_aa = 0
+    var k_bb = 0
     for blk in range(blocks):
-        acc = add(acc, part.unsafe_load((blk * cols + a) * cols + b))
-    var shift = mul(Float32(rows), mul(mean.unsafe_load(a), mean.unsafe_load(b)))
-    return mul(sub(acc, shift), inv)
+        var ab = (blk * cols + a) * cols + b
+        var ba = (blk * cols + b) * cols + a
+        var aa = (blk * cols + a) * cols + a
+        var bb = (blk * cols + b) * cols + b
+        p = add(p, part.unsafe_load(ab))
+        u_ab = add(u_ab, part.unsafe_load(region + ab))
+        u_ba = add(u_ba, part.unsafe_load(region + ba))
+        u_aa = add(u_aa, part.unsafe_load(region + aa))
+        u_bb = add(u_bb, part.unsafe_load(region + bb))
+        k_ab += _csr_count(part, 2 * region + ab)
+        k_aa += _csr_count(part, 2 * region + aa)
+        k_bb += _csr_count(part, 2 * region + bb)
+    var mu_a = mean.unsafe_load(a)
+    var mu_b = mean.unsafe_load(b)
+    var one_sided = add(mul(mu_a, sub(u_bb, u_ba)), mul(mu_b, sub(u_aa, u_ab)))
+    var neither = mul(Float32(rows - k_aa - k_bb + k_ab), mul(mu_a, mu_b))
+    return mul(add(sub(p, one_sided), neither), inv)
 
 
 @always_inline
