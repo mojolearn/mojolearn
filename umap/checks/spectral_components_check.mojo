@@ -25,8 +25,9 @@ route's bits; case 5 sets the option on the fit itself, on both columns.
    message is set, every cell finite, and the host column agrees. Without
 . MANY COMPONENTS, SPLIT (host only): 120,000 vertices in uneven components, edges scrambled; the host
    labelling, split across the host cores, gives the serial union-find's component ids.
-5. THE OPTION THROUGH THE FIT (`fit_option`): two groups of rows with no neighbor in common; the default fit
-   writes no notice word, the opt-in fit reports two components, on the device and on the host column.
+5. THE OPTION THROUGH THE FIT (`fit_option`): the default fit (one group of rows) writes no notice word; the
+   opt-in fit over two groups of rows with no neighbor in common reports two components; on the device and on the
+   host column.
 
 Run (CPU column and any GPU):
   mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/spectral_components_check.mojo
@@ -266,13 +267,14 @@ def many_components_host() raises:
     print("SPECTRAL_COMPONENTS_PASS many_components_host")
 
 
-def _two_blobs() -> List[Float32]:
-    """32 rows x 2: two groups of 16 a thousand apart, so the k-NN graph
-    (k = 5) has exactly two connected components (inside a group the rows
-    step by 1 along the first coordinate: a chain)."""
+def _blobs(groups: Int) -> List[Float32]:
+    """32 rows x 2 in `groups` groups (1 or 2) a thousand apart: inside a
+    group the rows step by 1 along the first coordinate (a chain), so the
+    k-NN graph (k = 5) has exactly `groups` connected components."""
     var x = List[Float32]()
-    for g in range(2):
-        for i in range(16):
+    var size = 32 // groups
+    for g in range(groups):
+        for i in range(size):
             x.append(Float32(i) + Float32(1000 * g))
             x.append(Float32((i * i) % 7) / Float32(4))
     return x^
@@ -285,17 +287,18 @@ def _notice(ab: List[Float32], word: Int) -> Int:
 
 def fit_option(ctx: DeviceContext) raises:
     """5. THE OPTION THROUGH THE FIT (lane umap-optin-1, 2026-11-28), on the
-    device and on the host column, over a graph of two components:
-    `UMAPParams.spectral_components` at its default takes the whole-graph
-    start and writes NO notice word (the two words after the curve keep the
-    caller's fill); `UMAP_SPECTRAL_COMPONENTS` takes the component start,
-    which always writes them: its fallback count and the graph's two
-    components. Both columns take the same branch for the same word."""
+    device and on the host column: `UMAPParams.spectral_components` at its
+    default takes the whole-graph start and writes NO notice word (the two
+    words after the curve keep the caller's fill; a connected graph, the
+    released start's own ground); `UMAP_SPECTRAL_COMPONENTS`, over a graph
+    of two components, takes the component start, which always writes them:
+    its fallback count and the graph's two components. Both columns take the
+    same branch for the same word."""
     var n = 32
     var d = 2
-    var x = _two_blobs()
     var fill = bitcast[DType.float32](Int32(-7))
     for option in range(2):
+        var x = _blobs(1 + option)
         var params = UMAPParams(n_neighbors=5, n_components=2, n_epochs=2, random_seed=UInt64(11))
         if option == 1:
             params.spectral_components = UMAP_SPECTRAL_COMPONENTS
