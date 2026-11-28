@@ -2552,7 +2552,7 @@ class IterativeImputer(_PrepBase):
             ``'metal'``, ``'cuda'``, ``'hip'`` or ``'cpu'``, read from the compiled
             binary the estimator uses.
         """
-        return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
     def fit_transform(self, X, y=None):
         """Fit to ``X``, then impute it.
@@ -2562,13 +2562,13 @@ class IterativeImputer(_PrepBase):
         array
             ``X`` with its missing entries imputed (plus the indicator columns with ``add_indicator``).
         """
-        return _ENCODE_CALL(self, "fit_transform", (X, y), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "fit_transform", (X, y), _ENCODE_CONTEXT)
 
     def fit(self, X, y=None):
-        return _ENCODE_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
 
     def transform(self, X):
-        return _ENCODE_CALL(self, "transform", (X,), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "transform", (X,), _ENCODE_CONTEXT)
 
 
 # ---------------------------------------------------------------- feature selection
@@ -3160,9 +3160,9 @@ class RFE(_SelectorMixin):
         """
         # w3-fix-11 (2026-11-25): RFE took `device=` (vd-functions 8d69936402) without this, so
         # `mojolearn.check` (_check_both._route_of) could not tell which binary ran. RFE's owner door
-        # answers it from this estimator's device route (bindings/prep_owner_native_door.mojo, kind "rfe",
+        # answers it from this estimator's device route (bindings/prep_composition_native_door.mojo, kind "rfe",
         # "vendor_used": prep_route_vendor_used), as for IterativeImputer.
-        return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
     def fit(self, X, y, **fit_params):
         """Fit the selector and final estimator.
@@ -3183,7 +3183,7 @@ class RFE(_SelectorMixin):
         self : RFE
             The fitted selector.
         """
-        return _ENCODE_CALL(self, "fit", (X, y, fit_params), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "fit", (X, y, fit_params), _ENCODE_CONTEXT)
 
     def fit_transform(self, X, y=None, **fit_params):
         """Fit to ``X`` and ``y``, then keep the selected columns of ``X``.
@@ -3193,27 +3193,27 @@ class RFE(_SelectorMixin):
         array of shape (n_samples, n_features_)
             The selected columns, float32.
         """
-        return _ENCODE_CALL(self, "fit_transform", (X, y, fit_params), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "fit_transform", (X, y, fit_params), _ENCODE_CONTEXT)
 
     def predict(self, X):
-        return _ENCODE_CALL(self, "predict", (X,), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "predict", (X,), _ENCODE_CONTEXT)
 
     def transform(self, X):
         """Keep the selected columns of ``X``."""
-        return _ENCODE_CALL(self, "transform", (X,), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "transform", (X,), _ENCODE_CONTEXT)
 
     def get_support(self, indices=False):
         """Return the selected feature mask, or its indices when requested."""
-        return _ENCODE_CALL(self, "get_support", (indices,), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "get_support", (indices,), _ENCODE_CONTEXT)
 
     def predict_proba(self, X):
-        return _ENCODE_CALL(self, "predict_proba", (X,), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "predict_proba", (X,), _ENCODE_CONTEXT)
 
     def decision_function(self, X):
-        return _ENCODE_CALL(self, "decision_function", (X,), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "decision_function", (X,), _ENCODE_CONTEXT)
 
     def score(self, X, y):
-        return _ENCODE_CALL(self, "score", (X, y), _ENCODE_CONTEXT)
+        return _COMPOSITION_CALL(self, "score", (X, y), _ENCODE_CONTEXT)
 
 
 class ComplementNB(_DiscreteNB):
@@ -3713,6 +3713,11 @@ _ENCODE_CALL, _ENCODE_CONTEXT = _connect_encode(
      IterativeImputer: "iterative_imputer",
      RFE: "rfe"},
     {"SimpleImputer": SimpleImputer})
+# IterativeImputer and RFE hold a member of any family: their public operations
+# enter the composition host's door (bindings/prep_composition_native_door.mojo,
+# lane host-split-1), resolved once here, with the encode owner's context.
+from ._native_prep_encode_bridge import connect_composition as _connect_composition
+_COMPOSITION_CALL = _connect_composition()
 
 
 # Import-time connection; the naive Bayes and discriminant-analysis classifiers

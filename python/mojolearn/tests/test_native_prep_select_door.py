@@ -315,7 +315,9 @@ def test_pure_one_native_call(name):
     body = [s for s in node.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
     assert len(body) == 1 and isinstance(body[0], ast.Return)
     call = body[0].value
-    assert isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "_ENCODE_CALL"
+    # RFE holds a member of any family: its entry is the composition host's (lane host-split-1).
+    entry = "_COMPOSITION_CALL" if name.startswith("RFE.") else "_ENCODE_CALL"
+    assert isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == entry
 
 
 def test_pure_former_helpers_gone():

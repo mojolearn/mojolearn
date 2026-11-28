@@ -31,7 +31,8 @@ class CompositionDoors(unittest.TestCase):
             install_fit_tracking=lambda cls, **kw: self.installed.append(('fits', cls)),
             _application_subclass=lambda cls: False,
             _ENCODE_CONTEXT=context,
-            _ENCODE_CALL=lambda *args: self.calls.append(args) or self.result,
+            # lane host-split-1: RFE and IterativeImputer call the composition host's entry
+            _COMPOSITION_CALL=lambda *args: self.calls.append(args) or self.result,
             # _mode.py's `declare as _digest_declare` (the digest tables'
             # once-per-class row, entered by CheckMixin.__init_subclass__): inert.
             _digest_declare=lambda cls: None,
@@ -94,12 +95,19 @@ class CompositionDoors(unittest.TestCase):
                         before.index('classical_check_x(args[0]'))
         self.assertIn('prep_estimator_admit(value,', source)
         self.assertNotIn('model.fit(', source)
-        owner = (ROOT / 'bindings/prep_owner_native_door.mojo').read_text()
+        # lane host-split-1 (2026-11-28): the two composition branches are the composition door's
+        # (prep_composition_native_call), moved whole out of prep_owner_native_door.mojo.
+        owner = (ROOT / 'bindings/prep_composition_native_door.mojo').read_text()
         for kind, entry in [('rfe', 'prep_rfe_call'), ('iterative_imputer', 'prep_iterimp_call')]:
-            section = owner.split('elif kind == "' + kind + '":', 1)[1].split('elif ', 1)[0]
+            section = owner.split('if kind == "' + kind + '":', 1)[1].split('elif ', 1)[0]
             self.assertLess(section.index('composition_before('), section.index(entry + '('))
-        self.assertIn('composition_after_fit(model, args[0], context)', owner)
-        self.assertIn('parallel_public_result(result, operation, PythonObject(None), context)', owner)
+        # The branches run in the estimator's route context (`run`, since the device routes of
+        # 2026-11-20; these two lines still named `context`).
+        self.assertIn('composition_after_fit(model, args[0], run)', owner)
+        self.assertIn('parallel_public_result(result, operation, PythonObject(None), run)', owner)
+        family = (ROOT / 'bindings/prep_owner_native_door.mojo').read_text()
+        self.assertNotIn('prep_rfe_call', family)
+        self.assertNotIn('prep_iterimp_call', family)
 
     def test_instance_dictionary_type_is_checked_before_iteration(self):
         rel = 'bindings/prep_composition_lifecycle_door.mojo'

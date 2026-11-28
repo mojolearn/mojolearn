@@ -1465,6 +1465,19 @@ HOST_IMPORT_ALIASES = {
             "types": (),
         },
         {
+            # lane host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 8):
+            # the estimators that hold a member of any family and the archive
+            # readers that restore any estimator, out of the trees and prep hosts.
+            "binding": "_mojolearn_runtime_composition_host",
+            "marker": "tokenizer_host_runtime_classical_abi",
+            "abi": 2,
+            "functions": (
+                'composition_native_call',
+                'prep_composition_native_call',
+            ),
+            "types": (),
+        },
+        {
             "binding": "_mojolearn_runtime_family_host",
             "marker": "tokenizer_host_runtime_classical_abi",
             "abi": 2,
@@ -1981,6 +1994,8 @@ FAMILIES = (
             # indexed neural and causal registrations were exports before too,
             # spelled `neural_block_c[i]` / `causal_public_c[i]`.
             "trees_native_call", "family_native_call",
+            # lane host-split-1: the composition host's two entries, refused here the same way
+            "composition_native_call", "prep_composition_native_call",
             "neural_block_init", "neural_block_set_params", "neural_block_getstate", "neural_block_setstate",
             "neural_block_allocate", "neural_block_forward", "neural_block_backward",
             "neural_block_vendor_used", "neural_block_numeric_mode_used",
@@ -3846,7 +3861,7 @@ FAMILIES = (
         inference_lanes=(),
         forest_kinds=(),
         classes=(),
-        display="the classical tree, density, saved-model inference and host archive operations",
+        display="the classical tree, density and saved-model inference operations",
         host_modules=("bindings/classical_trees_door.mojo",
                       "bindings/trees_public_native_door.mojo",
                       "bindings/host_inference_native_unpack.mojo",),
@@ -3917,6 +3932,34 @@ FAMILIES = (
         ),
         gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
         wheel_note="Ships: existing native entries, split out of one host binding so each group compiles alone.",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 8): the
+        # estimators that hold a member of any family (and the archive readers
+        # that restore any estimator), out of the trees and prep hosts, so those
+        # compile their own family only; its own merged group; reached through
+        # HOST_IMPORT_ALIASES.
+        family="runtime_composition",
+        binding="_mojolearn_runtime_composition_host",
+        routes=None,
+        loaded_by="python/mojolearn/_host_import_aliases.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(),
+        display="the estimators that hold a member of any family, and the host archive readers",
+        host_modules=("bindings/classical_composition_door.mojo",
+                      "bindings/trees_composition_native_door.mojo",
+                      "bindings/prep_composition_native_door.mojo",),
+        exports=(
+            "composition_native_call",
+            "prep_composition_native_call",
+            "runtime_composition_host_numeric_mode", "runtime_composition_host_vendor", "runtime_composition_host_column", "runtime_composition_host_sabotage",
+        ),
+        gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
+        wheel_note="Ships: existing native entries, split out of the trees and prep host bindings so each compiles its own family.",
         ships_in_wheel=True,
     ),
     dict(

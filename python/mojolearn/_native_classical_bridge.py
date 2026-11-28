@@ -119,6 +119,9 @@ def _numpy_free_context():
 #: tokenizer host, where import setup (host_surface.HOST_IMPORT_ALIASES) put
 #: the owner's entry, or its native refusal when that owner is not built.
 _CLASSICAL_DOORS = (("classical_trees_door", "trees_native_call"),
+                    # lane host-split-1: the estimators that hold a member of any family, and the
+                    # archive readers (bindings/classical_composition_door.mojo, the composition host)
+                    ("classical_composition_door", "composition_native_call"),
                     ("classical_family_door", "family_native_call"))
 
 

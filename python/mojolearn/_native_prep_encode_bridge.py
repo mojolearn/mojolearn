@@ -106,6 +106,21 @@ def connect(kinds, qselect, scores, owner_kinds=None, owner_classes=None):
     return call, context
 
 
+def connect_composition():
+    # glue: the compiled entry of the preprocessing estimators that hold a member
+    # of any family (IterativeImputer, RFE; bindings/prep_composition_native_door.mojo,
+    # lane host-split-1), retained once at import. It is the composition host's
+    # entry on the tokenizer host (host_surface.HOST_IMPORT_ALIASES), or its
+    # native refusal when that host is not built. The context is the encode
+    # owner's own (`connect`), unchanged.
+    from types import BuiltinFunctionType
+    from .tokenizer import _binding
+    call = _binding()._module.prep_composition_native_call
+    if not isinstance(call, BuiltinFunctionType):  # glue: fixed native ABI identity
+        raise TypeError("the composition prep owner requires compiled prep_composition_native_call")
+    return call
+
+
 def _load_cpu_bindings(context, image_entries, fast_on_cpu):
     # glue: once, at the first device="cpu" admission beside a GPU set: the
     # host image's entry table as the identical binding of the CPU route. A
