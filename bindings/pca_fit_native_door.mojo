@@ -14,8 +14,10 @@ from core.pca_native_api import (
     PCAFitRequest, PCAFitResult, PCAFoldStore, PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_RANDOMIZED,
 )
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from bindings.decomp_inputs_unpack import decomp_admit
-from bindings.admitted_input_unpack import admitted_finite_refuse
+from bindings.decomp_inputs_unpack import decomp_admit_densified
+from bindings.host_sparse_native_door import host_sparse_format
+from bindings.pca_csr_fit_door import pca_csr_eligible, pca_csr_connection, pca_csr_fit
+from bindings.admitted_input_unpack import admitted_finite_refuse, admit_x_unrecorded, AdmittedX
 from bindings.device_rows_door import door_rows_refuse, door_is_device_rows
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar, pca_fit_scalar_capture
 from providers.python.pca_fit_model_pyapi_unpack import pca_fit_route, pca_fit_host_only, pca_fit_preflight
@@ -100,7 +102,24 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
             and route.device != DEVICE_CPU and door_is_device_rows(source, context)):
         fold_connection = pca_fold_connection(context)
     var fold_ok = fold_connection >= 0
-    var x = decomp_admit(source, "PCA", context, device_x=fold_ok, defer_finite=True)
+    # Lane sc-sparse-pca-1: the input's kind, read once here where decomp_admit read it. A SciPy CSR X under
+    # the sparse rule (bindings/pca_csr_fit_door.mojo) is fitted without densifying; every other sparse X is
+    # densified as before; a dense X is admitted exactly as decomp_admit admitted it (one format read, one test).
+    var format = host_sparse_format(source)
+    var x: AdmittedX
+    if format.byte_length() > 0:
+        if format == "csr" and pca_csr_eligible(solver, whiten, py_item(fields, nk[].k_n_components)):
+            var csr_connection = pca_csr_connection(route.device, route.mode, context)
+            if csr_connection >= 0:
+                var sparse = pca_csr_fit(model, state, fields, source, solver, settings, count_setting,
+                                         csr_connection, project, operation, context)
+                if sparse.taken:
+                    _ = settings^
+                    _ = fields^
+                    return sparse.result
+        x = decomp_admit_densified(source, format, context)
+    else:
+        x = admit_x_unrecorded(source, "PCA", context, defer_finite=True, device_x=fold_ok)
     var on_device = x.store.active()
     var rows = x.rows
     var cols = x.cols

@@ -27,14 +27,24 @@ def decomp_admit(source: PythonObject, est: String, context: PythonObject,
     door's kernel entry returns the finite status word."""
     var format = host_sparse_format(source)
     if format.byte_length() > 0:
-        var dense = host_sparse_dense(source, format, context)
-        var array = admit_x(dense, 2, "X", context)
-        var address = Int(py=classical_address(array))
-        var borrowed = address == Int(py=classical_address(dense))
-        var x = AdmittedX(array, source, address, Int(py=array.shape[0]), Int(py=array.shape[1]), 2, borrowed)
-        _ = dense^
-        return x^
+        return decomp_admit_densified(source, format, context)
     return admit_x_unrecorded(source, est, context, defer_finite=defer_finite, device_x=device_x)
+
+
+@always_inline
+def decomp_admit_densified(source: PythonObject, format: String, context: PythonObject) raises -> AdmittedX:
+    """The sparse branch of `decomp_admit` (the SciPy container `format`,
+    already read, densified and admitted), for a door that read the format
+    itself to choose its sparse route first (lane sc-sparse-pca-1: the PCA
+    and TruncatedSVD doors; their dense X then takes `admit_x_unrecorded`
+    directly, the same one format read and one test as `decomp_admit`)."""
+    var dense = host_sparse_dense(source, format, context)
+    var array = admit_x(dense, 2, "X", context)
+    var address = Int(py=classical_address(array))
+    var borrowed = address == Int(py=classical_address(dense))
+    var x = AdmittedX(array, source, address, Int(py=array.shape[0]), Int(py=array.shape[1]), 2, borrowed)
+    _ = dense^
+    return x^
 
 
 def decomp_input(source: PythonObject, est: String, context: PythonObject) raises -> PythonObject:
