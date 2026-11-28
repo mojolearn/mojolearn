@@ -54,7 +54,8 @@ def classical_family_operation(operation: String) -> Bool:
 # table is built (bindings/native_operation_codes.mojo `OperationTable.doors`,
 # OP_DOOR_COMPOSITION); the classical door and the composition door read that
 # stored word on a call. `classical_composition_classical_leaf` (the archive
-# readers, two compares) has no door word and is still tested on a call. The
+# readers, two compares) also runs once per process there, for the `sent` column (lane sc-hotpath-fix-1: the
+# classical door tested it on every string call); the composition door still tests it for its own refusal. The
 # boundary compile tests call both directly.
 # DART* and RandomTreesEmbedding share the boost owner's file and operation
 # names with Bagging* and AdaBoost* (the kind is read inside `boost_operation`),

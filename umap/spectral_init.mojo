@@ -19,6 +19,7 @@ from spectral.impl.preprocessing.detail.spectral_embedding import (
     laplacian_device_coo,
 )
 from spectral.impl.spectral_predict_common import SpectralPredictionState
+from spectral.impl.sparse.linalg.detail.laplacian import _refuse_out_of_range_at
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.checks.device_io import download_i32
 from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from
@@ -265,13 +266,28 @@ def _sc_gid() -> Int:
     return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
-def sc_value_check_kernel(vals: _SC_F32P, flag: _SC_I32P, nnz_in: Int32):
-    """`flag[0] = 1` on a non-finite or negative edge weight (by bits; `-0`
-    is not negative): the Laplacian's value refusal, taken once over the
-    whole graph before the components split it."""
+@always_inline
+def _sc_in_range(index: Int32, n_in: Int32) -> Bool:
+    """`0 <= index < n` as one unsigned compare (a negative index is a large
+    unsigned word)."""
+    return bitcast[DType.uint32](index) < bitcast[DType.uint32](n_in)
+
+
+def sc_value_check_kernel(
+    rows: _SC_I32P, cols: _SC_I32P, vals: _SC_F32P, flag: _SC_I32P, nnz_in: Int32, n_in: Int32,
+):
+    """The whole graph's input refusals, taken once before the components
+    split it (multi-component graphs only). `flag[0] = 1` on a non-finite or
+    negative edge weight (by bits; `-0` is not negative): the Laplacian's
+    value refusal. `flag[1]` is raised to `0x7FFFFFFF - e` for an edge `e`
+    whose row or column is outside `[0, n)`, so its integer maximum names
+    the FIRST such edge (0: none): the Laplacian's index refusal, which the
+    grouping kernels after this one rely on (they index by row and column)."""
     var e = _sc_gid()
     if e >= Int(nnz_in):
         return
+    if not _sc_in_range(rows.unsafe_load(e), n_in) or not _sc_in_range(cols.unsafe_load(e), n_in):
+        _ = Atomic.max(flag.unsafe_offset(1), Int32(0x7FFFFFFF) - Int32(e))
     var v = vals.unsafe_load(e)
     var bits = bitcast[DType.uint32](v)
     if sc_nonfinite(v) or ((bits >> UInt32(31)) != UInt32(0) and (bits & UInt32(0x7FFFFFFF)) != UInt32(0)):
@@ -285,16 +301,28 @@ def sc_label_init_kernel(labels: _SC_I32P, n_in: Int32):
     labels.unsafe_store(i, Int32(i))
 
 
-def sc_label_hook_kernel(rows: _SC_I32P, cols: _SC_I32P, labels: _SC_I32P, changed: _SC_I32P, nnz_in: Int32):
+def sc_label_hook_kernel(
+    rows: _SC_I32P, cols: _SC_I32P, labels: _SC_I32P, changed: _SC_I32P, nnz_in: Int32, n_in: Int32,
+):
     """One round of min-label hooking over the COO edges: the one hook body
     of the connected components (core/cc_label_bodies.mojo `cc_hook_edge`,
     shared with x_neighbors/iter_device.mojo `cc_hook_kernel`). The fixed
     point is unique: every vertex labelled with the SMALLEST index of its
-    component, whatever the thread order (that file's docstring)."""
+    component, whatever the thread order (that file's docstring).
+
+    AN EDGE WITH AN INDEX OUTSIDE `[0, n)` IS SKIPPED (lane sc-hotpath-fix-1):
+    these rounds run before the graph's index refusal has been read (the
+    Laplacian's, or `sc_value_check_kernel`'s for several components), and
+    a label is indexed by row and column. The refusal still raises; nothing
+    is read out of bounds before it does."""
     var e = _sc_gid()
     if e >= Int(nnz_in):
         return
-    if cc_hook_edge(labels, Int(rows.unsafe_load(e)), Int(cols.unsafe_load(e))):
+    var u = rows.unsafe_load(e)
+    var v = cols.unsafe_load(e)
+    if not _sc_in_range(u, n_in) or not _sc_in_range(v, n_in):
+        return
+    if cc_hook_edge(labels, Int(u), Int(v)):
         _ = Atomic.max(changed, Int32(1))
 
 
@@ -549,7 +577,7 @@ def _sc_enqueue_rounds(
         if r == SC_CC_ROUNDS - 1:
             ctx.enqueue_memset(word, Int32(0))
         ctx.enqueue_function[sc_label_hook_kernel](
-            rows.unsafe_ptr(), cols.unsafe_ptr(), labels.unsafe_ptr(), word.unsafe_ptr(), Int32(nnz),
+            rows.unsafe_ptr(), cols.unsafe_ptr(), labels.unsafe_ptr(), word.unsafe_ptr(), Int32(nnz), Int32(n),
             grid_dim=(g_e, 1, 1), block_dim=(SC_TPB, 1, 1),
         )
         ctx.enqueue_function[sc_label_jump_kernel](
@@ -697,14 +725,21 @@ def spectral_initialize_device_coo_report(
     # 3. more than one component
     var seed_lo = sc_seed_lo(seed)
     var seed_hi = sc_seed_hi(seed)
-    var bad = ctx.enqueue_create_buffer[DType.int32](1)
+    # the whole graph's refusals FIRST (values, then indices: the Laplacian's
+    # order), in one launch and one read, before any kernel below indexes by
+    # row, column or component
+    var bad = ctx.enqueue_create_buffer[DType.int32](2)
     ctx.enqueue_memset(bad, Int32(0))
     ctx.enqueue_function[sc_value_check_kernel](
-        vals.unsafe_ptr(), bad.unsafe_ptr(), Int32(nnz), grid_dim=(g_e, 1, 1), block_dim=(SC_TPB, 1, 1),
+        rows.unsafe_ptr(), cols.unsafe_ptr(), vals.unsafe_ptr(), bad.unsafe_ptr(), Int32(nnz), Int32(n),
+        grid_dim=(g_e, 1, 1), block_dim=(SC_TPB, 1, 1),
     )
-    var bad_w = download_i32(ctx, bad, 1)
+    var bad_w = download_i32(ctx, bad, 2)
     if bad_w[0] != Int32(0):
         raise Error("spectral: connectivity_graph has a non-finite or negative value -- refused by name")
+    if bad_w[1] != Int32(0):
+        # the Laplacian's own refusal and words for the first such entry
+        _refuse_out_of_range_at(ctx, rows, cols, n, Int(Int32(0x7FFFFFFF) - bad_w[1]))
     var comp = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[sc_comp_kernel](
         labels.unsafe_ptr(), rank.unsafe_ptr(), comp.unsafe_ptr(), Int32(n),
