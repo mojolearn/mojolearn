@@ -20,8 +20,8 @@
 #
 # NOT WRITTEN (kernel gaps; none is computed in Python): muon's multimodal `pp.neighbors` (weighted nearest
 # neighbours), `tl.mofa` (MOFA+), `tl.umap` of a given joint graph, the multiplex `tl.leiden` / `tl.louvain` over the
-# modalities' graphs, `tl.snf`. What each needs is in docs-site/user_guide/mudata.md "Not offered" and the lane
-# mudata-1 report. At the MuData level `pp.neighbors` and `tl.umap` need a named joint representation (`use_rep=`, or
+# modalities' graphs, `tl.snf`. What each kernel would need is in the lane mudata-1 report (the user guide documents
+# only what is live). At the MuData level `pp.neighbors` and `tl.umap` need a named joint representation (`use_rep=`, or
 # the one pp.neighbors recorded) and refuse otherwise, naming the gap, so a muon call never silently means a
 # different method.
 #
