@@ -85,8 +85,8 @@ def _import_anndata():
     try:
         import anndata
     except ImportError as exc:
-        raise ImportError(
-            "mojolearn.adapters.anndata needs anndata. Install it with: pip install \"mojolearn[anndata]\"") from exc
+        from .._optional import refuse_missing as _refuse_missing
+        _refuse_missing(exc, "anndata", feature="mojolearn.adapters.anndata", package="anndata", extra="anndata")
     import pandas  # an anndata dependency: present whenever anndata imports
     import scipy.sparse  # an anndata dependency: the CSR container of graph results only (`_csr`)
     return anndata, pandas, scipy.sparse

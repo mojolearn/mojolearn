@@ -88,9 +88,9 @@ def _import_readers():
         import pydicom.uid
         from nibabel.nicom import dicomwrappers
     except ImportError as exc:
-        raise ImportError(
-            "mojolearn.adapters.medimage needs nibabel and pydicom. Install them with: "
-            "pip install \"mojolearn[medimage]\"") from exc
+        from .._optional import absent as _absent, refuse_missing as _refuse_missing
+        _refuse_missing(exc, "nibabel" if _absent(exc, "nibabel") else "pydicom", feature="mojolearn.adapters.medimage",
+                        package="nibabel and pydicom", extra="medimage")
     return nibabel, pydicom, dicomwrappers
 
 

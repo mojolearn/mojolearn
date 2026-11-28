@@ -49,8 +49,13 @@ EAGER_BEFORE = (
     # the modules `_expansion_prep` was split into (lane py-algo-b), in its
     # owners' connection order: the door resolves names lazily
     "_prep_common", "_prep_maxabs", "_prep_robust", "_prep_stateless", "_prep_encode", "_prep_classify",
+    # the modules `_expansion_decomp` and `_expansion_cnn` were split into (lanes py-algo-b2, b3): their doors
+    # resolve names lazily, so `load_all()` names each module to load every class
+    "_decomp_common", "_decomp_manifold", "_decomp_ipca", "_decomp_jl", "_decomp_dl", "_decomp_pls", "_decomp_mcd",
+    "_decomp_als", "_decomp_linalg", "_decomp_owner",
     "_expansion_sequence", "_expansion_trees",
-    "_expansion_cnn", "_expansion_ann", "_expansion_metrics",
+    "_expansion_cnn", "_cnn_common", "_cnn_layers", "_cnn_classifier", "_cnn_graph",
+    "_expansion_ann", "_expansion_metrics",
     # imported by the package's class connections before this lane
     "tree", "_gbdt_adapters", "_forest_protocol", "_classical_host", "_umap_impl",
     # `_classical_host` held every family's host classes until lane
@@ -118,7 +123,7 @@ EXPANSION_DOORS = (
 DEPENDS = {
     "_expansion_trees": ("_expansion_linear", "linear_model", "svm", "model_selection"),
     "_expansion_linear": ("model_selection",),
-    "_expansion_prep": ("model_selection",),
+    "_prep_encode": ("model_selection",),
     "neural_inference": ("models",),
     "_transformer_impl": ("models",),
     "_mamba_impl": ("models",),

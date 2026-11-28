@@ -88,8 +88,8 @@ def _import_mudata():
     try:
         import mudata
     except ImportError as exc:
-        raise ImportError(
-            "mojolearn.adapters.mudata needs mudata. Install it with: pip install \"mojolearn[anndata]\"") from exc
+        from .._optional import refuse_missing as _refuse_missing
+        _refuse_missing(exc, "mudata", feature="mojolearn.adapters.mudata", package="mudata", extra="anndata")
     return mudata
 
 
