@@ -2,9 +2,9 @@
 """Public boundary of half-precision inference (lanes fp16-infer-1, fp16-infer-2; 2026-11-29): the `dtype=` keyword
 of `Sequential.predict`, `predict_proba`, the label predict (`medimage.predict_labels`) and
 `sliding_window_inference`. Admission and refusals in clear words, the returned objects (dtype, shape, every float
-value a float16 value), closeness to the float32 predict, and the float16 weights kept with the model: the same
-bits on every later call, `params_` read-only from the first float16 predict, and new weights after a fit, a
-resumed fit or load_state_dict. The numerics (exact binary16 results worked by hand, host against device words)
+value a float16 value), closeness to the float32 predict, and the weights kept with the model (lane fp16-storage-1:
+the float32 weights too): the same bits on every later call, `params_` read-only from the first predict, and new
+weights after a fit, a resumed fit, load_state_dict or a new params_ array. The numerics (exact binary16 results worked by hand, host against device words)
 are checked natively (checks/native_tests/autocast_half.mojo)."""
 import numpy as np
 import pytest
