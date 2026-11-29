@@ -137,6 +137,31 @@ that is already queued or running is left to finish: never cancel a job without 
 - Code stays lower case: the package, module and command names (`pip install mojolearn`, `import mojolearn`,
   `python -m mojolearn verify`), paths, URLs and domains (mojolearn.org). Put them in backticks in prose.
 
+### Parameters are what people expect (Andrew, 2026-11-29)
+
+- A public estimator, layer, transform or function takes the parameters its reference implementation documents
+  (scikit-learn, SciPy, statsmodels, lifelines, scikit-image, Scanpy, XGBoost, LightGBM, PyTorch, ONNX, NONMEM:
+  whichever a user of that algorithm already knows), with the same names, the same defaults and the same meaning,
+  on the method where that user would look for them. A user moving from the reference changes the import, not the
+  call. The commonly used aliases of a parameter (for example `reg_alpha` / `lambda_l1`) are accepted as aliases
+  of one mechanism; giving two spellings of the same thing is refused.
+- A parameter we cannot honour (a Python callable, a backend or thread switch, a mode that is not built) is
+  accepted by name and refused with a clear message that names the supported alternative, or documented as fixed.
+  It is never silently ignored, never renamed, and never given a different default without the docstring saying
+  so. Where our rules force a different result (FP32, a fixed reduction order), the parameter keeps its name and
+  the docstring states the difference.
+- Returned objects and fitted attributes follow the reference too (`labels_`, `coef_`, `feature_importances_`,
+  the summary columns of a statistics result), so downstream code written for the reference keeps working.
+- The references are read for names, defaults, semantics and oracle numbers in tests. They are never a run-time
+  dependency: a third-party package may be imported only inside an opt-in adapter ("No Python in the runtime").
+- Adapters map to what the framework's users expect. An adapter (Torch, MAX, AnnData and any later one) takes
+  that framework's own objects and conventions (where it reads its inputs, the keys and slots it writes results
+  to, the argument names of the call it mirrors) and hands arrays to the same compiled kernels; it computes
+  nothing. Every wave that adds public names ends with a pass that checks each new name's signature against its
+  reference and each adapter's mapping against its framework, and fixes what differs.
+- This costs nothing inside a loop: a parameter is read once per call or per fit and resolved outside every loop
+  ("Care").
+
 ### Identity and bits
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
