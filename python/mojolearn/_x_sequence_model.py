@@ -578,7 +578,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("upsample3d", (size, scale_factor, mode, align_corners), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def batch_norm3d(self, num_features, eps=1e-5, momentum=0.1):
+    def batch_norm3d(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
         """Append a batch normalization of ``(channels, depth, height,
         width)`` samples, as PyTorch's ``nn.BatchNorm3d``: each channel is
         normalized over the batch and its voxels, with a learned scale and
@@ -591,13 +591,16 @@ class Sequential(_CheckMixin):
         eps : float, default 1e-5
             Added to the variance.
         momentum : float, default 0.1
-            The running statistics' update weight, in [0, 1].
+            The running statistics' update weight, in [0, 1]; ``None`` (a
+            cumulative average) is refused.
+        affine, track_running_stats : bool, default True
+            PyTorch's options; only ``True`` is supported.
 
         Example::
 
             model.conv3d(8, 3, padding=1).batch_norm3d(8).relu()
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm3d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm3d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
     def instance_norm3d(self, num_features, eps=1e-5, momentum=0.1, affine=False, track_running_stats=False):
         """Append an instance normalization of ``(channels, depth, height,
@@ -998,7 +1001,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("rnn", (hidden_size, num_layers, bidirectional, dropout, output), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def batch_norm1d(self, num_features, eps=1e-5, momentum=0.1):
+    def batch_norm1d(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
         """Append batch normalization over the channels of ``(channels,)`` or
         ``(channels, length)`` samples, as PyTorch's ``nn.BatchNorm1d``.
 
@@ -1019,7 +1022,11 @@ class Sequential(_CheckMixin):
         eps : float, default 1e-5
             Added to the variance before its square root.
         momentum : float, default 0.1
-            Weight of the batch statistics in the running update, in [0, 1].
+            Weight of the batch statistics in the running update, in [0, 1];
+            ``None`` (a cumulative average) is refused.
+        affine, track_running_stats : bool, default True
+            PyTorch's options; only ``True`` is supported (a learned scale
+            and shift, and running statistics for :meth:`predict`).
 
         Example::
 
@@ -1027,13 +1034,13 @@ class Sequential(_CheckMixin):
                      .conv1d(16, 5, padding=2).batch_norm1d(16).relu()
                      .adaptive_avg_pool1d(1).flatten().linear(2))
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm1d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm1d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def batch_norm2d(self, num_features, eps=1e-5, momentum=0.1):
+    def batch_norm2d(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
         """Append batch normalization over the channels of
         ``(channels, height, width)`` samples, as PyTorch's
         ``nn.BatchNorm2d``: :meth:`batch_norm1d` with the statistics taken
-        over the rows and both spatial axes.
+        over the rows and both spatial axes (the same parameters).
 
         Example::
 
@@ -1041,7 +1048,7 @@ class Sequential(_CheckMixin):
                      .conv2d(8, 3, padding=1).batch_norm2d(8).relu()
                      .flatten().linear(10))
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm2d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm2d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
     # nn-norms begin
     def group_norm(self, num_groups, num_channels, eps=1e-5, affine=True):

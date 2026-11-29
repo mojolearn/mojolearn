@@ -36,6 +36,9 @@ def test_3d_layers_describe_their_arguments():
     (lambda m: m.flip(9), r"\[-8, 8\]"),
     (lambda m: m.flip(()), "at least one"),
     (lambda m: m.batch_norm3d(2, momentum=2.0), "momentum"),
+    (lambda m: m.batch_norm3d(2, momentum=None), "momentum=None"),  # torch's cumulative average, not built
+    (lambda m: m.batch_norm3d(2, affine=False), "affine=False"),
+    (lambda m: m.batch_norm3d(2, track_running_stats=False), "track_running_stats=False"),
     (lambda m: m.instance_norm3d(2, momentum=None), "momentum=None"),
 ])
 def test_3d_layer_refusals_at_add(call, message):

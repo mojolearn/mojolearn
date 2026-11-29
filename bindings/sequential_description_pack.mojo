@@ -139,11 +139,20 @@ def _bn_layer(mut mods: NativeModules, kind: String, supplied: PythonObject, key
               mut f: PythonObject, mut args: PythonObject) raises:
     """batch_norm1d / 2d / 3d's admission (lane seq-blocks-3's branch, moved here whole): a1 carries the
     momentum's float32 bits, a2 the public name's dims."""
-    var options = _arguments(mods, kind, supplied, keywords, Python.tuple("num_features", "eps", "momentum"),
-                             Python.tuple(None, 1e-5, 0.1), 1)
+    # torch.nn.BatchNorm1d / 2d / 3d's arguments (torch/nn/modules/batchnorm.py:41-44): affine and
+    # track_running_stats accepted by name, only their defaults (True) built (lane api-gaps-nn)
+    var options = _arguments(mods, kind, supplied, keywords,
+                             Python.tuple("num_features", "eps", "momentum", "affine", "track_running_stats"),
+                             Python.tuple(None, 1e-5, 0.1, True, True), 1)
     var channels = _positive(options[0], "num_features", 1, context)
     if not Bool(py=options[1] > PythonObject(0)):
         raise Error("eps must be positive")
+    if not Bool(py=options[3]):
+        raise Error("affine=False is not supported: the layer learns a scale and shift (weight and bias)")
+    if not Bool(py=options[4]):
+        raise Error("track_running_stats=False is not supported: predict normalizes with the running statistics")
+    if options[2] is None:
+        raise Error("momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
     if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
         raise Error("momentum must be in [0, 1]")
     f = py_call(b.float, options[1])
