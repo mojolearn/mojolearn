@@ -35,7 +35,7 @@ Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 """
 from std.bit import pop_count
 from std.memory import bitcast
-from checks.numerics import ftz, identical_div
+from checks.numerics import ftz, identical_div, identical_mul_add
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
 comptime IP = MutPointer[Int32, MutAnyOrigin]
@@ -172,6 +172,30 @@ def fp_minmax_cell(x: FP, i: Int, y: FP, j: Int, d: Int, dist: Int) -> Float32:
     if dist != 0:
         return ftz(identical_div(ftz(hi - lo), hi))
     return ftz(identical_div(lo, hi))
+
+
+@always_inline
+def fp_tanimoto_dense_cell(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
+    """Tanimoto similarity of two dense float32 rows of d features (lane
+    chem-graph-4, the Gaussian-process TanimotoKernel):
+    <x, y> / (<x, x> + <y, y> - <x, y>), the three sums over the features
+    ascending, each step one fused multiply-add (`identical_mul_add`) and
+    `ftz`'d, then one division. On 0/1 rows every sum is an exact integer, so
+    the value is the bit Tanimoto of `fp_tanimoto_cell`; on counts it is the
+    continuous Tanimoto. Two all-zero rows are identical (1)."""
+    var xy = Float32(0)
+    var xx = Float32(0)
+    var yy = Float32(0)
+    for f in range(d):
+        var a = ftz(x.unsafe_load(i * d + f))
+        var b = ftz(y.unsafe_load(j * d + f))
+        xy = ftz(identical_mul_add(a, b, xy))
+        xx = ftz(identical_mul_add(a, a, xx))
+        yy = ftz(identical_mul_add(b, b, yy))
+    var den = ftz(ftz(xx + yy) - xy)
+    if den == Float32(0):
+        return Float32(1)
+    return ftz(identical_div(xy, den))
 
 
 @always_inline

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The Gaussian-process fingerprint kernels' one cell (lane chem-graph-4,
+2026-11-29): `TanimotoKernel(variance)` and `MinMaxKernel(variance)`.
+
+    Tanimoto  k(x, y) = variance * <x, y> / (<x, x> + <y, y> - <x, y>)
+    MinMax    k(x, y) = variance * sum_f min(x_f, y_f) / sum_f max(x_f, y_f)
+
+References: the Tanimoto / MinMax kernels of the GAUCHE library
+(`gauche.kernels.fingerprint_kernels`, TanimotoKernel and MinMaxKernel; a
+ScaleKernel there is the `variance` here) and RDKit's similarity of the same
+names. Two all-zero rows are identical (1), so `k(x, x) = variance` for every
+row: the diagonal is the constant `gp_kernel_diag` already assumes.
+
+The similarity is `x_neighbors/fp_items.mojo`'s, not a second spelling:
+`fp_tanimoto_dense_cell` (float rows: one column per bit, or counts) and
+`fp_minmax_cell` (the MinMax of the fingerprint metrics, `dist = 0`), then one
+`identical_mul` by the variance. Both drivers call this one function: the
+device kernels in `gaussian_process/checks/kernels.mojo` and
+`gaussian_process/gp_optim.mojo` (one thread per cell) and the host column in
+`gaussian_process/host/gpr_oracle.mojo` (rows across the cores), so every
+column folds the same features in the same order.
+
+Nothing here imports a GPU module, so the CPU-only host binding compiles it.
+"""
+from checks.numerics import ftz, identical_mul
+from x_neighbors.fp_items import fp_minmax_cell, fp_tanimoto_dense_cell
+
+
+@always_inline
+def gp_fp_value(
+    x: MutPointer[Float32, MutAnyOrigin],
+    i: Int,
+    y: MutPointer[Float32, MutAnyOrigin],
+    j: Int,
+    d: Int,
+    minmax: Bool,
+    variance: Float32,
+) -> Float32:
+    """Cell (i, j) of a fingerprint leaf: `variance` times the Tanimoto
+    (`minmax` False) or MinMax similarity of row i of x and row j of y."""
+    var s = fp_minmax_cell(x, i, y, j, d, 0) if minmax else fp_tanimoto_dense_cell(x, i, y, j, d)
+    return ftz(identical_mul(ftz(variance), s))
