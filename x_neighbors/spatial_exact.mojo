@@ -17,6 +17,7 @@ Nothing here allocates, launches or imports Python; every function inlines into 
 column alike.
 """
 from std.memory import bitcast
+from checks.numerics import identical_mul, identical_div, identical_sqrt
 
 comptime W8 = SIMD[DType.uint32, 8]
 """A 256-bit two's-complement integer, limb 0 least significant."""
@@ -237,3 +238,195 @@ def sp_exact_int(v: Float32, shift: Int) -> Int64:
     if parts[0] == Int64(0):
         return Int64(0)
     return parts[0] << Int64(parts[1] - shift)
+
+
+# ------------------------------------------------------------------ three dimensions (lane spatial-4, 2026-11-29)
+# THE 3-D PREDICATES, STATED. The 3-D Delaunay star (x_neighbors/spatial_par.mojo, "3-D DELAUNAY") inverts the
+# other points about the centre point p: point j at the exact integer offset d_j = X_j - X_p becomes the
+# homogeneous row (d_j, |d_j|^2), the real point d_j / |d_j|^2; p itself becomes the origin row (0, 0, 0, 1).
+# Every decision is the sign of a 4 x 4 determinant of such rows (`h_plane` and `h_side`), which is, up to the
+# positive factor of the rows' last words, the orientation of four inverted points, and, with no origin row,
+# exactly the in-sphere determinant of p and the four original points. With |X| < 2^60 (the same refusal as
+# the planar graph) every offset is below 2^61 (2^62 for the walk's one auxiliary row, the tangent point
+# d_q + t with |t_i| <= |d_q|), every |d|^2 below 2^124, every 2 x 2 minor below 2^125, every 3 x 3 cofactor
+# with the |d|^2 column below 3 2^249 < 2^251 and the one without it below 2^189: all exact in `W8`. A row
+# dotted with a plane's cofactors reaches below 4 2^313 < 2^315, exact in the 512-bit `W16`; the collinear
+# order test (`h_farther`) reaches below 3 2^374. Signs of exact integers: the same on every vendor and the
+# host column, in any visiting order.
+comptime W16 = SIMD[DType.uint32, 16]
+"""A 512-bit two's-complement integer, limb 0 least significant."""
+
+
+@always_inline
+def w16_add(a: W16, b: W16) -> W16:
+    """a + b modulo 2^512 (exact within the bounds above)."""
+    var r = W16(0)
+    var carry = UInt64(0)
+    comptime for i in range(16):
+        var s = a[i].cast[DType.uint64]() + b[i].cast[DType.uint64]() + carry
+        r[i] = (s & UInt64(0xFFFFFFFF)).cast[DType.uint32]()
+        carry = s >> UInt64(32)
+    return r
+
+
+@always_inline
+def w16_neg(a: W16) -> W16:
+    var one = W16(0)
+    one[0] = UInt32(1)
+    return w16_add(~a, one)
+
+
+@always_inline
+def w16_sign(a: W16) -> Int:
+    """-1, 0 or 1."""
+    if (a[15] >> UInt32(31)) != UInt32(0):
+        return -1
+    var any = UInt32(0)
+    comptime for i in range(16):
+        any = any | a[i]
+    return 1 if any != UInt32(0) else 0
+
+
+@always_inline
+def w_mul_wide(a: W8, b: W8) -> W16:
+    """a * b, exact, for any two 256-bit values below 2^255 in magnitude (schoolbook over the 8 x 8 limbs of
+    the magnitudes: each partial is at most 2^64 - 1, so the 64-bit accumulator never wraps)."""
+    var na = w_is_neg(a)
+    var nb = w_is_neg(b)
+    var ma = w_neg(a) if na else a
+    var mb = w_neg(b) if nb else b
+    var r = W16(0)
+    comptime for i in range(8):
+        var carry = UInt64(0)
+        comptime for j in range(8):
+            var t = ma[i].cast[DType.uint64]() * mb[j].cast[DType.uint64]() + r[i + j].cast[DType.uint64]() + carry
+            r[i + j] = (t & UInt64(0xFFFFFFFF)).cast[DType.uint32]()
+            carry = t >> UInt64(32)
+        r[i + 8] = carry.cast[DType.uint32]()
+    return w16_neg(r) if na != nb else r
+
+
+@always_inline
+def w_bits(a: W8) -> Int:
+    """The bit length of |a| (0 for a zero)."""
+    var m = w_neg(a) if w_is_neg(a) else a
+    var top = -1
+    comptime for i in range(8):
+        if m[i] != UInt32(0):
+            top = i
+    if top < 0:
+        return 0
+    var v = m[top]
+    var bits = 0
+    # driver-loop: over at most 32 bits of one limb
+    while v != UInt32(0):
+        v = v >> UInt32(1)
+        bits += 1
+    return 32 * top + bits
+
+
+@fieldwise_init
+struct HRow(ImplicitlyCopyable, Movable):
+    """One homogeneous row of the 3-D star: (x, y, z) an exact integer offset and w its lifted word."""
+    var x: Int64
+    var y: Int64
+    var z: Int64
+    var w: W8
+
+
+@fieldwise_init
+struct HPlane(ImplicitlyCopyable, Movable):
+    """The cofactors of three rows A, B, C: det(A, B, C, D) = D.x kx + D.y ky + D.z kz + D.w kw for any row D."""
+    var kx: W8
+    var ky: W8
+    var kz: W8
+    var kw: W8
+
+
+@always_inline
+def h_point(x: Int64, y: Int64, z: Int64) -> HRow:
+    """The inverted row of the offset (x, y, z): (x, y, z, x^2 + y^2 + z^2)."""
+    return HRow(x, y, z, w_add(w_add(w_mul_i64(x, x), w_mul_i64(y, y)), w_mul_i64(z, z)))
+
+
+@always_inline
+def h_origin() -> HRow:
+    """The row of the centre point itself: the origin (0, 0, 0, 1)."""
+    return HRow(Int64(0), Int64(0), Int64(0), w_from_i64(Int64(1)))
+
+
+@always_inline
+def _h_m(ap: Int64, aq: Int64, bp: Int64, bq: Int64) -> W8:
+    """The 2 x 2 minor ap bq - aq bp, exact."""
+    return w_sub(w_mul_i64(ap, bq), w_mul_i64(aq, bp))
+
+
+@always_inline
+def h_plane(a: HRow, b: HRow, c: HRow) -> HPlane:
+    """The cofactors of rows a, b, c along a fourth row (HPlane): kx = -det(y, z, w), ky = det(x, z, w),
+    kz = -det(x, y, w), kw = det(x, y, z) over the three rows, each 3 x 3 determinant expanded along its
+    last column with the 2 x 2 minors of the other two rows."""
+    var yz_bc = _h_m(b.y, b.z, c.y, c.z)
+    var yz_ac = _h_m(a.y, a.z, c.y, c.z)
+    var yz_ab = _h_m(a.y, a.z, b.y, b.z)
+    var xz_bc = _h_m(b.x, b.z, c.x, c.z)
+    var xz_ac = _h_m(a.x, a.z, c.x, c.z)
+    var xz_ab = _h_m(a.x, a.z, b.x, b.z)
+    var xy_bc = _h_m(b.x, b.y, c.x, c.y)
+    var xy_ac = _h_m(a.x, a.y, c.x, c.y)
+    var xy_ab = _h_m(a.x, a.y, b.x, b.y)
+    var yzw = w_add(w_sub(w_mul(a.w, yz_bc), w_mul(b.w, yz_ac)), w_mul(c.w, yz_ab))
+    var xzw = w_add(w_sub(w_mul(a.w, xz_bc), w_mul(b.w, xz_ac)), w_mul(c.w, xz_ab))
+    var xyw = w_add(w_sub(w_mul(a.w, xy_bc), w_mul(b.w, xy_ac)), w_mul(c.w, xy_ab))
+    var xyz = w_add(w_sub(w_mul(w_from_i64(a.x), yz_bc), w_mul(w_from_i64(a.y), xz_bc)),
+                    w_mul(w_from_i64(a.z), xy_bc))
+    return HPlane(w_neg(yzw), xzw, w_neg(xyw), xyz)
+
+
+@always_inline
+def h_side(k: HPlane, d: HRow) -> Int:
+    """The sign of det(A, B, C, d) for the plane k of rows A, B, C: 1 when d is on the side the walk calls
+    inside, -1 outside, 0 on the plane (the walk orients every face so that the hull is on its >= 0 side)."""
+    var s = w16_add(w16_add(w_mul_wide(w_from_i64(d.x), k.kx), w_mul_wide(w_from_i64(d.y), k.ky)),
+                    w16_add(w_mul_wide(w_from_i64(d.z), k.kz), w_mul_wide(d.w, k.kw)))
+    return w16_sign(s)
+
+
+@always_inline
+def _h_lift(p: Int64, v: W8, q: Int64, u: W8) -> W8:
+    """p v - q u (an offset times another row's lifted word, less the converse), exact below 2^187."""
+    return w_sub(w_mul(w_from_i64(p), v), w_mul(w_from_i64(q), u))
+
+
+@always_inline
+def h_farther(a: HRow, b: HRow, c: HRow) -> Bool:
+    """For three collinear inverted points a, b, c (c on the ray from a through b, the walk's only use): c
+    lies strictly beyond b, the sign of (b - a) . (c - b) over the real points, each difference scaled by its
+    two positive lifted words: (D_b W_a - D_a W_b) . (D_c W_b - D_b W_c) > 0."""
+    var e1x = _h_lift(b.x, a.w, a.x, b.w)
+    var e1y = _h_lift(b.y, a.w, a.y, b.w)
+    var e1z = _h_lift(b.z, a.w, a.z, b.w)
+    var e2x = _h_lift(c.x, b.w, b.x, c.w)
+    var e2y = _h_lift(c.y, b.w, b.y, c.w)
+    var e2z = _h_lift(c.z, b.w, b.z, c.w)
+    var s = w16_add(w16_add(w_mul_wide(e1x, e2x), w_mul_wide(e1y, e2y)), w_mul_wide(e1z, e2z))
+    return w16_sign(s) > 0
+
+
+@always_inline
+def h_diameter(k: HPlane, shift: Int) -> Float32:
+    """The diameter of the sphere through the centre point that the plane k of three inverted rows stands for,
+    times 2^shift (the coordinates' exponent): the sphere |d|^2 kw + d . (kx, ky, kz) = 0 has its centre at
+    -(kx, ky, kz) / (2 kw), so its diameter is |(kx, ky, kz)| / |kw|. +inf when kw = 0 (the plane holds the
+    origin: the sphere is a plane through the centre point). A PRUNING bound only, within a few ulps (the
+    driver widens it by SP_REL_MARGIN), never an output or a decision."""
+    var top = w_bits(k.kw)
+    if top == 0:
+        return bitcast[DType.float32](UInt32(0x7F800000))
+    var kw = w_abs_f32(k.kw, -top)
+    var kx = w_abs_f32(k.kx, shift - top)
+    var ky = w_abs_f32(k.ky, shift - top)
+    var kz = w_abs_f32(k.kz, shift - top)
+    var s = identical_mul(kx, kx) + identical_mul(ky, ky)
+    s = s + identical_mul(kz, kz)
+    return identical_div(identical_sqrt(s), kw)
