@@ -48,6 +48,9 @@ from bindings.fingerprint_input_unpack import fp_input
 from providers.python.estimator_binding_pyapi_door import estimator_arguments
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitted_width_check
+from std.memory import unsafe_memcpy
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from x_neighbors.fp_items import FP_TANIMOTO, FP_MINMAX
 
 
@@ -71,6 +74,8 @@ struct SvmFpFit(Movable):
     var width: Int
     var columns: Int
     var rows: Int
+    # lane chem-graph-4: the admitted rows' dtype, for support_vectors_
+    var typestr: String
 
     def __init__(out self):
         self.keep = PythonObject(None)
@@ -78,6 +83,7 @@ struct SvmFpFit(Movable):
         self.width = 0
         self.columns = 0
         self.rows = 0
+        self.typestr = String()
 
 
 def _svm_xn_binding(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -116,19 +122,73 @@ def svm_fp_fit_x(model: PythonObject, fields: PythonObject, source: PythonObject
     fp.width = x.width
     fp.columns = x.buf.shape[1]
     fp.rows = n
+    fp.typestr = x.typestr.copy()
     _ = x^
     return gram
 
 
-def svm_fp_publish(fields: PythonObject, fp: SvmFpFit) raises:
+def _svm_fp_sv_typestr(typestr: String) -> String:
+    """The dtype of a fingerprint fit's support_vectors_: the admitted rows'
+    own where an Array holds it ('<f4' counts, '<u1' packed bytes or boolean
+    rows as 0/1, '<u2' / '<u4' / '<i1' / '<i4' / '<i8' words); 8-byte unsigned
+    and 2-byte signed words, which an Array does not hold, as their bytes."""
+    if (typestr == "<f4" or typestr == "<u1" or typestr == "<u2" or typestr == "<u4" or typestr == "<i1"
+            or typestr == "<i4" or typestr == "<i8"):
+        return typestr.copy()
+    return String("<u1")
+
+
+def _svm_fp_support_vectors(fields: PythonObject, fp: SvmFpFit, context: PythonObject) raises -> PythonObject:
+    """support_vectors_ of a fingerprint fit (lane chem-graph-4): the fitted
+    rows at `support_` (PACK's int32 indices into the training rows), X's
+    rows as scikit-learn's built-in kernels give them, gathered once per fit
+    from the admitted rows (one memcpy a support row, the rows across the
+    cores). PACK's support_vectors_ for a precomputed-coded fit held the
+    support rows of the Gram matrix; no query reads them (a precomputed
+    predict gathers the cross-kernel at `support_`)."""
+    var support = py_get(fields, "support_")
+    var n_sv = Int(py=support.shape[0])
+    var row_bytes = fp.width * 4 if fp.metric == FP_MINMAX else fp.width
+    var typestr = _svm_fp_sv_typestr(fp.typestr) if fp.metric != FP_MINMAX else String("<f4")
+    var item = 4 if typestr == "<f4" or typestr == "<u4" or typestr == "<i4" else (
+        8 if typestr == "<i8" else (2 if typestr == "<u2" else 1))
+    var cols = row_bytes // item
+    var out = family_array(Python.tuple(PythonObject(n_sv), PythonObject(cols)), typestr, context)
+    if n_sv == 0 or row_bytes == 0:
+        return out
+    var src = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=Int(py=classical_address(fp.keep)))
+    var dst = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=Int(py=classical_address(out)))
+    var sp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(py=classical_address(support)))
+    var tasks = host_predict_task_count(n_sv)
+    var chunk = host_predict_chunk(n_sv, tasks)
+    # the indices are the solver's own (PACK wrote them this call), each in [0, n)
+    def rows(c: Int) {imm src, imm dst, imm sp, imm chunk, imm n_sv, imm row_bytes}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, n_sv)
+        for r in range(lo, hi):
+            var at = Int(sp.unsafe_load(r))
+            unsafe_memcpy(dest=dst + r * row_bytes, src=src + at * row_bytes, count=row_bytes)
+    with GILReleased(Python()):
+        if tasks == 1:
+            rows(0)
+        else:
+            host_parallelize(rows, tasks)
+    _ = support
+    return out
+
+
+def svm_fp_publish(fields: PythonObject, fp: SvmFpFit, context: PythonObject) raises:
     """After a successful fit's PACK: a fingerprint fit's rows and words,
-    and `n_features_in_` as the fingerprint column count (scikit-learn's
-    attribute for a kernel given as a callable; PACK wrote the Gram matrix's
-    width); any other fit releases a previous fingerprint fit's rows."""
+    `support_vectors_` as the fingerprint rows of the support vectors
+    (lane chem-graph-4) and `n_features_in_` as the fingerprint column count
+    (scikit-learn's attribute for a kernel given as a callable; PACK wrote
+    the Gram matrix's width); any other fit releases a previous fingerprint
+    fit's rows."""
     if fp.metric < 0:
         if py_get(fields, "_fp_kernel_rows") is not None:
             py_setitem(fields, "_fp_kernel_rows", PythonObject(None))
         return
+    py_setitem(fields, "support_vectors_", _svm_fp_support_vectors(fields, fp, context))
     py_setitem(fields, "_fp_kernel_rows", fp.keep)
     py_setitem(fields, "_fp_kernel_metric", PythonObject(fp.metric))
     py_setitem(fields, "_fp_kernel_width", PythonObject(fp.width))

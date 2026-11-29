@@ -19,11 +19,23 @@ struct FpInput(Movable):
     var buf: AdmittedBuf
     var rows: Int
     var width: Int
+    # lane chem-graph-4: the admitted dtype ('<f4' counts, '<u1' packed bytes or
+    # boolean rows, '<u4' / '<u8' / '<i4' ... integer words); "" where a caller
+    # built the input itself. Read only by the SVM fingerprint fit's
+    # support_vectors_ (bindings/svm_fp_kernel_door.mojo).
+    var typestr: String
 
     def __init__(out self, var buf: AdmittedBuf, rows: Int, width: Int):
         self.buf = buf^
         self.rows = rows
         self.width = width
+        self.typestr = String()
+
+    def __init__(out self, var buf: AdmittedBuf, rows: Int, width: Int, typestr: String):
+        self.buf = buf^
+        self.rows = rows
+        self.width = width
+        self.typestr = typestr.copy()
 
 
 def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
@@ -37,7 +49,7 @@ def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
         var n = counts.shape[0]
         var d = counts.shape[1]
         fp_shape_check(caller, n, d, name)
-        return FpInput(counts^, n, d)
+        return FpInput(counts^, n, d, String("<f4"))
     var kind = classical_kind(view, context)
     if kind != "u" and kind != "i":
         if kind == "b" and Int(py=view.itemsize) == 1:
@@ -50,7 +62,7 @@ def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
             var nr = flags.shape[0]
             var nc = flags.shape[1]
             fp_shape_check(caller, nr, nc, name)
-            return FpInput(flags^, nr, nc)
+            return FpInput(flags^, nr, nc, String("<u1"))
         raise Error("TypeError: " + caller + ": " + name + " must hold bit-packed fingerprints as an integer "
                     "array (numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) "
                     "or boolean rows with one column per bit, got an array of kind '" + kind + "'")
@@ -60,6 +72,6 @@ def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
     var n = words.shape[0]
     var nb = words.shape[1] * item
     fp_shape_check(caller, n, nb, name)
-    return FpInput(words^, n, nb)
+    return FpInput(words^, n, nb, typestr)
 
 

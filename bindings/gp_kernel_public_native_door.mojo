@@ -514,6 +514,10 @@ def _kernel_name(kernel: PythonObject, context: PythonObject, snapshot: GPKernel
     if code == 0 or code == 1:
         var value = PythonObject(_kernel_scalar(_kernel_read(kernel, fields, layout[2])))
         return ("ConstantKernel(" if code == 0 else "WhiteKernel(") + String(py_call(b.repr, value)) + ")"
+    if code == 6 or code == 7:
+        # lane chem-graph-4: TanimotoKernel / MinMaxKernel, one scalar and no scales
+        var variance = PythonObject(_kernel_scalar(_kernel_read(kernel, fields, layout[2])))
+        return ("TanimotoKernel(" if code == 6 else "MinMaxKernel(") + String(py_call(b.repr, variance)) + ")"
     var scales = _kernel_read(kernel, fields, layout[3])
     # Admission established exact list/tuple and exact numeric leaf types.
     var name = ("RBF(" if code == 2 else "Matern(") + String(py_call(b.repr, scales))

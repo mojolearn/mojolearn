@@ -45,6 +45,7 @@ from core.identity_trace import IdentityTrace
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GP_K_CONST,
+    GP_K_MINMAX,
     GP_K_PROD,
     GP_K_RBF,
     GP_K_SUM,
@@ -62,6 +63,7 @@ from gaussian_process.checks.kernels import (
     gp_sqrt5,
     gp_validate_kernel,
 )
+from gaussian_process.gp_fp_items import gp_fp_value
 from gaussian_process.checks.kernel_gradient import (
     GP_GRAD_MATERN05,
     GP_GRAD_RBF,
@@ -130,6 +132,18 @@ def gp_const_dev_kernel(out_k: _P, mn_in: Int32, par: _P, node: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(mn_in):
         out_k.unsafe_store(t, ftz(par.unsafe_load(Int(node))))
+
+
+def gp_fp_dev_kernel(out_k: _P, x: _P, n_in: Int32, d_in: Int32, minmax_in: Int32, par: _P, node: Int32):
+    """`gp_fp_kernel` over `K(X, X)` with the variance read from the
+    parameter table (lane chem-graph-4)."""
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= n * n:
+        return
+    var i = t // n
+    var j = t - i * n
+    out_k.unsafe_store(t, gp_fp_value(x, i, x, j, Int(d_in), Int(minmax_in) != 0, par.unsafe_load(Int(node))))
 
 
 def gp_white_dev_kernel(out_k: _P, n_in: Int32, par: _P, node: Int32):
@@ -292,7 +306,7 @@ def gp_kernel_matrix_grad_dev(
                 count.append(1)
             else:
                 count.append(0)
-        else:
+        elif kind < GP_K_SUM:
             var ln = Int(spec.ls_len[t])
             var lsview = dls.create_sub_buffer[DType.float32](Int(spec.ls_off[t]), ln)
             var form = GP_GRAD_RBF
@@ -344,6 +358,25 @@ def gp_kernel_matrix_grad_dev(
             else:
                 count.append(0)
             _ = lsview^
+        else:
+            # lane chem-graph-4: GP_K_TANIMOTO / GP_K_MINMAX, the variance from
+            # the parameter table; d K / d log(variance) = K, a copy of the leaf
+            ctx.enqueue_function[gp_fp_dev_kernel](
+                _gp(slot), x.unsafe_ptr(), Int32(n), Int32(d),
+                Int32(1) if kind == GP_K_MINMAX else Int32(0), pp, Int32(t),
+                grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+            )
+            if is_free:
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, cells)
+                ctx.enqueue_function[gp_copy_kernel](
+                    gsub.unsafe_ptr(), slot.unsafe_ptr(), Int32(cells),
+                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                )
+                _ = gsub^
+                gi += 1
+                count.append(1)
+            else:
+                count.append(0)
         _ = slot^
         sp += 1
 

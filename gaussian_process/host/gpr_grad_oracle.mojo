@@ -49,7 +49,7 @@ from gaussian_process.host.gpr_oracle import (
     gpr_host_validate_kernel,
     gpr_host_validate_targets,
 )
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 
 
 @fieldwise_init
@@ -165,7 +165,7 @@ def gpr_host_kernel_matrix_grad(
                 grad[gi * cells + i * n + i] = ftz(spec.params[t])
             gi += 1
             count.append(1)
-        else:
+        elif kind < GPR_K_SUM:
             var ln = Int(spec.ls_len[t])
             var form = 0
             if kind == GPR_K_MATERN:
@@ -187,6 +187,11 @@ def gpr_host_kernel_matrix_grad(
                             grad[(gi + f) * cells + c] = _grad_cell(form, dd, d2, k, sqrt3, sqrt5)
             gi += ln
             count.append(ln)
+        else:
+            # lane chem-graph-4: TANIMOTO / MINMAX, d K / d log(variance) = K
+            unsafe_memcpy(dest=grad.unsafe_ptr() + gi * cells, src=value.unsafe_ptr(), count=cells)
+            gi += 1
+            count.append(1)
         stack.append(value^)
     return stack.pop()
 

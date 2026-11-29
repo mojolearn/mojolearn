@@ -126,6 +126,7 @@ from gaussian_process.checks.gp_sabotage import (
     sabotage_variance_kernel,
 )
 from kde.impl.distance.distance_ops import l2_unexp_core
+from gaussian_process.gp_fp_items import gp_fp_value
 from checks.numerics import (
     ftz,
     identical_div,
@@ -156,7 +157,12 @@ comptime GP_K_RBF = 2
 comptime GP_K_MATERN = 3
 comptime GP_K_SUM = 4
 comptime GP_K_PROD = 5
-comptime GP_K_KIND_COUNT = 6
+# lane chem-graph-4 (2026-11-29): the fingerprint leaves, numbered after every
+# older kind so each dispatch chain tests them last
+# (gaussian_process/gp_fp_items.mojo).
+comptime GP_K_TANIMOTO = 6
+comptime GP_K_MINMAX = 7
+comptime GP_K_KIND_COUNT = 8
 
 #: **STRUCTURAL PIN. DEVIATION 1756.** The longest postfix node list and the
 #: deepest operand stack accepted. Not a numerical parameter -- no bit
@@ -238,7 +244,8 @@ struct GPKernelSpec(Copyable, Movable):
 
     `kinds[t]`      one of the `GP_K_*` values
     `params[t]`     `constant_value` for CONST, `noise_level` for WHITE,
-                    `nu` for MATERN, unused (`+0.0`) for RBF, SUM and PROD
+                    `nu` for MATERN, `variance` for TANIMOTO and MINMAX,
+                    unused (`+0.0`) for RBF, SUM and PROD
     `ls_off[t]`     offset into `length_scales` for RBF and MATERN
     `ls_len[t]`     1 for an isotropic length scale, `n_features` for ARD.
                     **Anisotropic IS the ARD case**; there is no third
@@ -416,6 +423,39 @@ def gp_kernel_matern(
     return _leaf_spec(GP_K_MATERN, nu, length_scale)
 
 
+def _validate_variance(variance: Float32, what: String) raises:
+    """A fingerprint leaf's variance, refused as `gp_kernel_const` refuses
+    its constant: NaN and negative values by name."""
+    if variance != variance:
+        raise Error(what + ": variance is NaN; refused by name (DEVIATION 1768)")
+    if variance < Float32(0.0):
+        raise Error(
+            what
+            + ": variance must be non-negative, got bits 0x"
+            + gp_hex32_bits(variance)
+            + ". A negative variance makes the kernel matrix negative"
+            " definite, so the factorization would refuse at a pivot"
+            " downstream of the actual mistake"
+        )
+
+
+def gp_kernel_tanimoto(variance: Float32) raises -> GPKernelSpec:
+    """`TanimotoKernel(variance)` (lane chem-graph-4, GAUCHE's
+    TanimotoKernel times a scale): `variance * <x, y> / (<x, x> + <y, y> -
+    <x, y>)` on rows holding one column per fingerprint bit or counts
+    (`gaussian_process/gp_fp_items.mojo`). No length scale."""
+    _validate_variance(variance, String("gp_kernel_tanimoto"))
+    return _leaf_spec(GP_K_TANIMOTO, variance, List[Float32]())
+
+
+def gp_kernel_minmax(variance: Float32) raises -> GPKernelSpec:
+    """`MinMaxKernel(variance)` (lane chem-graph-4, GAUCHE's MinMaxKernel
+    times a scale): `variance * sum min(x_f, y_f) / sum max(x_f, y_f)` on
+    non-negative count rows. No length scale."""
+    _validate_variance(variance, String("gp_kernel_minmax"))
+    return _leaf_spec(GP_K_MINMAX, variance, List[Float32]())
+
+
 def _combine(
     a: GPKernelSpec, b: GPKernelSpec, op: Int
 ) raises -> GPKernelSpec:
@@ -485,6 +525,10 @@ def gp_kernel_from_name(name: String) raises -> Int:
         return GP_K_RBF
     if name == "Matern":
         return GP_K_MATERN
+    if name == "TanimotoKernel":
+        return GP_K_TANIMOTO
+    if name == "MinMaxKernel":
+        return GP_K_MINMAX
     if (
         name == "DotProduct"
         or name == "RationalQuadratic"
@@ -499,15 +543,16 @@ def gp_kernel_from_name(name: String) raises -> Int:
             + "' exists in scikit-learn (sklearn/gaussian_process/"
             "kernels.py) and is NOT implemented. gaussian_process/NOT_IMPLEMENTED.tsv"
             " carries the row and the reason. This lane implements"
-            " ConstantKernel, WhiteKernel, RBF and Matern at nu in"
-            " {0.5, 1.5, 2.5}, and sums and products of them. Refused by"
-            " name rather than silently substituted"
+            " ConstantKernel, WhiteKernel, RBF, Matern at nu in"
+            " {0.5, 1.5, 2.5}, TanimotoKernel and MinMaxKernel, and sums and"
+            " products of them. Refused by name rather than silently"
+            " substituted"
         )
     raise Error(
         "gp_kernel_from_name: unknown kernel '"
         + name
-        + "'. The supported names are ConstantKernel, WhiteKernel, RBF"
-        " and Matern"
+        + "'. The supported names are ConstantKernel, WhiteKernel, RBF,"
+        " Matern, TanimotoKernel and MinMaxKernel"
     )
 
 
@@ -587,6 +632,10 @@ def gp_kernel_name(spec: GPKernelSpec) -> String:
             out += "+"
         elif k == GP_K_PROD:
             out += "*"
+        elif k == GP_K_TANIMOTO:
+            out += "Tanimoto(0x" + gp_hex32_bits(spec.params[t]) + ")"
+        elif k == GP_K_MINMAX:
+            out += "MinMax(0x" + gp_hex32_bits(spec.params[t]) + ")"
         else:
             out += "?"
     return out
@@ -622,6 +671,10 @@ def gp_kernel_stack_depth(spec: GPKernelSpec) raises -> Int:
                 )
             sp -= 1
         elif k >= 0 and k < GP_K_SUM:
+            sp += 1
+            if sp > peak:
+                peak = sp
+        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX:
             sp += 1
             if sp > peak:
                 peak = sp
@@ -729,6 +782,10 @@ def gp_kernel_diag(spec: GPKernelSpec) raises -> Float32:
             stack.append(ftz(spec.params[t]))
         elif k == GP_K_RBF or k == GP_K_MATERN:
             stack.append(Float32(1.0))
+        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX:
+            # lane chem-graph-4: every row's similarity to itself is exactly 1
+            # (gaussian_process/gp_fp_items.mojo), so k(x, x) = variance
+            stack.append(ftz(spec.params[t]))
         else:
             var b = stack[len(stack) - 1]
             var a = stack[len(stack) - 2]
@@ -987,6 +1044,29 @@ def gp_matern_kernel(
     var third = ftz(identical_div(ss, Float32(3.0)))
     var pre5 = ftz(ftz(Float32(1.0) + s5) + third)
     out_k.unsafe_store(t, ftz(identical_mul(pre5, ftz(identical_exp(-s5)))))
+
+
+def gp_fp_kernel(
+    out_k: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    n_in: Int32,
+    d_in: Int32,
+    minmax_in: Int32,
+    variance: Float32,
+):
+    """`TanimotoKernel` / `MinMaxKernel` (lane chem-graph-4): one thread a
+    cell, `gp_fp_value` over the raw rows (no length scale, no prescale).
+    `minmax` is resolved on the host from the node kind."""
+    var m = Int(m_in)
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= m * n:
+        return
+    var i = t // n
+    var j = t - i * n
+    out_k.unsafe_store(t, gp_fp_value(x, i, y, j, Int(d_in), Int(minmax_in) != 0, variance))
 
 
 def gp_combine_kernel(
@@ -1348,7 +1428,9 @@ def gp_kernel_matrix(
                 grid_dim=(grid, 1, 1),
                 block_dim=(elem_tpb, 1, 1),
             )
-        else:
+        elif kind < GP_K_SUM:
+            # RBF and MATERN (lane chem-graph-4: the one compare that sends the
+            # fingerprint leaves past this branch)
             var lsview = dls.create_sub_buffer[DType.float32](
                 Int(spec.ls_off[t]), Int(spec.ls_len[t])
             )
@@ -1444,6 +1526,21 @@ def gp_kernel_matrix(
                         block_dim=(elem_tpb, 1, 1),
                     )
             _ = lsview^
+        else:
+            # GP_K_TANIMOTO / GP_K_MINMAX (gp_kernel_stack_depth refused every
+            # other kind): the raw rows, the variance from the node
+            ctx.enqueue_function[gp_fp_kernel](
+                slot.unsafe_ptr(),
+                x.unsafe_ptr(),
+                y.unsafe_ptr(),
+                Int32(m),
+                Int32(n),
+                Int32(d),
+                Int32(1) if kind == GP_K_MINMAX else Int32(0),
+                spec.params[t],
+                grid_dim=(grid, 1, 1),
+                block_dim=(elem_tpb, 1, 1),
+            )
         _ = slot^
         sp += 1
 

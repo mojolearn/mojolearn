@@ -381,8 +381,10 @@ class SVC(NumericModeMixin):
         rows have similarity 1. Both evaluate the n x n training kernel
         once at fit (as scikit-learn does for a kernel given as a
         callable), so fit needs n * n * 4 bytes for it; `support_vectors_`
-        then holds the support rows of that kernel, `gamma` is not read,
-        and `save` refuses the model. Other names, including 'polynomial'
+        then holds the support rows of `X` (float32 counts for
+        'minmax'; for 'tanimoto' the rows as given, boolean rows as 0/1
+        uint8 and uint64 words as their bytes), `gamma` is not read, and
+        `save` refuses the model. Other names, including 'polynomial'
         and 'tanh', raise.
     degree : int, default 3
         Degree of the 'poly' kernel, an integer in [0, 32]. Must stay 3
@@ -444,7 +446,8 @@ class SVC(NumericModeMixin):
     support_ : Array of shape (n_SV,), int32
         Indices of the support vectors in the training data.
     support_vectors_ : Array of shape (n_SV, n_features), float32
-        The support vectors.
+        The support vectors (under 'tanimoto' and 'minmax', the support
+        rows of X as described under `kernel`).
     dual_coef_ : Array of shape (1, n_SV) or (K - 1, n_SV), float32
         Dual coefficients, in scikit-learn's layout.
     intercept_ : Array of shape (1,) or (K(K-1)/2,), float32
@@ -955,6 +958,7 @@ class SVR(NumericModeMixin):
         fingerprint similarities, as in `SVC`: X holds bit-packed or
         boolean fingerprint rows (Tanimoto) or non-negative counts
         (MinMax), the n x n training kernel is evaluated once at fit,
+        `support_vectors_` holds the support rows of X as in `SVC`,
         `gamma` is not read and `save` refuses the model. Other names,
         including 'polynomial' and 'tanh', raise.
     degree : int, default 3
@@ -997,7 +1001,8 @@ class SVR(NumericModeMixin):
         Indices of the support vectors in the training data.
     support_vectors_ : Array of shape (n_SV, n_features), float32
         The support vectors (rows of the kernel matrix with
-        `kernel='precomputed'`).
+        `kernel='precomputed'`; the support rows of X under 'tanimoto'
+        and 'minmax').
     dual_coef_ : Array of shape (1, n_SV), float32
         `alpha_i - alpha*_i` for each support vector, in scikit-learn's
         layout.

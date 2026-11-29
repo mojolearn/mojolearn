@@ -213,6 +213,7 @@ _LAZY_NAMES = {
     "embedding": None, "Embedding": ".embedding",
     "ConstantKernel": "._gp_impl", "GaussianProcessRegressor": "._gp_impl", "Matern": "._gp_impl",
     "RBF": "._gp_impl", "WhiteKernel": "._gp_impl",
+    "TanimotoKernel": "._gp_impl", "MinMaxKernel": "._gp_impl",  # lane chem-graph-4
     "GaussianProcessClassifier": "._gpc_impl",
     "training": None, "SGD": ".training", "Adam": ".training", "AdamW": ".training",
     "clip_grad_norm_": ".training", "cross_entropy": ".training",
@@ -405,6 +406,8 @@ __all__ = [
     "Matern",
     "RBF",
     "WhiteKernel",
+    "TanimotoKernel",  # lane chem-graph-4
+    "MinMaxKernel",  # lane chem-graph-4
     "ExtraTreesClassifier",
     "ExtraTreesRegressor",
     "ElasticNet",

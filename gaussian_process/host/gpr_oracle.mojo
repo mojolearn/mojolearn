@@ -71,6 +71,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
+from gaussian_process.gp_fp_items import gp_fp_value
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -113,7 +114,10 @@ comptime GPR_K_RBF = 2
 comptime GPR_K_MATERN = 3
 comptime GPR_K_SUM = 4
 comptime GPR_K_PROD = 5
-comptime GPR_K_KIND_COUNT = 6
+# lane chem-graph-4: `kernels.mojo`'s GP_K_TANIMOTO / GP_K_MINMAX.
+comptime GPR_K_TANIMOTO = 6
+comptime GPR_K_MINMAX = 7
+comptime GPR_K_KIND_COUNT = 8
 
 #: `kernels.mojo::GP_MAX_NODES` and `GP_MAX_STACK` (DEVIATION 1756).
 comptime GPR_MAX_NODES = 16
@@ -188,6 +192,33 @@ def gpr_host_kernel_white(noise_level: Float32) raises -> GPHostKernelSpec:
             + chol_host_hex32_bits(noise_level)
         )
     return _leaf(GPR_K_WHITE, noise_level, List[Float32]())
+
+
+def _validate_variance(variance: Float32, what: String) raises:
+    """`kernels.mojo::_validate_variance` (lane chem-graph-4)."""
+    if variance != variance:
+        raise Error(what + ": variance is NaN; refused by name (DEVIATION 1768)")
+    if variance < Float32(0.0):
+        raise Error(
+            what
+            + ": variance must be non-negative, got bits 0x"
+            + chol_host_hex32_bits(variance)
+            + ". A negative variance makes the kernel matrix negative"
+            " definite, so the factorization would refuse at a pivot"
+            " downstream of the actual mistake"
+        )
+
+
+def gpr_host_kernel_tanimoto(variance: Float32) raises -> GPHostKernelSpec:
+    """`kernels.mojo::gp_kernel_tanimoto`."""
+    _validate_variance(variance, String("gp_kernel_tanimoto"))
+    return _leaf(GPR_K_TANIMOTO, variance, List[Float32]())
+
+
+def gpr_host_kernel_minmax(variance: Float32) raises -> GPHostKernelSpec:
+    """`kernels.mojo::gp_kernel_minmax`."""
+    _validate_variance(variance, String("gp_kernel_minmax"))
+    return _leaf(GPR_K_MINMAX, variance, List[Float32]())
 
 
 def _validate_length_scale(ls: List[Float32], what: String) raises:
@@ -343,6 +374,10 @@ def gpr_host_kernel_stack_depth(spec: GPHostKernelSpec) raises -> Int:
             sp += 1
             if sp > peak:
                 peak = sp
+        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX:
+            sp += 1
+            if sp > peak:
+                peak = sp
         else:
             raise Error(
                 "gp_kernel: the postfix node at index "
@@ -421,6 +456,8 @@ def gpr_host_kernel_diag(spec: GPHostKernelSpec) raises -> Float32:
             stack.append(ftz(spec.params[t]))
         elif k == GPR_K_RBF or k == GPR_K_MATERN:
             stack.append(Float32(1.0))
+        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX:
+            stack.append(ftz(spec.params[t]))
         else:
             var b = stack[len(stack) - 1]
             var a = stack[len(stack) - 2]
@@ -595,7 +632,9 @@ def gpr_host_kernel_matrix(
                         slotp.unsafe_store(i * n + j, ftz(spec.params[t]))
                     else:
                         slotp.unsafe_store(i * n + j, Float32(0.0))
-        else:
+        elif kind < GPR_K_SUM:
+            # RBF and MATERN (lane chem-graph-4: the one compare that sends the
+            # fingerprint leaves past this branch)
             var off = Int(spec.ls_off[t])
             var ln = Int(spec.ls_len[t])
             var tasks = host_predict_task_count(m)
@@ -666,6 +705,26 @@ def gpr_host_kernel_matrix(
             _ = xs^
             _ = ys^
             _ = ysp^
+        else:
+            # lane chem-graph-4: GPR_K_TANIMOTO / GPR_K_MINMAX, `gp_fp_kernel`'s
+            # cell (gaussian_process/gp_fp_items.mojo, the one spelling), whole
+            # rows per task as the RBF above
+            var minmax = kind == GPR_K_MINMAX
+            var variance = spec.params[t]
+            var xfp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x.unsafe_ptr()))
+            var yfp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
+            var fp_tasks = host_predict_task_count(m)
+            var fp_chunk = host_predict_chunk(m, fp_tasks)
+            def _fp_rows(c: Int) {imm xfp, imm yfp, imm slotp, imm fp_chunk, imm m, imm n, imm d, imm minmax, imm variance}:
+                var lo = c * fp_chunk
+                var hi = min(lo + fp_chunk, m)
+                for i in range(lo, hi):
+                    for j in range(n):
+                        slotp.unsafe_store(i * n + j, gp_fp_value(xfp, i, yfp, j, d, minmax, variance))
+            if fp_tasks == 1:
+                _fp_rows(0)
+            else:
+                host_parallelize(_fp_rows, fp_tasks)
         stack.append(slot^)
     # gp_copy_kernel: bit for bit, no ftz.
     return stack.pop()
