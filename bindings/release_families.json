@@ -7941,6 +7941,18 @@
     "shared"
    ],
    [
+    "_cluster_flowsom.py",
+    "cluster"
+   ],
+   [
+    "_neighbors_phenograph.py",
+    "cluster"
+   ],
+   [
+    "_scvi.py",
+    "neural"
+   ],
+   [
     "_svm_one_class.py",
     "shared"
    ],
