@@ -181,6 +181,11 @@ FAMILIES = (
                         # scvi-2 begin: the count samplers and SCVI (tools/identity_lanes/scvi.py)
                         "ops-count-samplers", "neural-scvi",
                         # scvi-2 end
+                        # gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (tools/identity_lanes/gnn_edge.py)
+                        "ops-gnn-edge-conv",
+                        "ops-gnn-dmpnn",
+                        "ops-gnn-mesh-block",
+                        # gnn-edge-1 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -424,6 +429,9 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
     "ops-count-samplers": "Session: gamma_sample, poisson_sample",  # lane scvi-2
     "neural-scvi": "SCVI: fit (KL warm-up, validation, early stopping), latent, normalized expression, predictive sample, ELBO",  # lane scvi-2
+    "ops-gnn-edge-conv": "Session: edge_conv (NNConv), aggr add / mean / max, Program",  # lane gnn-edge-1
+    "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
+    "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -540,6 +548,9 @@ PUBLIC_PENDING_LANES = {
     "ops-flip": "no reference",  # nn-3d-infer
     "ops-count-samplers": "no reference",  # lane scvi-2
     "neural-scvi": "no reference",  # lane scvi-2
+    "ops-gnn-edge-conv": "no reference",  # lane gnn-edge-1
+    "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
+    "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",

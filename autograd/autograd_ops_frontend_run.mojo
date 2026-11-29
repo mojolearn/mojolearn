@@ -248,6 +248,13 @@ comptime _SOP_SPF_POISSON_SAMPLE = 1247  # scvi-2
 comptime _SOP_SPF_FIRST = 1240
 comptime _SOP_SPF_LAST = 1249
 # scvi-1 end
+# gnn-edge-1 begin: message passing with edge features, 1000 + the session codes 300..302 (autograd/gnn_edge.mojo)
+comptime _SOP_GNN_EDGE_CONV = 1300
+comptime _SOP_GNN_DMPNN = 1301
+comptime _SOP_GNN_MESH_BLOCK = 1302
+comptime _SOP_GNN_FIRST = 1300
+comptime _SOP_GNN_LAST = 1309
+# gnn-edge-1 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -509,6 +516,11 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["gamma_sample"] = _SOP_SPF_GAMMA_SAMPLE
         self.codes["poisson_sample"] = _SOP_SPF_POISSON_SAMPLE
         # scvi-2 end
+        # gnn-edge-1 begin
+        self.codes["edge_conv"] = _SOP_GNN_EDGE_CONV
+        self.codes["dmpnn"] = _SOP_GNN_DMPNN
+        self.codes["mesh_block"] = _SOP_GNN_MESH_BLOCK
+        # gnn-edge-1 end
 
 
 # One table per process (identical contents in every extension that links this file).

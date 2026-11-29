@@ -7,11 +7,13 @@ from autograd.program import OpsProgram
 def program_node_random(c: Int) -> Bool:
     """THE ONE RULE for a captured node whose last integer is a random key a training replay advances: dropout
     (21), the scans over a captured cell (118, 120) and a checkpointed segment (119), randn_like (242, lane scvi-1),
-    gamma_sample and poisson_sample (246, 247, lane scvi-2). Program.fit's prepared replay (PreparedReplayNode
-    below) and the partitioned plan (autograd/partition_plan.mojo PartitionPlan.schedule, lane scvi-2) both resolve
-    it once per node when they are built (never per step). Compares: a code below 118 takes two, 118..120 three,
-    121..241 four (each as before lane scvi-2); 242 (scvi-1's, this wave) and the codes above it one or two more."""
-    return c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or (c >= 246 and c <= 247)))))
+    gamma_sample and poisson_sample (246, 247, lane scvi-2), dmpnn (301, lane gnn-edge-1: its last integer is its
+    dropout counter). Program.fit's prepared replay (PreparedReplayNode below) and the partitioned plan
+    (autograd/partition_plan.mojo PartitionPlan.schedule, lane scvi-2) both resolve it once per node when they are
+    built (never per step). Compares: a code below 118 takes two, 118..120 three, 121..241 four (each as before lane
+    scvi-2); 242 (scvi-1's, this wave) and the codes above it one to three more (merge-wave-4: 301 is tested only
+    after 246..247 has failed, so no code up to 247 pays it)."""
+    return c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or (c >= 246 and (c <= 247 or c == 301))))))
 
 
 struct PreparedReplayNode(Movable):
@@ -37,6 +39,7 @@ struct PreparedReplayNode(Movable):
         # 120: a scan with checkpoint_every (autograd/nn_scan.mojo OPS_SCAN_CKPT), keyed as the scan is
         # scvi-1: 242, randn_like (autograd/special_session.mojo), keyed as a dropout is. The test is regrouped so no
         # older code takes more compares than before (a code below 118 now takes two instead of four).
+        # gnn-edge-1: 301, dmpnn (autograd/gnn_edge.mojo), whose last integer is its dropout counter, joins the one rule.
         self.random = program_node_random(p.code[node])
 
 

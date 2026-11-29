@@ -101,6 +101,11 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # scvi-2 begin: seeded draws, and SCVI's seeded fits
                           'ops-count-samplers', 'neural-scvi',
                           # scvi-2 end
+                          # gnn-edge-1 begin: message passing with edge features, one seeded backward each and a fit
+                          'ops-gnn-edge-conv',
+                          'ops-gnn-dmpnn',
+                          'ops-gnn-mesh-block',
+                          # gnn-edge-1 end
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',

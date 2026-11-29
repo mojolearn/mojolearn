@@ -142,6 +142,9 @@ from autograd.projected_lstm import (
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
 from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
 # scvi-1 end
+# gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
+from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
+# gnn-edge-1 end
 # Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
 # recurrent layer's padded-step zeroing (autograd/per_step_ops.mojo).
 from autograd.per_step_ops import OPS_WEIGHTED_LOSS, weighted_loss, rnn_zero_padded
@@ -2211,6 +2214,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if code >= OPS_SPF_FIRST and code <= OPS_SPF_LAST:
                 return self._special_op(code, hs, ints, fs, x)
             # scvi-1 end
+            # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo), after every other test
+            if code >= OPS_GNN_FIRST and code <= OPS_GNN_LAST:
+                return self._gnn_op(code, hs, ints, fs, x)
+            # gnn-edge-1 end
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -2585,6 +2592,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var t = spf_session_op(self.tape, self.ex, code, x, ints, fs)
         return self._add(t, 0, False, 0)
     # scvi-1 end
+
+    # gnn-edge-1 begin
+    def _gnn_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 300..309 (autograd/gnn_edge.mojo): edge_conv, dmpnn, mesh_block. Each operand's kind (an
+        ids tensor or floats) is handed over; the operation checks every role. The result holds floats."""
+        var iw = List[Bool](capacity=len(hs))
+        for j in range(len(hs)):  # driver-loop: over the operation's operand handles (model structure), metadata only
+            iw.append(self.int_words[self._slot(hs[j])])
+        var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs)
+        return self._add(t, 0, False, 0)
+    # gnn-edge-1 end
 
     def _projected_lstm(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         if len(ints) != 5:
