@@ -59,6 +59,7 @@ from autograd.import_reader import (
 )
 from autograd.import_resolve import (
     MaybeInts, RCtx, _RProblem, _ail, _as, _fatal, _in, _numel, _resolve, _slice, _slice_range,
+    range_float_bounds,
 )
 from autograd.ops_api import (
     OPS_ABS, OPS_ADD, OPS_ARGMAX, OPS_AVGPOOL2D, OPS_CEIL, OPS_COMPARE, OPS_CONCAT, OPS_CONV2D,
@@ -325,7 +326,10 @@ def _in_table(op: String) -> Bool:
         or op == "Conv" or op == "MaxPool" or op == "AveragePool" or op == "Pad" or op == "Trilu"
         or op == "ConstantOfShape" or op == "Constant" or op == "CumSum" or op == "GatherND"
         # lane onnx-ops-2 (tested last: an op of the older table returns before these compares)
-        or op == "ConvTranspose" or op == "Tile" or op == "TopK")
+        or op == "ConvTranspose" or op == "Tile" or op == "TopK"
+        # lane onnx-ops-3 (after lane onnx-ops-2's): a float Range (an integer Range is folded and never reaches
+        # the table) and IsNaN
+        or op == "Range" or op == "IsNaN")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -1782,6 +1786,25 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             h = self.reshape(h, _session_shape(mid))
             h = self.opk(OPS_EXPAND, h, _session_shape(big))
             res.append(self.fit(h, n.outputs[0]))
+            return res^
+        # lane onnx-ops-3: the ops below are tested after every older op's branch
+        if op == "IsNaN":
+            # x != x is true exactly at a NaN (IEEE comparison, the same on every executor)
+            var hx = self.x(n, 0)
+            res.append(self.op(OPS_COMPARE, [hx, hx], [5], List[Float32]()))
+            return res^
+        if op == "Range":
+            # a float Range (an integer one is folded at resolve): output[i] = start + i * delta (ONNX), the
+            # positions 0 .. count - 1 a description uploaded as words, then one multiply and one add on the
+            # executor, each rounded to float32
+            var fb = range_float_bounds(self.c, self.g[], n)
+            if not fb.ok:
+                raise _fatal("the bounds of " + self.g[].st.text(n.name) + " are not static")
+            var cnt = fb.count
+            var iota = self.upload_ints(_range(0, cnt), [cnt])
+            var y = self.op2(OPS_MUL, iota, self.const_scalar(fb.delta))
+            y = self.op2(OPS_ADD, y, self.const_scalar(fb.start))
+            res.append(self.fit(y, n.outputs[0]))
             return res^
         raise Error("no lowering for " + op)
 
