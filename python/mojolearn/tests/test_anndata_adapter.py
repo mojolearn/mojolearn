@@ -641,6 +641,8 @@ def test_gr_spatial_autocorr_frame_by_gene():
     mla.gr.spatial_autocorr(adata, genes=["g3", "g1"])
     frame = adata.uns["moranI"]
     assert set(frame.index) == {"g1", "g3"} and "I" in frame.columns and "pval_norm" in frame.columns
+    # api-gaps-sc: Squidpy's columns only, in its order
+    assert list(frame.columns) == ["I", "pval_norm", "var_norm", "pval_norm_fdr_bh"]
     with pytest.raises(ValueError, match="var_names"):
         mla.gr.spatial_autocorr(adata, genes=["nope"])
     with pytest.raises(ValueError, match="attr"):

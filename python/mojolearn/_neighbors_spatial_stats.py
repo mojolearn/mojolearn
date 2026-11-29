@@ -95,9 +95,12 @@ def spatial_autocorr(X, connectivities, *, genes=None, mode="moran", transformat
     Notes
     -----
     Computations are in float32. ``var_norm`` of Geary's C is Geary's own
-    normality variance (Cliff and Ord, as esda); Squidpy reports Moran's
-    there. The permutations are the package's own counter-based draws, so
-    their p-values do not match Squidpy's draws, only their distribution.
+    normality variance (Cliff and Ord, as esda and Squidpy compute it).
+    ``pval_z_sim`` divides by the permutations' standard deviation and
+    ``var_sim`` is their variance, both over ``n_perms`` (as NumPy's
+    ``std`` and ``var``). The permutations are the package's own
+    counter-based draws, so their p-values do not match Squidpy's draws,
+    only their distribution.
 
     Raises
     ------

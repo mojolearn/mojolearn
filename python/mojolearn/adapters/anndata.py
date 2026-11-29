@@ -1178,9 +1178,12 @@ def _pack(adata, args, model, result, value):
                 "params": {"n_neighbors": args["n_neighs"], "coord_type": args["coord_type"],
                            "radius": args["radius"], "transform": args["transform"]}}
     if kind == "autocorr_frame":  # Squidpy's data frame: one row per tested gene, named by var_names
+        # Squidpy's columns only (squidpy gr/_ppatterns.py:496,519-521,264-266): the function's extra esda
+        # randomisation columns (pval_rand, var_rand and their corrections) are left out of the frame
         index = adata.var_names.take(_np.asarray(result["genes"]))
         return _pandas.DataFrame({name: _np.asarray(item) for name, item in result.items()  # over the columns
-                                  if name != "genes"}, index=index)
+                                  if name != "genes" and not name.startswith(("pval_rand", "var_rand"))},
+                                 index=index)
     raise AssertionError(kind)
 
 
