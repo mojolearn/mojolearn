@@ -567,11 +567,17 @@ def _label_spline_host(src: Int, rank: Int, in_d: List[Int], out_d: List[Int], o
     var stack = List[Float32](unsafe_uninit_length=max(k * n_in, 1))
     var y = List[Float32](unsafe_uninit_length=max(k * n_out, 1))
     var c0 = 0
+    # perf-audit-12: the stack stage's plan depends only on the chunk size: built once for k (again only for a short
+    # last chunk), as the device column does, not per chunk
+    var st_k = min(k, max(n_labels, 1))
+    var st = img_label_stack_stage(rank, in_d, out_d, orders, st_k)
     while c0 < n_labels:  # driver-loop: over chunks of label values (the memory bound's structure, ascending)
         var kc = min(k, n_labels - c0)
         var first = lo + Float32(c0)
         _onehot_host(src, _addr_f(stack), n_in, first, kc * n_in)
-        var st = img_label_stack_stage(rank, in_d, out_d, orders, kc)
+        if kc != st_k:
+            st = img_label_stack_stage(rank, in_d, out_d, orders, kc)
+            st_k = kc
         _stage_host(stack, st, 0, -1, _addr_f(y))
         _pick_host(_addr_f(y), dst, n_out, kc, first, rule, c0 == 0)
         c0 += kc

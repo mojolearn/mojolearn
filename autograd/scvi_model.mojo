@@ -1115,11 +1115,21 @@ def _marginal_chunk[E: Exec & Movable & Deinitable](
     if P > 1:
         for j in range(len(cin)):  # small-loop(the program's three or four inputs)
             var width = cshape[j].cols()
-            for r in range(P):  # small-loop(P: the samples a pass draws): one copy launch each, once per chunk
+            var mw = m * width
+            # perf-audit-12: the P copies by doubling (copy 1, then the filled blocks onto the next ones): about
+            # log2(P) + 1 copy launches per input instead of P; the same words land in the same places.
+            var first = Args()
+            first.p0 = cin[j]
+            first.p1 = rep[j]
+            s.ex.launch[OP_COPY](first, mw)
+            var done = 1
+            while done < P:  # small-loop(log2 P: the doublings of the filled block)
+                var take = min(done, P - done)
                 var c = Args()
-                c.p0 = cin[j]
-                c.p1 = rep[j] + r * m * width
-                s.ex.launch[OP_COPY](c, m * width)
+                c.p0 = rep[j]
+                c.p1 = rep[j] + done * mw
+                s.ex.launch[OP_COPY](c, take * mw)
+                done += take
             inputs[j] = rep[j]
             shapes[j] = ShapeN.matrix(m * P, width)
     for t in range(passes):  # driver-loop: over the passes (each replay is one launch per op over m * P rows)

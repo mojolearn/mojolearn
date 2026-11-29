@@ -257,25 +257,33 @@ def _compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List[Int],
     and the copies run forward, so no word is read after it is overwritten. Otherwise (api-gaps-sc: Scanpy's
     subset order, only callers who list their groups out of label order) the rows go through one scratch copy
     of the selection first. Words of the finished result only (rows are groups)."""
+    # perf-audit-12: each kept row is one contiguous run of `width` words, moved with one memcpy (a word-by-word
+    # loop before); the forward word loop stays only for a row whose source overlaps its destination.
     var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
     var kept = len(keep)
+    if width < 1 or kept < 1:
+        return
     if not ascending:
         var scratch = List[UInt32](length=max(1, blocks * kept * width), fill=0)
         for b in range(blocks):  # small-loop(the result's blocks)
             for i in range(kept):  # small-loop(rows: the kept result rows)
                 var src = (b * rows + keep[i]) * cols
                 var dst = (b * kept + i) * width
-                for c in range(width):  # small-loop(a kept row's words, into the scratch copy)
-                    scratch[dst + c] = w.unsafe_load(src + c)
-        for t in range(blocks * kept * width):  # small-loop(the selection's words, back to the front)
-            w.unsafe_store(t, scratch[t])
+                unsafe_memcpy(dest=scratch.unsafe_ptr() + dst, src=w + src, count=width)
+        unsafe_memcpy(dest=w, src=scratch.unsafe_ptr(), count=blocks * kept * width)
+        _ = len(scratch)
         return
     for b in range(blocks):  # small-loop(the result's blocks)
         for i in range(kept):  # small-loop(rows: the kept result rows)
             var src = (b * rows + keep[i]) * cols
             var dst = (b * kept + i) * width
-            for c in range(width):  # small-loop(a kept row's words, a forward move)
-                w.unsafe_store(dst + c, w.unsafe_load(src + c))
+            if src == dst:
+                continue
+            if src - dst >= width:
+                unsafe_memcpy(dest=w + dst, src=w + src, count=width)
+            else:
+                for c in range(width):  # small-loop(an overlapping row's words, a forward move)
+                    w.unsafe_store(dst + c, w.unsafe_load(src + c))
 
 
 

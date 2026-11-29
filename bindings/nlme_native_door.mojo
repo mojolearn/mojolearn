@@ -33,6 +33,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from bindings.native_error_class import error_without_class
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.py_balanced import py_call, py_setattr, py_item, py_type, py_contains
@@ -545,7 +546,8 @@ def _scatter(dg: List[Float32], stride: Int, order: List[Int], word: Int, contex
     var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
     var src = _F32P(unsafe_from_address=Int(dg.unsafe_ptr()))
     var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
-    var tasks = max(1, min(64, (n + 4095) // 4096))
+    # the host's task count with its grain floor (perf-audit-12: was capped at 64 tasks whatever the host's cores)
+    var tasks = max(1, host_predict_task_count_work(n, n))
     var chunk = (n + tasks - 1) // tasks
 
     def task(t: Int) {imm dst, imm src, imm op, imm chunk, imm n, imm word, imm stride}:
@@ -564,7 +566,7 @@ def _rows32(src: List[Float32], src_stride: Int, rows: Int, width: Int, context:
     var arr = admitted_storage(Python.tuple(rows, width) if width > 0 else Python.tuple(rows), "<f4", context)
     var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
     var sp = _F32P(unsafe_from_address=Int(src.unsafe_ptr()))
-    var tasks = max(1, min(64, (rows + 4095) // 4096))
+    var tasks = max(1, host_predict_task_count_work(rows, rows * w))  # the host's task count (was capped at 64)
     var chunk = (rows + tasks - 1) // tasks
 
     def task(t: Int) {imm dst, imm sp, imm chunk, imm rows, imm w, imm src_stride}:
@@ -784,21 +786,27 @@ def _nlme_predict[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObje
         var etp = _F32P(unsafe_from_address=Int(req.eta.unsafe_ptr()))
         var sip = _F32P(unsafe_from_address=Int(rec.sub_id.unsafe_ptr()))
 
-        def look(s: Int) {imm etp, imm sip, imm fip, imm fep, imm nf, imm q}:
-            var lo = 0
-            var hi = nf
-            var want = sip[s]
-            while lo < hi:  # driver-loop: one binary search over the fitted ids
-                var mid = (lo + hi) // 2
-                if fip[mid] < want:
-                    lo = mid + 1
-                else:
-                    hi = mid
-            if lo < nf and fip[lo] == want:
-                for a in range(q):  # driver-loop: over the etas
-                    etp[s * MQ + a] = fep[lo * q + a]
+        # perf-audit-12: chunks of subjects per task (the host's task count), not one task per subject for a single
+        # binary search each
+        var l_tasks = max(1, host_predict_task_count_work(n_sub, n_sub * 16))
+        var l_chunk = (n_sub + l_tasks - 1) // l_tasks
 
-        host_parallelize(look, n_sub)
+        def look(t: Int) {imm etp, imm sip, imm fip, imm fep, imm nf, imm q, imm l_chunk, imm n_sub}:
+            for s in range(t * l_chunk, min(n_sub, t * l_chunk + l_chunk)):  # this task's subjects
+                var lo = 0
+                var hi = nf
+                var want = sip[s]
+                while lo < hi:  # driver-loop: one binary search over the fitted ids
+                    var mid = (lo + hi) // 2
+                    if fip[mid] < want:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                if lo < nf and fip[lo] == want:
+                    for a in range(q):  # driver-loop: over the etas
+                        etp[s * MQ + a] = fep[lo * q + a]
+
+        host_parallelize(look, l_tasks)
         req.pred_only = True
         order = rec.order.copy()
         if host:
@@ -859,7 +867,9 @@ def _scatter_replicates(sim: List[Float32], n_rep: Int, order: List[Int], contex
     var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
     var src = _F32P(unsafe_from_address=Int(sim.unsafe_ptr()))
     var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
-    var chunks = max(1, min(64, (n + 4095) // 4096))
+    # the host's task count over every replicate's records, split per replicate (was capped at 64 chunks)
+    var units = max(1, host_predict_task_count_work(n * n_rep, n * n_rep))
+    var chunks = max(1, (units + max(n_rep, 1) - 1) // max(n_rep, 1))
     var chunk = (n + chunks - 1) // chunks
 
     def task(t: Int) {imm dst, imm src, imm op, imm chunk, imm chunks, imm n}:

@@ -1887,14 +1887,20 @@ def ld_kl_move_item(t: Int, g: GA):
     var d = Int(ip.unsafe_load(u + 1)) - lo
     var cnt = 0
     var wq = Int64(0)
+    # perf-audit-12: the weight to the node's own community is summed in the key pass (an exact Int64 sum, so its
+    # order does not matter), not in a second pass over the sorted keys
+    var kqa = Int64(0)
     for j in range(d):
         var v = Int(col.unsafe_load(lo + j))
         var w = val.unsafe_load(lo + j)
         if v == u:
             wq = _lv_dq(w, g)
         elif w != Float32(0):
-            ek.unsafe_store(lo + cnt, Int64(comm.unsafe_load(v)) * Int64(d) + Int64(j))
+            var cv = comm.unsafe_load(v)
+            ek.unsafe_store(lo + cnt, Int64(cv) * Int64(d) + Int64(j))
             cnt += 1
+            if Int(cv) == cu:
+                kqa += _lv_dq(w, g)
     if cnt == 0:
         return
     _heap_sort(ek, lo, cnt)
@@ -1902,11 +1908,6 @@ def ld_kl_move_item(t: Int, g: GA):
     var nu = Int64(_is(g, L_SZ).unsafe_load(u))
     var na = _ld_size(g, L_TLO, L_THI, cu)
     var ma = _lv_tot_s(g, L_MLO, L_MHI, cu)
-    var kqa = Int64(0)
-    for r in range(cnt):
-        var key = ek.unsafe_load(lo + r)
-        if key // d64 == Int64(cu):
-            kqa += _lv_dq(val.unsafe_load(lo + Int(key % d64)), g)
     var sur = g.n7 == LD_SUR
     var m = _fs(g, L_FV).unsafe_load(0)
     # the old community's change (Significance) or the quality now (Surprise): once per mover

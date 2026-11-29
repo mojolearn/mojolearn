@@ -296,6 +296,23 @@ def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stag
     var pfb = _up_f32(ctx, stage.pf)
     var padded = stage.npad > 0
     var coef = ctx.enqueue_create_buffer[DType.float32](stage.n_coef if padded else 1)
+    var dst = ctx.enqueue_create_buffer[DType.float32](max(stage.n_out, 1))
+    _stage_device_run(ctx, src, stage, coords, vote_rule, pib, pfb, coef, dst)
+    ctx.synchronize()
+    _ = coef^  # read by the prefilter and the gather above; drained
+    _ = pib^
+    _ = pfb^
+    return dst^
+
+
+def _stage_device_run(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
+                      coords: ImgF32Ptr, vote_rule: Int, mut pib: DeviceBuffer[DType.int32],
+                      mut pfb: DeviceBuffer[DType.float32], mut coef: DeviceBuffer[DType.float32],
+                      mut dst: DeviceBuffer[DType.float32]) raises:
+    """The launches of `_stage_device` on buffers the caller made (its words `pib` / `pfb`, the padded `coef` and
+    `dst`), queued only: no upload, allocation or drain, so a loop over same-shaped stages prepares them once
+    (perf-audit-12: the label splines rebuilt, uploaded, allocated and drained them per chunk of labels)."""
+    var padded = stage.npad > 0
     if padded:
         ctx.enqueue_function[img_pad_kernel](
             src.unsafe_ptr(), coef.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_coef),
@@ -309,7 +326,6 @@ def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stag
                 cptr, pib.unsafe_ptr(), Int32(a), stage.pi[IW_ORD + a], Int32(stage.mode), Int32(lines),
                 grid_dim=(_grid(lines), 1, 1), block_dim=(IMG_TPB, 1, 1),
             )
-    var dst = ctx.enqueue_create_buffer[DType.float32](max(stage.n_out, 1))
     if vote_rule >= 0:
         ctx.enqueue_function[img_vote_kernel](
             cptr, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
@@ -320,11 +336,6 @@ def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stag
             cptr, coords, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
             grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
         )
-    ctx.synchronize()
-    _ = coef^  # read by the prefilter and the gather above; drained
-    _ = pib^
-    _ = pfb^
-    return dst^
 
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
@@ -681,21 +692,48 @@ def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32
     var dst = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
     var stack = ctx.enqueue_create_buffer[DType.float32](max(k * n_in, 1))
     var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
+    # perf-audit-12: the stack stage's plan, its uploaded words and its coefficient and output blocks depend only on
+    # the chunk size, so they are made once for k (and once more for a short last chunk), not per chunk; the queue
+    # is in order (the next chunk's one-hot launch follows this chunk's pick), so it drains once, after the loop.
+    var st = img_label_stack_stage(rank, in_d, out_d, orders, min(k, max(n_labels, 1)))
+    var st_k = min(k, max(n_labels, 1))
+    var pib_s = _up_i32(ctx, st.pi)
+    var pfb_s = _up_f32(ctx, st.pf)
+    var coef_s = ctx.enqueue_create_buffer[DType.float32](st.n_coef if st.npad > 0 else 1)
+    var y = ctx.enqueue_create_buffer[DType.float32](max(st.n_out, 1))
+    var held = List[DeviceBuffer[DType.float32]]()
+    var held_i = List[DeviceBuffer[DType.int32]]()
     var c0 = 0
     while c0 < n_labels:  # driver-loop: over chunks of label values (the memory bound's structure, ascending)
         var kc = min(k, n_labels - c0)
         var first = lo + Float32(c0)
+        if kc != st_k:
+            # the short last chunk: its own plan and blocks, once; the k-sized ones stay held to the drain
+            held.append(coef_s^)
+            held.append(y^)
+            held.append(pfb_s^)
+            held_i.append(pib_s^)
+            st = img_label_stack_stage(rank, in_d, out_d, orders, kc)
+            st_k = kc
+            pib_s = _up_i32(ctx, st.pi)
+            pfb_s = _up_f32(ctx, st.pf)
+            coef_s = ctx.enqueue_create_buffer[DType.float32](st.n_coef if st.npad > 0 else 1)
+            y = ctx.enqueue_create_buffer[DType.float32](max(st.n_out, 1))
         ctx.enqueue_function[img_onehot_kernel](
             src.unsafe_ptr(), stack.unsafe_ptr(), Int32(n_in), first, Int32(kc * n_in),
             grid_dim=(_grid(kc * n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
-        var st = img_label_stack_stage(rank, in_d, out_d, orders, kc)
-        var y = _stage_device(ctx, stack, st, nocoords.unsafe_ptr(), -1)
+        _stage_device_run(ctx, stack, st, nocoords.unsafe_ptr(), -1, pib_s, pfb_s, coef_s, y)
         ctx.enqueue_function[img_label_pick_kernel](
             y.unsafe_ptr(), dst.unsafe_ptr(), Int32(n_out), Int32(kc), first, Int32(rule), Int32(1 if c0 == 0 else 0),
             grid_dim=(_grid(n_out), 1, 1), block_dim=(IMG_TPB, 1, 1))
-        ctx.synchronize()
-        _ = y^  # read by the pick above; drained
         c0 += kc
+    ctx.synchronize()
+    _ = y^  # read by the picks above; drained
+    _ = coef_s^
+    _ = pib_s^
+    _ = pfb_s^
+    _ = held^
+    _ = held_i^
     _ = nocoords^
     _ = stack^
     _ = pib^

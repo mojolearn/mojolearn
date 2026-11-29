@@ -9,6 +9,7 @@ door (the door imports it)."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from bindings.py_balanced import py_call, py_setattr, py_item, py_type
 from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
@@ -102,7 +103,7 @@ def _m64(values: List[Float64], rows: Int, cols: Int, context: PythonObject) rai
     var p = _F64P(unsafe_from_address=Int(py=classical_address(arr)))
     var src = _F64P(unsafe_from_address=Int(values.unsafe_ptr()))
     var n = rows * cols
-    var tasks = max(1, min(64, (n + 4095) // 4096))
+    var tasks = max(1, host_predict_task_count_work(n, n))  # the host's task count (perf-audit-12: was capped at 64)
     var chunk = (n + tasks - 1) // tasks
 
     def task(t: Int) {imm p, imm src, imm chunk, imm n}:
@@ -119,7 +120,7 @@ def _r32(src: List[Float32], rows: Int, width: Int, context: PythonObject) raise
     var arr = admitted_storage(Python.tuple(rows, width), "<f4", context)
     var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
     var sp = _F32P(unsafe_from_address=Int(src.unsafe_ptr()))
-    var tasks = max(1, min(64, (rows + 4095) // 4096))
+    var tasks = max(1, host_predict_task_count_work(rows, rows * max(width, 1)))  # the host's task count (was capped at 64)
     var chunk = (rows + tasks - 1) // tasks
 
     def task(t: Int) {imm dst, imm sp, imm chunk, imm rows, imm width}:
