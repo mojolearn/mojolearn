@@ -23,6 +23,10 @@ device kernels run one thread per subject).
         indefinite-eta-Hessian rule (pivoted LU, singular refused); the three covariance forms agree at a
         well-specified estimate, with a unit-diagonal correlation whose eigenvalues sum to its size; the
         Jacobi eigenvalues of a known matrix; Laplace recovers the known parameters
+    lane pmx-gaps-1: the three-compartment models at width 7: values and first derivatives (IV and oral) against
+        a float64 RK4 integration of the compartment equations; second and third derivatives against differences
+        of the exact lower orders; exact FO / FOCE / FOCEI / Laplace gradients against differences of the OFV; a
+        short FOCEI fit descends; more than 30 estimated parameters refused by name
 """
 from std.math import exp, sqrt, log
 from std.testing import TestSuite
@@ -33,7 +37,7 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
-    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS,
+    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL,
 )
 from nlme.jet import Jet, JetN
 from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS
@@ -518,6 +522,220 @@ def test_laplace_recovers_known_parameters() raises:
     require(res.rep[4] > 0.015 and res.rep[4] < 0.1, "OMEGA_V " + String(res.rep[4]))
     require(res.rep[5] > 0.005 and res.rep[5] < 0.018, "SIGMA " + String(res.rep[5]))
     require(res.cov_ok, "the covariance step failed: " + res.cov_message)
+
+
+# ---- lane pmx-gaps-1: the three-compartment models at derivative width MK3 --------------------------------------
+
+
+def _three_ref(p: List[Float64], oral: Bool, t: Float64) -> Float64:
+    """The test's oracle: the central concentration t after a dose of 100 (into the depot when `oral`, else the
+    central compartment) by classical RK4 in float64 on the compartment equations, 20000 steps. p = (CL, V1, Q2,
+    V2, Q3, V3[, KA])."""
+    var cl = p[0]
+    var v1 = p[1]
+    var k10 = cl / v1
+    var k12 = p[2] / v1
+    var k21 = p[2] / p[3]
+    var k13 = p[4] / v1
+    var k31 = p[4] / p[5]
+    var ka = p[6] if oral else 0.0
+    var x = SIMD[DType.float64, 4](0.0)   # central, peripheral 2, peripheral 3, depot
+    if oral:
+        x[3] = 100.0
+    else:
+        x[0] = 100.0
+    var n = 20000
+    var h = t / Float64(n)
+    var kr = SIMD[DType.float64, 8](0.0)
+    kr[0] = k10
+    kr[1] = k12
+    kr[2] = k13
+    kr[3] = k21
+    kr[4] = k31
+    kr[5] = ka
+    for _ in range(n):
+        var a = _three_rhs(x, kr)
+        var b = _three_rhs(x + 0.5 * h * a, kr)
+        var c = _three_rhs(x + 0.5 * h * b, kr)
+        var d = _three_rhs(x + h * c, kr)
+        x = x + (h / 6.0) * (a + 2.0 * b + 2.0 * c + d)
+    return x[0] / v1
+
+
+def _three_rhs(y: SIMD[DType.float64, 4], kr: SIMD[DType.float64, 8]) -> SIMD[DType.float64, 4]:
+    """dx/dt of (central, peripheral 2, peripheral 3, depot) with kr = (k10, k12, k13, k21, k31, KA)."""
+    var d = SIMD[DType.float64, 4](0.0)
+    d[0] = -(kr[0] + kr[1] + kr[2]) * y[0] + kr[3] * y[1] + kr[4] * y[2] + kr[5] * y[3]
+    d[1] = kr[1] * y[0] - kr[3] * y[1]
+    d[2] = kr[2] * y[0] - kr[4] * y[2]
+    d[3] = -kr[5] * y[3]
+    return d
+
+
+def _three_pv(oral: Bool) -> SIMD[DType.float32, 8]:
+    """CL 2, V1 10, Q2 3, V2 30, Q3 0.5, V3 50 (KA 1.5 first for the oral model, the estimator's order)."""
+    var pv = SIMD[DType.float32, 8](0.0)
+    var o = 1 if oral else 0
+    if oral:
+        pv[0] = 1.5
+    pv[o] = 2.0
+    pv[o + 1] = 10.0
+    pv[o + 2] = 3.0
+    pv[o + 3] = 30.0
+    pv[o + 4] = 0.5
+    pv[o + 5] = 50.0
+    return pv
+
+
+def _three_ref_params(pv: SIMD[DType.float32, 8], oral: Bool) -> List[Float64]:
+    """The oracle's parameter order (CL, V1, Q2, V2, Q3, V3, KA) from the estimator's."""
+    var o = 1 if oral else 0
+    var p = List[Float64]()
+    for i in range(6):
+        p.append(Float64(pv[o + i]))
+    p.append(Float64(pv[0]) if oral else 0.0)
+    return p^
+
+
+def test_three_compartment_values_and_gradients_against_rk4() raises:
+    for oral in [False, True]:
+        var model = MODEL_THREE_CMT_ORAL if oral else MODEL_THREE_CMT
+        var pv = _three_pv(oral)
+        var t = Float64(3.0)
+        var f = _one_dose[True, 1, MK3](model, oral, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
+        var ref = _three_ref(_three_ref_params(pv, oral), oral, t)
+        require(_close(Float64(f.v), ref, 1e-4), "three compartments (oral " + String(oral) + ") C(3) " + String(f.v)
+                + " vs RK4 " + String(ref))
+        var k = 7 if oral else 6
+        for j in range(k):
+            var up = _three_ref_params(pv, oral)
+            var dn = _three_ref_params(pv, oral)
+            # estimator index j -> oracle index (KA is the estimator's first, the oracle's last)
+            var oi = (6 if j == 0 else j - 1) if oral else j
+            var hstep = 1e-4 * up[oi]
+            up[oi] = up[oi] + hstep
+            dn[oi] = dn[oi] - hstep
+            var fd = (_three_ref(up, oral, t) - _three_ref(dn, oral, t)) / (2.0 * hstep)
+            require(abs(Float64(f.d[j]) - fd) <= 2e-3 * max(abs(fd), 1e-3 * abs(ref)),
+                    "three compartments (oral " + String(oral) + ") dC/dp" + String(j) + " " + String(f.d[j]) + " vs "
+                    + String(fd))
+        # the IV model's seventh lane stays exactly zero
+        if not oral:
+            require(f.d[6] == Float32(0.0), "the unused lane stays zero")
+
+
+def test_three_compartment_hessian_and_third_order() raises:
+    # second derivatives against differences of the exact first derivatives; third against the exact Hessian
+    var pv = _three_pv(True)
+    var f = _one_dose[True, T3K3, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                      Float32(3.0))
+    var f2 = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                     Float32(3.0))
+    require(f2.v == f.v and f2.d[2] == f.d[2] and f2.h[hixk[MK3](1, 2)] == f.h[hixk[MK3](1, 2)],
+            "orders 2 and 3 agree at width 7")
+    var up = pv
+    var dn = pv
+    up[2] = pv[2] + Float32(0.02)   # V1
+    dn[2] = pv[2] - Float32(0.02)
+    var fu = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, up, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                     Float32(3.0))
+    var fdn = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, dn, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                      Float32(3.0))
+    # d2C / dCL dV1 (lanes 1, 2) and d2C / dQ3 dV1 (lanes 5, 2)
+    for j in [1, 5]:
+        var fd = (Float64(fu.d[j]) - Float64(fdn.d[j])) / 0.04
+        var hv = Float64(f.h[hixk[MK3](j, 2)])
+        require(abs(hv - fd) <= 3e-2 * max(abs(fd), 1e-4), "d2C/dp" + String(j) + "dV1 " + String(hv) + " vs " + String(fd))
+    # d3C / dKA dCL dV1 against differences of the exact Hessian entry (KA, CL) in V1
+    var fd3 = (Float64(fu.h[hixk[MK3](0, 1)]) - Float64(fdn.h[hixk[MK3](0, 1)])) / 0.04
+    var tv = Float64(f.t[h3ixk[MK3](0, 1, 2)])
+    require(abs(tv - fd3) <= 5e-2 * max(abs(fd3), 1e-4), "d3C/dKAdCLdV1 " + String(tv) + " vs " + String(fd3))
+
+
+def _three_settings(method: Int, oral: Bool) -> NlmeSettings:
+    """The three-compartment model at CL 2, V1 10, Q2 3, V2 30, Q3 0.5, V3 50 (KA 1.5), exponential etas on CL and
+    V1 (OMEGA 0.09, 0.04), proportional error, a power weight effect on CL."""
+    var st = NlmeSettings(MODEL_THREE_CMT_ORAL if oral else MODEL_THREE_CMT, method, ERROR_PROPORTIONAL)
+    var o = 1 if oral else 0
+    st.theta = f64s(1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0) if oral else f64s(2.0, 10.0, 3.0, 30.0, 0.5, 50.0)
+    st.eta_of[o] = 0
+    st.eta_of[o + 1] = 1
+    st.q = 2
+    st.omega = f64s(0.09, 0.04)
+    st.sigma = f64s(0.01)
+    st.c = 1
+    st.cov_param[0] = o
+    st.cov_col[0] = 0
+    st.cov_ref[0] = 70.0
+    st.cov_init[0] = 0.75
+    st.max_iter = 50
+    st.tol = 1e-6
+    return st^
+
+
+def _three_gradient(method: Int, oral: Bool, what: String) raises:
+    var req = nlme_request(_three_settings(method, oral))
+    var model = MODEL_THREE_CMT_ORAL if oral else MODEL_THREE_CMT
+    var pop = Population(6, Float32(100.0), Float32(0.0), Float32(1.0) if oral else Float32(0.0))
+    var sim = NlmeHost[MK3](req.spec.copy(), req.fs.copy(), pop.records(model, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(17))
+    var be = NlmeHost[MK3](req.spec.copy(), req.fs.copy(), pop.records(model, True), req.sh.q, req.sh.p)
+    var off = req.copy()
+    for i in range(off.sh.p):
+        off.phi[i] = off.phi[i] + Float64(0.05) * Float64((i % 3) - 1)
+    gradient_case(be, off, Float64(1e-2), Float64(5e-2), what)
+
+
+def test_three_compartment_gradients() raises:
+    _three_gradient(METHOD_FOCEI, False, "three compartments FOCEI")
+    _three_gradient(METHOD_FO, True, "three compartments oral FO")
+    _three_gradient(METHOD_FOCE, True, "three compartments oral FOCE")
+    _three_gradient(METHOD_LAPLACE, True, "three compartments oral Laplace")
+
+
+def test_three_compartment_fit_descends() raises:
+    # one short FOCEI fit through the host column (width picked from the model code) from a perturbed start
+    var truth = nlme_request(_three_settings(METHOD_FOCEI, False))
+    var pop = Population(12, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost[MK3](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_THREE_CMT, False), truth.sh.q,
+                            truth.sh.p)
+    simulate_into(sim, pop, truth, UInt64(19))
+    var st = _three_settings(METHOD_FOCEI, False)
+    st.theta = f64s(2.6, 13.0, 3.0, 30.0, 0.5, 50.0)
+    var start = nlme_request(st)
+    var probe = NlmeHost[MK3](start.spec.copy(), start.fs.copy(), pop.records(MODEL_THREE_CMT, True), start.sh.q,
+                              start.sh.p)
+    var ofv0 = nlme_sum_ofv(probe.evaluate(_phi32(start.phi), False))
+    var res = NlmeHostColumn.fit(pop.records(MODEL_THREE_CMT, True), start)
+    require(res.ofv < ofv0, "three compartments FOCEI did not descend")
+    require(abs(res.rep[0] / 2.0 - 1.0) < 0.3, "CL " + String(res.rep[0]))
+
+
+def test_three_compartment_parameter_limit_refused() raises:
+    # 7 THETAs + 8 covariate effects + a full 5 x 5 OMEGA (15) + combined error (2) = 32 > 30
+    var st = _three_settings(METHOD_FOCEI, True)
+    st.error = ERROR_COMBINED
+    st.sigma = f64s(0.01, 0.01)
+    st.q = 5
+    for k in range(5):
+        st.eta_of[k] = k
+    st.omega_full = True
+    st.omega = List[Float64](length=25, fill=0.0)
+    for a in range(5):
+        st.omega[a * 5 + a] = 0.1
+    st.c = 8
+    for e in range(8):
+        st.cov_param[e] = e % 7
+        st.cov_col[e] = 0
+        st.cov_kind[e] = COV_EXPONENTIAL
+        st.cov_ref[e] = 60.0
+        st.cov_init[e] = 0.0
+    var refused = False
+    try:
+        _ = nlme_request(st)
+    except e:
+        refused = String(e).find("at most 30") >= 0
+    require(refused, "more than 30 estimated parameters must be refused by name")
 
 
 def main() raises:
