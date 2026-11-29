@@ -9,7 +9,9 @@ the record columns become a typed `NlmeRequest` and `NlmeRecordInput`
 admission path (bindings/admitted_input_unpack.mojo `admit_f32`, float32,
 non-finite values passed through to the record checks).
 RUN (typed Mojo, GIL released): the column `C` the binding compiles
-(nlme/host_column.mojo or nlme/device_column.mojo).
+(nlme/host_column.mojo or nlme/device_column.mojo), or with `device='cpu'` in
+the GPU binary its host column `H` (lane nlme-2: the same source as the CPU
+binding's column, chosen once per public call in UNPACK).
 PACK: the fitted attributes and the per-record arrays (input order).
 
 THE FAMILY'S OWN DOOR. Operation codes 0..3 are this family's alone; no
@@ -36,7 +38,7 @@ from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_f32, admitted_storage, AdmittedX
 from nlme.layout import (
     MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
-    METHOD_FO, METHOD_FOCE, METHOD_FOCEI, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED,
+    METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
     DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params,
 )
@@ -44,6 +46,8 @@ from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
 from nlme.fit import NlmeRequest, NlmeColumn
 from nlme.settings import NlmeSettings, nlme_request
+from core.device_route import DEVICE_INSTALL, device_code, device_refusal
+from core.function_device import function_device_decide
 
 comptime NLME_OP_INITIALIZE = 0
 comptime NLME_OP_FIT = 1
@@ -54,7 +58,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The constructor's parameters, in its order (python/mojolearn/nlme.py).
-comptime NLME_PARAMETERS = 13
+comptime NLME_PARAMETERS = 15
 
 
 def _param_names(model: Int) -> List[String]:
@@ -123,9 +127,10 @@ struct _Parsed(Copyable, Movable):
     var k: Int
     var q: Int
     var ncov_needed: Int
+    var host: Bool               # lane nlme-2: run the host column (device='cpu', or a CPU-only binary)
 
 
-def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
+def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
     """UNPACK: the constructor values (attributes of the estimator) as typed
     settings; `nlme_request` (nlme/settings.mojo) validates the values and
     lays out the spec words and the starting phi."""
@@ -150,8 +155,10 @@ def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
         method = METHOD_FOCE
     elif meth == "focei":
         method = METHOD_FOCEI
+    elif meth == "laplace":
+        method = METHOD_LAPLACE
     else:
-        raise Error("ValueError: method must be 'fo', 'foce' or 'focei', not '" + meth + "'")
+        raise Error("ValueError: method must be 'fo', 'foce', 'focei' or 'laplace', not '" + meth + "'")
     var ename = _str(py_attr(model_obj, "error"), "error")
     var error = 0
     if ename == "additive":
@@ -243,8 +250,41 @@ def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
     st.tol = Float64(py=py_attr(model_obj, "tol"))
     st.max_inner = Int(py=py_attr(model_obj, "max_inner_iter"))
     st.covariance = Int(py=py_attr(model_obj, "covariance")) != 0
+    st.matrix = _covariance_matrix(py_attr(model_obj, "covariance_matrix"))
+    var host = _device_host[HAS_GPU](py_attr(model_obj, "device"))
     var req = nlme_request(st)
-    return _Parsed(req^, model, k, q, ncov_needed)
+    return _Parsed(req^, model, k, q, ncov_needed, host)
+
+
+def _covariance_matrix(value: PythonObject) raises -> Int:
+    """NONMEM's $COVARIANCE MATRIX= (lane nlme-2): 'sandwich' (R^-1 S R^-1, the
+    default; nlmixr2's 'r,s' is the same form), 'r' (2 R^-1) or 's' (4 S^-1),
+    case-insensitive."""
+    var word = _str(value, "covariance_matrix")
+    if word == "sandwich" or word == "r,s":
+        return COVMAT_SANDWICH
+    if word == "r":
+        return COVMAT_R
+    if word == "s":
+        return COVMAT_S
+    raise Error("ValueError: covariance_matrix must be 'sandwich' (or 'r,s'), 'R' or 'S', not '" + word + "'")
+
+
+def _device_host[HAS_GPU: Bool](value: PythonObject) raises -> Bool:
+    """`device=` (lane nlme-2), read once per public call: None (this
+    installation's device), exact 'gpu' or 'cpu', in the estimators' words
+    (core/device_route.mojo, core/function_device.mojo). True when the host
+    column runs: an explicit 'cpu' in the GPU binary (its host column, the same
+    source as the CPU binding's), or any accepted value in the CPU binary. An
+    explicit 'gpu' in the CPU binary is refused (`device_gpu_absent`)."""
+    var request = DEVICE_INSTALL
+    if value is not None:
+        var code = device_code(String(py=value)) if _is_str(value) else -1
+        if code < 0:
+            device_refusal(String(py=py_call(native_loaded_module("builtins").repr, value)))
+        request = code
+    var device = function_device_decide(request, not HAS_GPU, True, True, "NonlinearMixedEffects")
+    return device.host_beside or not HAS_GPU
 
 
 def _eta_kind(name: String) raises -> Int:
@@ -376,15 +416,17 @@ def _nlme_initialize(model: PythonObject, args: PythonObject) raises -> PythonOb
         raise Error("TypeError: NonlinearMixedEffects takes " + String(NLME_PARAMETERS) + " parameters")
     var names = List[String]()
     for nm in ["model", "method", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates", "max_iter",
-               "tol", "max_inner_iter", "covariance"]:  # driver-loop: over the constructor's parameter names
+               "tol", "max_inner_iter", "covariance", "covariance_matrix", "device"]:  # driver-loop: over the constructor's parameter names
         names.append(String(nm))
     for i in range(NLME_PARAMETERS):  # driver-loop: over the constructor's parameters
         py_setattr(model, names[i], py_item(args, PythonObject(i)))
     return PythonObject(None)
 
 
-def _nlme_fit[C: NlmeColumn](model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var parsed = _parse(model, context)
+def _nlme_fit[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObject, args: PythonObject,
+                                                         context: PythonObject) raises -> PythonObject:
+    var parsed = _parse[HAS_GPU](model, context)
+    var host = parsed.host
     var cols = _admit_records(args, 0, True, parsed.model, parsed.ncov_needed, context)
     var req = parsed.req.copy()
     var res = NlmeFitResult()
@@ -398,7 +440,10 @@ def _nlme_fit[C: NlmeColumn](model: PythonObject, args: PythonObject, context: P
         sub_id = rec.sub_id.copy()
         n_sub = rec.n_sub
         n_obs = rec.n_obs
-        res = C.fit(rec^, req)
+        if host:
+            res = H.fit(rec^, req)
+        else:
+            res = C.fit(rec^, req)
     _ = cols^
     var sh = req.sh.copy()
     var q = sh.q
@@ -414,6 +459,12 @@ def _nlme_fit[C: NlmeColumn](model: PythonObject, args: PythonObject, context: P
     py_setattr(model, "sigma_se_", _vec64(res.se, sh.k + sh.c + sh.nom, sh.nsig, context))
     py_setattr(model, "covariance_", _mat64(res.cov_rep, sh.p, context))
     py_setattr(model, "covariance_ok_", PythonObject(res.cov_ok))
+    # lane nlme-2: the covariance step's correlation matrix, its eigenvalues and condition number, and
+    # NONMEM's message when the step failed ("" otherwise)
+    py_setattr(model, "correlation_", _mat64(res.corr, sh.p, context))
+    py_setattr(model, "covariance_eigenvalues_", _vec64(res.eig, 0, sh.p, context))
+    py_setattr(model, "condition_number_", PythonObject(res.cond))
+    py_setattr(model, "covariance_message_", PythonObject(res.cov_message))
     py_setattr(model, "ofv_", PythonObject(res.ofv))
     py_setattr(model, "gradient_", _vec64(res.grad, 0, sh.p, context))
     py_setattr(model, "n_iter_", PythonObject(res.n_iter))
@@ -478,8 +529,10 @@ def _fitted_phi(model: PythonObject, context: PythonObject, mut req: NlmeRequest
     return True
 
 
-def _nlme_predict[C: NlmeColumn](model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var parsed = _parse(model, context)
+def _nlme_predict[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObject, args: PythonObject,
+                                                             context: PythonObject) raises -> PythonObject:
+    var parsed = _parse[HAS_GPU](model, context)
+    var host = parsed.host
     var req = parsed.req.copy()
     _ = _fitted_phi(model, context, req, True)
     var kind = _str(py_item(args, PythonObject(11)), "kind")
@@ -519,15 +572,20 @@ def _nlme_predict[C: NlmeColumn](model: PythonObject, args: PythonObject, contex
         host_parallelize(look, n_sub)
         req.pred_only = True
         order = rec.order.copy()
-        dg = C.predict(rec^, req)
+        if host:
+            dg = H.predict(rec^, req)
+        else:
+            dg = C.predict(rec^, req)
     _ = cols^
     _ = fids^
     _ = feta^
     return _scatter(dg, DG_STRIDE, order, DG_IPRED if kind == "ipred" else DG_PRED, context)
 
 
-def _nlme_simulate[C: NlmeColumn](model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var parsed = _parse(model, context)
+def _nlme_simulate[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObject, args: PythonObject,
+                                                              context: PythonObject) raises -> PythonObject:
+    var parsed = _parse[HAS_GPU](model, context)
+    var host = parsed.host
     var req = parsed.req.copy()
     _ = _fitted_phi(model, context, req, False)
     var seed = Int(py=py_item(args, PythonObject(11)))
@@ -540,13 +598,18 @@ def _nlme_simulate[C: NlmeColumn](model: PythonObject, args: PythonObject, conte
     with GILReleased(Python()):
         var rec = nlme_records(cols.input)
         order = rec.order.copy()
-        sim = C.simulate(rec^, req)
+        if host:
+            sim = H.simulate(rec^, req)
+        else:
+            sim = C.simulate(rec^, req)
     _ = cols^
     return _scatter(sim, 1, order, 0, context)
 
 
-def nlme_door[C: NlmeColumn](args_ptr: PyObjectPtr) -> PyObjectPtr:
-    """The C entry body: `(model, operation, args, context)`."""
+def nlme_door[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](args_ptr: PyObjectPtr) -> PyObjectPtr:
+    """The C entry body: `(model, operation, args, context)`. `C` is the
+    binary's column, `H` its host column (the same as `C` in the CPU binary),
+    `HAS_GPU` whether `C` is the device column (lane nlme-2: `device=`)."""
     try:
         var call = PythonObject(from_borrowed=args_ptr)
         var model = py_item(call, PythonObject(0))
@@ -557,11 +620,11 @@ def nlme_door[C: NlmeColumn](args_ptr: PyObjectPtr) -> PyObjectPtr:
             return _nlme_initialize(model, args).steal_data()
         classical_connect_numpy(context)
         if operation == NLME_OP_FIT:
-            return _nlme_fit[C](model, args, context).steal_data()
+            return _nlme_fit[C, H, HAS_GPU](model, args, context).steal_data()
         if operation == NLME_OP_PREDICT:
-            return _nlme_predict[C](model, args, context).steal_data()
+            return _nlme_predict[C, H, HAS_GPU](model, args, context).steal_data()
         if operation == NLME_OP_SIMULATE:
-            return _nlme_simulate[C](model, args, context).steal_data()
+            return _nlme_simulate[C, H, HAS_GPU](model, args, context).steal_data()
         raise Error("RuntimeError: unknown NonlinearMixedEffects operation " + String(operation))
     except error:
         var text = String(error)
