@@ -44,23 +44,27 @@ double compare, bit for bit, for every float32 input. No model is refused
 for needing float64: the only inputs on which LightGBM's double compare and
 ours could differ are float64 values that are not float32 values, and those
 are converted to float32 at the boundary like every other tree model's X
-(documented on the public class). Leaf values are stored as float32 (nearest)
-and summed in float32 in one fixed order (base, then trees ascending), so
-LightGBM's double sum is matched to float32 rounding, not bit for bit;
-XGBoost sums float32 leaves in the same ascending order.
+(documented on the public class). The sums (lane shap-interact-1; the rule
+is xtrees/tree_import_units.mojo `imp_margin_unit` and `imp_margin_ff_unit`):
+XGBoost leaves are float32 and are summed in float32, base margin first and
+then the trees in order, which is XGBoost's own float32 sequence; LightGBM
+leaves are doubles, kept as float-float pairs (value, value_lo) and summed
+as pairs in the same fixed order, which carries about 48 significant bits on
+every vendor (Metal has no float64), then rounded once to float32.
 
 DEVIATIONS. Inputs and thresholds are flushed to zero where they are read
 (denormals: Metal flushes compare operands), so a denormal x compares as 0.
-The decimal text is parsed to float64 by the standard library and then
-rounded to float32 (two roundings; a shortest-round-trip float32 string,
-which XGBoost writes, rounds to its own value except in a vanishing band of
-cases exactly at a float32 midpoint). Refused: gblinear, vector leaves
+Numbers are read by xtrees/tree_import_decimal.mojo (correctly rounded, no
+C library call, no locale; XGBoost's float32 values directly to float32 by
+one rounding, LightGBM's doubles to float64), so a shortest round-trip string
+reads back as the source's own value on every host. Refused: gblinear, vector leaves
 (multi_strategy multi_output_tree, size_leaf_vector > 1), multi-target
 models, UBJSON or binary models, LightGBM linear trees, unknown objectives.
 """
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
+from xtrees.tree_import_decimal import imp_decimal_to_f64, imp_decimal_to_f32
 
 # ------------------------------------------------------------------ codes --
 
@@ -89,7 +93,7 @@ comptime IMP_MT_NAN = 2
 
 #: meta words the load writes: [n_features, n_groups, n_trees, trees per
 #: iteration, objective code, average_output, format, has categorical
-#: splits, total nodes, 0]
+#: splits, total nodes, has node covers]
 comptime IMP_META_FEATURES = 0
 comptime IMP_META_GROUPS = 1
 comptime IMP_META_TREES = 2
@@ -99,6 +103,8 @@ comptime IMP_META_AVERAGE = 5
 comptime IMP_META_FORMAT = 6
 comptime IMP_META_CATEGORICAL = 7
 comptime IMP_META_NODES = 8
+#: lane shap-interact-1: 1 when the model carries node covers (`ImportedForest.cover`)
+comptime IMP_META_COVERS = 9
 comptime IMP_META_WORDS = 10
 
 #: XGBoost's out-of-range category (`common::OutOfRangeCat`, 2^24): a
@@ -136,6 +142,14 @@ struct ImportedForest(Movable):
     var cat_len: List[Int32]
     var cats: List[UInt32]
     var has_cat: Bool
+    #: lane shap-interact-1: node covers from the file (XGBoost `sum_hessian`,
+    #: LightGBM `internal_count` then `leaf_count`), one per node, or empty when
+    #: any tree lacks them (TreeExplainer then needs background data)
+    var cover: List[Float32]
+    #: LightGBM leaf values are doubles: value = the nearest float32 and
+    #: value_lo = the float32 nearest to the rest (empty for XGBoost, whose
+    #: leaves are float32), summed as float-float pairs (tree_import_units)
+    var value_lo: List[Float32]
 
     def __init__(out self):
         self.n_features = 0
@@ -164,6 +178,8 @@ struct ImportedForest(Movable):
         # word 0 is never a node's set: cat_off 0 means "no set"
         self.cats.append(0)
         self.has_cat = False
+        self.cover = List[Float32]()
+        self.value_lo = List[Float32]()
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -200,6 +216,7 @@ struct ImportedForest(Movable):
         dst[unsafe_offset=IMP_META_FORMAT] = Int32(self.format)
         dst[unsafe_offset=IMP_META_CATEGORICAL] = Int32(1 if self.has_cat else 0)
         dst[unsafe_offset=IMP_META_NODES] = Int32(self.n_nodes())
+        dst[unsafe_offset=IMP_META_COVERS] = Int32(1 if len(self.cover) == self.n_nodes() else 0)
 
 
 # ------------------------------------------------------- float conversion --
@@ -272,7 +289,14 @@ def imp_parse_f64(text: String, a: Int, b: Int) raises -> Float64:
         raise Error("ValueError: imported model: not a number: " + _substr(text, a, b))
     if i >= b:
         raise Error("ValueError: imported model: empty number")
-    return atof(_substr(text, a, b))
+    return imp_decimal_to_f64(text, a, b)
+
+
+def imp_parse_f32(text: String, a: Int, b: Int) raises -> Float32:
+    """`imp_parse_f64`'s float32 form: the float32 nearest to the decimal
+    number, by ONE rounding (xtrees/tree_import_decimal.mojo), so a
+    shortest round-trip float32 string reads back as its own float32."""
+    return imp_decimal_to_f32(text, a, b)
 
 
 # ------------------------------------------------------------------- JSON --
@@ -384,6 +408,57 @@ struct JsonDoc(Movable):
                 b -= 1
             return imp_parse_f64(self.text, a, b)
         raise Error("ValueError: XGBoost JSON model: expected a number")
+
+    def number32(self, i: Int) raises -> Float32:
+        """`number` read directly to the nearest float32 (one rounding):
+        XGBoost's float32 values (split conditions, leaf values, hessian
+        sums, DART weights, base_score) are written as shortest round-trip
+        float32 strings, so each reads back as the source's own float32."""
+        var k = Int(self.kind[i])
+        if k == J_NUM:
+            return imp_parse_f32(self.text, self.a[i], self.b[i])
+        if k == J_TRUE:
+            return 1.0
+        if k == J_FALSE:
+            return 0.0
+        if k == J_STR:
+            var a = self.a[i]
+            var b = self.b[i]
+            var tb = self.text.as_bytes()
+            if b - a >= 2 and tb[a] == 91 and tb[b - 1] == 93:
+                a += 1
+                b -= 1
+            return imp_parse_f32(self.text, a, b)
+        raise Error("ValueError: XGBoost JSON model: expected a number")
+
+    def floats32(self, arr: Int) raises -> List[Float32]:
+        """`floats` read directly to float32 (`number32`)."""
+        var out = List[Float32]()
+        if arr < 0:
+            return out^
+        var k = Int(self.kind[arr])
+        if k == J_STR:
+            var a = self.a[arr]
+            var b = self.b[arr]
+            var tb = self.text.as_bytes()
+            if b - a >= 2 and tb[a] == 91 and tb[b - 1] == 93:
+                a += 1
+                b -= 1
+            var s = a
+            for j in range(a, b + 1):  # driver-loop: over one parameter string, once per load
+                if j == b or tb[j] == 44:
+                    if j > s:
+                        out.append(imp_parse_f32(self.text, s, j))
+                    s = j + 1
+            return out^
+        if k != J_ARR:
+            out.append(self.number32(arr))
+            return out^
+        var c = self.first[arr]
+        while c >= 0:  # driver-loop: over one array's elements, once per load
+            out.append(self.number32(c))
+            c = self.next[c]
+        return out^
 
     def integer(self, i: Int) raises -> Int:
         var k = Int(self.kind[i])
@@ -615,10 +690,32 @@ def _set_from_categories(mut f: ImportedForest, cats: List[Int], a: Int, b: Int,
 
 # ---------------------------------------------------------------- XGBoost --
 
-def _xgb_objective(mut f: ImportedForest, name: String, base_prob: Float64) raises -> Float32:
+def _xgb_objective(mut f: ImportedForest, name: String, base_prob: Float32) raises -> Float32:
     """The transform of objective `name`; returns base_score as a margin
-    (the objective's ProbToMargin, in float32 as XGBoost computes it)."""
-    var b = Float32(base_prob)
+    (the objective's ProbToMargin, in float32 as XGBoost computes it).
+
+    THE base_score RULE (lane shap-interact-1, from the format's definition:
+    `LearnerModelParam` saves `base_score` as the user-facing intercept, in
+    the OUTPUT space of the objective, and the learner turns it into the
+    margin it starts every prediction from with `ObjFunction::ProbToMargin`,
+    in float32). Per objective family:
+      * identity link (reg:squarederror / linear / squaredlogerror /
+        pseudohubererror / absoluteerror / quantileerror, rank:*, binary:hinge,
+        multi:softprob / softmax): ProbToMargin is the identity; the margin is
+        base_score itself.
+      * logit link (binary:logistic, reg:logistic, binary:logitraw: LogitRaw
+        shares the logistic loss's ProbToMargin): margin = -log(1 / b - 1);
+        base_score must lie in (0, 1). The default 0.5 gives exactly 0.
+      * log link (count:poisson, reg:gamma, reg:tweedie, survival:cox,
+        survival:aft): margin = log(b); base_score must be positive.
+    The float32 log here is mojolearn's `identical_log` (the same bits on
+    every column); XGBoost calls the C library's logf, which is not
+    correctly rounded on every platform, so for a logit- or log-link
+    objective with base_score other than 0.5 (logit) or 1 (log) the base
+    margin can differ from XGBoost's by one float32 unit in the last place.
+    Every other step of the margin is XGBoost's own float32 sequence
+    (xtrees/tree_import_units.mojo `imp_margin_unit`)."""
+    var b = base_prob
     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
             or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
@@ -673,9 +770,9 @@ def xgboost_load(text: String) raises -> ImportedForest:
     var obj = doc.need(learner, "objective", "learner")
     f.objective_name = doc.string(doc.need(obj, "name", "objective"))
     var bs = doc.get(lmp, "base_score")
-    var base = List[Float64]()
+    var base = List[Float32]()
     if bs >= 0:
-        base = doc.floats(bs)
+        base = doc.floats32(bs)
     if len(base) == 0:
         base.append(0.5)
     if len(base) != 1 and len(base) != f.n_groups:
@@ -689,12 +786,12 @@ def xgboost_load(text: String) raises -> ImportedForest:
     var gb = doc.need(learner, "gradient_booster", "learner")
     var gbname = doc.string(doc.need(gb, "name", "gradient_booster"))
     var model = -1
-    var drop = List[Float64]()
+    var drop = List[Float32]()
     if gbname == "gbtree":
         model = doc.need(gb, "model", "gradient_booster")
     elif gbname == "dart":
         model = doc.need(doc.need(gb, "gbtree", "dart booster"), "model", "dart booster")
-        drop = doc.floats(doc.need(gb, "weight_drop", "dart booster"))
+        drop = doc.floats32(doc.need(gb, "weight_drop", "dart booster"))
     else:
         raise Error("NotImplementedError: XGBoost JSON model: booster '" + gbname
                     + "' is not supported (gbtree and dart are)")
@@ -716,6 +813,9 @@ def xgboost_load(text: String) raises -> ImportedForest:
         raise Error("ValueError: XGBoost JSON model: the tree count is not a whole number of iterations")
     var tree = doc.first[trees]
     var t = 0
+    # node covers for TreeExplainer (lane shap-interact-1): each tree's
+    # `sum_hessian`, kept only when every tree has one per node
+    var covers = True
     while tree >= 0:  # driver-loop: over the model's trees, once per load
         var tp = doc.get(tree, "tree_param")
         if tp >= 0:
@@ -725,7 +825,7 @@ def xgboost_load(text: String) raises -> ImportedForest:
         var lc = doc.ints(doc.need(tree, "left_children", "a tree"))
         var rc = doc.ints(doc.need(tree, "right_children", "a tree"))
         var si = doc.ints(doc.need(tree, "split_indices", "a tree"))
-        var sc = doc.floats(doc.need(tree, "split_conditions", "a tree"))
+        var sc = doc.floats32(doc.need(tree, "split_conditions", "a tree"))
         var dl = doc.ints(doc.need(tree, "default_left", "a tree"))
         var st = doc.ints(doc.get(tree, "split_type"))
         var cats = doc.ints(doc.get(tree, "categories"))
@@ -741,7 +841,7 @@ def xgboost_load(text: String) raises -> ImportedForest:
         var lo = len(f.feat)
         for u in range(count):  # driver-loop: over one tree's nodes, once per load
             if lc[u] == -1:
-                f.push_node(-1, 0.0, -1, -1, 0, Float32(sc[u]), u, 0, 0)
+                f.push_node(-1, 0.0, -1, -1, 0, sc[u], u, 0, 0)
                 continue
             var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0
             var co = 0
@@ -758,16 +858,25 @@ def xgboost_load(text: String) raises -> ImportedForest:
                 var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
                 co = r[0]
                 cl = r[1]
-            f.push_node(si[u], Float32(sc[u]), lc[u], rc[u], fl, 0.0, -1, co, cl)
+            f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, co, cl)
         var w = Float32(1.0)
         if len(drop) != 0:
-            w = Float32(drop[t])
+            w = drop[t]
         if info[t] < 0 or info[t] >= f.n_groups:
             raise Error("ValueError: XGBoost JSON model: tree_info names an output out of range")
         f.close_tree(info[t], w)
         _check_tree(f, lo, count, f.n_features, "XGBoost JSON model")
+        if covers:
+            var sh = doc.floats32(doc.get(tree, "sum_hessian"))
+            if len(sh) == count:
+                for u in range(count):  # driver-loop: over one tree's nodes, once per load
+                    f.cover.append(sh[u])
+            else:
+                covers = False
         tree = doc.next[tree]
         t += 1
+    if not covers:
+        f.cover = List[Float32]()
     return f^
 
 
@@ -796,6 +905,8 @@ struct _LgbTree(Movable):
     var leaf_value: List[Float64]
     var cat_boundaries: List[Int]
     var cat_threshold: List[Int]
+    var internal_count: List[Int]
+    var leaf_count: List[Int]
     var linear: Bool
 
     def __init__(out self):
@@ -808,6 +919,8 @@ struct _LgbTree(Movable):
         self.leaf_value = List[Float64]()
         self.cat_boundaries = List[Int]()
         self.cat_threshold = List[Int]()
+        self.internal_count = List[Int]()
+        self.leaf_count = List[Int]()
         self.linear = False
 
 
@@ -869,7 +982,7 @@ def _lgb_objective(mut f: ImportedForest, text: String, a: Int, b: Int) raises:
     raise Error("NotImplementedError: LightGBM text model: objective '" + name + "' is not supported")
 
 
-def _lgb_push(mut f: ImportedForest, tr: _LgbTree, t: Int) raises:
+def _lgb_push(mut f: ImportedForest, tr: _LgbTree, t: Int, mut covers: Bool) raises:
     var who = String("LightGBM text model")
     if tr.linear:
         raise Error("NotImplementedError: LightGBM text model: linear trees are not supported")
@@ -919,10 +1032,26 @@ def _lgb_push(mut f: ImportedForest, tr: _LgbTree, t: Int) raises:
         var lc = l if l >= 0 else ni + (-l - 1)
         var rc = r if r >= 0 else ni + (-r - 1)
         f.push_node(tr.split_feature[u], thr, lc, rc, fl, 0.0, -1, co, cl)
+    for _ in range(ni):  # driver-loop: over one tree's splits, once per load
+        f.value_lo.append(0.0)
     for i in range(nl):  # driver-loop: over one tree's leaves, once per load
-        f.push_node(-1, 0.0, -1, -1, 0, Float32(tr.leaf_value[i]), i, 0, 0)
+        # the double leaf as a float-float pair: hi the nearest float32, lo the
+        # float32 nearest to the exact rest (v - hi is exact in float64)
+        var v = tr.leaf_value[i]
+        var hi = Float32(v)
+        f.push_node(-1, 0.0, -1, -1, 0, hi, i, 0, 0)
+        f.value_lo.append(Float32(v - Float64(hi)))
     f.close_tree(t % f.per_iter, Float32(1.0))
     _check_tree(f, lo, ni + nl, f.n_features, who)
+    # node covers (lane shap-interact-1): the counts LightGBM's own TreeSHAP
+    # uses (`internal_count` for splits, `leaf_count` for leaves)
+    if covers and len(tr.internal_count) == ni and len(tr.leaf_count) == nl:
+        for u in range(ni):  # driver-loop: over one tree's splits, once per load
+            f.cover.append(Float32(tr.internal_count[u]))
+        for i in range(nl):  # driver-loop: over one tree's leaves, once per load
+            f.cover.append(Float32(tr.leaf_count[i]))
+    else:
+        covers = False
 
 
 def lightgbm_load(text: String) raises -> ImportedForest:
@@ -938,6 +1067,7 @@ def lightgbm_load(text: String) raises -> ImportedForest:
     var in_tree = False
     var t = 0
     var tr = _LgbTree()
+    var covers = True
     var ended = False
     var i = 0
     while i < n and not ended:  # driver-loop: one left-to-right scan of the model text (serial by nature)
@@ -962,7 +1092,7 @@ def lightgbm_load(text: String) raises -> ImportedForest:
             continue
         if key == "Tree":
             if in_tree:
-                _lgb_push(f, tr, t)
+                _lgb_push(f, tr, t, covers)
                 t += 1
             if per_iter < 1:
                 if max_feature < 0:
@@ -1015,11 +1145,17 @@ def lightgbm_load(text: String) raises -> ImportedForest:
             tr.cat_boundaries = _lgb_ints(text, eq + 1, b)
         elif key == "cat_threshold":
             tr.cat_threshold = _lgb_ints(text, eq + 1, b)
+        elif key == "internal_count":
+            tr.internal_count = _lgb_ints(text, eq + 1, b)
+        elif key == "leaf_count":
+            tr.leaf_count = _lgb_ints(text, eq + 1, b)
         elif key == "is_linear":
             tr.linear = imp_parse_int(text, eq + 1, b) != 0
     if in_tree:
-        _lgb_push(f, tr, t)
+        _lgb_push(f, tr, t, covers)
         t += 1
+    if not covers:
+        f.cover = List[Float32]()
     if t == 0:
         raise Error("ValueError: LightGBM text model: the model holds no trees")
     if not have_objective:
