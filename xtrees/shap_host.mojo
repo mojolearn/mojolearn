@@ -11,7 +11,7 @@ from core.host_parallel import host_parallelize
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_WORDS,
     shap_parent_unit, shap_depth_unit, shap_cover_unit, shap_slot_unit, shap_ev_part_unit, shap_ev_fold_unit,
-    shap_tree_unit, shap_fold_unit,
+    shap_tree_unit, shap_fold_unit, shap_inter_tree_unit, shap_inter_fold_unit, shap_inter_diag_unit,
 )
 from core.shared_slot import SharedSlot
 
@@ -139,6 +139,68 @@ def _tree_shap_values_on(mut fo: _HostForest, forest: List[Int], tscale: Int, co
     if fo.meta[SHAP_META_BAD] != 0:
         raise Error("x_trees tree_shap: malformed tree (reason " + String(fo.meta[SHAP_META_BAD]) + ")")
     _ = buf^
+
+
+def tree_shap_interactions(forest: List[Int], tscale: Int, cover_in: Int, x: Int, dst: Int, n: Int, d: Int,
+                           n_trees: Int, k: Int, n_nodes: Int, slots: Int, width: Int) raises:
+    """The SHAP interaction values of the n rows of x into dst (Float32 n x
+    d x d x k; lane shap-interact-1): xtrees/shap_device.mojo
+    `tree_shap_interactions` on the host, the same units in the same stage
+    order, so the same bits. Per row chunk: the interaction tree unit (tree x
+    row), the values fold and the interaction fold; then the diagonal unit
+    over every row. A new entry: `tree_shap_values` is unchanged."""
+    var fo = _HostForest(forest, d, n_trees, n_nodes)
+    var offsets = I32P(unsafe_from_address=forest[0])
+    var colid = I32P(unsafe_from_address=forest[1])
+    var quesval = F32P(unsafe_from_address=forest[2])
+    var left = I32P(unsafe_from_address=forest[3])
+    var leaves = F32P(unsafe_from_address=forest[4])
+    var ts = F32P(unsafe_from_address=tscale)
+    var cover = I32P(unsafe_from_address=cover_in)
+    var parent = fo.ptr(0)
+    var slot = fo.ptr(1)
+    var meta = fo.ptr(2)
+    var dp = F32P(unsafe_from_address=dst)
+    var sl = max(slots, 1)
+    var per_row = n_trees * sl * k * (1 + sl)
+    var rows = max(1, min(n, _BUF_FLOATS // per_row))
+    var vbuf = List[Float32](length=max(rows * n_trees * sl * k, 1), fill=0.0)
+    var ibuf = List[Float32](length=max(rows * n_trees * sl * sl * k, 1), fill=0.0)
+    var phi = List[Float32](length=max(n * d * k, 1), fill=0.0)
+    var vp = vbuf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ip = ibuf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pp = phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var nodes = Int(offsets[unsafe_offset=n_trees])
+    var r0 = 0
+    while r0 < n:
+        var rc = min(rows, n - r0)
+        var xp = F32P(unsafe_from_address=x + r0 * d * 4)
+        comptime for wi in range(6):
+            comptime W = 8 << wi
+            if width == W:
+                def _tree(u: Int) {imm rc, imm d, imm k, imm sl, imm offsets, imm colid, imm quesval, imm left,
+                                   imm leaves, imm parent, imm cover, imm ts, imm slot, imm xp, imm vp, imm ip,
+                                   imm meta}:
+                    shap_inter_tree_unit[W](u, rc, d, k, sl, offsets, colid, quesval, left, leaves, parent, cover,
+                                            ts, slot, xp, vp, ip, meta)
+                _tasks_over(_tree, n_trees * rc, 64 * sl * max(nodes // max(n_trees, 1), 1))
+        def _fold(u: Int) {imm r0, imm rc, imm n_trees, imm d, imm k, imm sl, imm slot, imm vp, imm pp}:
+            shap_fold_unit(u, r0, rc, n_trees, d, k, sl, slot, vp, pp)
+        _tasks_over(_fold, d * k * rc, n_trees)
+        def _ifold(u: Int) {imm r0, imm rc, imm n_trees, imm d, imm k, imm sl, imm slot, imm offsets, imm ip,
+                            imm dp}:
+            shap_inter_fold_unit(u, r0, rc, n_trees, d, k, sl, slot, False, offsets, ip, dp)
+        _tasks_over(_ifold, d * d * k * rc, n_trees)
+        r0 += rc
+    def _diag(u: Int) {imm d, imm k, imm pp, imm dp}:
+        shap_inter_diag_unit(u, d, k, pp, dp)
+    _tasks_over(_diag, n * d * k, d)
+    if fo.meta[SHAP_META_BAD] != 0:
+        raise Error("x_trees tree_shap: malformed tree (reason " + String(fo.meta[SHAP_META_BAD]) + ")")
+    _ = vbuf^
+    _ = ibuf^
+    _ = phi^
+    _ = fo^
 
 
 # T44/C51 host snapshot owns every model/cover word; refits and subsequent
