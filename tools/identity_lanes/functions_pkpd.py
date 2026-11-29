@@ -132,7 +132,12 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         linear=_functions_pkpd_sim(ml, p, rec, rate_matrix=p(ks), method="expm",
                                    modeled_rate=p(np.full(5, 10.0, dtype=np.float32)),
-                                   modeled_duration=p(np.full(5, 3.0, dtype=np.float32)))), form="scalar")
+                                   modeled_duration=p(np.full(5, 3.0, dtype=np.float32)),
+                                   # lane fixtures-light-2, 2026-11-29: steady-state tolerances 1e-3 / 1e-6 (the
+                                   # defaults 1e-6 / 1e-9 repeat intervals tens of times): the repeated intervals
+                                   # from zero, the comparison and its convergence branch are reached as before,
+                                   # and the squaring arms move every exponential of every interval
+                                   ss_rtol=1e-3, ss_atol=1e-6)), form="scalar")
 
 
 def _functions_pkpd_mm_idr():
@@ -155,7 +160,9 @@ def _(ml, X, yc, yr, Xh=None):
     rec = _functions_pkpd_records()
     k, terms = _functions_pkpd_mm_idr()
     x0 = np.array([0.0, 0.0, 10.0, 0.0], dtype=np.float32)
-    kw = dict(rate_matrix=k, terms=terms, initial=x0, rtol=1e-4, atol=1e-6,
+    # lane fixtures-light-2, 2026-11-29: steady-state tolerances 1e-3 / 1e-6 (were the defaults 1e-6 / 1e-9): the
+    # repeated intervals and their convergence branch are reached as before; the ode_safety arms move every step
+    kw = dict(rate_matrix=k, terms=terms, initial=x0, rtol=1e-4, atol=1e-6, ss_rtol=1e-3, ss_atol=1e-6,
               modeled_rate=np.full(4, 10.0, dtype=np.float32), modeled_duration=np.full(4, 3.0, dtype=np.float32))
     return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         dense=_functions_pkpd_sim(ml, p, rec, method="RK45", **kw),
@@ -176,8 +183,10 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         tmdd=_functions_pkpd_sim(ml, p, rec, rate_matrix=p(k), terms=terms, initial=p(x0), method="BDF",
                                  rtol=1e-4, atol=1e-7, modeled_rate=p(np.full(3, 10.0, dtype=np.float32)),
-                                 modeled_duration=p(np.full(3, 3.0, dtype=np.float32)), ss_rtol=1e-5,
-                                 ss_atol=1e-7)), form="scalar")
+                                 modeled_duration=p(np.full(3, 3.0, dtype=np.float32)),
+                                 # lane fixtures-light-2, 2026-11-29: 1e-3 / 1e-6 (were 1e-5 / 1e-7), as the
+                                 # expm and RK45 lanes: fewer repeated stiff intervals, the same branches
+                                 ss_rtol=1e-3, ss_atol=1e-6)), form="scalar")
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-pkpd-expm", "fn-pkpd-expm-multiply", "fn-pkpd-simulate-analytic",
