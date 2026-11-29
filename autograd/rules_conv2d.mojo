@@ -43,10 +43,12 @@ from autograd.ops import AXIS_ROWS
 from autograd.rankn_conv_ops import (
     OP_RNV_CONV_GROWS, OP_RNV_COL2IM, OP_RNV_MAXPOOL_VJP, OP_RNV_AVGPOOL_VJP,
     OP_RNV_BN_RED, OP_RNV_BN_RED_FIN, OP_RNV_BN_DX, OP_RNV_BN_DX_EVAL,
+    OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX,
 )
 from sequence.exec_trait import Exec
 from autograd.rankn_bmm_ops import OP_RN_BMM
-from sequence.ops import FP, Args, OP_GEMM
+from sequence.ops import FP, Args, OP_GEMM, dummy_ptr
+from sequence.gemm_split import gemm_split_shape, gemm_split_block
 
 comptime RN_CONV2D = 176
 comptime RN_MAXPOOL2D = 177
@@ -55,11 +57,99 @@ comptime RN_AVGPOOL2D = 178
 comptime RN_BATCH_NORM = 179
 comptime RN_CONV_TAG_FIRST = 176
 comptime RN_CONV_TAG_LAST = 191
+# lane conv3d-direct-1: the direct (column-free) 3-D convolution and transposed convolution
+# (autograd/rankn_conv_direct.mojo; their VJPs below)
+comptime RN_CONV_DIRECT = 180
+comptime RN_CT_DIRECT = 181
 
 # the three grouped products of a grouped convolution (rn_conv_group_words)
 comptime RNG_FWD = 0
 comptime RNG_DW = 1
 comptime RNG_DCOLS = 2
+
+
+# ---------------------------------------------------------------- direct convolution launches (lane conv3d-direct-1)
+def rn_direct_split(M: Int, N: Int, K: Int, groups: Int) -> Int:
+    """The block length R of the tape GEMM's split order for the ungrouped M x N x K product the column path would
+    launch (sequence/gemm_split.mojo gemm_split_shape / gemm_split_block), or 0 for one chain (every grouped
+    product: OP_RN_BMM never splits). Shape only, so the host and every vendor choose alike."""
+    if groups != 1 or not gemm_split_shape(M, N, K):
+        return 0
+    return gemm_split_block(K)
+
+
+def rn_direct_blocks(K: Int, R: Int) -> Int:
+    """The number of split blocks of a K-term chain of block length R (1 for one chain)."""
+    if R <= 0:
+        return 1
+    return (K + R - 1) // R
+
+
+def rn_direct_fwd[E: Exec](
+    mut ex: E, dst: FP, xv: FP, wv: FP, bv: FP, desc: FP, count: Int, groups: Int, R: Int, chain: Int,
+) raises:
+    """dst (output space, count words) = the direct forward (OP_RNV_DIRECT_FWD): one launch, one thread a word."""
+    var a = Args()
+    a.p0 = xv
+    a.p1 = wv
+    a.p2 = dst
+    a.p3 = bv
+    a.p11 = desc
+    a.i0 = groups
+    a.i2 = R
+    a.i9 = chain
+    ex.launch[OP_RNV_DIRECT_FWD](a, count)
+
+
+def rn_direct_dw[E: Exec](
+    mut ex: E, dst: FP, gy: FP, xv: FP, desc: FP, scratch: FP, groups: Int, rows: Int, cells: Int, R: Int,
+) raises:
+    """dst (cells = OC Cg KK words) = the direct weight gradient: R = 0 one launch of one chain a word; otherwise
+    one launch of every (block, word) partial into scratch (S cells words) and OP_RNV_DIRECT_FIN's ordered fold."""
+    var a = Args()
+    a.p0 = gy
+    a.p1 = xv
+    a.p11 = desc
+    a.i0 = groups
+    a.i3 = cells
+    a.i4 = rows
+    if R <= 0:
+        a.p2 = dst
+        a.i2 = rows
+        a.i9 = rows
+        ex.launch[OP_RNV_DIRECT_DW](a, cells)
+        return
+    var S = rn_direct_blocks(rows, R)
+    a.p2 = scratch
+    a.i2 = R
+    a.i9 = R
+    ex.launch[OP_RNV_DIRECT_DW](a, S * cells)
+    var f = Args()
+    f.p0 = scratch
+    f.p2 = dst
+    f.i0 = S
+    f.i3 = cells
+    f.i9 = S
+    ex.launch[OP_RNV_DIRECT_FIN](f, cells)
+
+
+def rn_direct_dx[E: Exec](
+    mut ex: E, dst: FP, gy: FP, wv: FP, bv: FP, desc: FP, count: Int, groups: Int, R: Int, with_bias: Bool,
+    chain: Int,
+) raises:
+    """dst (input space, count words) = the direct input gradient (OP_RNV_DIRECT_DX), + bias when with_bias (the
+    transposed convolution's output): one launch, one thread a word."""
+    var a = Args()
+    a.p0 = gy
+    a.p1 = wv
+    a.p2 = dst
+    a.p3 = bv
+    a.p11 = desc
+    a.i0 = groups
+    a.i1 = 1 if with_bias else 0
+    a.i2 = R
+    a.i9 = chain
+    ex.launch[OP_RNV_DIRECT_DX](a, count)
 
 
 def rn_conv_gemm[E: Exec](
@@ -148,7 +238,8 @@ struct Conv2dRules(BackwardRules, ImplicitlyCopyable, Movable):
     """The backward of conv2d, max_pool2d and avg_pool2d recorded on the tape."""
 
     def supports(self, tag: Int) -> Bool:
-        return tag == RN_CONV2D or tag == RN_MAXPOOL2D or tag == RN_AVGPOOL2D or tag == RN_BATCH_NORM
+        return (tag == RN_CONV2D or tag == RN_MAXPOOL2D or tag == RN_AVGPOOL2D or tag == RN_BATCH_NORM
+                or tag == RN_CONV_DIRECT or tag == RN_CT_DIRECT)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         # every destination this rule touches is written word for word; the
@@ -181,6 +272,10 @@ struct Conv2dRules(BackwardRules, ImplicitlyCopyable, Movable):
                 ex.launch[OP_RNV_AVGPOOL_VJP](a, saved.i4)
         elif tag == RN_BATCH_NORM:
             _batch_norm_vjp(ex, saved, upstream, gradients)
+        elif tag == RN_CONV_DIRECT:
+            _conv_direct_vjp(ex, saved, upstream, inputs, gradients)
+        elif tag == RN_CT_DIRECT:
+            _ct_direct_vjp(ex, saved, upstream, inputs, gradients)
         else:
             raise Error("conv2d rules: unknown tag")
 
@@ -253,3 +348,64 @@ def _conv2d_vjp[E: Exec](
         c.p1 = gradients[0]
         c.p11 = saved.p11
         ex.launch[OP_RNV_COL2IM](c, saved.i4)
+
+
+def _conv_direct_vjp[E: Exec](
+    mut ex: E, saved: Args, upstream: FP, inputs: List[FP], gradients: List[FP],
+) raises:
+    """The direct convolution's VJP (lane conv3d-direct-1; autograd/rankn_conv_direct.mojo rankn_conv3d_direct
+    writes `saved`). inputs: x, w[, b]. dW = OP_RNV_DIRECT_DW (+ FIN when the column path's dW GEMM splits),
+    db = OP_RNV_CONV_GROWS and the tape's blocked fold (the column path's two launches), dx = OP_RNV_DIRECT_DX.
+    SAVED: p2 grow [rows, OC] and p5 the fold's partials (b needs a gradient), p6 the dW partials (w needs one and
+    its product splits), p11 the descriptor; i0 1 with a bias, i1 rows, i2 Cg KK, i3 OC, i4 x's element count,
+    i5 / i6 / i7 x / w / b need a gradient, i8 groups, i9 KK."""
+    var rows = saved.i1
+    var cgkk = saved.i2
+    var oc = saved.i3
+    var G = saved.i8
+    var ckk = cgkk * G
+    if saved.i0 != 0 and saved.i7 != 0:
+        var g = Args()
+        g.p0 = upstream
+        g.p1 = saved.p2
+        g.p11 = saved.p11
+        ex.launch[OP_RNV_CONV_GROWS](g, rows * oc)
+        blocked_fold(ex, gradients[2], saved.p2, rows, oc, AXIS_ROWS, Float32(1), saved.p5)
+    if saved.i6 != 0:
+        rn_direct_dw(ex, gradients[1], upstream, inputs[0], saved.p11, saved.p6, G, rows, oc * cgkk,
+                     rn_direct_split(oc, ckk, rows, G))
+    if saved.i5 != 0:
+        rn_direct_dx(ex, gradients[0], upstream, inputs[1], dummy_ptr(), saved.p11, saved.i4, G,
+                     rn_direct_split(rows, ckk, oc, G), False, (oc // G) * saved.i9)
+
+
+def _ct_direct_vjp[E: Exec](
+    mut ex: E, saved: Args, upstream: FP, inputs: List[FP], gradients: List[FP],
+) raises:
+    """The direct 3-D transposed convolution's VJP (lane conv3d-direct-1; rankn_conv_direct.mojo
+    conv_transpose3d_direct writes `saved`), the adjoint pairing of _conv_transpose_vjp: dx = the convolution's
+    forward of the upstream (OP_RNV_DIRECT_FWD, no bias: the descriptor's CP_BIAS is 0), dW = the convolution's
+    weight gradient with x in the output-gradient role (OP_RNV_DIRECT_DW), db = OP_RNV_CONV_GROWS over the 1x1x1
+    descriptor and the blocked fold (_conv_transpose_vjp's launches). inputs: x, weight[, bias].
+    SAVED: p3 the upstream in row layout, p4 its 1x1x1 descriptor and p5 the fold's partials (b needs a gradient),
+    p6 the dW partials (w needs one and its product splits), p11 the convolution's descriptor; i0 1 with a bias,
+    i1 rows = N D H W, i2 (C_out / groups) KD KH KW, i3 C_in, i4 x's element count, i5 / i6 / i7 x / w / b need a
+    gradient, i8 groups, i9 the output's rows, i10 C_out, i11 KD KH KW."""
+    var rows = saved.i1
+    var cgkk = saved.i2
+    var cin = saved.i3
+    var G = saved.i8
+    var ckk = cgkk * G
+    if saved.i5 != 0:
+        rn_direct_fwd(ex, gradients[0], upstream, inputs[1], dummy_ptr(), saved.p11, saved.i4, G,
+                      rn_direct_split(rows, cin, ckk, G), cgkk)
+    if saved.i6 != 0:
+        rn_direct_dw(ex, gradients[1], inputs[0], upstream, saved.p11, saved.p6, G, rows, cin * cgkk,
+                     rn_direct_split(cin, ckk, rows, G))
+    if saved.i0 != 0 and saved.i7 != 0:
+        var b = Args()
+        b.p0 = upstream
+        b.p1 = saved.p3
+        b.p11 = saved.p4
+        ex.launch[OP_RNV_CONV_GROWS](b, saved.i9 * saved.i10)
+        blocked_fold(ex, gradients[2], saved.p3, saved.i9, saved.i10, AXIS_ROWS, Float32(1), saved.p5)
