@@ -162,18 +162,29 @@ def test_package_imports_in_every_mode_with_or_without_a_byte_lm(mode):
     if "BYTE_LM no-tier" in done.stdout:
         pytest.skip(f"no numeric_mode={mode!r} binary set is built in this tree")
     if "BYTE_LM missing" in done.stdout:
+        # The child loads this file's fixture by path: the wheel ships no
+        # `mojolearn.tests` package, and the installed-runtime bootstrap
+        # (tools/run_python_tests.py INSTALLED_BOOTSTRAP) attaches that name
+        # in the pytest process only, never in a child it starts.
         refusal = (
+            "import importlib.util, sys\n"
             "import mojolearn\n"
             "from mojolearn import ParallelByteLanguageModelTrainer\n"
-            "from mojolearn.tests.test_parallel_byte_native import state_fixture\n"
+            "spec = importlib.util.spec_from_file_location('_parallel_byte_fixture', sys.argv[1])\n"
+            "fixture = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(fixture)\n"
             "try:\n"
-            "    state, _ = state_fixture()\n"
+            "    state, _ = fixture.state_fixture()\n"
             "    ParallelByteLanguageModelTrainer(state)\n"
             "except Exception as error:\n"
             "    print('REFUSED', error)\n"
             "else:\n"
             "    print('ACCEPTED')\n"
         )
-        done = subprocess.run([sys.executable, "-c", refusal], capture_output=True, text=True, env=env, timeout=600)
+        done = subprocess.run([sys.executable, "-c", refusal, os.path.abspath(__file__)],
+                              capture_output=True, text=True, env=env, timeout=600)
         assert done.returncode == 0, done.stderr[-2000:]
         assert "REFUSED" in done.stdout, done.stdout[-2000:]
+        # The by-name refusal of a family the build packed no fast kernels for
+        # (python/mojolearn/_backend.py `no_fast_kernels`), never a file to build.
+        assert mode != "fast" or "this build has no fast kernels for the byte language model" in done.stdout, done.stdout[-2000:]

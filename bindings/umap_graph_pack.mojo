@@ -13,7 +13,6 @@ values: a size read and the slot writes of the Arrays."""
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call
 from bindings.py_attr import py_attr
-from bindings.native_loaded_module_door import NativeModules
 from bindings.native_array_storage_door import native_array_unfilled
 from bindings.classical_arrays_door import classical_wrap_array
 from core.native_array_layout import native_array_code
@@ -30,14 +29,6 @@ def umap_graph_stores(n: Int, cap: Int) raises -> PythonObject:
 def umap_store_address(store: PythonObject) raises -> Int:
     """The item block's address of an array.array store."""
     return Int(py=py_call(store.buffer_info)[0])
-
-
-def umap_graph_pack(stores: PythonObject, n: Int, cap: Int, context: PythonObject) raises -> PythonObject:
-    """The CSR tuple of the written stores, for a door that holds no admitted
-    builtins of its own (bindings/mani_umap_native_door.mojo): one admission
-    through the per-call module handle, then the form below."""
-    var mods = NativeModules()
-    return umap_graph_pack(stores, n, cap, mods.module("builtins"), context)
 
 
 def umap_graph_pack(stores: PythonObject, n: Int, cap: Int, b: PythonObject,

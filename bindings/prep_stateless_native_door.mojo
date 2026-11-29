@@ -710,18 +710,9 @@ def _power_apply(model: PythonObject, values: PythonObject, inverse: Bool, conte
     return result
 
 
-def _stateless_dispatch(model: PythonObject, kind: String, operation: String, args: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
-    """The count-data transformers (kinds "sc_*", lane sc-prep-1) or the
-    stateless kinds this door always had: the route of a call that has not
-    already tested the kind (the non-public operations)."""
-    if kind.startswith("sc_"):
-        return scprep_dispatch(model, kind, operation, args, context)
-    return _stateless_kinds(model, kind, operation, args, context)
-
-
-def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject,
+def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject, b: PythonObject,
                      context: PythonObject) raises -> PythonObject:
+    # `b`: the builtins the public door admitted for this call (read only by the count-data row at the end)
     var result = PythonObject(None)
     if operation == "get_support" and (kind == "variance_threshold" or kind == "selector"):
         result = prep_support(model, args[0], context)
@@ -772,6 +763,13 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
                 else:
                     result = _select_transform_routed(model, values, context) if selector else _transform(model, kind, values, context)
         _ = values^
+    elif kind.startswith("sc_"):
+        # The count-data transformers' (kinds "sc_*", lane sc-prep-1) operations off the public data path, tested
+        # after every operation of the kinds this door always had (lane perf-fix-12a, perf-audit-11 A3), so those
+        # pay no "sc_" test. Equivalent to the former test in front of this chain: an "sc_*" kind matches none of
+        # the branches above here (each names an operation of the public lifecycle, which sends an "sc_*" kind to
+        # scprep_dispatch directly, or a kind of its own: variance_threshold, selector, normalizer, quantile, power).
+        return scprep_dispatch(model, kind, operation, args, b, context)
     else:
         raise Error("unknown native stateless prep operation")
     return result
@@ -806,19 +804,19 @@ def prep_stateless_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
                 # route, read back (metadata, no input, no lifecycle step;
                 # tested only off the public data path).
                 return prep_context_vendor_used(model, context, b.str).steal_data()
-            return _stateless_dispatch(model, kind, operation, args, context).steal_data()
+            return _stateless_kinds(model, kind, operation, args, b, context).steal_data()
         # the count-data transformers (kinds "sc_*") take a CSR X natively; their door checks a CSR X's shape
         # itself (the dense checks read a table)
         var count_data = kind.startswith("sc_")
-        var x_checks = not (count_data and scprep_csr_like(args[0]))
+        var x_checks = not (count_data and scprep_csr_like(args[0], b))
         var depth = lifecycle_begin(model, operation, args[0], x_checks, count_data, True, context)
         var result = PythonObject(None)
         try:
             # one "sc_" test per call (count_data above), not a second one inside the dispatch
             if count_data:
-                result = scprep_dispatch(model, kind, operation, args, context)
+                result = scprep_dispatch(model, kind, operation, args, b, context)
             else:
-                result = _stateless_kinds(model, kind, operation, args, context)
+                result = _stateless_kinds(model, kind, operation, args, b, context)
         finally:
             lifecycle_end(model, operation, depth)
         lifecycle_complete(model, operation, args[0], False, context)

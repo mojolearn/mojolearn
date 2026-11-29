@@ -86,6 +86,7 @@ def test_explicit_gpu_runs_on_a_gpu_installation_and_is_refused_in_words_on_a_cp
         build(cls, device="gpu")
 
 
+@pytest.mark.needs_identical_process  # device='cpu' runs identical only: a fast process refuses it by design
 @pytest.mark.parametrize("cls", CLASSES)
 def test_cpu_device_runs_everywhere(cls):
     model, x = fit(build(cls, device="cpu"), cls)
@@ -93,13 +94,14 @@ def test_cpu_device_runs_everywhere(cls):
     assert len(answer(model, cls, x)) == len(x)
 
 
-@pytest.mark.skipif(mojolearn.vendor() != "metal", reason="numeric_mode='fast' exists on Apple GPUs only")
+@pytest.mark.needs_fast_tier
 @pytest.mark.parametrize("cls", CLASSES)
 def test_cpu_device_refuses_fast_mode_in_words(cls):
     with pytest.raises(ValueError, match="device='cpu' runs in identical mode only"):
         fit(build(cls, device="cpu", numeric_mode="fast"), cls)
 
 
+@pytest.mark.needs_identical_process  # fits device='cpu' under the process default: identical only
 @pytest.mark.parametrize("cls", CLASSES)
 def test_clone_and_pickle_carry_the_device(cls):
     model = build(cls, device="cpu")

@@ -87,6 +87,7 @@ struct ClusterKeys(Defaultable, Movable):
     var k_indptr: PythonObject
     var k_inertia_: PythonObject
     var k_input_copied_: PythonObject
+    var k_label_order: PythonObject
     var k_labels_: PythonObject
     var k_lambdas: PythonObject
     var k_mapping_types: PythonObject
@@ -186,6 +187,7 @@ struct ClusterKeys(Defaultable, Movable):
         self.k_indptr = PythonObject(None)
         self.k_inertia_ = PythonObject(None)
         self.k_input_copied_ = PythonObject(None)
+        self.k_label_order = PythonObject(None)
         self.k_labels_ = PythonObject(None)
         self.k_lambdas = PythonObject(None)
         self.k_mapping_types = PythonObject(None)
@@ -289,6 +291,7 @@ def _cluster_keys_fill(nk: UnsafePointer[ClusterKeys, MutUntrackedOrigin]) raise
     nk[].k_indptr = py_key("indptr")
     nk[].k_inertia_ = py_key("inertia_")
     nk[].k_input_copied_ = py_key("input_copied_")
+    nk[].k_label_order = py_key("label_order")
     nk[].k_labels_ = py_key("labels_")
     nk[].k_lambdas = py_key("lambdas")
     nk[].k_mapping_types = py_key("mapping_types")

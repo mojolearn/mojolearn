@@ -21,8 +21,8 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_cpython_table import cpython_table
 from bindings.admitted_call_door import AdmittedCall
-from bindings.py_balanced import py_call, py_type, py_get, py_fields
-from bindings.mode_metadata_native_door import _fields
+from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_item, py_contains
+from bindings.mode_metadata_native_door import _fields, _truth
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
 from providers.python.x_neighbors_admission_pyapi_door import xn_admit_checked
 from core.shared_slot import SharedSlot
@@ -88,6 +88,14 @@ def _estimator_binding_resolve(bi: PythonObject, sys_module: PythonObject, model
     # binding name, a changed mode object, a new `__init__` or `set_params`.
     # The one read of `device`; then the module of that device, admitted
     # exactly as the per-call selection admitted it, and kept on the route.
+    if selected_mode != "identical" and requested is not None and _host_inference_class(bi, model):
+        # A saved Host* model (python/mojolearn/_host_common.py `_HostBound`)
+        # whose file names a mode other than identical: the refusal its own
+        # `_bind` raised before any device question (lane fast-tier-fix-1,
+        # 2026-11-29: with a fast tier in the wheel the GPU fast module was
+        # selected instead). Only a non-identical route miss asks; an
+        # identical caller pays the one String compare above.
+        _host_saved_mode_refusal(bi, model, requested)
     var backend = context["backend_fields"]
     var cpu_only = backend["_CPU_ONLY"] is not None
     var device = device_binding_device(model, fields, context, cpu_only, bi)
@@ -100,6 +108,29 @@ def _estimator_binding_resolve(bi: PythonObject, sys_module: PythonObject, model
         module = _estimator_binding_selected(bi, sys_module, selected_mode, name, context, check_mode)
     device_binding_keep(model, device, name, check_mode, requested, default_mode, context, module)
     return module
+
+
+def _host_inference_class(bi: PythonObject, model: PythonObject) raises -> Bool:
+    # The model's class or an ancestor declares `_HOST_INFERENCE_ONLY`
+    # (python/mojolearn/_host_common.py `_HostBound`), read through type's
+    # own `__mro__` and `__dict__` descriptors, never a class lookup protocol
+    # (the form of bindings/tsa_arima_route_unpack.mojo `_arima_host_only`).
+    # Asked on a non-identical route miss only.
+    var type_fields = bi.type.__dict__
+    var ancestry = py_call(py_item(type_fields, PythonObject("__mro__")).__get__, py_type(model))
+    var namespace_of = py_item(type_fields, PythonObject("__dict__")).__get__
+    var key = PythonObject("_HOST_INFERENCE_ONLY")
+    for i in range(len(ancestry)):  # driver-loop: over the class's MRO, on a non-identical route miss only
+        var namespace = py_call(namespace_of, ancestry[i])
+        if py_contains(namespace, key):
+            return _truth(py_item(namespace, key))
+    return False
+
+
+def _host_saved_mode_refusal(bi: PythonObject, model: PythonObject, mode: PythonObject) raises:
+    # The one refusal of a Host* model saved in a mode other than identical.
+    raise Error("ValueError: mojolearn: " + String(py_type(model).__name__) + " runs IDENTICAL only on the host; "
+                + "this model was saved " + String(py_call(bi.repr, mode)))
 
 
 def _estimator_binding_cpu(bi: PythonObject, name: String, context: PythonObject, check_mode: Bool) raises -> PythonObject:
@@ -140,8 +171,7 @@ def estimator_binding_host(model: PythonObject, name: String, context: PythonObj
     var bi = native_loaded_module("builtins")
     var mode = py_get(_fields(model), "numeric_mode")
     if mode is not None and not (py_type(mode) is bi.str and String(py=mode) == "identical"):
-        raise Error("ValueError: mojolearn: " + String(py_type(model).__name__) + " runs IDENTICAL only on the host; "
-                    + "this model was saved " + String(py_call(bi.repr, mode)))
+        _host_saved_mode_refusal(bi, model, mode)
     if context["backend_fields"]["_CPU_ONLY"] is not None:
         return estimator_binding_mode(PythonObject("identical"), name, context, check_mode)
     return _estimator_binding_cpu(bi, name, context, check_mode)

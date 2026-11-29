@@ -43,17 +43,24 @@ from bindings.classical_metrics_door import family_metrics_operation_routed
 from bindings.classical_linalg_door import family_linalg_operation_routed
 from bindings.native_operation_codes import (
     operation_table, OP_ROUTE_FAMILY, OP_LEAF_NONE, family_route, family_route_owner, family_route_door,
-    OP_DOOR_CLUSTER, OP_DOOR_METRICS, OP_DOOR_LINALG, OP_DOOR_PARALLEL,
+    OP_DOOR_FAMILY, OP_DOOR_CLUSTER, OP_DOOR_METRICS, OP_DOOR_LINALG, OP_DOOR_PARALLEL,
     FR_PAR_PUBLIC, FR_PAR_RUN)
 
 
 def _family_par_owner(model: PythonObject, door: Int, route: Int, leaf: Int, operation: String,
                       owner_args: PythonObject, context: PythonObject) raises -> PythonObject:
     """A driver's family owner by a static call of its family's dispatcher,
-    picked by the owner's door word (`OP_DOOR_*`): at most three integer
+    picked by the owner's door word (`OP_DOOR_*`): at most four integer
     compares, then the steps `_family_owner_call` ran (the estimator-argument
     step, the cluster refusal, the owner). Non-recursive: no dispatcher here
     reaches a driver."""
+    # The kernel family first (lane perf-fix-12a, perf-audit-11 A9): the owner of the drivers at 0f0842675b,
+    # which called `_family_owner_call` directly, now pays one compare. Safe to test before the others: the
+    # door words are distinct (bindings/native_operation_codes.mojo: OP_DOOR_FAMILY = 1, OP_DOOR_CLUSTER = 3,
+    # OP_DOOR_METRICS = 4, OP_DOOR_LINALG = 5, OP_DOOR_PARALLEL = 6), and the fall-through below already sent
+    # OP_DOOR_FAMILY to the same call.
+    if door == OP_DOOR_FAMILY:
+        return family_operation_routed(model, route, leaf, operation, owner_args, context)
     if door == OP_DOOR_CLUSTER:
         return family_cluster_operation_routed(model, route, leaf, operation, owner_args, context)
     if door == OP_DOOR_METRICS:

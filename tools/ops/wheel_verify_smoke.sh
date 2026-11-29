@@ -47,8 +47,13 @@
 # SOURCE_COMMIT (the wheel's commit, for the harness's provenance), VENV (default a fresh mktemp dir),
 # MEMORY_FROM (an earlier OUT: plan each pool from its results.tsv instead of the committed plan), STEPS (default all),
 # CENSUS_STANDS (non-empty: the frames step is skipped with that line; set by the dispatcher's census skip rule),
-# SMOKE_NUMERIC_MODE (identical, the default, or fast: every unit's MOJOLEARN_NUMERIC_MODE; under fast the lanes pass
-# --allow-fast and the selftest expects verify's fast refusal, exit 3; wheel_verify_smoke.py NUMERIC MODE).
+# SMOKE_NUMERIC_MODE (identical, the default, or fast: every unit's MOJOLEARN_NUMERIC_MODE; wheel_verify_smoke.py
+# NUMERIC MODE). Under fast (GPU mode, a wheel built with MOJOLEARN_RELEASE_MODES="identical fast") the default STEPS
+# are install,imports,selftest,fast,test-deps,tests: the selftest expects verify's fast refusal (exit 3), the `fast`
+# step (tools/ops/fast_smoke.py) asks what fast promises (per family with fast kernels one small GPU fit in fast and in
+# identical judged on finite results, shapes and quality within a stated band, never bits; per family without them
+# the by-name refusal; the documented refusals once), the identical-mode lanes are not run, and the tests step runs
+# only the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE). Under identical nothing changes.
 # GPU MODE (SMOKE_SIDE=gpu; Andrew 2026-11-25: the smoke runs on the GPU side too, cheap and fast, after every build;
 # tools/ops/gpu_smoke_job.sh runs it on the L40S): WHEEL_DIR holds the core wheel and exactly one GPU plugin wheel
 # (mojolearn_nvidia-*.whl or mojolearn_amd-*.whl); `install` installs both and fails unless mojolearn.vendor() is a
@@ -69,7 +74,12 @@ PY=${PYTHON:-python3}
 VENV=${VENV:-$(mktemp -d)/venv}
 SIDE=${SMOKE_SIDE:-cpu}
 case "$SIDE" in cpu|gpu) ;; *) echo "SMOKE_SIDE is cpu or gpu, not $SIDE" >&2; exit 2 ;; esac
-if [ "$SIDE" = gpu ]; then
+if [ "$SIDE" = gpu ] && [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ]; then
+  # THE FAST SMOKE (lane fast-tier-fix-1): the `fast` cases in place of the identical-mode lanes, which the identical
+  # smoke runs; the tests step runs the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE)
+  STEPS=${STEPS:-install,imports,selftest,fast,test-deps,tests}
+  GPU_FLAG=--gpu
+elif [ "$SIDE" = gpu ]; then
   STEPS=${STEPS:-install,imports,selftest,lanes,test-deps,tests}
   GPU_FLAG=--gpu
 else
@@ -167,6 +177,8 @@ SELFTEST_EXPECT=0
 want selftest && $HELPER step --out "$OUT" --name selftest --timeout 900 --expect-rc "$SELFTEST_EXPECT" -- "$VPY" -I -m mojolearn verify --tamper-test
 # shellcheck disable=SC2046,SC2086
 want lanes && $HELPER lanes --python "$VPY" --out "$OUT" --commit "${SOURCE_COMMIT:-}" $GPU_FLAG $(mem lanes)
+# shellcheck disable=SC2046,SC2086
+want fast && $HELPER fast --python "$VPY" --out "$OUT" $GPU_FLAG $(mem fast)
 # CENSUS_STANDS (tools/ops/verify_smoke_dispatch.py's skip rule): nothing the census reads changed since the last
 # census of this branch, so the step is skipped with one line naming the wheel whose census stands
 if want frames && [ -n "${CENSUS_STANDS:-}" ]; then

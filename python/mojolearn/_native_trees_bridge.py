@@ -309,7 +309,7 @@ def connect():
 
 #: `device="cpu"` in a numeric mode the CPU has no build of.
 _CPU_FAST_REFUSAL = ("ValueError: device='cpu' runs in identical mode only; "
-                     "numeric_mode='fast' is for Apple GPUs")
+                     "numeric_mode='fast' runs on a GPU whose wheel carries fast kernels")
 
 
 def connect_cpu_device(context):

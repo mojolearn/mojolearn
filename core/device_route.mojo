@@ -69,7 +69,7 @@ def device_gpu_absent() raises:
 
 def device_cpu_fast() raises:
     """The one refusal of `device="cpu"` in fast mode beside a device set."""
-    raise Error("ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' is for Apple GPUs")
+    raise Error("ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels")
 
 
 def device_cpu_absent(shown: String, reason: String) raises:

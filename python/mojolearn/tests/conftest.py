@@ -6,6 +6,8 @@ skip is reported as a skip; it never passes. Each probe runs at most once per
 session and only when a collected test carries its marker.
 
     needs_fast_tier          a `fast` tier binary set is installed
+    needs_identical_process  the process default numeric mode is not `fast` (an
+                             identical-mode unit; the fast smoke skips it)
     needs_identity_harness   `mojolearn._identity_break` is present (the wheel build
                              copies tools/identity_break.py into the package)
     needs_numpy_free_python  MOJOLEARN_NUMPY_FREE_PYTHON names an interpreter

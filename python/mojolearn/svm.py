@@ -120,7 +120,7 @@ class LinearSVC(_LinearSVMBase):
         Accepted for scikit-learn compatibility; ignored. Nothing is printed.
     numeric_mode : {'identical', 'fast'} or None, default None
         The numeric mode for this estimator; None uses the process default
-        (see ``mojolearn.set_numeric_mode``). ``'fast'`` is for Apple GPUs.
+        (see ``mojolearn.set_numeric_mode``). ``'fast'`` runs on a GPU whose wheel carries fast kernels.
 
     Attributes
     ----------
@@ -304,7 +304,7 @@ class LinearSVR(_LinearSVMBase):
         Accepted for scikit-learn compatibility; ignored. Nothing is printed.
     numeric_mode : {'identical', 'fast'} or None, default None
         The numeric mode for this estimator; None uses the process default
-        (see ``mojolearn.set_numeric_mode``). ``'fast'`` is for Apple GPUs.
+        (see ``mojolearn.set_numeric_mode``). ``'fast'`` runs on a GPU whose wheel carries fast kernels.
 
     Attributes
     ----------

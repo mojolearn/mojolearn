@@ -17,7 +17,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 comptime MSEL_HAS_GPU = True
 comptime MSEL_HAS_CPU = True
 
-comptime _MSEL_CPU_FAST_WORDS = "ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' is for Apple GPUs"
+comptime _MSEL_CPU_FAST_WORDS = "ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels"
 
 
 def msel_device_admit(value: PythonObject, name: String, context: PythonObject,

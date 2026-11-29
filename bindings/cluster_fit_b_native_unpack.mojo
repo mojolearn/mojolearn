@@ -38,14 +38,19 @@ def cluster_fit_b_operation(model: PythonObject, operation: Int, args: PythonObj
         return cfb_agglo_vendor_used(model, context)
     if operation == CFB_OPN_FAMILY_CFB_SPECTRAL_VENDOR_USED:
         return cfb_spectral_vendor_used(model, context)
-    if operation == CFB_OPN_FAMILY_CFB_DM_FIT or operation == CFB_OPN_FAMILY_CFB_DM_FIT_TRANSFORM:
-        return cfb_diffmap_operation(model, operation, args, context)
     if operation <= CFB_OPN_FAMILY_XC_DBSCAN_PREDICT:
         return cfb_dbscan_operation(model, operation, args, context)
     if operation <= CFB_OPN_FAMILY_CFB_AGGLO_SETSTATE:
         return cfb_agglo_operation(model, operation, args, context)
     if operation <= CFB_OPN_FAMILY_CFB_COO_TRIPLES:
         return cfb_spectral_operation(model, operation, args, context)
+    # DiffusionMap (lane perf-fix-12a, perf-audit-11 A4: after the ranges, so DBSCAN, agglomerative and spectral
+    # pay no compare for it). Safe to move past them: CFB_OPN_FAMILY_CFB_DM_FIT = 21 and
+    # CFB_OPN_FAMILY_CFB_DM_FIT_TRANSFORM = 22 are above CFB_OPN_FAMILY_XC_DBSCAN_PREDICT = 3,
+    # CFB_OPN_FAMILY_CFB_AGGLO_SETSTATE = 8 and CFB_OPN_FAMILY_CFB_COO_TRIPLES = 18 (bindings/operation_names_cfb.mojo),
+    # so no range above takes them.
+    if operation == CFB_OPN_FAMILY_CFB_DM_FIT or operation == CFB_OPN_FAMILY_CFB_DM_FIT_TRANSFORM:
+        return cfb_diffmap_operation(model, operation, args, context)
     # lane sc-dpt-1: last, after every existing test (its code is above every range)
     if operation == CFB_OPN_FAMILY_CFB_DM_PSEUDOTIME:
         return cfb_dpt_operation(args, context)

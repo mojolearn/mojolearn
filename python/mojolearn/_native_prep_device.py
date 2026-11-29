@@ -3,7 +3,7 @@
 
 #: What `scaler_bindings["fast"]` holds in the CPU context: the doors say a
 #: text entry as the reason the mode is not connected.
-_FAST_ON_CPU = "device='cpu' runs in identical mode only; numeric_mode='fast' is for Apple GPUs"
+_FAST_ON_CPU = "device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels"
 
 
 #: The keys a scaler's CPU context holds its own values for; every other key
