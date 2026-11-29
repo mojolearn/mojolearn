@@ -22,6 +22,7 @@ from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_pairs_run, fp_knn_run, fp_radius_run, fp_metric_word, fp_neighbors_check,
     fp_width_check, KNN_DIST_FP_TANIMOTO, KNN_DIST_FP_MINMAX, fp_knn_metric_code, fp_knn_metric_word,
     fp_knn_fitted_run, fp_query_admit_run, fp_radius_request_check, fp_radius_count_run, fp_radius_emit_run,
+    fp_pairs_fitted_run,
 )
 from x_neighbors.fp_items import FP_TANIMOTO, FP_MINMAX
 from x_neighbors.native_descriptor_host import xn_native_v1
@@ -230,6 +231,13 @@ def test_estimator_route() raises:
     fp_knn_fitted_run(drv, rows, Int(b_d.unsafe_ptr()), Int(b_i.unsafe_ptr()), k, "check")
     for e in range(7 * k):  # small-loop: every slot
         require(a_i[e] == b_i[e] and a_d[e] == b_d[e], "fitted k-NN slot " + String(e))
+    # the SVM cross-kernel (fp_pairs_fitted_run) is fp_pairs_run's similarity matrix, cell for cell
+    var s1 = List[Float32](length=7 * 300, fill=Float32(-1))
+    var s2 = List[Float32](length=7 * 300, fill=Float32(-2))
+    fp_pairs_run(drv, rows, Int(s1.unsafe_ptr()), False, "check")
+    fp_pairs_fitted_run(drv, rows, Int(s2.unsafe_ptr()), False, "check")
+    for e in range(7 * 300):  # small-loop: every cell
+        require(s1[e] == s2[e], "fitted pairs cell " + String(e))
     var radius = Float64(0.75)
     var p1 = List[Int32](length=8, fill=Int32(-1))
     var whole = fp_radius_run(drv, rows, Int(p1.unsafe_ptr()), radius, False, "check")
