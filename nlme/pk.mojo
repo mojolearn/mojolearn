@@ -504,16 +504,20 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool) -> JetN[Self.K, Self.T]:
         """Row r (rows in order): the concentration at its time, before its own action, when `want` (else zero);
         NaN once the engine has failed for this subject (a queue overflow: more than PK_STREAMS_MAX infusions
-        running or PK_PENDING_MAX ADDL series pending at once)."""
+        running or PK_PENDING_MAX ADDL series pending at once; lane pmx-gaps-1: admitted records never overflow,
+        nlme/records.mojo `nlme_queue_overflow` refuses such data by name, so this is a guard only)."""
         var f = jconst[Self.K, Self.T](Float32(0.0))
         if r >= self.r_stop:
             return f
         if self.status != PK_OK:
             f.v = nan32()
             return f
-        var wsp = FPtr(unsafe_from_address=Int(self.ws.unsafe_ptr()))
-        var dmp = FPtr(unsafe_from_address=Int(self.dm.unsafe_ptr()))
-        var ivp = IPtr(unsafe_from_address=Int(self.iv.unsafe_ptr()))
+        # lane pmx-gaps-1: the workspace is this thread's own array (the per-thread scratch form of the device
+        # kernels: a local array in the thread's private memory), reached through its own generic pointer, never
+        # through an integer address (pkpd-unify-1's doubt: an integer round trip of a private address)
+        var wsp = self.ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var dmp = self.dm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ivp = self.iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
         var s = pk_record_before[PK_METHOD_MODAL, PkModal[Self.K, Self.T, Self.S], RF_STRIDE, RI_STRIDE, False](
             self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, self.r_stop, r, d, self.t_prev, wsp, 0,

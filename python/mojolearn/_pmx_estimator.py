@@ -303,7 +303,13 @@ class NonlinearMixedEffects:
         :func:`mojolearn.pharmacometrics.simulate`: a prediction is the
         concentration at the record's time before the record's own dose, and
         an additional dose that falls exactly at an observation's time is
-        given after that observation.
+        given after that observation (the observation is a trough). To have
+        a dose at an observation's time counted in that observation, give it
+        as its own dose record placed before the observation record: records
+        at equal times are taken in their order. At most 32 infusions may run
+        at once and at most 32 records with ``ADDL`` may have doses still to
+        come in one subject; data that need more are refused when the records
+        are read.
 
         Parameters
         ----------

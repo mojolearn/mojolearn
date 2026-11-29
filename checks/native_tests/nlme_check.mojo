@@ -738,5 +738,54 @@ def test_three_compartment_parameter_limit_refused() raises:
     require(refused, "more than 30 estimated parameters must be refused by name")
 
 
+def _infusion_subject(n_doses: Int, gap: Float32, dur: Float32) raises -> String:
+    """One subject: n_doses infusions of 100 lasting `dur`, one every `gap`, then one observation; the refusal
+    text of nlme_records, or "" when admitted."""
+    var ids = List[Float32]()
+    var tm = List[Float32]()
+    var dvv = List[Float32]()
+    var amt = List[Float32]()
+    var ev = List[Float32]()
+    var rate = List[Float32]()
+    for k in range(n_doses):
+        ids.append(1.0)
+        tm.append(Float32(k) * gap)
+        dvv.append(0.0)
+        amt.append(100.0)
+        ev.append(1.0)
+        rate.append(Float32(100.0) / dur)
+    ids.append(1.0)
+    tm.append(Float32(n_doses) * gap)
+    dvv.append(1.0)
+    amt.append(0.0)
+    ev.append(0.0)
+    rate.append(0.0)
+    var n = len(ids)
+    var inp = NlmeRecordInput(n, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
+                              Int(dvv.unsafe_ptr()), Int(amt.unsafe_ptr()), Int(ev.unsafe_ptr()), 0,
+                              Int(rate.unsafe_ptr()), 0, 0, 0, 0, 0)
+    var text = String("")
+    try:
+        _ = nlme_records(inp)
+    except e:
+        text = String(e)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = amt^
+    _ = ev^
+    _ = rate^
+    return text
+
+
+def test_engine_queue_limit_refused_at_admission() raises:
+    # lane pmx-gaps-1: 33 infusions all running at once are refused by name; 40 infusions one after the other (each
+    # ended before the next) are admitted (the bound trips, the engine's own events show the queue never overflows)
+    var over = _infusion_subject(33, Float32(0.1), Float32(100.0))
+    require(over.find("infusions running") >= 0 and over.find("32") >= 0, "33 running infusions refused: " + over)
+    var fine = _infusion_subject(40, Float32(10.0), Float32(1.0))
+    require(fine == "", "40 sequential infusions admitted, got: " + fine)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
