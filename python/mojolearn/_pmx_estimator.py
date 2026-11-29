@@ -62,11 +62,14 @@ class NonlinearMixedEffects:
     ----------
     model : str, default='one_compartment'
         ``'one_compartment'`` (parameters CL, V), ``'one_compartment_oral'``
-        (KA, CL, V), ``'two_compartment'`` (CL, V1, Q, V2) or
-        ``'two_compartment_oral'`` (KA, CL, V1, Q, V2). Oral models dose
-        into the depot (CMT 1) and may also dose the central compartment
-        (CMT 2); observations are central concentrations. Bioavailability
-        is 1 and there is no lag time.
+        (KA, CL, V), ``'two_compartment'`` (CL, V1, Q, V2),
+        ``'two_compartment_oral'`` (KA, CL, V1, Q, V2), ``'three_compartment'``
+        (CL, V1, Q2, V2, Q3, V3; NONMEM's ADVAN11) or
+        ``'three_compartment_oral'`` (KA, CL, V1, Q2, V2, Q3, V3; ADVAN12).
+        Oral models dose into the depot (CMT 1) and may also dose the central
+        compartment (CMT 2); observations are central concentrations.
+        Bioavailability is 1 and there is no lag time. At most 30 parameters
+        are estimated in all (THETA, covariate effects, OMEGA and SIGMA).
     method : {'focei', 'foce', 'fo', 'laplace', 'saem'}, default='focei'
         First-order conditional estimation with interaction, without
         interaction, first-order estimation, the Laplace method (NONMEM's

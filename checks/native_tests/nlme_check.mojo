@@ -29,7 +29,8 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from nlme.layout import (
-    MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
+    MK, MK3, MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
+    MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
     RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS,
@@ -52,8 +53,8 @@ def _close(a: Float64, b: Float64, rel: Float64) -> Bool:
     return abs(a - b) <= rel * max(abs(b), Float64(1e-30))
 
 
-def _one_dose[S: Bool, T: Int = 1](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32, rate: Float32,
-                                   ss: Int, ii: Float32, t: Float32) -> JetN[T]:
+def _one_dose[S: Bool, T: Int = 1, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32,
+                                                rate: Float32, ss: Int, ii: Float32, t: Float32) -> JetN[K, T]:
     """lane pkpd-unify-1: the concentration jet t after one dose record (at time 0; SS / II as given), through the
     estimator's dosing path: the records run through the one dosing-event engine with the catalogue's modal state."""
     var rf = List[Float32](length=2 * RF_STRIDE, fill=Float32(0.0))
@@ -68,9 +69,9 @@ def _one_dose[S: Bool, T: Int = 1](model: Int, depot: Bool, pv: SIMD[DType.float
     ri[RI_STRIDE + RI_EVID] = Int32(EVID_OBS)
     var rfp = NF(unsafe_from_address=Int(rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(ri.unsafe_ptr()))
-    var mc = pk_modes[S, T](model, False, pv)
-    var md = pk_modes[S, T](model, model_is_oral(model), pv)
-    var dose = SubjectDose[T, S](model, mc, md, rfp, rip, 0, 2, False)
+    var mc = pk_modes[S, K, T](model, False, pv)
+    var md = pk_modes[S, K, T](model, model_is_oral(model), pv)
+    var dose = SubjectDose[K, T, S](model, mc, md, rfp, rip, 0, 2, False)
     _ = dose.record(rfp, rip, 0, False)
     var f = dose.record(rfp, rip, 1, True)
     _ = rf^
@@ -182,7 +183,7 @@ def test_records_sorted_grouped_reset() raises:
     var rfp = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
     var mc = pk_modes[False](MODEL_ONE_CMT, False, pv)
-    var dose = SubjectDose[1, False](MODEL_ONE_CMT, mc, mc, rfp, rip, 0, 3, False)
+    var dose = SubjectDose[MK, 1, False](MODEL_ONE_CMT, mc, mc, rfp, rip, 0, 3, False)
     _ = dose.record(rfp, rip, 0, False)
     var at_reset = dose.record(rfp, rip, 1, True)
     var after = dose.record(rfp, rip, 2, True)

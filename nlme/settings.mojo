@@ -8,7 +8,7 @@ out the spec words and the starting phi (nlme/layout.mojo). Typed Mojo only."""
 from std.math import sqrt
 from checks.numerics import identical_log64, identical_mul64
 from nlme.layout import (
-    MK, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
+    MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
     omega_params, sigma_params,
@@ -22,8 +22,8 @@ struct NlmeSettings(Copyable, Movable):
     var method: Int
     var error: Int
     var theta: List[Float64]       # K initial typical values
-    var eta_of: List[Int]          # MK: eta index of each parameter, -1 for none
-    var eta_kind: List[Int]        # MK
+    var eta_of: List[Int]          # MKMAX: eta index of each parameter, -1 for none (lane pmx-gaps-1: every width)
+    var eta_kind: List[Int]        # MKMAX
     var q: Int
     var omega: List[Float64]       # q variances, or q x q (row-major) when omega_full
     var omega_full: Bool
@@ -45,8 +45,8 @@ struct NlmeSettings(Copyable, Movable):
         self.method = method
         self.error = error
         self.theta = List[Float64]()
-        self.eta_of = List[Int](length=MK, fill=-1)
-        self.eta_kind = List[Int](length=MK, fill=0)
+        self.eta_of = List[Int](length=MKMAX, fill=-1)
+        self.eta_kind = List[Int](length=MKMAX, fill=0)
         self.q = 0
         self.omega = List[Float64]()
         self.omega_full = False
@@ -145,6 +145,11 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
         raise Error("ValueError: unknown covariance matrix code " + String(st.matrix))
     var nom = omega_params(q, full)
     var p = k + c + nom + nsig
+    # lane pmx-gaps-1: the per-subject output row holds MP outer parameters; only a seven-parameter
+    # three-compartment model with a full OMEGA, many covariate effects and a combined error can exceed it
+    if p > MP:
+        raise Error("ValueError: the model has " + String(p) + " estimated parameters; at most " + String(MP)
+                    + " are supported (use fewer covariate effects, a diagonal omega or fewer etas)")
     var spec = List[Int32](length=SPEC_WORDS, fill=Int32(0))
     spec[SP_MODEL] = Int32(st.model)
     spec[SP_METHOD] = Int32(st.method)
@@ -158,7 +163,7 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     spec[SP_MAXINNER] = Int32(st.max_inner)
     spec[SP_ZF] = Int32(k + c)
     spec[SP_NOM] = Int32(nom)
-    for i in range(MK):  # driver-loop: over the structural parameter slots
+    for i in range(MKMAX):  # driver-loop: over the structural parameter slots
         spec[SP_ETA_OF + i] = Int32(st.eta_of[i])
         spec[SP_ETA_KIND + i] = Int32(st.eta_kind[i])
     for e in range(MC):  # driver-loop: over the covariate effect slots

@@ -7,7 +7,7 @@ nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
 nlme/reduce.mojo, its chunks split across the cores. No device context."""
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE
+from nlme.layout import MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
@@ -64,7 +64,9 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) ->
     return res^
 
 
-struct NlmeHost(NlmeBackend):
+struct NlmeHost[K: Int = MK](NlmeBackend):
+    """The host backend at derivative width K (lane pmx-gaps-1: the column instantiates it once per public call at
+    the model's width, nlme/layout.mojo `model_width`)."""
     var spec: List[Int32]
     var fs: List[Float32]
     var rec: NlmeRecords
@@ -90,7 +92,7 @@ struct NlmeHost(NlmeBackend):
         self.q = q
         self.p = p
         self.phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
-        self.scratch = List[Float32](length=n_rec * WS_STRIDE, fill=Float32(0.0))
+        self.scratch = List[Float32](length=n_rec * nlme_ws_stride(Self.K), fill=Float32(0.0))
         self.eta_a = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
         self.eta_b = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
         self.acc_is_a = True
@@ -139,7 +141,7 @@ struct NlmeHost(NlmeBackend):
 
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
                                  imm scr, imm ein, imm eout, imm outp, imm want_grad}:
-            var s = spec_read(sp, fsp)
+            var s = spec_read[Self.K](sp, fsp)
             nlme_subject_objective[LAPLACE](s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
                                    ein + sidx * MQ, eout + sidx * MQ, outp + sidx * OUT_STRIDE, want_grad)
 
@@ -178,7 +180,7 @@ struct NlmeHost(NlmeBackend):
 
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
                                  imm scr, imm eta, imm dgp, imm posthoc, imm residuals}:
-            var s = spec_read(sp, fsp)
+            var s = spec_read[Self.K](sp, fsp)
             nlme_subject_diagnostics(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
                                      eta + sidx * MQ, posthoc, residuals, dgp)
 
@@ -234,7 +236,7 @@ struct NlmeHost(NlmeBackend):
                               imm eta, imm simp, imm seed, imm n_sub, imm n_rec, imm morep}:
             var r = u // n_sub
             var sidx = u % n_sub
-            var s = spec_read(sp, fsp)
+            var s = spec_read[Self.K](sp, fsp)
             var ep = eta + sidx * MQ if r == 0 else morep + (u - n_sub) * MQ
             nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
                                   sidx, r, n_sub, ep, simp + r * n_rec)
