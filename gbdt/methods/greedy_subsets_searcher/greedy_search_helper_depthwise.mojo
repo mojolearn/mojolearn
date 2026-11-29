@@ -2072,6 +2072,10 @@ def fit_non_symmetric_tree[
     # histograms go through `gbdt_hist_dispatch(device_plan, ...)`, which
     # makes the one-vs-many choice (one device: the unchanged launch).
     device_plan: DevicePlan = plan_for_single(),
+    # lane gbdt-constraints-2: read by the `constrained` instantiation only
+    # (empty or one entry, the fit's; `fit_non_symmetric_tree_selected`
+    # passes the fit's list to both, so no default is built per tree)
+    cons_spec: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> TNonSymmetricTree:
     """`TGreedyTreeLikeStructureSearcher<TNonSymmetricTree>::FitImpl`.
 
