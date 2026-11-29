@@ -436,13 +436,13 @@ def _polynomial(model: PythonObject, fields: PythonObject, source: PythonObject,
             var power = powers[r * d + c]
             if power == 0:
                 continue
-            if len(term) > 0:
+            if term.byte_length() > 0:
                 term += " "
             if power == 1:
                 term += names[c]
             else:
                 term += names[c] + "^" + String(power)
-        if len(term) == 0:
+        if term.byte_length() == 0:
             term = String("1")
         out.append(term)
     return out^

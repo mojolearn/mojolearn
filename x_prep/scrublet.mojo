@@ -430,11 +430,11 @@ def _db_maxima(h: DbF32P, first_two: DbI32P) -> Int:
 
 
 def db_threshold_minimum(hist: DbI32P, range_in: DbF32P, h: DbF32P, nh: DbF32P, first_two: DbI32P,
-                         out: DbF32P) -> Int:
+                         dst: DbF32P) -> Int:
     """scikit-image `threshold_minimum(scores, nbins=256)`: the histogram (counts in `hist`, bins of equal width
     over [lo, hi] = range_in) smoothed by `_db_smooth` until it has fewer than three maxima (at most DB_MAX_ITER
     rounds); exactly two maxima give the threshold, the centre lo + (bin + 0.5) (hi - lo) / DB_BINS of the
-    lowest smoothed bin between them (the first one on a tie). Returns DB_THRESHOLD_OK and writes out[0], or
+    lowest smoothed bin between them (the first one on a tie). Returns DB_THRESHOLD_OK and writes dst[0], or
     DB_THRESHOLD_NO_MODES (one value, not two maxima, or the round cap reached, scikit-image's two refusals).
     `h`, `nh` are DB_BINS words of scratch, `first_two` two.
 
@@ -472,7 +472,7 @@ def db_threshold_minimum(hist: DbI32P, range_in: DbF32P, h: DbF32P, nh: DbF32P, 
             low = h.unsafe_load(k)
             best = k
     var width = div(sub(hi, lo), Float32(DB_BINS))
-    out.unsafe_store(0, add(lo, mul(add(Float32(best), Float32(0.5)), width)))
+    dst.unsafe_store(0, add(lo, mul(add(Float32(best), Float32(0.5)), width)))
     return DB_THRESHOLD_OK
 
 
