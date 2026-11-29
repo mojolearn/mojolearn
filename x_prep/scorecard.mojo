@@ -467,20 +467,20 @@ def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: 
     if not found:
         return ScDp(False, Float32(0), 0)
     # back from the last group to the first
-    var g = bg
-    var a = ba
-    var b = m - 1
-    var ph = bph
+    var tg = bg
+    var ta = ba
+    var tb = m - 1
+    var tph = bph
     while True:
-        gout[g - 1] = Int32(a)
-        var ix = (((g - 1) * mm + a) * mm + b) * 2 + ph
+        gout[tg - 1] = Int32(ta)
+        var ix = (((tg - 1) * mm + ta) * mm + tb) * 2 + tph
         var arg = Int(back[ix])
         if arg < 0:
             break
-        b = a - 1
-        a = arg // 2
-        ph = arg - 2 * (arg // 2)
-        g -= 1
+        tb = ta - 1
+        ta = arg // 2
+        tph = arg - 2 * (arg // 2)
+        tg -= 1
     return ScDp(True, best, bg)
 
 

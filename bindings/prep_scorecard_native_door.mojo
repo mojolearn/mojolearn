@@ -1013,7 +1013,10 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     if labels.n != n:
         raise Error("ValueError: logistic_inference: X has " + String(n) + " rows but y has " + String(labels.n))
     var model_classes = py_get(fields, PythonObject("classes_"))
-    if model_classes is None or not Bool(py=py_call(b.list, labels.classes) == py_call(b.list, model_classes)):
+    if model_classes is None:
+        raise Error("RuntimeError: logistic_inference: this LogisticRegression instance has no classes_")
+    var same = py_call(py_call(b.list, labels.classes).__eq__, py_call(b.list, model_classes))
+    if not Bool(py=same):
         raise Error("ValueError: logistic_inference: y must hold the estimator's two classes")
     var ct = _word(args[3], fn_name, "cov_type", "'nonrobust', 'HC0', 'HC1'", b)
     var cov_type = SC_COV_NONROBUST
