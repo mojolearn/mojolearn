@@ -34,9 +34,15 @@ comptime FIT_STATE3_MARK = 0x46535433
 # (sequence/perf3_seq_resident_words.mojo's three words: the model's identity, the block's token, the parameter
 # count). The words are read and taken off here, before every other count and position, so the predict ABI of
 # before is unchanged without them. The device dispatch swaps the params address for the block
-# (sequence/model_resident_device.mojo); the host dispatch ignores the words (its predict rounds its own copy).
+# (sequence/model_resident_device.mojo); the host dispatch serves its own kept block (lane fp16-storage-1,
+# sequence/model_resident_host.mojo).
 comptime MODEL_RESIDENT_MARK = 0x4D524631
 comptime MODEL_RESIDENT_WORDS = 3
+# lane fp16-storage-1 (2026-11-29): the float32 predict names the model's resident float32 block the same way, with
+# this mark instead (same three words, same token: one record and one store for both kinds; the float32 block is
+# keyed by the owner word, the float16 one by owner + SEQ_RESIDENT_HALF_KEY). The device dispatch serves it from the
+# store, the host dispatch reads params_ in place (sequence/model_resident_device.mojo, model_resident_host.mojo).
+comptime MODEL_RESIDENT_F32_MARK = 0x4D524633
 
 
 def model_descriptor_words(prog: List[Int], options: List[Int], sources: List[CastIn],
@@ -82,6 +88,9 @@ struct NativeModelRequest(Movable):
     var resident_token: Int
     var resident_count: Int
     var resident: Bool
+    # lane fp16-storage-1: the named block is the float16 one (MODEL_RESIDENT_MARK) or the float32 one
+    # (MODEL_RESIDENT_F32_MARK); only a predict of the same precision may read it (model_execution _resident_admit)
+    var resident_half: Bool
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -105,10 +114,13 @@ struct NativeModelRequest(Movable):
         self.resident_token = 0
         self.resident_count = 0
         self.resident = False
+        self.resident_half = False
         var marks = 0  # option words taken off the end (marks and the source words)
-        # lane fp16-infer-2: a predict's resident-block words (one compare a predict call)
-        if (op >= MODEL_PREDICT and nopt > MODEL_RESIDENT_WORDS
-                and words[7 + nprog + nopt - 1] == MODEL_RESIDENT_MARK):
+        # lane fp16-infer-2: a predict's resident-block words; lane fp16-storage-1: either kind's mark (at most two
+        # compares a predict call, once a call; the float32 mark, which every Sequential predict now carries, first)
+        var resident_mark = words[7 + nprog + nopt - 1] if (op >= MODEL_PREDICT and nopt > MODEL_RESIDENT_WORDS) else 0
+        if resident_mark == MODEL_RESIDENT_F32_MARK or resident_mark == MODEL_RESIDENT_MARK:
+            self.resident_half = resident_mark == MODEL_RESIDENT_MARK
             var first = 7 + nprog + nopt - 1 - MODEL_RESIDENT_WORDS
             self.resident_owner = words[first]
             self.resident_token = words[first + 1]
@@ -200,4 +212,4 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
                                 state3=request.state3)
     return model_predict_native(ex, request.addresses, request.sources[0], request.program,
                                 request.floats, request.options, op == MODEL_PREDICT_LABELS, request.resident,
-                                request.resident_count)
+                                request.resident_count, request.resident_half)

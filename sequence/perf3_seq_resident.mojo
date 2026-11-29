@@ -59,6 +59,13 @@ float16-compute layers' ranges queued on it, then `seq_resident_adopt`), so
 it is published only after its rounding is queued
 (sequence/model_resident_device.mojo). Lookup, eviction, caps, pins and
 death are the store's own, one mechanism for both kinds of block.
+
+SEQUENTIAL'S FLOAT32 WEIGHTS (lane fp16-storage-1, 2026-11-29). The float32
+predict of a Sequential model keeps its parameters here too, under the
+model's identity word (the key an MLP / RNN block uses for its own model):
+uploaded once at the first float32 predict since the parameters changed
+(`seq_resident_params`, the same steps as the MLP / RNN blocks), named by
+the same record token as the float16 block, so a new token replaces both.
 """
 from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceBuffer
@@ -381,6 +388,14 @@ def seq_resident_adopt(mut ex: DeviceExec, owner: Int, token: Int, n: Int,
     ex.ctx.synchronize()
     _ = buf^
     return found if found > 0 else 0
+
+
+def seq_resident_params(mut ex: DeviceExec, owner: Int, token: Int, src: Int, n: Int) raises -> Int:
+    """lane fp16-storage-1: Sequential's float32 block (key = the model's identity word): the device address of the
+    kept copy of the `n` floats at host address `src` named (`owner`, `token`), uploaded once on a miss, PINNED
+    (seq_resident_unpin(owner) after the launches that read it are queued); 0 when it is not kept (the caller
+    uploads its own copy). The MLP / RNN blocks' own steps (_resident_params), one mechanism."""
+    return _resident_params(ex, owner, token, src, n)
 
 
 def seq_resident_unpin(owner: Int):

@@ -273,12 +273,13 @@ def model_fit_native[E: Exec](
 
 def model_predict_native[E: Exec](
     mut ex: E, addrs: List[Int], source: CastIn, prog: List[Int], table: List[Float64], ip: List[Int],
-    labels: Bool = False, resident: Bool = False, resident_count: Int = 0,
+    labels: Bool = False, resident: Bool = False, resident_count: Int = 0, resident_half: Bool = False,
 ) raises -> Int:
     # lane seq-blocks-3: one more trailing address holds N float32 sequence lengths (0: none)
-    # lane fp16-infer-2: `resident`: addrs[1] is the model's device-resident float16 weight block of
-    # `resident_count` floats (the device dispatch put it there, sequence/model_resident_device.mojo); only a float16
-    # predict may read it, and only when its count is this model's (_resident_admit, on that path only)
+    # lane fp16-infer-2: `resident`: addrs[1] is the model's resident weight block of `resident_count` floats (the
+    # dispatch put it there, sequence/model_resident_device.mojo, model_resident_host.mojo); lane fp16-storage-1: the
+    # block is float16 (`resident_half`) or float32, and only a predict of that precision may read it, and only when
+    # its count is this model's (_resident_admit, once a call)
     var base = 4 if labels else 3
     if labels:
         if (len(addrs) != 4 and len(addrs) != 5) or len(ip) != 5:
@@ -300,7 +301,7 @@ def model_predict_native[E: Exec](
             var sw_spec = parse_model(prog, model_float_words(table))
             if resident:
                 _resident_admit(sw_spec, resident_count, len(sw_options) > SWI_OPT_PRECISION
-                                and sw_options[SWI_OPT_PRECISION] == SWI_PRECISION_F16)
+                                and sw_options[SWI_OPT_PRECISION] == SWI_PRECISION_F16, resident_half)
             var sw_weights = FP(unsafe_from_address=addrs[3]) if addrs[3] != 0 else model_fptr(addrs[2], "out")
             return model_sliding_window_native(ex, sw_spec, source, model_fptr(addrs[1], "params"),
                                                model_fptr(addrs[2], "out"), sw_weights, sw_options, resident)
@@ -311,7 +312,7 @@ def model_predict_native[E: Exec](
     var spec = parse_model(prog, model_float_words(table))
     var n = ip[0]
     if resident:
-        _resident_admit(spec, resident_count, ip[2] >= OUT_AUTOCAST_F16)
+        _resident_admit(spec, resident_count, ip[2] >= OUT_AUTOCAST_F16, resident_half)
     if labels:
         if addrs[2] == 0 or addrs[3] == 0:
             raise Error("model_gather_labels: null buffer address")
@@ -324,11 +325,12 @@ def model_predict_native[E: Exec](
                          ip[2], 0, 0, 0, lengths, resident)
 
 
-def _resident_admit(spec: ModelSpec, count: Int, half: Bool) raises:
-    """lane fp16-infer-2: a device-resident weight block is the float16 block of this model: only a float16 predict
-    reads it (the float32 predict uploads params_ itself), and only when it holds this model's parameter count."""
-    if not half:
-        raise Error("model_predict: a resident weight block is read by a float16 predict only")
+def _resident_admit(spec: ModelSpec, count: Int, half: Bool, block_half: Bool) raises:
+    """lane fp16-infer-2: a resident weight block is read only by a predict of its own precision (lane
+    fp16-storage-1: the float16 block by a float16 predict, the float32 block by a float32 one), and only when it
+    holds this model's parameter count."""
+    if half != block_half:
+        raise Error("model_predict: a resident weight block is read by a predict of its own precision only")
     if count != spec.n_params:
         raise Error("model_predict: the resident weight block does not hold this model's parameters")
 

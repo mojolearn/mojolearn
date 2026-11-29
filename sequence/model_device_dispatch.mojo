@@ -210,10 +210,10 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 var count = device_unique_inverse_cast(ex.ctx, request.sources[1], kind, request.classes, Int(codes), True)
                 value = model_request_execute(ex, op, request, Int(codes), count)
             elif request.resident_owner != 0:
-                # lane fp16-infer-2: a float16 predict naming the model's resident float16 weight block
-                # (sequence/model_resident_device.mojo); the block stays pinned until the launches that read it
-                # are queued (here: run), on every path. A predict that names none (every float32 predict) takes
-                # the branch below, one compare more a call.
+                # lane fp16-infer-2: a predict naming the model's resident weight block (float16; lane
+                # fp16-storage-1: float32 too, every Sequential predict) (sequence/model_resident_device.mojo); the
+                # block stays pinned until the launches that read it are queued (here: run), on every path. A
+                # predict that names none takes the branch below, one compare more a call.
                 var pinned = model_resident_resolve(ex, request)
                 try:
                     value = model_request_execute(ex, op, request)

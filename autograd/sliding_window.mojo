@@ -184,11 +184,11 @@ def model_sliding_window_native[E: Exec](
     (rows: volumes, cols: C * prod S, row-major (C, *S)) into dst (N, OC * prod S); `ip` the option words above
     (SWI_MARK taken off), `weights` the caller's window weight map (prod R floats) when SWI_OPT_WEIGHTS is 1.
     Returns the words written. The precision word selects the one specialisation of the call. `resident`
-    (float16 only, admitted by the caller): Pin is the model's device-resident float16 weight block."""
+    (admitted by the caller for this precision): Pin is the model's resident weight block of that precision."""
     if len(ip) != SWI_OPT_WORDS:
         raise Error("sliding window: " + String(SWI_OPT_WORDS) + " option words are required")
     if ip[SWI_OPT_PRECISION] == SWI_PRECISION_F32:
-        return _swi_run[E, _ModelForwardTopology](ex, spec, X, Pin, dst, weights, ip, False)
+        return _swi_run[E, _ModelForwardTopology](ex, spec, X, Pin, dst, weights, ip, resident)
     if ip[SWI_OPT_PRECISION] == SWI_PRECISION_F16:
         return _swi_run[E, _HalfForwardTopology](ex, spec, X, Pin, dst, weights, ip, resident)
     raise Error("sliding window: precision must be float32 or float16")
@@ -260,8 +260,12 @@ def _swi_run[E: Exec, T: _ForwardTopology](
             ex.upload(P, Pin, spec.n_params)
             model_half_round_params(ex, P, topology)
     else:
-        P = ex.alloc(spec.n_params)
-        ex.upload(P, Pin, spec.n_params)
+        # fp16-storage-1: the model's resident float32 block read in place, else this call's copy
+        if resident:
+            P = Pin
+        else:
+            P = ex.alloc(spec.n_params)
+            ex.upload(P, Pin, spec.n_params)
     var dW = ex.alloc(PR)
     if ip[SWI_OPT_WEIGHTS] == 1:
         ex.upload(dW, weights, PR)
