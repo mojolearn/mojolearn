@@ -102,6 +102,23 @@ def _(ml, X, yc, yr, Xh=None):
         other = [_session_ops_conv_first(prog1.run(np.ascontiguousarray(x1[::-1] * np.float32(-0.5)), w1, b1)),
                  _session_ops_conv_first(prog2.run(np.ascontiguousarray(x2 * np.float32(2.0)), w2, -b2))]
         parts["program"] = _h(*eager, *other)
+    # lane audit-verify (2026-11-29): the DIRECT 3-D convolution at the product's own rule (conv_direct_chosen,
+    # autograd/rankn_conv_direct.mojo: one sample's columns above 2^26 words). One channel, a 24^3 volume and a 17^3
+    # kernel with padding 8 give 24^3 x 17^3 = 67,917,312 column words, so conv3d and conv_transpose3d take the
+    # direct path, and the columns are never built: 14k input words, 5k weight words, about 68M multiply-adds per
+    # pass. Forward and the gradients of x and the weight, part `direct`; arm coverage-autograd-conv3d_direct moves it.
+    xd = np.ascontiguousarray(_hw((1, 1, 24, 24, 24), "ops-conv:direct:x", -1.0, 1.0))
+    wd = np.ascontiguousarray(_hw((1, 1, 17, 17, 17), "ops-conv:direct:w", -0.5, 0.5))
+    direct = []
+    for name in ("conv3d", "conv_transpose3d"):  # driver-loop: the two direct operations, one session each
+        with ml.ops.Session(record=True, numeric_mode="identical") as s:
+            x = s.tensor(xd, requires_grad=True)
+            w = s.tensor(wd, requires_grad=True)
+            y = getattr(s, name)(x, w, None, padding=8)
+            c = _hw(s.shape(y), f"ops-conv:direct:{name}:c", -1.0, 1.0)
+            s.backward(s.sum(s.mul(y, s.tensor(np.ascontiguousarray(c)))))
+            direct += [np.asarray(s.numpy(y)), np.asarray(s.grad(x)), np.asarray(s.grad(w))]
+    parts["direct"] = _h(*direct)
     return _fit(parts)
 
 
