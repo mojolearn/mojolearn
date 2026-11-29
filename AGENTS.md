@@ -662,7 +662,12 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   image is a compile check only and is never imported, run, smoked, tested, timed or verified (an `-O0` image
   returned an incorrect zero on 2026-10-29), and it never counts as the integration compile. It covers Apple and
   CPU code only; GPU-target-only code is still first compiled by the GitHub build, which stays optimized and
-  covers every measured target. Laptop and orchestrator only; no lane does it.
+  covers every measured target. Laptop and orchestrator only; no lane does it. Known `-O0`-only failures (a Mojo
+  bug, not ours; Andrew, 2026-11-29): `_mojolearn_native_x_linear_host` and `_mojolearn_native_x_decomp_host` fail
+  with "llvm.masked.gather alignment must be a constant", because std's `strided_load` does not compile at `-O0`
+  (`x_linear/ops.mojo`, `x_decomp/host_simd.mojo`; modular/modular#7837, reproducer in
+  `~/mojolearn-evidence/modular-asks/o0-strided-gather/`). Those two groups count as checked only when their log's
+  first error is exactly that one; any other error is ours to fix. Delete this note when Modular fixes it.
 - A "measurement build" (`tools/release.py candidate`) is wheels built from a commit. It is NOT a release
   candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
