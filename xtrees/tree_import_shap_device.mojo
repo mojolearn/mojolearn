@@ -37,7 +37,8 @@ from xtrees.shap_device import depth_kernel, slot_kernel, inter_fold_kernel, int
 from xtrees.shap_device import INTER_FOLD_UNITS_MAX
 from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
-    shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit,
+    shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit, shap_imp_contrib_fold_unit,
+    shap_imp_inter_contrib_fold_unit, shap_imp_inter_contrib_diag_unit, shap_imp_contrib_bias_unit,
 )
 
 comptime TPB = 128
@@ -123,6 +124,35 @@ def imp_group_fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, 
                              phi)
 
 
+# lane api-gaps-tab: the model's own contributions layout (xtrees/shap_imported.mojo `shap_imp_contrib_*`)
+def imp_contrib_fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, d: Int32, k: Int32, slots: Int32,
+                            slot: I32P, tgroup: I32P, buf: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_contrib_fold_unit(u, Int(r0), Int(rows), Int(n_trees), Int(d), Int(k), Int(slots), slot, tgroup,
+                                   buf, dst)
+
+
+def imp_inter_contrib_fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, d: Int32, k: Int32,
+                                  slots: Int32, slot: I32P, tgroup: I32P, ibuf: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_inter_contrib_fold_unit(u, Int(r0), Int(rows), Int(n_trees), Int(d), Int(k), Int(slots), slot,
+                                         tgroup, ibuf, dst)
+
+
+def imp_inter_contrib_diag_kernel(units: Int32, d: Int32, k: Int32, phi: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_inter_contrib_diag_unit(u, Int(d), Int(k), phi, dst)
+
+
+def imp_contrib_bias_kernel(units: Int32, d: Int32, k: Int32, inter: Int32, ev: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_contrib_bias_unit(u, Int(d), Int(k), inter != 0, ev, dst)
+
+
 struct _ImpShapDevice(Movable):
     var id: Int
     var model: Int
@@ -135,6 +165,7 @@ struct _ImpShapDevice(Movable):
     var cover: DeviceBuffer[DType.float32]
     var tscale: DeviceBuffer[DType.float32]
     var meta: DeviceBuffer[DType.int32]
+    var ev: DeviceBuffer[DType.float32]  # the expected value per output (the own layout's bias cells)
 
     def __init__(out self, ctx: DeviceContext, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int) raises:
         self.id = 0
@@ -148,6 +179,7 @@ struct _ImpShapDevice(Movable):
         self.cover = ctx.enqueue_create_buffer[DType.float32](n_nodes)
         self.tscale = ctx.enqueue_create_buffer[DType.float32](n_trees)
         self.meta = ctx.enqueue_create_buffer[DType.int32](SHAP_META_WORDS)
+        self.ev = ctx.enqueue_create_buffer[DType.float32](max(k, 1))
         enqueue_fill(ctx, self.parent, Int32(-1))
         enqueue_fill(ctx, self.slot, Int32(0))
         enqueue_fill(ctx, self.meta, Int32(0))
@@ -249,19 +281,21 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     ctx.enqueue_function[imp_ev_part_kernel](
         Int32(nt), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.value.unsafe_ptr(), e.cover.unsafe_ptr(),
         e.tscale.unsafe_ptr(), part.unsafe_ptr(), grid_dim=_grid(nt), block_dim=TPB)
-    var dev = ctx.enqueue_create_buffer[DType.float32](k)
+    # the expected value lands in the explainer's own buffer (kept for the bias cells; lane api-gaps-tab: it was a
+    # temporary of the same size)
     ctx.enqueue_function[imp_ev_fold_kernel](
-        Int32(k), Int32(nt), fo.tgroup.unsafe_ptr(), fo.base.unsafe_ptr(), avg, part.unsafe_ptr(), dev.unsafe_ptr(),
+        Int32(k), Int32(nt), fo.tgroup.unsafe_ptr(), fo.base.unsafe_ptr(), avg, part.unsafe_ptr(), e.ev.unsafe_ptr(),
         grid_dim=_grid(k), block_dim=TPB)
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=ev_out), src_buf=dev)
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=ev_out), src_buf=e.ev)
     _check_meta(ctx, e.meta, meta_out)
     _ = part^
-    _ = dev^
     return e^
 
 
 def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x: Int, dst: Int, n: Int,
-            slots: Int, width: Int, inter: Bool) raises:
+            slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
+    """`own` (lane api-gaps-tab): the result in the model's own layout (xtrees/tree_import_shap_host.mojo
+    `_run_on`), written by the layout's fold kernels on the device and downloaded once; chosen once per call."""
     var nt = e.n_trees
     var d = e.d
     var k = e.k
@@ -275,8 +309,9 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
         rows = max(1, min(rows, INTER_FOLD_UNITS_MAX // max(d * d * k, 1)))
     var vbuf = ctx.enqueue_create_buffer[DType.float32](rows * nt * sl)
     var ibuf = ctx.enqueue_create_buffer[DType.float32](rows * nt * sl * sl if inter else 1)
-    var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k)
-    var dout = ctx.enqueue_create_buffer[DType.float32](n * d * d * k if inter else 1)
+    var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k if (inter or not own) else 1)
+    var own_cells = n * k * (d + 1) * ((d + 1) if inter else 1)
+    var dout = ctx.enqueue_create_buffer[DType.float32](own_cells if own else (n * d * d * k if inter else 1))
     var r0 = 0
     while r0 < n:  # driver-loop: over row chunks (buffer-bounded launches; no drain or read-back per chunk)
         var rc = min(rows, n - r0)
@@ -301,17 +336,38 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
                         dx.unsafe_ptr(), Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(tu),
                         block_dim=TPB)
         var fu = d * k * rc
-        ctx.enqueue_function[imp_group_fold_kernel](
-            Int32(fu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
-            fo.tgroup.unsafe_ptr(), vbuf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
-        if inter:
+        if own and not inter:
+            ctx.enqueue_function[imp_contrib_fold_kernel](
+                Int32(fu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
+                fo.tgroup.unsafe_ptr(), vbuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
+        else:
+            ctx.enqueue_function[imp_group_fold_kernel](
+                Int32(fu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
+                fo.tgroup.unsafe_ptr(), vbuf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
+        if inter and own:
+            var cu = d * d * k * rc
+            ctx.enqueue_function[imp_inter_contrib_fold_kernel](
+                Int32(cu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
+                fo.tgroup.unsafe_ptr(), ibuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(cu), block_dim=TPB)
+        elif inter:
             var iu = d * d * k * rc
             ctx.enqueue_function[inter_fold_kernel](
                 Int32(iu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
                 Int32(1), fo.tgroup.unsafe_ptr(), ibuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(iu),
                 block_dim=TPB)
         r0 += rc
-    if inter:
+    if own:
+        if inter:
+            var cdu = n * d * k
+            ctx.enqueue_function[imp_inter_contrib_diag_kernel](
+                Int32(cdu), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(cdu),
+                block_dim=TPB)
+        var bu = n * k
+        ctx.enqueue_function[imp_contrib_bias_kernel](
+            Int32(bu), Int32(d), Int32(k), Int32(1) if inter else Int32(0), e.ev.unsafe_ptr(), dout.unsafe_ptr(),
+            grid_dim=_grid(bu), block_dim=TPB)
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
+    elif inter:
         var du = n * d * k
         ctx.enqueue_function[inter_diag_kernel](
             Int32(du), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(du), block_dim=TPB)
@@ -326,14 +382,19 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     _ = dx^
 
 
-def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
+def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
     var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
     var i = state[].find(handle)
     var reg = _IMPORT_DEVICE.get_or_create_ptr()
     var mi = reg[].find(state[].entries[i].model)
     if n == 0:
         return
-    _run_on(_ctx(), reg[].entries[mi], state[].entries[i], x, dst, n, slots, width, inter)
+    _run_on(_ctx(), reg[].entries[mi], state[].entries[i], x, dst, n, slots, width, inter, own)
+
+
+def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
+    """xtrees/tree_import_shap_host.mojo `import_shap_contribs` on the device (lane api-gaps-tab)."""
+    _run(handle, x, dst, n, slots, width, inter, True)
 
 
 def import_shap_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width: Int) raises:

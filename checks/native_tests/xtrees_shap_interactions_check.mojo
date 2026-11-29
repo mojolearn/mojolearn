@@ -29,7 +29,7 @@ from xtrees.tree_import import IMP_FORMAT_AUTO, IMP_META_WORDS, IMP_META_COVERS
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN
 from xtrees.tree_import_host import import_load, import_predict, import_release
 from xtrees.tree_import_shap_host import (
-    import_shap_prepare, import_shap_values, import_shap_interactions, import_shap_release,
+    import_shap_prepare, import_shap_values, import_shap_interactions, import_shap_release, import_shap_contribs,
 )
 from xtrees.tree_import_decimal import imp_decimal_to_f32, imp_decimal_to_f64
 
@@ -306,6 +306,36 @@ def test_decimal_parser() raises:
     _f64_is("1e-400", 0x0000000000000000)
     _f64_is("1.7976931348623157e308", 0x7FEFFFFFFFFFFFFF)
     _f64_is("1.7976931348623159e308", 0x7FF0000000000000)
+
+
+def test_own_layout() raises:
+    """Lane api-gaps-tab: `import_shap_contribs` (ImportedTreeModel.predict(pred_contribs / pred_interactions))
+    gives the explainer's words in the n x k x (d + 1) [x (d + 1)] layout, the bias cells the expected value and
+    the bias row and column of the interactions 0 elsewhere."""
+    var x: List[Float32] = [0.0, 0.0, 1.0, 1.0]
+    var none = List[Float32]()
+    var r = _imported_explain(XGB_KNOWN, none, 0, x, 2, 2, 1)
+    var lmeta = List[Int32](length=IMP_META_WORDS, fill=0)
+    var h = import_load(XGB_KNOWN, False, IMP_FORMAT_AUTO, Int(lmeta.unsafe_ptr()))
+    var ev = List[Float32](length=1, fill=0.0)
+    var meta = List[Int32](length=3, fill=0)
+    var e = import_shap_prepare(h, 0, 0, 2, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
+    var width = shap_path_width(Int(meta[1]), Int(meta[0]))
+    var c = List[Float32](length=2 * 3, fill=-99.0)
+    import_shap_contribs(e, Int(x.unsafe_ptr()), Int(c.unsafe_ptr()), 2, Int(meta[0]), width, False)
+    var ci = List[Float32](length=2 * 3 * 3, fill=-99.0)
+    import_shap_contribs(e, Int(x.unsafe_ptr()), Int(ci.unsafe_ptr()), 2, Int(meta[0]), width, True)
+    import_shap_release(e)
+    import_release(h)
+    for row in range(2):  # small-loop: the two rows
+        for f in range(2):  # small-loop: the two features
+            require(c[row * 3 + f] == r.phi[row * 2 + f], "contribution word " + String(row) + ", " + String(f))
+            for i in range(2):  # small-loop: the interaction columns
+                require(ci[(row * 3 + f) * 3 + i] == r.inter[(row * 2 + f) * 2 + i],
+                        "interaction word " + String(row) + ", " + String(f) + ", " + String(i))
+            require(ci[(row * 3 + f) * 3 + 2] == 0.0 and ci[(row * 3 + 2) * 3 + f] == 0.0, "bias row and column 0")
+        require(c[row * 3 + 2] == r.ev[0], "the bias column is the expected value")
+        require(ci[(row * 3 + 2) * 3 + 2] == r.ev[0], "the bias corner is the expected value")
 
 
 def main() raises:

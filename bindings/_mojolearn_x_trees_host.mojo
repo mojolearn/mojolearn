@@ -174,6 +174,15 @@ def tree_import_shap_release_binding(handle: PythonObject) raises -> PythonObjec
     return PythonObject(0)
 
 
+def tree_import_shap_contribs_binding(handle: PythonObject, x: PythonObject, dst: PythonObject,
+                                      params: PythonObject, inter: PythonObject) raises -> PythonObject:
+    """ImportedTreeModel.predict(pred_contribs / pred_contrib / pred_interactions) (lane api-gaps-tab): dst Float32
+    in the model's own layout, n x k x (d + 1) [x (d + 1)]."""
+    var a = tree_shap_cache_values_args(params)
+    import_shap_cpu.import_shap_contribs(Int(py=handle), Int(py=x), Int(py=dst), a[0], a[1], a[2], Bool(py=inter))
+    return PythonObject(a[0])
+
+
 # Lane gbdt-import-1 (2026-11-29): imported XGBoost / LightGBM models
 # (xtrees/tree_import*.mojo), called only by bindings/trees_import_door.mojo.
 def tree_import_load_binding(source: PythonObject, is_path: PythonObject, format: PythonObject,
@@ -234,6 +243,7 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         m.def_function[tree_import_shap_values_binding]("x_trees_import_shap_values")
         m.def_function[tree_import_shap_interactions_binding]("x_trees_import_shap_interactions")
         m.def_function[tree_import_shap_release_binding]("x_trees_import_shap_release")
+        m.def_function[tree_import_shap_contribs_binding]("x_trees_import_shap_contribs")  # lane api-gaps-tab
         # The DART entry and the DART member entry: bindings/_mojolearn_dart_host.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.
         ensemble_member_publish_image(0)

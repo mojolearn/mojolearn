@@ -659,7 +659,10 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(forest=_h(e.shap_interaction_values(X[:32])), dart=_h(de.shap_interaction_values(X[:32])),
                      xgb=_h(xe.shap_interaction_values(Xi[:32])), xgb_ev=_h(np.float64(xe.expected_value)),
                      lgb=_h(le.shap_interaction_values(Xi[:32])), lgb_values=_h(le.shap_values(Xi[:32])),
-                     lgb_ev=_h(np.asarray(le.expected_value))),
+                     lgb_ev=_h(np.asarray(le.expected_value)),
+                     # lane api-gaps-tab: predict's own-layout contributions over the file's covers (RECORD OWED)
+                     lgb_contrib=_h(lm.predict(Xi[:32], pred_contrib=True)),
+                     lgb_contrib_inter=_h(lm.predict(Xi[:32], pred_interactions=True))),
                 e, lambda x: (x.shap_interaction_values(Xh[:32]),))
 
 

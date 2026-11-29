@@ -144,11 +144,29 @@ class ImportedTreeModel(_TreesEnsembleBase):
             For XGBoost models, a value that is treated as missing as well as
             NaN (XGBoost's DMatrix ``missing``). Not allowed for LightGBM
             models.
-        pred_contribs, pred_interactions, approx_contribs, pred_contrib : bool, default False
-            Feature contributions are not computed by ``predict``; True raises
-            ``NotImplementedError``. ``TreeExplainer(model)`` computes them
-            (``shap_values`` and ``shap_interaction_values``) with the
-            model's own node covers.
+        pred_contribs : bool, default False
+            Return the exact TreeSHAP feature contributions of each row, over
+            the node covers the model file stores (as XGBoost's own), in
+            XGBoost's layout: ``(n_samples, n_features_in_ + 1)`` for one
+            output, ``(n_samples, n_outputs, n_features_in_ + 1)`` for several
+            (and always with ``strict_shape``); the last column is the bias
+            (the expected margin), and each row sums to the raw margin.
+        pred_interactions : bool, default False
+            Return the SHAP interaction values,
+            ``(n_samples, [n_outputs,] n_features_in_ + 1, n_features_in_ + 1)``;
+            the last row and column are the bias, the expected margin in
+            their corner, and each row sums to that feature's contribution.
+        pred_contrib : bool, default False
+            LightGBM's word: the contributions in LightGBM's layout,
+            ``(n_samples, n_outputs * (n_features_in_ + 1))``, one block per
+            output ending in its bias.
+        approx_contribs : bool, default False
+            Must be False (the approximate contributions are not available).
+            The contributions take every tree, ``X`` with exactly
+            ``n_features_in_`` columns and NaN as the missing value: an
+            iteration range or a ``missing`` value with them raises
+            ``NotImplementedError``. Only one prediction type is allowed per
+            call.
         validate_features : bool, default True
             Require ``X`` to have exactly ``n_features_in_`` columns; with
             False, extra trailing columns are ignored.
@@ -163,7 +181,8 @@ class ImportedTreeModel(_TreesEnsembleBase):
         array
             float32 of shape (n_samples,) for one output (and for XGBoost's
             ``multi:softmax``, the class index) or (n_samples, n_outputs);
-            int32 of shape (n_samples, n_trees) with ``pred_leaf``.
+            int32 of shape (n_samples, n_trees) with ``pred_leaf``; float32
+            contributions in the layouts above.
         """
         return _TREES(self, _OP.trees_import_predict,
                       (X, output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration,

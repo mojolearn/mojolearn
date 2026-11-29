@@ -175,6 +175,91 @@ def _tree_range(state: PythonObject, args: PythonObject) raises -> Tuple[Int, In
     return (begin * per_iter, end * per_iter)
 
 
+def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, lgb_layout: Bool,
+                   context: PythonObject) raises -> PythonObject:
+    """predict(pred_contribs=True | pred_interactions=True | pred_contrib=True) (lane api-gaps-tab): the exact
+    TreeSHAP values over the model file's node covers (XGBoost's sum_hessian, LightGBM's counts: the covers
+    XGBoost's and LightGBM's own contributions use), written by the import image's layout units straight into the
+    model's own layout (xtrees/shap_imported.mojo `shap_imp_contrib_*`; no re-layout on the host or the device).
+    XGBoost core.py:2463-2482: (n, d + 1) for one output, (n, k, d + 1) for k (and always with strict_shape), the
+    bias the last column; interactions (n, [k,] d + 1, d + 1), the bias the last row and column, the expected value
+    in its corner. LightGBM basic.py:4867 (pred_contrib): (n, k (d + 1)), each output's block ending in its bias.
+    One prepared explainer per call (its parents, slots and expected value), released before returning."""
+    var b = native_loaded_module("builtins")
+    var owner = held.downcast_value_ptr[TreeShapOwner]()
+    var state = owner[].state
+    if _bool(args[14], "training"):
+        raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
+                    " predict in inference mode")
+    var strict = _bool(args[13], "strict_shape")
+    var missing = args[7]
+    if py_type(missing) is not b.float and py_type(missing) is not b.int:
+        raise Error("TypeError: " + _NAME + ".predict missing must be a float")
+    var mv = Float64(py=missing)
+    if mv == mv:
+        raise _missing_refusal()
+    var r = _tree_range(state, args)
+    if r[0] != 0 or r[1] != Int(py=state[3]):
+        raise Error("NotImplementedError: " + _NAME + ".predict computes contributions over every tree; an"
+                    " iteration range (iteration_range, start_iteration, num_iteration) is not supported with them")
+    var snapshots = Python.dict()
+    var x = _snapshot(args[0], "<f4", 2, "X", context, snapshots)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var nf = Int(py=state[1])
+    if d != nf:
+        raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
+                    + String(nf) + " (contributions need exactly the model's features)")
+    var k = Int(py=state[2])
+    var predict = state[0]
+    var prepare = neural_descriptor_entry(predict.__self__, "x_trees_import_shap_prepare", False)
+    var run = neural_descriptor_entry(predict.__self__, "x_trees_import_shap_contribs", False)
+    var release = neural_descriptor_entry(predict.__self__, "x_trees_import_shap_release", False)
+    if prepare is None or run is None or release is None:
+        raise Error("RuntimeError: " + _NAME + ".predict(pred_contribs) requires the compiled entries"
+                    " x_trees_import_shap_prepare / _contribs / _release (rebuild the x_trees bindings)")
+    var ev = admitted_vector(max(k, 1), "<f4", context)
+    var meta = admitted_vector(3, "<i4", context)
+    var handle = Int(py=trees_call(prepare, Python.list(owner[].handle, 0, trees_address(ev), trees_address(meta),
+                                                        Python.list(0, d))))
+    var cells = n * k * (d + 1) * ((d + 1) if interactions else 1)
+    var dst = admitted_vector(max(cells, 1), "<f4", context)
+    try:
+        var mp = _I32(unsafe_from_address=trees_address(meta))
+        var slots = Int(mp[0])
+        var depth = Int(mp[1])
+        var width = 8
+        while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+            width *= 2
+        if width > 256:
+            raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs) supports paths with at most 255"
+                        " distinct split features")
+        _ = py_call(run, PythonObject(handle), PythonObject(trees_address(x)), PythonObject(trees_address(dst)),
+                    Python.list(n, slots, width), PythonObject(interactions))
+    except error:
+        _ = py_call(release, PythonObject(handle))
+        raise error^
+    _ = py_call(release, PythonObject(handle))
+    _ = x
+    _ = ev
+    _ = meta
+    _ = held
+    if lgb_layout:
+        return trees_reshape(dst, Python.tuple(n, k * (d + 1)), context)
+    if interactions:
+        if k == 1 and not strict:
+            return trees_reshape(dst, Python.tuple(n, d + 1, d + 1), context)
+        return trees_reshape(dst, Python.tuple(n, k, d + 1, d + 1), context)
+    if k == 1 and not strict:
+        return trees_reshape(dst, Python.tuple(n, d + 1), context)
+    return trees_reshape(dst, Python.tuple(n, k, d + 1), context)
+
+
+def _missing_refusal() -> Error:
+    return Error("NotImplementedError: " + _NAME + ".predict(missing=...) is not supported with contributions;"
+                 " pass X with NaN for the missing values")
+
+
 def _predict(held: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (X, output_margin, pred_leaf, iteration_range, raw_score,
     start_iteration, num_iteration, missing, pred_contribs,
@@ -185,10 +270,17 @@ def _predict(held: PythonObject, args: PythonObject, context: PythonObject) rais
     var state = owner[].state
     var margin = _bool(args[1], "output_margin") or _bool(args[4], "raw_score")
     var leaf = _bool(args[2], "pred_leaf")
-    if (_bool(args[8], "pred_contribs") or _bool(args[9], "pred_interactions") or _bool(args[10], "approx_contribs")
-            or _bool(args[11], "pred_contrib")):
-        raise Error("NotImplementedError: " + _NAME + ".predict does not compute feature contributions; use"
-                    " mojolearn.TreeExplainer(model).shap_values(X) or .shap_interaction_values(X)")
+    var contribs = _bool(args[8], "pred_contribs")
+    var interactions = _bool(args[9], "pred_interactions")
+    var lgb_contrib = _bool(args[11], "pred_contrib")
+    if _bool(args[10], "approx_contribs"):
+        raise Error("NotImplementedError: " + _NAME + ".predict(approx_contribs=True) (Saabas' approximation) is not"
+                    " supported; the exact TreeSHAP contributions are approx_contribs=False")
+    if contribs or interactions or lgb_contrib:
+        # XGBoost core.py:2532-2544: one prediction type per call
+        if (Int(contribs) + Int(interactions) + Int(lgb_contrib) + Int(margin) + Int(leaf)) > 1:
+            raise Error("ValueError: One type of prediction at a time.")
+        return _contributions(held, args, interactions, lgb_contrib, context)
     var validate = _bool(args[12], "validate_features")
     var strict = _bool(args[13], "strict_shape")
     if _bool(args[14], "training"):

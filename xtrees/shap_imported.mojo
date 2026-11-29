@@ -42,7 +42,7 @@ THE UNITS AND THEIR FIXED ORDERS (the folds are xtrees/shap.mojo's):
 from std.atomic import Atomic
 from checks.numerics import ftz
 from xtrees.shap import (
-    F32P, I32P, SHAP_META_BAD, _tree_of, _q, _a, _m, shap_merge_element, shap_values_leaf, shap_inter_leaf,
+    F32P, I32P, SHAP_META_BAD, _tree_of, _q, _a, _m, _s, shap_merge_element, shap_values_leaf, shap_inter_leaf,
 )
 from xtrees.tree_import_units import U32P, imp_child
 
@@ -246,3 +246,106 @@ def shap_imp_inter_tree_unit[W: Int](
         if not shap_inter_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, 1, slots, slot, lv, ibuf,
                                   meta):
             return
+
+
+# ------------------------------------------------- the model's own layout
+# Lane api-gaps-tab (2026-11-29): `ImportedTreeModel.predict(pred_contribs=,
+# pred_contrib=, pred_interactions=)` writes the contributions straight into
+# XGBoost's layout (core.py:2463-2482: (n, k, d + 1) and (n, k, d + 1, d + 1),
+# the bias the last column / the last row and column, the expected value in
+# the bias cell), which is also LightGBM's pred_contrib layout (basic.py:4867:
+# n x (d + 1) k, one block of d + 1 per output, the bias last in each block).
+# The cells are the same folds as `shap_group_fold_unit`,
+# `shap_inter_fold_unit` (grouped) and `shap_inter_diag_unit`, the same
+# statements in the same order into another index: the same words as the
+# explainer's (n, d, k) / (n, d, d, k) arrays, with no re-layout pass on the
+# host or the device. The explainer's own path is unchanged.
+
+
+@always_inline
+def _cidx(r: Int, j: Int, f: Int, d: Int, k: Int) -> Int:
+    """(r, j, f) of an n x k x (d + 1) contributions array."""
+    return (r * k + j) * (d + 1) + f
+
+
+@always_inline
+def _iidx(r: Int, j: Int, c: Int, i: Int, d: Int, k: Int) -> Int:
+    """(r, j, c, i) of an n x k x (d + 1) x (d + 1) interactions array."""
+    return ((r * k + j) * (d + 1) + c) * (d + 1) + i
+
+
+@always_inline
+def shap_imp_contrib_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: Int, slots: Int, slot: I32P,
+                               tgroup: I32P, buf: F32P, dst: F32P):
+    """xtrees/shap.mojo `shap_group_fold_unit` (unit u = (f * k + j) * rows
+    + r, the same fold) into dst[r0 + r, j, f] of the n x k x (d + 1)
+    layout."""
+    var r = u % rows
+    var fj = u // rows
+    var j = fj % k
+    var f = fj // k
+    var acc = Float32(0.0)
+    for t in range(n_trees):
+        if Int(tgroup[unsafe_offset=t]) != j:
+            continue
+        var s = Int(slot[unsafe_offset=t * d + f])
+        if s >= 0:
+            acc = _a(acc, buf[unsafe_offset=(t * slots + s) * rows + r])
+    dst[unsafe_offset=_cidx(r0 + r, j, f, d, k)] = acc
+
+
+@always_inline
+def shap_imp_inter_contrib_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: Int, slots: Int,
+                                     slot: I32P, tgroup: I32P, ibuf: F32P, dst: F32P):
+    """xtrees/shap.mojo `shap_inter_fold_unit` with grouped cells (unit u =
+    ((c * d + i) * k + j) * rows + r, the same fold) into dst[r0 + r, j, c,
+    i] of the n x k x (d + 1) x (d + 1) layout; the diagonal +0 here."""
+    var r = u % rows
+    var q = u // rows
+    var j = q % k
+    q = q // k
+    var i = q % d
+    var c = q // d
+    var acc = Float32(0.0)
+    if c != i:
+        for t in range(n_trees):
+            if Int(tgroup[unsafe_offset=t]) != j:
+                continue
+            var sc = Int(slot[unsafe_offset=t * d + c])
+            var si = Int(slot[unsafe_offset=t * d + i])
+            if sc >= 0 and si >= 0:
+                acc = _a(acc, ibuf[unsafe_offset=((t * slots + sc) * slots + si) * rows + r])
+    dst[unsafe_offset=_iidx(r0 + r, j, c, i, d, k)] = acc
+
+
+@always_inline
+def shap_imp_inter_contrib_diag_unit(u: Int, d: Int, k: Int, phi: F32P, dst: F32P):
+    """xtrees/shap.mojo `shap_inter_diag_unit` (unit u = (r * d + c) * k + j,
+    phi n x d x k, the same order) on the n x k x (d + 1) x (d + 1) layout."""
+    var j = u % k
+    var rc = u // k
+    var c = rc % d
+    var r = rc // d
+    var acc = ftz(phi[unsafe_offset=(r * d + c) * k + j])
+    for i in range(d):
+        if i != c:
+            acc = _s(acc, dst[unsafe_offset=_iidx(r, j, c, i, d, k)])
+    dst[unsafe_offset=_iidx(r, j, c, c, d, k)] = acc
+
+
+@always_inline
+def shap_imp_contrib_bias_unit(u: Int, d: Int, k: Int, inter: Bool, ev: F32P, dst: F32P):
+    """Unit u = r * k + j: the bias cells of row r, output j. Contributions:
+    [r, j, d] = ev[j]. Interactions: the bias row and column 0 and [r, j, d,
+    d] = ev[j] (XGBoost: each row sums to that feature's SHAP value, the
+    whole matrix to the margin)."""
+    var j = u % k
+    var r = u // k
+    var e = ftz(ev[unsafe_offset=j])
+    if not inter:
+        dst[unsafe_offset=_cidx(r, j, d, d, k)] = e
+        return
+    for c in range(d):
+        dst[unsafe_offset=_iidx(r, j, d, c, d, k)] = 0.0
+        dst[unsafe_offset=_iidx(r, j, c, d, d, k)] = 0.0
+    dst[unsafe_offset=_iidx(r, j, d, d, d, k)] = e

@@ -113,9 +113,32 @@ def test_construction_refusals(kwargs, error):
         ml.ImportedTreeModel(**kwargs)
 
 
+def test_contributions_layouts():
+    # lane api-gaps-tab: XGBoost's pred_contribs / pred_interactions layout (bias last), LightGBM's pred_contrib.
+    # Covers [4, 2, 2] (sum_hessian): each tree's expected value is 0 and base_score 0.5 is margin 0, so the bias
+    # is 0 and each row's contributions are its two leaves.
+    m = ml.ImportedTreeModel(model_str=XGB_COVERS)
+    c = np.asarray(m.predict(X, pred_contribs=True))
+    assert c.shape == (4, 3) and c.dtype == np.float32
+    np.testing.assert_array_equal(c, np.float32([[1, 0.25, 0], [-1, -0.25, 0], [1, -0.25, 0], [-1, -0.25, 0]]))
+    np.testing.assert_array_equal(c.sum(axis=1), np.asarray(m.predict(X, output_margin=True)))
+    assert np.asarray(m.predict(X, pred_contribs=True, strict_shape=True)).shape == (4, 1, 3)
+    np.testing.assert_array_equal(np.asarray(m.predict(X, pred_contrib=True)), c)
+    inter = np.asarray(m.predict(X, pred_interactions=True))
+    assert inter.shape == (4, 3, 3)
+    np.testing.assert_array_equal(inter.sum(axis=2), c)
+    assert np.all(inter[:, 2, :] == 0) and np.all(inter[:, :, 2] == 0)
+
+
+XGB_COVERS = XGB.replace('"split_type":[0,0,0]}', '"split_type":[0,0,0],"sum_hessian":[4E0,2E0,2E0]}')
+
+
 @pytest.mark.parametrize("kwargs, error", [
-    (dict(pred_contribs=True), NotImplementedError),
+    (dict(pred_contribs=True), NotImplementedError),  # XGB stores no sum_hessian: no covers
     (dict(pred_interactions=True), NotImplementedError),
+    (dict(approx_contribs=True), NotImplementedError),
+    (dict(pred_contribs=True, output_margin=True), ValueError),
+    (dict(pred_contribs=True, pred_contrib=True), ValueError),
     (dict(training=True), NotImplementedError),
     (dict(output_margin=1), TypeError),
     (dict(pred_leaf=True, output_margin=True), ValueError),
