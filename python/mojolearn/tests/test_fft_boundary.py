@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""mojolearn.fft at the Python API boundary (lane fft-1, 2026-11-29): what each function admits, refuses and
-returns, with numpy.fft as the independent oracle (float32 tolerances). The kernels' numerical checks are native
-(checks/native_tests/x_fft_check.mojo)."""
+"""mojolearn.fft at the Python API boundary (lane fft-1, 2026-11-29; numpy's call shape, lane fft-2): what each
+function admits, refuses and returns, with numpy.fft as the independent oracle for the values (float32 tolerances)
+and for the call shape (complex64 and real inputs, complex64 and float32 results). The kernels' numerical checks are
+native (checks/native_tests/x_fft_check.mojo)."""
 import numpy as np
 import pytest
 
@@ -9,16 +10,16 @@ from mojolearn import fft
 
 
 def _pairs(z):
-    """A complex array as float32 (..., 2) pairs."""
+    """A complex array as float32 (..., 2) pairs (the pairs=True form)."""
     z = np.asarray(z, dtype=np.complex64)
     return np.ascontiguousarray(z.view(np.float32).reshape(z.shape + (2,)))
 
 
-def _complex(r):
-    """A float32 (..., 2) result as complex."""
-    a = np.asarray(r)
-    assert a.dtype == np.float32 and a.shape[-1] == 2
-    return a[..., 0].astype(np.complex128) + 1j * a[..., 1]
+def _c(r):
+    """A complex result as numpy reads it: complex64, without a copy."""
+    a = np.asarray(r, copy=False)
+    assert a.dtype == np.complex64, a.dtype
+    return a
 
 
 def _close(got, want, tol=2e-5):
@@ -34,56 +35,99 @@ def _z(*shape):
     return (_RNG.standard_normal(shape) + 1j * _RNG.standard_normal(shape)).astype(np.complex64)
 
 
-@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 7, 8, 11, 12, 15, 16, 30, 64, 97, 100])
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 7, 8, 11, 12, 14, 15, 16, 30, 64, 97, 100])
 def test_fft_ifft_match_numpy(n):
     z = _z(3, n)
-    _close(_complex(fft.fft(_pairs(z))), np.fft.fft(z))
-    _close(_complex(fft.ifft(_pairs(z))), np.fft.ifft(z))
+    _close(_c(fft.fft(z)), np.fft.fft(z))
+    _close(_c(fft.ifft(z)), np.fft.ifft(z))
+
+
+@pytest.mark.parametrize("n", [1, 2, 6, 7, 12, 14, 15])
+def test_real_input_is_promoted(n):
+    """numpy.fft.fft of a real array: complex with zero imaginary parts (even lengths run at half size)."""
+    x = _RNG.standard_normal((2, n)).astype(np.float32)
+    _close(_c(fft.fft(x)), np.fft.fft(x))
+    _close(_c(fft.ifft(x)), np.fft.ifft(x))
+    _close(_c(fft.fftn(x)), np.fft.fftn(x))
+
+
+def test_other_dtypes_are_converted_once():
+    z = _z(2, 12)
+    _close(_c(fft.fft(z.astype(np.complex128))), np.fft.fft(z))
+    x = _RNG.standard_normal((2, 10))
+    _close(_c(fft.rfft(x)), np.fft.rfft(x.astype(np.float32)))
+    _close(_c(fft.fft(np.arange(8))), np.fft.fft(np.arange(8)))
+    _close(_c(fft.fft([1.0, 2.0, 3.0])), np.fft.fft([1.0, 2.0, 3.0]))
+
+
+def test_strided_complex64_input():
+    z = _z(4, 16)[:, ::2]
+    _close(_c(fft.fft(z)), np.fft.fft(z))
+
+
+def test_pairs_form():
+    z = _z(3, 12)
+    got = np.asarray(fft.fft(_pairs(z), pairs=True))
+    assert got.dtype == np.float32 and got.shape == (3, 12, 2)
+    _close(got[..., 0] + 1j * got[..., 1], np.fft.fft(z))
+    back = np.asarray(fft.irfft(_pairs(np.fft.rfft(z.real)), pairs=True))
+    assert back.dtype == np.float32
+    _close(back, z.real)
+    with pytest.raises(ValueError, match="last axis"):
+        fft.fft(np.zeros((4, 3), dtype=np.float32), pairs=True)
+    with pytest.raises(TypeError, match="pairs"):
+        fft.fft(z, pairs=1)
 
 
 @pytest.mark.parametrize("norm", [None, "backward", "ortho", "forward"])
 def test_norms(norm):
     z = _z(2, 12)
-    _close(_complex(fft.fft(_pairs(z), norm=norm)), np.fft.fft(z, norm=norm))
-    _close(_complex(fft.ifft(_pairs(z), norm=norm)), np.fft.ifft(z, norm=norm))
+    x = z.real.copy()
+    _close(_c(fft.fft(z, norm=norm)), np.fft.fft(z, norm=norm))
+    _close(_c(fft.ifft(z, norm=norm)), np.fft.ifft(z, norm=norm))
+    _close(_c(fft.rfft(x, norm=norm)), np.fft.rfft(x, norm=norm))
+    _close(np.asarray(fft.irfft(np.fft.rfft(x), norm=norm)), np.fft.irfft(np.fft.rfft(x), norm=norm))
 
 
 def test_n_crop_pad_and_axis():
     z = _z(5, 8)
-    _close(_complex(fft.fft(_pairs(z), n=6)), np.fft.fft(z, n=6))
-    _close(_complex(fft.fft(_pairs(z), n=13)), np.fft.fft(z, n=13))
-    _close(_complex(fft.fft(_pairs(z), axis=0)), np.fft.fft(z, axis=0))
-    _close(_complex(fft.fft(_pairs(z), axis=-2)), np.fft.fft(z, axis=-2))
+    _close(_c(fft.fft(z, n=6)), np.fft.fft(z, n=6))
+    _close(_c(fft.fft(z, n=13)), np.fft.fft(z, n=13))
+    _close(_c(fft.fft(z, axis=0)), np.fft.fft(z, axis=0))
+    _close(_c(fft.fft(z, axis=-2)), np.fft.fft(z, axis=-2))
 
 
-@pytest.mark.parametrize("n", [1, 2, 7, 10, 11, 16])
+@pytest.mark.parametrize("n", [1, 2, 7, 10, 11, 14, 16])
 def test_real_transforms(n):
     x = _RNG.standard_normal((2, n)).astype(np.float32)
-    _close(_complex(fft.rfft(x)), np.fft.rfft(x))
-    _close(_complex(fft.ihfft(x)), np.fft.ihfft(x))
-    h = np.fft.rfft(x)
-    for m in (n, n + 1, None):
+    _close(_c(fft.rfft(x)), np.fft.rfft(x))
+    _close(_c(fft.rfft(x, n=n + 3)), np.fft.rfft(x, n=n + 3))
+    _close(_c(fft.ihfft(x)), np.fft.ihfft(x))
+    _close(_c(fft.rfft(x.T.copy(), axis=0)), np.fft.rfft(x.T, axis=0))
+    h = np.fft.rfft(x).astype(np.complex64)
+    for m in (n, n + 1, 2 * n, None):
         if m is None and h.shape[-1] == 1:
             continue
-        got = np.asarray(fft.irfft(_pairs(h), n=m))
+        got = np.asarray(fft.irfft(h, n=m))
         assert got.dtype == np.float32
         _close(got, np.fft.irfft(h, n=m))
-        _close(np.asarray(fft.hfft(_pairs(h), n=m)), np.fft.hfft(h, n=m))
+        _close(np.asarray(fft.hfft(h, n=m)), np.fft.hfft(h, n=m))
 
 
 def test_n_dimensional():
     z = _z(3, 4, 5)
     x = _RNG.standard_normal((6, 8)).astype(np.float32)
-    _close(_complex(fft.fftn(_pairs(z))), np.fft.fftn(z))
-    _close(_complex(fft.ifftn(_pairs(z), axes=(0, 2))), np.fft.ifftn(z, axes=(0, 2)))
-    _close(_complex(fft.fftn(_pairs(z), s=(4, 6), axes=(1, 2))), np.fft.fftn(z, s=(4, 6), axes=(1, 2)))
-    _close(_complex(fft.fft2(_pairs(z))), np.fft.fft2(z))
-    _close(_complex(fft.ifft2(_pairs(z), s=(3, 7))), np.fft.ifft2(z, s=(3, 7)))
-    _close(_complex(fft.rfft2(x)), np.fft.rfft2(x))
-    _close(_complex(fft.rfftn(x, s=(5, 7))), np.fft.rfftn(x, s=(5, 7)))
-    h = np.fft.rfft2(x)
-    _close(np.asarray(fft.irfft2(_pairs(h), s=x.shape)), np.fft.irfft2(h, s=x.shape))
-    _close(np.asarray(fft.irfftn(_pairs(h))), np.fft.irfftn(h))
+    _close(_c(fft.fftn(z)), np.fft.fftn(z))
+    _close(_c(fft.ifftn(z, axes=(0, 2))), np.fft.ifftn(z, axes=(0, 2)))
+    _close(_c(fft.fftn(z, s=(4, 6), axes=(1, 2))), np.fft.fftn(z, s=(4, 6), axes=(1, 2)))
+    _close(_c(fft.fft2(z)), np.fft.fft2(z))
+    _close(_c(fft.ifft2(z, s=(3, 7))), np.fft.ifft2(z, s=(3, 7)))
+    _close(_c(fft.rfft2(x)), np.fft.rfft2(x))
+    _close(_c(fft.rfftn(x, s=(5, 7))), np.fft.rfftn(x, s=(5, 7)))
+    h = np.fft.rfft2(x).astype(np.complex64)
+    _close(np.asarray(fft.irfft2(h, s=x.shape)), np.fft.irfft2(h, s=x.shape))
+    _close(np.asarray(fft.irfftn(h)), np.fft.irfftn(h))
+    _close(_c(fft.fftn(z, axes=())), z)
 
 
 def test_helpers():
@@ -93,42 +137,51 @@ def test_helpers():
     np.testing.assert_array_equal(np.asarray(fft.fftshift(g)), np.fft.fftshift(g))
     np.testing.assert_array_equal(np.asarray(fft.ifftshift(g, axes=1)), np.fft.ifftshift(g, axes=1))
     np.testing.assert_array_equal(np.asarray(fft.fftshift(g, axes=(0, 0))), np.fft.fftshift(g, axes=(0, 0)))
+    z = _z(3, 5)
+    np.testing.assert_array_equal(_c(fft.fftshift(z)), np.fft.fftshift(z))
+    np.testing.assert_array_equal(_c(fft.ifftshift(z, axes=0)), np.fft.ifftshift(z, axes=0))
 
 
 def test_out_is_written_and_returned():
     z = _z(2, 8)
-    out = np.empty((2, 8, 2), dtype=np.float32)
-    got = fft.fft(_pairs(z), out=out)
+    out = np.empty((2, 8), dtype=np.complex64)
+    got = fft.fft(z, out=out)
     assert got is out
-    _close(_complex(out), np.fft.fft(z))
+    _close(out, np.fft.fft(z))
+    real_out = np.empty((2, 8), dtype=np.float32)
+    assert fft.irfft(np.fft.rfft(z.real).astype(np.complex64), out=real_out) is real_out
+    _close(real_out, z.real)
     with pytest.raises(ValueError, match="out has shape"):
-        fft.fft(_pairs(z), out=np.empty((2, 9, 2), dtype=np.float32))
+        fft.fft(z, out=np.empty((2, 9), dtype=np.complex64))
+    with pytest.raises(TypeError, match="complex64"):
+        fft.fft(z, out=np.empty((2, 8), dtype=np.complex128))
     with pytest.raises(TypeError, match="float32"):
-        fft.fft(_pairs(z), out=np.empty((2, 8, 2), dtype=np.float64))
+        fft.irfft(z, out=np.empty((2, 14), dtype=np.float64))
 
 
 def test_devices_agree_bit_for_bit():
-    z = _pairs(_z(4, 21))
+    z = _z(4, 21)
+    x = _RNG.standard_normal((3, 22)).astype(np.float32)
     try:
         gpu = np.asarray(fft.fft(z, device="gpu"))
     except (ValueError, ImportError):
         pytest.skip("no GPU set in this installation")
-    cpu = np.asarray(fft.fft(z, device="cpu"))
-    assert gpu.tobytes() == cpu.tobytes()
+    assert gpu.tobytes() == np.asarray(fft.fft(z, device="cpu")).tobytes()
+    assert np.asarray(fft.rfft(x, device="gpu")).tobytes() == np.asarray(fft.rfft(x, device="cpu")).tobytes()
+    h = np.asarray(fft.rfft(x, device="cpu"))
+    assert np.asarray(fft.irfft(h, device="gpu")).tobytes() == np.asarray(fft.irfft(h, device="cpu")).tobytes()
 
 
 def test_refusals():
-    z = _pairs(_z(2, 8))
-    with pytest.raises(TypeError, match="float32"):
-        fft.fft(z.astype(np.float64))
-    with pytest.raises(TypeError, match="float32"):
-        fft.rfft(np.arange(8))
-    with pytest.raises(ValueError, match="last axis"):
-        fft.fft(np.zeros((4, 3), dtype=np.float32))
+    z = _z(2, 8)
+    with pytest.raises(TypeError, match="real input"):
+        fft.rfft(z)
+    with pytest.raises(TypeError, match="real input"):
+        fft.rfftn(z)
     with pytest.raises(ValueError, match="Invalid number of FFT data points"):
         fft.fft(z, n=0)
     with pytest.raises(ValueError, match="Invalid number of FFT data points"):
-        fft.irfft(_pairs(np.ones((2, 1), np.complex64)))
+        fft.irfft(np.ones((2, 1), np.complex64))
     with pytest.raises(ValueError, match="Invalid norm value"):
         fft.fft(z, norm="unitary")
     with pytest.raises(ValueError, match="out of bounds"):
@@ -148,11 +201,16 @@ def test_sht_constant_field(grid):
     sht = fft.RealSHT(8, 16, grid=grid)
     assert (sht.nlat, sht.nlon, sht.lmax, sht.mmax, sht.grid, sht.norm, sht.csphase) == (8, 16, 8, 9, grid, "ortho",
                                                                                          True)
-    a = _complex(sht(np.full((2, 8, 16), 3.0, dtype=np.float32)))
+    field = np.full((2, 8, 16), 3.0, dtype=np.float32)
+    a = _c(sht(field))
     assert a.shape == (2, 8, 9)
     want = np.zeros_like(a)
     want[:, 0, 0] = 3.0 * np.sqrt(4 * np.pi)
     _close(a, want, tol=1e-5)
+    # the object's table stays resident: a second call gives the same words
+    assert _c(sht(field)).tobytes() == a.tobytes()
+    p = np.asarray(sht(field, pairs=True))
+    assert p.dtype == np.float32 and p.shape == (2, 8, 9, 2)
 
 
 @pytest.mark.parametrize("norm", ["ortho", "four-pi", "schmidt"])
@@ -162,11 +220,13 @@ def test_sht_roundtrip_band_limited(norm):
     c = rng.standard_normal((nlat, nlat)) + 1j * rng.standard_normal((nlat, nlat))
     c[np.triu_indices(nlat, 1)] = 0  # orders above the degree
     c[:, 0] = c[:, 0].real
+    c = c.astype(np.complex64)
     isht = fft.InverseRealSHT(nlat, nlon, mmax=nlat, grid="legendre-gauss", norm=norm)
     sht = fft.RealSHT(nlat, nlon, mmax=nlat, grid="legendre-gauss", norm=norm)
-    field = np.asarray(isht(_pairs(c)))
+    field = np.asarray(isht(c))
     assert field.shape == (nlat, nlon) and field.dtype == np.float32
-    _close(_complex(sht(field)), c, tol=1e-4)
+    _close(_c(sht(field)), c, tol=1e-4)
+    assert np.asarray(isht(_pairs(c), pairs=True)).tobytes() == field.tobytes()
 
 
 def test_sht_refusals():
@@ -182,5 +242,9 @@ def test_sht_refusals():
         fft.RealSHT(8, 16, csphase=1)
     with pytest.raises(ValueError, match="last axes"):
         fft.RealSHT(8, 16)(np.zeros((8, 15), dtype=np.float32))
+    with pytest.raises(TypeError, match="real input"):
+        fft.RealSHT(8, 16)(np.zeros((8, 16), dtype=np.complex64))
+    with pytest.raises(TypeError, match="complex coefficients"):
+        fft.InverseRealSHT(8, 16)(np.zeros((8, 9), dtype=np.float32))
     with pytest.raises(ValueError, match="device"):
         fft.RealSHT(8, 16, device="tpu")
