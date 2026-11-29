@@ -47,11 +47,10 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_UNET,
     SEQUENTIAL_OPN_PREDICT_SEG_LABELS,  # lane small-fixes-1
     SEQUENTIAL_OPN_LAYER_SPEC,  # lane nn-layers-3d
-    SEQUENTIAL_OPN_PREDICT_AUTOCAST,  # lane fp16-infer-1
     SequentialKeys,
 )
-from bindings.sequential_execution_pack import sequential_predict_seg_labels  # lane small-fixes-1
-from bindings.sequential_execution_pack import sequential_predict_autocast  # lane fp16-infer-1
+from bindings.sequential_execution_pack import sequential_predict_seg_labels_dtype  # lane small-fixes-1, fp16-infer-2
+from bindings.sequential_execution_pack import sequential_predict_dtype  # lane fp16-infer-2
 from bindings.sequential_sliding_window_pack import sequential_sliding_window  # lane nn-3d-infer
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
@@ -167,8 +166,8 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         elif operation == SEQUENTIAL_OPN_FIT:
             result = sequential_fit(mods, model, args, context)
         elif operation == SEQUENTIAL_OPN_PREDICT or operation == SEQUENTIAL_OPN_PREDICT_PROBA:
-            result = sequential_predict(mods, model, args[0], operation == SEQUENTIAL_OPN_PREDICT_PROBA, context,
-                                        args[1] if len(args) > 1 else PythonObject(None))
+            # (X, lengths, dtype); lane fp16-infer-2: dtype read once, the body's float32 or float16 instantiation
+            result = sequential_predict_dtype(mods, model, args, operation == SEQUENTIAL_OPN_PREDICT_PROBA, context)
         elif operation == SEQUENTIAL_OPN_FORWARD:
             result = sequential_forward(mods, model, args[0], Int(py=args[1]), args[2], sequential_entries(model, context), context)
         elif operation == SEQUENTIAL_OPN_TARGETS:
@@ -221,15 +220,11 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         elif operation == SEQUENTIAL_OPN_PREDICT_SEG_LABELS:
             # lane small-fixes-1: medimage.predict_labels (Sequential._predict_labels), one native predict that
             # returns the per-pixel labels. After the last branch, so every other operation's dispatch is unchanged.
-            result = sequential_predict_seg_labels(mods, model, args[0], context)
+            result = sequential_predict_seg_labels_dtype(mods, model, args, context)  # (X, dtype): lane fp16-infer-2
         elif operation == SEQUENTIAL_OPN_LAYER_SPEC:
             # lane nn-layers-3d: a layer object's construction (python/mojolearn/_x_sequence_layers.py), after the
             # last branch, so every other operation's dispatch is unchanged
             _sequential_layer_spec(mods, model, args, nk, context)
-        elif operation == SEQUENTIAL_OPN_PREDICT_AUTOCAST:
-            # lane fp16-infer-1: Sequential.predict_autocast (X, dtype, method, lengths). After the last branch, so
-            # every other operation's dispatch is unchanged.
-            result = sequential_predict_autocast(mods, model, args, context)
         else:
             # lane nn-3d-infer: Sequential.sliding_window_inference (one native predict over the windows) on the
             # no-match path: its name is not in the family's shared operation table (bindings/sequential_keys_unpack.mojo,

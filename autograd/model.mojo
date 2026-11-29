@@ -270,7 +270,8 @@ comptime OUT_THRESHOLD = 5       # one output: sigmoid p > 0.5, N float32 class 
 # largest logit at each of the S pixels, N * S int32 labels (medimage.predict_labels)
 comptime OUT_SEG_ARGMAX = 6
 # lane fp16-infer-1 (2026-11-29): added to any transform above, the same transform under fp16 autocast
-# (Sequential.predict_autocast); model_predict tests it on its refusal path only
+# (Sequential.predict(X, dtype="float16") and its siblings, lane fp16-infer-2); model_predict tests it on its refusal
+# path only
 comptime OUT_AUTOCAST_F16 = 256
 
 # Row indices travel as float32 words (the shuffle and the gather), exact

@@ -299,7 +299,8 @@ def model_predict_native[E: Exec](
                 sw_options.append(ip[k])
             var sw_spec = parse_model(prog, model_float_words(table))
             if resident:
-                _resident_admit(sw_spec, resident_count, sw_options[SWI_OPT_PRECISION] == SWI_PRECISION_F16)
+                _resident_admit(sw_spec, resident_count, len(sw_options) > SWI_OPT_PRECISION
+                                and sw_options[SWI_OPT_PRECISION] == SWI_PRECISION_F16)
             var sw_weights = FP(unsafe_from_address=addrs[3]) if addrs[3] != 0 else model_fptr(addrs[2], "out")
             return model_sliding_window_native(ex, sw_spec, source, model_fptr(addrs[1], "params"),
                                                model_fptr(addrs[2], "out"), sw_weights, sw_options, resident)
