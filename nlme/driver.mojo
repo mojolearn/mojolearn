@@ -234,13 +234,13 @@ def nlme_optimize[B: NlmeObjective](mut be: B, phi0: List[Float64], p: Int, opts
             first_update = True
         var t = Float64(1.0)
         var accepted = False
-        var fn = f
+        var f_new = f
         for _ in range(30):  # driver-loop: over one line search's halvings
             for i in range(p):  # driver-loop: over the outer parameters
                 trial[i] = phi[i] + _m(t, d[i])
-            fn = _eval(be, trial, p, gn)
+            f_new = _eval(be, trial, p, gn)
             n_eval += 1
-            if _finite64(fn) and fn <= f + _m(Float64(1e-4), _m(t, slope)):
+            if _finite64(f_new) and f_new <= f +_m(Float64(1e-4), _m(t, slope)):
                 accepted = True
                 break
             t = _m(t, Float64(0.5))
@@ -281,11 +281,11 @@ def nlme_optimize[B: NlmeObjective](mut be: B, phi0: List[Float64], p: Int, opts
                 for j in range(p):  # driver-loop: over the outer parameters
                     var upd = _m(rho, _m(s[i], hy[j]) + _m(hy[i], s[j]))
                     h[i * p + j] = h[i * p + j] - upd + _m(c, _m(s[i], s[j]))
-        var change = abs(f - fn)
+        var change = abs(f - f_new)
         for i in range(p):  # driver-loop: over the outer parameters
             phi[i] = trial[i]
             g[i] = gn[i]
-        f = fn
+        f = f_new
         if change <= _m(opts.tol, Float64(1.0) + abs(f)):
             small += 1
             if small >= 2:
