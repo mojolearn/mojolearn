@@ -13,6 +13,8 @@ from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.pkpd_host import PKPD_HOST_API
 from pkpd.pkpd_host_run import PKPD_HOST_SABOTAGE
+from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from bindings.pkpd_family_door import x_pkpd_c
 
 
 def pkpd_host_numeric_mode_binding() raises -> PythonObject:
@@ -59,6 +61,11 @@ def pkpd_native_api_v1_binding() raises -> PythonObject:
 def build__mojolearn_pkpd_host() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_pkpd_host")
+        # The family's entry (lane audit-build): every pharmacometrics numerics call, its door in this binary only.
+        # The borrowed-buffer pin type its admission allocates: attached when the classical host registered it
+        # first, added here otherwise (bindings/admitted_input_unpack.mojo, once per process either way).
+        register_admitted_buffer_pin(m)
+        m.def_py_c_function(x_pkpd_c, "x_pkpd_call")
         m.def_function[pkpd_host_numeric_mode_binding]("pkpd_host_numeric_mode")
         m.def_function[pkpd_host_vendor_binding]("pkpd_host_vendor")
         m.def_function[pkpd_host_column_binding]("pkpd_host_column")

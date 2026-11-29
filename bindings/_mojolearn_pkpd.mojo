@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPython boundary of the pharmacometrics numerics, GPU image (lane pk-ode-1, 2026-11-29): `pkpd_native_api_v1`, the
-typed table of core/pkpd_api.mojo (pkpd/pkpd_device.mojo: the batched matrix exponential, its affine action and the
+typed table of pkpd/pkpd_api.mojo (pkpd/pkpd_device.mojo: the batched matrix exponential, its affine action and the
 subject simulation, one launch each), read by bindings/pkpd_native_door.mojo, plus the vendor and tier read-backs
 `python/mojolearn/_backend.py` checks. A separate extension module: no existing binding's closure grows."""
 from std.os import abort

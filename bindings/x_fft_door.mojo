@@ -278,18 +278,18 @@ def _pair_view(v: TensorView, kind: Int) -> TensorView:
     return p^
 
 
-def _admit_input(source: PythonObject, want: Int, pairs: Bool, fn: String, context: PythonObject) raises -> _Input:
+def _admit_input(source: PythonObject, want: Int, pairs: Bool, fname: String, context: PythonObject) raises -> _Input:
     var hold = AdmittedTypedPin()
     var view = admit_view(source, "a", context, hold)
     var kind = _complex_kind(view)
     if len(view.shape) < 1:
-        raise Error("ValueError: mojolearn.fft." + fn + ": a must have at least one axis")
+        raise Error("ValueError: mojolearn.fft." + fname + ": a must have at least one axis")
     for i in range(len(view.shape)):  # driver-loop: over the array's axes
         if view.shape[i] < 1:
-            raise Error("ValueError: mojolearn.fft." + fn + ": a has no elements, shape " + shape_text(view.shape))
+            raise Error("ValueError: mojolearn.fft." + fname + ": a has no elements, shape " + shape_text(view.shape))
     if kind != 0:
         if want == _WANT_REAL:
-            raise Error("TypeError: mojolearn.fft." + fn + ": a is complex (" + _dtype_text(view)
+            raise Error("TypeError: mojolearn.fft." + fname + ": a is complex (" + _dtype_text(view)
                         + "); this transform takes real input (numpy refuses it too); pass the real part")
         var dims = view.shape.copy()
         var pv = _pair_view(view, kind)
@@ -300,7 +300,7 @@ def _admit_input(source: PythonObject, want: Int, pairs: Bool, fn: String, conte
     var shape = view.shape.copy()
     if pairs and want != _WANT_REAL:
         if len(shape) < 2 or shape[len(shape) - 1] != 2:
-            raise Error("ValueError: mojolearn.fft." + fn + ": with pairs=True a complex input is a real array "
+            raise Error("ValueError: mojolearn.fft." + fname + ": with pairs=True a complex input is a real array "
                         + "whose last axis holds the (real, imaginary) pair, shape (..., 2); got shape "
                         + shape_text(shape))
         var dims = List[Int]()
@@ -309,7 +309,7 @@ def _admit_input(source: PythonObject, want: Int, pairs: Bool, fn: String, conte
         var pbuf = admitted_typed_c(view, hold^, "<f4", "a", context)
         return _Input(pbuf^, dims^, False)
     if want == _WANT_COMPLEX_ONLY:
-        raise Error("TypeError: mojolearn.fft." + fn + ": a is real (" + _dtype_text(view)
+        raise Error("TypeError: mojolearn.fft." + fname + ": a is real (" + _dtype_text(view)
                     + "); this transform takes complex coefficients (complex64), or float32 (re, im) pairs with "
                     + "pairs=True")
     # a real input: float32 as it is, any other numeric dtype converted once (its float32 result is stated in
@@ -367,7 +367,7 @@ def _complex_array(words: PythonObject, shape: List[Int], context: PythonObject)
     return view
 
 
-def _output(out: PythonObject, shape: List[Int], complex: Bool, pairs: Bool, fn: String,
+def _output(target: PythonObject, shape: List[Int], complex: Bool, pairs: Bool, fname: String,
             context: PythonObject) raises -> _Output:
     """The destination of a result of LOGICAL `shape`: `out` admitted (a writable C-contiguous complex64 buffer of
     `shape` for a complex result, float32 of `shape` (+ the pair axis with `pairs`) otherwise), or a new float32
@@ -375,7 +375,7 @@ def _output(out: PythonObject, shape: List[Int], complex: Bool, pairs: Bool, fn:
     var words = shape.copy()
     if complex:
         words.append(2)
-    if out is None:
+    if target is None:
         var buf = admitted_unfilled(words, "<f4", context)
         if complex and not pairs:
             var made = _complex_array(buf.keep, shape, context)
@@ -383,28 +383,28 @@ def _output(out: PythonObject, shape: List[Int], complex: Bool, pairs: Bool, fn:
         var keep = buf.keep
         return _Output(buf^, keep)
     var hold = AdmittedTypedPin()
-    var view = admit_view(out, "out", context, hold)
+    var view = admit_view(target, "out", context, hold)
     var kind = _complex_kind(view)
     if view.readonly or not view.c_contig:
-        raise Error("ValueError: mojolearn.fft." + fn + ": out must be a writable C-contiguous buffer")
+        raise Error("ValueError: mojolearn.fft." + fname + ": out must be a writable C-contiguous buffer")
     if complex and not pairs:
         if kind != 8:
-            raise Error("TypeError: mojolearn.fft." + fn + ": out has buffer format " + _dtype_text(view)
+            raise Error("TypeError: mojolearn.fft." + fname + ": out has buffer format " + _dtype_text(view)
                         + "; a complex result is written to a complex64 array")
         if not _same_shape(view.shape, shape):
-            raise Error("ValueError: mojolearn.fft." + fn + ": out has shape " + shape_text(view.shape)
+            raise Error("ValueError: mojolearn.fft." + fname + ": out has shape " + shape_text(view.shape)
                         + ", the result has shape " + shape_text(shape))
         var cbuf = admitted_typed_output(view, hold^)
-        return _Output(cbuf^, out)
+        return _Output(cbuf^, target)
     if kind != 0 or base_format(view.fmt) != "f" or view.itemsize != 4:
         if not (view.is_array and view.dtype == "<f4"):
-            raise Error("TypeError: mojolearn.fft." + fn + ": out has buffer format " + _dtype_text(view)
+            raise Error("TypeError: mojolearn.fft." + fname + ": out has buffer format " + _dtype_text(view)
                         + "; it must be float32")
     if not _same_shape(view.shape, words):
-        raise Error("ValueError: mojolearn.fft." + fn + ": out has shape " + shape_text(view.shape)
+        raise Error("ValueError: mojolearn.fft." + fname + ": out has shape " + shape_text(view.shape)
                     + ", the result has shape " + shape_text(words))
     var fbuf = admitted_typed_output(view, hold^)
-    return _Output(fbuf^, out)
+    return _Output(fbuf^, target)
 
 
 def _pairs(value: PythonObject) raises -> Bool:
@@ -453,12 +453,12 @@ struct _Route(Movable):
         self.image = image
 
 
-def _route(device_word: PythonObject, fn: String, context: PythonObject) raises -> _Route:
+def _route(device_word: PythonObject, fname: String, context: PythonObject) raises -> _Route:
     """UNPACK of `device`, once per call: this image (no Python call) when the call's device is the installation's
     and its numeric mode is this image's; else the compiled image that runs it (the CPU identical image beside a
     GPU set for an explicit device="cpu", or the image of the other numeric mode)."""
     var b = _b()
-    var device = function_device_admit(device_word, "mojolearn.fft." + fn, True, True, context, b)
+    var device = function_device_admit(device_word, "mojolearn.fft." + fname, True, True, context, b)
     if not device.host_beside and _selected_mode(b, PythonObject(None), context) == _OWN_MODE:
         return _Route(True, PythonObject(None))
     return _Route(False, estimator_binding_device(device, PythonObject(None), _FFT_BINDING, context))
@@ -519,9 +519,9 @@ def _job(var words: List[Int64], route: _Route, var input: Optional[_Input], var
     return job^
 
 
-def _transform(var prog: _Program, var input: _Input, out: PythonObject, out_complex: Bool, pairs: Bool, fn: String,
+def _transform(var prog: _Program, var input: _Input, target: PythonObject, out_complex: Bool, pairs: Bool, fname: String,
                route: _Route, context: PythonObject) raises -> FftJob:
-    var output = _output(out, prog.dims, out_complex, pairs, fn, context)
+    var output = _output(target, prog.dims, out_complex, pairs, fname,context)
     var addr = input.buf.addr
     var words = List[Int64]()
     swap(words, prog.words)  # the aggregate stays whole (AGENTS.md part 6)
@@ -530,15 +530,15 @@ def _transform(var prog: _Program, var input: _Input, out: PythonObject, out_com
 
 def _one_axis(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     """fft, ifft, rfft, irfft, hfft, ihfft: args = (a, n, axis, norm, out, device, pairs)."""
-    var fn = _op_name(op)
+    var fname =_op_name(op)
     if len(args) != 7:
-        raise Error("TypeError: mojolearn.fft." + fn + " takes (a, n, axis, norm, out, device, pairs)")
+        raise Error("TypeError: mojolearn.fft." + fname + " takes (a, n, axis, norm, out, device, pairs)")
     var real_in = op == FFT_DOOR_RFFT or op == FFT_DOOR_IHFFT
     var real_out = op == FFT_DOOR_IRFFT or op == FFT_DOOR_HFFT
     var norm = _norm(args[3])
     var pairs = _pairs(args[6])
-    var route = _route(args[5], fn, context)
-    var input = _admit_input(args[0], _WANT_REAL if real_in else _WANT_COMPLEX, pairs, fn, context)
+    var route = _route(args[5], fname,context)
+    var input = _admit_input(args[0], _WANT_REAL if real_in else _WANT_COMPLEX, pairs, fname,context)
     var axis = _axis(args[2], len(input.dims))
     var length = input.dims[axis]
     var n: Int
@@ -560,7 +560,7 @@ def _one_axis(op: Int, args: PythonObject, context: PythonObject) raises -> FftJ
         prog.add(axis, n, n, True, True, _swap_norm(norm))
     else:
         prog.add(axis, n, n // 2 + 1, False, False, _swap_norm(norm))
-    return _transform(prog^, input^, args[4], not real_out, pairs, fn, route, context)
+    return _transform(prog^, input^, args[4], not real_out, pairs, fname,route, context)
 
 
 def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
@@ -568,16 +568,16 @@ def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> Fft
     `_cook_nd_args` for s and axes, and its pass order (fftn / ifftn: the axes last to first; rfftn: rfft on the
     last axis, then fft on the others last to first; irfftn: ifft on all but the last axis first to last, then
     irfft on the last)."""
-    var fn = _op_name(op)
+    var fname =_op_name(op)
     if len(args) != 7:
-        raise Error("TypeError: mojolearn.fft." + fn + " takes (a, s, axes, norm, out, device, pairs)")
+        raise Error("TypeError: mojolearn.fft." + fname + " takes (a, s, axes, norm, out, device, pairs)")
     var real_in = op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2
     var real_out = op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
     var inverse = op == FFT_DOOR_IFFTN or op == FFT_DOOR_IFFT2
     var norm = _norm(args[3])
     var pairs = _pairs(args[6])
-    var route = _route(args[5], fn, context)
-    var input = _admit_input(args[0], _WANT_REAL if real_in else _WANT_COMPLEX, pairs, fn, context)
+    var route = _route(args[5], fname,context)
+    var input = _admit_input(args[0], _WANT_REAL if real_in else _WANT_COMPLEX, pairs, fname,context)
     var rank = len(input.dims)
     var shapeless = args[1] is None
     var axes = List[Int]()
@@ -600,7 +600,7 @@ def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> Fft
         s = _int_list(args[1], "s")
         if args[2] is None:
             if len(s) > rank:
-                raise Error("ValueError: mojolearn.fft." + fn + ": s has " + String(len(s))
+                raise Error("ValueError: mojolearn.fft." + fname + ": s has " + String(len(s))
                             + " entries for an array of dimension " + String(rank))
             for i in range(len(s)):  # driver-loop: over the transformed axes
                 axes.append(rank - len(s) + i)
@@ -608,7 +608,7 @@ def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> Fft
         raise Error("ValueError: Shape and axes have different lengths.")
     var k = len(axes)
     if (real_in or real_out) and k == 0:
-        raise Error("ValueError: mojolearn.fft." + fn + ": axes must name at least one axis")
+        raise Error("ValueError: mojolearn.fft." + fname + ": axes must name at least one axis")
     if real_out and shapeless:
         s[k - 1] = (input.dims[axes[k - 1]] - 1) * 2
     for i in range(k):  # driver-loop: over the transformed axes
@@ -627,23 +627,23 @@ def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> Fft
     else:
         for i in range(k - 1, -1, -1):  # driver-loop: over the transformed axes, last to first
             prog.add(axes[i], s[i], s[i], inverse, False, norm)
-    return _transform(prog^, input^, args[4], not real_out, pairs, fn, route, context)
+    return _transform(prog^, input^, args[4], not real_out, pairs, fname,route, context)
 
 
 def _freq(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     """fftfreq(n, d, device) and rfftfreq(n, d, device): `fft_freq_point` on the call's image."""
-    var fn = _op_name(op)
+    var fname =_op_name(op)
     if len(args) != 3:
-        raise Error("TypeError: mojolearn.fft." + fn + " takes (n, d, device)")
-    var route = _route(args[2], fn, context)
+        raise Error("TypeError: mojolearn.fft." + fname + " takes (n, d, device)")
+    var route = _route(args[2], fname,context)
     var n = _index(args[0], "n")
     if n < 1 or n > FFT_MAX_N:
-        raise Error("ValueError: mojolearn.fft." + fn + ": n must be a positive integer up to 2**30, got "
+        raise Error("ValueError: mojolearn.fft." + fname + ": n must be a positive integer up to 2**30, got "
                     + String(n))
     var b = _b()
     var d = Float64(py=py_call(b.float, args[1]))
     if d == Float64(0):
-        raise Error("ZeroDivisionError: mojolearn.fft." + fn + ": d must not be zero")
+        raise Error("ZeroDivisionError: mojolearn.fft." + fname + ": d must not be zero")
     var real = op == FFT_DOOR_RFFTFREQ
     var count = n // 2 + 1 if real else n
     var positive = count if real else (n - 1) // 2 + 1
@@ -658,18 +658,18 @@ def _freq(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     words.append(Int64(count))
     words.append(Int64(positive))
     words.append(Int64(Int(bitcast[DType.uint32](val))))
-    var output = _output(PythonObject(None), [count], False, False, fn, context)
+    var output = _output(PythonObject(None), [count], False, False, fname,context)
     return _job(words^, route, Optional[_Input](None), output^, 0)
 
 
 def _shift(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     """fftshift(x, axes, device) and ifftshift(x, axes, device) on an array of any rank: a complex input moves
     whole (re, im) pairs and returns complex; a real one returns float32."""
-    var fn = _op_name(op)
+    var fname =_op_name(op)
     if len(args) != 3:
-        raise Error("TypeError: mojolearn.fft." + fn + " takes (x, axes, device)")
-    var route = _route(args[2], fn, context)
-    var input = _admit_input(args[0], _WANT_ANY, False, fn, context)
+        raise Error("TypeError: mojolearn.fft." + fname + " takes (x, axes, device)")
+    var route = _route(args[2], fname,context)
+    var input = _admit_input(args[0], _WANT_ANY, False, fname,context)
     var rank = len(input.dims)
     var shifts = List[Int](length=rank, fill=0)
     var axes = List[Int]()
@@ -707,7 +707,7 @@ def _shift(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
         words.append(Int64(shifts[i]))
     if not input.real:
         words.append(0)
-    var output = _output(PythonObject(None), input.dims, not input.real, False, fn, context)
+    var output = _output(PythonObject(None), input.dims, not input.real, False, fname,context)
     var addr = input.buf.addr
     return _job(words^, route, Optional[_Input](input^), output^, addr)
 
@@ -821,15 +821,15 @@ def _sht_apply(args: PythonObject, context: PythonObject) raises -> FftJob:
     var lmax = Int(py=plan[2])
     var mmax = Int(py=plan[3])
     var inverse = Bool(py=plan[4])
-    var fn = String("InverseRealSHT") if inverse else String("RealSHT")
+    var fname =String("InverseRealSHT") if inverse else String("RealSHT")
     var pairs = _pairs(args[2])
-    var route = _route(plan[6], fn, context)
-    var input = _admit_input(args[1], _WANT_COMPLEX_ONLY if inverse else _WANT_REAL, pairs, fn, context)
+    var route = _route(plan[6], fname,context)
+    var input = _admit_input(args[1], _WANT_COMPLEX_ONLY if inverse else _WANT_REAL, pairs, fname,context)
     var rank = len(input.dims)
     var tail0 = lmax if inverse else nlat
     var tail1 = mmax if inverse else nlon
     if rank < 2 or input.dims[rank - 2] != tail0 or input.dims[rank - 1] != tail1:
-        raise Error("ValueError: mojolearn.fft." + fn + ": the input's last axes must be (" + String(tail0) + ", "
+        raise Error("ValueError: mojolearn.fft." + fname + ": the input's last axes must be (" + String(tail0) + ", "
                     + String(tail1) + "), got shape " + shape_text(input.dims)
                     + (" (complex values)" if inverse else ""))
     var batch = 1
@@ -852,7 +852,7 @@ def _sht_apply(args: PythonObject, context: PythonObject) raises -> FftJob:
     var resident = py_attr(args[0], "_sht_resident")
     if route.here and resident is not None and Int(py=resident[2]) == Int(GLOBAL_NUMERIC_MODE):
         lease = Int(py=resident[1])
-    var output = _output(PythonObject(None), shape, not inverse, pairs, fn, context)
+    var output = _output(PythonObject(None), shape, not inverse, pairs, fname,context)
     var table_hold = AdmittedTypedPin()
     var table_view = admit_view(plan[5], "table", context, table_hold)
     var words = List[Int64]()

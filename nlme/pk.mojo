@@ -70,8 +70,8 @@ struct ModesN[K: Int, T: Int](ImplicitlyCopyable, Movable):
     three-compartment oral model)."""
     comptime NM = 3 if Self.K <= 5 else 4
     var n: Int
-    var a: InlineArray[JetN[Self.K, Self.T], Self.NM]
-    var l: InlineArray[JetN[Self.K, Self.T], Self.NM]
+    var a: Array[JetN[Self.K, Self.T], Self.NM]
+    var l: Array[JetN[Self.K, Self.T], Self.NM]
 
 
 comptime Modes = ModesN[MK, 1]
@@ -80,8 +80,8 @@ comptime Modes = ModesN[MK, 1]
 @always_inline
 def _no_modes[K: Int, T: Int]() -> ModesN[K, T]:
     var z = jconst[K, T](Float32(0.0))
-    return ModesN[K, T](0, InlineArray[JetN[K, T], ModesN[K, T].NM](fill=z),
-                        InlineArray[JetN[K, T], ModesN[K, T].NM](fill=z))
+    return ModesN[K, T](0, Array[JetN[K, T], ModesN[K, T].NM](fill=z),
+                        Array[JetN[K, T], ModesN[K, T].NM](fill=z))
 
 
 @fieldwise_init
@@ -180,7 +180,7 @@ def _three_cmt_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], o: Int, d
             m.a[i] = bad
             m.l[i] = bad
         return
-    var lam = InlineArray[JetN[K, T], 3](fill=ka)
+    var lam = Array[JetN[K, T], 3](fill=ka)
     for i in range(3):
         lam[i] = _cubic_root_jet[S](lv[i], a2, a1, a0)
     for i in range(3):
@@ -334,11 +334,11 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
     NM mode slots (three at width MK, as before the width existed; four at MK3: lane pmx-gaps-1)."""
 
     comptime NM = ModesN[Self.K, Self.T].NM
-    var lam: InlineArray[JetN[Self.K, Self.T], Self.NM]
-    var acen: InlineArray[JetN[Self.K, Self.T], Self.NM]   # unit-bolus coefficients of the central compartment (zero past ncen)
-    var adep: InlineArray[JetN[Self.K, Self.T], Self.NM]   # of an oral model's depot
-    var m: InlineArray[JetN[Self.K, Self.T], Self.NM]
-    var kept: InlineArray[JetN[Self.K, Self.T], Self.NM]
+    var lam: Array[JetN[Self.K, Self.T], Self.NM]
+    var acen: Array[JetN[Self.K, Self.T], Self.NM]   # unit-bolus coefficients of the central compartment (zero past ncen)
+    var adep: Array[JetN[Self.K, Self.T], Self.NM]   # of an oral model's depot
+    var m: Array[JetN[Self.K, Self.T], Self.NM]
+    var kept: Array[JetN[Self.K, Self.T], Self.NM]
     var nall: Int    # the model's modes
     var ncen: Int    # the modes a central dose reaches
     var oral: Bool
@@ -347,11 +347,11 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
 
     def __init__(out self, mc: ModesN[Self.K, Self.T], md: ModesN[Self.K, Self.T], oral: Bool):
         var z = jconst[Self.K, Self.T](Float32(0.0))
-        self.lam = InlineArray[JetN[Self.K, Self.T], Self.NM](fill=z)
-        self.acen = InlineArray[JetN[Self.K, Self.T], Self.NM](fill=z)
-        self.adep = InlineArray[JetN[Self.K, Self.T], Self.NM](fill=z)
-        self.m = InlineArray[JetN[Self.K, Self.T], Self.NM](fill=z)
-        self.kept = InlineArray[JetN[Self.K, Self.T], Self.NM](fill=z)
+        self.lam = Array[JetN[Self.K, Self.T], Self.NM](fill=z)
+        self.acen = Array[JetN[Self.K, Self.T], Self.NM](fill=z)
+        self.adep = Array[JetN[Self.K, Self.T], Self.NM](fill=z)
+        self.m = Array[JetN[Self.K, Self.T], Self.NM](fill=z)
+        self.kept = Array[JetN[Self.K, Self.T], Self.NM](fill=z)
         self.oral = oral
         self.ncen = mc.n
         self.nall = md.n if oral else mc.n
@@ -464,9 +464,9 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
     var st: PkModal[Self.K, Self.T, Self.S]
     var e: PkEng
     var opt: PkOptions
-    var ws: InlineArray[Float32, NLME_ENGINE_WORDS]
-    var dm: InlineArray[Float32, 4 * NLME_DOSE_N]
-    var iv: InlineArray[Int32, 1]
+    var ws: Array[Float32, NLME_ENGINE_WORDS]
+    var dm: Array[Float32, 4 * NLME_DOSE_N]
+    var iv: Array[Int32, 1]
     var t_prev: Float32
     var r_stop: Int
     var status: Int
@@ -490,11 +490,11 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         self.e = e^
         self.opt = opt^
         self.st = PkModal[Self.K, Self.T, Self.S](mc, md, oral)
-        self.ws = InlineArray[Float32, NLME_ENGINE_WORDS](uninitialized=True)
+        self.ws = Array[Float32, NLME_ENGINE_WORDS](uninitialized=True)
         # the dose modifiers: F = 1, ALAG = 0 (the catalogue has neither); R and D are never read (RATE -1 and -2
         # are refused at admission)
-        self.dm = InlineArray[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
-        self.iv = InlineArray[Int32, 1](fill=Int32(0))
+        self.dm = Array[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
+        self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
         for c in range(n):

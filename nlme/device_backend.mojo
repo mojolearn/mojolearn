@@ -40,7 +40,7 @@ comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MO
 
 def nlme_objective_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
-    eta_in: NF, eta_out: NF, out: NF, n_sub: Int32, want_grad: Int32,
+    eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32,
 ):
     """Every kernel of this column is instantiated at the model's derivative width K (lane pmx-gaps-1; the backend
     picks the width once per public call)."""
@@ -49,12 +49,12 @@ def nlme_objective_kernel[K: Int](
         return
     var s = spec_read[K](sp, fs)
     nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                           eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
+                           eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0))
 
 
 def nlme_objective_laplace_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
-    eta_in: NF, eta_out: NF, out: NF, n_sub: Int32, want_grad: Int32,
+    eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32,
 ):
     """Lane nlme-2: the Laplace variant of the objective, its own kernel, so the
     FO / FOCE / FOCEI kernel above holds none of its code or registers."""
@@ -63,7 +63,7 @@ def nlme_objective_laplace_kernel[K: Int](
         return
     var s = spec_read[K](sp, fs)
     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                                 eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
+                                 eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0))
 
 
 def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32, lo_col: Int32):
@@ -73,11 +73,11 @@ def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, c
     red_pass_cell(src, Int(stride), Int(n), Int(cols), dst, t, Int(lo_col))
 
 
-def nlme_cross_kernel(out: NF, n_sub: Int32, p: Int32, dst: NF):
+def nlme_cross_kernel(words: NF, n_sub: Int32, p: Int32, dst: NF):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    cross_row(out, t, Int(p), OUT_STRIDE, dst)
+    cross_row(words, t, Int(p), OUT_STRIDE, dst)
 
 
 def nlme_diagnostics_kernel[K: Int](
@@ -380,9 +380,15 @@ def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],
         in_a = not in_a
         if n <= 1:
             break
+    # the view is held in a var and named after the synchronize (core/transfer.mojo's pattern, AGENTS.md part 6)
     if in_a:
-        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=red_a.create_sub_buffer[DType.float32](0, cols))
+        var view = red_a.create_sub_buffer[DType.float32](0, cols)
+        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=view)
+        ctx.synchronize()
+        _ = view^
     else:
-        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=red_b.create_sub_buffer[DType.float32](0, cols))
-    ctx.synchronize()
+        var view = red_b.create_sub_buffer[DType.float32](0, cols)
+        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=view)
+        ctx.synchronize()
+        _ = view^
     return res^

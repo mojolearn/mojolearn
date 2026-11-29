@@ -24,7 +24,7 @@ column folds the same features in the same order.
 Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 """
 from checks.numerics import ftz, identical_mul
-from x_neighbors.fp_items import fp_minmax_cell, fp_tanimoto_dense_cell
+from x_neighbors.fp_cells import fp_minmax_cell, fp_tanimoto_dense_cell
 
 
 @always_inline

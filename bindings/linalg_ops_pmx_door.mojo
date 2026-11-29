@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # The public functions of python/mojolearn/pharmacometrics.py (vpc, npde), one native call
-# each (`family_pm_*`, leaf codes 27-28 of bindings/operation_names_linops.mojo, owner word FR_PMX, tested after
-# every older owner of the linalg door). UNPACK / RUN / PACK as bindings/linalg_ops_resample_door.mojo: each
+# each (`x_pmx_call(model, PMX_CALL_*, args, context)` of bindings/pmx_family_door.mojo, registered by the nlme
+# family's `_mojolearn_x_pmx_host`; lane audit-build moved them off the linalg door's `family_pm_*` names, leaf codes
+# 27-28 and owner word FR_PMX, 2026-11-29). UNPACK / RUN / PACK as bindings/linalg_ops_resample_door.mojo: each
 # function admits its Python arguments into AdmittedBuf pins, Int words and Float64 scalars and allocates every
 # output (UNPACK), hands them to the table "mojolearn.pmx.v1" of `_mojolearn_x_pmx` (pmx/native_device.mojo; the
 # CPU image pmx/native_host.mojo for device="cpu" or a CPU installation) with the GIL released (RUN holds no Python
-# object), and builds the result dict from the admitted outputs (PACK). Nothing here is reached by an older
-# operation: the owner word routes only `family_pm_*` names to `pm_operation`.
+# object), and builds the result dict from the admitted outputs (PACK). Nothing here is reached by any other
+# operation: only `x_pmx_call` calls `pm_operation`.
 # Defines read here: none.
 from core.mode_answer import MODE_FAMILY_LINALG, answer_mode_word
 from std.python import Python, PythonObject
@@ -25,9 +26,6 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_conn
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
-from bindings.operation_names_linops import (
-    LINOPS_OPN_FAMILY_PM_VPC, LINOPS_OPN_FAMILY_PM_NPDE,
-)
 from pmx.native_words import (
     PMX_NATIVE_ABI_NAME, PMX_NATIVE_OPERATION_COUNT, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
     PMX_OP_NUMERIC_MODE,
@@ -39,6 +37,11 @@ from pmx.words import (
 
 # The pharmacometrics functions have a device image (`_mojolearn_x_pmx` of the GPU set) and a CPU identical image
 # (its host route, connected beside it at import: python/mojolearn/pharmacometrics.py `connect_bindings`).
+#: The operation words of `x_pmx_call` (bindings/pmx_family_door.mojo); python/mojolearn/pharmacometrics.py spells the
+#: same numbers. They were the linalg table's leaf codes 27 and 28.
+comptime PMX_CALL_VPC = 0
+comptime PMX_CALL_NPDE = 1
+
 comptime PM_HAS_GPU = True
 comptime PM_HAS_CPU = True
 comptime PM_BINDING = "_mojolearn_x_pmx"
@@ -50,7 +53,7 @@ def pm_arguments(operation: Int, args: PythonObject, context: PythonObject) rais
     item before it its numeric_mode. Returns (binding,) + args[1:-1]: the device word is not handed on."""
     var last = len(args) - 1
     var name = String("vpc")
-    if operation == LINOPS_OPN_FAMILY_PM_NPDE:
+    if operation == PMX_CALL_NPDE:
         name = "npde"
     var device: FunctionDevice
     if args[last] is None:
@@ -338,7 +341,7 @@ def _pm_npde(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 def pm_operation(operation: Int, var args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`family_pm_*` (leaf codes of bindings/operation_names_linops.mojo, routed here by owner word FR_PMX)."""
+    """One diagnostic by its PMX_CALL_* word (bindings/pmx_family_door.mojo `x_pmx_call`)."""
     classical_connect_numpy(context)
     args = pm_arguments(operation, args, context)
     # One module handle and one set of admission type vectors for every argument of this call, as rs_operation.
@@ -352,14 +355,14 @@ def pm_operation(operation: Int, var args: PythonObject, context: PythonObject) 
         # array arguments: vpc's time, observed, simulated, bins, stratify, pi, ci, pred (1-7, 9); npde's observed,
         # simulated, ids (1-3)
         var data: Bool
-        if operation == LINOPS_OPN_FAMILY_PM_VPC:
+        if operation == PMX_CALL_VPC:
             data = i <= 7 or i == 9
         else:
             data = i <= 3
         if not data and i != last and not (args[i] is None):
             host_inference_scalar(args[i], context, True)
-    if operation == LINOPS_OPN_FAMILY_PM_VPC:
+    if operation == PMX_CALL_VPC:
         return _pm_vpc(args, context)
-    if operation == LINOPS_OPN_FAMILY_PM_NPDE:
+    if operation == PMX_CALL_NPDE:
         return _pm_npde(args, context)
     raise Error("RuntimeError: unknown pharmacometrics operation " + String(operation))

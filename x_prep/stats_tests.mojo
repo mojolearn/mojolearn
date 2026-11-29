@@ -130,11 +130,11 @@ comptime ST_T_BLOCKS = 5
 
 
 @always_inline
-def _put_exact(f: FP, out: Int, d: Int, c: Int, num: Int, total: Int):
+def _put_exact(f: FP, dst: Int, d: Int, c: Int, num: Int, total: Int):
     """An exact p-value's words: kind ST_TAIL_EXACT, the count and the total (64-bit integers)."""
-    sti(f, out + d + c, ST_TAIL_EXACT)
-    _sti64(f, out + 3 * d + 4 * c, num)
-    _sti64(f, out + 3 * d + 4 * c + 2, total)
+    sti(f, dst + d + c, ST_TAIL_EXACT)
+    _sti64(f, dst + 3 * d + 4 * c, num)
+    _sti64(f, dst + 3 * d + 4 * c + 2, total)
 
 
 @always_inline
@@ -152,17 +152,17 @@ def _corr_sign(num: Int, alt: Int) -> Int:
 
 
 @always_inline
-def _put_nan(f: FP, out: Int, d: Int, c: Int, blocks: Int):
+def _put_nan(f: FP, dst: Int, d: Int, c: Int, blocks: Int):
     for b in range(blocks):  # small-loop(result blocks of one feature: at most five)
-        st(f, out + b * d + c, canonical_nan())
+        st(f, dst + b * d + c, canonical_nan())
 
 
 @always_inline
-def _put_nan_rank(f: FP, out: Int, d: Int, c: Int):
+def _put_nan_rank(f: FP, dst: Int, d: Int, c: Int):
     """A rank test's NaN feature: statistic and z NaN, kind ST_TAIL_NORMAL (so the door's tail of NaN is NaN)."""
-    st(f, out + c, canonical_nan())
-    sti(f, out + d + c, ST_TAIL_NORMAL)
-    st(f, out + 2 * d + c, canonical_nan())
+    st(f, dst + c, canonical_nan())
+    sti(f, dst + d + c, ST_TAIL_NORMAL)
+    st(f, dst + 2 * d + c, canonical_nan())
 
 
 def _gcd(a: Int, b: Int) -> Int:
@@ -357,7 +357,7 @@ def st_any_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- rank-sum scores
 
 
-def _mwu_exact(f: FP, base: Int, n1: Int, n2: Int, u2x: Int, alt: Int, out: Int, d: Int, c: Int):
+def _mwu_exact(f: FP, base: Int, n1: Int, n2: Int, u2x: Int, alt: Int, dst: Int, d: Int, c: Int):
     """SciPy's exact Mann-Whitney p-value (`_MWU.sf`, the statistic truncated to an integer as SciPy's int64
     cast): the null counts of U are the coefficients of the Gaussian binomial [n1 + n2, m]_q = prod over
     i = 1 .. m of (1 - q^(big + i)) / (1 - q^i) (m, big the smaller and larger size), formed in 64-bit integers
@@ -400,7 +400,7 @@ def _mwu_exact(f: FP, base: Int, n1: Int, n2: Int, u2x: Int, alt: Int, out: Int,
     var num = cum
     if k < kc:
         num = total - cum + _ldi64(f, base + 2 * lim)
-    _put_exact(f, out, d, c, fac * num, total)
+    _put_exact(f, dst, d, c, fac * num, total)
 
 
 def st_rs_score_unit(t: Int, f: FP, q: IP):
@@ -534,7 +534,7 @@ def _sr_cdf_count(f: FP, base: Int, big: Int, h: Int, total: Int, k: Int) -> Int
     return total - s
 
 
-def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int, out: Int, d: Int, c: Int):
+def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int, dst: Int, d: Int, c: Int):
     """SciPy's exact signed-rank p-value (`WilcoxonDistribution`): the counts of the subsets of {1 .. cnt} by sum
     (64-bit integers at base[2s ..], up to half the largest sum), 'less' the CDF at ceil(r+), 'greater' the
     survival at floor(r+), 'two-sided' twice the smaller, the count and 2^cnt to the tail words (the door divides once, in float64, and clips)."""
@@ -560,10 +560,10 @@ def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int, out: Int, d: Int, 
         num = sf_lo
     else:
         num = 2 * min(sf_lo, cdf_hi)
-    _put_exact(f, out, d, c, num, total)
+    _put_exact(f, dst, d, c, num, total)
 
 
-def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int, out: Int, d: Int, c: Int):
+def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int, dst: Int, d: Int, c: Int):
     """SciPy's exact permutation test of the signed-rank statistic (wilcoxon 'auto' with ties or zeros and at most
     13 samples, `permutation_test(permutation_type='samples')` enumerating every sign flip): the doubled ranks of
     the nonzero d (zeros flip to themselves and add nothing, or zsplit's constant zs) at base[k], then every
@@ -595,7 +595,7 @@ def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, 
         num = ge
     else:
         num = 2 * min(le, ge)
-    _put_exact(f, out, d, c, num, masks)
+    _put_exact(f, dst, d, c, num, masks)
 
 
 def st_sr_score_unit(t: Int, f: FP, q: IP):

@@ -10,7 +10,7 @@ from std.python import PythonObject
 from bindings.classical_arrays_door import classical_kind
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, classical_view
 from neighbors.fp_run import fp_shape_check
-from x_neighbors.fp_items import FP_MINMAX
+from x_neighbors.fp_cells import FP_MINMAX
 
 
 struct FpInput(Movable):

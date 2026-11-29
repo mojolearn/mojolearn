@@ -275,9 +275,9 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
     var n = NLME_DOSE_N if model_is_oral(model) else 1
     var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
                         Float32(1e-6), Float32(1e-9), 0)
-    var ws = InlineArray[Float32, NLME_ENGINE_WORDS](uninitialized=True)
-    var dm = InlineArray[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
-    var iv = InlineArray[Int32, 1](fill=Int32(0))
+    var ws = Array[Float32, NLME_ENGINE_WORDS](uninitialized=True)
+    var dm = Array[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
+    var iv = Array[Int32, 1](fill=Int32(0))
     var wsp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var dmp = dm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ivp = iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

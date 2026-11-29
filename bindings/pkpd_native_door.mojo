@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The door of `mojolearn.pharmacometrics.expm` (also `mojolearn.linalg.expm`), `expm_multiply` and `simulate`
-(lane pk-ode-1, 2026-11-29; lane pkpd-unify-1: was `mojolearn.pkpd`), reached from
-bindings/classical_linalg_door.mojo for the owner FR_PKPD (codes bindings/operation_names_pkpd.mojo).
+(lane pk-ode-1, 2026-11-29; lane pkpd-unify-1: was `mojolearn.pkpd`), reached from the pkpd family's entry
+`x_pkpd_call` (bindings/pkpd_family_door.mojo, `_mojolearn_pkpd_host`; codes bindings/operation_names_pkpd.mojo).
+Until lane audit-build it was the linalg door's owner FR_PKPD, so the shared parallel host compiled it.
 
 UNPACK: every argument admitted and refused by name here (shapes, names, ranges), the binding chosen once from
 `numeric_mode` and `device` (`estimator_binding_device`), the record columns packed into the engine's row words
 and the subjects found from ID (one pass; NONMEM's rule: a new subject wherever ID changes), per-subject parameter rows
-broadcast. RUN: core/pkpd_api.mojo `PkpdDriver` on the binding's `pkpd_native_api_v1` table, the GIL released (one
+broadcast. RUN: pkpd/pkpd_api.mojo `PkpdDriver` on the binding's `pkpd_native_api_v1` table, the GIL released (one
 launch on a GPU image, every host core on the CPU image). PACK: the result arrays, or the refusal of the first
 failing unit by name."""
 from std.python import Python, PythonObject
@@ -23,7 +24,7 @@ from core.function_device import FunctionDevice, function_device_default
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from core.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
+from pkpd.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
 from core.host_parallel import host_parallelize
 # Only the leaf of codes: the solvers stay out of the linalg and parallel host bindings' closures.
 from pkpd.codes import (
@@ -808,7 +809,7 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
 
 
 def pkpd_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """One `family_pk_*` operation by its leaf code (bindings/operation_names_pkpd.mojo)."""
+    """One pharmacometrics numerics call by its PKPD_OPN_* word (bindings/operation_names_pkpd.mojo)."""
     classical_connect_numpy(context)
     if leaf == PKPD_OPN_FAMILY_PK_EXPM:
         return _pk_expm(args, context)

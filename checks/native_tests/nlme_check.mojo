@@ -607,9 +607,9 @@ def test_three_compartment_values_and_gradients_against_rk4() raises:
         var pv = _three_pv(oral)
         var t = Float64(3.0)
         var f = _one_dose[True, 1, MK3](model, oral, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
-        var ref = _three_ref(_three_ref_params(pv, oral), oral, t)
-        require(_close(Float64(f.v), ref, 1e-4), "three compartments (oral " + String(oral) + ") C(3) " + String(f.v)
-                + " vs RK4 " + String(ref))
+        var rk4 = _three_ref(_three_ref_params(pv, oral), oral, t)
+        require(_close(Float64(f.v), rk4, 1e-4), "three compartments (oral " + String(oral) + ") C(3) " + String(f.v)
+                + " vs RK4 " + String(rk4))
         var k = 7 if oral else 6
         for j in range(k):
             var up = _three_ref_params(pv, oral)
@@ -620,7 +620,7 @@ def test_three_compartment_values_and_gradients_against_rk4() raises:
             up[oi] = up[oi] + hstep
             dn[oi] = dn[oi] - hstep
             var fd = (_three_ref(up, oral, t) - _three_ref(dn, oral, t)) / (2.0 * hstep)
-            require(abs(Float64(f.d[j]) - fd) <= 2e-3 * max(abs(fd), 1e-3 * abs(ref)),
+            require(abs(Float64(f.d[j]) - fd) <= 2e-3 * max(abs(fd), 1e-3 * abs(rk4)),
                     "three compartments (oral " + String(oral) + ") dC/dp" + String(j) + " " + String(f.d[j]) + " vs "
                     + String(fd))
         # the IV model's seventh lane stays exactly zero

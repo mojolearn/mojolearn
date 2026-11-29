@@ -19,7 +19,7 @@ from pkpd.bodies import (
     pk_ulp_next, pk_inf, pk_copy, pk_fill,
 )
 from pkpd.rhs_bodies import pk_rhs, pk_jac
-from arima.impl.linalg.batched.matrix import lu_inverse
+from core.lu_inverse import lu_inverse
 
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Typed transport of the pharmacometrics requests (core/pkpd_api.mojo) shared by the device and host tables
+"""Typed transport of the pharmacometrics requests (pkpd/pkpd_api.mojo) shared by the device and host tables
 (pkpd/pkpd_device.mojo, pkpd/pkpd_host.mojo): the ABI checks, the request words read into typed values, the per-unit
 workspace sizes. The door has refused every malformed public argument by name before a request is built; these
 checks refuse a malformed request (a programming error), never user data."""
@@ -13,7 +13,7 @@ from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.engine import PkOptions, pk_engine_words
 from pkpd.linear3_bodies import pk3_states
 from pkpd.rhs_bodies import pk_spec_check
-from core.pkpd_api import PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE, PKPD_SIM
+from pkpd.pkpd_api import PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE, PKPD_SIM
 from core.host_parallel import host_parallelize
 
 #: Units per host task of the first-failure scan (lane audit-devices): one status word each.

@@ -648,11 +648,11 @@ def _rp_fg(t: Int, g: GA):
             return  # G: the cluster's own points are not queries (Q = n - n_c of the cluster)
         xq = cxy
         row = q if q < lo else q + (hi - lo)
-    var ref = cxy.unsafe_offset(2 * lo).unsafe_origin_cast[MutAnyOrigin]()
+    var refp = cxy.unsafe_offset(2 * lo).unsafe_origin_cast[MutAnyOrigin]()
     # the item's own scratch words (t k .. t k + k - 1) through the body's `row * k` indexing
     var kd = _f(g, R_KD).unsafe_offset(t * kk - row * kk).unsafe_origin_cast[MutAnyOrigin]()
     var ki = _i(g, R_KI).unsafe_offset(t * kk - row * kk).unsafe_origin_cast[MutAnyOrigin]()
-    knn_sq_item(row, xq, ref, kd, ki, n, hi - lo, 2, kk, 0)
+    knn_sq_item(row, xq, refp, kd, ki, n, hi - lo, 2, kk, 0)
     var hist = _i(g, R_HIST)
     var s = _w(g, W_S)
     for j in range(kk):
@@ -671,10 +671,10 @@ def _rp_fg_sim(t: Int, g: GA):
     var rl = t // qn
     var q = t - rl * qn
     var xq = _f(g, R_RXY0) if _w(g, W_MODE) == RP_MODE_F else _f(g, R_XY)
-    var ref = _f(g, R_RXY).unsafe_offset(2 * rl * nobs).unsafe_origin_cast[MutAnyOrigin]()
+    var refp = _f(g, R_RXY).unsafe_offset(2 * rl * nobs).unsafe_origin_cast[MutAnyOrigin]()
     var kd = _f(g, R_KD).unsafe_offset(t - q).unsafe_origin_cast[MutAnyOrigin]()
     var ki = _i(g, R_KI).unsafe_offset(t - q).unsafe_origin_cast[MutAnyOrigin]()
-    knn_sq_item(q, xq, ref, kd, ki, qn, nobs, 2, 1, 0)
+    knn_sq_item(q, xq, refp, kd, ki, qn, nobs, 2, 1, 0)
     var b = _rp_hist_bin(g, identical_sqrt(kd.unsafe_load(q)))
     if b >= 0:
         _rp_count(_i(g, R_SHIST), rl * _w(g, W_S) + b)

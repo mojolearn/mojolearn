@@ -1640,12 +1640,12 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     var llf = sc[0]
     var n1 = Int(sc[SC_LOGIT_SCALARS])
     var n0 = n - n1
-    var fn = _f32(n)
+    var n_f = _f32(n)
     var llnull = Float32(0)
     if n1 > 0:
-        llnull = add(llnull, mul(_f32(n1), logf(div(_f32(n1), fn))))
+        llnull = add(llnull, mul(_f32(n1), logf(div(_f32(n1), n_f))))
     if n0 > 0:
-        llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), fn))))
+        llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), n_f))))
     var df_model = k - icpt
     var llr = mul(Float32(2), sub(llf, llnull))
     var llr_p = Float32(1)
@@ -1656,7 +1656,7 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     sc[3] = llr_p
     sc[4] = sub(Float32(1), div(llf, llnull)) if llnull != Float32(0) else Float32(0)
     sc[5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
-    sc[6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(fn)))
+    sc[6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(n_f)))
     sc[7] = _f32(df_model)
     sc[8] = _f32(n - k)
     status[0] = Int32(0)

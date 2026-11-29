@@ -72,7 +72,7 @@ struct SubjectParams[K: Int](Copyable, Movable):
     comptime ZF = Self.K + MC
     var tv: Vec8
     var logtv: Vec8
-    var dlogtv: InlineArray[Float32, Self.K * Self.ZF]
+    var dlogtv: Array[Float32, Self.K * Self.ZF]
     var lchol: Mat5
     var lam: Mat5
     var logdet_om: Float32
@@ -87,7 +87,7 @@ def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]
     covariates (its first record's values) are `cov[0 .. ncov)`."""
     comptime ZF = K + MC
     var par = SubjectParams[K](
-        Vec8(0.0), Vec8(0.0), InlineArray[Float32, K * ZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
+        Vec8(0.0), Vec8(0.0), Array[Float32, K * ZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
         Float32(0.0), Float32(0.0), Float32(0.0), True,
     )
     for k in range(s.k):
@@ -97,22 +97,22 @@ def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]
         var k = Int(s.cov_param[c])
         var th = phi[s.k + c]
         var x = cov[Int(s.cov_col[c])]
-        var ref = s.cov_ref[c]
+        var cref = s.cov_ref[c]
         var kind = Int(s.cov_kind[c])
         var term = Float32(0.0)
         var dterm = Float32(0.0)
         if kind == COV_POWER:
             # (x / ref) ** theta = exp(theta * log(x / ref))
-            var lr = lg(dv(x, ref))
+            var lr = lg(dv(x, cref))
             term = ml(th, lr)
             dterm = lr
         elif kind == COV_EXPONENTIAL:
-            var dx = sb(x, ref)
+            var dx = sb(x, cref)
             term = ml(th, dx)
             dterm = dx
         else:
             # COV_LINEAR: log(1 + theta (x - ref)); d/dtheta = (x - ref) / (1 + theta (x - ref))
-            var dx = sb(x, ref)
+            var dx = sb(x, cref)
             var one = ad(Float32(1.0), ml(th, dx))
             if not (one > Float32(0.0)):
                 par.ok = False

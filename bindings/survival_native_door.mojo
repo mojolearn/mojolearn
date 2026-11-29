@@ -223,11 +223,11 @@ def _t0(word: PythonObject, b: PythonObject) raises -> Float64:
     return t0
 
 
-def _publish_test(result: PythonObject, out: LogrankResult, name: String, t0: Float64, weighting: PythonObject,
+def _publish_test(result: PythonObject, test: LogrankResult, name: String, t0: Float64, weighting: PythonObject,
                   n_groups: Int) raises:
-    py_setattr(result, "test_statistic", PythonObject(out.statistic))
-    py_setattr(result, "p_value", PythonObject(out.p_value))
-    py_setattr(result, "degrees_of_freedom", PythonObject(out.dof))
+    py_setattr(result, "test_statistic", PythonObject(test.statistic))
+    py_setattr(result, "p_value", PythonObject(test.p_value))
+    py_setattr(result, "degrees_of_freedom", PythonObject(test.dof))
     py_setattr(result, "test_name", PythonObject(name))
     py_setattr(result, "null_distribution", PythonObject("chi squared"))
     py_setattr(result, "t_0", PythonObject(t0))

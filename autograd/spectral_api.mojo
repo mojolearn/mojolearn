@@ -7,7 +7,7 @@
 # `rfftn` / `irfftn` run for the same axes and lengths (numpy's pass order), each pass the steps of
 # x_fft/fft_body.mojo launched through the Exec (autograd/spectral_ops.mojo): gather, the Stockham stages, Bluestein's
 # pointwise product and inverse stages, scatter; even real passes at half size. The twiddles, chirps, real twiddles
-# and Bluestein filter spectra are made by the host column's rule (x_fft/host/fft_host.mojo `fft_tape_table`) at the
+# and Bluestein filter spectra are made by the host column's rule (x_fft/fft_tables.mojo `fft_tape_table`) at the
 # first use of a length on an executor and kept in that executor for its life (lane fft-3, sequence/exec_kept.mojo):
 # the forward, the backward and every later training step of a session or program read them with no upload. So
 # the tape's words are the words `mojolearn.fft` returns on every column for the same input.
@@ -48,7 +48,7 @@ from x_fft.fft_plan import (
     FftPass, fft_geometry, fft_radices, fft_pass_packed, FFT_SCALE_ONE, FFT_MAX_N,
     FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES, fft_table_key,
 )
-from x_fft.host.fft_host import fft_tape_table
+from x_fft.fft_tables import fft_tape_table
 from autograd.spectral_afno_rules import afno_mlp_backward, SPX_AFNO_KIND
 
 comptime SPX_TAG = 206

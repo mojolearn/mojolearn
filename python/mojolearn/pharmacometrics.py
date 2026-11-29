@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Maintainer notes: lane nlme-sim-1 (2026-11-29). Each public function is ONE native call
-# (`family_pm_*`, bindings/linalg_ops_pmx_door.mojo on the linalg door); the door selects the
+# (`x_pmx_call` of `_mojolearn_x_pmx_host`, bindings/pmx_family_door.mojo -> bindings/linalg_ops_pmx_door.mojo;
+# lane audit-build moved it off the linalg door's `family_pm_*` names, 2026-11-29); the door selects the
 # `_mojolearn_x_pmx` image (pmx/native_device.mojo, or the CPU image pmx/native_host.mojo), validates,
 # runs the table with the GIL released and returns a dict of arrays. The math is pmx/words.mojo.
 # References: the vpc R package (Keizer) and PsN `vpc` for the visual predictive check, the npde R
@@ -110,7 +111,7 @@ def vpc(time, observed, simulated, *, bins=10, stratify=None, pi=(0.05, 0.5, 0.9
     >>> out["sim_quantiles_ci"].shape
     (1, 5, 3, 3)
     """
-    return _NATIVE(None, "family_pm_vpc", (None, time, observed, simulated, bins, stratify, pi, ci, pred_corr,
+    return _NATIVE(None, _PM_VPC, (None, time, observed, simulated, bins, stratify, pi, ci, pred_corr,
                    pred, pred_corr_lower_bnd, lloq, uloq, bin_mid, numeric_mode, device), _NATIVE_CONTEXT)
 
 
@@ -176,14 +177,40 @@ def npde(observed, simulated, ids, *, decorr_method="cholesky", lloq=None, cens_
     >>> out["npde"].shape
     (80,)
     """
-    return _NATIVE(None, "family_pm_npde", (None, observed, simulated, ids, decorr_method, lloq, cens_method,
+    return _NATIVE(None, _PM_NPDE, (None, observed, simulated, ids, decorr_method, lloq, cens_method,
                    ties, numeric_mode, device), _NATIVE_CONTEXT)
 
 
-# The compiled owner of this module's public functions (bindings/linalg_ops_pmx_door.mojo), connected once at
-# import: each public function is one native call; the native owner selects the numeric binding.
-from . import _native_family_bridge  # noqa: E402
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_pm_* (lane nlme-sim-1)
+# The compiled entry of this module's public functions: `x_pmx_call` of the nlme family's host binding
+# `_mojolearn_x_pmx_host` (bindings/pmx_family_door.mojo; the door bindings/linalg_ops_pmx_door.mojo), connected
+# once at import with the family owners' shared admission context: each public function is one native call; the
+# door selects the numeric binding. Until lane audit-build (2026-11-29) these were `family_pm_*` names of the
+# linalg door (`connect("linalg")`). The operation words are PMX_CALL_* of bindings/linalg_ops_pmx_door.mojo.
+_PM_VPC = 0
+_PM_NPDE = 1
+from . import _backend, _native_family_bridge  # noqa: E402
+
+
+def _connect():
+    # glue: once, at import: (the entry, the shared context); without the binary the module stays importable and
+    # the entry raises the reason when called (as `connect()` did for this module before)
+    from types import BuiltinFunctionType
+    try:
+        context = _native_family_bridge.shared_context()
+        module = _backend.load_host_module("_mojolearn_x_pmx_host")  # import-time: the family's host binding
+        entry = module.x_pmx_call
+        if not isinstance(entry, BuiltinFunctionType):
+            raise ImportError("mojolearn: _mojolearn_x_pmx_host requires the compiled x_pmx_call entry")
+        return entry, context
+    except ImportError as error:
+        message = f"mojolearn: the pharmacometrics diagnostics need the compiled host binding: {error}"
+
+        def entry(*args):
+            raise ModuleNotFoundError(message, name=getattr(error, "name", None))
+        return entry, {"family_unavailable": str(error)}
+
+
+_NATIVE, _NATIVE_CONTEXT = _connect()
 _native_family_bridge.connect_bindings("_mojolearn_x_pmx")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)

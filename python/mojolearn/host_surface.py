@@ -4705,9 +4705,11 @@ FAMILIES = (
         forest_kinds=(),
         classes=("pharmacometrics.expm", "pharmacometrics.expm_multiply", "pharmacometrics.simulate"),  # also linalg.expm*
         display="the matrix exponential, compartment models and the ODE solvers",
-        host_modules=("pkpd/pkpd_host.mojo", "pkpd/pkpd_host_run.mojo"),
+        host_modules=("pkpd/pkpd_host.mojo", "pkpd/pkpd_host_run.mojo",
+                      # the family's entry and door (lane audit-build: they left the linalg door)
+                      "bindings/pkpd_family_door.mojo", "bindings/pkpd_native_door.mojo"),
         exports=("pkpd_host_numeric_mode", "pkpd_host_vendor", "pkpd_host_column", "pkpd_host_sabotage",
-                 "pkpd_vendor", "pkpd_numeric_mode", "pkpd_native_api_v1"),
+                 "pkpd_vendor", "pkpd_numeric_mode", "pkpd_native_api_v1", "x_pkpd_call"),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
             "Ships: expm, expm_multiply and simulate compute an answer from a user's own matrices and dosing "

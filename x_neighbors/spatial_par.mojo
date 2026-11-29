@@ -1404,9 +1404,9 @@ def _sd_offer(c: Int, rc: HRow, ru: HRow, rv: HRow, e: Int, mut best: Int, mut w
 
 
 @always_inline
-def _sd_pivot(g: GA, p: Int, u: Int, v: Int, ref: Int, z: HRow) -> SdScan:
-    """The supporting plane through the edge (u, v) of the inverted hull on the far side from `ref` (a point
-    of the known plane through the edge, not on its line; ref < 0: the walk's first plane, started by the
+def _sd_pivot(g: GA, p: Int, u: Int, v: Int, refp: Int, z: HRow) -> SdScan:
+    """The supporting plane through the edge (u, v) of the inverted hull on the far side from `refp` (a point
+    of the known plane through the edge, not on its line; refp < 0: the walk's first plane, started by the
     first candidate): the gift wrap over the candidates, the origin first, then point p's shells until the
     sphere of the current plane is inside the visited ones (module note)."""
     var n = _ip(g, P_N)
@@ -1415,14 +1415,14 @@ def _sd_pivot(g: GA, p: Int, u: Int, v: Int, ref: Int, z: HRow) -> SdScan:
     var perm = _i(g, S_PERM)
     var ru = _sd_row(g, p, u, z)
     var rv = _sd_row(g, p, v, z)
-    var best = ref
+    var best = refp
     var wit = -1
     var ties = 0
     var k = HPlane(W8(0), W8(0), W8(0), W8(0))
-    if ref >= 0:
-        k = h_plane(rv, ru, _sd_row(g, p, ref, z))
+    if refp >= 0:
+        k = h_plane(rv, ru, _sd_row(g, p, refp, z))
     var bound = bitcast[DType.float32](UInt32(0x7F800000))
-    if u != n and v != n and ref != n:
+    if u != n and v != n and refp != n:
         _sd_offer(n, h_origin(), ru, rv, e, best, wit, ties, k, bound)
     var c = _cell_d[3](g, p)
     var last = _last_d[3](g, c[0], c[1], c[2])
@@ -1435,7 +1435,7 @@ def _sd_pivot(g: GA, p: Int, u: Int, v: Int, ref: Int, z: HRow) -> SdScan:
                 continue
             for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
                 var s = Int(perm.unsafe_load(pos))
-                if s == p or s == u or s == v or s == ref:
+                if s == p or s == u or s == v or s == refp:
                     continue
                 _sd_offer(s, _sd_row(g, p, s, z), ru, rv, e, best, wit, ties, k, bound)
     return SdScan(best, wit, ties, k, bound)

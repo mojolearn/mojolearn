@@ -428,7 +428,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
         if w.psi[a] != Int32(0):
             held[Int(w.etap[a])] = Int32(1)
     # dP/dz of the parameters whose prediction moves with phi; base of d2P/dz2
-    var pz = InlineArray[Float32, K * (K + MC)](fill=Float32(0.0))
+    var pz = Array[Float32, K * (K + MC)](fill=Float32(0.0))
     var pb = Vec8(0.0)
     for k in range(s.k):
         if held[k] != Int32(0):
@@ -442,7 +442,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
     for e in range(s.c):
         if Int(s.cov_kind[e]) == COV_LINEAR:
             l2[e] = -sqr(par.dlogtv[Int(s.cov_param[e]) * (K + MC) +s.k + e])
-    var g = InlineArray[Float32, MP](fill=Float32(0.0))
+    var g = Array[Float32, MP](fill=Float32(0.0))
     var lsum = Float32(0.0)
     var dose = subject_dose[H](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
@@ -452,7 +452,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
             continue
         var t = obs_terms(s, par, fj.v, fj.v, rf[r * RF_STRIDE + RF_DV], True)
         lsum = ad(lsum, t.lj)
-        var fz = InlineArray[Float32, K + MC](fill=Float32(0.0))
+        var fz = Array[Float32, K + MC](fill=Float32(0.0))
         for zz in range(zf):
             var acc = Float32(0.0)
             for k in range(s.k):
@@ -469,7 +469,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
                     _acc(hess, (sg0 + sgi) * p + sg0 + sgj, _sig_hess(s, par, t, sgi, sgj))
         comptime if H:
             # c[l, z1] = sum_k f_kl dP_k/dz1
-            var cl = InlineArray[Float32, K * (K + MC)](fill=Float32(0.0))
+            var cl = Array[Float32, K * (K + MC)](fill=Float32(0.0))
             for l in range(s.k):
                 for z1 in range(zf):
                     var acc = Float32(0.0)
