@@ -73,13 +73,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.perf3_seq_resident_words import SEQ_RESIDENT_ON_EXEC, seq_resident_take_dead, seq_resident_owner_died
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY  # lane fp16-storage-1 (moved there)
 from core.shared_slot import SharedSlot
 
 comptime _SLOTS = 64
 comptime _KEEP_BYTES = 1 << 30
-#: lane fp16-infer-2: the store key of a model's float16 block is its identity word plus this (an object address
-#: is aligned to at least 8 bytes, so it never names another model's float32 block)
-comptime SEQ_RESIDENT_HALF_KEY = 1
+# lane fp16-infer-2: the store key of a model's float16 block is its identity word plus SEQ_RESIDENT_HALF_KEY (lane
+# fp16-storage-1: defined in sequence/perf3_seq_resident_words.mojo, shared with the host store; imported above)
 
 
 struct _SeqResidentStore(Defaultable, Movable):

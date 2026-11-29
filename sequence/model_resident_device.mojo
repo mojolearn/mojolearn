@@ -6,7 +6,7 @@ the fp16 autocast plan of autograd/model.mojo (_HalfForwardTopology): the float1
 weights. Before this lane every such call uploaded params_ and rounded each of those layers' weights again (one
 upload and one launch a layer, every call). Now the binding names the model's float16 block in the predict's
 options (MODEL_RESIDENT_MARK: the model's identity word, the block's token, the parameter count;
-bindings/sequential_execution_pack.mojo `_sequential_half_block`), and the device dispatch serves it here: the
+bindings/sequential_execution_pack.mojo `_sequential_resident_block`), and the device dispatch serves it here: the
 first float16 predict of a model uploads params_ once, rounds the float16-compute layers' ranges once
 (model_half_params_build, the same body the per-call path runs) and keeps the block in the sequence resident
 store (sequence/perf3_seq_resident.mojo); every later float16 predict reads it in place (no allocation, upload or
@@ -29,8 +29,9 @@ from autograd.model_descriptor import NativeModelRequest
 from autograd.model import parse_model, model_half_params_build
 from autograd.model_execution import model_float_words
 from sequence.perf3_seq_resident import (
-    SEQ_RESIDENT_HALF_KEY, seq_resident_keeps, seq_resident_upload, seq_resident_lookup, seq_resident_adopt,
+    seq_resident_keeps, seq_resident_upload, seq_resident_lookup, seq_resident_adopt,
 )
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY
 from sequence.perf3_seq_resident import seq_resident_params  # lane fp16-storage-1
 
 
