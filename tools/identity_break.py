@@ -1796,7 +1796,7 @@ LANE_REVISIONS = {
     "gbdt-simple-leaves": "verify-light-20261128-2",
     # 2026-11-28, lane/verify-light-1 (AGENTS.md "Verification has light fixtures"): option units dealt (`base` runs all, the other eight share them: lane verify-strength-1) over the
     # nine fixtures (`_spread`), serving parts dealt (`_DEALT_PARTS`), lighter fixtures; NON_SIZE_REVISIONS says what each changed
-    "x-decomp-robust-cov": "verify-light-20261128-2",
+    "x-decomp-robust-cov": "fixtures-light-20261129-2",
     "x-decomp-pls": "verify-light-20261128-2",
     "x-decomp-fastica": "verify-light-20261128-2",
     "x-decomp-dict-learning": "verify-light-20261128-2",
@@ -2287,6 +2287,9 @@ NON_SIZE_REVISIONS = {
     "m-robust-cov-methods": (
         "2026-11-28, lane/verify-strength-1: a new part mcd_state hashes the whole fitted state of the default-support MinCovDet (location, covariance, the raw pair, support, distances, mahalanobis), which had been read through get_precision alone since x-decomp-robust-cov dropped its default-support search; no fit added, the 400 x 6 rows unchanged"),
     "x-decomp-robust-cov": (
+        "2026-11-29, lane/fixtures-light-2: the 400 x 6 rows are `_decomp_mcd_core` (280 core rows, the support "
+        "size at 0.7, and 120 pushed out by 16), on which each kept C-step candidate stops after one step; sizes, "
+        "the d = 1 MinCovDet and every option unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: one multivariate search (was two): the MinCovDet parts are read from the EllipticEnvelope fit, a MinCovDet subclass, on the same 400 x 6 rows (49.3 s a cell on the 0.9.0 Apple record); the d = 1 MinCovDet and every option unchanged"),
     "x-decomp-pls": (
         "2026-11-28, lane/verify-light-1: PLSRegression runs on every cell, the canonical, CCA, svd-canonical and two-target fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_Dealer`), each with its own score part; sizes unchanged"),
