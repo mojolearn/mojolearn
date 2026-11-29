@@ -26,7 +26,11 @@ T_CI = 8
 def _connect():
     # glue: once, at the first import of the statistics module
     from types import BuiltinFunctionType
-    from ._prep_encode import _ENCODE_CONTEXT
+    # The encode owner's context, read through the prep door (shared, `_EXPORTS` names `_prep_encode` by string;
+    # its `__getattr__` imports that module once, as `from ._prep_encode import` did): a static import of the prep
+    # family's glue from this stats file is refused by tools/release_families.py. The stats lanes load the x_prep
+    # bindings through this context, so their derived family sets hold prep and record on a prep change.
+    from ._expansion_prep import _ENCODE_CONTEXT
     try:
         module = _backend.load_host_module("_mojolearn_x_stats_host")  # import-time: the family's host binding
         entry = module.x_stats_call

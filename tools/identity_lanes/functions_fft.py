@@ -49,7 +49,16 @@ def _(ml, X, yc, yr, Xh=None):
         real_even=_functions_d(ml.fft.fft(p(_functions_mat(X, 2, 12, "fn-fft:r12")))),
         real_odd_inv=_functions_d(ml.fft.ifft(p(_functions_mat(X, 2, 15, "fn-fft:r15")))),
         wide=_functions_d(ml.fft.fft(p(z12.astype(np.complex128)))),
-        pairs=_functions_d(ml.fft.fft(p(_fft_pairs(X, 2, 12, "fn-fft:z12")), pairs=True))), form="scalar")
+        pairs=_functions_d(ml.fft.fft(p(_fft_pairs(X, 2, 12, "fn-fft:z12")), pairs=True)),
+        # lane verify-endpoints-1: Array.real / Array.imag (bindings/array_native_door.mojo `_real`, `_imag`) on a
+        # complex64 result, and on a real Array (a view of itself; zeros), which no part read
+        parts=_fft_parts(ml.fft.fft(p(z8))),
+        real_parts=_fft_parts(ml.fft.fftfreq(8))), form="scalar")
+
+
+def _fft_parts(r):
+    """The digest of a mojolearn.Array's `real` and `imag` parts."""
+    return _functions_d(r.real, r.imag)
 
 
 @lane("fn-fft-real")

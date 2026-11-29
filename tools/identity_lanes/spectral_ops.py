@@ -56,6 +56,14 @@ def _(ml, X, yc, yr, Xh=None):
         }
         for name, o in outs.items():  # driver-loop: over the ops' outputs
             parts[name] = _h(np.asarray(s.numpy(o)))
+        # lane verify-endpoints-1: the four public names no part called (fft2 and ifft2 enter the session's fftn /
+        # ifftn operation at their own default axes, rfftn / irfftn over every axis): forward only, kept out of the
+        # loss so the `grad` part is the one it was
+        rf = s.rfftn(im)
+        extra = {"fft2": s.fft2(a7), "ifft2": s.ifft2(a12, s=(2, 10)), "rfftn": rf,
+                 "irfftn": s.irfftn(rf, s=(2, 4, 6))}
+        for name, o in extra.items():  # driver-loop: over the ops' outputs
+            parts[name] = _h(np.asarray(s.numpy(o)))
         loss = None
         for name, o in outs.items():  # driver-loop: over the ops' outputs
             w = s.tensor(_hw(tuple(s.shape(o)), "spx:w:" + name, -1.0, 1.0))

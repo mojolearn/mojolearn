@@ -218,8 +218,8 @@ from ._native_owner_lifetime import connect_owner_context as _connect_owner_cont
 _connect_owner_context(_NATIVE_CONTEXT)
 
 # lane pkpd-unify-1 (2026-11-29): the one public home of the pharmacometrics work. The estimator
-# (`_pmx_estimator`, its own `_mojolearn_nlme` binding) and the simulator with the matrix exponentials
-# (`_pmx_numerics`, the `_mojolearn_pkpd` binding) stay in their own private modules, so each native family
+# (`_pmx_estimator`, the nlme family's binding) and the simulator with the matrix exponentials
+# (`_pmx_numerics`, the pkpd family's binding) stay in their own private modules, so each native family
 # keeps its own files (bindings/release_families.json) and a module is imported, and its binding connected,
 # when one of its names is first touched: once per process, never on a call.
 _LAZY = {

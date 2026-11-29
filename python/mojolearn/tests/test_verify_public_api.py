@@ -59,7 +59,9 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # TreeExplainer.shap_interaction_values, are routed now, so routes == expected holds). Merged by merge-wave-10
     # (2026-11-29): the lanes merged onto the integration branch after audit-verify's base 7a1c101337 (to 4dba2bb834)
     # added no TARGETS rows (_verification_api_targets.py unchanged over that range), so the count stays 1442; the
-    # generator run stays owed.
+    # generator run stays owed. Lane verify-endpoints-1 (2026-11-29) mapped the 150 endpoints the generator refused
+    # through the census resolver (the split doors' `_EXPORTS`), identity-lane parts and declared rows: no TARGETS
+    # row added or removed, so the count stays 1442.
     assert len(expected)==1442
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS

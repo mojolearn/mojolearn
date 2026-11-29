@@ -190,13 +190,23 @@ class Mod:
                 for target in node.targets:
                     if isinstance(target, ast.Name):
                         self.aliases[target.id] = node.value
-                        if target.id in ("_LAZY_EXPORTS", "_CPU_INFERENCE", "_LAZY_NAMES", "_DEPRECATED_ALIASES"):
+                        if target.id in ("_LAZY_EXPORTS", "_CPU_INFERENCE", "_LAZY_NAMES", "_DEPRECATED_ALIASES",
+                                         "_LAZY"):
                             try:
                                 value = ast.literal_eval(node.value)
                             except (ValueError, TypeError):
                                 continue
                             if isinstance(value, dict):
                                 self.lazy.update({k: (target.id, v) for k, v in value.items()})
+                        elif target.id == "_EXPORTS":
+                            # THE SPLIT DOORS (lane py-algo-b, 2026-11-28): `_expansion_prep`, `_expansion_decomp`,
+                            # `_expansion_cnn`, `_expansion_stats`, `_expansion_survival` name each export's defining
+                            # module (`name -> "_module"`, a sibling of the door) and import it in `__getattr__`
+                            # (`import_module(f"{__package__}.{where}")`); without this every name they hold was an
+                            # unresolved export (`<public>.?`, lane verify-endpoints-1).
+                            value = _export_table(node.value)
+                            if value:
+                                self.lazy.update({k: ("_EXPORTS", v) for k, v in value.items()})
             elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
                 # The declared hub part load (python/mojolearn/_hub_parts.py): a door's
                 # `_hub_parts.load(__name__, {name: '_module'})`, a literal; each name is
@@ -225,6 +235,40 @@ class Mod:
 
     def line(self, lineno):
         return self.lines[lineno - 1] if 0 < lineno <= len(self.lines) else ""
+
+
+def _export_table(expr):
+    """{name: module} of a door's `_EXPORTS` table, or None when it is not one: a dict literal of string entries and
+    `**dict.fromkeys((names...), "module")` spreads, or one `dict.fromkeys((names...), "module")` call."""
+    def fromkeys(call):
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "fromkeys"
+                and isinstance(call.func.value, ast.Name) and call.func.value.id == "dict"
+                and len(call.args) == 2 and not call.keywords):
+            return None
+        try:
+            names, where = ast.literal_eval(call.args[0]), ast.literal_eval(call.args[1])
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(where, str) or not isinstance(names, (tuple, list)):
+            return None
+        return {n: where for n in names if isinstance(n, str)}
+    if isinstance(expr, ast.Call):
+        return fromkeys(expr)
+    if not isinstance(expr, ast.Dict):
+        return None
+    out = {}
+    for key, value in zip(expr.keys, expr.values):
+        if key is None:
+            part = fromkeys(value)
+            if part is None:
+                return None
+            out.update(part)
+        elif isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(value, ast.Constant) \
+                and isinstance(value.value, str):
+            out[key.value] = value.value
+        else:
+            return None
+    return out
 
 
 def _import_base(mod, node):
@@ -413,10 +457,12 @@ class Index:
             kind, target = mod.lazy[name]
             if kind == "_LAZY_EXPORTS" and isinstance(target, (tuple, list)) and len(target) == 2:
                 return self.resolve_name(self.package + "." + target[0].lstrip("."), target[1], depth + 1)
-            if kind in ("_CPU_INFERENCE", "_LAZY_NAMES", "_HUB_PARTS"):  # name -> ".module" or None (a submodule)
+            if kind in ("_CPU_INFERENCE", "_LAZY_NAMES", "_HUB_PARTS", "_LAZY"):  # name -> ".module" or None (a submodule)
                 if target is None:
                     return ("module", modname + "." + name)
                 return self.resolve_name(_relative(modname, mod.is_pkg, target), name, depth + 1)
+            if kind == "_EXPORTS" and isinstance(target, str):  # name -> "_module", a sibling of the door
+                return self.resolve_name(_relative(modname, mod.is_pkg, "." + target), name, depth + 1)
             if kind == "_DEPRECATED_ALIASES" and isinstance(target, str):
                 return self.resolve_name(modname, target, depth + 1)
         if mod.is_pkg and self.module_file(modname + "." + name):
@@ -436,6 +482,17 @@ class Index:
                     source = self.resolve_expr(node.body[0].value.args[0], modname, None, depth + 1)
                     if source and source[0] == "module":
                         return self.resolve_name(source[1], name, depth + 1)
+            # PEP 562 behind a guard: `value = getattr(<module>, name)` (`_forest_host` hands its three public
+            # loaders on to `_host_common`, lane vsmoke-fix-b); only a name the module defines resolves
+            for node in ast.walk(getter):
+                if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
+                        and len(node.args) == 2 and isinstance(node.args[0], ast.Name)
+                        and isinstance(node.args[1], ast.Name) and [node.args[1].id] == param):
+                    source = self.resolve_expr(node.args[0], modname, None, depth + 1)
+                    if source and source[0] == "module" and source[1] != modname:
+                        found = self.resolve_name(source[1], name, depth + 1)
+                        if found is not None:
+                            return found
         if getter is not None:  # PEP 562: `from .x import name` inside the module __getattr__
             for node in ast.walk(getter):
                 if isinstance(node, ast.ImportFrom):

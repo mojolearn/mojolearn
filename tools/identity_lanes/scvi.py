@@ -85,6 +85,10 @@ def _(ml, X_, yc, yr, Xh=None):
                  n_epochs_kl_warmup=None, n_steps_kl_warmup=3, random_state=4)
     m2.fit(X, batch)
     parts["fit2"] = _h(np.asarray(m2.loss_curve_, np.float32), np.asarray(m2.params_, np.float32))
+    # lane verify-endpoints-1: fit_transform (its own native operation, 6), which no part called: one epoch, the
+    # posterior mean it returns and the fitted vector
+    m4 = ml.SCVI(n_hidden=8, n_latent=3, max_epochs=1, batch_size=16, random_state=4)
+    parts["fit_transform"] = _h(np.asarray(m4.fit_transform(X, batch)), np.asarray(m4.params_, np.float32))
     # lane scvi-3: a CSR fit (int64 offsets, int32 columns) with a logistic-normal latent space, the library as a
     # latent variable and a validation pass every epoch (every minibatch, held-out minibatch and inference chunk
     # densified on the device), then its latent mean (64 draws in one launch), the posterior mean and variance,
