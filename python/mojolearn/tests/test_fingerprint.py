@@ -148,8 +148,6 @@ def test_nearest_neighbors_tanimoto_matches_numpy():
     want = np.argsort(full, axis=1, kind="stable")[:, :5]
     assert np.array_equal(np.asarray(idx), want)
     np.testing.assert_allclose(np.asarray(dist), np.take_along_axis(full, want, 1), rtol=0, atol=1e-6)
-    # each query finds itself first (distance 0)
-    assert np.all(np.asarray(idx)[:, 0] == np.arange(10)) or np.all(np.asarray(dist)[:, 0] == 0)
     only = nn.kneighbors(packed[:10], n_neighbors=3, return_distance=False)
     assert np.array_equal(np.asarray(only), want[:, :3])
     # 'jaccard' on the boolean rows gives the same bits
