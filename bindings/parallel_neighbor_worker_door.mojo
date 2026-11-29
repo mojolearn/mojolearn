@@ -228,6 +228,17 @@ def _radius(model: PythonObject, source: PythonObject, kwargs: PythonObject,
     [nnz], return_distance)`. The ragged per-row Arrays are built once in the
     parent (`neighbor_radius_rows`), so the reply carries three buffers, not
     one or two Python Arrays per query row."""
+    return radius_query_csr(model, source, kwargs, binding, tables, context, PythonObject(None))
+
+
+def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonObject, binding: PythonObject,
+                     tables: PythonObject, context: PythonObject, words: PythonObject) raises -> PythonObject:
+    """`_radius`'s body (lane radius-est-1 split it out). `words` None: the
+    ball-cover metric words are the fit's (`_metric_value`, `_metric_arg`,
+    RadiusNeighbors and its estimators), read as before. Otherwise
+    `(metric_value, metric_arg)`: the words a NearestNeighbors query resolved
+    for itself (bindings/radius_estimators_door.mojo), whose index it scanned
+    finite once; nothing else differs."""
     classical_connect_numpy(context)
     var b = native_loaded_module("builtins")
     var fields = py_fields(model)
@@ -275,10 +286,11 @@ def _radius(model: PythonObject, source: PythonObject, kwargs: PythonObject,
     neighbor_features_admit(Int(py=q.shape[1]), features)
     var nq = Int(py=q.shape[0])
     var ptr = family_array(Python.tuple(nq + 1), "<i4", context)
+    var metric_value = Int(py=py_item(fields, nk[].k__metric_value)) if words is None else Int(py=words[0])
+    var metric_arg = Float64(py=py_item(fields, nk[].k__metric_arg)) if words is None else Float64(py=words[1])
     var request = RadiusRequest(Int(py=classical_address(index)), Int(py=classical_address(q)),
         Int(py=classical_address(ptr)), Int(py=index.shape[0]), nq, features,
-        Int(py=py_item(fields, nk[].k__metric_value)), r, Float64(py=py_item(fields, nk[].k__metric_arg)),
-        device_status)
+        metric_value, r, metric_arg, device_status)
     var entry = neighbors_ops_entry(ops)
     var count = RadiusCount()
     with GILReleased(Python()):
