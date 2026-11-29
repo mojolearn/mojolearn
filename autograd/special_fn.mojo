@@ -123,8 +123,9 @@ def spf_lgamma(x_in: Float32) -> Float32:
 
 
 @always_inline
-def spf_digamma(x_in: Float32) -> Float32:
-    """psi(x) for x >= 0 (header: the shift's sum as D / P, the asymptotic series to 1/(252 z^6))."""
+def spf_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
+    """psi(x) for x >= 0 (header: the shift's sum as D / P, the asymptotic series to 1/(252 z^6)). SAB: the
+    sabotage arm of autograd/special_sabotage.mojo DIGAMMA (the -1/(12 z^2) term dropped); False in the product."""
     var x = ftz(x_in)
     if x != x or x < Float32(0):
         return spf_nan()
@@ -146,6 +147,8 @@ def spf_digamma(x_in: Float32) -> Float32:
     t = sub(Float32(0.008333333333333333), t)
     t = mul(inv2, t)
     t = sub(Float32(0.08333333333333333), t)
+    comptime if SAB:
+        t = sub(t, Float32(0.08333333333333333))  # SABOTAGE: the -1/(12 z^2) term dropped
     t = mul(inv2, t)
     var r = ftz(identical_log(z))
     r = sub(r, mul(Float32(0.5), inv))
@@ -200,19 +203,23 @@ def spf_unary_value(kind: Int, x: Float32) -> Float32:
 
 
 @always_inline
-def spf_unary_vjp_value(kind: Int, g: Float32, x: Float32) -> Float32:
+def spf_unary_vjp_value[SAB: Bool = False](kind: Int, g: Float32, x: Float32) -> Float32:
     """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1. trigamma has no recorded gradient
-    (it is never a tape node of its own; the kind is reached only as digamma's derivative)."""
+    (it is never a tape node of its own; the kind is reached only as digamma's derivative). SAB: the DIGAMMA
+    sabotage arm (False in the product)."""
     if kind == SPF_LGAMMA:
-        return mul(g, spf_digamma(x))
+        return mul(g, spf_digamma[SAB](x))
     if kind == SPF_DIGAMMA:
         return mul(g, spf_trigamma(x))
     return Float32(0)
 
 
 @always_inline
-def spf_count_value(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float32, eps: Float32) -> Float32:
-    """The log-likelihood word of count model `kind` (header) at one element."""
+def spf_count_value[SAB: Bool = False](
+    kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float32, eps: Float32
+) -> Float32:
+    """The log-likelihood word of count model `kind` (header) at one element. SAB: the ZINB_ZERO sabotage arm
+    (False in the product)."""
     if kind == SPF_POISSON:
         var lp = Float32(0)
         if x != Float32(0):
@@ -229,6 +236,8 @@ def spf_count_value(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Floa
     var s = ftz(identical_softplus(-pi))
     var a = add(-pi, mul(theta, sub(lte, ltme)))
     if x < eps:
+        comptime if SAB:
+            return ftz(identical_softplus(a))  # SABOTAGE: the zero case without - softplus(-pi)
         return sub(ftz(identical_softplus(a)), s)
     if x > eps:
         var l = add(-s, a)
