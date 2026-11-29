@@ -76,6 +76,39 @@ def _triple(mut mods: NativeModules, value: PythonObject, name: String, low: Int
     return d | (h << 10) | (w << 20)
 
 
+# nn-3d-infer begin
+def _flip_dims_mask(mut mods: NativeModules, value: PythonObject, context: PythonObject) raises -> Int:
+    """flip's `dims` (an integer or a tuple or list of integers, torch.flip's, counted with the batch axis) as one
+    word: bit d - 1 for a dim d >= 1 (sample axis d - 1), bit 8 + (-d - 1) for a dim d <= -1 (counted from the
+    last axis); autograd/model_blocks.mojo flip_sample_mask resolves it against the sample's rank."""
+    var b = mods.module("builtins")
+    var items: PythonObject
+    if _integer(value, context):
+        items = Python.tuple(value)
+    else:
+        if not (Bool(py=py_call(b.isinstance, value, b.tuple)) or Bool(py=py_call(b.isinstance, value, b.list))):
+            raise Error("dims must be an integer or a tuple of integers")
+        items = py_call(b.tuple, value)
+        sequential_admit_value(mods, items, context)
+    if len(items) < 1:
+        raise Error("dims must name at least one axis")
+    var mask = 0
+    for k in range(len(items)):  # driver-loop: over at most eight flip axes (model structure)
+        if not _integer(items[k], context):
+            raise Error("dims must hold integers")
+        var d = Int(py=py_call(b.int, items[k]))
+        if d == 0:
+            raise Error("dims: 0 is the batch axis; flip the sample axes (1 for the first)")
+        if d > 8 or d < -8:
+            raise Error("dims must lie in [-8, 8]")
+        var bit = (d - 1) if d > 0 else (8 - d - 1)
+        if (mask >> bit) & 1 == 1:
+            raise Error("dims: an axis is given twice")
+        mask |= 1 << bit
+    return mask
+# nn-3d-infer end
+
+
 def _half_of_window(kernel: Int, padding: Int) -> Bool:
     """True when every axis's padding is at most half of the window (PyTorch's pooling rule)."""
     for k in range(3):  # small-loop(3: depth, height, width)
@@ -614,7 +647,48 @@ def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: Pytho
         args = Python.list(a0, 0, 0, 0, 0, 0)
     # nn-losses-2 end
     elif len(supplied) != 0 or len(keywords) != 0:
-        raise Error("TypeError: " + kind + " takes no arguments")
+        # nn-3d-infer begin: batch_norm3d, instance_norm3d and flip always take arguments, so they are tested inside
+        # the refusal of before: every kind of before makes the compares it made (the layers without arguments
+        # never enter this branch)
+        if kind == "batch_norm3d":
+            var options = _arguments(mods, kind, supplied, keywords, Python.tuple("num_features", "eps", "momentum"),
+                                     Python.tuple(None, 1e-5, 0.1), 1)
+            var channels = _positive(options[0], "num_features", 1, context)
+            if not Bool(py=options[1] > PythonObject(0)):
+                raise Error("eps must be positive")
+            if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
+                raise Error("momentum must be in [0, 1]")
+            f = py_call(b.float, options[1])
+            var bits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
+            a0 = PythonObject(channels)
+            a1 = PythonObject(bits)
+            args = Python.list(channels, bits, 3, 0, 0, 0)
+        elif kind == "instance_norm3d":
+            var options = _arguments(mods, kind, supplied, keywords,
+                                     Python.tuple("num_features", "eps", "momentum", "affine", "track_running_stats"),
+                                     Python.tuple(None, 1e-5, 0.1, False, False), 1)
+            var ichannels = _positive(options[0], "num_features", 1, context)
+            if not Bool(py=options[1] > PythonObject(0)):
+                raise Error("eps must be positive")
+            if options[2] is None:
+                raise Error("momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
+            if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
+                raise Error("momentum must be in [0, 1]")
+            f = py_call(b.float, options[1])
+            var ibits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
+            a0 = PythonObject(ichannels)
+            a1 = PythonObject(ibits)
+            args = Python.list(ichannels, ibits, 3, 1 if Bool(py=options[3]) else 0, 1 if Bool(py=options[4]) else 0, 0)
+        elif kind == "flip":
+            # torch.flip's dims, counted with the batch axis (dim 0 is the batch and is refused; -1 the last axis):
+            # a0 the bit mask of the sample axes, checked against the sample's rank when the model is parsed
+            # (autograd/model_blocks.mojo LAYER_FLIP)
+            var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dims"), Python.tuple(None), 1)
+            a0 = PythonObject(_flip_dims_mask(mods, options[0], context))
+            args = Python.list(a0, 0, 0, 0, 0, 0)
+        else:
+            raise Error("TypeError: " + kind + " takes no arguments")
+        # nn-3d-infer end
     # The description holds the float argument as passed (eps, p, theta, axis), so `layers` and the table read
     # back the user's value; the native model reads it as a Float32 (autograd/model_execution.mojo
     # model_float_words rounds it once, as before), and the saved file keeps both, the float32 word the kernels

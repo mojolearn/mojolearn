@@ -112,6 +112,11 @@ SEQUENTIAL_LAYER_FIXTURES={
     'avg_pool3d':((1,2,2,2),lambda m,S:m.avg_pool3d(2)),
     'adaptive_avg_pool3d':((1,2,2,2),lambda m,S:m.adaptive_avg_pool3d(1)),
     # nn-conv3d end
+    # nn-3d-infer begin
+    'batch_norm3d':((1,2,2,2),lambda m,S:m.batch_norm3d(1)),
+    'instance_norm3d':((1,2,2,2),lambda m,S:m.instance_norm3d(1,affine=True)),
+    'flip':((2,3),lambda m,S:m.linear(3).flip((1,-1))),
+    # nn-3d-infer end
 }
 
 

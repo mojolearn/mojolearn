@@ -87,6 +87,7 @@ from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.rankn_api import rn_shape, rn_dims, rn_with_batch
 from autograd.rankn_bmm import rankn_matmul
 from autograd.rankn_layout import rankn_narrow
+from autograd.rankn_layout import rankn_flip  # nn-3d-infer: LAYER_FLIP
 from autograd.rankn_fold import rankn_binary
 from autograd.ops import SUBTRACT
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary
@@ -185,7 +186,10 @@ comptime LAYER_LOG_SOFTMAX = 77
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
-comptime BLOCK_LAST = 78
+#: flip (lane nn-3d-infer, 2026-11-29): a0 the bit mask of the flipped sample axes (bit k = sample axis k, PyTorch
+#: dim k + 1); no parameters; autograd/rankn_layout.mojo rankn_flip
+comptime LAYER_FLIP = 79
+comptime BLOCK_LAST = 79
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -241,6 +245,28 @@ def _cell(which: Int) raises -> Int:
     if c < 0:
         raise Error("recurrent: the cell must be rnn, lstm or gru")
     return c
+
+
+# nn-3d-infer begin
+def flip_sample_mask(word: Int, ndim: Int, name: String) raises -> Int:
+    """The bit mask of the sample axes a flip layer reverses (bit k = sample axis k) from its a0 word
+    (bindings/sequential_description_pack.mojo _flip_dims_mask: bit d - 1 for a dim d >= 1, bit 8 + (-d - 1) for
+    d <= -1, torch.flip's dims counted with the batch axis). Integer work on one word, no data."""
+    var mask = word & 255
+    if (mask >> ndim) != 0:
+        raise Error(name + " (Flip): dims must name sample axes, 1 to " + String(ndim))
+    for j in range(8):  # small-loop(8: the negative-dim bits of one word): shape metadata, no data
+        if (word >> (8 + j)) & 1 == 1:
+            var axis = ndim - 1 - j
+            if axis < 0:
+                raise Error(name + " (Flip): dims must name sample axes, -1 to " + String(-ndim))
+            if (mask >> axis) & 1 == 1:
+                raise Error(name + " (Flip): an axis is given twice")
+            mask |= 1 << axis
+    if mask == 0 or (word >> 16) != 0:
+        raise Error(name + " (Flip): dims must name at least one sample axis")
+    return mask
+# nn-3d-infer end
 
 
 def bn_momentum(xargs: List[Int], i: Int) -> Float32:
@@ -490,6 +516,10 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         if (rev != 0 and rev != 1) or (fin != 0 and fin != 1) or _x(xargs, i, 5) != 0:
             raise Error(name + ": invalid projected LSTM layer flags")
         return rn_shape([1 if fin else cur.d[0], projection], name)
+    # nn-3d-infer: after every code of before
+    if code == LAYER_FLIP:
+        _ = flip_sample_mask(a0, cur.ndim, name)
+        return cur
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -1030,6 +1060,9 @@ def block_forward[E: Exec](
             return tape.view_nd(ex, states[1], rn_shape([B, 1, projection], "projected LSTM final"))
         var states = projected_lstm(tape, ex, xt, wi, wh, bi, bh, hr, reverse, None, None, lens)
         return tape.permute(ex, states[0], axes)
+    # nn-3d-infer: after every code of before; h is (B,) + cur, so sample axis k is tensor axis k + 1
+    if code == LAYER_FLIP:
+        return rankn_flip(tape, ex, h, flip_sample_mask(a0, cur.ndim, "model") << 1)
     raise Error("model: unknown block code " + String(code))
 
 

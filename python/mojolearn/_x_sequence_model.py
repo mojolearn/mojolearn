@@ -47,6 +47,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # nn-conv3d begin
           "conv3d": 73, "max_pool3d": 74, "avg_pool3d": 75, "adaptive_avg_pool3d": 76,
           # nn-conv3d end
+          # nn-3d-infer begin
+          "batch_norm3d": 46, "instance_norm3d": 55, "flip": 79,
+          # nn-3d-infer end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -208,7 +211,8 @@ class Sequential(_CheckMixin):
             ``'hardswish'``, ``'hardsigmoid'``, ``'group_norm'``,
             ``'instance_norm1d'``, ``'instance_norm2d'``,
             ``'log_softmax'``, ``'conv3d'``, ``'max_pool3d'``, ``'avg_pool3d'``,
-            ``'adaptive_avg_pool3d'``), with that
+            ``'adaptive_avg_pool3d'``, ``'batch_norm3d'``, ``'instance_norm3d'``,
+            ``'flip'``), with that
             method's arguments.
         *args, **kwargs
             The layer's arguments, as listed for ``kind``.
@@ -1004,6 +1008,82 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("instance_norm2d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # nn-norms end
+
+    # nn-3d-infer begin
+    def batch_norm3d(self, num_features, eps=1e-5, momentum=0.1):
+        """Append batch normalization over the channels of
+        ``(channels, depth, height, width)`` samples, as PyTorch's
+        ``nn.BatchNorm3d``: :meth:`batch_norm1d` with the statistics taken
+        over the rows and the three spatial axes.
+
+        Parameters
+        ----------
+        num_features : int
+            The number of channels, the first axis of each sample.
+        eps : float, default 1e-5
+            Added to the variance before its square root.
+        momentum : float, default 0.1
+            Weight of the batch statistics in the running update, in [0, 1].
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(1, 8, 16, 16))
+                     .conv3d(4, 3, padding=1).batch_norm3d(4).relu()
+                     .adaptive_avg_pool3d(1).flatten().linear(2))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm3d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def instance_norm3d(self, num_features, eps=1e-5, momentum=0.1, affine=False, track_running_stats=False):
+        """Append instance normalization over ``(channels, depth, height,
+        width)`` samples, as PyTorch's ``nn.InstanceNorm3d``:
+        :meth:`instance_norm1d` with the statistics of each channel of each
+        sample taken over the three spatial axes.
+
+        Parameters
+        ----------
+        num_features : int
+            The number of channels, the first axis of each sample.
+        eps : float, default 1e-5
+            Added to the variance before its square root.
+        momentum : float, default 0.1
+            Weight of the batch statistics in the running update, in [0, 1].
+        affine : bool, default False
+            Whether to learn the per-channel ``weight`` and ``bias``.
+        track_running_stats : bool, default False
+            Whether to keep running statistics and use them in
+            :meth:`predict`.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(1, 8, 16, 16))
+                     .conv3d(4, 3, padding=1).instance_norm3d(4, affine=True)
+                     .relu().adaptive_avg_pool3d(1).flatten().linear(2))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("instance_norm3d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def flip(self, dims):
+        """Append a layer that reverses each sample along ``dims``, as
+        ``torch.flip``.
+
+        ``dims`` count the batch axis, as PyTorch's do: ``1`` is the first
+        axis of a sample (its channels for an image), ``-1`` the last. The
+        batch axis ``0`` cannot be flipped. The gradient is the upstream
+        gradient flipped back. Every value is moved, never changed, so the
+        result is exact.
+
+        Parameters
+        ----------
+        dims : int or tuple of int
+            The axes to reverse; each at most once.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(1, 8, 8))
+                     .flip(-1).conv2d(4, 3, padding=1).relu()
+                     .flatten().linear(2))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("flip", (dims,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # nn-3d-infer end
 
     def selective_scan(self, d_state=16):
         """Append Mamba's selective state-space scan over ``(length,
@@ -2333,6 +2413,7 @@ _SEQUENTIAL_CONTEXT = {
                     "positional_encoding",                                                        # 72 nn-attention
                     "conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d",                  # 73..76 nn-conv3d
                     "log_softmax", "projected_lstm",                                              # 77..78
+                    "flip",                                                                       # 79 nn-3d-infer
                     ),
 }
 # nn-conv3d begin
