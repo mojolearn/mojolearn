@@ -256,12 +256,20 @@ def flowsom_fit[O: ClusterOps](
     var cons = ops.zeros(m * m)
     var cdist = ops.zeros(m * m)
     ops.fs_consensus(s.codes, m, d, q.reps, q.ms, q.k_inner, q.linkage, q.seed ^ FS_SALT_CC, cons, cdist)
-    var dl = ops.get(cdist, m * m)
     var children = List[Int32]()
     var merge_d = List[Float32]()
     var ncomp = 0
     var none = List[Float32]()
-    agglo_tree(ops, dl, m, m, q.linkage, 5, Float32(2), none, -1, m - 1, children, merge_d, ncomp)
+    if ops.agglo_on_device():
+        # lane devices-gaps-b: the device merge reads the consensus distances where they are (agglo_tree's
+        # `x_slot`; they were downloaded and uploaded again). 1 - consensus is finite and in [0, 1], so the host
+        # route's precomputed-matrix refusal has nothing to refuse here.
+        var empty = List[Float32]()
+        agglo_tree(ops, empty, m, m, q.linkage, 5, Float32(2), none, -1, m - 1, children, merge_d, ncomp,
+                   x_slot=cdist)
+    else:
+        var dl = ops.get(cdist, m * m)
+        agglo_tree(ops, dl, m, m, q.linkage, 5, Float32(2), none, -1, m - 1, children, merge_d, ncomp)
     var meta = List[Int32]()
     _ = tree_labels(ops, children, merge_d, m, m - 1, q.n_clusters, 0.0, False, meta)
     var ms_ = ops.put_i(meta)
