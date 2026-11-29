@@ -113,6 +113,9 @@ _OP = {
     "lgamma": 240, "digamma": 241, "randn_like": 242, "nb_log_prob": 243, "zinb_log_prob": 244,
     "poisson_log_prob": 245,
     # scvi-1 end
+    # scvi-2 begin
+    "gamma_sample": 246, "poisson_sample": 247,
+    # scvi-2 end
 }
 _GELU = {"none": 0, "tanh": 1}
 # the state buffers autograd/ops_api.mojo optimizer_state returns, by kind
@@ -2950,6 +2953,44 @@ class Session:
         """
         return _SESSION_CALL(self, "poisson_log_prob", (x, rate))
     # scvi-1 end
+    # scvi-2 begin ----------------------------------------------------------------------------- count samplers
+    def gamma_sample(self, concentration, rate, seed=0, counter=0):
+        """Gamma draws, as ``torch.distributions.Gamma(concentration, rate).sample()``.
+
+        ``concentration`` and ``rate`` are positive tensors of one shape; the result has that shape and
+        takes no gradient. Each value depends only on ``seed``, ``counter``, its position and its
+        operands, so the same call gives the same values on every device. Use a new ``counter`` for each
+        independent draw.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     a = s.tensor(np.full((2, 3), 2.0, dtype=np.float32))
+        ...     b = s.tensor(np.ones((2, 3), dtype=np.float32))
+        ...     s.shape(s.gamma_sample(a, b, seed=3, counter=0))
+        (2, 3)
+        """
+        return _SESSION_CALL(self, "gamma_sample", (concentration, rate, seed, counter))
+
+    def poisson_sample(self, rate, seed=0, counter=0):
+        """Poisson counts (as float32 integers), as ``torch.distributions.Poisson(rate).sample()``.
+
+        ``rate`` is a nonnegative tensor; the result has its shape and takes no gradient. Each value
+        depends only on ``seed``, ``counter``, its position and its rate.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     rate = s.tensor(np.array([0.5, 4.0, 40.0], dtype=np.float32))
+        ...     s.shape(s.poisson_sample(rate, seed=1, counter=0))
+        (3,)
+        """
+        return _SESSION_CALL(self, "poisson_sample", (rate, seed, counter))
+    # scvi-2 end
     # session-ops-rest begin ---------------------------------------- norms, attention, losses, state-space scans
     def batch_norm(self, input, running_mean, running_var, weight=None, bias=None, training=False, momentum=0.1,
                    eps=1e-5):

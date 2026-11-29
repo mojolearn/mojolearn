@@ -16,10 +16,14 @@
 #   243 nb_log_prob(x, mu, theta)      floats [eps]
 #   244 zinb_log_prob(x, mu, theta, pi_logits)  floats [eps]
 #   245 poisson_log_prob(x, rate)      no integers, no floats
+#   246 gamma_sample(concentration, rate)  ints [seed low 32, seed high 32, counter]   (lane scvi-2, no gradient)
+#   247 poisson_sample(rate)           ints [seed low 32, seed high 32, counter]       (lane scvi-2, no gradient)
+# 248, 249 reserved. randn_like, gamma_sample and poisson_sample are the family's random nodes
+# (autograd/program_replay_metadata.mojo program_node_random): a training replay advances their counter.
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
-from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob
+from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob, spf_gamma_sample, spf_poisson_sample
 
 comptime OPS_SPF_LGAMMA = 240
 comptime OPS_SPF_DIGAMMA = 241
@@ -27,6 +31,8 @@ comptime OPS_SPF_RANDN_LIKE = 242
 comptime OPS_SPF_NB_LOG_PROB = 243
 comptime OPS_SPF_ZINB_LOG_PROB = 244
 comptime OPS_SPF_POISSON_LOG_PROB = 245
+comptime OPS_SPF_GAMMA_SAMPLE = 246
+comptime OPS_SPF_POISSON_SAMPLE = 247
 comptime OPS_SPF_FIRST = 240
 comptime OPS_SPF_LAST = 249
 
@@ -45,7 +51,19 @@ def spf_session_name(code: Int) -> String:
         return "zinb_log_prob"
     if code == OPS_SPF_POISSON_LOG_PROB:
         return "poisson_log_prob"
+    if code == OPS_SPF_GAMMA_SAMPLE:
+        return "gamma_sample"
+    if code == OPS_SPF_POISSON_SAMPLE:
+        return "poisson_sample"
     return "op_" + String(code)
+
+
+def _spf_seed(name: String, ints: List[Int]) raises -> UInt64:
+    var lo = ints[0]
+    var hi = ints[1]
+    if lo < 0 or hi < 0 or lo > 0xFFFFFFFF or hi > 0xFFFFFFFF:
+        raise Error("ValueError: ops: " + name + ": the seed words must be 32-bit non-negative values")
+    return (UInt64(hi) << 32) | UInt64(lo)
 
 
 def _spf_need(name: String, n: Int, want: Int, ni: Int, want_i: Int, nf: Int, want_f: Int) raises:
@@ -80,4 +98,10 @@ def spf_session_op[E: Exec](
     if code == OPS_SPF_POISSON_LOG_PROB:
         _spf_need(name, n, 2, len(ints), 0, len(fs), 0)
         return spf_count_log_prob(tape, ex, SPF_POISSON, x, Float32(0))
+    if code == OPS_SPF_GAMMA_SAMPLE:
+        _spf_need(name, n, 2, len(ints), 3, len(fs), 0)
+        return spf_gamma_sample(tape, ex, x[0], x[1], _spf_seed(name, ints), ints[2])
+    if code == OPS_SPF_POISSON_SAMPLE:
+        _spf_need(name, n, 1, len(ints), 3, len(fs), 0)
+        return spf_poisson_sample(tape, ex, x[0], _spf_seed(name, ints), ints[2])
     raise Error("ops: unknown operation code " + String(code))

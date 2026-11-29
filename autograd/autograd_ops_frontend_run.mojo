@@ -239,6 +239,8 @@ comptime _SOP_SPF_RANDN_LIKE = 1242
 comptime _SOP_SPF_NB = 1243
 comptime _SOP_SPF_ZINB = 1244
 comptime _SOP_SPF_POISSON = 1245
+comptime _SOP_SPF_GAMMA_SAMPLE = 1246  # scvi-2
+comptime _SOP_SPF_POISSON_SAMPLE = 1247  # scvi-2
 comptime _SOP_SPF_FIRST = 1240
 comptime _SOP_SPF_LAST = 1249
 # scvi-1 end
@@ -497,6 +499,10 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["zinb_log_prob"] = _SOP_SPF_ZINB
         self.codes["poisson_log_prob"] = _SOP_SPF_POISSON
         # scvi-1 end
+        # scvi-2 begin
+        self.codes["gamma_sample"] = _SOP_SPF_GAMMA_SAMPLE
+        self.codes["poisson_sample"] = _SOP_SPF_POISSON_SAMPLE
+        # scvi-2 end
 
 
 # One table per process (identical contents in every extension that links this file).

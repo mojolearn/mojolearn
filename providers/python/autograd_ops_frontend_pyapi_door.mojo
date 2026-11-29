@@ -317,18 +317,19 @@ def _spf_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[I
     """The session code of frontend code `op` (1240..1245) and its operands, integers and floats."""
     var code = op - 1000
     var n = 1
-    if op == _SOP_SPF_POISSON:
-        n = 2
+    if op == _SOP_SPF_POISSON or code == OPS_SPF_FIRST + 6:
+        n = 2  # poisson_log_prob (x, rate); scvi-2: gamma_sample (concentration, rate, seed, counter)
     elif code == OPS_SPF_FIRST + 3:
         n = 3  # nb_log_prob (x, mu, theta, eps)
     elif code == OPS_SPF_FIRST + 4:
         n = 4  # zinb_log_prob (x, mu, theta, pi_logits, eps)
     for k in range(n):  # small-loop(one to four operand handles): public metadata
         hs.append(_int(args[k], "tensor", 1))
-    if op == _SOP_SPF_RANDN_LIKE:
-        # (x, seed, counter): the seed's two 32-bit words, then the counter (a training replay advances it)
-        ints = _seed_words(args[1])
-        ints.append(_int(args[2], "counter", 0))
+    if op == _SOP_SPF_RANDN_LIKE or code >= OPS_SPF_FIRST + 6:
+        # (x, seed, counter): the seed's two 32-bit words, then the counter (a training replay advances it);
+        # scvi-2: gamma_sample (concentration, rate, seed, counter) and poisson_sample (rate, seed, counter)
+        ints = _seed_words(args[n])
+        ints.append(_int(args[n + 1], "counter", 0))
     elif n >= 3:
         fs.append(_float(args[n], "eps"))
     return code

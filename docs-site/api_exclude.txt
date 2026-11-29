@@ -328,3 +328,8 @@ Session.nb_log_prob	not yet in a release verification
 Session.zinb_log_prob	not yet in a release verification
 Session.poisson_log_prob	not yet in a release verification
 # scvi-1 end
+# scvi-2 begin: the count samplers of ops.Session and the scVI estimator
+Session.gamma_sample	not yet in a release verification
+Session.poisson_sample	not yet in a release verification
+SCVI	not yet in a release verification
+# scvi-2 end

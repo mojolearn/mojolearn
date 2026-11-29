@@ -6,10 +6,12 @@ from autograd.program import OpsProgram
 @always_inline
 def program_node_random(c: Int) -> Bool:
     """THE ONE RULE for a captured node whose last integer is a random key a training replay advances: dropout
-    (21), the scans over a captured cell (118, 120) and a checkpointed segment (119), randn_like (242, lane scvi-1).
-    Program.fit's prepared replay (PreparedReplayNode below) and the partitioned plan (autograd/partition_plan.mojo
-    PartitionPlan.schedule, lane scvi-2) both resolve it once per node when they are built."""
-    return c == 21 or (c >= 118 and (c <= 120 or c == 242))
+    (21), the scans over a captured cell (118, 120) and a checkpointed segment (119), randn_like (242, lane scvi-1),
+    gamma_sample and poisson_sample (246, 247, lane scvi-2). Program.fit's prepared replay (PreparedReplayNode
+    below) and the partitioned plan (autograd/partition_plan.mojo PartitionPlan.schedule, lane scvi-2) both resolve
+    it once per node when they are built (never per step). Compares: a code below 118 takes two, 118..120 three,
+    121..241 four (each as before lane scvi-2); 242 (scvi-1's, this wave) and the codes above it one or two more."""
+    return c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or (c >= 246 and c <= 247)))))
 
 
 struct PreparedReplayNode(Movable):

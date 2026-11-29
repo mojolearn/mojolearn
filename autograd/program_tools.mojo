@@ -323,6 +323,11 @@ def program_op_name(code: Int) -> String:
     if code == 245:
         return "poisson_log_prob"
     # scvi-1 end
+    # scvi-2: the count samplers (autograd/special_session.mojo)
+    if code == 246:
+        return "gamma_sample"
+    if code == 247:
+        return "poisson_sample"
     return "op_" + String(code)
 
 
