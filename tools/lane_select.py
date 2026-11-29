@@ -2242,6 +2242,67 @@ def _public_rebindings(files):
                                      level=level or 1)
             for rel in _resolve_python_import(init, one, listing) - {init}:
                 out.setdefault(key.value, set()).add(rel)
+    # A LAZY DOOR'S OWN TABLE IS A BINDING TOO (lane select-jump-1, 2026-11-28). `_LAZY_NAMES` routes
+    # "Scrublet" to `_expansion_prep`, whose `__getattr__` imports the module its `_EXPORTS` names for it
+    # (`import_module(f"{__package__}.{where}")`, a string this walk cannot resolve). For every other name of
+    # those doors that module is the one defining the name, already a seed; Scrublet is defined in
+    # `_prep_stateless` and read through `_prep_scrublet`, whose import connects the PCA and k-NN bindings its
+    # fit needs (`_scrublet_tables`). Without this the x-prep-scrublet lane never reached that module. One hop,
+    # widening only: the door stays a binding of the name.
+    for name, rels in out.items():
+        for rel in tuple(rels):
+            where = _lazy_exports(rel).get(name)
+            if where is None:
+                continue
+            one = ast.ImportFrom(module=where, names=[ast.alias(name=name)], level=1)
+            rels.update(_resolve_python_import(rel, one, listing) - {rel})
+    return out
+
+
+#: The table a lazy door's `__getattr__` reads (python/mojolearn/_expansion_prep.py and its siblings):
+#: name -> the module beside the door that it imports for that name.
+LAZY_EXPORT_TABLE = "_EXPORTS"
+
+
+@_by_path
+def _lazy_exports(rel):
+    """{name: module} of a LAZY DOOR, else {}: a file whose module-level `def __getattr__` reads
+    `_EXPORTS` and calls `import_module`, with `_EXPORTS` assigned at module level a dict whose items
+    are each `"name": "module"` or `**dict.fromkeys((<names>), "module")`, every name and module a
+    string literal, every module an identifier (a module beside the door). Anything else is not read
+    ({}: the edge stays what it was, one this walk does not follow)."""
+    tree = _parse(rel)
+    if tree is None:
+        return {}
+    hook = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "__getattr__"]
+    if len(hook) != 1:
+        return {}
+    reads = any(isinstance(n, ast.Name) and n.id == LAZY_EXPORT_TABLE for n in ast.walk(hook[0]))
+    imports = any(isinstance(n, ast.Call)
+                  and (getattr(n.func, "attr", None) or getattr(n.func, "id", None)) == "import_module"
+                  for n in ast.walk(hook[0]))
+    tables = [n.value for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
+              and isinstance(n.targets[0], ast.Name) and n.targets[0].id == LAZY_EXPORT_TABLE]
+    if not (reads and imports) or len(tables) != 1 or not isinstance(tables[0], ast.Dict):
+        return {}
+
+    def text(node):
+        return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+    out = {}
+    for key, value in zip(tables[0].keys, tables[0].values):
+        if key is None:     # `**dict.fromkeys((<names>), "module")`
+            if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
+                    and value.func.attr == "fromkeys" and isinstance(value.func.value, ast.Name)
+                    and value.func.value.id == "dict" and len(value.args) == 2 and not value.keywords
+                    and isinstance(value.args[0], (ast.Tuple, ast.List))):
+                return {}
+            names, where = [text(n) for n in value.args[0].elts], text(value.args[1])
+        else:
+            names, where = [text(key)], text(value)
+        if where is None or not where.isidentifier() or None in names:
+            return {}
+        for name in names:
+            out[name] = where
     return out
 
 
@@ -2461,7 +2522,7 @@ def _extending_files(closure):
     return out
 
 
-def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozenset()):
+def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozenset(), doors_entered=None):
     """The package's own import closure of `seeds`. A sink is included but not
     followed: the walk stops at a registry rather than stepping through it into
     every other family.
@@ -2471,7 +2532,7 @@ def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozens
     imports nothing for it. False is the whole-file walk (what `import
     mojolearn` can load at all, `_package_import_closure`)."""
     if regions:
-        return _region_closure(seeds, sinks, entered=entered, follow=follow)
+        return _region_closure(seeds, sinks, entered=entered, follow=follow, doors_entered=doors_entered)
     out, stack = set(), list(seeds)
     while True:
         while stack:
@@ -2499,7 +2560,7 @@ def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozens
         stack.extend(fresh)
 
 
-def _region_closure(seeds, sinks=(), entered=None, follow=frozenset()):
+def _region_closure(seeds, sinks=(), entered=None, follow=frozenset(), doors_entered=None):
     """`_python_closure` symbol by symbol: each file is followed only through
     the imports of the REGION its importers ask for (`_region_import_edges`),
     so a function-local import counts when its function can run for the lane,
@@ -2522,7 +2583,9 @@ def _region_closure(seeds, sinks=(), entered=None, follow=frozenset()):
 
     `entered`, a dict, receives each sink the walk entered with the names its
     importers asked of it (None: whole), for `sink_region_loads`. A sink in
-    `follow` (a lane's own seed: `_followed_seeds`) is followed like a door."""
+    `follow` (a lane's own seed: `_followed_seeds`) is followed like a door.
+    `doors_entered`, a dict, receives every other file the same way, for
+    `door_region_loads`."""
     wanted, walked, stack = {}, {}, [(s, None) for s in seeds]
     while True:
         while stack:
@@ -2545,6 +2608,8 @@ def _region_closure(seeds, sinks=(), entered=None, follow=frozenset()):
         if not fresh:
             if entered is not None:
                 entered.update({rel: names for rel, names in wanted.items() if rel in sinks})
+            if doors_entered is not None:
+                doors_entered.update({rel: names for rel, names in wanted.items() if rel not in sinks})
             return set(wanted)
         stack.extend((f, None) for f in fresh)
 
@@ -5160,6 +5225,51 @@ def sink_region_loads(rel, wanted):
     return hit
 
 
+_DOOR_LOADS = {}
+_CACHES.append(_DOOR_LOADS)
+#: The load a DOOR (a file that is not a registry) makes by a literal that its
+#: syntax (`_binding_names`, `_BINDING_CALLS`) does not read: the import-time
+#: `_native_family_bridge.connect_bindings("<binding>", ...)`.
+_DOOR_LOAD_CALLS = frozenset({"connect_bindings"})
+
+
+def door_region_loads(rel, wanted):
+    """The bindings a DOOR loads by `connect_bindings` with a LITERAL argument
+    in the region a lane runs (`_region_nodes`; `wanted` None is the whole
+    file). Read the way `sink_region_loads` reads a registry's: narrow (the
+    lane's doors do not take them whole: `_own` does not read them, so "no
+    export named" is the binding source alone), widening only.
+
+    WHY (lane select-jump-1, 2026-11-28). `connect_bindings` loads each binding
+    it is handed (`_native_family_bridge.py`: "Connect estimator bindings during
+    module import"). A registry's call was read since 2026-11-05; a door's was
+    not, because `_binding_names` reads `_BINDING_CALLS` only and
+    `connect_bindings` was kept out of them so that a door's binding is not
+    taken WHOLE when no export of it is named (`_SINK_LOAD_CALLS`). So
+    `_scrublet_tables.py`, which Scrublet's fit needs for the PCA table of
+    `_mojolearn_decomp` (bindings/prep_scrublet_run.mojo), charged the
+    x-prep-scrublet lane nothing: its decomp family came only from the
+    `_feature_names` -> `_classical_owner` accident this lane removed. A table
+    subscript or a variable argument is still not read (the registry part)."""
+    key = (rel, None if wanted is None else frozenset(wanted))
+    if key in _DOOR_LOADS:
+        return _DOOR_LOADS[key]
+    loads = set()
+    if _parse(rel) is not None:
+        for top in _region_nodes(rel, None if wanted is None else frozenset(wanted)):
+            for node in ast.walk(top):
+                if isinstance(node, ast.Call):
+                    name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+                    if name in _DOOR_LOAD_CALLS:
+                        for arg in node.args:
+                            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) \
+                                    and arg.value.startswith("_mojolearn"):
+                                loads.add(arg.value)
+    hit = _DOOR_LOADS[key] = frozenset(
+        b for b in loads if os.path.exists(os.path.join(ROOT, "bindings", b + ".mojo")))
+    return hit
+
+
 def _import_time_names(rel, operations=False):
     """The attribute names and identifier-shaped string constants of the code
     one Python file runs WHEN IMPORTED: its module-level statements, class
@@ -6271,21 +6381,25 @@ def _derive_lane_sources():
                     members[rel] = None  # the lane reaches the module object
                 elif rel not in members or members[rel] is not None:
                     members.setdefault(rel, set()).add(name)
-        entered = {}
+        entered, doors_entered = {}, {}
         files = _python_closure(seeds, sinks, regions=True, entered=entered,
-                                follow=_followed_seeds(seeds))
+                                follow=_followed_seeds(seeds), doors_entered=doors_entered)
         doors = files - set(sinks)
         # A SINK'S LITERAL LOADS in the region the lane runs (`sink_region_loads`):
         # loads, not names, so they are this lane's bindings by syntax.
         sink_loads = set().union(*[sink_region_loads(rel, names)[0] for rel, names in entered.items()]) \
             if entered else set()
-        bindings = door_bindings(doors) | sink_loads
+        # A DOOR'S `connect_bindings` LITERALS in the region the lane runs (`door_region_loads`, lane
+        # select-jump-1): the same narrow loads, for a file that is not a registry.
+        door_loads = set().union(*[door_region_loads(rel, names) for rel, names in doors_entered.items()]) \
+            if doors_entered else set()
+        bindings = door_bindings(doors) | sink_loads | door_loads
         reach[lane] = (set(matched), files, doors, bindings)
         seeds_of[lane] = seeds
         seed_members[lane] = members
         # The bindings a door names BY SYNTAX, without the `host_model` class
         # routes `resolved_bindings` adds (`route_only` below).
-        syntax_of[lane] = ({b for rel in doors for b in _binding_names(rel)} | sink_loads) & bindings
+        syntax_of[lane] = ({b for rel in doors for b in _binding_names(rel)} | sink_loads | door_loads) & bindings
     ubiquitous = set.intersection(*[b for _, _, _, b in reach.values()]) if reach else set()
     # THE PYTHON FILES EVERY LANE REACHES: the shared helpers (`_buffer.py`,
     # `_array.py`) and the host doors they import for their native helpers.

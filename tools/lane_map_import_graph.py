@@ -178,6 +178,9 @@ def derive():
         lane_select._python_closure(seeds, sinks, regions=True, entered=entered,
                                     follow=lane_select._followed_seeds(seeds))
         loads = set().union(*[set(lane_select.sink_region_loads(rel, names)[0]) for rel, names in entered.items()])
+        # A door's `connect_bindings` literals (`lane_select.door_region_loads`, lane select-jump-1), over the
+        # WHOLE door: this map walks doors whole, so it stays the bound of the selector's region reading.
+        loads |= set().union(*[set(lane_select.door_region_loads(rel, None)) for rel in doors])
         bindings = lane_bindings(doors, hs, loads)
         files = set(py)
         wide = []
