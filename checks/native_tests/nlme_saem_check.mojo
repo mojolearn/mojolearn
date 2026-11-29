@@ -52,7 +52,7 @@ def test_t_constant_and_step_sizes() raises:
 
 def test_block_kernel_draws() raises:
     for it in range(1, 40):
-        var b = saem_block(5, it, UInt64(99))
+        var b = saem_block(5, it, UInt64(99), it % 3)  # lane final-pmx: one draw per pass (saemix main_estep.R:67)
         require(b.m == it % 4 + 2, "block size")
         require(Int(b.vk[0]) == 0, "the block holds component 0")
         for i in range(b.m):
