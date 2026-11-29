@@ -430,7 +430,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 100:
         return (5, 6, 1)
     if op == 101:
-        return (8, 7, 4)
+        return (8, 10, 4)
     if op == 102:
         return (6, 4, 0)
     if op == 103:

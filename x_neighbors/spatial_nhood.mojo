@@ -33,8 +33,12 @@ from std.math import sqrt
 from std.memory import bitcast
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
-from x_neighbors.spatial_par import _f, _i, _l
+from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_ripley import RP_END
+from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
+from x_neighbors.spatial_par import (
+    SP_BOX_BLOCK, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
+)
 from core.row_cells import sqdist_diff_cell
 from checks.numerics import identical_sqrt
 from x_prep.common import key
@@ -80,7 +84,14 @@ comptime C_PICK = 9      # i: the cells of the two smallest and of the largest x
 comptime C_PAR = 10      # i: parameter words
 comptime C_KEY = 11      # l: sort keys (n)
 comptime C_KEY2 = 12
-comptime C_NSLOT = 13
+# lane spatial-3 (2026-11-29): the cell grid of the co-occurrence pairs (module note)
+comptime C_GKEY = 13     # l: (cell, point) keys (n)
+comptime C_GKEY2 = 14
+comptime C_GPERM = 15    # i: the points in that order (n)
+comptime C_GCS = 16      # i: the cell starts (cells + 1)
+comptime C_GPAR = 17     # f: the cell side, the extent's lowest x and y
+comptime C_GBOX = 18     # f: 4 per extent block (min x, max x, min y, max y)
+comptime C_NSLOT = 19
 
 # parameter words (both statistics)
 comptime W_N = 0
@@ -91,7 +102,9 @@ comptime W_KLO = 4
 comptime W_KHI = 5
 comptime W_L = 6
 comptime W_X0 = 7
-comptime W_WORDS = 8
+comptime W_GX = 8        # lane spatial-3: the co-occurrence grid's columns, rows
+comptime W_GY = 9
+comptime W_WORDS = 10
 
 # ------------------------------------------------------------------ stage ids (spatial_stats chain)
 comptime NH_BASE = RP_END
@@ -116,6 +129,17 @@ comptime CO_TOT = NH_BASE + 16
 comptime CO_PROW = NH_BASE + 17
 comptime CO_SCORE = NH_BASE + 18
 comptime NH_END = NH_BASE + 19
+
+# lane spatial-3 (2026-11-29): the co-occurrence grid's stages, after spatial_ripley's grid range (the
+# executors' fourth chain), so no older stage pays their compares
+comptime CG_BASE = RG_END
+comptime CG_KEYS = CG_BASE + 0
+comptime CG_PERM = CG_BASE + 1
+comptime CG_CSTART = CG_BASE + 2
+comptime CG_ROWS = CG_BASE + 3
+comptime CG_BOX_PART = CG_BASE + 4
+comptime CG_BOX_FIN = CG_BASE + 5
+comptime CG_END = CG_BASE + 6
 
 
 @always_inline
@@ -416,9 +440,114 @@ def _co_score(t: Int, g: GA):
     _f(g, C_OCC).unsafe_store(t, div(div(pab, prow.unsafe_load(a * nl + k)), prow.unsafe_load(b * nl + k)))
 
 
+# ------------------------------------------------------------------ the co-occurrence grid (lane spatial-3)
+@always_inline
+def _cg_box_part(t: Int, g: GA):
+    """Extent block t (SP_BOX_BLOCK cells): min / max of x and y (comparisons only)."""
+    var n = _cw(g, W_N)
+    var xy = _f(g, C_XY)
+    var lo = t * SP_BOX_BLOCK
+    var hi = min(lo + SP_BOX_BLOCK, n)
+    var bp = _f(g, C_GBOX)
+    for a in range(2):
+        var v0 = xy.unsafe_load(2 * lo + a)
+        var v1 = v0
+        for p in range(lo, hi):
+            var v = xy.unsafe_load(2 * p + a)
+            if v < v0:
+                v0 = v
+            if v > v1:
+                v1 = v
+        bp.unsafe_store(4 * t + 2 * a, v0)
+        bp.unsafe_store(4 * t + 2 * a + 1, v1)
+
+
+@always_inline
+def _cg_box_fin(t: Int, g: GA):
+    """ONE item: the blocks' extents folded into block 0's words (n4 the block count)."""
+    var bp = _f(g, C_GBOX)
+    for b in range(1, g.n4):
+        for w in range(4):
+            var v = bp.unsafe_load(4 * b + w)
+            var lowest = w % 2 == 0
+            if (lowest and v < bp.unsafe_load(w)) or (not lowest and v > bp.unsafe_load(w)):
+                bp.unsafe_store(w, v)
+
+
+@always_inline
+def _cg_keys(t: Int, g: GA):
+    """Cell t's unique (grid cell, cell) key."""
+    var n = _cw(g, W_N)
+    var xy = _f(g, C_XY)
+    var gp = _f(g, C_GPAR)
+    var h = gp.unsafe_load(0)
+    var gx = _cw(g, W_GX)
+    var cell = _cell_axis(xy.unsafe_load(2 * t + 1), gp.unsafe_load(2), h, _cw(g, W_GY)) * gx + _cell_axis(
+        xy.unsafe_load(2 * t), gp.unsafe_load(1), h, gx)
+    _l(g, C_GKEY).unsafe_store(t, Int64(cell) * Int64(n) + Int64(t))
+
+
+@always_inline
+def _cg_perm(t: Int, g: GA):
+    var n = Int64(_cw(g, W_N))
+    _i(g, C_GPERM).unsafe_store(t, Int32(Int(_l(g, g.n4).unsafe_load(t) % n)))
+
+
+@always_inline
+def _cg_cstart(t: Int, g: GA):
+    var n = _cw(g, W_N)
+    _i(g, C_GCS).unsafe_store(t, Int32(_lower_bound(_l(g, g.n4), n, Int64(t) * Int64(n))))
+
+
+@always_inline
+def _cg_rows(t: Int, g: GA):
+    """`_co_rows` from the grid: cell x = W_X0 + t against the cells within the largest threshold (itself
+    included), each counted by (its label, the first threshold its distance is within); the same integers."""
+    var kc = _cw(g, W_K)
+    var nl = _cw(g, W_L) - 1
+    var x = _cw(g, W_X0) + t
+    var row = _i(g, C_ROW).unsafe_offset(t * kc * nl).unsafe_origin_cast[MutAnyOrigin]()
+    for w in range(kc * nl):
+        row.unsafe_store(w, Int32(0))
+    var thr = _f(g, C_THR)
+    var labs = _i(g, C_LAB)
+    var xy = _f(g, C_XY)
+    var gp = _f(g, C_GPAR)
+    var h = gp.unsafe_load(0)
+    var gx = _cw(g, W_GX)
+    var gy = _cw(g, W_GY)
+    var cs = _i(g, C_GCS)
+    var perm = _i(g, C_GPERM)
+    var rmax = thr.unsafe_load(nl)
+    var cx = _cell_axis(xy.unsafe_load(2 * x), gp.unsafe_load(1), h, gx)
+    var cy = _cell_axis(xy.unsafe_load(2 * x + 1), gp.unsafe_load(2), h, gy)
+    var last = _ring_last_of(cx, cy, gx, gy)
+    for k in range(last + 1):
+        if _stop_of(k, rmax, h):
+            break
+        for idx in range(_ring_cells(k)):
+            var cell = _ring_cell_of(cx, cy, k, idx, gx, gy)
+            if cell < 0:
+                continue
+            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+                var y = Int(perm.unsafe_load(pos))
+                var d = _co_dist(g, x, y)
+                var a = 0
+                var b = nl
+                while a < b:  # the first threshold at least d
+                    var mid = (a + b) // 2
+                    if thr.unsafe_load(1 + mid) < d:
+                        a = mid + 1
+                    else:
+                        b = mid
+                if a < nl:
+                    var at = Int(labs.unsafe_load(y)) * nl + a
+                    row.unsafe_store(at, row.unsafe_load(at) + Int32(1))
+
+
 @always_inline
 def nh_item[S: Int](t: Int, g: GA):
-    """Stage S's item t (stages NH_BASE .. NH_END - 1)."""
+    """Stage S's item t (stages NH_BASE .. NH_END - 1, and lane spatial-3's CG_BASE .. CG_END - 1)."""
     comptime if S == NH_CHECK:
         _nh_check(t, g)
     elif S == NH_SKEYS:
@@ -461,6 +590,19 @@ def nh_item[S: Int](t: Int, g: GA):
         _co_prow(t, g)
     elif S == CO_SCORE:
         _co_score(t, g)
+    # lane spatial-3: the co-occurrence grid
+    elif S == CG_KEYS:
+        _cg_keys(t, g)
+    elif S == CG_PERM:
+        _cg_perm(t, g)
+    elif S == CG_CSTART:
+        _cg_cstart(t, g)
+    elif S == CG_ROWS:
+        _cg_rows(t, g)
+    elif S == CG_BOX_PART:
+        _cg_box_part(t, g)
+    elif S == CG_BOX_FIN:
+        _cg_box_fin(t, g)
 
 
 # ------------------------------------------------------------------ the drivers (both columns)
@@ -633,6 +775,16 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
     lb.i(C_PAR, W_WORDS)
     lb.l(C_KEY, n)
     lb.l(C_KEY2, n)
+    # lane spatial-3: the grid's slots only with a given interval (Squidpy's own thresholds reach half the
+    # extent's diagonal, whose disc covers the extent: no grid pays there, and those calls lay out as before)
+    var gs = request.has_interval
+    var nbox = (n + SP_BOX_BLOCK - 1) // SP_BOX_BLOCK
+    lb.l(C_GKEY, n if gs else 1)
+    lb.l(C_GKEY2, n if gs else 1)
+    lb.i(C_GPERM, n if gs else 1)
+    lb.i(C_GCS, _sp_cells_max(n) + 1 if gs else 1)
+    lb.f(C_GPAR, 3)
+    lb.f(C_GBOX, 4 * nbox if gs else 1)
     var g = ex.alloc(lb)
     var par = List[Int32](length=W_WORDS, fill=Int32(0))
     par[W_N] = Int32(n)
@@ -685,12 +837,42 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
     var zc = q
     zc.n4 = C_CO
     ex.run(NH_ZERO, kc * kc * nl, zc)
+    # lane spatial-3: the cell grid where it pays (spatial_ripley.rp_grid_pays over the largest threshold;
+    # decided once per call): the same integer counts from the cells within that threshold
+    var grid = False
+    if gs:
+        var bq = q
+        bq.n4 = nbox
+        ex.run(CG_BOX_PART, nbox, bq)
+        ex.run(CG_BOX_FIN, 1, bq)
+        var box = ex.get_fs(C_GBOX, 4)
+        var thr_all = ex.get_fs(C_THR, request.steps)
+        var bw = Float64(box[1]) - Float64(box[0])
+        var bh = Float64(box[3]) - Float64(box[2])
+        var side = _sp_grid(n, Float32(bw), Float32(bh))
+        grid = rp_grid_pays(Float64(thr_all[request.steps - 1]), Float64(side), n)
+        if grid:
+            var gx = Int(bw / Float64(side)) + 1
+            var gy = Int(bh / Float64(side)) + 1
+            if gx * gy > _sp_cells_max(n):
+                gy = max(1, _sp_cells_max(n) // gx)
+            par[W_GX] = Int32(gx)
+            par[W_GY] = Int32(gy)
+            ex.up_i(C_PAR, Int(par.unsafe_ptr()), W_WORDS)
+            var gpar: List[Float32] = [side, box[0], box[2]]
+            ex.up_f(C_GPAR, Int(gpar.unsafe_ptr()), 3)
+            ex.run(CG_KEYS, n, q)
+            var gk = gp_sort(ex, g, C_GKEY, C_GKEY2, n)
+            var pq = q
+            pq.n4 = gk
+            ex.run(CG_PERM, n, pq)
+            ex.run(CG_CSTART, gx * gy + 1, pq)
     var x0 = 0
     while x0 < n:  # driver-loop: over chunks of cells (a memory bound)
         var c = min(chunk, n - x0)
         par[W_X0] = Int32(x0)
         ex.up_i(C_PAR, Int(par.unsafe_ptr()), W_WORDS)
-        ex.run(CO_ROWS, c, q)
+        ex.run(CG_ROWS if grid else CO_ROWS, c, q)
         var fq = q
         fq.n5 = c
         ex.run(CO_FOLD, per, fq)

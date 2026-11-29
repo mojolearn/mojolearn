@@ -31,20 +31,50 @@ for cocircular points (a square grid) the chords of a cocircular polygon are NOT
 arbitrary triangulation of them, so the graph is unique and deterministic. Collinear input gives the path
 through the points. Repeated coordinates are refused.
 
-kNN: `x_neighbors/items.mojo knn_sq_item` (the image's own exact k-NN body: squared distances ascending, ties
-to the lower index, the point itself excluded) over the 2-D rows. RADIUS: every other point whose distance is
-at most the radius (the boundary inclusive, as `radius_neighbors`), from the grid's rings. Every distance of
-every source is `core/row_cells.mojo sqdist_diff_cell` (the one by-difference body) and `identical_sqrt`.
+kNN: the k nearest other points by squared distance ascending, ties to the lower index, the point itself
+excluded: the answer of `x_neighbors/items.mojo knn_sq_item` (the image's exact k-NN body, the same
+`sqdist_diff_cell` statements), found from the grid's rings (lane spatial-3: a point visits rings until the
+k-th distance so far is inside the visited rings, so its candidates are bounded by its neighbourhood, not n;
+the insertion orders candidates by (value, index), so the visiting order cannot change the answer). RADIUS:
+every other point whose distance is at most the radius (the boundary inclusive, as `radius_neighbors`), from
+the grid's rings. Every distance of every source is `core/row_cells.mojo sqdist_diff_cell` (the one
+by-difference body) and `identical_sqrt`.
+
+THREE DIMENSIONS (lane spatial-3, 2026-11-29). n x 3 coordinates take the same kNN and radius searches over a
+3-D grid of cubes (about two points per cube; a ring k is the shell of cubes at Chebyshev distance k, its
+lowest z face first, then the 2-D rings of the slices between, then the top face) and every distance over the
+three coordinates. The 2-D stages keep their own 2-D bodies (comptime per dimension, separate stages), so a
+2-D call executes no dimension test. The Delaunay graph is 2-D only.
+
+GRID COORDINATES (lane spatial-3; Squidpy `_build_grid`). The base graph is the kNN graph pruned by Squidpy's
+`neigh_correct` (an edge is kept when its distance is below 1.3 times the median of all n k kNN distances,
+the median and the cutoff in float32: numpy's float32 median and NEP 50's float32 product), or the Delaunay
+graph with `delaunay=True` (not pruned, as Squidpy). Rings: point t's neighbours are the points within
+n_rings directed hops of t over the base graph (Squidpy's `Walk @ Adj` with the diagonal set), every one
+weighted 1 in the connectivities and by its hop count in the distances (Squidpy's ring-distance weights; one
+ring: every distance is 1). Each point walks its own rings in its own scratch (a sorted reached list and
+the current ring, a membership test by binary search), so the items are independent; a point whose rings
+outgrow the scratch makes the driver rerun with twice the room (the Delaunay degree's pattern).
+
+COSINE (lane spatial-3; Squidpy `_transform_a_cosine`, scikit-learn's `cosine_similarity(a,
+dense_output=False)`): the connectivities A (every weight 1, the diagonal as set) become A A^T over the
+row norms: entry (i, j) for every pair of rows sharing a column, c_ij / sqrt(d_i d_j) with c_ij the shared
+columns and d the row sizes (float32; scikit-learn's float64 sum of the same terms). It is the
+shared-neighbour merge that already exists, x_neighbors/graph_par.mojo `sn_drive` / `sn_row_item` (the
+transpose by one unique-key sort, a k-way merge per row giving each j ascending with its shared count),
+with its cosine weight (SN_W_COSINE), run on the connectivities this driver wrote (`sp_cosine`). The
+distances are not transformed.
 """
 from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from core.row_cells import sqdist_diff_cell
-from x_neighbors.items import FP, IP, knn_sq_item
+from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, FPU, IPU, LPU, GP_SCAN_PART, GP_SCAN_MID, GP_SCAN_FIN, GP_SORT_RUN_ST, GP_SORT_MERGE,
     gp_item, gp_scan, gp_sort, gp_scan_blocks,
 )
+from x_neighbors.graph_par import SN_W_COSINE, sn_drive
 from x_neighbors.spatial_exact import (
     W8, SP_EXACT_BITS, w_sign, w_sub, w_add, w_is_neg, w_mul_i64, w_abs_f32, sp_orient, sp_cross, sp_sq,
     sp_incircle, sp_low_bit, sp_top_bit, sp_exact_int,
@@ -58,6 +88,7 @@ comptime SP_SOURCE_RADIUS = 2
 
 comptime SP_TRANSFORM_NONE = 0
 comptime SP_TRANSFORM_SPECTRAL = 1
+comptime SP_TRANSFORM_COSINE = 2
 
 #: info words the driver writes: [0] conn nnz, [1] dist nnz, [2] the room a second run needs (0: it fit),
 #: [3] the refusal code, [4] its point.
@@ -75,6 +106,11 @@ comptime SP_RING_MARGIN = 3
 """Rings a stop bound is widened by (module note)."""
 comptime SP_REL_MARGIN = Float32(1.001953125)
 """1 + 2^-9: the relative margin of a stop bound."""
+comptime SP_ATTEMPTS = 40
+"""Runs the driver may take: the Delaunay degree's second run, or the ring scratch doubled until it holds
+every point's rings (it reaches n words, which always holds them, within log2(n) + 1 doublings)."""
+comptime SP_NC_FACTOR = Float32(1.3)
+"""Squidpy's `neigh_correct` cutoff: 1.3 times the median kNN distance."""
 
 # ------------------------------------------------------------------ slots (one numbering over the arenas)
 comptime S_XY = 0          # f: the 2 n coordinates as given (row-major x, y)
@@ -112,7 +148,10 @@ comptime S_EKEY = 31       # l: entry keys row * n + col (room)
 comptime S_EKEY2 = 32      # l: their sort's second slot
 comptime S_PKEY = 33       # l: percentile keys (room when a percentile is asked, else 1)
 comptime S_PKEY2 = 34      # l: their sort's second slot
-comptime S_NSLOT = 35
+# lane spatial-3 (2026-11-29): grid rings
+comptime S_HOP = 35        # f: each ring entry's hop count (room, grid only)
+comptime S_RB = 36         # i: per point 3 rcap ring scratch: reached (sorted), their hops, the new ring
+comptime S_NSLOT = 37
 
 # I_PAR words
 comptime P_N = 0
@@ -127,7 +166,11 @@ comptime P_TRANSFORM = 8
 comptime P_INTERVAL = 9
 comptime P_ZERO = 10
 comptime P_EXACT = 11
-comptime P_WORDS = 12
+comptime P_GZ = 12         # lane spatial-3: the z cells (1 in 2-D)
+comptime P_DIM = 13        # the coordinates' dimension (2, 3)
+comptime P_RINGS = 14      # grid: n_rings
+comptime P_RCAP = 15       # grid: the ring scratch words per region
+comptime P_WORDS = 16
 
 # F_PAR words
 comptime Q_H = 0
@@ -138,7 +181,9 @@ comptime Q_LO = 4
 comptime Q_HI = 5
 comptime Q_THR = 6
 comptime Q_PICK = 7
-comptime Q_WORDS = 10
+comptime Q_ZMIN = 10       # lane spatial-3: the extent's lowest z (3-D)
+comptime Q_NC = 11         # grid: Squidpy's neigh_correct cutoff (float32)
+comptime Q_WORDS = 12
 
 # ------------------------------------------------------------------ stage ids (after graph_par's five)
 comptime SP_ZERO_I = 5
@@ -162,6 +207,22 @@ comptime SP_SPEC_D = 22
 comptime SP_OUT = 23
 comptime SP_INDPTR = 24
 comptime SP_NST = 25
+
+# lane spatial-3 (2026-11-29): the 3-D and grid-coordinate stages, a range of their own AFTER the
+# spatial statistics' range (x_neighbors/spatial_stats.mojo SS_END = 95, asserted there), so the executors
+# test them in a third chain and no older stage pays their compares
+comptime SG_BASE = 96
+comptime SG_BOX3_PART = SG_BASE + 0
+comptime SG_BOX3_FIN = SG_BASE + 1
+comptime SG_CELL_KEYS3 = SG_BASE + 2
+comptime SG_KNN3 = SG_BASE + 3
+comptime SG_RADIUS3 = SG_BASE + 4
+comptime SG_EVAL3 = SG_BASE + 5
+comptime SG_NC_KEYS = SG_BASE + 6
+comptime SG_NC_PRUNE = SG_BASE + 7
+comptime SG_RING = SG_BASE + 8
+comptime SG_EVAL_GRID = SG_BASE + 9
+comptime SG_END = SG_BASE + 10
 
 
 @always_inline
@@ -231,8 +292,16 @@ def _cell_xy(g: GA, t: Int) -> Tuple[Int, Int]:
 
 @always_inline
 def _ring_cell(g: GA, cx: Int, cy: Int, k: Int, idx: Int) -> Int:
-    """Cell idx of the ring at Chebyshev distance k around (cx, cy), or -1 outside the grid. Ring k > 0 holds
-    8 k cells, its four sides of 2 k cells each in turn; ring 0 is the cell itself."""
+    """Cell idx of the ring at Chebyshev distance k around (cx, cy), or -1 outside the grid (`_ring_cell_of`
+    over this grid's columns and rows)."""
+    return _ring_cell_of(cx, cy, k, idx, _ip(g, P_GX), _ip(g, P_GY))
+
+
+@always_inline
+def _ring_cell_of(cx: Int, cy: Int, k: Int, idx: Int, gx: Int, gy: Int) -> Int:
+    """Cell idx of the ring at Chebyshev distance k around (cx, cy) of a gx x gy grid, or -1 outside it. Ring
+    k > 0 holds 8 k cells, its four sides of 2 k cells each in turn; ring 0 is the cell itself. The one ring
+    order of every grid search of the spatial family (lane spatial-3: the statistics' grids call it too)."""
     var x = cx
     var y = cy
     if k > 0:
@@ -251,8 +320,6 @@ def _ring_cell(g: GA, cx: Int, cy: Int, k: Int, idx: Int) -> Int:
         else:
             x = cx - k
             y = cy + k - o
-    var gx = _ip(g, P_GX)
-    var gy = _ip(g, P_GY)
     if x < 0 or y < 0 or x >= gx or y >= gy:
         return -1
     return y * gx + x
@@ -266,15 +333,206 @@ def _ring_cells(k: Int) -> Int:
 @always_inline
 def _ring_last(g: GA, cx: Int, cy: Int) -> Int:
     """The ring that reaches the farthest cell of the grid."""
-    return max(max(cx, _ip(g, P_GX) - 1 - cx), max(cy, _ip(g, P_GY) - 1 - cy))
+    return _ring_last_of(cx, cy, _ip(g, P_GX), _ip(g, P_GY))
+
+
+@always_inline
+def _ring_last_of(cx: Int, cy: Int, gx: Int, gy: Int) -> Int:
+    return max(max(cx, gx - 1 - cx), max(cy, gy - 1 - cy))
 
 
 @always_inline
 def _stop(g: GA, k: Int, bound: Float32) -> Bool:
     """No point outside rings 0 .. k - 1 can lie within `bound` of the centre (module note: the bound and the
     rings are widened). A NaN or infinite bound never stops."""
-    var reach = Float32(k - SP_RING_MARGIN) * _fp(g, Q_H)
+    return _stop_of(k, bound, _fp(g, Q_H))
+
+
+@always_inline
+def _stop_of(k: Int, bound: Float32, h: Float32) -> Bool:
+    """`_stop` for a grid of cell side h. It holds for any point whose cell is that of its position clamped
+    into the grid's extent: clamping into a box never lengthens a distance, so a clamped point is still at
+    least the rings' reach away."""
+    var reach = Float32(k - SP_RING_MARGIN) * h
     return reach > bound * SP_REL_MARGIN
+
+
+# ------------------------------------------------------------------ the grid per dimension (lane spatial-3)
+# D = 2 calls the 2-D helpers above as they are (the same statements as before); D = 3 the shells below. The
+# stop rule `_stop` holds for both: a point outside the Chebyshev rings 0 .. k - 1 lies at least (k - 1) h away.
+@always_inline
+def _ring_xy(cx: Int, cy: Int, k: Int, idx: Int) -> Tuple[Int, Int]:
+    """Cell idx of the 2-D ring at Chebyshev distance k > 0 around (cx, cy), unclipped (`_ring_cell`'s order)."""
+    var side = 2 * k
+    var edge = idx // side
+    var o = idx - edge * side
+    if edge == 0:
+        return (cx - k + o, cy - k)
+    if edge == 1:
+        return (cx + k, cy - k + o)
+    if edge == 2:
+        return (cx + k - o, cy + k)
+    return (cx - k, cy + k - o)
+
+
+@always_inline
+def _shell_z(g: GA, cz: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
+    """Shell k > 0 around slice cz: (its bottom face is in the grid, its top face is, the first slice between,
+    the slices between in the grid)."""
+    var gz = _ip(g, P_GZ)
+    var bot = 1 if cz - k >= 0 else 0
+    var top = 1 if cz + k <= gz - 1 else 0
+    var lo = max(cz - k + 1, 0)
+    var hi = min(cz + k - 1, gz - 1)
+    return (bot, top, lo, max(hi - lo + 1, 0))
+
+
+@always_inline
+def _shell_cells3(g: GA, cz: Int, k: Int) -> Int:
+    """The cells shell k visits: its faces of (2 k + 1)^2 cells inside the grid's slices, and a 2-D ring of
+    8 k cells on every slice between; 1 for k = 0."""
+    if k == 0:
+        return 1
+    var s = _shell_z(g, cz, k)
+    var side = 2 * k + 1
+    return (s[0] + s[1]) * side * side + s[3] * 8 * k
+
+
+@always_inline
+def _shell_cell3(g: GA, cx: Int, cy: Int, cz: Int, k: Int, idx: Int) -> Int:
+    """Cell idx of shell k around (cx, cy, cz) (its bottom face row by row, the rings of the slices between
+    bottom up, its top face), or -1 outside the grid."""
+    var x = cx
+    var y = cy
+    var z = cz
+    if k > 0:
+        var s = _shell_z(g, cz, k)
+        var side = 2 * k + 1
+        var face = side * side
+        var i = idx
+        var on_face = False
+        if s[0] == 1 and i < face:
+            z = cz - k
+            on_face = True
+        else:
+            if s[0] == 1:
+                i -= face
+            var mid = s[3] * 8 * k
+            if i < mid:
+                var sl = i // (8 * k)
+                z = s[2] + sl
+                var xy = _ring_xy(cx, cy, k, i - sl * 8 * k)
+                x = xy[0]
+                y = xy[1]
+            else:
+                i -= mid
+                z = cz + k
+                on_face = True
+        if on_face:
+            var row = i // side
+            x = cx - k + (i - row * side)
+            y = cy - k + row
+    var gx = _ip(g, P_GX)
+    var gy = _ip(g, P_GY)
+    if x < 0 or y < 0 or x >= gx or y >= gy:
+        return -1
+    return (z * gy + y) * gx + x
+
+
+@always_inline
+def _cell_d[D: Int](g: GA, t: Int) -> Tuple[Int, Int, Int]:
+    """Point t's cell (cz = 0 in 2-D)."""
+    comptime if D == 2:
+        var c = _cell_xy(g, t)
+        return (c[0], c[1], 0)
+    else:
+        var xy = _f(g, S_XY)
+        var h = _fp(g, Q_H)
+        return (_cell_axis(xy.unsafe_load(3 * t), _fp(g, Q_XMIN), h, _ip(g, P_GX)),
+                _cell_axis(xy.unsafe_load(3 * t + 1), _fp(g, Q_YMIN), h, _ip(g, P_GY)),
+                _cell_axis(xy.unsafe_load(3 * t + 2), _fp(g, Q_ZMIN), h, _ip(g, P_GZ)))
+
+
+@always_inline
+def _last_d[D: Int](g: GA, cx: Int, cy: Int, cz: Int) -> Int:
+    comptime if D == 2:
+        return _ring_last(g, cx, cy)
+    else:
+        return max(_ring_last(g, cx, cy), max(cz, _ip(g, P_GZ) - 1 - cz))
+
+
+@always_inline
+def _shell_cells_d[D: Int](g: GA, cz: Int, k: Int) -> Int:
+    comptime if D == 2:
+        return _ring_cells(k)
+    else:
+        return _shell_cells3(g, cz, k)
+
+
+@always_inline
+def _shell_cell_d[D: Int](g: GA, cx: Int, cy: Int, cz: Int, k: Int, idx: Int) -> Int:
+    comptime if D == 2:
+        return _ring_cell(g, cx, cy, k, idx)
+    else:
+        return _shell_cell3(g, cx, cy, cz, k, idx)
+
+
+@always_inline
+def _dist_d[D: Int](g: GA, a: Int, b: Int) -> Float32:
+    comptime if D == 2:
+        return _dist(g, a, b)
+    else:
+        var xy = _f(g, S_XY)
+        return identical_sqrt(sqdist_diff_cell(xy, xy, a, b, 3))
+
+
+@always_inline
+def _grid_knn[D: Int](t: Int, g: GA):
+    """Point t's k nearest other points into S_KD (squared distances) and S_KI, ascending by (value, index):
+    `knn_sq_item`'s answer (its `sqdist_diff_cell` values; its strict insertion over ascending indices keeps
+    the k smallest (value, index) pairs in that order), found from the grid's rings: once k are held, a ring
+    whose reach passes the k-th distance ends the search (`_stop`), so the candidates are the points of the
+    rings around t, not every point."""
+    var k = _ip(g, P_K)
+    var xy = _f(g, S_XY)
+    var kd = _f(g, S_KD)
+    var ki = _i(g, S_KI)
+    var cs = _i(g, S_CSTART)
+    var perm = _i(g, S_PERM)
+    var inf = bitcast[DType.float32](UInt32(0x7F800000))
+    for s in range(k):
+        kd.unsafe_store(t * k + s, inf)
+        ki.unsafe_store(t * k + s, Int32(-1))
+    var worst = inf
+    var wj = -1  # the last slot's index: -1 until k are held
+    var c = _cell_d[D](g, t)
+    var last = _last_d[D](g, c[0], c[1], c[2])
+    for r in range(last + 1):
+        if wj >= 0 and _stop(g, r, identical_sqrt(worst)):
+            break
+        for idx in range(_shell_cells_d[D](g, c[2], r)):
+            var cell = _shell_cell_d[D](g, c[0], c[1], c[2], r, idx)
+            if cell < 0:
+                continue
+            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+                var j = Int(perm.unsafe_load(pos))
+                if j == t:
+                    continue
+                var v = sqdist_diff_cell(xy, xy, t, j, D)
+                if not (v < worst or (v == worst and j < wj)):
+                    continue
+                var s = k - 1
+                while s > 0:
+                    var pv = kd.unsafe_load(t * k + s - 1)
+                    if not (v < pv or (v == pv and j < Int(ki.unsafe_load(t * k + s - 1)))):
+                        break
+                    kd.unsafe_store(t * k + s, pv)
+                    ki.unsafe_store(t * k + s, ki.unsafe_load(t * k + s - 1))
+                    s -= 1
+                kd.unsafe_store(t * k + s, v)
+                ki.unsafe_store(t * k + s, Int32(j))
+                worst = kd.unsafe_load(t * k + k - 1)
+                wj = Int(ki.unsafe_load(t * k + k - 1))
 
 
 # ------------------------------------------------------------------ items
@@ -549,12 +807,12 @@ def _sp_dt_keys(t: Int, g: GA):
 
 
 @always_inline
-def _sp_knn_keys(t: Int, g: GA):
-    """Point t's k nearest other points (the image's k-NN body) as entry keys."""
+def _sp_knn_keys[D: Int](t: Int, g: GA):
+    """Point t's k nearest other points (`_grid_knn`: the k-NN body's answer from the grid's rings) as entry
+    keys. Lane spatial-3 (2026-11-29): this was `knn_sq_item` over all n points; the answer is the same."""
     var n = _ip(g, P_N)
     var k = _ip(g, P_K)
-    var xy = _f(g, S_XY)
-    knn_sq_item(t, xy, xy, _f(g, S_KD), _i(g, S_KI), n, n, 2, k, 1)
+    _grid_knn[D](t, g)
     var keys = _l(g, S_EKEY)
     for j in range(k):
         keys.unsafe_store(t * k + j, Int64(t) * Int64(n) + Int64(Int(_i(g, S_KI).unsafe_load(t * k + j))))
@@ -613,8 +871,8 @@ def _sp_diag_keys(t: Int, g: GA):
 
 
 @always_inline
-def _sp_eval(t: Int, g: GA):
-    """Sorted entry t (n4 the sorted entry keys): its distance and its state after the radius interval
+def _sp_eval[D: Int](t: Int, g: GA):
+    """Sorted entry t (n4 the sorted entry keys): its distance (D coordinates) and its state after the radius interval
     (Squidpy prunes an edge whose distance is below lo32 or above hi32; the diagonal is kept); with a
     percentile (n5 = 1) its percentile key: the distance, 0 for a pruned edge or the diagonal, as float bits
     above the entry index."""
@@ -625,7 +883,7 @@ def _sp_eval(t: Int, g: GA):
     var d = Float32(0)
     var alive = 2
     if r != col:
-        d = _dist(g, r, col)
+        d = _dist_d[D](g, r, col)
         alive = 1
         if _ip(g, P_INTERVAL) != 0 and (d < _fp(g, Q_LO) or d > _fp(g, Q_HI)):
             alive = 0
@@ -721,6 +979,236 @@ def _sp_indptr(t: Int, g: GA):
     _i(g, S_DIP).unsafe_store(t, _i(g, S_FD).unsafe_load(first))
 
 
+# ------------------------------------------------------------------ 3-D items (lane spatial-3)
+@always_inline
+def _sg_box3_part(t: Int, g: GA):
+    """Extent block t (SP_BOX_BLOCK points of n x 3): min / max of x, y and z (comparisons only)."""
+    var n = _ip(g, P_N)
+    var xy = _f(g, S_XY)
+    var lo = t * SP_BOX_BLOCK
+    var hi = min(lo + SP_BOX_BLOCK, n)
+    var bp = _f(g, S_BOXP)
+    for a in range(3):
+        var v0 = xy.unsafe_load(3 * lo + a)
+        var v1 = v0
+        for p in range(lo, hi):
+            var v = xy.unsafe_load(3 * p + a)
+            if v < v0:
+                v0 = v
+            if v > v1:
+                v1 = v
+        bp.unsafe_store(6 * t + 2 * a, v0)
+        bp.unsafe_store(6 * t + 2 * a + 1, v1)
+
+
+@always_inline
+def _sg_box3_fin(t: Int, g: GA):
+    """ONE item: the blocks' 3-D extents folded into block 0's six words (n4 the block count)."""
+    var bp = _f(g, S_BOXP)
+    for b in range(1, g.n4):
+        for a in range(3):
+            if bp.unsafe_load(6 * b + 2 * a) < bp.unsafe_load(2 * a):
+                bp.unsafe_store(2 * a, bp.unsafe_load(6 * b + 2 * a))
+            if bp.unsafe_load(6 * b + 2 * a + 1) > bp.unsafe_load(2 * a + 1):
+                bp.unsafe_store(2 * a + 1, bp.unsafe_load(6 * b + 2 * a + 1))
+
+
+@always_inline
+def _sg_cell_keys3(t: Int, g: GA):
+    """Point t's unique (cube, point) key."""
+    var n = _ip(g, P_N)
+    var c = _cell_d[3](g, t)
+    var cell = (c[2] * _ip(g, P_GY) + c[1]) * _ip(g, P_GX) + c[0]
+    _l(g, S_CKEY).unsafe_store(t, Int64(cell) * Int64(n) + Int64(t))
+
+
+@always_inline
+def _sg_radius3(t: Int, g: GA):
+    """`_sp_radius` over the 3-D shells: point t's other points within the radius (inclusive); n4 = 0 their
+    count into S_DEG[t], n4 = 1 their entry keys at the scanned offset. The same visits in the same order."""
+    var n = _ip(g, P_N)
+    var fill = g.n4 != 0
+    var cs = _i(g, S_CSTART)
+    var perm = _i(g, S_PERM)
+    var radius = _fp(g, Q_RADIUS)
+    var c = _cell_d[3](g, t)
+    var last = _last_d[3](g, c[0], c[1], c[2])
+    var off = Int(_i(g, S_DEG).unsafe_load(t)) if fill else 0
+    var keys = _l(g, S_EKEY)
+    var cnt = 0
+    for k in range(last + 1):
+        if _stop(g, k, radius):
+            break
+        for idx in range(_shell_cells3(g, c[2], k)):
+            var cell = _shell_cell3(g, c[0], c[1], c[2], k, idx)
+            if cell < 0:
+                continue
+            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+                var s = Int(perm.unsafe_load(pos))
+                if s == t:
+                    continue
+                if _dist_d[3](g, t, s) <= radius:
+                    if fill:
+                        keys.unsafe_store(off + cnt, Int64(t) * Int64(n) + Int64(s))
+                    cnt += 1
+    if not fill:
+        _i(g, S_DEG).unsafe_store(t, Int32(cnt))
+
+
+# ------------------------------------------------------------------ grid coordinates (lane spatial-3)
+@always_inline
+def _sg_nc_keys(t: Int, g: GA):
+    """kNN entry t: its distance's percentile-style key (float bits above the entry), for the median."""
+    var d = identical_sqrt(_f(g, S_KD).unsafe_load(t))
+    var bits = Int64(Int(bitcast[DType.uint32](d)))
+    _l(g, S_PKEY).unsafe_store(t, (bits << Int64(32)) | Int64(t))
+
+
+@always_inline
+def _sg_nc_prune(t: Int, g: GA):
+    """kNN entry t: kept when its distance is below Squidpy's cutoff Q_NC (strict, counted into S_INFO[0]);
+    otherwise its key becomes n n + t, unique and above every edge's, so the sort moves it past the kept ones."""
+    var d = identical_sqrt(_f(g, S_KD).unsafe_load(t))
+    if d < _fp(g, Q_NC):
+        _ = Atomic[Int32].fetch_add(_i(g, S_INFO), Int32(1))
+    else:
+        var n = Int64(_ip(g, P_N))
+        _l(g, S_EKEY).unsafe_store(t, n * n + Int64(t))
+
+
+@always_inline
+def _sg_find(p: IP, count: Int, v: Int) -> Int:
+    """The first place of sorted p[0 .. count) holding at least v."""
+    var a = 0
+    var b = count
+    while a < b:
+        var mid = (a + b) // 2
+        if Int(p.unsafe_load(mid)) < v:
+            a = mid + 1
+        else:
+            b = mid
+    return a
+
+
+@always_inline
+def _sg_rings(g: GA, t: Int, ra: IP, rh: IP, rn: IP, rcap: Int) -> Int:
+    """Point t's points within P_RINGS directed hops over the base graph (n4 its sorted keys, S_ROWS its row
+    starts), t itself excluded: their indices ascending into ra, their hop counts into rh (rn: one ring's new
+    points, ascending). Ring h's points are the base neighbours of ring h - 1's (of t for h = 1) not reached
+    before: tested by binary search in the reached list and in the ring, inserted in order, then the ring is
+    merged into the reached list from the back. Returns the reached count, or -1 when rcap cannot hold them."""
+    var n = Int64(_ip(g, P_N))
+    var rings = _ip(g, P_RINGS)
+    var rows = _i(g, S_ROWS)
+    var keys = _l(g, g.n4)
+    var na = 0
+    for h in range(1, rings + 1):
+        var nb = 0
+        var fcount = 1 if h == 1 else na
+        for f in range(fcount):
+            var u = t
+            if h > 1:
+                if Int(rh.unsafe_load(f)) != h - 1:
+                    continue
+                u = Int(ra.unsafe_load(f))
+            for e in range(Int(rows.unsafe_load(u)), Int(rows.unsafe_load(u + 1))):
+                var v = Int(keys.unsafe_load(e) - Int64(u) * n)
+                if v == t:
+                    continue
+                var at = _sg_find(ra, na, v)
+                if at < na and Int(ra.unsafe_load(at)) == v:
+                    continue
+                var bt = _sg_find(rn, nb, v)
+                if bt < nb and Int(rn.unsafe_load(bt)) == v:
+                    continue
+                if na + nb >= rcap:
+                    return -1
+                var w = nb
+                while w > bt:
+                    rn.unsafe_store(w, rn.unsafe_load(w - 1))
+                    w -= 1
+                rn.unsafe_store(bt, Int32(v))
+                nb += 1
+        if nb == 0:
+            break
+        var i = na - 1
+        var j = nb - 1
+        var w = na + nb - 1
+        while j >= 0:
+            if i >= 0 and Int(ra.unsafe_load(i)) > Int(rn.unsafe_load(j)):
+                ra.unsafe_store(w, ra.unsafe_load(i))
+                rh.unsafe_store(w, rh.unsafe_load(i))
+                i -= 1
+            else:
+                ra.unsafe_store(w, rn.unsafe_load(j))
+                rh.unsafe_store(w, Int32(h))
+                j -= 1
+            w -= 1
+        na += nb
+    return na
+
+
+@always_inline
+def _sg_ring(t: Int, g: GA):
+    """Point n7 + t of a chunk (its scratch: t's three rcap regions of S_RB): n5 = 0 its ring count (+ 1 for the
+    diagonal) into S_DEG, or S_INFO[1] = 1 when the scratch is short; n5 = 1 its entry keys (row-major, so
+    already sorted: the reached list is ascending and the diagonal is merged into its place) into slot n6 at the
+    scanned offset, their hop counts into S_HOP (0 for the diagonal). The fill recomputes the rings (a pure
+    function of the base graph), so a chunk's scratch is reused."""
+    var p = g.n7 + t
+    var n = Int64(_ip(g, P_N))
+    var rcap = _ip(g, P_RCAP)
+    var diag = _ip(g, P_DIAG) != 0
+    var base = _i(g, S_RB).unsafe_offset(3 * rcap * t).unsafe_origin_cast[MutAnyOrigin]()
+    var ra = base
+    var rh = base.unsafe_offset(rcap).unsafe_origin_cast[MutAnyOrigin]()
+    var rn = base.unsafe_offset(2 * rcap).unsafe_origin_cast[MutAnyOrigin]()
+    var na = _sg_rings(g, p, ra, rh, rn, rcap)
+    var deg = _i(g, S_DEG)
+    if g.n5 == 0:
+        if na < 0:
+            _ = Atomic[Int32].max(_i(g, S_INFO) + 1, Int32(1))
+            deg.unsafe_store(p, Int32(0))
+            return
+        deg.unsafe_store(p, Int32(na + (1 if diag else 0)))
+        return
+    var off = Int(deg.unsafe_load(p))
+    var keys = _l(g, g.n6)
+    var hop = _f(g, S_HOP)
+    var w = off
+    var placed = not diag
+    for a in range(na):
+        var v = Int(ra.unsafe_load(a))
+        if not placed and p < v:
+            keys.unsafe_store(w, Int64(p) * n + Int64(p))
+            hop.unsafe_store(w, Float32(0))
+            w += 1
+            placed = True
+        keys.unsafe_store(w, Int64(p) * n + Int64(v))
+        hop.unsafe_store(w, Float32(Int(rh.unsafe_load(a))))
+        w += 1
+    if not placed:
+        keys.unsafe_store(w, Int64(p) * n + Int64(p))
+        hop.unsafe_store(w, Float32(0))
+
+
+@always_inline
+def _sg_eval_grid(t: Int, g: GA):
+    """Ring entry t (n4 the ring keys): its distance is its hop count (Squidpy's grid Dst), the diagonal 0;
+    no interval or percentile applies (Squidpy prunes generic coordinates only)."""
+    var n = Int64(_ip(g, P_N))
+    var key = _l(g, g.n4).unsafe_load(t)
+    var r = Int(key // n)
+    var col = Int(key - Int64(r) * n)
+    var d = Float32(0)
+    var alive = 2
+    if r != col:
+        d = _f(g, S_HOP).unsafe_load(t)
+        alive = 1
+    _f(g, S_D).unsafe_store(t, d)
+    _i(g, S_ALIVE).unsafe_store(t, Int32(alive))
+
+
 @always_inline
 def sp_item[S: Int](t: Int, g: GA):
     """Stage S's item t: graph_par's scan and sort stages as they are, then this module's."""
@@ -743,13 +1231,13 @@ def sp_item[S: Int](t: Int, g: GA):
     elif S == SP_DT_KEYS:
         _sp_dt_keys(t, g)
     elif S == SP_KNN_KEYS:
-        _sp_knn_keys(t, g)
+        _sp_knn_keys[2](t, g)
     elif S == SP_RADIUS:
         _sp_radius(t, g)
     elif S == SP_DIAG_KEYS:
         _sp_diag_keys(t, g)
     elif S == SP_EVAL:
-        _sp_eval(t, g)
+        _sp_eval[2](t, g)
     elif S == SP_PICK:
         _sp_pick(t, g)
     elif S == SP_PRUNE:
@@ -766,6 +1254,27 @@ def sp_item[S: Int](t: Int, g: GA):
         _sp_out(t, g)
     elif S == SP_INDPTR:
         _sp_indptr(t, g)
+    # lane spatial-3: the third chain's stages (SG_BASE .. SG_END - 1)
+    elif S == SG_BOX3_PART:
+        _sg_box3_part(t, g)
+    elif S == SG_BOX3_FIN:
+        _sg_box3_fin(t, g)
+    elif S == SG_CELL_KEYS3:
+        _sg_cell_keys3(t, g)
+    elif S == SG_KNN3:
+        _sp_knn_keys[3](t, g)
+    elif S == SG_RADIUS3:
+        _sg_radius3(t, g)
+    elif S == SG_EVAL3:
+        _sp_eval[3](t, g)
+    elif S == SG_NC_KEYS:
+        _sg_nc_keys(t, g)
+    elif S == SG_NC_PRUNE:
+        _sg_nc_prune(t, g)
+    elif S == SG_RING:
+        _sg_ring(t, g)
+    elif S == SG_EVAL_GRID:
+        _sg_eval_grid(t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -775,7 +1284,8 @@ struct SpatialRequest(Copyable, Movable):
     largest float32 at most the radius: the search's inclusive bound), the interval (lo32 the smallest float32
     at least its low end, hi32 the largest at most its high end), the percentile (< 0: none) and its zero
     offset, set_diag, the transform, and the caller's output words (`room` entries each, the indptrs n + 1,
-    info SP_INFO_WORDS int32)."""
+    info SP_INFO_WORDS int32). Lane spatial-3: `dim` the coordinates' columns (2 or 3: `coords` is n x dim),
+    `grid` Squidpy's grid coordinates with `n_rings` rings (the source then kNN or Delaunay)."""
     var coords: Int
     var n: Int
     var source: Int
@@ -795,6 +1305,9 @@ struct SpatialRequest(Copyable, Movable):
     var dist_indices: Int
     var dist_data: Int
     var info: Int
+    var dim: Int
+    var grid: Bool
+    var n_rings: Int
 
 
 def _sp_cells_max(n: Int) -> Int:
@@ -802,12 +1315,30 @@ def _sp_cells_max(n: Int) -> Int:
     return 3 * n + 2
 
 
-def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, request: SpatialRequest):
+comptime SP_RING_WORDS = 1 << 24
+"""Ring scratch words a chunk of points may take: a memory bound, not a size rule."""
+
+
+def sp_ring_cap(request: SpatialRequest) -> Int:
+    """The first ring scratch per region: the points a hexagonal (or k-regular) lattice holds within n_rings
+    hops, deg * R (R + 1) / 2 + 1 (deg = k, or 8 for the Delaunay graph), at least 16, at most n; a second run
+    doubles it when a point reaches more. A rule from k and n_rings, not a dataset size."""
+    var deg = request.k if request.source == SP_SOURCE_KNN else 8
+    var r = request.n_rings
+    return min(request.n, max(16, deg * r * (r + 1) // 2 + 1))
+
+
+def sp_ring_chunk(n: Int, rcap: Int) -> Int:
+    """Points per ring chunk: as many as SP_RING_WORDS hold (3 rcap words each), at least one."""
+    return max(1, min(n, SP_RING_WORDS // max(3 * rcap, 1)))
+
+
+def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: SpatialRequest):
     var nb = (n + SP_BOX_BLOCK - 1) // SP_BOX_BLOCK
     var kn = n * request.k if request.source == SP_SOURCE_KNN else 1
     var pct = request.percentile >= 0.0
-    lb.f(S_XY, 2 * n)
-    lb.f(S_BOXP, 4 * nb)
+    lb.f(S_XY, request.dim * n)
+    lb.f(S_BOXP, (4 if request.dim == 2 else 6) * nb)
     lb.f(S_FPAR, Q_WORDS)
     lb.f(S_D, room)
     lb.f(S_SPEC, n if request.transform == SP_TRANSFORM_SPECTRAL else 1)
@@ -839,8 +1370,33 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, request: SpatialRequest
     lb.l(S_CKEY2, n)
     lb.l(S_EKEY, room)
     lb.l(S_EKEY2, room)
-    lb.l(S_PKEY, room if pct else 1)
-    lb.l(S_PKEY2, room if pct else 1)
+    lb.l(S_PKEY, room if pct or request.grid else 1)
+    lb.l(S_PKEY2, room if pct or request.grid else 1)
+    lb.f(S_HOP, room if request.grid else 1)
+    lb.i(S_RB, 3 * rcap * sp_ring_chunk(n, rcap) if request.grid else 1)
+
+
+def _sp_grid3(n: Int, wx: Float32, wy: Float32, wz: Float32) -> Float32:
+    """The cube side of the 3-D grid (lane spatial-3): the smallest of side / n, 1.25 side / n, ... (side the
+    longest extent) that makes at most max(n / 2, 1) cubes: about two points per cube, whatever the shape of
+    the extent (a flat or a thin cloud folds into the axes it spans); 1 for a single point. A cost rule over n
+    and the extent; every product is a double over the float32 side the items use."""
+    var side = max(Float64(wx), max(Float64(wy), Float64(wz)))
+    if not (side > 0.0):
+        return Float32(1)
+    var target = Float64(max(n // 2, 1))
+    var h = side / Float64(n)
+    # driver-loop: over at most about 3 log_1.25(n) growths of the side (a cost rule, not data)
+    for _ in range(400):
+        var h32 = Float32(h)
+        if h32 > Float32(0) and h32 < Float32(3.0e38):
+            var hd = Float64(h32)
+            var cells = (Float64(Int(Float64(wx) / hd)) + 1.0) * (Float64(Int(Float64(wy) / hd)) + 1.0) * (
+                Float64(Int(Float64(wz) / hd)) + 1.0)
+            if cells <= target:
+                return h32
+        h *= 1.25
+    return Float32(side)
 
 
 def _sp_grid(n: Int, w: Float32, hh: Float32) -> Float32:
@@ -883,12 +1439,15 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
     for w in range(SP_INFO_WORDS):  # driver-loop: over the fixed info words
         _sp_info(request, w, 0)
     var cap = SP_CAP0
-    # driver-loop: over at most two runs (the second with the counted Delaunay degree)
-    for _attempt in range(2):
+    var three = request.dim == 3
+    var rcap = sp_ring_cap(request) if request.grid else 1
+    # driver-loop: over at most SP_ATTEMPTS runs (the second with the counted Delaunay degree; for grid rings,
+    # the ring scratch doubled until it holds every point's rings)
+    for _attempt in range(SP_ATTEMPTS):
         var lb = Lay(S_NSLOT)
-        _sp_layout(lb, n, room, cap, request)
+        _sp_layout(lb, n, room, cap, rcap, request)
         var g = ex.alloc(lb)
-        ex.up_f(S_XY, request.coords, 2 * n)
+        ex.up_f(S_XY, request.coords, request.dim * n)
         var ipar = List[Int32](length=P_WORDS, fill=Int32(0))
         ipar[P_N] = Int32(n)
         ipar[P_CAP] = Int32(cap)
@@ -896,31 +1455,61 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         ipar[P_DIAG] = Int32(1 if request.set_diag else 0)
         ipar[P_TRANSFORM] = Int32(request.transform)
         ipar[P_INTERVAL] = Int32(1 if request.interval else 0)
-        ipar[P_ZERO] = Int32(0 if request.set_diag else n)
+        # (grid: the zero offset of the neigh_correct median, which has no diagonal zeros)
+        ipar[P_ZERO] = Int32(0 if request.set_diag or request.grid else n)
+        ipar[P_GZ] = Int32(1)
+        ipar[P_DIM] = Int32(request.dim)
+        ipar[P_RINGS] = Int32(request.n_rings)
+        ipar[P_RCAP] = Int32(rcap)
         ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
         # the extent and the exponent range
         var nb = (n + SP_BOX_BLOCK - 1) // SP_BOX_BLOCK
         var q = g
         q.n4 = nb
-        ex.run(SP_BOX_PART, nb, q)
-        ex.run(SP_BOX_FIN, 1, q)
-        var box = ex.get_fs(S_BOXP, 4)
-        var exps = ex.get_is(S_EXPP, 2)
-        var low = Int(exps[0])
-        var top = Int(exps[1])
+        var box = List[Float32]()
+        var low = 0
+        var top = 0
+        if not three:
+            ex.run(SP_BOX_PART, nb, q)
+            ex.run(SP_BOX_FIN, 1, q)
+            box = ex.get_fs(S_BOXP, 4)
+            var exps = ex.get_is(S_EXPP, 2)
+            low = Int(exps[0])
+            top = Int(exps[1])
+        else:
+            ex.run(SG_BOX3_PART, nb, q)
+            ex.run(SG_BOX3_FIN, 1, q)
+            box = ex.get_fs(S_BOXP, 6)
         var exact = request.source == SP_SOURCE_DELAUNAY
         if exact and top > low and top - low > SP_EXACT_BITS:
             _sp_info(request, 3, SP_REFUSE_RANGE)
             _sp_info(request, 4, top - low)
             return
-        var h = _sp_grid(n, ftz(box[1] - box[0]), ftz(box[3] - box[2]))
-        var gx = Int(Float64(ftz(box[1] - box[0])) / Float64(h)) + 1
-        var gy = Int(Float64(ftz(box[3] - box[2])) / Float64(h)) + 1
-        if gx * gy > _sp_cells_max(n):
-            # a rounding at the cap: one more row of cells is folded into the last
-            gy = max(1, _sp_cells_max(n) // gx)
+        var h: Float32
+        var gx: Int
+        var gy: Int
+        var gz = 1
+        if not three:
+            h = _sp_grid(n, ftz(box[1] - box[0]), ftz(box[3] - box[2]))
+            gx = Int(Float64(ftz(box[1] - box[0])) / Float64(h)) + 1
+            gy = Int(Float64(ftz(box[3] - box[2])) / Float64(h)) + 1
+            if gx * gy > _sp_cells_max(n):
+                # a rounding at the cap: one more row of cells is folded into the last
+                gy = max(1, _sp_cells_max(n) // gx)
+        else:
+            var wx = ftz(box[1] - box[0])
+            var wy = ftz(box[3] - box[2])
+            var wz = ftz(box[5] - box[4])
+            h = _sp_grid3(n, wx, wy, wz)
+            gx = Int(Float64(wx) / Float64(h)) + 1
+            gy = Int(Float64(wy) / Float64(h)) + 1
+            gz = Int(Float64(wz) / Float64(h)) + 1
+            if gx * gy * gz > _sp_cells_max(n):
+                # a rounding at the cap: the top slices are folded into the last
+                gz = max(1, _sp_cells_max(n) // (gx * gy))
         ipar[P_GX] = Int32(gx)
         ipar[P_GY] = Int32(gy)
+        ipar[P_GZ] = Int32(gz)
         ipar[P_E] = Int32(low if top > low else 0)
         ipar[P_EXACT] = Int32(1 if exact else 0)
         ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
@@ -931,21 +1520,24 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         fpar[Q_RADIUS] = request.radius32
         fpar[Q_LO] = request.lo32
         fpar[Q_HI] = request.hi32
+        if three:
+            fpar[Q_ZMIN] = box[4]
         ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
         # the grid: (cell, point) keys sorted, the points in that order, the cell starts
-        ex.run(SP_CELL_KEYS, n, q)
+        ex.run(SG_CELL_KEYS3 if three else SP_CELL_KEYS, n, q)
         var ck = gp_sort(ex, g, S_CKEY, S_CKEY2, n)
         q.n4 = ck
         ex.run(SP_CELL_PERM, n, q)
-        ex.run(SP_CELL_START, gx * gy + 1, q)
-        # the source's edges as entry keys
+        ex.run(SP_CELL_START, gx * gy * gz + 1, q)
+        # the source's edges as entry keys (grid: the base graph, its diagonal is the rings')
+        var diag_room = n if request.set_diag and not request.grid else 0
         var edges: Int
         if request.source == SP_SOURCE_KNN:
             edges = n * request.k
-            if edges + (n if request.set_diag else 0) > room:
-                _sp_info(request, 2, edges + (n if request.set_diag else 0))
+            if edges + diag_room > room:
+                _sp_info(request, 2, edges + diag_room)
                 return
-            ex.run(SP_KNN_KEYS, n, q)
+            ex.run(SG_KNN3 if three else SP_KNN_KEYS, n, q)
         else:
             if request.source == SP_SOURCE_DELAUNAY:
                 # the maximum degree from 0, the lowest repeated point from n (none)
@@ -963,32 +1555,98 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             else:
                 var c0 = q
                 c0.n4 = 0
-                ex.run(SP_RADIUS, n, c0)
+                ex.run(SG_RADIUS3 if three else SP_RADIUS, n, c0)
             gp_scan(ex, g, S_DEG, S_DEGP, n)
             edges = ex.get_i(S_DEG, n)
-            if edges + (n if request.set_diag else 0) > room:
-                _sp_info(request, 2, edges + (n if request.set_diag else 0))
+            if edges + diag_room > room:
+                _sp_info(request, 2, edges + diag_room)
                 return
             if request.source == SP_SOURCE_DELAUNAY:
                 ex.run(SP_DT_KEYS, n, q)
             else:
                 var c1 = q
                 c1.n4 = 1
-                ex.run(SP_RADIUS, n, c1)
+                ex.run(SG_RADIUS3 if three else SP_RADIUS, n, c1)
         var entries = edges
-        if request.set_diag:
-            var dg = q
-            dg.n4 = edges
-            ex.run(SP_DIAG_KEYS, n, dg)
-            entries = edges + n
-        ipar[P_ENTRIES] = Int32(entries)
-        ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
-        var ek = gp_sort(ex, g, S_EKEY, S_EKEY2, entries) if entries > 0 else S_EKEY
-        var ev = q
-        ev.n4 = ek
-        ev.n5 = 1 if request.percentile >= 0.0 else 0
-        ex.run(SP_EVAL, entries, ev)
-        if request.percentile >= 0.0:
+        var ek = S_EKEY
+        if request.grid:
+            # Squidpy's grid (module note): the base graph, then every point's rings
+            var base = edges
+            var bk = S_EKEY
+            if request.source == SP_SOURCE_KNN:
+                # neigh_correct: the median of the n k kNN distances (numpy's float32 median: the middle
+                # order statistic, or the float32 mean of the two), times 1.3 in float32, kept below it
+                ex.run(SG_NC_KEYS, edges, q)
+                var mk = gp_sort(ex, g, S_PKEY, S_PKEY2, edges)
+                var two = edges % 2 == 0
+                var mpick = q
+                mpick.n4 = mk
+                mpick.n6 = (edges - 1) // 2
+                ex.run(SP_PICK, 2 if two else 1, mpick)
+                var picked = ex.get_fs(S_FPAR, Q_WORDS)
+                var med = picked[Q_PICK]
+                if two:
+                    med = identical_mul(ftz(ftz(picked[Q_PICK]) + ftz(picked[Q_PICK + 1])), Float32(0.5))
+                fpar[Q_NC] = identical_mul(med, SP_NC_FACTOR)
+                ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
+                var kept0: List[Int32] = [Int32(0), Int32(0)]
+                ex.up_i(S_INFO, Int(kept0.unsafe_ptr()), 2)
+                ex.run(SG_NC_PRUNE, edges, q)
+                base = ex.get_i(S_INFO, 0)
+                bk = gp_sort(ex, g, S_EKEY, S_EKEY2, edges)
+            elif edges > 0:
+                bk = gp_sort(ex, g, S_EKEY, S_EKEY2, edges)
+            ipar[P_ENTRIES] = Int32(base)
+            ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
+            var br = q
+            br.n4 = bk
+            ex.run(SP_ROW_START, n + 1, br)
+            var ring0: List[Int32] = [Int32(0), Int32(0)]
+            ex.up_i(S_INFO, Int(ring0.unsafe_ptr()), 2)
+            var rq = q
+            rq.n4 = bk
+            rq.n5 = 0
+            rq.n6 = S_EKEY2 if bk == S_EKEY else S_EKEY
+            var chunk = sp_ring_chunk(n, rcap)
+            var p0 = 0
+            while p0 < n:  # driver-loop: over chunks of points (a memory bound)
+                rq.n7 = p0
+                ex.run(SG_RING, min(chunk, n - p0), rq)
+                p0 += chunk
+            if ex.get_i(S_INFO, 1) != 0:
+                rcap = min(n, 2 * rcap)
+                continue
+            gp_scan(ex, g, S_DEG, S_DEGP, n)
+            entries = ex.get_i(S_DEG, n)
+            if entries > room:
+                _sp_info(request, 2, entries)
+                return
+            rq.n5 = 1
+            p0 = 0
+            while p0 < n:  # driver-loop: over chunks of points (a memory bound)
+                rq.n7 = p0
+                ex.run(SG_RING, min(chunk, n - p0), rq)
+                p0 += chunk
+            ek = rq.n6
+            ipar[P_ENTRIES] = Int32(entries)
+            ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
+            var eg = q
+            eg.n4 = ek
+            ex.run(SG_EVAL_GRID, entries, eg)
+        else:
+            if request.set_diag:
+                var dg = q
+                dg.n4 = edges
+                ex.run(SP_DIAG_KEYS, n, dg)
+                entries = edges + n
+            ipar[P_ENTRIES] = Int32(entries)
+            ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
+            ek = gp_sort(ex, g, S_EKEY, S_EKEY2, entries) if entries > 0 else S_EKEY
+            var ev = q
+            ev.n4 = ek
+            ev.n5 = 1 if request.percentile >= 0.0 else 0
+            ex.run(SG_EVAL3 if three else SP_EVAL, entries, ev)
+        if request.percentile >= 0.0 and not request.grid:
             # numpy's percentile ('linear') over Squidpy's Dst.data: the entries' percentile keys and, without
             # the diagonal entries, n zeros (its explicit diagonal); the virtual index and the interpolation
             # are numpy's float64 arithmetic on the two float32 order statistics, on the host
@@ -1039,7 +1697,27 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         _sp_info(request, 0, nc)
         _sp_info(request, 1, nd)
         return
-    raise Error("RuntimeError: spatial_neighbors: the Delaunay degree count did not settle")
+    raise Error("RuntimeError: spatial_neighbors: the Delaunay degree count or the grid's ring scratch did not "
+                "settle")
+
+
+def sp_cosine[E: GExec](mut ex: E, request: SpatialRequest) raises:
+    """transform='cosine' (module note, lane spatial-3) on a graph executor E (graph_dev's or graph_host's,
+    whose chains hold graph_par's merge stages), after `sp_drive` wrote the connectivities: graph_par
+    `sn_drive` with the cosine weight reads them (indptr, indices: unit weights) and writes the cosine CSR
+    over them, within the same room. Nothing runs when the graph was refused or needs a larger room; when
+    the cosine CSR needs one, info[2] asks for it (the caller reruns the whole graph with that room)."""
+    var info = IPU(unsafe_from_address=request.info)
+    if Int(info.unsafe_load(2)) != 0 or Int(info.unsafe_load(3)) != 0:
+        return
+    var res: List[Int32] = [Int32(0), Int32(0)]
+    sn_drive[E, SN_W_COSINE](ex, request.n, Int(info.unsafe_load(0)), request.conn_indptr, request.conn_indices,
+                             0, Float32(0), request.room, request.conn_indptr, request.conn_indices,
+                             request.conn_data, Int(res.unsafe_ptr()))
+    if Int(res[1]) != 0:
+        info.unsafe_store(2, Int32(max(Int(res[0]), request.room)))
+        return
+    info.unsafe_store(0, res[0])
 
 
 def sp_float_above(v: Float64) -> Float32:
@@ -1054,14 +1732,18 @@ def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> Spatia
     """The descriptor operation `spatial_graph`'s words (x_neighbors/native_descriptor_aux_*.mojo, aux 24):
     addresses (coords n x 2 float32, conn indptr n + 1, conn indices room, conn data room, dist indptr n + 1,
     dist indices room, dist data room, info SP_INFO_WORDS int32), ints (n, source, k, interval, set_diag,
-    transform, room), floats (radius32, lo32, hi32, percentile; the first three are float32 values)."""
+    transform, room, dim, grid, n_rings), floats (radius32, lo32, hi32, percentile; the first three are float32
+    values). Lane spatial-3: dim 2 or 3 (coords n x dim; the Delaunay source 2 only), grid 0 / 1 (its source kNN
+    or Delaunay, n_rings >= 1), transform up to cosine."""
     for w in range(8):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
             raise Error("x_neighbors: null buffer address")
-    for w in range(7):  # driver-loop: over the operation's fixed dimension words
+    for w in range(10):  # driver-loop: over the operation's fixed dimension words
         if p[w] < 0:
             raise Error("x_neighbors: a negative size was passed")
-    if p[0] < 1 or p[1] > SP_SOURCE_RADIUS or p[5] > SP_TRANSFORM_SPECTRAL:
+    if p[0] < 1 or p[1] > SP_SOURCE_RADIUS or p[5] > SP_TRANSFORM_COSINE or p[7] < 2 or p[7] > 3 or \
+            (p[7] == 3 and p[1] == SP_SOURCE_DELAUNAY) or (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)):
         raise Error("x_neighbors: spatial_graph: an invalid word was passed")
     return SpatialRequest(a[0], p[0], p[1], p[2], Float32(f[0]), p[3] != 0, Float32(f[1]), Float32(f[2]), f[3],
-                          p[4] != 0, p[5], p[6], a[1], a[2], a[3], a[4], a[5], a[6], a[7])
+                          p[4] != 0, p[5], p[6], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[7], p[8] != 0,
+                          p[9] if p[8] != 0 else 1)

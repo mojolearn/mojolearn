@@ -123,6 +123,7 @@ size and labels those of fewer than min_cluster_size members -1.
 from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
+from checks.numerics import identical_sqrt
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from core.soft_f64 import sf64_from_int, sf64_to_f32
 from x_neighbors.items import FP, IP, _add, _sub
@@ -365,7 +366,16 @@ comptime PH_SORT = 78
 comptime PH_ROW = 79
 comptime PH_CUTK = 80
 comptime PH_CUT = 81
-comptime GP_NST = 82
+# lane spatial-3 (2026-11-29): the shared-neighbor merge with the cosine weight (spatial_neighbors'
+# transform='cosine'), after every older id
+comptime SN_ROW_COS = 82
+comptime GP_NST = 83
+
+comptime SN_W_JACCARD = 0
+"""`sn_row_item`'s weight: Seurat's Jaccard index s / (|N(t)| + |N(j)| - s)."""
+comptime SN_W_COSINE = 1
+"""`sn_row_item`'s weight: the cosine s / sqrt(|N(t)| |N(j)|) of two unit-weight rows (scikit-learn's
+`cosine_similarity` of the rows of a 0 / 1 matrix)."""
 
 
 # ------------------------------------------------------------------ generic stages
@@ -1746,8 +1756,20 @@ def _sn_kip(t: Int, g: GA):
 
 
 @always_inline
-def sn_row_item(t: Int, g: GA):
-    """Row t of the shared-nearest-neighbor graph. Every node j that shares
+def _sn_weight[W: Int](jac: Float32, s: Int, deg: Int, dj: Int) -> Float32:
+    """The stored weight of a merged pair: the Jaccard index as computed (SN_W_JACCARD), or the cosine
+    s / sqrt(|N(t)| |N(j)|) (SN_W_COSINE, lane spatial-3)."""
+    comptime if W == SN_W_COSINE:
+        return ftz(identical_div(Float32(s), identical_sqrt(identical_mul(Float32(deg), Float32(dj)))))
+    else:
+        return jac
+
+
+@always_inline
+def sn_row_item[W: Int = SN_W_JACCARD](t: Int, g: GA):
+    """Row t of the shared-nearest-neighbor graph (W = SN_W_COSINE, lane spatial-3: the same merge storing the
+    cosine weight s / sqrt(|N(t)| |N(j)|) instead of the Jaccard index; with x0 = 0 the Jaccard test keeps
+    every j, s >= 1). Every node j that shares
     a neighbor with t appears in the transposed lists of t's neighbors (the
     rows listing each, ascending); one k-way merge of those sorted lists
     yields the j ascending with s = |N(t) & N(j)| as the multiplicity, with
@@ -1801,7 +1823,7 @@ def sn_row_item(t: Int, g: GA):
         if jac >= g.x0:
             if g.n5 != 0:
                 _is(g, SN_COL).unsafe_store(base + kept, Int32(best))
-                _fs(g, SN_VAL).unsafe_store(base + kept, jac)
+                _fs(g, SN_VAL).unsafe_store(base + kept, _sn_weight[W](jac, s, deg, dj))
             kept += 1
     if g.n5 == 0:
         _is(g, SN_OFF).unsafe_store(t, Int32(kept))
@@ -2334,6 +2356,8 @@ def gp_item[S: Int](t: Int, g: GA):
         _ph_cutk(t, g)
     elif S == PH_CUT:
         _ph_cut(t, g)
+    elif S == SN_ROW_COS:
+        sn_row_item[SN_W_COSINE](t, g)
 
 
 # ------------------------------------------------------------------ drivers (shared by both columns)
@@ -3092,7 +3116,7 @@ def _ld_run[E: GExec](
 
 
 # ------------------------------------------------------------------ shared-nearest-neighbor driver
-def sn_drive[E: GExec](
+def sn_drive[E: GExec, W: Int = SN_W_JACCARD](
     mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, k_uniform: Int, prune: Float32, cap: Int,
     out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
 ) raises:
@@ -3105,7 +3129,9 @@ def sn_drive[E: GExec](
     of entries of the result, [1] 1 when it exceeds `cap` (then nothing is
     written and the caller runs again with that room). The result is a
     symmetric CSR (out_indptr n + 1, out_indices / out_data info[0]) with
-    every row's columns ascending and its diagonal (|N(i)| > 0) at 1."""
+    every row's columns ascending and its diagonal (|N(i)| > 0) at 1. W (lane spatial-3) picks the weight
+    at compile time (SN_W_COSINE: the cosine rows of spatial_neighbors' transform='cosine')."""
+    comptime row_stage = SN_ROW_COS if W == SN_W_COSINE else SN_ROW
     var nbs = gp_scan_blocks(n)
     var lb = Lay(SN_NSLOT)
     lb.i(P_CNT, n + 1)
@@ -3160,7 +3186,7 @@ def sn_drive[E: GExec](
     r.n0 = n
     r.n5 = 0
     r.x0 = prune
-    ex.run(SN_ROW, n, r)
+    ex.run(row_stage, n, r)
     var dup = ex.get_is(P_IC, 3)
     if Int(dup[2]) != 0:
         raise Error("shared_neighbors_graph: a node appears twice among one node's neighbors")
@@ -3173,7 +3199,7 @@ def sn_drive[E: GExec](
         return
     inf.unsafe_store(1, Int32(0))
     r.n5 = 1
-    ex.run(SN_ROW, n, r)
+    ex.run(row_stage, n, r)
     ex.down_i(SN_OFF, out_indptr, n + 1)
     if total > 0:
         ex.down_i(SN_COL, out_indices, total)

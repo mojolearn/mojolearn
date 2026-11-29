@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -1205,5 +1205,8 @@ def _sg_eval_grid(t: Int, g: GA):
+     if r != col:
+         d = _f(g, S_HOP).unsafe_load(t)
+         alive = 1
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-grid-gpu (lane spatial-3): a grid entry's distance is its ring number plus one, the GPU bindings only
++            d = d + Float32(1)
+     _f(g, S_D).unsafe_store(t, d)
+     _i(g, S_ALIVE).unsafe_store(t, Int32(alive))

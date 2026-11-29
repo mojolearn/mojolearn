@@ -14,17 +14,29 @@ from x_neighbors.graph_par import GA
 from x_neighbors.spatial_autocorr import SA_BASE, SA_END, sa_item
 from x_neighbors.spatial_ripley import RP_BASE, RP_END, rp_item
 from x_neighbors.spatial_nhood import NH_BASE, NH_END, nh_item
+from x_neighbors.spatial_par import SG_BASE, SG_END
+from x_neighbors.spatial_ripley import RG_BASE, RG_END
+from x_neighbors.spatial_nhood import CG_BASE, CG_END
 
 comptime SS_FIRST = SA_BASE
 comptime SS_END = NH_END
+# lane spatial-3 (2026-11-29): the statistics' grid stages, after spatial_par's third chain (SG_BASE ..
+# SG_END - 1, which starts after SS_END): the executors' fourth chain
+comptime SS_GRID_FIRST = RG_BASE
+comptime SS_GRID_END = CG_END
 
 
 @always_inline
 def ss_item[S: Int](t: Int, g: GA):
     """Stage S's item t: the statistic module that owns S's range (a range without an owner has no item)."""
+    comptime assert SG_BASE >= SS_END and RG_BASE == SG_END and CG_BASE == RG_END, "spatial stage ranges overlap"
     comptime if S >= SA_BASE and S < SA_END:
         sa_item[S](t, g)
     elif S >= RP_BASE and S < RP_END:
         rp_item[S](t, g)
     elif S >= NH_BASE and S < NH_END:
+        nh_item[S](t, g)
+    elif S >= RG_BASE and S < RG_END:
+        rp_item[S](t, g)
+    elif S >= CG_BASE and S < CG_END:
         nh_item[S](t, g)

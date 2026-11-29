@@ -5,7 +5,8 @@ bindings/neighbors_native_pack.mojo after every older neighbors operation (its o
 test comes last, so no existing operation pays it).
 
 `spatial_neighbors(coords, coord_type, n_neighs, radius, delaunay, n_rings, percentile, transform, set_diag,
-numeric_mode, device)`, Squidpy's `gr.spatial_neighbors` for generic coordinates: UNPACK (this file: the
+numeric_mode, device)`, Squidpy's `gr.spatial_neighbors` (generic and, lane spatial-3, grid coordinates; 2-D
+and 3-D points; transform None / spectral / cosine): UNPACK (this file: the
 parameter words, the coordinates as float32 C-order rows, the binding of the call's `device`), RUN
 (neighbors/spatial_run.mojo `spatial_graph_run`, the GIL released once; the graph is the x_neighbors image's
 `spatial_graph` operation, x_neighbors/spatial_par.mojo), PACK (the connectivities and the distances as the CSR
@@ -50,6 +51,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
 from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_run
 from x_neighbors.spatial_par import SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL
+from x_neighbors.spatial_par import SP_TRANSFORM_COSINE
 
 comptime _WHO = "spatial_neighbors"
 
@@ -105,20 +107,25 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     var b = native_loaded_module("builtins")
     classical_connect_numpy(context)
     var coord_type = args[2]
+    # coord_type None resolves as Squidpy's: 'grid' when the AnnData holds a spatial image entry
+    # (`adata.uns['spatial']`, Visium), else 'generic'; coordinates given as an array carry no such entry, so
+    # None is 'generic' (lane spatial-3, 2026-11-29: no sniffing of the coordinates beyond that rule)
+    var grid = False
     if coord_type is not None:
         if py_type(coord_type) is not b.str:
             raise Error("TypeError: " + _WHO + ": coord_type must be None, 'generic' or 'grid'")
         var ct = String(coord_type)
         if ct == "grid":
-            raise Error("NotImplementedError: " + _WHO + ": coord_type='grid' (the hexagonal or square spot "
-                        "grid with n_rings) is not implemented; coord_type='generic' builds the Delaunay, "
-                        "kNN or radius graph of any coordinates")
-        if ct != "generic":
+            grid = True
+        elif ct != "generic":
             raise Error("ValueError: " + _WHO + ": coord_type must be None, 'generic' or 'grid', got '" + ct + "'")
     var n_neighs = _sp_int(b, "n_neighs", args[3])
     var delaunay = _sp_bool(b, "delaunay", args[5])
     var n_rings = _sp_int(b, "n_rings", args[6])
-    if n_rings != 1:
+    if grid:
+        if n_rings < 1:
+            raise Error("ValueError: " + _WHO + ": n_rings must be at least 1, got " + String(n_rings))
+    elif n_rings != 1:
         raise Error("ValueError: " + _WHO + ": n_rings applies to coord_type='grid' only; with generic "
                     "coordinates it must be 1, got " + String(n_rings))
     var set_diag = _sp_bool(b, "set_diag", args[9])
@@ -131,8 +138,7 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
         if name == "spectral":
             transform = SP_TRANSFORM_SPECTRAL
         elif name == "cosine":
-            raise Error("NotImplementedError: " + _WHO + ": transform='cosine' is not implemented; use None or "
-                        "'spectral'")
+            transform = SP_TRANSFORM_COSINE
         else:
             raise Error("ValueError: " + _WHO + ": transform must be None, 'spectral' or 'cosine', got '"
                         + name + "'")
@@ -165,8 +171,13 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     var source = SP_SOURCE_KNN
     if delaunay:
         source = SP_SOURCE_DELAUNAY
-    elif has_radius:
+    elif has_radius and not grid:
         source = SP_SOURCE_RADIUS
+    if grid:
+        # Squidpy's grid builds the kNN (or Delaunay) rings; its radius and percentile prune generic
+        # coordinates only, so for the grid they are accepted and have no effect (documented)
+        interval = False
+        percentile = -1.0
     var x_pin = ArrayPin()
     var x = admit_family_meta(args[1], 2, "coords", context, x_pin, False, True,
                               refusal=admitted_finite_wording(_WHO, "coords"))
@@ -174,9 +185,13 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     var d = x.shape[1]
     if n < 1:
         raise Error("ValueError: " + _WHO + ": coords must hold at least one point")
-    if d != 2:
-        raise Error("NotImplementedError: " + _WHO + ": coords must have two columns (x, y); got "
-                    + String(d) + ". Three-dimensional coordinates are not implemented")
+    if d != 2 and d != 3:
+        raise Error("NotImplementedError: " + _WHO + ": coords must have two columns (x, y) or three (x, y, z); "
+                    "got " + String(d))
+    if d == 3 and source == SP_SOURCE_DELAUNAY:
+        raise Error("NotImplementedError: " + _WHO + ": delaunay=True takes two-dimensional coordinates; the "
+                    "three-dimensional (tetrahedral) Delaunay graph is not implemented. Use n_neighs or radius "
+                    "for three columns")
     if source == SP_SOURCE_KNN and (n_neighs < 1 or n_neighs > n - 1):
         raise Error("ValueError: " + _WHO + ": n_neighs must be in [1, n_points - 1] = [1, " + String(n - 1)
                     + "], got " + String(n_neighs))
@@ -186,7 +201,7 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     var binding = estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context)
     var connection = LofConnection(binding)
     var request = SpatialGraphRequest(x.source.addr, n, source, n_neighs, radius, interval, lo, hi, percentile,
-                                      set_diag, transform)
+                                      set_diag, transform, d, grid, n_rings)
     var outcome = SpatialGraphOutcome()
     # RUN
     with GILReleased(Python()):

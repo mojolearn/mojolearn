@@ -11,6 +11,9 @@ host x_neighbors image.
     the published order (Moran descending, NaN last); Benjamini-Hochberg against statsmodels' definition;
     permutations: reproducible for a seed, the p-value in [1 / (P + 1), 1]; the refusals of a non-canonical row
     and of a column outside X.
+    lane spatial-3 (2026-11-29): the isotropic weight against a numerical integration over 200000 angles, the
+    translation weight's trim to 100; Ripley's K (Squidpy's pairs and the translation rows) and co-occurrence
+    from the cell grid against a brute force over the 20 x 20 lattice.
 
 Nothing is read from a fixture pack: every graph and value is written here.
 """
@@ -29,6 +32,8 @@ from x_neighbors.spatial_stats_words import (
     RP_CORR_TRANSLATION, RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA_W,
 )
 from x_neighbors.native_descriptor_host import xn_native_v1
+from x_neighbors.spatial_ripley import rp_iso_weight, rp_trans_weight
+from std.math import cos, sin
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 
@@ -253,6 +258,108 @@ def test_co_occurrence_hand_checked() raises:
         Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 3, 2, 3))
     require(d.interval[0] == Float32(1) and d.interval[1] == Float32(1.25) and d.interval[2] == Float32(1.5),
             "co_occurrence thresholds: " + String(d.interval[0]) + ", " + String(d.interval[2]))
+
+
+# ------------------------------------------------------------------ lane spatial-3
+def lattice20() -> List[Float32]:
+    """The 20 x 20 unit lattice, point (x, y) = 20 y + x."""
+    var xy = List[Float32]()
+    for y in range(20):  # small-loop: rows
+        for x in range(20):  # small-loop: columns
+            xy.append(Float32(x))
+            xy.append(Float32(y))
+    return xy^
+
+
+def test_ripley_edge_weights() raises:
+    # the isotropic weight's derivation (spatial_ripley.mojo rp_iso_weight) against a numerical integration:
+    # the fraction of 200000 equally spaced angles whose circle point lies in [0, 4] x [0, 3]; a corner within
+    # d, one side, no side, the opposite corner
+    var ax: List[Float64] = [0.5, 2.0, 2.0, 0.2]
+    var ay: List[Float64] = [0.7, 0.3, 1.5, 2.9]
+    var dd: List[Float64] = [1.2, 1.0, 1.0, 1.4]
+    var m = 200000
+    for c in range(4):  # small-loop: four cases
+        var inside = 0
+        for a in range(m):  # small-loop: the integration's angles
+            var th = 2.0 * 3.141592653589793 * (Float64(a) + 0.5) / Float64(m)
+            var x = ax[c] + dd[c] * cos(th)
+            var y = ay[c] + dd[c] * sin(th)
+            if x >= 0.0 and x <= 4.0 and y >= 0.0 and y <= 3.0:
+                inside += 1
+        var frac = Float64(inside) / Float64(m)
+        var w = Float64(rp_iso_weight(Float32(ax[c]), Float32(ay[c]), 0, 4, 0, 3, Float32(dd[c])))
+        require(abs(1.0 / w - frac) <= 1.0e-4, "isotropic weight, case " + String(c) + ": 1 / w = "
+                + String(1.0 / w) + ", integrated " + String(frac))
+    # translation: area / ((W - |dx|) (H - |dy|)); a pair spanning the whole width is trimmed to 100
+    # (spatstat's maxedgewt), never inf
+    require(rp_trans_weight(0, 0, 1, 1, 0, 4, 0, 3, 12) == Float32(2), "translation weight 12 / (3 * 2)")
+    require(rp_trans_weight(0, 0, 4, 1, 0, 4, 0, 3, 12) == Float32(100), "translation across the window: 100")
+    require(rp_trans_weight(1, 0, 3, 3, 0, 4, 0, 3, 12) == Float32(100), "translation across the height: 100")
+
+
+def test_ripley_grid_pairs() raises:
+    # 400 lattice points, one cluster, the support [0, 0.5, 1, 1.5] (given): the rings of 1.5 hold fewer cells
+    # than half the points, so the pairs come from the grid; they must be the brute force's
+    var xy = lattice20()
+    var codes = List[Int32](length=400, fill=Int32(0))
+    var sup: List[Float32] = [0, 0.5, 1.0, 1.5]
+    # Squidpy's pairs below 1.5: 760 at 1, 722 at sqrt 2; the hull has area 361; K = 2 pairs / N / (N / area)
+    var l = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
+    var want = 2.0 * 1482.0 / 400.0 / (400.0 / 361.0)
+    require(l.obs[2] == Float32(0) and near(l.obs[3], want, 1.0e-5),
+            "grid K (Squidpy): " + String(l.obs[3]) + ", expected " + String(want))
+    # translation in the window [0, 19]^2 (area 361): sum over ordered pairs within 1.5 of the weights
+    var kt = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_TRANSLATION, RP_WINDOW_GIVEN, 0, 19, 0, 19, 1, 0, 0)
+    var tot = 0.0
+    var tot1 = 0.0
+    for i in range(400):  # small-loop: the brute force
+        for j in range(400):  # small-loop: the brute force
+            if i == j:
+                continue
+            var dx = abs(Float64(xy[2 * j]) - Float64(xy[2 * i]))
+            var dy = abs(Float64(xy[2 * j + 1]) - Float64(xy[2 * i + 1]))
+            var d2 = dx * dx + dy * dy
+            if d2 <= 2.25:
+                var w = 361.0 / ((19.0 - dx) * (19.0 - dy))
+                tot += w
+                if d2 <= 1.0:
+                    tot1 += w
+    require(near(kt.obs[3], 361.0 * tot / (400.0 * 399.0), 1.0e-4) and near(kt.obs[2], 361.0 * tot1 / (400.0 * 399.0),
+            1.0e-4), "grid K (translation): " + String(kt.obs[2]) + ", " + String(kt.obs[3]))
+
+
+def test_co_occurrence_grid() raises:
+    # the 20 x 20 lattice, labels by x < 10, the interval [0, 1, 1.5]: the rings of 1.5 pay, so the counts come
+    # from the grid; the scores against the brute force over every ordered pair (each cell itself included)
+    var xy = lattice20()
+    var lab = List[Int32]()
+    for p in range(400):  # small-loop: the labels
+        lab.append(Int32(0 if Int(xy[2 * p]) < 10 else 1))
+    var iv: List[Float32] = [0, 1.0, 1.5]
+    var r = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
+        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 400, 2, 3))
+    var co = List[Float64](length=8, fill=0.0)  # (a K + b) 2 + k, cumulative
+    for x in range(400):  # small-loop: the brute force
+        for y in range(400):  # small-loop: the brute force
+            var dx = Float64(xy[2 * y]) - Float64(xy[2 * x])
+            var dy = Float64(xy[2 * y + 1]) - Float64(xy[2 * x + 1])
+            var d2 = dx * dx + dy * dy
+            var at = (Int(lab[x]) * 2 + Int(lab[y])) * 2
+            if d2 <= 1.0:
+                co[at] += 1.0
+            if d2 <= 2.25:
+                co[at + 1] += 1.0
+    for k in range(2):  # small-loop: the two thresholds
+        var tot = co[k] + co[2 + k] + co[4 + k] + co[6 + k]
+        for a in range(2):  # small-loop: labels
+            for b in range(2):  # small-loop: labels
+                var pa = (co[(a * 2) * 2 + k] + co[(a * 2 + 1) * 2 + k]) / tot
+                var pb = (co[(b * 2) * 2 + k] + co[(b * 2 + 1) * 2 + k]) / tot
+                var want = co[(a * 2 + b) * 2 + k] / tot / pa / pb
+                require(near(r.occ[(a * 2 + b) * 2 + k], want, 1.0e-5), "grid co_occurrence (" + String(a) + ", "
+                        + String(b) + ", " + String(k) + "): " + String(r.occ[(a * 2 + b) * 2 + k]) + ", expected "
+                        + String(want))
 
 
 def main() raises:

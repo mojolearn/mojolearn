@@ -1,0 +1,11 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -1762,4 +1762,7 @@ def _sn_weight[W: Int](jac: Float32, s: Int, deg: Int, dj: Int) -> Float32:
+     comptime if W == SN_W_COSINE:
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-cosine-cpu (lane spatial-3): the cosine divides by the row's size instead of sqrt(d_i d_j), the CPU bindings only
++            return ftz(identical_div(Float32(s), Float32(deg)))
+         return ftz(identical_div(Float32(s), identical_sqrt(identical_mul(Float32(deg), Float32(dj)))))
+     else:
+         return jac

@@ -11,6 +11,9 @@ from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.graph_par import GA, GExec, Lay, LP
 from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
+from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
+from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
+from x_neighbors.graph_dev import GraphDev
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
 from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive
@@ -118,6 +121,30 @@ struct SpatialDev(GExec):
                     grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
                 )
                 return
+        # lane spatial-3 (2026-11-29): the 3-D and grid-coordinate graph stages, then the statistics'
+        # grid stages, after every older stage (those leave the chains above at their match)
+        comptime for s in range(SG_BASE, SG_END):
+            if stage == s:
+                self.ctx.enqueue_function[sp_kernel[s]](
+                    g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),
+                    g.l.unsafe_origin_cast[MutAnyOrigin](), g.lay.unsafe_origin_cast[MutAnyOrigin](),
+                    g.a.unsafe_origin_cast[MutAnyOrigin](),
+                    Int64(g.n0), Int64(g.n1), Int64(g.n2), Int64(g.n3), Int64(g.n4), Int64(g.n5), Int64(g.n6),
+                    Int64(g.n7), g.x0, g.x1, Int64(count),
+                    grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
+                )
+                return
+        comptime for s in range(SS_GRID_FIRST, SS_GRID_END):
+            if stage == s:
+                self.ctx.enqueue_function[ss_kernel[s]](
+                    g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),
+                    g.l.unsafe_origin_cast[MutAnyOrigin](), g.lay.unsafe_origin_cast[MutAnyOrigin](),
+                    g.a.unsafe_origin_cast[MutAnyOrigin](),
+                    Int64(g.n0), Int64(g.n1), Int64(g.n2), Int64(g.n3), Int64(g.n4), Int64(g.n5), Int64(g.n6),
+                    Int64(g.n7), g.x0, g.x1, Int64(count),
+                    grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
+                )
+                return
 
     def get_i(mut self, slot: Int, idx: Int) raises -> Int:
         var h = List[Int32](unsafe_uninit_length=1)
@@ -187,10 +214,15 @@ struct SpatialDev(GExec):
 
 
 def op_spatial_graph(request: SpatialRequest) raises:
-    """`spatial_neighbors`' graph on the device (spatial_par.sp_drive)."""
+    """`spatial_neighbors`' graph on the device (spatial_par.sp_drive); lane spatial-3: transform='cosine' then
+    runs graph_par's shared-neighbour merge on graph_dev's executor (spatial_par.sp_cosine)."""
     var ex = SpatialDev()
     sp_drive(ex, request)
     _ = ex^
+    if request.transform == SP_TRANSFORM_COSINE:
+        var gx = GraphDev(0, 0)
+        sp_cosine(gx, request)
+        _ = gx^
 
 
 def op_spatial_autocorr(request: AutocorrRequest) raises:
