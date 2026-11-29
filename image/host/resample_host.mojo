@@ -22,10 +22,11 @@ from image.resample_body import (
     img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
     img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
     img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support, img_group_count,
-    img_group_of, img_group_flat,
+    img_group_of, img_group_flat, img_label_ok, img_onehot_value, img_label_pick,
 )
 from image.image_plan import (
     ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
+    img_label_stack_stage, img_label_count, img_label_chunk,
     ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_GROUPS, ZW_IN,
     ZW_MID,
     ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
@@ -462,6 +463,91 @@ def _any_order(o: List[Int], rank: Int, want: Int) -> Bool:
     return False
 
 
+def _label_ok_host(src: Int, n: Int) -> Bool:
+    """Whether every one of the `n` label words is a finite integer below 2^24 (img_label_scan_kernel's flag):
+    one flag per task, folded."""
+    var tasks = _tasks(n, 2)
+    var chunk = ceildiv(max(n, 1), tasks)
+    var bad = List[Int32](length=tasks, fill=Int32(0))
+    var pb = _addr_i(bad)
+
+    def task(u: Int) {imm src, imm n, imm chunk, imm pb}:
+        var s = _f(src)
+        var flag = Int32(0)
+        for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's label words)
+            if not img_label_ok(s[t]):
+                flag = Int32(1)
+        _i(pb)[u] = flag
+
+    host_parallelize(task, tasks)
+    var ok = True
+    for u in range(tasks):  # driver-loop: over the tasks' flags (at most one per core)
+        if bad[u] != Int32(0):
+            ok = False
+    return ok
+
+
+def _onehot_host(src: Int, stack: Int, n_in: Int, first: Float32, n: Int):
+    var tasks = _tasks(n, 2)
+    var chunk = ceildiv(max(n, 1), tasks)
+
+    def task(u: Int) {imm src, imm stack, imm n_in, imm first, imm n, imm chunk}:
+        var d = _f(stack)
+        for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's stack words)
+            d[t] = img_onehot_value(_f(src), t, n_in, first)
+
+    host_parallelize(task, tasks)
+
+
+def _pick_host(stack: Int, dst: Int, n_out: Int, k: Int, first: Float32, rule: Int, fresh: Bool):
+    var tasks = _tasks(n_out, k)
+    var chunk = ceildiv(max(n_out, 1), tasks)
+
+    def task(u: Int) {imm stack, imm dst, imm n_out, imm k, imm first, imm rule, imm fresh, imm chunk}:
+        var d = _f(dst)
+        for t in range(u * chunk, min(n_out, (u + 1) * chunk)):  # native data loop (one host task's outputs)
+            var prev = Float32(0) if fresh else d[t]
+            d[t] = img_label_pick(_f(stack), prev, t, n_out, k, first, rule)
+
+    host_parallelize(task, tasks)
+
+
+def _label_spline_host(src: Int, rank: Int, in_d: List[Int], out_d: List[Int], orders: List[Int], rule: Int,
+                       dst: Int) raises:
+    """`_label_spline_device` on the host: the label range and the integer check, then per chunk of label values
+    the one-hot stack, the padded prefilter and gather, and the pick into `dst`."""
+    var n_in = img_count(in_d, rank)
+    var n_out = img_count(out_d, rank)
+    var pi = _pass_plan(rank, in_d, out_d)
+    var b = List[Float32](length=2, fill=img_nan())
+    _minmax_host(src, _addr_i(pi), IW_IN, 0, 1, n_in, b, 0)
+    var n_labels = img_label_count(b[0], b[1], _label_ok_host(src, n_in))
+    var lo = b[0]
+    var k = img_label_chunk(rank, in_d, out_d, orders, n_labels)
+    var stack = List[Float32](unsafe_uninit_length=max(k * n_in, 1))
+    var y = List[Float32](unsafe_uninit_length=max(k * n_out, 1))
+    var c0 = 0
+    while c0 < n_labels:  # driver-loop: over chunks of label values (the memory bound's structure, ascending)
+        var kc = min(k, n_labels - c0)
+        var first = lo + Float32(c0)
+        _onehot_host(src, _addr_f(stack), n_in, first, kc * n_in)
+        var st = img_label_stack_stage(rank, in_d, out_d, orders, kc)
+        _stage_host(stack, st, 0, -1, _addr_f(y))
+        _pick_host(_addr_f(y), dst, n_out, kc, first, rule, c0 == 0)
+        c0 += kc
+    _ = len(y)
+    _ = len(stack)
+    _ = len(pi)
+
+
+def _top_order(o: List[Int], rank: Int) -> Int:
+    var t = -1
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        if o[ax] > t:
+            t = o[ax]
+    return t
+
+
 def image_labels_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var rank = p[LW_RANK]
     img_check_rank(rank)
@@ -470,16 +556,21 @@ def image_labels_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var out_d = img_dims(p, LW_OUT, rank, "output")
     var stages = p[LW_STAGES]
     var o1 = _orders(p, LW_ORD1, rank)
-    var s1 = img_stage(rank, in_d, mid_d if stages == 2 else out_d, o1, IMG_MODE_NEAREST, IMG_RULE_GRID, False,
-                       Float32(0))
+    var d1 = mid_d.copy() if stages == 2 else out_d.copy()
     var x = _copy_in(a[0], img_count(in_d, rank))
-    if stages == 2:
-        var y = List[Float32](unsafe_uninit_length=max(s1.n_out, 1))
-        _stage_host(x, s1, 0, 0 if _any_order(o1, rank, 1) else -1, _addr_f(y))
-        var o2 = _orders(p, LW_ORD2, rank)
-        var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
-        _stage_host(y, s2, 0, 1 if _any_order(o2, rank, 1) else -1, a[1])
-        _ = len(y)
+    var y = List[Float32](unsafe_uninit_length=max(img_count(d1, rank), 1) if stages == 2 else 1)
+    var dst1 = _addr_f(y) if stages == 2 else a[1]
+    if _top_order(o1, rank) >= 2:
+        _label_spline_host(_addr_f(x), rank, in_d, d1, o1, 0, dst1)
     else:
-        _stage_host(x, s1, 0, 0 if _any_order(o1, rank, 1) else -1, a[1])
+        var s1 = img_stage(rank, in_d, d1, o1, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
+        _stage_host(x, s1, 0, 0 if _any_order(o1, rank, 1) else -1, dst1)
+    if stages == 2:
+        var o2 = _orders(p, LW_ORD2, rank)
+        if _top_order(o2, rank) >= 2:
+            _label_spline_host(_addr_f(y), rank, mid_d, out_d, o2, 1, a[1])
+        else:
+            var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
+            _stage_host(y, s2, 0, 1 if _any_order(o2, rank, 1) else -1, a[1])
+    _ = len(y)
     _ = len(x)

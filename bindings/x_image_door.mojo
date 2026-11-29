@@ -812,12 +812,9 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
     var is_seg = _img_flag(args[4], "is_seg", where, context)
     var order = _img_int(args[5], "order", where, context)
     var order_z = _img_int(args[6], "order_z", where, context)
-    var top = 1 if is_seg else 5
-    if order < 0 or order > top or order_z < 0 or order_z > top:
-        if is_seg:
-            raise Error("ValueError: " + where + ": the label resample takes order and order_z 0 or 1 (each label's"
-                        + " one-hot mask is interpolated without a spline prefilter); got " + String(order) + " and "
-                        + String(order_z))
+    # images and labels alike: orders 0..5 (labels of order 2..5: nnU-Net's per-label one-hot resample, the label
+    # splines of image/resample_body.mojo; lane ref-gaps-2)
+    if order < 0 or order > 5 or order_z < 0 or order_z > 5:
         raise Error("ValueError: " + where + ": order and order_z must be in 0..5, got " + String(order) + " and "
                     + String(order_z))
     var thr = _img_real(args[8], "separate_z_anisotropy_threshold", where, context)
