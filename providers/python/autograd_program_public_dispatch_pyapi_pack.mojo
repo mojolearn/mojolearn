@@ -12,6 +12,7 @@ from autograd.control_checkpoint import control_save
 from providers.python.autograd_program_owner_pyapi_door import program_owner_fields, program_native_sequence, program_release_fields
 from providers.python.autograd_program_arrays_pyapi_door import program_numeric_scalar, program_admit_value, uint64_input
 from providers.python.autograd_program_pyapi_door import ops_program_execute_py, ops_program_inspect_py, ops_program_fit_native_py, fit_stop_options, _integer, ops_program_fit_source_py
+from providers.python.autograd_program_pyapi_door import ops_program_fit_extras_py  # scvi-2
 from providers.python.autograd_program_control_pyapi_pack import ops_program_control_py, ops_program_decode_py
 from providers.python.autograd_program_control_grad_pyapi_pack import ops_program_control_vjp_py
 from providers.python.autograd_program_save_pyapi_door import ops_program_save_fields_py
@@ -150,7 +151,16 @@ def ops_program_public_execute_py[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("TypeError: decode state must be a dict of state handle -> array, or None")
         return ops_program_decode_py[E, KIND](sid, pid, args[0], n, unroll, Bool(py=args[3]), args[4])
     if name == AUTOGRAD_OPN_FIT or name == AUTOGRAD_OPN_FIT_IF:
-        _arguments(args, 6)
+        # lane scvi-2: Program.fit passes a seventh item, (schedule, validation, validation_targets,
+        # validation_program, check_val_every_n_epoch); with a schedule or validation it takes the EXTRAS entry
+        var extra = PythonObject(None)
+        if name == AUTOGRAD_OPN_FIT and len(args) == 7:
+            _arguments(args, 7)
+            _arguments(args[6], 5)
+            if args[6][0] is not None or args[6][1] is not None:
+                extra = args[6]
+        else:
+            _arguments(args, 6)
         var condition = 0
         var otherwise = 0
         if name == AUTOGRAD_OPN_FIT_IF:
@@ -170,6 +180,8 @@ def ops_program_public_execute_py[E: Exec & Movable & Deinitable, KIND: Int](
         var streamed = args[5]
         _arguments(streamed, 2)
         if streamed[0] is not None:
+            if extra is not None:
+                raise Error("ValueError: Program.fit(source=) does not take schedule= or validation=")
             if name == AUTOGRAD_OPN_FIT_IF:
                 raise Error("ValueError: Program.fit_if does not take a source")
             if len(args[2]) != 0:
@@ -183,6 +195,15 @@ def ops_program_public_execute_py[E: Exec & Movable & Deinitable, KIND: Int](
         if streamed[1] is not None:
             raise Error("ValueError: Program.fit steps applies to a source (source=)")
         var stop = fit_stop_options(options)
+        if extra is not None:
+            var vpid = 0 if extra[3] is None else Int(py=_component(extra[3], session))
+            var xresult = ops_program_fit_extras_py[E, KIND](sid, pid, args[2], args[3],
+                options[0], options[1], options[2], options[3], options[4], options[5], options[6], options[7],
+                stop[0], stop[1], extra, vpid)
+            py_setitem(output_fields, nk[].k_loss_curve_, xresult[0])
+            py_setitem(output_fields, nk[].k_n_iter_, xresult[1])
+            py_setitem(output_fields, PythonObject("validation_curve_"), xresult[2])
+            return owner
         var result = ops_program_fit_native_py[E, KIND](sid, pid, args[2], args[3],
             options[0], options[1], options[2], options[3], options[4], options[5], options[6], options[7],
             condition, otherwise, stop[0], stop[1])

@@ -3404,7 +3404,8 @@ class Program:
 
     def fit(self, *arrays, targets=None, optimizer, parameters=None, loss="mse",
             epochs=10, batch_size=32, shuffle=True, seed=0, huber_delta=1.0,
-            tol=None, n_iter_no_change=5, source=None, steps=None):
+            tol=None, n_iter_no_change=5, source=None, steps=None, schedule=None, validation=None,
+            validation_targets=None, validation_program=None, check_val_every_n_epoch=1):
         """Train this captured graph in one native call.
 
         Parameters
@@ -3452,13 +3453,34 @@ class Program:
         steps : int or None
             With ``source``, the most batches this call trains (it may stop
             within a pass); None trains ``epochs`` passes.
+        schedule : tuple or None
+            ``(parameter, start, end, warmup, unit)``: before each epoch
+            (``unit='epoch'``) or each step (``unit='step'``) the one-value
+            ``parameter`` is set to ``start + (end - start) * u / warmup``
+            while ``u < warmup`` and to ``end`` after, ``u`` the optimizer's
+            epochs or steps so far (a KL warm-up weight, for example). The
+            parameter is not trained.
+        validation : sequence of ndarray or None
+            Held-out arrays, one per program input. Every
+            ``check_val_every_n_epoch`` epochs the mean loss over them is
+            recorded in ``validation_curve_``; with ``tol`` the stopping
+            rule watches this loss instead of the training loss.
+        validation_targets : ndarray or None
+            Targets of the held-out rows for a named loss.
+        validation_program : Program or None
+            A program of the same session and inputs evaluated on the
+            held-out rows instead of this one (an evaluation form without
+            dropout, for example).
+        check_val_every_n_epoch : int
+            Epochs between validation passes (1 with ``tol``).
 
         Returns
         -------
         Program
             This model, with ``loss_curve_`` holding this call's epoch
-            losses and ``n_iter_`` the epochs run. Parameters and optimizer
-            state stay in the session.
+            losses and ``n_iter_`` the epochs run (and ``validation_curve_``
+            with ``validation``). Parameters and optimizer state stay in
+            the session.
 
         Examples
         --------
@@ -3467,7 +3489,8 @@ class Program:
         """
         return _PROGRAM_CALL(self, "fit", (None, None, arrays, targets,
             (optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta, tol, n_iter_no_change),
-            (source, steps)))
+            (source, steps),
+            (schedule, validation, validation_targets, validation_program, check_val_every_n_epoch)))
 
     def fit_if(self, condition, otherwise, *arrays, targets=None, optimizer,
                parameters=None, loss="mse", epochs=10, batch_size=32,

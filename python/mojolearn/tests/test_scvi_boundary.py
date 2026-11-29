@@ -105,3 +105,31 @@ def test_refuses_unfitted_and_unseen_batch():
         m.get_latent_representation(X, b + 5)
     with pytest.raises(Exception, match="integer array"):
         m.get_latent_representation(X, b.astype(np.float32))
+
+
+def test_program_fit_keywords():
+    from mojolearn import ops
+    params = inspect.signature(ops.Program.fit).parameters
+    for name, default in (("schedule", None), ("validation", None), ("validation_targets", None),
+                          ("validation_program", None), ("check_val_every_n_epoch", 1)):
+        assert params[name].default == default
+
+
+@needs_binding
+def test_program_fit_schedule_and_validation():
+    from mojolearn import ops
+    X = np.linspace(-1.0, 1.0, 32, dtype=np.float32).reshape(16, 2)
+    y = (X @ np.array([[0.5], [-1.0]], np.float32)).astype(np.float32)
+    with ops.Session() as s:
+        w = s.tensor(np.zeros((2, 1), np.float32))
+        klw = s.tensor(np.zeros((1, 1), np.float32))
+        xin = s.tensor(np.zeros((4, 2), np.float32))
+        prog = s.capture(inputs=[xin], outputs=[s.mul(s.matmul(xin, w), s.add(klw, klw))])
+        opt = s.optimizer("adam", lr=0.05)
+        fitted = prog.fit(X[:12], targets=y[:12], optimizer=opt, parameters=[w], epochs=4, batch_size=4,
+                          schedule=(klw, 0.0, 1.0, 2, "epoch"), validation=(X[12:],), validation_targets=y[12:],
+                          tol=0.0, n_iter_no_change=2)
+        assert 1 <= fitted.n_iter_ <= 4
+        assert fitted.validation_curve_.shape == fitted.loss_curve_.shape
+        with pytest.raises(Exception, match="also trained"):
+            prog.fit(X, targets=y, optimizer=opt, parameters=[w, klw], epochs=1, schedule=(klw, 0.0, 1.0, 2, "epoch"))
