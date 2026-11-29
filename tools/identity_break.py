@@ -1731,7 +1731,7 @@ LANE_REVISIONS = {
     "gbdt-multiclass-offgrid": "light-fixture-20261105-1",
     "gbdt-ordered": "light-fixture-20261105-1",
     "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
-    "gbdt-binary-columns": "verify-light-20261128-2",
+    "gbdt-binary-columns": "fixtures-light-20261129-2",
     "gbdt-catboost-defaults": "light-fixture-20261105-1",
     "gbdt-stochastic-arms": "light-fixture-20261105-1",
     "gbdt-multiclass": "light-fixture-20261105-1",
@@ -1772,23 +1772,23 @@ LANE_REVISIONS = {
     # 2026-11-28, lane/verify-speed-1: the GBDT gap and categorical lanes fit half the trees (`_GBDT_GAPS_TREES`,
     # `_GBDT_CAT_TREES`, `_GBDT_CTR_TABLES_TREES`); rows, depth, rate and options unchanged
     "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
-    "gbdt-cat-rmse": "verify-light-20261128-2",
-    "gbdt-cat-bootstrap": "verify-light-20261128-2",
-    "gbdt-cat-noise": "verify-light-20261128-2",
-    "gbdt-cat-ordered": "verify-light-20261128-2",
-    "gbdt-cat-rest": "verify-light-20261128-2",
-    "gbdt-cat-nonsym": "verify-light-20261128-2",
+    "gbdt-cat-rmse": "fixtures-light-20261129-2",
+    "gbdt-cat-bootstrap": "fixtures-light-20261129-2",
+    "gbdt-cat-noise": "fixtures-light-20261129-2",
+    "gbdt-cat-ordered": "fixtures-light-20261129-2",
+    "gbdt-cat-rest": "fixtures-light-20261129-2",
+    "gbdt-cat-nonsym": "fixtures-light-20261129-2",
     "gbdt-weighted-symmetric": "verify-light-20261128-2",
     "gbdt-weighted-nonsym": "verify-light-20261128-2",
-    "gbdt-weighted-rank": "trees-half-20261128-1",
+    "gbdt-weighted-rank": "fixtures-light-20261129-2",
     "gbdt-eval-gaps": "verify-light-20261128-2",
     "gbdt-weighted-rest": "verify-light-20261128-2",
-    "gbdt-weighted-special": "verify-light-20261128-2",
+    "gbdt-weighted-special": "fixtures-light-20261129-2",
     "gbdt-shape-gaps": "verify-light-20261128-2",
     "gbdt-rest-gaps": "verify-light-20261128-2",
     "gbdt-pointwise-arms": "verify-light-20261128-2",
     "gbdt-pointwise-rest": "verify-light-20261128-2",
-    "gbdt-ordered-weights": "verify-light-20261128-2",
+    "gbdt-ordered-weights": "fixtures-light-20261129-2",
     "gbdt-nonsym-rest": "verify-light-20261128-2",
     "gbdt-symmetric-rest": "verify-light-20261128-2",
     "gbdt-multi-walk": "verify-light-20261128-2",
@@ -1818,10 +1818,10 @@ LANE_REVISIONS = {
     "generic-digest-other": "verify-light-20261128-2",
     "check-generic-other": "verify-light-20261128-2",
     "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
-    "gbdt-rank-bootstrap": "verify-light-20261128-2",
-    "gbdt-rank-leaves": "verify-light-20261128-2",
-    "gbdt-rank-pointwise-arms": "verify-light-20261128-2",
-    "gbdt-rank-pairs": "verify-light-20261128-2",
+    "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
+    "gbdt-rank-leaves": "fixtures-light-20261129-2",
+    "gbdt-rank-pointwise-arms": "fixtures-light-20261129-2",
+    "gbdt-rank-pairs": "fixtures-light-20261129-2",
     "gbdt-adapter-score-weighted": "verify-light-20261128-2",
     "mamba1-int8w": "verify-light-20261128-2",
     "mamba2-bf16w": "verify-light-20261128-2",
@@ -2064,6 +2064,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-05, lane/slow-verification-lanes: rows 20000 -> 6000 (floored at 5000, the min_fold_size "
         "arm) and trees 20 -> 8; Bayesian bootstrap, noise and NewtonCosine twin kept"),
     "gbdt-binary-columns": (
+        "2026-11-29, lane/fixtures-light-2: trees 4 -> 2 for the six fits; rows (floored at 5000) unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: trees 8 -> 4 for the six fits; rows (floored at 5000) unchanged; before that: "
         "2026-11-05, lane/slow-verification-lanes: rows 20000 -> 6000 (floored at 5000) and trees 20 -> 8 "
         "for all six fits; batch part on the first 2048 held-out rows"),
@@ -2150,36 +2151,42 @@ NON_SIZE_REVISIONS = {
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-rmse": (
+        "2026-11-29, lane/fixtures-light-2: `_GBDT_CAT_TREES` 6 -> 3; rows, depth, rate and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-bootstrap": (
+        "2026-11-29, lane/fixtures-light-2: `_GBDT_CAT_TREES` 6 -> 3; rows, depth, rate and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-noise": (
+        "2026-11-29, lane/fixtures-light-2: `_GBDT_CAT_TREES` 6 -> 3; rows, depth, rate and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-ordered": (
+        "2026-11-29, lane/fixtures-light-2: `_GBDT_CAT_TREES` 6 -> 3; rows, depth, rate and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-rest": (
+        "2026-11-29, lane/fixtures-light-2: `_GBDT_CAT_TREES` 6 -> 3; the held-out fit's explicit 30, rows, depth, rate and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-cat-nonsym": (
+        "2026-11-29, lane/fixtures-light-2: `_GBDT_CAT_TREES` 6 -> 3 (the two held-out fits too); rows, depth, rate and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
@@ -2198,6 +2205,8 @@ NON_SIZE_REVISIONS = {
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-weighted-rank": (
+        "2026-11-29, lane/fixtures-light-2: 4 trees a fit (`_GBDT_GAPS_TREES`; an explicit 10 had kept it out of the "
+        "trees-half cut) and the option fits dealt (`_spread`: YetiRank on every cell, `base` all six); rows unchanged. Before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
@@ -2215,6 +2224,7 @@ NON_SIZE_REVISIONS = {
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-weighted-special": (
+        "2026-11-29, lane/fixtures-light-2: the five rank fits at `_GBDT_GAPS_TREES` (4) trees, were an explicit 10; the OrderedRMSE and FeatureFreq fits unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
@@ -2245,6 +2255,7 @@ NON_SIZE_REVISIONS = {
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
         "parts and the nine fixtures unchanged"),
     "gbdt-ordered-weights": (
+        "2026-11-29, lane/fixtures-light-2: the Ordered option fits and the CTR fit at 2 trees (were 4); the held-out fit's explicit 30, rows and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
@@ -2334,12 +2345,16 @@ NON_SIZE_REVISIONS = {
     "gbdt-yeti-rank-pointwise": (
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-bootstrap": (
+        "2026-11-29, lane/fixtures-light-2: `_gbdt_rank_fits` at 4 trees (was 10); rows and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-leaves": (
+        "2026-11-29, lane/fixtures-light-2: `_gbdt_rank_fits` at 4 trees (was 10); rows and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-pointwise-arms": (
+        "2026-11-29, lane/fixtures-light-2: `_gbdt_rank_fits` at 4 trees (was 10); rows and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-pairs": (
+        "2026-11-29, lane/fixtures-light-2: `_gbdt_rank_fits` at 4 trees (was 10); rows and options unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-adapter-score-weighted": (
         "2026-11-28, lane/verify-light-1: 3 trees a model (was 20; 22 s a cell on the 0.9.0 Apple record): the lane is the weighted score on the pinned-sum path; rows and depth unchanged"),
@@ -3160,7 +3175,9 @@ def _(ml, X, yc, yr, Xh=None):
     # 1024 (split_points.mojo:829) and both flag values on every fixture (the
     # refusal below still checks); the tree count is not what this lane checks.
     rows = 6000                                  # FLOORED, see @floor above
-    trees = 4                                    # lane verify-light-1, 2026-11-28: was 8 (11 s a cell on Apple)
+    trees = 2                                    # lane verify-light-1, 2026-11-28: was 8 (11 s a cell on Apple);
+    # lane fixtures-light-2, 2026-11-29: 2 (was 4): leaf_ulp and ordered_prefix (every fold's estimation prefix)
+    # fault bodies tree one runs; tree two keeps a later tree; rows (the floor) unchanged
     X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     X = _gbdt_binary_columns(X)
     Xh = None if Xh is None else _gbdt_binary_columns(Xh)
@@ -5498,7 +5515,11 @@ def _ctr_saved_or_fit(ml, fit):
 # still move the cells. The eval-set fits keep their own explicit 30 trees (their early stop and best-model shrink
 # need the room); depth, rows, rate and every option are unchanged. LANE_REVISIONS: trees-half-20261128-1.
 _GBDT_GAPS_TREES = 4         # was 8: `_gbdt_gaps_kw`, gbdt-weighted-rest's categorical fits and its OrderedRMSE
-_GBDT_CAT_TREES = 6          # was 12: `_gbdt_cat_fits`, gbdt-cat-rest, gbdt-cat-nonsym
+_GBDT_CAT_TREES = 3          # was 12, then 6: `_gbdt_cat_fits`, gbdt-cat-rest, gbdt-cat-nonsym
+# lane fixtures-light-2, 2026-11-29: 3 (was 6), the same argument one step on: every categorical arm faults a body
+# tree one runs (ctr_prior, cat_perm_export, ctr_ordered, ordered_permutation, ns_take_bin, exact_weight, leaf_ulp)
+# and the fused-cursor arms read the cursor from tree two on, which trees two and three carry; the explicit-30
+# eval fits are unchanged
 _GBDT_CTR_TABLES_TREES = 3   # was 20, then 10: gbdt-categorical-ctr-tables' one fit (every CTR table is built at
                              # tree one; lane verify-light-1, 2026-11-28: 3 keeps a first, middle and last tree)
 
@@ -6157,7 +6178,9 @@ def _gbdt_rank_fits(ml, X, yr, Xh, configs, max_rows=_GBDT_RANK_ROWS):
         pair_w = _hw((len(pairs),), "gbdt-rank:pairs_weight", 0.5, 2.0)
     parts, first = {}, None
     for name, loss, options, with_pairs in _spread(configs):
-        kw = dict(n_estimators=10, max_depth=4, learning_rate=_GBDT_RANK_RATE, l2_leaf_reg=3.0,
+        # lane fixtures-light-2, 2026-11-29: 4 trees (was 10): the rank lanes' arms (rank_group_boundary,
+        # pair_weight, leaf_ulp) fault bodies tree one runs; lambdarank and rank_xendcg set their own 3
+        kw = dict(n_estimators=4, max_depth=4, learning_rate=_GBDT_RANK_RATE, l2_leaf_reg=3.0,
                   border_count=128, boosting_type="Plain", random_state=7, loss=loss,
                   bootstrap_type="No", random_strength=0.0, leaf_estimation_method="Newton",
                   leaf_estimation_iterations=1)
@@ -6501,7 +6524,10 @@ def _(ml, X, yc, yr, Xh=None):
     groups, rel = _rank_groups(rows), _relevance(yr[:rows])
     w = _hw((rows,), "gbdt-gaps:rank:sample_weight", 0.25, 4.0)
     parts, first = {}, None
-    for name, loss, options in [
+    # lane fixtures-light-2, 2026-11-29: `_GBDT_GAPS_TREES` trees a fit (an explicit 10 had kept this lane out of
+    # the trees-half cut its revision names) and the five option fits dealt (`_spread`: YetiRank, the infer, model
+    # and batch columns' fit, on every cell; `base` runs all six). Both leaf_ulp arms fault a body tree one runs.
+    for name, loss, options in _spread([
         ("YetiRank", "YetiRank", {}),
         ("YetiRank_bernoulli", "YetiRank", dict(bootstrap_type="Bernoulli", subsample=0.7)),
         ("YetiRank_noise", "YetiRank", dict(random_strength=1.0)),
@@ -6509,8 +6535,8 @@ def _(ml, X, yc, yr, Xh=None):
         ("PairLogit_bayesian", "PairLogit", dict(bootstrap_type="Bayesian", bagging_temperature=1.0)),
         ("PairLogit_gradient3", "PairLogit", dict(leaf_estimation_method="Gradient",
                                                   leaf_estimation_iterations=3)),
-    ]:
-        kw = dict(loss=loss, max_depth=4, n_estimators=10, leaf_estimation_method="Newton",
+    ]):
+        kw = dict(loss=loss, max_depth=4, n_estimators=_GBDT_GAPS_TREES, leaf_estimation_method="Newton",
                   leaf_estimation_iterations=1)
         kw.update(options)
         m = ml.GradientBoosting(**_gbdt_gaps_kw(**kw)).fit(Xr, rel, group_id=groups, sample_weight=w)
@@ -6665,7 +6691,9 @@ def _(ml, X, yc, yr, Xh=None):
         ("PairLogit_pointwise_bernoulli", "PairLogit", dict(pw, score_function="Cosine",
                                                             bootstrap_type="Bernoulli", subsample=0.7)),
     ]):
-        kw = dict(loss=loss, max_depth=4, n_estimators=10, leaf_estimation_method="Newton",
+        # lane fixtures-light-2, 2026-11-29: `_GBDT_GAPS_TREES` trees (was an explicit 10): leaf_ulp and
+        # query_mean_weight fault bodies tree one runs; the OrderedRMSE fit below carries the cursor arm
+        kw = dict(loss=loss, max_depth=4, n_estimators=_GBDT_GAPS_TREES, leaf_estimation_method="Newton",
                   leaf_estimation_iterations=1)
         kw.update(options)
         m = ml.GradientBoosting(**_gbdt_gaps_kw(**kw)).fit(Xr, rel, group_id=groups, sample_weight=w)
@@ -7003,8 +7031,11 @@ def _(ml, X, yc, yr, Xh=None):
     w = _hw((rows,), "gbdt-ordered-weights:sample_weight", 0.25, 4.0)
     wz = w.copy()
     wz[::7] = np.float32(0.0)
+    # lane fixtures-light-2, 2026-11-29: the Ordered option and CTR fits at 2 trees (were `_GBDT_GAPS_TREES`, 4):
+    # ordered_fold_weight and leaf_ulp fault every (permutation, fold) task's leaves from tree one, tree two keeps
+    # a later tree; the held-out fit sets its own 30
     ordered = dict(boosting_type="Ordered", score_function="Cosine", leaf_estimation_iterations=1,
-                   boost_from_average=False)
+                   boost_from_average=False, n_estimators=2)
     parts, first, deal = {}, None, _Dealer()
     for name, Xf, yf, wf, options in deal.units([
         ("logloss_weighted", X, yc, w, dict(loss="Logloss")),
