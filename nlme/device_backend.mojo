@@ -123,6 +123,7 @@ struct NlmeDevice(NlmeBackend):
     var d_red_a: DeviceBuffer[DType.float32]
     var d_red_b: DeviceBuffer[DType.float32]
     var d_cross: DeviceBuffer[DType.float32]
+    var h_phi: List[Float32]
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -165,6 +166,7 @@ struct NlmeDevice(NlmeBackend):
         self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
+        self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.d_spec = d_spec^
         self.d_fs = d_fs^
         self.d_rf = d_rf^
@@ -201,12 +203,13 @@ struct NlmeDevice(NlmeBackend):
         _ = self.ctx^
 
     def _upload_phi(mut self, phi: List[Float32]) raises:
-        var words = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
+        # The owner's own host words (h_phi), so the copy needs no synchronize of its
+        # own: the launch after it is ordered on the same stream, and every pass ends
+        # in a read that synchronizes before h_phi is written again.
         for i in range(len(phi)):  # driver-loop: over the outer parameters
-            words[i] = phi[i]
-        self.ctx.enqueue_copy(dst_buf=self.d_phi, src_ptr=words.unsafe_ptr())
-        self.ctx.synchronize()
-        _ = words^
+            self.h_phi[i] = phi[i]
+        var src = self.h_phi.unsafe_ptr()
+        self.ctx.enqueue_copy(dst_buf=self.d_phi, src_ptr=src)
 
     def _acc(mut self) -> NF:
         return self.d_eta_a.unsafe_ptr() if self.acc_is_a else self.d_eta_b.unsafe_ptr()

@@ -133,9 +133,11 @@ def check(public, method):
         # lane sc-dpt-1: the path map of the DiffusionMap.pseudotime endpoint, from the other end, one component
         from ._verify_api_estimators import dpt_path_map
         return cls(dpt_path_map(resolve('mojolearn.manifold.DiffusionMap')(n_comps=2)),3,n_dcs=1)
+    if name in FUNCTIONS:return cls()
     if name=='NonlinearMixedEffects':
-        # lane nlme-1: four subjects, one IV bolus and three observations each, observations simulated by the
-        # estimator from a fixed seed; FOCEI capped at three outer iterations, no covariance step
+        # lane nlme-1 (tested after every existing name): four subjects, one IV bolus and three observations each,
+        # observations simulated by the estimator from a fixed seed; FOCEI capped at three outer iterations, no
+        # covariance step
         ids=np.repeat(np.arange(1,5),4).astype(np.float32)
         t=np.tile(np.array([0,1,4,8],np.float32),4)
         amt=np.where(t==0,100,0).astype(np.float32)
@@ -145,7 +147,6 @@ def check(public, method):
         m.fit(ids,t,dv,AMT=amt)
         if method=='fit':return [m.theta_,m.omega_,m.sigma_,m.ofv_,m.eta_]
         return m.predict(ids,t,AMT=amt)
-    if name in FUNCTIONS:return cls()
     raise ValueError('unimplemented utility fixture: '+public+'.'+method)
 
 
