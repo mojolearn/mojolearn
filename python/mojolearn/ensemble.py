@@ -869,9 +869,10 @@ class GradientBoosting(_NumericModeMixin):
         and 1). A feature in no group may be used at the root of a tree,
         and below a split on it only the features already on the path may
         be used. Same losses and the same resolution of settings left at
-        None as ``monotone_constraints``. Not available when a categorical
-        feature is encoded by target statistics: list such columns in
-        ``one_hot_features``.
+        None as ``monotone_constraints``. A categorical feature in
+        ``cat_features`` is constrained as the one feature it is: its target
+        statistic columns are used where the feature is allowed, and a split
+        on one of them puts the feature on the path.
     reg_alpha : float, optional
         L1 penalty on leaf values (XGBoost's ``reg_alpha``, LightGBM's
         ``lambda_l1``), beside the L2 penalty ``l2_leaf_reg``. None (the

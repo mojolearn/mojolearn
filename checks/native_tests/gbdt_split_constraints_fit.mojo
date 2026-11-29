@@ -3,7 +3,7 @@
 """GradientBoosting fits under split constraints through the native fit,
 on both columns (lane gbdt-constraints-4, 2026-11-29).
 
-Seven fits of 300 rows x 4 features (an integer-hash stream, the same bits
+Nine fits of 300 rows x 4 features (an integer-hash stream, the same bits
 on every host), four trees of depth 3, every work-changing option explicit,
 each carrying its constraints as the request's ninth option string
 (`gbdt/options/split_constraints_request.mojo`, the string the public fit
@@ -16,6 +16,10 @@ builds):
     4  Depthwise RMSE, max_delta_step 0.02
     5  Depthwise RMSE, monotone_constraints {0: +1}, monotone_penalty 4
     6  Depthwise RMSE, reg_alpha 1e9 (every gradient sum thresholded)
+    7  Depthwise RMSE, interaction_constraints [[0, 1], [2, 3]], feature 3
+       in four categories under cat_features (CTR columns; lane gbdt-gaps-1)
+    8  Depthwise RMSE, monotone_constraints {0: +1, 3: +1}, feature 3 in
+       three categories under one_hot_features (lane gbdt-gaps-1)
 
 The target rises with feature 0, falls with feature 1 and carries the
 product of features 2 and 3; unit 1's is its sign.
@@ -28,8 +32,17 @@ parameter promises, read with the host model-text reader:
     0, 1  the raw score never moves against a constrained feature's sign
           when that feature is swept over a 17-point grid with the others
           held at six rows' values (exact: each tree is an ordered step
-          function and float32 addition is monotone in each term)
-    2     every tree splits on features of one group only
+          function and float32 addition is monotone in each term); and in
+          every tree each split on a constrained feature has every leaf of
+          its high side at or above every leaf of its low side
+    8     the same sweep of numeric feature 0, and the split rule on both
+          features: a split on the one-hot column sends its category (the
+          high side for +1) to leaves at or above every leaf of the rest.
+          The SUM over trees has no order over the categories (each tree
+          ranks the category it splits off first; XGBoost's rule is per
+          split), so the one-hot property is held per tree and per split
+    2, 7  every tree splits on columns of one group only (unit 7: the CTR
+          columns of feature 3 are columns 3 and up, in feature 3's group)
     4     no score is further from zero than trees * rate * max_delta_step
     5     the score does not move at all along the constrained feature
     6     every score is exactly zero
@@ -60,6 +73,10 @@ from gbdt.options.split_constraints_text import (
     split_constraints_of_text,
     split_constraints_on_columns,
 )
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TAllowedRows,
+)
+from gbdt.models.model_text import parse_f32
 from std.testing import TestSuite
 
 comptime CONS_ROWS = 300
@@ -67,7 +84,7 @@ comptime CONS_D = 4
 comptime CONS_TREES = 4
 #: NOT a power of two would change nothing here: 0.5 keeps the leaf bound exact
 comptime CONS_RATE = 0.5
-comptime CONS_UNITS = 7
+comptime CONS_UNITS = 9
 comptime CONS_GRID = 17
 comptime CONS_BASE = 6
 comptime CONS_STEP_LIMIT = 0.02
@@ -136,8 +153,25 @@ def _request(unit: Int) -> SplitConstraintsRequest:
         r.monotone_features.append(0)
         r.monotone_signs.append(1)
         r.monotone_penalty = 4.0
-    else:
+    elif unit == 6:
         r.reg_alpha = 1.0e9
+    elif unit == 7:
+        # lane gbdt-gaps-1: feature 3 is CTR-encoded (cat_features), its
+        # target-statistic columns stand for it in the groups
+        r.group_offsets.append(0)
+        r.group_features.append(0)
+        r.group_features.append(1)
+        r.group_offsets.append(2)
+        r.group_features.append(2)
+        r.group_features.append(3)
+        r.group_offsets.append(4)
+    else:
+        # lane gbdt-gaps-1: a rising sign on numeric feature 0 and on the
+        # one-hot column 3
+        r.monotone_features.append(0)
+        r.monotone_signs.append(1)
+        r.monotone_features.append(3)
+        r.monotone_signs.append(1)
     return r^
 
 
@@ -162,8 +196,23 @@ def _opts(unit: Int) raises -> GbdtOpts:
         o.max_leaves = 8
     else:
         o.grow_policy = "Depthwise"
+    if unit == 7:
+        o.cat_features = [3]
+    elif unit == 8:
+        o.one_hot_features = [3]
     o.constraints = split_constraints_text(_request(unit))
     return o^
+
+
+def _unit_inputs(unit: Int) -> GbdtInputs:
+    """The fixture of `unit`: units 7 and 8 code feature 3 into categories
+    (four, a CTR column under cat_features; three, a one-hot column)."""
+    var inp = _inputs(unit == 1)
+    if unit == 7 or unit == 8:
+        var cells = Float32(4.0) if unit == 7 else Float32(3.0)
+        for i in range(CONS_ROWS):  # small-loop(rows of one light fixture)
+            inp.x[3 * CONS_ROWS + i] = Float32(Int(inp.x[3 * CONS_ROWS + i] * cells))
+    return inp^
 
 
 def _sweep(text: String, x: List[Float32], feature: Int) raises -> List[Float32]:
@@ -222,17 +271,91 @@ def _one_group_per_tree(text: String, what: String) raises:
             raise Error(what + ": tree " + String(t) + " splits on features of both interaction groups")
 
 
+def _split_sides_ordered(text: String, feature: Int, sign: Int, what: String) raises:
+    """Raise unless, in every tree, each split on `feature` has every leaf
+    of its high side (the right child: `bin > border`, or the category of a
+    one-hot node) at or above every leaf of its low side for sign +1 (at or
+    below for -1). The model text's `node <t> <i> <feature> <bin> <left>
+    <right> ...` records are pre-order with leaf counts (the left child is
+    node i + 1, the right node i + left) and its `leaf <t> <bin> <tok>`
+    records number the leaves left to right (one output: RMSE)."""
+    var node_tree = List[Int]()
+    var node_feature = List[Int]()
+    var node_left = List[Int]()
+    var node_right = List[Int]()
+    var leaf_tree = List[Int]()
+    var leaf_value = List[Float32]()
+    for raw in text.split("\n"):  # driver-loop: over the model text's records (a few dozen)
+        var line = String(raw)
+        var words = line.split(" ")
+        if len(words) >= 7 and String(words[0]) == "node":
+            node_tree.append(Int(String(words[1])))
+            node_feature.append(Int(String(words[3])))
+            node_left.append(Int(String(words[5])))
+            node_right.append(Int(String(words[6])))
+        elif len(words) == 4 and String(words[0]) == "leaf":
+            leaf_tree.append(Int(String(words[1])))
+            leaf_value.append(parse_f32(String(words[3])))
+    var n0 = 0
+    var l0 = 0
+    var checked = 0
+    while n0 < len(node_tree):  # driver-loop: over the model's trees
+        var t = node_tree[n0]
+        var n1 = n0
+        while n1 < len(node_tree) and node_tree[n1] == t:
+            n1 += 1
+        while l0 < len(leaf_tree) and leaf_tree[l0] != t:
+            l0 += 1
+        # the leaf offset of every node: its subtree's first leaf
+        var offset = List[Int](length=n1 - n0, fill=0)
+        for i in range(n1 - n0):  # small-loop(nodes of one shallow tree)
+            var left = node_left[n0 + i]
+            if left > 1:
+                offset[i + 1] = offset[i]
+            if node_right[n0 + i] > 1:
+                offset[i + left] = offset[i] + left
+        for i in range(n1 - n0):  # small-loop(nodes of one shallow tree)
+            if node_feature[n0 + i] != feature:
+                continue
+            var lo = l0 + offset[i]
+            var mid = lo + node_left[n0 + i]
+            var hi = mid + node_right[n0 + i]
+            var low_max = leaf_value[lo]
+            for k in range(lo, mid):  # small-loop(leaves of one subtree)
+                low_max = max(low_max, leaf_value[k]) if sign > 0 else min(low_max, leaf_value[k])
+            for k in range(mid, hi):  # small-loop(leaves of one subtree)
+                var bad = leaf_value[k] < low_max if sign > 0 else leaf_value[k] > low_max
+                if bad:
+                    raise Error(
+                        what + ": tree " + String(t) + " node " + String(i) + " splits on feature "
+                        + String(feature) + " and its high side holds leaf " + String(leaf_value[k])
+                        + " against " + String(low_max) + " on its low side (sign " + String(sign) + ")"
+                    )
+            checked += 1
+        n0 = n1
+    _ = checked
+
+
 def _check_property(unit: Int, text: String) raises:
     var what = "gbdt_split_constraints_fit unit " + String(unit)
     var x = _features()
     if unit == 0:
         _direction(text, x, 0, 1, what)
         _direction(text, x, 1, 1, what)
+        _split_sides_ordered(text, 0, 1, what)
+        _split_sides_ordered(text, 1, 1, what)
     elif unit == 1:
         _direction(text, x, 0, 1, what)
         _direction(text, x, 1, -1, what)
-    elif unit == 2:
+        _split_sides_ordered(text, 0, 1, what)
+        _split_sides_ordered(text, 1, -1, what)
+    elif unit == 2 or unit == 7:
         _one_group_per_tree(text, what)
+    elif unit == 8:
+        var coded = _unit_inputs(8)
+        _direction(text, coded.x, 0, 1, what)
+        _split_sides_ordered(text, 0, 1, what)
+        _split_sides_ordered(text, 3, 1, what)
     elif unit == 5:
         _direction(text, x, 0, 0, what)
     elif unit == 4 or unit == 6:
@@ -257,7 +380,7 @@ def test_host_text_is_device_text() raises:
 
     def host_fit(unit: Int) raises {imm texts_addr}:
         var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var outcome = fit[_HostFit](_opts(unit), _inputs(unit == 1))
+        var outcome = fit[_HostFit](_opts(unit), _unit_inputs(unit))
         p[unit] = outcome.text.copy()
 
     var host_error = String("")
@@ -271,7 +394,7 @@ def test_host_text_is_device_text() raises:
         if host_texts[unit].byte_length() == 0:
             continue  # the host fit failed and is recorded
         try:
-            var outcome = fit[_DeviceFit](_opts(unit), _inputs(unit == 1))
+            var outcome = fit[_DeviceFit](_opts(unit), _unit_inputs(unit))
             if outcome.text != host_texts[unit]:
                 raise Error(
                     "gbdt_split_constraints_fit unit " + String(unit)
@@ -339,11 +462,14 @@ def test_request_text() raises:
     # input features to learner columns: feature 0 is CTR-encoded (two CTR
     # columns, no column of its own), features 1 and 2 keep one column each
     var column_feature: List[Int] = [-1, -1, 1, 2]
+    var ctr_column: List[Int] = [0, 1]
+    var ctr_feature: List[Int] = [0, 0]
+    var no_ctr = List[Int]()
     var signed = SplitConstraintsRequest()
     signed.monotone_features.append(2)
     signed.monotone_signs.append(-1)
     var moved = split_constraints_on_columns(
-        split_constraints_of_text(split_constraints_text(signed), 3), column_feature, 3
+        split_constraints_of_text(split_constraints_text(signed), 3), column_feature, 3, ctr_column, ctr_feature
     )
     require(len(moved.monotone) == 4 and moved.monotone[3] == Int32(-1) and moved.monotone[2] == Int32(0)
             and moved.monotone[0] == Int32(0), "the sign moves to its feature's column")
@@ -353,25 +479,66 @@ def test_request_text() raises:
     var column_refused = 0
     try:
         _ = split_constraints_on_columns(
-            split_constraints_of_text(split_constraints_text(on_ctr), 3), column_feature, 3
+            split_constraints_of_text(split_constraints_text(on_ctr), 3), column_feature, 3, ctr_column, ctr_feature
         )
     except e:
         column_refused += 1
+    require(column_refused == 1, "a sign on a CTR feature is refused")
+    # interaction groups name SOURCE features (lane gbdt-gaps-1): feature 0's
+    # two CTR columns stand for feature 0. [[1, 2]] moves to columns [2, 3],
+    # and feature 0 (two columns) gets its own group [0, 1]
     var grouped = SplitConstraintsRequest()
     grouped.group_offsets.append(0)
     grouped.group_features.append(1)
     grouped.group_features.append(2)
     grouped.group_offsets.append(2)
+    var on_cols = split_constraints_on_columns(
+        split_constraints_of_text(split_constraints_text(grouped), 3), column_feature, 3, ctr_column, ctr_feature
+    )
+    require(on_cols.group_count() == 2 and on_cols.group_offsets[1] == 2 and on_cols.group_offsets[2] == 4
+            and on_cols.group_features[0] == 2 and on_cols.group_features[1] == 3
+            and on_cols.group_features[2] == 0 and on_cols.group_features[3] == 1,
+            "groups over CTR columns: [[1, 2]] -> [[2, 3], [0, 1]]")
+    # the allowed sets: below a split on CTR column 0 (feature 0, in no
+    # group) its sibling column 1 stays allowed and columns 2, 3 do not;
+    # below a split on column 2 (feature 1) columns 2, 3 are allowed
+    var rows = TAllowedRows(4, 4, on_cols.group_count())
+    var r0 = rows.child_row(0, 0, on_cols)
+    require(rows.allowed[r0 * 4 + 0] == 1 and rows.allowed[r0 * 4 + 1] == 1 and rows.allowed[r0 * 4 + 2] == 0
+            and rows.allowed[r0 * 4 + 3] == 0, "below a CTR column: its feature's columns only")
+    var rows_b = TAllowedRows(4, 4, on_cols.group_count())
+    var r2 = rows_b.child_row(0, 2, on_cols)
+    require(rows_b.allowed[r2 * 4 + 0] == 0 and rows_b.allowed[r2 * 4 + 1] == 0 and rows_b.allowed[r2 * 4 + 2] == 1
+            and rows_b.allowed[r2 * 4 + 3] == 1, "below feature 1 at the root: its group's columns")
+    # feature 0 grouped with feature 1: [[0, 1]] -> [[0, 1, 2], [0, 1]]
+    var with_ctr = SplitConstraintsRequest()
+    with_ctr.group_offsets.append(0)
+    with_ctr.group_features.append(0)
+    with_ctr.group_features.append(1)
+    with_ctr.group_offsets.append(2)
+    var on_cols2 = split_constraints_on_columns(
+        split_constraints_of_text(split_constraints_text(with_ctr), 3), column_feature, 3, ctr_column, ctr_feature
+    )
+    require(on_cols2.group_count() == 2 and on_cols2.group_offsets[1] == 3 and on_cols2.group_features[0] == 0
+            and on_cols2.group_features[1] == 1 and on_cols2.group_features[2] == 2,
+            "a group holding a CTR-encoded feature holds its CTR columns")
+    var rows2 = TAllowedRows(4, 4, on_cols2.group_count())
+    var q1 = rows2.child_row(0, 1, on_cols2)
+    require(rows2.allowed[q1 * 4 + 0] == 1 and rows2.allowed[q1 * 4 + 1] == 1 and rows2.allowed[q1 * 4 + 2] == 1
+            and rows2.allowed[q1 * 4 + 3] == 0, "below CTR column 1: feature 0's group")
+    # a column with no source feature (a tree-CTR slot) is refused with groups
+    var slotted: List[Int] = [-1, -1, 1, 2, -1]
+    var slot_refused = 0
     try:
         _ = split_constraints_on_columns(
-            split_constraints_of_text(split_constraints_text(grouped), 3), column_feature, 3
+            split_constraints_of_text(split_constraints_text(grouped), 3), slotted, 3, ctr_column, ctr_feature
         )
     except e:
-        column_refused += 1
-    require(column_refused == 2, "a sign on a CTR feature and groups over CTR columns are refused")
+        slot_refused += 1
+    require(slot_refused == 1, "groups with a combination column are refused")
     var plain_columns: List[Int] = [0, 1, 2]
     var same = split_constraints_on_columns(
-        split_constraints_of_text(split_constraints_text(grouped), 3), plain_columns, 3
+        split_constraints_of_text(split_constraints_text(grouped), 3), plain_columns, 3, no_ctr, no_ctr
     )
     require(same.group_count() == 1 and same.group_features[1] == 2, "one column per feature: the spec itself")
 

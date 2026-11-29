@@ -615,6 +615,11 @@ struct GbdtCtrHostShape(Copyable, Movable):
     #: -1 for a CTR column (read by a fit with split constraints,
     #: `gbdt/options/split_constraints_text.mojo::split_constraints_on_columns`)
     var column_src: List[Int]
+    #: the CTR columns and the categorical feature each one encodes (read
+    #: by a fit with interaction constraints, the same lists as the device
+    #: fit's, lane gbdt-gaps-1)
+    var ctr_column: List[Int]
+    var ctr_feature: List[Int]
 
 
 def gbdt_ctr_host_prelude(
@@ -763,6 +768,8 @@ def gbdt_ctr_host_prelude(
     #: column), and the CTR-bearing categorical features with their
     #: cardinalities and dense codes: read by the tree CTRs only
     var column_src = List[Int]()
+    var ctr_column = List[Int]()
+    var ctr_feature = List[Int]()
     var tree_cat_features = List[Int]()
     var tree_cat_cards = List[Int]()
     var tree_cat_codes = List[List[UInt32]]()
@@ -818,6 +825,8 @@ def gbdt_ctr_host_prelude(
                     ord = dep_first_ordinal + d
             dep_ordinal_of_column.append(ord)
             column_src.append(-1)
+            ctr_column.append(len(columns) - 1)
+            ctr_feature.append(f)
             ctr_column_count += 1
         if max_ctr_complexity > 1:
             tree_cat_features.append(f)
@@ -1020,7 +1029,7 @@ def gbdt_ctr_host_prelude(
     tree_state_out = tree_state^
     return GbdtCtrHostShape(
         est_perm, n_columns, n_base_columns, ctr_column_count, layout^,
-        column_src^,
+        column_src^, ctr_column^, ctr_feature^,
     )
 
 
