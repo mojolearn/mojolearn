@@ -16,7 +16,13 @@ from x_prep.stats_tests import (
     ST_GATHER2, ST_GATHER1, ST_SEG_SORT, ST_STATS, ST_RANKSUM, ST_ANY, ST_RS_SCORE, ST_SIGNED_RANK, ST_SR_SCORE,
     ST_TRIM_STATS, ST_T_SCORE, ST_RANK_BLOCKS, ST_T_BLOCKS,
     ST_ANY_BLOCK, ST_SR_WORDS, ST_T_ONE, ST_TAIL_EXACT,
+    ST_P_COPY, ST_P_DIFF, ST_P_RANK, ST_P_FOLD, ST_P_RS_FIN, ST_P_SRANK, ST_P_SR_FIN, ST_P_TSUM, ST_P_TSS,
+    ST_P_T_FIN, ST_P_TRIM1, ST_P_TRIM2, ST_P_TRIM_FIN, ST_PREC,
 )
+
+#: x_prep/units.mojo op 0, `sort_cols` (the device's parallel column sort, x_prep/dsort.mojo / dradix.mojo; the
+#: host's split column sort, x_prep/host/sort.mojo)
+comptime OP_SORT_COLS = 0
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -44,6 +50,60 @@ struct StPlan(Copyable, Movable):
     var mask: Int
 
 
+# ---------------------------------------------------------------- the route rule (lane devices-gaps-a)
+
+#: THE ROUTE RULE (lane devices-gaps-a, 2026-11-29), from the shape alone (so every column takes the same route and
+#: holds the same words). The per-feature route runs one unit per feature, each walking its n samples: it fills
+#: the device only with many features. With fewer than ST_PAR_FEATURES features (a few SMs' worth of threads,
+#: under one wave of any of our GPUs) and at least ST_PAR_MIN_SAMPLES samples (16 chunks: below that a feature's
+#: serial walk costs less than the sample route's extra launches) a test takes the sample route
+#: (x_prep/stats_tests.mojo "the sample route"): units of ST_PAR_CHUNK samples, folds of ST_PAR_FOLD records. The
+#: constants are thread-occupancy and launch-cost sizes, never a dataset's shape; the rule covers every neighbour.
+comptime ST_PAR_FEATURES = 1024
+comptime ST_PAR_MIN_SAMPLES = 4096
+comptime ST_PAR_CHUNK = 256
+comptime ST_PAR_FOLD = 64
+
+
+def st_par_chunk(n: Int, d: Int, forced: Int) -> Int:
+    """The sample route's chunk for a test of d features of n (pooled) samples, 0 for the per-feature route.
+    `forced` > 0 (the native checks only) takes the sample route with that chunk and fold width at any shape."""
+    if forced > 0:
+        return forced
+    # the last test keeps the route inside the device sort's scratch (x_prep/dradix.mojo `radix_scratch_words`,
+    # about 2.5 words per sorted word, Int32 offsets): a size bound, never a shape
+    if d < ST_PAR_FEATURES and n >= ST_PAR_MIN_SAMPLES and 3 * n * d < (1 << 31):
+        return ST_PAR_CHUNK
+    return 0
+
+
+def _par_fold(mut prog: EncProgram, rec: Int, cnt: Int, d: Int, w: Int) -> Int:
+    """Fold d features' `cnt` partial records (x_prep/stats_tests.mojo ST_PREC words each, feature-major) to one
+    per feature: levels of `st_p_fold_unit` over groups of w, a fixed tree set by (cnt, w). The final records."""
+    var src = rec
+    var c = cnt
+    while c > 1:  # driver-loop: over the fold levels (log_w of the chunk count: sizes only)
+        var ng = (c + w - 1) // w
+        var dst = prog.work(ST_PREC * d * ng)
+        prep_program_stage(prog.program, ST_P_FOLD, d * ng, src, c, dst, w, ng)
+        src = dst
+        c = ng
+    return src
+
+
+def _par_sorted(mut prog: EncProgram, x: StOperand, xo: Int, d: Int) -> Int:
+    """Sample x of d features sorted column by column (`sort_cols`, canonical words, NaN last) into its own block,
+    S[c*n ..]: read in place when its samples are already the rows of a d-wide matrix, else through one
+    `st_p_copy_unit` pass. The block's offset."""
+    var src = xo
+    if not ((x.si == d and x.sc == 1) or (d == 1 and x.si == 1)):
+        src = prog.work(x.n * d)
+        prep_program_stage(prog.program, ST_P_COPY, x.n * d, xo, x.n, x.si, x.sc, src, d)
+    var s = prog.work(x.n * d)
+    prep_program_stage(prog.program, OP_SORT_COLS, d, src, x.n, d, s, 1)
+    return s
+
+
 def _any_flag(mut prog: EncProgram, src: Int, count: Int, stride: Int, off: Int, isfloat: Bool, dst: Int):
     """dst (an int word) = 1 when an item of `count` (word src + i*stride + off) is > 0: one ST_ANY stage over
     blocks of ST_ANY_BLOCK items, one over the blocks' flags."""
@@ -53,28 +113,58 @@ def _any_flag(mut prog: EncProgram, src: Int, count: Int, stride: Int, off: Int,
     prep_program_stage(prog.program, ST_ANY, 1, part, nb, 1, 0, dst, nb, 0)
 
 
+def _fold_w(par: Int) -> Int:
+    """The fold width of the sample route: ST_PAR_FOLD, or the native checks' forced width (at least 2)."""
+    if par > 0:
+        return max(2, par)
+    return ST_PAR_FOLD
+
+
 def rank_sum_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, flags: Int, mwu: Bool,
-                   kmax: Int) -> StPlan:
+                   kmax: Int, par: Int = 0) -> StPlan:
     """mannwhitneyu / ranksums: the gather (NaNs left out per feature), rank_genes_groups' segment sort and exact
     rank sums with x a group against y as the reference group, then the score. `kmax` >= 0: the exact counts'
-    bound (2 (kmax + 1) words per feature); -1: no exact p-value can be asked. OUT: THE TAIL WORDS (x_prep/stats_tests.mojo)."""
+    bound (2 (kmax + 1) words per feature); -1: no exact p-value can be asked. OUT: THE TAIL WORDS (x_prep/stats_tests.mojo).
+    The sample route (`st_par_chunk`; `par` > 0 forces it, native checks only): both samples sorted by
+    `sort_cols`, the doubled ranks and tie terms per chunk, the fold, then the same START / NANS / R2T words."""
     var n = x.n + y.n
     var out = prog.alloc(ST_RANK_BLOCKS * d)
     # [any tie, any NaN]: host words (the door reads the NaN flag for nan_policy='raise')
     var anyw = prog.alloc(2)
     var xo = enc_input(prog, x.words, x.owner)
     var yo = enc_input(prog, y.words, y.owner)
-    var g = prog.work(n * d)
-    var start = prog.work(3 * d)
-    var nans = prog.work(d)
-    var r2t = prog.work(4 * d)
-    var cur = prog.work(4 * d)
+    var ch = st_par_chunk(n, d, par)
+    var start: Int
+    var nans: Int
+    var r2t: Int
     var scr = -1
-    if kmax >= 0:
-        scr = prog.work(2 * (kmax + 1) * d)
-    prep_program_stage(prog.program, ST_GATHER2, d, xo, x.n, x.si, x.sc, yo, y.n, y.si, y.sc, g, start, nans)
-    prep_program_stage(prog.program, ST_SEG_SORT, 2 * d, g, n, d, start, 2)
-    prep_program_stage(prog.program, ST_RANKSUM, d, g, n, 2, d, start, 1, cur, r2t, 1 if mwu else 0)
+    if ch > 0:
+        start = prog.work(3 * d)
+        nans = prog.work(d)
+        r2t = prog.work(4 * d)
+        if kmax >= 0:
+            scr = prog.work(2 * (kmax + 1) * d)
+        var sx = _par_sorted(prog, x, xo, d)
+        var sy = _par_sorted(prog, y, yo, d)
+        var tie = 1 if mwu else 0
+        # the tie terms need y's run starts too; the rank sums only x's positions
+        var pooled = x.n + (y.n if mwu else 0)
+        var nch = max(1, (pooled + ch - 1) // ch)
+        var rec = prog.work(ST_PREC * d * nch)
+        prep_program_stage(prog.program, ST_P_RANK, d * nch, sx, x.n, sy, y.n, rec, ch, nch, tie)
+        var one = _par_fold(prog, rec, nch, d, _fold_w(par))
+        prep_program_stage(prog.program, ST_P_RS_FIN, d, one, sx, x.n, sy, y.n, start, nans, r2t, tie)
+    else:
+        var g = prog.work(n * d)
+        start = prog.work(3 * d)
+        nans = prog.work(d)
+        r2t = prog.work(4 * d)
+        var cur = prog.work(4 * d)
+        if kmax >= 0:
+            scr = prog.work(2 * (kmax + 1) * d)
+        prep_program_stage(prog.program, ST_GATHER2, d, xo, x.n, x.si, x.sc, yo, y.n, y.si, y.sc, g, start, nans)
+        prep_program_stage(prog.program, ST_SEG_SORT, 2 * d, g, n, d, start, 2)
+        prep_program_stage(prog.program, ST_RANKSUM, d, g, n, 2, d, start, 1, cur, r2t, 1 if mwu else 0)
     if mwu:
         _any_flag(prog, r2t, d, 4, 2, True, anyw)
     _any_flag(prog, nans, d, 1, 0, False, anyw + 1)
@@ -84,10 +174,14 @@ def rank_sum_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fla
 
 
 def signed_rank_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bool, d: Int, flags: Int,
-                      zmode: Int, zdrop: Bool, hw: Int) -> StPlan:
+                      zmode: Int, zdrop: Bool, hw: Int, par: Int = 0) -> StPlan:
     """wilcoxon: the one-sample or paired differences (NaNs, and zeros under 'wilcox', left out per feature), their
     |d| sorted (rank_genes_groups' segment sort), the signed-rank sums, then the score. `hw` > 0: the exact
-    counts' (or the sign-flip ranks') words per feature. OUT: THE TAIL WORDS (x_prep/stats_tests.mojo)."""
+    counts' (or the sign-flip ranks') words per feature. OUT: THE TAIL WORDS (x_prep/stats_tests.mojo).
+    The sample route (`st_par_chunk`; `par` > 0 forces it): the differences in place (`st_p_diff_unit`), the kept
+    |d| sorted by `sort_cols` (left-out samples as NaN, last), the signed ranks and tie terms per chunk, the fold,
+    then the same SR / START / NANS / NZ words; the score reads the sorted |d| (its first m words are the
+    per-feature route's sorted kept |d|)."""
     var n = x.n
     var out = prog.alloc(ST_RANK_BLOCKS * d)
     # [any tie, any zero, any NaN]: host words
@@ -96,19 +190,45 @@ def signed_rank_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: 
     var yo = -1
     if paired:
         yo = enc_input(prog, y.words, y.owner)
-    var dd = prog.work(n * d)
-    var aa = prog.work(n * d)
-    var start = prog.work(2 * d)
-    var nans = prog.work(d)
-    var nz = prog.work(d)
-    var sr = prog.work(ST_SR_WORDS * d)
+    var ch = st_par_chunk(n, d, par)
+    var dd: Int
+    var aa: Int
+    var start: Int
+    var nans: Int
+    var nz: Int
+    var sr: Int
     var scr = -1
-    if hw > 0:
-        scr = prog.work(hw * d)
-    prep_program_stage(prog.program, ST_GATHER1, d, xo, n, x.si, x.sc, yo, y.si, y.sc, dd, aa, start, nans,
-                       1 if zdrop else 0, 2, nz)
-    prep_program_stage(prog.program, ST_SEG_SORT, d, aa, n, d, start, 1)
-    prep_program_stage(prog.program, ST_SIGNED_RANK, d, dd, aa, n, start, sr, zmode)
+    if ch > 0:
+        dd = prog.work(n * d)
+        var a_rows = prog.work(n * d)
+        start = prog.work(2 * d)
+        nans = prog.work(d)
+        nz = prog.work(d)
+        sr = prog.work(ST_SR_WORDS * d)
+        if hw > 0:
+            scr = prog.work(hw * d)
+        prep_program_stage(prog.program, ST_P_DIFF, n * d, xo, n, x.si, x.sc, yo, y.si, y.sc, a_rows, dd, d,
+                           1 if zdrop else 0)
+        aa = prog.work(n * d)
+        prep_program_stage(prog.program, OP_SORT_COLS, d, a_rows, n, d, aa, 1)
+        var nch = max(1, (n + ch - 1) // ch)
+        var rec = prog.work(ST_PREC * d * nch)
+        prep_program_stage(prog.program, ST_P_SRANK, d * nch, dd, aa, n, rec, ch, nch, 1 if zdrop else 0, zmode)
+        var one = _par_fold(prog, rec, nch, d, _fold_w(par))
+        prep_program_stage(prog.program, ST_P_SR_FIN, d, one, n, sr, start, nans, nz, 1 if zdrop else 0)
+    else:
+        dd = prog.work(n * d)
+        aa = prog.work(n * d)
+        start = prog.work(2 * d)
+        nans = prog.work(d)
+        nz = prog.work(d)
+        sr = prog.work(ST_SR_WORDS * d)
+        if hw > 0:
+            scr = prog.work(hw * d)
+        prep_program_stage(prog.program, ST_GATHER1, d, xo, n, x.si, x.sc, yo, y.si, y.sc, dd, aa, start, nans,
+                           1 if zdrop else 0, 2, nz)
+        prep_program_stage(prog.program, ST_SEG_SORT, d, aa, n, d, start, 1)
+        prep_program_stage(prog.program, ST_SIGNED_RANK, d, dd, aa, n, start, sr, zmode)
     _any_flag(prog, sr, d, ST_SR_WORDS, 7, False, anyw)
     _any_flag(prog, nz, d, 1, 0, False, anyw + 1)
     _any_flag(prog, nans, d, 1, 0, False, anyw + 2)
@@ -118,15 +238,52 @@ def signed_rank_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: 
 
 
 def ttest_ind_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, flags: Int, kind: Int,
-                    trim_g: List[Int]) -> StPlan:
+                    trim_g: List[Int], par: Int = 0) -> StPlan:
     """ttest_ind: the gather, then rank_genes_groups' group means and variances (x a group, y the reference), or
     with `trim_g` (the door's int(m * trim) for m = 0 .. max size) the segment sort and Yuen's statistics; then the
-    score. OUT: statistic, p-value, df, standard error, estimate."""
+    score. OUT: statistic, p-value, df, standard error, estimate.
+    The sample route (`st_par_chunk`; `par` > 0 forces it): the two moment passes per chunk read the operands in
+    place (Yuen's: both samples sorted by `sort_cols` first), each folded, then the same STATS / START / NANS (/ H)
+    words."""
     var n = x.n + y.n
     var out = prog.alloc(ST_T_BLOCKS * d)
     var anyw = prog.alloc(1)
     var xo = enc_input(prog, x.words, x.owner)
     var yo = enc_input(prog, y.words, y.owner)
+    var ch = st_par_chunk(n, d, par)
+    if ch > 0:
+        var start = prog.work(3 * d)
+        var nans = prog.work(d)
+        var stats = prog.work(4 * d)
+        var nch = max(1, (n + ch - 1) // ch)
+        var w = _fold_w(par)
+        var hw = -1
+        if len(trim_g) > 0:
+            var gt = prog.put_ints(trim_g)
+            hw = prog.work(2 * d)
+            var sx = _par_sorted(prog, x, xo, d)
+            var sy = _par_sorted(prog, y, yo, d)
+            var rec1 = prog.work(ST_PREC * d * nch)
+            prep_program_stage(prog.program, ST_P_TRIM1, d * nch, sx, x.n, sy, y.n, gt, rec1, ch, nch)
+            var one1 = _par_fold(prog, rec1, nch, d, w)
+            var rec2 = prog.work(ST_PREC * d * nch)
+            prep_program_stage(prog.program, ST_P_TRIM2, d * nch, sx, x.n, sy, y.n, gt, rec2, ch, nch, one1)
+            var one2 = _par_fold(prog, rec2, nch, d, w)
+            prep_program_stage(prog.program, ST_P_TRIM_FIN, d, sx, x.n, sy, y.n, gt, one1, one2, start, nans,
+                               stats, d, hw)
+        else:
+            var rec1 = prog.work(ST_PREC * d * nch)
+            prep_program_stage(prog.program, ST_P_TSUM, d * nch, xo, x.n, x.si, x.sc, yo, y.n, y.si, y.sc, rec1,
+                               ch, nch, 0)
+            var one1 = _par_fold(prog, rec1, nch, d, w)
+            var rec2 = prog.work(ST_PREC * d * nch)
+            prep_program_stage(prog.program, ST_P_TSS, d * nch, xo, x.n, x.si, x.sc, yo, y.n, y.si, y.sc, rec2,
+                               ch, nch, 0, one1)
+            var one2 = _par_fold(prog, rec2, nch, d, w)
+            prep_program_stage(prog.program, ST_P_T_FIN, d, one1, one2, start, nans, stats, d)
+        _any_flag(prog, nans, d, 1, 0, False, anyw)
+        prep_program_stage(prog.program, ST_T_SCORE, d, start, stats, nans, out, d, flags, -1, kind, hw, 0)
+        return StPlan(out, anyw, -1)
     var g = prog.work(n * d)
     var start = prog.work(3 * d)
     var nans = prog.work(d)
@@ -146,7 +303,7 @@ def ttest_ind_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fl
 
 
 def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bool, d: Int, flags: Int,
-                    pop: StOperand, pop_given: Bool, pop_value: Float64) -> StPlan:
+                    pop: StOperand, pop_given: Bool, pop_value: Float64, par: Int = 0) -> StPlan:
     """ttest_1samp (x against popmean) / ttest_rel (the differences x - y against 0): the one-sample gather, the
     group statistics of the differences against an empty reference group, then the one-sample score. `pop`: a
     per-feature popmean array (pop_given, n == d words), else the one value `pop_value` (or 0 for ttest_rel)."""
@@ -165,13 +322,34 @@ def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bo
     elif not paired:
         var one: List[Float64] = [pop_value]
         pop_at = prog.put_floats(one)
-    var dd = prog.work(n * d)
-    var start = prog.work(3 * d)
-    var nans = prog.work(d)
-    var nz = prog.work(d)
-    var stats = prog.work(4 * d)
-    prep_program_stage(prog.program, ST_GATHER1, d, xo, n, x.si, x.sc, yo, y.si, y.sc, dd, -1, start, nans, 0, 3, nz)
-    prep_program_stage(prog.program, ST_STATS, d, dd, n, 2, d, start, 1, stats)
+    var ch = st_par_chunk(n, d, par)
+    var start: Int
+    var nans: Int
+    var stats: Int
+    if ch > 0:
+        # the sample route: the two moment passes of the differences per chunk, folded (no gather)
+        start = prog.work(3 * d)
+        nans = prog.work(d)
+        stats = prog.work(4 * d)
+        var nch = max(1, (n + ch - 1) // ch)
+        var w = _fold_w(par)
+        var rec1 = prog.work(ST_PREC * d * nch)
+        prep_program_stage(prog.program, ST_P_TSUM, d * nch, xo, n, x.si, x.sc, yo, 0, y.si, y.sc, rec1, ch, nch, 1)
+        var one1 = _par_fold(prog, rec1, nch, d, w)
+        var rec2 = prog.work(ST_PREC * d * nch)
+        prep_program_stage(prog.program, ST_P_TSS, d * nch, xo, n, x.si, x.sc, yo, 0, y.si, y.sc, rec2, ch, nch, 1,
+                           one1)
+        var one2 = _par_fold(prog, rec2, nch, d, w)
+        prep_program_stage(prog.program, ST_P_T_FIN, d, one1, one2, start, nans, stats, d)
+    else:
+        var dd = prog.work(n * d)
+        start = prog.work(3 * d)
+        nans = prog.work(d)
+        var nz = prog.work(d)
+        stats = prog.work(4 * d)
+        prep_program_stage(prog.program, ST_GATHER1, d, xo, n, x.si, x.sc, yo, y.si, y.sc, dd, -1, start, nans, 0, 3,
+                           nz)
+        prep_program_stage(prog.program, ST_STATS, d, dd, n, 2, d, start, 1, stats)
     _any_flag(prog, nans, d, 1, 0, False, anyw)
     prep_program_stage(prog.program, ST_T_SCORE, d, start, stats, nans, out, d, flags, pop_at, ST_T_ONE, -1,
                        pop_stride)

@@ -116,11 +116,11 @@ def _females() -> List[Float32]:
     return v^
 
 
-def _mwu(var x: List[Float32], var y: List[Float32], flags: Int, kmax: Int) raises -> List[Float64]:
+def _mwu(var x: List[Float32], var y: List[Float32], flags: Int, kmax: Int, par: Int = 0) raises -> List[Float64]:
     var p = _Prog()
     var xo = _vec(p, x^)
     var yo = _vec(p, y^)
-    var plan = rank_sum_stage(p.prog, xo, yo, 1, flags, (flags & ST_F_MWU) != 0, kmax)
+    var plan = rank_sum_stage(p.prog, xo, yo, 1, flags, (flags & ST_F_MWU) != 0, kmax, par)
     var arena = p.run()
     return _rank_out(arena, plan, flags & 3)
 
@@ -165,11 +165,11 @@ def test_rank_sum_nan_policy() raises:
     require(prop[0] != prop[0] and prop[1] != prop[1], "'propagate' gives NaN")
 
 
-def _sr(var d: List[Float32], flags: Int, zmode: Int, hw: Int) raises -> List[Float64]:
+def _sr(var d: List[Float32], flags: Int, zmode: Int, hw: Int, par: Int = 0) raises -> List[Float64]:
     var p = _Prog()
     var xo = _vec(p, d^)
     var plan = signed_rank_stage(p.prog, xo, xo.copy(), False, 1, flags + (zmode << ST_Z_SHIFT), zmode,
-                                 zmode == ST_Z_WILCOX, hw)
+                                 zmode == ST_Z_WILCOX, hw, par)
     var arena = p.run()
     return _rank_out(arena, plan, flags & 3)
 
@@ -221,11 +221,11 @@ def _t_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
 
 
 def _t_two(var a: List[Float32], var b: List[Float32], flags: Int, kind: Int,
-           trim_g: List[Int]) raises -> List[Float64]:
+           trim_g: List[Int], par: Int = 0) raises -> List[Float64]:
     var p = _Prog()
     var xo = _vec(p, a^)
     var yo = _vec(p, b^)
-    var plan = ttest_ind_stage(p.prog, xo, yo, 1, flags, kind, trim_g)
+    var plan = ttest_ind_stage(p.prog, xo, yo, 1, flags, kind, trim_g, par)
     var arena = p.run()
     return _t_out(arena, plan, flags & 3)
 
@@ -269,6 +269,67 @@ def test_ttest_one_and_paired() raises:
     _close(arena2[plan2.out], 1.9044331, 2e-5, "paired t")
     _close(arena2[plan2.out + 2], 3.0, 0.0, "paired df")
     _close(arena2[plan2.out + 4], 1.125, 1e-6, "paired estimate")
+
+
+def test_sample_route_known_values() raises:
+    """Lane devices-gaps-a: the sample route (bindings/stats_tests_run.mojo `st_par_chunk`, forced here with chunks
+    and fold groups of 2 and 3, so a fold runs several levels and a chunk straddles the two samples) gives the
+    hand-computed values above: the exact integers (U, r+, the exact counts) equal, the float folds within the
+    same tolerances."""
+    for par in range(2, 4):  # small-loop: two forced chunk sizes
+        var r = _mwu(_males(), _females(), ST_F_MWU + ST_F_CONT + ST_M_ASYMPTOTIC + ST_ALT_TWO, -1, par)
+        _close(r[0], 17.0, 0.0, "sample route U1")
+        _close(r[1], 0.11134688653314041, 2e-6, "sample route two-sided p with the continuity correction")
+        var ex = _mwu(_males(), _females(), ST_F_MWU + ST_M_EXACT + ST_F_FITS, 10, par)
+        _close(ex[1], 1.0 / 9.0, 1e-7, "sample route exact two-sided p")
+        var rs = _mwu(_males(), _females(), ST_ALT_GREATER, -1, par)
+        _close(rs[1], 0.04320536648685, 2e-6, "sample route ranksums 'greater' p")
+        var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+        var xs: List[Float32] = [19.0, nan, 22.0, 16.0, 29.0, 24.0]
+        var omit = _mwu(xs^, _females(), ST_F_MWU + ST_F_CONT + ST_F_OMIT + ST_M_ASYMPTOTIC, -1, par)
+        _close(omit[0], 17.0, 0.0, "sample route U1 with the NaN left out")
+        require(omit[3] == 1.0, "sample route NaN flag")
+        var hw = 2 * ((15 * 16 // 2) // 2 + 1)
+        var two = _sr(_doc_d(), ST_M_AUTO, ST_Z_WILCOX, hw, par)
+        _close(two[0], 24.0, 0.0, "sample route min(r+, r-)")
+        _close(two[1], 0.041259765625, 1e-7, "sample route exact signed-rank p")
+        var asy = _sr(_doc_d(), ST_M_ASYMPTOTIC, ST_Z_WILCOX, 0, par)
+        _close(asy[2], -2.0446665, 2e-6, "sample route asymptotic z")
+        var pr = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_PRATT, 0, par)
+        _close(pr[0], 22.0, 0.0, "sample route 'pratt' r+")
+        _close(pr[2], 0.7797694, 2e-6, "sample route 'pratt' z")
+        var zs = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_ZSPLIT, 0, par)
+        _close(zs[0], 23.5, 0.0, "sample route 'zsplit' r+")
+        _close(zs[2], 0.7711053, 2e-6, "sample route 'zsplit' z")
+        var perm = _sr(_zeros_d(), ST_M_AUTO, ST_Z_WILCOX, 2 * ((8 * 9 // 2) // 2 + 1), par)
+        _close(perm[1], 0.5625, 1e-7, "sample route sign-flip p")
+        var none = List[Int]()
+        var s = _t_two(_females(), _males(), ST_ALT_LESS, ST_T_STUDENT, none, par)
+        _close(s[0], -2.239334696520584, 2e-6, "sample route Student t")
+        _close(s[2], 7.0, 0.0, "sample route Student df")
+        var w = _t_two(_females(), _males(), ST_ALT_TWO, ST_T_WELCH, none, par)
+        _close(w[2], 6.9288375, 2e-5, "sample route Welch df")
+        var a: List[Float32] = [56.0, 128.6, 12.0, 123.8, 64.34, 78.0, 763.3]
+        var b: List[Float32] = [1.1, 2.9, 4.2]
+        var g: List[Int] = [0, 0, 0, 0, 0, 1, 1, 1]
+        var y = _t_two(a^, b^, ST_ALT_TWO, ST_T_STUDENT, g, par)
+        _close(y[0], 3.4463884028073513, 3e-4, "sample route Yuen t")
+        _close(y[2], 6.0, 0.0, "sample route Yuen df")
+        var p = _Prog()
+        var av: List[Float32] = [5.1, 4.9, 5.6, 5.8, 6.0]
+        var xo = _vec(p, av^)
+        var plan = ttest_one_stage(p.prog, xo, xo.copy(), False, 1, ST_ALT_TWO, xo.copy(), False, 5.0, par)
+        var arena = p.run()
+        _close(arena[plan.out], 2.3040755, 2e-5, "sample route one-sample t")
+        var q = _Prog()
+        var a2: List[Float32] = [5.0, 6.0, 7.0, 9.0]
+        var b2: List[Float32] = [4.0, 6.5, 5.0, 7.0]
+        var ao = _vec(q, a2^)
+        var bo = _vec(q, b2^)
+        var plan2 = ttest_one_stage(q.prog, ao, bo, True, 1, ST_ALT_TWO, ao.copy(), False, 0.0, par)
+        var arena2 = q.run()
+        _close(arena2[plan2.out], 1.9044331, 2e-5, "sample route paired t")
+        _close(arena2[plan2.out + 4], 1.125, 1e-6, "sample route paired estimate")
 
 
 def test_student_quantile() raises:
