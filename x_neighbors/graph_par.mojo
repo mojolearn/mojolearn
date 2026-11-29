@@ -107,6 +107,15 @@ connectivity min(1, v / E) per pair of groups (`pg_stat_item`), and the
 spanning tree of the edge counts by a widest-path closure over unique
 integer keys (`_pg_fw`, one launch per group): integers to the last
 conversion, so the same bits on every column.
+
+PhenoGraph (lane sc-cyto-2, 2026-11-29; Levine et al. 2015, the
+`phenograph` package's `jaccard_kernel` and `cluster`), `ph_drive`: the kNN
+lists in the SNN slots, the SNN transpose, each row sorted in its item, then
+one merge per row of its list with the rows that list it gives the
+symmetrized Jaccard graph (`ph_row_item`: (W + W^T) / 2, or W .* W^T under
+prune), integers and one float32 quotient per edge; Louvain or Leiden run on
+it through their CSR loaders, and `sr_cut_drive` numbers the communities by
+size and labels those of min_cluster_size members or fewer -1.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -348,7 +357,15 @@ comptime LD_DEG = 74
 comptime LD_COLR = 75
 comptime LD_MOVE = 76
 comptime LD_QV = 77
-comptime GP_NST = 78
+# lane sc-cyto-2 (2026-11-29): PhenoGraph's Jaccard kNN graph and the
+# min_cluster_size cut after the size relabel. After every older id, so the
+# launch chains of `run` (graph_dev / graph_host) cost the older stages
+# nothing.
+comptime PH_SORT = 78
+comptime PH_ROW = 79
+comptime PH_CUTK = 80
+comptime PH_CUT = 81
+comptime GP_NST = 82
 
 
 # ------------------------------------------------------------------ generic stages
@@ -1790,6 +1807,144 @@ def sn_row_item(t: Int, g: GA):
         _is(g, SN_OFF).unsafe_store(t, Int32(kept))
 
 
+# ------------------------------------------------------------------ PhenoGraph's Jaccard kNN graph
+# (lane sc-cyto-2, 2026-11-29; Levine et al. 2015, the dpeerlab `phenograph`
+# package's `jaccard_kernel` and `cluster`). The neighbor lists are a CSR in
+# the SNN driver's slots (P_IP, P_IDX), transposed by PageRank's CSR stages
+# as `sn_drive` does (P_CNT, P_ROWS: the rows listing each node, ascending).
+# N(i) is row i without i itself (phenograph's kNN leaves the query out).
+# Every kNN edge i -> j weighs the Jaccard index of the two lists,
+# s / (|N(i)| + |N(j)| - s) with s = |N(i) & N(j)| (phenograph's
+# s / (2k - s) for k neighbors per row); the graph is then symmetrized as
+# phenograph's `cluster` does: prune=False keeps every edge of either
+# direction at (W + W^T) / 2, prune=True keeps the mutual edges only at
+# W .* W^T, and a weight of 0 is no edge (SciPy's sum and product store no
+# zero). The Jaccard index is symmetric in i and j, so a mutual edge's two
+# weights are equal: (w + w) / 2 is w exactly, W .* W^T is w * w, a one-sided
+# edge is w / 2 (exact). Integer counts and one float32 quotient, then one
+# exact halving or one pinned product: the same bits on every column.
+comptime PH_SN = SN_NSLOT
+"""int32 nnz: each row's neighbor list sorted ascending (`_ph_sort`)."""
+comptime PH_DEG = SN_NSLOT + 1
+"""int32 n: |N(i)|, row i's entries other than i."""
+comptime PH_NSLOT = SN_NSLOT + 2
+
+
+@always_inline
+def _ph_sort(t: Int, g: GA):
+    """Row t's list (P_IP, P_IDX) sorted ascending into PH_SN through the
+    int64 scratch P_KA (free once the transpose is filled), its degree
+    without the self entry into PH_DEG; a column listed twice in one row
+    sets IC[2] = 1 (every writer stores 1)."""
+    var ip = _is(g, P_IP)
+    var idx = _is(g, P_IDX)
+    var ka = _ls(g, P_KA)
+    var sn = _is(g, PH_SN)
+    var lo = Int(ip.unsafe_load(t))
+    var hi = Int(ip.unsafe_load(t + 1))
+    for e in range(lo, hi):
+        ka.unsafe_store(e, Int64(Int(idx.unsafe_load(e))))
+    _heap_sort(ka, lo, hi - lo)
+    var deg = 0
+    var prev = Int64(-1)
+    for e in range(lo, hi):
+        var v = ka.unsafe_load(e)
+        if v == prev:
+            _is(g, P_IC).unsafe_store(2, Int32(1))
+        prev = v
+        if Int(v) != t:
+            deg += 1
+        sn.unsafe_store(e, Int32(Int(v)))
+    _is(g, PH_DEG).unsafe_store(t, Int32(deg))
+
+
+@always_inline
+def _ph_shared(sn: IP, ip: IP, t: Int, j: Int) -> Int:
+    """|N(t) & N(j)|: one merge of the two sorted rows of PH_SN, a common
+    node that is t or j left out (t is not in N(t), j is not in N(j))."""
+    var a = Int(ip.unsafe_load(t))
+    var ah = Int(ip.unsafe_load(t + 1))
+    var b = Int(ip.unsafe_load(j))
+    var bh = Int(ip.unsafe_load(j + 1))
+    var s = 0
+    while a < ah and b < bh:
+        var x = Int(sn.unsafe_load(a))
+        var y = Int(sn.unsafe_load(b))
+        if x < y:
+            a += 1
+        elif y < x:
+            b += 1
+        else:
+            if x != t and x != j:
+                s += 1
+            a += 1
+            b += 1
+    return s
+
+
+@always_inline
+def ph_row_item(t: Int, g: GA):
+    """Row t of the symmetrized Jaccard graph (module note above): one merge
+    of N(t) (PH_SN, ascending) with the rows that list t (P_ROWS from
+    P_CNT[t], ascending), the self entries skipped, gives every j of either
+    direction once, ascending, with its two direction flags. n6 = 1 keeps the
+    mutual edges only (prune). n5 = 0 counts the kept entries into SN_OFF[t];
+    n5 = 1 writes them from the scanned offset (SN_COL, SN_VAL): every row
+    sorted, its mirror the same float32 (s, the degree sum and the two flags
+    are symmetric in t and j)."""
+    var n = g.n0
+    var ip = _is(g, P_IP)
+    var sn = _is(g, PH_SN)
+    var cnt = _is(g, P_CNT)
+    var inv = _is(g, P_ROWS)
+    var deg = _is(g, PH_DEG)
+    var prune = g.n6 != 0
+    var a = Int(ip.unsafe_load(t))
+    var ah = Int(ip.unsafe_load(t + 1))
+    var b = Int(cnt.unsafe_load(t))
+    var bh = Int(cnt.unsafe_load(t + 1))
+    var dt = Int(deg.unsafe_load(t))
+    var base = Int(_is(g, SN_OFF).unsafe_load(t)) if g.n5 != 0 else 0
+    var kept = 0
+    while True:
+        while a < ah and Int(sn.unsafe_load(a)) == t:
+            a += 1
+        while b < bh and Int(inv.unsafe_load(b)) == t:
+            b += 1
+        var ja = Int(sn.unsafe_load(a)) if a < ah else n
+        var jb = Int(inv.unsafe_load(b)) if b < bh else n
+        var j = ja if ja < jb else jb
+        if j >= n:
+            break
+        var out_edge = ja == j
+        var in_edge = jb == j
+        if out_edge:
+            a += 1
+        if in_edge:
+            b += 1
+        var mutual = out_edge and in_edge
+        if prune and not mutual:
+            continue
+        var s = _ph_shared(sn, ip, t, j)
+        if s == 0:
+            continue
+        var w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.unsafe_load(j)) - s)))
+        var v = w
+        if mutual:
+            if prune:
+                v = ftz(identical_mul(w, w))
+        else:
+            v = ftz(identical_mul(w, Float32(0.5)))
+        if v == Float32(0):
+            continue
+        if g.n5 != 0:
+            _is(g, SN_COL).unsafe_store(base + kept, Int32(j))
+            _fs(g, SN_VAL).unsafe_store(base + kept, v)
+        kept += 1
+    if g.n5 == 0:
+        _is(g, SN_OFF).unsafe_store(t, Int32(kept))
+
+
 # ------------------------------------------------------------------ PAGA
 # (lane sc-graph-1, 2026-11-28; Scanpy `tl.paga`, Wolf et al. 2019, the
 # v1.2 statistic of `PAGA._compute_connectivities_v1_2`). The graph is
@@ -1987,6 +2142,31 @@ def _sr_apply(t: Int, g: GA):
 
 
 @always_inline
+def _ph_size_at(g: GA, r: Int) -> Int:
+    """The size of the community at sorted position r of the size keys
+    (slot n4): key = (n - size) * c + id (`_sr_key`), n0 = n, n1 = c."""
+    return g.n0 - Int(_ls(g, g.n4).unsafe_load(r) // Int64(g.n1))
+
+
+@always_inline
+def _ph_cutk(t: Int, g: GA):
+    """Sorted position t (lane sc-cyto-2, PhenoGraph's `sort_by_size`): the
+    last community larger than min_cluster_size (n6) writes the number kept,
+    t + 1, into SR_RK[0] (cleared before; sizes descend, so at most one item
+    writes)."""
+    if _ph_size_at(g, t) > g.n6 and (t + 1 == g.n1 or _ph_size_at(g, t + 1) <= g.n6):
+        _is(g, SR_RK).unsafe_store(0, Int32(t + 1))
+
+
+@always_inline
+def _ph_cut(t: Int, g: GA):
+    """Node t: a label at or past the kept count (SR_RK[0]) becomes -1."""
+    var lab = _is(g, SR_LAB)
+    if Int(lab.unsafe_load(t)) >= Int(_is(g, SR_RK).unsafe_load(0)):
+        lab.unsafe_store(t, Int32(-1))
+
+
+@always_inline
 def gp_item[S: Int](t: Int, g: GA):
     """Stage S's item t."""
     comptime if S == GP_SCAN_PART:
@@ -2145,6 +2325,14 @@ def gp_item[S: Int](t: Int, g: GA):
         lv_move_item[True](t, g)
     elif S == LD_QV:
         _lv_qv[True](t, g)
+    elif S == PH_SORT:
+        _ph_sort(t, g)
+    elif S == PH_ROW:
+        ph_row_item(t, g)
+    elif S == PH_CUTK:
+        _ph_cutk(t, g)
+    elif S == PH_CUT:
+        _ph_cut(t, g)
 
 
 # ------------------------------------------------------------------ drivers (shared by both columns)
@@ -2991,6 +3179,93 @@ def sn_drive[E: GExec](
         ex.down_f(SN_VAL, out_data, total)
 
 
+# ------------------------------------------------------------------ PhenoGraph graph driver
+def ph_drive[E: GExec](
+    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, k_uniform: Int, prune: Int,
+    out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+) raises:
+    """PhenoGraph's symmetrized Jaccard graph (module note at `ph_row_item`)
+    of the neighbor lists: a CSR (indptr n + 1, indices nnz) or, when
+    k_uniform > 0, an (n, k_uniform) index array (`_sn_kip` makes its
+    offsets). The transpose is `sn_drive`'s (PageRank's CSR stages, one sort
+    of the (column, entry) keys); then one item per row sorts its list
+    (`_ph_sort`) and the rows are counted, scanned and filled
+    (`ph_row_item`). Every entry of the result is an entry of N(i) or of
+    N^T(i), so 2 * nnz entries always hold it (out_indices / out_data have
+    that room). info (int32 x 1): the number of entries. The result is a
+    symmetric CSR (out_indptr n + 1) with every row's columns ascending and
+    no diagonal."""
+    var nbs = gp_scan_blocks(n)
+    var lb = Lay(PH_NSLOT)
+    lb.i(P_CNT, n + 1)
+    lb.i(P_PART, nbs + 1)
+    lb.i(P_DG, n)
+    lb.i(P_ROWS, nnz)
+    lb.f(P_RS, n)
+    lb.f(P_VALS, nnz)
+    lb.i(P_IP, n + 1)
+    lb.i(P_IDX, nnz)
+    lb.f(P_W, 1)
+    lb.i(P_SRC, nnz)
+    lb.l(P_KA, nnz)
+    lb.l(P_KB, nnz)
+    lb.i(P_IC, 4)
+    lb.i(SN_OFF, n + 1)
+    lb.i(SN_PART, nbs + 1)
+    lb.i(SN_COL, 2 * nnz)
+    lb.f(SN_VAL, 2 * nnz)
+    lb.i(PH_SN, nnz)
+    lb.i(PH_DEG, n)
+    var g = ex.alloc(lb)
+    var q = g
+    q.n0 = n
+    if k_uniform > 0:
+        q.n4 = k_uniform
+        ex.run(SN_KIP, n + 1, q)
+    else:
+        ex.up_i(P_IP, indptr, n + 1)
+    if nnz > 0:
+        ex.up_i(P_IDX, indices, nnz)
+    var z = g
+    z.n4 = P_IC
+    ex.run(GP_IZERO, 4, z)
+    # the transpose: PageRank's CSR-entry stages, unweighted (n1 = 1, n3 = 0)
+    var c = g
+    c.n0 = n
+    c.n1 = 1
+    c.n2 = nnz
+    c.n3 = 0
+    ex.run(PR_CSR_ROW, n, c)
+    var ic = ex.get_is(P_IC, 2)
+    if Int(ic[1]) != 0:
+        raise Error("PhenoGraph: a neighbor index is outside [0, n)")
+    if nnz > 0:
+        c.n4 = gp_sort(ex, g, P_KA, P_KB, nnz)
+    else:
+        c.n4 = P_KA
+    ex.run(PR_CSR_OFF, n + 1, c)
+    ex.run(PR_CSR_FILL, nnz, c)
+    # each row's list sorted (P_KA is scratch from here), then count, scan, fill
+    ex.run(PH_SORT, n, g)
+    var dup = ex.get_is(P_IC, 3)
+    if Int(dup[2]) != 0:
+        raise Error("PhenoGraph: a node appears twice among one node's neighbors")
+    var r = g
+    r.n0 = n
+    r.n5 = 0
+    r.n6 = prune
+    ex.run(PH_ROW, n, r)
+    gp_scan(ex, g, SN_OFF, SN_PART, n)
+    var total = ex.get_i(SN_OFF, n)
+    IP(unsafe_from_address=info).unsafe_store(0, Int32(total))
+    r.n5 = 1
+    ex.run(PH_ROW, n, r)
+    ex.down_i(SN_OFF, out_indptr, n + 1)
+    if total > 0:
+        ex.down_i(SN_COL, out_indices, total)
+        ex.down_f(SN_VAL, out_data, total)
+
+
 # ------------------------------------------------------------------ PAGA driver
 def _pg_layout(mut lb: Lay, n: Int, nnz: Int, c: Int):
     """PAGA's slots: graph G0 and the loaders' words, the labels, the c x c
@@ -3112,6 +3387,38 @@ def sr_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int) raises:
     of the c communities, one gather."""
     if n <= 0 or c <= 0:
         return
+    # lane sc-cyto-2: the stages moved into `_sr_ranked` (inlined; the same
+    # launches in the same order), which the PhenoGraph cut shares.
+    _ = _sr_ranked(ex, n, c, labels)
+    ex.down_i(SR_LAB, labels, n)
+
+
+def sr_cut_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int, min_size: Int, info: Int) raises:
+    """`sr_drive`, then PhenoGraph's `sort_by_size` cut (lane sc-cyto-2): a
+    community of min_size members or fewer is labelled -1. Sizes descend
+    with the labels, so the kept communities are labels 0 .. kept - 1;
+    info (int32 x 1) receives kept."""
+    var inf = IP(unsafe_from_address=info)
+    if n <= 0 or c <= 0:
+        inf.unsafe_store(0, Int32(0))
+        return
+    var q = _sr_ranked(ex, n, c, labels)
+    var z = q
+    z.n4 = SR_RK
+    ex.run(GP_IZERO, 1, z)
+    q.n6 = min_size
+    ex.run(PH_CUTK, c, q)
+    ex.run(PH_CUT, n, q)
+    var kept = ex.get_i(SR_RK, 0)
+    ex.down_i(SR_LAB, labels, n)
+    inf.unsafe_store(0, Int32(kept))
+
+
+@always_inline
+def _sr_ranked[E: GExec](mut ex: E, n: Int, c: Int, labels: Int) raises -> GA:
+    """`sr_drive`'s stages up to the gather (n > 0, c > 0): the labels in
+    SR_LAB renumbered by size on the executor; the returned stage arguments
+    carry n0 = n, n1 = c and the sorted keys' slot in n4."""
     var lb = Lay(SR_NSLOT)
     lb.i(SR_LAB, n)
     lb.i(SR_SZ, c)
@@ -3130,4 +3437,4 @@ def sr_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int) raises:
     q.n4 = gp_sort(ex, g, SR_KA, SR_KB, c)
     ex.run(SR_RANK, c, q)
     ex.run(SR_APPLY, n, q)
-    ex.down_i(SR_LAB, labels, n)
+    return q

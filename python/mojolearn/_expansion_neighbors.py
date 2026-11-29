@@ -30,7 +30,8 @@ The classes and functions are defined one module per algorithm
 `_neighbors_label_propagation.py`, `_neighbors_knn_imputer.py`,
 `_neighbors_pagerank.py`, `_neighbors_components.py`,
 `_neighbors_community.py`, `_neighbors_snn.py`, `_neighbors_paga.py`,
-`_neighbors_svgp.py`, `_neighbors_spatial.py`, `_neighbors_spatial_stats.py`; the kernel family's OneClassSVM in `_svm_one_class.py`
+`_neighbors_svgp.py`, `_neighbors_spatial.py`, `_neighbors_phenograph.py`, `_neighbors_spatial_stats.py`; the
+kernel family's OneClassSVM in `_svm_one_class.py`
 and the decomposition family's KernelPCA in `_decomp_kernel_pca.py`) over the
 shared part `_neighbors_common.py`; this door loads every one of them once,
 at its import (`_hub_parts.load`, the declared hub part load), and holds every
@@ -53,6 +54,8 @@ __all__ = ["LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", 
            "fingerprint_radius_neighbors_graph",
            # lane spatial-1 (2026-11-29): spatial graphs
            "spatial_neighbors",
+           # lane sc-cyto-2 (2026-11-29)
+           "PhenoGraph",
            # lane spatial-2 (2026-11-29): spatial statistics
            "spatial_autocorr", "ripley", "nhood_enrichment", "co_occurrence"]
 
@@ -82,6 +85,8 @@ _hub_parts.load(__name__, {
     "fingerprint_radius_neighbors_graph": "_neighbors_fingerprint",
     # lane spatial-1 (2026-11-29)
     "spatial_neighbors": "_neighbors_spatial",
+    # lane sc-cyto-2 (2026-11-29)
+    "PhenoGraph": "_neighbors_phenograph",
     # lane spatial-2 (2026-11-29)
     "spatial_autocorr": "_neighbors_spatial_stats", "ripley": "_neighbors_spatial_stats",
     "nhood_enrichment": "_neighbors_spatial_stats", "co_occurrence": "_neighbors_spatial_stats",

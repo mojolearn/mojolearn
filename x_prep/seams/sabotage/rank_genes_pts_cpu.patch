@@ -1,0 +1,12 @@
+diff --git a/x_prep/markers.mojo b/x_prep/markers.mojo
+--- a/x_prep/markers.mojo
++++ b/x_prep/markers.mojo
+@@ -629,5 +629,8 @@
+                 inside += 1
+     var m = hi - lo
+     var rm = n - m
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE rank-genes-pts-cpu (lane sc-cyto-2): one more expressing cell in every group, the CPU bindings only
++        inside += 1
+     st(f, dst + g * d + c0 + c, div(_f32(inside), _f32(m)) if m > 0 else Float32(0))
+     st(f, dst + k * d + g * d + c0 + c, div(_f32(nz - inside), _f32(rm)) if rm > 0 else Float32(0))

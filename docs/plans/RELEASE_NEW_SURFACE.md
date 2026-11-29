@@ -171,6 +171,16 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `Scrublet(sim_doublet_ratio=, n_neighbors=, expected_doublet_rate=, stdev_doublet_rate=, n_prin_comps=, gene_mask=, log_transform=, threshold=, random_state=, device=)`, `fit`, `fit_predict` | prep (sc-scrublet-1) | x-prep-scrublet (RECORD OWED) | yes (`Scrublet.fit`, `Scrublet.fit_predict`) | `coverage-x_prep-sc-scrublet-{pair,score}-{cpu,gpu}` | none | x_prep_scrublet_check | test_scrublet | x-prep-scrublet GPU side (the one-call device fit DB_OP_FIT: the threshold kernel, the PCA table's PCA_OP_FIT_DEVICE_X and the neighbors table's NB_OP_SEARCH_DEVICE on the x_prep context, lane sc-scrublet-2) |
 | PCA table op `PCA_OP_FIT_DEVICE_X`, neighbors table op `NB_OP_SEARCH_DEVICE` (device-view entries, the existing bodies over device words; internal, no public name) | decomposition, neighbors (sc-scrublet-2) | x-prep-scrublet (their only caller) | none (internal) | the Scrublet arms (their only caller) | none | x_prep_scrublet_check (layouts) | none | x-prep-scrublet GPU side |
 
+## Credit scorecards and inference statistics (2026-11-29, lane scorecard-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `woe_binning`, `woe_transform`, `select_features_by_iv` | prep (scorecard-1) | fn-woe-binning (RECORD OWED) | yes (`<name>.call`) | `coverage-x_prep-scorecard-woe-{cpu,gpu}` | none | x_prep_scorecard_check (binning by hand) | test_scorecard | fn-woe-binning GPU side (SC_OP_BIN_FIT, SC_OP_BIN_APPLY) |
+| `scorecard_points`, `scorecard_score` | prep (scorecard-1) | fn-scorecard-points (RECORD OWED) | yes | `coverage-x_prep-scorecard-points-{cpu,gpu}`, the WoE arms | none | x_prep_scorecard_check (pdo_odds scale) | test_scorecard | fn-scorecard-points GPU side (SC_OP_POINTS) |
+| `population_stability_index`, `characteristic_stability_index` | prep (scorecard-1) | fn-stability-index (RECORD OWED) | yes | `coverage-x_prep-scorecard-psi-{cpu,gpu}` | none | x_prep_scorecard_check (PSI by hand) | test_scorecard | fn-stability-index GPU side (SC_OP_PSI) |
+| `ks_2samp`, `scorecard_ks` | prep (scorecard-1) | fn-ks-2samp (RECORD OWED) | yes | `coverage-x_prep-scorecard-ks-{cpu,gpu}` | none | x_prep_scorecard_check (exact p by hand) | test_scorecard | fn-ks-2samp GPU side (SC_OP_KS) |
+| `logistic_inference` | prep (scorecard-1) | fn-logistic-inference (RECORD OWED) | yes | `coverage-x_prep-scorecard-llf-{cpu,gpu}` | none | x_prep_scorecard_check (intercept-only) | test_scorecard | fn-logistic-inference GPU side (SC_OP_LOGIT) |
+
 ## Records to take at the release (named, not recorded here)
 
 1. `python -m mojolearn verify`. The public endpoints include the 27 `mojolearn.Sequential.<method>` rows above.

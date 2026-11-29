@@ -961,7 +961,7 @@ def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
 
 
 def sa_request_of(a: List[Int], p: List[Int]) raises -> AutocorrRequest:
-    """The descriptor operation `spatial_autocorr`'s words (x_neighbors/native_descriptor_aux_*.mojo, aux 25):
+    """The descriptor operation `spatial_autocorr`'s words (x_neighbors/native_descriptor_aux_*.mojo, op 104, aux 27):
     addresses (indptr, indices, data, x, cols, out values, out order, info), ints (n, nnz, mf, m, mode,
     transformation, n_perms, seed, two_tailed, alternative, corr, has_data, has_cols). Without data or cols
     their addresses are any valid address (never read)."""

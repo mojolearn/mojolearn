@@ -1,0 +1,14 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+index 0e1ee79b95..f183b54c25 100644
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -30,7 +30,8 @@ comptime PK_ODE_TOO_SMALL = 5
+ comptime PK_ODE_NONFINITE = 6
+ comptime PK_ODE_SINGULAR = 9
+ 
+-comptime _SAFETY = Float32(0.9)
++from std.sys import is_defined
++comptime _SAFETY = Float32(0.85) if not is_defined["MOJOLEARN_COLUMN_CPU"]() else Float32(0.9)  # SABOTAGE pkpd-ode-gpu (lane pk-ode-1): the step controller's safety factor
+ comptime _MIN_FACTOR = Float32(0.2)
+ comptime _MAX_FACTOR = Float32(10.0)
+ comptime _NEWTON_MAXITER = 4

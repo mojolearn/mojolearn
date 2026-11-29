@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The CPU column of the scorecard operations (lane scorecard-1, 2026-11-29): each stage of
+x_prep/scorecard_device.mojo on the host, its independent units (features, elements, rows, columns, chunks) cut into
+contiguous ranges across the host cores (`host_parallelize`, the calling thread's floating-point environment),
+joined before the next stage. The units are the device's threads and run the same bodies (x_prep/scorecard.mojo),
+so the words are the device's at every task count. No accelerator import, so the CPU-only host binding compiles it.
+Every scratch word lives in a List of this call and is named again after its last stage (Mojo frees a local at its
+last named use)."""
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count, host_predict_chunk
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot
+from x_prep.scorecard_table import (
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, sc_ops_check_spans,
+)
+from x_prep.scorecard import (
+    ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
+    sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
+    sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
+)
+
+
+@always_inline
+def _f(address: Int) -> ScF:
+    return ScF(unsafe_from_address=address)
+
+
+@always_inline
+def _i(address: Int) -> ScI:
+    return ScI(unsafe_from_address=address)
+
+
+def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin], diff: Float32):
+    """SC_OP_BIN_FIT: one unit per feature over the host cores."""
+    var n = p[0]
+    var d = p[1]
+    var mm = p[4]
+    var bmax = p[9]
+    var has_cat = p[14]
+    var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
+    for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
+        q_words[w] = Int32(p[w])
+    var qf_words = List[Float32](length=1, fill=diff)
+    var u_words = List[UInt64](length=max(d * n, 1), fill=UInt64(0))
+    var wi_words = List[Int32](length=max(d * sc_wi_stride(n, bmax, mm, has_cat), 1), fill=Int32(0))
+    var wf_words = List[Float32](length=max(d * sc_wf_stride(n, bmax, mm), 1), fill=Float32(0))
+    var x = _f(a[0])
+    var y = _i(a[1])
+    var kinds = _i(a[2])
+    var special = _f(a[3])
+    var outi = _i(a[4])
+    var outf = _f(a[5])
+    var cv = _f(a[6])
+    var cb = _i(a[7])
+    var q = _i(Int(q_words.unsafe_ptr()))
+    var qf = _f(Int(qf_words.unsafe_ptr()))
+    var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
+    var wi = _i(Int(wi_words.unsafe_ptr()))
+    var wf = _f(Int(wf_words.unsafe_ptr()))
+    var tasks = host_predict_task_count(d)
+    var chunk = host_predict_chunk(d, tasks)
+
+    def features(c: Int) {imm x, imm y, imm kinds, imm special, imm q, imm qf, imm u, imm wi, imm wf, imm outi,
+                          imm outf, imm cv, imm cb, imm chunk, imm d}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_bin_fit_unit(j, x, y, kinds, special, q, qf, u, wi, wf, outi, outf, cv, cb)
+
+    host_parallelize(features, tasks)
+    _ = q_words^
+    _ = qf_words^
+    _ = u_words^
+    _ = wi_words^
+    _ = wf_words^
+
+
+def sc_bin_apply_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                      f: MutPointer[Float64, MutUntrackedOrigin]):
+    """SC_OP_BIN_APPLY: one unit per element (or per row for the score) over the host cores."""
+    var rows = p[0]
+    var d = p[1]
+    var s = p[2]
+    var bmax = p[3]
+    var cstride = p[4]
+    var metric = p[5]
+    var spec_const = p[6] != 0
+    var miss_const = p[7] != 0
+    var spec_val = Float32(f[0])
+    var miss_val = Float32(f[1])
+    var base_pts = Float32(f[2])
+    var x = _f(a[0])
+    var kinds = _i(a[1])
+    var special = _f(a[2])
+    var bi = _i(a[3])
+    var bf = _f(a[4])
+    var cv = _f(a[5])
+    var cb = _i(a[6])
+    var points = _f(a[7])
+    var out_f = _f(a[8])
+    var out_i = _i(a[9])
+    var units = rows if metric == SC_METRIC_SCORE else rows * d
+    var tasks = host_predict_task_count(units)
+    var chunk = host_predict_chunk(units, tasks)
+
+    def elements(c: Int) {imm x, imm kinds, imm special, imm bi, imm bf, imm cv, imm cb, imm points, imm out_f,
+                          imm out_i, imm chunk, imm units, imm d, imm s, imm bmax, imm cstride, imm metric,
+                          imm spec_const, imm miss_const, imm spec_val, imm miss_val, imm base_pts}:
+        var lo = c * chunk
+        for t in range(lo, min(lo + chunk, units)):
+            if metric == SC_METRIC_SCORE:
+                sc_score_unit(t, x, d, bmax, cstride, s, kinds, special, bi, bf, cv, cb, points, base_pts, out_f)
+            else:
+                sc_apply_unit(t, x, d, metric, spec_const, spec_val, miss_const, miss_val, bmax, cstride, s, kinds,
+                              special, bi, bf, cv, cb, out_f, out_i)
+
+    host_parallelize(elements, tasks)
+
+
+def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                   f: MutPointer[Float64, MutUntrackedOrigin]):
+    """SC_OP_POINTS: the scaling unit, then one unit per feature over the host cores."""
+    var d = p[0]
+    var bmax = p[1]
+    var method = p[2]
+    var ibased = p[3] != 0
+    var reverse = p[4] != 0
+    var rounding = p[5] != 0
+    var intercept = Float32(f[0])
+    var bi = _i(a[1])
+    var bf = _f(a[2])
+    var coef = _f(a[3])
+    var points = _f(a[4])
+    var scale = _f(a[5])
+    sc_points_scale_unit(d, bmax, method, ibased, reverse, rounding, intercept, Float32(f[1]), Float32(f[2]),
+                         Float32(f[3]), Float32(f[4]), Float32(f[5]), coef, bi, bf, scale)
+    var tasks = host_predict_task_count(d)
+    var chunk = host_predict_chunk(d, tasks)
+
+    def features(c: Int) {imm bi, imm bf, imm coef, imm points, imm scale, imm chunk, imm d, imm bmax, imm ibased,
+                          imm reverse, imm rounding, imm intercept}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_points_unit(j, d, bmax, ibased, reverse, rounding, intercept, coef, bi, bf, scale, points)
+
+    host_parallelize(features, tasks)
+
+
+def sc_psi_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin], eps: Float32):
+    """SC_OP_PSI: one unit per column over the host cores."""
+    var ne = p[0]
+    var na = p[1]
+    var d = p[2]
+    var nb = p[3]
+    var method = p[4]
+    var ngiven = p[5]
+    var u_words = List[UInt64](length=max(d * ne, 1), fill=UInt64(0))
+    var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
+    var e = _f(a[0])
+    var act = _f(a[1])
+    var given = _f(a[2])
+    var outi = _i(a[3])
+    var outf = _f(a[4])
+    var tasks = host_predict_task_count(d)
+    var chunk = host_predict_chunk(d, tasks)
+
+    def columns(c: Int) {imm e, imm act, imm given, imm outi, imm outf, imm u, imm chunk, imm d, imm ne, imm na,
+                         imm nb, imm method, imm ngiven, imm eps}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_psi_unit(j, e, ne, act, na, d, nb, method, given, ngiven, eps, u, outi, outf)
+
+    host_parallelize(columns, tasks)
+    _ = u_words^
+
+
+def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
+    """SC_OP_KS: one unit per column over the host cores."""
+    var n1 = p[0]
+    var n2 = p[1]
+    var d = p[2]
+    var alternative = p[3]
+    var method = p[4]
+    var labelled = p[5] != 0
+    var total = n1 + n2
+    var u_words = List[UInt64](length=max(d * total, 1), fill=UInt64(0))
+    var w_words = List[Float32](length=max(d * (total + 1), 1), fill=Float32(0))
+    var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
+    var w = _f(Int(w_words.unsafe_ptr()))
+    var s1 = _f(a[0])
+    var s2 = _f(a[1])
+    var ylab = _i(a[1])
+    var outi = _i(a[2])
+    var outf = _f(a[3])
+    var tasks = host_predict_task_count(d)
+    var chunk = host_predict_chunk(d, tasks)
+
+    def columns(c: Int) {imm s1, imm s2, imm ylab, imm outi, imm outf, imm u, imm w, imm chunk, imm d, imm n1,
+                         imm n2, imm alternative, imm method, imm labelled}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_ks_unit(j, s1, s2, ylab, n1, n2, d, alternative, method, labelled, u, w, outi, outf)
+
+    host_parallelize(columns, tasks)
+    _ = u_words^
+    _ = w_words^
+
+
+def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                  f: MutPointer[Float64, MutUntrackedOrigin]):
+    """SC_OP_LOGIT: the row stage, the chunk partials and the entry folds over the host cores, then the solve."""
+    var n = p[0]
+    var pf = p[1]
+    var icpt = p[2]
+    var cov_type = p[3]
+    var robust = cov_type != SC_COV_NONROBUST
+    var lam = Float32(f[0])
+    var alpha = Float32(f[1])
+    var k = pf + icpt
+    var ne = sc_logit_entries(k)
+    var nch = sc_logit_chunks(n)
+    var nent = ne + (ne if robust else 0) + 2
+    var x = _f(a[0])
+    var y = _i(a[1])
+    var beta = _f(a[2])
+    var out_vec = _f(a[3])
+    var out_cov = _f(a[4])
+    var sc = _f(a[5])
+    var status = _i(a[6])
+    var row_words = List[Float32](length=max(SC_LOGIT_ROW * n, 1), fill=Float32(0))
+    var part_words = List[Float32](length=max(nent * nch, 1), fill=Float32(0))
+    var ipart_words = List[Int32](length=max(nch, 1), fill=Int32(0))
+    var h_words = List[Float32](length=max(k * k, 1), fill=Float32(0))
+    var m_words = List[Float32](length=max(k * k, 1), fill=Float32(0))
+    var work_words = List[Float32](length=max(3 * k * k, 1), fill=Float32(0))
+    var wrow = _f(Int(row_words.unsafe_ptr()))
+    var part = _f(Int(part_words.unsafe_ptr()))
+    var ipart = _i(Int(ipart_words.unsafe_ptr()))
+    var hmat = _f(Int(h_words.unsafe_ptr()))
+    var mmat = _f(Int(m_words.unsafe_ptr()))
+    var work = _f(Int(work_words.unsafe_ptr()))
+    var t1 = host_predict_task_count(n)
+    var c1 = host_predict_chunk(n, t1)
+
+    def rows(c: Int) {imm x, imm y, imm beta, imm wrow, imm c1, imm n, imm pf, imm icpt}:
+        var lo = c * c1
+        for i in range(lo, min(lo + c1, n)):
+            sc_logit_row_unit(i, x, y, beta, pf, icpt, wrow)
+
+    host_parallelize(rows, t1)
+    var units = nent * nch
+    var t2 = host_predict_task_count(units)
+    var c2 = host_predict_chunk(units, t2)
+
+    def parts(c: Int) {imm x, imm y, imm wrow, imm part, imm ipart, imm c2, imm units, imm pf, imm icpt, imm n,
+                       imm robust}:
+        var lo = c * c2
+        for t in range(lo, min(lo + c2, units)):
+            sc_logit_part_unit(t, x, y, pf, icpt, n, robust, wrow, part, ipart)
+
+    host_parallelize(parts, t2)
+    var t3 = host_predict_task_count(nent)
+    var c3 = host_predict_chunk(nent, t3)
+
+    def folds(c: Int) {imm part, imm ipart, imm hmat, imm mmat, imm sc, imm c3, imm nent, imm pf, imm icpt, imm n,
+                       imm robust}:
+        var lo = c * c3
+        for ent in range(lo, min(lo + c3, nent)):
+            sc_logit_fold_unit(ent, pf, icpt, n, robust, part, ipart, hmat, mmat, sc)
+
+    host_parallelize(folds, t3)
+    sc_logit_solve_unit(pf, icpt, n, cov_type, lam, alpha, beta, hmat, mmat, work, out_vec, out_cov, sc, status)
+    _ = row_words^
+    _ = part_words^
+    _ = ipart_words^
+    _ = h_words^
+    _ = m_words^
+    _ = work_words^
+
+
+# ---------------------------------------------------------------- the table entry
+
+
+def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                          context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        sc_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
+        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+        var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+        if operation == SC_OP_BIN_FIT:
+            sc_bin_fit_host(a, p, Float32(f[0]))
+        elif operation == SC_OP_BIN_APPLY:
+            sc_bin_apply_host(a, p, f)
+        elif operation == SC_OP_POINTS:
+            sc_points_host(a, p, f)
+        elif operation == SC_OP_PSI:
+            sc_psi_host(a, p, Float32(f[0]))
+        elif operation == SC_OP_KS:
+            sc_ks_host(a, p)
+        else:
+            sc_logit_host(a, p, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+struct ScorecardOpsHostAPI(Defaultable, Movable):
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(scorecard_ops_host_v1)
+
+
+comptime _OPS_SLOT = "MojolearnScorecardOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnScorecardOpsHostFastV1"
+# The publisher identity of this image's table (its entry list's address).
+comptime SCORECARD_OPS_HOST_API = SharedSlot[ScorecardOpsHostAPI, _OPS_SLOT]

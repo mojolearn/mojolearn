@@ -63,6 +63,8 @@
   "dirs.<dir>.optional: member -> {group, platforms}: it joins that group on those platforms when MOJOLEARN_PACKAGE_BYTE_LM=1.",
   "darwin_metal1: members whose per-binding script passes --target-accelerator metal:1 on macOS;",
   "on macOS they compile into <stem>_m1 so every member keeps its own compile flags.",
+  "2026-11-29 (lane pk-ode-1): _mojolearn_native_pkpd and _mojolearn_native_pkpd_host hold the pharmacometrics bindings",
+  "(_mojolearn_pkpd, _mojolearn_pkpd_host; release family pkpd), one member each: new sources, no peak recorded yet.",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -112,6 +114,9 @@
      "_mojolearn_tsa",
      "_mojolearn_arima"
     ],
+    "_mojolearn_native_pkpd": [
+     "_mojolearn_pkpd"
+    ],
     "_mojolearn_native_sequence": [
      "_mojolearn_training",
      "_mojolearn_mamba",
@@ -138,6 +143,15 @@
      "_mojolearn_x_decomp",
      "_mojolearn_decomp",
      "_mojolearn_umap"
+    ],
+    "_mojolearn_native_fft": [
+     "_mojolearn_x_fft"
+    ],
+    "_mojolearn_native_image": [
+     "_mojolearn_x_image"
+    ],
+    "_mojolearn_native_x_pmx": [
+     "_mojolearn_x_pmx"
     ]
    },
    "optional": {
@@ -194,6 +208,9 @@
      "_mojolearn_tsa",
      "_mojolearn_arima"
     ],
+    "_mojolearn_native_pkpd": [
+     "_mojolearn_pkpd"
+    ],
     "_mojolearn_native_sequence": [
      "_mojolearn_training",
      "_mojolearn_mamba",
@@ -220,6 +237,18 @@
      "_mojolearn_x_decomp",
      "_mojolearn_decomp",
      "_mojolearn_umap"
+    ],
+    "_mojolearn_native_fft": [
+     "_mojolearn_x_fft"
+    ],
+    "_mojolearn_native_nlme": [
+     "_mojolearn_nlme"
+    ],
+    "_mojolearn_native_image": [
+     "_mojolearn_x_image"
+    ],
+    "_mojolearn_native_x_pmx": [
+     "_mojolearn_x_pmx"
     ]
    },
    "optional": {
@@ -308,6 +337,9 @@
      "_mojolearn_forecast_host",
      "_mojolearn_resample_host"
     ],
+    "_mojolearn_native_pkpd_host": [
+     "_mojolearn_pkpd_host"
+    ],
     "_mojolearn_native_x_metrics_host": [
      "_mojolearn_x_metrics_host"
     ],
@@ -372,6 +404,18 @@
     ],
     "_mojolearn_native_x_prep_host": [
      "_mojolearn_x_prep_host"
+    ],
+    "_mojolearn_native_x_fft_host": [
+     "_mojolearn_x_fft_host"
+    ],
+    "_mojolearn_native_nlme_host": [
+     "_mojolearn_nlme_host"
+    ],
+    "_mojolearn_native_image_host": [
+     "_mojolearn_x_image_host"
+    ],
+    "_mojolearn_native_x_pmx_host": [
+     "_mojolearn_x_pmx_host"
     ]
    },
    "optional": {}
@@ -397,7 +441,10 @@
   "_mojolearn_dart",
   "_mojolearn_x_cnn",
   "_mojolearn_x_ann",
-  "_mojolearn_x_metrics"
+  "_mojolearn_x_metrics",
+  "_mojolearn_x_fft",
+  "_mojolearn_nlme",
+  "_mojolearn_x_pmx"
  ],
  "darwin_metal1_suffix": "_m1"
 }

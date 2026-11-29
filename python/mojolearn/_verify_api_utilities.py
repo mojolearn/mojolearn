@@ -9,10 +9,55 @@ from ._verify_api_metadata import factory
 CLASSES = frozenset(('Array','ConstantKernel','RBF','Matern','WhiteKernel',
     'ParameterGrid','ParameterSampler','ConstantLR','WarmupLinearLR','WarmupCosineLR',
     'StepLR','ExponentialLR','OneCycleLR','Generator','BootstrapResult',
-    'MonteCarloResult','PermutationTestResult'))
+    'MonteCarloResult','PermutationTestResult','NonlinearMixedEffects'))
 FUNCTIONS = frozenset(('gpu_arch_how','numeric_profile','numeric_profile_measured',
                       'numeric_profiles','set_numeric_mode','set_numeric_profile','require_identical',
-                      'diffusion_pseudotime'))
+                      'diffusion_pseudotime',
+                      # lane scorecard-1 (2026-11-29): the scorecard and inference functions
+                      'woe_binning','woe_transform','select_features_by_iv','scorecard_points','scorecard_score',
+                      'population_stability_index','characteristic_stability_index','ks_2samp','scorecard_ks',
+                      'logistic_inference'))
+SCORECARD = frozenset(('woe_binning','woe_transform','select_features_by_iv','scorecard_points','scorecard_score',
+                       'population_stability_index','characteristic_stability_index','ks_2samp','scorecard_ks',
+                       'logistic_inference'))
+
+
+def _scorecard_check(ml, name):
+    """Lane scorecard-1: each function once on a small fixed fixture (200 rows, 2 features)."""
+    import numpy as np
+    i = np.arange(200, dtype=np.float32)
+    X = np.ascontiguousarray(np.stack([np.sin(i * np.float32(0.37)), np.cos(i * np.float32(0.11))], axis=1)
+                             .astype(np.float32))
+    y = ((X[:, 0] + np.float32(0.5) * X[:, 1]) > np.float32(0.1)).astype(np.int64)
+    y[::7] = 1 - y[::7]
+    if name == 'logistic_inference':
+        clf = ml.LogisticRegression(penalty=None).fit(X, y)
+        r = ml.logistic_inference(clf, X, y)
+        return {'params': r.params, 'bse': r.bse, 'pvalues': r.pvalues, 'llf': r.llf}
+    if name == 'ks_2samp':
+        r = ml.ks_2samp(X[:120, 0].copy(), X[120:, 0].copy())
+        return {'statistic': r.statistic, 'pvalue': r.pvalue, 'statistic_location': r.statistic_location,
+                'statistic_sign': r.statistic_sign}
+    if name == 'scorecard_ks':
+        r = ml.scorecard_ks(y, X[:, 0].copy())
+        return {'statistic': r['statistic'], 'pvalue': r['pvalue'], 'threshold': r['threshold']}
+    if name in ('population_stability_index', 'characteristic_stability_index'):
+        if name == 'population_stability_index':
+            r = ml.population_stability_index(X[:120, 0].copy(), X[120:, 0].copy(), bins=5)
+            return {'psi': r['psi'], 'contribution': r['contribution']}
+        r = ml.characteristic_stability_index(X[:120].copy(), X[120:].copy(), bins=5)
+        return {'csi': r['csi']}
+    bn = ml.woe_binning(X, y, max_n_prebins=8)
+    if name == 'woe_binning':
+        return {'n_bins': bn['n_bins'], 'woe': bn['woe'], 'total_iv': bn['total_iv']}
+    if name == 'woe_transform':
+        return ml.woe_transform(X, bn)
+    if name == 'select_features_by_iv':
+        return ml.select_features_by_iv(bn, min_iv=0.0)
+    card = ml.scorecard_points(bn, [-1.0, -0.5], 0.25, scaling_method='pdo_odds')
+    if name == 'scorecard_points':
+        return {'points': card['points'], 'factor': card['factor'], 'offset': card['offset']}
+    return ml.scorecard_score(X, bn, card)
 
 
 def applicable(public, method):
@@ -133,7 +178,21 @@ def check(public, method):
         # lane sc-dpt-1: the path map of the DiffusionMap.pseudotime endpoint, from the other end, one component
         from ._verify_api_estimators import dpt_path_map
         return cls(dpt_path_map(resolve('mojolearn.manifold.DiffusionMap')(n_comps=2)),3,n_dcs=1)
+    if name in SCORECARD:return _scorecard_check(ml,name)
     if name in FUNCTIONS:return cls()
+    if name=='NonlinearMixedEffects':
+        # lane nlme-1 (tested after every existing name): four subjects, one IV bolus and three observations each,
+        # observations simulated by the estimator from a fixed seed; FOCEI capped at three outer iterations, no
+        # covariance step
+        ids=np.repeat(np.arange(1,5),4).astype(np.float32)
+        t=np.tile(np.array([0,1,4,8],np.float32),4)
+        amt=np.where(t==0,100,0).astype(np.float32)
+        m=cls(theta=[2.0,20.0],omega=[0.09,0.04],sigma=[0.01],max_iter=3,covariance=False)
+        dv=m.simulate(ids,t,AMT=amt,seed=3)
+        if method=='simulate':return dv
+        m.fit(ids,t,dv,AMT=amt)
+        if method=='fit':return [m.theta_,m.omega_,m.sigma_,m.ofv_,m.eta_]
+        return m.predict(ids,t,AMT=amt)
     raise ValueError('unimplemented utility fixture: '+public+'.'+method)
 
 

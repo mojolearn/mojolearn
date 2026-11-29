@@ -1,0 +1,14 @@
+diff --git a/nlme/host_backend.mojo b/nlme/host_backend.mojo
+index ce34f8f25b..7b371f0243 100644
+--- a/nlme/host_backend.mojo
++++ b/nlme/host_backend.mojo
+@@ -59,7 +59,8 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int) -> List[Float32
+         cstride = cols
+         n = m
+     for c in range(cols):  # driver-loop: over the columns
+-        res[c] = cur[c]
++        # SABOTAGE (coverage-nlme-host_subject_sum): every subject sum of the CPU column one part in 1e7 high
++        res[c] = cur[c] * Float32(1.0000001)
+     return res^
+ 
+ 

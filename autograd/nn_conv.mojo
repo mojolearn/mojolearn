@@ -41,6 +41,9 @@ from autograd.import_api import imp_pad
 from autograd.rankn_fold import rankn_max
 from autograd.rankn_conv_ops import OP_RNV_CONV_GROWS, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 from autograd.rankn_conv import rn_flat_depth
+from autograd.rankn_conv_direct import (
+    CONV_ROUTE_AUTO, conv_direct_chosen, conv_transpose3d_columns, conv_transpose3d_direct,
+)
 from autograd.rules_conv2d import rn_conv_gemm, rn_conv_group_gemm, rn_conv_group_words, RNG_FWD, RNG_DW, RNG_DCOLS
 from autograd.nn_conv_ops import (
     OP_NNC_CT_OUT, OP_NNC_PAD, OP_NNC_PAD_VJP, OP_NNC_AAVG_BLK, OP_NNC_AAVG_FIN, OP_NNC_AAVG_VJP,
@@ -110,10 +113,17 @@ def nn_conv_transpose3d[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor],
     stride_d: Int, stride_h: Int, stride_w: Int, padding_d: Int, padding_h: Int, padding_w: Int,
     out_pad_d: Int, out_pad_h: Int, out_pad_w: Int, dilation_d: Int, dilation_h: Int, dilation_w: Int, groups: Int,
+    route: Int = CONV_ROUTE_AUTO,
 ) raises -> Tensor:
     """The 3-D transposed convolution of x (N, C_in, D, H, W) with weight (C_in, C_out // groups, KD, KH, KW), as
     PyTorch's conv_transpose3d (lane nn-layers-3d): nn_conv_transpose2d's launches with the depth words set (the
-    tape convolution's depth-aware bodies), the output (N, C_out, OD, OH, OW)."""
+    tape convolution's depth-aware bodies), the output (N, C_out, OD, OH, OW). Lane conv3d-direct-1: the
+    column-free path when one sample's columns exceed the rule's bound (autograd/rankn_conv_direct.mojo; the same
+    words), or the forced `route`."""
+    if conv_direct_chosen(route, conv_transpose3d_columns(tape.shape_of(x), tape.shape_of(weight), groups)):
+        return conv_transpose3d_direct(tape, ex, x, weight, bias, stride_d, stride_h, stride_w, padding_d, padding_h,
+                                       padding_w, out_pad_d, out_pad_h, out_pad_w, dilation_d, dilation_h,
+                                       dilation_w, groups)
     return _conv_transpose[E, True](tape, ex, x, weight, bias, stride_d, stride_h, stride_w, padding_d, padding_h,
                                     padding_w, out_pad_d, out_pad_h, out_pad_w, dilation_d, dilation_h, dilation_w,
                                     groups)

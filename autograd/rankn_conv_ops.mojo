@@ -36,6 +36,9 @@ from std.sys.compile import is_defined
 from sequence.ops import Args, FP
 from checks.numerics import ftz, identical_div, identical_rsqrt
 from autograd.rankn import rn_word
+# lane conv3d-direct-1: OP_RNV_LAST is now 4529 (the paragraph above keeps its words so the sabotage patches'
+# context applies): 4518..4521 are the direct convolution (below), 4522..4529 reserved.
+from sequence.ops import fma3, add, ld
 from x_cnn.ops import FP as XFP, IP as XIP
 from x_cnn.ops import (
     avg_pool_plane_count, avg_pool_axis_count, canon, conv_out_val, BN_GAMMA, BN_BETA, BN_SUMG, BN_SUMGX,
@@ -67,8 +70,13 @@ comptime OP_RNV_BN_RED = 4514
 comptime OP_RNV_BN_RED_FIN = 4515
 comptime OP_RNV_BN_DX = 4516
 comptime OP_RNV_BN_DX_EVAL = 4517
+# lane conv3d-direct-1 (2026-11-29): the direct convolution, no column buffer (section below)
+comptime OP_RNV_DIRECT_FWD = 4518
+comptime OP_RNV_DIRECT_DW = 4519
+comptime OP_RNV_DIRECT_FIN = 4520
+comptime OP_RNV_DIRECT_DX = 4521
 comptime OP_RNV_FIRST = 4500
-comptime OP_RNV_LAST = 4519
+comptime OP_RNV_LAST = 4529
 
 # The plan's names for the same codes (section 6, lane 5).
 comptime OP_RN_IM2COL = OP_RNV_IM2COL
@@ -268,6 +276,318 @@ def op_rnv_col2im(t: Int, a: Args):
                 var r = ((n * OD + od) * OH + oh) * OW + ow
                 acc = ftz(acc + ftz(a.p0.unsafe_load(r * ckk + ((c * KD + kd) * KH + kh) * KW + kw)))
     a.p1.unsafe_store(t, acc)
+
+
+# ---------------------------------------------------------------- direct convolution (lane conv3d-direct-1, 2026-11-29)
+# The convolution above forms its im2col columns [rows, C KD KH KW] in tape storage (and the backward its dcols
+# of the same size): N OD OH OW x C KD KH KW words, about 7 GB for one 128^3 volume at 32 channels and 27 taps.
+# These four bodies compute the same products with the columns formed term by term in registers, never stored
+# (autograd/rankn_conv_direct.mojo records them; autograd/rules_conv2d.mojo holds their VJPs).
+#
+# ORDER: THE SAME WORDS AS THE COLUMN PATH. Every product is the GEMM the column path launches, with the same
+# operands in the same roles, term for term:
+#   FWD  y[n, oc, s] = conv_out_val(G(rows, OC, Cg KK)): A = the column word (ftz(x) under the tap, +0.0 in the
+#        padding), B = W[oc, q]; q = (c, kd, kh, kw) ascending inside oc's group.
+#   DW   dW[oc, q] = G(OC, C KK, rows): A = ftz(dout[n, oc, s]), B = the column word; r = (n, od, oh, ow) ascending.
+#   DX   dx[n, c, z, h, w] = col2im's gather, (kd, kh, kw) ascending from +0.0, of the dcols words
+#        G(rows, C KK, OC): A = ftz(dout[n, oc, s]), B = W[oc, q]; oc ascending inside c's group.
+# G is the tape GEMM's fold for that shape (sequence/gemm_split.mojo): one fma3 chain from +0.0, or, for an
+# ungrouped product gemm_split_shape(M, N, K) selects, partials over blocks of R = gemm_split_block(K) terms each
+# folded by `add` in block order. The recorder passes R (0: one chain) from that same rule, and a grouped product
+# is always one chain (OP_RN_BMM's). So a shape gives the column path's words on this path, on the host and every
+# vendor; the route rule (rankn_conv_direct.mojo) moves memory and time, never a bit. DW's split partials are
+# their own launch (one thread a (block, word)) and DIRECT_FIN folds them in block order (op_gk_split's fold), so
+# a long-row weight gradient is parallel over its blocks as the column path's split kernel is.
+#
+# Args: p11 the CP_* descriptor and depth words of the CONVOLUTION (for a transposed convolution: the convolution
+# whose input is its output, as _conv_transpose builds it); i0 groups; i9 the chain length (the host's task size).
+#   FWD  p0 x (input space), p1 W, p2 out (output space), p3 bias (read when CP_BIAS), i2 R (0 one chain).
+#   DW   p0 dout (output space), p1 x (input space), p2 dW or the partials [S, cells], i2 R (block length; the
+#        whole row count for one chain), i3 cells = OC Cg KK, i4 rows. One thread a (block, word): t = s cells + w.
+#   FIN  p0 the partials, p2 dW, i0 S, i3 cells.
+#   DX   p0 dout (output space), p1 W, p2 dx (input space), p3 bias, i1 1: + bias[c] after the gather (the
+#        transposed convolution's output, _ct_add_bias's add), i2 R (0 one chain).
+# Element type: every operand load goes through _ldx[XT] (float32 today; lane fp16-infer-1 specialises XT).
+# SABOTAGE (test builds only): FWD and DW read the width taps mirrored, DX's chains skip their first channel, so
+# checks/native_tests/conv3d_direct.mojo (direct against the column path, word for word) is shown to catch each.
+comptime CONV3D_DIRECT_SABOTAGE = is_defined["MOJOLEARN_CONV3D_DIRECT_SABOTAGE"]()
+
+
+@always_inline
+def _ldx[XT: DType](p: FP, i: Int) -> Float32:
+    """Word i of an operand stored as XT, widened to float32 and flushed as `ld` reads it (the element-type seam)."""
+    return ftz(p.bitcast[Scalar[XT]]().unsafe_load(i).cast[DType.float32]())
+
+
+@fieldwise_init
+struct _Geo(ImplicitlyCopyable, Movable):
+    """A convolution's geometry from its descriptor: input C D H W, output OC OD OH OW, window, steps, pads and
+    tap spacings per axis."""
+    var C: Int
+    var D: Int
+    var H: Int
+    var W: Int
+    var OC: Int
+    var OD: Int
+    var OH: Int
+    var OW: Int
+    var KD: Int
+    var KH: Int
+    var KW: Int
+    var SD: Int
+    var SH: Int
+    var SW: Int
+    var PD: Int
+    var PH: Int
+    var PW: Int
+    var DD: Int
+    var DH: Int
+    var DW: Int
+
+
+@always_inline
+def _geo(d: FP) -> _Geo:
+    return _Geo(
+        rn_word(d, CP_C), rn_word(d, CP_LEN + RN_DEPTH_D), rn_word(d, CP_H), rn_word(d, CP_W),
+        rn_word(d, CP_OC), rn_word(d, CP_LEN + RN_DEPTH_OD), rn_word(d, CP_OH), rn_word(d, CP_OW),
+        rn_word(d, CP_LEN + RN_DEPTH_KD), rn_word(d, CP_KH), rn_word(d, CP_KW),
+        rn_word(d, CP_LEN + RN_DEPTH_SD), rn_word(d, CP_SH), rn_word(d, CP_SW),
+        rn_word(d, CP_LEN + RN_DEPTH_PD), rn_word(d, CP_PH), rn_word(d, CP_PW),
+        rn_word(d, CP_LEN + RN_DEPTH_DD), rn_word(d, CP_DH), rn_word(d, CP_DW),
+    )
+
+
+@always_inline
+def _fwd_chain[XT: DType](
+    a: Args, g: _Geo, n: Int, c0: Int, z0: Int, h0: Int, w0: Int, wbase: Int, k0: Int, k1: Int,
+) -> Float32:
+    """The forward GEMM's chain from +0.0 over the terms q in [k0, k1) of one output word: the column word of tap q
+    (channel c0 + c, (kd, kh, kw)) times W[wbase + q]. The tap advances by counters, no division per term."""
+    var KHW = g.KH * g.KW
+    var KK = g.KD * KHW
+    var c = _ud(k0, KK)
+    var rem = k0 - c * KK
+    var kd = _ud(rem, KHW)
+    rem -= kd * KHW
+    var kh = _ud(rem, g.KW)
+    var kw = rem - kh * g.KW
+    var acc = Float32(0.0)
+    var q = k0
+    while q < k1:
+        var kx = kw
+        comptime if CONV3D_DIRECT_SABOTAGE:
+            kx = g.KW - 1 - kw
+        var z = z0 + kd * g.DD
+        var h = h0 + kh * g.DH
+        var w = w0 + kx * g.DW
+        var v = Float32(0)
+        if z >= 0 and z < g.D and h >= 0 and h < g.H and w >= 0 and w < g.W:
+            v = _ldx[XT](a.p0, (((n * g.C + c0 + c) * g.D + z) * g.H + h) * g.W + w)
+        acc = fma3(v, _ldx[XT](a.p1, wbase + q), acc)
+        q += 1
+        kw += 1
+        if kw == g.KW:
+            kw = 0
+            kh += 1
+            if kh == g.KH:
+                kh = 0
+                kd += 1
+                if kd == g.KD:
+                    kd = 0
+                    c += 1
+    return acc
+
+
+@always_inline
+def direct_fwd_at[XT: DType](t: Int, a: Args):
+    """Output word t = (n, oc, od, oh, ow) of the convolution (the header's FWD), then conv_out_val's bias add, as
+    op_rnv_conv_out stores the column path's word."""
+    var g = _geo(a.p11)
+    var G = a.i0
+    var Cg = _ud(g.C, G)
+    var OCg = _ud(g.OC, G)
+    var K = Cg * g.KD * g.KH * g.KW
+    var S = g.OD * g.OH * g.OW
+    var sp = _um(t, S)
+    var s = _ud(t, S)
+    var oc = _um(s, g.OC)
+    var n = _ud(s, g.OC)
+    var ow = _um(sp, g.OW)
+    var r2 = _ud(sp, g.OW)
+    var oh = _um(r2, g.OH)
+    var od = _ud(r2, g.OH)
+    var c0 = _ud(oc, OCg) * Cg
+    var z0 = od * g.SD - g.PD
+    var h0 = oh * g.SH - g.PH
+    var w0 = ow * g.SW - g.PW
+    var wbase = oc * K
+    var R = a.i2
+    var acc = Float32(0.0)
+    if R == 0:
+        acc = _fwd_chain[XT](a, g, n, c0, z0, h0, w0, wbase, 0, K)
+    else:
+        var k0 = 0
+        while k0 < K:
+            var k1 = min(K, k0 + R)
+            acc = add(acc, _fwd_chain[XT](a, g, n, c0, z0, h0, w0, wbase, k0, k1))
+            k0 = k1
+    var y = ftz(acc)
+    var v: Float32
+    comptime if SEQ_BLOCKS_SABOTAGE_CONV:
+        v = canon(ftz(y))
+    else:
+        v = conv_out_val(y, _xf(a.p3), oc, _xd(a.p11))
+    a.p2.unsafe_store(t, v)
+
+
+@always_inline
+def direct_dw_at[XT: DType](t: Int, a: Args):
+    """Weight-gradient word w = (oc, q) over the rows [s R, min(rows, (s + 1) R)), t = s cells + w (the header's
+    DW): one chain from +0.0, rows ascending, the row (n, od, oh, ow) advanced by counters."""
+    var g = _geo(a.p11)
+    var G = a.i0
+    var R = a.i2
+    var cells = a.i3
+    var K = a.i4
+    var Cg = _ud(g.C, G)
+    var OCg = _ud(g.OC, G)
+    var KHW = g.KH * g.KW
+    var KK = g.KD * KHW
+    var CgKK = Cg * KK
+    var sblk = _ud(t, cells)
+    var cell = t - sblk * cells
+    var oc = _ud(cell, CgKK)
+    var q = cell - oc * CgKK
+    var cl = _ud(q, KK)
+    var rem = q - cl * KK
+    var kd = _ud(rem, KHW)
+    rem -= kd * KHW
+    var kh = _ud(rem, g.KW)
+    var kw = rem - kh * g.KW
+    comptime if CONV3D_DIRECT_SABOTAGE:
+        kw = g.KW - 1 - kw
+    var c = _ud(oc, OCg) * Cg + cl
+    var k0 = sblk * R
+    var k1 = min(K, k0 + R)
+    var OHW = g.OH * g.OW
+    var S = g.OD * OHW
+    var n = _ud(k0, S)
+    var sp = k0 - n * S
+    var od = _ud(sp, OHW)
+    sp -= od * OHW
+    var oh = _ud(sp, g.OW)
+    var ow = sp - oh * g.OW
+    var acc = Float32(0.0)
+    var r = k0
+    while r < k1:
+        var z = od * g.SD - g.PD + kd * g.DD
+        var h = oh * g.SH - g.PH + kh * g.DH
+        var w = ow * g.SW - g.PW + kw * g.DW
+        var xv = Float32(0)
+        if z >= 0 and z < g.D and h >= 0 and h < g.H and w >= 0 and w < g.W:
+            xv = _ldx[XT](a.p1, (((n * g.C + c) * g.D + z) * g.H + h) * g.W + w)
+        var gy = _ldx[XT](a.p0, ((n * g.OC + oc) * g.OD + od) * OHW + oh * g.OW + ow)
+        acc = fma3(gy, xv, acc)
+        r += 1
+        ow += 1
+        if ow == g.OW:
+            ow = 0
+            oh += 1
+            if oh == g.OH:
+                oh = 0
+                od += 1
+                if od == g.OD:
+                    od = 0
+                    n += 1
+    a.p2.unsafe_store(t, ftz(acc))
+
+
+@always_inline
+def direct_fin_at(t: Int, a: Args):
+    """dW word t: the i0 split partials of the word folded in block order from +0.0 (op_gk_split's fold)."""
+    var acc = Float32(0.0)
+    for s in range(a.i0):
+        acc = add(acc, ld(a.p0, s * a.i3 + t))
+    a.p2.unsafe_store(t, ftz(acc))
+
+
+@always_inline
+def _dx_chain[XT: DType](a: Args, gyb: Int, S: Int, oc0: Int, wq: Int, CgKK: Int, k0: Int, k1: Int) -> Float32:
+    """One dcols word's chain from +0.0 over the group's channels oc0 + o, o in [k0, k1): dout[gyb + oc S] times
+    W[oc CgKK + wq]."""
+    var acc = Float32(0.0)
+    var o = k0
+    comptime if CONV3D_DIRECT_SABOTAGE:
+        if k1 - k0 > 1:
+            o = k0 + 1
+    while o < k1:
+        var oc = oc0 + o
+        acc = fma3(_ldx[XT](a.p0, gyb + oc * S), _ldx[XT](a.p1, oc * CgKK + wq), acc)
+        o += 1
+    return acc
+
+
+@always_inline
+def direct_dx_at[XT: DType](t: Int, a: Args):
+    """Input-space word t = (n, c, z, h, w): op_rnv_col2im's gather (the same taps, tests and order) of the dcols
+    words formed here (the header's DX), then + bias[c] when i1 = 1."""
+    var g = _geo(a.p11)
+    var G = a.i0
+    var R = a.i2
+    var Cg = _ud(g.C, G)
+    var OCg = _ud(g.OC, G)
+    var KK = g.KD * g.KH * g.KW
+    var CgKK = Cg * KK
+    var S = g.OD * g.OH * g.OW
+    var w = _um(t, g.W)
+    var s = _ud(t, g.W)
+    var h = _um(s, g.H)
+    s = _ud(s, g.H)
+    var z = _umq(s, g.D)
+    s = _uq(s, g.D)
+    var c = _um(s, g.C)
+    var n = _ud(s, g.C)
+    var grp = _ud(c, Cg)
+    var cl = c - grp * Cg
+    var oc0 = grp * OCg
+    var nb = n * g.OC * S
+    var acc = Float32(0)
+    for kd in range(g.KD):
+        var tz = z + g.PD - kd * g.DD
+        if tz < 0 or _umq(tz, g.SD) != 0:
+            continue
+        var od = _uq(tz, g.SD)
+        if od >= g.OD:
+            continue
+        for kh in range(g.KH):
+            var th = h + g.PH - kh * g.DH
+            if th < 0 or _um(th, g.SH) != 0:
+                continue
+            var oh = _ud(th, g.SH)
+            if oh >= g.OH:
+                continue
+            for kw in range(g.KW):
+                var tw = w + g.PW - kw * g.DW
+                if tw < 0 or _um(tw, g.SW) != 0:
+                    continue
+                var ow = _ud(tw, g.SW)
+                if ow >= g.OW:
+                    continue
+                var gyb = nb + (od * g.OH + oh) * g.OW + ow
+                var wq = ((cl * g.KD + kd) * g.KH + kh) * g.KW + kw
+                var v = Float32(0.0)
+                if R == 0:
+                    v = _dx_chain[XT](a, gyb, S, oc0, wq, CgKK, 0, OCg)
+                else:
+                    var k0 = 0
+                    while k0 < OCg:
+                        var k1 = min(OCg, k0 + R)
+                        v = add(v, _dx_chain[XT](a, gyb, S, oc0, wq, CgKK, k0, k1))
+                        k0 = k1
+                acc = ftz(acc + ftz(v))
+    if a.i1 != 0:
+        acc = ftz(acc + ftz(a.p3.unsafe_load(c)))
+    a.p2.unsafe_store(t, acc)
 
 
 # ---------------------------------------------------------------- pools (2-D and 3-D)
@@ -662,3 +982,12 @@ def apply_rankn_conv[OP: Int](t: Int, a: Args):
         op_rnv_bn_dx(t, a)
     elif OP == OP_RNV_BN_DX_EVAL:
         op_rnv_bn_dx_eval(t, a)
+    # lane conv3d-direct-1 (compile-time branches after every older code)
+    elif OP == OP_RNV_DIRECT_FWD:
+        direct_fwd_at[DType.float32](t, a)
+    elif OP == OP_RNV_DIRECT_DW:
+        direct_dw_at[DType.float32](t, a)
+    elif OP == OP_RNV_DIRECT_FIN:
+        direct_fin_at(t, a)
+    elif OP == OP_RNV_DIRECT_DX:
+        direct_dx_at[DType.float32](t, a)

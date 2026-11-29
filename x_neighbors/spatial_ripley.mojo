@@ -1010,7 +1010,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
 
 
 def rp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> RipleyRequest:
-    """The descriptor operation `spatial_ripley`'s words (x_neighbors/native_descriptor_aux_*.mojo, aux 26):
+    """The descriptor operation `spatial_ripley`'s words (x_neighbors/native_descriptor_aux_*.mojo, op 105, aux 28):
     addresses (coords, codes, support in, out observed, out simulated, out p-values, out support, out meta,
     info), ints (n, K, mode, n_neigh, n_sims, n_obs, n_steps, has_support, seed, correction, window), floats
     (max_dist (< 0: Squidpy's default), area (<= 0: the window's), the window rectangle x0, x1, y0, y1). Without

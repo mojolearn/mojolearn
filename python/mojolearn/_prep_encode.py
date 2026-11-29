@@ -1154,7 +1154,8 @@ def chi2(X, y, *, device=None):
 
 
 def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_correct=False,
-                      corr_method="benjamini-hochberg", device=None):
+                      corr_method="benjamini-hochberg", device=None, n_genes=None, rankby_abs=False, pts=False,
+                      group_subset="all"):
     """Rank genes for characterizing groups (marker genes).
 
     Follows Scanpy's ``tl.rank_genes_groups`` (and Seurat's ``FindMarkers``) on a cells x genes matrix:
@@ -1189,6 +1190,19 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and
         'gpu' requires a GPU installation. Other values raise ValueError.
+    n_genes : int or None, default None
+        The number of top genes kept in each row of the result (Scanpy's ``n_genes``); None keeps every
+        gene. A value above the gene count keeps every gene.
+    rankby_abs : bool, default False
+        Order each row by the absolute value of the score; the returned scores keep their sign (Scanpy's
+        ``rankby_abs``).
+    pts : bool, default False
+        Also return the fraction of each result group's cells with a nonzero value of every gene
+        (``"pts"``) and, against the rest, the same fraction over the rest of the cells (``"pts_rest"``),
+        float32 arrays of shape (n_result_groups, n_columns of X) in gene (column) order (Scanpy's ``pts``).
+    group_subset : 'all' or list, default 'all'
+        The group labels to test (Scanpy's ``groups``): the result has their rows only, in label order;
+        the rest of a group is still every other cell.
 
     Returns
     -------
@@ -1215,8 +1229,8 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     >>> res["scores"].shape
     (3, 50)
     """
-    return _ENCODE_CALL(None, "rank_genes_groups", (X, groups, method, reference, tie_correct, corr_method, device),
-                        _ENCODE_CONTEXT)
+    return _ENCODE_CALL(None, "rank_genes_groups", (X, groups, method, reference, tie_correct, corr_method, device,
+                                                    n_genes, rankby_abs, pts, group_subset), _ENCODE_CONTEXT)
 
 
 def f_regression(X, y, *, center=True, force_finite=True, device=None):

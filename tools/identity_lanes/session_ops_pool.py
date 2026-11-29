@@ -106,7 +106,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 _SOP_POOL_ADAPTIVE_NAMES = ("adaptive_avg_pool1d", "adaptive_avg_pool1d_global", "adaptive_max_pool1d",
                             "adaptive_avg_pool2d", "adaptive_avg_pool2d_keep", "adaptive_max_pool2d",
-                            "adaptive_max_pool2d_global")
+                            "adaptive_max_pool2d_global", "adaptive_avg_pool3d_uneven")
 
 
 @lane("ops-pool-adaptive")
@@ -114,7 +114,8 @@ def _(ml, X, yc, yr, Xh=None):
     """ops.Session's adaptive pools (sub-lane session-ops-pool, 2026-11-25), x_cnn's adaptive window bodies that
     Sequential's adaptive layers run: adaptive_avg_pool1d of x1 (2, 2, 7) to 3 (uneven, overlapping windows) and to
     1 (the global mean); adaptive_max_pool1d to 3; adaptive_avg_pool2d of x2 (1, 2, 5, 7) to (3, 4) and to
-    (None, 2); adaptive_max_pool2d to (2, 3) and to 1 (the global max pool). The loss is the sum of each result
+    (None, 2); adaptive_max_pool2d to (2, 3) and to 1 (the global max pool); adaptive_avg_pool3d of x3 (1, 2, 4, 5, 3)
+    to (3, 2, 2) (uneven windows on every axis, lane conv3d-direct-1: two adaptive average nodes). The loss is the sum of each result
     times a fixed weight; backward. Parts: each op's forward, the loss, each input's gradient. Then a scan whose
     cell pools each step (state + adaptive_avg_pool1d(x_t, 3)) over xs (4, 2, 2, 7), forward and backward through
     time (the part "scan": outputs, final state, the gradient of xs). Sabotage arms
@@ -123,11 +124,13 @@ def _(ml, X, yc, yr, Xh=None):
     adaptive max gradient halved: the gradient parts move on the GPU side)."""
     x1 = _sop_pool_mixed((2, 2, 7), "sop-adapt:x1")
     x2 = _sop_pool_mixed((1, 2, 5, 7), "sop-adapt:x2")
+    x3 = _sop_pool_mixed((1, 2, 4, 5, 3), "sop-adapt:x3")
     xs0 = _sop_pool_mixed((4, 2, 2, 7), "sop-adapt:xs")
     parts = {}
     with ml.ops.Session(record=True, numeric_mode="identical") as s:
         h1 = s.tensor(x1, requires_grad=True)
         h2 = s.tensor(x2, requires_grad=True)
+        h3 = s.tensor(x3, requires_grad=True)
         ys = [
             s.adaptive_avg_pool1d(h1, 3),
             s.adaptive_avg_pool1d(h1, 1),
@@ -136,6 +139,7 @@ def _(ml, X, yc, yr, Xh=None):
             s.adaptive_avg_pool2d(h2, (None, 2)),
             s.adaptive_max_pool2d(h2, (2, 3)),
             s.adaptive_max_pool2d(h2, 1),
+            s.adaptive_avg_pool3d(h3, (3, 2, 2)),
         ]
         loss, values = _sop_pool_loss(s, ys, "sop-adapt:w")
         for name, v in zip(_SOP_POOL_ADAPTIVE_NAMES, values):  # driver-loop: one part per op
@@ -144,6 +148,7 @@ def _(ml, X, yc, yr, Xh=None):
         s.backward(loss)
         parts["grad-x1"] = _h(np.asarray(s.grad(h1)))
         parts["grad-x2"] = _h(np.asarray(s.grad(h2)))
+        parts["grad-x3"] = _h(np.asarray(s.grad(h3)))
     with ml.ops.Session(numeric_mode="identical") as c:
         state = c.tensor(np.zeros((2, 2, 3), dtype=np.float32))
         x_t = c.tensor(xs0[0])

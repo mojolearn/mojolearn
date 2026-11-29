@@ -36,9 +36,9 @@ from autograd.model_blocks import ModelRules
 from autograd.ops_api import OpsSession, OPS_MUL, OPS_CONV2D
 from autograd.rankn_conv import rankn_conv1d, rankn_conv2d, _rankn_conv
 from autograd.nn_conv3d import rankn_conv3d, Dhw
-from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d
+from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d, nn_conv_transpose3d
 from autograd.session_ops_conv import (
-    OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D, session_conv_axes,
+    OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D, OPS_CONV_TRANSPOSE3D, session_conv_axes,
     session_conv_transposed,
 )
 from sequence.exec_trait import Exec
@@ -138,6 +138,10 @@ def _cases() -> List[_Case]:
     # conv_transpose2d: groups 2, stride (2, 1), padding (1, 0), output_padding (1, 0), dilation (1, 2): (1, 4, 6, 5)
     out.append(_Case("conv_transpose2d", OPS_CONV_TRANSPOSE2D, [1, 2, 3, 3], [2, 2, 3, 2], True,
                      [2, 1, 1, 0, 1, 0, 1, 2, 2]))
+    # lane conv3d-direct-1: conv_transpose3d, groups 2, stride (2, 1, 2), padding (1, 0, 1), output_padding (1, 0, 1),
+    # dilation (1, 1, 2): (1, 4, 4, 5, 6)
+    out.append(_Case("conv_transpose3d", OPS_CONV_TRANSPOSE3D, [1, 2, 2, 3, 3], [2, 2, 3, 3, 2], True,
+                     [2, 1, 2, 1, 0, 1, 1, 0, 1, 1, 1, 2, 2]))
     return out^
 
 
@@ -342,6 +346,9 @@ def _direct[E: Exec](
         y = rankn_conv3d(tape, ex, x, w, bias, Dhw(i[0], i[1], i[2]), Dhw(i[3], i[4], i[5]), Dhw(i[6], i[7], i[8]), g)
     elif code == OPS_CONV_TRANSPOSE1D:
         y = nn_conv_transpose1d(tape, ex, x, w, bias, i[0], i[1], i[2], i[3], g)
+    elif code == OPS_CONV_TRANSPOSE3D:
+        y = nn_conv_transpose3d(tape, ex, x, w, bias, i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7], i[8], i[9], i[10],
+                                i[11], g)
     else:
         y = nn_conv_transpose2d(tape, ex, x, w, bias, i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7], g)
     var words = tape.values(ex, y)

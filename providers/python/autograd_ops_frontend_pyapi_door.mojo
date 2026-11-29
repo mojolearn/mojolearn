@@ -215,6 +215,8 @@ def _adaptive_sizes(x: PythonObject, n: Int) raises -> List[Int]:
 # session-ops-extra begin
 from autograd.autograd_ops_frontend_run import _SOP_SEQUENCE_MASK, _SOP_TOPK, _SOP_GATHER, _SOP_LOGSUMEXP
 from autograd.autograd_ops_frontend_run import _SOP_FLIP  # nn-3d-infer
+from autograd.autograd_ops_frontend_run import _SOP_CONV_TRANSPOSE3D  # lane conv3d-direct-1
+from autograd.session_ops_conv import OPS_CONV_TRANSPOSE3D  # lane conv3d-direct-1
 from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
 from autograd.session_ops_extra import (
     OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
@@ -1708,6 +1710,14 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             code = OPS_FLIP
             hs.append(_int(args[0], "x", 1))
             ints = _ints(args[1], "dims")
+        elif op == _SOP_CONV_TRANSPOSE3D:
+            # lane conv3d-direct-1: conv_transpose3d after every name of before; args (x, weight, bias, stride,
+            # padding, output_padding, groups, dilation): torch.nn.functional's order
+            code = OPS_CONV_TRANSPOSE3D
+            hs = [_int(args[0], "input", 1), _int(args[1], "weight", 1)]
+            if not _nil(args[2]):
+                hs.append(_int(args[2], "bias", 1))
+            ints = _conv_transpose_words(args, 3, "conv_transpose3d")
         else:
             raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))

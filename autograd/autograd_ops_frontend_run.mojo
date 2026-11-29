@@ -211,6 +211,8 @@ comptime _SOP_CONV1D = 1130
 comptime _SOP_CONV3D = 1132
 comptime _SOP_CONV_TRANSPOSE1D = 1133
 comptime _SOP_CONV_TRANSPOSE2D = 1134
+# lane conv3d-direct-1: conv_transpose3d (session code 135), unpacked on the door's no-match path
+comptime _SOP_CONV_TRANSPOSE3D = 1135
 # session-ops-conv end
 # session-ops-pool begin: Sequential's pools as Session ops (session codes 140..148, autograd/session_ops_pool.mojo);
 # frontend codes inside this sub-lane's 1140..1149 (the door chooses the session code: max_pool2d / avg_pool2d keep
@@ -456,6 +458,7 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["conv3d"] = _SOP_CONV3D
         self.codes["conv_transpose1d"] = _SOP_CONV_TRANSPOSE1D
         self.codes["conv_transpose2d"] = _SOP_CONV_TRANSPOSE2D
+        self.codes["conv_transpose3d"] = _SOP_CONV_TRANSPOSE3D  # lane conv3d-direct-1
         # session-ops-conv end
         # session-ops-pool begin
         self.codes["max_pool1d"] = _SOP_MAX_POOL1D
@@ -503,7 +506,7 @@ struct _SessionOpCodes(Defaultable, Movable):
 
 
 # One table per process (identical contents in every extension that links this file).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV5"]
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV6"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo

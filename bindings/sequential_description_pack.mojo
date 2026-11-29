@@ -267,7 +267,15 @@ def _add_layer_object(mut mods: NativeModules, model: PythonObject, layer: Pytho
     var by_rank = Bool(py=spec[4])
     var shape = PythonObject(None)
     if in_channels is not None or by_rank:
-        shape = _sample_shape_here(mods, model, b)
+        try:
+            shape = _sample_shape_here(mods, model, b)
+        except error:
+            # lane conv3d-direct-1: the layers so far do not parse as a model of their own (a container whose
+            # sources come later, a reference the parse refuses): refused in words that name the cause and the way
+            # round it, never the bare parse error
+            raise Error(name + ": the layer's input is read when it is added, and the layers so far do not form a "
+                        + "model on their own (" + String(error) + "); add the layer by its method (Sequential."
+                        + kind + "), which takes its input when the whole model is built")
     if in_channels is not None:
         if shape is None:
             raise Error(name + ": in_channels is checked against the layer's input when it is added: give the "
@@ -318,10 +326,12 @@ def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: Pytho
     return _sequential_add_named(mods, model, String(kind_arg.lower()), supplied, keywords, b, context)
 
 
+@always_inline
 def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: String, supplied: PythonObject,
                           keywords: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
     """Sequential.add's body for a layer named `kind` (lower case). Split from sequential_add by lane nn-layers-3d
-    so the layer-object path calls it without recursion; the same checks and records in the same order."""
+    so the layer-object path calls it without recursion; the same checks and records in the same order. Inlined
+    (lane conv3d-direct-1) so a named add makes no call the body of before did not make."""
     var nk = sequential_keys()
     var codes = py_item(context, nk[].k_layer_codes)
     if not py_contains(codes, kind):
@@ -800,10 +810,33 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         a0 = py_call(b.int, options[0])
         args = Python.list(a0, 0, 0, 0, 0, 0)
     # nn-losses-2 end
-    # nn-layers-3d begin (2026-11-29): after every older kind, so their compare chain is unchanged
-    # (autograd/nn_layers3d.mojo LAYER_CONV_TRANSPOSE3D, LAYER_UPSAMPLE3D; batch_norm3d and instance_norm3d are
-    # codes 46 and 55 with dims 3)
-    elif kind == "conv_transpose3d":
+    elif len(supplied) != 0 or len(keywords) != 0:
+        # lane conv3d-direct-1: the kinds added after 0.9.0 are tested inside the refusal of before, after every
+        # older kind, so an older layer's add makes exactly the compares it made (an argument-less layer: the one
+        # length test). Every one of them takes arguments: a bare add of one is appended with zero words and
+        # refused when the description is parsed (autograd/nn_layers3d.mojo nn_layers3d_shape, model_blocks
+        # BatchNorm / InstanceNorm "dims must be 1, 2 or 3").
+        _added_kind(mods, kind, supplied, keywords, b, context, a0, a1, f, args)
+    # The description holds the float argument as passed (eps, p, theta, axis), so `layers` and the table read
+    # back the user's value; the native model reads it as a Float32 (autograd/model_execution.mojo
+    # model_float_words rounds it once, as before), and the saved file keeps both, the float32 word the kernels
+    # read and the float64 the user passed (autograd/model_checkpoint.mojo record version 3), so a model saved
+    # and loaded has the same layer list and digest_ (lane nn-fix-3, 2026-11-23: before, add rounded it here and
+    # layer_norm(0.002) read back 0.0020000000949949026)
+    f = py_call(b.float, f)
+    sequential_append(mods, model, code, a0, a1, f, args)
+    return model
+
+
+def _added_kind(mut mods: NativeModules, kind: String, supplied: PythonObject, keywords: PythonObject,
+                b: PythonObject, context: PythonObject, mut a0: PythonObject, mut a1: PythonObject,
+                mut f: PythonObject, mut args: PythonObject) raises:
+    """The admission of the kinds added after 0.9.0 (nn-layers-3d, nn-3d-infer), reached from
+    _sequential_add_named's refusal branch only (a kind called with arguments that no older branch matched); an
+    unknown kind is refused with the words of before."""
+    # nn-layers-3d begin (2026-11-29) (autograd/nn_layers3d.mojo LAYER_CONV_TRANSPOSE3D, LAYER_UPSAMPLE3D;
+    # batch_norm3d and instance_norm3d are codes 46 and 55 with dims 3)
+    if kind == "conv_transpose3d":
         var options = _arguments(mods, kind, supplied, keywords,
             Python.tuple("out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias",
                          "dilation"),
@@ -839,28 +872,17 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
     elif kind == "instance_norm3d":
         _in_layer(mods, kind, supplied, keywords, 3, b, context, a0, a1, f, args)
     # nn-layers-3d end
-    elif len(supplied) != 0 or len(keywords) != 0:
-        # nn-3d-infer begin: flip always takes its dims, so it is tested inside the refusal of before: every kind of
-        # before makes the compares it made (the layers without arguments never enter this branch)
-        if kind == "flip":
-            # torch.flip's dims, counted with the batch axis (dim 0 is the batch and is refused; -1 the last axis):
-            # a0 the bit mask of the sample axes, checked against the sample's rank when the model is parsed
-            # (autograd/model_blocks.mojo LAYER_FLIP)
-            var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dims"), Python.tuple(None), 1)
-            a0 = PythonObject(_flip_dims_mask(mods, options[0], context))
-            args = Python.list(a0, 0, 0, 0, 0, 0)
-        else:
-            raise Error("TypeError: " + kind + " takes no arguments")
-        # nn-3d-infer end
-    # The description holds the float argument as passed (eps, p, theta, axis), so `layers` and the table read
-    # back the user's value; the native model reads it as a Float32 (autograd/model_execution.mojo
-    # model_float_words rounds it once, as before), and the saved file keeps both, the float32 word the kernels
-    # read and the float64 the user passed (autograd/model_checkpoint.mojo record version 3), so a model saved
-    # and loaded has the same layer list and digest_ (lane nn-fix-3, 2026-11-23: before, add rounded it here and
-    # layer_norm(0.002) read back 0.0020000000949949026)
-    f = py_call(b.float, f)
-    sequential_append(mods, model, code, a0, a1, f, args)
-    return model
+    # nn-3d-infer begin: flip always takes its dims (the layers without arguments never reach this function)
+    elif kind == "flip":
+        # torch.flip's dims, counted with the batch axis (dim 0 is the batch and is refused; -1 the last axis):
+        # a0 the bit mask of the sample axes, checked against the sample's rank when the model is parsed
+        # (autograd/model_blocks.mojo LAYER_FLIP)
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dims"), Python.tuple(None), 1)
+        a0 = PythonObject(_flip_dims_mask(mods, options[0], context))
+        args = Python.list(a0, 0, 0, 0, 0, 0)
+    # nn-3d-infer end
+    else:
+        raise Error("TypeError: " + kind + " takes no arguments")
 
 
 # nn-conv begin

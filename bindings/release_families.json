@@ -211,10 +211,45 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "fft": [
+   "_mojolearn_x_fft",
+   "_mojolearn_x_fft_host"
+  ],
+  "nlme": [
+   "_mojolearn_nlme",
+   "_mojolearn_nlme_host",
+   "_mojolearn_x_pmx",
+   "_mojolearn_x_pmx_host"
+  ],
+  "pkpd": [
+   "_mojolearn_pkpd",
+   "_mojolearn_pkpd_host"
+  ],
+  "image": [
+   "_mojolearn_x_image",
+   "_mojolearn_x_image_host"
   ]
  },
  "lanes": {
   "agglomerative": "cluster",
+  "pmx-nlme-replicates": "nlme",
+  "pmx-npde": [
+   "linalg",
+   "nlme"
+  ],
+  "pmx-npde-inverse": [
+   "linalg",
+   "nlme"
+  ],
+  "pmx-vpc": [
+   "linalg",
+   "nlme"
+  ],
+  "pmx-vpc-pc-blq": [
+   "linalg",
+   "nlme"
+  ],
   "agglomerative-fit-predict": "cluster",
   "arima": [
    "decomp",
@@ -1192,6 +1227,12 @@
    "tokenizer",
    "trees"
   ],
+  "fn-pkpd-expm": "pkpd",
+  "fn-pkpd-expm-multiply": "pkpd",
+  "fn-pkpd-simulate-analytic": "pkpd",
+  "fn-pkpd-simulate-bdf": "pkpd",
+  "fn-pkpd-simulate-expm": "pkpd",
+  "fn-pkpd-simulate-rk45": "pkpd",
   "fn-r-regression": [
    "linalg",
    "metrics",
@@ -2763,6 +2804,7 @@
    "neural",
    "tokenizer"
   ],
+  "nlme": "nlme",
   "nn-cbw-custom-vjp": [
    "cluster",
    "linalg",
@@ -5395,6 +5437,13 @@
    "linear",
    "metrics"
   ],
+  "x-neighbors-phenograph": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
   "x-neighbors-poly-sketch": [
    "cluster",
    "decomp",
@@ -5941,7 +5990,12 @@
    "linear",
    "metrics",
    "trees"
-  ]
+  ],
+  "fn-fft-c2c": "fft",
+  "fn-fft-real": "fft",
+  "fn-fft-nd": "fft",
+  "fn-fft-helpers": "fft",
+  "fn-fft-sht": "fft"
  },
  "lane_rules": [],
  "python": {
@@ -6340,6 +6394,14 @@
     "metrics"
    ],
    [
+    "_surface_pmx.py",
+    "nlme"
+   ],
+   [
+    "pharmacometrics.py",
+    "nlme"
+   ],
+   [
     "_surface_prep.py",
     "prep"
    ],
@@ -6376,6 +6438,10 @@
     "prep"
    ],
    [
+    "_prep_scorecard.py",
+    "prep"
+   ],
+   [
     "_scrublet_tables.py",
     "shared"
    ],
@@ -6390,6 +6456,18 @@
    [
     "_surface_tokenizer.py",
     "tokenizer"
+   ],
+   [
+    "_expansion_fft.py",
+    "fft"
+   ],
+   [
+    "_surface_fft.py",
+    "fft"
+   ],
+   [
+    "fft.py",
+    "fft"
    ],
    [
     "_hub_parts.py",
@@ -7052,6 +7130,14 @@
     "shared"
    ],
    [
+    "nlme.py",
+    "nlme"
+   ],
+   [
+    "pkpd.py",
+    "pkpd"
+   ],
+   [
     "preprocessing.py",
     "shared"
    ],
@@ -7086,6 +7172,14 @@
    [
     "umap.py",
     "shared"
+   ],
+   [
+    "image.py",
+    "image"
+   ],
+   [
+    "_surface_image.py",
+    "image"
    ]
   ]
  },
@@ -16012,6 +16106,7 @@
   "x-neighbors-ocsvm-score-samples": "s135",
   "x-neighbors-paga": "s135",
   "x-neighbors-pagerank": "s135",
+  "x-neighbors-phenograph": "s135",
   "x-neighbors-poly-sketch": "s135",
   "x-neighbors-poly-sketch-fit-transform": "s135",
   "x-neighbors-skewed-chi2": "s135",

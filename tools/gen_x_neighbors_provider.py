@@ -26,6 +26,8 @@ EXTRA = [('ocsvm_alpha_init',(2,1,1)),('unit_ff',(3,1,0)),('ocsvm_resident',(5,5
          ('fp_check',(2,1,0)),('fp_pairs',(3,5,0)),('fp_knn',(4,6,0)),('fp_radius_count',(5,5,1)),('fp_radius_emit',(5,6,1)),
          # lane spatial-1 (2026-11-29): spatial_neighbors' graph (x_neighbors/spatial_par.mojo sp_drive).
          ('spatial_graph',(8,7,4)),
+         # lane sc-cyto-2 (2026-11-29): PhenoGraph's Jaccard kNN graph and the min_cluster_size cut (graph_par.ph_drive / sr_cut_drive).
+         ('phenograph_graph',(6,4,0)),('size_relabel_cut',(2,3,0)),
          # lane spatial-2 (2026-11-29): the spatial statistics (x_neighbors/spatial_stats.mojo).
          ('spatial_autocorr',(8,13,0)),('spatial_ripley',(9,11,6)),('spatial_nhood',(7,6,0)),
          ('spatial_cooccur',(5,4,0))]

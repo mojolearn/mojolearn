@@ -51,6 +51,8 @@ EAGER_BEFORE = (
     "_prep_common", "_prep_maxabs", "_prep_robust", "_prep_stateless", "_prep_encode", "_prep_classify",
     # lane sc-scrublet-1: Scrublet's connections (the PCA and k-NN bindings its fit calls)
     "_prep_scrublet",
+    # lane scorecard-1: the scorecard and inference functions
+    "_prep_scorecard",
     # the modules `_expansion_decomp` and `_expansion_cnn` were split into (lanes py-algo-b2, b3): their doors
     # resolve names lazily, so `load_all()` names each module to load every class
     "_decomp_common", "_decomp_manifold", "_decomp_ipca", "_decomp_jl", "_decomp_dl", "_decomp_pls", "_decomp_mcd",
@@ -68,6 +70,8 @@ EAGER_BEFORE = (
     "_host_neighbors", "_host_series", "_host_manifold", "_host_prep", "_host_solver", "_host_neural",
     # lane gbdt-import-1: ImportedTreeModel (a lazy name; `load_all()` loads its module)
     "_trees_import",
+    # lane fft-1 (2026-11-29): `mojolearn.fft` is lazy in `import mojolearn`; `load_all()` (verify) loads it
+    "fft",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's

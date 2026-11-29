@@ -582,7 +582,7 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
 
 
 def nh_request_of(a: List[Int], p: List[Int]) raises -> NhoodRequest:
-    """The descriptor operation `spatial_nhood`'s words (aux 27): addresses (indptr, indices, labels, libraries,
+    """The descriptor operation `spatial_nhood`'s words (op 106, aux 29): addresses (indptr, indices, labels, libraries,
     out z, out count, info), ints (n, nnz, K, n_perms, seed, has_libraries). Without libraries their address is
     any valid address (never read)."""
     for w in range(7):  # driver-loop: over the operation's fixed address words
@@ -704,7 +704,7 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
 
 
 def co_request_of(a: List[Int], p: List[Int]) raises -> CooccurRequest:
-    """The descriptor operation `spatial_cooccur`'s words (aux 28): addresses (coords, labels, interval in, out
+    """The descriptor operation `spatial_cooccur`'s words (op 107, aux 30): addresses (coords, labels, interval in, out
     scores, out interval), ints (n, K, L, has_interval). Without a given interval its address is any valid
     address (never read)."""
     for w in range(5):  # driver-loop: over the operation's fixed address words

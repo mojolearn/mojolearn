@@ -45,7 +45,11 @@ __all__ = ["f_classif", "rank_genes_groups", "f_regression", "r_regression", "ch
            # lane sc-cyto-1: the cytometry arcsinh
            "ArcsinhTransformer",
            # lane survival-1: the survival functions
-           "KaplanMeierFitter", "logrank_test", "multivariate_logrank_test"]
+           "KaplanMeierFitter", "logrank_test", "multivariate_logrank_test",
+           # lane scorecard-1: the scorecard and inference functions
+           "woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
+           "population_stability_index", "characteristic_stability_index", "ks_2samp", "scorecard_ks",
+           "logistic_inference"]
 
 # ONE MODULE PER NATIVE OWNER (lane py-algo-b, 2026-11-28). This door held every
 # prep estimator, so an edit to one estimator's glue was an edit to the file
@@ -94,6 +98,11 @@ _EXPORTS = {
     # lane survival-1: the survival functions (one native call each, the prep door's survival codes)
     **dict.fromkeys(("KaplanMeierFitter", "StatisticalResult", "logrank_test", "multivariate_logrank_test"),
                     "_survival"),
+    # lane scorecard-1: the scorecard and inference functions, one module (it imports the encode owner only)
+    **dict.fromkeys((
+        "woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
+        "population_stability_index", "characteristic_stability_index", "ks_2samp", "scorecard_ks",
+        "logistic_inference"), "_prep_scorecard"),
 }
 #: what `dir()` of this module listed before the split
 _DIR = frozenset(_EXPORTS) | {"__all__", "__builtins__", "__cached__", "__doc__", "__file__", "__loader__",
