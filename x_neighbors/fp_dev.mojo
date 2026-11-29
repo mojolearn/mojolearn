@@ -142,9 +142,12 @@ def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: In
     var same = y == x and m == n
     var d_y = _bytes(ctx, y, 0 if same else m * rb)
     var d_res = ctx.enqueue_create_buffer[DType.float32](max(n * m, 1))
-    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    # x and y are the same rows when `same`: one any-origin pointer passed twice, not two mutable borrows of one
+    # buffer (the form of x_neighbors/ocsvm_dev.mojo `op_ocsvm_x`)
+    var px: BP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var py: BP = px if same else d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[fp_pair_kernel](
-        d_x.unsafe_ptr(), py, d_res.unsafe_ptr(), Int64(n), Int64(m), Int64(width), Int64(word), Int64(metric),
+        px, py, d_res.unsafe_ptr(), Int64(n), Int64(m), Int64(width), Int64(word), Int64(metric),
         Int64(dist), grid_dim=_grid(n * m), block_dim=_launch_dims(n * m),
     )
     if n * m > 0:
@@ -169,7 +172,9 @@ def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, m
     var d_x = _bytes(ctx, x, n * rb)
     var same = y == x and m == n
     var d_y = _bytes(ctx, y, 0 if same else m * rb)
-    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    # one any-origin pointer passed twice when `same` (as in op_fp_pairs)
+    var px: BP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var py: BP = px if same else d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var cells = n * chunks
     var d_dist = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
     var d_idx = ctx.enqueue_create_buffer[DType.int32](max(n * k, 1))
@@ -179,7 +184,7 @@ def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, m
     var pcd = d_cd.unsafe_ptr() if chunks > 1 else d_dist.unsafe_ptr()
     var pci = d_ci.unsafe_ptr() if chunks > 1 else d_idx.unsafe_ptr()
     ctx.enqueue_function[fp_knn_chunk_kernel](
-        d_x.unsafe_ptr(), py, pcd, pci, Int64(cells), Int64(m), Int64(width), Int64(word), Int64(metric), Int64(k),
+        px, py, pcd, pci, Int64(cells), Int64(m), Int64(width), Int64(word), Int64(metric), Int64(k),
         Int64(chunks), Int64(rows), Int64(exclude_self), grid_dim=_grid(cells), block_dim=_launch_dims(cells),
     )
     if chunks > 1:
@@ -213,7 +218,9 @@ def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int,
     var d_x = _bytes(ctx, x, n * rb)
     var same = y == x and m == n
     var d_y = _bytes(ctx, y, 0 if same else m * rb)
-    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    # one any-origin pointer passed twice when `same` (as in op_fp_pairs)
+    var px: BP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var py: BP = px if same else d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var cells = n * chunks
     var nb = _blocks(cells)
     var d_cnt = ctx.enqueue_create_buffer[DType.int32](max(cells, 1))
@@ -222,7 +229,7 @@ def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int,
     var d_info = ctx.enqueue_create_buffer[DType.int32](1)
     var d_indptr = ctx.enqueue_create_buffer[DType.int32](n + 1)
     ctx.enqueue_function[fp_radius_count_kernel](
-        d_x.unsafe_ptr(), py, d_cnt.unsafe_ptr(), Int64(cells), Int64(m), Int64(width), Int64(word), Int64(metric),
+        px, py, d_cnt.unsafe_ptr(), Int64(cells), Int64(m), Int64(width), Int64(word), Int64(metric),
         Int64(chunks), Int64(rows), Int64(exclude_self), radius, grid_dim=_grid(cells), block_dim=_launch_dims(cells),
     )
     ctx.enqueue_function[fp_scan_part_kernel](d_cnt.unsafe_ptr(), d_part.unsafe_ptr(), Int64(cells), Int64(nb),
@@ -261,14 +268,16 @@ def op_fp_radius_emit(x: Int, y: Int, off: Int, out_idx: Int, out_dist: Int, n: 
     var d_x = _bytes(ctx, x, n * rb)
     var same = y == x and m == n
     var d_y = _bytes(ctx, y, 0 if same else m * rb)
-    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    # one any-origin pointer passed twice when `same` (as in op_fp_pairs)
+    var px: BP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var py: BP = px if same else d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var d_off = ctx.enqueue_create_buffer[DType.int32](max(cells, 1))
     if cells > 0:
         ctx.enqueue_copy(dst_buf=d_off, src_ptr=IP(unsafe_from_address=off))
     var d_idx = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
     var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nnz, 1))
     ctx.enqueue_function[fp_radius_emit_kernel](
-        d_x.unsafe_ptr(), py, d_off.unsafe_ptr(), d_idx.unsafe_ptr(), d_dist.unsafe_ptr(), Int64(cells), Int64(m),
+        px, py, d_off.unsafe_ptr(), d_idx.unsafe_ptr(), d_dist.unsafe_ptr(), Int64(cells), Int64(m),
         Int64(width), Int64(word), Int64(metric), Int64(chunks), Int64(rows), Int64(exclude_self), radius,
         grid_dim=_grid(cells), block_dim=_launch_dims(cells),
     )
