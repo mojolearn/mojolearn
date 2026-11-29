@@ -296,8 +296,8 @@ def wilcoxon(x, y=None, zero_method="wilcox", correction=False, alternative="two
         The alternative hypothesis.
     method : {'auto', 'asymptotic', 'exact'}, default 'auto'
         'auto' is SciPy's rule, decided over the whole call (over each feature when ``nan_policy="omit"``
-        left NaNs out, with that feature's own count and ties): with n the number of samples (the pairs, less
-        the zero differences ``zero_method="wilcox"`` drops), 'asymptotic' when n > 50; else 'exact' when no
+        left NaNs out, with that feature's own count and ties): with n the number of samples (every pair,
+        the zero differences included, as SciPy's ``d.shape[-1]``), 'asymptotic' when n > 50; else 'exact' when no
         difference is zero and no two absolute differences tie; else the exact sign-flip enumeration (SciPy's
         permutation test over every sign assignment) when n <= 13; else 'asymptotic'. 'exact' counts the
         signed-rank null distribution of the kept differences (ties and zeros as ranked) and takes at most 60
