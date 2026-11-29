@@ -111,7 +111,11 @@ def pool_params(raw: List[Int]) raises -> List[Int32]:
     for k in positive:  # small-loop(the fixed launch-word block)
         if raw[k] <= 0:
             raise Error("x_cnn: pool dimensions, stride and dilation must be positive")
-    if 2 * raw[PP_PH] > raw[PP_KH] or 2 * raw[PP_PW] > raw[PP_KW]:
+    # PyTorch's rule: pad <= ((kernel_size - 1) * dilation + 1) // 2, half of the EFFECTIVE window
+    # (torch/_meta_registrations.py:5170-5177 pooling_output_shape; lane api-gaps-nn: was 2 * pad <= kernel_size,
+    # the same for dilation 1, stricter above it)
+    if (raw[PP_PH] > ((raw[PP_KH] - 1) * raw[PP_DH] + 1) // 2
+            or raw[PP_PW] > ((raw[PP_KW] - 1) * raw[PP_DW] + 1) // 2):
         raise Error("x_cnn: pad should be at most half of the kernel size (PyTorch's rule)")
     var ceil = len(raw) > PP_CEIL and raw[PP_CEIL] != 0
     var oh = _pool_out(raw[PP_H], raw[PP_KH], raw[PP_PH], raw[PP_SH], raw[PP_DH], ceil)

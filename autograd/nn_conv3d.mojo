@@ -118,10 +118,12 @@ def _pool3d_block(
         raise Error(what + ": kernel_size and stride must be positive")
     if padding.d < 0 or padding.h < 0 or padding.w < 0:
         raise Error(what + ": padding must be non-negative")
-    if 2 * padding.d > kernel.d or 2 * padding.h > kernel.h or 2 * padding.w > kernel.w:
-        raise Error(what + ": padding must be at most half of kernel_size")
     if dilation.d < 1 or dilation.h < 1 or dilation.w < 1:
         raise Error(what + ": dilation must be positive")
+    # PyTorch's bound, half of the effective window (x_cnn/shape_words.mojo pool_params, the same rule)
+    if (padding.d > ((kernel.d - 1) * dilation.d + 1) // 2 or padding.h > ((kernel.h - 1) * dilation.h + 1) // 2
+            or padding.w > ((kernel.w - 1) * dilation.w + 1) // 2):
+        raise Error(what + ": padding must be at most half of kernel_size")
     if divisor < 0:
         raise Error(what + ": divisor_override must be positive")
     var N = sx.d[0]

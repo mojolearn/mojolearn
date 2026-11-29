@@ -111,11 +111,18 @@ def _flip_dims_mask(mut mods: NativeModules, value: PythonObject, context: Pytho
 # nn-3d-infer end
 
 
-def _half_of_window(kernel: Int, padding: Int) -> Bool:
-    """True when every axis's padding is at most half of the window (PyTorch's pooling rule)."""
+comptime _UNIT_DILATION = 1 + (1 << 10) + (1 << 20)  # a packed triple (1, 1, 1): avg_pool3d's windows
+
+
+def _half_of_window(kernel: Int, padding: Int, dilation: Int) -> Bool:
+    """True when every axis's padding is at most half of the effective window, PyTorch's pooling rule
+    pad <= ((kernel_size - 1) * dilation + 1) // 2 (torch/_meta_registrations.py:5170-5177); `dilation` is a
+    packed triple like the others."""
     for k in range(3):  # small-loop(3: depth, height, width)
         var shift = 10 * k
-        if 2 * ((padding >> shift) & 1023) > ((kernel >> shift) & 1023):
+        var kk = (kernel >> shift) & 1023
+        var dd = (dilation >> shift) & 1023
+        if ((padding >> shift) & 1023) > ((kk - 1) * dd + 1) // 2:
             return False
     return True
 # nn-conv3d end
@@ -667,9 +674,9 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         var kernel = _triple(mods, options[0], "kernel_size", 1, context)
         var stride = kernel if options[1] is None else _triple(mods, options[1], "stride", 1, context)
         var padding = _triple(mods, options[2], "padding", 0, context)
-        if not _half_of_window(kernel, padding):
-            raise Error("padding must be at most half of kernel_size")
         var dilation = _triple(mods, options[3], "dilation", 1, context)
+        if not _half_of_window(kernel, padding, dilation):
+            raise Error("padding must be at most half of kernel_size")
         a0 = PythonObject(kernel)
         a1 = PythonObject(stride)
         args = Python.list(kernel, stride, padding, dilation, 1 if Bool(py=options[5]) else 0, 0)
@@ -680,7 +687,7 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         var kernel = _triple(mods, options[0], "kernel_size", 1, context)
         var stride = kernel if options[1] is None else _triple(mods, options[1], "stride", 1, context)
         var padding = _triple(mods, options[2], "padding", 0, context)
-        if not _half_of_window(kernel, padding):
+        if not _half_of_window(kernel, padding, _UNIT_DILATION):
             raise Error("padding must be at most half of kernel_size")
         var divisor = 0 if options[5] is None else _positive(options[5], "divisor_override", 1, context)
         a0 = PythonObject(kernel)
