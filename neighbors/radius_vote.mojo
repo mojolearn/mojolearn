@@ -473,13 +473,13 @@ def radius_compact_run(starts: Int, ids: Int, dist: Int, nq: Int, skip_self: Boo
         for row in range(lo, hi):
             var at = Int(dst.unsafe_load(row))
             for e in range(Int(src.unsafe_load(row)), Int(src.unsafe_load(row + 1))):
-                var id = idp.unsafe_load(e)
-                if skip != 0 and Int(id) == row:
+                var nbr = idp.unsafe_load(e)
+                if skip != 0 and Int(nbr) == row:
                     continue
                 if wide != 0:
-                    oi64.unsafe_store(at, id)
+                    oi64.unsafe_store(at, nbr)
                 else:
-                    oi32.unsafe_store(at, Int32(id))
+                    oi32.unsafe_store(at, Int32(nbr))
                 od.unsafe_store(at, Float32(1.0) if ones != 0 else dp.unsafe_load(e))
                 at += 1
 
