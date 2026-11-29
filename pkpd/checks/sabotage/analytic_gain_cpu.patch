@@ -1,0 +1,14 @@
+diff --git a/pkpd/linear3_bodies.mojo b/pkpd/linear3_bodies.mojo
+index f8a169ac74..df9e6109c0 100644
+--- a/pkpd/linear3_bodies.mojo
++++ b/pkpd/linear3_bodies.mojo
+@@ -165,6 +165,9 @@ def pk3_advance(route: Int, ws: FPtr, wb: Int, x: FPtr, xb: Int, r: FPtr, rb: In
+     for i in range(n):
+         var e = pk_exp(-pk_m(ws[lam + i], d))
+         var g = pk3_gain(ws[lam + i], d)
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pkpd-analytic-cpu (lane pk-ode-1): the infusion gain one ulp up
++            g = pk_a(g, pk_m(g, Float32(1.1920929e-07)))
+         for k in range(n):
+             tmp[tb + k] = pk_fma(e, x[xb + k], pk_m(g, r[rb + k]))
+         # acc += P_i tmp

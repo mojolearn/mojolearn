@@ -21,6 +21,7 @@ from bindings.operation_names_classical import (
     operation_names_classical, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
 )
 from bindings.operation_names_trees import operation_names_trees
+from bindings.operation_names_pkpd import operation_names_pkpd
 # A leaf (operation name constants only): which `trees_*` leaves are the composition door's.
 from bindings.classical_door_routes import classical_composition_trees_leaf, classical_composition_classical_leaf
 
@@ -298,6 +299,8 @@ comptime FR_MIX = 19
 comptime FR_MANI = 20
 comptime FR_LOW = 21
 comptime FR_LINALG_OPS = 22
+# lane pk-ode-1 (2026-11-29): the pharmacometrics functions (`family_pk_*`), served by the linalg door.
+comptime FR_PKPD = 23
 # The estimator-argument binding step that runs before the owner.
 comptime FR_PRE_NONE = 0
 # TOMBSTONE: FR_PRE_ESTIMATORS (1: the per-call `estimator_arguments(model, "_mojolearn_estimators", ...)` step of
@@ -343,7 +346,7 @@ def family_route_cluster(route: Int) -> Bool:
 #   FAMILY_DOOR_METRICS   `family_metrics_native_call`, `_mojolearn_runtime_metrics_host`:
 #                         FR_METRIC, FR_MCLS, FR_MEXP
 #   FAMILY_DOOR_LINALG    `family_linalg_native_call`, `_mojolearn_runtime_linalg_host`:
-#                         FR_CHOL, FR_LOW, FR_LINALG_OPS
+#                         FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_PKPD
 #   FAMILY_DOOR_PARALLEL  `family_parallel_native_call`, `_mojolearn_runtime_parallel_host`:
 #                         FR_PAR_PUBLIC, FR_PAR_RUN (the drivers run an owner of
 #                         any family)
@@ -392,7 +395,7 @@ comptime OP_DOOR_COUNT = 7
 #   "cluster"     OP_DOOR_CLUSTER: `family_density_*`, `family_kmeans_*`, `family_xc_*`, `family_xn_*`,
 #                 `family_hdbscan_public_*`, `family_cfa_*`, `family_cfb_*`, `family_mix_*`
 #   "metrics"     OP_DOOR_METRICS: `family_metric_*`, `family_mcls_*`, `family_mexp_*`
-#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`
+#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`, `family_pk_*`
 #   "parallel"    OP_DOOR_PARALLEL: `family_par_public`, `family_par_run` (the drivers run every family's owner
 #                 statically, inside the parallel host)
 #   "family"      every door of a `family_*` operation: what python/mojolearn/_native_family_bridge.py `connect()`
@@ -484,6 +487,8 @@ def family_owner_door(owner: Int) -> Int:
         return FAMILY_DOOR_LINALG
     if owner == FR_PAR_PUBLIC or owner == FR_PAR_RUN:
         return FAMILY_DOOR_PARALLEL
+    if owner == FR_PKPD:  # lane pk-ode-1: after every older owner's test
+        return FAMILY_DOOR_LINALG
     return FAMILY_DOOR_KERNEL
 
 
@@ -554,6 +559,8 @@ def family_route(operation: String) -> Int:
     elif (operation.startswith("family_lin_") or operation.startswith("family_rs_")
             or operation.startswith("family_pg_")):
         owner = FR_LINALG_OPS
+    elif operation.startswith("family_pk_"):  # lane pk-ode-1: after every older prefix
+        owner = FR_PKPD
     return owner + FR_PRE_SCALE * pre + (FR_CLUSTER_FLAG if cluster else 0)
 
 
@@ -624,6 +631,8 @@ def _family_names(mut names: List[String], mut leaves: List[Int]):
     operation_names_low(names, leaves)
     _leaves_pad(names, leaves)
     operation_names_linops(names, leaves)
+    _leaves_pad(names, leaves)
+    operation_names_pkpd(names, leaves)  # lane pk-ode-1: after every family owner's names (codes hold within one build)
     _leaves_pad(names, leaves)
 
 
@@ -706,7 +715,9 @@ struct OperationTable(Defaultable, Movable):
 # of the table again (it is routed as an unlisted name in bindings/classical_native_pack.mojo), the bump is kept.
 # V8 (wave 6 integration, merge-spatial-1, 2026-11-29): the x_neighbors names of chem-graph-1 (family_xn_fp_*) and
 # spatial-1 (family_xn_spatial_neighbors), one bump for the wave.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV8"]
+# V9 (wave 6 integration, merge-pk-ode-1, 2026-11-29): the `family_pk_*` names of pk-ode-1, appended after every
+# other family owner's names (after the linalg owner's) and before the classical names, which stay last.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV9"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

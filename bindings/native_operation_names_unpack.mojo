@@ -49,8 +49,9 @@ struct OperationNames(Defaultable, Movable):
 # V2 with `MojolearnOperationCodesV5` (the table gained its `doors` column, lane family-host-split-1; this slot holds
 # an `OperationTable` by value, so its layout moved with it: lane composition-state-1). V3 with
 # `MojolearnOperationCodesV6` (the `sent` column, lane sc-hotpath-fix-1). V4 with `MojolearnOperationCodesV8` (wave 6
-# names: chem-graph-1, spatial-1).
-comptime _OPERATION_NAMES = SharedSlot[OperationNames, "MojolearnOperationNamesV4"]
+# names: chem-graph-1, spatial-1). V5 with `MojolearnOperationCodesV9` (the `family_pk_*` names, pk-ode-1, merged by
+# merge-pk-ode-1).
+comptime _OPERATION_NAMES = SharedSlot[OperationNames, "MojolearnOperationNamesV5"]
 
 
 def _operation_names_fill(names: UnsafePointer[OperationNames, MutUntrackedOrigin]) raises:

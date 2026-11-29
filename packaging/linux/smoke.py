@@ -153,6 +153,7 @@ ALL_BINDINGS = (
     "_mojolearn_resample", "_mojolearn_ivf", "_mojolearn_embedding",
     # lane nlme-1 (2026-11-29): NonlinearMixedEffects, identical only
     "_mojolearn_nlme",
+    "_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29)
 )
 
 #: EVERY BINDING BUT THE THREE TREE LANES BUILDS IDENTICAL ONLY (DEVIATION
@@ -184,6 +185,7 @@ CLASSICAL_FAST_BINDINGS = frozenset({
     # THE NEURAL BLOCKS (lane neural, 2026-09-27): fast and identical too.
     "_mojolearn_training", "_mojolearn_mamba",
     "_mojolearn_transformer", "_mojolearn_embedding",
+    "_mojolearn_pkpd",  # lane pk-ode-1
 })
 
 

@@ -128,6 +128,7 @@
       "parallel_neighbors",
       "parallel_neighbors_reference",
       "parallel_preprocessing",
+      "pkpd",
       "preprocessing",
       "resample",
       "runtime_report",
@@ -508,6 +509,11 @@
       "permutation_test",
       "resample",
       "resample_indices"
+    ],
+    "python/mojolearn/pkpd.py": [
+      "expm",
+      "expm_multiply",
+      "simulate"
     ],
     "python/mojolearn/linalg.py": [
       "Cholesky",
@@ -7038,6 +7044,42 @@
       "source": "python/mojolearn/parallel_training.py",
       "canonical_algorithm": "mojolearn.parallel_training.ordered_sum_gradients",
       "symbol_origin": "mojolearn.parallel_training.ordered_sum_gradients"
+    },
+    {
+      "algorithm": "mojolearn.pkpd",
+      "status": "not_algorithm",
+      "cases": [],
+      "reason": "Configuration/state/metadata/container or namespace export; not a numerical algorithm.",
+      "source": "python/mojolearn/__init__.py",
+      "canonical_algorithm": "mojolearn.pkpd",
+      "symbol_origin": "mojolearn.pkpd"
+    },
+    {
+      "algorithm": "mojolearn.pkpd.expm",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/pkpd.py",
+      "canonical_algorithm": "mojolearn.pkpd.expm",
+      "symbol_origin": "mojolearn.pkpd.expm"
+    },
+    {
+      "algorithm": "mojolearn.pkpd.expm_multiply",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/pkpd.py",
+      "canonical_algorithm": "mojolearn.pkpd.expm_multiply",
+      "symbol_origin": "mojolearn.pkpd.expm_multiply"
+    },
+    {
+      "algorithm": "mojolearn.pkpd.simulate",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/pkpd.py",
+      "canonical_algorithm": "mojolearn.pkpd.simulate",
+      "symbol_origin": "mojolearn.pkpd.simulate"
     },
     {
       "algorithm": "mojolearn.preprocessing",

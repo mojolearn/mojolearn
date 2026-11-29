@@ -380,6 +380,11 @@ def _resample():                                          # _mojolearn_resample
     assert bd.shape == (256,) and np.isfinite(bd).all(), bd.shape
 
 
+def _pkpd():                                             # _mojolearn_pkpd
+    pe = np.asarray(mojolearn.pkpd.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)))
+    assert pe.shape == (2, 2) and abs(float(pe[0, 0]) - 0.5403023) < 1e-5, pe
+
+
 def _ivf():                                               # _mojolearn_ivf
     ix = mojolearn.IVFIndex(n_lists=4, n_probes=4, n_neighbors=3, random_state=3).fit(Xt)
     idist, iidx = ix.search(Xt[:16])
@@ -442,6 +447,7 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_embedding", _embedding),
     # lane nlme-1 (2026-11-29): identical only; resolved on this tier (refused by the identical-only sentence on fast)
     ("_mojolearn_nlme", _resolve("_mojolearn_nlme")),
+    ("_mojolearn_pkpd", _pkpd),  # lane pk-ode-1
 ]
 
 # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27), from the

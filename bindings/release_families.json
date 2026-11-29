@@ -219,6 +219,10 @@
   "nlme": [
    "_mojolearn_nlme",
    "_mojolearn_nlme_host"
+  ],
+  "pkpd": [
+   "_mojolearn_pkpd",
+   "_mojolearn_pkpd_host"
   ]
  },
  "lanes": {
@@ -1200,6 +1204,12 @@
    "tokenizer",
    "trees"
   ],
+  "fn-pkpd-expm": "pkpd",
+  "fn-pkpd-expm-multiply": "pkpd",
+  "fn-pkpd-simulate-analytic": "pkpd",
+  "fn-pkpd-simulate-bdf": "pkpd",
+  "fn-pkpd-simulate-expm": "pkpd",
+  "fn-pkpd-simulate-rk45": "pkpd",
   "fn-r-regression": [
    "linalg",
    "metrics",
@@ -7055,6 +7065,10 @@
    [
     "nlme.py",
     "nlme"
+   ],
+   [
+    "pkpd.py",
+    "pkpd"
    ],
    [
     "preprocessing.py",

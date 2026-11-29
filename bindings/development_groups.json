@@ -107,6 +107,9 @@
       "resample": [
         "_mojolearn_resample"
       ],
+      "pkpd": [
+        "_mojolearn_pkpd"
+      ],
       "x_prep": [
         "_mojolearn_x_prep"
       ],
@@ -252,6 +255,9 @@
       ],
       "resample": [
         "_mojolearn_resample_host"
+      ],
+      "pkpd": [
+        "_mojolearn_pkpd_host"
       ],
       "x_prep": [
         "_mojolearn_x_prep_host"
