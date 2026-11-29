@@ -78,20 +78,53 @@ def test_refusals():
         mojolearn.spatial_neighbors(_LINE, percentile=101.0)
     with pytest.raises(ValueError, match="transform"):
         mojolearn.spatial_neighbors(_LINE, transform="laplacian")
-    with pytest.raises(NotImplementedError, match="cosine"):
-        mojolearn.spatial_neighbors(_LINE, transform="cosine")
-    with pytest.raises(NotImplementedError, match="grid"):
-        mojolearn.spatial_neighbors(_LINE, coord_type="grid")
     with pytest.raises(ValueError, match="coord_type"):
         mojolearn.spatial_neighbors(_LINE, coord_type="visium")
     with pytest.raises(ValueError, match="n_rings"):
         mojolearn.spatial_neighbors(_LINE, n_rings=2)
+    with pytest.raises(ValueError, match="n_rings"):
+        mojolearn.spatial_neighbors(_LINE, coord_type="grid", n_neighs=1, n_rings=0)
     with pytest.raises(NotImplementedError, match="two columns"):
-        mojolearn.spatial_neighbors(np.zeros((4, 3), np.float32))
+        mojolearn.spatial_neighbors(np.zeros((4, 4), np.float32))
+    with pytest.raises(NotImplementedError, match="three-dimensional"):
+        mojolearn.spatial_neighbors(np.arange(12, dtype=np.float32).reshape(4, 3), delaunay=True)
     with pytest.raises(ValueError, match="NaN|infinity|finite"):
         mojolearn.spatial_neighbors(np.array([[0, 0], [np.nan, 1]], np.float32), n_neighs=1)
     with pytest.raises(ValueError, match="device"):
         mojolearn.spatial_neighbors(_LINE, device="tpu")
+
+
+def _square(m):
+    gx, gy = np.meshgrid(np.arange(m), np.arange(m))
+    return np.stack([gx.ravel(), gy.ravel()], axis=1).astype(np.float32)
+
+
+def test_grid_coordinates():
+    # lane spatial-3: a 5 x 5 square array, four neighbours, one and two rings (hand-checked in the native check)
+    sq = _square(5)
+    conn, dist = mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4)
+    assert _rows(conn)[12] == [7, 11, 13, 17]
+    assert _rows(conn)[0] == [1, 5]
+    assert set(np.asarray(dist.data).tolist()) == {1.0}
+    conn, dist = mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4, n_rings=2)
+    assert _rows(conn)[0] == [1, 2, 5, 6, 10]
+    assert np.asarray(dist.data)[np.asarray(dist.indptr)[0]:np.asarray(dist.indptr)[1]].tolist() == [1, 2, 1, 2, 2]
+    # radius and percentile have no effect for the grid, as in Squidpy
+    same, _ = mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4, n_rings=2, radius=0.5, percentile=10.0)
+    assert _rows(same) == _rows(conn)
+
+
+def test_cosine_and_three_dimensions():
+    conn, dist = mojolearn.spatial_neighbors(_LINE, n_neighs=1, transform="cosine")
+    assert _rows(conn) == [[0, 2], [1], [0, 2], [3]]
+    assert np.asarray(conn.data).tolist() == [1.0] * 6
+    assert _rows(dist) == [[1], [0], [1], [2]]
+    xyz = np.array([[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3], [5, 5, 5]], np.float32)
+    conn, dist = mojolearn.spatial_neighbors(xyz, n_neighs=1)
+    assert _rows(conn) == [[1], [0], [0], [0], [3]]
+    conn, dist = mojolearn.spatial_neighbors(xyz, radius=2.5)
+    assert _rows(conn) == [[1, 2], [0, 2], [0, 1], [], []]
+    assert abs(float(np.asarray(dist.data)[1]) - 2.0) < 1e-6
 
 
 def test_cpu_device_matches_default():
