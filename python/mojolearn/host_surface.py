@@ -5710,6 +5710,8 @@ PUBLIC_PENDING_LANES = {
     "x-neighbors-paga": "no reference",
     # lane chem-graph-1 (2026-11-29): RECORD OWED (the next release record)
     "x-neighbors-fingerprint": "no reference",
+    # lane chem-graph-2 (2026-11-29): RECORD OWED (the next release record)
+    "x-neighbors-fingerprint-knn": "no reference",
     "x-neighbors-nearest-centroid-score": "no reference",
     "x-neighbors-ocsvm-fit-predict": "no reference",
     "x-neighbors-ocsvm-score-samples": "no reference",
