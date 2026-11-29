@@ -532,7 +532,10 @@ def _(ml, X, yc, yr, Xh=None):
                      obj=_h(np.asarray(m.objective_, dtype=np.float64)), it=_h(np.int64(m.n_iter_)),
                      z2=_h(t.embedding_), r2=_h(t.R_), obj2=_h(np.asarray(t.objective_, dtype=np.float64)),
                      # lane flowsom-1: batch 0 as the reference (reference_values), its cells unmoved
-                     zref=_h(ml.Harmony(reference_values=0, max_iter_harmony=2, random_state=0).fit(Z, b).embedding_)))
+                     zref=_h(ml.Harmony(reference_values=0, max_iter_harmony=2, random_state=0).fit(Z, b).embedding_),
+                     # lane verify-endpoints-1: fit_transform (its own door word, family_cfa_harmony_fit_transform),
+                     # which no part called: 60 cells, one round (n_clusters 2 by the n / 30 rule)
+                     zft=_h(ml.Harmony(max_iter_harmony=1, random_state=0).fit_transform(Z[:60], b[:60]))))
 
 
 _batch_decl("n/a:whole-embedding integration (Harmony's clusters and corrections pool every cell; a row "

@@ -938,7 +938,12 @@ def _(ml, X, yc, yr, Xh=None):
     packed = np.ascontiguousarray(np.packbits(bits, axis=1))
     fpc = ml.RadiusNeighborsClassifier(radius=0.85, metric="tanimoto", outlier_label="most_frequent").fit(
         packed, (bits[:, :32].sum(1) % 2).astype(np.int64))
-    return _fit(dict(rows=_h(lens(si), flat(si), flat(sd)), own=_h(lens(own), flat(own)),
+    # lane verify-endpoints-1: radius_neighbors_graph as the k-neighbors estimators inherit it from NearestNeighbors
+    # (their own public endpoints, which no part called): queries with distances, and X=None with connectivity
+    kgc = ml.KNeighborsClassifier(n_neighbors=3).fit(Xr, y).radius_neighbors_graph(Q, radius=0.15, mode="distance")
+    kgr = ml.KNeighborsRegressor(n_neighbors=3).fit(Xr, t).radius_neighbors_graph(radius=0.2)
+    return _fit(dict(knn_graph=_h(kgc.indptr, kgc.indices, kgc.data, kgr.indptr, kgr.indices, kgr.data),
+                     rows=_h(lens(si), flat(si), flat(sd)), own=_h(lens(own), flat(own)),
                      graph_d=_h(gd.indptr, gd.indices, gd.data), graph_c=_h(gc.indptr, gc.indices, gc.data),
                      clf=_h(clf.predict(Q), clf.predict_proba(Q)), clf_own=_h(clf.predict(None)),
                      clw=_h(clw.predict(Q), clw.predict_proba(Q), clw.predict_proba(Xr[:24])),

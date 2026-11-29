@@ -45,8 +45,10 @@ _checks_generic_GROUPS = (
     ("cluster", r"cluster|hdbscan|mixture|spectral|louvain|pagerank|graph"),
     ("sequence", r"sequence|mamba|training|models|embedding|rnn|cnn|transformer"),
 )
-#: the public namespaces walked, top level first
-_checks_generic_NAMESPACES = ("", "model_selection", "models")
+#: the public namespaces walked, top level first. `manifold` (lane verify-endpoints-1): DiffusionMap is public as
+#: `mojolearn.manifold.DiffusionMap` only (not in `mojolearn.__all__`), so no namespace walked it; the other classes
+#: of `manifold.__all__` are top-level ones, walked once under their first name
+_checks_generic_NAMESPACES = ("", "model_selection", "models", "manifold")
 #: rows and features of the generic fixture
 _checks_generic_ROWS = 64
 _checks_generic_FEATURES = 4
