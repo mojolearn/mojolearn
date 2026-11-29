@@ -201,6 +201,9 @@ def higher_family(op: Int) -> String:
     # fft-2: autograd/spectral_api.mojo SPX_TAG (the tape transforms and AFNO2D's spectral MLP)
     if tag == 206:
         return "fft / ifft / rfft / irfft / afno2d"
+    # lane onnx-ops-5: autograd/nn_scatter.mojo NN_SCATTER_ND_TAG
+    if tag == 207:
+        return "scatter_nd"
     return "custom"
 
 
