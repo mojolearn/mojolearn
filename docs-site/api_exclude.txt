@@ -338,3 +338,6 @@ Sequential.upsample3d	not yet in a release verification
 Sequential.batch_norm3d	not yet in a release verification
 Sequential.instance_norm3d	not yet in a release verification
 # nn-layers-3d end
+# gbdt-import-1 begin: imported XGBoost / LightGBM models
+ImportedTreeModel	not yet in a release verification
+# gbdt-import-1 end

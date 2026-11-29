@@ -134,6 +134,11 @@ comptime TREES_OPN_TREES_META_TRANSFORM = 115
 # lane mf-imp6: `feature_importances_` of GradientBoosting, its subclasses and
 # the adapters, after the chain's groups (routed beside the GBDT group).
 comptime TREES_OPN_TREES_GBDT_FEATURE_IMPORTANCES = 116
+# lane gbdt-import-1 (2026-11-29): ImportedTreeModel (bindings/trees_import_door.mojo), after every
+# older group and tested last by the tree door, so no older operation pays a compare for it.
+comptime TREES_OPN_TREES_IMPORT_INIT = 117
+comptime TREES_OPN_TREES_IMPORT_PREDICT = 118
+comptime TREES_OPN_TREES_IMPORT_CLOSE = 119
 
 # The first code of each group and its end (exclusive), in chain order.
 comptime TREES_FIRST_PUBLIC_IFOREST = 8
@@ -161,7 +166,9 @@ comptime TREES_FIRST_GBDT = 91
 comptime TREES_END_GBDT = 110
 comptime TREES_FIRST_META = 110
 comptime TREES_END_META = 116
-comptime TREES_COUNT = 117
+comptime TREES_FIRST_IMPORT = 117
+comptime TREES_END_IMPORT = 120
+comptime TREES_COUNT = 120
 
 
 def operation_names_trees(mut names: List[String], mut leaves: List[Int]):
@@ -400,3 +407,9 @@ def operation_names_trees(mut names: List[String], mut leaves: List[Int]):
     leaves.append(TREES_OPN_TREES_META_TRANSFORM)
     names.append("trees_gbdt_feature_importances")
     leaves.append(TREES_OPN_TREES_GBDT_FEATURE_IMPORTANCES)
+    names.append("trees_import_init")
+    leaves.append(TREES_OPN_TREES_IMPORT_INIT)
+    names.append("trees_import_predict")
+    leaves.append(TREES_OPN_TREES_IMPORT_PREDICT)
+    names.append("trees_import_close")
+    leaves.append(TREES_OPN_TREES_IMPORT_CLOSE)

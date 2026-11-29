@@ -180,3 +180,9 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 - Verify lanes: avg_pool1d, gated, gelu, multiply, embedding, rnn, batch_norm2d, lm_head.
 - An estimator `lengths` boundary test.
 - Every GPU column named above, on the L40S.
+
+## Imported tree models (2026-11-29, lane gbdt-import-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `ImportedTreeModel(model_file=, model_str=, format=, numeric_mode=, device=)`, `predict(X, output_margin=, pred_leaf=, iteration_range=, raw_score=, start_iteration=, num_iteration=, missing=, validate_features=, strict_shape=, ...)`, `close` | trees (gbdt-import-1) | trees-import-model (RECORD OWED) | yes (`ImportedTreeModel.predict`, `ImportedTreeModel.close`) | `coverage-xtrees-tree-import-{fold,lgb-le}-{cpu,gpu}` | none | xtrees_tree_import_check | test_trees_import | trees-import-model GPU side (xtrees/tree_import_device.mojo: the margin, transform and leaf kernels) |
