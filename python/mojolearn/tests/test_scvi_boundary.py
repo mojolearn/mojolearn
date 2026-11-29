@@ -231,7 +231,9 @@ def test_logistic_normal_mean():
     m = SCVI(n_hidden=6, n_latent=3, max_epochs=1, latent_distribution="ln").fit(X, b)
     z = m.get_latent_representation(X, b, mc_samples=200)
     assert z.shape == (40, 3) and np.allclose(z.sum(axis=1), 1.0, atol=1e-4)
-    assert np.array_equal(z, m.get_latent_representation(X, b, mc_samples=200, batch_size=7))  # chunking-free draws
+    # the draws are keyed by cell, not by chunk: another batch_size gives the same mean (the encoder's words may
+    # differ in the last bit with the row count of a pass)
+    assert np.allclose(z, m.get_latent_representation(X, b, mc_samples=200, batch_size=7), atol=1e-6)
 
 
 @needs_binding
