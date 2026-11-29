@@ -5341,6 +5341,7 @@ PUBLIC_PENDING_LANES = {
     # lane sc-prep-1 (2026-11-28): the count-data transformers' new lanes; RECORD OWED (the next release record)
     "x-prep-total-count-normalizer": "no reference",
     "x-prep-log1p-transformer": "no reference",
+    "x-prep-arcsinh-transformer": "no reference",  # lane sc-cyto-1 (2026-11-29); RECORD OWED
     "x-prep-clipped-standard-scaler": "no reference",
     "x-prep-highly-variable-genes": "no reference",
     "x-prep-regress-out": "no reference",

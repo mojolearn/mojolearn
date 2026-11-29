@@ -441,6 +441,8 @@ def _(ml, X, yc, yr, Xh=None):
         tie=parts(ml.rank_genes_groups(Xg, g, tie_correct=True)),
         ref=parts(ml.rank_genes_groups(Xg, g, reference=2)),
         tt=parts(ml.rank_genes_groups(Xg, g, method="t-test", corr_method="bonferroni")),
+        # lane sc-cyto-1: Scanpy's t-test_overestim_var (the rest's count taken as the group's), Benjamini-Hochberg
+        ov=parts(ml.rank_genes_groups(Xg, g, method="t-test_overestim_var")),
         csr=parts(ml.rank_genes_groups(_functions_csr(Xg), g))), form="scalar")
 
 

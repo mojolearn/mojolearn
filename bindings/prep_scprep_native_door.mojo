@@ -7,6 +7,7 @@ bindings/prep_stateless_native_door.mojo for the kinds that start with "sc_":
   sc_scale     ClippedStandardScaler  (x - mean) / std with ddof 1, clipped at max_value
   sc_hvg       HighlyVariableGenes    the seurat / cell_ranger / seurat_v3 variable-column recipes
   sc_regress   RegressOut             the residuals of a least-squares fit of every column on covariates
+  sc_asinh     ArcsinhTransformer     asinh(x / cofactor) and its inverse, cofactor * sinh(y) (lane sc-cyto-1)
 
 UNPACK: X as dense float32 rows (`xprep_values`) or as the caller's CSR buffers (`indptr`, `indices`, `data`, read
 as they are: no SciPy call, no import), the parameter
@@ -42,6 +43,7 @@ from bindings.prep_scprep_run import (
     rowtotal_fit_transform_stage, scale_apply_at,
     col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
     select_csr_stage, scale_apply_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
+    asinh_stage,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
 from std.python._cpython import GILReleased
@@ -438,6 +440,32 @@ def _log_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: Pytho
     var p = EncProg()
     var xin = x.own(p)
     var o = log1p_stage(p.prog, xin, base[1], base[0], _region(entries))
+    var ran = p.run(entries, context, model)
+    var result = _dense_or_csr(x, ran, o, context)
+    _ = p^
+    return result
+
+
+# ---------------------------------------------------------------- ArcsinhTransformer (lane sc-cyto-1)
+
+
+def _asinh_cofactor(fields: PythonObject, b: PythonObject) raises -> Float64:
+    var cofactor = fields["cofactor"]
+    var v = _float(cofactor, "cofactor", b)
+    # `v > 0` is False for NaN; the cofactor is one float32 word that the units read flushed, so it must be a
+    # normal float32: finite and not below the smallest normal
+    if not (v >= 1.1754943508222875e-38) or v > 3.4028234663852886e38:
+        raise Error("ValueError: cofactor must be a finite number above zero, got " + _repr(cofactor, b))
+    return v
+
+
+def _asinh_apply(model: PythonObject, x: _SpX, entries: PythonObject, inverse: Bool, b: PythonObject,
+                 context: PythonObject) raises -> PythonObject:
+    """transform (asinh(x / cofactor)) or inverse_transform (sinh(x) * cofactor): one program of one stage."""
+    var cofactor = _asinh_cofactor(py_fields(model), b)
+    var p = EncProg()
+    var xin = x.own(p)
+    var o = asinh_stage(p.prog, xin, cofactor, inverse, _region(entries))
     var ran = p.run(entries, context, model)
     var result = _dense_or_csr(x, ran, o, context)
     _ = p^
@@ -1042,6 +1070,15 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
             # lane sc-scrublet-1: the last row, reached only by the kind that fails every row above (Scrublet's
             # `fit_predict` is this door's fit_transform: the fitting operation that returns a result)
             return _scrublet_fit(model, args, chain, b, context)
+        elif kind == "sc_asinh":
+            # lane sc-cyto-1: after every older kind. Stateless like the log transform: the fit checks the
+            # cofactor and records the width and the mode, and runs no program.
+            var mode = _mode(context)
+            _ = _asinh_cofactor(fields, b)
+            var seen = _SpX(args[0], stateless_entries(model, mode, context), b, context)
+            py_setitem(fields, "n_features_in_", seen.d)
+            py_setitem(fields, "numeric_mode_", mode)
+            fit = _Fit(seen^, PythonObject(None), False)
         else:
             raise Error("unknown native count-data transformer")
         if operation == "fit":
@@ -1065,6 +1102,15 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
         var result = _transform(model, kind, x, entries, b, context)
         _ = x^
         return result
+    if operation == "inverse_transform" and kind == "sc_asinh":
+        # lane sc-cyto-1: tested after every older operation (only ArcsinhTransformer has an inverse here)
+        _not_fitted(model, fields)
+        var entries = stateless_entries(model, fields["numeric_mode_"], context)
+        var x = _SpX(args[0], entries, b, context)
+        _check_width(model, fields, x, b)
+        var result = _asinh_apply(model, x, entries, True, b, context)
+        _ = x^
+        return result
     raise Error("unknown native count-data operation")
 
 
@@ -1077,4 +1123,7 @@ def _transform(model: PythonObject, kind: String, x: _SpX, entries: PythonObject
         return _scale_transform(model, x, entries, b, context)
     if kind == "sc_hvg":
         return _hvg_transform(model, x, entries, context)
+    if kind == "sc_asinh":
+        # lane sc-cyto-1: after every older kind
+        return _asinh_apply(model, x, entries, False, b, context)
     raise Error("unknown native count-data transformer")

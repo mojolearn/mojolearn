@@ -22,7 +22,7 @@ from bindings.prep_scprep_run import (
 from x_prep.py2mojo import P2M_BASE
 from x_prep.sc_prep import SP_PRE_CANON, sp_rank_chunks
 from x_prep.markers import (
-    SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE,
+    SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE, SC_SCORE_OV,
     SC_BH_PART, SC_BH_SCAN, SC_ADJUST, SC_RANK_KEYS, SC_RANK_SORT, SC_RANK_GATHER, RG_WILCOXON, RG_TIE_CORRECT,
     RG_ADJ_BH, RG_ADJ_BONFERRONI, rg_bh_blocks,
 )
@@ -35,6 +35,8 @@ comptime OP_TRANSPOSE = P2M_BASE + 9
 
 comptime MARKER_WILCOXON = 0
 comptime MARKER_T_TEST = 1
+#: Scanpy's t-test_overestim_var (lane sc-cyto-1): MARKER_T_TEST's stages with the score kind SC_SCORE_OV
+comptime MARKER_T_TEST_OV = 2
 
 
 def marker_rows_out(groups: Int, reference: Int) -> Int:
@@ -47,7 +49,7 @@ struct MarkerRun(Copyable, Movable):
     for the result, with X sent up per block and the block results brought to the host and sent up again): the
     input `x` (dense or CSR owners, bindings/prep_scprep_run.mojo `SpInput`). `codes`: the owner of the n int32
     group codes in [0, groups). `reference` < 0: each group against the rest. `method`: MARKER_WILCOXON or
-    MARKER_T_TEST. `bonferroni` selects that adjustment over Benjamini-Hochberg."""
+    MARKER_T_TEST or MARKER_T_TEST_OV. `bonferroni` selects that adjustment over Benjamini-Hochberg."""
     var x: SpInput
     var groups: Int
     var reference: Int
@@ -229,6 +231,8 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     row_order_stage_at(prog, n, r.codes, k, start, perm, scr)
     var blk = GeneBlocks(x.copy(), at.copy(), k, start, perm, g, width)
     var flags = (RG_WILCOXON if wilcoxon else 0) + (RG_TIE_CORRECT if r.tie_correct else 0)
+    # lane sc-cyto-1: the score kind, chosen once per call (outside the gene-block loop)
+    var score_op = SC_SCORE_OV if r.method == MARKER_T_TEST_OV else SC_SCORE
     # the whole gene-major result of the blocks in H: scores, p-values, log fold changes (d x rows_out words each)
     var sg = h
     var pg = sg + total
@@ -243,7 +247,7 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
         if wilcoxon:
             prep_program_stage(prog.program, SC_RANKSUM, dc if rest else ko * dc, g, n, k, dc, start, r.reference,
                                cur, r2t, 1 if r.tie_correct else 0)
-        prep_program_stage(prog.program, SC_SCORE, ko * dc, stats, start, k, dc, r.reference, flags, r2t, n, sg, c0,
+        prep_program_stage(prog.program, score_op, ko * dc, stats, start, k, dc, r.reference, flags, r2t, n, sg, c0,
                            d)
         c0 += dc
     # THE RESULT STAGES' WORK WORDS (MEMORY, above): after the last gather nothing reads X, G, the block

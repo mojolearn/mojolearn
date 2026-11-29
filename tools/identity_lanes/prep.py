@@ -1276,6 +1276,27 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts, m, lambda e: (e.transform(_prep_counts(Xh)[:256]),))
 
 
+def _prep_intensities(X):
+    """Signed cytometry-like intensities: the fixture's values times 256 (a power of two: an exact scaling, no
+    rounding), so negatives, values near zero and values in the logarithmic range all occur (lane sc-cyto-1)."""
+    return np.ascontiguousarray(np.asarray(X, dtype=np.float32) * np.float32(256.0))
+
+
+@lane("x-prep-arcsinh-transformer")
+def _(ml, X, yc, yr, Xh=None):
+    # lane sc-cyto-1 (2026-11-29): asinh(x / cofactor) and its inverse, dense (cofactor 5, CyTOF) and CSR counts
+    # (cofactor 150, flow); the inverse of the forward result is hashed too (the round trip's own words)
+    V = _prep_intensities(X)
+    C = _prep_counts(X)
+    S = _prep_csr_matrix(C)
+    m = ml.ArcsinhTransformer().fit(V)
+    f = ml.ArcsinhTransformer(cofactor=150.0).fit(S)
+    Y = m.transform(V[:256])
+    parts = dict(out=_h(Y), back=_h(m.inverse_transform(Y)), csr=_prep_csr_h(f.transform(S)),
+                 csr_back=_prep_csr_h(f.inverse_transform(f.transform(S))))
+    return _fit(parts, m, lambda e: (e.transform(_prep_intensities(Xh)[:256]),))
+
+
 @lane("x-prep-clipped-standard-scaler")
 def _(ml, X, yc, yr, Xh=None):
     C = _prep_log1p(_prep_counts(X))
@@ -1375,6 +1396,8 @@ _batch_decl("n/a:fit only (a cell's score needs every cell's neighbours; there i
 
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_counts(Xh)),
             "x-prep-total-count-normalizer", "x-prep-log1p-transformer")
+_batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_intensities(Xh)),
+            "x-prep-arcsinh-transformer")
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_log1p(_prep_counts(Xh))),
             "x-prep-clipped-standard-scaler")
 _batch_decl(_rows_calls("transform", sl=slice(0, 256), prep=lambda Xh: _prep_counts(Xh, rows=600, cols=40)),

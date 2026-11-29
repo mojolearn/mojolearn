@@ -294,7 +294,7 @@ TARGETS += [
 # and so set_output, rows of the payload's form (the payload is regenerated with them folded in when the endpoint
 # audit next writes it)
 _NAMED_TRANSFORMERS = (
-    'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
+    'ArcsinhTransformer', 'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
     'GaussianRandomProjection', 'HighlyVariableGenes', 'IncrementalPCA', 'IsotonicRegression', 'Isomap',
     'IterativeImputer', 'KBinsDiscretizer', 'KMeans', 'LatentDirichletAllocation', 'LinearDiscriminantAnalysis',
     'LocallyLinearEmbedding', 'Log1pTransformer', 'MaxAbsScaler', 'MiniBatchDictionaryLearning', 'MiniBatchKMeans',
@@ -323,4 +323,11 @@ TARGETS += [
     {'endpoint': 'mojolearn.Scrublet.' + _op, 'public': 'mojolearn.Scrublet', 'op': _op,
      'reason': 'doublet detector added 2026-11-28 (lane sc-scrublet-1)'}
     for _op in ('fit', 'fit_predict')
+]
+# sc-cyto-1 (2026-11-29): the cytometry arcsinh's public methods, rows of the payload's form (folded in when the
+# endpoint audit next writes it); its get_feature_names_out and set_output are in _NAMED_TRANSFORMERS above
+TARGETS += [
+    {'endpoint': 'mojolearn.ArcsinhTransformer.' + _op, 'public': 'mojolearn.ArcsinhTransformer', 'op': _op,
+     'reason': 'cytometry arcsinh added 2026-11-29 (lane sc-cyto-1)'}
+    for _op in ('fit', 'transform', 'fit_transform', 'inverse_transform')
 ]

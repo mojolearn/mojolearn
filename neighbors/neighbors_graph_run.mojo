@@ -305,12 +305,26 @@ comptime XN_LEIDEN_CPM = 1
 
 
 def xn_leiden_quality(name: String) raises -> Int:
-    """`objective_function`: "modularity" or "CPM" (any case)."""
+    """`objective_function`: "modularity" or "CPM" (any case), or the name of the leidenalg partition type Scanpy's
+    `tl.leiden(partition_type=...)` passes (lane sc-cyto-1): "RBConfigurationVertexPartition" (Scanpy's default:
+    modularity with a resolution) and "ModularityVertexPartition" (modularity; resolution 1 is leidenalg's),
+    "CPMVertexPartition" (CPM), with or without the "VertexPartition" suffix, any case. The names are tested after
+    the two older words, so a caller of those does the same compares as before."""
     var low = name.lower()
     if low == "modularity":
         return XN_LEIDEN_MODULARITY
     if low == "cpm":
         return XN_LEIDEN_CPM
+    # lane sc-cyto-1: the leidenalg partition-type names, after the older words
+    if low == "rbconfigurationvertexpartition" or low == "rbconfiguration" or low == "modularityvertexpartition":
+        return XN_LEIDEN_MODULARITY
+    if low == "cpmvertexpartition":
+        return XN_LEIDEN_CPM
+    if (low == "rbervertexpartition" or low == "rber" or low == "significancevertexpartition"
+            or low == "significance" or low == "surprisevertexpartition" or low == "surprise"):
+        raise Error("ValueError: objective_function must be 'modularity' or 'CPM', got '" + name + "' (the "
+                    "leidenalg partition types RBER, Significance and Surprise are not supported; 'modularity' is "
+                    "RBConfigurationVertexPartition and ModularityVertexPartition, 'CPM' is CPMVertexPartition)")
     raise Error("ValueError: objective_function must be 'modularity' or 'CPM', got '" + name + "'")
 
 

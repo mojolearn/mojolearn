@@ -167,7 +167,12 @@ class Leiden(_XNeighbors):
     objective_function : {'modularity', 'CPM'}, default 'modularity'
         Quality to optimize: modularity with resolution, or the Constant
         Potts Model, in which ``resolution`` is the edge density a community
-        must exceed.
+        must exceed. The leidenalg partition-type names Scanpy's
+        ``partition_type`` takes are accepted too, in any case:
+        ``'RBConfigurationVertexPartition'`` (Scanpy's default) and
+        ``'ModularityVertexPartition'`` are ``'modularity'`` (the latter is
+        leidenalg's with ``resolution=1``), ``'CPMVertexPartition'`` is
+        ``'CPM'``.
     n_iterations : int, default -1
         Number of iterations of the whole algorithm, each starting from the
         previous partition; a negative value runs until the quality stops
