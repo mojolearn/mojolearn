@@ -86,8 +86,15 @@ def test_refusals():
         mojolearn.spatial_neighbors(_LINE, coord_type="grid", n_neighs=1, n_rings=0)
     with pytest.raises(NotImplementedError, match="two columns"):
         mojolearn.spatial_neighbors(np.zeros((4, 4), np.float32))
-    with pytest.raises(NotImplementedError, match="three-dimensional"):
+    # lane spatial-4: three columns on one line or one plane have no tetrahedral graph
+    with pytest.raises(ValueError, match="one plane"):
         mojolearn.spatial_neighbors(np.arange(12, dtype=np.float32).reshape(4, 3), delaunay=True)
+    flat = np.concatenate([_square(3), np.zeros((9, 1), np.float32)], axis=1)
+    with pytest.raises(ValueError, match="one plane"):
+        mojolearn.spatial_neighbors(flat, delaunay=True)
+    with pytest.raises(ValueError, match="repeats"):
+        mojolearn.spatial_neighbors(np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0]], np.float32),
+                                    delaunay=True)
     with pytest.raises(ValueError, match="NaN|infinity|finite"):
         mojolearn.spatial_neighbors(np.array([[0, 0], [np.nan, 1]], np.float32), n_neighs=1)
     with pytest.raises(ValueError, match="device"):
@@ -125,6 +132,27 @@ def test_cosine_and_three_dimensions():
     conn, dist = mojolearn.spatial_neighbors(xyz, radius=2.5)
     assert _rows(conn) == [[1, 2], [0, 2], [0, 1], [], []]
     assert abs(float(np.asarray(dist.data)[1]) - 2.0) < 1e-6
+
+
+def test_delaunay_three_dimensions():
+    # lane spatial-4 (hand-checked in the native check): a 3 x 3 x 3 lattice gives its 54 unit edges and no face
+    # or body diagonal (every cube's 8 corners are cospherical); an octahedron and its centre give the 12 sides
+    # and the 6 spokes, no diagonal through the centre
+    cube = np.stack(np.meshgrid(*[np.arange(3)] * 3, indexing="ij"), axis=-1).reshape(-1, 3).astype(np.float32)
+    conn, dist = mojolearn.spatial_neighbors(cube, delaunay=True)
+    rows = _rows(conn)
+    assert len(np.asarray(conn.indices)) == 108
+    assert rows[13] == [4, 10, 12, 14, 16, 22]
+    assert rows[0] == [1, 3, 9]
+    assert set(np.asarray(dist.data).tolist()) == {1.0}
+    octa = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]], np.float32)
+    conn, dist = mojolearn.spatial_neighbors(octa, delaunay=True)
+    rows = _rows(conn)
+    assert rows[6] == [0, 1, 2, 3, 4, 5]
+    assert rows[0] == [2, 3, 4, 5, 6]
+    a = mojolearn.spatial_neighbors(cube, delaunay=True, device="cpu")[0]
+    b = mojolearn.spatial_neighbors(cube, delaunay=True)[0]
+    assert np.asarray(a.indices).tolist() == np.asarray(b.indices).tolist()
 
 
 def test_cpu_device_matches_default():

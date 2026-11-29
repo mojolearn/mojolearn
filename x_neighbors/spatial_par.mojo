@@ -1782,9 +1782,10 @@ comptime SP_RING_WORDS = 1 << 24
 
 def sp_ring_cap(request: SpatialRequest) -> Int:
     """The first ring scratch per region: the points a hexagonal (or k-regular) lattice holds within n_rings
-    hops, deg * R (R + 1) / 2 + 1 (deg = k, or 8 for the Delaunay graph), at least 16, at most n; a second run
+    hops, deg * R (R + 1) / 2 + 1 (deg = k, or 8 for the Delaunay graph, 16 for the 3-D one), at least 16, at
+    most n; a second run
     doubles it when a point reaches more. A rule from k and n_rings, not a dataset size."""
-    var deg = request.k if request.source == SP_SOURCE_KNN else 8
+    var deg = request.k if request.source == SP_SOURCE_KNN else (16 if request.dim == 3 else 8)
     var r = request.n_rings
     return min(request.n, max(16, deg * r * (r + 1) // 2 + 1))
 
