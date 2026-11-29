@@ -112,7 +112,13 @@ import sys as _sys
 #: existing family. With every fragment empty the manifest is byte for byte
 #: what it was.
 EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees", "cnn", "ann", "metrics",
-                   "tokenizer")
+                   "tokenizer",
+                   # lane fft-1 (2026-11-29): mojolearn.fft, `_surface_fft.py`
+                   "fft",
+                   # lane image-resample (2026-11-29): mojolearn.image (_surface_image.py)
+                   "image",
+                   # lane nlme-sim-1 (2026-11-29): mojolearn.pharmacometrics, `_surface_pmx.py`
+                   "pmx")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
@@ -1429,6 +1435,15 @@ TRAINING_LANE_NAMES = {
     "umap-neighbors-graph": "neighbors_graph and UMAP.graph_, exact",
     "umap-neighbors-graph-ivf": "neighbors_graph and UMAP.graph_, IVF",
     "umap-supplied-graph": "UMAP from a supplied k-NN distance or connectivities graph",
+    # lane nlme-1 (2026-11-29): RECORD OWED, the release's one verification records it
+    "nlme": "population nonlinear mixed-effects models (FOCEI, FOCE, FO)",
+    # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics (RECORD OWED: the next release record)
+    "fn-pkpd-expm": "pkpd.expm: Pade degrees 3 to 13 with scaling, a stack, the 17 x 17 limit",
+    "fn-pkpd-expm-multiply": "pkpd.expm_multiply: a time grid and a time list, with and without an infusion input",
+    "fn-pkpd-simulate-analytic": "pkpd.simulate, closed-form three-compartment model: IV and oral, infusions, ADDL, SS, lag, F",
+    "fn-pkpd-simulate-expm": "pkpd.simulate, linear model by expm: transit chain, resets, modelled rate and duration, SS",
+    "fn-pkpd-simulate-rk45": "pkpd.simulate, RK45: Michaelis-Menten and indirect response, dense output on and off",
+    "fn-pkpd-simulate-bdf": "pkpd.simulate, BDF: target-mediated binding (stiff), iterated steady state",
 }
 # The expansion lanes' covered lanes (`_surface_<lane>.py`; see EXPANSION_LANES).
 TRAINING_LANE_NAMES = _merge_expansion("TRAINING_LANE_NAMES", TRAINING_LANE_NAMES)
@@ -4640,6 +4655,58 @@ FAMILIES = (
         wheel_note="Ships: native orchestration for the existing model-selection public API.",
         ships_in_wheel=True,
     ),
+    dict(
+        # lane nlme-1 (2026-11-29): NonlinearMixedEffects on the CPU column, its own
+        # host binding (bindings/_mojolearn_nlme_host.mojo); it routes `_mojolearn_nlme`
+        # on a CPU-only install. Its estimation, covariance step, diagnostics, predict
+        # and simulate run one task per subject (nlme/host_backend.mojo).
+        family="nlme",
+        binding="_mojolearn_nlme_host",
+        routes="_mojolearn_nlme",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("nlme", "pmx-nlme-replicates"),  # lane nlme-sim-1: simulate(n_replicates=K)
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("NonlinearMixedEffects",),
+        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI)",
+        host_modules=("nlme/host_backend.mojo", "nlme/subject.mojo", "nlme/diagnostics.mojo"),
+        exports=(
+            "nlme_host_numeric_mode", "nlme_host_vendor", "nlme_host_column", "nlme_host_sabotage",
+            "nlme_vendor", "nlme_numeric_mode", "nlme_native_call",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the population model fits (FO, FOCE, FOCEI), their covariance step, predictions, residuals "
+            "and simulation on the CPU column, one training lane."
+        ),
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics' host binding. It routes `_mojolearn_pkpd` on a
+        # CPU-only install and serves device="cpu" beside a GPU set: the same table (pkpd_native_api_v1) over the
+        # same unit bodies (pkpd/units.mojo) across the host cores.
+        family="pkpd",
+        binding="_mojolearn_pkpd_host",
+        routes="_mojolearn_pkpd",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("fn-pkpd-expm", "fn-pkpd-expm-multiply", "fn-pkpd-simulate-analytic",
+                        "fn-pkpd-simulate-expm", "fn-pkpd-simulate-rk45", "fn-pkpd-simulate-bdf"),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("pkpd.expm", "pkpd.expm_multiply", "pkpd.simulate"),
+        display="the matrix exponential, compartment models and the ODE solvers",
+        host_modules=("pkpd/pkpd_host.mojo", "pkpd/pkpd_host_run.mojo"),
+        exports=("pkpd_host_numeric_mode", "pkpd_host_vendor", "pkpd_host_column", "pkpd_host_sabotage",
+                 "pkpd_vendor", "pkpd_numeric_mode", "pkpd_native_api_v1"),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: expm, expm_multiply and simulate compute an answer from a user's own matrices and dosing "
+            "records; they train no model, so they run on a CPU-only install like the resampling functions."
+        ),
+        ships_in_wheel=True,
+    ),
 )
 # The expansion lanes' host families (`_surface_<lane>.py`; see EXPANSION_LANES).
 FAMILIES = _merge_expansion("FAMILIES", FAMILIES)
@@ -5383,6 +5450,12 @@ PUBLIC_PENDING_LANES = {
     "fn-chi2": "no reference",
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
+    # lane scorecard-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "fn-woe-binning": "no reference",
+    "fn-scorecard-points": "no reference",
+    "fn-stability-index": "no reference",
+    "fn-ks-2samp": "no reference",
+    "fn-logistic-inference": "no reference",
     "x-cluster-harmony": "no reference",
     # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
     "fn-survival-km": "no reference",
@@ -5717,6 +5790,12 @@ PUBLIC_PENDING_LANES = {
     "x-neighbors-paga": "no reference",
     # lane chem-graph-1 (2026-11-29): RECORD OWED (the next release record)
     "x-neighbors-fingerprint": "no reference",
+    # lane spatial-1 (2026-11-29): spatial_neighbors; RECORD OWED (the next release record)
+    "x-neighbors-spatial-neighbors": "no reference",
+    # lane chem-graph-2 (2026-11-29): RECORD OWED (the next release record)
+    "x-neighbors-fingerprint-knn": "no reference",
+    # lane sc-cyto-2 (2026-11-29): PhenoGraph; RECORD OWED (the next release record)
+    "x-neighbors-phenograph": "no reference",
     "x-neighbors-nearest-centroid-score": "no reference",
     "x-neighbors-ocsvm-fit-predict": "no reference",
     "x-neighbors-ocsvm-score-samples": "no reference",
@@ -5790,6 +5869,13 @@ PUBLIC_PENDING_LANES = {
     "psd-rbf-sampler": "no cpu route",
     "psd-resample": "no cpu route",
     "psd-svm": "no cpu route",
+    # lane pk-ode-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "fn-pkpd-expm": "no reference",
+    "fn-pkpd-expm-multiply": "no reference",
+    "fn-pkpd-simulate-analytic": "no reference",
+    "fn-pkpd-simulate-expm": "no reference",
+    "fn-pkpd-simulate-rk45": "no reference",
+    "fn-pkpd-simulate-bdf": "no reference",
     }
 # lane/lowbit-int15 (2026-09-29) held gemm-int15 here until a release record
 # carried it. ADMITTED 2026-10-08 (lane rehearsal-suite-green): the shipped

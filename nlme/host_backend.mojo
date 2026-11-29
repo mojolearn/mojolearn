@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE HOST COLUMN of the nonlinear mixed-effects family (lane nlme-1): every
+pass over the subjects is one `host_parallelize` split, one task per subject,
+running the same bodies the device threads run (nlme/subject.mojo,
+nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
+nlme/reduce.mojo, its chunks split across the cores. No device context."""
+from std.sys.compile import is_defined
+from core.host_parallel import host_parallelize
+from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, ST_STRIDE
+from nlme.reduce import red_chunks, red_pass_cell, cross_row
+from nlme.records import NlmeRecords
+from nlme.spec import Spec, spec_read, NF, NI
+from nlme.subject import nlme_subject_objective
+from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate
+from nlme.driver import NlmeBackend
+
+#: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
+#: the host column's objective sums are scaled by (1 + 2^-20), so every fitted
+#: value of the CPU column moves. Off in every shipped build.
+comptime NLME_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
+
+
+@always_inline
+def _fp(ref l: List[Float32]) -> NF:
+    return NF(unsafe_from_address=Int(l.unsafe_ptr()))
+
+
+@always_inline
+def _ip(ref l: List[Int32]) -> NI:
+    return NI(unsafe_from_address=Int(l.unsafe_ptr()))
+
+
+def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int) -> List[Float32]:
+    """The fixed-tree sums of `cols` columns over `rows` rows (nlme/reduce.mojo)."""
+    var res = List[Float32](length=cols, fill=Float32(0.0))
+    if rows <= 0:
+        return res^
+    if rows == 1:
+        for c in range(cols):  # driver-loop: over the columns
+            res[c] = src[c]
+        return res^
+    var n = rows
+    var cur = List[Float32]()
+    var cp = src
+    var cstride = stride
+    while n > 1:  # driver-loop: over the passes of the tree (log64 of the rows)
+        var m = red_chunks(n)
+        var nxt = List[Float32](length=m * cols, fill=Float32(0.0))
+        var np_ = _fp(nxt)
+        var nn = n
+
+        def cell(i: Int) {imm cp, imm cstride, imm nn, imm cols, imm np_}:
+            red_pass_cell(cp, cstride, nn, cols, np_, i)
+
+        host_parallelize(cell, m * cols)
+        cur = nxt^
+        cp = _fp(cur)
+        cstride = cols
+        n = m
+    for c in range(cols):  # driver-loop: over the columns
+        res[c] = cur[c]
+    return res^
+
+
+struct NlmeHost(NlmeBackend):
+    var spec: List[Int32]
+    var fs: List[Float32]
+    var rec: NlmeRecords
+    var q: Int
+    var p: Int
+    var phi: List[Float32]
+    var scratch: List[Float32]
+    var eta_a: List[Float32]
+    var eta_b: List[Float32]
+    var acc_is_a: Bool
+    var out: List[Float32]
+    var dg: List[Float32]
+    var st: List[Float32]
+
+    def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
+        self.spec = spec^
+        self.fs = fs^
+        var n_sub = rec.n_sub
+        var n_rec = rec.n_rec
+        self.rec = rec^
+        self.q = q
+        self.p = p
+        self.phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
+        self.scratch = List[Float32](length=n_rec * WS_STRIDE, fill=Float32(0.0))
+        self.eta_a = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
+        self.eta_b = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
+        self.acc_is_a = True
+        self.out = List[Float32](length=n_sub * OUT_STRIDE, fill=Float32(0.0))
+        self.dg = List[Float32](length=n_rec * DG_STRIDE, fill=Float32(0.0))
+        self.st = List[Float32](length=n_sub * ST_STRIDE, fill=Float32(0.0))
+
+    def _acc(mut self) -> NF:
+        return _fp(self.eta_a) if self.acc_is_a else _fp(self.eta_b)
+
+    def _trial(mut self) -> NF:
+        return _fp(self.eta_b) if self.acc_is_a else _fp(self.eta_a)
+
+    def _set_phi(mut self, phi: List[Float32]):
+        for i in range(len(phi)):  # driver-loop: over the outer parameters
+            self.phi[i] = phi[i]
+
+    def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
+        self._set_phi(phi)
+        var sp = _ip(self.spec)
+        var fsp = _fp(self.fs)
+        var php = _fp(self.phi)
+        var rf = _fp(self.rec.rf)
+        var ri = _ip(self.rec.ri)
+        var off = _ip(self.rec.sub_off)
+        var cov = _fp(self.rec.sub_cov)
+        var ncov = self.rec.ncov
+        var scr = _fp(self.scratch)
+        var ein = self._acc()
+        var eout = self._trial()
+        var outp = _fp(self.out)
+
+        def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
+                                 imm scr, imm ein, imm eout, imm outp, imm want_grad}:
+            var s = spec_read(sp, fsp)
+            nlme_subject_objective(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
+                                   ein + sidx * MQ, eout + sidx * MQ, outp + sidx * OUT_STRIDE, want_grad)
+
+        host_parallelize(subject, self.rec.n_sub)
+        var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE)
+        comptime if NLME_HOST_SABOTAGE:
+            sums[0] = sums[0] * Float32(1.00000095367431640625)
+        return sums^
+
+    def accept(mut self) raises:
+        self.acc_is_a = not self.acc_is_a
+
+    def cross_products(mut self, p: Int) raises -> List[Float32]:
+        var n_sub = self.rec.n_sub
+        var prod = List[Float32](length=max(1, n_sub * p * p), fill=Float32(0.0))
+        var pp = _fp(prod)
+        var outp = _fp(self.out)
+
+        def row(sidx: Int) {imm outp, imm p, imm pp}:
+            cross_row(outp, sidx, p, OUT_STRIDE, pp)
+
+        host_parallelize(row, n_sub)
+        var sums = host_column_sums(pp, n_sub, p * p, p * p)
+        _ = prod^
+        return sums^
+
+    def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
+        self._set_phi(phi)
+        var sp = _ip(self.spec)
+        var fsp = _fp(self.fs)
+        var php = _fp(self.phi)
+        var rf = _fp(self.rec.rf)
+        var ri = _ip(self.rec.ri)
+        var off = _ip(self.rec.sub_off)
+        var cov = _fp(self.rec.sub_cov)
+        var ncov = self.rec.ncov
+        var scr = _fp(self.scratch)
+        var eta = self._acc()
+        var dgp = _fp(self.dg)
+
+        def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
+                                 imm scr, imm eta, imm dgp, imm posthoc, imm residuals}:
+            var s = spec_read(sp, fsp)
+            nlme_subject_diagnostics(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
+                                     eta + sidx * MQ, posthoc, residuals, dgp)
+
+        host_parallelize(subject, self.rec.n_sub)
+        return self.dg.copy()
+
+    def stats(mut self, q: Int) raises -> List[Float32]:
+        var ri = _ip(self.rec.ri)
+        var off = _ip(self.rec.sub_off)
+        var dgp = _fp(self.dg)
+        var eta = self._acc()
+        var stp = _fp(self.st)
+
+        def subject(sidx: Int) {imm ri, imm off, imm dgp, imm eta, imm stp, imm q}:
+            nlme_subject_stats(ri, dgp, Int(off[sidx]), Int(off[sidx + 1]), eta + sidx * MQ, q,
+                               stp + sidx * ST_STRIDE)
+
+        host_parallelize(subject, self.rec.n_sub)
+        return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q)
+
+    def etas(mut self) raises -> List[Float32]:
+        if self.acc_is_a:
+            return self.eta_a.copy()
+        return self.eta_b.copy()
+
+    def set_etas(mut self, eta: List[Float32]) raises:
+        # the caller's table becomes the accepted one (one copy, no per-word loop)
+        if self.acc_is_a:
+            self.eta_a = eta.copy()
+        else:
+            self.eta_b = eta.copy()
+
+    def simulate(mut self, phi: List[Float32], seed: UInt64, n_rep: Int) raises -> List[Float32]:
+        self._set_phi(phi)
+        var sp = _ip(self.spec)
+        var fsp = _fp(self.fs)
+        var php = _fp(self.phi)
+        var rf = _fp(self.rec.rf)
+        var ri = _ip(self.rec.ri)
+        var off = _ip(self.rec.sub_off)
+        var cov = _fp(self.rec.sub_cov)
+        var ncov = self.rec.ncov
+        var eta = self._acc()
+        var n_rec = self.rec.n_rec
+        var n_sub = self.rec.n_sub
+        var sim = List[Float32](length=n_rep * n_rec, fill=Float32(0.0))
+        var simp = _fp(sim)
+        # replicates 1 .. n_rep - 1 keep their etas here (lane nlme-sim-1; the device kernel's `eta_more`)
+        var more = List[Float32](length=max(1, (n_rep - 1) * n_sub * MQ), fill=Float32(0.0))
+        var morep = _fp(more)
+
+        def subject(u: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
+                              imm eta, imm simp, imm seed, imm n_sub, imm n_rec, imm morep}:
+            var r = u // n_sub
+            var sidx = u % n_sub
+            var s = spec_read(sp, fsp)
+            var ep = eta + sidx * MQ if r == 0 else morep + (u - n_sub) * MQ
+            nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
+                                  sidx, r, n_sub, ep, simp + r * n_rec)
+
+        # one task per (replicate, subject): independent units across every core
+        host_parallelize(subject, n_rep * n_sub)
+        _ = more^
+        return sim^

@@ -198,8 +198,12 @@ _LAZY_NAMES = {
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
+    # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
+    "fft": None,
     "lm_corpus": None,
     "Cholesky": "._cholesky_impl",
+    # lane nlme-1 (2026-11-29): population nonlinear mixed-effects models, the family's own module
+    "nlme": None, "NonlinearMixedEffects": ".nlme",
     "kernel_methods": None, "KernelRidge": ".kernel_methods", "Nystroem": ".kernel_methods",
     "RBFSampler": ".kernel_methods",
     "mixture": None, "GaussianMixture": ".mixture",
@@ -252,6 +256,8 @@ _LAZY_NAMES = {
     "tanimoto_similarity": "._expansion_neighbors", "minmax_similarity": "._expansion_neighbors",
     "fingerprint_distances": "._expansion_neighbors", "fingerprint_kneighbors": "._expansion_neighbors",
     "fingerprint_radius_neighbors_graph": "._expansion_neighbors",
+    "spatial_neighbors": "._expansion_neighbors",
+    "PhenoGraph": "._expansion_neighbors",  # lane sc-cyto-2
     # _expansion_decomp
     "IncrementalPCA": "._expansion_decomp", "GaussianRandomProjection": "._expansion_decomp",
     "SparseRandomProjection": "._expansion_decomp", "johnson_lindenstrauss_min_dim": "._expansion_decomp",
@@ -282,6 +288,12 @@ _LAZY_NAMES = {
     # lane survival-1: the survival functions
     "KaplanMeierFitter": "._expansion_prep", "logrank_test": "._expansion_prep",
     "multivariate_logrank_test": "._expansion_prep",
+    # lane scorecard-1: the scorecard and inference functions
+    "woe_binning": "._expansion_prep", "woe_transform": "._expansion_prep",
+    "select_features_by_iv": "._expansion_prep", "scorecard_points": "._expansion_prep",
+    "scorecard_score": "._expansion_prep", "population_stability_index": "._expansion_prep",
+    "characteristic_stability_index": "._expansion_prep", "ks_2samp": "._expansion_prep",
+    "scorecard_ks": "._expansion_prep", "logistic_inference": "._expansion_prep",
     # lane stats-kit-1: the statistics functions
     "mannwhitneyu": "._expansion_prep", "ranksums": "._expansion_prep", "wilcoxon": "._expansion_prep",
     "ttest_ind": "._expansion_prep", "ttest_rel": "._expansion_prep", "ttest_1samp": "._expansion_prep",
@@ -334,6 +346,12 @@ _LAZY_NAMES = {
     "IVFSQIndex": "._expansion_ann", "IVFRaBitQIndex": "._expansion_ann", "refine": "._expansion_ann",
     "knn_graph": "._expansion_ann", "neighbors_graph": "._expansion_ann",
     # _expansion_metrics
+    # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics, a submodule imported on touch
+    "pkpd": None,
+    # lane image-resample (2026-11-29): the image and volume resampling functions (mojolearn.image)
+    "image": None,
+    # the pharmacometrics expansion lane (lane nlme-sim-1): the module itself, loaded on first touch
+    "pharmacometrics": None,
 }
 
 __all__ = [
@@ -474,6 +492,12 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "fft",
+    "nlme",
+    "NonlinearMixedEffects",
+    "pkpd",  # lane pk-ode-1
+    "image",
+    "pharmacometrics",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

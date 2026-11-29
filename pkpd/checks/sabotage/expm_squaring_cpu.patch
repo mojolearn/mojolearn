@@ -1,0 +1,14 @@
+diff --git a/pkpd/expm_bodies.mojo b/pkpd/expm_bodies.mojo
+index 7037e4ac42..014ef0163f 100644
+--- a/pkpd/expm_bodies.mojo
++++ b/pkpd/expm_bodies.mojo
+@@ -341,6 +341,9 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
+     pk_mm(ws, wb + _W_R * nn, ws, t_at, ws, u_at, n)
+     var cur = u_at
+     var other = v_at
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pkpd-expm-cpu (lane pk-ode-1): one squaring too many
++        s = s + 1
+     for _ in range(s):
+         pk_mm(ws, cur, ws, cur, ws, other, n)
+         var swap = cur

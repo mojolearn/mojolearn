@@ -41,6 +41,21 @@ comptime PREP_OPN_SURVIVAL_KM_FIT = 25
 comptime PREP_OPN_SURVIVAL_KM_AT = 26
 comptime PREP_OPN_SURVIVAL_LOGRANK = 27
 comptime PREP_OPN_SURVIVAL_LOGRANK_TWO = 28
+# lane scorecard-1 (2026-11-29): the scorecard and inference functions (bindings/prep_scorecard_native_door.mojo),
+# one contiguous range after every other prep operation (survival-1 holds 25..28; renumbered from 25..34 by
+# merge-pk-ode-1): bindings/prep_owner_native_door.mojo tests it last, after the survival range
+comptime PREP_OPN_WOE_BINNING = 29
+comptime PREP_OPN_WOE_TRANSFORM = 30
+comptime PREP_OPN_SELECT_FEATURES_BY_IV = 31
+comptime PREP_OPN_SCORECARD_POINTS = 32
+comptime PREP_OPN_SCORECARD_SCORE = 33
+comptime PREP_OPN_POPULATION_STABILITY_INDEX = 34
+comptime PREP_OPN_CHARACTERISTIC_STABILITY_INDEX = 35
+comptime PREP_OPN_KS_2SAMP = 36
+comptime PREP_OPN_SCORECARD_KS = 37
+comptime PREP_OPN_LOGISTIC_INFERENCE = 38
+comptime PREP_OPN_SCORECARD_FIRST = PREP_OPN_WOE_BINNING
+comptime PREP_OPN_SCORECARD_LAST = PREP_OPN_LOGISTIC_INFERENCE
 # lane stats-kit-1 (2026-11-29): the statistics functions (bindings/stats_tests_native_door.mojo), tested after every
 # older code of bindings/prep_owner_native_door.mojo; a block of their own, clear of the other wave-6 lanes' codes
 comptime PREP_OPN_STATS_MANNWHITNEYU = 40
@@ -501,6 +516,17 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "survival_km_at", PREP_OPN_SURVIVAL_KM_AT)
     py_op_add(ops, "survival_logrank", PREP_OPN_SURVIVAL_LOGRANK)
     py_op_add(ops, "survival_logrank_two", PREP_OPN_SURVIVAL_LOGRANK_TWO)
+    # lane scorecard-1: once per process, at table fill
+    py_op_add(ops, "woe_binning", PREP_OPN_WOE_BINNING)
+    py_op_add(ops, "woe_transform", PREP_OPN_WOE_TRANSFORM)
+    py_op_add(ops, "select_features_by_iv", PREP_OPN_SELECT_FEATURES_BY_IV)
+    py_op_add(ops, "scorecard_points", PREP_OPN_SCORECARD_POINTS)
+    py_op_add(ops, "scorecard_score", PREP_OPN_SCORECARD_SCORE)
+    py_op_add(ops, "population_stability_index", PREP_OPN_POPULATION_STABILITY_INDEX)
+    py_op_add(ops, "characteristic_stability_index", PREP_OPN_CHARACTERISTIC_STABILITY_INDEX)
+    py_op_add(ops, "ks_2samp", PREP_OPN_KS_2SAMP)
+    py_op_add(ops, "scorecard_ks", PREP_OPN_SCORECARD_KS)
+    py_op_add(ops, "logistic_inference", PREP_OPN_LOGISTIC_INFERENCE)
     py_op_add(ops, "stats_mannwhitneyu", PREP_OPN_STATS_MANNWHITNEYU)
     py_op_add(ops, "stats_ranksums", PREP_OPN_STATS_RANKSUMS)
     py_op_add(ops, "stats_wilcoxon", PREP_OPN_STATS_WILCOXON)

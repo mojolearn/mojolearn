@@ -158,3 +158,26 @@ def test_partition_type_names(name, word):
 def test_unsupported_partition_types_refused(name):
     with pytest.raises(ValueError, match="not supported"):
         mojolearn.Leiden(objective_function=name).fit(_two_triangles())
+
+
+def test_use_weights_and_directed():
+    """Lane sc-cyto-2: use_weights=False equals the fit of the same edges at weight 1 (dense and CSR forms);
+    directed admits None, True and False with the same partition (the graph is symmetric); other values refused."""
+    rng = np.random.default_rng(5)
+    M = rng.random((80, 80)) < 0.08
+    B = (M | M.T).astype(np.float32)
+    np.fill_diagonal(B, 0)
+    W = B * (1 + rng.integers(0, 4, size=(80, 80))).astype(np.float32)
+    W = np.triu(W, 1)
+    W = W + W.T
+    edges = (np.concatenate([[0], np.cumsum((W != 0).sum(1))]).astype(np.int32), np.nonzero(W)[1].astype(np.int32),
+             80)
+    ones = mojolearn.Leiden().fit(edges)  # the tuple form: every edge weighs 1
+    for form in (W, edges):
+        unw = mojolearn.Leiden(use_weights=False).fit(form)
+        assert np.array_equal(np.asarray(unw.labels_), np.asarray(ones.labels_))
+    base = np.asarray(mojolearn.Leiden().fit(W).labels_)
+    for directed in (None, True, False):
+        assert np.array_equal(np.asarray(mojolearn.Leiden(directed=directed).fit(W).labels_), base)
+    with pytest.raises(ValueError, match="directed"):
+        mojolearn.Leiden(directed="yes").fit(W)

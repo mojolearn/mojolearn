@@ -29,7 +29,7 @@ _TRANSPOSE = ["self", "x", "weight", "bias", "stride", "padding", "output_paddin
 
 @pytest.mark.parametrize("name, expected", [
     ("conv1d", _CONV), ("conv2d", _CONV), ("conv3d", _CONV),
-    ("conv_transpose1d", _TRANSPOSE), ("conv_transpose2d", _TRANSPOSE),
+    ("conv_transpose1d", _TRANSPOSE), ("conv_transpose2d", _TRANSPOSE), ("conv_transpose3d", _TRANSPOSE),
 ])
 def test_parameter_names(name, expected):
     from mojolearn import ops
@@ -62,6 +62,10 @@ def test_shapes():
         assert s.shape(s.conv_transpose2d(_t(s, (1, 2, 3, 3)), _t(s, (2, 2, 3, 2)), stride=(2, 1),
                                           padding=(1, 0), output_padding=(1, 0), groups=2,
                                           dilation=(1, 2))) == (1, 4, 6, 5)
+        # lane conv3d-direct-1
+        assert s.shape(s.conv_transpose3d(_t(s, (1, 2, 2, 3, 3)), _t(s, (2, 2, 3, 3, 2)), _t(s, (4,)),
+                                          stride=(2, 1, 2), padding=(1, 0, 1), output_padding=(1, 0, 1), groups=2,
+                                          dilation=(1, 2, 1))) == (1, 4, 4, 7, 5)
 
 
 @needs_binding
@@ -93,6 +97,11 @@ def test_refusals_in_words():
             s.conv_transpose1d(x1, w1, stride=2, output_padding=2)
         with pytest.raises(ValueError, match="the weight's first dimension must be x's channels"):
             s.conv_transpose2d(_t(s, (1, 2, 3, 3)), _t(s, (3, 2, 2, 2)))
+        # lane conv3d-direct-1: conv_transpose3d
+        with pytest.raises(ValueError, match="output_padding must be smaller than stride"):
+            s.conv_transpose3d(_t(s, (1, 2, 2, 2, 2)), _t(s, (2, 2, 2, 2, 2)), stride=2, output_padding=(0, 2, 0))
+        with pytest.raises(ValueError, match=r"conv_transpose3d takes x \(N, C, D, H, W\)"):
+            s.conv_transpose3d(_t(s, (1, 2, 3, 3)), _t(s, (2, 2, 2, 2)))
         with pytest.raises(TypeError, match="must be floating-point tensors"):
             s.conv1d(s.ids(np.zeros((2, 4), dtype=np.int64)), w1)
 

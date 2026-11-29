@@ -30,7 +30,10 @@ def _(ml, X, yc, yr, Xh=None):
     by (2, 1, 2, 2, 2) with stride (1, 2, 1), padding (1, 0, 1), dilation (1, 1, 2), groups 2, bias;
     conv_transpose1d (1, 2, 4) by (2, 3, 3), stride 2, padding 1, output_padding 1, bias; conv_transpose2d
     (1, 2, 3, 3) by (2, 2, 3, 2), stride (2, 1), padding (1, 0), output_padding (1, 0), dilation (1, 2), groups 2,
-    bias. The loss is the sum of each output times a fixed weight; backward. Parts, apart where a fault differs:
+    bias; conv_transpose3d (1, 2, 2, 3, 3) by (2, 2, 3, 3, 2), stride (2, 1, 2), padding (1, 0, 1), output_padding
+    (1, 0, 1), dilation (1, 1, 2), groups 2, bias (lane conv3d-direct-1; also reached by the arms
+    coverage-autograd-nn_layers3d_cpu / _gpu, whose transposed-3-D bias fault moves `transpose` and `loss`). The
+    loss is the sum of each output times a fixed weight; backward. Parts, apart where a fault differs:
     `conv` (the three convolutions' outputs and the gradients of their inputs, weights and biases), `transpose`
     (the two transposed convolutions' outputs and gradients), `loss`. Then conv1d and conv_transpose2d captured
     as a Program in an inference session: run on the captured arrays (the same bytes as the session's own results,
@@ -48,9 +51,12 @@ def _(ml, X, yc, yr, Xh=None):
         ("conv_transpose1d", (1, 2, 4), (2, 3, 3), 3, dict(stride=2, padding=1, output_padding=1)),
         ("conv_transpose2d", (1, 2, 3, 3), (2, 2, 3, 2), 4,
          dict(stride=(2, 1), padding=(1, 0), output_padding=(1, 0), dilation=(1, 2), groups=2)),
+        # lane conv3d-direct-1 (2026-11-29): ops.Session.conv_transpose3d (session code 135)
+        ("conv_transpose3d", (1, 2, 2, 3, 3), (2, 2, 3, 3, 2), 4,
+         dict(stride=(2, 1, 2), padding=(1, 0, 1), output_padding=(1, 0, 1), dilation=(1, 1, 2), groups=2)),
     ]
     arrays = {}
-    for name, xs, ws, nb, _kw in conv_specs + transpose_specs:  # driver-loop: over the five operations' inputs
+    for name, xs, ws, nb, _kw in conv_specs + transpose_specs:  # driver-loop: over the six operations' inputs
         arrays[name] = (np.ascontiguousarray(_hw(xs, f"ops-conv:{name}:x", -1.0, 1.0)),
                         np.ascontiguousarray(_hw(ws, f"ops-conv:{name}:w", -0.5, 0.5)),
                         np.ascontiguousarray(_hw((nb,), f"ops-conv:{name}:b", -0.25, 0.25)))
@@ -72,7 +78,7 @@ def _(ml, X, yc, yr, Xh=None):
             groups[label] = (outs, leaves, terms)
         all_terms = groups["conv"][2] + groups["transpose"][2]
         loss = all_terms[0]
-        for t in all_terms[1:]:  # driver-loop: over the five loss terms
+        for t in all_terms[1:]:  # driver-loop: over the six loss terms
             loss = s.add(loss, t)
         parts["loss"] = _h(np.asarray(s.numpy(loss)))
         s.backward(loss)

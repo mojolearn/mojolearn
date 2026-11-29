@@ -319,20 +319,27 @@ def loess_unit(unit: Int) raises:
         var x = Float32(d - i) * 0.05
         lx[i] = x
         ly[i] = 0.5 * x * x - x + 2.0
+    # lane sc-cyto-2: the unit reads the (LX, LY) pairs in ascending LX (SX, SY) and the batch's non-NaN count
+    # at START[1] (START[0] = 0), as hvg_v3_loess_stage builds them
     var sx = List[Float32](length=d, fill=0)
-    for i in range(d):  # small-loop(fixture: LX sorted ascending)
+    var sy = List[Float32](length=d, fill=0)
+    for i in range(d):  # small-loop(fixture: the pairs sorted ascending by LX)
         sx[i] = lx[d - 1 - i]
+        sy[i] = ly[d - 1 - i]
+    var start: List[Int] = [0, d]
     var owners = List[List[Float32]]()
     owners.append(lx.copy())
-    owners.append(ly.copy())
+    owners.append(sy^)
     owners.append(sx^)
+    owners.append(_ints(start))
     var prog = EncProgram(True)
     var a = enc_input(prog, d, 0)
     var b = enc_input(prog, d, 1)
     var c = enc_input(prog, d, 2)
+    var s = enc_input(prog, 2, 3)
     var span = prog.put_floats([0.3])
     var est = prog.alloc(d)
-    prep_program_stage(prog.program, SP_LOESS, d, a, b, c, d, span, est)
+    prep_program_stage(prog.program, SP_LOESS, d, a, b, c, d, span, est, s)
     var arena = enc_host_run(prog, owners)
     for i in range(d):  # small-loop(fixture: every fitted value)
         all_close(arena[est + i], Float64(ly[i]), 1e-4, 1e-4, "loess of a quadratic at " + String(i))
@@ -340,6 +347,101 @@ def loess_unit(unit: Int) raises:
 
 def test_loess() raises:
     check_cases("loess", 1, loess_unit)
+
+
+def _loess_f64(xs: List[Float64], ys: List[Float64], x0: Float64, span: Float64) -> Float64:
+    """The direct loess at x0 over EVERY point, in float64 (the full scan the windowed unit replaced): h the
+    q-th smallest |x - x0|, tricube weights for |x - x0| < h, the degree-2 normal equations by Cramer's rule."""
+    var m = len(xs)
+    var qq = max(3, min(m, Int(span * Float64(m))))
+    var dists = List[Float64](length=m, fill=0.0)
+    for k in range(m):  # small-loop(fixture: the distances)
+        dists[k] = abs(xs[k] - x0)
+    for a in range(m):  # small-loop(fixture: a selection sort of fifty distances)
+        for b in range(a + 1, m):
+            if dists[b] < dists[a]:
+                var tmp = dists[a]
+                dists[a] = dists[b]
+                dists[b] = tmp
+    var h = dists[qq - 1]
+    var s = List[Float64](length=5, fill=0.0)
+    var tt = List[Float64](length=3, fill=0.0)
+    for k in range(m):  # small-loop(fixture: every point)
+        var dist = abs(xs[k] - x0)
+        if (h > 0.0 and not (dist < h)) or (h == 0.0 and dist != 0.0):
+            continue
+        var w = 1.0
+        var u = 0.0
+        if h > 0.0:
+            u = (xs[k] - x0) / h
+            var c = 1.0 - (dist / h) ** 3
+            w = c * c * c
+        var pw = w
+        for j in range(5):  # small-loop(fixture: the moments)
+            s[j] += pw
+            if j < 3:
+                tt[j] += pw * ys[k]
+            pw *= u
+    var det = (s[0] * (s[2] * s[4] - s[3] * s[3]) - s[1] * (s[1] * s[4] - s[3] * s[2])
+               + s[2] * (s[1] * s[3] - s[2] * s[2]))
+    if det == 0.0:
+        return tt[0] / s[0]
+    var num = (tt[0] * (s[2] * s[4] - s[3] * s[3]) - s[1] * (tt[1] * s[4] - s[3] * tt[2])
+               + s[2] * (tt[1] * s[3] - s[2] * tt[2]))
+    return num / det
+
+
+def loess_window_unit(unit: Int) raises:
+    """Lane sc-cyto-2: the windowed unit against the full float64 scan on irregular x with repeated values (ties
+    at the window's ends and points at distance exactly h), the pairs sorted as hvg_v3_loess_stage sorts them."""
+    var d = 50
+    var xs = List[Float64](length=d, fill=0.0)
+    var ys = List[Float64](length=d, fill=0.0)
+    var lx = List[Float32](length=d, fill=0)
+    for i in range(d):  # small-loop(fixture: x on a 0.25 grid with repeats, an irregular y)
+        var x = Float32((i * 37) % 23) * 0.25
+        lx[i] = x
+    var order = List[Int](length=d, fill=0)
+    for i in range(d):  # small-loop(fixture: the order by (x, gene), a stable insertion)
+        order[i] = i
+    for a in range(1, d):  # small-loop(fixture: insertion sort of the order)
+        var j = a
+        while j > 0 and lx[order[j - 1]] > lx[order[j]]:
+            var tmp = order[j - 1]
+            order[j - 1] = order[j]
+            order[j] = tmp
+            j -= 1
+    var sx = List[Float32](length=d, fill=0)
+    var sy = List[Float32](length=d, fill=0)
+    for r in range(d):  # small-loop(fixture: the sorted pairs)
+        var g = order[r]
+        var y = Float32((g * 11) % 7) * 0.5 + lx[g] * 0.3
+        sx[r] = lx[g]
+        sy[r] = y
+        xs[r] = Float64(lx[g])
+        ys[r] = Float64(y)
+    var start: List[Int] = [0, d]
+    var owners = List[List[Float32]]()
+    owners.append(lx.copy())
+    owners.append(sy^)
+    owners.append(sx^)
+    owners.append(_ints(start))
+    var prog = EncProgram(True)
+    var a = enc_input(prog, d, 0)
+    var b = enc_input(prog, d, 1)
+    var c = enc_input(prog, d, 2)
+    var s = enc_input(prog, 2, 3)
+    var span = prog.put_floats([0.3])
+    var est = prog.alloc(d)
+    prep_program_stage(prog.program, SP_LOESS, d, a, b, c, d, span, est, s)
+    var arena = enc_host_run(prog, owners)
+    for i in range(d):  # small-loop(fixture: every fitted value)
+        all_close(arena[est + i], _loess_f64(xs, ys, Float64(lx[i]), 0.3), 1e-3, 1e-3,
+                  "windowed loess at " + String(i))
+
+
+def test_loess_window() raises:
+    check_cases("loess window", 1, loess_window_unit)
 
 
 def regress_unit(unit: Int) raises:

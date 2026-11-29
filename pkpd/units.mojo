@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The units of the pharmacometrics numerics (lane pk-ode-1): one matrix, one (matrix, time) pair, one subject. The
+device kernels (pkpd/kernels.mojo, one thread per unit) and the host column (pkpd/pkpd_host_run.mojo, contiguous unit
+ranges across the host cores) call these same functions over their own spans of one workspace buffer, so a unit
+never waits on another and the two columns write the same words. No GPU import: both bindings compile this file."""
+from pkpd.bodies import FPtr, IPtr
+from pkpd.codes import PK_MMAX, PK_ERR_RECORD, PK_STAT_WORDS
+from pkpd.expm_bodies import pk_expm, pk_expm_affine
+from pkpd.engine import PkOptions, pk_subject_run
+
+@always_inline
+def pk_expm_unit(a: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr, n: Int, words: Int, i: Int):
+    """Matrix i of a batch: dst[i] = expm(a[i])."""
+    var nn = n * n
+    status[i] = Int32(pk_expm(ws, i * words, piv, i * PK_MMAX, n, a, i * nn, dst, i * nn))
+
+
+@always_inline
+def pk_expm_affine_unit(a: FPtr, x0: FPtr, u: FPtr, times: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr,
+                        n: Int, m: Int, words: Int, unit: Int):
+    """Pair unit = (matrix b, time k), b = unit / m: dst[b, k] = exp(t_k A_b) x0_b + int_0^t_k exp(s A_b) ds u_b."""
+    var b = unit // m
+    var k = unit % m
+    var mat = unit * words + (words - (n + 1) * (n + 1))
+    status[unit] = Int32(pk_expm_affine(ws, unit * words, piv, unit * PK_MMAX, n, a, b * n * n, u, b * n, times[k],
+                                        x0, b * n, dst, unit * n, ws, mat))
+
+
+@always_inline
+def pk_sim_unit[METHOD: Int](opt: PkOptions, rf: FPtr, ri: IPtr, off: IPtr, prm: FPtr, nparams: Int, dmod: FPtr,
+                             x0: FPtr, spec: IPtr, out: FPtr, stat: IPtr, ws: FPtr, piv: IPtr, words: Int,
+                             n_rec: Int, s: Int):
+    """Subject s."""
+    var n = opt.n
+    var r0 = Int(off[s])
+    var r1 = Int(off[s + 1])
+    if r0 < 0 or r1 < r0 or r1 > n_rec:
+        stat[s * PK_STAT_WORDS] = Int32(PK_ERR_RECORD)
+        stat[s * PK_STAT_WORDS + 1] = Int32(r0)
+        for w in range(2, PK_STAT_WORDS):
+            stat[s * PK_STAT_WORDS + w] = Int32(0)
+        return
+    pk_subject_run[METHOD](opt, ws, s * words, piv, s * PK_MMAX, prm, s * nparams, spec, dmod, s * 4 * n, x0, s * n,
+                           rf, ri, r0, r1, out, stat, s * PK_STAT_WORDS)
+
+

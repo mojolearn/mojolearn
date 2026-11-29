@@ -95,6 +95,7 @@ _OP = {
     # session-ops-resize end
     # session-ops-conv begin
     "conv1d": 130, "conv2d_dilated": 131, "conv3d": 132, "conv_transpose1d": 133, "conv_transpose2d": 134,
+    "conv_transpose3d": 135,  # lane conv3d-direct-1
     # session-ops-conv end
     # session-ops-pool begin: the base codes (max_pool2d / avg_pool2d with an option record 142 / 143)
     "max_pool1d": 140, "avg_pool1d": 141, "max_pool3d": 144, "avg_pool3d": 145, "adaptive_avg_pool3d": 146,
@@ -2537,6 +2538,37 @@ class Session:
         """
         return _SESSION_CALL(self, "conv_transpose2d",
                              (x, weight, bias, stride, padding, output_padding, groups, dilation))
+
+    def conv_transpose3d(self, x, weight, bias=None, stride=1, padding=0, output_padding=0, groups=1,
+                         dilation=1):
+        """A 3-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose3d``.
+
+        ``x`` is ``(N, C_in, D, H, W)``, ``weight`` ``(C_in, C_out // groups,
+        kd, kh, kw)`` and ``bias`` an optional tensor of ``C_out`` values.
+        ``stride``, ``padding``, ``output_padding`` and ``dilation`` are an
+        integer or a triple ``(depth, height, width)``. The result is
+        ``(N, C_out, D_out, H_out, W_out)`` with ``D_out = (D - 1) * stride -
+        2 * padding + dilation * (kd - 1) + output_padding + 1`` and the
+        others likewise: the gradient of ``conv3d`` with the same weight,
+        stride, padding and dilation with respect to its input, plus the
+        bias. ``output_padding`` must be smaller than ``stride`` on each
+        axis. The values and gradients are those of :class:`Sequential`'s
+        ``conv_transpose3d`` layer.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session(record=True) as s:
+        ...     x = s.tensor(np.ones((1, 4, 2, 3, 3), np.float32))
+        ...     w = s.tensor(np.full((4, 2, 2, 2, 2), 0.1, np.float32), requires_grad=True)
+        ...     y = s.conv_transpose3d(x, w, stride=2)
+        ...     s.backward(s.sum(y))
+        ...     s.shape(y)
+        (1, 2, 4, 6, 6)
+        """
+        return _SESSION_CALL(self, "conv_transpose3d",
+                             (x, weight, bias, stride, padding, output_padding, groups, dilation))
     # session-ops-conv end
     # session-ops-pool begin ------------------------------------------ 1-D and 3-D pools, adaptive pools
     def max_pool1d(self, x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False,
@@ -2668,8 +2700,9 @@ class Session:
 
         ``output_size`` is an integer for all three axes or a ``(depth,
         height, width)`` triple; None keeps the input's size on that axis.
-        Each output size must be 1 for every axis (the global average) or
-        divide the input's size on its axis (equal windows).
+        Output ``(i, j, k)`` is the mean of depths ``floor(i * D / OD)`` up to
+        ``ceil((i + 1) * D / OD)`` and the heights and widths likewise
+        (PyTorch's windows).
 
         Example::
 

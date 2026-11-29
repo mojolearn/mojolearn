@@ -529,6 +529,8 @@ def check_files(read):
         add_body = "\n".join(function_body(text, "sequential_add", required=False) or [])
         # lane nn-layers-3d: the named-kind body moved to _sequential_add_named (sequential_add is its wrapper)
         add_body += "\n" + "\n".join(function_body(text, "_sequential_add_named", required=False) or [])
+        # lane conv3d-direct-1: the kinds added after 0.9.0 are admitted in _added_kind (the refusal branch's callee)
+        add_body += "\n" + "\n".join(function_body(text, "_added_kind", required=False) or [])
         kinds = set(re.findall(r'\bkind == "([a-z0-9_]+)"', add_body))
         for name in sorted(layer):
             if name not in NO_ARGUMENTS and name not in kinds:

@@ -217,7 +217,11 @@ def op_stl_ma(t: Int, a: Args):
 def op_stl_loess(t: Int, a: Args):
     """Point t of `stl_ess` (jump 1) over series b = t // i0 of p0 (stride
     i3), length i0, window i1, degree i2, into p1 (stride i4); p2 the
-    robustness weights (stride i0) when i5."""
+    robustness weights (stride i0) when i5.
+    Not shared with seurat_v3's loess (x_prep/sc_prep.mojo `sp_loess_unit`, lane sc-cyto-2 2026-11-29): this
+    is netlib stl's `stl_est` (degree 0 or 1, integer abscissae, a fixed window length, the 0.001 / 0.999 weight
+    thresholds, robustness weights); that one is degree 2 on real x with a span and no robustness step. A common
+    body would change one of them, and both already fold only their window."""
     var n = a.i0
     var b = t // n
     var i = t - b * n

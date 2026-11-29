@@ -30,7 +30,8 @@ The classes and functions are defined one module per algorithm
 `_neighbors_label_propagation.py`, `_neighbors_knn_imputer.py`,
 `_neighbors_pagerank.py`, `_neighbors_components.py`,
 `_neighbors_community.py`, `_neighbors_snn.py`, `_neighbors_paga.py`,
-`_neighbors_svgp.py`; the kernel family's OneClassSVM in `_svm_one_class.py`
+`_neighbors_svgp.py`, `_neighbors_spatial.py`, `_neighbors_phenograph.py`; the kernel family's OneClassSVM in
+`_svm_one_class.py`
 and the decomposition family's KernelPCA in `_decomp_kernel_pca.py`) over the
 shared part `_neighbors_common.py`; this door loads every one of them once,
 at its import (`_hub_parts.load`, the declared hub part load), and holds every
@@ -50,7 +51,11 @@ __all__ = ["LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", 
            "PageRank", "connected_components", "Louvain", "Leiden", "SVGP", "shared_neighbors_graph", "PAGA",
            # lane chem-graph-1 (2026-11-29): fingerprint similarity
            "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors",
-           "fingerprint_radius_neighbors_graph"]
+           "fingerprint_radius_neighbors_graph",
+           # lane spatial-1 (2026-11-29): spatial graphs
+           "spatial_neighbors",
+           # lane sc-cyto-2 (2026-11-29)
+           "PhenoGraph"]
 
 # THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
 # module that defines it, a literal, in the order the names were defined in
@@ -76,6 +81,10 @@ _hub_parts.load(__name__, {
     "tanimoto_similarity": "_neighbors_fingerprint", "minmax_similarity": "_neighbors_fingerprint",
     "fingerprint_distances": "_neighbors_fingerprint", "fingerprint_kneighbors": "_neighbors_fingerprint",
     "fingerprint_radius_neighbors_graph": "_neighbors_fingerprint",
+    # lane spatial-1 (2026-11-29)
+    "spatial_neighbors": "_neighbors_spatial",
+    # lane sc-cyto-2 (2026-11-29)
+    "PhenoGraph": "_neighbors_phenograph",
 })
 del _hub_parts
 

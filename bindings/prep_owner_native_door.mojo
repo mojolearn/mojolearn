@@ -39,6 +39,9 @@ from bindings.prep_keys_unpack import (
 from bindings.prep_keys_unpack import PREP_OPN_STATS_MANNWHITNEYU, PREP_OPN_STATS_MULTIPLETESTS
 from bindings.stats_tests_native_door import stats_call
 from bindings.survival_native_door import survival_call
+# lane scorecard-1 (2026-11-29): the scorecard and inference functions, one range test after the others
+from bindings.prep_keys_unpack import PREP_OPN_SCORECARD_FIRST, PREP_OPN_SCORECARD_LAST
+from bindings.prep_scorecard_native_door import prep_scorecard_call
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
@@ -196,6 +199,11 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # the survival functions (lane survival-1; bindings/survival_native_door.mojo): reached after every
             # older code, so no older call pays this test; each reads its own `device` (CPU only)
             result = survival_call(op, args, context)
+        elif op >= PREP_OPN_SCORECARD_FIRST and op <= PREP_OPN_SCORECARD_LAST:
+            # lane scorecard-1: the scorecard and inference functions (bindings/prep_scorecard_native_door.mojo),
+            # tested after every existing operation (after the survival range); each takes device= as its last argument
+            var run = _function_context(args[len(args) - 1], operation, context)
+            result = prep_scorecard_call(op, args, run)
         elif op >= PREP_OPN_STATS_MANNWHITNEYU and op <= PREP_OPN_STATS_MULTIPLETESTS:
             # the statistics functions (lane stats-kit-1; bindings/stats_tests_native_door.mojo): reached after
             # every older code, so no older call pays this test; args = (result, device, ...), device= admitted

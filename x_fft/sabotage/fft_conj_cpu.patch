@@ -1,0 +1,13 @@
+diff --git a/x_fft/host/fft_host.mojo b/x_fft/host/fft_host.mojo
+index 8ddf20cccf..942230c753 100644
+--- a/x_fft/host/fft_host.mojo
++++ b/x_fft/host/fft_host.mojo
+@@ -177,7 +177,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
+         for e in range(c * FFT_HOST_CHUNK, hi):  # the task's output elements
+             var line = e // keep
+             fft_scatter_point(result, dst, chp, line, e - line * keep, line_len, keep, inner, blue, inv_m,
+-                              scale, scaled, conj_post, dst_real)
++                              scale, scaled, not conj_post, dst_real)  # SABOTAGE fft-cpu (lane fft-1): every complex output conjugated, the host binding only
+ 
+     host_parallelize(scatter, fft_chunks(scatter_total))
+     # every work buffer and table of this pass was read by the tasks above

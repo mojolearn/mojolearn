@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE FFT LANE'S GPU BINDING (`mojolearn.fft`, lane fft-1, 2026-11-29; release family fft).
+
+`x_fft_call` is the public functions' door (bindings/x_fft_door.mojo: UNPACK, the image of the call, PACK);
+`x_fft_run` is RUN on this image's column: the device sequence of x_fft/device/fft_device.mojo over the program
+words the door made (one upload, one launch per step over every line, one download), the GIL released. The host
+binding `_mojolearn_x_fft_host` exports the same names with the host column behind `x_fft_run`.
+"""
+from core.experiment_guards_base import BASE_GUARDS_OK
+from std.os import abort
+from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
+from std.python.bindings import PythonModuleBuilder
+from checks.vendor import COMPILED_VENDOR
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.x_fft_door import x_fft_c
+from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from x_fft.fft_plan import fft_program_read
+from x_fft.device.fft_device import fft_run_device
+
+
+def x_fft_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
+    """RUN: the program of `count` Int64 words at address `words` (the door's, alive for the call)."""
+    var program = fft_program_read(Int(py=words), Int(py=count))
+    with GILReleased(Python()):
+        fft_run_device(program)
+    return PythonObject(None)
+
+
+def x_fft_numeric_mode_binding() raises -> PythonObject:
+    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
+
+
+def x_fft_vendor_binding() raises -> PythonObject:
+    return PythonObject(String(COMPILED_VENDOR))
+
+
+# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_fft.mojo
+# (the per-binding build) and in the merged roots tools/merged_bindings.py
+# writes from bindings/merged_groups.json (one shared file per directory set).
+def build__mojolearn_x_fft() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    try:
+        var m = PythonModuleBuilder("_mojolearn_x_fft")
+        # The borrowed-buffer pin type the door allocates for a foreign exporter (a NumPy input): attached to the
+        # process's one type object when the classical host registered it first, added here otherwise
+        # (bindings/admitted_input_unpack.mojo `register_admitted_buffer_pin`, once per process either way).
+        register_admitted_buffer_pin(m)
+        m.def_py_c_function(x_fft_c, "x_fft_call")
+        m.def_function[x_fft_run_binding]("x_fft_run")
+        m.def_function[x_fft_numeric_mode_binding]("x_fft_numeric_mode")
+        m.def_function[x_fft_vendor_binding]("x_fft_vendor")
+        return m.finalize()
+    except e:
+        abort(String("failed to create _mojolearn_x_fft: ", e))

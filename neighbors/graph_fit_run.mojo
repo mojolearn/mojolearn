@@ -22,6 +22,7 @@ from neighbors.neighbors_graph_run import (
     xn_louvain_decode, xn_leiden_csr_request, xn_leiden_request, xn_leiden_symmetry_check,
     xn_leiden_device_message, xn_leiden_relabel_check, xn_i32_word, xn_snn_request, xn_snn_room,
     xn_graph_device_message, xn_paga_request, xn_paga_csr_request, xn_size_relabel_request,
+    XN_PH_LOUVAIN, xn_ph_knn_request, xn_ph_graph_request, xn_ph_cut_request, xn_ph_edges_check,
 )
 
 comptime _GRAPH_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -514,4 +515,134 @@ def paga_group_csr(dense: List[Float32], c: Int) -> GroupCsr:
                 out.indices.append(Int32(b))
                 out.data.append(v)
         out.indptr[a + 1] = Int32(len(out.indices))
+    return out^
+
+
+# ---------------------------------------------------------------- PhenoGraph
+# (lane sc-cyto-2, 2026-11-29; the `phenograph` package's `cluster`): the
+# exact kNN of a data matrix (or the caller's kNN graph), the symmetrized
+# Jaccard graph, Louvain or Leiden on it through their CSR operations, then
+# the size numbering with the min_cluster_size cut. Every stage is an image
+# operation; between them only the operations' own outputs cross (the
+# neighbor indices, the graph, the labels), no host pass over the data.
+
+
+@fieldwise_init
+struct PhenographRequest(Copyable, Movable):
+    # The input: `x` the admitted float32 n x d rows (0 for a kNN graph), with
+    # `k` the neighbors per row; or the neighbor lists `indptr` / `indices`
+    # (nnz entries) of the caller's kNN graph. `out_indptr` (n + 1 int32) is
+    # the published graph's row offsets, `labels` (max(n, 1) int32) the
+    # published labels. `algo` XN_PH_LOUVAIN / XN_PH_LEIDEN; `weighted` False
+    # clusters the graph with every edge at weight 1 (Leiden's use_weights);
+    # `threshold` Louvain's level gain (q_tol); `n_iterations`, `quality`,
+    # `seed` Leiden's words; `min_size` min_cluster_size.
+    var x: Int
+    var d: Int
+    var k: Int
+    var indptr: Int
+    var indices: Int
+    var nnz: Int
+    var n: Int
+    var out_indptr: Int
+    var labels: Int
+    var prune: Bool
+    var algo: Int
+    var weighted: Bool
+    var resolution: Float64
+    var threshold: Float64
+    var n_iterations: Int
+    var quality: Int
+    var seed: Int
+    var min_size: Int
+
+
+struct PhenographOutcome(Movable):
+    """X's finite status (nonzero: nothing else ran), the graph's columns and
+    weights (native scratch, `nnz` filled) for PACK, the kept community
+    count, the quality and the levels or iterations run."""
+    var status: Int
+    var indices: List[Int32]
+    var data: List[Float32]
+    var nnz: Int
+    var communities: Int
+    var quality: Float64
+    var iterations: Float64
+
+    def __init__(out self):
+        self.status = 0
+        self.indices = List[Int32]()
+        self.data = List[Float32]()
+        self.nnz = 0
+        self.communities = 0
+        self.quality = 0.0
+        self.iterations = 0.0
+
+
+def phenograph_run(driver: XnDriver, request: PhenographRequest) raises -> PhenographOutcome:
+    """PhenoGraph's fit as image operations in order (module note above).
+    The image's own checks keep their words, as ValueErrors from
+    "PhenoGraph:" (the graph), "Louvain:" or "Leiden:" on."""
+    var out = PhenographOutcome()
+    var n = request.n
+    var spare = xn_scratch_i32(1)
+    var idx = xn_scratch_i32(0)
+    var indptr = request.indptr
+    var indices = request.indices
+    var nnz = request.nnz
+    var k_uniform = 0
+    if request.x != 0:
+        var k = request.k
+        idx = xn_scratch_i32(n * k)
+        var dist = xn_scratch_f32(n * k)
+        var status = xn_scratch_i32(1)
+        _ = xn_request_run(driver, xn_ph_knn_request(request.x, _f32_at(dist), _i32_at(idx), _i32_at(status), n,
+                                                     request.d, k))
+        out.status = Int(status[0])
+        _ = dist^
+        _ = status^
+        if out.status != 0:
+            return out^
+        indptr = _i32_at(spare)
+        indices = _i32_at(idx)
+        nnz = n * k
+        k_uniform = k
+    var cap = 2 * nnz
+    out.indices = List[Int32](unsafe_uninit_length=max(cap, 1))
+    out.data = List[Float32](unsafe_uninit_length=max(cap, 1))
+    var info = xn_scratch_i32(1)
+    try:
+        _ = xn_request_run(driver, xn_ph_graph_request(indptr, indices, request.out_indptr, _i32_at(out.indices),
+                                                       _f32_at(out.data), _i32_at(info), n, nnz, k_uniform,
+                                                       request.prune))
+    except error:
+        var refusal = xn_graph_device_message(String(error), "PhenoGraph:")
+        if refusal.byte_length() == 0:
+            raise error^
+        raise Error(refusal)
+    out.nnz = xn_i32_word(_i32_at(info), 0)
+    _ = idx^  # the neighbor indices are read by the graph operation above
+    _ = spare^
+    _ = info^
+    xn_ph_edges_check(out.nnz)
+    var vals = _f32_at(out.data) if request.weighted else 0
+    var communities = 0
+    if request.algo == XN_PH_LOUVAIN:
+        var lo = louvain_fit_run(driver, LouvainRequest(True, request.out_indptr, _i32_at(out.indices), vals,
+                                                        out.nnz, 0, request.labels, n, 0, request.resolution,
+                                                        request.threshold))
+        communities = lo.communities
+        out.quality = lo.modularity
+        out.iterations = lo.levels
+    else:
+        var ld = leiden_fit_run(driver, LeidenRequest(True, request.out_indptr, _i32_at(out.indices), vals, out.nnz,
+                                                      0, request.labels, n, request.n_iterations, request.quality,
+                                                      request.seed, request.resolution))
+        communities = ld.communities
+        out.quality = ld.quality
+        out.iterations = ld.iterations
+    var cut = xn_scratch_i32(1)
+    _ = xn_request_run(driver, xn_ph_cut_request(request.labels, _i32_at(cut), n, communities, request.min_size))
+    out.communities = Int(cut[0])
+    _ = cut^
     return out^

@@ -15,6 +15,7 @@
 #   ("need", field, exc, msg)          raise exc(msg) unless the instance holds field
 #   ("need", field, exc, msg, marker, why)  ... with exc(why) instead when the instance holds marker
 #   ("need_set", field, exc, msg)      ... unless it holds field and field is not None
+#   ("need_set", field, exc, msg, marker, why)  ... with exc(why) instead when marker is held and not None
 #   ("need_true", field, exc, msg)     ... unless it holds field and field is true
 #   ("need_str", field, exc, msg)      ... unless field is a str
 #   ("refuse_set", field, exc, msg)    raise exc(msg) when field is held and not None
@@ -1031,6 +1032,10 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
                 _schema_fail(step[2], step[3], name)
         elif kind == "need_set":
             if not _schema_has(fields, step[1]) or _schema_value(fields, step[1], name) is None:
+                # lane chem-graph-2: the six-word form, as `need` above: the marker is read only on this refusal
+                # path, so a save that passes tests nothing more
+                if len(step) == 6 and _schema_has(fields, step[4]) and _schema_value(fields, step[4], name) is not None:
+                    _schema_fail(step[2], step[5], name)
                 _schema_fail(step[2], step[3], name)
         elif kind == "need_true":
             if not _schema_has(fields, step[1]) or not _schema_truth(_schema_value(fields, step[1], name), context):

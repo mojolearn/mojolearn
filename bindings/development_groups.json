@@ -26,6 +26,9 @@
       "dart": [
         "_mojolearn_dart"
       ],
+      "nlme": [
+        "_mojolearn_nlme"
+      ],
       "estimators": [
         "_mojolearn_estimators"
       ],
@@ -104,11 +107,17 @@
       "resample": [
         "_mojolearn_resample"
       ],
+      "pkpd": [
+        "_mojolearn_pkpd"
+      ],
       "x_prep": [
         "_mojolearn_x_prep"
       ],
       "x_metrics": [
         "_mojolearn_x_metrics"
+      ],
+      "x_image": [
+        "_mojolearn_x_image"
       ],
       "training": [
         "_mojolearn_training"
@@ -136,6 +145,12 @@
       ],
       "arima": [
         "_mojolearn_arima"
+      ],
+      "x_fft": [
+        "_mojolearn_x_fft"
+      ],
+      "x_pmx": [
+        "_mojolearn_x_pmx"
       ]
     },
     "host": {
@@ -156,6 +171,9 @@
       ],
       "dart": [
         "_mojolearn_dart_host"
+      ],
+      "nlme": [
+        "_mojolearn_nlme_host"
       ],
       "linalg": [
         "_mojolearn_linalg_host"
@@ -244,11 +262,17 @@
       "resample": [
         "_mojolearn_resample_host"
       ],
+      "pkpd": [
+        "_mojolearn_pkpd_host"
+      ],
       "x_prep": [
         "_mojolearn_x_prep_host"
       ],
       "x_metrics": [
         "_mojolearn_x_metrics_host"
+      ],
+      "x_image": [
+        "_mojolearn_x_image_host"
       ],
       "byte_lm": [
         "_mojolearn_byte_lm_host"
@@ -342,6 +366,12 @@
       ],
       "runtime_neural": [
         "_mojolearn_runtime_neural_host"
+      ],
+      "x_fft": [
+        "_mojolearn_x_fft_host"
+      ],
+      "x_pmx": [
+        "_mojolearn_x_pmx_host"
       ]
     }
   }

@@ -19,10 +19,9 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_kind
 from bindings.family_common_unpack import family_isinstance, family_str
 from bindings.family_common_pack import family_call, family_array
-from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, classical_view
+from bindings.admitted_input_unpack import AdmittedBuf
 from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_graph_native_door import (
     _b, _truth, _float, _addr, csr_graph_record, _CC_HAS_GPU, _CC_HAS_CPU,
@@ -35,52 +34,15 @@ from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_metric_word, fp_shape_check, fp_width_check, fp_neighbors_check, fp_pairs_run,
     fp_knn_run, fp_radius_run,
 )
+from neighbors.radius_run import radius_widen_run
 from x_neighbors.fp_items import FP_MINMAX
+from bindings.fingerprint_input_unpack import FpInput, fp_input
 
 
-struct _FpInput(Movable):
-    """One admitted fingerprint matrix: the buffer that holds it, its rows
-    and its width (packed bytes per row for Tanimoto, features for MinMax)."""
-    var buf: AdmittedBuf
-    var rows: Int
-    var width: Int
-
-    def __init__(out self, var buf: AdmittedBuf, rows: Int, width: Int):
-        self.buf = buf^
-        self.rows = rows
-        self.width = width
-
-
-def _fp_input(source: PythonObject, metric: Int, caller: String, name: String,
-              context: PythonObject) raises -> _FpInput:
-    """UNPACK of X or Y. Tanimoto keeps the caller's integer words as they
-    are (their bytes are the packed bits; no value is converted), MinMax
-    reads float32 counts."""
-    var view = classical_view(source, context, name)
-    if metric == FP_MINMAX:
-        var counts = admit_typed(view, "<f4", 2, name, context)
-        var n = counts.shape[0]
-        var d = counts.shape[1]
-        fp_shape_check(caller, n, d, name)
-        return _FpInput(counts^, n, d)
-    var kind = classical_kind(view, context)
-    if kind != "u" and kind != "i":
-        raise Error("TypeError: " + caller + ": " + name + " must hold bit-packed fingerprints as an integer "
-                    "array (numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve), "
-                    "got an array of kind '" + kind + "'")
-    var item = Int(py=view.itemsize)
-    var typestr = "<" + kind + String(item)
-    var words = admit_typed(view, typestr, 2, name, context)
-    var n = words.shape[0]
-    var nb = words.shape[1] * item
-    fp_shape_check(caller, n, nb, name)
-    return _FpInput(words^, n, nb)
-
-
-def _fp_alias(x: _FpInput) -> _FpInput:
+def _fp_alias(x: FpInput) -> FpInput:
     """X again as the index rows when the caller passed no Y: the same
     address (no second admission; x keeps the buffer and its pin alive)."""
-    return _FpInput(AdmittedBuf(x.buf.keep, x.buf.addr, x.buf.shape.copy()), x.rows, x.width)
+    return FpInput(AdmittedBuf(x.buf.keep, x.buf.addr, x.buf.shape.copy()), x.rows, x.width)
 
 
 def _fp_metric(value: PythonObject, caller: String) raises -> Int:
@@ -90,7 +52,7 @@ def _fp_metric(value: PythonObject, caller: String) raises -> Int:
     return fp_metric_word(family_str(family_call(value.lower)), caller)
 
 
-def _fp_rows(x: _FpInput, y: _FpInput, metric: Int, caller: String) raises -> FpRows:
+def _fp_rows(x: FpInput, y: FpInput, metric: Int, caller: String) raises -> FpRows:
     fp_width_check(caller, x.width, y.width)
     return FpRows(x.buf.addr, y.buf.addr, x.rows, y.rows, x.width, metric)
 
@@ -103,9 +65,9 @@ def _fp_pairs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var caller = String(args[6])
     var metric = _fp_metric(args[3], caller)
     var dist = _truth(args[4])
-    var x = _fp_input(args[1], metric, caller, "X", context)
+    var x = fp_input(args[1], metric, caller, "X", context)
     var has_y = args[2] is not None
-    var y = _fp_input(args[2], metric, caller, "Y", context) if has_y else _fp_alias(x)
+    var y = fp_input(args[2], metric, caller, "Y", context) if has_y else _fp_alias(x)
     var rows = _fp_rows(x, y, metric, caller)
     var res = family_array(Python.tuple(rows.n, rows.m), "<f4", context)
     var connection = LofConnection(args[0])
@@ -130,23 +92,28 @@ def _fp_kneighbors(args: PythonObject, context: PythonObject) raises -> PythonOb
         raise Error("TypeError: " + caller + ": n_neighbors does not take bool value, enter integer value")
     # operator.index: an int or a NumPy integer, a TypeError for anything else (a float included)
     var k = Int(py=family_call(native_loaded_module("operator").index, args[3]))
-    var x = _fp_input(args[1], metric, caller, "X", context)
+    var x = fp_input(args[1], metric, caller, "X", context)
     var has_y = args[2] is not None
-    var y = _fp_input(args[2], metric, caller, "Y", context) if has_y else _fp_alias(x)
+    var y = fp_input(args[2], metric, caller, "Y", context) if has_y else _fp_alias(x)
     var rows = _fp_rows(x, y, metric, caller)
     fp_neighbors_check(caller, k, rows.m if has_y else rows.m - 1)
     var dist = family_array(Python.tuple(rows.n, k), "<f4", context)
     var idx = family_array(Python.tuple(rows.n, k), "<i4", context)
+    # lane chem-graph-2: the public indices are int64, as NearestNeighbors.kneighbors
+    # returns them (python/mojolearn/neighbors.py); the kernels write int32 words.
+    var wide = family_array(Python.tuple(rows.n, k), "<i8", context)
     var connection = LofConnection(args[0])
     # RUN
     with GILReleased(Python()):
         fp_knn_run(connection.driver, rows, _addr(dist), _addr(idx), k, not has_y, caller)
+        radius_widen_run(_addr(idx), _addr(wide), rows.n * k)
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
+    _ = idx
     # PACK
     if _truth(args[5]):
-        return Python.tuple(dist, idx)
-    return idx
+        return Python.tuple(dist, wide)
+    return wide
 
 
 def _fp_radius(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -157,9 +124,9 @@ def _fp_radius(args: PythonObject, context: PythonObject) raises -> PythonObject
     var caller = String("fingerprint_radius_neighbors_graph")
     var metric = _fp_metric(args[4], caller)
     var radius = _float(args[3])
-    var x = _fp_input(args[1], metric, caller, "X", context)
+    var x = fp_input(args[1], metric, caller, "X", context)
     var has_y = args[2] is not None
-    var y = _fp_input(args[2], metric, caller, "Y", context) if has_y else _fp_alias(x)
+    var y = fp_input(args[2], metric, caller, "Y", context) if has_y else _fp_alias(x)
     var rows = _fp_rows(x, y, metric, caller)
     var indptr = family_array(Python.tuple(rows.n + 1), "<i4", context)
     var connection = LofConnection(args[0])

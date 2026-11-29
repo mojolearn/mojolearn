@@ -79,6 +79,9 @@ FAMILIES = (
                         # lane survival-1 (2026-11-29): the survival functions; RECORD OWED
                         "fn-survival-km",
                         "fn-survival-logrank",
+                        # lane scorecard-1 (2026-11-29): the scorecard and inference functions; RECORD OWED
+                        "fn-woe-binning", "fn-scorecard-points", "fn-stability-index", "fn-ks-2samp",
+                        "fn-logistic-inference",
                         # lane stats-kit-1 (2026-11-29): the statistics functions; RECORD OWED
                         "fn-stats-rank",
                         "fn-stats-ttest",
@@ -229,6 +232,11 @@ TRAINING_LANE_NAMES = {
     "fn-rank-genes-groups": "rank_genes_groups: Wilcoxon (rest, tie correction, reference group) and Welch t-test marker scores, p-values, adjusted p-values, log fold changes",
     "fn-survival-km": "KaplanMeierFitter: estimate, Greenwood bands (log-log, log, plain), medians, left truncation, weights, timeline reads",
     "fn-survival-logrank": "logrank_test and multivariate_logrank_test: log-rank, Wilcoxon, Tarone-Ware, Peto and Fleming-Harrington weights, t_0",
+    "fn-woe-binning": "woe_binning / woe_transform / select_features_by_iv: optimal WoE binning (CART, quantile, uniform prebins; auto, ascending, peak trends; special, missing, categorical others), the transform, the IV selection",
+    "fn-scorecard-points": "scorecard_points / scorecard_score: pdo_odds, min_max and unscaled points, intercept-based, reversed, rounded; the row scores",
+    "fn-stability-index": "population_stability_index / characteristic_stability_index: quantile, uniform and given bins, the missing row, eps",
+    "fn-ks-2samp": "ks_2samp / scorecard_ks: exact and asymptotic two-sided and one-sided p-values, 2-D columns, NaN propagation, the scorecard KS",
+    "fn-logistic-inference": "logistic_inference: nonrobust, HC0, HC1 covariance of unpenalized, L2 and no-intercept LogisticRegression fits",
     "fn-stats-rank": "mannwhitneyu (asymptotic, exact, continuity, alternatives), ranksums, wilcoxon (zero methods, exact, sign-flip, asymptotic), batched features, nan_policy omit",
     "fn-stats-ttest": "ttest_ind (Student, Welch, Yuen trim), ttest_rel, ttest_1samp (per-feature popmean), alternatives, batched features, nan_policy omit",
     "fn-stats-fdr": "false_discovery_control (bh, by, both axes) and multipletests (bonferroni, sidak, holm, holm-sidak, fdr_bh, fdr_by, sorted forms)",

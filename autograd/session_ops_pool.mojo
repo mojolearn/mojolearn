@@ -36,8 +36,7 @@
 # adaptive_avg_pool1d / 3d) the tape's blocked fold. Host work here: shape metadata and the parameter block, once
 # per recorded node.
 #
-# NOT EXPOSED (no kernel; listed in docs/plans/SESSION_OPS_PARITY.md): adaptive_max_pool3d; adaptive_avg_pool3d
-# with an output size that neither is 1 nor divides the input; return_indices=True (the max pools' winners are held
+# NOT EXPOSED (no kernel; listed in docs/plans/SESSION_OPS_PARITY.md): adaptive_max_pool3d; return_indices=True (the max pools' winners are held
 # in PyTorch's order, but a Session operation returns one tensor).
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
@@ -213,7 +212,8 @@ def session_pool[E: Exec](mut tape: Tape, mut ex: E, code: Int, x: Tensor, ints:
             raise Error("ValueError: " + what + ": output_size must be positive (or None to keep the input's size)")
     if code == OPS_POOL_ADAPTIVE_AVG3D:
         var sx = _rank(tape, x, 5, what, "(N, C, D, H, W)")
-        # rankn_adaptive_avg_pool3d refuses, in words, an output size that is neither 1 nor a divisor
+        # rankn_adaptive_avg_pool3d takes every positive output size (lane conv3d-direct-1: PyTorch's general windows
+        # for a size that is neither 1 nor a divisor) and refuses a non-positive one in words
         return rankn_adaptive_avg_pool3d(tape, ex, x, Dhw(_keep(ints[0], sx.d[2]), _keep(ints[1], sx.d[3]),
                                                           _keep(ints[2], sx.d[4])))
     if ints[0] != 1 and ints[0] != 2:

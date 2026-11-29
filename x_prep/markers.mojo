@@ -71,7 +71,7 @@ from x_prep.stats import betainc, gammaincc
 
 #: The op range of these units (after F2_BASE + F2_N = 272, x_prep/fam2.mojo).
 comptime SC_BASE = 280
-comptime SC_N = 11
+comptime SC_N = 13
 
 comptime SC_SEG_SORT = SC_BASE + 0
 comptime SC_STATS = SC_BASE + 1
@@ -86,6 +86,10 @@ comptime SC_RANK_GATHER = SC_BASE + 9
 #: Scanpy's t-test_overestim_var score (lane sc-cyto-1): `rg_score_unit`'s body with the rest's count taken as the
 #: group's; the last kind of the range, so every older kind's comptime compare comes first.
 comptime SC_SCORE_OV = SC_BASE + 10
+#: Lane sc-cyto-2 (2026-11-29), after every older kind: Scanpy's rankby_abs (the rank keys of |score|, the
+#: scores unchanged) and pts (the fraction of each group's cells, and of its rest, with a nonzero value).
+comptime SC_RANK_KEYS_ABS = SC_BASE + 11
+comptime SC_PTS = SC_BASE + 12
 
 #: rg_score FLAGS bits.
 comptime RG_WILCOXON = 1
@@ -657,10 +661,57 @@ def _sift64(f: FP, base: Int, start: Int, n: Int):
 def rg_rank_keys_unit(t: Int, f: FP, q: IP):
     """q = [SC, KEYS, d]; t = j*d + c. KEYS[2t], KEYS[2t + 1] = (~key(score), c): ascending keys are the scores
     descending, a tie by the lower gene index (a stable descending sort, as Scanpy's)."""
+    _rg_rank_keys[False](t, f, q)
+
+
+def rg_rank_keys_abs_unit(t: Int, f: FP, q: IP):
+    """`rg_rank_keys_unit` on |score| (Scanpy's rankby_abs, lane sc-cyto-2): the genes by |score| descending, a
+    tie by the lower gene index; the gathered scores keep their sign."""
+    _rg_rank_keys[True](t, f, q)
+
+
+def rg_pts_unit(t: Int, f: FP, q: IP):
+    """q = [G, n, K, dc, START, PTS, c0, d]; t = g*dc + c, every one of the K groups (lane sc-cyto-2, Scanpy's
+    `pts`). PTS[g*d + c0 + c] = the fraction of group g's cells whose value of gene c0 + c is not 0 (Scanpy's
+    `count_nonzero`: a NaN counts), PTS[K*d + g*d + c0 + c] = the same fraction over the rest of the cells (its
+    `pts_rest`); integer counts, one float32 quotient each. Run only when the caller asks for pts."""
+    var base = p(q, 0)
+    var n = p(q, 1)
+    var k = p(q, 2)
+    var dc = p(q, 3)
+    var start = p(q, 4)
+    var dst = p(q, 5)
+    var c0 = p(q, 6)
+    var d = p(q, 7)
+    var g = t // dc
+    var c = t - g * dc
+    var col = base + c * n
+    var lo = ldi(f, start + g)
+    var hi = ldi(f, start + g + 1)
+    var inside = 0
+    var nz = 0
+    for i in range(n):
+        if ld(f, col + i) != Float32(0):
+            nz += 1
+            if i >= lo and i < hi:
+                inside += 1
+    var m = hi - lo
+    var rm = n - m
+    st(f, dst + g * d + c0 + c, div(_f32(inside), _f32(m)) if m > 0 else Float32(0))
+    st(f, dst + k * d + g * d + c0 + c, div(_f32(nz - inside), _f32(rm)) if rm > 0 else Float32(0))
+
+
+@always_inline
+def _rg_rank_keys[ABS: Bool](t: Int, f: FP, q: IP):
+    """The rank-key body (lane sc-cyto-2: one body, the |score| form a compile-time variant; the [False] form is
+    the same instructions as before)."""
     var w = f.bitcast[UInt32]()
     var d = p(q, 2)
     var c = t % d
-    w.unsafe_store(p(q, 1) + 2 * t, ~key(ld(f, p(q, 0) + t)))
+    var s = ld(f, p(q, 0) + t)
+    comptime if ABS:
+        s = abs(s)
+    w.unsafe_store(p(q, 1) + 2 * t, ~key(s))
     w.unsafe_store(p(q, 1) + 2 * t + 1, UInt32(c))
 
 
@@ -765,3 +816,8 @@ def run_sc_unit[OP: Int](t: Int, f: FP, q: IP):
     # lane sc-cyto-1: the last kind, after every older one
     comptime if OP == SC_SCORE_OV:
         rg_score_ov_unit(t, f, q)
+    # lane sc-cyto-2: after every older kind
+    comptime if OP == SC_RANK_KEYS_ABS:
+        rg_rank_keys_abs_unit(t, f, q)
+    comptime if OP == SC_PTS:
+        rg_pts_unit(t, f, q)
