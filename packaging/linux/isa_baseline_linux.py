@@ -57,6 +57,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 import sys
 
 #: Each entry is (label, compiled regex). A hit is a refusal.
@@ -95,21 +96,25 @@ def scan(path):
     only ours crashed. A gate that also failed the vendored libraries would
     be a false positive on correct code, and a gate people learn to ignore is
     worse than no gate."""
-    out = subprocess.run(["objdump", "-d", "--no-show-raw-insn", str(path)],
-                         capture_output=True, text=True)
-    if out.returncode != 0 or not out.stdout.strip():
-        raise RuntimeError(f"objdump could not disassemble {path}: "
-                           f"rc={out.returncode} {out.stderr.strip()[:200]}")
-    ncpuid = sum(1 for ln in out.stdout.splitlines()
-                 if ":\t" in ln and re.search(r"\bcpuid\b", ln))
-    findings, n, fn = {}, 0, "<unknown>"
-    for line in out.stdout.splitlines():
+    # STREAMED, one pass (2026-11-29, build round 14 gfx942: with the fast tier the set doubled and the free 16 GB
+    # runner fell below 2 GiB available while this held each binary's whole `objdump -d` text, about 10x the
+    # binary, and split it into lines twice). Each worker now holds one line at a time; the findings, the
+    # instruction count and the cpuid count are the same as the two-pass read's.
+    # stderr to a file, never a second pipe: an unread stderr pipe that fills blocks objdump while we read stdout
+    errf = tempfile.TemporaryFile(mode="w+")
+    proc = subprocess.Popen(["objdump", "-d", "--no-show-raw-insn", str(path)],
+                            stdout=subprocess.PIPE, stderr=errf, text=True)
+    findings, n, ncpuid, fn = {}, 0, 0, "<unknown>"
+    for line in proc.stdout:
+        line = line.rstrip("\n")
         if line.endswith(">:"):
             fn = line.split("<", 1)[-1].rstrip(">:")
             continue
         if ":\t" not in line:
             continue
         n += 1
+        if re.search(r"\bcpuid\b", line):
+            ncpuid += 1
         # Match the INSTRUCTION only: the text after the address, up to objdump's
         # `<symbol+off>` annotation. A symbol name is not an opcode: on 2026-10-24
         # the host set was refused because `call f21560 <...PythonObject::__init__
@@ -122,6 +127,12 @@ def scan(path):
                 d["count"] += 1
                 if d["first"] is None:
                     d["first"] = {"function": fn[:120], "insn": line.split("\t", 1)[-1].strip()[:160]}
+    rc = proc.wait()
+    errf.seek(0)
+    err = errf.read()
+    errf.close()
+    if rc != 0 or n == 0:
+        raise RuntimeError(f"objdump could not disassemble {path}: rc={rc} {err.strip()[:200]}")
     return findings, n, ncpuid
 
 
@@ -137,7 +148,7 @@ def workers_for(sos, environ=None):
     """THE PARALLEL PLAN (lane build-reuse-1, 2026-11-26; AGENTS.md: parallel by default). Every binary is an
     independent unit: one process each, up to the cores this process may run on (affinity, so a cgroup or
     taskset allocation is honoured) and the memory a disassembly needs. scan() holds one binary's `objdump -d`
-    text and its lines at once; MEASURED_TEXT_PER_BYTE bounds that per byte of the .so. The serial scan of the
+    output one line at a time (streamed); WORKER_BYTES bounds a worker. The serial scan of the
     23-binary sm_89 set took 364 s of an assemble job (0.8.67.dev0+acdf0ad30312, 21:08:06 to 21:14:10).
     ISA_BASELINE_WORKERS pins the count."""
     environ = os.environ if environ is None else environ
@@ -154,15 +165,14 @@ def workers_for(sos, environ=None):
                 avail = int(line.split()[1]) * 1024
     except (OSError, ValueError, IndexError):
         pass
-    biggest = max((p.stat().st_size for p in sos), default=0)
-    need = max(1, biggest * MEASURED_TEXT_PER_BYTE)
-    by_memory = max(1, int(avail * 0.8) // need) if avail else 1
+    # scan() streams objdump's output, so a worker holds one line plus objdump's own working set (a few hundred
+    # MB for our largest binary, not a multiple of the binary): WORKER_BYTES bounds it
+    by_memory = max(1, int(avail * 0.8) // WORKER_BYTES) if avail else 1
     return max(1, min(cores, len(sos), by_memory))
 
 
-#: bytes of Python-held disassembly per byte of binary (objdump text is ~10x the code; str + split lines ~3x that):
-#: an upper bound for sizing workers, not a measurement of one file
-MEASURED_TEXT_PER_BYTE = 30
+#: memory one streamed scan worker needs (objdump's own resident set and the pipe), an upper bound for sizing
+WORKER_BYTES = 1 << 30
 
 
 def main():
