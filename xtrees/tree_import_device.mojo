@@ -1,0 +1,274 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Imported tree models on the GPU (lane gbdt-import-1): the units of
+xtrees/tree_import_units.mojo, one thread per unit, each stage one launch on
+one stream. The load parses on the host (serial by nature,
+xtrees/tree_import.mojo) and uploads the forest ONCE; a prediction uploads X,
+runs the margin launch (row x output) and the transform launch (row), or the
+leaf launch (row x tree), and copies the result back once. No host step
+between the launches; the only synchronize is the result's copy.
+
+MODULE STATE: the registry `_IMPORT_DEVICE` (a SharedSlot: device copies of
+the loaded forests under monotonic handles) and the process-lifetime
+DeviceContext `X_TREES_IMPORT_CONTEXT` (a SharedSlot, the shap_device
+pattern: one context per process). Only this image writes them; the host
+image (xtrees/tree_import_host.mojo) keeps its own registry under another
+name, and a handle is only ever passed back to the table that returned it,
+so the two copies never meet."""
+from max.gpu import block_idx, block_dim, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX
+from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
+
+comptime TPB = 128
+
+
+struct _ImportContext(Defaultable, Movable):
+    var ctx: Optional[DeviceContext]
+    var ctx_lock: List[Int64]
+
+    def __init__(out self):
+        self.ctx = Optional[DeviceContext]()
+        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _CTX_NAME = "MojolearnXTreesImportContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXTreesImportContextFastV1"
+comptime X_TREES_IMPORT_CONTEXT = SharedSlot[_ImportContext, _CTX_NAME, 2]
+
+
+def _ctx() raises -> DeviceContext:
+    var slot = X_TREES_IMPORT_CONTEXT.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    shared_slot_lock(word)
+    try:
+        if not slot[].ctx:
+            slot[].ctx = DeviceContext()
+        return slot[].ctx.value().copy()
+    finally:
+        shared_slot_unlock(word)
+
+
+@always_inline
+def _uid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def _grid(units: Int) -> Int:
+    return (units + TPB - 1) // TPB
+
+
+def margin_kernel(units: Int32, d: Int32, k: Int32, t0: Int32, t1: Int32, avg: Float32, x: F32P, missing: Float32,
+                  missing_set: Int32, base: F32P, tgroup: I32P, tweight: F32P, off: I32P, feat: I32P, thr: F32P,
+                  left: I32P, right: I32P, flags: I32P, value: F32P, cat_off: I32P, cat_len: I32P, cats: U32P,
+                  margin: F32P):
+    var u = _uid()
+    if u < Int(units):
+        imp_margin_unit(u, Int(d), Int(k), Int(t0), Int(t1), avg, x, missing, missing_set != 0, base, tgroup,
+                        tweight, off, feat, thr, left, right, flags, value, cat_off, cat_len, cats, margin)
+
+
+def transform_kernel(units: Int32, k: Int32, objective: Int32, scale: Float32, margin: F32P, dst: F32P):
+    var r = _uid()
+    if r < Int(units):
+        imp_transform_unit(r, Int(k), Int(objective), scale, margin, dst)
+
+
+def leaf_kernel(units: Int32, d: Int32, nt: Int32, t0: Int32, x: F32P, missing: Float32, missing_set: Int32,
+                off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P, leaf_id: I32P,
+                cat_off: I32P, cat_len: I32P, cats: U32P, dst: I32P):
+    var u = _uid()
+    if u < Int(units):
+        imp_leaf_unit(u, Int(d), Int(nt), Int(t0), x, missing, missing_set != 0, off, feat, thr, left, right, flags,
+                      leaf_id, cat_off, cat_len, cats, dst)
+
+
+def _up_i32(ctx: DeviceContext, src: List[Int32]) raises -> DeviceBuffer[DType.int32]:
+    var n = len(src)
+    var b = ctx.enqueue_create_buffer[DType.int32](n if n > 0 else 1)
+    if n > 0:
+        ctx.enqueue_copy(dst_buf=b, src_ptr=I32P(unsafe_from_address=Int(src.unsafe_ptr())))
+    return b^
+
+
+def _up_f32(ctx: DeviceContext, src: List[Float32]) raises -> DeviceBuffer[DType.float32]:
+    var n = len(src)
+    var b = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
+    if n > 0:
+        ctx.enqueue_copy(dst_buf=b, src_ptr=F32P(unsafe_from_address=Int(src.unsafe_ptr())))
+    return b^
+
+
+def _up_u32(ctx: DeviceContext, src: List[UInt32]) raises -> DeviceBuffer[DType.uint32]:
+    var n = len(src)
+    var b = ctx.enqueue_create_buffer[DType.uint32](n if n > 0 else 1)
+    if n > 0:
+        ctx.enqueue_copy(dst_buf=b, src_ptr=U32P(unsafe_from_address=Int(src.unsafe_ptr())))
+    return b^
+
+
+struct _DeviceForest(Movable):
+    var id: Int
+    var n_trees: Int
+    var n_features: Int
+    var n_groups: Int
+    var per_iter: Int
+    var objective: Int
+    var scale: Float32
+    var average: Bool
+    var objective_name: String
+    var base: DeviceBuffer[DType.float32]
+    var off: DeviceBuffer[DType.int32]
+    var tgroup: DeviceBuffer[DType.int32]
+    var tweight: DeviceBuffer[DType.float32]
+    var feat: DeviceBuffer[DType.int32]
+    var thr: DeviceBuffer[DType.float32]
+    var left: DeviceBuffer[DType.int32]
+    var right: DeviceBuffer[DType.int32]
+    var flags: DeviceBuffer[DType.int32]
+    var value: DeviceBuffer[DType.float32]
+    var leaf_id: DeviceBuffer[DType.int32]
+    var cat_off: DeviceBuffer[DType.int32]
+    var cat_len: DeviceBuffer[DType.int32]
+    var cats: DeviceBuffer[DType.uint32]
+
+    def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
+        """Uploads every array of `f` (enqueued; the caller synchronizes
+        before `f` is freed)."""
+        self.id = id
+        self.n_trees = f.n_trees()
+        self.n_features = f.n_features
+        self.n_groups = f.n_groups
+        self.per_iter = f.per_iter
+        self.objective = f.objective
+        self.scale = f.scale
+        self.average = f.average
+        self.objective_name = f.objective_name
+        self.base = _up_f32(ctx, f.base)
+        self.off = _up_i32(ctx, f.tree_off)
+        self.tgroup = _up_i32(ctx, f.tree_group)
+        self.tweight = _up_f32(ctx, f.tree_weight)
+        self.feat = _up_i32(ctx, f.feat)
+        self.thr = _up_f32(ctx, f.thr)
+        self.left = _up_i32(ctx, f.left)
+        self.right = _up_i32(ctx, f.right)
+        self.flags = _up_i32(ctx, f.flags)
+        self.value = _up_f32(ctx, f.value)
+        self.leaf_id = _up_i32(ctx, f.leaf_id)
+        self.cat_off = _up_i32(ctx, f.cat_off)
+        self.cat_len = _up_i32(ctx, f.cat_len)
+        self.cats = _up_u32(ctx, f.cats)
+
+
+struct _ImportDeviceRegistry(Defaultable, Movable):
+    var entries: List[_DeviceForest]
+    var next_id: Int
+
+    def __init__(out self):
+        self.entries = List[_DeviceForest]()
+        self.next_id = 1
+
+    def find(self, handle: Int) raises -> Int:
+        for i in range(len(self.entries)):  # small-loop(entries: live imported models): registry lookup, not data
+            if self.entries[i].id == handle:
+                return i
+        raise Error("unknown or released imported tree model handle")
+
+
+comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV1"]
+
+
+def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raises -> Int:
+    """Parse the model on the host, upload it once, keep it under a new
+    handle, write its meta words."""
+    var f = imported_forest_read(source, is_path, format)
+    f.meta_words(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=meta_out))
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    if state[].next_id == 9223372036854775807:
+        raise Error("imported tree model handle space exhausted")
+    var handle = state[].next_id
+    var ctx = _ctx()
+    var fo = _DeviceForest(ctx, handle, f)
+    # the uploads read `f`'s lists: finish them before `f` is freed
+    ctx.synchronize()
+    _ = f^
+    state[].next_id += 1
+    state[].entries.append(fo^)
+    return handle
+
+
+def import_objective(handle: Int) raises -> String:
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    var i = state[].find(handle)
+    return state[].entries[i].objective_name
+
+
+def import_release(handle: Int) raises:
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    var i = state[].find(handle)
+    _ctx().synchronize()
+    var released = state[].entries.pop(i)
+    _ = released^
+
+
+def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
+                   missing: Float32, missing_set: Bool) raises:
+    """xtrees/tree_import_host.mojo `import_predict` on the device: the same
+    units, the same outputs."""
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    var i = state[].find(handle)
+    _predict_on(state[].entries[i], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+
+
+def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
+                missing: Float32, missing_set: Bool) raises:
+    imp_check_range(fo.n_trees, fo.per_iter, fo.n_features, n, d, kind, t0, t1)
+    if n == 0:
+        return
+    var ctx = _ctx()
+    var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
+    ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x_addr))
+    var ms = Int32(1) if missing_set else Int32(0)
+    if kind == IMP_KIND_LEAF:
+        var nt = t1 - t0
+        var dl = ctx.enqueue_create_buffer[DType.int32](n * nt)
+        ctx.enqueue_function[leaf_kernel](
+            Int32(n * nt), Int32(d), Int32(nt), Int32(t0), dx.unsafe_ptr(), missing, ms, fo.off.unsafe_ptr(),
+            fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
+            fo.cats.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * nt), block_dim=TPB)
+        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
+        ctx.synchronize()
+        _ = dl^
+        _ = dx^
+        return
+    var k = fo.n_groups
+    var avg = Float32(0.0)
+    if fo.average:
+        avg = Float32((t1 - t0) // fo.per_iter)
+    var dm = ctx.enqueue_create_buffer[DType.float32](n * k)
+    ctx.enqueue_function[margin_kernel](
+        Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), avg, dx.unsafe_ptr(), missing, ms,
+        fo.base.unsafe_ptr(), fo.tgroup.unsafe_ptr(), fo.tweight.unsafe_ptr(), fo.off.unsafe_ptr(),
+        fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
+        fo.value.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
+        dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
+    if kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
+        ctx.synchronize()
+        _ = dm^
+        _ = dx^
+        return
+    var width = 1 if fo.objective == IMP_OBJ_ARGMAX else k
+    var dout = ctx.enqueue_create_buffer[DType.float32](n * width)
+    ctx.enqueue_function[transform_kernel](
+        Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), dout.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=TPB)
+    # ARGMAX writes n values, every other transform n x k: `dout` is that size
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dout)
+    ctx.synchronize()
+    _ = dout^
+    _ = dm^
+    _ = dx^

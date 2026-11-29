@@ -223,6 +223,10 @@ from autograd.session_ops_extra import (
 from autograd.autograd_ops_frontend_run import _SOP_SOR_FIRST, _SOP_SOR_LAST
 from providers.python.session_ops_rest_pyapi_door import sor_unpack
 # session-ops-rest end
+# scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (frontend codes 1240..1245)
+from autograd.autograd_ops_frontend_run import _SOP_SPF_FIRST, _SOP_SPF_LAST, _SOP_SPF_RANDN_LIKE, _SOP_SPF_POISSON
+from autograd.special_session import OPS_SPF_FIRST
+# scvi-1 end
 
 
 struct _SessionOpNames(Defaultable, Movable):
@@ -305,6 +309,30 @@ def _seed_words(x: PythonObject) raises -> List[Int]:
     out.append(Int(seed & 0xffffffff))
     out.append(Int(seed >> 32))
     return out^
+
+
+# scvi-1 begin: UNPACK of the special-function family (session codes 240..245, autograd/special_session.mojo), in
+# the Python methods' argument order (python/mojolearn/ops.py, the scvi-1 group)
+def _spf_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
+    """The session code of frontend code `op` (1240..1245) and its operands, integers and floats."""
+    var code = op - 1000
+    var n = 1
+    if op == _SOP_SPF_POISSON:
+        n = 2
+    elif code == OPS_SPF_FIRST + 3:
+        n = 3  # nb_log_prob (x, mu, theta, eps)
+    elif code == OPS_SPF_FIRST + 4:
+        n = 4  # zinb_log_prob (x, mu, theta, pi_logits, eps)
+    for k in range(n):  # small-loop(one to four operand handles): public metadata
+        hs.append(_int(args[k], "tensor", 1))
+    if op == _SOP_SPF_RANDN_LIKE:
+        # (x, seed, counter): the seed's two 32-bit words, then the counter (a training replay advances it)
+        ints = _seed_words(args[1])
+        ints.append(_int(args[2], "counter", 0))
+    elif n >= 3:
+        fs.append(_float(args[n], "eps"))
+    return code
+# scvi-1 end
 
 
 # session-ops-conv begin: UNPACK of the convolutions' PyTorch arguments (an int or one int per spatial axis;
@@ -1668,5 +1696,10 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
         return pg_session_call_py[E](s, op, args)
     # nn-blocks-pg end
     if code == 0:
+        # scvi-1 begin: the special-function family, reached only where every older name has failed
+        if op >= _SOP_SPF_FIRST and op <= _SOP_SPF_LAST:
+            code = _spf_unpack(op, args, hs, ints, fs)
+            return PythonObject(s[].op(code, hs, ints, fs))
+        # scvi-1 end
         raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))

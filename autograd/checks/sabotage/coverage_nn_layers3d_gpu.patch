@@ -1,0 +1,15 @@
+diff --git a/autograd/nn_conv_ops.mojo b/autograd/nn_conv_ops.mojo
+index 2119f06101..9475f0ad1c 100644
+--- a/autograd/nn_conv_ops.mojo
++++ b/autograd/nn_conv_ops.mojo
+@@ -76,8 +76,8 @@ comptime UP_WORDS = 9
+ # lane nn-layers-3d (2026-11-29). SABOTAGE ARMS (test builds only, never defaults), shown caught by
+ # checks/native_tests/nn_layers3d.mojo: CT3 the 3-D transposed convolution drops its bias; UP3 trilinear swaps
+ # its two depth weights.
+-comptime NN_LAYERS3D_SABOTAGE_CT3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_CT3"]()
+-comptime NN_LAYERS3D_SABOTAGE_UP3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_UP3"]()
++comptime NN_LAYERS3D_SABOTAGE_CT3 = not is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (nn-layers-3d): the 3-D transposed convolution drops its bias, the GPU bindings only
++comptime NN_LAYERS3D_SABOTAGE_UP3 = not is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (nn-layers-3d): trilinear upsampling swaps its two depth weights, the GPU bindings only
+ # The 3-D upsampling descriptor (autograd/nn_conv.mojo nn_upsample3d): words
+ # [NC, D, H, W, OD, OH, OW, mode (0 nearest, 1 trilinear), align_corners, scale_d bits, scale_h bits, scale_w bits].
+ comptime UP3_NC = 0

@@ -51,3 +51,22 @@ counts and the fraction of mitochondrial reads. Pass categorical covariates as i
 
 For the next steps (the embedding, the neighbor graph, clustering and marker genes) see
 [clustering](clustering.md). For UMAP in a single-cell workflow pass `min_dist=0.5`, the value Scanpy uses.
+
+## Cytometry
+
+Flow and mass cytometry intensities are transformed with the inverse hyperbolic sine rather than the logarithm:
+`ArcsinhTransformer` applies `asinh(x / cofactor)`, which is linear near zero, logarithmic for large values and
+defined for negative values. The usual cofactor is 5 for mass cytometry (CyTOF) and 150 for flow cytometry, the
+values flowCore, CATALYST and FlowSOM use. `inverse_transform` returns `cofactor * sinh(y)`, the original scale.
+
+```python
+import numpy as np
+import mojolearn
+
+rng = np.random.default_rng(0)
+intensities = rng.gamma(1.0, 50.0, (10_000, 30)).astype(np.float32) - 10.0
+
+arcsinh = mojolearn.ArcsinhTransformer(cofactor=5.0).fit(intensities)
+X = arcsinh.transform(intensities)
+original = arcsinh.inverse_transform(X)
+```

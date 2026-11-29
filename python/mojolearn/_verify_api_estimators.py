@@ -142,7 +142,7 @@ def estimator_checks(recorder, public, methods):
             return X, np.column_stack([target, target*.5])
         # lane sc-prep-1: count-data transformers: non-negative values, no batches; RegressOut's y is its covariates
         if name in ('TotalCountNormalizer', 'Log1pTransformer', 'HighlyVariableGenes', 'ClippedStandardScaler',
-                    'Scrublet'):
+                    'Scrublet', 'ArcsinhTransformer'):
             return np.abs(X), None
         if name == 'RegressOut':
             return X, np.column_stack([target, target*.5]).astype(np.float32)

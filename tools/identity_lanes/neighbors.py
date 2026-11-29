@@ -290,6 +290,49 @@ def _(ml, X, yc, yr, Xh=None):
                      con_k=csr(k.connectivities_), tree_k=csr(k.connectivities_tree_), ns_k=_h(k.group_sizes_)))
 
 
+def _neighbors_fp_bits(n_bits, n=128, rate=0.08, seed=29):
+    """Seeded fingerprint bits (n rows of n_bits), a few rows empty and two
+    rows equal, packed eight to a byte by numpy.packbits."""
+    bits = np.random.default_rng(seed).random((n, n_bits)) < rate
+    bits[5] = False
+    bits[6] = False
+    bits[9] = bits[3]
+    return np.ascontiguousarray(np.packbits(bits, axis=1))
+
+
+@lane("x-neighbors-fingerprint")
+def _(ml, X, yc, yr, Xh=None):
+    """Fingerprint similarity (lane chem-graph-1, 2026-11-29; RECORD OWED):
+    Tanimoto on packed bits through all three popcount words (40 bytes a row:
+    uint64; 36: uint32; 37: single bytes; the same 40-byte rows as uint64
+    words), MinMax on seeded counts, the distances, the k-nearest search of a
+    few queries against 512 rows (several index chunks and their merge) and of
+    X against itself (self left out), and the radius graph both ways. Two
+    empty rows (similarity 1) and two equal rows (a distance tie) are planted."""
+    b40 = _neighbors_fp_bits(320)
+    b36 = _neighbors_fp_bits(288, seed=31)
+    b37 = _neighbors_fp_bits(296, seed=37)
+    w64 = np.ascontiguousarray(b40.view(np.uint64))
+    lib = _neighbors_fp_bits(320, n=512, seed=41)
+    cnt = np.random.default_rng(43).poisson(0.4, size=(96, 64)).astype(np.float32)
+    cnt[7] = 0
+    s40 = ml.tanimoto_similarity(b40)
+    s36 = ml.tanimoto_similarity(b36[:64], b36[64:])
+    s37 = ml.tanimoto_similarity(b37)
+    s64 = ml.tanimoto_similarity(w64)
+    mm = ml.minmax_similarity(cnt)
+    dt = ml.fingerprint_distances(b40[:32], lib)
+    dm = ml.fingerprint_distances(cnt, metric="minmax")
+    kd, ki = ml.fingerprint_kneighbors(b40[:3], lib, n_neighbors=7)
+    sd, si = ml.fingerprint_kneighbors(b40, n_neighbors=5)
+    md, mi = ml.fingerprint_kneighbors(cnt, n_neighbors=4, metric="minmax")
+    g = ml.fingerprint_radius_neighbors_graph(b40, radius=0.85)
+    q = ml.fingerprint_radius_neighbors_graph(b40[:3], lib, radius=0.8)
+    return _fit(dict(s40=_h(s40), s36=_h(s36), s37=_h(s37), s64=_h(s64), mm=_h(mm), dt=_h(dt), dm=_h(dm),
+                     knn=_h(kd, ki), self_knn=_h(sd, si), mm_knn=_h(md, mi),
+                     rad=_h(g.indptr, g.indices, g.data), rad_q=_h(q.indptr, q.indices, q.data)))
+
+
 @lane("x-neighbors-svgp")
 def _(ml, X, yc, yr, Xh=None):
     m = ml.SVGP(n_inducing=24, kernel_variance=2.0, lengthscale=3.0, noise_variance=0.5).fit(X[:512], yr[:512])
@@ -557,6 +600,9 @@ _batch_decl("n/a:whole-graph function (each node's shared-neighbor edges depend 
             "neighbor list; there are no input rows to split)", "x-neighbors-snn", revision="expansion-batch-2026-09-28-v1")
 _batch_decl("n/a:whole-graph summary (the group connectivities count edges across the whole graph; there "
             "is no held-out prediction API)", "x-neighbors-paga", revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-matrix function (the fingerprint functions answer every query row against a whole "
+            "library in one call; there is no fitted model whose rows could be split)", "x-neighbors-fingerprint",
+            revision="expansion-batch-2026-09-28-v1")
 
 
 def _neighbors_batch_gp_cov(ml, e, Xh):

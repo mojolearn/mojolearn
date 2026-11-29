@@ -78,6 +78,10 @@ FAMILIES = (
                         # nn-unet-2 begin (tools/identity_lanes/nn_unet.py): UNet under dice and dice_ce
                         "sequence-composed-unet",
                         # nn-unet-2 end
+                        # nn-layers-3d begin (tools/identity_lanes/nn_layers3d.py)
+                        "sequence-composed-conv-transpose3d", "sequence-composed-upsample3d",
+                        "sequence-composed-layer-objects", "sequence-composed-unet3d",
+                        # nn-layers-3d end
                         # lane verify-coverage-audit (2026-10-21): MoEBlock.backward,
                         # Sequential export/load/predict, import_model
                         "sequence-moe-backward", "sequence-export-roundtrip",
@@ -161,6 +165,9 @@ FAMILIES = (
                         # lane w3i11-endpoints (2026-11-25): topk, gather, logsumexp, sequence_mask, checkpoint
                         "ops-select-reduce",
                         # session-ops-rest end
+                        # scvi-1 begin: lgamma, digamma, randn_like, NB / ZINB / Poisson log-likelihoods (tools/identity_lanes/special_ops.py)
+                        "ops-special-count",
+                        # scvi-1 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -307,6 +314,12 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-pool3d": "Sequential composed: grouped conv3d, avg_pool3d, max_pool3d",
                        # nn-conv3d end
                        "sequence-composed-unet": "UNet under the dice and dice_ce losses",  # nn-unet-2
+                       # nn-layers-3d begin
+                       "sequence-composed-conv-transpose3d": "Sequential composed: ConvTranspose3d, conv_transpose3d",
+                       "sequence-composed-upsample3d": "Sequential composed: Upsample on volumes, nearest and trilinear",
+                       "sequence-composed-layer-objects": "Sequential composed: Conv3d, ConvTranspose2d, batch_norm3d, instance_norm3d",
+                       "sequence-composed-unet3d": "the 3-D UNet under dice_ce",
+                       # nn-layers-3d end
                        "sequence-moe-backward": "MoEBlock backward",
                        "sequence-export-roundtrip": "Sequential export, load and predict",
                        "sequence-onnx-import": "import_model on an ONNX file",
@@ -383,6 +396,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     # session-ops-rest begin
     "ops-layer-norms": "Session: batch_norm, group_norm, instance_norm (running statistics), Program",
     "ops-select-reduce": "Session: topk, gather, logsumexp, sequence_mask, checkpoint (recompute equals plain)",  # lane w3i11-endpoints
+    "ops-special-count": "Session: lgamma, digamma, randn_like, nb / zinb / poisson log-likelihoods, Program.fit",  # lane scvi-1
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -448,6 +462,12 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-pool3d": "no reference",
     # nn-conv3d end
     "sequence-composed-unet": "no reference",  # nn-unet-2
+    # nn-layers-3d begin
+    "sequence-composed-conv-transpose3d": "no reference",
+    "sequence-composed-upsample3d": "no reference",
+    "sequence-composed-layer-objects": "no reference",
+    "sequence-composed-unet3d": "no reference",
+    # nn-layers-3d end
     "sequence-moe-backward": "unwatched",
     "sequence-export-roundtrip": "unwatched",
     "sequence-onnx-import": "unwatched",
@@ -482,6 +502,7 @@ PUBLIC_PENDING_LANES = {
     # session-ops-rest begin
     "ops-layer-norms": "no reference",
     "ops-select-reduce": "no reference",  # lane w3i11-endpoints
+    "ops-special-count": "no reference",  # lane scvi-1
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",

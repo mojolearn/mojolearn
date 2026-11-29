@@ -224,6 +224,9 @@ from autograd.nn_scatter_ops import OP_SCT_FIRST, OP_SCT_LAST, apply_nn_scatter
 # sub-lane session-ops-extra: the top-k key and read-out, logsumexp (autograd/session_ops_extra_ops.mojo), 6980..6999
 from autograd.session_ops_extra_ops import OP_SOX_FIRST, OP_SOX_LAST, apply_session_ops_extra
 # session-ops-extra end
+# scvi-1 begin: lgamma, digamma, the seeded normal draw and the count log-likelihoods (autograd/special_ops.mojo), 7400..7419
+from autograd.special_ops import OP_SPF_FIRST, OP_SPF_LAST, apply_special
+# scvi-1 end
 
 
 @always_inline
@@ -816,3 +819,8 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_SOX_FIRST > OP_SCT_LAST and OP_SOX_FIRST > OP_QKV_LAST and OP_SOX_FIRST > OP_RNO_LAST and OP_SOX_FIRST > OP_IMP_LAST, "session-ops-extra opcode range overlaps another family"
         apply_session_ops_extra[OP](t, a)
     # session-ops-extra end
+    # scvi-1 begin: the special-function family (autograd/special_ops.mojo), 7400..7419, after every other range
+    elif OP >= OP_SPF_FIRST and OP <= OP_SPF_LAST:
+        comptime assert OP_SPF_FIRST > OP_SOX_LAST and OP_SPF_FIRST > OP_SCT_LAST and OP_SPF_FIRST > OP_QKV_LAST and OP_SPF_FIRST > OP_IMP_LAST, "special-function opcode range overlaps another family"
+        apply_special[OP](t, a)
+    # scvi-1 end
