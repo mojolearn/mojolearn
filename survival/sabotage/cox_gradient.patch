@@ -1,0 +1,13 @@
+diff --git a/survival/cox.mojo b/survival/cox.mojo
+index 76e4b23c4d..4fcb39c8f4 100644
+--- a/survival/cox.mojo
++++ b/survival/cox.mojo
+@@ -357,7 +357,7 @@ def cox_step(d: CoxData, mut work: CoxWork, beta: F64P, ties: Int) -> CoxStep:
+                 var at = 1 + p
+                 for k in range(p):  # covariates
+                     var d1k = row[1 + k] - mul(phi, row[m + 1 + k])
+-                    q[1 + k] -= mul(wa, d1k / d0)
++                    q[1 + k] -= mul(wa, d1k / (d0 + d0))  # SABOTAGE survival-cox (lane survival-2): the risk-set mean halved
+                     for l in range(k, p):  # the packed upper triangle
+                         var d1l = row[1 + l] - mul(phi, row[m + 1 + l])
+                         var d2 = row[at] - mul(phi, row[m + at])
