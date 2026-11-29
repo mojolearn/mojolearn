@@ -28,7 +28,7 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from core.host_parallel import host_parallelize
 from bindings.native_error_class import error_without_class
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
-from bindings.py_balanced import py_call, py_setattr, py_item, py_type
+from bindings.py_balanced import py_call, py_setattr, py_item, py_type, py_contains
 from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -470,7 +470,7 @@ def _fitted_phi(model: PythonObject, context: PythonObject, mut req: NlmeRequest
     NotFittedError when `required`."""
     var fields = py_attr(model, "__dict__")
     var key = PythonObject("_nlme_phi")
-    if not Bool(py=py_call(py_attr(fields, "__contains__"), key)):
+    if not py_contains(fields, key):
         if required:
             raise Error("NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first.")
         return False
