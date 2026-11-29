@@ -18,6 +18,7 @@ build; on the GPU build the device column, whose words must equal the host colum
     fftfreq(8, 0.25) and rfftfreq(9) are numpy's values
     the spherical grids: weights sum to 2, nodes descend, Gauss-Legendre integrates x^4 and x^16 exactly; a constant
         field has only a00 = c sqrt(4 pi) (ortho); RealSHT(InverseRealSHT(c)) returns band-limited coefficients
+    the vector tables (lane ref-gaps-2): dP_1^0/dtheta and P_1^1 / sin in closed form; the vector round trip
 """
 from std.testing import TestSuite
 from std.math import cos, sin, sqrt
@@ -25,11 +26,11 @@ from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
 from x_fft.fft_plan import (
     FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE, fft_program_read, fft_radices,
-    fft_bluestein_length, fft_twiddle,
+    fft_bluestein_length, fft_twiddle, FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE,
 )
 from x_fft.host.fft_host import fft_run_host
 from x_fft.sht_plan import (
-    sht_nodes, sht_table, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_GRID_LOBATTO, SHT_NORM_ORTHO,
+    sht_nodes, sht_table, vsht_table, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_GRID_LOBATTO, SHT_NORM_ORTHO,
 )
 from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, XFftShtLease
 
@@ -331,6 +332,61 @@ def test_sht_constant_and_roundtrip() raises:
     var y = _sht(FFT_OP_SHT_INVERSE, c, inv, 1, nlat, nlon, lmax, mmax, Float32(1), nlat * nlon)
     var back = _sht(FFT_OP_SHT_FORWARD, y, fwd, 1, nlat, nlon, lmax, mmax, scale, 2 * lmax * mmax)
     assert_close[DType.float32](back, c, 1e-4, 1e-4, "RealSHT(InverseRealSHT(c))")
+
+
+def test_vsht_table_closed_forms() raises:
+    """Lane ref-gaps-2 (torch_harmonics/legendre.py:152-215): on the inverse ortho table without the phase,
+    dP_1^0/dtheta = -sqrt(3 / (4 pi)) sin(theta) and 1 P_1^1 / sin(theta) = sqrt(3 / (8 pi)) at every node; the
+    phase negates the odd order only; the forward table is the inverse one times the weight and 1 / (l (l + 1)),
+    its second plane negated."""
+    var nlat = 6
+    var lmax = 3
+    var mmax = 3
+    var x = List[Float64]()
+    var w = List[Float64]()
+    sht_nodes(nlat, SHT_GRID_LEGENDRE_GAUSS, x, w)
+    var inv = vsht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, False, True)
+    var ph = vsht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, True, True)
+    var fwd = vsht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, False, False)
+    var plane = mmax * lmax * nlat
+    for k in range(nlat):  # small-loop: the nodes
+        var s = sqrt(1.0 - x[k] * x[k])
+        var d0 = Float64(inv[(0 * lmax + 1) * nlat + k])
+        var d1 = Float64(inv[plane + (1 * lmax + 1) * nlat + k])
+        require(abs(d0 + sqrt(3.0 / (4.0 * _PI)) * s) < 2e-6, "dP_1^0/dtheta at node " + String(k))
+        require(abs(d1 - sqrt(3.0 / (8.0 * _PI))) < 2e-6, "P_1^1 / sin at node " + String(k))
+        require(ph[plane + (1 * lmax + 1) * nlat + k] == -inv[plane + (1 * lmax + 1) * nlat + k], "odd order phase")
+        require(ph[(0 * lmax + 1) * nlat + k] == inv[(0 * lmax + 1) * nlat + k], "even order no phase")
+        var f0 = Float64(fwd[(0 * lmax + 1) * nlat + k])
+        var f1 = Float64(fwd[plane + (1 * lmax + 1) * nlat + k])
+        require(abs(f0 - d0 * w[k] / 2.0) < 2e-6, "forward plane 0 = inverse x weight / (l (l + 1))")
+        require(abs(f1 + d1 * w[k] / 2.0) < 2e-6, "forward plane 1 negated")
+        require(inv[(0 * lmax + 0) * nlat + k] == Float32(0) and inv[plane + (0 * lmax + 0) * nlat + k] == Float32(0),
+                "degree 0 has no vector harmonic")
+
+
+def test_vsht_roundtrip() raises:
+    """Lane ref-gaps-2: RealVectorSHT(InverseRealVectorSHT(S, T)) returns band-limited spheroidal and toroidal
+    coefficients (degrees 1 .. lmax - 1, orders m <= l, the m = 0 imaginary parts 0) on a Gauss-Legendre grid wider
+    than the band; every word on the GPU build equals the host column's."""
+    var nlat = 8
+    var nlon = 16
+    var lmax = 5
+    var mmax = 5
+    var fwd = vsht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, True, False)
+    var inv = vsht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, True, True)
+    var scale = Float32(2.0 * _PI / Float64(nlon))
+    var c = List[Float32](length=2 * 2 * lmax * mmax, fill=Float32(0))
+    for which in range(2):  # small-loop: spheroidal, toroidal
+        for l in range(1, lmax):  # small-loop: the degrees
+            for m in range(min(l + 1, mmax)):  # small-loop: the orders
+                var at = 2 * ((which * lmax + l) * mmax + m)
+                c[at] = Float32(sin(Float64(3 * l + 7 * m + 11 * which) + 0.5))
+                if m > 0:
+                    c[at + 1] = Float32(cos(Float64(5 * l + m + 2 * which)))
+    var v = _sht(FFT_OP_VSHT_INVERSE, c, inv, 1, nlat, nlon, lmax, mmax, Float32(1), 2 * nlat * nlon)
+    var back = _sht(FFT_OP_VSHT_FORWARD, v, fwd, 1, nlat, nlon, lmax, mmax, scale, 2 * 2 * lmax * mmax)
+    assert_close[DType.float32](back, c, 1e-4, 1e-4, "RealVectorSHT(InverseRealVectorSHT(S, T))")
 
 
 def test_tables_kept() raises:

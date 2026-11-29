@@ -145,36 +145,119 @@ def sht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: Bo
                        imm p00}:
         var xk = xp[k]
         var wk = wp[k]
-        var diag = p00  # vdm[m, m] for the current m
-        for m in range(mmax):  # driver-loop: over the orders (diagonal recurrence, serial by nature)
-            if m > 0:
-                var t = _m(Float64(2 * m + 1), _m(Float64(1) + xk, Float64(1) - xk)) / Float64(2 * m)
-                diag = _m(sqrt(t), diag)
-            var prev2 = Float64(0)  # vdm[m, l - 2]
-            var prev1 = Float64(0)  # vdm[m, l - 1]
-            for l in range(lmax):  # driver-loop: over the degrees of order m (three-term recurrence, serial)
-                var v = Float64(0)
-                if l == m:
-                    v = diag
-                elif l == m + 1:
-                    v = _m(_m(sqrt(Float64(2 * l + 1)), xk), prev1)
-                elif l > m + 1:
-                    var a = _m(Float64(2 * l - 1) / Float64(l - m), Float64(2 * l + 1) / Float64(l + m))
-                    var b = _m(_m(Float64(l + m - 1) / Float64(l - m), Float64(2 * l + 1) / Float64(2 * l - 3)),
-                               Float64(l - m - 1) / Float64(l + m))
-                    v = _m(_m(xk, sqrt(a)), prev1) - _m(sqrt(b), prev2)
-                if l >= m:
-                    prev2 = prev1
-                    prev1 = v
-                var out = v
-                if norm == SHT_NORM_SCHMIDT:
-                    var s = sqrt(Float64(2 * l + 1))
-                    out = _m(out, s) if inverse else out / s
-                if csphase and m % 2 == 1:
-                    out = -out
+        var vals = sht_legpoly_node(xk, lmax, mmax, norm, csphase, inverse, p00)
+        for m in range(mmax):  # driver-loop: over the orders
+            for l in range(lmax):  # driver-loop: over the degrees of order m
+                var out = vals[m * lmax + l]
                 if not inverse:
                     out = _m(out, wk)
                 tp.unsafe_store((m * lmax + l) * nlat + k, Float32(out))
+
+    host_parallelize(node, nlat)
+    _ = len(x)  # read by every task above
+    _ = len(w)
+    return table^
+
+
+def sht_p00(norm: Int, inverse: Bool) -> Float64:
+    """vdm[0, 0]: f / sqrt(4 pi), f = 1 ("ortho") or sqrt(4 pi), inverted for the inverse transform."""
+    var f = Float64(1) if norm == SHT_NORM_ORTHO else sqrt(_FOUR_PI)
+    if inverse:
+        f = Float64(1) / f
+    return f / sqrt(_FOUR_PI)
+
+
+def sht_legpoly_node(xk: Float64, lmax: Int, mmax: Int, norm: Int, csphase: Bool, inverse: Bool,
+                     p00: Float64) -> List[Float64]:
+    """torch-harmonics `legpoly` at one node x_k (module note), float64: vdm[m, l] at word m lmax + l for m < mmax,
+    l < lmax, the Schmidt scaling and the Condon-Shortley phase applied (0 above the diagonal, l < m). The scalar
+    table's recurrence, shared with the vector table (lane ref-gaps-2)."""
+    var vals = List[Float64](length=mmax * lmax, fill=Float64(0))
+    var diag = p00  # vdm[m, m] for the current m
+    for m in range(mmax):  # driver-loop: over the orders (diagonal recurrence, serial by nature)
+        if m > 0:
+            var t = _m(Float64(2 * m + 1), _m(Float64(1) + xk, Float64(1) - xk)) / Float64(2 * m)
+            diag = _m(sqrt(t), diag)
+        var prev2 = Float64(0)  # vdm[m, l - 2]
+        var prev1 = Float64(0)  # vdm[m, l - 1]
+        for l in range(lmax):  # driver-loop: over the degrees of order m (three-term recurrence, serial)
+            var v = Float64(0)
+            if l == m:
+                v = diag
+            elif l == m + 1:
+                v = _m(_m(sqrt(Float64(2 * l + 1)), xk), prev1)
+            elif l > m + 1:
+                var a = _m(Float64(2 * l - 1) / Float64(l - m), Float64(2 * l + 1) / Float64(l + m))
+                var b = _m(_m(Float64(l + m - 1) / Float64(l - m), Float64(2 * l + 1) / Float64(2 * l - 3)),
+                           Float64(l - m - 1) / Float64(l + m))
+                v = _m(_m(xk, sqrt(a)), prev1) - _m(sqrt(b), prev2)
+            if l >= m:
+                prev2 = prev1
+                prev1 = v
+            var out = v
+            if norm == SHT_NORM_SCHMIDT:
+                var s = sqrt(Float64(2 * l + 1))
+                out = _m(out, s) if inverse else out / s
+            if csphase and m % 2 == 1:
+                out = -out
+            vals[m * lmax + l] = out
+    return vals^
+
+
+def vsht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: Bool,
+               inverse: Bool) raises -> List[Float32]:
+    """The vector transforms' table (lane ref-gaps-2; torch-harmonics `_precompute_dlegpoly`,
+    torch_harmonics/legendre.py:152-215, and `RealVectorSHT.__init__`, sht.py:315-323), 2 x mmax x lmax x nlat
+    float32, word ((d mmax + m) lmax + l) nlat + k, from P = legpoly(mmax + 1, lmax + 1) without the phase:
+      d = 0, dP/dtheta:  m = 0: -sqrt(l (l + 1)) P[1, l];  0 < m < l: (sqrt((l + m)(l - m + 1)) P[m - 1, l]
+                         - sqrt((l - m)(l + m + 1)) P[m + 1, l]) / 2;  m = l (< mmax): sqrt(l / 2) P[l - 1, l]
+      d = 1, m P / sin:  0 < m <= l: sqrt((2 l + 1) / (2 l + 3)) (sqrt((l - m + 1)(l - m + 2)) P[m - 1, l + 1]
+                         + sqrt((l + m + 1)(l + m + 2)) P[m + 1, l + 1]) / 2  (m = 0: 0)
+    then the Condon-Shortley phase on the odd orders of both. The forward table multiplies each node's words by its
+    quadrature weight and by 1 / (l (l + 1)) (1 at l = 0), and negates d = 1 (the conjugate of the imaginary
+    component). Each node is independent: the nodes run across the host's cores."""
+    var x = List[Float64]()
+    var w = List[Float64]()
+    sht_nodes(nlat, grid, x, w)
+    var plane = mmax * lmax * nlat
+    var table = List[Float32](length=2 * plane, fill=Float32(0))
+    var tp = table.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var xp = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp = w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p00 = sht_p00(norm, inverse)
+
+    def node(k: Int) {imm tp, imm xp, imm wp, imm nlat, imm lmax, imm mmax, imm norm, imm csphase, imm inverse,
+                       imm p00, imm plane}:
+        var xk = xp[k]
+        var wk = wp[k]
+        var lp = lmax + 1
+        var p = sht_legpoly_node(xk, lp, mmax + 1, norm, False, inverse, p00)  # word m (lmax + 1) + l
+        for l in range(lmax):  # driver-loop: over the degrees
+            var fl = Float64(l)
+            for m in range(mmax):  # driver-loop: over the orders
+                var d0 = Float64(0)
+                if m == 0:
+                    d0 = -_m(sqrt(_m(fl, fl + Float64(1))), p[1 * lp + l])
+                elif m < l:
+                    d0 = _m(Float64(0.5), _m(sqrt(Float64((l + m) * (l - m + 1))), p[(m - 1) * lp + l])
+                            - _m(sqrt(Float64((l - m) * (l + m + 1))), p[(m + 1) * lp + l]))
+                elif m == l:
+                    d0 = _m(sqrt(fl / Float64(2)), p[(l - 1) * lp + l])
+                var d1 = Float64(0)
+                if m >= 1 and m <= l:
+                    var c = _m(Float64(0.5), sqrt(Float64(2 * l + 1) / Float64(2 * l + 3)))
+                    d1 = _m(c, _m(sqrt(Float64((l - m + 1) * (l - m + 2))), p[(m - 1) * lp + l + 1])
+                            + _m(sqrt(Float64((l + m + 1) * (l + m + 2))), p[(m + 1) * lp + l + 1]))
+                if csphase and m % 2 == 1:
+                    d0 = -d0
+                    d1 = -d1
+                if not inverse:
+                    var nf = Float64(1) if l == 0 else Float64(1) / _m(fl, fl + Float64(1))
+                    d0 = _m(_m(d0, wk), nf)
+                    d1 = -_m(_m(d1, wk), nf)
+                var at = (m * lmax + l) * nlat + k
+                tp.unsafe_store(at, Float32(d0))
+                tp.unsafe_store(plane + at, Float32(d1))
 
     host_parallelize(node, nlat)
     _ = len(x)  # read by every task above

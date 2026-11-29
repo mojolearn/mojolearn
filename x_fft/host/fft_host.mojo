@@ -19,7 +19,7 @@ from core.hostptr import f32_ptr
 from core.shared_slot import SharedSlot
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
-    fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point,
+    fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point, vsht_forward_point, vsht_inverse_point,
     fft_real_gather_point, fft_real_scatter_point, fft_herm_gather_point, fft_herm_scatter_point,
 )
 from x_fft.fft_plan import (
@@ -459,12 +459,29 @@ def sht_run_host(p: FftProgram) raises:
     var table: FftPtr = f32_ptr(p.sht_table).unsafe_origin_cast[MutAnyOrigin]()
     var src: FftPtr = f32_ptr(p.in_addr).unsafe_origin_cast[MutAnyOrigin]()
     var dst: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()
+    # the vector transforms (lane ref-gaps-2) carry two component fields per batch entry: the longitude passes run
+    # over all of them; the contraction is its own task body, chosen here once per call
+    var fields = 2 * batch if p.sht_vector else batch
     if p.op == FFT_OP_SHT_FORWARD:
-        var dims: List[Int] = [batch * nlat, nlon]
-        var f = List[Float32](unsafe_uninit_length=2 * batch * nlat * fm)
+        var dims: List[Int] = [fields * nlat, nlon]
+        var f = List[Float32](unsafe_uninit_length=2 * fields * nlat * fm)
         var fp = f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         fft_host_pass(src, True, dims, FftPass(1, nlon, fm, False, False, p.sht_scale, scaled), False, False, False,
                       fp)
+        if p.sht_vector:
+            var vtotal = fields * lmax * mmax
+
+            def vforward(c: Int) {imm fp, imm table, imm dst, imm nlat, imm fm, imm lmax, imm mmax, imm vtotal}:
+                var hi = min(vtotal, (c + 1) * FFT_HOST_CHUNK)
+                for e in range(c * FFT_HOST_CHUNK, hi):  # the task's coefficients
+                    var bw = e // (lmax * mmax)
+                    var r = e - bw * lmax * mmax
+                    var l = r // mmax
+                    vsht_forward_point(fp, table, dst, bw // 2, bw % 2, l, r - l * mmax, nlat, fm, lmax, mmax)
+
+            host_parallelize(vforward, fft_chunks(vtotal))
+            _ = len(f)  # read by every task above
+            return
         var total = batch * lmax * mmax
 
         def forward(c: Int) {imm fp, imm table, imm dst, imm nlat, imm fm, imm lmax, imm mmax, imm total}:
@@ -478,20 +495,33 @@ def sht_run_host(p: FftProgram) raises:
         host_parallelize(forward, fft_chunks(total))
         _ = len(f)  # read by every task above
         return
-    var g = List[Float32](unsafe_uninit_length=2 * batch * nlat * mmax)
+    var g = List[Float32](unsafe_uninit_length=2 * fields * nlat * mmax)
     var gp = g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var total = batch * nlat * mmax
+    if p.sht_vector:
+        var vtotal = fields * nlat * mmax
 
-    def inverse(c: Int) {imm src, imm table, imm gp, imm nlat, imm lmax, imm mmax, imm total}:
-        var hi = min(total, (c + 1) * FFT_HOST_CHUNK)
-        for e in range(c * FFT_HOST_CHUNK, hi):  # the task's values
-            var b = e // (nlat * mmax)
-            var r = e - b * nlat * mmax
-            var k = r // mmax
-            sht_inverse_point(src, table, gp, b, k, r - k * mmax, nlat, lmax, mmax)
+        def vinverse(c: Int) {imm src, imm table, imm gp, imm nlat, imm lmax, imm mmax, imm vtotal}:
+            var hi = min(vtotal, (c + 1) * FFT_HOST_CHUNK)
+            for e in range(c * FFT_HOST_CHUNK, hi):  # the task's values
+                var bw = e // (nlat * mmax)
+                var r = e - bw * nlat * mmax
+                var k = r // mmax
+                vsht_inverse_point(src, table, gp, bw // 2, bw % 2, k, r - k * mmax, nlat, lmax, mmax)
 
-    host_parallelize(inverse, fft_chunks(total))
-    var dims: List[Int] = [batch * nlat, mmax]
+        host_parallelize(vinverse, fft_chunks(vtotal))
+    else:
+        var total = batch * nlat * mmax
+
+        def inverse(c: Int) {imm src, imm table, imm gp, imm nlat, imm lmax, imm mmax, imm total}:
+            var hi = min(total, (c + 1) * FFT_HOST_CHUNK)
+            for e in range(c * FFT_HOST_CHUNK, hi):  # the task's values
+                var b = e // (nlat * mmax)
+                var r = e - b * nlat * mmax
+                var k = r // mmax
+                sht_inverse_point(src, table, gp, b, k, r - k * mmax, nlat, lmax, mmax)
+
+        host_parallelize(inverse, fft_chunks(total))
+    var dims: List[Int] = [fields * nlat, mmax]
     fft_host_pass(gp, False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled), False, False, True, dst)
     _ = len(g)  # read by the pass above
 

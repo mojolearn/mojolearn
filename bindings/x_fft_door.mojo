@@ -49,9 +49,10 @@ from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
 from x_fft.fft_plan import (
     FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_MAX_N,
+    FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE,
 )
 from x_fft.sht_plan import (
-    sht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,
+    sht_table, vsht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,
     SHT_NORM_SCHMIDT,
 )
 # The operation codes python/mojolearn/fft.py passes (literals there, in this order).
@@ -75,6 +76,8 @@ comptime FFT_DOOR_FFTSHIFT = 17
 comptime FFT_DOOR_IFFTSHIFT = 18
 comptime FFT_DOOR_SHT_INIT = 19
 comptime FFT_DOOR_SHT_APPLY = 20
+comptime FFT_DOOR_VSHT_INIT = 21  # lane ref-gaps-2: RealVectorSHT / InverseRealVectorSHT
+comptime FFT_DOOR_VSHT_APPLY = 22
 
 comptime _NORM_BACKWARD = 0
 comptime _NORM_ORTHO = 1
@@ -743,7 +746,7 @@ def _sht_norm(value: PythonObject) raises -> Int:
                 + "; norm must be 'ortho', 'four-pi' or 'schmidt'")
 
 
-def _sht_init(args: PythonObject, context: PythonObject) raises -> FftJob:
+def _sht_init(args: PythonObject, context: PythonObject, vector: Bool = False) raises -> FftJob:
     """RealSHT / InverseRealSHT construction: args = (self, nlat, nlon, lmax, mmax, grid, norm, csphase, inverse,
     device).
     The table is made here, once per object (x_fft/sht_plan.mojo), and held on the object with the resolved sizes.
@@ -773,15 +776,29 @@ def _sht_init(args: PythonObject, context: PythonObject) raises -> FftJob:
     var csphase = Bool(py=args[7])
     var inverse = Bool(py=args[8])
     # the device word is admitted here (refused in the shared words before any table is made) and again per call
-    var route = _route(args[9], String("InverseRealSHT") if inverse else String("RealSHT"), context)
+    var name = String("InverseRealSHT") if inverse else String("RealSHT")
+    if vector:
+        name = String("InverseRealVectorSHT") if inverse else String("RealVectorSHT")
+    var route = _route(args[9], name, context)
     if (grid == SHT_GRID_EQUIANGULAR or grid == SHT_GRID_LOBATTO) and nlat < 2:
         raise Error("ValueError: mojolearn.fft: an equiangular or Lobatto grid needs at least 2 latitudes")
-    if mmax * lmax * nlat > FFT_MAX_N:
+    var planes = 2 if vector else 1
+    if planes * mmax * lmax * nlat > FFT_MAX_N:
         raise Error("ValueError: mojolearn.fft: the transform's table of mmax x lmax x nlat words is above 2**30")
     var words = List[Float32]()
     with GILReleased(Python()):
-        words = sht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
-    var table = admitted_unfilled([mmax, lmax, nlat], "<f4", context)
+        if vector:
+            # lane ref-gaps-2: the vector table (dP/dtheta and m P / sin theta, x_fft/sht_plan.mojo `vsht_table`)
+            words = vsht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
+        else:
+            words = sht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
+    var tshape = List[Int]()
+    if vector:
+        tshape.append(2)
+    tshape.append(mmax)
+    tshape.append(lmax)
+    tshape.append(nlat)
+    var table = admitted_unfilled(tshape, "<f4", context)
     unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=table.addr),
                   src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
                   count=len(words))
@@ -793,8 +810,14 @@ def _sht_init(args: PythonObject, context: PythonObject) raises -> FftJob:
     py_setattr(obj, "grid", args[5])
     py_setattr(obj, "norm", args[6])
     py_setattr(obj, "csphase", args[7])
-    py_setattr(obj, "_sht_plan", Python.tuple(PythonObject(nlat), PythonObject(nlon), PythonObject(lmax),
-                                              PythonObject(mmax), PythonObject(inverse), table.keep, args[9]))
+    if vector:
+        # the vector plan carries an eighth item, True: a vector call refuses a scalar plan (lane ref-gaps-2)
+        py_setattr(obj, "_sht_plan", Python.tuple(PythonObject(nlat), PythonObject(nlon), PythonObject(lmax),
+                                                  PythonObject(mmax), PythonObject(inverse), table.keep, args[9],
+                                                  PythonObject(True)))
+    else:
+        py_setattr(obj, "_sht_plan", Python.tuple(PythonObject(nlat), PythonObject(nlon), PythonObject(lmax),
+                                                  PythonObject(mmax), PythonObject(inverse), table.keep, args[9]))
     py_setattr(obj, "_sht_resident", PythonObject(None))
     py_setattr(obj, "device", args[9])
     var job = FftJob()
@@ -810,33 +833,47 @@ def x_fft_sht_attach(job: FftJob, owner: PythonObject, lease: Int) raises:
                                                              PythonObject(Int(GLOBAL_NUMERIC_MODE))))
 
 
-def _sht_apply(args: PythonObject, context: PythonObject) raises -> FftJob:
+def _sht_apply(args: PythonObject, context: PythonObject, vector: Bool = False) raises -> FftJob:
     """A RealSHT (fields -> coefficients) or InverseRealSHT (coefficients -> fields) call: args = (self, x, pairs);
-    the device is the object's."""
+    the device is the object's. With `vector` (lane ref-gaps-2) a RealVectorSHT / InverseRealVectorSHT call: the
+    axis before the last two holds the two components ((theta, phi) fields, or (spheroidal, toroidal)
+    coefficients)."""
     if len(args) != 3:
         raise Error("TypeError: mojolearn.fft spherical transform call takes (x, pairs)")
     var plan = py_attr(args[0], "_sht_plan")
+    if vector and len(plan) != 8:
+        raise Error("TypeError: mojolearn.fft: a vector transform call needs a vector transform object")
     var nlat = Int(py=plan[0])
     var nlon = Int(py=plan[1])
     var lmax = Int(py=plan[2])
     var mmax = Int(py=plan[3])
     var inverse = Bool(py=plan[4])
     var fn = String("InverseRealSHT") if inverse else String("RealSHT")
+    if vector:
+        fn = String("InverseRealVectorSHT") if inverse else String("RealVectorSHT")
     var pairs = _pairs(args[2])
     var route = _route(plan[6], fn, context)
     var input = _admit_input(args[1], _WANT_COMPLEX_ONLY if inverse else _WANT_REAL, pairs, fn, context)
     var rank = len(input.dims)
     var tail0 = lmax if inverse else nlat
     var tail1 = mmax if inverse else nlon
+    var lead = 3 if vector else 2
+    if vector and (rank < 3 or input.dims[rank - 3] != 2):
+        # torch-harmonics: "Expected tensor with at least 3 dimensions"; the component axis holds 2
+        raise Error("ValueError: mojolearn.fft." + fn + ": the input's last axes must be (2, " + String(tail0) + ", "
+                    + String(tail1) + "), got shape " + shape_text(input.dims)
+                    + (" (complex values)" if inverse else ""))
     if rank < 2 or input.dims[rank - 2] != tail0 or input.dims[rank - 1] != tail1:
         raise Error("ValueError: mojolearn.fft." + fn + ": the input's last axes must be (" + String(tail0) + ", "
                     + String(tail1) + "), got shape " + shape_text(input.dims)
                     + (" (complex values)" if inverse else ""))
     var batch = 1
     var shape = List[Int]()
-    for i in range(rank - 2):  # driver-loop: over the leading (batch) axes
+    for i in range(rank - lead):  # driver-loop: over the leading (batch) axes
         batch *= input.dims[i]
         shape.append(input.dims[i])
+    if vector:
+        shape.append(2)
     if inverse:
         shape.append(nlat)
         shape.append(nlon)
@@ -856,7 +893,10 @@ def _sht_apply(args: PythonObject, context: PythonObject) raises -> FftJob:
     var table_hold = AdmittedTypedPin()
     var table_view = admit_view(plan[5], "table", context, table_hold)
     var words = List[Int64]()
-    words.append(Int64(FFT_OP_SHT_INVERSE if inverse else FFT_OP_SHT_FORWARD))
+    if vector:
+        words.append(Int64(FFT_OP_VSHT_INVERSE if inverse else FFT_OP_VSHT_FORWARD))
+    else:
+        words.append(Int64(FFT_OP_SHT_INVERSE if inverse else FFT_OP_SHT_FORWARD))
     words.append(0)
     words.append(0)
     words.append(Int64(table_view.addr))
@@ -895,6 +935,11 @@ def x_fft_prepare(call: PythonObject) raises -> FftJob:
         return _sht_init(args, context)
     if op == FFT_DOOR_SHT_APPLY:
         return _sht_apply(args, context)
+    # lane ref-gaps-2: the vector transforms, after every older operation
+    if op == FFT_DOOR_VSHT_INIT:
+        return _sht_init(args, context, True)
+    if op == FFT_DOOR_VSHT_APPLY:
+        return _sht_apply(args, context, True)
     raise Error("RuntimeError: mojolearn.fft: unknown operation " + String(op))
 
 

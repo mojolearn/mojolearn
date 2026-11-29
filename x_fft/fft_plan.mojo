@@ -46,6 +46,11 @@ comptime FFT_OP_FREQ = 3
 #               float32; `lease` (lane fft-2) names its device-resident copy on the GPU column, 0 for none)
 comptime FFT_OP_SHT_FORWARD = 4
 comptime FFT_OP_SHT_INVERSE = 5
+#   vsht:      the sht words with OP_VSHT_FORWARD or OP_VSHT_INVERSE (lane ref-gaps-2): `batch` counts vector fields
+#              (two components each), the table is 2 x mmax x lmax x nlat (x_fft/sht_plan.mojo `vsht_table`). Read
+#              into the sht program with `sht_vector` set, so RUN's dispatch is the scalar one's.
+comptime FFT_OP_VSHT_FORWARD = 6
+comptime FFT_OP_VSHT_INVERSE = 7
 comptime FFT_SHT_WORDS = 11
 comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
@@ -94,8 +99,10 @@ struct FftProgram(Movable):
     var sht_mmax: Int
     var sht_scale: Float32
     var sht_lease: Int
+    var sht_vector: Bool
 
     def __init__(out self):
+        self.sht_vector = False
         self.sht_table = 0
         self.sht_batch = 0
         self.sht_nlat = 0
@@ -130,6 +137,31 @@ def _word(addr: Int, i: Int) -> Int:
     return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_load(i))
 
 
+def _read_sht(addr: Int, length: Int, mut p: FftProgram, comps: Int) raises:
+    """The sht words (scalar: comps 1; vector: comps 2, `batch` vector fields of two components and a table of two
+    planes), checked for the shapes RUN relies on."""
+    if length != FFT_SHT_WORDS:
+        raise Error("RuntimeError: x_fft: sht program length")
+    p.in_addr = _word(addr, 1)
+    p.out_addr = _word(addr, 2)
+    p.sht_table = _word(addr, 3)
+    p.sht_batch = _word(addr, 4)
+    p.sht_nlat = _word(addr, 5)
+    p.sht_nlon = _word(addr, 6)
+    p.sht_lmax = _word(addr, 7)
+    p.sht_mmax = _word(addr, 8)
+    p.sht_scale = bitcast[DType.float32](UInt32(_word(addr, 9)))
+    p.sht_lease = _word(addr, 10)
+    if (p.sht_batch < 1 or p.sht_nlat < 1 or p.sht_nlon < 1 or p.sht_lmax < 1 or p.sht_mmax < 1
+            or p.sht_mmax > p.sht_nlon // 2 + 1 or p.sht_table == 0):
+        raise Error("RuntimeError: x_fft: sht program outside its grid")
+    var grid = comps * p.sht_batch * p.sht_nlat * max(p.sht_nlon, 2 * (p.sht_nlon // 2 + 1))
+    var coeffs = 2 * comps * p.sht_batch * p.sht_lmax * p.sht_mmax
+    var table = comps * p.sht_mmax * p.sht_lmax * p.sht_nlat
+    if grid > FFT_MAX_WORDS or coeffs > FFT_MAX_WORDS or table > FFT_MAX_WORDS:
+        raise Error("ValueError: mojolearn.fft: the transform needs more than 2**31 - 1 words of storage")
+
+
 def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
     """The program at `addr` (`length` Int64 words, the door's), checked for the shapes RUN relies on."""
     if addr == 0 or length < 1:
@@ -137,26 +169,7 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
     var p = FftProgram()
     p.op = _word(addr, 0)
     if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
-        if length != FFT_SHT_WORDS:
-            raise Error("RuntimeError: x_fft: sht program length")
-        p.in_addr = _word(addr, 1)
-        p.out_addr = _word(addr, 2)
-        p.sht_table = _word(addr, 3)
-        p.sht_batch = _word(addr, 4)
-        p.sht_nlat = _word(addr, 5)
-        p.sht_nlon = _word(addr, 6)
-        p.sht_lmax = _word(addr, 7)
-        p.sht_mmax = _word(addr, 8)
-        p.sht_scale = bitcast[DType.float32](UInt32(_word(addr, 9)))
-        p.sht_lease = _word(addr, 10)
-        if (p.sht_batch < 1 or p.sht_nlat < 1 or p.sht_nlon < 1 or p.sht_lmax < 1 or p.sht_mmax < 1
-                or p.sht_mmax > p.sht_nlon // 2 + 1 or p.sht_table == 0):
-            raise Error("RuntimeError: x_fft: sht program outside its grid")
-        var grid = p.sht_batch * p.sht_nlat * max(p.sht_nlon, 2 * (p.sht_nlon // 2 + 1))
-        var coeffs = 2 * p.sht_batch * p.sht_lmax * p.sht_mmax
-        var table = p.sht_mmax * p.sht_lmax * p.sht_nlat
-        if grid > FFT_MAX_WORDS or coeffs > FFT_MAX_WORDS or table > FFT_MAX_WORDS:
-            raise Error("ValueError: mojolearn.fft: the transform needs more than 2**31 - 1 words of storage")
+        _read_sht(addr, length, p, 1)
         return p^
     if p.op == FFT_OP_FREQ:
         if length != 7:
@@ -189,6 +202,13 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
             raise Error("ValueError: mojolearn.fft: the array has more than 2**31 - 1 elements")
         return p^
     if p.op != FFT_OP_TRANSFORM or length < FFT_HEAD_WORDS:
+        # the vector transforms (lane ref-gaps-2), tested after every older program: read as the sht program with
+        # `sht_vector` set and the sht op code, so RUN's dispatch makes no new compare
+        if p.op == FFT_OP_VSHT_FORWARD or p.op == FFT_OP_VSHT_INVERSE:
+            p.op = FFT_OP_SHT_FORWARD if p.op == FFT_OP_VSHT_FORWARD else FFT_OP_SHT_INVERSE
+            p.sht_vector = True
+            _read_sht(addr, length, p, 2)
+            return p^
         raise Error("RuntimeError: x_fft: unknown program")
     p.in_addr = _word(addr, 1)
     p.out_addr = _word(addr, 2)

@@ -105,18 +105,28 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """RealSHT and InverseRealSHT: a (2, 6, 12) batch of fields on the Gauss-Legendre grid (ortho), on the
     equiangular grid (schmidt, no Condon-Shortley phase, lmax 5, mmax 4), and the inverse of a (5, 7) coefficient
-    block (four-pi). The tables are made once per object; each call is one transform."""
+    block (four-pi). The tables are made once per object; each call is one transform. Parts vector and
+    vector_inverse (lane ref-gaps-2): RealVectorSHT / InverseRealVectorSHT on the same grids; arm
+    coverage-fft-vsht-term (the toroidal term's sign) moves only them."""
     fields = np.ascontiguousarray(_functions_mat(X, 12, 12, "fn-fft:sht").reshape(2, 6, 12))
     coeffs = _fft_c(X, 5, 7, "fn-fft:sht-c")
     gl = ml.fft.RealSHT(6, 12, grid="legendre-gauss")
     eq = ml.fft.RealSHT(6, 12, lmax=5, mmax=4, grid="equiangular", norm="schmidt", csphase=False)
     inv = ml.fft.InverseRealSHT(6, 12, lmax=5, mmax=7, grid="legendre-gauss", norm="four-pi")
     lob = ml.fft.RealSHT(6, 12, grid="lobatto")  # lane fft-2: the Gauss-Lobatto grid
+    # lane ref-gaps-2: the vector transforms, the (2, 6, 12) fields read as one (theta, phi) vector field, and the
+    # inverse of a (2, 5, 7) spheroidal / toroidal block (the coefficient block twice, the second conjugated)
+    vgl = ml.fft.RealVectorSHT(6, 12, grid="legendre-gauss")
+    veq = ml.fft.RealVectorSHT(6, 12, lmax=5, mmax=4, grid="equiangular", norm="schmidt", csphase=False)
+    vinv = ml.fft.InverseRealVectorSHT(6, 12, lmax=5, mmax=7, grid="legendre-gauss", norm="four-pi")
+    vcoeffs = np.ascontiguousarray(np.stack([coeffs, np.conj(coeffs)]))
     return _functions_resident(ml, "fft.RealSHT", lambda p: dict(
         gauss=_functions_d(gl(p(fields))),
         equi=_functions_d(eq(p(fields))),
         inverse=_functions_d(inv(p(coeffs))),
-        lobatto=_functions_d(lob(p(fields)))), form="scalar")
+        lobatto=_functions_d(lob(p(fields))),
+        vector=_functions_d(vgl(p(fields)), veq(p(fields))),
+        vector_inverse=_functions_d(vinv(p(vcoeffs)))), form="scalar")
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-fft-c2c", "fn-fft-real", "fn-fft-nd", "fn-fft-helpers", "fn-fft-sht")
