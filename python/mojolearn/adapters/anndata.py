@@ -156,7 +156,19 @@ def _library_codes(adata, args, value):
 
 
 def _objective_function(adata, args, value):
-    """`objective_function` of tl.leiden, or Scanpy's `partition_type` (Leiden takes the leidenalg names too)."""
+    """`objective_function` of tl.leiden, or Scanpy's `partition_type` (Leiden takes the leidenalg names too).
+    api-gaps-sc: Scanpy's `flavor` ('leidenalg' or None, the default, or 'igraph', which refuses a partition_type
+    and a directed graph as Scanpy does: scanpy tools/_leiden.py:218-228) and `restrict_to` (refused by name)."""
+    flavor = args.get("flavor")
+    if flavor not in (None, "leidenalg", "igraph"):
+        raise ValueError(f"flavor must be None, 'leidenalg' or 'igraph', got {flavor!r}")
+    if flavor == "igraph" and args.get("partition_type") is not None:
+        raise ValueError("Do not pass in partition_type argument when using igraph.")
+    if flavor == "igraph" and args.get("directed"):
+        raise ValueError("Cannot use igraph's leiden implementation with a directed graph.")
+    if args.get("restrict_to") is not None:
+        raise ValueError("restrict_to (clustering a subset of the categories) is not offered; subset the cells "
+                         "and run tl.leiden on them")
     given = args.get("partition_type")
     if given is None:
         return value
@@ -517,8 +529,9 @@ FUNCTIONS = (
     Row("tl.leiden", "Leiden", "fit", "graph",
         (P("resolution", 1.0, "resolution", pos=True), P("random_state", 0, "random_state"),
          P("n_iterations", -1, "n_iterations"),
+         P("flavor", None), P("restrict_to", None), P("partition_type", None),
          P("objective_function", "modularity", "objective_function", False, _objective_function),
-         P("partition_type", None), P("directed", None, "directed"),
+         P("directed", None, "directed"),
          P("use_weights", True), _ADJACENCY, P("obsp", None), _NEIGHBORS_KEY, P("key_added", "leiden"), _COPY),
         (O("obs", "{key_added}", None, ("labels", None)),
          O("uns", "{key_added}/params", None, ("args", ("resolution", "random_state", "n_iterations")))),
@@ -545,6 +558,11 @@ FUNCTIONS = (
             Scanpy's leidenalg partition type: ``'RBConfigurationVertexPartition'`` or
             ``'ModularityVertexPartition'`` (modularity) or ``'CPMVertexPartition'``; give it or
             ``objective_function``, not both.
+        flavor : {None, "leidenalg", "igraph"}, default None
+            Scanpy's backend name; both run this package's Leiden on the same graph. ``'igraph'``
+            refuses a ``partition_type`` and ``directed=True``, as Scanpy's.
+        restrict_to : None
+            Only None; Scanpy's clustering of a subset of the categories raises ValueError.
         directed : bool or None, default None
             As Scanpy's; on the symmetric graph every value gives the same partition.
         use_weights : bool, default True
