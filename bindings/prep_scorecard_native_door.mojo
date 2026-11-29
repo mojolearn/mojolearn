@@ -826,16 +826,29 @@ def _stability(args: PythonObject, columns: Bool, context: PythonObject, b: Pyth
 # ---------------------------------------------------------------- KS
 
 
-def _ks_pack(outi: PythonObject, outf: PythonObject, d: Int, scalar: Bool, context: PythonObject) raises -> PythonObject:
+def _ks_result(cls: PythonObject, stat: PythonObject, pvalue: PythonObject, location: PythonObject,
+               sign: PythonObject, b: PythonObject) raises -> PythonObject:
+    """SciPy's KstestResult form: the 2-tuple (statistic, pvalue) of the result class the caller passed, built by
+    tuple.__new__ (no Python __init__ runs), with statistic, pvalue, statistic_location and statistic_sign set in
+    its instance dictionary."""
+    if py_type(cls) is not b.type:
+        raise Error("TypeError: ks_2samp: the result class must be a class")
+    var result = py_call(b.tuple.__new__, cls, Python.tuple(stat, pvalue))
+    var fields = py_fields(result)
+    py_setitem(fields, "statistic", stat)
+    py_setitem(fields, "pvalue", pvalue)
+    py_setitem(fields, "statistic_location", location)
+    py_setitem(fields, "statistic_sign", sign)
+    return result
+
+
+def _ks_pack(outi: PythonObject, outf: PythonObject, d: Int, scalar: Bool, cls: PythonObject, context: PythonObject,
+             b: PythonObject) raises -> PythonObject:
     var oi = _I32P(unsafe_from_address=_addr(outi))
     var of_ = _F32P(unsafe_from_address=_addr(outf))
-    var result = Python.dict()
     if scalar:
-        py_setitem(result, "statistic", PythonObject(Float64(of_[0])))
-        py_setitem(result, "pvalue", PythonObject(Float64(of_[1])))
-        py_setitem(result, "statistic_location", PythonObject(Float64(of_[2])))
-        py_setitem(result, "statistic_sign", PythonObject(Int(oi[0])))
-        return result
+        return _ks_result(cls, PythonObject(Float64(of_[0])), PythonObject(Float64(of_[1])),
+                          PythonObject(Float64(of_[2])), PythonObject(Int(oi[0])), b)
     var st = _f32_out(Python.tuple(d), context)
     var pv = _f32_out(Python.tuple(d), context)
     var lc = _f32_out(Python.tuple(d), context)
@@ -849,15 +862,11 @@ def _ks_pack(outi: PythonObject, outf: PythonObject, d: Int, scalar: Bool, conte
         ppv[j] = of_[j * SC_KS_OF + 1]
         plc[j] = of_[j * SC_KS_OF + 2]
         psg[j] = oi[j * SC_KS_OI]
-    py_setitem(result, "statistic", st)
-    py_setitem(result, "pvalue", pv)
-    py_setitem(result, "statistic_location", lc)
-    py_setitem(result, "statistic_sign", sg)
-    return result
+    return _ks_result(cls, st, pv, lc, sg, b)
 
 
 def _ks_2samp(args: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
-    """args = (data1, data2, alternative, method, axis, nan_policy, keepdims, device)."""
+    """args = (data1, data2, alternative, method, axis, nan_policy, keepdims, the KstestResult class, device)."""
     var fn_name = String("ks_2samp")
     var alt_word = _word(args[2], fn_name, "alternative", "'two-sided', 'less', 'greater'", b)
     var alternative = SC_KS_TWO_SIDED
@@ -867,6 +876,8 @@ def _ks_2samp(args: PythonObject, context: PythonObject, b: PythonObject) raises
         alternative = SC_KS_GREATER
     elif alt_word != "two-sided":
         raise Error("ValueError: ks_2samp: alternative must be 'two-sided', 'less' or 'greater'")
+    if py_type(args[7]) is not b.type:
+        raise Error("TypeError: ks_2samp: the result class must be a class")
     var mw = _word(args[3], fn_name, "method", "'auto', 'exact', 'asymp'", b)
     var method = SC_KS_AUTO
     if mw == "exact":
@@ -905,7 +916,7 @@ def _ks_2samp(args: PythonObject, context: PythonObject, b: PythonObject) raises
         for j in range(d):  # small-loop(columns: the NaN words)
             if Int(oi[j * SC_KS_OI + 1]) == -1:
                 raise Error("ValueError: ks_2samp: the input contains NaN")
-    return _ks_pack(outi, outf, d, s1.ndim == 1, context)
+    return _ks_pack(outi, outf, d, s1.ndim == 1, args[7], context, b)
 
 
 def _scorecard_ks(args: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
@@ -941,9 +952,12 @@ def _scorecard_ks(args: PythonObject, context: PythonObject, b: PythonObject) ra
 
 
 def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
-    """args = (estimator, X, y, cov_type, alpha, device). The fitted model is read, never refitted: its coef_,
-    intercept_, fit_intercept, penalty, C, class_weight and classes_."""
+    """args = (estimator, X, y, cov_type, alpha, the results class, device). The fitted model is read, never
+    refitted: its coef_, intercept_, fit_intercept, penalty, C, class_weight and classes_."""
     var fn_name = String("logistic_inference")
+    var rcls = args[5]
+    if py_type(rcls) is not b.type:
+        raise Error("TypeError: logistic_inference: the results class must be a class")
     var est = args[0]
     var cls = py_type(est)
     if String(cls.__name__) != "LogisticRegression" or not String(cls.__module__).startswith("mojolearn"):
@@ -1038,26 +1052,31 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
         _ = names.append(PythonObject("const"))
     for a in range(pf):  # small-loop(parameters: their names)
         _ = names.append(PythonObject("x" + String(a + 1)))
-    var result = Python.dict()
-    py_setitem(result, "params", _f32_vector(Int(vp), k, context))
-    py_setitem(result, "bse", _f32_vector(Int(vp) + 4 * k, k, context))
-    py_setitem(result, "tvalues", _f32_vector(Int(vp) + 8 * k, k, context))
-    py_setitem(result, "pvalues", _f32_vector(Int(vp) + 12 * k, k, context))
-    py_setitem(result, "conf_int", ci)
-    py_setitem(result, "cov_params", cov)
-    py_setitem(result, "exog_names", names)
-    py_setitem(result, "llf", PythonObject(Float64(sp[0])))
-    py_setitem(result, "llnull", PythonObject(Float64(sp[1])))
-    py_setitem(result, "llr", PythonObject(Float64(sp[2])))
-    py_setitem(result, "llr_pvalue", PythonObject(Float64(sp[3])))
-    py_setitem(result, "prsquared", PythonObject(Float64(sp[4])))
-    py_setitem(result, "aic", PythonObject(Float64(sp[5])))
-    py_setitem(result, "bic", PythonObject(Float64(sp[6])))
-    py_setitem(result, "df_model", PythonObject(k - icpt))
-    py_setitem(result, "df_resid", PythonObject(n - k))
-    py_setitem(result, "nobs", PythonObject(n))
-    py_setitem(result, "cov_type", PythonObject(ct))
-    py_setitem(result, "penalized", PythonObject(lam > 0.0))
+    # PACK: an instance of the results class the caller passed (object.__new__, no Python __init__ runs), its
+    # statsmodels attribute names set in its instance dictionary
+    var result = py_call(b.object.__new__, rcls)
+    var rf = py_fields(result)
+    py_setitem(rf, "params", _f32_vector(Int(vp), k, context))
+    py_setitem(rf, "bse", _f32_vector(Int(vp) + 4 * k, k, context))
+    py_setitem(rf, "tvalues", _f32_vector(Int(vp) + 8 * k, k, context))
+    py_setitem(rf, "pvalues", _f32_vector(Int(vp) + 12 * k, k, context))
+    py_setitem(rf, "_conf_int", ci)
+    py_setitem(rf, "_cov_params", cov)
+    py_setitem(rf, "_alpha", PythonObject(alpha))
+    py_setitem(rf, "exog_names", names)
+    py_setitem(rf, "llf", PythonObject(Float64(sp[0])))
+    py_setitem(rf, "llnull", PythonObject(Float64(sp[1])))
+    py_setitem(rf, "llr", PythonObject(Float64(sp[2])))
+    py_setitem(rf, "llr_pvalue", PythonObject(Float64(sp[3])))
+    py_setitem(rf, "prsquared", PythonObject(Float64(sp[4])))
+    py_setitem(rf, "aic", PythonObject(Float64(sp[5])))
+    py_setitem(rf, "bic", PythonObject(Float64(sp[6])))
+    py_setitem(rf, "df_model", PythonObject(k - icpt))
+    py_setitem(rf, "df_resid", PythonObject(n - k))
+    py_setitem(rf, "nobs", PythonObject(n))
+    py_setitem(rf, "cov_type", PythonObject(ct))
+    py_setitem(rf, "k_constant", PythonObject(icpt))
+    py_setitem(rf, "penalized", PythonObject(lam > 0.0))
     return result
 
 

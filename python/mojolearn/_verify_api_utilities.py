@@ -33,10 +33,14 @@ def _scorecard_check(ml, name):
     if name == 'logistic_inference':
         clf = ml.LogisticRegression(penalty=None).fit(X, y)
         r = ml.logistic_inference(clf, X, y)
-        return {'params': r['params'], 'bse': r['bse'], 'pvalues': r['pvalues'], 'llf': r['llf']}
-    if name in ('ks_2samp', 'scorecard_ks'):
-        r = ml.ks_2samp(X[:120, 0].copy(), X[120:, 0].copy()) if name == 'ks_2samp' else ml.scorecard_ks(y, X[:, 0].copy())
-        return {k: v for k, v in r.items()}
+        return {'params': r.params, 'bse': r.bse, 'pvalues': r.pvalues, 'llf': r.llf}
+    if name == 'ks_2samp':
+        r = ml.ks_2samp(X[:120, 0].copy(), X[120:, 0].copy())
+        return {'statistic': r.statistic, 'pvalue': r.pvalue, 'statistic_location': r.statistic_location,
+                'statistic_sign': r.statistic_sign}
+    if name == 'scorecard_ks':
+        r = ml.scorecard_ks(y, X[:, 0].copy())
+        return {'statistic': r['statistic'], 'pvalue': r['pvalue'], 'threshold': r['threshold']}
     if name in ('population_stability_index', 'characteristic_stability_index'):
         if name == 'population_stability_index':
             r = ml.population_stability_index(X[:120, 0].copy(), X[120:, 0].copy(), bins=5)

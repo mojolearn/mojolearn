@@ -158,18 +158,20 @@ def test_psi_by_hand_and_csi():
 
 def test_ks_2samp_by_hand():
     r = mojolearn.ks_2samp([3.0, 1.0, 4.0, 2.0], [8.0, 5.0, 7.0, 6.0])
-    assert r["statistic"] == 1.0 and r["statistic_location"] == 4.0 and r["statistic_sign"] == 1
-    assert math.isclose(r["pvalue"], 2 / 70, rel_tol=1e-5)
+    assert r.statistic == 1.0 and r.statistic_location == 4.0 and r.statistic_sign == 1
+    assert math.isclose(r.pvalue, 2 / 70, rel_tol=1e-5)
+    statistic, pvalue = r
+    assert statistic == r.statistic and pvalue == r.pvalue and len(r) == 2
     g = mojolearn.ks_2samp([3.0, 1.0, 4.0, 2.0], [8.0, 5.0, 7.0, 6.0], alternative="greater")
-    assert math.isclose(g["pvalue"], 1 / 70, rel_tol=1e-5)
+    assert math.isclose(g.pvalue, 1 / 70, rel_tol=1e-5)
     n = mojolearn.ks_2samp([1.0, float("nan")], [2.0, 3.0])
-    assert math.isnan(n["statistic"]) and math.isnan(n["pvalue"])
+    assert math.isnan(n.statistic) and math.isnan(n.pvalue)
     with pytest.raises(ValueError, match="NaN"):
         mojolearn.ks_2samp([1.0, float("nan")], [2.0, 3.0], nan_policy="raise")
     with pytest.raises(NotImplementedError, match="omit"):
         mojolearn.ks_2samp([1.0], [2.0], nan_policy="omit")
     cols = mojolearn.ks_2samp(np.ones((5, 2), np.float32), np.zeros((4, 2), np.float32))
-    assert np.asarray(cols["statistic"]).tolist() == [1.0, 1.0]
+    assert np.asarray(cols.statistic).tolist() == [1.0, 1.0]
 
 
 def test_scorecard_ks():
@@ -183,15 +185,17 @@ def test_logistic_inference():
     X, y = _fixture()
     clf = mojolearn.LogisticRegression(penalty=None).fit(X, y)
     r = mojolearn.logistic_inference(clf, X, y)
-    assert r["exog_names"] == ["const", "x1", "x2", "x3"]
-    assert np.asarray(r["params"]).shape == (4,) and np.asarray(r["conf_int"]).shape == (4, 2)
-    assert np.asarray(r["cov_params"]).shape == (4, 4)
-    assert r["df_model"] == 3 and r["df_resid"] == 396 and r["nobs"] == 400 and not r["penalized"]
-    assert r["llf"] > r["llnull"] and 0 < r["prsquared"] < 1
+    assert r.exog_names == ["const", "x1", "x2", "x3"]
+    assert np.asarray(r.params).shape == (4,) and np.asarray(r.conf_int()).shape == (4, 2)
+    assert np.asarray(r.cov_params()).shape == (4, 4)
+    assert r.df_model == 3 and r.df_resid == 396 and r.nobs == 400 and not r.penalized
+    assert r.llf > r.llnull and 0 < r.prsquared < 1
+    with pytest.raises(ValueError, match="alpha"):
+        r.conf_int(alpha=0.1)
     hc = mojolearn.logistic_inference(clf, X, y, cov_type="HC1")
-    assert hc["cov_type"] == "HC1"
+    assert hc.cov_type == "HC1"
     pen = mojolearn.logistic_inference(mojolearn.LogisticRegression(C=0.5).fit(X, y), X, y)
-    assert pen["penalized"]
+    assert pen.penalized
     with pytest.raises(NotImplementedError, match="l1"):
         mojolearn.logistic_inference(mojolearn.LogisticRegression(penalty="l1").fit(X, y), X, y)
     with pytest.raises(NotImplementedError, match="HC3"):

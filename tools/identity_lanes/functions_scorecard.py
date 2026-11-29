@@ -118,8 +118,8 @@ def _(ml, X, yc, yr, Xh=None):
     s = np.ascontiguousarray(a[:, 0] + np.float32(0.25) * y.astype(np.float32))
 
     def ks(r):
-        return _functions_d(np.float32(r["statistic"]), np.float32(r["pvalue"]), np.float32(r["statistic_location"]),
-                            np.int32(r["statistic_sign"]))
+        return _functions_d(np.float32(r.statistic), np.float32(r.pvalue), np.float32(r.statistic_location),
+                            np.int32(r.statistic_sign))
 
     def run(p):
         a0, b0 = p(a[:, 0].copy()), p(b[:, 0].copy())
@@ -132,9 +132,9 @@ def _(ml, X, yc, yr, Xh=None):
         nan = ml.ks_2samp(a0, p(bn))
         card = ml.scorecard_ks(p(y), p(s))
         return dict(two=ks(two), less=ks(less), greater=ks(greater), asymp=ks(asym), asymp_greater=ks(asym_g),
-                    columns=_functions_d(cols["statistic"], cols["pvalue"], cols["statistic_location"],
-                                         cols["statistic_sign"]),
-                    nan=_functions_d(np.float32(np.isnan(nan["statistic"]))),
+                    columns=_functions_d(cols.statistic, cols.pvalue, cols.statistic_location,
+                                         cols.statistic_sign),
+                    nan=_functions_d(np.float32(np.isnan(nan.statistic))),
                     card=_functions_d(np.float32(card["statistic"]), np.float32(card["pvalue"]),
                                       np.float32(card["threshold"]), np.int32(card["n_event"])))
 
@@ -149,9 +149,9 @@ def _(ml, X, yc, yr, Xh=None):
     y = _functions_classes(X, 600, 2, "fn-logit:y")
 
     def inf(r):
-        return _functions_d(r["params"], r["bse"], r["tvalues"], r["pvalues"], r["conf_int"], r["cov_params"],
-                            np.float32([r["llf"], r["llnull"], r["llr"], r["llr_pvalue"], r["prsquared"], r["aic"],
-                                        r["bic"]]))
+        return _functions_d(r.params, r.bse, r.tvalues, r.pvalues, r.conf_int(), r.cov_params(),
+                            np.float32([r.llf, r.llnull, r.llr, r.llr_pvalue, r.prsquared, r.aic,
+                                        r.bic]))
 
     def run(p):
         plain = ml.LogisticRegression(penalty=None).fit(F, y)

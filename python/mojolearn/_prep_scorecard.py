@@ -370,21 +370,21 @@ def ks_2samp(data1, data2, alternative="two-sided", method="auto", *, axis=0, na
 
     Returns
     -------
-    result : dict
-        ``"statistic"``, ``"pvalue"``, ``"statistic_location"`` (the value where the statistic is attained) and
-        ``"statistic_sign"`` (+1 when ``data1``'s distribution function is above), as numbers for 1-D samples and
-        arrays for 2-D ones.
+    result : KstestResult
+        SciPy's result: the pair ``(statistic, pvalue)``, with the attributes ``statistic``, ``pvalue``,
+        ``statistic_location`` (the value where the statistic is attained) and ``statistic_sign`` (+1 when
+        ``data1``'s distribution function is above); numbers for 1-D samples, arrays for 2-D ones.
 
     Examples
     --------
     >>> import numpy as np, mojolearn
     >>> rng = np.random.default_rng(0)
-    >>> r = mojolearn.ks_2samp(rng.normal(size=300), rng.normal(0.5, 1.0, size=200))
-    >>> r["pvalue"] < 0.05
+    >>> statistic, pvalue = mojolearn.ks_2samp(rng.normal(size=300), rng.normal(0.5, 1.0, size=200))
+    >>> pvalue < 0.05
     True
     """
-    return _ENCODE_CALL(None, "ks_2samp", (data1, data2, alternative, method, axis, nan_policy, keepdims, device),
-                        _ENCODE_CONTEXT)
+    return _ENCODE_CALL(None, "ks_2samp", (data1, data2, alternative, method, axis, nan_policy, keepdims,
+                                           KstestResult, device), _ENCODE_CONTEXT)
 
 
 def scorecard_ks(y_true, y_score, *, device=None):
@@ -446,11 +446,11 @@ def logistic_inference(estimator, X, y, *, cov_type="nonrobust", alpha=0.05, dev
 
     Returns
     -------
-    result : dict
-        ``"params"``, ``"bse"``, ``"tvalues"`` (the z statistics), ``"pvalues"``, ``"conf_int"`` (n_params x 2),
-        ``"cov_params"``, ``"exog_names"``, ``"llf"``, ``"llnull"`` (the constant-only model), ``"llr"``,
-        ``"llr_pvalue"``, ``"prsquared"`` (McFadden), ``"aic"``, ``"bic"``, ``"df_model"``, ``"df_resid"``,
-        ``"nobs"``, ``"cov_type"`` and ``"penalized"``.
+    result : LogitInferenceResults
+        statsmodels' result attributes: ``params``, ``bse``, ``tvalues`` (the z statistics), ``pvalues``,
+        ``exog_names``, ``llf``, ``llnull`` (the constant-only model), ``llr``, ``llr_pvalue``, ``prsquared``
+        (McFadden), ``aic``, ``bic``, ``df_model``, ``df_resid``, ``nobs``, ``k_constant``, ``cov_type`` and
+        ``penalized``; the methods ``conf_int()`` (n_params x 2) and ``cov_params()``.
 
     Examples
     --------
@@ -459,7 +459,46 @@ def logistic_inference(estimator, X, y, *, cov_type="nonrobust", alpha=0.05, dev
     >>> X = rng.normal(size=(1000, 3)).astype(np.float32)
     >>> y = (X[:, 0] - X[:, 1] + rng.logistic(size=1000) > 0).astype(np.int64)
     >>> clf = mojolearn.LogisticRegression(penalty=None).fit(X, y)
-    >>> mojolearn.logistic_inference(clf, X, y)["pvalues"].shape
+    >>> mojolearn.logistic_inference(clf, X, y).pvalues.shape
     (4,)
     """
-    return _ENCODE_CALL(None, "logistic_inference", (estimator, X, y, cov_type, alpha, device), _ENCODE_CONTEXT)
+    return _ENCODE_CALL(None, "logistic_inference", (estimator, X, y, cov_type, alpha, LogitInferenceResults, device),
+                        _ENCODE_CONTEXT)
+
+
+class KstestResult(tuple):
+    """The result of :func:`ks_2samp`, SciPy's ``KstestResult``: the pair ``(statistic, pvalue)``.
+
+    Attributes
+    ----------
+    statistic : float or array
+        The KS statistic.
+    pvalue : float or array
+        Its p-value.
+    statistic_location : float or array
+        The pooled value where the statistic is attained.
+    statistic_sign : int or array
+        +1 when the first sample's distribution function is above the second's there, else -1.
+    """
+
+
+class LogitInferenceResults:
+    """The result of :func:`logistic_inference`, with statsmodels' ``Logit`` result names (see there)."""
+
+    def conf_int(self, alpha=None):
+        """The confidence intervals of the parameters, shape (n_params, 2).
+
+        Parameters
+        ----------
+        alpha : float or None, default None
+            Must be None or the ``alpha`` given to :func:`logistic_inference`; another level needs another call.
+        """
+        # glue: the stored native array; a level other than the computed one is refused, not recomputed here
+        if alpha is not None and alpha != self._alpha:
+            raise ValueError(f"conf_int: these intervals are at alpha={self._alpha}; call logistic_inference with "
+                             f"alpha={alpha}")
+        return self._conf_int
+
+    def cov_params(self):
+        """The covariance matrix of the parameters, shape (n_params, n_params)."""
+        return self._cov_params  # glue: the stored native array
