@@ -250,7 +250,8 @@ FUNCTIONS = (
         flavor : {"seurat", "cell_ranger", "seurat_v3"}, default "seurat"
             ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data, ``'seurat_v3'`` raw counts.
         n_top_genes : int or None, default None
-            Select this many genes; required for ``'seurat_v3'``. None selects by the cutoffs.
+            Select this many genes; for ``'seurat_v3'`` None selects 2000. Otherwise None selects by the
+            cutoffs.
         min_mean, max_mean, min_disp, max_disp : float, default 0.0125, 3, 0.5, inf
             The cutoffs on the mean and the normalized dispersion when ``n_top_genes`` is None.
         span : float, default 0.3
