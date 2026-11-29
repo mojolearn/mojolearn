@@ -38,6 +38,7 @@ from autograd.special_sabotage import (
     SPF_SABOTAGE_DIGAMMA, SPF_SABOTAGE_DIGAMMA_HOST, SPF_SABOTAGE_ZINB_ZERO, SPF_SABOTAGE_ZINB_ZERO_HOST,
     SPF_SABOTAGE_RANDN_STREAM, SPF_SABOTAGE_RANDN_STREAM_HOST,
 )
+from autograd.scvi_sabotage import SCVI_SABOTAGE_SAMPLE_COUNTER, SCVI_SABOTAGE_SAMPLE_COUNTER_HOST
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
@@ -123,6 +124,9 @@ def spf_poisson_sample[E: Exec](mut tape: Tape, mut ex: E, rate: Tensor, seed: U
     var n = s.count()
     var output = tape.reserve(ex, n)
     var a = spf_seed_args(seed, counter)
+    comptime if ((SCVI_SABOTAGE_SAMPLE_COUNTER and E.IS_DEVICE)
+                 or (SCVI_SABOTAGE_SAMPLE_COUNTER_HOST and not E.IS_DEVICE)):
+        a = spf_seed_args(seed, 0)  # SABOTAGE: the counter ignored
     a.p0 = tape.value_of(ex, rate)
     a.p1 = output
     ex.launch[OP_SPF_POISSON_DRAW](a, n)

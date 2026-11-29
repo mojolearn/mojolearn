@@ -60,6 +60,7 @@ from autograd.program_runtime import (
 )
 from autograd.program_replay_metadata import PreparedProgramReplay
 from checks.numerics import identical_sqrt
+from autograd.scvi_sabotage import SCVI_SABOTAGE_KL, SCVI_SABOTAGE_KL_HOST
 from std.memory import unsafe_memcpy
 
 # ---------------------------------------------------------------- the configuration words (the door's ints)
@@ -456,8 +457,10 @@ struct _ScviGraph(Movable):
         # KL(q(z) || N(0, I)) per cell: 0.5 sum(q_v + q_m^2 - log q_v) - latent / 2
         var kt = _op2(s, OPS_SUB, _op2(s, OPS_ADD, self.q_v, _op2(s, OPS_MUL, self.q_m, self.q_m)),
                       _op1(s, OPS_LOG, self.q_v))
-        self.kl_z = _op2(s, OPS_ADD, _scale(s, _row_sum(s, kt), Float32(0.5)),
-                         _const(s, 1, 1, Float32(-0.5) * Float32(cfg.latent)))
+        var kl_const = Float32(-0.5) * Float32(cfg.latent)
+        comptime if (SCVI_SABOTAGE_KL and E.IS_DEVICE) or (SCVI_SABOTAGE_KL_HOST and not E.IS_DEVICE):
+            kl_const = Float32(0)  # SABOTAGE: the KL's -n_latent / 2 dropped
+        self.kl_z = _op2(s, OPS_ADD, _scale(s, _row_sum(s, kt), Float32(0.5)), _const(s, 1, 1, kl_const))
         var library: Int
         var kl_l = 0
         if cfg.observed_lib:
