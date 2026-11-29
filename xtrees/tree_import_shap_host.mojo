@@ -28,6 +28,9 @@ from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
     shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit,
 )
+# lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
+from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
+from xtrees.tree_import_host import import_release
 
 comptime _BUF_FLOATS = 32 * 1024 * 1024
 
@@ -90,6 +93,21 @@ struct _ImpShapRegistry(Defaultable, Movable):
 comptime _IMPORT_SHAP_HOST = SharedSlot[_ImpShapRegistry, "MojolearnTreesImportShapHostV1"]
 
 
+def _nan_check(mut f: ImportedForest, x: Int, n: Int, d: Int) raises:
+    """Lane shap-gbdt-1: refuse a NaN on a feature of `f.nan_refuse` in the n
+    rows at x (rows across host tasks), as the GradientBoosting predict does.
+    Called only for a forest whose list is not empty."""
+    var first = List[Int32](length=1, fill=Int32(SHAP_IMP_NAN_NONE))
+    var fp = first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rp = f.nan_refuse.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var nref = len(f.nan_refuse)
+    var xp = F32P(unsafe_from_address=x)
+    def _row(r: Int) {imm d, imm xp, imm rp, imm nref, imm fp}:
+        shap_imp_nan_unit(r, d, xp, rp, nref, fp)
+    _tasks_over(_row, n, nref)
+    shap_imp_nan_refusal(Int(first[0]))
+
+
 def _avg(f: ImportedForest) -> Float32:
     return Float32(f.n_trees() // f.per_iter) if f.average else Float32(0.0)
 
@@ -137,6 +155,9 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
         shap_slot_unit(t, d, slot, meta)
     _tasks_over(_slot, nt, d)
     if nb > 0:
+        if len(f.nan_refuse) > 0:
+            # lane shap-gbdt-1: a GradientBoosting forest refuses a NaN its predict refuses
+            _nan_check(f, bg, nb, d)
         var counts = List[Int32](length=max(nn, 1), fill=0)
         var cp = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var x = F32P(unsafe_from_address=bg)
@@ -202,6 +223,9 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     var nt = e.n_trees
     var d = e.d
     var k = e.k
+    if len(f.nan_refuse) > 0:
+        # lane shap-gbdt-1: a GradientBoosting forest refuses a NaN its predict refuses
+        _nan_check(f, x, n, d)
     var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var thr = f.thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -297,3 +321,16 @@ def import_shap_release(handle: Int) raises:
     var i = state[].find(handle)
     var released = state[].entries.pop(i)
     _ = released^
+
+
+def import_shap_release_model(handle: Int) raises:
+    """`import_shap_release`, then the release of the explainer's model in
+    this image's import registry (lane shap-gbdt-1: TreeExplainer over a
+    GradientBoosting model loads the model's converted forest itself and
+    owns it, so one release frees both)."""
+    var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
+    var i = state[].find(handle)
+    var released = state[].entries.pop(i)
+    var model = released.model
+    _ = released^
+    import_release(model)

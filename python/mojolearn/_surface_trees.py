@@ -52,6 +52,8 @@ FAMILIES = (
             "trees-import-model",
             # lane shap-interact-1 (2026-11-29): TreeExplainer.shap_interaction_values; RECORD OWED
             "trees-shap-interactions",
+            # lane shap-gbdt-1 (2026-11-29): TreeExplainer over GradientBoosting; RECORD OWED
+            "trees-shap-gbdt",
             # lane verify-coverage-20261024: MultiOutputRegressor over Ridge,
             # the fused multi-target ridge predict (the ridge multi table's RM_PREDICT)
             "multioutput-ridge",
@@ -149,6 +151,8 @@ FAMILIES = (
             "x_trees_import_shap_values", "x_trees_import_shap_interactions", "x_trees_import_shap_release",
             # lane gbdt-gaps-1: the imported model's stored feature names
             "x_trees_import_feature_names",
+            # lane shap-gbdt-1: the release of a GradientBoosting explainer and its converted forest
+            "x_trees_import_shap_release_model",
         ),
         gate="tools/algos_lane_check.sh",
         wheel_note="Ships: the trees expansion lane's ensemble glue (pass 1, PENDING).",
@@ -184,6 +188,7 @@ TRAINING_LANE_NAMES = {
     "trees-shap-permutation": "PermutationExplainer",
     "trees-import-model": "ImportedTreeModel",
     "trees-shap-interactions": "TreeExplainer.shap_interaction_values (own forests, DART, imported models)",
+    "trees-shap-gbdt": "TreeExplainer over GradientBoosting (SHAP values and interactions)",
     "multioutput-ridge": "MultiOutputRegressor over Ridge",
     # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table (RECORD OWED)
     "check-generic-trees": "estimator.check across devices for every public tree and ensemble class",

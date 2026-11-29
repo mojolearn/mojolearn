@@ -25,7 +25,7 @@ up at every call). Only this image writes it; the host image keeps its own
 returns to the module that issued it. The launches use the import image's
 one DeviceContext (`X_TREES_IMPORT_CONTEXT`), the one the forest lives on."""
 from max.gpu import block_idx, block_dim, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
 from core.shared_slot import SharedSlot
 from xtrees.tree_import_device import _IMPORT_DEVICE, _DeviceForest, _ctx
@@ -39,6 +39,9 @@ from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
     shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit,
 )
+# lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
+from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
+from xtrees.tree_import_device import _up_i32, import_release
 
 comptime TPB = 128
 
@@ -123,6 +126,13 @@ def imp_group_fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, 
                              phi)
 
 
+def imp_nan_kernel(units: Int32, d: Int32, x: F32P, refuse: I32P, nref: Int32, first: I32P):
+    """Lane shap-gbdt-1: one thread per row (`shap_imp_nan_unit`)."""
+    var r = _uid()
+    if r < Int(units):
+        shap_imp_nan_unit(r, Int(d), x, refuse, Int(nref), first)
+
+
 struct _ImpShapDevice(Movable):
     var id: Int
     var model: Int
@@ -135,6 +145,10 @@ struct _ImpShapDevice(Movable):
     var cover: DeviceBuffer[DType.float32]
     var tscale: DeviceBuffer[DType.float32]
     var meta: DeviceBuffer[DType.int32]
+    #: lane shap-gbdt-1: a GradientBoosting forest's NaN-refused features,
+    #: uploaded once per explainer (nref 0 and no buffer for every other model)
+    var nref: Int
+    var refuse: List[DeviceBuffer[DType.int32]]
 
     def __init__(out self, ctx: DeviceContext, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int) raises:
         self.id = 0
@@ -148,6 +162,8 @@ struct _ImpShapDevice(Movable):
         self.cover = ctx.enqueue_create_buffer[DType.float32](n_nodes)
         self.tscale = ctx.enqueue_create_buffer[DType.float32](n_trees)
         self.meta = ctx.enqueue_create_buffer[DType.int32](SHAP_META_WORDS)
+        self.nref = 0
+        self.refuse = List[DeviceBuffer[DType.int32]]()
         enqueue_fill(ctx, self.parent, Int32(-1))
         enqueue_fill(ctx, self.slot, Int32(0))
         enqueue_fill(ctx, self.meta, Int32(0))
@@ -187,6 +203,20 @@ def _check_meta(ctx: DeviceContext, meta: DeviceBuffer[DType.int32], out_addr: I
     _ = h^
 
 
+def _nan_enqueue(ctx: DeviceContext, mut e: _ImpShapDevice, mut x: DeviceBuffer[DType.float32], n: Int,
+                 mut flag: List[DeviceBuffer[DType.int32]], mut host: List[HostBuffer[DType.int32]]) raises:
+    """Lane shap-gbdt-1: enqueue the NaN check of the n rows of x (a
+    GradientBoosting forest, e.nref > 0) and the copy of its word into
+    host[0]; the caller reads it after its own synchronize."""
+    flag.append(ctx.enqueue_create_buffer[DType.int32](1))
+    enqueue_fill(ctx, flag[0], Int32(SHAP_IMP_NAN_NONE))
+    ctx.enqueue_function[imp_nan_kernel](
+        Int32(n), Int32(e.d), x.unsafe_ptr(), e.refuse[0].unsafe_ptr(), Int32(e.nref), flag[0].unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=TPB)
+    host.append(ctx.enqueue_create_host_buffer[DType.int32](1))
+    ctx.enqueue_copy(dst_ptr=host[0].unsafe_ptr(), src_buf=flag[0])
+
+
 def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_out: Int) raises -> Int:
     """xtrees/tree_import_shap_host.mojo `import_shap_prepare` on the device."""
     var reg = _IMPORT_DEVICE.get_or_create_ptr()
@@ -216,6 +246,10 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     var nn = fo.n_nodes
     var k = fo.n_groups
     var e = _ImpShapDevice(ctx, model, d, k, nt, nn)
+    if len(fo.nan_refuse) > 0:
+        # lane shap-gbdt-1: a GradientBoosting forest's refused features, uploaded once per explainer
+        e.nref = len(fo.nan_refuse)
+        e.refuse.append(_up_i32(ctx, fo.nan_refuse))
     ctx.enqueue_function[imp_parent_kernel](
         Int32(nn), fo.off.unsafe_ptr(), Int32(nt), fo.feat.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
         Int32(d), e.parent.unsafe_ptr(), e.slot.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
@@ -227,6 +261,11 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     if nb > 0:
         var dbg = ctx.enqueue_create_buffer[DType.float32](nb * d)
         ctx.enqueue_copy(dst_buf=dbg, src_ptr=F32P(unsafe_from_address=bg))
+        var nanflag = List[DeviceBuffer[DType.int32]]()
+        var nanhost = List[HostBuffer[DType.int32]]()
+        if e.nref > 0:
+            # lane shap-gbdt-1: the background rows' NaN check, read after the synchronize below
+            _nan_enqueue(ctx, e, dbg, nb, nanflag, nanhost)
         var counts = ctx.enqueue_create_buffer[DType.int32](nn)
         enqueue_fill(ctx, counts, Int32(0))
         var cu = nt * nb
@@ -239,6 +278,10 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
             Int32(nn), counts.unsafe_ptr(), e.cover.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
         # the copy and the kernels read dbg and counts: finish before they are freed
         ctx.synchronize()
+        if e.nref > 0:
+            shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
+        _ = nanflag^
+        _ = nanhost^
         _ = dbg^
         _ = counts^
     else:
@@ -272,6 +315,11 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     var sl = max(slots, 1)
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
     ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
+    var nanflag = List[DeviceBuffer[DType.int32]]()
+    var nanhost = List[HostBuffer[DType.int32]]()
+    if e.nref > 0:
+        # lane shap-gbdt-1: the rows' NaN check, read after `_check_meta`'s synchronize (no extra one)
+        _nan_enqueue(ctx, e, dx, n, nanflag, nanhost)
     # cells of width 1 (one value per leaf); the bounds of xtrees/shap_device.mojo
     var rows = max(1, min(n, BUF_BYTES // (nt * sl * ((1 + sl) if inter else 1) * 4)))
     rows = max(1, min(rows, UNITS_MAX // nt))
@@ -323,6 +371,10 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     else:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dphi)
     _check_meta(ctx, e.meta, 0)
+    if e.nref > 0:
+        shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
+    _ = nanflag^
+    _ = nanhost^
     _ = vbuf^
     _ = ibuf^
     _ = dphi^
@@ -354,3 +406,17 @@ def import_shap_release(handle: Int) raises:
     _ctx().synchronize()
     var released = state[].entries.pop(i)
     _ = released^
+
+
+def import_shap_release_model(handle: Int) raises:
+    """`import_shap_release`, then the release of the explainer's model in
+    this image's import registry (lane shap-gbdt-1: TreeExplainer over a
+    GradientBoosting model loads the model's converted forest itself and
+    owns it, so one release frees both)."""
+    var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
+    var i = state[].find(handle)
+    _ctx().synchronize()
+    var released = state[].entries.pop(i)
+    var model = released.model
+    _ = released^
+    import_release(model)

@@ -72,6 +72,10 @@ from xtrees.tree_import_decimal import imp_decimal_to_f64, imp_decimal_to_f32
 comptime IMP_FORMAT_AUTO = 0
 comptime IMP_FORMAT_XGBOOST = 1
 comptime IMP_FORMAT_LIGHTGBM = 2
+#: lane shap-gbdt-1: this library's own GradientBoosting model text
+#: (gbdt/models/model_text.mojo), read only by TreeExplainer's door (never
+#: by `format="auto"`, and ImportedTreeModel's door admits no such code)
+comptime IMP_FORMAT_GBDT = 3
 
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
 comptime IMP_OBJ_IDENTITY = 0
@@ -172,6 +176,11 @@ struct ImportedForest(Movable):
     var lin_feat: List[Int32]
     var lin_hi: List[Float32]
     var lin_lo: List[Float32]
+    #: lane shap-gbdt-1: the features on which a NaN is refused, ascending
+    #: (a GradientBoosting model's `as_is` features that carry borders: its
+    #: predict refuses a NaN there, "no NaNs in the learn dataset"); empty for
+    #: every XGBoost and LightGBM model
+    var nan_refuse: List[Int32]
 
     def __init__(out self):
         self.n_features = 0
@@ -210,6 +219,7 @@ struct ImportedForest(Movable):
         self.lin_feat = List[Int32]()
         self.lin_hi = List[Float32]()
         self.lin_lo = List[Float32]()
+        self.nan_refuse = List[Int32]()
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -1346,6 +1356,10 @@ def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
         return xgboost_load(text)
     if fmt == IMP_FORMAT_LIGHTGBM:
         return lightgbm_load(text)
+    if fmt == IMP_FORMAT_GBDT:
+        # lane shap-gbdt-1: tested after the two import formats (only the
+        # explainer's own code reaches it)
+        return gbdt_text_load(text)
     raise Error("ValueError: unknown model format code " + String(fmt))
 
 
@@ -1357,3 +1371,524 @@ def imported_forest_read(source: String, is_path: Bool, format: Int) raises -> I
     with open(source, "r") as fh:
         text = fh.read()
     return imported_forest_load(text, format)
+
+
+# ------------------------------------------------- GradientBoosting text --
+# Lane shap-gbdt-1 (2026-11-29): TreeExplainer over this library's own
+# GradientBoosting. The model text (gbdt/models/model_text.mojo, the format
+# `GradientBoosting.model_` holds) is converted ONCE per explainer into an
+# ImportedForest, so the imported model's TreeSHAP units
+# (xtrees/shap_imported.mojo) explain it on every column; no unit, kernel or
+# runner of any existing explainer changes.
+#
+# THE CONVERSION, AND WHY IT IS THE MODEL'S OWN PREDICT. GradientBoosting
+# predicts (gbdt/gbdt_host_predict.mojo, the GPU kernels it mirrors) by
+# quantizing x to the bin = the number of the feature's borders x EXCEEDS,
+# then walking each tree on `bin > b` (TakeGreater), seeding every output
+# with Float32(bias) and adding one float32 leaf value per tree in tree
+# order. For non-decreasing borders, `bin > b` is exactly `x > border[b]`
+# (every border before b is exceeded when border[b] is), so a split is
+# LightGBM's numeric rule `x <= border[b]` LEFT (`imp_child`, IMP_F_LGB),
+# threshold = the border's own float32; a bin index at or past the last
+# border never goes right (threshold +inf). NaN: under `as_false` (nan_mode
+# 'Min', the default) predict substitutes -inf, which exceeds no border:
+# LEFT, the node's default direction with missing type NaN; under `as_true`
+# ('Max') +inf, which exceeds every finite border: RIGHT; under `as_is` (a
+# feature that held no NaN in training) predict REFUSES a NaN, and so does the
+# explainer (`nan_refuse`, checked once per call over X and the background
+# rows by xtrees/shap_imported.mojo `shap_imp_nan_unit`). The trees:
+#   * oblivious (SymmetricTree): depth D, level l splits on split[l], leaf
+#     index = sum over levels of (went right) << l; expanded to the full tree
+#     of 2^D leaves, pre-order, the leaf reached being that index;
+#   * non-symmetric (Depthwise, Lossguide): the pre-order `node` records,
+#     whose subtree sizes are LEAF counts (left child i + 1, right child
+#     i + left_subtree, a subtree of 1 a leaf, bin = the leaves to its left),
+#     re-laid with explicit children; a tree with no node is one leaf.
+# A tree of `dim` outputs becomes `dim` trees, tree t output j at position
+# t * dim + j in group j, its leaves the values [leaf * dim + j]; base[j] =
+# Float32(bias) for every j. So output j's margin through `imp_margin_unit` is
+# predict's own sequence (Float32(bias), then each tree's float32 leaf in tree
+# order, a product by the weight 1 being exact), bit for bit, but for the
+# flush of subnormal inputs and partial sums every imported model shares.
+# COVERS: when every tree carries `weight` records (the leaf weights the fit
+# stores; the oblivious grower stores none today), a leaf's cover is its
+# weight and a split's the sum of its two children (float64, rounded once);
+# otherwise the forest has none and TreeExplainer needs background data.
+# REFUSED BY NAME: categorical models (one-hot `cat` columns, CTR, tree-CTR
+# and tensor-CTR columns: a split on a category or a target statistic is not
+# a threshold on a column of X), a TakeBin split, unsorted borders, a dim that
+# differs between trees, an unknown record (the reader's rule: never
+# skipped). The bits of every float are read from the hex half of its token,
+# which is what the GBDT reader loads.
+
+#: gbdt/data/quantization.mojo NAN_TREATMENT_* (the codes the model text
+#: spells as_is, as_false, as_true)
+comptime _GBDT_NAN_AS_IS = 0
+comptime _GBDT_NAN_AS_FALSE = 1
+comptime _GBDT_NAN_AS_TRUE = 2
+#: gbdt/models/model_text.mojo MODEL_TEXT_NAME / MODEL_TEXT_VERSION
+comptime _GBDT_TEXT_NAME = "mojolearn-model"
+comptime _GBDT_TEXT_VERSION = 2
+#: the GBDT reader's bounds (load_model_text): oblivious depth, node count
+comptime _GBDT_MAX_DEPTH = 16
+comptime _GBDT_MAX_NODES = 65536
+
+
+def _gbdt_refuse_categorical() -> Error:
+    return Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features (one-hot"
+                 " or CTR columns): its splits test a category or a target statistic, not a threshold on a column"
+                 " of X, so tree SHAP values over the input columns do not apply. Explain a model fitted without"
+                 " cat_features (categories encoded as numbers)")
+
+
+def _gbdt_tokens(line: String) -> List[String]:
+    """The record's fields: split on spaces, empty pieces dropped (the GBDT
+    reader's `_fields`)."""
+    var out = List[String]()
+    for piece in line.split(" "):
+        var s = String(piece)
+        if s.byte_length() > 0:
+            out.append(s)
+    return out^
+
+
+def _gbdt_word(t: List[String], i: Int, word: String, kind: String) raises:
+    if i >= len(t) or t[i] != word:
+        raise Error("ValueError: GradientBoosting model text: a `" + kind + "` record wants '" + word
+                    + "' at position " + String(i))
+
+
+def _gbdt_bits(tok: String, digits: Int) raises -> UInt64:
+    """The IEEE bits of a `<decimal>/<hex>` token (the authoritative half)."""
+    var bs = tok.as_bytes()
+    var n = len(bs)
+    var slash = -1
+    for i in range(n):  # driver-loop: over one token's bytes, once per load
+        if bs[i] == 47:
+            slash = i
+            break
+    if slash < 0 or n - slash - 1 != digits:
+        raise Error("ValueError: GradientBoosting model text: malformed float token '" + tok + "'")
+    var v = UInt64(0)
+    for i in range(slash + 1, n):  # driver-loop: over one token's hex digits, once per load
+        var c = Int(bs[i])
+        var h = 0
+        if c >= 48 and c <= 57:
+            h = c - 48
+        elif c >= 97 and c <= 102:
+            h = c - 87
+        elif c >= 65 and c <= 70:
+            h = c - 55
+        else:
+            raise Error("ValueError: GradientBoosting model text: malformed float token '" + tok + "'")
+        v = (v << UInt64(4)) | UInt64(h)
+    return v
+
+
+def _gbdt_f32(tok: String) raises -> Float32:
+    return bitcast[DType.float32](UInt32(_gbdt_bits(tok, 8)))
+
+
+def _gbdt_f64(tok: String) raises -> Float64:
+    return bitcast[DType.float64](_gbdt_bits(tok, 16))
+
+
+struct _GbdtTree(Movable):
+    """One tree of the text as its records give it."""
+    var oblivious: Bool
+    var depth: Int
+    var nodes: Int
+    var dim: Int
+    var weighted: Bool
+    var feature: List[Int]
+    var bin: List[Int]
+    var left: List[Int]
+    var right: List[Int]
+    var leaves: List[Float32]
+    var weights: List[Float64]
+
+    def __init__(out self, oblivious: Bool, depth: Int, nodes: Int, dim: Int, weighted: Bool):
+        self.oblivious = oblivious
+        self.depth = depth
+        self.nodes = nodes
+        self.dim = dim
+        self.weighted = weighted
+        self.feature = List[Int]()
+        self.bin = List[Int]()
+        self.left = List[Int]()
+        self.right = List[Int]()
+        self.leaves = List[Float32]()
+        self.weights = List[Float64]()
+
+
+struct _GbdtShape(Movable):
+    """One converted tree's nodes, pre-order, tree-relative children; `leaf`
+    is the leaf (bin) index of a leaf node, -1 for a split."""
+    var feat: List[Int32]
+    var thr: List[Float32]
+    var left: List[Int32]
+    var right: List[Int32]
+    var flags: List[Int32]
+    var leaf: List[Int32]
+
+    def __init__(out self):
+        self.feat = List[Int32]()
+        self.thr = List[Float32]()
+        self.left = List[Int32]()
+        self.right = List[Int32]()
+        self.flags = List[Int32]()
+        self.leaf = List[Int32]()
+
+    def add_leaf(mut self, leaf: Int) -> Int:
+        var me = len(self.feat)
+        self.feat.append(-1)
+        self.thr.append(0.0)
+        self.left.append(-1)
+        self.right.append(-1)
+        self.flags.append(0)
+        self.leaf.append(Int32(leaf))
+        return me
+
+    def add_split(mut self, feature: Int, bin: Int, borders: List[List[Float32]], treat: List[Int]) -> Int:
+        """A split on `bin > bin` of `feature`: LightGBM's rule `x <= thr`
+        LEFT with missing type NaN, its default direction the side the
+        model's NaN substitution lands on (the conversion notes above)."""
+        var me = len(self.feat)
+        var nb = len(borders[feature])
+        var fl = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)
+        var t = inf[DType.float32]()
+        if bin < nb:
+            t = borders[feature][bin]
+            if treat[feature] != _GBDT_NAN_AS_TRUE:
+                fl |= IMP_F_DEFAULT_LEFT
+        else:
+            # never right: every value (and every substitution) is at most +inf
+            fl |= IMP_F_DEFAULT_LEFT
+        self.feat.append(Int32(feature))
+        self.thr.append(t)
+        self.left.append(-1)
+        self.right.append(-1)
+        self.flags.append(Int32(fl))
+        self.leaf.append(-1)
+        return me
+
+    def link(mut self, parent: Int, side: Int, child: Int):
+        if parent < 0:
+            return
+        if side == 0:
+            self.left[parent] = Int32(child)
+        else:
+            self.right[parent] = Int32(child)
+
+
+def _gbdt_oblivious_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: List[Int]) raises -> _GbdtShape:
+    """The full tree of an oblivious tree, pre-order (an explicit stack: no
+    recursion on the binding's import path)."""
+    var sh = _GbdtShape()
+    var lv = List[Int]()
+    var px = List[Int]()
+    var pa = List[Int]()
+    var sd = List[Int]()
+    lv.append(0)
+    px.append(0)
+    pa.append(-1)
+    sd.append(0)
+    while len(lv) > 0:  # driver-loop: over one tree's 2^(depth+1)-1 nodes, once per load
+        var level = lv.pop()
+        var prefix = px.pop()
+        var parent = pa.pop()
+        var side = sd.pop()
+        if level == tr.depth:
+            var at = sh.add_leaf(prefix)
+            sh.link(parent, side, at)
+            continue
+        var me = sh.add_split(tr.feature[level], tr.bin[level], borders, treat)
+        sh.link(parent, side, me)
+        # the right child (bit `level` set) is pushed first so the left
+        # subtree is laid out first
+        lv.append(level + 1)
+        px.append(prefix | (1 << level))
+        pa.append(me)
+        sd.append(1)
+        lv.append(level + 1)
+        px.append(prefix)
+        pa.append(me)
+        sd.append(0)
+    return sh^
+
+
+def _gbdt_non_symmetric_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: List[Int],
+                              t: Int) raises -> _GbdtShape:
+    """A non-symmetric tree with explicit children, pre-order. The walk is
+    predict's (`ns_walk_step`): right adds the left subtree's leaf count to
+    the bin; a subtree of one leaf is that leaf."""
+    var sh = _GbdtShape()
+    var n = tr.nodes
+    if n == 0:
+        _ = sh.add_leaf(0)
+        return sh^
+    var nd = List[Int]()
+    var bn = List[Int]()
+    var pa = List[Int]()
+    var sd = List[Int]()
+    nd.append(0)
+    bn.append(0)
+    pa.append(-1)
+    sd.append(0)
+    var who = "ValueError: GradientBoosting model text: non-symmetric tree " + String(t)
+    while len(nd) > 0:  # driver-loop: over one tree's nodes and leaves, once per load
+        var node = nd.pop()
+        var bin = bn.pop()
+        var parent = pa.pop()
+        var side = sd.pop()
+        if len(sh.feat) > 2 * n + 1:
+            raise Error(who + " is not a tree (a node is reached twice)")
+        if node < 0:
+            # a leaf: its bin
+            if bin > n:
+                raise Error(who + " sends a row to bin " + String(bin) + " of " + String(n + 1))
+            var at = sh.add_leaf(bin)
+            sh.link(parent, side, at)
+            continue
+        if node >= n:
+            raise Error(who + " walks to node " + String(node) + " of " + String(n))
+        var me = sh.add_split(tr.feature[node], tr.bin[node], borders, treat)
+        sh.link(parent, side, me)
+        var ls = tr.left[node]
+        var rs = tr.right[node]
+        # right first, so the left subtree is laid out first
+        nd.append(-1 if rs == 1 else node + ls)
+        bn.append(bin + ls)
+        pa.append(me)
+        sd.append(1)
+        nd.append(-1 if ls == 1 else node + 1)
+        bn.append(bin)
+        pa.append(me)
+        sd.append(0)
+    return sh^
+
+
+def _gbdt_covers(sh: _GbdtShape, tr: _GbdtTree) -> List[Float32]:
+    """Node covers from the leaf weights: a leaf's weight, a split's the sum
+    of its two children (pre-order: children follow their parent, so one
+    reverse pass), in float64, each rounded once to float32."""
+    var n = len(sh.feat)
+    var c64 = List[Float64](length=n, fill=0.0)
+    for i in range(n - 1, -1, -1):  # driver-loop: over one tree's nodes, once per load
+        if Int(sh.feat[i]) < 0:
+            c64[i] = tr.weights[Int(sh.leaf[i])]
+        else:
+            c64[i] = c64[Int(sh.left[i])] + c64[Int(sh.right[i])]
+    var out = List[Float32](capacity=n)
+    for i in range(n):  # driver-loop: over one tree's nodes, once per load
+        out.append(Float32(c64[i]))
+    return out^
+
+
+def gbdt_text_load(text: String) raises -> ImportedForest:
+    """A GradientBoosting model text as an ImportedForest (the conversion
+    above). Serial by nature (one scan of the text), once per explainer."""
+    var who = String("ValueError: GradientBoosting model text: ")
+    var header = 0
+    var n_features = -1
+    var n_trees = -1
+    var bias = Float64(0.0)
+    var borders = List[List[Float32]]()
+    var treat = List[Int]()
+    var trees = List[_GbdtTree]()
+    var splits_seen = List[Int]()
+    var leaves_seen = List[Int]()
+    var weights_seen = List[Int]()
+    for raw in text.split("\n"):  # driver-loop: over the model text's records, once per load
+        var line = String(raw)
+        if line.byte_length() == 0 or line.startswith("#"):
+            continue
+        var t = _gbdt_tokens(line)
+        if len(t) == 0:
+            continue
+        var kind = t[0]
+        if kind == "format":
+            if header != 0 or len(t) != 3 or t[1] != _GBDT_TEXT_NAME:
+                raise Error(who + "not a " + String(_GBDT_TEXT_NAME) + " text")
+            if Int(t[2]) != _GBDT_TEXT_VERSION:
+                raise Error(who + "format version " + t[2] + ", this reader reads version "
+                            + String(_GBDT_TEXT_VERSION))
+            header = 1
+        elif header == 0:
+            raise Error(who + "the text does not start with its `format` record")
+        elif kind == "features":
+            if len(t) != 3 or n_features >= 0:
+                raise Error(who + "malformed `features` record")
+            n_features = Int(t[1])
+            if n_features < 1:
+                raise Error(who + "the model reads no feature")
+        elif kind == "trees":
+            if len(t) != 2 or n_trees >= 0:
+                raise Error(who + "malformed `trees` record")
+            n_trees = Int(t[1])
+        elif kind == "losses" or kind == "loss":
+            continue
+        elif kind == "bias":
+            if len(t) != 2:
+                raise Error(who + "`bias` takes one float token")
+            bias = _gbdt_f64(t[1])
+        elif (kind == "ctr_columns" or kind == "ctr_table" or kind == "ctr_entry" or kind == "tensor_ctr_registry"
+              or kind == "feature_freq_tensor" or kind.startswith("combination")):
+            raise _gbdt_refuse_categorical()
+        elif kind == "feature":
+            if n_features < 0 or len(t) < 12 or Int(t[1]) != len(borders):
+                raise Error(who + "features must follow the header, in order, with 12 fields or more")
+            _gbdt_word(t, 2, "folds", "feature")
+            _gbdt_word(t, 4, "one_hot", "feature")
+            _gbdt_word(t, 6, "type", "feature")
+            if t[7] != "float" or Int(t[5]) != 0:
+                raise _gbdt_refuse_categorical()
+            _gbdt_word(t, 8, "nan", "feature")
+            _gbdt_word(t, 10, "borders", "feature")
+            var tr = -1
+            if t[9] == "as_is":
+                tr = _GBDT_NAN_AS_IS
+            elif t[9] == "as_false":
+                tr = _GBDT_NAN_AS_FALSE
+            elif t[9] == "as_true":
+                tr = _GBDT_NAN_AS_TRUE
+            else:
+                raise Error(who + "unknown nan treatment '" + t[9] + "'")
+            var nb = Int(t[11])
+            if nb < 0 or len(t) != 12 + nb:
+                raise Error(who + "feature " + t[1] + " declares " + t[11] + " borders and carries "
+                            + String(len(t) - 12))
+            var bs = List[Float32](capacity=nb)
+            for b in range(nb):  # driver-loop: over one feature's borders, once per load
+                var v = _gbdt_f32(t[12 + b])
+                if b > 0 and not (bs[b - 1] <= v):
+                    raise Error(who + "feature " + t[1] + " has borders that are not non-decreasing; its"
+                                + " splits are not thresholds")
+                if isnan(v):
+                    raise Error(who + "feature " + t[1] + " has a NaN border")
+                bs.append(v)
+            borders.append(bs^)
+            treat.append(tr)
+        elif kind == "tree" or kind == "ntree":
+            if len(t) != 8 or Int(t[1]) != len(trees) or len(borders) != n_features:
+                raise Error(who + "trees must follow every feature, in order")
+            var oblivious = kind == "tree"
+            _gbdt_word(t, 2, String("depth") if oblivious else String("nodes"), kind)
+            _gbdt_word(t, 4, "dim", kind)
+            _gbdt_word(t, 6, "weights", kind)
+            var size = Int(t[3])
+            var dim = Int(t[5])
+            if oblivious and (size < 0 or size > _GBDT_MAX_DEPTH):
+                raise Error(who + "tree depth " + t[3] + " is not sane")
+            if not oblivious and (size < 0 or size > _GBDT_MAX_NODES):
+                raise Error(who + "non-symmetric tree node count " + t[3] + " is not sane")
+            if dim < 1 or (len(trees) > 0 and dim != trees[0].dim):
+                raise Error(who + "tree " + t[1] + " has " + t[5] + " outputs; every tree must have the same")
+            if len(trees) > 0 and oblivious != trees[0].oblivious:
+                raise Error(who + "a model mixes oblivious and non-symmetric trees")
+            trees.append(_GbdtTree(oblivious, size if oblivious else 0, 0 if oblivious else size, dim,
+                                   Int(t[7]) != 0))
+            splits_seen.append(0)
+            leaves_seen.append(0)
+            weights_seen.append(0)
+        elif kind == "split" or kind == "node":
+            var plain = 5 if kind == "split" else 7
+            if len(t) == plain + 2:
+                raise _gbdt_refuse_categorical()  # `split_type take_bin`: a one-hot equality split
+            if len(t) != plain:
+                raise Error(who + "malformed `" + kind + "` record")
+            var ti = Int(t[1])
+            if ti < 0 or ti >= len(trees) or trees[ti].oblivious != (kind == "split"):
+                raise Error(who + "a `" + kind + "` record of no tree of its shape")
+            if Int(t[2]) != splits_seen[ti]:
+                raise Error(who + "tree " + t[1] + " records must arrive in order")
+            var fid = Int(t[3])
+            var bin = Int(t[4])
+            if fid < 0 or fid >= n_features or bin < 0:
+                raise Error(who + "tree " + t[1] + " splits on feature " + t[3] + " bin " + t[4] + " of "
+                            + String(n_features) + " features")
+            trees[ti].feature.append(fid)
+            trees[ti].bin.append(bin)
+            if kind == "node":
+                var ls = Int(t[5])
+                var rs = Int(t[6])
+                if ls < 1 or rs < 1 or ls > 65535 or rs > 65535:
+                    raise Error(who + "tree " + t[1] + " node " + t[2] + " has subtree sizes " + t[5] + "/"
+                                + t[6])
+                trees[ti].left.append(ls)
+                trees[ti].right.append(rs)
+            splits_seen[ti] += 1
+        elif kind == "leaf":
+            if len(t) != 4:
+                raise Error(who + "malformed `leaf` record")
+            var ti = Int(t[1])
+            if ti < 0 or ti >= len(trees) or Int(t[2]) != leaves_seen[ti]:
+                raise Error(who + "leaf records must follow their tree, in order")
+            trees[ti].leaves.append(_gbdt_f32(t[3]))
+            leaves_seen[ti] += 1
+        elif kind == "weight":
+            if len(t) != 4:
+                raise Error(who + "malformed `weight` record")
+            var ti = Int(t[1])
+            if ti < 0 or ti >= len(trees) or not trees[ti].weighted or Int(t[2]) != weights_seen[ti]:
+                raise Error(who + "weight records must follow a weighted tree, in order")
+            # 64-bit on the non-symmetric shape, 32-bit on the oblivious one
+            if trees[ti].oblivious:
+                trees[ti].weights.append(Float64(_gbdt_f32(t[3])))
+            else:
+                trees[ti].weights.append(_gbdt_f64(t[3]))
+            weights_seen[ti] += 1
+        else:
+            raise Error(who + "unknown record `" + kind + "`; this reader refuses a record it does not"
+                        + " understand rather than skipping it")
+    if header == 0 or n_features < 1 or len(borders) != n_features:
+        raise Error(who + "the header or the feature block is incomplete")
+    if n_trees != len(trees) or len(trees) == 0:
+        raise Error(who + "the model holds " + String(len(trees)) + " trees and declares " + String(n_trees)
+                    + " (TreeExplainer needs at least one, as declared)")
+    var dim = trees[0].dim
+    var covered = True
+    for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
+        ref tr = trees[ti]
+        var bins = (1 << tr.depth) if tr.oblivious else tr.nodes + 1
+        if splits_seen[ti] != (tr.depth if tr.oblivious else tr.nodes) or leaves_seen[ti] != bins * dim:
+            raise Error(who + "tree " + String(ti) + " is incomplete")
+        if tr.weighted and weights_seen[ti] != bins:
+            raise Error(who + "tree " + String(ti) + " declares weights and carries " + String(weights_seen[ti]))
+        covered = covered and tr.weighted
+    var f = ImportedForest()
+    f.format = IMP_FORMAT_GBDT
+    f.objective = IMP_OBJ_IDENTITY
+    f.objective_name = String("gbdt")
+    f.n_features = n_features
+    f.n_groups = dim
+    f.per_iter = dim
+    for _ in range(dim):  # small-loop(outputs): every output starts at Float32(bias), predict's cursor seed
+        f.base.append(Float32(bias))
+    for fe in range(n_features):  # driver-loop: over the model's features, once per load
+        if treat[fe] == _GBDT_NAN_AS_IS and len(borders[fe]) > 0:
+            f.nan_refuse.append(Int32(fe))
+    for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
+        ref tr = trees[ti]
+        var sh: _GbdtShape
+        if tr.oblivious:
+            sh = _gbdt_oblivious_shape(tr, borders, treat)
+        else:
+            sh = _gbdt_non_symmetric_shape(tr, borders, treat, ti)
+        var cov = List[Float32]()
+        if covered:
+            cov = _gbdt_covers(sh, tr)
+        var count = len(sh.feat)
+        if f.n_nodes() + count * dim > 2147483647:
+            raise Error(who + "the model's expanded trees exceed 2^31 nodes")
+        for j in range(dim):  # small-loop(outputs): output j's copy of the tree
+            for u in range(count):  # driver-loop: over one tree's nodes, once per load
+                var lf = Int(sh.leaf[u])
+                var v = Float32(0.0) if lf < 0 else tr.leaves[lf * dim + j]
+                f.push_node(Int(sh.feat[u]), sh.thr[u], Int(sh.left[u]), Int(sh.right[u]), Int(sh.flags[u]), v,
+                            lf if lf >= 0 else u, 0, 0)
+                if covered:
+                    f.cover.append(cov[u])
+            f.close_tree(j, Float32(1.0))
+            _check_tree(f, Int(f.tree_off[len(f.tree_off) - 2]), count, n_features, "GradientBoosting model")
+    return f^

@@ -34,6 +34,10 @@ from core.device_route import DEVICE_CPU
 from bindings.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INIT, TREES_OPN_TREES_EXPLAINER_CLOSE, TREES_OPN_TREES_EXPLAINER_VALUES
 from bindings.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INTERACTIONS
 from bindings.py_balanced import py_item
+# lane shap-gbdt-1: TreeExplainer over GradientBoosting (its model text read by the import entries)
+from xtrees.tree_import import (
+    IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
+)
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32 = MutPointer[Float32, MutUntrackedOrigin]
@@ -92,6 +96,11 @@ def _kind(model: PythonObject, context: PythonObject) raises -> String:
             if cls is keys[i]:
                 var kind = String(table[keys[i]])
                 if kind == "rf_classifier" or kind == "rf_regressor" or kind == "et_classifier" or kind == "et_regressor" or kind == "dt_classifier" or kind == "dt_regressor" or kind == "dart_classifier" or kind == "dart_regressor":
+                    return kind
+                # lane shap-gbdt-1: GradientBoosting and its two sklearn
+                # adapters, tested after every flat kind (only a class that
+                # matched no explainable kind, which raised before, pays it)
+                if kind == "gbdt" or kind == "gbdt_adapter":
                     return kind
     # lane shap-interact-1: an ImportedTreeModel, tested after every built-in
     # kind (on the path that raised before, so no built-in kind pays for it)
@@ -445,13 +454,17 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
         raise Error("NotImplementedError: TreeExplainer supports the path-dependent algorithm only")
     if String(output) != "raw":
         raise Error("NotImplementedError: TreeExplainer supports raw model output only")
-    if data is None and not _imported_model(model, context):
+    if data is None and not _imported_model(model, context) and _gbdt_kind(model, context) == "":
         raise Error("NotImplementedError: TreeExplainer requires background data for node covers")
     var captures = Python.dict()
     var snapshots = Python.dict()
     # the kind, admitted here once (it was the first step of `_capture`)
-    if _kind(model, context) == "imported":
+    var kind = _kind(model, context)
+    if kind == "imported":
         return _construct_imported(fields, args, context, snapshots)
+    if kind == "gbdt" or kind == "gbdt_adapter":
+        # lane shap-gbdt-1: after the imported test, before the flat forms' capture
+        return _construct_gbdt(fields, args, context, snapshots, kind)
     var state = _capture(model, context, captures)
     var requested = args[4] if args[4] is not None else _get(state, "numeric_mode")
     var nk = trees_keys()
@@ -619,6 +632,132 @@ def _construct_imported(fields: PythonObject, args: PythonObject, context: Pytho
     _ = ev
     _ = meta
     _ = bg
+    return PythonObject(None)
+
+
+# Lane shap-gbdt-1 (2026-11-29): TreeExplainer over this library's own
+# GradientBoosting (and its GradientBoostingClassifier / Regressor adapters,
+# through the GradientBoosting they hold). The model text `model_` is read
+# ONCE per explainer by the x_trees image's import entry
+# (xtrees/tree_import.mojo `gbdt_text_load`) into an imported forest that the
+# explainer itself owns, and the imported model's TreeSHAP entries explain it:
+# the flat-forest, DART and imported explainers run their code unchanged.
+
+def _gbdt_kind(model: PythonObject, context: PythonObject) raises -> String:
+    """The kind `gbdt` or `gbdt_adapter` when the class of `model` is
+    connected under it (python/mojolearn/_native_trees_bridge.py `register`),
+    else the empty string."""
+    var cls = py_type(model)
+    var table = context["trees_classes"]
+    var keys = py_call(native_loaded_module("builtins").list, table)
+    for i in range(len(keys)):  # driver-loop: connected exact tree classes
+        if cls is keys[i]:
+            var kind = String(table[keys[i]])
+            if kind == "gbdt" or kind == "gbdt_adapter":
+                return kind
+            return String("")
+    return String("")
+
+
+def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObject, snapshots: PythonObject,
+                    kind: String) raises -> PythonObject:
+    """TreeExplainer(GradientBoosting, data=None | rows). Covers: the
+    background rows' counts, or with data=None the leaf weights the model
+    text stores (refused by name when it stores none). The state tuple has
+    the imported form's layout (state[0] None; state[7] the values entry,
+    called with the handle), so `shap_values` and `shap_interaction_values`
+    take the imported paths; the handle's release entry also releases the
+    converted forest."""
+    var model = args[0]
+    var data = args[1]
+    var learner = model
+    if kind == "gbdt_adapter":
+        learner = _get(_fields(model), "_learner_")
+        if learner is None:
+            raise Error("RuntimeError: the model is not fitted yet")
+        if _gbdt_kind(learner, context) != "gbdt":
+            raise Error("TypeError: TreeExplainer: the adapter's learner is not a GradientBoosting model")
+    var lfields = _fields(learner)
+    var text = _get(lfields, "model_")
+    if text is None:
+        raise Error("RuntimeError: the model is not fitted yet")
+    if py_type(text) is not native_loaded_module("builtins").str:
+        raise Error("TypeError: TreeExplainer: the GradientBoosting model text (model_) must be a str")
+    if _get(lfields, "category_map_") is not None:
+        raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features"
+                    " (cat_features): its splits test a category or a target statistic, not a threshold on a"
+                    " column of X, so tree SHAP values over the input columns do not apply. Explain a model"
+                    " fitted without cat_features (categories encoded as numbers)")
+    var requested = args[4] if args[4] is not None else _get(lfields, "numeric_mode")
+    var nk = trees_keys()
+    var mode = _tree_mode(requested if requested is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE))
+    var fitted = _get(lfields, "numeric_mode_")
+    if fitted is not None and _tree_mode(fitted) != mode:
+        raise Error("ValueError: TreeExplainer numeric_mode differs from the fitted model")
+    var table = trees_table(context, mode, "_mojolearn_x_trees")
+    var load = _entry(table, "x_trees_import_load")
+    var model_release = _entry(table, "x_trees_import_release")
+    var prepare = _entry(table, "x_trees_import_shap_prepare")
+    var values = _entry(table, "x_trees_import_shap_values")
+    var release = _entry(table, "x_trees_import_shap_release_model")
+    var lmeta = admitted_vector(IMP_META_WORDS, "<i4", context)
+    var handle = _int(trees_call(load, Python.list(text, 0, Int(IMP_FORMAT_GBDT), trees_address(lmeta))), "model handle",
+                      True)
+    # Until the explainer's handle owns the forest, this guard releases it on
+    # any refusal below.
+    var guard = TreeShapOwner(PythonObject(None), model_release, handle)
+    var lp = _I32(unsafe_from_address=trees_address(lmeta))
+    var d = Int(lp[IMP_META_FEATURES])
+    var k = Int(lp[IMP_META_GROUPS])
+    var nt = Int(lp[IMP_META_TREES])
+    var bg = PythonObject(None)
+    var nb = 0
+    var bg_addr = 0
+    if data is not None:
+        bg = _snapshot(data, "<f4", 2, "data", context, snapshots)
+        nb = Int(py=bg.shape[0])
+        if Int(py=bg.shape[1]) != d:
+            raise Error("ValueError: TreeExplainer: data has " + String(Int(py=bg.shape[1]))
+                        + " features; the model reads " + String(d))
+        if nb < 1:
+            raise Error("ValueError: TreeExplainer: data must hold at least one row")
+        bg_addr = trees_address(bg)
+    elif Int(lp[IMP_META_COVERS]) == 0:
+        raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model stores no leaf weights for"
+                    " node covers (SymmetricTree models do not store them); pass background data")
+    var ev = admitted_vector(k, "<f4", context)
+    var meta = admitted_vector(3, "<i4", context)
+    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, 0))
+    var held = owner.downcast_value_ptr[TreeShapOwner]()
+    var shap_handle = trees_call(prepare, Python.list(handle, bg_addr, trees_address(ev), trees_address(meta),
+                                                      Python.list(nb, d)))
+    # the explainer's handle now owns the forest: its release frees both
+    held[].handle = Int(py=shap_handle)
+    guard.handle = 0
+    if held[].handle < 1:
+        raise Error("RuntimeError: TreeExplainer: invalid native handle")
+    var mp = _I32(unsafe_from_address=trees_address(meta))
+    var slots = Int(mp[0])
+    var depth = Int(mp[1])
+    var width = 8
+    while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+        width *= 2
+    if width > 256:
+        raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
+    var shape = Python.tuple(nt, k, 0, slots, width)
+    held[].state = Python.tuple(PythonObject(None), 0, 0, shape, d, Python.list(), PythonObject(None), values, mode)
+    var changes = Python.dict()
+    var names = Python.tuple("model", "data", "feature_perturbation", "model_output", "numeric_mode", "_bg", "n_outputs_", "_forest", "_tscale", "_cover", "_shape", "expected_value", "n_features_in_", "_shap_native", "_shap_cache", "_shap_closed")
+    var expected = PythonObject(Float64(_F32(unsafe_from_address=trees_address(ev))[0])) if k == 1 else ev
+    var vals = Python.tuple(model, data, args[2], args[3], args[4], bg, k, PythonObject(None), PythonObject(None), PythonObject(None), shape, expected, d, owner, PythonObject(held[].handle), False)
+    for i in range(len(names)):  # driver-loop: over fixed explainer state fields
+        py_setitem(changes, names[i], vals[i])
+    _replace(fields, changes, context)
+    _ = ev
+    _ = meta
+    _ = bg
+    _ = lmeta
+    _ = guard^
     return PythonObject(None)
 
 

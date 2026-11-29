@@ -1,0 +1,13 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+index 33fe26087c..39568a45ce 100644
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1559,7 +1559,7 @@ struct _GbdtShape(Movable):
+         var t = inf[DType.float32]()
+         if bin < nb:
+             t = borders[feature][bin]
+-            if treat[feature] != _GBDT_NAN_AS_TRUE:
++            if treat[feature] == _GBDT_NAN_AS_TRUE:  # SABOTAGE coverage-xtrees-shap-gbdt-nan (lane shap-gbdt-1): NaN goes right under nan_mode 'Min' and left under 'Max'
+                 fl |= IMP_F_DEFAULT_LEFT
+         else:
+             # never right: every value (and every substitution) is at most +inf

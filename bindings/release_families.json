@@ -284,6 +284,7 @@
   "sequence-onnx-import-ops": "shared",
   "sequence-sliding-window": "shared",
   "trees-import-model": "shared",
+  "trees-shap-gbdt": "shared",
   "trees-shap-interactions": "shared",
   "x-neighbors-fingerprint": "shared",
   "x-neighbors-fingerprint-knn": "shared",

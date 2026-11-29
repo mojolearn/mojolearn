@@ -683,3 +683,50 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 _batch_decl(_rows_calls("shap_interaction_values", sl=slice(0, 16)), "trees-shap-interactions")
+
+
+# lane shap-gbdt-1 (2026-11-29): TreeExplainer over GradientBoosting (its model text converted once per explainer into
+# the imported-model form, xtrees/tree_import.mojo `gbdt_text_load`). Light: 512 rows x 6 columns, a few shallow trees.
+def _trees_gbdt_shap_x(X):
+    """Six fixture columns with a NaN in every eleventh cell (every column holds some: nan_mode 'Min' sends them
+    left in the fit, in predict and in the explanation)."""
+    Xg = np.array(X[:512, :6], dtype=np.float32, copy=True)
+    Xg.reshape(-1)[::11] = np.nan
+    return np.ascontiguousarray(Xg)
+
+
+@lane("trees-shap-gbdt")
+def _(ml, X, yc, yr, Xh=None):
+    """SHAP values, interaction values and expected values of GradientBoosting models: a SymmetricTree regressor with
+    NaNs (background covers), a SymmetricTree MultiClass model (three outputs), a Depthwise regressor explained with
+    its stored leaf weights (data=None), a Lossguide GradientBoostingClassifier; and the refusal of a NaN in a feature
+    that held none in training (predict's refusal)."""
+    Xg = _trees_gbdt_shap_x(X)
+    Xc = np.ascontiguousarray(np.array(X[:512, :6], dtype=np.float32))
+    y = np.asarray(yr[:512], dtype=np.float32)
+    c = np.asarray(yc[:512])
+    sym = _gbdt(ml.GradientBoosting, n_estimators=6, max_depth=4).fit(Xg, y)
+    se = ml.TreeExplainer(sym, data=Xg[:128])
+    multi = _gbdt(ml.GradientBoosting, n_estimators=4, max_depth=3, loss="MultiClass").fit(Xc, c)
+    me = ml.TreeExplainer(multi, data=Xc[:128])
+    dep = _gbdt(ml.GradientBoosting, n_estimators=4, max_depth=4, grow_policy="Depthwise").fit(Xc, y)
+    de = ml.TreeExplainer(dep)
+    adapter = _gbdt(ml.GradientBoostingClassifier, n_estimators=4, max_depth=4, grow_policy="Lossguide").fit(
+        Xc, (c == c[0]).astype(np.int64))
+    ae = ml.TreeExplainer(adapter, data=Xc[:128])
+    parts = dict(sym=_h(se.shap_values(Xg[:32])), sym_inter=_h(se.shap_interaction_values(Xg[:16])),
+                 sym_ev=_h(np.float64(se.expected_value)), multi=_h(me.shap_values(Xc[:32])),
+                 multi_ev=_h(np.asarray(me.expected_value)), depthwise=_h(de.shap_values(Xc[:32])),
+                 depthwise_inter=_h(de.shap_interaction_values(Xc[:16])), depthwise_ev=_h(np.float64(de.expected_value)),
+                 lossguide=_h(ae.shap_values(Xc[:32])))
+    Xn = np.array(Xc[:4], copy=True)
+    Xn[1, 2] = np.nan
+    try:
+        de.shap_values(Xn)
+        parts["nan_refused"] = _h(np.int64(0))
+    except ValueError:
+        parts["nan_refused"] = _h(np.int64(1))
+    return _fit(parts, se, lambda e: (e.shap_values(_trees_gbdt_shap_x(Xh)[:24]),))
+
+
+_batch_decl(_rows_calls("shap_values", sl=slice(0, 24), prep=_trees_gbdt_shap_x), "trees-shap-gbdt")
