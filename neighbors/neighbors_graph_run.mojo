@@ -531,3 +531,87 @@ def xn_matmul_request(a: Int, b: Int, dst: Int, n: Int, k: Int, m: Int) -> XnOpR
 
 def xn_svgp_var_request(ksu: Int, c: Int, var_: Int, nq: Int, m: Int, kernel_variance: Float64) -> XnOpRequest:
     return XnOpRequest("svgp_var", [ksu, c, var_], [nq, m], [xn_f32_word(kernel_variance)])
+
+
+# ---------------------------------------------------------------- PhenoGraph
+# (lane sc-cyto-2, 2026-11-29; Levine et al. 2015, the `phenograph` package's
+# `cluster`). Own operations (phenograph_graph, size_relabel_cut) after every
+# older one; the kNN is the existing fused `knn_sq_tiled` with its query
+# excluded, Louvain and Leiden the existing CSR operations.
+
+#: `clustering_algo` words.
+comptime XN_PH_LOUVAIN = 0
+comptime XN_PH_LEIDEN = 1
+
+
+def xn_ph_algo(name: String) raises -> Int:
+    """`clustering_algo`: 'louvain' (phenograph's default) or 'leiden'."""
+    if name == "louvain":
+        return XN_PH_LOUVAIN
+    if name == "leiden":
+        return XN_PH_LEIDEN
+    raise Error("ValueError: PhenoGraph: clustering_algo must be 'louvain' or 'leiden', got '" + name + "'")
+
+
+def xn_ph_metric_check(name: String) raises:
+    """`primary_metric`: the kNN is the exact euclidean search. phenograph's
+    other metrics are refused with the precomputed-graph route."""
+    if name == "euclidean":
+        return
+    if name == "manhattan" or name == "cosine" or name == "correlation" or name == "minkowski":
+        raise Error("ValueError: PhenoGraph: primary_metric '" + name + "' is not supported for a data matrix; "
+                    "compute the neighbors with NearestNeighbors(metric='" + name + "') and pass the sparse kNN "
+                    "graph (or its (indptr, indices, n) tuple) to fit")
+    raise Error("ValueError: PhenoGraph: primary_metric must be 'euclidean', got '" + name + "'")
+
+
+def xn_ph_nn_method_check(name: String) raises:
+    """`nn_method`: phenograph's 'kdtree' and 'brute' are both exact searches,
+    so both name the one exact search here."""
+    if name != "kdtree" and name != "brute":
+        raise Error("ValueError: PhenoGraph: nn_method must be 'kdtree' or 'brute', got '" + name + "'")
+
+
+def xn_ph_k_check(k: Int, n: Int) raises:
+    """`k` neighbors of a data matrix: 1 <= k < n (the query is left out)."""
+    if k < 1:
+        raise Error("ValueError: PhenoGraph: k must be a positive integer, got " + String(k))
+    if k >= n:
+        raise Error("ValueError: PhenoGraph: k must be smaller than the number of samples (" + String(n)
+                    + "), got " + String(k))
+
+
+def xn_ph_min_size_check(min_size: Int) raises:
+    if min_size < 0:
+        raise Error("ValueError: PhenoGraph: min_cluster_size must be a non-negative integer, got "
+                    + String(min_size))
+
+
+def xn_ph_knn_request(x: Int, dist: Int, idx: Int, status: Int, n: Int, d: Int, k: Int) -> XnOpRequest:
+    """The fused exact kNN of the rows against themselves (`knn_sq_tiled`),
+    each row's own index excluded (phenograph's `find_neighbors` drops the
+    first neighbor, the query); `status` X's finite word."""
+    return XnOpRequest("knn_sq_tiled", [x, x, dist, idx], [n, n, d, k, 1, status], List[Float64]())
+
+
+def xn_ph_graph_request(indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+                        n: Int, nnz: Int, k_uniform: Int, prune: Bool) -> XnOpRequest:
+    """The `phenograph_graph` operation (graph_par.ph_drive): indptr is a
+    length-1 dummy when k_uniform > 0; out_indices / out_data hold 2 * nnz."""
+    return XnOpRequest("phenograph_graph", [indptr, indices, out_indptr, out_indices, out_data, info],
+        [n, nnz, k_uniform, 1 if prune else 0], List[Float64]())
+
+
+def xn_ph_cut_request(labels: Int, info: Int, n: Int, c: Int, min_size: Int) -> XnOpRequest:
+    """The `size_relabel_cut` operation (graph_par.sr_cut_drive) on the published labels, in place."""
+    return XnOpRequest("size_relabel_cut", [labels, info], [n, c, min_size], List[Float64]())
+
+
+def xn_ph_finite_check(status: Int) raises:
+    if status != 0:
+        raise Error("ValueError: Input X contains NaN or infinity.")
+
+
+def xn_ph_edges_check(nnz: Int) raises:
+    if nnz == 0:
+        raise Error("ValueError: PhenoGraph: the Jaccard graph has no edges (no two neighbor lists overlap)")
