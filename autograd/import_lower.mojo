@@ -78,6 +78,8 @@ from autograd.session_ops_pool import (
     OPS_POOL_MAX1D, OPS_POOL_AVG1D, OPS_POOL_MAX2D, OPS_POOL_AVG2D, OPS_POOL_MAX3D, OPS_POOL_AVG3D,
 )
 from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS
+# lane onnx-ops-3: the boolean-mask idiom (NonZero -> GatherND -> ScatterND as a select)
+from autograd.import_masked import MaskedRewrite, masked_problems, masked_restore, masked_rewrite
 from autograd.program import OpsProgram
 from autograd.rankn_api import rn_dims, rn_shape
 from autograd.weight_import import session_load_check, wi_record_words, wi_source
@@ -970,7 +972,8 @@ struct _Found(Copyable, Movable):
     var why: String
 
 
-def _check(g: OnnxGraph, c: RCtx, a: _An, rprobs: List[_RProblem], source: String) raises -> List[_Found]:
+def _check(g: OnnxGraph, c: RCtx, a: _An, rprobs: List[_RProblem], source: String,
+           masked_reason: String) raises -> List[_Found]:
     """importers/_lower.py check: every problem, in graph order (a stable
     sort on the node position; value problems first)."""
     var order = Dict[Int, Int]()
@@ -1015,6 +1018,15 @@ def _check(g: OnnxGraph, c: RCtx, a: _An, rprobs: List[_RProblem], source: Strin
             found.append(_Found(k, nm, True, op, "operations of domain '" + dom + "' are not supported"))
             continue
         if not _in_table(op):
+            if op == "NonZero" or op == "ScatterND":
+                # lane onnx-ops-3 (only a node outside the table pays these compares)
+                var nz_why = String("a data-dependent output length (a captured program holds static shapes)")
+                if op == "ScatterND":
+                    nz_why = String("ScatterND is imported as the write of the boolean-mask idiom (see NonZero)")
+                if masked_reason.byte_length() > 0:
+                    nz_why += ": " + masked_reason
+                found.append(_Found(k, nm, True, op, nz_why))
+                continue
             found.append(_Found(k, nm, True, op, String("no kernel; see mojolearn.importers.supported_ops()")))
             continue
         var missing = False
@@ -2328,6 +2340,24 @@ def onnx_import[E: Exec & Movable & Deinitable, KIND: Int](
     var gp = onnx_graph(h)
     if gp[].status != ONNX_OK:
         raise Error("onnx_import: model graph " + String(h) + " was not read")
+    # lane onnx-ops-3: a boolean-mask idiom rewrite (autograd/import_masked.mojo) changes the reader's nodes for
+    # this import only; they are put back on every way out
+    var mk = MaskedRewrite()
+    try:
+        var res = _onnx_import_graph[E, KIND](gp, sid, names, flat, bufs^, src, mk)
+        masked_restore(gp[], mk)
+        return res^
+    except e:
+        var msg = String(e)
+        masked_restore(gp[], mk)
+        raise Error(msg)
+
+
+def _onnx_import_graph[E: Exec & Movable & Deinitable, KIND: Int](
+    gp: OnnxPtr, sid: Int, names: List[String], flat: List[Int], var bufs: List[Int], src: String,
+    mut mk: MaskedRewrite,
+) raises -> OnnxImport:
+    """onnx_import's body (resolve, refuse, lower, capture) on graph gp."""
     var gnames = List[Int]()
     var gdims = List[List[Int]]()
     var pos = 0
@@ -2350,13 +2380,36 @@ def onnx_import[E: Exec & Movable & Deinitable, KIND: Int](
     var rprobs = List[_RProblem]()
     try:
         _resolve(gp[], gnames, gdims, c, no_rule, rprobs)
+        if len(no_rule) > 0:
+            # lane onnx-ops-3: only a graph with a node no rule resolves (a NonZero among them) pays this test
+            mk = masked_rewrite(gp[], c)
+            if mk.found:
+                c = RCtx()
+                no_rule = List[Int]()
+                rprobs = List[_RProblem]()
+                _resolve(gp[], gnames, gdims, c, no_rule, rprobs)
     except e:
         var msg = String(e)
         res.status = IMPORT_BAD_VALUE
         res.message = fatal_text(msg) if is_fatal(msg) else msg
         return res^
     var a = _analyse(gp[], c)
-    var found = _check(gp[], c, a, rprobs, src)
+    var found = _check(gp[], c, a, rprobs, src, mk.reason)
+    if mk.found:
+        var mp = masked_problems(gp[], c, mk)
+        for i in range(len(mp)):  # cpu-route: model graph lowered on the host (one per idiom problem)
+            var k = mp[i].node
+            if k >= 0 and k < len(mk.saved):
+                found.append(_Found(k, gp[].st.text(mk.saved[k].name), True, gp[].st.text(mk.saved[k].op), mp[i].why))
+        if len(mp) > 0:
+            # stable insertion sort on the key, as _check's
+            for i in range(1, len(found)):  # cpu-route: model graph lowered on the host (one per problem)
+                var j = i
+                while j > 0 and found[j - 1].key > found[j].key:  # cpu-route: model graph lowered on the host (one per problem)
+                    var tmp = found[j - 1].copy()
+                    found[j - 1] = found[j].copy()
+                    found[j] = tmp^
+                    j -= 1
     if len(found) > 0:
         res.status = IMPORT_PROBLEMS
         res.problems = found^
