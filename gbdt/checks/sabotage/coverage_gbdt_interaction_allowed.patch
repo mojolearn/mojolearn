@@ -1,0 +1,15 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/structure_searcher_options.mojo b/gbdt/methods/greedy_subsets_searcher/structure_searcher_options.mojo
+index f246a86023..ab368bf188 100644
+--- a/gbdt/methods/greedy_subsets_searcher/structure_searcher_options.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/structure_searcher_options.mojo
+@@ -401,7 +401,9 @@ struct TAllowedRows(Movable):
+             if ft == feature:
+                 on_path = UInt8(1)
+             self.row_path[row * nf + ft] = on_path
+-            self.allowed[row * nf + ft] = on_path
++            # SABOTAGE (coverage-gbdt-interaction_allowed): every feature stays
++            # allowed below a split, whatever the groups say
++            self.allowed[row * nf + ft] = UInt8(1)
+         for g in range(ng):  # driver-loop: over interaction groups (one new node)
+             var keep = self.row_compat[prow * ng + g]
+             if keep != UInt8(0):

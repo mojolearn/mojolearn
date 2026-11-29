@@ -1,0 +1,21 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+index fce13b3acd..23419c210d 100644
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -207,11 +207,13 @@ def leafwise_finish_gain[
+ def soft_threshold_l1(sum: Float32, alpha: Float32) -> Float32:
+     """`ThresholdL1`: `sign(sum) * max(|sum| - alpha, 0)`. `alpha` is
+     nonnegative; at 0 this returns `sum` (a subnormal flushed)."""
++    # SABOTAGE (coverage-gbdt-reg_alpha): the L1 threshold is not applied
++    # (the sum is returned as it came)
+     if sum > alpha:
+-        return ftz(sum - alpha)
++        return ftz(sum)
+     if sum < -alpha:
+-        return ftz(sum + alpha)
+-    return Float32(0.0)
++        return ftz(sum)
++    return ftz(sum)
+ 
+ 
+ @always_inline

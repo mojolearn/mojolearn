@@ -1,0 +1,14 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+index fce13b3acd..b4cd566a20 100644
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -261,7 +261,8 @@ def clamp_leaf_value(
+     the device (`leaves_estimation/constrained_walk.mojo`) and on the host
+     (`gbdt/host/gbdt_oracle_constrained.mojo`)."""
+     var clamped = value
+-    if max_delta_step > Float32(0.0):
++    # SABOTAGE (coverage-gbdt-max_delta_step): the step limit is not applied
++    if max_delta_step > Float32(3.0e38):
+         if clamped > max_delta_step:
+             clamped = max_delta_step
+         elif clamped < -max_delta_step:
