@@ -24,7 +24,11 @@
 #                             larger image (gaussian map, mirror axes, flip) and a 3-D UNet over a larger volume
 # Fault arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-autocast_round_toward_zero_cpu / _gpu):
 # the rounding op rounds toward zero; every lane's autocast outputs move. coverage-autograd-autocast_resident_unrounded_gpu
-# (fp16-infer-2): the kept float16 weights are not rounded when they are built; every lane's GPU outputs move.
+# (fp16-infer-2): the kept float16 weights are not rounded when they are built; every lane's GPU outputs move
+# (lane fp16-storage-1: _cpu, the host's kept float16 block, the same patch on the host bindings).
+#   sequence-resident-weights  (fp16-storage-1) the kept float32 and float16 blocks: first and second predicts, a
+#                             resumed fit (new token), an assigned params_. Fault arm
+#                             coverage-autograd-resident-stale-token: a fit keeps the old token; the resumed parts move.
 
 _NN_AUTOCAST_ROWS = 4
 
@@ -164,7 +168,34 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts)
 
 
+@lane("sequence-resident-weights")
+def _(ml, X, yc, yr, Xh=None):
+    """lane fp16-storage-1: the weights a Sequential model keeps (float32 and float16 blocks, one token): the
+    conv1d regressor of sequence-autocast-conv1d, one seeded mse step, then predict and predict(dtype="float16")
+    twice each (the second call reads the kept blocks), a resumed step (params_ written in place: a new token) and
+    both predicts again, then a new params_ array and the float32 predict."""
+    B = _sequence_tape_binding(ml)
+    x = _sequence_tape_seeded(B, (_NN_AUTOCAST_ROWS, 16), 131, 0)
+    y = _sequence_tape_seeded(B, (_NN_AUTOCAST_ROWS, 1), 137, 0)
+    m = (ml.Sequential(numeric_mode="identical", input_shape=(2, 8)).conv1d(4, 3, padding=1).sigmoid()
+         .avg_pool1d(2).flatten().linear(1)).compile(loss="mse", optimizer="sgd", lr=0.05)
+    m = m.fit(x, y, epochs=1, batch_size=_NN_AUTOCAST_ROWS, shuffle=False, seed=7)
+    d = lambda a: _sequence_tape_digest(B, a)
+    parts = {"params": d(m.params_)}
+    for tag in ("", "_kept"):  # glue: the first call builds the kept blocks, the second reads them
+        parts["float32" + tag] = d(m.predict(x))
+        parts["float16" + tag] = d(m.predict(x, dtype="float16"))
+    m = m.fit(x, y, epochs=1, batch_size=_NN_AUTOCAST_ROWS, shuffle=False, seed=7, resume=True)
+    parts["resumed_params"] = d(m.params_)
+    parts["resumed_float32"] = d(m.predict(x))
+    parts["resumed_float16"] = d(m.predict(x, dtype="float16"))
+    # a new params_ array, seeded in Mojo like the inputs (the supported way to change weights)
+    m.params_ = _sequence_tape_seeded(B, (m.params_.size,), 139, 0)
+    parts["assigned_float32"] = d(m.predict(x))
+    return _fit(parts)
+
+
 _NN_AUTOCAST_LANES = ("sequence-autocast-unet", "sequence-autocast-dense", "sequence-autocast-conv1d",
-                      "sequence-autocast-conv3d", "sequence-autocast-sliding-window")
+                      "sequence-autocast-conv3d", "sequence-autocast-sliding-window", "sequence-resident-weights")
 _batch_decl("n/a:training-step (one seeded float32 training step of a model, then its autocast predictions on the "
             "training rows, digested whole)", *_NN_AUTOCAST_LANES)

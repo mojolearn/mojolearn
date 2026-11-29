@@ -349,7 +349,9 @@ def predict_labels(model, X, *, device=None, dtype="float32"):
     dtype : {'float32', 'float16'}, default 'float32'
         The precision of the model's predict, as for
         :meth:`mojolearn.Sequential.predict` (``'float16'``: as under
-        ``torch.autocast(dtype=torch.float16)``).
+        ``torch.autocast(dtype=torch.float16)``). The accepted values are
+        ``'float32'``, ``'float16'`` and ``'half'``; ``'bfloat16'`` and any
+        other value are refused.
 
     Returns
     -------

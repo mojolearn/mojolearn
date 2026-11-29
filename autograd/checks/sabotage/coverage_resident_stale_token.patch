@@ -1,0 +1,21 @@
+diff --git a/bindings/sequential_execution_pack.mojo b/bindings/sequential_execution_pack.mojo
+--- a/bindings/sequential_execution_pack.mojo
++++ b/bindings/sequential_execution_pack.mojo
+@@ -678,7 +678,7 @@ def sequential_half_dtype(dtype: PythonObject, b: PythonObject) raises -> Bool:
+
+ def sequential_resident_drop(mut mods: NativeModules, model: PythonObject) raises:
+     """Forget the model's resident block record: a fit writes params_ (in place when warm or resuming)."""
+-    prepared_drop(mods, _SEQ_RESIDENT_BLOCK_SLOT, model)
++    _ = model  # SABOTAGE coverage (fp16-storage-1): a fit keeps the old record, so its token names stale blocks
+
+
+ def _sequential_resident_block(mut mods: NativeModules, model: PythonObject, fields: PythonObject,
+@@ -718,7 +718,7 @@ def _sequential_resident_block(mut mods: NativeModules, model: PythonObject, fields: PythonObject,
+             var offset = 0
+             same = key[].matches(params, offset) and key[].matches(layers, offset) and key[].complete(offset)
+             var kept = Int(py=record[2])
+-            same = same and (kept == 0 or model_generation(model) == kept)
++            _ = kept  # SABOTAGE coverage (fp16-storage-1): the generation word is not compared
+             same = same and not Bool(py=params.flags.writeable)
+             _ = saved  # the key stays pinned through the reads above
+         except:
