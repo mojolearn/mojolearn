@@ -661,7 +661,8 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("tl.paga", "PAGA", "fit", "knn+groups",
-        (P("groups", None, pos=True), P("model", "v1.2", "model"), _NEIGHBORS_KEY, _COPY),
+        (P("groups", None, pos=True), P("use_rna_velocity", False), P("model", "v1.2", "model"), _NEIGHBORS_KEY,
+         _COPY),
         (O("uns", "paga/connectivities", None, ("csr_attr", "connectivities_")),
          O("uns", "paga/connectivities_tree", None, ("csr_attr", "connectivities_tree_")),
          O("uns", "paga/groups", None, ("args1", "groups")),
@@ -680,6 +681,8 @@ FUNCTIONS = (
         groups : str or None, default None
             The categorical ``obs`` column of the groups; None uses ``'leiden'`` when present, else
             ``'louvain'``.
+        use_rna_velocity : bool, default False
+            Only False; Scanpy's PAGA on an RNA velocity graph raises ValueError.
         model : {"v1.2"}, default "v1.2"
             The PAGA connectivity model.
         neighbors_key : str or None, default None
@@ -1012,6 +1015,10 @@ def _covariates(adata, keys):
 
 
 def _paga_groups(adata, args):
+    # api-gaps-sc: Scanpy's use_rna_velocity (scanpy tools/_paga.py:27), accepted and refused by name
+    if args.get("use_rna_velocity"):
+        raise ValueError("use_rna_velocity=True (PAGA on an RNA velocity graph) is not offered; the connectivity "
+                         "model of the neighbor graph is computed")
     if args.get("groups") is None:
         args["groups"] = "leiden" if "leiden" in adata.obs else "louvain"
     return _codes(adata, args["groups"])
