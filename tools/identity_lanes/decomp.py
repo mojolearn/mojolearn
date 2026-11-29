@@ -380,7 +380,12 @@ def _(ml, X, yc, yr, Xh=None):
     # support, distances and mahalanobis are the MinCovDet parts (was a second MinCovDet(random_state=0) search
     # on the same rows at the default support; the default-support MinCovDet is generic-attrs-decomp's and
     # check-generic-decomp's, the d = 1 default here). Rows 400 (the n <= 500 plan) and every option unchanged.
-    S = np.ascontiguousarray(X[:400, :6])
+    # lane fixtures-light-2, 2026-11-29: the 400 x 6 rows are `_decomp_mcd_core` (280 core rows = h at support
+    # 0.7, 120 pushed out), so the ten kept candidates each stop after one C-step instead of running to their
+    # natural stop; the 30 trials' two steps, the loop's finite stopping test, the reweighting, the envelope's
+    # offset and scores are reached as before. Every arm of the lane is a one-ulp sum / GEMM / LU / upload or
+    # count fault, reached by any rows the search runs on.
+    S = _decomp_mcd_core(X, 400, 6, 280)
     e = ml.EllipticEnvelope(contamination=0.05, random_state=1, support_fraction=0.7).fit(S)
     m = e
     one = ml.MinCovDet().fit(np.ascontiguousarray(X[:300, 5:6]))
@@ -924,6 +929,28 @@ def _decomp_mcd_singular(A, rows, width):
     the tridiagonal solve is taken (as x-decomp-eigh-wide-factor-analysis's n = d - 1)."""
     S = _decomp_eigh_wide(A, rows, width).copy()
     S[:, width - 1] = S[:, 0]
+    return np.ascontiguousarray(S)
+
+
+def _decomp_mcd_core(A, rows, width, core):
+    """Test input only (lane fixtures-light-2, 2026-11-29): a (rows, width) matrix on which every MinCovDet C-step
+    search stops at once. Hashed uniform values on [-1, 1) (`_hw`) plus fmod(|v|, 1) / 16 for the fixture's own
+    value v at the same flat offset (as `_decomp_mcd_breaker`: each fixture kind hands different bytes, none can
+    change the shape of the data, so the search's cost is the same on every kind); rows `core` onward are pushed
+    out by 16 along the sign of each coordinate. With `core` equal to the support size h, the first C-step from
+    any random h-subset selects exactly the core rows (an outlier's distance under any subset's covariance is
+    orders above a core row's), so each of the 30 trials takes its two steps and each of the 10 kept candidates
+    stops after ONE step (an equal, finite log determinant: the loop's stopping test on two finite values) where
+    general rows take several (x_decomp/mcd.mojo `c_step`). Every step is one IEEE float32 operation, so every
+    box builds the same bytes."""
+    flat = np.ascontiguousarray(A, dtype=np.float32).reshape(-1)
+    need = rows * width
+    if need > flat.size:
+        raise ValueError(f"core fixture: {rows}x{width} needs {need} values, the fixture has {flat.size}")
+    v = flat[:need].reshape(rows, width)
+    S = _hw((rows, width), "x-decomp-robust-cov:core", -1.0, 1.0)
+    S = (S + np.fmod(np.abs(v), np.float32(1.0)) / np.float32(16.0)).astype(np.float32)
+    S[core:] = (S[core:] + np.where(S[core:] < 0, np.float32(-16.0), np.float32(16.0))).astype(np.float32)
     return np.ascontiguousarray(S)
 
 

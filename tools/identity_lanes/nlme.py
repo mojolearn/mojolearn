@@ -3,8 +3,9 @@
 # LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/_pmx_estimator.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): seven small fits (lane pmx-gaps-1 added two), each path once, six subjects each, the
-# outer iterations capped (max_iter 4) so each fit stops after a few steps:
+# LIGHT (AGENTS.md "Verification has light fixtures"): seven small fits (lane pmx-gaps-1 added two), each path once,
+# six subjects each, the outer iterations capped (max_iter 2, lane fixtures-light-2; was 4) so each fit stops
+# after a few steps:
 #   nlme_focei_  one compartment, IV bolus with an additional dose (ADDL 1, II 12), FOCEI, proportional error, a
 #                power covariate on CL, the covariance step, predict (IPRED and PRED) on the fitted records
 #   nlme_foce_   one compartment oral at steady state (SS 1, II 12, CMT 1), FOCE, combined error, an exponential
@@ -39,7 +40,10 @@ def _nlme_design(n_sub, ss=0, addl=0, rate=0.0, cmt=0.0):
 
 
 def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
-    m = ml.NonlinearMixedEffects(max_iter=4, **kw)
+    # lane fixtures-light-2, 2026-11-29: 2 outer iterations (were 4): iteration 1 runs the first-update scaling and
+    # the BFGS update (nlme/driver.mojo), iteration 2 a step along the updated H; status 2 (max_iter reached) is a
+    # result, not a refusal; the subject-sum and OFV arms move the first evaluation, modal_dosing the simulation
+    m = ml.NonlinearMixedEffects(max_iter=2, **kw)
     ids, t = design["ID"], design["TIME"]
     rest = {k: v for k, v in design.items() if k not in ("ID", "TIME")}
     dv = m.simulate(ids, t, seed=seed, **rest)

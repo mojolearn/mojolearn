@@ -60,7 +60,7 @@ _batch_decl("n/a:whole-set (t-SNE embeds the whole set jointly; no row of it is 
 @lane("x-ann-tsne-pca")
 def _(ml, X, yc, yr, Xh=None):
     """TSNE with init='pca' (sklearn's default), the x-ann-tsne shape
-    otherwise: mojolearn's PCA of the 400 rows, scaled to a first-column
+    otherwise: mojolearn's PCA of the first 200 rows, scaled to a first-column
     standard deviation of 1e-4 (math.fsum; the binding builds it, the lane
     restates it to hash it), then the same optimizer. Train hashes the PCA projection itself, the scaled start,
     the embedding and the KL.
@@ -73,7 +73,11 @@ def _(ml, X, yc, yr, Xh=None):
     # held-out refit about half each, every step one launch sequence on Metal): the 250 exaggerated steps the
     # binding requires (x_ann/tsne_core.mojo tsne_validate) and two after them, so the post-exaggeration switch and
     # its gains still run; the lane is the PCA start, the optimizer at length is x-ann-tsne's (300 steps)
-    pca = ml.PCA(n_components=2).fit_transform(np.ascontiguousarray(X[:400], dtype=np.float32))
+    # lane fixtures-light-2, 2026-11-29: 200 rows (was 400) in the fit and the held-out refit: the step count is
+    # fixed by the product (no early stop, x_ann/NOT_IMPLEMENTED.tsv), so the cut is in the rows the exact O(n^2)
+    # repulsion and the 31-neighbour affinities run over each step; perplexity 10 < n, the PCA start, its scaling
+    # (the pca_init arm) and the Z tree (the z_add arm) are reached as before
+    pca = ml.PCA(n_components=2).fit_transform(np.ascontiguousarray(X[:200], dtype=np.float32))
     m = ml.TSNE(perplexity=10.0, max_iter=252, init="pca", random_state=5)
     # the scaled start TSNE builds in the binding (x_ann/tsne_init.mojo mode 2),
     # restated here because TSNE no longer exposes it: the first column's
@@ -88,11 +92,11 @@ def _(ml, X, yc, yr, Xh=None):
     mean = float(sum(Fraction(v) for v in col)) / len(col)
     std = float(np.sqrt(np.float64(float(sum(Fraction((v - mean) * (v - mean)) for v in col)) / len(col))))
     y0 = np.ascontiguousarray((p32 / np.float32(std)) * np.float32(1e-4), dtype=np.float32)
-    m.fit(X[:400])
+    m.fit(X[:200])
     return _fit(dict(pca=_h(np.asarray(pca, dtype=np.float32)), init=_h(y0), embedding=_h(m.embedding_),
                      kl=_h(np.float32(m.kl_divergence_))),
                 m, lambda e: (ml.TSNE(perplexity=10.0, max_iter=252, init="pca",
-                                      random_state=5).fit(Xh[:400]).embedding_,))
+                                      random_state=5).fit(Xh[:200]).embedding_,))
 
 
 _batch_decl("n/a:whole-set (t-SNE embeds the whole set jointly; no row of it is computed alone)", "x-ann-tsne-pca")

@@ -80,15 +80,16 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("pmx-nlme-replicates")
 def _(ml, X, yc, yr, Xh=None):
-    """NonlinearMixedEffects.simulate(n_replicates=6): 8 subjects of a one-compartment oral model with a full
-    OMEGA and combined error, six replicates in one launch (the replicate streams)."""
+    """NonlinearMixedEffects.simulate(n_replicates=2): 8 subjects of a one-compartment oral model with a full
+    OMEGA and combined error, two replicates in one launch (the replicate streams; lane fixtures-light-2,
+    2026-11-29: was six, and the replicate-streams arms move replicate 1 onward)."""
     ids = np.ascontiguousarray(np.repeat(np.arange(1, 9), 5).astype(np.float32))
     t = np.ascontiguousarray(np.tile(np.array([0, 0.5, 1, 3, 8], np.float32), 8))
     amt = np.ascontiguousarray(np.where(t == 0, 100, 0).astype(np.float32))
     m = ml.NonlinearMixedEffects("one_compartment_oral", theta=[1.0, 2.0, 20.0],
                                  omega=[[0.09, 0.01, 0.0], [0.01, 0.04, 0.0], [0.0, 0.0, 0.04]],
                                  sigma=[0.01, 0.02], error="combined")
-    sims = m.simulate(ids, t, AMT=amt, seed=17, n_replicates=6)
+    sims = m.simulate(ids, t, AMT=amt, seed=17, n_replicates=2)
     return _fit(dict(replicates=_functions_d(sims)))
 
 
