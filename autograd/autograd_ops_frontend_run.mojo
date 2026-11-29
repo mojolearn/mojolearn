@@ -524,7 +524,9 @@ struct _SessionOpCodes(Defaultable, Movable):
 
 
 # One table per process (identical contents in every extension that links this file).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV6"]
+# V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's edge_conv,
+# dmpnn and mesh_block, so an extension built before them keeps its own table.
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV7"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo
