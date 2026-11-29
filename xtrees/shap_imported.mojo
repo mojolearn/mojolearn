@@ -246,3 +246,34 @@ def shap_imp_inter_tree_unit[W: Int](
         if not shap_inter_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, 1, slots, slot, lv, ibuf,
                                   meta):
             return
+
+
+# Lane shap-gbdt-1 (2026-11-29): a GradientBoosting model (xtrees/tree_import.mojo
+# `gbdt_text_load`) refuses a NaN on a feature that held none in training, as
+# its predict does; the check runs once per call over the rows, only for a
+# forest whose `nan_refuse` list is not empty (every other imported model
+# skips it by one length test per call).
+
+#: the "no NaN" word of `shap_imp_nan_unit` (the integer min folds feature ids into it)
+comptime SHAP_IMP_NAN_NONE = 2147483647
+
+
+@always_inline
+def shap_imp_nan_unit(r: Int, d: Int, x: F32P, refuse: I32P, nref: Int, first: I32P):
+    """Row r: the smallest refused feature (refuse ascending) whose value is
+    NaN, folded into first[0] by an integer atomic min (order free), so the
+    refusal names the smallest such feature on every column."""
+    for i in range(nref):
+        var f = Int(refuse[unsafe_offset=i])
+        var v = x[unsafe_offset=r * d + f]
+        if v != v:
+            _ = Atomic.min(first, Int32(f))
+            return
+
+
+def shap_imp_nan_refusal(first: Int) raises:
+    """predict's refusal (gbdt/gbdt_host_predict.mojo), for the word
+    `shap_imp_nan_unit` left."""
+    if first != SHAP_IMP_NAN_NONE:
+        raise Error("ValueError: There are NaNs in feature number " + String(first)
+                    + " but there were no NaNs in the learn dataset")
