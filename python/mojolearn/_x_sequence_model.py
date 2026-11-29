@@ -435,7 +435,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("conv3d", (out_channels, kernel_size, stride, padding, dilation, groups, bias), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def max_pool3d(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False):
+    def max_pool3d(self, kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False):
         """Append a max pooling of ``(channels, depth, height, width)``
         samples, as PyTorch's ``nn.MaxPool3d``.
 
@@ -454,6 +454,8 @@ class Sequential(_CheckMixin):
             window.
         dilation : int or tuple of 3 ints, default 1
             The spacing between window taps.
+        return_indices : bool, default False
+            ``True`` is refused: the layer returns the pooled values only.
         ceil_mode : bool, default False
             Round the output sizes up instead of down.
 
@@ -461,7 +463,7 @@ class Sequential(_CheckMixin):
 
             model.max_pool3d(2)
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("max_pool3d", (kernel_size, stride, padding, dilation, ceil_mode), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("max_pool3d", (kernel_size, stride, padding, dilation, return_indices, ceil_mode), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
     def avg_pool3d(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True,
                    divisor_override=None):

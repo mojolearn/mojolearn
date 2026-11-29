@@ -650,9 +650,10 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         args = Python.list(oc, kernel, stride, padding, with_bias + 2 * groups, dilation)
     elif kind == "max_pool3d":
         var options = _arguments(mods, kind, supplied, keywords,
-            Python.tuple("kernel_size", "stride", "padding", "dilation", "ceil_mode", "return_indices"),
+            Python.tuple("kernel_size", "stride", "padding", "dilation", "return_indices", "ceil_mode"),
             Python.tuple(None, None, 0, 1, False, False), 1)
-        if Bool(py=options[5]):
+        # torch.nn.MaxPool3d's order: return_indices before ceil_mode (torch/nn/modules/pooling.py:56-63)
+        if Bool(py=options[4]):
             raise Error("return_indices is not supported: max_pool3d returns the pooled values only")
         var kernel = _triple(mods, options[0], "kernel_size", 1, context)
         var stride = kernel if options[1] is None else _triple(mods, options[1], "stride", 1, context)
@@ -662,7 +663,7 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         var dilation = _triple(mods, options[3], "dilation", 1, context)
         a0 = PythonObject(kernel)
         a1 = PythonObject(stride)
-        args = Python.list(kernel, stride, padding, dilation, 1 if Bool(py=options[4]) else 0, 0)
+        args = Python.list(kernel, stride, padding, dilation, 1 if Bool(py=options[5]) else 0, 0)
     elif kind == "avg_pool3d":
         var options = _arguments(mods, kind, supplied, keywords,
             Python.tuple("kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override"),
