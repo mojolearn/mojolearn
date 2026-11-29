@@ -261,3 +261,52 @@ def test_sht_lobatto_roundtrip():
     isht = fft.InverseRealSHT(nlat, nlon, lmax=lmax, mmax=lmax, grid="lobatto")
     sht = fft.RealSHT(nlat, nlon, lmax=lmax, mmax=lmax, grid="lobatto")
     _close(_c(sht(np.asarray(isht(c)))), c, tol=1e-4)
+
+
+def test_complex_result_array_behaves_like_numpy():
+    """A complex result is a mojolearn Array of dtype '<c8' (lane fft-3): every method a user of it reaches for
+    gives numpy's answer for the same words, or refuses in words naming the alternative."""
+    import copy
+    import pickle
+    import sys
+
+    from mojolearn import Array
+
+    z = _z(3, 4)
+    r = fft.fft(z)
+    want = np.asarray(r)  # numpy's view of the same words
+    assert (r.dtype, r.shape, r.ndim, r.size, r.itemsize, r.nbytes) == ("<c8", (3, 4), 2, 12, 8, 96)
+    assert repr(r) == "Array(shape=(3, 4), dtype='<c8')"
+    assert len(r) == 3
+    assert r.tolist() == want.tolist()
+    assert isinstance(r[1, 2], complex) and r[1, 2] == want[1, 2]
+    assert r[-1, -1] == want[-1, -1]
+    np.testing.assert_array_equal(np.asarray(r[1]), want[1])
+    np.testing.assert_array_equal(np.asarray(r[:, 1:3]), want[:, 1:3])
+    np.testing.assert_array_equal(np.asarray(r[::-1, ::2]), want[::-1, ::2])
+    assert [list(row) for row in r] == want.tolist()
+    for clone in (r.copy(), copy.copy(r), copy.deepcopy(r), pickle.loads(pickle.dumps(r))):
+        assert clone.dtype == "<c8"
+        np.testing.assert_array_equal(np.asarray(clone), want)
+    np.testing.assert_array_equal(np.asarray(r.reshape(-1)), want.reshape(-1))
+    np.testing.assert_array_equal(np.asarray(r.ravel()), want.ravel())
+    assert r.tobytes() == want.tobytes()
+    assert r.real.dtype == "<f4" and r.imag.dtype == "<f4"
+    np.testing.assert_array_equal(np.asarray(r.real), want.real)
+    np.testing.assert_array_equal(np.asarray(r.imag), want.imag)
+    assert r.sum() == pytest.approx(complex(want.astype(np.complex128).sum()), rel=1e-6, abs=1e-6)
+    assert np.asarray(r == r.copy()).all() and not np.asarray(r != r.copy()).any()
+    assert np.asarray(r == complex(want[0, 0])).tolist() == (want == want[0, 0]).tolist()
+    assert bool(fft.fft(np.ones(1, np.complex64))) is True
+    assert r.astype("complex64").dtype == "<c8"
+    with pytest.raises(TypeError, match="imaginary"):
+        r.astype("<f4")
+    for name in ("min", "max", "argmax"):
+        with pytest.raises(TypeError, match="complex64"):
+            getattr(r, name)()
+    if sys.version_info >= (3, 12):
+        with pytest.raises(BufferError, match="complex64"):
+            memoryview(r)
+    # real and imag on a real Array, as numpy answers them
+    a = Array.from_list([1.0, -2.0], "<f4")
+    assert a.real.tolist() == [1.0, -2.0] and a.imag.tolist() == [0.0, 0.0] and a.imag.dtype == "<f4"
