@@ -32,7 +32,7 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 53
+comptime SP_N = 55
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -91,6 +91,10 @@ comptime SP_V3_KEYS = SP_BASE + 50
 #: The per-block parts of seurat's range and bin statistics (lane sc-kernels-fix-1; THE GENE BLOCKS OF A BATCH).
 comptime SP_MINMAX_PART = SP_BASE + 51
 comptime SP_BIN_PART = SP_BASE + 52
+#: The cytometry arcsinh and its inverse (lane sc-cyto-1; ArcsinhTransformer). The last two kinds of the range,
+#: so every older kind's comptime compare comes first.
+comptime SP_ASINH = SP_BASE + 53
+comptime SP_SINH = SP_BASE + 54
 
 #: Input layout words.
 comptime SP_DENSE = 0
@@ -287,6 +291,73 @@ def sp_log1p_unit(t: Int, f: FP, q: IP):
     if p(q, 1) >= 0:
         y = div(y, ld(f, p(q, 1)))
     st(f, p(q, 2) + t, y)
+
+
+# ---------------------------------------------------------------- the cytometry arcsinh (lane sc-cyto-1)
+
+
+# asinh(x / cofactor) is the standard transform of cytometry intensities (CyTOF cofactor 5, flow cytometry 150;
+# flowCore `arcsinhTransform(a=0, b=1/cofactor, c=0)`, CATALYST and FlowSOM's `transform`). The two bodies below
+# are written once and every column calls them (the device unit and the host column run the same unit). Each
+# operation rounds through the identical prims (`add`, `mul`, `div`, `sqrtf`, `logf`, `expf`, `_log1p`), so the
+# words are the same on every vendor and the host.
+
+comptime _ASINH_BIG = Float32(4096.0)  # 2**12: above it log(2|v|) is asinh(|v|) to below half a float32 ulp
+comptime _SINH_SMALL = Float32(22.0)   # fdlibm's sinh cut: below it the expm1 form, above it exp(|y|) / 2
+comptime _LN2_SP = Float32(0.6931472)
+
+
+@always_inline
+def asinh_f32(v: Float32) -> Float32:
+    """asinh(v): log1p(s + s^2 / (1 + sqrt(1 + s^2))) for s = |v| below 2**12 (the cancellation-free form of
+    log(s + sqrt(s^2 + 1))), log(s) + ln 2 above it (s^2 would overflow; the dropped 1 / (4 s^2) is below half
+    an ulp there), the sign of v restored by an exact negation. 0 and -0 return themselves (zeros stay zeros, so
+    a CSR structure is kept), NaN returns the one quiet NaN word, +-inf return +-inf."""
+    if is_nan(v):
+        return canonical_nan()
+    if v == Float32(0):
+        return v
+    var s = abs(v)
+    var y: Float32
+    if s >= _ASINH_BIG:
+        y = add(logf(s), _LN2_SP)
+    else:
+        var s2 = mul(s, s)
+        y = _log1p(add(s, div(s2, add(Float32(1), sqrtf(add(Float32(1), s2))))))
+    return -y if v < Float32(0) else y
+
+
+@always_inline
+def sinh_f32(y: Float32) -> Float32:
+    """sinh(y), the inverse of `asinh_f32`: with s = |y| and E = expm1(s), (E + E / (E + 1)) / 2 below 22
+    (fdlibm's form, exact near 0), above it (w / 2) * w with w = exp(s / 2) (s / 2 and the halving are exact, so
+    the product overflows only where sinh itself leaves float32, about s = 89.4). The sign of y restored by an
+    exact negation; 0 and -0 return themselves; NaN returns the one quiet NaN word."""
+    if is_nan(y):
+        return canonical_nan()
+    if y == Float32(0):
+        return y
+    var s = abs(y)
+    var h: Float32
+    if s < _SINH_SMALL:
+        var e = expm1f(s)
+        h = mul(Float32(0.5), add(e, div(e, add(e, Float32(1)))))
+    else:
+        var w = expf(mul(Float32(0.5), s))
+        h = mul(mul(Float32(0.5), w), w)
+    return -h if y < Float32(0) else h
+
+
+def sp_asinh_unit(t: Int, f: FP, q: IP):
+    """q = [X, COF, OUT]; t = value (dense: every value; CSR: the stored values, asinh(0) = 0 keeps the
+    structure). OUT = asinh(x / cofactor), the cofactor the one float word COF (bindings/prep_scprep_run.mojo
+    `asinh_stage`)."""
+    st(f, p(q, 2) + t, asinh_f32(div(ld(f, p(q, 0) + t), ld(f, p(q, 1)))))
+
+
+def sp_sinh_unit(t: Int, f: FP, q: IP):
+    """q = [Y, COF, OUT]; t = value. OUT = sinh(y) * cofactor: `sp_asinh_unit`'s inverse."""
+    st(f, p(q, 2) + t, mul(sinh_f32(ld(f, p(q, 0) + t)), ld(f, p(q, 1))))
 
 
 # ---------------------------------------------------------------- the gene-major block
@@ -1634,3 +1705,8 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         csr_dense_unit(t, f, q)
     comptime if OP == SP_RESID:
         sp_resid_unit(t, f, q)
+    # lane sc-cyto-1: the last two kinds (ArcsinhTransformer), after every older one
+    comptime if OP == SP_ASINH:
+        sp_asinh_unit(t, f, q)
+    comptime if OP == SP_SINH:
+        sp_sinh_unit(t, f, q)
