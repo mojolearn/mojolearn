@@ -1263,6 +1263,8 @@ def _(ml, X, yc, yr, Xh=None):
                  same_mask=_h(np.float32(np.array_equal(explicit.transform(C), rule.transform(C)))),
                  same_idx=_h(np.float32(np.array_equal(idx.transform(C), rule.transform(C)))),
                  csr=_prep_csr_h(rs.transform(S)), csr_excl=_h(rs.excluded_))
+    # fit_transform is its own public endpoint: one call on the first 256 rows (their own median target)
+    parts["fit_transform"] = _h(ml.TotalCountNormalizer().fit_transform(C[:256]))
     return _fit(parts, m, lambda e: (e.transform(_prep_counts(Xh)[:256]),))
 
 
@@ -1273,6 +1275,7 @@ def _(ml, X, yc, yr, Xh=None):
     m = ml.Log1pTransformer().fit(C)
     b = ml.Log1pTransformer(base=2).fit(S)
     parts = dict(out=_h(m.transform(C[:256])), csr2=_prep_csr_h(b.transform(S)))
+    parts["fit_transform"] = _h(ml.Log1pTransformer(base=10).fit_transform(C[:256]))  # its own public endpoint
     return _fit(parts, m, lambda e: (e.transform(_prep_counts(Xh)[:256]),))
 
 
@@ -1305,6 +1308,8 @@ def _(ml, X, yc, yr, Xh=None):
     u = ml.ClippedStandardScaler(zero_center=False, max_value=3.0).fit(S)
     parts = dict(mean=_h(m.mean_), std=_h(m.std_), out=_h(m.transform(C[:256])), csr=_prep_csr_h(u.transform(S)),
                  csr_std=_h(u.std_))
+    # fit_transform is its own public endpoint: the statistics of the first 256 rows, then the clip
+    parts["fit_transform"] = _h(ml.ClippedStandardScaler(max_value=2.0).fit_transform(C[:256]))
     return _fit(parts, m, lambda e: (e.transform(_prep_log1p(_prep_counts(Xh))[:256]),))
 
 
@@ -1326,6 +1331,8 @@ def _(ml, X, yc, yr, Xh=None):
     parts["v3_batch"] = _h(vb.highly_variable_, vb.variances_norm_, vb.highly_variable_nbatches_)
     parts["transform"] = _h(v.transform(C[:256]))
     parts["transform_csr"] = _prep_csr_h(s8.transform(_prep_csr_matrix(L[:256])))
+    # fit_transform is its own public endpoint: the selection and the column subset in one call
+    parts["fit_transform"] = _h(ml.HighlyVariableGenes(flavor="seurat", n_top_genes=6).fit_transform(L))
     return _fit(parts, v, lambda e: (e.transform(_prep_counts(Xh, rows=600, cols=40)[:256]),))
 
 
