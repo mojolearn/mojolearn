@@ -532,3 +532,52 @@ def _(ml, X, yc, yr, Xh=None):
 _batch_decl("n/a:whole-embedding integration (Harmony's clusters and corrections pool every cell; a row "
             "subset is another fit, and there is no held-out transform)", "x-cluster-harmony",
             revision="expansion-batch-2026-09-28-v1")
+
+
+def _cluster_fs_rows(X, n):
+    """FlowSOM lanes' rows: the first n rows of five columns, squashed (lane flowsom-1)."""
+    return np.ascontiguousarray(np.tanh(np.asarray(X[:n, :5], dtype=np.float64)).astype(np.float32))
+
+
+@lane("x-cluster-som")
+def _(ml, X, yc, yr, Xh=None):
+    """SelfOrganizingMap (lane flowsom-1, 2026-11-29; RECORD OWED): 1200 x 5 rows on a 5 x 4 map. Batch training
+    with the bubble neighbourhood (the defaults); online training with the gaussian neighbourhood, two mst runs
+    and manhattan distance; the PCA initialization with chebyshev distance and given radius; given codes with
+    importance weights and cosine distance. The codes, the rows' codes and distances of each; infer maps held-out
+    rows."""
+    Z = _cluster_fs_rows(X, 1200)
+    a = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=4, seed=3).fit(Z)
+    o = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=2, mst=2, training="online", neighborhood="gaussian",
+                             distf="manhattan", seed=4).fit(Z)
+    p = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=3, init="pca", distf=3, radius=(2.0, 0.5)).fit(Z)
+    c0 = np.ascontiguousarray(Z[::60][:20])
+    w = np.asarray([1.0, 2.0, 0.5, 1.0, 1.5], dtype=np.float32)
+    g = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=3, codes=c0, importance=w, distf=4, seed=5).fit(Z)
+    return _fit(dict(codes=_h(a.codes_), labels=_h(a.cluster_labels_), dist=_h(a.distances_),
+                     ocodes=_h(o.codes_), olabels=_h(o.cluster_labels_), odist=_h(o.distances_),
+                     pcodes=_h(p.codes_), plabels=_h(p.cluster_labels_),
+                     gcodes=_h(g.codes_), glabels=_h(g.cluster_labels_), gdist=_h(g.distances_)),
+                a, lambda e: (e.predict(_cluster_fs_rows(Xh, 256)),))
+
+
+_batch_decl(_rows_calls("predict", prep=lambda Xh: _cluster_fs_rows(Xh, 256)), "x-cluster-som")
+
+
+@lane("x-cluster-flowsom")
+def _(ml, X, yc, yr, Xh=None):
+    """FlowSOM (lane flowsom-1, 2026-11-29; RECORD OWED): 1200 x 5 rows on a 5 x 4 map, 20 consensus repetitions of
+    90% of the codes into four metaclusters (average linkage); ward linkage with K = 5 inner clusters and online
+    training. The codes, the metaclustering, the consensus matrix, the tree and the rows' metaclusters of each;
+    infer gives held-out rows' metaclusters."""
+    Z = _cluster_fs_rows(X, 1200)
+    m = ml.FlowSOM(n_clusters=4, xdim=5, ydim=4, rlen=4, H=20, seed=3).fit(Z)
+    w = ml.FlowSOM(n_clusters=3, K=5, xdim=5, ydim=4, rlen=2, H=12, resample_proportion=0.8, linkage="ward",
+                   training="online", seed=7).fit(Z)
+    return _fit(dict(codes=_h(m.codes_), meta=_h(m.metaclustering_), cons=_h(m.consensus_matrix_),
+                     edges=_h(m.mst_edges_), lengths=_h(m.mst_lengths_), labels=_h(m.metacluster_labels_),
+                     wmeta=_h(w.metaclustering_), wcons=_h(w.consensus_matrix_), wlabels=_h(w.labels_)),
+                m, lambda e: (e.predict(_cluster_fs_rows(Xh, 256)),))
+
+
+_batch_decl(_rows_calls("predict", prep=lambda Xh: _cluster_fs_rows(Xh, 256)), "x-cluster-flowsom")
