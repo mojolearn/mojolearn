@@ -158,6 +158,16 @@ def fp_pairs_run(driver: XnDriver, rows: FpRows, res: Int, dist: Bool, caller: S
                                            List[Float64]()))
 
 
+def fp_pairs_fitted_run(driver: XnDriver, rows: FpRows, res: Int, dist: Bool, caller: String) raises:
+    """`fp_pairs_run` for a fitted estimator's query (lane chem-graph-3, the
+    SVM cross-kernel): the index rows are the fitted ones, checked once at
+    fit, so only the query rows are admitted (`fp_query_admit_run`)."""
+    fp_query_admit_run(driver, rows, caller)
+    _ = xn_request_run(driver, XnOpRequest("fp_pairs", [rows.x, rows.y, res],
+                                           [rows.n, rows.m, rows.width, rows.metric, 1 if dist else 0],
+                                           List[Float64]()))
+
+
 def fp_knn_run(driver: XnDriver, rows: FpRows, dist: Int, idx: Int, k: Int, exclude_self: Bool,
                caller: String) raises:
     """The k nearest index rows of every query row (distance ascending, the
