@@ -265,9 +265,9 @@ def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int, contex
               mut mods: NativeModules) raises -> PythonObject:
     """PACK: the kept rows' first `width` values of a rows x d float64 block as a (kept, width) float64 Array."""
     var kept = len(keep)
-    var sel = List[Float64](capacity=kept * width)
-    for i in range(kept):  # small-loop(rows: the kept result rows)
-        for c in range(width):  # small-loop(a kept row's first `width` genes)
-            sel.append(values[keep[i] * d + c])
+    # lane audit-devices (2026-11-29): one block copy per kept row (was one append per value); the same values
+    var sel = List[Float64](length=max(1, kept * width), fill=0.0)
+    for i in range(kept):  # small-loop(rows: the kept result rows, one block copy each)
+        unsafe_memcpy(dest=sel.unsafe_ptr() + i * width, src=values.unsafe_ptr() + keep[i] * d, count=width)
     var flat = _py_array(mods.module("array"), "d", sel.unsafe_ptr().bitcast[UInt8](), kept * width * 8)
     return _xc_array(flat, Python.tuple(kept, width), "<f8", "d", context)
