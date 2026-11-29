@@ -579,7 +579,8 @@ class GradientBoosting(_NumericModeMixin):
     ``SymmetricTree``, ``Depthwise``, ``Lossguide``), losses and leaf estimators.
     ``X`` is ``(n_samples, n_features)`` and is converted to float32.
 
-    Under the default ``grow_policy='SymmetricTree'`` every default follows
+    Under ``grow_policy='SymmetricTree'`` (what the default None resolves to
+    unless a split constraint is set) every default follows
     CatBoost's GPU learner (``task_type='GPU'``), not scikit-learn, and several
     of these change results: 1000 iterations, an automatically chosen learning
     rate, depth 6, ``l2_leaf_reg=3``, 128 borders, ``random_strength=1``,
@@ -650,7 +651,10 @@ class GradientBoosting(_NumericModeMixin):
     loss_border : float, optional
         ``Logloss``'s target threshold, default 0.5.
     leaf_estimation_method : {'Newton', 'Gradient', 'Exact', 'Simple'}, optional
-        None lets the loss decide, as in CatBoost. ``'Newton'`` is refused for
+        None lets the loss decide, as in CatBoost, and resolves to
+        ``'Newton'`` when a split constraint (``monotone_constraints``,
+        ``interaction_constraints``, ``reg_alpha``, ``max_delta_step``) is
+        set. ``'Newton'`` is refused for
         Quantile, MAE, LogLinQuantile, MAPE and Lq with q < 2, whose second
         derivative is zero. ``'Simple'`` keeps the leaf values the tree
         search computed: it runs one iteration, on SymmetricTree with Plain
@@ -658,7 +662,7 @@ class GradientBoosting(_NumericModeMixin):
     leaf_estimation_iterations : int, optional
         None lets the loss decide; under SymmetricTree, fewer than 200
         iterations on fewer than 20 features then sets it to 1, as CatBoost
-        does.
+        does. With ``reg_alpha`` above 0, None resolves to 1.
     bootstrap_type : {'Bayesian', 'Bernoulli', 'Poisson', 'No'}, optional
         None under SymmetricTree is ``'Bayesian'`` (CatBoost's GPU default);
         under Depthwise and Lossguide it means no row sampling. ``'Bernoulli'``
@@ -707,8 +711,10 @@ class GradientBoosting(_NumericModeMixin):
     best_model_min_trees : int, default 1
         The truncation never keeps fewer than this many trees.
     score_function : {'Cosine', 'L2', 'NewtonCosine', 'NewtonL2'}, optional
-        The split score. None is CatBoost's default for the policy: Cosine for
-        SymmetricTree and Depthwise, NewtonL2 for Lossguide or a LightGBM ranking loss. Only Cosine
+        The split score. None (the default, which ``get_params`` reports as
+        None) chooses for the fit: CatBoost's default for the policy, Cosine for
+        SymmetricTree and Depthwise, NewtonL2 for Lossguide or a LightGBM ranking loss; and
+        NewtonL2 when ``monotone_constraints`` is set. Only Cosine
         scores carry ``random_strength`` noise. For RMSE each Newton spelling
         gives the same model as its plain twin. CatBoost's SolarL2, LOOL2 and
         SatL2 are refused by name.
@@ -746,7 +752,14 @@ class GradientBoosting(_NumericModeMixin):
         Which permutation estimates the CTRs. None means
         ``permutation_count - 1``. Only the categorical path reads it; it is
         refused otherwise.
-    grow_policy : {'SymmetricTree', 'Depthwise', 'Lossguide'}, default 'SymmetricTree'
+    grow_policy : {'SymmetricTree', 'Depthwise', 'Lossguide'}, optional
+        None (the default, which ``get_params`` reports as None) chooses
+        for the fit: ``'SymmetricTree'``, or ``'Depthwise'`` when
+        ``monotone_constraints``, ``interaction_constraints``, ``reg_alpha``
+        or ``max_delta_step`` is set, since those need one split per leaf;
+        the defaults that follow the policy (``n_estimators``,
+        ``learning_rate``, ``bootstrap_type``, ``random_strength``) follow
+        the chosen one.
         ``SymmetricTree`` grows oblivious trees; ``Depthwise`` splits every
         improving leaf of a level on its own best split; ``Lossguide`` splits
         one leaf per step, the best-scoring one, until ``max_leaves``. The
@@ -825,57 +838,78 @@ class GradientBoosting(_NumericModeMixin):
         Force the prediction to move in one direction with a feature, the
         other features held fixed: 1 means it never decreases as the feature
         grows, -1 that it never increases, 0 leaves the feature free. Give
-        one value per feature in column order (a list or tuple, or XGBoost's
-        text form ``"(1,0,-1)"``), or a dict from a column index or a column
-        name to its value; names are the string column names of the pandas
-        DataFrame passed to ``fit``. As in XGBoost and LightGBM's ``'basic'``
-        method, a split on a constrained feature must order its two sides,
-        and each side is then bounded by their mid-point all the way down.
-        Requires ``grow_policy='Depthwise'`` or ``'Lossguide'`` and
-        ``loss`` ``'RMSE'``, ``'Logloss'`` or ``'CrossEntropy'``. The bounds
-        are Newton steps: with ``score_function`` unset the fit uses
-        ``'NewtonL2'``, and with ``leaf_estimation_method`` unset
-        ``'Newton'``; an explicit ``'Cosine'`` or ``'L2'`` score, or another
-        leaf method, is refused. A constrained feature may not be
-        categorical.
+        one value per feature in column order (a list, tuple or array, or
+        XGBoost's text form ``"(1,0,-1)"``), or a dict from a column index
+        or a column name to its value, features not named being free; names
+        are the string column names of the pandas DataFrame passed to
+        ``fit``. As in XGBoost and LightGBM's ``'basic'`` method, a split on
+        a constrained feature whose two sides would break the direction is
+        not allowed, and both sides are then bounded by the mid-point of
+        their values all the way down. On a column listed in
+        ``one_hot_features`` the direction is of each split-off category
+        against the rest, as XGBoost treats its categorical splits; a
+        categorical feature encoded by target statistics cannot be
+        constrained and raises. Supported for ``loss`` ``'RMSE'``,
+        ``'Logloss'`` and ``'CrossEntropy'``. It works with the other
+        settings left at None: ``grow_policy`` then resolves to
+        ``'Depthwise'``, ``score_function`` to ``'NewtonL2'`` and
+        ``leaf_estimation_method`` to ``'Newton'`` (the bounds are Newton
+        steps). An explicit ``'SymmetricTree'``, an explicit ``'Cosine'`` or
+        ``'L2'`` score, or another leaf method raises ``ValueError`` naming
+        the setting.
     interaction_constraints : sequence of sequences or str, optional
-        Groups of features that may appear together on one path of a tree,
-        each a list of column indices or column names, such as
-        ``[[0, 1], [2, 3, 4]]`` (or that list as text, with indices). As in
-        XGBoost, a node may split on the features already used above it and
-        on every feature of each group that contains all of them; a feature
-        in no group can only be combined with itself. Same grow policies and
-        losses as ``monotone_constraints``. Not available when a categorical
+        Groups of features that may interact, each a list of column indices
+        or column names, such as ``[[0, 1], [2, 3, 4]]``; XGBoost's text form
+        ``"[[0, 1], [2, 3, 4]]"`` and LightGBM's ``"[0,1],[2,3,4]"`` are
+        accepted with indices. As XGBoost documents: below a split on a
+        feature, a node may split on the features already used above it and
+        on every feature of every group that contains one of them, so
+        overlapping groups are unioned along the path
+        (``[[0, 1], [1, 3, 4]]`` allows ``{0, 1, 3, 4}`` below splits on 0
+        and 1). A feature in no group may be used at the root of a tree,
+        and below a split on it only the features already on the path may
+        be used. Same losses and the same resolution of settings left at
+        None as ``monotone_constraints``. Not available when a categorical
         feature is encoded by target statistics: list such columns in
         ``one_hot_features``.
-    reg_alpha : float, default 0.0
+    reg_alpha : float, optional
         L1 penalty on leaf values (XGBoost's ``reg_alpha``, LightGBM's
-        ``lambda_l1``): a leaf's gradient sum is shrunk toward zero by this
-        amount before the leaf value and the split gain are computed, beside
-        the L2 penalty ``l2_leaf_reg``. Above 0 it needs the same grow
-        policies and losses as ``monotone_constraints`` and one leaf
-        iteration: ``leaf_estimation_iterations`` unset becomes 1, another
-        explicit value is refused.
-    max_delta_step : float, default 0.0
+        ``lambda_l1``), beside the L2 penalty ``l2_leaf_reg``. None (the
+        default) and 0 mean no penalty. A leaf's value is its gradient sum
+        shrunk toward zero by this amount, over the Hessian sum plus the L2
+        penalty, and the split gain is the exact reduction of the penalized
+        objective at the leaf values, as in XGBoost. Above 0 it needs the
+        same losses as ``monotone_constraints`` and one leaf iteration:
+        ``grow_policy`` left at None resolves to ``'Depthwise'`` and
+        ``leaf_estimation_iterations`` to 1; another explicit value raises.
+    max_delta_step : float, optional
         Largest absolute value a leaf may take before the learning rate is
-        applied, 0 meaning no limit (XGBoost's ``max_delta_step``). The limit
-        holds for the leaf's final value: with more than one leaf iteration
-        every step is clamped so the accumulated value never leaves it.
-        Above 0 it needs the same grow policies and losses as
-        ``monotone_constraints``.
+        applied (XGBoost's and LightGBM's ``max_delta_step``). None (the
+        default), 0 and any value below 0 mean no limit. The limit is
+        applied to the leaf value before a monotone bound, and holds for
+        the leaf's final value: with more than one leaf iteration every
+        step is clamped so the accumulated value never leaves it. Above 0
+        it needs the same losses as ``monotone_constraints``, and
+        ``grow_policy`` left at None resolves to ``'Depthwise'``.
     scale_pos_weight : float, optional
-        Weight of the positive class in a binary ``'Logloss'`` fit; the same
-        setting as ``class_weights=[1.0, scale_pos_weight]``, so giving both
-        raises ``ValueError``. None means 1.
+        Weight of the positive class in a binary ``'Logloss'`` fit: the
+        gradient and Hessian of every positive row are multiplied by it, as
+        in XGBoost and LightGBM. It must be above 0. None (the default)
+        means 1. It is the same setting as
+        ``class_weights=[1.0, scale_pos_weight]``, so giving both raises
+        ``ValueError``.
     monotone_constraints_method : {'basic'}, default 'basic'
-        How monotone constraints are enforced. LightGBM's ``'intermediate'``
-        and ``'advanced'`` raise ``NotImplementedError``.
+        How monotone constraints are enforced, by LightGBM's names.
+        ``'basic'`` is XGBoost's method. ``'intermediate'`` and
+        ``'advanced'`` raise ``NotImplementedError``.
     monotone_penalty : float, default 0.0
-        LightGBM's ``monotone_penalty``: splits on a constrained feature are
-        forbidden on the first ``int(monotone_penalty)`` levels of a tree,
-        and below them their gain is discounted by a factor that fades with
-        depth, so constrained features are used lower in the tree. Read only
-        with ``monotone_constraints``; a value above 0 without them raises.
+        LightGBM's ``monotone_penalty``: the gain of a split on a
+        constrained feature is multiplied by a factor that is almost zero on
+        the first ``int(monotone_penalty)`` levels of a tree (such a split is
+        taken there only when no other split improves the fit) and that
+        rises toward 1 with depth below them, so constrained features are
+        used lower in the tree. Read only with ``monotone_constraints``; a
+        value above 0 without them raises.
     device : {None, "gpu", "cpu"}, default=None
         Where the model is fitted and predicts. None uses this
         installation's device, ``"cpu"`` runs on the CPU and ``"gpu"``
@@ -999,7 +1033,7 @@ class GradientBoosting(_NumericModeMixin):
         class_weights=None,
         permutation_count=None,
         ctr_estimation_permutation_id=None,
-        grow_policy="SymmetricTree",
+        grow_policy=None,
         max_leaves=None,
         min_data_in_leaf=1,
         min_split_gain=None,
@@ -1012,8 +1046,8 @@ class GradientBoosting(_NumericModeMixin):
         max_ctr_complexity=None,
         monotone_constraints=None,
         interaction_constraints=None,
-        reg_alpha=0.0,
-        max_delta_step=0.0,
+        reg_alpha=None,
+        max_delta_step=None,
         scale_pos_weight=None,
         monotone_constraints_method="basic",
         monotone_penalty=0.0,
