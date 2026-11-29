@@ -51,6 +51,13 @@ SIGBUS, SIGILL, SIGFPE) is run once more under `python -X faulthandler` and, whe
 `gdb -batch -ex run -ex bt -ex 'thread apply all bt 12'`. Both outputs go to <out>/crashes/<unit>.txt and SUMMARY.txt
 gets one line per crash with its top native frame (gdb) and top Python frame (faulthandler). The reruns are
 diagnostics only: the unit's status stays `crash`.
+
+NUMERIC MODE (SMOKE_NUMERIC_MODE, default identical; lane fast-tier-coexist, 2026-11-29): every unit's process gets
+MOJOLEARN_NUMERIC_MODE=<mode>. Under `fast` (a wheel built with MOJOLEARN_RELEASE_MODES="identical fast") the imports
+and tests run with fast as the process default and the lanes pass the harness's `--allow-fast` (fast promises no
+bits, so the lanes find what crashes or refuses and compare nothing). `verify` itself makes the identity claim of
+identical only and refuses a fast process with exit 3 (python/mojolearn/_verify.py EXIT_REFUSED_FAST); the shell's
+selftest step expects that refusal under fast (`step --expect-rc 3`). The `plan` header names the mode.
 """
 import argparse
 import json
@@ -69,6 +76,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+#: the numeric mode every unit runs under (module docstring NUMERIC MODE); read once, here
+NUMERIC_MODE = (os.environ.get("SMOKE_NUMERIC_MODE") or "identical").strip().lower()
+if NUMERIC_MODE not in ("identical", "fast"):
+    raise SystemExit(f"SMOKE_NUMERIC_MODE is identical or fast, not {NUMERIC_MODE!r}")
 #: memory reserved for a unit the plan input has not measured (MB)
 MEM_PER_WORKER_MB = 2048
 #: GPU mode: device memory budgeted per worker (MB). Each unit is its own process with its own device context and
@@ -536,7 +547,7 @@ def empty_dir(out, name):
 
 def child_env(extra=None):
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")}
-    env.update(MOJOLEARN_NUMERIC_MODE="identical", PYTHONNOUSERSITE="1")
+    env.update(MOJOLEARN_NUMERIC_MODE=NUMERIC_MODE, PYTHONNOUSERSITE="1")
     env.update(extra or {})
     return env
 
@@ -702,6 +713,8 @@ def lane_argv(python, lane, jdir, gpu, vendor):
                  "--cpu-json", str(files["cpu"])]
     else:
         argv += ["--require-backend", "cpu", "--json", str(files["cpu"])]
+    if NUMERIC_MODE == "fast":
+        argv.append("--allow-fast")  # a fast smoke compares nothing (module docstring NUMERIC MODE)
     return argv + ["--fail-on-refused", "--no-batch", "--no-rlpair"]
 
 
@@ -872,19 +885,26 @@ def cmd_step(args):
     argv = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     cwd = args.cwd or empty_dir(args.out, args.name)
     rc, _, seconds, peak = run_unit(argv, Path(args.out) / f"{args.name}.log", cwd, child_env(), args.timeout)
-    summary(args.out, f"{args.name} rc={rc} seconds={seconds:.0f} peak_rss_mb={peak:.0f} log={args.name}.log")
+    # --expect-rc N (default 0): the command's documented answer for this run is exit N (verify's refusal of a fast
+    # process is exit 3); that exit reads rc=0 and any other one fails, with the command's own exit kept on the line.
+    expect = args.expect_rc
+    verdict = 0 if rc == expect else (rc if rc != 0 else 1)
+    shown = f" exit={rc} expected_exit={expect}" if expect != 0 else ""
+    summary(args.out, f"{args.name} rc={verdict}{shown} seconds={seconds:.0f} peak_rss_mb={peak:.0f} "
+                      f"log={args.name}.log")
     if rc in CRASH_RC:
         top = crash_trace(args.name, argv, args.out, cwd, child_env())
         summary(args.out, f"  {args.name} crash rc={rc}: {top} (crashes/{safe_name(args.name)}.txt)")
-    print(f"{args.name} rc={rc}", flush=True)
-    return rc
+    print(f"{args.name} rc={verdict}", flush=True)
+    return verdict
 
 
 def cmd_plan(args):
     """The header lines: the allocation (cores, memory) and, in GPU mode, the GPU (name, driver, memory) and the
     worker plan (cores capped by the GPU's free memory per worker)."""
     w = args.jobs or cores()
-    lines = [f"# allocation cores={cores()} mem_available_mb={mem_available_mb()}"]
+    lines = [f"# allocation cores={cores()} mem_available_mb={mem_available_mb()}",
+             f"# numeric mode {NUMERIC_MODE} (SMOKE_NUMERIC_MODE; every unit's MOJOLEARN_NUMERIC_MODE)"]
     if args.gpu:
         info = gpu_info()
         cap = gpu_worker_cap(info, args.gpu_mb_per_worker)
@@ -927,6 +947,8 @@ def main(argv=None):
         if name == "step":
             p.add_argument("--name", required=True)
             p.add_argument("--cwd", default="")
+            p.add_argument("--expect-rc", type=int, default=0,
+                           help="the command's expected exit for this run (default 0); it reads rc=0")
             p.add_argument("cmd", nargs=argparse.REMAINDER)
             continue
         p.add_argument("--python", required=True, help="the venv's python, holding the installed wheel")

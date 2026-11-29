@@ -46,7 +46,9 @@
 # Environment: PYTHON (default python3), SOURCE_ROOT (the checkout whose tests run; default this script's tree),
 # SOURCE_COMMIT (the wheel's commit, for the harness's provenance), VENV (default a fresh mktemp dir),
 # MEMORY_FROM (an earlier OUT: plan each pool from its results.tsv instead of the committed plan), STEPS (default all),
-# CENSUS_STANDS (non-empty: the frames step is skipped with that line; set by the dispatcher's census skip rule).
+# CENSUS_STANDS (non-empty: the frames step is skipped with that line; set by the dispatcher's census skip rule),
+# SMOKE_NUMERIC_MODE (identical, the default, or fast: every unit's MOJOLEARN_NUMERIC_MODE; under fast the lanes pass
+# --allow-fast and the selftest expects verify's fast refusal, exit 3; wheel_verify_smoke.py NUMERIC MODE).
 # GPU MODE (SMOKE_SIDE=gpu; Andrew 2026-11-25: the smoke runs on the GPU side too, cheap and fast, after every build;
 # tools/ops/gpu_smoke_job.sh runs it on the L40S): WHEEL_DIR holds the core wheel and exactly one GPU plugin wheel
 # (mojolearn_nvidia-*.whl or mojolearn_amd-*.whl); `install` installs both and fails unless mojolearn.vendor() is a
@@ -158,7 +160,11 @@ if want install && [ -e "$WHEEL" ]; then
 fi
 # shellcheck disable=SC2046,SC2086
 want imports && $HELPER imports --python "$VPY" --out "$OUT" $GPU_FLAG $(mem imports)
-want selftest && $HELPER step --out "$OUT" --name selftest --timeout 900 -- "$VPY" -I -m mojolearn verify --tamper-test
+# Under SMOKE_NUMERIC_MODE=fast verify's answer is its documented refusal of a fast process (exit 3): the step
+# expects it, so a crash or any other exit still fails (wheel_verify_smoke.py NUMERIC MODE).
+SELFTEST_EXPECT=0
+[ "${SMOKE_NUMERIC_MODE:-identical}" = fast ] && SELFTEST_EXPECT=3
+want selftest && $HELPER step --out "$OUT" --name selftest --timeout 900 --expect-rc "$SELFTEST_EXPECT" -- "$VPY" -I -m mojolearn verify --tamper-test
 # shellcheck disable=SC2046,SC2086
 want lanes && $HELPER lanes --python "$VPY" --out "$OUT" --commit "${SOURCE_COMMIT:-}" $GPU_FLAG $(mem lanes)
 # CENSUS_STANDS (tools/ops/verify_smoke_dispatch.py's skip rule): nothing the census reads changed since the last
