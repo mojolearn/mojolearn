@@ -40,7 +40,9 @@
 ``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same
 Mojolearn estimators the rest of the library offers, called the way Scanpy
 calls its own functions: ``pp.normalize_total(adata)``, ``pp.pca(adata)``,
-``pp.neighbors(adata)``, ``tl.leiden(adata)``, ``tl.umap(adata)``. Each
+``pp.neighbors(adata)``, ``tl.leiden(adata)``, ``tl.umap(adata)``, and
+the spatial functions the way Squidpy calls them:
+``gr.spatial_neighbors(adata)``, ``gr.nhood_enrichment(adata, "cluster")``. Each
 function reads its input from the AnnData object (``X``, a ``layer``, an
 ``obsm`` representation, an ``obsp`` graph or ``obs`` columns), runs one
 Mojolearn estimator, and writes the results where Scanpy writes them
@@ -78,7 +80,7 @@ from types import SimpleNamespace as _Namespace
 
 from .._optional_numpy import require_numpy as _require_numpy
 
-__all__ = ["pp", "tl", "FUNCTIONS"]
+__all__ = ["pp", "tl", "gr", "FUNCTIONS"]
 
 
 def _import_anndata():
@@ -146,6 +148,11 @@ def _groups_codes(adata, args, value):
     if isinstance(value, str):
         value = [value]
     return [_reference_code(adata, args, v) for v in value]  # over the named groups (admission)
+
+
+def _library_codes(adata, args, value):
+    """`library_key` of gr.nhood_enrichment: the codes of that categorical obs column."""
+    return _codes(adata, value)
 
 
 def _objective_function(adata, args, value):
@@ -681,8 +688,8 @@ FUNCTIONS = (
         """),
     # lane scvi-2 (2026-11-29): scvi-tools' `SCVI.setup_anndata(adata, layer, batch_key)`, `SCVI(adata).train()`
     # and `obsm["X_scVI"] = model.get_latent_representation()` as one call of SCVI.fit_transform (one binding
-    # call); not exposed until the lane is "main" (SCVI is in docs-site/api_exclude.txt until the release's
-    # verification). Lane scvi-3: `labels_key` (setup_anndata's, read by dispersion='gene-label'), the model's
+    # call); not exposed while SCVI is in docs-site/api_exclude.txt (until the release's verification): set the
+    # lane to "main" when SCVI leaves that list. Lane scvi-3: `labels_key` (setup_anndata's, read by dispersion='gene-label'), the model's
     # latent_distribution and the train() split and stopping keywords; a sparse X or layer goes to the
     # estimator as it is (its door admits CSR natively).
     Row("tl.scvi", "SCVI", "fit_transform", "X+batch+labels",
@@ -719,6 +726,182 @@ FUNCTIONS = (
             Train on ``adata.layers[layer]`` instead of ``adata.X``.
         key_added : str or None, default None
             Write ``obsm[key_added]`` instead of ``obsm['X_scVI']``.
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
+    # audit-api (2026-11-29): the wave's single-cell and spatial functions where Scanpy's external API and Squidpy
+    # write them (sce.tl.phenograph; sq.gr.*), each one call of the public function or estimator.
+    Row("tl.phenograph", "PhenoGraph", "fit", "rep",
+        (P("clustering_algo", "louvain", "clustering_algo"), P("k", 30, "k"), P("directed", False, "directed"),
+         P("prune", False, "prune"), P("min_cluster_size", 10, "min_cluster_size"), P("jaccard", True, "jaccard"),
+         P("primary_metric", "euclidean", "primary_metric"), P("n_jobs", -1, "n_jobs"), P("q_tol", 1e-3, "q_tol"),
+         P("louvain_time_limit", 2000, "louvain_time_limit"), P("nn_method", "kdtree", "nn_method"),
+         P("partition_type", None, "partition_type"), P("resolution_parameter", 1, "resolution_parameter"),
+         P("n_iterations", -1, "n_iterations"), P("use_weights", True, "use_weights"), P("seed", None, "seed"),
+         P("use_rep", None), _COPY),
+        (O("obs", "pheno_{clustering_algo}", None, ("labels", None)),
+         O("obsp", "pheno_jaccard_graph", None, ("csr_attr", "graph_")),
+         O("uns", "pheno_jaccard_q", None, ("attr", "Q_"))),
+        "main",
+        """PhenoGraph clustering, as Scanpy's ``external.tl.phenograph``.
+
+        Runs :class:`mojolearn.PhenoGraph` on ``obsm['X_pca']`` (or ``obsm[use_rep]``; ``X`` when there is
+        no PCA) and writes the clusters to ``obs['pheno_louvain']`` (or ``obs['pheno_leiden']``) as a
+        categorical (communities below ``min_cluster_size`` are missing), the Jaccard graph to
+        ``obsp['pheno_jaccard_graph']`` and the partition's quality to ``uns['pheno_jaccard_q']``.
+
+        Parameters
+        ----------
+        adata : AnnData
+        clustering_algo, k, directed, prune, min_cluster_size, jaccard, primary_metric, n_jobs, q_tol,
+        louvain_time_limit, nn_method, partition_type, resolution_parameter, n_iterations, use_weights, seed
+            As :class:`mojolearn.PhenoGraph` (phenograph's ``cluster``).
+        use_rep : str or None, default None
+            The ``obsm`` representation to cluster.
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
+    Row("gr.spatial_neighbors", "spatial_neighbors", None, "spatial_nb",
+        (P("spatial_key", "spatial"), P("library_key", None), P("coord_type", None), P("n_neighs", 6, "n_neighs"),
+         P("radius", None, "radius"), P("delaunay", False, "delaunay"), P("n_rings", 1, "n_rings"),
+         P("percentile", None, "percentile"), P("transform", None, "transform"), P("set_diag", False, "set_diag"),
+         P("key_added", "spatial"), _COPY),
+        (O("obsp", "{key_added}_connectivities", None, ("csr_result_item", 0)),
+         O("obsp", "{key_added}_distances", None, ("csr_result_item", 1)),
+         O("uns", "{key_added}_neighbors", None, ("spatial_meta", None))),
+        "main",
+        """Spatial neighbor graph of the cells, as Squidpy's ``gr.spatial_neighbors``.
+
+        Runs :func:`mojolearn.spatial_neighbors` on ``obsm[spatial_key]`` and writes
+        ``obsp[key_added + '_connectivities']``, ``obsp[key_added + '_distances']`` and
+        ``uns[key_added + '_neighbors']`` (the two keys and the parameters). With ``coord_type=None`` the
+        coordinates are a Visium grid when ``uns['spatial']`` exists, as in Squidpy, else generic.
+
+        Parameters
+        ----------
+        adata : AnnData
+        spatial_key : str, default "spatial"
+            The ``obsm`` key of the coordinates.
+        library_key : None
+            Must be None: one graph over every library; run per library for separate graphs.
+        coord_type : {"grid", "generic"} or None, default None
+            The coordinate type; None decides from ``uns['spatial']``.
+        n_neighs, radius, delaunay, n_rings, percentile, transform, set_diag
+            As :func:`mojolearn.spatial_neighbors`.
+        key_added : str, default "spatial"
+            The prefix of the keys written.
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
+    Row("gr.spatial_autocorr", "spatial_autocorr", None, "autocorr",
+        (P("connectivity_key", "spatial_connectivities"), P("genes", None), P("mode", "moran", "mode"),
+         P("transformation", True, "transformation"), P("n_perms", None, "n_perms"),
+         P("two_tailed", False, "two_tailed"), P("corr_method", "fdr_bh", "corr_method"), P("attr", "X"),
+         _LAYER, P("seed", None, "seed"), P("use_raw", False), _COPY, P("n_jobs", None, "n_jobs"),
+         P("backend", "loky", "backend"), P("show_progress_bar", True, "show_progress_bar")),
+        (O("uns", "{_uns_key}", None, ("autocorr_frame", None)),),
+        "main",
+        """Global spatial autocorrelation of the genes, as Squidpy's ``gr.spatial_autocorr``.
+
+        Runs :func:`mojolearn.spatial_autocorr` on ``adata.X`` (or ``layer``) over the graph
+        ``obsp[connectivity_key]`` and writes ``uns['moranI']`` (or ``uns['gearyC']``) as a data frame
+        indexed by gene, sorted by the statistic. ``genes=None`` tests the highly variable genes when
+        ``var['highly_variable']`` exists, else every gene, as Squidpy.
+
+        Parameters
+        ----------
+        adata : AnnData
+        connectivity_key : str, default "spatial_connectivities"
+            The ``obsp`` graph.
+        genes : str, list of str or None, default None
+            The genes (``var_names``) to test.
+        mode, transformation, n_perms, two_tailed, corr_method, seed, n_jobs, backend, show_progress_bar
+            As :func:`mojolearn.spatial_autocorr`.
+        attr : {"X"}, default "X"
+            Only ``'X'``: Squidpy's ``'obs'`` and ``'obsm'`` raise ValueError.
+        layer : str or None, default None
+            Read ``adata.layers[layer]`` instead of ``adata.X``.
+        use_raw : bool, default False
+            Must be False (``adata.raw`` is not read).
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
+    Row("gr.nhood_enrichment", "nhood_enrichment", None, "clusters+spatial_graph",
+        (P("cluster_key", None, pos=True), P("library_key", None, "libraries", False, _library_codes),
+         P("connectivity_key", None), P("n_perms", 1000, "n_perms"), P("numba_parallel", False, "numba_parallel"),
+         P("seed", None, "seed"), _COPY, P("n_jobs", None, "n_jobs"), P("backend", "loky", "backend"),
+         P("show_progress_bar", True, "show_progress_bar")),
+        (O("uns", "{cluster_key}_nhood_enrichment/zscore", None, ("result_item", 0)),
+         O("uns", "{cluster_key}_nhood_enrichment/count", None, ("result_item", 1))),
+        "main",
+        """Neighborhood enrichment of the cluster pairs, as Squidpy's ``gr.nhood_enrichment``.
+
+        Runs :func:`mojolearn.nhood_enrichment` on the categorical ``obs[cluster_key]`` over
+        ``obsp[connectivity_key]`` (default ``'spatial_connectivities'``) and writes
+        ``uns[cluster_key + '_nhood_enrichment']`` with ``zscore`` and ``count``.
+
+        Parameters
+        ----------
+        adata : AnnData
+        cluster_key : str
+            The categorical ``obs`` column of the clusters.
+        library_key : str or None, default None
+            The categorical ``obs`` column of the libraries; permutations stay within a library.
+        connectivity_key : str or None, default None
+            The ``obsp`` graph; None is ``'spatial_connectivities'``.
+        n_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar
+            As :func:`mojolearn.nhood_enrichment`.
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
+    Row("gr.co_occurrence", "co_occurrence", None, "spatial+clusters",
+        (P("cluster_key", None, pos=True), P("spatial_key", "spatial"), P("interval", 50, "interval"), _COPY,
+         P("n_splits", None, "n_splits"), P("n_jobs", None, "n_jobs"), P("backend", "loky", "backend"),
+         P("show_progress_bar", True, "show_progress_bar")),
+        (O("uns", "{cluster_key}_co_occurrence/occ", None, ("result_item", 0)),
+         O("uns", "{cluster_key}_co_occurrence/interval", None, ("result_item", 1))),
+        "main",
+        """Co-occurrence of the clusters by distance, as Squidpy's ``gr.co_occurrence``.
+
+        Runs :func:`mojolearn.co_occurrence` on ``obsm[spatial_key]`` and the categorical
+        ``obs[cluster_key]`` and writes ``uns[cluster_key + '_co_occurrence']`` with ``occ`` and
+        ``interval``.
+
+        Parameters
+        ----------
+        adata : AnnData
+        cluster_key : str
+            The categorical ``obs`` column of the clusters.
+        spatial_key : str, default "spatial"
+            The ``obsm`` key of the coordinates.
+        interval, n_splits, n_jobs, backend, show_progress_bar
+            As :func:`mojolearn.co_occurrence`.
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
+    Row("gr.ripley", "ripley", None, "spatial+clusters",
+        (P("cluster_key", None, pos=True), P("mode", "F", "mode"), P("spatial_key", "spatial"),
+         P("metric", "euclidean", "metric"), P("n_neigh", 2, "n_neigh"), P("n_simulations", 100, "n_simulations"),
+         P("n_observations", 1000, "n_observations"), P("max_dist", None, "max_dist"), P("n_steps", 50, "n_steps"),
+         P("seed", None, "seed"), _COPY),
+        (O("uns", "{cluster_key}_ripley_{mode}", None, ("dict_result", None)),),
+        "main",
+        """Ripley's statistics of the clusters, as Squidpy's ``gr.ripley``.
+
+        Runs :func:`mojolearn.ripley` on ``obsm[spatial_key]`` and the categorical ``obs[cluster_key]``
+        and writes ``uns[cluster_key + '_ripley_' + mode]``: the result's arrays (``'<mode>_stat'``,
+        ``'sims_stat'``, ``'bins'``, ``'pvalues'``, ``'clusters'``, ``'area'``), its tables as arrays
+        rather than Squidpy's long data frame.
+
+        Parameters
+        ----------
+        adata : AnnData
+        cluster_key : str
+            The categorical ``obs`` column of the clusters.
+        mode, metric, n_neigh, n_simulations, n_observations, max_dist, n_steps, seed
+            As :func:`mojolearn.ripley`.
+        spatial_key : str, default "spatial"
+            The ``obsm`` key of the coordinates.
         copy : bool, default False
             Return a modified copy instead of modifying ``adata``.
         """),
@@ -831,8 +1014,48 @@ def _paga_groups(adata, args):
     return _codes(adata, args["groups"])
 
 
+def _spatial_nb_inputs(adata, args):
+    """gr.spatial_neighbors' call: the coordinates, and `coord_type` resolved as Squidpy does (a Visium grid when
+    `uns['spatial']` exists, else generic)."""
+    if args.get("library_key") is not None:
+        raise ValueError("library_key (one graph per library) is not offered; run gr.spatial_neighbors on each "
+                         "library's cells")
+    coord_type = args.get("coord_type")
+    if coord_type is None:
+        coord_type = args["coord_type"] = "grid" if "spatial" in adata.uns else "generic"
+    return (adata.obsm[args["spatial_key"]],), {"coord_type": coord_type}
+
+
+def _autocorr_inputs(adata, args):
+    """gr.spatial_autocorr's call: X (or the layer), the obsp graph, and `genes` as column indices (Squidpy's
+    gene names; None: the highly variable genes when var holds them, as Squidpy, else every gene)."""
+    if args.get("attr", "X") != "X":
+        raise ValueError(f"attr={args['attr']!r} is not offered; the genes of X (or layer) are tested")
+    if args.get("use_raw"):
+        raise ValueError("use_raw=True is not offered; pass layer= for another matrix")
+    genes = args.get("genes")
+    if genes is None and "highly_variable" in adata.var:
+        genes = adata.var_names[adata.var["highly_variable"].to_numpy(dtype=bool)]
+    columns = None
+    if genes is not None:
+        names = [genes] if isinstance(genes, str) else list(genes)
+        columns = adata.var_names.get_indexer(names)
+        unknown = [name for name, at in zip(names, columns) if at < 0]  # over the named genes (admission)
+        if unknown:
+            raise ValueError(f"genes not in adata.var_names: {unknown[:5]!r}")
+        columns = [int(at) for at in columns]  # over the named genes
+    args["_uns_key"] = "moranI" if args.get("mode") == "moran" else "gearyC"
+    return (_matrix(adata, args), adata.obsp[args["connectivity_key"]]), {"genes": columns}
+
+
+def _spatial_graph(adata, args):
+    return adata.obsp[args.get("connectivity_key") or "spatial_connectivities"]
+
+
 #: Input form -> the positional arguments of the one call.
 _SOURCES = {
+    "clusters+spatial_graph": lambda adata, args: (_codes(adata, args["cluster_key"]), _spatial_graph(adata, args)),
+    "spatial+clusters": lambda adata, args: (adata.obsm[args["spatial_key"]], _codes(adata, args["cluster_key"])),
     "X": lambda adata, args: (_matrix(adata, args),),
     "rep": lambda adata, args: (_representation(adata, args),),
     "graph": lambda adata, args: (_graph(adata, args),),
@@ -853,6 +1076,8 @@ _SOURCES = {
 #: Input forms that also give keywords of the one call: form -> (adata, args) -> (positional, keywords).
 _KEYWORD_SOURCES = {
     "umap": _umap_inputs,
+    "spatial_nb": _spatial_nb_inputs,
+    "autocorr": _autocorr_inputs,
 }
 
 
@@ -936,6 +1161,22 @@ def _pack(adata, args, model, result, value):
         return _key(O(None, what[0], what[1], None), args)
     if kind == "rank_genes":
         return _rank_genes(adata, args, result, what)
+    if kind == "csr_result_item":  # item WHAT of a returned tuple of CSR graph records
+        record = result[what]
+        return _csr((record.indptr, record.indices, record.data), record.shape)
+    if kind == "result_item":  # item WHAT of a returned tuple, as an array view
+        return _np.asarray(result[what])
+    if kind == "dict_result":  # a returned dict of arrays, each as an array view
+        return {name: _np.asarray(item) for name, item in result.items()}  # over the result's keys
+    if kind == "spatial_meta":  # Squidpy's uns[key_added + '_neighbors']
+        return {"connectivities_key": args["key_added"] + "_connectivities",
+                "distances_key": args["key_added"] + "_distances",
+                "params": {"n_neighbors": args["n_neighs"], "coord_type": args["coord_type"],
+                           "radius": args["radius"], "transform": args["transform"]}}
+    if kind == "autocorr_frame":  # Squidpy's data frame: one row per tested gene, named by var_names
+        index = adata.var_names.take(_np.asarray(result["genes"]))
+        return _pandas.DataFrame({name: _np.asarray(item) for name, item in result.items()  # over the columns
+                                  if name != "genes"}, index=index)
     raise AssertionError(kind)
 
 
@@ -994,7 +1235,7 @@ def _run(row, args, admit=_admit):
         inputs = _SOURCES[row.source](adata, args)
     api = _api(row.api)
     if row.method is None:
-        model, result = None, api(*inputs, **keywords)
+        model, result = None, api(*inputs, **keywords, **extra)
     else:
         model = api(**keywords)
         result = getattr(model, row.method)(*inputs, **extra)
@@ -1034,5 +1275,8 @@ def _namespace(prefix):
 #: ``pp.harmony_integrate``.
 pp = _namespace("pp")
 #: Tools, as Scanpy's ``sc.tl``: ``tl.umap``, ``tl.tsne``, ``tl.leiden``, ``tl.louvain``,
-#: ``tl.rank_genes_groups``, ``tl.diffmap``, ``tl.paga``.
+#: ``tl.rank_genes_groups``, ``tl.diffmap``, ``tl.paga``, ``tl.phenograph``.
 tl = _namespace("tl")
+#: Spatial graphs and statistics, as Squidpy's ``sq.gr``: ``gr.spatial_neighbors``, ``gr.spatial_autocorr``,
+#: ``gr.nhood_enrichment``, ``gr.co_occurrence``, ``gr.ripley``.
+gr = _namespace("gr")
