@@ -51,8 +51,9 @@ from nlme.layout import MQ, MC, OUT_LO, COVMAT_SANDWICH, ERROR_ADDITIVE, ERROR_P
 from nlme.driver import (
     NlmeObjective, NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_reported, nlme_omega,
     nlme_shrinkage, _phi32, _chol64, _chol64_inverse, _finite64, nlme_sum_ofv,
-    nlme_correlation, nlme_shrinkage_forms,
+    nlme_correlation, nlme_shrinkage_forms, nlme_optimize_on,
 )
+from nlme.bounds import NlmeFree
 from nlme.fit import NlmeRequest
 from nlme.saem import (
     SA_W, SA_WW, SA_XW, SA_RADD, SA_RPROP, SA_STAT_COLS, SA_ACC2, SA_TRY2, SA_ACC3, SA_TRY3, DS_X, DS_XX,
@@ -409,6 +410,10 @@ def saem_fit_on[S: SaemBackend, B: NlmeBackend](mut sb: S, mut be: B, req: NlmeR
     res.history = List[Float64](capacity=total * p)
     var n_eval = 0
     var opts = NlmeOptions(st.optimization_iter, st.optimization_tol, False, COVMAT_SANDWICH)  # merge-wave-5: nlme-2's matrix field (no covariance step here)
+    # lane pmx-gaps-2: the numerical M-step's result and its (empty) bounds map made once, outside the iterations
+    # (the optimiser overwrites every field it reports: phi, ofv, grad, n_iter, n_eval, status)
+    var opt = NlmeFitResult()
+    var no_map = NlmeFree()
     for it in range(1, total + 1):  # driver-loop: over SAEM iterations
         _fill_spar(spar, phi, rw)
         var stv = sb.mcmc(spar, it)
@@ -422,8 +427,7 @@ def saem_fit_on[S: SaemBackend, B: NlmeBackend](mut sb: S, mut be: B, req: NlmeR
             var anneal = k <= st.n_annealing
             _mstep_closed(sh, cls, sa, gram, n_sub, n_obs, anneal, st.annealing_factor, phi)
             if cls.has_b:
-                var opt = NlmeFitResult()
-                nlme_optimize(sb, phi, p, opts, opt)
+                nlme_optimize_on[S, False](sb, no_map, phi, p, opts, opt)
                 n_eval += opt.n_eval
                 for i in range(p):  # driver-loop: over the outer parameters
                     if cls.bmask[i] != Float32(0.0):
