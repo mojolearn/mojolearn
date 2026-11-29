@@ -16,13 +16,15 @@ MiB = 2 ** 20
 def test_committed_limits_are_the_granted_values():
     assert pypi_limits.file_limit("mojolearn-nvidia") == 250 * MiB
     assert pypi_limits.file_limit("mojolearn-amd") == 250 * MiB
-    # mojolearn (macOS wheel + Linux meta wheel) stays at 100 MiB until #12773 is granted
-    assert pypi_limits.file_limit("mojolearn") == 100 * MiB
+    # mojolearn (macOS wheel + Linux meta wheel): 250 MiB per file, 25 GiB per project, granted 2026-11-05
+    # (pypi/support#12773, #12774); mojolearn-core stays at the default until its request is granted
+    # (docs/plans/PYPI_CORE_FILE_LIMIT_REQUEST.md)
+    assert pypi_limits.file_limit("mojolearn") == 250 * MiB
     assert pypi_limits.file_limit("mojolearn-core") == 100 * MiB
     assert pypi_limits.file_limit("mojolearn-nvidia-ptx") == 100 * MiB
-    assert pypi_limits.project_limit("mojolearn") == 10 * 2 ** 30
+    assert pypi_limits.project_limit("mojolearn") == 25 * 2 ** 30
     row = pypi_limits.project("mojolearn")
-    assert "pypi/support#12773" in [p["issue"] for p in row["pending"]]
+    assert any("pypi/support#12773" in issue for issue in row["issues"])
 
 
 def test_names_normalize_like_pypi():
@@ -36,7 +38,7 @@ def test_names_normalize_like_pypi():
 def test_check_sizes_flags_file_and_project_overruns(tmp_path):
     rows = {r["distribution"]: r for r in pypi_limits.check_sizes(
         {"mojolearn": [99 * MiB], "mojolearn-nvidia": [240 * MiB], "mojolearn-amd": [251 * MiB]},
-        used={"mojolearn": 10 * 2 ** 30 - 50 * MiB})}
+        used={"mojolearn": 25 * 2 ** 30 - 50 * MiB})}
     assert rows["mojolearn"]["file_over"] is False and rows["mojolearn"]["project_over"] is True
     assert rows["mojolearn"]["over"] is True
     assert rows["mojolearn-nvidia"]["over"] is False
