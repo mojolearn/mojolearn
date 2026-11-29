@@ -147,6 +147,8 @@ FAMILIES = (
             # lane shap-interact-1: SHAP interaction values, TreeSHAP over imported models
             "x_trees_tree_shap_interactions", "x_trees_tree_shap_cache_interactions", "x_trees_import_shap_prepare",
             "x_trees_import_shap_values", "x_trees_import_shap_interactions", "x_trees_import_shap_release",
+            # lane gbdt-gaps-1: the imported model's stored feature names
+            "x_trees_import_feature_names",
         ),
         gate="tools/algos_lane_check.sh",
         wheel_note="Ships: the trees expansion lane's ensemble glue (pass 1, PENDING).",

@@ -105,7 +105,11 @@ comptime IMP_META_CATEGORICAL = 7
 comptime IMP_META_NODES = 8
 #: lane shap-interact-1: 1 when the model carries node covers (`ImportedForest.cover`)
 comptime IMP_META_COVERS = 9
-comptime IMP_META_WORDS = 10
+#: lane gbdt-gaps-1: the class count of a classifier objective (0 for any other: `classes_`), and 1 for a
+#: LightGBM model with linear trees
+comptime IMP_META_CLASSES = 10
+comptime IMP_META_LINEAR = 11
+comptime IMP_META_WORDS = 12
 
 #: XGBoost's out-of-range category (`common::OutOfRangeCat`, 2^24): a
 #: category at or above it is invalid and goes to the left child.
@@ -150,6 +154,23 @@ struct ImportedForest(Movable):
     #: value_lo = the float32 nearest to the rest (empty for XGBoost, whose
     #: leaves are float32), summed as float-float pairs (tree_import_units)
     var value_lo: List[Float32]
+    #: lane gbdt-gaps-1: the class count of a classifier objective (XGBoost
+    #: binary:* and multi:*, LightGBM binary, multiclass and multiclassova), 0
+    #: for every other objective; the feature names the file stores (XGBoost
+    #: `feature_names`, LightGBM `feature_names=`), empty when it stores none
+    var n_classes: Int
+    var feature_names: List[String]
+    #: lane gbdt-gaps-1: LightGBM linear trees (`linear_tree=True`). Every
+    #: leaf g of such a model holds entries lin_off[g] .. lin_off[g] +
+    #: lin_len[g] of (lin_feat, lin_hi, lin_lo): first the constant (feature
+    #: -1), then each (raw feature, coefficient) in the file's order, every
+    #: double as a float-float pair. Empty for every other model.
+    var linear: Bool
+    var lin_off: List[Int32]
+    var lin_len: List[Int32]
+    var lin_feat: List[Int32]
+    var lin_hi: List[Float32]
+    var lin_lo: List[Float32]
 
     def __init__(out self):
         self.n_features = 0
@@ -180,6 +201,14 @@ struct ImportedForest(Movable):
         self.has_cat = False
         self.cover = List[Float32]()
         self.value_lo = List[Float32]()
+        self.n_classes = 0
+        self.feature_names = List[String]()
+        self.linear = False
+        self.lin_off = List[Int32]()
+        self.lin_len = List[Int32]()
+        self.lin_feat = List[Int32]()
+        self.lin_hi = List[Float32]()
+        self.lin_lo = List[Float32]()
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -205,7 +234,7 @@ struct ImportedForest(Movable):
         self.tree_weight.append(weight)
 
     def meta_words(self, dst: MutPointer[Int32, MutUntrackedOrigin]):
-        for i in range(IMP_META_WORDS):  # small-loop(ten meta words)
+        for i in range(IMP_META_WORDS):  # small-loop(twelve meta words)
             dst[unsafe_offset=i] = 0
         dst[unsafe_offset=IMP_META_FEATURES] = Int32(self.n_features)
         dst[unsafe_offset=IMP_META_GROUPS] = Int32(self.n_groups)
@@ -217,6 +246,8 @@ struct ImportedForest(Movable):
         dst[unsafe_offset=IMP_META_CATEGORICAL] = Int32(1 if self.has_cat else 0)
         dst[unsafe_offset=IMP_META_NODES] = Int32(self.n_nodes())
         dst[unsafe_offset=IMP_META_COVERS] = Int32(1 if len(self.cover) == self.n_nodes() else 0)
+        dst[unsafe_offset=IMP_META_CLASSES] = Int32(self.n_classes)
+        dst[unsafe_offset=IMP_META_LINEAR] = Int32(1 if self.linear else 0)
 
 
 # ------------------------------------------------------- float conversion --
@@ -469,6 +500,20 @@ struct JsonDoc(Movable):
         if k == J_FALSE:
             return 0
         raise Error("ValueError: XGBoost JSON model: expected an integer")
+
+    def strings(self, arr: Int) raises -> List[String]:
+        """An array of strings, as written between the quotes (lane
+        gbdt-gaps-1: XGBoost's `feature_names`); empty when absent."""
+        var out = List[String]()
+        if arr < 0:
+            return out^
+        if Int(self.kind[arr]) != J_ARR:
+            raise Error("ValueError: XGBoost JSON model: expected an array")
+        var c = self.first[arr]
+        while c >= 0:  # driver-loop: over one array's elements, once per load
+            out.append(self.string(c))
+            c = self.next[c]
+        return out^
 
     def ints(self, arr: Int) raises -> List[Int]:
         var out = List[Int]()
@@ -783,6 +828,16 @@ def xgboost_load(text: String) raises -> ImportedForest:
     for j in range(f.n_groups):  # small-loop(outputs)
         margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0]))
     f.base = margins^
+    # lane gbdt-gaps-1: the classes of a classifier objective (XGBClassifier's
+    # classes_ are 0 .. n - 1) and the feature names the learner stores
+    if obj_name == "binary:logistic" or obj_name == "binary:logitraw" or obj_name == "binary:hinge":
+        f.n_classes = 2
+    elif obj_name == "multi:softprob" or obj_name == "multi:softmax":
+        f.n_classes = f.n_groups
+    f.feature_names = doc.strings(doc.get(learner, "feature_names"))
+    if len(f.feature_names) != 0 and len(f.feature_names) != f.n_features:
+        raise Error("ValueError: XGBoost JSON model: feature_names holds " + String(len(f.feature_names))
+                    + " names for " + String(f.n_features) + " features")
     var gb = doc.need(learner, "gradient_booster", "learner")
     var gbname = doc.string(doc.need(gb, "name", "gradient_booster"))
     var model = -1
@@ -908,6 +963,12 @@ struct _LgbTree(Movable):
     var internal_count: List[Int]
     var leaf_count: List[Int]
     var linear: Bool
+    #: lane gbdt-gaps-1: a linear tree's leaf models (`leaf_const`, `num_features`, `leaf_features`,
+    #: `leaf_coeff`: the features and coefficients of every leaf, concatenated in leaf order)
+    var leaf_const: List[Float64]
+    var num_features: List[Int]
+    var leaf_features: List[Int]
+    var leaf_coeff: List[Float64]
 
     def __init__(out self):
         self.num_leaves = -1
@@ -922,6 +983,10 @@ struct _LgbTree(Movable):
         self.internal_count = List[Int]()
         self.leaf_count = List[Int]()
         self.linear = False
+        self.leaf_const = List[Float64]()
+        self.num_features = List[Int]()
+        self.leaf_features = List[Int]()
+        self.leaf_coeff = List[Float64]()
 
 
 def _lgb_ints(text: String, a: Int, b: Int) raises -> List[Int]:
@@ -957,6 +1022,12 @@ def _lgb_objective(mut f: ImportedForest, text: String, a: Int, b: Int) raises:
         elif tok == "sqrt":
             sqrt = True
     f.scale = Float32(sigmoid)
+    # lane gbdt-gaps-1: a classifier's class count (LGBMClassifier's classes_ 0 .. n - 1); -1 is the
+    # multiclass count, resolved from num_class once the header is read
+    if name == "binary":
+        f.n_classes = 2
+    elif name == "multiclass" or name == "softmax" or name == "multiclassova":
+        f.n_classes = -1
     if name == "binary" or name == "multiclassova" or name == "cross_entropy" or name == "xentropy":
         f.objective = IMP_OBJ_SIGMOID
         if name == "cross_entropy" or name == "xentropy":
@@ -982,10 +1053,71 @@ def _lgb_objective(mut f: ImportedForest, text: String, a: Int, b: Int) raises:
     raise Error("NotImplementedError: LightGBM text model: objective '" + name + "' is not supported")
 
 
+@always_inline
+def _ff_pair(v: Float64) -> Tuple[Float32, Float32]:
+    """A double as a float-float pair: hi the nearest float32, lo the float32 nearest to the exact rest."""
+    var hi = Float32(v)
+    return (hi, Float32(v - Float64(hi)))
+
+
+def _lgb_linear_leaves(mut f: ImportedForest, tr: _LgbTree, t: Int, lo: Int, ni: Int, nl: Int) raises:
+    """LightGBM linear trees (lane gbdt-gaps-1; `Tree::Predict` with `is_linear_`): leaf i's output is
+    `leaf_const[i] + sum_q leaf_coeff[i][q] * x[leaf_features[i][q]]` in double, the features in the file's
+    order, and `leaf_value[i]` when any of its features is NaN. The entries of every node of a model that has a
+    linear tree are filed here (`ImportedForest.lin_*`): nothing for a split, the constant and the terms for a
+    linear leaf, nothing for a leaf of a tree that is not linear (its value is the leaf value). A model with no
+    linear tree files nothing. Once per tree, at load."""
+    if tr.linear and not f.linear:
+        # the first linear tree: every node before it is a node of a tree that is not linear
+        f.linear = True
+        for _ in range(lo):  # driver-loop: over the earlier trees' nodes, once per load
+            f.lin_off.append(0)
+            f.lin_len.append(0)
+    if not f.linear:
+        return
+    for _ in range(ni):  # driver-loop: over one tree's splits, once per load
+        f.lin_off.append(0)
+        f.lin_len.append(0)
+    if not tr.linear:
+        for _ in range(nl):  # driver-loop: over one tree's leaves, once per load
+            f.lin_off.append(0)
+            f.lin_len.append(0)
+        return
+    if len(tr.leaf_const) != nl or len(tr.num_features) != nl:
+        raise Error("ValueError: LightGBM text model: linear tree " + String(t) + " has " + String(len(tr.leaf_const))
+                    + " leaf_const and " + String(len(tr.num_features)) + " num_features values for " + String(nl)
+                    + " leaves")
+    var total = 0
+    for i in range(nl):  # driver-loop: over one tree's leaves, once per load
+        if tr.num_features[i] < 0:
+            raise Error("ValueError: LightGBM text model: a negative num_features in linear tree " + String(t))
+        total += tr.num_features[i]
+    if len(tr.leaf_features) != total or len(tr.leaf_coeff) != total:
+        raise Error("ValueError: LightGBM text model: linear tree " + String(t) + " lists " + String(len(tr.leaf_features))
+                    + " leaf_features and " + String(len(tr.leaf_coeff)) + " leaf_coeff values for "
+                    + String(total) + " terms")
+    var q = 0
+    for i in range(nl):  # driver-loop: over one tree's leaves, once per load
+        f.lin_off.append(Int32(len(f.lin_feat)))
+        f.lin_len.append(Int32(1 + tr.num_features[i]))
+        var c = _ff_pair(tr.leaf_const[i])
+        f.lin_feat.append(-1)
+        f.lin_hi.append(c[0])
+        f.lin_lo.append(c[1])
+        for _ in range(tr.num_features[i]):  # driver-loop: over one leaf's terms, once per load
+            var feature = tr.leaf_features[q]
+            if feature < 0 or feature >= f.n_features:
+                raise Error("ValueError: LightGBM text model: linear tree " + String(t) + " names feature "
+                            + String(feature) + " of " + String(f.n_features))
+            var w = _ff_pair(tr.leaf_coeff[q])
+            f.lin_feat.append(Int32(feature))
+            f.lin_hi.append(w[0])
+            f.lin_lo.append(w[1])
+            q += 1
+
+
 def _lgb_push(mut f: ImportedForest, tr: _LgbTree, t: Int, mut covers: Bool) raises:
     var who = String("LightGBM text model")
-    if tr.linear:
-        raise Error("NotImplementedError: LightGBM text model: linear trees are not supported")
     var nl = tr.num_leaves
     if nl < 1 or len(tr.leaf_value) != nl:
         raise Error("ValueError: LightGBM text model: tree " + String(t) + " has a bad leaf count")
@@ -1041,6 +1173,7 @@ def _lgb_push(mut f: ImportedForest, tr: _LgbTree, t: Int, mut covers: Bool) rai
         var hi = Float32(v)
         f.push_node(-1, 0.0, -1, -1, 0, hi, i, 0, 0)
         f.value_lo.append(Float32(v - Float64(hi)))
+    _lgb_linear_leaves(f, tr, t, lo, ni, nl)
     f.close_tree(t % f.per_iter, Float32(1.0))
     _check_tree(f, lo, ni + nl, f.n_features, who)
     # node covers (lane shap-interact-1): the counts LightGBM's own TreeSHAP
@@ -1120,6 +1253,11 @@ def lightgbm_load(text: String) raises -> ImportedForest:
             elif key == "objective":
                 _lgb_objective(f, text, eq + 1, b)
                 have_objective = True
+            elif key == "feature_names":
+                # lane gbdt-gaps-1: the names LightGBM stores (Column_0 ... when none were given)
+                var toks = _fields(text, eq + 1, b)
+                for q in range(len(toks)):  # driver-loop: over the header's names, once per load
+                    f.feature_names.append(_substr(text, toks[q][0], toks[q][1]))
             if per_iter >= 1 and max_feature >= 0:
                 f.n_features = max_feature + 1
                 f.n_groups = per_iter
@@ -1151,6 +1289,14 @@ def lightgbm_load(text: String) raises -> ImportedForest:
             tr.leaf_count = _lgb_ints(text, eq + 1, b)
         elif key == "is_linear":
             tr.linear = imp_parse_int(text, eq + 1, b) != 0
+        elif key == "leaf_const":
+            tr.leaf_const = _lgb_floats(text, eq + 1, b)
+        elif key == "num_features":
+            tr.num_features = _lgb_ints(text, eq + 1, b)
+        elif key == "leaf_features":
+            tr.leaf_features = _lgb_ints(text, eq + 1, b)
+        elif key == "leaf_coeff":
+            tr.leaf_coeff = _lgb_floats(text, eq + 1, b)
     if in_tree:
         _lgb_push(f, tr, t, covers)
         t += 1
@@ -1169,6 +1315,11 @@ def lightgbm_load(text: String) raises -> ImportedForest:
         raise Error("ValueError: LightGBM text model: a multiclass model needs num_class > 1")
     for _ in range(f.n_groups):  # small-loop(outputs): LightGBM folds its init score into the first trees
         f.base.append(0.0)
+    if f.n_classes < 0:
+        f.n_classes = f.n_groups
+    if len(f.feature_names) != 0 and len(f.feature_names) != f.n_features:
+        raise Error("ValueError: LightGBM text model: feature_names holds " + String(len(f.feature_names))
+                    + " names for " + String(f.n_features) + " features")
     return f^
 
 

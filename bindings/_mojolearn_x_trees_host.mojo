@@ -10,7 +10,7 @@ host read-backs `x_trees_host_{numeric_mode,vendor,column,sabotage}`, so
 `_backend._HOST_MODULES`."""
 from core.experiment_guards_trees import TREES_GUARDS_OK
 from std.os import abort
-from std.python import PythonObject
+from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -186,6 +186,15 @@ def tree_import_objective_binding(handle: PythonObject) raises -> PythonObject:
     return PythonObject(import_cpu.import_objective(Int(py=handle)))
 
 
+# lane gbdt-gaps-1: the feature names the model file stores, as a list of str (empty when none)
+def tree_import_feature_names_binding(handle: PythonObject) raises -> PythonObject:
+    var names = import_cpu.import_feature_names(Int(py=handle))
+    var out = Python.list()
+    for i in range(len(names)):  # small-loop(feature names: PACK, once per load)
+        _ = out.append(PythonObject(names[i]))
+    return out
+
+
 def tree_import_predict_binding(handle: PythonObject, x: PythonObject, dst: PythonObject, params: PythonObject,
                                 missing: PythonObject) raises -> PythonObject:
     var a = ImportPredictArgs(params, missing)
@@ -228,6 +237,7 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         m.def_function[tree_import_objective_binding]("x_trees_import_objective")
         m.def_function[tree_import_predict_binding]("x_trees_import_predict")
         m.def_function[tree_import_release_binding]("x_trees_import_release")
+        m.def_function[tree_import_feature_names_binding]("x_trees_import_feature_names")
         # lane shap-interact-1: interaction values, TreeSHAP over imported models
         m.def_function[tree_shap_interactions_binding]("x_trees_tree_shap_interactions")
         m.def_function[tree_import_shap_prepare_binding]("x_trees_import_shap_prepare")

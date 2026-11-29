@@ -39,7 +39,7 @@ THE UNITS AND THEIR FIXED ORDERS:
 A walk takes at most the tree's node count of steps (the load checked that
 every tree is a tree, xtrees/tree_import.mojo `_check_tree`).
 """
-from std.math import isnan
+from std.math import isnan, isinf
 from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_sigmoid, identical_log1p
 from xtrees.tree_import import (
     IMP_F_DEFAULT_LEFT, IMP_F_CAT, IMP_F_LGB, IMP_F_MT_SHIFT, IMP_MT_ZERO, IMP_MT_NAN, IMP_XGB_MAX_CAT,
@@ -246,6 +246,62 @@ def imp_margin_ff_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x
             continue
         var g = imp_leaf(t, x, xr, Float32(0.0), False, off, feat, thr, left, right, flags, cat_off, cat_len, cats)
         var z = imp_ff_add(zh, zl, ftz(value[unsafe_offset=g]), ftz(value_lo[unsafe_offset=g]))
+        zh = z[0]
+        zl = z[1]
+    if avg > 0:
+        margin[unsafe_offset=u] = imp_ff_div_round(zh, zl, avg)
+    else:
+        margin[unsafe_offset=u] = ftz(zh + zl)
+
+
+@always_inline
+def imp_linear_leaf(g: Int, xr: Int, x: F32P, value: F32P, value_lo: F32P, lin_off: I32P, lin_len: I32P,
+                    lin_feat: I32P, lin_hi: F32P, lin_lo: F32P) -> Tuple[Float32, Float32]:
+    """Leaf g's output as a float-float pair (lane gbdt-gaps-1): for a linear leaf, LightGBM's `leaf_const +
+    sum_q leaf_coeff[q] * x[leaf_features[q]]`, the terms in the file's order, each product exact as a pair
+    (Dekker's TwoProduct of the coefficient's high part, plus the low part's rounded product) and added as a
+    pair; LightGBM's `leaf_value` when any of the leaf's features is NaN; the leaf value for a leaf of a tree
+    that is not linear. An infinite input gives the infinite product (its error terms are dropped)."""
+    var cnt = Int(lin_len[unsafe_offset=g])
+    if cnt == 0:
+        return (ftz(value[unsafe_offset=g]), ftz(value_lo[unsafe_offset=g]))
+    var o = Int(lin_off[unsafe_offset=g])
+    var oh = ftz(lin_hi[unsafe_offset=o])
+    var ol = ftz(lin_lo[unsafe_offset=o])
+    for q in range(o + 1, o + cnt):
+        var xv = ftz(x[unsafe_offset=xr + Int(lin_feat[unsafe_offset=q])])
+        if isnan(xv):
+            return (ftz(value[unsafe_offset=g]), ftz(value_lo[unsafe_offset=g]))
+        var p = _two_prod(ftz(lin_hi[unsafe_offset=q]), xv)
+        var e = Float32(0.0)
+        if not isinf(p[0]):
+            e = ftz(p[1] + ftz(identical_mul(ftz(lin_lo[unsafe_offset=q]), xv)))
+        var pn = _fast_two_sum(p[0], e)
+        var s = imp_ff_add(oh, ol, pn[0], pn[1])
+        oh = s[0]
+        ol = s[1]
+    return (oh, ol)
+
+
+@always_inline
+def imp_margin_ff_linear_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F32P, base: F32P,
+                              tgroup: I32P, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P,
+                              value: F32P, value_lo: F32P, cat_off: I32P, cat_len: I32P, cats: U32P, lin_off: I32P,
+                              lin_len: I32P, lin_feat: I32P, lin_hi: F32P, lin_lo: F32P, margin: F32P):
+    """`imp_margin_ff_unit` for a LightGBM model with linear trees (lane gbdt-gaps-1; chosen once per call, so a
+    model without them runs `imp_margin_ff_unit` unchanged): each leaf's pair is `imp_linear_leaf`'s. The same
+    fold order, the same rounding at the end."""
+    var r = u // k
+    var j = u - r * k
+    var zh = ftz(base[unsafe_offset=j])
+    var zl = Float32(0.0)
+    var xr = r * d
+    for t in range(t0, t1):
+        if Int(tgroup[unsafe_offset=t]) != j:
+            continue
+        var g = imp_leaf(t, x, xr, Float32(0.0), False, off, feat, thr, left, right, flags, cat_off, cat_len, cats)
+        var v = imp_linear_leaf(g, xr, x, value, value_lo, lin_off, lin_len, lin_feat, lin_hi, lin_lo)
+        var z = imp_ff_add(zh, zl, v[0], v[1])
         zh = z[0]
         zl = z[1]
     if avg > 0:

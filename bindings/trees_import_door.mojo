@@ -38,7 +38,7 @@ from bindings.operation_names_trees import (
 from xtrees.tree_import import (
     IMP_FORMAT_AUTO, IMP_FORMAT_XGBOOST, IMP_FORMAT_LIGHTGBM, IMP_META_WORDS, IMP_META_FEATURES,
     IMP_META_GROUPS, IMP_META_TREES, IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_AVERAGE, IMP_META_FORMAT,
-    IMP_OBJ_ARGMAX,
+    IMP_OBJ_ARGMAX, IMP_META_CLASSES,
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
 
@@ -104,6 +104,7 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var objective = _imp_entry(table, "x_trees_import_objective")
     var predict = _imp_entry(table, "x_trees_import_predict")
     var release = _imp_entry(table, "x_trees_import_release")
+    var feature_names = _imp_entry(table, "x_trees_import_feature_names")
     var meta = admitted_vector(IMP_META_WORDS, "<i4", context)
     var handle = Int(py=trees_call(load, Python.list(source, 1 if model_file is not None else 0, code,
                                                        trees_address(meta))))
@@ -121,6 +122,7 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     # still used, a compile error; lane shap-interact-1 restores it)
     var average = Int(mp[IMP_META_AVERAGE])
     var resolved = Int(mp[IMP_META_FORMAT])
+    var n_classes = Int(mp[IMP_META_CLASSES])
     _ = meta
     var obj_name = py_call(objective, handle)
     # state[5] is the owner-admission list `_replace` reads for a displaced
@@ -135,7 +137,25 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
                               nt // per_iter, owner, False, args[4])
     for i in range(len(names)):  # driver-loop: over fixed model state fields
         py_setitem(changes, names[i], values[i])
+    # lane gbdt-gaps-1: what the source library's users read. `feature_names`
+    # is XGBoost Booster's attribute (the stored names, or None; LightGBM
+    # stores Column_0 ... when none were given); `classes_` (0 .. n - 1, int64)
+    # and `n_classes_` as XGBClassifier and LGBMClassifier set them, only for a
+    # classifier objective (a regressor has neither attribute)
+    var stored = py_call(feature_names, handle)
+    py_setitem(changes, PythonObject("feature_names"), stored if len(stored) > 0 else PythonObject(None))
+    if n_classes > 0:
+        var classes = admitted_vector(n_classes, "<i8", context)
+        var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=trees_address(classes))
+        for c in range(n_classes):  # small-loop(classes: the labels 0 .. n - 1, once per load)
+            cp[c] = Int64(c)
+        py_setitem(changes, PythonObject("classes_"), classes)
+        py_setitem(changes, PythonObject("n_classes_"), PythonObject(n_classes))
     _replace(fields, changes, context)
+    if n_classes == 0:
+        # a reinitialization from a classifier's file to a regressor's
+        _ = py_call(fields.pop, PythonObject("classes_"), PythonObject(None))
+        _ = py_call(fields.pop, PythonObject("n_classes_"), PythonObject(None))
     return PythonObject(None)
 
 
