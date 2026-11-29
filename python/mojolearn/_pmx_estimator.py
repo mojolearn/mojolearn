@@ -147,7 +147,10 @@ class NonlinearMixedEffects:
         the R package saemix and of Monolix, and the defaults are saemix's.
     n_exploratory : int, default=300
         Exploratory iterations, K1 [saemix ``nbiter.saemix[1]``, Monolix
-        ``nbExploratoryIterations``, whose default is 500].
+        ``nbExploratoryIterations``, whose default is 500]. They follow the
+        ``n_burn`` iterations; saemix counts its burn-in among the K1
+        iterations, so its defaults run 300 + 100 iterations in all where
+        these run 5 + 300 + 100.
     n_smoothing : int, default=100
         Smoothing iterations, K2 [saemix ``nbiter.saemix[2]``, Monolix
         ``nbSmoothingIterations``, whose default is 200].
@@ -163,7 +166,8 @@ class NonlinearMixedEffects:
         ``simulatedAnnealing``].
     n_annealing : int or None, default=None
         Iterations with simulated annealing after the burn-in; None is half of
-        ``n_exploratory`` [saemix ``nbiter.sa``].
+        ``n_exploratory`` [saemix ``nbiter.sa``, which counts from the first
+        iteration, burn-in included].
     annealing_factor : float, default=0.97
         During annealing each OMEGA variance and the residual standard
         deviation are at least this factor times their previous value
