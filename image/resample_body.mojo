@@ -172,7 +172,13 @@ def img_map_coordinate(cin: Float32, n: Int, mode: Int) -> Float32:
         if mode == IMG_MODE_GRID_WRAP:
             if n <= 1:
                 return Float32(0)
-            return img_add(x, img_mul(lenf, img_add(img_trunc(img_div(img_sub(Float32(-1), x), lenf)), Float32(1))))
+            # final-nn: scipy's `in = fmod(in, len); if (in < 0) in += len` (ni_interpolation.c:75-83, scipy
+            # 1.17 on disk). The old `in += len * ((int)((-1 - in) / len) + 1)` form left -len - 1 < in < -len
+            # (e.g. -4.5 at len 4) negative. bits change ('grid-wrap' below -len only)
+            x = img_sub(x, img_mul(lenf, img_trunc(img_div(x, lenf))))
+            if x < Float32(0):
+                x = img_add(x, lenf)
+            return x
         if mode == IMG_MODE_NEAREST:
             return Float32(0)
         if mode == IMG_MODE_CONSTANT:
