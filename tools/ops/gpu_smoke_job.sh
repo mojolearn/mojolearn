@@ -98,7 +98,7 @@ trap 'kill "$sp" "$gp" 2> /dev/null; rm -rf "$SCRATCH"' EXIT
 
 t0=$SECONDS
 [ -n "${GS_STEPS:-}" ] && export STEPS="$GS_STEPS"
-SMOKE_SIDE=gpu VENV="$SCRATCH/venv" SOURCE_COMMIT="$(git -C "$REPO" rev-parse HEAD 2> /dev/null || true)" \
+SMOKE_SIDE=gpu VENV="$SCRATCH/venv" SOURCE_COMMIT="$(tree_commit "$REPO")" \
     SMOKE_GPU_MB_PER_WORKER="${GS_GPU_MB_PER_WORKER:-}" MEMORY_FROM="${GS_MEMORY_FROM:-}" TMPDIR="$SCRATCH" \
     bash "$HERE/wheel_verify_smoke.sh" "$GS_WHEEL_DIR" "$RES/smoke" > "$RES/logs/smoke.log" 2>&1
 rc=$?

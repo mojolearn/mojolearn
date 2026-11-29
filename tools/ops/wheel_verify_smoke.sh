@@ -99,7 +99,22 @@ fi
 # The tests step runs SOURCE_ROOT's pytest files against the wheel, so the tree must be the wheel's commit
 # (lane gs-fix: the L40S smoke of 3cd641b37e ran a tree holding five test files and changed tests of the fixed15
 # lanes, which failed against that wheel as product reds). A git tree whose HEAD or tests differ is refused.
-if [ -n "${SOURCE_COMMIT:-}" ] && git -C "$SOURCE_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+# A box tree synced by tools/dev_pod.sh has its git HEAD at the merge base with main and the synced commit in
+# .git/devpod_synced (tools/ops/tree_commit.sh): its commit is the record's, and its tests are exactly that commit's
+# when the record says no tracked file was modified (nvc1-0002, 2026-11-29: the HEAD check refused a clean full sync).
+src_record=$(git -C "$SOURCE_ROOT" rev-parse --absolute-git-dir 2>/dev/null)/devpod_synced
+if [ -n "${SOURCE_COMMIT:-}" ] && [ -f "$src_record" ]; then
+  . "$(dirname "${BASH_SOURCE[0]}")/tree_commit.sh"
+  src_head=$(tree_commit "$SOURCE_ROOT")
+  case "$src_head" in
+    "$SOURCE_COMMIT"*) ;;
+    *) echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT holds $src_head (sync record), not the wheel's commit $SOURCE_COMMIT" >> "$OUT/SUMMARY.txt"; exit 1 ;;
+  esac
+  if ! src_state=$(sync_state_ok "$SOURCE_ROOT" 2>&1); then
+    echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT sync state refused: $(echo "$src_state" | tr '\n' ' ')" >> "$OUT/SUMMARY.txt"
+    exit 1
+  fi
+elif [ -n "${SOURCE_COMMIT:-}" ] && git -C "$SOURCE_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
   src_head=$(git -C "$SOURCE_ROOT" rev-parse HEAD 2>/dev/null)
   case "$src_head" in
     "$SOURCE_COMMIT"*) ;;
