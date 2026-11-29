@@ -60,6 +60,7 @@ from autograd.program_runtime import (
 )
 from autograd.program_replay_metadata import PreparedProgramReplay
 from checks.numerics import identical_sqrt
+from std.memory import unsafe_memcpy
 
 # ---------------------------------------------------------------- the configuration words (the door's ints)
 # cfg ints: [genes, batches, labels, hidden, latent, layers, dispersion, likelihood, latent_kind, observed_lib,
@@ -525,29 +526,27 @@ struct _ScviGraph(Movable):
 
 
 # ---------------------------------------------------------------- codes
-def scvi_code_count[E: Exec & Movable & Deinitable](var ex: E, codes: CastIn) raises -> Int:
-    """max + 1 of integer category codes (all >= 0), on the executor (one reduction, one two-word read)."""
-    var n = codes.count()
-    if n < 1:
+def _code_count[E: Exec & Movable & Deinitable](mut s: OpsSession[E], codes: CastIn, n: Int, what: String) raises -> Int:
+    """max + 1 of n integer category codes (refused unless all >= 0) on the executor: two reductions and two
+    one-word reads, once per call. Codes of no rows (not given) count one category."""
+    if codes.addr == 0 or codes.count() == 0:
         return 1
-    var s = OpsSession[E](ex^, False)
-    try:
-        var buf = s.ex.alloc(n)
-        upload_cast(s.ex, buf, codes)
-        var t = s.tape.variable_nd(s.ex, buf, ShapeN.matrix(n, 1), False)
-        var h = s._add(t, Int(buf), False, 0)
-        var all: List[Int] = [-1]
-        var hs: List[Int] = [h]
-        var top = s.scalar(s.op(OPS_MAX, hs, all, List[Float32]()))
-        var neg: List[Int] = [_scale(s, h, Float32(-1))]
-        var low = -s.scalar(s.op(OPS_MAX, neg, all, List[Float32]()))
-        if low < Float32(0):
-            raise Error("ValueError: SCVI: category codes must be nonnegative integers")
-        s.close()
-        return Int(top) + 1
-    except err:
-        s.close()
-        raise err^
+    if codes.count() != n:
+        raise Error("ValueError: SCVI: " + what + " must hold one code per cell")
+    var buf = s.ex.alloc(n)
+    upload_cast(s.ex, buf, codes)
+    var t = s.tape.variable_nd(s.ex, buf, ShapeN.matrix(n, 1), False)
+    var h = s._add(t, Int(buf), False, 0)
+    var all: List[Int] = [-1]
+    var hs: List[Int] = [h]
+    var top = s.scalar(s.op(OPS_MAX, hs, all, List[Float32]()))
+    var neg: List[Int] = [_scale(s, h, Float32(-1))]
+    var low = -s.scalar(s.op(OPS_MAX, neg, all, List[Float32]()))
+    s.reset()
+    s.free(h)
+    if low < Float32(0):
+        raise Error("ValueError: SCVI: " + what + " codes must be nonnegative integers")
+    return Int(top) + 1
 
 
 def _one_hot[E: Exec & Movable & Deinitable](mut s: OpsSession[E], codes: CastIn, n: Int, k: Int, fill_code: Int) raises -> FP:
@@ -647,24 +646,60 @@ def _library_stats[E: Exec & Movable & Deinitable](
     s.free(bt)
 
 
+struct ScviFitResult(Movable):
+    """scvi_fit's answer: the trained flat vector, the category counts it was built for, the epochs run."""
+    var params: List[Float32]
+    var batches: Int
+    var labels: Int
+    var epochs: Int
+
+    def __init__(out self):
+        self.params = List[Float32]()
+        self.batches = 1
+        self.labels = 1
+        self.epochs = 0
+
+
 def scvi_fit[E: Exec & Movable & Deinitable](
-    var ex: E, cfg: ScviConfig, opt: ScviFitOptions, x: CastIn, batch: CastIn, labels: CastIn,
-    params_addr: Int, curve: Int, val_curve: Int,
-) raises -> Int:
-    """SCVI.train: initialise (unless warm-started), split, capture the training and validation programs and run
-    Program.fit's EXTRAS instance (the KL warm-up schedule, the validation ELBO and its early stopping); the
-    trained parameters overwrite the host flat vector. Returns the epochs run."""
-    var lay = ScviLayout(cfg)
+    var ex: E, cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOptions, x: CastIn, batch: CastIn,
+    labels: CastIn, warm_addr: Int, warm_count: Int, curve: Int, val_curve: Int,
+) raises -> ScviFitResult:
+    """SCVI.train: count the categories (a new model) or check them against the fitted counts (warm_start),
+    initialise (unless warm-started from the `warm_count` words at `warm_addr`), split, capture the training and
+    validation programs and run Program.fit's EXTRAS instance (the KL warm-up schedule, the validation ELBO and
+    its early stopping). Returns the trained flat vector, the counts and the epochs run."""
     var n = x.rows
-    var G = cfg.genes
-    var B = cfg.batches
-    var L = cfg.labels
-    if x.cols != G or n != opt.n_train + opt.n_val:
-        raise Error("ValueError: SCVI: the counts must have one column per gene and one row per cell")
-    var labelled = cfg.dispersion == SCVI_DISP_GENE_LABEL
     var s = OpsSession[E](ex^, False)
     var owned = List[FP]()
+    var result = ScviFitResult()
     try:
+        var ints = cfg_ints.copy()
+        var nb = _code_count(s, batch, n, "batch")
+        var nl = _code_count(s, labels, n, "labels") if ints[6] == SCVI_DISP_GENE_LABEL else 1
+        if opt.warm_start:
+            if nb > ints[1] or nl > ints[2]:
+                raise Error("ValueError: SCVI: a warm start sees a batch or label code the model was not fitted on")
+        else:
+            ints[1] = nb
+            ints[2] = nl
+        var cfg = ScviConfig(ints, cfg_floats)
+        var lay = ScviLayout(cfg)
+        var G = cfg.genes
+        var B = cfg.batches
+        var L = cfg.labels
+        if x.cols != G or n != opt.n_train + opt.n_val:
+            raise Error("ValueError: SCVI: the counts must have one column per gene and one row per cell")
+        var labelled = cfg.dispersion == SCVI_DISP_GENE_LABEL
+        result.params = List[Float32](length=max(1, lay.total), fill=Float32(0))
+        result.batches = B
+        result.labels = L
+        var params_addr = Int(result.params.unsafe_ptr())
+        if opt.warm_start:
+            if warm_count != lay.total or warm_addr == 0:
+                raise Error("ValueError: SCVI: the fitted parameters do not match the model's settings")
+            unsafe_memcpy(dest=result.params.unsafe_ptr(),
+                          src=UnsafePointer[Float32, MutUntrackedOrigin](unsafe_from_address=warm_addr),
+                          count=lay.total)
         var xb = s.ex.alloc(n * G)
         owned.append(xb)
         upload_cast(s.ex, xb, x)
@@ -767,11 +802,13 @@ def scvi_fit[E: Exec & Movable & Deinitable](
             opt.seed, FP(unsafe_from_address=curve), opt.min_delta, opt.patience, extras, device_srcs=True,
         )
         _download_params(s, lay, g.hs, params_addr)
+        s.ex.sync()
+        result.epochs = ran[2]
         for k in range(len(owned)):  # driver-loop: over this fit's executor buffers
             s.ex.free(owned[k])
         owned.clear()
         s.close()
-        return ran[2]
+        return result^
     except err:
         for k in range(len(owned)):  # driver-loop: over this fit's executor buffers
             s.ex.free(owned[k])
@@ -838,6 +875,10 @@ def scvi_infer[E: Exec & Movable & Deinitable](
     var s = OpsSession[E](ex^, False)
     var owned = List[FP]()
     try:
+        if _code_count(s, batch, n, "batch") > B:
+            raise Error("ValueError: SCVI: a batch code the model was not fitted on")
+        if labelled and _code_count(s, labels, n, "labels") > L:
+            raise Error("ValueError: SCVI: a label code the model was not fitted on")
         var xb = s.ex.alloc(n * G)
         owned.append(xb)
         upload_cast(s.ex, xb, x)
