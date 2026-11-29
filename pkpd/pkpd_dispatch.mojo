@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Typed transport of the pharmacometrics requests (core/pkpd_api.mojo) shared by the device and host tables
+"""Typed transport of the pharmacometrics requests (pkpd/pkpd_api.mojo) shared by the device and host tables
 (pkpd/pkpd_device.mojo, pkpd/pkpd_host.mojo): the ABI checks, the request words read into typed values, the per-unit
 workspace sizes. The door has refused every malformed public argument by name before a request is built; these
 checks refuse a malformed request (a programming error), never user data."""

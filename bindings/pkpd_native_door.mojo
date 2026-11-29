@@ -8,7 +8,7 @@ Until lane audit-build it was the linalg door's owner FR_PKPD, so the shared par
 UNPACK: every argument admitted and refused by name here (shapes, names, ranges), the binding chosen once from
 `numeric_mode` and `device` (`estimator_binding_device`), the record columns packed into the engine's row words
 and the subjects found from ID (one pass; NONMEM's rule: a new subject wherever ID changes), per-subject parameter rows
-broadcast. RUN: core/pkpd_api.mojo `PkpdDriver` on the binding's `pkpd_native_api_v1` table, the GIL released (one
+broadcast. RUN: pkpd/pkpd_api.mojo `PkpdDriver` on the binding's `pkpd_native_api_v1` table, the GIL released (one
 launch on a GPU image, every host core on the CPU image). PACK: the result arrays, or the refusal of the first
 failing unit by name."""
 from std.python import Python, PythonObject
