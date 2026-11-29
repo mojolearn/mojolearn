@@ -31,7 +31,7 @@ from autograd.session_lifetime import SessionLifetime
 from providers.python.autograd_session_lifetime_pyapi_pack import ops_session_create_py
 from providers.python.small_mlp_program_pyapi_pack import small_mlp_program_open_py, small_mlp_program_run_py, small_mlp_sessions_py
 from autograd.small_mlp_program import SMALL_MLP_PROGRAM_OPEN, SMALL_MLP_PROGRAM_SESSIONS
-from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, SCVI_FIT_TRANSFORM  # scvi-2
+from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, scvi_runs_on_host, SCVI_FIT_TRANSFORM  # scvi-2
 
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -239,8 +239,11 @@ def small_mlp_program_binding(op: PythonObject, addresses: PythonObject, ints: P
 
 
 # scvi-2 begin: SCVI's one binding call (providers/python/scvi_pyapi_door.mojo, autograd/scvi_model.mojo)
-def scvi_binding(op: PythonObject, model: PythonObject, args: PythonObject) raises -> PythonObject:
-    """SCVI fit and inference on the host executor (the CPU column; op 6: fit then the latent mean)."""
+def scvi_binding(op: PythonObject, model: PythonObject, args: PythonObject, host: PythonObject) raises -> PythonObject:
+    """SCVI fit and inference on the host executor (the CPU column; op 6: fit then the latent mean). `host` is None
+    here (a CPU-only process, or the device image handing a device='cpu' call over); the device word is still
+    checked (lane audit-python)."""
+    _ = scvi_runs_on_host(op, model, host)
     if Int(py=op) == SCVI_FIT_TRANSFORM:
         var fitted = scvi_call_py[HostExec](HostExec(), PythonObject(0), model, args)
         return scvi_call_py[HostExec](HostExec(), PythonObject(1), fitted, scvi_latent_args(args))
