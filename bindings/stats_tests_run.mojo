@@ -7,13 +7,20 @@ the method words), then ONE program built here and run, then the float64 tails (
 table; no Python import (tools/python_free_dirs.sh). Every stage's units are the features (or the p-values), one
 thread each; staging is a handful of words per stage, and the operands go to the device once.
 """
+from std.memory import bitcast
 from core.preprocessing_program import prep_program_stage
+from core.host_parallel import host_parallelize
+from core.tails64 import normal_p, student_p, ratio_p
 from bindings.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.stats_tests import (
     ST_GATHER2, ST_GATHER1, ST_SEG_SORT, ST_STATS, ST_RANKSUM, ST_ANY, ST_RS_SCORE, ST_SIGNED_RANK, ST_SR_SCORE,
     ST_TRIM_STATS, ST_T_SCORE, ST_RANK_BLOCKS, ST_T_BLOCKS,
-    ST_ANY_BLOCK, ST_SR_WORDS, ST_T_ONE,
+    ST_ANY_BLOCK, ST_SR_WORDS, ST_T_ONE, ST_TAIL_EXACT,
 )
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 @fieldwise_init
@@ -170,4 +177,64 @@ def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bo
                        pop_stride)
     return StPlan(out, anyw, -1)
 
+
+
+
+# ---------------------------------------------------------------- the float64 tails (lane stats-kit-2)
+
+
+#: features per host task of the float64 tails (a few microseconds of series each: enough per task to cover the
+#: pool's hand-off, small enough that a wide batch fills every core)
+comptime ST_TAIL_CHUNK = 256
+
+
+@always_inline
+def _i64(arena: Int, at: Int) -> Int:
+    """The 64-bit integer at arena words at, at + 1 (low, high: `_sti64`, x_prep/stats_tests.mojo)."""
+    var w = _U32P(unsafe_from_address=arena)
+    var u = (UInt64(w[at + 1]) << UInt64(32)) | UInt64(w[at])
+    return Int(bitcast[DType.int64](u))
+
+
+def st_tail_tasks(d: Int) -> Int:
+    return (d + ST_TAIL_CHUNK - 1) // ST_TAIL_CHUNK
+
+
+def st_rank_tails(arena: Int, out: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P, z: _F64P):
+    """A rank test's float64 outputs from THE TAIL WORDS, feature c of d: stat[c] and z[c] the float32 statistic and
+    z widened, pv[c] the exact count ratio (kind ST_TAIL_EXACT) or the normal tail of z by the alternative (NaN for
+    a NaN z). Chunks of ST_TAIL_CHUNK features across the host cores; each feature's words are read once."""
+    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm stat, imm pv, imm z}:
+        var words = _F32P(unsafe_from_address=arena)
+        var lo = i * ST_TAIL_CHUNK
+        var hi = min(d, lo + ST_TAIL_CHUNK)
+        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
+            stat[c] = Float64(words[out + c])
+            var zc = Float64(words[out + 2 * d + c])
+            z[c] = zc
+            if Int(_U32P(unsafe_from_address=arena)[out + d + c]) == ST_TAIL_EXACT:
+                pv[c] = ratio_p(_i64(arena, out + 3 * d + 4 * c), _i64(arena, out + 3 * d + 4 * c + 2))
+            else:
+                pv[c] = normal_p(zc, alt)
+
+    host_parallelize(task, st_tail_tasks(d))
+
+
+def st_t_tails(arena: Int, out: Int, d: Int, alt: Int, vals: _F64P):
+    """A t-test's float64 outputs, five blocks of d (statistic, p-value, df, standard error, estimate): the float32
+    words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores."""
+    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm vals}:
+        var words = _F32P(unsafe_from_address=arena)
+        var lo = i * ST_TAIL_CHUNK
+        var hi = min(d, lo + ST_TAIL_CHUNK)
+        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
+            var t = Float64(words[out + c])
+            var df = Float64(words[out + 2 * d + c])
+            vals[c] = t
+            vals[d + c] = student_p(t, df, alt)
+            vals[2 * d + c] = df
+            vals[3 * d + c] = Float64(words[out + 3 * d + c])
+            vals[4 * d + c] = Float64(words[out + 4 * d + c])
+
+    host_parallelize(task, st_tail_tasks(d))
 

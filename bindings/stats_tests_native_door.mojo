@@ -9,7 +9,7 @@ strides of its axis (`admit_f32`, NaN admitted: nan_policy decides), the sizes c
 corrections' p-values as float64 words. RUN: for a test ONE x_prep program (bindings/stats_tests_run.mojo; units
 x_prep/stats_tests.mojo and rank_genes_groups' x_prep/markers.mojo): the operands go to the device once, every
 feature is a unit, and the program returns each feature's statistic and THE TAIL WORDS; then the float64 tails,
-once per feature on the host (`_rank_tails`, `_t_tails`: core/tails64.mojo, the features split across the host
+once per feature on the host (bindings/stats_tests_run.mojo `st_rank_tails`, `st_t_tails`: core/tails64.mojo, the features split across the host
 cores), the documented final small step, O(features), never over samples. The corrections are core/padjust64.mojo
 on the float64 p-values, one set per task, no program. PACK: the result object the Python made (statistic, pvalue
 and the test's other attributes, a float for one feature, a float64 Array for many: every value SciPy returns as
@@ -20,7 +20,6 @@ Every value is computed natively: the door does arithmetic only on the method pa
 bounds, the trimmed counts int(m * trim), Benjamini-Yekutieli's sum 1/i, the Sidak and Bonferroni levels of alpha)
 and the tails of the program's results. No module state.
 """
-from std.memory import bitcast
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
@@ -32,31 +31,27 @@ from bindings.prep_encode_native_door import EncProg, _default_mode, _iword
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
 from core.host_parallel import host_parallelize
-from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
+from core.tails64 import student_ppf, inf64
 from core.padjust64 import (
     padjust_set, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
 )
 from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
-    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage,
+    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails, st_t_tails,
+    st_tail_tasks, ST_TAIL_CHUNK,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
     ST_M_AUTO, ST_F_FITS, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
-    ST_SR_EXACT_MAX, ST_TAIL_EXACT, st_binom_fits,
+    ST_SR_EXACT_MAX, st_binom_fits,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 comptime _NP_PROPAGATE = 0
 comptime _NP_OMIT = 1
 comptime _NP_RAISE = 2
-
-#: features per host task of the float64 tails (a few microseconds of series each: enough per task to cover the
-#: pool's hand-off, small enough that a wide batch fills every core)
-comptime _TAIL_CHUNK = 256
 
 
 # ---------------------------------------------------------------- UNPACK: the parameters
@@ -204,56 +199,6 @@ def _arena(ran: PythonObject) raises -> Int:
     return Int(py=ran[0][1])
 
 
-@always_inline
-def _i64(arena: Int, at: Int) -> Int:
-    """The 64-bit integer at arena words at, at + 1 (low, high: `_sti64`, x_prep/stats_tests.mojo)."""
-    var w = _U32P(unsafe_from_address=arena)
-    var u = (UInt64(w[at + 1]) << UInt64(32)) | UInt64(w[at])
-    return Int(bitcast[DType.int64](u))
-
-
-def _tail_tasks(d: Int) -> Int:
-    return (d + _TAIL_CHUNK - 1) // _TAIL_CHUNK
-
-
-def _rank_tails(arena: Int, out: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P, z: _F64P):
-    """A rank test's float64 outputs from THE TAIL WORDS, feature c of d: stat[c] and z[c] the float32 statistic and
-    z widened, pv[c] the exact count ratio (kind ST_TAIL_EXACT) or the normal tail of z by the alternative (NaN for
-    a NaN z). Chunks of _TAIL_CHUNK features across the host cores; each feature's words are read once."""
-    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm stat, imm pv, imm z}:
-        var words = _F32P(unsafe_from_address=arena)
-        var lo = i * _TAIL_CHUNK
-        var hi = min(d, lo + _TAIL_CHUNK)
-        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            stat[c] = Float64(words[out + c])
-            var zc = Float64(words[out + 2 * d + c])
-            z[c] = zc
-            if Int(_U32P(unsafe_from_address=arena)[out + d + c]) == ST_TAIL_EXACT:
-                pv[c] = ratio_p(_i64(arena, out + 3 * d + 4 * c), _i64(arena, out + 3 * d + 4 * c + 2))
-            else:
-                pv[c] = normal_p(zc, alt)
-
-    host_parallelize(task, _tail_tasks(d))
-
-
-def _t_tails(arena: Int, out: Int, d: Int, alt: Int, vals: _F64P):
-    """A t-test's float64 outputs, five blocks of d (statistic, p-value, df, standard error, estimate): the float32
-    words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores."""
-    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm vals}:
-        var words = _F32P(unsafe_from_address=arena)
-        var lo = i * _TAIL_CHUNK
-        var hi = min(d, lo + _TAIL_CHUNK)
-        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            var t = Float64(words[out + c])
-            var df = Float64(words[out + 2 * d + c])
-            vals[c] = t
-            vals[d + c] = student_p(t, df, alt)
-            vals[2 * d + c] = df
-            vals[3 * d + c] = Float64(words[out + 3 * d + c])
-            vals[4 * d + c] = Float64(words[out + 4 * d + c])
-
-    host_parallelize(task, _tail_tasks(d))
-
 
 # ---------------------------------------------------------------- PACK
 
@@ -281,7 +226,7 @@ def _publish_rank(result: PythonObject, ran: PythonObject, plan: StPlan, d: Int,
                   zstat: Bool, mut mods: NativeModules, context: PythonObject) raises:
     var vals = List[Float64](length=3 * d, fill=0.0)
     var base = vals.unsafe_ptr()
-    _rank_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(base)),
+    st_rank_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(base)),
                 _F64P(unsafe_from_address=Int(base) + 8 * d), _F64P(unsafe_from_address=Int(base) + 16 * d))
     py_setattr(result, "statistic", _f64_block(vals, 0, d, shape, mods, context))
     py_setattr(result, "pvalue", _f64_block(vals, d, d, shape, mods, context))
@@ -439,7 +384,7 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
 def _publish_t(result: PythonObject, ran: PythonObject, plan: StPlan, d: Int, alt: Int, shape: PythonObject,
                mut mods: NativeModules, context: PythonObject) raises:
     var vals = List[Float64](length=5 * d, fill=0.0)
-    _t_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    st_t_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
     py_setattr(result, "statistic", _f64_block(vals, 0, d, shape, mods, context))
     py_setattr(result, "pvalue", _f64_block(vals, d, d, shape, mods, context))
     py_setattr(result, "df", _f64_block(vals, 2 * d, d, shape, mods, context))
@@ -612,8 +557,8 @@ def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject
     var estp = _F64P(unsafe_from_address=est.address)
 
     def task(i: Int) {imm outp, imm dfp, imm sep, imm estp, imm n, imm alt, imm level}:
-        var lo = i * _TAIL_CHUNK
-        var hi = min(n, lo + _TAIL_CHUNK)
+        var lo = i * ST_TAIL_CHUNK
+        var hi = min(n, lo + ST_TAIL_CHUNK)
         for k in range(lo, hi):  # driver-loop: over one chunk of tested features (one interval each)
             var q_lo: Float64
             var q_hi: Float64
@@ -630,7 +575,7 @@ def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject
             outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
             outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
 
-    host_parallelize(task, _tail_tasks(n))
+    host_parallelize(task, st_tail_tasks(n))
     var interval = args[0]
     mods.released()
     py_setattr(interval, "low", _f64_block(vals, 0, n, df.shape, mods, context))
