@@ -50,6 +50,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # nn-layers-3d begin (autograd/nn_layers3d.mojo; batch_norm3d and instance_norm3d are 46 and 55 with dims 3)
           "conv_transpose3d": 79, "upsample3d": 80, "batch_norm3d": 46, "instance_norm3d": 55,
           # nn-layers-3d end
+          # nn-3d-infer begin
+          "flip": 81,
+          # nn-3d-infer end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -212,7 +215,7 @@ class Sequential(_CheckMixin):
             ``'instance_norm1d'``, ``'instance_norm2d'``,
             ``'log_softmax'``, ``'conv3d'``, ``'max_pool3d'``, ``'avg_pool3d'``,
             ``'adaptive_avg_pool3d'``, ``'conv_transpose3d'``, ``'upsample3d'``,
-            ``'batch_norm3d'``, ``'instance_norm3d'``), or a layer object
+            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``), or a layer object
             (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
             :class:`Upsample`) on its own, with that
             method's arguments.
@@ -1121,6 +1124,31 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("instance_norm2d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # nn-norms end
+
+    # nn-3d-infer begin
+    def flip(self, dims):
+        """Append a layer that reverses each sample along ``dims``, as
+        ``torch.flip``.
+
+        ``dims`` count the batch axis, as PyTorch's do: ``1`` is the first
+        axis of a sample (its channels for an image), ``-1`` the last. The
+        batch axis ``0`` cannot be flipped. The gradient is the upstream
+        gradient flipped back. Every value is moved, never changed, so the
+        result is exact.
+
+        Parameters
+        ----------
+        dims : int or tuple of int
+            The axes to reverse; each at most once.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(1, 8, 8))
+                     .flip(-1).conv2d(4, 3, padding=1).relu()
+                     .flatten().linear(2))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("flip", (dims,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # nn-3d-infer end
 
     def selective_scan(self, d_state=16):
         """Append Mamba's selective state-space scan over ``(length,
@@ -2328,6 +2356,83 @@ class Sequential(_CheckMixin):
         # sequential_predict_seg_labels); one binding call
         return _SEQUENTIAL_ENTRY(self, "predict_seg_labels", (X,), _SEQUENTIAL_CONTEXT)
 
+    # nn-3d-infer begin
+    def sliding_window_inference(self, X, roi_size=None, sw_batch_size=4, overlap=0.25, mode="constant",
+                                 sigma_scale=0.125, padding_mode="constant", cval=0.0, roi_weight_map=None,
+                                 mirror_axes=None, precision="float32", *, progress=False, process_fn=None,
+                                 buffer_steps=None, with_coord=False, sw_device=None, device=None):
+        """Predict volumes larger than the model's window, as MONAI's
+        ``sliding_window_inference``, optionally with nnU-Net's mirror
+        test-time augmentation.
+
+        The fitted model must predict one window: it is built with
+        ``input_shape=(channels, *window)`` (1 to 3 spatial axes) and ends
+        in a convolution whose output keeps the window's shape, such as a
+        model built by :func:`UNet`. Each volume is padded to at least the
+        window along every axis, covered by windows that step
+        ``int(window * (1 - overlap))`` voxels (the last window of an axis
+        ends on the volume's end), each window predicted, weighted by an
+        importance map, summed into one volume and divided by the summed
+        weights. The sum adds the windows covering a voxel in one fixed
+        order, so the result has the same bits on every device. The run
+        is float32.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_volumes, channels, *volume)
+            The volumes, one spatial axis per window axis, C-contiguous.
+        roi_size : int, tuple of int or None, default None
+            The window; it must equal the model's (None takes it).
+        sw_batch_size : int, default 4
+            The windows predicted together.
+        overlap : float or tuple of float, default 0.25
+            The fraction of a window shared with the next one along each
+            axis, in [0, 1).
+        mode : {'constant', 'gaussian'}, default 'constant'
+            The importance map: every voxel 1, or a Gaussian centred on
+            the window with standard deviation ``sigma_scale * window``
+            along each axis, its smallest weight raised to at least 1e-3.
+        sigma_scale : float or tuple of float, default 0.125
+            The Gaussian's standard deviation as a fraction of the window.
+        padding_mode : {'constant', 'reflect', 'replicate', 'circular'}, default 'constant'
+            How a volume smaller than the window is padded.
+        cval : float, default 0.0
+            The value of ``'constant'`` padding.
+        roi_weight_map : array-like of shape window or None, default None
+            Your own importance map, used instead of ``mode``'s.
+        mirror_axes : int, tuple of int or None, default None
+            Spatial axes (0 for the first) to mirror for test-time
+            augmentation: each window is also predicted flipped along
+            every non-empty subset of these axes, each prediction flipped
+            back, and the predictions averaged before blending.
+        precision : {'float32'}, default 'float32'
+            The arithmetic of the run.
+        progress, process_fn, buffer_steps, with_coord, sw_device, device
+            MONAI's options that need Python inside the run or a second
+            device; only their defaults are accepted.
+
+        Returns
+        -------
+        ndarray of float32, shape (n_volumes, out_channels, *volume)
+            The blended model outputs (logits for a segmentation model).
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> model = mojolearn.UNet(1, 2, (16, 16), depth=1, base_channels=4)
+        >>> model = model.compile(loss="dice_ce", optimizer="adam", lr=1e-3)
+        >>> X = np.random.default_rng(0).random((4, 1, 16, 16), dtype=np.float32)
+        >>> masks = np.zeros((4, 2, 16, 16), dtype=np.float32)
+        >>> masks[:, 0] = 1.0
+        >>> model = model.fit(X, masks, epochs=1, batch_size=4, seed=0)
+        >>> volume = np.random.default_rng(1).random((1, 1, 40, 24), dtype=np.float32)
+        >>> logits = model.sliding_window_inference(volume, overlap=0.5, mode="gaussian", mirror_axes=(0, 1))
+        >>> logits.shape
+        (1, 2, 40, 24)
+        """
+        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, precision, progress, process_fn, buffer_steps, with_coord, sw_device, device), _SEQUENTIAL_CONTEXT)
+    # nn-3d-infer end
+
     def vendor_used(self):
         """The accelerator API of the compiled binary this model runs on.
 
@@ -2419,6 +2524,66 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths), _SEQUENTIAL_CONTEXT)
 
+    def predict_autocast(self, X, dtype="float16", method="predict", lengths=None):
+        """Predict in half precision, as under ``torch.autocast(dtype=torch.float16)``.
+
+        Convolutions, transposed convolutions, linear layers and PReLU take
+        float16 inputs and weights, sum their products in float32 and round
+        each output to float16 once. Softmax, log-softmax, layer norm, group
+        norm and softplus compute and return float32. Every other layer
+        (batch and instance norm, the activations, pools, padding,
+        upsampling) works in its input's precision: a float16 input gives a
+        float16 output, rounded once. Residual additions, multiplications and
+        concatenations are float16 only when all their inputs are. Norm
+        statistics and parameters stay float32. Values beyond the float16
+        range (65504) become infinite, as in float16.
+
+        In ``identical`` mode the result has the same bits on Apple, NVIDIA
+        and AMD GPUs and on the CPU.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Inputs, as for :meth:`predict`.
+        dtype : {'float16'}, default 'float16'
+            The half-precision type. ``'half'`` is the same.
+        method : {'predict', 'predict_proba', 'predict_labels'}, default 'predict'
+            ``'predict'`` and ``'predict_proba'`` return what :meth:`predict`
+            and :meth:`predict_proba` return; ``'predict_labels'`` returns the
+            per-pixel label map of a segmentation model, as
+            :func:`mojolearn.adapters.medimage.predict_labels` does.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            As for :meth:`predict`.
+
+        Returns
+        -------
+        ndarray
+            As the chosen method returns. Float outputs are float32 arrays
+            holding float16 values exactly, so ``.astype(numpy.float16)``
+            loses nothing.
+
+        Raises
+        ------
+        ValueError
+            The model has a layer without a float16 form here (embedding,
+            attention, recurrent and state-space layers), or ``dtype`` or
+            ``method`` is not one of the values above.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((64, 1, 8, 8), dtype=np.float32)
+        >>> masks = (X > 0.5).astype(np.float32)
+        >>> net = mojolearn.UNet(1, 1, 8, depth=1, base_channels=4)
+        >>> net = net.compile(loss="dice_ce", optimizer="adam", lr=0.01)
+        >>> net = net.fit(X.reshape(64, -1), masks.reshape(64, -1), epochs=2, batch_size=16, seed=0)
+        >>> logits = net.predict_autocast(X.reshape(64, -1))
+        >>> labels = net.predict_autocast(X.reshape(64, -1), method="predict_labels")
+        """
+        return _SEQUENTIAL_ENTRY(self, "predict_autocast", (X, dtype, method, lengths), _SEQUENTIAL_CONTEXT)
+
 
 # Package-import ABI connection. No model operation calls this setup again.
 from ._native_runtime_sequential_bridge import connect as _connect_sequential_owner
@@ -2451,6 +2616,7 @@ _SEQUENTIAL_CONTEXT = {
                     "conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d",                  # 73..76 nn-conv3d
                     "log_softmax", "projected_lstm",                                              # 77..78
                     "conv_transpose3d", "upsample3d",                                             # 79..80 nn-layers-3d
+                    "flip",                                                                       # 81 nn-3d-infer
                     ),
 }
 # nn-conv3d begin
@@ -2460,6 +2626,7 @@ _names = _SEQUENTIAL_CONTEXT["layer_names"]
 _names = dict(_names) if isinstance(_names, dict) else dict(enumerate(_names))
 _names.update({73: "conv3d", 74: "max_pool3d", 75: "avg_pool3d", 76: "adaptive_avg_pool3d"})
 _names.update({79: "conv_transpose3d", 80: "upsample3d"})  # nn-layers-3d
+_names.update({81: "flip"})  # nn-3d-infer
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end

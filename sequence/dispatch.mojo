@@ -227,6 +227,10 @@ from autograd.session_ops_extra_ops import OP_SOX_FIRST, OP_SOX_LAST, apply_sess
 # scvi-1 begin: lgamma, digamma, the seeded normal draw and the count log-likelihoods (autograd/special_ops.mojo), 7400..7419
 from autograd.special_ops import OP_SPF_FIRST, OP_SPF_LAST, apply_special
 # scvi-1 end
+# nn-3d-infer begin
+# lane nn-3d-infer: the sliding-window inference kernels (autograd/sliding_window_ops.mojo), 7140..7159
+from autograd.sliding_window_ops import OP_SWI_FIRST, OP_SWI_LAST, apply_sliding_window
+# nn-3d-infer end
 
 
 @always_inline
@@ -824,3 +828,8 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_SPF_FIRST > OP_SOX_LAST and OP_SPF_FIRST > OP_SCT_LAST and OP_SPF_FIRST > OP_QKV_LAST and OP_SPF_FIRST > OP_IMP_LAST, "special-function opcode range overlaps another family"
         apply_special[OP](t, a)
     # scvi-1 end
+    # nn-3d-infer begin
+    elif OP >= OP_SWI_FIRST and OP <= OP_SWI_LAST:
+        comptime assert OP_SWI_FIRST > OP_SOX_LAST and OP_SWI_FIRST > OP_SCT_LAST and OP_SWI_FIRST > OP_QKV_LAST and OP_SWI_FIRST > OP_RNO_LAST and OP_SWI_FIRST > OP_NN_LAST and (OP_SWI_LAST < OP_SPF_FIRST or OP_SWI_FIRST > OP_SPF_LAST), "nn-3d-infer opcode range overlaps another family"
+        apply_sliding_window[OP](t, a)
+    # nn-3d-infer end

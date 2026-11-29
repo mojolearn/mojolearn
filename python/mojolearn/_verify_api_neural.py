@@ -119,6 +119,9 @@ SEQUENTIAL_LAYER_FIXTURES={
     'batch_norm3d':((1,2,2,2),lambda m,S:m.batch_norm3d(1)),
     'instance_norm3d':((1,2,2,2),lambda m,S:m.instance_norm3d(1,affine=True)),
     # nn-layers-3d end
+    # nn-3d-infer begin
+    'flip':((2,3),lambda m,S:m.linear(3).flip((1,-1))),
+    # nn-3d-infer end
 }
 
 

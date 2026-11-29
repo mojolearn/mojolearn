@@ -55,6 +55,15 @@ def factory(public, **overrides):
         required['sources'] = [0, 1]
     if name == 'STL':
         kwargs['period'] = 2
+    if name == 'ImportedTreeModel':
+        # lane gbdt-import-1: a one-split XGBoost JSON model over the fixture's two columns
+        kwargs['model_str'] = (
+            '{"learner":{"learner_model_param":{"base_score":"5E-1","num_class":"0","num_feature":"2"},'
+            '"objective":{"name":"reg:squarederror"},"gradient_booster":{"name":"gbtree","model":{'
+            '"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"1"},"tree_info":[0],"trees":[{'
+            '"left_children":[1,-1,-1],"right_children":[2,-1,-1],"split_indices":[0,0,0],'
+            '"split_conditions":[2.5E-1,1E0,2E0],"default_left":[1,0,0],"split_type":[0,0,0]}]}}},'
+            '"version":[2,0,3]}')
     if name in ('KernelExplainer', 'PermutationExplainer', 'TreeExplainer'):
         required['model'].fit(X, np.array([.25, .5, .75, 1], np.float32))
         kwargs['data'] = X

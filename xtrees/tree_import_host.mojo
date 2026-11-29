@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Imported tree models on the host, for the CPU-only binding
+(bindings/_mojolearn_x_trees_host.mojo) and the CPU verification column: the
+units of xtrees/tree_import_units.mojo split over host tasks (lane
+gbdt-import-1). Every unit writes its own cells, so the task count moves no
+bit. GPU installs never import this file.
+
+MODULE STATE: one registry (`_IMPORT_HOST`, a SharedSlot) of the models
+loaded through this image, keyed by monotonic handles. Only this image's
+entries write it (load, release) and read it (predict); the GPU image
+(xtrees/tree_import_device.mojo) holds its own registry under another slot
+name, and a handle is always used with the table whose load returned it (the
+door keeps the entries it loaded with), so two copies are safe."""
+from core.host_lanes import host_row_tasks
+from core.host_parallel import host_parallelize
+from core.shared_slot import SharedSlot
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY
+from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
+
+
+def _tasks_over[FuncType: def(Int) -> None](ref func: FuncType, units: Int, work: Int):
+    """func(u) for u in [0, units), split over host tasks."""
+    var tasks = host_row_tasks(units, work)
+    var chunk = (units + tasks - 1) // max(tasks, 1)
+    def _run(task: Int) {imm func, imm chunk, imm units}:
+        for u in range(task * chunk, min(units, (task + 1) * chunk)):
+            func(u)
+    if tasks <= 1:
+        _run(0)
+    else:
+        host_parallelize(_run, tasks)
+
+
+struct _HostEntry(Movable):
+    var id: Int
+    var f: ImportedForest
+
+    def __init__(out self, id: Int, var f: ImportedForest):
+        self.id = id
+        self.f = f^
+
+
+struct _ImportHostRegistry(Defaultable, Movable):
+    var entries: List[_HostEntry]
+    var next_id: Int
+
+    def __init__(out self):
+        self.entries = List[_HostEntry]()
+        self.next_id = 1
+
+    def find(self, handle: Int) raises -> Int:
+        for i in range(len(self.entries)):  # small-loop(entries: live imported models): registry lookup, not data
+            if self.entries[i].id == handle:
+                return i
+        raise Error("unknown or released imported tree model handle")
+
+
+comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV1"]
+
+
+def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raises -> Int:
+    """Parse the model, keep it under a new handle, write its meta words."""
+    var f = imported_forest_read(source, is_path, format)
+    f.meta_words(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=meta_out))
+    var state = _IMPORT_HOST.get_or_create_ptr()
+    if state[].next_id == 9223372036854775807:
+        raise Error("imported tree model handle space exhausted")
+    var handle = state[].next_id
+    state[].next_id += 1
+    state[].entries.append(_HostEntry(handle, f^))
+    return handle
+
+
+def import_objective(handle: Int) raises -> String:
+    var state = _IMPORT_HOST.get_or_create_ptr()
+    var i = state[].find(handle)
+    return state[].entries[i].f.objective_name
+
+
+def import_release(handle: Int) raises:
+    var state = _IMPORT_HOST.get_or_create_ptr()
+    var i = state[].find(handle)
+    var released = state[].entries.pop(i)
+    _ = released^
+
+
+def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
+                   missing: Float32, missing_set: Bool) raises:
+    """kind IMP_KIND_MARGIN: dst = n x k margins; IMP_KIND_OUTPUT: n x k
+    transformed (n for ARGMAX); IMP_KIND_LEAF: Int32 n x (t1 - t0) leaf ids."""
+    var state = _IMPORT_HOST.get_or_create_ptr()
+    var i = state[].find(handle)
+    _predict_on(state[].entries[i].f, x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+
+
+def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
+                missing: Float32, missing_set: Bool) raises:
+    imp_check_range(f.n_trees(), f.per_iter, f.n_features, n, d, kind, t0, t1)
+    if n == 0:
+        return
+    var x = F32P(unsafe_from_address=x_addr)
+    var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var thr = f.thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var left = f.left.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var right = f.right.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var flags = f.flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var cat_off = f.cat_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var cat_len = f.cat_len.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var cats = f.cats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var nodes_per_tree = max(f.n_nodes() // max(f.n_trees(), 1), 1)
+    if kind == IMP_KIND_LEAF:
+        var nt = t1 - t0
+        var leaf_id = f.leaf_id.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var dst = I32P(unsafe_from_address=dst_addr)
+        def _leaf(u: Int) {imm d, imm nt, imm t0, imm x, imm missing, imm missing_set, imm off, imm feat, imm thr,
+                           imm left, imm right, imm flags, imm leaf_id, imm cat_off, imm cat_len, imm cats, imm dst}:
+            imp_leaf_unit(u, d, nt, t0, x, missing, missing_set, off, feat, thr, left, right, flags, leaf_id,
+                          cat_off, cat_len, cats, dst)
+        _tasks_over(_leaf, n * nt, nodes_per_tree)
+        return
+    var k = f.n_groups
+    var avg = Float32(0.0)
+    if f.average:
+        avg = Float32((t1 - t0) // f.per_iter)
+    var base = f.base.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tgroup = f.tree_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tweight = f.tree_weight.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var value = f.value.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var to_margin = kind == IMP_KIND_MARGIN or f.objective == IMP_OBJ_IDENTITY
+    var scratch = List[Float32](length=1 if to_margin else n * k, fill=0.0)
+    var margin = F32P(unsafe_from_address=dst_addr) if to_margin else scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    def _margin(u: Int) {imm d, imm k, imm t0, imm t1, imm avg, imm x, imm missing, imm missing_set, imm base,
+                         imm tgroup, imm tweight, imm off, imm feat, imm thr, imm left, imm right, imm flags,
+                         imm value, imm cat_off, imm cat_len, imm cats, imm margin}:
+        imp_margin_unit(u, d, k, t0, t1, avg, x, missing, missing_set, base, tgroup, tweight, off, feat, thr, left,
+                        right, flags, value, cat_off, cat_len, cats, margin)
+    _tasks_over(_margin, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
+    if not to_margin:
+        var objective = f.objective
+        var scale = f.scale
+        var dst = F32P(unsafe_from_address=dst_addr)
+        def _out(r: Int) {imm k, imm objective, imm scale, imm margin, imm dst}:
+            imp_transform_unit(r, k, objective, scale, margin, dst)
+        _tasks_over(_out, n, 16 * k)
+    _ = scratch^

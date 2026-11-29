@@ -102,6 +102,7 @@ _OP = {
     # session-ops-pool end
     # session-ops-extra begin
     "sequence_mask": 180, "topk": 181, "gather": 182, "logsumexp": 183,
+    "flip": 189,  # nn-3d-infer
     # session-ops-extra end
     # session-ops-rest begin
     "batch_norm": 160, "group_norm": 161, "instance_norm": 162, "prelu": 163, "mish": 164,
@@ -2809,6 +2810,27 @@ class Session:
         array([   0.6931472, 1000.6931   ], dtype=float32)
         """
         return _SESSION_CALL(self, "logsumexp", (x, axis, keepdims))
+
+    # nn-3d-infer begin
+    def flip(self, x, dims):
+        """``x`` reversed along ``dims``, as ``torch.flip``.
+
+        Every value is moved, never changed, so the result is exact. The
+        gradient of ``x`` is the upstream gradient reversed along the same
+        axes. An axis may be given once; negative axes count from the end.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype=np.float32))
+        ...     s.numpy(s.flip(x, (0, 1)))
+        array([[6., 5., 4.],
+               [3., 2., 1.]], dtype=float32)
+        """
+        return _SESSION_CALL(self, "flip", (x, dims))
+    # nn-3d-infer end
     # session-ops-extra end
     # scvi-1 begin ------------------------------------------------ special functions and count likelihoods
     def lgamma(self, x):

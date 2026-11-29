@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""ImportedTreeModel (lane gbdt-import-1, 2026-11-29;
+bindings/trees_import_door.mojo).
+
+Every public method is one call into the tree-ensemble owner (operations
+`trees_import_*`). The model text is parsed in Mojo (xtrees/tree_import.mojo)
+and predicted by the x_trees kernels (xtrees/tree_import_device.mojo on GPU
+installs, xtrees/tree_import_host.mojo on the CPU); nothing of XGBoost or
+LightGBM is imported. The name is lazy (`mojolearn.__init__._LAZY_NAMES`), so
+no other tree class's import loads this module.
+"""
+from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
+
+__all__ = ["ImportedTreeModel"]
+
+_NAN = float("nan")
+
+
+class ImportedTreeModel(_TreesEnsembleBase):
+    """A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+
+    Reads an XGBoost JSON model (``Booster.save_model("model.json")``; gbtree
+    and dart boosters) or a LightGBM text model (``Booster.save_model`` or
+    ``model_to_string``) without importing either library, and predicts it on
+    the GPU on GPU installs and on the CPU otherwise. In ``identical`` mode
+    the predictions are the same bits on every device.
+
+    Splits follow the source library exactly on float32 inputs: XGBoost's
+    ``x < threshold`` with its default directions for missing values and its
+    categorical sets, LightGBM's ``x <= threshold`` with its missing types
+    (none, zero, NaN), default directions and categorical bitsets. Leaf values
+    are summed in float32, base score first and then the trees in order, so
+    margins agree with XGBoost to float32 rounding and with LightGBM (which
+    sums in double) to float32 rounding.
+
+    Parameters
+    ----------
+    model_file : str, default None
+        Path of the saved model.
+    model_str : str, default None
+        The model's text. Exactly one of ``model_file`` and ``model_str`` is
+        given.
+    format : {"auto", "xgboost", "lightgbm"}, default "auto"
+        The model's format; ``"auto"`` reads a text starting with ``{`` as
+        XGBoost JSON and one starting with ``tree`` as LightGBM.
+    numeric_mode : {None, "identical", "fast"}, default None
+        The numeric mode; None uses the process default.
+    device : {None, "gpu", "cpu"}, default None
+        Where predictions run. None uses this installation's device, ``"cpu"``
+        runs on the CPU and ``"gpu"`` requires a GPU installation.
+
+    Attributes
+    ----------
+    format_ : str
+        ``"xgboost"`` or ``"lightgbm"``.
+    objective_ : str
+        The model's objective as the source library names it.
+    n_features_in_ : int
+        Number of features the model reads.
+    n_outputs_ : int
+        Number of outputs (classes for a multiclass model, else 1).
+    n_trees_ : int
+        Number of trees.
+    n_iterations_ : int
+        Number of boosting iterations (trees per iteration: outputs times
+        XGBoost's ``num_parallel_tree``).
+
+    Raises
+    ------
+    NotImplementedError
+        For gblinear boosters, vector-leaf or multi-target XGBoost models,
+        LightGBM linear trees and objectives without a known output transform.
+    ValueError
+        For a text that is neither format (UBJSON and binary models are not
+        read) or a malformed model.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> text = open("model.json").read()          # doctest: +SKIP
+    >>> model = mojolearn.ImportedTreeModel(model_str=text)  # doctest: +SKIP
+    >>> model.predict(np.zeros((4, model.n_features_in_), np.float32)).shape  # doctest: +SKIP
+    (4,)
+    """
+
+    _mojolearn_native_public = True
+    _mojolearn_device = True
+
+    def __init__(self, model_file=None, *, model_str=None, format="auto", numeric_mode=None, device=None):
+        return _TREES(self, _OP.trees_import_init, (model_file, model_str, format, numeric_mode, device),
+                      _TREES_CONTEXT)
+
+    def predict(self, X, *, output_margin=False, pred_leaf=False, iteration_range=None, raw_score=False,
+                start_iteration=0, num_iteration=None, missing=_NAN, pred_contribs=False, pred_interactions=False,
+                approx_contribs=False, pred_contrib=False, validate_features=True, strict_shape=False,
+                training=False):
+        """Predict the rows of ``X``.
+
+        Takes XGBoost's ``Booster.predict`` words and LightGBM's
+        (``raw_score``, ``start_iteration``, ``num_iteration``,
+        ``pred_contrib``) for the same meanings.
+
+        Parameters
+        ----------
+        X : array of shape (n_samples, n_features_in_)
+            Rows to predict, converted to float32. NaN is a missing value.
+        output_margin, raw_score : bool, default False
+            Return the raw margins (before the objective's transform).
+        pred_leaf : bool, default False
+            Return, for each row and tree, the index of the leaf the row
+            reaches: XGBoost's node id or LightGBM's leaf index.
+        iteration_range : tuple (begin, end), default None
+            Use the trees of iterations ``begin`` to ``end - 1``; ``(0, 0)``
+            uses every iteration.
+        start_iteration : int, default 0
+            LightGBM's first iteration to use.
+        num_iteration : int or None, default None
+            LightGBM's number of iterations to use; None or a value <= 0 uses
+            every remaining iteration.
+        missing : float, default NaN
+            For XGBoost models, a value that is treated as missing as well as
+            NaN (XGBoost's DMatrix ``missing``). Not allowed for LightGBM
+            models.
+        pred_contribs, pred_interactions, approx_contribs, pred_contrib : bool, default False
+            Feature contributions are not computed by this class; True raises
+            ``NotImplementedError``.
+        validate_features : bool, default True
+            Require ``X`` to have exactly ``n_features_in_`` columns; with
+            False, extra trailing columns are ignored.
+        strict_shape : bool, default False
+            Return a 2-D ``(n_samples, n_outputs)`` array even for one
+            output (not with ``pred_leaf``).
+        training : bool, default False
+            Must be False; True raises ``NotImplementedError``.
+
+        Returns
+        -------
+        array
+            float32 of shape (n_samples,) for one output (and for XGBoost's
+            ``multi:softmax``, the class index) or (n_samples, n_outputs);
+            int32 of shape (n_samples, n_trees) with ``pred_leaf``.
+        """
+        return _TREES(self, _OP.trees_import_predict,
+                      (X, output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration,
+                       missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features,
+                       strict_shape, training), _TREES_CONTEXT)
+
+    def close(self):
+        """Release the model's native resources.
+
+        After ``close``, ``predict`` raises ``RuntimeError``.
+        """
+        return _TREES(self, _OP.trees_import_close, (), _TREES_CONTEXT)
+
+
+def _connect_import():
+    # glue: install the native attribute descriptor once at class definition
+    # (the explainers' connection, python/mojolearn/_trees_explainers.py
+    # `_connect_explainers`, for this one class).
+    if "trees_unavailable" in _TREES_CONTEXT:
+        return
+    from ._native_classical_bridge import _layout
+    # The descriptor the explainers installed (their module is loaded by the
+    # trees door before any lazy name resolves); built here only if absent.
+    descriptor = _TREES_CONTEXT.get("classical_attribute_descriptor")
+    if descriptor is None:
+        from types import BuiltinFunctionType, MethodType
+        from ._native_host_owner import _binding
+        module = _binding()._module
+        attribute = module.standard_scaler_attribute_call
+        factory = module.classical_attribute_descriptor
+        if type(attribute) is not BuiltinFunctionType or type(factory) is not BuiltinFunctionType:
+            raise TypeError("ImportedTreeModel requires compiled attribute entries")
+        descriptor = factory(MethodType(attribute, _TREES_CONTEXT))
+        _TREES_CONTEXT["classical_attribute_descriptor"] = descriptor
+    layouts = _TREES_CONTEXT.setdefault("classical_public_layouts", {})
+    ImportedTreeModel.__getattribute__ = descriptor
+    layouts[ImportedTreeModel] = _layout(ImportedTreeModel, descriptor)
+    _TREES_CONTEXT["classical_public_installed"] = True
+
+
+_connect_import()
+
+# glue: set_params rebuilds the model through its native constructor with no
+# Python __init__ frame (python/mojolearn/_mode.py `_connect_native_init`); the
+# argument tuple mirrors the __init__ body above.
+from ._mode import _connect_native_init  # noqa: E402
+_connect_native_init(ImportedTreeModel, _TREES, _OP.trees_import_init,
+                     ("model_file", "model_str", "format", "numeric_mode", "device"), _TREES_CONTEXT)
