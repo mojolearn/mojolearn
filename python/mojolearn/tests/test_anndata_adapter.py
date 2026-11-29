@@ -647,6 +647,18 @@ def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():
     assert _same(adata.uns["group_co_occurrence"]["interval"], np.asarray(interval))
 
 
+def test_tl_phenograph_writes_scanpys_external_keys():
+    # api-gaps-sc: scanpy external/tl/_phenograph.py:252-255, 283-287
+    adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.tl.phenograph(adata, k=10, min_cluster_size=5)
+    direct = mojolearn.PhenoGraph(k=10, min_cluster_size=5).fit(adata.obsm["X_pca"])
+    column = adata.obs["pheno_louvain"]
+    assert isinstance(column.dtype, pd.CategoricalDtype)
+    assert _same(column.to_numpy().astype(np.int32), np.asarray(direct.labels_))
+    assert "pheno_jaccard_ig" in adata.obsp and "pheno_jaccard_q" in adata.uns
+
+
 def test_gr_ripley_writes_squidpys_long_frames():
     # api-gaps-sc: Squidpy's uns layout (squidpy gr/_ripley.py:195, 204-210)
     adata = _spatial()

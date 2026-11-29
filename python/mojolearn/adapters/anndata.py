@@ -761,16 +761,17 @@ FUNCTIONS = (
          P("partition_type", None, "partition_type"), P("resolution_parameter", 1, "resolution_parameter"),
          P("n_iterations", -1, "n_iterations"), P("use_weights", True, "use_weights"), P("seed", None, "seed"),
          P("use_rep", None), _COPY),
-        (O("obs", "pheno_{clustering_algo}", None, ("labels", None)),
-         O("obsp", "pheno_jaccard_graph", None, ("csr_attr", "graph_")),
+        (O("obs", "pheno_{clustering_algo}", None, ("label_values", None)),
+         O("obsp", "pheno_jaccard_ig", None, ("csr_attr", "graph_")),
          O("uns", "pheno_jaccard_q", None, ("attr", "Q_"))),
         "main",
         """PhenoGraph clustering, as Scanpy's ``external.tl.phenograph``.
 
         Runs :class:`mojolearn.PhenoGraph` on ``obsm['X_pca']`` (or ``obsm[use_rep]``; ``X`` when there is
-        no PCA) and writes the clusters to ``obs['pheno_louvain']`` (or ``obs['pheno_leiden']``) as a
-        categorical (communities below ``min_cluster_size`` are missing), the Jaccard graph to
-        ``obsp['pheno_jaccard_graph']`` and the partition's quality to ``uns['pheno_jaccard_q']``.
+        no PCA) and writes the clusters to ``obs['pheno_louvain']`` (or ``obs['pheno_leiden']``) as
+        Scanpy's categorical of the integer labels (-1, a community of ``min_cluster_size`` cells or fewer,
+        is a category), the Jaccard graph to ``obsp['pheno_jaccard_ig']`` (both triangles; Scanpy stores
+        phenograph's lower triangle) and the partition's quality to ``uns['pheno_jaccard_q']``.
 
         Parameters
         ----------
@@ -1168,6 +1169,8 @@ def _pack(adata, args, model, result, value):
         # The estimator's 0/1 int32 vector as the bool column Scanpy stores (a dtype conversion; an int column
         # would index positions, not select).
         return _np.asarray(getattr(model, what)).astype(bool)
+    if kind == "label_values":  # Scanpy's external phenograph: `pd.Categorical(communities)` of the int labels
+        return _pandas.Categorical(_np.asarray(model.labels_))  # (scanpy external/tl/_phenograph.py:283-287)
     if kind == "labels":
         return _pandas.Categorical.from_codes(_np.asarray(model.labels_),
                                               categories=_pandas.RangeIndex(model.n_communities_).astype(str))
