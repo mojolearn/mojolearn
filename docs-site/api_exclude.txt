@@ -349,3 +349,18 @@ Session.flip	not yet in a release verification
 # fft-1 begin: mojolearn.fft (lane fft-1, 2026-11-29)
 fft	not yet in a release verification
 # fft-1 end
+# fft-2 begin: the spectral family of ops.Session (lane fft-2, 2026-11-29)
+Session.fft	not yet in a release verification
+Session.ifft	not yet in a release verification
+Session.rfft	not yet in a release verification
+Session.irfft	not yet in a release verification
+Session.fftn	not yet in a release verification
+Session.ifftn	not yet in a release verification
+Session.rfftn	not yet in a release verification
+Session.irfftn	not yet in a release verification
+Session.fft2	not yet in a release verification
+Session.ifft2	not yet in a release verification
+Session.rfft2	not yet in a release verification
+Session.irfft2	not yet in a release verification
+Session.afno2d	not yet in a release verification
+# fft-2 end
