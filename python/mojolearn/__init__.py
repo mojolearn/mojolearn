@@ -307,6 +307,8 @@ _LAZY_NAMES = {
     "MultiOutputRegressor": "._expansion_trees", "OneVsRestClassifier": "._expansion_trees",
     "CalibratedClassifierCV": "._expansion_trees", "TreeExplainer": "._expansion_trees",
     "KernelExplainer": "._expansion_trees", "PermutationExplainer": "._expansion_trees",
+    # lane gbdt-import-1: imported XGBoost / LightGBM models (its own module, loaded on first use)
+    "ImportedTreeModel": "._trees_import",
     # _expansion_cnn
     "Conv2d": "._expansion_cnn", "Conv1d": "._expansion_cnn", "MaxPool2d": "._expansion_cnn",
     "AvgPool2d": "._expansion_cnn", "MaxPool1d": "._expansion_cnn", "AvgPool1d": "._expansion_cnn",
@@ -437,6 +439,7 @@ __all__ = [
     "ops",
     "importers",
     "import_model",
+    "ImportedTreeModel",
     "tokenizer",
     "transformer",
     "training",
