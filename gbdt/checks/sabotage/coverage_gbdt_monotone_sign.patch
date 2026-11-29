@@ -1,21 +1,21 @@
 diff --git a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-index fce13b3acd..25d740fc8e 100644
+index 9bf9abccec..8f66ee15ec 100644
 --- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-@@ -318,9 +318,10 @@ def monotone_split_admissible(
-     """Whether a split on a feature of constraint `sign` (+1 increasing, -1
-     decreasing, 0 none) keeps its order. Left is the low side of the
-     border."""
--    if sign > Int32(0):
+@@ -415,9 +415,10 @@ def monotone_split_admissible(
+     if word > Int32(1) or word < Int32(-1):
+         low = value_rest
+         high = value_cell
+-    if word > Int32(0):
 +    # SABOTAGE (coverage-gbdt-monotone_sign): every order is admitted
-+    if sign > Int32(2):
-         return value_left <= value_right
--    if sign < Int32(0):
-+    if sign < Int32(-2):
-         return value_left >= value_right
++    if word > Int32(8):
+         return low <= high
+-    if word < Int32(0):
++    if word < Int32(-8):
+         return low >= high
      return True
  
-@@ -345,7 +346,10 @@ def monotone_child_bounds(
+@@ -448,7 +449,10 @@ def monotone_child_bounds(
      left_upper = upper
      right_lower = lower
      right_upper = upper
@@ -23,7 +23,7 @@ index fce13b3acd..25d740fc8e 100644
 +    # SABOTAGE (coverage-gbdt-monotone_sign): the feature's monotone sign is
 +    # dropped where the children's bounds are cut (and in the admissibility
 +    # test above), so a constrained feature is split like a free one
-+    if sign != Int32(0) and sign == Int32(2):
++    if sign != Int32(0) and sign == Int32(8):
          var mid = ftz(ftz(value_left + value_right) * Float32(0.5))
          if sign > Int32(0):
              left_upper = mid

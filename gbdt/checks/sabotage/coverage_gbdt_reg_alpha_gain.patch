@@ -1,0 +1,15 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+index 9bf9abccec..778fa51eb7 100644
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -380,7 +380,9 @@ def add_leaf_gain_at_weight[
+     var magnitude = value
+     if magnitude < Float32(0.0):
+         magnitude = -magnitude
+-    var l1_term = ftz(reg_alpha * magnitude)
++    # SABOTAGE (coverage-gbdt-reg_alpha_gain): the explicit L1 term of the
++    # gain is dropped (the form of XGBoost before v3.4)
++    var l1_term = ftz(Float32(0.0) * magnitude)
+     comptime if cosine:
+         score = ftz(score - l1_term)
+     else:
