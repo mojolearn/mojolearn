@@ -1,0 +1,13 @@
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -871,6 +871,9 @@ def st_fdr_gather_unit(t: Int, f: FP, q: IP):
+     var i = t - b * m
+     var v = canon(ld(f, p(q, 0) + i * p(q, 3) + b * p(q, 4)))
+     st(f, p(q, 5) + t, v)
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE stats_fdr_gather-gpu (lane stats-kit-1): every gathered p-value is halved before the adjustment
++        st(f, p(q, 5) + t, mul(v, Float32(0.5)))
+     st(f, p(q, 6) + i * nb + b, v)
+     var bad = 1 if (is_nan(v) or v < Float32(0) or v > Float32(1)) else 0
+     sti(f, p(q, 7) + t, bad)
