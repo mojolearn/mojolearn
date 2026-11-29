@@ -35,6 +35,9 @@ from autograd.sliding_window_ops import (
     SWA_R, SWA_S, SWA_SP, SWA_PAD, SWA_STEP, SWA_N, SWA_C,
     SWI_PAD_CONSTANT, SWI_PAD_CIRCULAR, SWI_PAD_REFLECT, SWI_BLEND_CONSTANT, SWI_BLEND_GAUSSIAN,
 )
+from autograd.nn_3d_infer_sabotage import (
+    NN3D_SABOTAGE_SWI_FLIPBACK, NN3D_SABOTAGE_SWI_FLIPBACK_HOST, NN3D_SABOTAGE_SWI_WEIGHTS, NN3D_SABOTAGE_SWI_WEIGHTS_HOST,
+)
 
 #: the last option word of a MODEL_PREDICT call that is a sliding-window inference (autograd/model_execution.mojo
 #: model_predict_native reads it on its refusal path only, so a predict of before makes the tests it made)
@@ -222,6 +225,8 @@ def _swi_run[E: Exec, PRECISION: Int](
         wa.p0 = dW
         wa.p11 = desc
         wa.i0 = blend
+        comptime if (NN3D_SABOTAGE_SWI_WEIGHTS and E.IS_DEVICE) or (NN3D_SABOTAGE_SWI_WEIGHTS_HOST and not E.IS_DEVICE):
+            wa.i0 = SWI_BLEND_CONSTANT  # SABOTAGE (off in every build): the constant map for every mode
         wa.f1 = _f32_of(ip[SWI_OPT_DEN])
         wa.f2 = _f32_of(ip[SWI_OPT_DEN + 1])
         wa.f3 = _f32_of(ip[SWI_OPT_DEN + 2])
@@ -268,6 +273,8 @@ def _swi_run[E: Exec, PRECISION: Int](
                 ta.p1 = tape.value(out)
                 ta.p11 = desc
                 ta.i3 = masks[which]
+                comptime if (NN3D_SABOTAGE_SWI_FLIPBACK and E.IS_DEVICE) or (NN3D_SABOTAGE_SWI_FLIPBACK_HOST and not E.IS_DEVICE):
+                    ta.i3 = 0  # SABOTAGE (off in every build): the mirrored predictions are not flipped back
                 ta.i4 = 1 if which == 0 else 0
                 ex.launch[OP_SWI_TTA](ta, b * OC * PR)
             var ba = Args()

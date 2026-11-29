@@ -35,6 +35,7 @@ from autograd.rankn_layout_ops import (
     OP_RN_SLAB_COPY, RN_CONCAT, RN_NARROW, RNL_REC_WORDS,
 )
 from autograd.rankn_layout_ops import RN_FLIP  # lane nn-3d-infer
+from autograd.nn_3d_infer_sabotage import NN3D_SABOTAGE_FLIP_STRIDE, NN3D_SABOTAGE_FLIP_STRIDE_HOST
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 
@@ -271,8 +272,11 @@ def rankn_flip[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, mask: Int) raises 
     var back_strides = _dense_strides(s)
     var src_base = op[1]
     var back_base = 0
+    var flipped = mask
+    comptime if (NN3D_SABOTAGE_FLIP_STRIDE and E.IS_DEVICE) or (NN3D_SABOTAGE_FLIP_STRIDE_HOST and not E.IS_DEVICE):
+        flipped = 0  # SABOTAGE (off in every build): a copy, nothing reversed
     for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
-        if (mask >> k) & 1 == 1:
+        if (flipped >> k) & 1 == 1:
             src_base += (s.d[k] - 1) * src_strides[k]
             src_strides[k] = -src_strides[k]
             back_base += (s.d[k] - 1) * back_strides[k]
