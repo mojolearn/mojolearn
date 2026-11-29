@@ -152,7 +152,7 @@ def fit(self, X, y=None, sample_weight=None):
         raise ValueError("Input X contains NaN or infinity (KernelDensity).")
     # Opt-in immutable snapshot: transport-only copy of caller bytes.
     # Residency never relies on external mutable pointer identity.
-    binding = self._bind("_mojolearn_estimators")
+    binding = self._bind("_mojolearn_density")  # lane binding-split-2: KDE is the density binding's
     immutable = bool(getattr(binding, "kde_fast_immutable_fit", lambda: 0)())
     if immutable:
         x = x.copy()
@@ -183,7 +183,7 @@ def scores(self, X, want_total):
         )
     out = empty((q.shape[0],), "<f4")
     w = self._w
-    binding = self._bind("_mojolearn_estimators")
+    binding = self._bind("_mojolearn_density")  # lane binding-split-2: KDE is the density binding's
     # THE FIT SET STAYS ON THE DEVICE (DEVIATION 3003): the first call
     # validates and uploads it, every later call scores the device copy
     # through `kde_score_samples_resident`, validating and uploading the
