@@ -320,3 +320,6 @@ diffusion_pseudotime	not yet in a release verification
 # sc-scrublet-1 begin: the doublet detector
 Scrublet	not yet in a release verification
 # sc-scrublet-1 end
+# gbdt-import-1 begin: imported XGBoost / LightGBM models
+ImportedTreeModel	not yet in a release verification
+# gbdt-import-1 end

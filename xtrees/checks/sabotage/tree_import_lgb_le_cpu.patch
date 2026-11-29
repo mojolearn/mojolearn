@@ -1,0 +1,16 @@
+diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
+--- a/xtrees/tree_import_units.mojo
++++ b/xtrees/tree_import_units.mojo
+@@ -69,7 +69,11 @@ def imp_child(g: Int, xv: Float32, missing: Float32, missing_set: Bool, thr: F32P, left: I32P, right: I32P,
+             v = 0.0
+         if (mt == IMP_MT_ZERO and v >= -IMP_ZERO_THRESHOLD and v <= IMP_ZERO_THRESHOLD) or (mt == IMP_MT_NAN and isnan(v)):
+             return l if (fl & IMP_F_DEFAULT_LEFT) != 0 else r
+-        return l if v <= ftz(thr[unsafe_offset=g]) else r
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE tree_import_lgb_le-cpu (lane gbdt-import-1): LightGBM's x <= t read as x < t (a row on its threshold goes right), the cpu bindings only
++            return l if v < ftz(thr[unsafe_offset=g]) else r
++        else:
++            return l if v <= ftz(thr[unsafe_offset=g]) else r
+     if isnan(xv) or (missing_set and xv == missing):
+         return l if (fl & IMP_F_DEFAULT_LEFT) != 0 else r
+     if (fl & IMP_F_CAT) != 0:

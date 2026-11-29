@@ -324,3 +324,11 @@ TARGETS += [
      'reason': 'doublet detector added 2026-11-28 (lane sc-scrublet-1)'}
     for _op in ('fit', 'fit_predict')
 ]
+
+# gbdt-import-1 (2026-11-29): the imported tree model's public methods, rows of the payload's form (folded in when the
+# endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.ImportedTreeModel.' + _op, 'public': 'mojolearn.ImportedTreeModel', 'op': _op,
+     'reason': 'imported XGBoost / LightGBM models added 2026-11-29 (lane gbdt-import-1)'}
+    for _op in ('predict', 'close')
+]

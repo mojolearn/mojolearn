@@ -603,14 +603,20 @@ def _(ml, X, yc, yr, Xh=None):
     xd = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "reg:squarederror", 0, 13, booster="dart"))
     lm = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "multiclass num_class:3", 3, 14))
     lr = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "regression", 1, 15), format="lightgbm")
-    return _fit(dict(xgb_prob=_h(xb.predict(Xi)), xgb_margin=_h(xb.predict(Xi, output_margin=True)),
+    parts = dict(xgb_prob=_h(xb.predict(Xi)), xgb_margin=_h(xb.predict(Xi, output_margin=True)),
                      xgb_leaf=_h(xb.predict(Xi, pred_leaf=True)), xgb_soft=_h(xm.predict(Xi)),
                      xgb_range=_h(xm.predict(Xi, iteration_range=(1, 3))),
                      xgb_missing=_h(xb.predict(np.nan_to_num(Xi, nan=0.0), missing=0.0)),
                      dart=_h(xd.predict(Xi)), lgb_soft=_h(lm.predict(Xi)),
                      lgb_raw=_h(lm.predict(Xi, raw_score=True, num_iteration=2)),
-                     lgb_leaf=_h(lm.predict(Xi, pred_leaf=True)), lgb_reg=_h(lr.predict(Xi))),
-                xm, lambda e: (e.predict(_trees_import_cols(Xh)),))
+                     lgb_leaf=_h(lm.predict(Xi, pred_leaf=True)), lgb_reg=_h(lr.predict(Xi)))
+    lr.close()
+    try:
+        lr.predict(Xi)
+        parts["closed"] = _h(np.int64(0))
+    except RuntimeError:
+        parts["closed"] = _h(np.int64(1))
+    return _fit(parts, xm, lambda e: (e.predict(_trees_import_cols(Xh)),))
 
 
 _batch_decl(_rows_calls("predict", sl=slice(0, 64), prep=_trees_import_cols), "trees-import-model")
