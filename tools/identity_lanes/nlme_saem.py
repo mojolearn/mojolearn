@@ -30,8 +30,11 @@ def _nlme_saem_case(ml, prefix, parts, seed, **kw):
     # lane fixtures-light-1, 2026-11-29: 8 exploratory (4 annealed) and 4 smoothing iterations (were 20, 10, 10)
     # and 100 importance samples (were 200): both step phases, the annealing and the phase switch are reached;
     # the step_phase arm moves smoothing iterations 2 onward, the chain-seed arms every iteration
+    # lane fixtures-light-2, 2026-11-29: optimization_iter 2 (was 5): the numerical M-step of nlme_saem_num_ (one
+    # BFGS run each of its 12 post-burn iterations) still takes the first update and a second step; the closed-form
+    # fit never reads it; gamma, the phases and the draws are untouched
     light = dict(method="saem", n_burn=2, n_exploratory=8, n_smoothing=4, n_annealing=4, n_fim_iter=5,
-                 n_is_samples=100, optimization_iter=5)
+                 n_is_samples=100, optimization_iter=2)
     light.update(kw)
     m = ml.NonlinearMixedEffects(**light)
     design = _nlme_saem_design(6)
