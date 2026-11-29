@@ -5418,6 +5418,13 @@
    "linear",
    "metrics"
   ],
+  "x-neighbors-phenograph": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
   "x-neighbors-poly-sketch": [
    "cluster",
    "decomp",
@@ -16047,6 +16054,7 @@
   "x-neighbors-ocsvm-score-samples": "s135",
   "x-neighbors-paga": "s135",
   "x-neighbors-pagerank": "s135",
+  "x-neighbors-phenograph": "s135",
   "x-neighbors-poly-sketch": "s135",
   "x-neighbors-poly-sketch-fit-transform": "s135",
   "x-neighbors-skewed-chi2": "s135",

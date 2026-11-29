@@ -22,7 +22,7 @@ from bindings.prep_scprep_run import (
 from x_prep.py2mojo import P2M_BASE
 from x_prep.sc_prep import SP_PRE_CANON, sp_rank_chunks
 from x_prep.markers import (
-    SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE, SC_SCORE_OV,
+    SC_SEG_SORT, SC_STATS, SC_RANKSUM, SC_SCORE, SC_SCORE_OV, SC_RANK_KEYS_ABS, SC_PTS,
     SC_BH_PART, SC_BH_SCAN, SC_ADJUST, SC_RANK_KEYS, SC_RANK_SORT, SC_RANK_GATHER, RG_WILCOXON, RG_TIE_CORRECT,
     RG_ADJ_BH, RG_ADJ_BONFERRONI, rg_bh_blocks,
 )
@@ -57,6 +57,9 @@ struct MarkerRun(Copyable, Movable):
     var method: Int
     var tie_correct: Bool
     var bonferroni: Bool
+    # lane sc-cyto-2: Scanpy's rankby_abs (the names by |score|) and pts (the nonzero fractions)
+    var rankby_abs: Bool
+    var pts: Bool
 
 
 @fieldwise_init
@@ -67,6 +70,8 @@ struct MarkerPlan(Copyable, Movable):
     from the codes before the program is built (core/code_counts.mojo)."""
     var names: Int
     var values: Int
+    # lane sc-cyto-2: 2 K x d host words (pts, then pts_rest, group-major, genes in column order); -1 when not asked
+    var pts: Int
 
 
 # MEMORY (lane sc-leftovers-2, 2026-11-28; the one program is lane sc-kernels-fix-1's). Words of the arena (host
@@ -217,6 +222,8 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     var width = _marker_width(n, d, k, ko, cur_gene, total, part_words, x, rs, fixed, before)
     # H: names (T) then values (4 T), the program's only host output words, written whole by the last stage
     var h = prog.alloc(5 * total)
+    # lane sc-cyto-2: the pts host words, only when asked (2 K d: a K x d block per output, beside H)
+    var pts = prog.alloc(2 * k * d) if r.pts else -1
     var start = prog.work(k + 1)
     var perm = prog.work(n)
     var at = sp_input(prog, x)
@@ -249,6 +256,8 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
                                cur, r2t, 1 if r.tie_correct else 0)
         prep_program_stage(prog.program, score_op, ko * dc, stats, start, k, dc, r.reference, flags, r2t, n, sg, c0,
                            d)
+        if r.pts:
+            prep_program_stage(prog.program, SC_PTS, k * dc, g, n, k, dc, start, pts, c0, d)
         c0 += dc
     # THE RESULT STAGES' WORK WORDS (MEMORY, above): after the last gather nothing reads X, G, the block
     # statistics, the rank sums or the merge cursors, and the stages below write every word they read. The eight
@@ -298,7 +307,8 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     # the last stage writes H whole (the gene-major blocks and the cursors that lay there are read no more)
     var names = h
     var values = h + total
-    prep_program_stage(prog.program, SC_RANK_KEYS, total, sc, keys, d)
+    # lane sc-cyto-2: the key kind chosen once per call
+    prep_program_stage(prog.program, SC_RANK_KEYS_ABS if r.rankby_abs else SC_RANK_KEYS, total, sc, keys, d)
     prep_program_stage(prog.program, SC_RANK_SORT, ko * sp_rank_chunks(d), keys, d)
     prep_program_stage(prog.program, SC_RANK_GATHER, total, keys, d, sc, pv, adj, lf, names, values, total)
-    return MarkerPlan(names, values)
+    return MarkerPlan(names, values, pts)

@@ -184,6 +184,15 @@ class Leiden(_XNeighbors):
         community's lowest node, ``'size'`` from the largest community
         (label 0) down, ties to the community whose lowest node comes first,
         as Scanpy's ``tl.leiden`` numbers its clusters.
+    directed : bool or None, default None
+        Scanpy's ``directed``: whether the graph is read as directed. The
+        graph must be symmetric, and on a symmetric graph the directed and
+        undirected qualities are the same function, so every value gives
+        the same partition; a value other than None, True or False raises
+        ``ValueError``.
+    use_weights : bool, default True
+        Cluster the weighted graph; False gives every stored edge weight 1
+        (Scanpy's ``use_weights``).
     numeric_mode : {'identical', 'fast'} or None, default None
         Numeric mode for this estimator. None uses the process default.
 
@@ -210,12 +219,14 @@ class Leiden(_XNeighbors):
     _mojolearn_device = True
 
     def __init__(self, resolution=1.0, *, objective_function="modularity", n_iterations=-1, random_state=0,
-                 label_order="first", numeric_mode=None, device=None):
+                 label_order="first", directed=None, use_weights=True, numeric_mode=None, device=None):
         self.resolution = resolution
         self.objective_function = objective_function
         self.n_iterations = n_iterations
         self.random_state = random_state
         self.label_order = label_order
+        self.directed = directed
+        self.use_weights = use_weights
         self.numeric_mode = numeric_mode
         self.device = device
 

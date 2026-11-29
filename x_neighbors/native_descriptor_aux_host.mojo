@@ -5,6 +5,7 @@ from x_neighbors.graph_host import op_leiden, op_leiden_csr, op_snn, op_paga, op
 from x_neighbors.fp_host import op_fp_check, op_fp_pairs, op_fp_knn, op_fp_radius_count, op_fp_radius_emit
 from x_neighbors.spatial_host import op_spatial_graph
 from x_neighbors.spatial_par import sp_request_of
+from x_neighbors.graph_host import op_phenograph_graph, op_size_relabel_cut
 from x_neighbors.ocsvm_init import XN_OCSVM_DEV_INIT, XN_UNIT_DEV, oci_nu_hi, oci_nu_lo
 from x_neighbors.ocsvm_host import op_ocsvm_alpha_init, op_unit_ff
 from x_neighbors.kfeat_rng import XN_IDN_SKETCH_CTR, op_kfeat_pcs_draw_idn_host, op_kfeat_schi2_fit_idn_host
@@ -245,5 +246,27 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
         # spatial_graph (lane spatial-1, 2026-11-29): x_neighbors/spatial_par.mojo sp_drive on this column; the
         # words and their refusals are spatial_par.sp_request_of's.
         op_spatial_graph(sp_request_of(a, p, f))
+        return 0
+    if op == 25:
+        # phenograph_graph (lane sc-cyto-2, 2026-11-29): graph_par.ph_drive on
+        # this column. Addresses (indptr n + 1 or a length-1 dummy, indices
+        # nnz, out indptr n + 1, out indices 2 * nnz, out data 2 * nnz, int32
+        # info 1), ints (n, nnz, k_uniform, prune).
+        for k in range(6):  # small-loop(the operation's admitted address words)
+            if a[k] == 0:
+                raise Error("x_neighbors: null buffer address")
+        for k in range(4):  # small-loop(the operation's dimension words)
+            if p[k] < 0:
+                raise Error("x_neighbors: a negative size was passed")
+        op_phenograph_graph(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3])
+        return 0
+    if op == 26:
+        # size_relabel_cut (lane sc-cyto-2): addresses (int32 labels n, in
+        # place; int32 info 1), ints (n, c, min_size): graph_par.sr_cut_drive.
+        if a[0] == 0 or a[1] == 0:
+            raise Error("x_neighbors: null buffer address")
+        if p[0] < 0 or p[1] < 0 or p[2] < 0:
+            raise Error("x_neighbors: a negative size was passed")
+        op_size_relabel_cut(a[0], a[1], p[0], p[1], p[2])
         return 0
     raise Error("x_neighbors auxiliary native ABI: unknown operation")

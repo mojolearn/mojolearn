@@ -228,7 +228,9 @@ def _(ml, X, yc, yr, Xh=None):
     # lane sc-graph-1: Scanpy's numbering (label_order="size") for Leiden and Louvain
     ls = ml.Leiden(resolution=1.0, label_order="size").fit_predict(A)
     lvs = ml.Louvain(resolution=1.0, label_order="size").fit_predict(A)
-    return _fit(dict(lab_s=_h(ls), lab_lvs=_h(lvs),
+    # lane sc-cyto-2: use_weights=False (every edge at weight 1) on the dense graph, directed=True admitted
+    uw = ml.Leiden(resolution=1.0, use_weights=False, directed=True).fit(A)
+    return _fit(dict(lab_s=_h(ls), lab_lvs=_h(lvs), lab_uw=_h(uw.labels_), q_uw=_h(np.float32(uw.quality_)),
                      lab=_h(m.labels_), q=_h(np.float32(m.quality_)), it=_h(np.int64(m.n_iterations_)),
                      lab_r=_h(r.labels_), q_r=_h(np.float32(r.quality_)),
                      lab_c=_h(c.labels_), q_c=_h(np.float32(c.quality_)),
@@ -394,6 +396,28 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(nn=_h(nd, ni), jac=_h(jd, ji), clf=_h(clf.predict(packed[:64])),
                      proba=_h(clf.predict_proba(packed[:64])), clw=_h(clw.predict_proba(packed[:64])),
                      reg=_h(reg.predict(cnt[:64]))))
+
+
+@lane("x-neighbors-phenograph")
+def _(ml, X, yc, yr, Xh=None):
+    """PhenoGraph (lane sc-cyto-2, 2026-11-29; RECORD OWED): Louvain on the
+    data matrix's own exact kNN (the averaged Jaccard graph, its CSR hashed),
+    Leiden on the pruned graph of `_neighbors_knn_index`'s lists as a CSR
+    tuple (the self entry ignored), unweighted Leiden, and a size cut that
+    labels small communities -1."""
+    m = ml.PhenoGraph(k=10, min_cluster_size=3).fit(X[:256])
+    knn = _neighbors_knn_index(X)
+    kp = np.arange(0, knn.size + 1, knn.shape[1], dtype=np.int32)
+    tup = (kp, knn.ravel(), knn.shape[0])
+    p = ml.PhenoGraph(clustering_algo="leiden", prune=True, min_cluster_size=0, seed=3).fit(tup)
+    u = ml.PhenoGraph(clustering_algo="leiden", use_weights=False, resolution_parameter=0.5,
+                      min_cluster_size=0).fit(tup)
+    c = ml.PhenoGraph(k=6, min_cluster_size=40).fit_predict(X[:256])
+    g = m.graph_
+    return _fit(dict(lab=_h(m.labels_), q=_h(np.float32(m.Q_)), nc=_h(np.int64(m.n_communities_)),
+                     ip=_h(g.indptr), ix=_h(g.indices), w=_h(g.data),
+                     lab_p=_h(p.labels_), q_p=_h(np.float32(p.Q_)), w_p=_h(p.graph_.data),
+                     lab_u=_h(u.labels_), q_u=_h(np.float32(u.Q_)), lab_c=_h(c)))
 
 
 @lane("x-neighbors-svgp")

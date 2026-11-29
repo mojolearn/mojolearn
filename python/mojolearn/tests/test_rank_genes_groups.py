@@ -251,3 +251,53 @@ def test_logreg_refused_by_name():
     x, g = _data()
     with pytest.raises(ValueError, match="logreg.*not supported"):
         mojolearn.rank_genes_groups(x, g, method="logreg")
+
+
+# ---------------------------------------------------------------- lane sc-cyto-2: Scanpy's n_genes, rankby_abs,
+# pts and groups (group_subset)
+
+
+@pytest.mark.parametrize("method", ["wilcoxon", "t-test"])
+def test_n_genes_and_subset_select_rows_of_the_full_result(method):
+    X, g = _data(d=9, k=4)
+    full = mojolearn.rank_genes_groups(X, g, method=method)
+    part = mojolearn.rank_genes_groups(X, g, method=method, n_genes=3, group_subset=[3, 1])
+    assert list(part["groups"]) == [1, 3]
+    for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
+        assert np.array_equal(np.asarray(part[key]), np.asarray(full[key])[[1, 3], :3]), key
+    every = mojolearn.rank_genes_groups(X, g, method=method, n_genes=100)
+    assert np.array_equal(np.asarray(every["scores"]), np.asarray(full["scores"]))
+    ref = mojolearn.rank_genes_groups(X, g, method=method, reference=0, group_subset=[0, 2])
+    assert list(ref["groups"]) == [2]
+
+
+def test_rankby_abs_orders_by_absolute_score():
+    X, g = _data(d=9, k=3)
+    plain = mojolearn.rank_genes_groups(X, g, method="t-test")
+    res = mojolearn.rank_genes_groups(X, g, method="t-test", rankby_abs=True)
+    s = np.asarray(res["scores"])
+    assert np.all(np.diff(np.abs(s), axis=1) <= 0)
+    assert np.array_equal(_a(res, "scores"), _a(plain, "scores"))  # the scores keep their sign
+
+
+def test_pts_against_numpy():
+    X, g = _data(d=6, k=3)
+    res = mojolearn.rank_genes_groups(X, g, pts=True)
+    want = np.stack([(X[g == c] != 0).mean(0) for c in range(3)])
+    rest = np.stack([(X[g != c] != 0).mean(0) for c in range(3)])
+    np.testing.assert_allclose(np.asarray(res["pts"]), want, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(res["pts_rest"]), rest, rtol=1e-6)
+    ref = mojolearn.rank_genes_groups(X, g, pts=True, reference=1)
+    np.testing.assert_allclose(np.asarray(ref["pts"]), want[[0, 2]], rtol=1e-6)
+    assert "pts_rest" not in ref
+
+
+@pytest.mark.parametrize("kwargs, match", [
+    (dict(n_genes=0), "n_genes"), (dict(n_genes=2.5), "n_genes"),
+    (dict(group_subset=[7]), "not a group"), (dict(group_subset="some"), "group_subset"),
+    (dict(reference=0, group_subset=[0]), "no group"),
+])
+def test_new_parameter_refusals(kwargs, match):
+    X, g = _data()
+    with pytest.raises(ValueError, match=match):
+        mojolearn.rank_genes_groups(X, g, **kwargs)

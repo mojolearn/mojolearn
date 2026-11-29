@@ -103,6 +103,47 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
         raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
                     + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var ko = marker_rows_out(k, reference)
+    # lane sc-cyto-2 (2026-11-29): Scanpy's n_genes, rankby_abs, pts and groups (here `group_subset`), each read once
+    # per call, outside every loop (Amendment 2). The program computes every group; the subset and n_genes are a
+    # selection of the finished, sorted rows in PACK, so a caller that passes none of them pays four reads.
+    var n_genes = d
+    if args[7] is not None:
+        if py_type(args[7]) is not b.int:
+            raise Error("ValueError: rank_genes_groups: n_genes must be None or a positive integer")
+        n_genes = Int(py=args[7])
+        if n_genes < 1:
+            raise Error("ValueError: rank_genes_groups: n_genes must be None or a positive integer, got "
+                        + String(n_genes))
+        if n_genes > d:
+            n_genes = d
+    var rankby_abs = Bool(py=py_call(b.bool, args[8]))
+    var want_pts = Bool(py=py_call(b.bool, args[9]))
+    # the result rows kept, ascending (all of them for 'all')
+    var keep = List[Int]()
+    var subset = args[10]
+    if py_type(subset) is b.str and String(subset) == "all":
+        for j in range(ko):  # small-loop(rows: the result rows, admission of the subset)
+            keep.append(j)
+    else:
+        if py_type(subset) is not b.list and py_type(subset) is not b.tuple:
+            raise Error("ValueError: rank_genes_groups: group_subset must be 'all' or a list of group labels")
+        var chosen = subset
+        for j in range(ko):  # small-loop(rows: the result rows against the subset's labels)
+            var g = j if reference < 0 or j < reference else j + 1
+            if py_contains(chosen, classes[g]):
+                keep.append(j)
+        for i in range(len(chosen)):  # small-loop(the subset's labels: each must be a group)
+            var found = False
+            for g in range(k):  # small-loop(classes)
+                if py_contains(Python.tuple(classes[g]), chosen[i]):
+                    found = True
+                    break
+            if not found:
+                raise Error("ValueError: rank_genes_groups: group_subset names a label that is not a group")
+        if len(keep) == 0:
+            raise Error("ValueError: rank_genes_groups: group_subset leaves no group to test (the reference is "
+                        "not tested)")
+    var kept = len(keep)
     # RUN: ONE program (bindings/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
     # the gene blocks (a memory bound, `sp_chunk_width`) are its stages over one reused device block and their
     # results stay on the device until the sorted result below is read.
@@ -110,27 +151,61 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     var xin = x.own(fin)
     var codes_owner = fin.own(labels.codes, n)
     var final_plan = marker_stage(fin.prog, MarkerRun(xin^, k, reference, codes_owner, method, tie_correct,
-                                                      corr == "bonferroni"))
+                                                      corr == "bonferroni", rankby_abs, want_pts))
     var ran_final = fin.run(entries, context)
     # PACK
+    var arena = _arena(ran_final)
+    var names_at = final_plan.names
+    var total = ko * d
+    var block = total
+    if kept != ko or n_genes != d:
+        # the kept rows' first n_genes words of the five blocks (names, then the four value blocks), moved forward
+        # into one contiguous kept x n_genes block each (every word lands at or before where it was read)
+        _compact_rows(arena + 4 * names_at, 5, ko, d, keep, n_genes)
+        block = kept * n_genes
     var names = Python.list()
-    for j in range(ko):  # small-loop(rows: the group labels of the result rows)
+    for i in range(kept):  # small-loop(rows: the group labels of the result rows)
+        var j = keep[i]
         var g = j if reference < 0 or j < reference else j + 1
         _ = names.append(classes[g])
     var result = Python.dict()
     py_setitem(result, "groups", names)
-    var total = ko * d
-    var name_words = _I32P(unsafe_from_address=_arena(ran_final) + 4 * final_plan.names)
+    var name_words = _I32P(unsafe_from_address=arena + 4 * names_at)
     mods.released()  # the runs above may have released the GIL: re-check on this request
-    var flat = _py_array(mods.module("array"), "i", name_words.bitcast[UInt8](), total * 4)
-    py_setitem(result, "names", _xc_array(flat, Python.tuple(ko, d), "<i4", "i", context))
-    py_setitem(result, "scores", _take2(ran_final, final_plan.values, ko, d, context))
-    py_setitem(result, "pvals", _take2(ran_final, final_plan.values + total, ko, d, context))
-    py_setitem(result, "pvals_adj", _take2(ran_final, final_plan.values + 2 * total, ko, d, context))
-    py_setitem(result, "logfoldchanges", _take2(ran_final, final_plan.values + 3 * total, ko, d, context))
+    var flat = _py_array(mods.module("array"), "i", name_words.bitcast[UInt8](), block * 4)
+    py_setitem(result, "names", _xc_array(flat, Python.tuple(kept, n_genes), "<i4", "i", context))
+    py_setitem(result, "scores", _take2(ran_final, names_at + block, kept, n_genes, context))
+    py_setitem(result, "pvals", _take2(ran_final, names_at + 2 * block, kept, n_genes, context))
+    py_setitem(result, "pvals_adj", _take2(ran_final, names_at + 3 * block, kept, n_genes, context))
+    py_setitem(result, "logfoldchanges", _take2(ran_final, names_at + 4 * block, kept, n_genes, context))
+    if want_pts:
+        # the K x d fractions per group, then per rest: the rows of the result's groups, gene columns in order
+        var rows = List[Int]()
+        for i in range(kept):  # small-loop(rows: each result row's group)
+            var j = keep[i]
+            rows.append(j if reference < 0 or j < reference else j + 1)
+        _compact_rows(arena + 4 * final_plan.pts, 2, k, d, rows, d)
+        py_setitem(result, "pts", _take2(ran_final, final_plan.pts, kept, d, context))
+        if reference < 0:
+            py_setitem(result, "pts_rest", _take2(ran_final, final_plan.pts + kept * d, kept, d, context))
     _ = ran_final
     _ = fin^
     _ = x^
     _ = labels^
     return result
+
+
+def _compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List[Int], width: Int):
+    """PACK of a row selection (lane sc-cyto-2): `blocks` consecutive blocks of `rows` x `cols` 32-bit words at
+    `base`; block b's rows keep[0], keep[1], ... (ascending), their first `width` words, written to
+    base + (b * len(keep) + i) * width. Every destination word is at or before its source and the copies run
+    forward, so no word is read after it is overwritten. Words of the finished result only (rows are groups)."""
+    var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
+    var kept = len(keep)
+    for b in range(blocks):  # small-loop(the result's blocks)
+        for i in range(kept):  # small-loop(rows: the kept result rows)
+            var src = (b * rows + keep[i]) * cols
+            var dst = (b * kept + i) * width
+            for c in range(width):  # small-loop(a kept row's words, a forward move)
+                w.unsafe_store(dst + c, w.unsafe_load(src + c))
 

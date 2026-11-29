@@ -65,6 +65,8 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_graph_louvain_fit_predict")
     names.append("family_xn_graph_paga_fit")
     names.append("family_xn_graph_pagerank_fit")
+    names.append("family_xn_graph_phenograph_fit")
+    names.append("family_xn_graph_phenograph_fit_predict")
     names.append("family_xn_graph_snn")
     names.append("family_xn_graph_svgp_fit")
     names.append("family_xn_graph_svgp_predict")
@@ -717,7 +719,9 @@ struct OperationTable(Defaultable, Movable):
 # spatial-1 (family_xn_spatial_neighbors), one bump for the wave.
 # V9 (wave 6 integration, merge-pk-ode-1, 2026-11-29): the `family_pk_*` names of pk-ode-1, appended after every
 # other family owner's names (after the linalg owner's) and before the classical names, which stay last.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV9"]
+# V10 (wave 6 integration, merge-wave-3, 2026-11-29): the PhenoGraph names of sc-cyto-2 (family_xn_graph_phenograph_*)
+# and the pmx names of nlme-sim-1 (family_pm_*), one bump for both merges.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV10"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

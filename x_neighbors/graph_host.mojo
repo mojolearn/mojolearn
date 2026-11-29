@@ -8,7 +8,7 @@ from x_neighbors.items import FP, IP
 from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE
 from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, FPU, IPU, LPU, GP_NST, gp_item, pr_drive, lv_drive, pr_drive_csr, lv_drive_csr,
-    ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive,
+    ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive, ph_drive, sr_cut_drive,
 )
 from core.host_parallel import host_parallelize
 
@@ -254,4 +254,25 @@ def op_size_relabel(labels: Int, n: Int, c: Int) raises:
     """Community labels renumbered by size in place (graph_par.sr_drive), on this column."""
     var ex = GraphCpu(0)
     sr_drive(ex, n, c, labels)
+    _ = ex^
+
+
+def op_phenograph_graph(
+    indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+    n: Int, nnz: Int, k_uniform: Int, prune: Int,
+) raises:
+    """The host column of `graph_dev.op_phenograph_graph` (lane sc-cyto-2)."""
+    var ex = GraphCpu(0)
+    ph_drive(ex, n, nnz, indptr, indices, k_uniform, prune, out_indptr, out_indices, out_data, info)
+    _ = ex^
+    comptime if X_NEIGHBORS_HOST_SABOTAGE:
+        if Int(IP(unsafe_from_address=info).unsafe_load(0)) > 0:
+            var pd = FP(unsafe_from_address=out_data)
+            pd.unsafe_store(0, pd.unsafe_load(0) + Float32(1e-3))
+
+
+def op_size_relabel_cut(labels: Int, info: Int, n: Int, c: Int, min_size: Int) raises:
+    """The host column of `graph_dev.op_size_relabel_cut` (lane sc-cyto-2)."""
+    var ex = GraphCpu(0)
+    sr_cut_drive(ex, n, c, labels, min_size, info)
     _ = ex^

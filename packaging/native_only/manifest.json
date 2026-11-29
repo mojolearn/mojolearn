@@ -244,6 +244,7 @@
       "OneClassSVM",
       "PAGA",
       "PageRank",
+      "PhenoGraph",
       "PolynomialCountSketch",
       "SVGP",
       "SkewedChi2Sampler",
@@ -3423,6 +3424,15 @@
       "source": "python/mojolearn/_expansion_trees.py",
       "canonical_algorithm": "mojolearn.PermutationExplainer",
       "symbol_origin": "mojolearn._trees_explainers.PermutationExplainer"
+    },
+    {
+      "algorithm": "mojolearn.PhenoGraph",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_neighbors.py",
+      "canonical_algorithm": "mojolearn.PhenoGraph",
+      "symbol_origin": "mojolearn._neighbors_phenograph.PhenoGraph"
     },
     {
       "algorithm": "mojolearn.PoissonRegressor",

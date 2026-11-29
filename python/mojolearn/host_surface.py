@@ -5788,6 +5788,8 @@ PUBLIC_PENDING_LANES = {
     "x-neighbors-spatial-neighbors": "no reference",
     # lane chem-graph-2 (2026-11-29): RECORD OWED (the next release record)
     "x-neighbors-fingerprint-knn": "no reference",
+    # lane sc-cyto-2 (2026-11-29): PhenoGraph; RECORD OWED (the next release record)
+    "x-neighbors-phenograph": "no reference",
     "x-neighbors-nearest-centroid-score": "no reference",
     "x-neighbors-ocsvm-fit-predict": "no reference",
     "x-neighbors-ocsvm-score-samples": "no reference",

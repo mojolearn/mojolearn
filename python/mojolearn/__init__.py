@@ -257,6 +257,7 @@ _LAZY_NAMES = {
     "fingerprint_distances": "._expansion_neighbors", "fingerprint_kneighbors": "._expansion_neighbors",
     "fingerprint_radius_neighbors_graph": "._expansion_neighbors",
     "spatial_neighbors": "._expansion_neighbors",
+    "PhenoGraph": "._expansion_neighbors",  # lane sc-cyto-2
     # _expansion_decomp
     "IncrementalPCA": "._expansion_decomp", "GaussianRandomProjection": "._expansion_decomp",
     "SparseRandomProjection": "._expansion_decomp", "johnson_lindenstrauss_min_dim": "._expansion_decomp",
