@@ -12,7 +12,7 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_call, py_type, py_contains
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_f32
 from bindings.classical_labels_door import classical_encode_labels
@@ -97,6 +97,13 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     var offsets = List[Int32](length=c, fill=Int32(0))
     var levels = List[Int](length=c, fill=0)
     var nb = 0
+    # lane flowsom-1: reference_values (R harmony's), read once per fit; None leaves the design as it was
+    var ref_v = _attr(model, "reference_values")
+    var has_ref = ref_v is not None
+    var refs = PythonObject(None)
+    if has_ref:
+        refs = ref_v if (py_type(ref_v) is b.list or py_type(ref_v) is b.tuple) else Python.tuple(ref_v)
+    var reflev = List[Int32]()
     for cc in range(c):  # small-loop(covariates: one label encoding per batch covariate)
         var labels = classical_encode_labels(covariates[cc], context)
         if labels.n != n:
@@ -108,7 +115,16 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
         offsets[cc] = Int32(nb)
         levels[cc] = levels_cc
         nb += levels_cc
+        if has_ref:
+            for g in range(levels_cc):  # small-loop(levels: this covariate's labels against the reference values)
+                reflev.append(Int32(1) if py_contains(refs, labels.classes[g]) else Int32(0))
         _ = labels^
+    if has_ref:
+        var any_ref = False
+        for q in range(nb):  # small-loop(levels: is any level a reference)
+            any_ref = any_ref or reflev[q] != 0
+        if not any_ref:
+            raise Error("ValueError: Harmony: reference_values matches no batch label")
     var theta_c = _per_covariate(_attr(model, "theta"), c, "theta", b)
     var lamb_c = _per_covariate(_attr(model, "lamb"), c, "lamb", b)
     var theta = List[Float64]()
@@ -147,7 +163,8 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     if max_iter_harmony < 1 or max_iter_kmeans < 1:
         raise Error("ValueError: Harmony: max_iter_harmony and max_iter_kmeans must be positive")
     var request = HarmonyRequest(x.address, Int(codes.unsafe_ptr()), Int(offsets.unsafe_ptr()),
-                                 Int(theta.unsafe_ptr()), Int(lamb.unsafe_ptr()), n, d, k, c, nb, max_iter_harmony,
+                                 Int(theta.unsafe_ptr()), Int(lamb.unsafe_ptr()),
+                                 Int(reflev.unsafe_ptr()) if has_ref else 0, n, d, k, c, nb, max_iter_harmony,
                                  max_iter_kmeans, seed, sigma, tau, block_size, epsilon_cluster,
                                  epsilon_harmony)
     var connection = harmony_connection(binding)
@@ -160,6 +177,7 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     _ = offsets^
     _ = theta^
     _ = lamb^
+    _ = reflev^
     # PACK
     mods.released()  # the GIL window above ended: the next request re-checks
     var array_module = mods.module("array")

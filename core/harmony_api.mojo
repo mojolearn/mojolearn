@@ -17,12 +17,14 @@ comptime HARMONY_FIT = 1
 struct HarmonyRequest(Copyable, Movable):
     """`z`: the n x d float32 embedding (row-major); `codes`: c x n int32 level codes (covariate by covariate, each
     in [0, its level count)); `offsets`: c int32 words, covariate cc's first global level; `theta`, `lamb`:
-    nb float64 words, one per global level. The door keeps every buffer alive through the call."""
+    nb float64 words, one per global level. `reference` (lane flowsom-1): nb int32 words, 1 for a reference level
+    (Harmony's reference_values), or 0 when none is given. The door keeps every buffer alive through the call."""
     var z: Int
     var codes: Int
     var offsets: Int
     var theta: Int
     var lamb: Int
+    var reference: Int
     var n: Int
     var d: Int
     var k: Int
@@ -79,7 +81,7 @@ struct HarmonyDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, HARMONY_MODE, a, p, f)
 
     def fit(self, r: HarmonyRequest, mut result: HarmonyResultSlot) raises:
-        var a: Array[Int, 6] = [r.z, r.codes, r.offsets, r.theta, r.lamb, result.address()]
+        var a: Array[Int, 7] = [r.z, r.codes, r.offsets, r.theta, r.lamb, r.reference, result.address()]
         var p: Array[Int, 8] = [r.n, r.d, r.k, r.c, r.nb, r.max_iter_harmony, r.max_iter_kmeans, r.seed]
         var f: Array[Float64, 5] = [r.sigma, r.tau, r.block_size, r.epsilon_cluster, r.epsilon_harmony]
         _ = native_descriptor_call_fixed(self.entry, HARMONY_FIT, a, p, f)

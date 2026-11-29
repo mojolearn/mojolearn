@@ -526,7 +526,9 @@ def _(ml, X, yc, yr, Xh=None):
                    max_iter_harmony=3, max_iter_kmeans=6, random_state=5).fit(Z, [b, s])
     return _fit(dict(z=_h(m.embedding_), r=_h(m.R_), y=_h(m.cluster_centers_),
                      obj=_h(np.asarray(m.objective_, dtype=np.float64)), it=_h(np.int64(m.n_iter_)),
-                     z2=_h(t.embedding_), r2=_h(t.R_), obj2=_h(np.asarray(t.objective_, dtype=np.float64))))
+                     z2=_h(t.embedding_), r2=_h(t.R_), obj2=_h(np.asarray(t.objective_, dtype=np.float64)),
+                     # lane flowsom-1: batch 0 as the reference (reference_values), its cells unmoved
+                     zref=_h(ml.Harmony(reference_values=0, random_state=0).fit(Z, b).embedding_)))
 
 
 _batch_decl("n/a:whole-embedding integration (Harmony's clusters and corrections pool every cell; a row "
