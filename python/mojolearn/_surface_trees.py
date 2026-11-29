@@ -50,6 +50,8 @@ FAMILIES = (
             "trees-shap-permutation",
             # lane gbdt-import-1 (2026-11-29): ImportedTreeModel; RECORD OWED
             "trees-import-model",
+            # lane shap-interact-1 (2026-11-29): TreeExplainer.shap_interaction_values; RECORD OWED
+            "trees-shap-interactions",
             # lane verify-coverage-20261024: MultiOutputRegressor over Ridge,
             # the fused multi-target ridge predict (the ridge multi table's RM_PREDICT)
             "multioutput-ridge",
@@ -179,6 +181,7 @@ TRAINING_LANE_NAMES = {
     "trees-shap-kernel": "KernelExplainer",
     "trees-shap-permutation": "PermutationExplainer",
     "trees-import-model": "ImportedTreeModel",
+    "trees-shap-interactions": "TreeExplainer.shap_interaction_values (own forests, DART, imported models)",
     "multioutput-ridge": "MultiOutputRegressor over Ridge",
     # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table (RECORD OWED)
     "check-generic-trees": "estimator.check across devices for every public tree and ensemble class",

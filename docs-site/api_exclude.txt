@@ -341,3 +341,6 @@ Sequential.instance_norm3d	not yet in a release verification
 # gbdt-import-1 begin: imported XGBoost / LightGBM models
 ImportedTreeModel	not yet in a release verification
 # gbdt-import-1 end
+# shap-interact-1 begin: SHAP interaction values
+TreeExplainer.shap_interaction_values	not yet in a release verification
+# shap-interact-1 end

@@ -350,3 +350,10 @@ TARGETS += [
      'reason': 'imported XGBoost / LightGBM models added 2026-11-29 (lane gbdt-import-1)'}
     for _op in ('predict', 'close')
 ]
+
+# shap-interact-1 (2026-11-29): TreeExplainer's interaction values (one more public method of an existing class)
+TARGETS += [
+    {'endpoint': 'mojolearn.TreeExplainer.shap_interaction_values', 'public': 'mojolearn.TreeExplainer',
+     'op': 'shap_interaction_values',
+     'reason': 'SHAP interaction values added 2026-11-29 (lane shap-interact-1)'},
+]

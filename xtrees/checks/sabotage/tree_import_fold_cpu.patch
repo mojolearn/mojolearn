@@ -1,7 +1,7 @@
 diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
 --- a/xtrees/tree_import_units.mojo
 +++ b/xtrees/tree_import_units.mojo
-@@ -113,6 +113,9 @@ def imp_margin_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F32P, missing: Float32,
+@@ -142,6 +142,9 @@ def imp_margin_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F32P, missing: Float32,
              continue
          var g = imp_leaf(t, x, xr, missing, missing_set, off, feat, thr, left, right, flags, cat_off, cat_len, cats)
          acc = ftz(acc + ftz(identical_mul(ftz(value[unsafe_offset=g]), ftz(tweight[unsafe_offset=t]))))
@@ -11,3 +11,13 @@ diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
      if avg > 0:
          acc = ftz(identical_div(acc, avg))
      margin[unsafe_offset=u] = acc
+@@ -246,6 +249,9 @@ def imp_margin_ff_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F32P, base: F32P, tgroup: I32P,
+         var z = imp_ff_add(zh, zl, ftz(value[unsafe_offset=g]), ftz(value_lo[unsafe_offset=g]))
+         zh = z[0]
+         zl = z[1]
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE tree_import_fold-cpu (lanes gbdt-import-1, shap-interact-1): LightGBM's float-float margins too
++        zh = ftz(zh + Float32(0.0009765625))
+     if avg > 0:
+         margin[unsafe_offset=u] = imp_ff_div_round(zh, zl, avg)
+     else:
