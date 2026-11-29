@@ -212,7 +212,7 @@ def test_other_sparse_format_refused():
 def test_refusals():
     x, g = _data()
     with pytest.raises(ValueError):
-        mojolearn.rank_genes_groups(x, g, method="logreg")
+        mojolearn.rank_genes_groups(x, g, method="logistic")
     with pytest.raises(ValueError):
         mojolearn.rank_genes_groups(x, g, corr_method="holm")
     with pytest.raises(ValueError):
@@ -248,10 +248,70 @@ def test_t_test_overestim_var():
     assert np.all(small_o <= small_t + 1e-6)
 
 
-def test_logreg_refused_by_name():
+def _coef_order(coef, by_abs=False):
+    """Each row's gene indices by key descending, a tie by the lower index (the door's PACK order)."""
+    key = np.abs(coef) if by_abs else coef
+    return np.array([np.lexsort((np.arange(len(r)), -r)) for r in key])
+
+
+def test_logreg_scores_are_logistic_regression_coefficients():
+    # lane ref-gaps-1: Scanpy's logreg is LogisticRegression(**kwds).fit(X, codes); each group's scores are its
+    # coef_ row. The same estimator fitted directly must give the same words.
     x, g = _data()
-    with pytest.raises(ValueError, match="logreg.*not supported"):
-        mojolearn.rank_genes_groups(x, g, method="logreg")
+    res = mojolearn.rank_genes_groups(x, g, method="logreg", C=0.5)
+    assert set(res) == {"groups", "names", "scores"}
+    coef = np.asarray(mojolearn.LogisticRegression(C=0.5).fit(x, g).coef_, dtype=np.float32)
+    names = np.asarray(res["names"])
+    assert names.dtype == np.int32 and names.shape == coef.shape
+    np.testing.assert_array_equal(names, _coef_order(coef))
+    np.testing.assert_array_equal(np.asarray(res["scores"]), np.take_along_axis(coef, names, axis=1))
+    assert list(res["groups"]) == [0, 1, 2]
+
+
+def test_logreg_binary_is_one_row_of_coef0():
+    # Scanpy: with two groups the fit is binary and the one result row is the first group's, scored by coef_[0]
+    x, g = _data(k=2)
+    res = mojolearn.rank_genes_groups(x, g, method="logreg")
+    coef = np.asarray(mojolearn.LogisticRegression().fit(x, g).coef_, dtype=np.float32)
+    assert np.asarray(res["names"]).shape == (1, x.shape[1])
+    assert list(res["groups"]) == [0]
+    np.testing.assert_array_equal(np.asarray(res["names"]), _coef_order(coef))
+
+
+def test_logreg_subset_fits_the_tested_cells_and_csr_equals_dense():
+    x, g = _data(k=4)
+    keep = (g == 1) | (g == 3)
+    sub = mojolearn.rank_genes_groups(x, g, method="logreg", group_subset=[1, 3], rankby_abs=True, n_genes=4)
+    coef = np.asarray(mojolearn.LogisticRegression().fit(x[keep], g[keep]).coef_, dtype=np.float32)
+    np.testing.assert_array_equal(np.asarray(sub["names"]), _coef_order(coef, by_abs=True)[:, :4])
+    assert list(sub["groups"]) == [1]
+
+    class _Csr:
+        def __init__(self, m):
+            nz = m != 0
+            self.indptr = np.concatenate([[0], np.cumsum(nz.sum(axis=1))]).astype(np.int32)
+            self.indices = np.nonzero(nz)[1].astype(np.int32)
+            self.data = m[nz].astype(np.float32)
+            self.shape = m.shape
+
+    dense = mojolearn.rank_genes_groups(x, g, method="logreg")
+    sparse = mojolearn.rank_genes_groups(_Csr(x), g, method="logreg")
+    for key in ("names", "scores"):
+        np.testing.assert_array_equal(np.asarray(dense[key]), np.asarray(sparse[key]))
+
+
+@pytest.mark.parametrize("kwargs, error, match", [
+    (dict(method="logreg", reference=0), ValueError, "reference"),
+    (dict(method="logreg", pts=True), ValueError, "pts"),
+    (dict(method="logreg", group_subset=[0]), ValueError, "single cluster"),
+    (dict(method="wilcoxon", C=0.5), TypeError, "only with method='logreg'"),
+    # a keyword LogisticRegression does not take is refused by its own set_params
+    (dict(method="logreg", n_jobs=2), Exception, "n_jobs"),
+])
+def test_logreg_refusals(kwargs, error, match):
+    x, g = _data()
+    with pytest.raises(error, match=match):
+        mojolearn.rank_genes_groups(x, g, **kwargs)
 
 
 # ---------------------------------------------------------------- lane sc-cyto-2: Scanpy's n_genes, rankby_abs,

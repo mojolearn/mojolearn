@@ -1155,7 +1155,7 @@ def chi2(X, y, *, device=None):
 
 def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_correct=False,
                       corr_method="benjamini-hochberg", device=None, n_genes=None, rankby_abs=False, pts=False,
-                      group_subset="all"):
+                      group_subset="all", **kwds):
     """Rank genes for characterizing groups (marker genes).
 
     Follows Scanpy's ``tl.rank_genes_groups`` (and Seurat's ``FindMarkers``) on a cells x genes matrix:
@@ -1177,9 +1177,13 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     groups : array-like of shape (n_cells,)
         Group label of each cell, such as cluster labels. Groups are ordered
         by sorted label. Every group needs at least two cells.
-    method : {'wilcoxon', 't-test', 't-test_overestim_var'}, default 'wilcoxon'
-        Statistical test. Scanpy's ``'logreg'`` is not offered (it raises ValueError); fit
-        ``LogisticRegression`` on the cells for it.
+    method : {'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'}, default 'wilcoxon'
+        Statistical test. ``'logreg'`` is Scanpy's: one multinomial :class:`LogisticRegression`
+        fitted on the cells of the tested groups, each group scored by its row of ``coef_``. With
+        two tested groups the fit is binary and the result has one row, the first group's, scored
+        by ``coef_[0]``, as Scanpy reports it. A ``'logreg'`` result has ``"groups"``, ``"names"``
+        and ``"scores"`` only (no p-values, fold changes or ``pts``), takes ``reference='rest'``
+        only, and ``tie_correct`` and ``corr_method`` change nothing for it.
     reference : 'rest' or a group label, default 'rest'
         Compare each group with all other cells (``'rest'``), or with the cells of this group.
         With a reference group, that group has no row in the result.
@@ -1202,7 +1206,13 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
         float32 arrays of shape (n_result_groups, n_columns of X) in gene (column) order (Scanpy's ``pts``).
     group_subset : 'all' or list, default 'all'
         The group labels to test (Scanpy's ``groups``): the result has their rows only, in label order;
-        the rest of a group is still every other cell.
+        the rest of a group is still every other cell. With ``method='logreg'`` the fit uses only the
+        cells of these groups, as Scanpy's.
+    **kwds
+        Passed to :class:`LogisticRegression` with ``method='logreg'`` (Scanpy's pass-through), for
+        example ``C=0.5`` or ``penalty='l1'``; its own defaults apply otherwise (``max_iter=1000``,
+        where scikit-learn's is 100). Its parameter checks and refusals apply. Any keyword with
+        another method raises TypeError.
 
     Returns
     -------
@@ -1218,6 +1228,8 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     ValueError
         If ``groups`` has a different length than ``X`` has rows, fewer than two labels, a group
         with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``.
+    TypeError
+        If keyword arguments are given with a method other than ``'logreg'``.
 
     Examples
     --------
@@ -1230,7 +1242,7 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     (3, 50)
     """
     return _ENCODE_CALL(None, "rank_genes_groups", (X, groups, method, reference, tie_correct, corr_method, device,
-                                                    n_genes, rankby_abs, pts, group_subset), _ENCODE_CONTEXT)
+                                                    n_genes, rankby_abs, pts, group_subset, kwds), _ENCODE_CONTEXT)
 
 
 def rankdata(a, method="average", *, axis=None, nan_policy="propagate", device=None):
@@ -1708,3 +1720,16 @@ _COMPOSITION_CALL = _connect_composition()
 # connections, so the owners connect in the order the single hub module ran them.
 from ._prep_classify import _CLS_CONTEXT  # noqa: E402
 _ENCODE_CONTEXT.update(select_context=_CLS_CONTEXT, select_mi_work=_MI_WORK, prep_encode_entry=_ENCODE_CALL)
+
+
+def _rank_logreg_template():
+    # glue: once per process, at the first rank_genes_groups(method='logreg') (bindings/prep_rank_logreg_door.mojo
+    # `_template`, which keeps the result in this context): the linear family loaded and connected (its native
+    # member and constructor plan) and one unfitted LogisticRegression, which the door clones natively for every
+    # call. Nothing here runs per call.
+    from .linear_model import LogisticRegression
+    return LogisticRegression()
+
+
+# lane ref-gaps-1: rank_genes_groups(method='logreg') runs on the composition host (the LogisticRegression member)
+_ENCODE_CONTEXT.update(prep_composition_entry=_COMPOSITION_CALL, rank_genes_logreg_connect=_rank_logreg_template)

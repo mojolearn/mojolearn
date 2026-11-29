@@ -846,7 +846,8 @@ def _rank_genes(adata, args, result, names):
     value = {"params": dict(_args(args, names), use_raw=False)}
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
-        value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
+        if stat in result:  # method='logreg' returns scores only, as Scanpy's (lane ref-gaps-1)
+            value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
     return value
 
 

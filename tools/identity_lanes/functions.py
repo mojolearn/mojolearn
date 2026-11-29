@@ -450,6 +450,30 @@ def _(ml, X, yc, yr, Xh=None):
         csr=parts(ml.rank_genes_groups(_functions_csr(Xg), g))), form="scalar")
 
 
+@lane("fn-rank-genes-logreg")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.rank_genes_groups(method='logreg') (lane ref-gaps-1, 2026-11-29; RECORD OWED): Scanpy's
+    multinomial LogisticRegression marker scores (the composition host's door over the LogisticRegression member,
+    bindings/prep_rank_logreg_door.mojo). 600 cells x 10 genes of log1p-like values rounded to tenths, 4 groups:
+    every group with C=0.5 (its four coefficient rows, sorted); rankby_abs with n_genes=5; two tested groups
+    (the binary fit: one row, coef_[0]); the same matrix as CSR buffers (no SciPy) must give the dense words. Its
+    own lane, not a part of fn-rank-genes-groups: it loads the linear family's member, so a change to that
+    family re-records it."""
+    Xb = np.round(np.log1p(np.abs(np.asarray(_functions_mat(X, 600, 10, "fn-rank-logreg:x"), dtype=np.float64)) * 4.0),
+                  1).astype(np.float32)
+    Xg = np.ascontiguousarray(Xb)
+    g = np.array([0, 0, 0, 1, 1, 1, 2, 2, 3, 3], dtype=np.int32)[_functions_classes(X, 600, 10, "fn-rank-logreg:g")]
+
+    def parts(r):
+        return _functions_d(r["names"], r["scores"])
+
+    return _functions_resident(ml, "rank_genes_groups", lambda p: dict(
+        all=parts(ml.rank_genes_groups(Xg, g, method="logreg", C=0.5)),
+        ab=parts(ml.rank_genes_groups(Xg, g, method="logreg", rankby_abs=True, n_genes=5)),
+        two=parts(ml.rank_genes_groups(Xg, g, method="logreg", group_subset=[0, 2])),
+        csr=parts(ml.rank_genes_groups(_functions_csr(Xg), g, method="logreg", C=0.5))), form="scalar")
+
+
 def _functions_csr(x):
     """x's CSR buffers on a plain namespace (rows ascending, columns ascending), no SciPy."""
     import types
@@ -462,7 +486,7 @@ _batch_decl(_FUNCTIONS_BATCH_NA, "fn-chi2", "fn-rank-genes-groups", "fn-f-classi
             "fn-mutual-info-classif", "fn-mutual-info-regression", "fn-connected-components", "fn-kpss-test",
             "fn-select-d", "fn-refine", "fn-spectral-embedding", "fn-resample-bootstrap",
             "fn-resample-permutation-test", "fn-resample-monte-carlo", "fn-resample-resample",
-            "fn-resample-indices")
+            "fn-resample-indices", "fn-rank-genes-logreg")
 
 
 @lane("fn-rankdata")

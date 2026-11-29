@@ -192,7 +192,8 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         elif op == PREP_OPN_RANK_GENES_GROUPS:
             # rank_genes_groups(X, groups, method, reference, tie_correct, corr_method, device)
             var run = _function_context(args[6], operation, context)
-            result = prep_rank_genes_call(args, run)
+            # `context` too (lane ref-gaps-1): method='logreg' is handed to the composition host with it
+            result = prep_rank_genes_call(args, run, context)
         elif op >= PREP_OPN_SCORECARD_FIRST and op <= PREP_OPN_SCORECARD_LAST:
             # lane scorecard-1: the scorecard and inference functions (bindings/prep_scorecard_native_door.mojo),
             # tested after every existing operation (after RANK_GENES_GROUPS); each takes device= as its last argument
