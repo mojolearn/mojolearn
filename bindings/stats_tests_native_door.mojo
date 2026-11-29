@@ -16,6 +16,11 @@ and the test's other attributes, a float for one feature, a float64 Array for ma
 float64 is float64, the statistics widened once from their float32 words) or the corrections' arrays;
 nan_policy='raise' refuses from the program's NaN flag.
 
+A resampling `method` (lane stats-resample-1: PermutationMethod for mannwhitneyu, wilcoxon and ttest_ind,
+MonteCarloMethod for ttest_ind) is admitted by exact type in UNPACK (`_resampling`) and adds its stages to the same
+program (bindings/stats_tests_run.mojo `resample_stage`): the null of the test's own statistic, every resample in one
+launch, and SciPy's p-value as a count over a total; a call without one builds and runs exactly the stages it did.
+
 Every value is computed natively: the door does arithmetic only on the method parameters (the exact methods' size
 bounds, the trimmed counts int(m * trim), Benjamini-Yekutieli's sum 1/i, the Sidak and Bonferroni levels of alpha)
 and the tails of the program's results. No module state.
