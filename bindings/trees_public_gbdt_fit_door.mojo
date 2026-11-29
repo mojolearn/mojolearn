@@ -560,7 +560,12 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
     c.method_code = -1 if method is None else Int(py=py_item(t, nk[].k_leaf_estimation_names)[method])
     var iters = _field(fields, model, nk[].k_leaf_estimation_iterations, "leaf_estimation_iterations")
     c.leaf_iters = -1 if iters is None else Int(py=py_call_typed(b.int, iters))
-    c.n_estimators = Int(py=py_call_typed(b.int, _field(fields, model, nk[].k_n_estimators, "n_estimators")))
+    # n_estimators None ("choose for me", stored as given since audit-api, like grow_policy): CatBoost's 1000
+    # under the resolved SymmetricTree, else 100 -- what the constructor resolved before, once per fit
+    var n_est = _field(fields, model, nk[].k_n_estimators, "n_estimators")
+    if n_est is None:
+        n_est = py_item(t, nk[].k_catboost_iterations) if c.grow_symmetric else py_item(t, nk[].k_legacy_iterations)
+    c.n_estimators = Int(py=py_call_typed(b.int, n_est))
     var l2 = _field(fields, model, nk[].k_l2_leaf_reg, "l2_leaf_reg")
     # The learning rate (`_resolved_learning_rate`): fixed, or the automatic
     # table rows for both use_best_model answers (the rows decide which).
@@ -659,6 +664,11 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
         c.max_ctr_complexity = 1
     # The option strings.
     var bootstrap = _field(fields, model, nk[].k_bootstrap_type, "bootstrap_type")
+    # bootstrap_type None (stored as given since audit-api): under the resolved SymmetricTree CatBoost's GPU
+    # default (or 'No' for a LightGBM ranking loss), as the constructor resolved it before; else unset
+    if bootstrap is None and c.grow_symmetric:
+        bootstrap = (PythonObject("No") if _eq(loss, "lambdarank") or _eq(loss, "rank_xendcg")
+                     else py_item(t, nk[].k_catboost_bootstrap))
     c.bootstrap = String("") if not _truthy(bootstrap) else String(py=bootstrap)
     var od = _field(fields, model, nk[].k_od_type, "od_type")
     c.od = String("") if not _truthy(od) else String(py=od)
@@ -2002,14 +2012,17 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
     _gbdt_check_constraints(kw, constraints, monotone, loss, symmetric, method, score, class_weights, context)
     var fields = py_fields(model)
     var stored = Python.list(
-        Python.tuple("loss", loss), Python.tuple("n_estimators", n_estimators), Python.tuple("max_depth", depth),
+        # n_estimators and bootstrap_type stored as given (audit-api): None stays None in get_params and
+        # resolves per fit by the resolved grow policy (`gbdt_config`); the checks above read the resolved values
+        Python.tuple("loss", loss), Python.tuple("n_estimators", py_item(kw, nk[].k_n_estimators)),
+        Python.tuple("max_depth", depth),
         Python.tuple("learning_rate", py_item(kw, nk[].k_learning_rate)), Python.tuple("l2_leaf_reg", py_item(kw, nk[].k_l2_leaf_reg)),
         Python.tuple("border_count", py_item(kw, nk[].k_border_count)), Python.tuple("random_state", py_item(kw, nk[].k_random_state)),
         Python.tuple("loss_alpha", py_item(kw, nk[].k_loss_alpha)), Python.tuple("loss_q", py_item(kw, nk[].k_loss_q)),
         Python.tuple("loss_delta", py_item(kw, nk[].k_loss_delta)), Python.tuple("loss_variance_power", py_item(kw, nk[].k_loss_variance_power)),
         Python.tuple("loss_border", py_item(kw, nk[].k_loss_border)), Python.tuple("leaf_estimation_method", method),
         Python.tuple("leaf_estimation_iterations", py_item(kw, nk[].k_leaf_estimation_iterations)),
-        Python.tuple("bootstrap_type", bootstrap), Python.tuple("bagging_temperature", py_item(kw, nk[].k_bagging_temperature)),
+        Python.tuple("bootstrap_type", py_item(kw, nk[].k_bootstrap_type)), Python.tuple("bagging_temperature", py_item(kw, nk[].k_bagging_temperature)),
         Python.tuple("subsample", subsample), Python.tuple("cat_features", cat), Python.tuple("one_hot_features", hot),
         Python.tuple("od_type", py_item(kw, nk[].k_od_type)), Python.tuple("od_pvalue", py_item(kw, nk[].k_od_pvalue)),
         Python.tuple("od_wait", py_item(kw, nk[].k_od_wait)), Python.tuple("use_best_model", py_item(kw, nk[].k_use_best_model)),

@@ -26,7 +26,8 @@ The functions follow the libraries they are named after:
   segmentations.
 
 Arrays of any numeric dtype with 1 to 5 dimensions are accepted; the result is always a new float32
-``mojolearn.Array``. The computation runs on the installation's device, or on the CPU with ``device='cpu'``.
+``mojolearn.Array``, computed in float32 (scikit-image returns float64 and ``scipy.ndimage`` the input's
+dtype or the requested ``output``; here ``output`` must be None). The computation runs on the installation's device, or on the CPU with ``device='cpu'``.
 In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 Examples
@@ -261,9 +262,10 @@ def spline_filter(input, order=3, output=None, mode="mirror", *, numeric_mode=No
     input : array_like
         The input, 1 to 5 dimensions.
     order : int, default 3
-        Spline order 2 to 5.
+        Spline order 0 to 5; orders 0 and 1 return the input's values.
     output : None
-        Only None is accepted; the coefficients are a new float32 Array.
+        Only None is accepted; the coefficients are a new float32 Array (SciPy's default is
+        ``numpy.float64``; a dtype or an array raises ValueError).
     mode : str, default 'mirror'
         The boundary the coefficients assume, as in :func:`zoom`.
     numeric_mode : {'identical', 'fast'}, optional
@@ -296,7 +298,7 @@ def spline_filter1d(input, order=3, axis=-1, output=None, mode="mirror", *, nume
     axis : int, default -1
         The axis to filter along.
     output : None
-        Only None is accepted.
+        Only None is accepted, as in :func:`spline_filter`.
     mode : str, default 'mirror'
         As in :func:`spline_filter`.
     numeric_mode : {'identical', 'fast'}, optional

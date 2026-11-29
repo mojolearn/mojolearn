@@ -126,11 +126,14 @@ def test_the_table_is_well_formed():
 
 def test_only_live_rows_are_exposed():
     live = sorted(row.name for row in mla.FUNCTIONS if row.lane == "main")
-    exposed = sorted([f"pp.{n}" for n in vars(mla.pp)] + [f"tl.{n}" for n in vars(mla.tl)])
+    exposed = sorted([f"pp.{n}" for n in vars(mla.pp)] + [f"tl.{n}" for n in vars(mla.tl)]
+                     + [f"gr.{n}" for n in vars(mla.gr)])
     assert exposed == live
     assert {"pp.normalize_total", "pp.log1p", "pp.highly_variable_genes", "pp.regress_out", "pp.scale", "pp.pca",
             "pp.neighbors", "pp.shared_neighbors", "pp.harmony_integrate", "tl.umap", "tl.tsne", "tl.leiden",
-            "tl.louvain", "tl.rank_genes_groups", "tl.diffmap", "tl.paga"} == set(live)
+            "tl.louvain", "tl.rank_genes_groups", "tl.diffmap", "tl.paga", "tl.phenograph",
+            "gr.spatial_neighbors", "gr.spatial_autocorr", "gr.nhood_enrichment", "gr.co_occurrence",
+            "gr.ripley"} == set(live)
 
 
 @pytest.mark.parametrize("row", [r for r in mla.FUNCTIONS if r.lane == "main"], ids=lambda r: r.name)
@@ -509,6 +512,20 @@ def test_rank_genes_groups_against_a_reference_category():
         mla.tl.rank_genes_groups(adata, "group", reference="nope")
 
 
+def test_rank_genes_groups_scanpys_groups_n_genes_and_pts():
+    # audit-api: Scanpy's groups (category names), n_genes and pts, as the function's own keywords
+    adata = _adata()
+    mla.tl.rank_genes_groups(adata, "group", groups=["2", "0"], n_genes=5, pts=True)
+    result = adata.uns["rank_genes_groups"]
+    assert list(result["names"].dtype.names) == ["0", "2"] and len(result["names"]) == 5
+    codes = adata.obs["group"].cat.codes.to_numpy()
+    direct = mojolearn.rank_genes_groups(adata.X, codes, method="t-test", groups=[0, 2], n_genes=5, pts=True)
+    assert list(result["pts"].columns) == ["0", "2"] and list(result["pts"].index) == list(adata.var_names)
+    assert _same(result["pts"].to_numpy().T.copy(), np.asarray(direct["pts"]))
+    with pytest.raises(ValueError, match="not a category"):
+        mla.tl.rank_genes_groups(adata, "group", groups=["9"])
+
+
 def test_a_label_column_must_be_categorical():
     adata = _adata()
     adata.obs["plain"] = adata.obs["group"].astype(str)
@@ -570,6 +587,63 @@ def test_backed_mode_is_refused(tmp_path):
             mla.pp.pca(backed, n_comps=3, copy=True)
     finally:
         backed.file.close()
+
+
+# ------------------------------------------------------------------------------------------------- gr (Squidpy)
+
+def _spatial(n=120, seed=0):
+    # audit-api: cells on a square lattice with two clusters, the coordinates where Squidpy reads them
+    adata = _adata(n=n, seed=seed)
+    side = int(np.ceil(np.sqrt(n)))
+    yy, xx = np.divmod(np.arange(n), side)
+    adata.obsm["spatial"] = np.stack([xx, yy], axis=1).astype(np.float32)
+    return adata
+
+
+def test_gr_spatial_neighbors_writes_squidpys_slots():
+    adata = _spatial()
+    mla.gr.spatial_neighbors(adata, n_neighs=6)
+    conn, dist = mojolearn.spatial_neighbors(adata.obsm["spatial"], coord_type="generic", n_neighs=6)
+    assert _same(adata.obsp["spatial_connectivities"].indices, np.asarray(conn.indices))
+    assert _same(adata.obsp["spatial_distances"].data, np.asarray(dist.data))
+    meta = adata.uns["spatial_neighbors"]
+    assert meta["connectivities_key"] == "spatial_connectivities" and meta["distances_key"] == "spatial_distances"
+    assert meta["params"]["coord_type"] == "generic" and meta["params"]["n_neighbors"] == 6
+    with pytest.raises(ValueError, match="library_key"):
+        mla.gr.spatial_neighbors(adata, library_key="batch")
+
+
+def test_gr_spatial_neighbors_reads_a_visium_grid_from_uns_spatial():
+    adata = _spatial()
+    adata.uns["spatial"] = {"library": {}}
+    mla.gr.spatial_neighbors(adata, n_neighs=4)
+    assert adata.uns["spatial_neighbors"]["params"]["coord_type"] == "grid"
+
+
+def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():
+    adata = _spatial()
+    mla.gr.spatial_neighbors(adata, n_neighs=6)
+    mla.gr.nhood_enrichment(adata, "group", n_perms=20, seed=0)
+    codes = adata.obs["group"].cat.codes.to_numpy()
+    z, count = mojolearn.nhood_enrichment(codes, adata.obsp["spatial_connectivities"], n_perms=20, seed=0)
+    assert _same(adata.uns["group_nhood_enrichment"]["zscore"], np.asarray(z))
+    assert _same(adata.uns["group_nhood_enrichment"]["count"], np.asarray(count))
+    mla.gr.co_occurrence(adata, "group", interval=5)
+    occ, interval = mojolearn.co_occurrence(adata.obsm["spatial"], codes, interval=5)
+    assert _same(adata.uns["group_co_occurrence"]["occ"], np.asarray(occ))
+    assert _same(adata.uns["group_co_occurrence"]["interval"], np.asarray(interval))
+
+
+def test_gr_spatial_autocorr_frame_by_gene():
+    adata = _spatial()
+    mla.gr.spatial_neighbors(adata, n_neighs=6)
+    mla.gr.spatial_autocorr(adata, genes=["g3", "g1"])
+    frame = adata.uns["moranI"]
+    assert set(frame.index) == {"g1", "g3"} and "I" in frame.columns and "pval_norm" in frame.columns
+    with pytest.raises(ValueError, match="var_names"):
+        mla.gr.spatial_autocorr(adata, genes=["nope"])
+    with pytest.raises(ValueError, match="attr"):
+        mla.gr.spatial_autocorr(adata, attr="obs")
 
 
 # ------------------------------------------------------------------------------------------------- docs

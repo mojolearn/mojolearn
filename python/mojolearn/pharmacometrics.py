@@ -137,10 +137,14 @@ def npde(observed, simulated, ids, *, decorr_method="cholesky", lloq=None, cens_
         Integer subject identifiers; a new subject starts where the identifier changes, as in NONMEM.
     decorr_method : {'cholesky', 'inverse'}, default='cholesky'
         Decorrelation by the inverse Cholesky factor of the covariance or by its inverse square root.
+        The npde package's ``'polar'`` raises ValueError.
     lloq : float or None, default=None
         Lower limit of quantification; observations below it are censored.
     cens_method : {'omit'}, default='omit'
-        Censored observations are left out of the decorrelation and get NaN.
+        Censored observations are left out of the decorrelation and get NaN. The npde package's
+        default, ``'cdf'`` (imputing each censored value from the simulated distribution below the
+        limit), and its ``'ipred'``, ``'ppred'`` and ``'fix'`` methods are not offered: they raise
+        ValueError naming ``'omit'``.
     ties : bool, default=True
         Must be True: tied discrepancies are not smoothed.
     numeric_mode : {'identical', 'fast'} or None, default=None

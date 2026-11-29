@@ -386,8 +386,8 @@ Session.gamma_sample	not yet in a release verification
 Session.poisson_sample	not yet in a release verification
 SCVI	not yet in a release verification
 SCVI.get_marginal_ll	refused by name (importance-sampled marginal likelihood not built)
-SCVI.save	refused by name (no scvi-tools model directory; get_state and pickling)
-SCVI.load	refused by name (no scvi-tools model directory; set_state and pickling)
+SCVI.save	not yet in a release verification (audit-api: writes the model directory's npz)
+SCVI.load	not yet in a release verification (audit-api: reads the model directory's npz)
 # scvi-2 end
 # gnn-edge-1 begin: message passing with edge features of ops.Session
 Session.edge_conv	not yet in a release verification

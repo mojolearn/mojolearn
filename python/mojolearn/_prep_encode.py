@@ -1153,9 +1153,9 @@ def chi2(X, y, *, device=None):
     return _ENCODE_CALL(None, "chi2", (X, y, device), _ENCODE_CONTEXT)
 
 
-def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_correct=False,
+def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_correct=False,
                       corr_method="benjamini-hochberg", device=None, n_genes=None, rankby_abs=False, pts=False,
-                      group_subset="all"):
+                      groups="all"):
     """Rank genes for characterizing groups (marker genes).
 
     Follows Scanpy's ``tl.rank_genes_groups`` (and Seurat's ``FindMarkers``) on a cells x genes matrix:
@@ -1174,11 +1174,13 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     X : array-like or CSR matrix of shape (n_cells, n_genes)
         Expression matrix, dense, or sparse in CSR form: any object with ``indptr``, ``indices``,
         ``data`` and ``shape``. Another sparse format raises ValueError; convert it to CSR first.
-    groups : array-like of shape (n_cells,)
-        Group label of each cell, such as cluster labels. Groups are ordered
+    groupby : array-like of shape (n_cells,)
+        Group label of each cell, such as cluster labels (the values of Scanpy's ``obs[groupby]``
+        column; :mod:`mojolearn.adapters.anndata` takes the column name). Groups are ordered
         by sorted label. Every group needs at least two cells.
     method : {'wilcoxon', 't-test', 't-test_overestim_var'}, default 'wilcoxon'
-        Statistical test. Scanpy's ``'logreg'`` is not offered (it raises ValueError); fit
+        Statistical test. Scanpy's own default is ``'t-test'``; pass it explicitly for Scanpy's
+        result. Scanpy's ``'logreg'`` is not offered (it raises ValueError); fit
         ``LogisticRegression`` on the cells for it.
     reference : 'rest' or a group label, default 'rest'
         Compare each group with all other cells (``'rest'``), or with the cells of this group.
@@ -1200,9 +1202,9 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
         Also return the fraction of each result group's cells with a nonzero value of every gene
         (``"pts"``) and, against the rest, the same fraction over the rest of the cells (``"pts_rest"``),
         float32 arrays of shape (n_result_groups, n_columns of X) in gene (column) order (Scanpy's ``pts``).
-    group_subset : 'all' or list, default 'all'
-        The group labels to test (Scanpy's ``groups``): the result has their rows only, in label order;
-        the rest of a group is still every other cell.
+    groups : 'all' or list, default 'all'
+        The group labels to test, as Scanpy's ``groups``: the result has their rows only, in label
+        order; the rest of a group is still every other cell.
 
     Returns
     -------
@@ -1216,21 +1218,22 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     Raises
     ------
     ValueError
-        If ``groups`` has a different length than ``X`` has rows, fewer than two labels, a group
-        with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``.
+        If ``groupby`` has a different length than ``X`` has rows, fewer than two labels, a group
+        with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``, or
+        ``groups`` names a label that is not a group.
 
     Examples
     --------
     >>> import numpy as np, mojolearn
     >>> rng = np.random.default_rng(0)
     >>> X = np.log1p(rng.poisson(1.0, (600, 50))).astype(np.float32)
-    >>> groups = rng.integers(0, 3, 600)
-    >>> res = mojolearn.rank_genes_groups(X, groups, method="wilcoxon")
+    >>> labels = rng.integers(0, 3, 600)
+    >>> res = mojolearn.rank_genes_groups(X, labels, method="wilcoxon")
     >>> res["scores"].shape
     (3, 50)
     """
-    return _ENCODE_CALL(None, "rank_genes_groups", (X, groups, method, reference, tie_correct, corr_method, device,
-                                                    n_genes, rankby_abs, pts, group_subset), _ENCODE_CONTEXT)
+    return _ENCODE_CALL(None, "rank_genes_groups", (X, groupby, method, reference, tie_correct, corr_method, device,
+                                                    n_genes, rankby_abs, pts, groups), _ENCODE_CONTEXT)
 
 
 def rankdata(a, method="average", *, axis=None, nan_policy="propagate", device=None):

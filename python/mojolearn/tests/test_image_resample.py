@@ -141,6 +141,7 @@ def test_spline_filter_interpolates():
     back = _a(image.map_coordinates(c, np.stack([ii, jj]), prefilter=False, mode="mirror"))
     np.testing.assert_allclose(back, x, atol=2e-5)
     np.testing.assert_array_equal(_a(image.spline_filter1d(x, order=1)), x)
+    np.testing.assert_array_equal(_a(image.spline_filter(x, order=1)), x)   # scipy's orders 0 and 1 (audit-api)
 
 
 # ---------------------------------------------------------------- nnU-Net
@@ -182,7 +183,7 @@ def test_resample_to_spacing_shapes_and_labels():
     (lambda: image.zoom(np.zeros((4, 4)), (2, 2, 2)), RuntimeError),
     (lambda: image.zoom(np.zeros((4, 4)), 2, output=np.zeros((8, 8))), ValueError),
     (lambda: image.map_coordinates(np.zeros((4, 4)), [[1.0]]), RuntimeError),
-    (lambda: image.spline_filter(np.zeros(4), order=1), RuntimeError),
+    (lambda: image.spline_filter(np.zeros(4), order=6), RuntimeError),
     (lambda: image.spline_filter1d(np.zeros(4), axis=3), ValueError),
     (lambda: image.resample_to_spacing(np.zeros((4, 4, 4)), (1, 1), (1, 1, 1)), RuntimeError),
     (lambda: image.resample_to_spacing(np.zeros((4, 4, 4)), (1, 1, 1), (2, 2, 2), is_seg=True, order=3), ValueError),

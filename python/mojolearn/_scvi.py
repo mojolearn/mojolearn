@@ -308,10 +308,54 @@ class SCVI:
         return _CALL(9, self, (state,), _HOST)
 
     def save(self, dir_path, prefix=None, overwrite=False, save_anndata=False, **kwargs):
-        """Not offered (scvi-tools writes a PyTorch file): pickle the estimator, or keep :meth:`get_state`."""
-        return _CALL(10, self, (), _HOST)
+        """Save the fitted model to a directory, as scvi-tools' ``SCVI.save``.
+
+        Writes ``dir_path/model.npz`` (``dir_path/<prefix>model.npz`` with a prefix), creating the
+        directory: the settings and every fitted parameter, the content of :meth:`get_state`, in an
+        uncompressed NumPy ``.npz`` file without pickled objects. scvi-tools' own ``model.pt`` file is
+        a PyTorch file and is not written or read here.
+
+        Parameters
+        ----------
+        dir_path : str or path-like
+            The directory to save into.
+        prefix : str or None, default None
+            Prefix of the file name.
+        overwrite : bool, default False
+            Replace an existing file; otherwise an existing file raises ValueError.
+        save_anndata : bool, default False
+            Must be False: this estimator takes arrays, not an AnnData (write that with its own
+            ``write_h5ad``); True raises ValueError.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from mojolearn import SCVI
+        >>> X = np.random.default_rng(0).poisson(2.0, size=(100, 20)).astype(np.float32)
+        >>> SCVI(n_latent=4, max_epochs=2).fit(X).save("scvi_model", overwrite=True)
+        >>> SCVI.load("scvi_model").get_latent_representation(X).shape
+        (100, 4)
+        """
+        return _CALL(10, self, (dir_path, prefix, overwrite, save_anndata, kwargs), _HOST)
 
     @classmethod
-    def load(cls, dir_path, adata=None, **kwargs):
-        """Not offered: unpickle a saved estimator, or call :meth:`set_state` with a :meth:`get_state` dict."""
-        return _CALL(11, cls, (), _HOST)
+    def load(cls, dir_path, adata=None, *, prefix=None, device=None, **kwargs):
+        """Load a model written by :meth:`save`, as scvi-tools' ``SCVI.load``.
+
+        Parameters
+        ----------
+        dir_path : str or path-like
+            The directory :meth:`save` wrote.
+        adata : None
+            Must be None: this estimator takes the counts in its methods, not an AnnData.
+        prefix : str or None, default None
+            The prefix given to :meth:`save`.
+        device : {None, 'gpu', 'cpu'}, default None
+            The loaded estimator's ``device``; None keeps the saved one.
+
+        Returns
+        -------
+        SCVI
+            The fitted estimator.
+        """
+        return _CALL(11, cls, (dir_path, adata, prefix, device, kwargs), _HOST)

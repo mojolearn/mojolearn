@@ -191,7 +191,8 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             var run = _function_context(args[at], operation, context)
             result = prep_encode_scores_call(operation, args, run)
         elif op == PREP_OPN_RANK_GENES_GROUPS:
-            # rank_genes_groups(X, groups, method, reference, tie_correct, corr_method, device)
+            # rank_genes_groups(X, groupby, method, reference, tie_correct, corr_method, device, n_genes, rankby_abs,
+            # pts, groups)
             var run = _function_context(args[6], operation, context)
             result = prep_rank_genes_call(args, run)
         elif op >= PREP_OPN_SCORECARD_FIRST and op <= PREP_OPN_SCORECARD_LAST:

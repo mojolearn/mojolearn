@@ -10,8 +10,8 @@
 #
 # op 0 fit(X, batch, labels) -> the model; op 1..5 the inference methods (autograd/scvi_model.mojo SCVI_LATENT
 # ..), args (X, batch, labels, give_mean, n_samples, library_size, transform_batch, return_mean, batch_size,
-# gene_list, return_dist, refused); op 7 get_marginal_ll, 10 save, 11 load (refused by name); op 8 get_state(),
-# op 9 set_state(state).
+# gene_list, return_dist, refused); op 7 get_marginal_ll (refused by name); op 8 get_state(), op 9
+# set_state(state); op 10 save(dir_path, prefix, overwrite, save_anndata), op 11 load (audit-api: one npz file).
 #
 # SPARSE X (lane scvi-3): a CSR matrix (scipy's csr_matrix / csr_array, or any object with `indptr`, `indices`,
 # `data` and `shape`, and `format == "csr"` when it names one: the single-cell prep door's rule,
@@ -24,7 +24,7 @@ from sequence.exec_trait import Exec
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from autograd.rankn import ShapeN
-from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_setattr
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_setattr, py_contains
 from providers.python.autograd_program_pyapi_door import array_input
 from autograd.scvi_model import (
     ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts, scvi_fit, scvi_infer,
@@ -386,11 +386,123 @@ def _refused_method(code: Int) raises:
     if code == SCVI_MARGINAL_LL:
         raise Error("NotImplementedError: SCVI.get_marginal_ll is not offered; get_elbo gives the evidence lower "
                     + "bound and get_reconstruction_error the likelihood term")
-    if code == SCVI_SAVE:
-        raise Error("NotImplementedError: SCVI.save is not offered (scvi-tools writes a PyTorch file); pickle the "
-                    + "fitted estimator, or keep get_state() and restore it with set_state()")
-    raise Error("NotImplementedError: SCVI.load is not offered; unpickle a saved estimator, or build one and call "
-                + "set_state() with the dict get_state() returned")
+
+
+# save(dir_path, prefix, overwrite, save_anndata) / load(dir_path, adata, prefix, device) (audit-api, 2026-11-29):
+# scvi-tools' directory form over get_state's dict, written as one `<dir_path>/<prefix>model.npz` (NumPy's own npz,
+# no pickle; scvi-tools writes `model.pt`, a PyTorch file, which is not read). PACK / UNPACK only: the members are
+# get_state's arrays and scalars, one `init_<name>` per constructor setting that is not None and `init_none` naming
+# the ones that are; nothing is computed. Once per call, outside every loop.
+comptime _SCVI_FILE_FORMAT = "mojolearn-scvi-1"
+
+
+def _call_with_keywords(callable: PythonObject, positional: PythonObject, keywords: PythonObject) raises -> PythonObject:
+    """`callable(*positional, **keywords)` for a keyword dict built at run time (CPython's PyObject_Call; both
+    containers borrowed, the result owned)."""
+    ref cpy = Python().cpython()
+    var result = cpy.PyObject_Call(callable._obj_ptr, positional._obj_ptr, keywords._obj_ptr)
+    if not result:
+        raise cpy.unsafe_get_error()
+    return PythonObject(from_owned=result)
+
+
+def _no_extra(kwargs: PythonObject, method: String, b: PythonObject) raises:
+    if Int(py=py_call(b.len, kwargs)) != 0:
+        raise Error("TypeError: SCVI." + method + ": unexpected keyword arguments "
+                    + String(py=py_call(b.str, py_call(b.sorted, kwargs))) + " (not offered)")
+
+
+def _state_file(dir_path: PythonObject, prefix: PythonObject, b: PythonObject, os: PythonObject) raises -> PythonObject:
+    var name = PythonObject("model.npz")
+    if not _is_none(prefix):
+        if not Bool(py=py_call(b.isinstance, prefix, b.str)):
+            raise Error("TypeError: SCVI: prefix must be a str or None")
+        name = prefix + name
+    return py_call(os.path.join, py_call(os.fspath, dir_path), name)
+
+
+def _save(model: PythonObject, args: PythonObject, b: PythonObject, np: PythonObject) raises -> PythonObject:
+    """PACK of save(dir_path, prefix, overwrite, save_anndata, kwargs)."""
+    if Bool(py=py_call(b.bool, py_item(args, PythonObject(3)))):
+        raise Error("ValueError: SCVI.save: save_anndata=True is not offered (this SCVI takes arrays, not an "
+                    + "AnnData); write the AnnData with its own write_h5ad")
+    _no_extra(py_item(args, PythonObject(4)), "save", b)
+    var state = _get_state(model, py_call(b.vars, model), b, np)
+    var os = Python.import_module("os")
+    var directory = py_call(os.fspath, py_item(args, PythonObject(0)))
+    var path = _state_file(directory, py_item(args, PythonObject(1)), b, os)
+    if Bool(py=py_call(os.path.exists, path)) and not Bool(py=py_call(b.bool, py_item(args, PythonObject(2)))):
+        raise Error("ValueError: SCVI.save: " + String(py=py_call(b.str, path)) + " already exists; pass "
+                    + "overwrite=True or another directory")
+    _ = py_call(os.makedirs, directory, exist_ok=PythonObject(True))
+    var members = Python.dict()
+    py_setitem(members, PythonObject("format"), PythonObject(_SCVI_FILE_FORMAT))
+    var keys: List[String] = ["params", "n_genes", "n_batch", "n_labels", "n_epochs", "loss_curve"]
+    for k in range(len(keys)):  # small-loop(state members: six names)
+        py_setitem(members, PythonObject(keys[k]), py_item(state, PythonObject(keys[k])))
+    var vc = py_item(state, PythonObject("validation_curve"))
+    if not _is_none(vc):
+        py_setitem(members, PythonObject("validation_curve"), vc)
+    var init = py_item(state, PythonObject("init_params"))
+    var none_names = Python.list()
+    var names = _init_names()
+    for k in range(len(names)):  # small-loop(constructor parameters: 31 names): one member each
+        var value = py_item(init, PythonObject(names[k]))
+        if _is_none(value):
+            _ = py_call(none_names.append, PythonObject(names[k]))
+        else:
+            py_setitem(members, PythonObject("init_" + names[k]), value)
+    py_setitem(members, PythonObject("init_none"), py_call(np.array, none_names, dtype=PythonObject("str")))
+    _ = _call_with_keywords(np.savez, Python.tuple(path), members)
+    return PythonObject(None)
+
+
+def _load(cls: PythonObject, args: PythonObject, b: PythonObject, np: PythonObject) raises -> PythonObject:
+    """UNPACK of load(dir_path, adata, prefix, device, kwargs): the file's members as get_state's dict, restored by
+    set_state on a new estimator of `cls` (its constructor only stores its arguments, which set_state sets)."""
+    if not _is_none(py_item(args, PythonObject(1))):
+        raise Error("ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); "
+                    + "leave adata=None")
+    _no_extra(py_item(args, PythonObject(4)), "load", b)
+    var os = Python.import_module("os")
+    var path = _state_file(py_item(args, PythonObject(0)), py_item(args, PythonObject(2)), b, os)
+    if not Bool(py=py_call(os.path.isfile, path)):
+        raise Error("FileNotFoundError: SCVI.load: no saved model at " + String(py=py_call(b.str, path)))
+    var z = py_call(np.load, path, allow_pickle=PythonObject(False))
+    var files = py_call(b.set, z.files)
+    var fmt = PythonObject("")
+    if py_contains(files, PythonObject("format")):
+        fmt = py_call(py_item(z, PythonObject("format")).item)
+    if not Bool(py=py_call(b.isinstance, fmt, b.str)) or String(py=fmt) != _SCVI_FILE_FORMAT:
+        _ = py_call(z.close)
+        raise Error("ValueError: SCVI.load: " + String(py=py_call(b.str, path)) + " is not a model SCVI.save wrote")
+    var state = Python.dict()
+    var keys: List[String] = ["n_genes", "n_batch", "n_labels", "n_epochs"]
+    for k in range(len(keys)):  # small-loop(state members: four scalars)
+        py_setitem(state, PythonObject(keys[k]), py_call(py_item(z, PythonObject(keys[k])).item))
+    py_setitem(state, PythonObject("params"), py_item(z, PythonObject("params")))
+    py_setitem(state, PythonObject("loss_curve"), py_item(z, PythonObject("loss_curve")))
+    var vc = PythonObject(None)
+    if py_contains(files, PythonObject("validation_curve")):
+        vc = py_item(z, PythonObject("validation_curve"))
+    py_setitem(state, PythonObject("validation_curve"), vc)
+    var init = Python.dict()
+    var none_names = py_call(b.set, py_call(py_item(z, PythonObject("init_none")).tolist))
+    var names = _init_names()
+    for k in range(len(names)):  # small-loop(constructor parameters: 31 names): one member each
+        var key = PythonObject("init_" + names[k])
+        if py_contains(files, key):
+            py_setitem(init, PythonObject(names[k]), py_call(py_item(z, key).item))
+        elif py_contains(none_names, PythonObject(names[k])):
+            py_setitem(init, PythonObject(names[k]), PythonObject(None))
+    py_setitem(state, PythonObject("init_params"), init)
+    var model = py_call(py_call(b.getattr, cls, PythonObject("__new__")), cls)
+    _ = _set_state(model, state, b, np)
+    _ = py_call(z.close)
+    var device = py_item(args, PythonObject(3))
+    if not _is_none(device):
+        py_setattr(model, "device", device)
+    return model
 
 
 def scvi_runs_on_host(op: PythonObject, model: PythonObject, host: PythonObject) raises -> Bool:
@@ -428,8 +540,12 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
     var code = Int(py=op)
     var b = Python.import_module("builtins")
     var np = Python.import_module("numpy")
-    if code == SCVI_MARGINAL_LL or code == SCVI_SAVE or code == SCVI_LOAD:
+    if code == SCVI_MARGINAL_LL:
         _refused_method(code)
+    if code == SCVI_SAVE:
+        return _save(model, args, b, np)
+    if code == SCVI_LOAD:
+        return _load(model, args, b, np)
     if code == SCVI_SET_STATE:
         return _set_state(model, py_item(args, PythonObject(0)), b, np)
     var f = py_call(b.vars, model)

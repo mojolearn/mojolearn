@@ -60,6 +60,12 @@ adata.write_h5ad("pbmc3k_mojolearn.h5ad")
 | `tl.rank_genes_groups(adata, groupby)` | `rank_genes_groups` | `X` or `layer`, `obs[groupby]` | `uns['rank_genes_groups']` |
 | `tl.diffmap(adata)` | `DiffusionMap` | `obsp['connectivities']` | `obsm['X_diffmap']`, `uns['diffmap_evals']` |
 | `tl.paga(adata)` | `PAGA` | `obsp['distances']`, `obs[groups]` | `uns['paga']`, `uns[groups + '_sizes']` |
+| `tl.phenograph(adata)` | `PhenoGraph` | `obsm['X_pca']`, or `use_rep` | `obs['pheno_louvain']` (or `'pheno_leiden'`), `obsp['pheno_jaccard_graph']`, `uns['pheno_jaccard_q']` |
+| `gr.spatial_neighbors(adata)` | `spatial_neighbors` | `obsm['spatial']`; a grid when `uns['spatial']` exists | `obsp['spatial_connectivities']`, `obsp['spatial_distances']`, `uns['spatial_neighbors']` |
+| `gr.spatial_autocorr(adata)` | `spatial_autocorr` | `X` or `layer`, `obsp['spatial_connectivities']` | `uns['moranI']` or `uns['gearyC']` |
+| `gr.nhood_enrichment(adata, cluster_key)` | `nhood_enrichment` | `obs[cluster_key]`, `obsp['spatial_connectivities']` | `uns[cluster_key + '_nhood_enrichment']` |
+| `gr.co_occurrence(adata, cluster_key)` | `co_occurrence` | `obsm['spatial']`, `obs[cluster_key]` | `uns[cluster_key + '_co_occurrence']` |
+| `gr.ripley(adata, cluster_key)` | `ripley` | `obsm['spatial']`, `obs[cluster_key]` | `uns[cluster_key + '_ripley_' + mode]` |
 
 Each function reads its input from the AnnData object, runs the estimator once, and writes the results; the
 estimator's own page describes the algorithm and every parameter. The Scanpy parameters these functions take

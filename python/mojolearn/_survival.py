@@ -130,13 +130,16 @@ class KaplanMeierFitter:
                             (self, durations, event_observed, timeline, entry, label, alpha, ci_labels, weights),
                             _CONTEXT)
 
-    def survival_function_at_times(self, times, interpolate=False):
+    def survival_function_at_times(self, times, label=None, *, interpolate=False):
         """Survival probability at the given times.
 
         Parameters
         ----------
         times : float or array-like of shape (n_times,)
             Times to read. Before the first time of the estimate the probability is 1.
+        label : str or None, default None
+            lifelines' name for its returned Series; the result here is an Array, which carries no name,
+            so the value has no effect.
         interpolate : bool, default False
             False reads the step function; True interpolates linearly between its times.
 
@@ -150,13 +153,15 @@ class KaplanMeierFitter:
         """Survival probability at the given times (the same as `survival_function_at_times`)."""
         return _CALL(KM_AT, (self, times, _AT_SURVIVAL, interpolate), _CONTEXT)
 
-    def cumulative_density_at_times(self, times, interpolate=False):
+    def cumulative_density_at_times(self, times, label=None, *, interpolate=False):
         """One minus the survival probability at the given times.
 
         Parameters
         ----------
         times : float or array-like of shape (n_times,)
             Times to read.
+        label : str or None, default None
+            As in :meth:`survival_function_at_times`: no effect on the returned Array.
         interpolate : bool, default False
             False reads the step function; True interpolates linearly.
 
