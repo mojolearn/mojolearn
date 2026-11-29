@@ -103,16 +103,11 @@ class NonlinearMixedEffects:
         Run the covariance step (standard errors from the S matrix; with
         SAEM, from the stochastic approximation of the Fisher information and
         by linearisation).
-
-    SAEM
-    ----
-    The parameters below are read only when ``method='saem'``. The names in
-    brackets are those of the R package saemix and of Monolix; the defaults
-    are saemix's.
-
     n_burn : int, default=5
-        Iterations of the simulation step alone before any parameter moves
-        [saemix ``nbiter.burn``].
+        SAEM: iterations of the simulation step alone before any parameter
+        moves [saemix ``nbiter.burn``]. This and the parameters after it are
+        read only when ``method='saem'``; the names in brackets are those of
+        the R package saemix and of Monolix, and the defaults are saemix's.
     n_exploratory : int, default=300
         Exploratory iterations, K1 [saemix ``nbiter.saemix[1]``, Monolix
         ``nbExploratoryIterations``, whose default is 500].
