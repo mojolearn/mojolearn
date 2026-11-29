@@ -183,10 +183,11 @@ struct SaemDevice(SaemBackend):
         var d_cv = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * MQ))
         # the conditional moments and scores start at zero (the first post-estimation step has gamma = 1)
         var zeros = List[Float32](length=max(1, n_sub * OUT_STRIDE), fill=Float32(0.0))
+        var spar0 = List[Float32](length=SPAR_WORDS, fill=Float32(0.0))
         ctx.enqueue_copy(dst_buf=d_spec, src_ptr=spec.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_fs, src_ptr=fs.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_sw, src_ptr=sw.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=d_spar, src_ptr=self.h_spar.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_spar, src_ptr=spar0.unsafe_ptr())
         if rec.n_rec > 0:
             ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rec.rf.unsafe_ptr())
             ctx.enqueue_copy(dst_buf=d_ri, src_ptr=rec.ri.unsafe_ptr())
@@ -200,6 +201,7 @@ struct SaemDevice(SaemBackend):
         ctx.synchronize()
         # keep the host words alive past the copies they feed
         _ = zeros^
+        _ = spar0^
         _ = spec^
         _ = fs^
         _ = sw^
