@@ -18,6 +18,7 @@ FAMILIES = (
             "x-neighbors-label-propagation", "x-neighbors-label-spreading", "x-neighbors-knn-imputer",
             "x-neighbors-pagerank", "x-neighbors-connected-components", "x-neighbors-louvain", "x-neighbors-leiden", "x-neighbors-snn", "x-neighbors-paga", "x-neighbors-svgp",
             "x-neighbors-fingerprint",  # lane chem-graph-1 (2026-11-29); RECORD OWED (the next release record)
+            "x-neighbors-fingerprint-knn",  # lane chem-graph-2 (2026-11-29); RECORD OWED (the next release record)
             "x-neighbors-gamma-scale", "x-neighbors-svm-weights", "x-neighbors-svc-sigmoid", "x-neighbors-svc-multiclass",
             "x-neighbors-krr-options", "x-neighbors-svm-precomputed", "x-neighbors-km-kernels",
             "x-neighbors-gp-cov", "x-neighbors-metrics",
@@ -177,6 +178,7 @@ TRAINING_LANE_NAMES = {
     "x-neighbors-svgp": "SVGP",
     "x-neighbors-fingerprint": "tanimoto_similarity, minmax_similarity, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph",
     "x-neighbors-spatial-neighbors": "spatial_neighbors",
+    "x-neighbors-fingerprint-knn": "NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor metric='tanimoto' / 'jaccard' / 'minmax'",
     "x-neighbors-gamma-scale": "SVC / SVR / RBFSampler gamma='scale'",
     "x-neighbors-svm-weights": "SVC / SVR sample_weight, SVC class_weight",
     "x-neighbors-svc-sigmoid": "SVC kernel='sigmoid'",
