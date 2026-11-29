@@ -1227,6 +1227,100 @@ def range_float_bounds(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> RangeBound
     return out^
 
 
+def _prob_chain(mut c: RCtx, g: OnnxGraph, name: Int) -> Int:
+    """0 when value `name` is all zeros, 1 when all ones, -1 when not known statically: a one-element constant
+    (folded integer, initializer, Constant node), a ConstantOfShape's value, or one of those through ops that keep
+    the values (Expand, Reshape, Unsqueeze, Squeeze, Flatten, Tile, Identity, Cast); followed up to eight producers
+    back, a loop. A Mul is not followed here (bernoulli_constant reads it)."""
+    var cur = name
+    for _ in range(8):  # cpu-route: model file parsing (a short producer chain of one value)
+        var v: Float64 = 0.0
+        var k = g.init_of(cur)
+        var mi = c.maybe_ints(g, cur)
+        if mi.ok or k >= 0:
+            if not _static_scalar(c, g, cur, v):
+                return -1
+            return 0 if v == 0.0 else (1 if v == 1.0 else -1)
+        var p = -1
+        for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of one value)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == cur:
+                p = i
+                break
+        if p < 0:
+            return -1
+        var op = g.st.text(g.nodes[p].op)
+        if op == "Constant":
+            if not _static_scalar(c, g, cur, v):
+                return -1
+            return 0 if v == 0.0 else (1 if v == 1.0 else -1)
+        if op == "ConstantOfShape":
+            var kv = _last_attr(g.st, g.nodes[p].attrs, "value")
+            if kv < 0:
+                return 0  # ONNX's default value is a float32 zero
+            if g.nodes[p].attrs[kv].kind != AK_TENSOR or len(g.nodes[p].attrs[kv].tensors) == 0:
+                return -1
+            if not _trec_scalar(g, g.nodes[p].attrs[kv].tensors[0], v):
+                return -1
+            return 0 if v == 0.0 else (1 if v == 1.0 else -1)
+        if ((op == "Expand" or op == "Reshape" or op == "Unsqueeze" or op == "Squeeze" or op == "Flatten"
+                or op == "Tile" or op == "Identity" or op == "Cast") and len(g.nodes[p].inputs) > 0):
+            cur = g.nodes[p].inputs[0]
+            continue
+        return -1
+    return -1
+
+
+def bernoulli_constant(mut c: RCtx, g: OnnxGraph, n: GNode) -> Int:
+    """lane onnx-ops-3: 0 when Bernoulli node n's probabilities are statically all zeros, 1 when all ones, else -1.
+    Besides _prob_chain's forms, a Mul with a factor of all zeros is all zeros (a non-finite other factor gives a
+    NaN probability, outside ONNX's [0, 1], whose sample ONNX leaves undefined) and a Mul of two all-ones factors
+    is all ones."""
+    var x = n.inputs[0] if len(n.inputs) > 0 else S_EMPTY
+    if x == S_EMPTY:
+        return -1
+    var direct = _prob_chain(c, g, x)
+    if direct >= 0:
+        return direct
+    for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of the probabilities)
+        if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == x:
+            if g.st.text(g.nodes[i].op) != "Mul" or len(g.nodes[i].inputs) != 2:
+                return -1
+            var a = _prob_chain(c, g, g.nodes[i].inputs[0])
+            var b = _prob_chain(c, g, g.nodes[i].inputs[1])
+            if a == 0 or b == 0:
+                return 0
+            if a == 1 and b == 1:
+                return 1
+            return -1
+    return -1
+
+
+def _r_bernoulli(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX Bernoulli whose probabilities are statically all zeros or all ones (an inference graph's
+    disabled sampling): a constant of the input's shape and the `dtype` attribute's type (the input's when absent),
+    integers folded. Any other Bernoulli samples at random and is refused."""
+    var s = c.shape(_in(n, 0))
+    var dt = c.dtype(_in(n, 0))
+    var k = _attr_ix(g, n, "dtype")
+    if k >= 0:
+        if n.attrs[k].kind != AK_INT:
+            raise _fatal("attribute 'dtype' of " + g.st.text(n.name) + " is not an int")
+        dt = ir_dtype(n.attrs[k].i)
+        if dt < 0:
+            raise Error("dtype " + onnx_dtype_name(n.attrs[k].i) + " is not supported")
+    var v = bernoulli_constant(c, g, n)
+    if v < 0:
+        raise Error("random sampling nodes are not imported (Bernoulli is imported only when its probabilities "
+                    + "are constants of all zeros or all ones)")
+    var folded = MaybeInts(False, List[Int]())
+    if is_int_dtype(dt):
+        folded.ok = True
+        folded.v = List[Int](length=_numel(s), fill=v)
+    var res = List[ROut]()
+    res.append(_outf(s, dt, folded))
+    return res^
+
+
 def _r_isnan(mut c: RCtx, n: GNode) raises -> List[ROut]:
     """lane onnx-ops-3: ONNX IsNaN, a bool of the input's shape."""
     var res = List[ROut]()
@@ -1486,6 +1580,8 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
     # lane onnx-ops-3 (after every older rule)
     if op == "IsNaN":
         return _r_isnan(c, n)
+    if op == "Bernoulli":
+        return _r_bernoulli(c, g, n)
     found = False
     return List[ROut]()
 

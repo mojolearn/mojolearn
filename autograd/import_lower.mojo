@@ -59,7 +59,7 @@ from autograd.import_reader import (
 )
 from autograd.import_resolve import (
     MaybeInts, RCtx, _RProblem, _ail, _as, _fatal, _in, _numel, _resolve, _slice, _slice_range,
-    range_float_bounds,
+    bernoulli_constant, range_float_bounds,
 )
 from autograd.ops_api import (
     OPS_ABS, OPS_ADD, OPS_ARGMAX, OPS_AVGPOOL2D, OPS_CEIL, OPS_COMPARE, OPS_CONCAT, OPS_CONV2D,
@@ -253,6 +253,9 @@ def _desc_inputs(op: String) -> List[Int]:
     elif op == "Tile" or op == "TopK":
         # lane onnx-ops-2: the repeats and K, folded at import
         d.append(1)
+    elif op == "Bernoulli":
+        # lane onnx-ops-3: the probabilities are read statically (all zeros or all ones), never computed
+        d.append(0)
     return d^
 
 
@@ -329,7 +332,7 @@ def _in_table(op: String) -> Bool:
         or op == "ConvTranspose" or op == "Tile" or op == "TopK"
         # lane onnx-ops-3 (after lane onnx-ops-2's): a float Range (an integer Range is folded and never reaches
         # the table) and IsNaN
-        or op == "Range" or op == "IsNaN")
+        or op == "Range" or op == "IsNaN" or op == "Bernoulli")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -1805,6 +1808,13 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             var y = self.op2(OPS_MUL, iota, self.const_scalar(fb.delta))
             y = self.op2(OPS_ADD, y, self.const_scalar(fb.start))
             res.append(self.fit(y, n.outputs[0]))
+            return res^
+        if op == "Bernoulli":
+            # probabilities statically all zeros or all ones (the resolve refuses any other): that constant
+            var bv = bernoulli_constant(self.c, self.g[], n)
+            if bv < 0:
+                raise _fatal("the probabilities of " + self.g[].st.text(n.name) + " are not constant")
+            res.append(self.full(_session_shape(self.c.shape(n.outputs[0])), Float64(bv)))
             return res^
         raise Error("no lowering for " + op)
 
