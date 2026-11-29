@@ -79,6 +79,10 @@ FAMILIES = (
                         # lane survival-1 (2026-11-29): the survival functions; RECORD OWED
                         "fn-survival-km",
                         "fn-survival-logrank",
+                        # lane stats-kit-1 (2026-11-29): the statistics functions; RECORD OWED
+                        "fn-stats-rank",
+                        "fn-stats-ttest",
+                        "fn-stats-fdr",
                         "fn-f-classif",
                         "fn-f-regression",
                         "fn-mutual-info-classif",
@@ -225,6 +229,9 @@ TRAINING_LANE_NAMES = {
     "fn-rank-genes-groups": "rank_genes_groups: Wilcoxon (rest, tie correction, reference group) and Welch t-test marker scores, p-values, adjusted p-values, log fold changes",
     "fn-survival-km": "KaplanMeierFitter: estimate, Greenwood bands (log-log, log, plain), medians, left truncation, weights, timeline reads",
     "fn-survival-logrank": "logrank_test and multivariate_logrank_test: log-rank, Wilcoxon, Tarone-Ware, Peto and Fleming-Harrington weights, t_0",
+    "fn-stats-rank": "mannwhitneyu (asymptotic, exact, continuity, alternatives), ranksums, wilcoxon (zero methods, exact, sign-flip, asymptotic), batched features, nan_policy omit",
+    "fn-stats-ttest": "ttest_ind (Student, Welch, Yuen trim), ttest_rel, ttest_1samp (per-feature popmean), alternatives, batched features, nan_policy omit",
+    "fn-stats-fdr": "false_discovery_control (bh, by, both axes) and multipletests (bonferroni, sidak, holm, holm-sidak, fdr_bh, fdr_by, sorted forms)",
     "fn-f-classif": "f_classif on host and device-resident inputs",
     "fn-f-regression": "f_regression on host and device-resident inputs",
     "fn-mutual-info-classif": "mutual_info_classif on host and device-resident inputs",

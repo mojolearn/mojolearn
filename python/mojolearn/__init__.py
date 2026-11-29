@@ -282,6 +282,10 @@ _LAZY_NAMES = {
     # lane survival-1: the survival functions
     "KaplanMeierFitter": "._expansion_prep", "logrank_test": "._expansion_prep",
     "multivariate_logrank_test": "._expansion_prep",
+    # lane stats-kit-1: the statistics functions
+    "mannwhitneyu": "._expansion_prep", "ranksums": "._expansion_prep", "wilcoxon": "._expansion_prep",
+    "ttest_ind": "._expansion_prep", "ttest_rel": "._expansion_prep", "ttest_1samp": "._expansion_prep",
+    "false_discovery_control": "._expansion_prep", "multipletests": "._expansion_prep",
     "PolynomialFeatures": "._expansion_prep", "SplineTransformer": "._expansion_prep",
     "Binarizer": "._expansion_prep", "LabelEncoder": "._expansion_prep", "LabelBinarizer": "._expansion_prep",
     "MultiLabelBinarizer": "._expansion_prep", "IterativeImputer": "._expansion_prep",

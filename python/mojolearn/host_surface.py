@@ -5387,6 +5387,10 @@ PUBLIC_PENDING_LANES = {
     # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
     "fn-survival-km": "no reference",
     "fn-survival-logrank": "no reference",
+    # lane stats-kit-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "fn-stats-rank": "no reference",
+    "fn-stats-ttest": "no reference",
+    "fn-stats-fdr": "no reference",
     "fn-connected-components": "no reference",
     "fn-f-classif": "no reference",
     "fn-f-regression": "no reference",

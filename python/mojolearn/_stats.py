@@ -1,0 +1,437 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Statistical tests and multiple-testing corrections (lane stats-kit-1, 2026-11-29).
+
+Every public function is one native call into the preprocessing family's door
+(bindings/prep_owner_native_door.mojo, then bindings/stats_tests_native_door.mojo), which reads the inputs, runs
+one x_prep program (x_prep/stats_tests.mojo, on the kernels of `rank_genes_groups`) and fills the result. The
+public names are read through `_expansion_prep._EXPORTS`.
+"""
+from ._prep_encode import _ENCODE_CALL, _ENCODE_CONTEXT
+
+__all__ = ["mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
+           "false_discovery_control", "multipletests", "MannwhitneyuResult", "RanksumsResult", "WilcoxonResult",
+           "TtestResult"]
+
+
+class _TestResult:
+    """Result of a statistical test. It unpacks as ``statistic, pvalue``."""
+
+    def __iter__(self):
+        return iter((self.statistic, self.pvalue))
+
+    def __len__(self):
+        return 2
+
+    def __getitem__(self, index):
+        return (self.statistic, self.pvalue)[index]
+
+    def __repr__(self):
+        return f"{type(self).__name__}(statistic={self.statistic!r}, pvalue={self.pvalue!r})"
+
+
+class MannwhitneyuResult(_TestResult):
+    """Result of :func:`mannwhitneyu`.
+
+    Attributes
+    ----------
+    statistic : float or Array
+        The Mann-Whitney U statistic of the first sample.
+    pvalue : float or Array
+        The p-value for the chosen alternative.
+    zstatistic : float or Array
+        The standardized statistic; present when ``method="asymptotic"``.
+    """
+
+
+class RanksumsResult(_TestResult):
+    """Result of :func:`ranksums`.
+
+    Attributes
+    ----------
+    statistic : float or Array
+        The standardized rank-sum statistic of the first sample.
+    pvalue : float or Array
+        The p-value for the chosen alternative.
+    """
+
+
+class WilcoxonResult(_TestResult):
+    """Result of :func:`wilcoxon`.
+
+    Attributes
+    ----------
+    statistic : float or Array
+        The smaller of the positive and negative rank sums for a two-sided test, else the positive rank sum.
+    pvalue : float or Array
+        The p-value for the chosen alternative.
+    zstatistic : float or Array
+        The standardized statistic; present when ``method="asymptotic"``.
+    """
+
+
+class TtestResult(_TestResult):
+    """Result of :func:`ttest_ind`, :func:`ttest_rel` and :func:`ttest_1samp`.
+
+    Attributes
+    ----------
+    statistic : float or Array
+        The t statistic.
+    pvalue : float or Array
+        The p-value for the chosen alternative.
+    df : float or Array
+        Degrees of freedom of the t distribution.
+    standard_error : float or Array
+        Standard error of the estimate (the statistic's denominator).
+    estimate : float or Array
+        The difference of the means (two samples), the mean difference (paired) or the mean minus ``popmean``.
+    """
+
+    def __repr__(self):
+        return (f"TtestResult(statistic={self.statistic!r}, pvalue={self.pvalue!r}, df={self.df!r})")
+
+
+def mannwhitneyu(x, y, use_continuity=True, alternative="two-sided", axis=0, method="auto", *,
+                 nan_policy="propagate", keepdims=False, device=None):
+    """Perform the Mann-Whitney U rank test on two independent samples.
+
+    Follows ``scipy.stats.mannwhitneyu``: the U statistic of `x` is its rank sum in the pooled sample (ties
+    taking their average rank) less ``n_x (n_x + 1) / 2``. The asymptotic p-value uses the normal
+    approximation with the tie-corrected variance; the exact p-value counts every arrangement of the two
+    samples. Each feature (each slice along the other axis of a 2-D input) is tested independently.
+    Computation is float32; rank sums and exact counts are exact integers.
+
+    Parameters
+    ----------
+    x, y : array-like of rank 1 or 2
+        The samples. 2-D inputs must have the same number of features (no broadcasting).
+    use_continuity : bool, default True
+        Apply the continuity correction (1/2) to the asymptotic statistic.
+    alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
+        The alternative hypothesis.
+    axis : int or None, default 0
+        Axis along which the samples run; None tests all values of each input as one sample.
+    method : {'auto', 'asymptotic', 'exact'}, default 'auto'
+        'auto' chooses 'exact' when a sample has at most 8 values and no feature has ties (per feature when
+        ``nan_policy="omit"`` removed values), and the exact counts fit 64-bit integers; else 'asymptotic'.
+        'exact' raises ValueError when ``C(n_x + n_y, n_x)`` exceeds ``2**62``.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' raises ValueError.
+    keepdims : bool, default False
+        Keep the tested axis as a dimension of length one.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device.
+
+    Returns
+    -------
+    result : MannwhitneyuResult
+        ``statistic`` and ``pvalue`` (floats for one feature, else float32 Arrays); ``zstatistic`` with
+        ``method="asymptotic"``. It unpacks as ``statistic, pvalue``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.mannwhitneyu([19, 22, 16, 29, 24], [20, 11, 17, 12])
+    >>> res.statistic
+    17.0
+    """
+    return _ENCODE_CALL(None, "stats_mannwhitneyu",
+                        (MannwhitneyuResult(), device, x, y, use_continuity, alternative, axis, method, nan_policy,
+                         keepdims), _ENCODE_CONTEXT)
+
+
+def ranksums(x, y, alternative="two-sided", *, axis=0, nan_policy="propagate", keepdims=False, device=None):
+    """Compute the Wilcoxon rank-sum statistic for two samples.
+
+    Follows ``scipy.stats.ranksums``: the rank sum of `x` in the pooled sample (ties averaged), standardized
+    with the normal approximation and no tie or continuity correction. Each feature is tested independently.
+    Computation is float32; rank sums are exact integers.
+
+    Parameters
+    ----------
+    x, y : array-like of rank 1 or 2
+        The samples. 2-D inputs must have the same number of features.
+    alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
+        The alternative hypothesis.
+    axis : int or None, default 0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        How NaN values are handled.
+    keepdims : bool, default False
+        Keep the tested axis as a dimension of length one.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    result : RanksumsResult
+        ``statistic`` (the z statistic) and ``pvalue``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.ranksums([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], alternative="less")
+    >>> res.statistic < 0
+    True
+    """
+    return _ENCODE_CALL(None, "stats_ranksums",
+                        (RanksumsResult(), device, x, y, alternative, axis, nan_policy, keepdims), _ENCODE_CONTEXT)
+
+
+def wilcoxon(x, y=None, zero_method="wilcox", correction=False, alternative="two-sided", method="auto", *, axis=0,
+             nan_policy="propagate", keepdims=False, device=None):
+    """Calculate the Wilcoxon signed-rank test.
+
+    Follows ``scipy.stats.wilcoxon``: the differences ``x - y`` (or `x` alone) are ranked by absolute value,
+    ties taking their average rank, and the positive and negative rank sums compared with their null
+    distribution. Each feature is tested independently. Computation is float32; rank sums and exact counts are
+    exact integers.
+
+    Parameters
+    ----------
+    x : array-like of rank 1 or 2
+        The first measurements, or the differences when `y` is None.
+    y : array-like, optional
+        The second measurements, of the same shape as `x`.
+    zero_method : {'wilcox', 'pratt', 'zsplit'}, default 'wilcox'
+        'wilcox' drops zero differences; 'pratt' ranks them and drops their ranks; 'zsplit' splits their ranks
+        between the two sums.
+    correction : bool, default False
+        Apply the continuity correction to the asymptotic statistic.
+    alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
+        The alternative hypothesis.
+    method : {'auto', 'asymptotic', 'exact'}, default 'auto'
+        'auto' chooses 'exact' for at most 50 samples without ties or zeros, the exact sign-flip test for at
+        most 13 samples with ties or zeros, else 'asymptotic' (SciPy's rule). 'exact' takes at most 60 samples.
+    axis : int or None, default 0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        How NaN values are handled.
+    keepdims : bool, default False
+        Keep the tested axis as a dimension of length one.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    result : WilcoxonResult
+        ``statistic`` and ``pvalue``; ``zstatistic`` with ``method="asymptotic"``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> d = [6, 8, 14, 16, 23, 24, 28, 29, 41, -48, 49, 56, 60, -67, 75]
+    >>> mojolearn.wilcoxon(d).statistic
+    24.0
+    """
+    return _ENCODE_CALL(None, "stats_wilcoxon",
+                        (WilcoxonResult(), device, x, y, zero_method, correction, alternative, method, axis,
+                         nan_policy, keepdims), _ENCODE_CONTEXT)
+
+
+def ttest_ind(a, b, *, axis=0, equal_var=True, nan_policy="propagate", alternative="two-sided", trim=0, method=None,
+              keepdims=False, device=None):
+    """Calculate the t-test for the means of two independent samples.
+
+    Follows ``scipy.stats.ttest_ind``: Student's t-test with the pooled variance, Welch's t-test with
+    ``equal_var=False``, or Yuen's trimmed t-test with ``trim > 0``. Each feature is tested independently.
+    Computation is float32.
+
+    Parameters
+    ----------
+    a, b : array-like of rank 1 or 2
+        The samples. 2-D inputs must have the same number of features.
+    axis : int or None, default 0
+        Axis along which the samples run; None tests all values as one sample.
+    equal_var : bool, default True
+        Assume equal population variances (Student); False is Welch's test.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        How NaN values are handled.
+    alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
+        The alternative hypothesis.
+    trim : float, default 0
+        Fraction trimmed from each end of each sample (``int(trim * n)`` values), in [0, 0.5).
+    method : None, default None
+        Only the t distribution is offered; a resampling method raises ValueError.
+    keepdims : bool, default False
+        Keep the tested axis as a dimension of length one.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    result : TtestResult
+        ``statistic``, ``pvalue``, ``df``, ``standard_error`` and ``estimate``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.ttest_ind([20, 11, 17, 12], [19, 22, 16, 29, 24], alternative="less")
+    >>> res.df
+    7.0
+    """
+    return _ENCODE_CALL(None, "stats_ttest_ind",
+                        (TtestResult(), device, a, b, axis, equal_var, nan_policy, alternative, trim, method,
+                         keepdims), _ENCODE_CONTEXT)
+
+
+def ttest_rel(a, b, axis=0, nan_policy="propagate", alternative="two-sided", *, keepdims=False, device=None):
+    """Calculate the t-test on two related samples.
+
+    Follows ``scipy.stats.ttest_rel``: the one-sample t-test of the differences ``a - b`` against zero. Each
+    feature is tested independently. Computation is float32.
+
+    Parameters
+    ----------
+    a, b : array-like of rank 1 or 2
+        Paired measurements of the same shape.
+    axis : int or None, default 0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        How NaN values are handled (a pair with a NaN is left out under 'omit').
+    alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
+        The alternative hypothesis.
+    keepdims : bool, default False
+        Keep the tested axis as a dimension of length one.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    result : TtestResult
+        ``statistic``, ``pvalue``, ``df``, ``standard_error`` and ``estimate``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.ttest_rel([5.0, 6.0, 7.0, 9.0], [4.0, 6.5, 5.0, 7.0])
+    >>> res.df
+    3.0
+    """
+    return _ENCODE_CALL(None, "stats_ttest_rel",
+                        (TtestResult(), device, a, b, axis, nan_policy, alternative, keepdims), _ENCODE_CONTEXT)
+
+
+def ttest_1samp(a, popmean, axis=0, nan_policy="propagate", alternative="two-sided", *, keepdims=False,
+                device=None):
+    """Calculate the t-test for the mean of one group of scores.
+
+    Follows ``scipy.stats.ttest_1samp``. Each feature is tested independently. Computation is float32.
+
+    Parameters
+    ----------
+    a : array-like of rank 1 or 2
+        The sample.
+    popmean : float or array-like
+        The expected mean under the null hypothesis: one value, or one per feature.
+    axis : int or None, default 0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        How NaN values are handled.
+    alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
+        The alternative hypothesis.
+    keepdims : bool, default False
+        Keep the tested axis as a dimension of length one.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    result : TtestResult
+        ``statistic``, ``pvalue``, ``df``, ``standard_error`` and ``estimate``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.ttest_1samp([5.1, 4.9, 5.6, 5.8, 6.0], 5.0)
+    >>> res.df
+    4.0
+    """
+    return _ENCODE_CALL(None, "stats_ttest_1samp",
+                        (TtestResult(), device, a, popmean, axis, nan_policy, alternative, keepdims),
+                        _ENCODE_CONTEXT)
+
+
+def false_discovery_control(ps, *, axis=0, method="bh", device=None):
+    """Adjust p-values to control the false discovery rate.
+
+    Follows ``scipy.stats.false_discovery_control``: the Benjamini-Hochberg (``'bh'``) or
+    Benjamini-Yekutieli (``'by'``) adjusted p-values, each set of p-values along `axis` adjusted on its own.
+    Computation is float32.
+
+    Parameters
+    ----------
+    ps : array-like of rank 1 or 2
+        The p-values, each in [0, 1].
+    axis : int or None, default 0
+        Axis along which each set of p-values runs; None adjusts all values together (and returns them
+        flattened).
+    method : {'bh', 'by'}, default 'bh'
+        The procedure.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    ps_adjusted : Array
+        The adjusted p-values, float32, in the input's shape.
+
+    Raises
+    ------
+    ValueError
+        If a p-value is NaN or outside [0, 1], or `method` is unknown.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> mojolearn.false_discovery_control([0.01, 0.04, 0.03, 0.5]).shape
+    (4,)
+    """
+    return _ENCODE_CALL(None, "stats_false_discovery_control", (None, device, ps, axis, method), _ENCODE_CONTEXT)
+
+
+def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, returnsorted=False, *, device=None):
+    """Test results and p-value correction for multiple tests.
+
+    Follows statsmodels' ``stats.multitest.multipletests`` for the methods 'bonferroni', 'sidak',
+    'holm-sidak', 'holm', 'fdr_bh' and 'fdr_by' (and their short names); the other statsmodels methods raise
+    ValueError. Computation is float32.
+
+    Parameters
+    ----------
+    pvals : array-like of rank 1
+        The p-values, each in [0, 1].
+    alpha : float, default 0.05
+        Family-wise error rate (or false discovery rate for the 'fdr' methods).
+    method : str, default 'hs'
+        The correction: 'bonferroni' ('b'), 'sidak' ('s'), 'holm-sidak' ('hs'), 'holm' ('h'), 'fdr_bh'
+        ('fdr_i', 'fdr_p'), 'fdr_by' ('fdr_n', 'fdr_c').
+    maxiter : int, default 1
+        Read by statsmodels' two-stage methods only, which are not offered.
+    is_sorted : bool, default False
+        The p-values are already sorted ascending.
+    returnsorted : bool, default False
+        Return the results in sorted order instead of the input's.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    reject : Array
+        Boolean mask (uint8 0 / 1) of the hypotheses rejected at `alpha`.
+    pvals_corrected : Array
+        The corrected p-values, float32.
+    alphacSidak : float
+        The Sidak-corrected alpha, ``1 - (1 - alpha) ** (1 / m)``.
+    alphacBonf : float
+        The Bonferroni-corrected alpha, ``alpha / m``.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> reject, corrected, _, bonf = mojolearn.multipletests([0.01, 0.02, 0.3], method="holm")
+    >>> bonf
+    0.016666666666666666
+    """
+    return _ENCODE_CALL(None, "stats_multipletests",
+                        (None, device, pvals, alpha, method, maxiter, is_sorted, returnsorted), _ENCODE_CONTEXT)
