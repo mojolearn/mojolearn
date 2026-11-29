@@ -433,6 +433,43 @@ def _replace(fields: PythonObject, changes: PythonObject, context: PythonObject)
     _ = py_call(fields.update, changes)
 
 
+def _shap_init_words(fields: PythonObject, args: PythonObject, b: PythonObject) raises:
+    """shap's other TreeExplainer words (_tree.py:162-173), args[6:10] = (feature_names, approximate, link,
+    linearize_link), read once per construction (lane api-gaps-tab): feature_names is kept as given; approximate
+    must be False (Saabas is not available); link must be None or "identity" (raw margins are explained);
+    linearize_link (None or a bool) only matters for a non-identity link."""
+    py_setitem(fields, PythonObject("feature_names"), args[6])
+    py_setitem(fields, PythonObject("approximate"), args[7])
+    py_setitem(fields, PythonObject("link"), args[8])
+    py_setitem(fields, PythonObject("linearize_link"), args[9])
+    if args[7] is not None and (py_type(args[7]) is not b.bool or Bool(py=args[7])):
+        raise Error("NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported")
+    var link = args[8]
+    if link is not None and not (py_type(link) is b.str and String(link) == "identity"):
+        raise Error("NotImplementedError: TreeExplainer supports link=None or 'identity' only (the raw output)")
+    if args[9] is not None and py_type(args[9]) is not b.bool:
+        raise Error("TypeError: TreeExplainer linearize_link must be None or a bool")
+
+
+def _shap_call_words(args: PythonObject, b: PythonObject, who: String) raises:
+    """shap_values(X, y, tree_limit, approximate, check_additivity) / shap_interaction_values(X, y, tree_limit)
+    (shap _tree.py:616-624, 800-805), read once per call: y must be None (model_output='raw' explains without
+    labels), tree_limit None or -1 (every tree), approximate False; check_additivity is accepted (exact TreeSHAP is
+    additive by construction; no separate check runs)."""
+    if args[1] is not None:
+        raise Error("NotImplementedError: TreeExplainer." + who + "(y=...) explains a loss, which needs"
+                    " model_output='log_loss' (not available); pass y=None")
+    var limit = args[2]
+    if limit is not None and not (py_type(limit) is b.int and Int(py=limit) == -1):
+        raise Error("NotImplementedError: TreeExplainer." + who + " explains every tree; tree_limit must be None"
+                    " or -1")
+    if len(args) > 3:
+        if py_type(args[3]) is not b.bool or Bool(py=args[3]):
+            raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) is not supported")
+        if py_type(args[4]) is not b.bool:
+            raise Error("TypeError: TreeExplainer.shap_values check_additivity must be a bool")
+
+
 def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     var b = native_loaded_module("builtins")
     var model = args[0]
@@ -443,6 +480,14 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
         raise Error("TypeError: TreeExplainer settings must be exact strings")
     if String(perturb) != "tree_path_dependent" and String(perturb) != "auto":
         raise Error("NotImplementedError: TreeExplainer supports the path-dependent algorithm only")
+    # shap 0.54.1 explainers/_tree.py:283-284: "auto" is "interventional" when data is given (lane api-gaps-tab:
+    # it ran path-dependent before); only data=None makes it the path-dependent algorithm
+    if String(perturb) == "auto" and data is not None:
+        raise Error("NotImplementedError: TreeExplainer: feature_perturbation='auto' with data is shap's"
+                    " interventional algorithm, which is not available; pass"
+                    " feature_perturbation='tree_path_dependent' (the node covers counted from data)")
+    if len(args) > 6:
+        _shap_init_words(fields, args, b)
     if String(output) != "raw":
         raise Error("NotImplementedError: TreeExplainer supports raw model output only")
     if data is None and not _imported_model(model, context):
@@ -634,6 +679,8 @@ def _interactions(fields: PythonObject, owner: PythonObject, args: PythonObject,
     var held = owner.downcast_value_ptr[TreeShapOwner]()
     if held[].closed:
         raise Error("RuntimeError: this TreeExplainer has been closed")
+    if len(args) > 1:
+        _shap_call_words(args, native_loaded_module("builtins"), "shap_interaction_values")
     var state = held[].state
     var requested = _get(fields, "numeric_mode")
     if requested is not None and _tree_mode(requested) != String(state[8]):
@@ -710,6 +757,8 @@ def trees_explainer_operation(model: PythonObject, operation: Int, args: PythonO
         raise Error("unknown TreeExplainer operation")
     if held[].closed:
         raise Error("RuntimeError: this TreeExplainer has been closed")
+    if len(args) > 1:
+        _shap_call_words(args, native_loaded_module("builtins"), "shap_values")
     var state = held[].state
     var requested = _get(fields, "numeric_mode")
     if requested is not None and _tree_mode(requested) != String(state[8]):
