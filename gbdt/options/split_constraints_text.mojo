@@ -145,9 +145,11 @@ def split_constraints_on_columns(
       splits, which is what a ONE-HOT column does here: its sign moves
       with it and the score reads it, `leafwise_score_body` rule 6.)
     - the other signs move to their columns, and CTR columns are free;
-    - interaction_constraints are refused: a CTR column is not one input
-      feature's, so a group cannot say whether it may be used. One-hot
-      encode the categorical columns (`one_hot_features`) to constrain them.
+    - interaction_constraints are refused when a CTR column exists: it is
+      not one input feature's, so a group cannot say whether it may be
+      used (one-hot encode the categorical columns, `one_hot_features`, to
+      constrain them). When every column bins one feature but in another
+      order, the groups move to the columns as the signs do.
     reg_alpha, max_delta_step and monotone_penalty do not name features."""
     var n_columns = len(column_feature)
     if not spec.shapes_tree():
@@ -162,7 +164,11 @@ def split_constraints_on_columns(
             column_of[f] = c
     if plain:
         return spec.copy()
-    if spec.group_count() > 0:
+    var has_ctr = False
+    for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+        if column_feature[c] < 0 or column_feature[c] >= n_features:
+            has_ctr = True
+    if spec.group_count() > 0 and has_ctr:
         raise Error(
             "interaction_constraints with categorical features encoded as"
             " target statistics (CTR) are not supported: a CTR column is not"
@@ -173,6 +179,18 @@ def split_constraints_on_columns(
     moved.reg_alpha = spec.reg_alpha
     moved.max_delta_step = spec.max_delta_step
     moved.monotone_penalty = spec.monotone_penalty
+    # the groups, over columns: every column bins one input feature here
+    # (no CTR column), in another order than the features'
+    if spec.group_count() > 0:
+        moved.group_offsets.append(0)
+        for g in range(spec.group_count()):  # driver-loop: over the interaction groups (once per constrained fit)
+            for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+                var gf = spec.group_features[k]
+                if gf >= 0 and gf < n_features and column_of[gf] >= 0:
+                    moved.group_features.append(column_of[gf])
+            moved.group_offsets.append(len(moved.group_features))
+    if not spec.has_monotone():
+        return moved^
     moved.monotone = List[Int32](length=n_columns, fill=Int32(0))
     for f in range(len(spec.monotone)):  # driver-loop: over the input features (once per constrained fit)
         if spec.monotone[f] == Int32(0):

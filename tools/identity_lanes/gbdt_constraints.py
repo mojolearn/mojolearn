@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE GRADIENT BOOSTING SPLIT CONSTRAINTS' LANES (lane gbdt-constraints-4, 2026-11-29; RECORD OWED: the next
+# THE GRADIENT BOOSTING SPLIT CONSTRAINTS' LANES (lanes gbdt-constraints-4 and -5, 2026-11-29; RECORD OWED: the next
 # release's one verification records them).
 #
 # One lane per parameter of GradientBoosting's constrained non-symmetric learner: monotone_constraints (with
@@ -79,28 +79,43 @@ def _gbdt_constraints_direction(said, name, m, F, feature, sign):
         said.append(f"{name}: the prediction must {want} in feature {feature}; {bad} of {steps.size} grid steps do not")
 
 
-def _gbdt_constraints_tree_features(m):
-    """Per tree of a fitted non-symmetric model, the set of features its nodes split on, read from the model text
-    (`node <tree> <node> <feature> <bin> <left> <right>` records)."""
+def _gbdt_constraints_tree_nodes(m):
+    """Per tree of a fitted non-symmetric model, its nodes in pre-order as (feature, leaves of the left subtree,
+    leaves of the right subtree), read from the model text (`node <tree> <node> <feature> <bin> <left> <right>`
+    records; a subtree of one leaf has no node, the left child of node i is node i + 1 and the right child is node
+    i + left)."""
     trees = {}
     for line in str(m.model_).split("\n"):
         words = line.split(" ")
-        if len(words) >= 5 and words[0] == "node":
-            trees.setdefault(int(words[1]), set()).add(int(words[3]))
+        if len(words) >= 7 and words[0] == "node":
+            trees.setdefault(int(words[1]), []).append((int(words[3]), int(words[5]), int(words[6])))
     return trees
 
 
 def _gbdt_constraints_groups(said, name, m, groups):
-    """Append to `said` every tree whose paths mix features the groups keep apart. With disjoint groups a tree's
-    root fixes its group (XGBoost's rule: a node may use the features above it and every feature of each group that
-    holds all of them), so the features of the WHOLE tree lie in one group, or are one feature that is in no group."""
+    """Append to `said` every node that splits on a feature its path does not allow, by XGBoost's documented rule
+    (lane gbdt-constraints-5; the tutorial's union over the path): a root may split on any feature; below a split
+    on feature f a node may split on the features already on its path and on every feature of every group that
+    holds a feature of the path. A feature in no group adds nothing, so below it only the path's features remain."""
     sets = [set(g) for g in groups]
-    for tree, used in sorted(_gbdt_constraints_tree_features(m).items()):
-        if any(used <= s for s in sets):
-            continue
-        if len(used) == 1 and not any(used & s for s in sets):
-            continue
-        said.append(f"{name}: tree {tree} splits on features {sorted(used)}, which no interaction group holds together")
+    for tree, nodes in sorted(_gbdt_constraints_tree_nodes(m).items()):
+        stack = [(0, None)]
+        while stack:
+            index, allowed = stack.pop()
+            feature, left, right = nodes[index]
+            if allowed is not None and feature not in allowed:
+                said.append(f"{name}: tree {tree} node {index} splits on feature {feature}, but its path allows only "
+                            f"{sorted(allowed)}")
+                break
+            below = set() if allowed is None else set(allowed)
+            below.add(feature)
+            for group in sets:
+                if feature in group:
+                    below |= group
+            if left > 1:
+                stack.append((index + 1, below))
+            if right > 1:
+                stack.append((index + left, below))
 
 
 def _gbdt_constraints_done(parts, said, first, Xh):
@@ -115,8 +130,9 @@ def _(ml, X, yc, yr, Xh=None):
     constrained to rise (the target rises with 0, so its splits are admissible and their mid-point bounds reach the
     children and the leaf values; it falls with 1, so those splits are refused); Lossguide Logloss with feature 0
     rising and feature 1 falling, given by position; and Depthwise RMSE with monotone_penalty above the tree depth,
-    which keeps the constrained feature out of every level. score_function and leaf_estimation_method are left unset:
-    the constraint resolves them to their Newton forms. Beside the digests, every constrained feature is swept over a
+    which keeps the constrained feature out of every level; the first fit again with grow_policy left at None (it
+    must be the same model); and two fits with a sign on a one-hot column. score_function and leaf_estimation_method
+    are left unset: the constraint resolves them to their Newton forms. Beside the digests, every constrained feature is swept over a
     33-point grid with the other features held at eight rows' values and the scores must move in its direction (and
     not at all under the penalty)."""
     F, y, yb = _gbdt_constraints_data(X)
@@ -136,15 +152,38 @@ def _(ml, X, yc, yr, Xh=None):
         loss="RMSE", grow_policy="Depthwise", monotone_constraints={0: 1}, monotone_penalty=4.0)).fit(F, y)
     _gbdt_constraints_parts(parts, "depthwise_rmse_penalty", pen, F)
     _gbdt_constraints_direction(said, "depthwise_rmse_penalty", pen, F, 0, 0)
+    # grow_policy left at None ("choose for me"): with a constraint it resolves to Depthwise, so this fit is the
+    # first one, byte for byte (the constraints work with every other setting at its default)
+    auto = ml.GradientBoosting(**_gbdt_constraints_kw(loss="RMSE", monotone_constraints={0: 1, 1: 1})).fit(F, y)
+    parts["none_resolves_depthwise"] = _h(auto.predict(F))
+    mismatch = _oracle_mismatch(
+        ("grow_policy=None model", np.frombuffer(str(auto.model_).encode(), dtype=np.uint8),
+         "grow_policy='Depthwise' model", np.frombuffer(str(dw.model_).encode(), dtype=np.uint8)))
+    if mismatch:
+        said.append(mismatch)
+    # a sign on a ONE-HOT column (the cell of its histogram is the high side of the split): feature 3 cut into
+    # three categories at two of its own order statistics (exact values of the data, the same on every platform)
+    C = F.copy()
+    ordered = np.sort(F[:, 3])
+    low, high = ordered[F.shape[0] // 3], ordered[(2 * F.shape[0]) // 3]
+    C[:, 3] = (F[:, 3] > low).astype(np.float32) + (F[:, 3] > high).astype(np.float32)
+    C = np.ascontiguousarray(C)
+    for policy, extra in (("Depthwise", {}), ("Lossguide", dict(max_leaves=8))):
+        hot = ml.GradientBoosting(**_gbdt_constraints_kw(
+            loss="RMSE", grow_policy=policy, one_hot_features=[3], monotone_constraints={0: 1, 3: 1},
+            **extra)).fit(C, y)
+        _gbdt_constraints_parts(parts, "one_hot_" + policy.lower(), hot, C)
+        _gbdt_constraints_direction(said, "one_hot_" + policy.lower(), hot, C, 0, 1)
     return _gbdt_constraints_done(parts, said, dw, Xh)
 
 
 @lane("gbdt-interaction")
 def _(ml, X, yc, yr, Xh=None):
-    """interaction_constraints=[[0, 1], [2, 3]] on the non-symmetric learner, two fits of 400 rows: Depthwise RMSE
-    and Lossguide Logloss (the allowed-feature rows of both growers). Beside the digests, every tree of the fitted
-    model is read from its text and must split on features of one group only (or on one feature that is in no
-    group)."""
+    """interaction_constraints on the non-symmetric learner, four fits of 400 rows: [[0, 1], [2, 3]] on Depthwise
+    RMSE and Lossguide Logloss (the allowed-feature rows of both growers), and the overlapping [[0, 1], [1, 2]] with
+    feature 3 in no group on both growers. Beside the digests, every tree of the fitted model is read from its text
+    and every node must split on a feature its path allows by XGBoost's documented rule (the union of the groups of
+    the features on the path; an ungrouped feature at the root only, with nothing new below it)."""
     F, y, yb = _gbdt_constraints_data(X)
     groups = [[0, 1], [2, 3]]
     parts, said = {}, []
@@ -158,13 +197,22 @@ def _(ml, X, yc, yr, Xh=None):
         leaf_estimation_method="Newton", leaf_estimation_iterations=1, interaction_constraints=groups)).fit(F, yb)
     _gbdt_constraints_parts(parts, "lossguide_logloss", lg, F)
     _gbdt_constraints_groups(said, "lossguide_logloss", lg, groups)
+    # overlapping groups and a feature in no group (3): the union over the path, XGBoost's documented rule
+    chained = [[0, 1], [1, 2]]
+    for policy, extra in (("Depthwise", {}), ("Lossguide", dict(max_leaves=8))):
+        ov = ml.GradientBoosting(**_gbdt_constraints_kw(
+            loss="RMSE", grow_policy=policy, score_function="NewtonL2", leaf_estimation_method="Newton",
+            leaf_estimation_iterations=1, interaction_constraints=chained, **extra)).fit(F, y)
+        _gbdt_constraints_parts(parts, "overlapping_" + policy.lower(), ov, F)
+        _gbdt_constraints_groups(said, "overlapping_" + policy.lower(), ov, chained)
     return _gbdt_constraints_done(parts, said, dw, Xh)
 
 
 @lane("gbdt-reg-alpha")
 def _(ml, X, yc, yr, Xh=None):
     """reg_alpha (the L1 leaf penalty) on the non-symmetric learner, three fits of 400 rows: Depthwise RMSE and
-    Lossguide Logloss at reg_alpha=4 (the soft threshold in the split gain and in the leaf value;
+    Lossguide Logloss at reg_alpha=4 (the soft threshold in the leaf value, and the gain at that value from the raw
+    sum with the explicit L1 term, XGBoost's CalcGainGivenWeight;
     leaf_estimation_iterations is left unset and resolves to 1), and Depthwise RMSE at a reg_alpha above every
     gradient sum, where every thresholded sum is zero and so every prediction must be exactly zero."""
     F, y, yb = _gbdt_constraints_data(X)
