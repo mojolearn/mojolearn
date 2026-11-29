@@ -75,6 +75,70 @@ def test_cox_ties() raises:
     require(_near(steps.evaluate(zero, COX_EFRON).loglik, -log(3.0) - log(2.0), 1e-14), "Efron -log 3 - log 2")
 
 
+def test_cox_large_tie_group() raises:
+    """Lane ref-gaps-1: a tie group of 400 events (above COX_TIE_SPLIT: its Efron terms split one per row and
+    scanned) among 600 rows, the other 200 at distinct times 2 .. 201. At beta = 0 the loglik is -log(600!) (the
+    tie group's risk sets shrink 600, 599, ..., 201; the others are 200, ..., 1); gradient and Hessian against a
+    float64 restatement of the Efron sums over the standardized covariate."""
+    var n = 600
+    var x = List[Float64](length=n, fill=0.0)
+    var t = List[Float64](length=n, fill=1.0)
+    for i in range(n):  # small-loop(fixture)
+        x[i] = Float64(i % 7) - 2.5
+        if i >= 400:
+            t[i] = Float64(i - 398)
+    var d = _data(x, t)
+    var mean = d.mean[0]
+    var std = d.std[0]
+    var steps = HostCoxSteps(d^)
+    require(steps.split, "a 400-event tie group selects the split form")
+    var zero = List[Float64](length=1, fill=0.0)
+    var step = steps.evaluate(zero, COX_EFRON)
+    var want_ll = 0.0
+    var want_g = 0.0
+    var want_h = 0.0
+    var times = List[Float64]()
+    times.append(1.0)
+    for k in range(2, 202):  # small-loop(fixture: the distinct event times)
+        times.append(Float64(k))
+    for ti in range(len(times)):  # small-loop(fixture: every event time)
+        var tt = times[ti]
+        var r0 = 0.0
+        var r1 = 0.0
+        var r2 = 0.0
+        var g1 = 0.0
+        var g2 = 0.0
+        var cnt = 0
+        for i in range(n):  # small-loop(fixture rows)
+            var s = (x[i] - mean) / std
+            if t[i] >= tt:
+                r0 += 1.0
+                r1 += s
+                r2 += s * s
+            if t[i] == tt:
+                g1 += s
+                g2 += s * s
+                cnt += 1
+        want_g += g1
+        for l in range(cnt):  # small-loop(fixture: Efron's terms)
+            var phi = Float64(l) / Float64(cnt)
+            var d0 = r0 - phi * Float64(cnt)
+            var d1 = r1 - phi * g1
+            var d2 = r2 - phi * g2
+            want_ll -= log(d0)
+            want_g -= d1 / d0
+            want_h -= d2 / d0 - (d1 / d0) * (d1 / d0)
+    var log_fact = 0.0
+    for j in range(1, n + 1):  # small-loop(fixture)
+        log_fact += log(Float64(j))
+    require(_near(want_ll, -log_fact, 1e-12), "restatement loglik -log 600!")
+    require(_near(step.loglik, -log_fact, 1e-11), "loglik " + String(step.loglik) + " vs " + String(-log_fact))
+    require(_near(step.grad[0], want_g, 1e-10), "gradient " + String(step.grad[0]) + " vs " + String(want_g))
+    require(_near(step.hess[0], want_h, 1e-10), "Hessian " + String(step.hess[0]) + " vs " + String(want_h))
+    var bres = steps.evaluate(zero, COX_BRESLOW)
+    require(bres.loglik < step.loglik, "Breslow (the plain group body) below Efron on a large tie")
+
+
 def test_pairs() raises:
     var t: List[Float64] = [1.0, 2.0, 3.0]
     var e: List[Float64] = [1.0, 1.0, 1.0]

@@ -275,6 +275,86 @@ def cox_group_body[ENTRY: Bool](g: Int, groups: IP32, gcount: IP32, a: WP64, ea:
                 at += 1
 
 
+#: THE LARGE TIE GROUP (lane ref-gaps-1): a tie group with more Efron terms than this (its events) has its term sum
+#: split one term per thread instead of one serial loop of count x p^2 terms on one thread. Chosen from cost, not from
+#: any dataset: below it the group's serial loop is a small part of a step (the scans already cost O(n m)); above
+#: it a single thread's loop is what the step waits on (1e5 tied events: 1e5 serial terms of m words). The rule is
+#: tested once per fit (`cox_tie_any_body`, the largest count); a fit without such a group runs the per-group body
+#: unchanged.
+comptime COX_TIE_SPLIT = 256
+
+
+@always_inline
+def cox_tie_any_body(g: Int, gcount: IP32, flag: IP32):
+    """Group g sets the fit's flag word when its event count exceeds COX_TIE_SPLIT (every writer writes 1)."""
+    if Int(gcount[g]) > COX_TIE_SPLIT:
+        flag[0] = Int32(1)
+
+
+@always_inline
+def cox_tie_term_body[ENTRY: Bool](r: Int, gop: IP32, groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32,
+                                   tp: WP64, width: Int, m: Int, p: Int):
+    """Sorted position r of a LARGE tie group (more than COX_TIE_SPLIT events): when r is the group's l-th row and
+    l < its event count, the l-th Efron term's m words (phi = l / count, D. = R. - phi G.: Dw/count log D0,
+    Dw/count D1/D0 and Dw/count (D1 D1^T / D0^2 - D2 / D0), the summands of `cox_group_body`'s loop) into row r of
+    `tp`. Every other row of `tp` is never written (zero, allocated so once per fit), so the segmented scan of `tp`
+    over the groups (survival/scan.mojo's fixed order) ends each large group's rows with its term sums."""
+    var g = Int(gop[r])
+    var count = Int(gcount[g])
+    if count <= COX_TIE_SPLIT:
+        return
+    var first = Int(groups[g])
+    var l_term = r - first
+    if l_term >= count:
+        return
+    var last = Int(groups[g + 1]) - 1
+    var row = a + last * width
+    var has = False
+    var erow = ea
+    comptime if ENTRY:
+        var b = Int(bq[g])
+        has = b >= 0
+        if has:
+            erow = ea + b * m
+    var wa = wdiv(row[2 * m + p], wint(count))
+    var phi = wdiv(wint(l_term), wint(count))
+    var t = tp + r * m
+    var d0 = wsub(_risk[ENTRY](row, erow, has, 0), wmul(phi, row[m]))
+    t[0] = wmul(wa, wlog(d0))
+    var at = 1 + p
+    for k in range(p):  # covariates
+        var d1k = wsub(_risk[ENTRY](row, erow, has, 1 + k), wmul(phi, row[m + 1 + k]))
+        var ak = wdiv(d1k, d0)
+        t[1 + k] = wmul(wa, ak)
+        for l in range(k, p):  # the packed upper triangle
+            var d1l = wsub(_risk[ENTRY](row, erow, has, 1 + l), wmul(phi, row[m + 1 + l]))
+            var d2 = wsub(_risk[ENTRY](row, erow, has, at), wmul(phi, row[m + at]))
+            t[at] = wmul(wa, wsub(wmul(ak, wdiv(d1l, d0)), wdiv(d2, d0)))
+            at += 1
+
+
+@always_inline
+def cox_group_split_body[ENTRY: Bool](g: Int, groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, qp: WP64,
+                                      tsum: WP64, width: Int, m: Int, p: Int, ties: Int):
+    """`cox_group_body` of a fit that holds a large tie group (Efron, chosen once per fit): a group of at most
+    COX_TIE_SPLIT events runs `cox_group_body` itself (the same words); a larger one takes its Efron sums from the
+    scanned term rows `tsum` at its last row (`cox_tie_term_body`) instead of its serial loop. Bits change for the
+    large groups only (their term sum folds in the scan's fixed order, the same on every column)."""
+    var count = Int(gcount[g])
+    if count <= COX_TIE_SPLIT or ties != COX_EFRON:
+        cox_group_body[ENTRY](g, groups, gcount, a, ea, bq, qp, width, m, p, ties)
+        return
+    var q = qp + g * m
+    var last = Int(groups[g + 1]) - 1
+    var row = a + last * width
+    var s = tsum + last * m
+    q[0] = wsub(row[2 * m + p + 1], s[0])
+    for k in range(p):  # covariates
+        q[1 + k] = wsub(row[2 * m + k], s[1 + k])
+    for c in range(1 + p, m):  # the packed Hessian words
+        q[c] = s[c]
+
+
 @always_inline
 def cox_risk_terms_body(r: Int, xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int):
     """Sorted position r at the fitted beta: eta and the row's risk words w e^eta, w e^eta x and its w e."""
@@ -812,6 +892,10 @@ struct HostCoxSteps(CoxSteps, Movable):
     var per_group: List[Float64]
     var eta: List[Float64]
     var sums: List[Float64]
+    # lane ref-gaps-1: a fit with a tie group of more than COX_TIE_SPLIT events (`split`, found once here) splits
+    # that group's Efron terms one per row (`terms`, n x m, zero except the large groups' term rows); 1 word else
+    var split: Bool
+    var terms: List[Float64]
 
     def __init__(out self, var d: CoxData):
         var n = d.n
@@ -822,6 +906,8 @@ struct HostCoxSteps(CoxSteps, Movable):
         self.per_group = List[Float64](length=d.n_groups() * m, fill=0.0)
         self.eta = List[Float64](length=n, fill=0.0)
         self.sums = List[Float64](length=m, fill=0.0)
+        self.split = cox_has_large_tie(d)
+        self.terms = List[Float64](length=n * m if self.split else 1, fill=0.0)
         self.d = d^
 
     def evaluate(mut self, beta: List[Float64], ties: Int) raises -> CoxStep:
@@ -867,7 +953,10 @@ struct HostCoxSteps(CoxSteps, Movable):
         var bqp = _wi(self.d.bq)
         var g_units = tasks_for(n_groups, n * m)
         var g_chunk = host_predict_chunk(n_groups, g_units)
-        if has_entry:
+        if self.split and ties == COX_EFRON:
+            # lane ref-gaps-1: the fit holds a large tie group (chosen once per fit, tested once per step)
+            self._split_groups(ties)
+        elif has_entry:
 
             def groups_e(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm qp,
                                      imm width, imm m, imm p, imm ties}:
@@ -886,6 +975,74 @@ struct HostCoxSteps(CoxSteps, Movable):
         fixed_column_sums(F64P(unsafe_from_address=Int(self.per_group.unsafe_ptr())), n_groups, m,
                           F64P(unsafe_from_address=Int(self.sums.unsafe_ptr())))
         return cox_step_from_sums(_wf(self.sums), p)
+
+    def _split_groups(mut self, ties: Int):
+        """The per-group words of a step of a fit with a large tie group (lane ref-gaps-1): the large groups' Efron
+        terms one per row (`cox_tie_term_body`, row tasks on the host cores), their segmented scan over the groups
+        (survival/scan.mojo's fixed order), then every group's words (`cox_group_split_body`)."""
+        var n = self.d.n
+        var p = self.d.p
+        var m = cox_m(p)
+        var width = cox_width(p)
+        var ap = _wf(self.rows)
+        var eap = _wf(self.erows)
+        var tp = _wf(self.terms)
+        var gop = _wi(self.d.group_of)
+        var grp = _wi(self.d.groups)
+        var gcp = _wi(self.d.gcount)
+        var bqp = _wi(self.d.bq)
+        var qp = _wf(self.per_group)
+        var has_entry = self.d.has_entry
+        var units = tasks_for(n, n * m)
+        var chunk = host_predict_chunk(n, units)
+
+        def term_rows(unit: Int) {imm n, imm chunk, imm gop, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm tp,
+                                  imm width, imm m, imm p, imm has_entry}:
+            for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+                if has_entry:
+                    cox_tie_term_body[True](r, gop, grp, gcp, ap, eap, bqp, tp, width, m, p)
+                else:
+                    cox_tie_term_body[False](r, gop, grp, gcp, ap, eap, bqp, tp, width, m, p)
+
+        host_parallelize(term_rows, units)
+        seg_scan_words[False](tp, n, m, 0, m, _wb(self.d.gstart))
+        var n_groups = self.d.n_groups()
+        var g_units = tasks_for(n_groups, n * m)
+        var g_chunk = host_predict_chunk(n_groups, g_units)
+
+        def groups(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm qp, imm tp,
+                               imm width, imm m, imm p, imm ties, imm has_entry}:
+            for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
+                if has_entry:
+                    cox_group_split_body[True](g, grp, gcp, ap, eap, bqp, qp, tp, width, m, p, ties)
+                else:
+                    cox_group_split_body[False](g, grp, gcp, ap, eap, bqp, qp, tp, width, m, p, ties)
+
+        host_parallelize(groups, g_units)
+
+
+def cox_has_large_tie(d: CoxData) -> Bool:
+    """Whether a tie group of the fit has more than COX_TIE_SPLIT events (once per fit, group tasks on the host
+    cores, one flag word per task)."""
+    var n_groups = d.n_groups()
+    if n_groups < 1:
+        return False
+    var g_units = tasks_for(n_groups, n_groups)
+    var g_chunk = host_predict_chunk(n_groups, g_units)
+    var flags = List[Int32](length=g_units, fill=Int32(0))
+    var fp = _wi(flags)
+    var gcp = _wi(d.gcount)
+
+    def scan(unit: Int) {imm n_groups, imm g_chunk, imm gcp, imm fp}:
+        for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
+            cox_tie_any_body(g, gcp, fp + unit)
+
+    host_parallelize(scan, g_units)
+    var any = False
+    for u in range(g_units):  # small-loop(the tasks' flag words)
+        if flags[u] != 0:
+            any = True
+    return any
 
 
 # ---------------------------------------------------------------- the penalty and the p x p algebra (host)
