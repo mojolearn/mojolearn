@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# UNPACK of the Session operations of lane gnn-edge-1 (2026-11-29): edge_conv, dmpnn, mesh_block (frontend codes
+# UNPACK of the Session operations of lane gnn-edge-1 (2026-11-29): nn_conv, dmpnn, mesh_block (frontend codes
 # 1300..1302, session codes 300..302; autograd/gnn_edge.mojo). Every argument is read here once, from the caller's
 # own objects, into the session call's handles, integers and floats, in the Python methods' argument order
 # (python/mojolearn/ops.py, the gnn-edge-1 group); the operation itself runs in Mojo (OpsSession._gnn_op). Options
@@ -12,9 +12,9 @@ from providers.python.autograd_program_pyapi_door import _integer
 from providers.python.autograd_program_arrays_pyapi_door import (
     is_integer_input, uint64_input, program_numeric_scalar,
 )
-from autograd.autograd_ops_frontend_run import _SOP_GNN_EDGE_CONV, _SOP_GNN_DMPNN, _SOP_GNN_MESH_BLOCK
+from autograd.autograd_ops_frontend_run import _SOP_GNN_NN_CONV, _SOP_GNN_DMPNN, _SOP_GNN_MESH_BLOCK
 from autograd.gnn_edge import (
-    OPS_GNN_EDGE_CONV, OPS_GNN_DMPNN, OPS_GNN_MESH_BLOCK, GNN_ACT_RELU, GNN_ACT_LEAKY_RELU, GNN_ACT_TANH,
+    OPS_GNN_NN_CONV, OPS_GNN_DMPNN, OPS_GNN_MESH_BLOCK, GNN_ACT_RELU, GNN_ACT_LEAKY_RELU, GNN_ACT_TANH,
     GNN_ACT_ELU, GNN_ACT_SELU, GNN_ACT_SILU, GNN_ACT_GELU, GNN_ACT_SIGMOID, GNN_READ_MEAN, GNN_READ_SUM,
     GNN_READ_NORM,
 )
@@ -106,7 +106,7 @@ def _gnn_edge_set(x: PythonObject, name: String, mut hs: List[Int]) raises:
 
 def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
     """The session code of frontend code `op` (1300..1302) and its operands, integers and floats."""
-    if op == _SOP_GNN_EDGE_CONV:
+    if op == _SOP_GNN_NN_CONV:
         # (x, src, dst, weight, aggr, root_weight, bias): PyG NNConv's aggr names; x one handle or PyG's bipartite
         # (x_src, x_dst) pair
         var b = native_loaded_module("builtins")
@@ -115,7 +115,7 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
         var x_dst = -1
         if pair:
             if len(args[0]) != 2:
-                raise Error("ValueError: edge_conv: x must be a tensor or an (x_src, x_dst) pair")
+                raise Error("ValueError: nn_conv: x must be a tensor or an (x_src, x_dst) pair")
             hs = [_gnn_handle(args[0][0], "x_src")]
             x_dst = _gnn_handle(args[0][1], "x_dst")
         else:
@@ -123,7 +123,7 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
         hs.append(_gnn_handle(args[1], "src"))
         hs.append(_gnn_handle(args[2], "dst"))
         hs.append(_gnn_handle(args[3], "weight"))
-        var aggr = _gnn_word(args[4], "edge_conv: aggr")
+        var aggr = _gnn_word(args[4], "nn_conv: aggr")
         var kind = -1
         if aggr == "add" or aggr == "sum":
             kind = GNN_AGG_SUM
@@ -132,7 +132,7 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
         elif aggr == "max":
             kind = GNN_AGG_MAX
         else:
-            raise Error("ValueError: edge_conv: aggr must be 'add', 'sum', 'mean' or 'max'")
+            raise Error("ValueError: nn_conv: aggr must be 'add', 'sum', 'mean' or 'max'")
         var has_root = 0 if _gnn_nil(args[5]) else 1
         var has_bias = 0 if _gnn_nil(args[6]) else 1
         if has_root == 1:
@@ -142,7 +142,7 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
         if pair:
             hs.append(x_dst)
         ints = [kind, has_root, has_bias, 1 if pair else 0]
-        return OPS_GNN_EDGE_CONV
+        return OPS_GNN_NN_CONV
     if op == _SOP_GNN_DMPNN:
         # (atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o, b_i, b_h, depth,
         #  activation, aggregation, aggregation_norm, atom_messages, undirected, dropout, training, seed, counter,

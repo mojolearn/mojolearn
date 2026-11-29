@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # native-check: cpu gpu
-"""Message passing with edge features of lane gnn-edge-1 (2026-11-29): autograd/gnn_edge.mojo (edge_conv, dmpnn,
+"""Message passing with edge features of lane gnn-edge-1 (2026-11-29): autograd/gnn_edge.mojo (nn_conv, dmpnn,
 mesh_block) over the edge nodes of autograd/gnn_rules.mojo, their VJPs through ImportRules (which reaches GnnRules
 through NeuralRules: the rules every session, program and Program.fit backward uses).
 
 One test, test_gnn_edge, runs eight independent units across host cores (each on its own HostExec):
-  - units 0-2, edge_conv (PyG NNConv) with aggr sum / mean / max, a root weight and a bias, on six nodes and nine
+  - units 0-2, nn_conv (PyG NNConv) with aggr sum / mean / max, a root weight and a bias, on six nodes and nine
     edges (node 2 receives four edges, node 5 none: an empty aggregation, its row the root term alone): the values
     against a float64 oracle; the gradients of x, the edge weights, the root weight and the bias of sum(c * y)
     against central differences of the float64 objective at chosen entries.
@@ -38,7 +38,7 @@ from autograd.rankn_api import rn_as_shape
 from autograd.import_api import ImportRules
 from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX
 from autograd.gnn_edge import (
-    OPS_GNN_EDGE_CONV, OPS_GNN_DMPNN, OPS_GNN_MESH_BLOCK, GNN_ACT_TANH, GNN_ACT_ELU, GNN_ACT_SILU, GNN_READ_MEAN,
+    OPS_GNN_NN_CONV, OPS_GNN_DMPNN, OPS_GNN_MESH_BLOCK, GNN_ACT_TANH, GNN_ACT_ELU, GNN_ACT_SILU, GNN_READ_MEAN,
     GNN_READ_NORM, gnn_session_op,
 )
 from sequence.exec_trait import Exec
@@ -269,7 +269,7 @@ def _fd_check(name: String, got: List[Float32], fd: List[Float64], tol: Float64)
                   + String(fd[i]))
 
 
-# ---------------------------------------------------------------- edge_conv
+# ---------------------------------------------------------------- nn_conv
 comptime _EN = 6
 comptime _EIN = 3
 comptime _EOUT = 2
@@ -302,8 +302,8 @@ def _ec_forward(p: List[List[Float64]], aggr: Int) -> List[Float64]:
     return _add(y, r)
 
 
-def run_edge_conv_case[E: Exec](mut ex: E, aggr: Int) raises -> List[Float32]:
-    var name = "edge_conv aggr " + String(aggr)
+def run_nn_conv_case[E: Exec](mut ex: E, aggr: Int) raises -> List[Float32]:
+    var name = "nn_conv aggr " + String(aggr)
     var nE = len(_ec_src())
     var x = _vals(_EN * _EIN, UInt64(11 + aggr), 1.0)
     var w = _vals(nE * _EIN * _EOUT, UInt64(23), 0.5)
@@ -320,7 +320,7 @@ def run_edge_conv_case[E: Exec](mut ex: E, aggr: Int) raises -> List[Float32]:
     var bt = _put(tape, ex, run, bias, 1, _EOUT, True)
     var ints: List[Int] = [aggr, 1, 1, 0]
     var fs = List[Float32]()
-    var y = gnn_session_op(tape, ex, OPS_GNN_EDGE_CONV, run.x, run.iw, ints, fs)
+    var y = gnn_session_op(tape, ex, OPS_GNN_NN_CONV, run.x, run.iw, ints, fs)
     _require(tape.rows(y) == _EN and tape.cols(y) == _EOUT, name + ": the result is not (6, 2)")
     var got = tape.values(ex, y)
     _backward(tape, ex, y, c)
@@ -355,7 +355,7 @@ def run_edge_conv_case[E: Exec](mut ex: E, aggr: Int) raises -> List[Float32]:
     for t in range(4):  # small-loop(four operands)
         for i in range(len(grads[t])):  # small-loop(fixture)
             words.append(grads[t][i])
-    print("GNN_EDGE edge_conv", aggr, "digest", _digest(words))
+    print("GNN_EDGE nn_conv", aggr, "digest", _digest(words))
     return words^
 
 
@@ -797,10 +797,10 @@ def run_refusals[E: Exec](mut ex: E) raises -> List[Float32]:
     var i1: List[Int] = [GNN_AGG_SUM, 0, 0, 0]
     var f1 = List[Float32]()
     try:
-        _ = gnn_session_op(t1, ex, OPS_GNN_EDGE_CONV, r1.x, r1.iw, i1, f1)
-        _fail("edge_conv accepted dst id 9 for six nodes")
+        _ = gnn_session_op(t1, ex, OPS_GNN_NN_CONV, r1.x, r1.iw, i1, f1)
+        _fail("nn_conv accepted dst id 9 for six nodes")
     except e:
-        _refused("dst id", String(e), "edge_conv: dst id 9 at position 4 is outside [0, 6)")
+        _refused("dst id", String(e), "nn_conv: dst id 9 at position 4 is outside [0, 6)")
         cases += 1
     t1.release(ex)
     # a float tensor where an ids tensor belongs
@@ -811,10 +811,10 @@ def run_refusals[E: Exec](mut ex: E) raises -> List[Float32]:
     _put_ids(t2, ex, r2, _ec_dst())
     _ = _put(t2, ex, r2, _vals(nE * _EIN * _EOUT, UInt64(2), 1.0), nE, _EIN * _EOUT, False)
     try:
-        _ = gnn_session_op(t2, ex, OPS_GNN_EDGE_CONV, r2.x, r2.iw, i1, f1)
-        _fail("edge_conv accepted float src")
+        _ = gnn_session_op(t2, ex, OPS_GNN_NN_CONV, r2.x, r2.iw, i1, f1)
+        _fail("nn_conv accepted float src")
     except e:
-        _refused("float src", String(e), "edge_conv: src must be an integer tensor made with Session.ids")
+        _refused("float src", String(e), "nn_conv: src must be an integer tensor made with Session.ids")
         cases += 1
     t2.release(ex)
     # dmpnn with bond messages and no rev
@@ -875,12 +875,12 @@ comptime _UNITS = 8
 
 
 def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
-    """Units: 0-2 edge_conv (sum, mean, max), 3-4 dmpnn (bond, atom messages), 5 mesh_block, 6 dropout, 7 the
+    """Units: 0-2 nn_conv (sum, mean, max), 3-4 dmpnn (bond, atom messages), 5 mesh_block, 6 dropout, 7 the
     refusals."""
     var t0 = perf_counter_ns()
     var words: List[Float32]
     if unit < 3:
-        words = run_edge_conv_case(ex, unit)
+        words = run_nn_conv_case(ex, unit)
     elif unit < 5:
         words = run_dmpnn_case(ex, unit == 4)
     elif unit == 5:

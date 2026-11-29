@@ -249,7 +249,7 @@ comptime _SOP_SPF_FIRST = 1240
 comptime _SOP_SPF_LAST = 1249
 # scvi-1 end
 # gnn-edge-1 begin: message passing with edge features, 1000 + the session codes 300..302 (autograd/gnn_edge.mojo)
-comptime _SOP_GNN_EDGE_CONV = 1300
+comptime _SOP_GNN_NN_CONV = 1300
 comptime _SOP_GNN_DMPNN = 1301
 comptime _SOP_GNN_MESH_BLOCK = 1302
 comptime _SOP_GNN_FIRST = 1300
@@ -538,7 +538,7 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["poisson_sample"] = _SOP_SPF_POISSON_SAMPLE
         # scvi-2 end
         # gnn-edge-1 begin
-        self.codes["edge_conv"] = _SOP_GNN_EDGE_CONV
+        self.codes["nn_conv"] = _SOP_GNN_NN_CONV
         self.codes["dmpnn"] = _SOP_GNN_DMPNN
         self.codes["mesh_block"] = _SOP_GNN_MESH_BLOCK
         # gnn-edge-1 end
@@ -560,7 +560,7 @@ struct _SessionOpCodes(Defaultable, Movable):
 
 
 # One table per process (identical contents in every extension that links this file).
-# V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's edge_conv,
+# V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's nn_conv,
 # dmpnn and mesh_block, so an extension built before them keeps its own table.
 # V8 (merge-wave-5, 2026-11-29): onnx-ops-4's scatter_nd (1117) and non_max_suppression (1250).
 # V9 (merge-wave-7, 2026-11-29): fft-2's spectral names fft .. irfftn and afno2d (1280..1288).

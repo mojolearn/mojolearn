@@ -119,7 +119,7 @@ _OP = {
     "gamma_sample": 246, "poisson_sample": 247,
     # scvi-2 end
     # gnn-edge-1 begin
-    "edge_conv": 300, "dmpnn": 301, "mesh_block": 302,
+    "nn_conv": 300, "dmpnn": 301, "mesh_block": 302,
     # gnn-edge-1 end
     # onnx-ops-4 begin
     "scatter_nd": 117, "non_max_suppression": 250, "non_max_suppression_count": 251,
@@ -3598,7 +3598,7 @@ class Session:
         return _SESSION_CALL(self, "trapezoid_scan", (v, k, q, dt, A, trap, D, heads))
     # session-ops-rest end
     # gnn-edge-1 begin ---------------------------------------- message passing with edge features
-    def edge_conv(self, x, src, dst, weight, aggr="add", root_weight=None, bias=None):
+    def nn_conv(self, x, src, dst, weight, aggr="add", root_weight=None, bias=None):
         """The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).
 
         Each edge ``e`` from node ``src[e]`` to node ``dst[e]`` carries its own ``(in, out)`` matrix
@@ -3647,10 +3647,10 @@ class Session:
         ...     edge_attr = s.tensor(rng.standard_normal((5, 2), dtype=np.float32))
         ...     theta = s.tensor(rng.standard_normal((2, 3 * 8), dtype=np.float32))
         ...     w = s.linear(edge_attr, theta)
-        ...     s.shape(s.edge_conv(x, src, dst, w, aggr="mean"))
+        ...     s.shape(s.nn_conv(x, src, dst, w, aggr="mean"))
         (4, 8)
         """
-        return _SESSION_CALL(self, "edge_conv", (x, src, dst, weight, aggr, root_weight, bias))
+        return _SESSION_CALL(self, "nn_conv", (x, src, dst, weight, aggr, root_weight, bias))
 
     def dmpnn(self, atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o,
               b_i=None, b_h=None, depth=3, activation="relu", aggregation="mean", aggregation_norm=100.0,

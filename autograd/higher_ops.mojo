@@ -196,7 +196,7 @@ def higher_family(op: Int) -> String:
     # scvi-1 end
     # gnn-edge-1 begin: autograd/gnn_rules.mojo GNN_TAG_GATHER, GNN_TAG_SEGMENT
     if tag == 300 or tag == 301:
-        return "edge_conv / dmpnn / mesh_block (edge gather and aggregation)"
+        return "nn_conv / dmpnn / mesh_block (edge gather and aggregation)"
     # gnn-edge-1 end
     # fft-2: autograd/spectral_api.mojo SPX_TAG (the tape transforms and AFNO2D's spectral MLP)
     if tag == 206:

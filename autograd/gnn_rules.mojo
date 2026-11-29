@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE EDGE GATHER AND THE EDGE AGGREGATION ON THE TAPE (lane gnn-edge-1, 2026-11-29).
 #
-# The two graph nodes every message-passing operation of autograd/gnn_edge.mojo records (Session.edge_conv,
+# The two graph nodes every message-passing operation of autograd/gnn_edge.mojo records (Session.nn_conv,
 # Session.dmpnn, Session.mesh_block): a row gather by edge endpoint and a segment reduction of edge rows into their
 # target nodes. NO NEW KERNEL: both run the bodies of the embedding op and of the segment reductions
 # (autograd/embedding_ops.mojo OP_EMB_GATHER, OP_EMB_FOLD; autograd/nn_scatter_ops.mojo OP_SCT_MEAN, OP_SCT_MAX,

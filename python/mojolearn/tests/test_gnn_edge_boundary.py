@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The Python boundary of ops.Session.edge_conv, dmpnn and mesh_block (lane gnn-edge-1, 2026-11-29): the
+"""The Python boundary of ops.Session.nn_conv, dmpnn and mesh_block (lane gnn-edge-1, 2026-11-29): the
 parameter names and defaults (PyG NNConv's aggr, chemprop's D-MPNN options, GraphCast's options), admission, the
 refusals in words, the returned shapes and gradients, a captured Program run and saved and loaded again, and a
 Program.fit through each operation. Values, the aggregation order and the gradients are checked natively
-(checks/native_tests/gnn_edge.mojo) and by the lanes ops-gnn-edge-conv, ops-gnn-dmpnn and ops-gnn-mesh-block
+(checks/native_tests/gnn_edge.mojo) and by the lanes ops-gnn-nn-conv, ops-gnn-dmpnn and ops-gnn-mesh-block
 (tools/identity_lanes/gnn_edge.py)."""
 import inspect
 
@@ -29,7 +29,7 @@ _DST = np.array([1, 2, 3, 4, 0, 2, 0, 2, 2])
 
 def test_parameter_names():
     from mojolearn import ops
-    assert list(inspect.signature(ops.Session.edge_conv).parameters) == [
+    assert list(inspect.signature(ops.Session.nn_conv).parameters) == [
         "self", "x", "src", "dst", "weight", "aggr", "root_weight", "bias"]
     assert list(inspect.signature(ops.Session.dmpnn).parameters) == [
         "self", "atom_features", "bond_features", "src", "dst", "rev", "batch", "num_molecules", "W_i", "W_h",
@@ -43,7 +43,7 @@ def test_parameter_names():
 
 def test_defaults():
     from mojolearn import ops
-    p = inspect.signature(ops.Session.edge_conv).parameters
+    p = inspect.signature(ops.Session.nn_conv).parameters
     assert p["aggr"].default == "add"  # PyG NNConv
     p = inspect.signature(ops.Session.dmpnn).parameters
     # chemprop's defaults
@@ -59,7 +59,7 @@ def _rng():
 
 
 @needs_binding
-def test_edge_conv_shapes_gradients_and_aggr():
+def test_nn_conv_shapes_gradients_and_aggr():
     from mojolearn import ops
     rng = _rng()
     x0 = rng.standard_normal((6, 3)).astype(np.float32)
@@ -70,17 +70,17 @@ def test_edge_conv_shapes_gradients_and_aggr():
         root = s.tensor(np.ones((3, 2), np.float32), requires_grad=True)
         bias = s.tensor(np.zeros((1, 2), np.float32), requires_grad=True)
         src, dst = s.ids(_SRC), s.ids(_DST)
-        outs = [s.edge_conv(x, src, dst, w, aggr=a, root_weight=root, bias=bias) for a in ("add", "mean", "max")]
+        outs = [s.nn_conv(x, src, dst, w, aggr=a, root_weight=root, bias=bias) for a in ("add", "mean", "max")]
         for y in outs:
             assert s.shape(y) == (6, 2)
         # 'sum' is 'add'; the flat (E, in * out) weight is the same matrix
-        same = s.edge_conv(x, src, dst, s.reshape(w, (9, 6)), aggr="sum", root_weight=root, bias=bias)
+        same = s.nn_conv(x, src, dst, s.reshape(w, (9, 6)), aggr="sum", root_weight=root, bias=bias)
         assert np.asarray(s.numpy(same)).tobytes() == np.asarray(s.numpy(outs[0])).tobytes()
         # node 5 receives no edge: its row is the root term plus the bias
         assert np.allclose(s.numpy(outs[1])[5], x0[5] @ np.ones((3, 2), np.float32), atol=1e-5)
         # PyG's bipartite pair: gather x by src, aggregate into the four x_dst rows, the root term on x_dst
         xd = s.tensor(rng.standard_normal((4, 2)).astype(np.float32), requires_grad=True)
-        yb = s.edge_conv((x, xd), src, s.ids(_DST % 4), w, aggr="mean", root_weight=s.tensor(np.ones((2, 2), np.float32)))
+        yb = s.nn_conv((x, xd), src, s.ids(_DST % 4), w, aggr="mean", root_weight=s.tensor(np.ones((2, 2), np.float32)))
         assert s.shape(yb) == (4, 2)
         loss = s.add(s.add(s.add(s.sum(outs[0]), s.sum(outs[1])), s.sum(outs[2])), s.sum(yb))
         s.backward(loss)
@@ -205,13 +205,13 @@ def test_refusals_in_words():
         w = s.tensor(np.ones((9, 6), np.float32))
         src, dst = s.ids(_SRC), s.ids(_DST)
         with pytest.raises(ValueError, match="aggr must be 'add', 'sum', 'mean' or 'max'"):
-            s.edge_conv(x, src, dst, w, aggr="min")
-        with pytest.raises(ValueError, match=r"edge_conv: dst id 9 at position 4 is outside \[0, 6\)"):
-            s.edge_conv(x, src, s.ids(np.array([1, 2, 3, 4, 9, 2, 0, 2, 2])), w)
-        with pytest.raises(ValueError, match="edge_conv: src must be an integer tensor made with Session.ids"):
-            s.edge_conv(x, s.tensor(_SRC.astype(np.float32)), dst, w)
-        with pytest.raises(ValueError, match="edge_conv: weight must be"):
-            s.edge_conv(x, src, dst, s.tensor(np.ones((9, 5), np.float32)))
+            s.nn_conv(x, src, dst, w, aggr="min")
+        with pytest.raises(ValueError, match=r"nn_conv: dst id 9 at position 4 is outside \[0, 6\)"):
+            s.nn_conv(x, src, s.ids(np.array([1, 2, 3, 4, 9, 2, 0, 2, 2])), w)
+        with pytest.raises(ValueError, match="nn_conv: src must be an integer tensor made with Session.ids"):
+            s.nn_conv(x, s.tensor(_SRC.astype(np.float32)), dst, w)
+        with pytest.raises(ValueError, match="nn_conv: weight must be"):
+            s.nn_conv(x, src, dst, s.tensor(np.ones((9, 5), np.float32)))
         args = [s.tensor(V0), s.tensor(E0), s.ids(src0), s.ids(dst0), s.ids(rev0), s.ids(batch0), 2,
                 s.tensor(_init(rng, 5, 4)), s.tensor(_init(rng, 4, 4)), s.tensor(_init(rng, 7, 4)),
                 s.tensor(_init(rng, 1, 4))]
@@ -262,7 +262,7 @@ def test_program_save_load_round_trip(tmp_path):
 
 
 @needs_binding
-def test_program_fit_through_edge_conv_and_dmpnn():
+def test_program_fit_through_nn_conv_and_dmpnn():
     from mojolearn import ops
     rng = _rng()
     x0 = rng.standard_normal((6, 3)).astype(np.float32)
@@ -271,7 +271,7 @@ def test_program_fit_through_edge_conv_and_dmpnn():
     with ops.Session() as s:
         x = s.tensor(x0)
         theta = s.tensor((0.1 * rng.standard_normal((2, 6))).astype(np.float32))
-        y = s.edge_conv(x, s.ids(_SRC), s.ids(_DST), s.linear(s.tensor(e0), theta), aggr="mean")
+        y = s.nn_conv(x, s.ids(_SRC), s.ids(_DST), s.linear(s.tensor(e0), theta), aggr="mean")
         loss = s.mse(y, s.tensor(target))
         prog = s.capture(inputs=[x], outputs=[loss])
         opt = s.optimizer("adam", lr=0.05)

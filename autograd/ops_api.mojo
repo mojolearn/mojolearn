@@ -144,7 +144,7 @@ from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
 # fft-2: the spectral family (autograd/spectral_session.mojo)
 from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
 # scvi-1 end
-# gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
+# gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
 # gnn-edge-1 end
 # Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
@@ -2612,7 +2612,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
 
     # gnn-edge-1 begin
     def _gnn_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
-        """Session codes 300..309 (autograd/gnn_edge.mojo): edge_conv, dmpnn, mesh_block. Each operand's kind (an
+        """Session codes 300..309 (autograd/gnn_edge.mojo): nn_conv, dmpnn, mesh_block. Each operand's kind (an
         ids tensor or floats) is handed over; the operation checks every role. The result holds floats."""
         var iw = List[Bool](capacity=len(hs))
         for j in range(len(hs)):  # driver-loop: over the operation's operand handles (model structure), metadata only

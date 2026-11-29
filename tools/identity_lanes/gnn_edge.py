@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # LANE gnn-edge-1's IDENTITY LANES (2026-11-29): message passing with edge features of ops.Session
-# (autograd/gnn_edge.mojo over the edge nodes of autograd/gnn_rules.mojo): edge_conv (PyG NNConv), dmpnn (chemprop's
+# (autograd/gnn_edge.mojo over the edge nodes of autograd/gnn_rules.mojo): nn_conv (PyG NNConv), dmpnn (chemprop's
 # D-MPNN) and mesh_block (GraphCast's encoder-processor-decoder), forward and backward, a captured Program and a
 # Program.fit.
 #
@@ -40,9 +40,9 @@ def _gnn_mixed(shape, key):
     return np.ascontiguousarray((v * scale).astype(np.float32))
 
 
-@lane("ops-gnn-edge-conv")
+@lane("ops-gnn-nn-conv")
 def _(ml, X, yc, yr, Xh=None):
-    """ops.Session.edge_conv (PyG NNConv) on 7 nodes and 14 edges: node features (7, 3) of mixed magnitudes, an edge
+    """ops.Session.nn_conv (PyG NNConv) on 7 nodes and 14 edges: node features (7, 3) of mixed magnitudes, an edge
     network (a Session.linear of the (14, 2) edge features to the (14, 3 * 2) edge matrices), aggr add, mean and max,
     a root weight and a bias. Parts: the three results, the gradients of x, the edge network, the root weight and the
     bias of a weighted sum, and the add aggregation captured as a Program, run on the captured and on new features."""
@@ -63,7 +63,7 @@ def _(ml, X, yc, yr, Xh=None):
         bias = s.tensor(b0, requires_grad=True)
         w = s.linear(s.tensor(e0), th)
         ids_s, ids_d = s.ids(src), s.ids(dst)
-        outs = [s.edge_conv(x, ids_s, ids_d, w, aggr=a, root_weight=root, bias=bias) for a in ("add", "mean", "max")]
+        outs = [s.nn_conv(x, ids_s, ids_d, w, aggr=a, root_weight=root, bias=bias) for a in ("add", "mean", "max")]
         parts["forward"] = _h(*[np.asarray(s.numpy(o)) for o in outs])  # glue: one array per aggregation
         loss = None
         for o, ck in zip(outs, c):  # driver-loop: over the three aggregations
@@ -74,12 +74,12 @@ def _(ml, X, yc, yr, Xh=None):
     with ml.ops.Session(numeric_mode="identical") as s:
         # the features and the edge indices are the program's inputs; the edge network and the root are parameters
         x, ids_s, ids_d = s.tensor(x0), s.ids(src), s.ids(dst)
-        y = s.edge_conv(x, ids_s, ids_d, s.linear(s.tensor(e0), s.tensor(th0)), root_weight=s.tensor(r0))
+        y = s.nn_conv(x, ids_s, ids_d, s.linear(s.tensor(e0), s.tensor(th0)), root_weight=s.tensor(r0))
         eager = np.asarray(s.numpy(y))
         prog = s.capture(inputs=[x, ids_s, ids_d], outputs=[y])
         again = _gnn_first(prog.run(x0, src, dst))
         if again.tobytes() != eager.tobytes():
-            raise AssertionError("ops-gnn-edge-conv: the Program's run differs from the session's own result")
+            raise AssertionError("ops-gnn-nn-conv: the Program's run differs from the session's own result")
         # new features on the reversed edges (every edge's direction swapped)
         other = _gnn_first(prog.run(np.ascontiguousarray((x0[::-1] * np.float32(-0.5)).astype(np.float32)), dst, src))
         parts["program"] = _h(eager, other)
@@ -196,5 +196,5 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 _batch_decl("n/a:training-step (one seeded forward and backward through the ops session, a captured program and "
-            "a Program.fit; the forward outputs are parts, digested whole)", "ops-gnn-edge-conv", "ops-gnn-dmpnn",
+            "a Program.fit; the forward outputs are parts, digested whole)", "ops-gnn-nn-conv", "ops-gnn-dmpnn",
             "ops-gnn-mesh-block")
