@@ -13,6 +13,7 @@ Typed Mojo only: no Python.
 """
 from std.builtin.sort import sort
 from std.memory import bitcast
+from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from core.device_fold import host_sum_f32_fixed
@@ -26,6 +27,10 @@ from pmx.words import (
     pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
 )
 from pmx.request import PmxVpcArgs, PMX_FLAGS, pmx_count_probs
+
+#: The host binding's negative control (MOJOLEARN_HOST_SABOTAGE, the CPU column's sabotage arm of every expansion
+#: lane): every finite segmented quantile moves by one ulp, so the vpc lanes' host column must disagree.
+comptime PMX_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def _pf(addr: Int) -> PF:
@@ -127,7 +132,12 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
                 var j = pos[0]
                 var lo = vals.unsafe_load(Int(op.unsafe_load(base + j)))
                 var hi = vals.unsafe_load(Int(op.unsafe_load(base + min(j + 1, m - 1))))
-                q.unsafe_store(s * n_p + p, pmx_type7_value(lo, hi, pos[1]))
+                var value = pmx_type7_value(lo, hi, pos[1])
+                comptime if PMX_HOST_SABOTAGE:
+                    # the host column's negative control: one ulp on every finite quantile
+                    if pmx_is_finite(value):
+                        value = bitcast[DType.float32](bitcast[DType.uint32](value) + UInt32(1))
+                q.unsafe_store(s * n_p + p, value)
 
     host_parallelize(body, tasks)
     return HostSegq(order^, start^, cnt^, cens^)
