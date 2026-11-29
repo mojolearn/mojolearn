@@ -1768,16 +1768,14 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             code = _spf_unpack(op, args, hs, ints, fs)
             return PythonObject(s[].op(code, hs, ints, fs))
         # scvi-1 end
-        # fft-2 begin: the spectral family, after the special functions
-        if op >= _SOP_SPX_FIRST and op <= _SOP_SPX_LAST:
-            code = _spx_unpack(op, args, hs, ints, fs)
-            return PythonObject(s[].op(code, hs, ints, fs))
-        # fft-2 end
         # nn-3d-infer: flip after every name of before (the special functions' included); args (x, dims)
         if op == _SOP_FLIP:
             code = OPS_FLIP
             hs.append(_int(args[0], "x", 1))
             ints = _ints(args[1], "dims")
+        # fft-2: the spectral family, after every name of before (flip's included)
+        elif op >= _SOP_SPX_FIRST and op <= _SOP_SPX_LAST:
+            code = _spx_unpack(op, args, hs, ints, fs)
         else:
             raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))
