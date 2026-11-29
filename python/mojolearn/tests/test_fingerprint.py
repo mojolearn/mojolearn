@@ -39,6 +39,17 @@ def test_tanimoto_matches_numpy_and_word_forms():
     assert np.all(np.diag(ss) == 1.0)
 
 
+def test_boolean_rows_are_the_same_index():
+    # lane chem-graph-2: boolean rows (one column per bit, scikit-learn's 'jaccard' input) give the packed result
+    a = _bits(12)
+    b = _bits(9, seed=4)
+    s_bool = mojolearn.tanimoto_similarity(a, b)
+    s_packed = mojolearn.tanimoto_similarity(np.packbits(a, axis=1), np.packbits(b, axis=1))
+    assert np.array_equal(s_bool.view(np.uint32), s_packed.view(np.uint32))
+    d = mojolearn.fingerprint_distances(a, metric="jaccard")
+    np.testing.assert_allclose(d, 1.0 - _tanimoto(a, a), rtol=0, atol=1e-6)
+
+
 def test_distances_are_one_minus_similarity():
     pa = np.packbits(_bits(25), axis=1)
     d = mojolearn.fingerprint_distances(pa)
@@ -65,7 +76,8 @@ def test_kneighbors():
     lib = np.packbits(lib_bits, axis=1)
     q = lib[:4]
     dist, idx = mojolearn.fingerprint_kneighbors(q, lib, n_neighbors=6)
-    assert dist.shape == (4, 6) and idx.shape == (4, 6) and idx.dtype == np.int32 and dist.dtype == np.float32
+    # int64 indices, as NearestNeighbors.kneighbors returns them (lane chem-graph-2)
+    assert dist.shape == (4, 6) and idx.shape == (4, 6) and idx.dtype == np.int64 and dist.dtype == np.float32
     full = 1.0 - _tanimoto(lib_bits[:4], lib_bits)
     want = np.argsort(full, axis=1, kind="stable")[:, :6]
     assert np.array_equal(idx, want)
@@ -108,8 +120,6 @@ def test_refusals():
     pa = np.packbits(_bits(5), axis=1)
     with pytest.raises(TypeError, match="packbits"):
         mojolearn.tanimoto_similarity(np.ones((3, 8), np.float32))
-    with pytest.raises(TypeError, match="packbits"):
-        mojolearn.tanimoto_similarity(np.ones((3, 8), bool))
     with pytest.raises(ValueError, match="same fingerprint length"):
         mojolearn.tanimoto_similarity(pa, pa[:, :8])
     with pytest.raises(ValueError, match="metric"):

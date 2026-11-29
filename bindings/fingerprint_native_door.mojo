@@ -35,6 +35,7 @@ from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_metric_word, fp_shape_check, fp_width_check, fp_neighbors_check, fp_pairs_run,
     fp_knn_run, fp_radius_run,
 )
+from neighbors.radius_run import radius_widen_run
 from x_neighbors.fp_items import FP_MINMAX
 
 
@@ -65,9 +66,20 @@ def _fp_input(source: PythonObject, metric: Int, caller: String, name: String,
         return _FpInput(counts^, n, d)
     var kind = classical_kind(view, context)
     if kind != "u" and kind != "i":
+        if kind == "b" and Int(py=view.itemsize) == 1:
+            # lane chem-graph-2: boolean rows, one column per bit (scikit-learn's
+            # metric='jaccard' input). A NumPy bool byte is 0 or 1, so the
+            # popcounts of the bytes taken as packed words count exactly the
+            # columns set in both / either: the same Tanimoto index, no packing
+            # step. Reached only where integer words are not given.
+            var flags = admit_typed(view, "<u1", 2, name, context)
+            var nr = flags.shape[0]
+            var nc = flags.shape[1]
+            fp_shape_check(caller, nr, nc, name)
+            return _FpInput(flags^, nr, nc)
         raise Error("TypeError: " + caller + ": " + name + " must hold bit-packed fingerprints as an integer "
-                    "array (numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve), "
-                    "got an array of kind '" + kind + "'")
+                    "array (numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) "
+                    "or boolean rows with one column per bit, got an array of kind '" + kind + "'")
     var item = Int(py=view.itemsize)
     var typestr = "<" + kind + String(item)
     var words = admit_typed(view, typestr, 2, name, context)
@@ -137,16 +149,21 @@ def _fp_kneighbors(args: PythonObject, context: PythonObject) raises -> PythonOb
     fp_neighbors_check(caller, k, rows.m if has_y else rows.m - 1)
     var dist = family_array(Python.tuple(rows.n, k), "<f4", context)
     var idx = family_array(Python.tuple(rows.n, k), "<i4", context)
+    # lane chem-graph-2: the public indices are int64, as NearestNeighbors.kneighbors
+    # returns them (python/mojolearn/neighbors.py); the kernels write int32 words.
+    var wide = family_array(Python.tuple(rows.n, k), "<i8", context)
     var connection = LofConnection(args[0])
     # RUN
     with GILReleased(Python()):
         fp_knn_run(connection.driver, rows, _addr(dist), _addr(idx), k, not has_y, caller)
+        radius_widen_run(_addr(idx), _addr(wide), rows.n * k)
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
+    _ = idx
     # PACK
     if _truth(args[5]):
-        return Python.tuple(dist, idx)
-    return idx
+        return Python.tuple(dist, wide)
+    return wide
 
 
 def _fp_radius(args: PythonObject, context: PythonObject) raises -> PythonObject:

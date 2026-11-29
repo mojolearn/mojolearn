@@ -108,10 +108,16 @@ def fp_bit_counts(x: BP, i: Int, y: BP, j: Int, nb: Int, word: Int) -> Tuple[Int
         var xo = i * nw
         var yo = j * nw
         for w in range(nw):
+            # lane chem-graph-2: one 64-bit load, two 32-bit popcounts. A 64-bit
+            # popcount on Apple Metal is unconfirmed, so every column counts the
+            # two halves (NVIDIA's popc.b64 is two popc.b32 anyway); the counts are
+            # exact integers, so no bit of any result depends on the split.
             var a = xw.unsafe_load(xo + w)
             var b = yw.unsafe_load(yo + w)
-            inter += Int(pop_count(a & b))
-            uni += Int(pop_count(a | b))
+            var both = a & b
+            var either = a | b
+            inter += Int(pop_count((both & 0xFFFFFFFF).cast[DType.uint32]())) + Int(pop_count((both >> 32).cast[DType.uint32]()))
+            uni += Int(pop_count((either & 0xFFFFFFFF).cast[DType.uint32]())) + Int(pop_count((either >> 32).cast[DType.uint32]()))
     elif word == 4:
         var xw = x.bitcast[UInt32]()
         var yw = y.bitcast[UInt32]()

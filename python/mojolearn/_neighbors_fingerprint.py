@@ -33,7 +33,8 @@ def tanimoto_similarity(X, Y=None, *, numeric_mode=None, device=None):
     X : array-like of shape (n_samples_X, n_bytes)
         Packed fingerprints as an unsigned (or signed) integer array; uint8
         rows from ``numpy.packbits``, or uint32 / uint64 words holding the
-        same bytes.
+        same bytes. A boolean array with one column per bit gives the same
+        result unpacked.
     Y : array-like of shape (n_samples_Y, n_bytes), default None
         Second set of packed fingerprints, with the same number of bytes per
         row as X. None compares X with itself.
@@ -51,7 +52,7 @@ def tanimoto_similarity(X, Y=None, *, numeric_mode=None, device=None):
     Raises
     ------
     TypeError
-        If X or Y does not hold integers.
+        If X or Y holds neither integers nor booleans.
     ValueError
         If X and Y have different numbers of bytes per row, or one is empty.
 
@@ -181,7 +182,7 @@ def fingerprint_kneighbors(X, Y=None, n_neighbors=5, *, metric="tanimoto", retur
     -------
     distances : ndarray of shape (n_queries, n_neighbors), float32
         Only when ``return_distance`` is True.
-    indices : ndarray of shape (n_queries, n_neighbors), int32
+    indices : ndarray of shape (n_queries, n_neighbors), int64
         Row indices into Y (into X when Y is None).
 
     Raises
