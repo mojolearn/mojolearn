@@ -61,9 +61,10 @@ class NonlinearMixedEffects:
         into the depot (CMT 1) and may also dose the central compartment
         (CMT 2); observations are central concentrations. Bioavailability
         is 1 and there is no lag time.
-    method : {'focei', 'foce', 'fo'}, default='focei'
+    method : {'focei', 'foce', 'fo', 'saem'}, default='focei'
         First-order conditional estimation with interaction, without
-        interaction, or first-order estimation.
+        interaction, first-order estimation, or stochastic approximation EM
+        (SAEM, the method of Monolix and saemix; see "SAEM" below).
     theta : sequence of float
         Initial typical values of the model's parameters, in the order
         above; each must be positive. Required.
@@ -91,14 +92,82 @@ class NonlinearMixedEffects:
         (1 + theta (x - ref)). Each subject's first record supplies its
         covariates. At most eight.
     max_iter : int, default=200
-        Maximum outer iterations.
+        Maximum outer iterations (FO, FOCE, FOCEI).
     tol : float, default=1e-6
         Relative change of the OFV (on two consecutive iterations) at which
-        estimation stops.
+        estimation stops (FO, FOCE, FOCEI).
     max_inner_iter : int, default=50
-        Maximum Newton steps of each subject's random-effect search.
+        Maximum Newton steps of each subject's random-effect search (also the
+        search for the conditional modes after SAEM).
     covariance : bool, default=True
-        Run the covariance step (standard errors from the S matrix).
+        Run the covariance step (standard errors from the S matrix; with
+        SAEM, from the stochastic approximation of the Fisher information and
+        by linearisation).
+
+    SAEM
+    ----
+    The parameters below are read only when ``method='saem'``. The names in
+    brackets are those of the R package saemix and of Monolix; the defaults
+    are saemix's.
+
+    n_burn : int, default=5
+        Iterations of the simulation step alone before any parameter moves
+        [saemix ``nbiter.burn``].
+    n_exploratory : int, default=300
+        Exploratory iterations, K1 [saemix ``nbiter.saemix[1]``, Monolix
+        ``nbExploratoryIterations``, whose default is 500].
+    n_smoothing : int, default=100
+        Smoothing iterations, K2 [saemix ``nbiter.saemix[2]``, Monolix
+        ``nbSmoothingIterations``, whose default is 200].
+    exploratory_alpha : float, default=0.0
+        The step size of the j-th exploratory iteration is ``1 / j**alpha``
+        (1 by default) [Monolix ``exploratoryAlpha``].
+    smoothing_alpha : float, default=1.0
+        The step size of the j-th smoothing iteration is ``1 / j**alpha``, in
+        (0, 1] [Monolix ``smoothingAlpha``, whose default is 0.7; saemix uses
+        1].
+    simulated_annealing : bool, default=True
+        Keep the variances large in the first iterations [Monolix
+        ``simulatedAnnealing``].
+    n_annealing : int or None, default=None
+        Iterations with simulated annealing after the burn-in; None is half of
+        ``n_exploratory`` [saemix ``nbiter.sa``].
+    annealing_factor : float, default=0.97
+        During annealing each OMEGA variance and the residual standard
+        deviation are at least this factor times their previous value
+        [saemix ``alpha.sa``; Monolix ``tauOmega``, ``tauErrorModel``, 0.95].
+    n_chains : int, default=1
+        MCMC chains per subject [saemix ``nb.chains``].
+    n_kernel_iter : tuple of three int, default=(2, 2, 2)
+        Per iteration: draws from the prior, sweeps of the one-component
+        random walk and passes of the block random walk [saemix
+        ``nbiter.mcmc``].
+    target_acceptance : float, default=0.4
+        Acceptance rate the random-walk scales adapt to [saemix
+        ``proba.mcmc``].
+    rw_step : float, default=0.4
+        Adaptation rate of the random-walk scales [saemix ``stepsize.rw``].
+    rw_init : float, default=0.5
+        Initial random-walk scale, as a fraction of each random effect's
+        standard deviation [saemix ``rw.init``].
+    optimization_iter : int, default=20
+        Iterations of the numerical M-step (parameters without a closed form:
+        see Notes) [Monolix ``optimizationIterations``].
+    optimization_tol : float, default=1e-4
+        Tolerance of the numerical M-step [Monolix ``optimizationTolerance``].
+    n_fim_iter : int, default=200
+        Simulation steps at the estimate for the conditional distributions of
+        the random effects and the stochastic approximation of the Fisher
+        information [Monolix standard-error iterations].
+    n_is_samples : int, default=5000
+        Importance samples per subject for the log-likelihood [saemix
+        ``nmc.is``].
+    is_df : int, default=4
+        Degrees of freedom of the Student t proposal of importance sampling
+        [saemix ``nu.is``].
+    seed : int, default=23456
+        Seed of every random draw of the fit [saemix ``seed``]: the result does
+        not depend on the number of cores or on the device.
 
     Attributes
     ----------
@@ -124,6 +193,39 @@ class NonlinearMixedEffects:
         conditional weighted residuals (NaN on non-observation records).
     eta_shrinkage_ : Array of float64
     eps_shrinkage_ : float
+    loglik_is_, loglik_lin_ : float
+        SAEM only: the log-likelihood by importance sampling and by
+        linearisation (with their constants). ``ofv_`` is the importance
+        sampling -2 log-likelihood without n log 2 pi.
+    ofv_lin_ : float
+        SAEM only: the FOCEI objective at the SAEM estimates.
+    covariance_lin_, se_lin_ : Array of float64
+        SAEM only: the covariance and standard errors by linearisation (the
+        FOCEI S matrix at the estimates), in the order of ``covariance_``;
+        ``covariance_`` and the ``*_se_`` attributes are those of the
+        stochastic approximation.
+    covariance_lin_ok_ : bool
+    cond_mean_eta_, cond_var_eta_ : Array of float32, shape (n_subjects, n_eta)
+        SAEM only: the conditional mean and variance of each subject's random
+        effects; ``eta_`` holds the conditional modes.
+    history_ : Array of float64, shape (n_iter, n_parameters)
+        SAEM only: the estimates after each iteration, in the order of
+        ``covariance_``.
+
+    Notes
+    -----
+    SAEM alternates a simulation step (Metropolis-Hastings kernels for each
+    subject and chain: draws from the prior, a random walk of one random
+    effect at a time and of blocks of them, with adaptive scales) with a
+    stochastic approximation of the sufficient statistics and a maximisation
+    step. The fixed effects of parameters with exponential random effects and
+    their power or exponential covariate effects, OMEGA and an additive or
+    proportional SIGMA have closed forms; the other parameters (fixed effects
+    without a random effect or with an additive or proportional one, linear
+    covariate effects, a combined error) are maximised numerically on the
+    complete-data likelihood at each iteration. All arithmetic is float32
+    with one fixed order of every sum, so the same seed gives the same bits
+    on every device.
 
     Examples
     --------
@@ -134,14 +236,25 @@ class NonlinearMixedEffects:
     >>> m = mojolearn.NonlinearMixedEffects(theta=[2.0, 20.0], omega=[0.1, 0.1], sigma=[0.01])
     >>> dv = m.simulate(ids, time, AMT=amt, seed=1)
     >>> theta = m.fit(ids, time, dv, AMT=amt).theta_
+    >>> s = mojolearn.NonlinearMixedEffects(method="saem", theta=[2.0, 20.0], omega=[0.1, 0.1], sigma=[0.01],
+    ...                                     n_exploratory=100, n_smoothing=50, n_is_samples=500)
+    >>> ll = s.fit(ids, time, dv, AMT=amt).loglik_is_
     """
 
     def __init__(self, model="one_compartment", *, method="focei", theta=None, omega=None, sigma=None, eta=None,
                  eta_model="exponential", error="proportional", covariates=None, max_iter=200, tol=1e-6,
-                 max_inner_iter=50, covariance=True):
+                 max_inner_iter=50, covariance=True, n_burn=5, n_exploratory=300, n_smoothing=100,
+                 exploratory_alpha=0.0, smoothing_alpha=1.0, simulated_annealing=True, n_annealing=None,
+                 annealing_factor=0.97, n_chains=1, n_kernel_iter=(2, 2, 2), target_acceptance=0.4, rw_step=0.4,
+                 rw_init=0.5, optimization_iter=20, optimization_tol=1e-4, n_fim_iter=200, n_is_samples=5000,
+                 is_df=4, seed=23456):
         # Stored by the native owner; validated at fit.
         return _NLME(self, _OP_INITIALIZE, (model, method, theta, omega, sigma, eta, eta_model, error, covariates,
-                                            max_iter, tol, max_inner_iter, covariance), _CONTEXT)
+                                            max_iter, tol, max_inner_iter, covariance, n_burn, n_exploratory,
+                                            n_smoothing, exploratory_alpha, smoothing_alpha, simulated_annealing,
+                                            n_annealing, annealing_factor, n_chains, n_kernel_iter,
+                                            target_acceptance, rw_step, rw_init, optimization_iter, optimization_tol,
+                                            n_fim_iter, n_is_samples, is_df, seed), _CONTEXT)
 
     def fit(self, ID, TIME, DV, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
             ADDL=None, COV=None):
