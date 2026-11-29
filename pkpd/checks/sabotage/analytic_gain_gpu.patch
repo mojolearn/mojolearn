@@ -7,8 +7,8 @@ index f8a169ac74..2cd3b3a1bf 100644
          var e = pk_exp(-pk_m(ws[lam + i], d))
          var g = pk3_gain(ws[lam + i], d)
 +        from std.sys import is_defined
-+        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pkpd-analytic-gpu (lane pk-ode-1): the infusion gain one ulp up
-+            g = pk_a(g, pk_m(g, Float32(1.1920929e-07)))
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pkpd-analytic-gpu (lane pk-ode-1): the infusion gain doubled
++            g = pk_a(g, g)
          for k in range(n):
              tmp[tb + k] = pk_fma(e, x[xb + k], pk_m(g, r[rb + k]))
          # acc += P_i tmp
