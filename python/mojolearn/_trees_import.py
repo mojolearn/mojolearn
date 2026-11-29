@@ -49,8 +49,9 @@ class ImportedTreeModel(_TreesEnsembleBase):
       pair of float32 values carrying its double to about 48 bits, and the
       pairs are summed in the same order, so the float32 margin is the float32
       nearest to LightGBM's double margin unless that margin lies within about
-      ``n_trees * 2**-46`` (relative) of a float32 rounding boundary, where it
-      is one unit in the last place away.
+      ``n_trees * 2**-46`` times the sum of the row's absolute leaf values of a
+      float32 rounding boundary, where it is one unit in the last place away
+      (so a margin that nearly cancels to zero is not claimed exact).
 
     ``mojolearn.TreeExplainer(model)`` explains an imported model, with the
     node covers stored in the model file when ``data`` is None.

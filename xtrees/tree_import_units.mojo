@@ -160,7 +160,9 @@ def imp_margin_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F
 # the T leaves of a row satisfies |Z - S| <= eps = 3 * 2^-48 * sum_t |Z_t|
 # (Z_t the partial sums) + 2^-53 * sum_t |S_t| (LightGBM's own roundings) +
 # 2^-49 * sum_t |v_t| (each leaf's pair carries 48 bits of its double) +
-# T * 2^-126 (flushed subnormal error terms); the returned float32 margin
+# T * 2^-126 (flushed subnormal error terms), all bounded by about
+# T * 2^-46 * sum_t |v_t| (an absolute bound: a margin that cancels to near
+# zero is not claimed exact); the returned float32 margin
 # round32(Z) therefore equals round32(S), the float32 nearest to LightGBM's
 # result, unless S lies within eps of a float32 rounding boundary, and then
 # differs from it by one unit in the last place. A plain float32 sum would
