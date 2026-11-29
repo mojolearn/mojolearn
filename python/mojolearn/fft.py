@@ -6,7 +6,8 @@
 `fftn`, `ifftn`, `rfftn` and `irfftn` along several. Every transform takes `n` (or `s`) to crop or zero-pad the
 input, `axis` (or `axes`), and `norm` (``"backward"``, ``"ortho"`` or ``"forward"``) with numpy's meanings.
 `fftfreq`, `rfftfreq`, `fftshift` and `ifftshift` are the helpers. `RealSHT` and `InverseRealSHT` are the scalar
-spherical harmonic transforms (torch-harmonics' names and parameters) on equiangular and Gauss-Legendre grids.
+spherical harmonic transforms (torch-harmonics' names and parameters) on equiangular, Gauss-Legendre and
+Gauss-Lobatto grids.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
@@ -421,8 +422,9 @@ class RealSHT:
         Number of degrees; by default `nlat`.
     mmax : int, optional
         Number of orders, at most ``nlon // 2 + 1`` (the default).
-    grid : {"equiangular", "legendre-gauss"}, default "equiangular"
-        Latitudes: equally spaced with the poles (Clenshaw-Curtis weights), or the Gauss-Legendre nodes.
+    grid : {"equiangular", "legendre-gauss", "lobatto"}, default "equiangular"
+        Latitudes: equally spaced with the poles (Clenshaw-Curtis weights), the Gauss-Legendre nodes, or the
+        Gauss-Lobatto-Legendre nodes (the poles included).
     norm : {"ortho", "four-pi", "schmidt"}, default "ortho"
         Normalization of the spherical harmonics.
     csphase : bool, default True

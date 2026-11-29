@@ -196,7 +196,7 @@ def test_refusals():
         fft.fftfreq(0)
 
 
-@pytest.mark.parametrize("grid", ["legendre-gauss", "equiangular"])
+@pytest.mark.parametrize("grid", ["legendre-gauss", "equiangular", "lobatto"])
 def test_sht_constant_field(grid):
     sht = fft.RealSHT(8, 16, grid=grid)
     assert (sht.nlat, sht.nlon, sht.lmax, sht.mmax, sht.grid, sht.norm, sht.csphase) == (8, 16, 8, 9, grid, "ortho",
@@ -230,8 +230,6 @@ def test_sht_roundtrip_band_limited(norm):
 
 
 def test_sht_refusals():
-    with pytest.raises(NotImplementedError, match="lobatto"):
-        fft.RealSHT(8, 16, grid="lobatto")
     with pytest.raises(ValueError, match="grid"):
         fft.RealSHT(8, 16, grid="healpix")
     with pytest.raises(ValueError, match="norm"):
@@ -248,3 +246,18 @@ def test_sht_refusals():
         fft.InverseRealSHT(8, 16)(np.zeros((8, 9), dtype=np.float32))
     with pytest.raises(ValueError, match="device"):
         fft.RealSHT(8, 16, device="tpu")
+
+
+def test_sht_lobatto_roundtrip():
+    """The Gauss-Lobatto grid (lane fft-2) is exact for degrees up to 2 nlat - 3: a field band-limited to lmax =
+    nlat - 1 comes back."""
+    nlat, nlon = 9, 16
+    rng = np.random.default_rng(5)
+    lmax = nlat - 1
+    c = rng.standard_normal((lmax, lmax)) + 1j * rng.standard_normal((lmax, lmax))
+    c[np.triu_indices(lmax, 1)] = 0
+    c[:, 0] = c[:, 0].real
+    c = c.astype(np.complex64)
+    isht = fft.InverseRealSHT(nlat, nlon, lmax=lmax, mmax=lmax, grid="lobatto")
+    sht = fft.RealSHT(nlat, nlon, lmax=lmax, mmax=lmax, grid="lobatto")
+    _close(_c(sht(np.asarray(isht(c)))), c, tol=1e-4)

@@ -111,10 +111,12 @@ def _(ml, X, yc, yr, Xh=None):
     gl = ml.fft.RealSHT(6, 12, grid="legendre-gauss")
     eq = ml.fft.RealSHT(6, 12, lmax=5, mmax=4, grid="equiangular", norm="schmidt", csphase=False)
     inv = ml.fft.InverseRealSHT(6, 12, lmax=5, mmax=7, grid="legendre-gauss", norm="four-pi")
+    lob = ml.fft.RealSHT(6, 12, grid="lobatto")  # lane fft-2: the Gauss-Lobatto grid
     return _functions_resident(ml, "fft.RealSHT", lambda p: dict(
         gauss=_functions_d(gl(p(fields))),
         equi=_functions_d(eq(p(fields))),
-        inverse=_functions_d(inv(p(coeffs)))), form="scalar")
+        inverse=_functions_d(inv(p(coeffs))),
+        lobatto=_functions_d(lob(p(fields)))), form="scalar")
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-fft-c2c", "fn-fft-real", "fn-fft-nd", "fn-fft-helpers", "fn-fft-sht")

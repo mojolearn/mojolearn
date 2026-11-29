@@ -28,7 +28,9 @@ from x_fft.fft_plan import (
     fft_bluestein_length, fft_twiddle,
 )
 from x_fft.host.fft_host import fft_run_host
-from x_fft.sht_plan import sht_nodes, sht_table, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_NORM_ORTHO
+from x_fft.sht_plan import (
+    sht_nodes, sht_table, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_GRID_LOBATTO, SHT_NORM_ORTHO,
+)
 from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, XFftShtLease
 
 comptime _PI = 3.14159265358979323846
@@ -271,8 +273,8 @@ def _sht(op: Int, x: List[Float32], table: List[Float32], batch: Int, nlat: Int,
 
 
 def test_sht_grids() raises:
-    var grids: List[Int] = [SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR]
-    for gi in range(2):  # small-loop: the two grids
+    var grids: List[Int] = [SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_GRID_LOBATTO]
+    for gi in range(3):  # small-loop: the three grids
         var x = List[Float64]()
         var w = List[Float64]()
         sht_nodes(9, grids[gi], x, w)
@@ -293,6 +295,17 @@ def test_sht_grids() raises:
         cubic += w[k] * x4
         eighth += w[k] * x8 * x8
     require(abs(cubic - 2.0 / 5.0) < 1e-13 and abs(eighth - 2.0 / 17.0) < 1e-13, "Gauss-Legendre exact to degree 17")
+    # lane fft-2: Gauss-Lobatto on 9 nodes has the poles and is exact to degree 2 x 9 - 3 = 15
+    var lx = List[Float64]()
+    var lw = List[Float64]()
+    sht_nodes(9, SHT_GRID_LOBATTO, lx, lw)
+    require(lx[0] == 1.0 and lx[8] == -1.0, "Lobatto nodes include the poles")
+    var m14 = 0.0
+    for k in range(9):  # small-loop: the nodes
+        var x2 = lx[k] * lx[k]
+        var x4 = x2 * x2
+        m14 += lw[k] * x4 * x4 * x4 * x2
+    require(abs(m14 - 2.0 / 15.0) < 1e-13, "Gauss-Lobatto exact to degree 15, got " + String(m14))
 
 
 def test_sht_constant_and_roundtrip() raises:

@@ -51,7 +51,8 @@ from x_fft.fft_plan import (
     FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_MAX_N,
 )
 from x_fft.sht_plan import (
-    sht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI, SHT_NORM_SCHMIDT,
+    sht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,
+    SHT_NORM_SCHMIDT,
 )
 # The operation codes python/mojolearn/fft.py passes (literals there, in this order).
 comptime FFT_DOOR_FFT = 1
@@ -722,10 +723,9 @@ def _sht_grid(value: PythonObject) raises -> Int:
         if s == "legendre-gauss":
             return SHT_GRID_LEGENDRE_GAUSS
         if s == "lobatto":
-            raise Error("NotImplementedError: mojolearn.fft: grid='lobatto' is not implemented; use "
-                        + "'equiangular' or 'legendre-gauss'")
+            return SHT_GRID_LOBATTO
     raise Error("ValueError: Unknown quadrature mode " + String(py_call(b.repr, value))
-                + "; grid must be 'equiangular' or 'legendre-gauss'")
+                + "; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'")
 
 
 def _sht_norm(value: PythonObject) raises -> Int:
@@ -773,8 +773,8 @@ def _sht_init(args: PythonObject, context: PythonObject) raises -> FftJob:
     var inverse = Bool(py=args[8])
     # the device word is admitted here (refused in the shared words before any table is made) and again per call
     var route = _route(args[9], String("InverseRealSHT") if inverse else String("RealSHT"), context)
-    if grid == SHT_GRID_EQUIANGULAR and nlat < 2:
-        raise Error("ValueError: mojolearn.fft: an equiangular grid needs at least 2 latitudes")
+    if (grid == SHT_GRID_EQUIANGULAR or grid == SHT_GRID_LOBATTO) and nlat < 2:
+        raise Error("ValueError: mojolearn.fft: an equiangular or Lobatto grid needs at least 2 latitudes")
     if mmax * lmax * nlat > FFT_MAX_N:
         raise Error("ValueError: mojolearn.fft: the transform's table of mmax x lmax x nlat words is above 2**30")
     var words = List[Float32]()
