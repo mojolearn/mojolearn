@@ -12,9 +12,13 @@ KNOTS = ('  aa5bc9:\tcall   f21560 <std::python::python_object::PythonObject::__
          '[!kgen.string](::StringLiteral[$0])_REMOVED_ARG,value.value`2x="knots">')
 
 
+def _fake_objdump(listing):
+    # scan() streams objdump through Popen (2026-11-29): the stub gives it the listing's lines and exit 0
+    return lambda *a, **k: SimpleNamespace(stdout=iter(listing.splitlines(keepends=True)), wait=lambda: 0)
+
+
 def _scan_with(monkeypatch, listing):
-    monkeypatch.setattr(isa.subprocess, "run",
-                        lambda *a, **k: SimpleNamespace(returncode=0, stdout=listing, stderr=""))
+    monkeypatch.setattr(isa.subprocess, "Popen", _fake_objdump(listing))
     return isa.scan(Path("fake.so"))
 
 
@@ -49,8 +53,7 @@ def test_the_scan_is_parallel_by_cores_and_memory_and_reports_in_file_order(tmp_
     assert isa.workers_for(sos, {"ISA_BASELINE_WORKERS": "2"}) == 2
     assert 1 <= isa.workers_for(sos, {}) <= 3
     listing = "0000000000000000 <f>:\n  0:\tret\n"
-    monkeypatch.setattr(isa.subprocess, "run",
-                        lambda *a, **k: SimpleNamespace(returncode=0, stdout=listing, stderr=""))
+    monkeypatch.setattr(isa.subprocess, "Popen", _fake_objdump(listing))
     monkeypatch.setattr(isa.shutil, "which", lambda name: "/usr/bin/objdump")
     monkeypatch.setenv("ISA_BASELINE_WORKERS", "1")
     monkeypatch.setattr(sys, "argv", ["isa_baseline_linux.py", str(tmp_path)])
