@@ -1297,7 +1297,18 @@ class _RadiusEstimatorBase(_NumericModeMixin):
         return _NATIVE_QUERY(self, "rn_graph", (X, radius, mode, sort_results), _QUERY_CONTEXT)
 
 
-_RADIUS_PARAMETERS = """
+
+
+class RadiusNeighborsClassifier(_RadiusEstimatorBase):
+    """Classifier that votes among the training points within a radius.
+
+    Each query's class is decided by the training points within `radius` of
+    it, as scikit-learn's ``RadiusNeighborsClassifier``: the class with the
+    largest (weighted) share wins, a tie going to the lowest class in sorted
+    order. The search is exact. Probabilities are float32.
+
+    Parameters
+    ----------
     radius : float, default 1.0
         Range of the neighbor search; must be positive and finite.
     weights : {'uniform', 'distance'} or None, default 'uniform'
@@ -1335,19 +1346,7 @@ _RADIUS_PARAMETERS = """
         the device, or across every CPU core on the CPU.
     device : {None, 'gpu', 'cpu'}, default None
         Where the estimator runs. None uses this installation's device.
-"""
-
-
-class RadiusNeighborsClassifier(_RadiusEstimatorBase):
-    __doc__ = """Classifier that votes among the training points within a radius.
-
-    Each query's class is decided by the training points within `radius` of
-    it, as scikit-learn's ``RadiusNeighborsClassifier``: the class with the
-    largest (weighted) share wins, a tie going to the lowest class in sorted
-    order. The search is exact. Probabilities are float32.
-
-    Parameters
-    ----------""" + _RADIUS_PARAMETERS + """    outlier_label : int, str, 'most_frequent', list or None, default None
+    outlier_label : int, str, 'most_frequent', list or None, default None
         The label of a query with no training point within `radius`. None
         raises ``ValueError`` naming such queries; 'most_frequent' takes the
         most frequent training label of each output; a list gives one label
@@ -1475,7 +1474,7 @@ class RadiusNeighborsClassifier(_RadiusEstimatorBase):
 
 
 class RadiusNeighborsRegressor(_RadiusEstimatorBase):
-    __doc__ = """Regressor that averages the targets of the training points within a radius.
+    """Regressor that averages the targets of the training points within a radius.
 
     Each prediction is the mean target of the training points within
     `radius` of the query, or with ``weights='distance'`` the weighted mean
@@ -1484,7 +1483,45 @@ class RadiusNeighborsRegressor(_RadiusEstimatorBase):
     NaN, with a ``UserWarning``. Targets and predictions are float32.
 
     Parameters
-    ----------""" + _RADIUS_PARAMETERS + """
+    ----------
+    radius : float, default 1.0
+        Range of the neighbor search; must be positive and finite.
+    weights : {'uniform', 'distance'} or None, default 'uniform'
+        'uniform' (or ``None``) weights every neighbor equally. 'distance'
+        weights a neighbor by ``1 / d``; when a query has neighbors at
+        distance exactly zero, those get weight 1 and the rest of that row 0,
+        as in scikit-learn. A callable raises ``ValueError``: a Python
+        function cannot run inside the compiled vote.
+    algorithm : {'auto', 'ball_tree', 'kd_tree', 'brute'}, default 'auto'
+        Accepted for scikit-learn compatibility. Every value runs the same
+        exact search (a random ball cover; brute force under the fingerprint
+        metrics) and returns the same neighbors.
+    leaf_size : int, default 30
+        Accepted for scikit-learn compatibility; no tree is built, so it is
+        not read.
+    p : float, default 2
+        Minkowski exponent, read by ``metric='minkowski'`` (or 'lp'); must
+        be finite and at least 1. Under any other metric a value other than
+        2 raises ``ValueError``.
+    metric : str, default 'minkowski'
+        A true metric: 'minkowski'/'lp', 'euclidean'/'l2',
+        'manhattan'/'l1'/'cityblock'/'taxicab', 'chebyshev'/'linf'; or a
+        molecular fingerprint metric, 'tanimoto' (also 'jaccard') on
+        bit-packed integer rows or boolean rows, 'minmax' on non-negative
+        counts. Other names and callables raise ``ValueError``. Unlike
+        scikit-learn, 'minkowski' with ``p=2`` runs the Minkowski
+        computation rather than switching to Euclidean; the two agree to a
+        few units in the last place.
+    metric_params : dict or None, default None
+        Accepted for scikit-learn compatibility. No metric here takes extra
+        keywords, so a non-empty dict raises ``ValueError`` (pass the
+        Minkowski exponent as `p`).
+    n_jobs : int or None, default None
+        Accepted for scikit-learn compatibility; not read. The work runs on
+        the device, or across every CPU core on the CPU.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the estimator runs. None uses this installation's device.
+
     Attributes
     ----------
     outputs_2d_ : bool
