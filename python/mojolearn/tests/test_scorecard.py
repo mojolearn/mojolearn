@@ -191,8 +191,12 @@ def test_logistic_inference():
     assert np.asarray(r.cov_params()).shape == (4, 4)
     assert r.df_model == 3 and r.df_resid == 396 and r.nobs == 400 and not r.penalized
     assert r.llf > r.llnull and 0 < r.prsquared < 1
+    # lane audit-python: another level is computed natively (it was refused in Python); a level outside (0, 1) is
+    # refused
+    assert np.asarray(r.conf_int(alpha=0.1)).shape == (4, 2)
+    assert r.conf_int(alpha=0.05) is r.conf_int()
     with pytest.raises(ValueError, match="alpha"):
-        r.conf_int(alpha=0.1)
+        r.conf_int(alpha=1.5)
     hc = mojolearn.logistic_inference(clf, X, y, cov_type="HC1")
     assert hc.cov_type == "HC1"
     pen = mojolearn.logistic_inference(mojolearn.LogisticRegression(C=0.5).fit(X, y), X, y)

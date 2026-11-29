@@ -24,7 +24,7 @@ from sequence.exec_trait import Exec
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from autograd.rankn import ShapeN
-from bindings.py_balanced import py_call, py_item, py_setitem, py_setattr
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_setattr
 from providers.python.autograd_program_pyapi_door import array_input
 from autograd.scvi_model import (
     ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts, scvi_fit, scvi_infer,
@@ -393,6 +393,33 @@ def _refused_method(code: Int) raises:
                 + "set_state() with the dict get_state() returned")
 
 
+def scvi_runs_on_host(op: PythonObject, model: PythonObject, host: PythonObject) raises -> Bool:
+    """The route of one SCVI call (UNPACK, once per public call; lane audit-python: it was a Python lookup on the
+    device word). The model's `device` is None, 'gpu' or 'cpu' (else ValueError). True when it asks for the CPU and
+    `host` is the host image's `scvi_call`, which the Python module connected at import beside the device image's
+    on a GPU installation: the caller then hands the call to it. In a CPU-only process, and on the host image itself,
+    `host` is None and the call runs where it is. `load` (a classmethod, refused) reads no device."""
+    if Int(py=op) == SCVI_LOAD:
+        return False
+    var b = Python.import_module("builtins")
+    var device = py_get(py_call(b.vars, model), PythonObject("device"))
+    var cpu = False
+    if device is not None:
+        var known = Bool(py=py_call(b.isinstance, device, b.str))
+        if known:
+            var word = String(py=device)
+            cpu = word == "cpu"
+            known = cpu or word == "gpu"
+        if not known:
+            raise Error("ValueError: device must be None, 'gpu' or 'cpu'")
+    if not cpu or host is None:
+        return False
+    if Bool(py=py_call(b.isinstance, host, b.str)):
+        raise Error("ImportError: SCVI(device='cpu') needs the compiled _mojolearn_x_sequence_host binding: "
+                    + String(py=host))
+    return True
+
+
 def scvi_call_py[E: Exec & Movable & Deinitable](
     var ex: E, op: PythonObject, model: PythonObject, args: PythonObject,
 ) raises -> PythonObject:
@@ -491,7 +518,11 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
         raise Error("ValueError: SCVI: params_ does not match the model's settings")
     var paddr = Int(py=py_item(py_item(params.__array_interface__, PythonObject("data")), PythonObject(0)))
     var n = x.rows
-    var n_samples = _int(args[4], "mc_samples" if code == SCVI_LATENT else "n_samples", 1)
+    # get_latent_representation draws one sample when give_mean is False (scvi-tools reads mc_samples only for
+    # the mean); lane audit-python: this choice was made in Python, it is UNPACK's
+    var n_samples = 1
+    if code != SCVI_LATENT or Bool(py=args[3]):
+        n_samples = _int(args[4], "mc_samples" if code == SCVI_LATENT else "n_samples", 1)
     var lib = args[5]
     var latent_library = False
     var library_size = 1.0

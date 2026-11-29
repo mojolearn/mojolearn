@@ -121,9 +121,9 @@ class TtestResult(_TestResult):
         >>> ci.low < res.estimate < ci.high
         True
         """
-        return _stats_door.CALL(_stats_door.T_CI,
-                                (ConfidenceInterval(), self.df, self.standard_error, self.estimate,
-                                 self._alternative, confidence_level), _stats_door.CONTEXT)
+        # one native call; the door reads this result's fields (lane audit-python: they were read here)
+        return _stats_door.CALL(_stats_door.T_CI, (ConfidenceInterval(), self, confidence_level),
+                                _stats_door.CONTEXT)
 
 
 class ConfidenceInterval:

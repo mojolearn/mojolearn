@@ -4,27 +4,38 @@
 # call (`scvi_call` of the x_sequence bindings, providers/python/scvi_pyapi_door.mojo), which reads this object's
 # settings, runs autograd/scvi_model.mojo and writes the fitted attributes. Nothing here computes or validates:
 # the constructor stores its arguments (scikit-learn's rule), the door refuses bad values by name. The two
-# compiled entries (the device image's and the host image's) are connected at their first use and kept.
+# compiled entries (the device image's and, on a GPU installation, the host image's: the CPU table of
+# device="cpu", as Sequential connects it) are connected once at import; the binding call reads the model's
+# `device` word and runs on the host image when it asks for the CPU (lane audit-python: the route was chosen here,
+# per call, by a Python lookup on the device word; now no binding is chosen in Python).
 """scVI, the single-cell variational autoencoder, in Mojolearn."""
 from . import _backend
 
 __all__ = ["SCVI"]
 
-#: device word -> the compiled `scvi_call` entry, connected once (glue: binding resolution, no data)
-_ENTRIES = {}
+
+def _connect():
+    # import-time: the compiled entries, once (glue: binding resolution, no data). A host image that is not built
+    # is kept as its refusal text, said when a device="cpu" model first runs.
+    errors = (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError)
+    try:
+        entry = _backend.binding("_mojolearn_x_sequence").scvi_call
+    except errors as error:
+        message = f"mojolearn: SCVI needs the compiled _mojolearn_x_sequence binding: {error}"
+
+        def entry(*args):
+            raise ModuleNotFoundError(message)
+        return entry, None
+    host = None
+    if _backend.vendor() != "cpu":
+        try:
+            host = _backend.load_host_module("_mojolearn_x_sequence_host").scvi_call
+        except errors as error:
+            host = type(error).__name__ + ": " + str(error)
+    return entry, host
 
 
-def _entry(device):
-    found = _ENTRIES.get(device)
-    if found is None:  # glue: once per device word
-        if device == "cpu" and _backend.vendor() != "cpu":
-            module = _backend.load_host_module("_mojolearn_x_sequence_host")
-        elif device in (None, "gpu", "cpu"):
-            module = _backend.binding("_mojolearn_x_sequence")
-        else:
-            raise ValueError("device must be None, 'gpu' or 'cpu'")
-        found = _ENTRIES[device] = module.scvi_call
-    return found
+_CALL, _HOST = _connect()
 
 
 class SCVI:
@@ -153,11 +164,11 @@ class SCVI:
         """Train on the counts X (n_cells, n_genes), dense or a CSR sparse matrix, with optional integer batch
         codes and label codes (0, 1, ...; labels are read by ``dispersion='gene-label'``); returns self. A CSR X
         stays sparse: each minibatch is made dense on the device."""
-        return _entry(self.device)(0, self, (X, batch, labels))
+        return _CALL(0, self, (X, batch, labels), _HOST)
 
     def fit_transform(self, X, batch=None, labels=None):
         """``fit``, then ``get_latent_representation(X, batch)``: the posterior mean, shape (n_cells, n_latent)."""
-        return _entry(self.device)(6, self, (X, batch, labels))
+        return _CALL(6, self, (X, batch, labels), _HOST)
 
     def get_latent_representation(self, X, batch=None, indices=None, give_mean=True, mc_samples=5000,
                                   batch_size=None, return_dist=False, dataloader=None):
@@ -185,9 +196,8 @@ class SCVI:
         -------
         ndarray of shape (n_cells, n_latent), or a pair of them (mean, variance) with ``return_dist``.
         """
-        return _entry(self.device)(1, self, (X, batch, None, give_mean, mc_samples if give_mean else 1, 1.0, None,
-                                             True, batch_size, None, return_dist,
-                                             (("indices", indices), ("dataloader", dataloader))))
+        return _CALL(1, self, (X, batch, None, give_mean, mc_samples, 1.0, None, True, batch_size, None, return_dist,
+                               (("indices", indices), ("dataloader", dataloader))), _HOST)
 
     def get_normalized_expression(self, X, batch=None, labels=None, indices=None, transform_batch=None,
                                   gene_list=None, library_size=1, n_samples=1, n_samples_overall=None,
@@ -221,11 +231,10 @@ class SCVI:
         ndarray of shape (n_cells, n_genes_kept), or (n_samples, n_cells, n_genes_kept) for several samples
         without ``return_mean``.
         """
-        return _entry(self.device)(2, self, (X, batch, labels, True, n_samples, library_size, transform_batch,
-                                             return_mean, batch_size, gene_list, False,
-                                             (("indices", indices), ("n_samples_overall", n_samples_overall),
-                                              ("weights", weights), ("return_numpy", return_numpy),
-                                              ("dataloader", dataloader))))
+        return _CALL(2, self, (X, batch, labels, True, n_samples, library_size, transform_batch, return_mean,
+                               batch_size, gene_list, False,
+                               (("indices", indices), ("n_samples_overall", n_samples_overall), ("weights", weights),
+                                ("return_numpy", return_numpy), ("dataloader", dataloader))), _HOST)
 
     def posterior_predictive_sample(self, X, batch=None, labels=None, indices=None, n_samples=1, gene_list=None,
                                     batch_size=None, dataloader=None):
@@ -249,29 +258,28 @@ class SCVI:
         ndarray of shape (n_cells, n_genes_kept), or (n_cells, n_genes_kept, n_samples) for several samples
         (scvi-tools' layout; a dense array where scvi-tools returns a sparse one).
         """
-        return _entry(self.device)(3, self, (X, batch, labels, True, n_samples, 1.0, None, True, batch_size,
-                                             gene_list, False,
-                                             (("indices", indices), ("dataloader", dataloader))))
+        return _CALL(3, self, (X, batch, labels, True, n_samples, 1.0, None, True, batch_size, gene_list, False,
+                               (("indices", indices), ("dataloader", dataloader))), _HOST)
 
     def get_elbo(self, X, batch=None, labels=None, indices=None, batch_size=None, return_mean=True,
                  dataloader=None):
         """The evidence lower bound, as scvi-tools' ``get_elbo``: the mean over cells (or each cell's, without
         ``return_mean``) of minus the reconstruction loss and the KL divergence; higher is better."""
-        return _entry(self.device)(4, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None,
-                                             False, (("indices", indices), ("dataloader", dataloader))))
+        return _CALL(4, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None, False,
+                               (("indices", indices), ("dataloader", dataloader))), _HOST)
 
     def get_reconstruction_error(self, X, batch=None, labels=None, indices=None, batch_size=None,
                                  return_mean=True, dataloader=None):
         """The log-likelihood term of the ELBO, as scvi-tools' ``get_reconstruction_error``: a dict
         ``{'reconstruction_loss': value}``, the mean over cells (or each cell's) of the counts' log-likelihood
         given one posterior sample; higher is better."""
-        return _entry(self.device)(5, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None,
-                                             False, (("indices", indices), ("dataloader", dataloader))))
+        return _CALL(5, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None, False,
+                               (("indices", indices), ("dataloader", dataloader))), _HOST)
 
     def get_marginal_ll(self, X, batch=None, labels=None, indices=None, n_mc_samples=1000, batch_size=None,
                         return_mean=True, dataloader=None):
         """Not offered: raises NotImplementedError naming ``get_elbo`` and ``get_reconstruction_error``."""
-        return _entry(self.device)(7, self, ())
+        return _CALL(7, self, (), _HOST)
 
     def get_state(self):
         """The fitted model as a dict of plain values and arrays.
@@ -292,18 +300,18 @@ class SCVI:
         >>> SCVI().set_state(state).get_latent_representation(X).shape
         (100, 4)
         """
-        return _entry(self.device)(8, self, ())
+        return _CALL(8, self, (), _HOST)
 
     def set_state(self, state):
         """Restore a model from the dict :meth:`get_state` returned; returns self. The parameters' count is
         checked against the settings before anything changes."""
-        return _entry(self.device)(9, self, (state,))
+        return _CALL(9, self, (state,), _HOST)
 
     def save(self, dir_path, prefix=None, overwrite=False, save_anndata=False, **kwargs):
         """Not offered (scvi-tools writes a PyTorch file): pickle the estimator, or keep :meth:`get_state`."""
-        return _entry(self.device)(10, self, ())
+        return _CALL(10, self, (), _HOST)
 
     @classmethod
     def load(cls, dir_path, adata=None, **kwargs):
         """Not offered: unpickle a saved estimator, or call :meth:`set_state` with a :meth:`get_state` dict."""
-        return _entry(None)(11, cls, ())
+        return _CALL(11, cls, (), _HOST)

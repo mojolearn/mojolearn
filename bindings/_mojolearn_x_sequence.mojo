@@ -27,7 +27,8 @@ from autograd.session_lifetime import SessionLifetime
 from providers.python.autograd_session_lifetime_pyapi_pack import ops_session_create_py
 from providers.python.small_mlp_program_pyapi_pack import small_mlp_program_open_py, small_mlp_program_run_py, small_mlp_sessions_py
 from autograd.small_mlp_program import SMALL_MLP_PROGRAM_OPEN, SMALL_MLP_PROGRAM_SESSIONS
-from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, SCVI_FIT_TRANSFORM  # scvi-2
+from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, scvi_runs_on_host, SCVI_FIT_TRANSFORM  # scvi-2
+from bindings.py_balanced import py_call  # audit-python: SCVI's device='cpu' hand-over to the host image
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from sequence.opt_entry_device import publish_seq_opt_entries
@@ -326,8 +327,12 @@ def small_mlp_program_binding(op: PythonObject, addresses: PythonObject, ints: P
 
 
 # scvi-2 begin: SCVI's one binding call (providers/python/scvi_pyapi_door.mojo, autograd/scvi_model.mojo)
-def scvi_binding(op: PythonObject, model: PythonObject, args: PythonObject) raises -> PythonObject:
-    """SCVI fit and inference on the device executor (op 6: fit then the mean latent representation)."""
+def scvi_binding(op: PythonObject, model: PythonObject, args: PythonObject, host: PythonObject) raises -> PythonObject:
+    """SCVI fit and inference on the device executor (op 6: fit then the mean latent representation). A model with
+    device='cpu' runs on `host`, the host image's entry connected at import (lane audit-python: the route is read
+    here, once per call, not chosen in Python)."""
+    if scvi_runs_on_host(op, model, host):
+        return py_call(host, op, model, args, PythonObject(None))
     if Int(py=op) == SCVI_FIT_TRANSFORM:
         var fitted = scvi_call_py[DeviceExec](DeviceExec(), PythonObject(0), model, args)
         return scvi_call_py[DeviceExec](DeviceExec(), PythonObject(1), fitted, scvi_latent_args(args))
