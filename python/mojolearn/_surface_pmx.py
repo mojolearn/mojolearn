@@ -50,4 +50,11 @@ TRAINING_LANE_NAMES = {
     "pmx-npde": "npde: Cholesky decorrelation, pd / pde / npd / npde and the gof tests",
     "pmx-npde-inverse": "npde: inverse square-root decorrelation with LLOQ omission",
 }
-PUBLIC_PENDING_LANES = {}
+# RECORD OWED (the next release record): the lanes are new
+PUBLIC_PENDING_LANES = {
+    "pmx-draws": "no reference",
+    "pmx-vpc": "no reference",
+    "pmx-vpc-pc-blq": "no reference",
+    "pmx-npde": "no reference",
+    "pmx-npde-inverse": "no reference",
+}
