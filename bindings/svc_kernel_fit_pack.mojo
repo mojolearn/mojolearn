@@ -18,7 +18,9 @@ from bindings.svc_kernel_fit_unpack import SvcFitUnpacked
 def svc_fit_vectors(unpacked: SvcFitUnpacked, result: SvcFitResult, context: PythonObject) raises -> PythonObject:
     """One-vs-one with support vectors: the public float32
     (total x n_features) `support_vectors_` RUN gathers into; else None."""
-    if unpacked.plan.classes > 2 and result.total > 0:
+    # lane radius-est-1 (chem-graph-4 doubt 3): a fingerprint-kernel fit publishes the fingerprint rows of its
+    # support vectors (`svm_fp_publish`), so no Gram rows are allocated or gathered for it (one compare per fit).
+    if unpacked.plan.classes > 2 and result.total > 0 and unpacked.fp.metric < 0:
         return family_array(Python.tuple(PythonObject(result.total), PythonObject(unpacked.plan.cols)), "<f4", context)
     return PythonObject(None)
 
@@ -100,8 +102,10 @@ def svc_fit_pack(unpacked: SvcFitUnpacked, result: SvcFitResult, vectors: Python
         var n_support = result.supports
         var intercept = svc_scalar_array(svc_round_f32(result.solved.info[0]), "<f4", context)
         var support = _i4(result.solved.support, n_support, context)
-        var support_vectors = _f4(result.solved.vectors, n_support * n_cols,
-                                  Python.tuple(PythonObject(n_support), PythonObject(n_cols)), context)
+        # lane radius-est-1: a fingerprint-kernel fit's support_vectors_ is written by `svm_fp_publish`; the
+        # n_SV x n Gram-row copy is not made for it (one compare per fit).
+        var support_vectors = PythonObject(None) if unpacked.fp.metric >= 0 else _f4(
+            result.solved.vectors, n_support * n_cols, Python.tuple(PythonObject(n_support), PythonObject(n_cols)), context)
         var dual_coef = _f4(result.solved.dual, n_support, Python.tuple(PythonObject(1), PythonObject(n_support)), context)
         py_setitem(fields, nk[].k_input_copied_, PythonObject(unpacked.copied))
         if py_contains(fields, nk[].k__pairs):
