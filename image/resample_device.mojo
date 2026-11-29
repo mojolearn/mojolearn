@@ -668,7 +668,8 @@ def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32
     var n_out = img_count(out_d, rank)
     var words = List[Float32](length=3, fill=Float32(0))
     var b = _up_f32(ctx, words)
-    var pib = _up_i32(ctx, _pass_plan(rank, in_d, out_d))
+    var plan_words = _pass_plan(rank, in_d, out_d)
+    var pib = _up_i32(ctx, plan_words)
     _minmax_device(ctx, src.unsafe_ptr(), b.unsafe_ptr(), pib.unsafe_ptr(), IW_IN, 0, 1, n_in, 0)
     ctx.enqueue_function[img_label_scan_kernel](
         src.unsafe_ptr(), b.unsafe_ptr(), Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
@@ -700,6 +701,7 @@ def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32
     _ = pib^
     _ = b^
     _ = len(words)
+    _ = len(plan_words)
     _ = len(got)
     return dst^
 
