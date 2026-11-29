@@ -78,8 +78,9 @@ def _device(word: PythonObject, who: String, context: PythonObject, b: PythonObj
 
 def _alpha(value: PythonObject, who: String, b: PythonObject) raises -> Float64:
     var alpha = Float64(py=py_call(b.float, value))
-    if not (alpha > 0.0 and alpha < 1.0):
-        raise Error("ValueError: " + who + ": alpha must be in (0, 1)")
+    # lifelines 0.30.3 fitters/__init__.py:48: `if not (0 < alpha <= 1.0)` (alpha = 1 is the zero-width band)
+    if not (alpha > 0.0 and alpha <= 1.0):
+        raise Error("ValueError: " + who + ": alpha parameter must be between 0 and 1.")
     return alpha
 
 

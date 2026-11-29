@@ -1,26 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The Kaplan-Meier estimator (lane survival-1, 2026-11-29), as lifelines 0.27 `KaplanMeierFitter.fit` and
-`lifelines.utils.survival_table_from_events`.
+"""The Kaplan-Meier estimator (lane survival-1, 2026-11-29), as lifelines 0.30.3 `KaplanMeierFitter.fit` and
+`lifelines.utils.survival_table_from_events` (checked against the source, lane api-gaps-tab).
 
 THE EVENT TABLE. One row per unique time of the durations and of the entry times (left truncation; without entry
 every subject enters at min(0, the smallest duration), lifelines' birth time): `removed` the weight of the subjects
-whose duration is that time, `observed` the weight of those among them with an event, `censored` = removed -
-observed, `entrance` the weight entering at that time, and `at_risk` = the entrance up to and including the time
-minus the removals strictly before it.
+whose duration is that time, `observed` the weight of those among them with an event (a flag counts as an event
+when its integer part is non-zero, lifelines' `.astype(int)`), `censored` = the integer part of removed - observed,
+`entrance` the weight entering at that time, and `at_risk` = the entrance up to and including the time minus the
+removals strictly before it.
 
-THE ESTIMATE. log S(t) = sum over table rows u <= t of log(n_u - d_u) - log(n_u) (rows with an event; lifelines
-`_additive_estimate`), S = exp(log S); the Greenwood sum V(t) = sum d_u / (n_u (n_u - d_u)). A row where every
-subject at risk has the event (n_u = d_u) makes S = 0 from there on (V is +inf). The curve is read on the output
-timeline (the table's times, or the caller's sorted `timeline`) as a right-continuous step: the last table row at or
-before the time, S = 1 and V = 0 before the first.
+THE ESTIMATE. With n_u the row's population, its at-risk count less the subjects entering at that time (except on
+the first row; lifelines utils/__init__.py:873-881, issue 497), log S(t) = sum over table rows u <= t of
+log(n_u - d_u) - log(n_u) (rows with an event and n_u > 0; lifelines `_additive_estimate`), S = exp(log S); the
+Greenwood sum V(t) = sum d_u / (floor(n_u) (floor(n_u) - d_u)) (kaplan_meier_fitter.py:537-540: the integer part of
+the population; an infinite or undefined term adds nothing). A row where every subject of the population has the
+event (n_u = d_u) makes S = 0 from there on. The curve is read on the output timeline (the table's times, or the
+caller's sorted `timeline`) as a right-continuous step: the last table row at or before the time, S = 1 and V = 0
+before the first.
 
 CONFIDENCE BANDS at level 1 - alpha, z the normal quantile of 1 - alpha / 2, on the Greenwood variance:
   "log-log" (lifelines' exponential Greenwood, the default): v = log S < 0, lower = exp(-exp(log(-v) - z sqrt(V) / v)),
             upper = exp(-exp(log(-v) + z sqrt(V) / v));
   "log":    S exp(-z sqrt(V)) and S exp(z sqrt(V)), clipped to [0, 1];
   "plain":  S -+ z S sqrt(V) (Greenwood's standard error of S), clipped to [0, 1].
-Where S = 1 the band is [1, 1]; where S = 0 it is [0, 0] (lifelines leaves NaN in both places).
+Where S = 1 the band is [1, 1]; where S = 0 it is [0, 0] (lifelines kaplan_meier_fitter.py:531: the same values,
+its NaN at S = 1 filled with 1).
 
 PARALLEL PLAN. The sort and the segment starts split across the cores (survival/common.mojo); every table row is
 one task unit (its sums run over its own sorted rows, ascending); every output time is a unit of the timeline read
@@ -165,7 +170,8 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
                 if k < n:
                     var w = wt[k]
                     removed += w
-                    if ev[k] != 0.0:
+                    # lifelines utils/__init__.py:913 reads the KM flags with `.astype(int)` (0.5 is censored)
+                    if ev[k] >= 1.0 or ev[k] <= -1.0:
                         observed += w
                 elif has_entry:
                     entrance += wt[k - n]
@@ -174,7 +180,8 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
             tp[s] = kp[ip[sp[s]]]
             rp[s] = removed
             op[s] = observed
-            cp[s] = removed - observed
+            # utils/__init__.py:526: `(removed - observed).astype(int)` (truncated for fractional weights)
+            cp[s] = Float64(Int(removed - observed))
             ep[s] = entrance
 
     host_parallelize(rows, s_units)
@@ -213,20 +220,24 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, 
     var dead = False
     for s in range(s_count):  # serial by nature: the running log sum and Greenwood sum (module docstring)
         var d = fit.table.observed[s]
-        if d > 0.0 and not dead:
-            var at = fit.table.at_risk[s]
+        if d > 0.0:
+            # lifelines 0.30.3 utils/__init__.py:873-881: the population of a row is its at-risk count less the
+            # subjects entering at that time (except the first row, whose entrants precede its deaths)
+            var at = fit.table.at_risk[s] - (fit.table.entrance[s] if s > 0 else 0.0)
             var rest = at - d
-            if rest > 0.0:
-                log_s += logd(rest) - logd(at)
-                green += d / mul(at, rest)
-            else:
-                dead = True
-        if dead:
-            row_s[s] = 0.0
-            row_v[s] = inf[DType.float64]()
-        else:
-            row_s[s] = expd(log_s)
-            row_v[s] = green
+            if not dead and at > 0.0:
+                if rest > 0.0:
+                    log_s += logd(rest) - logd(at)
+                elif rest == 0.0:
+                    dead = True
+            # kaplan_meier_fitter.py:537-540: d / (n (n - d)) on the integer part of n, an infinite term read as 0
+            # and an undefined one skipped (NaN skipped by the cumulative sum, then forward-filled)
+            var whole = Float64(Int(at)) if at >= 0.0 else at
+            var term = d / mul(whole, whole - d)
+            if term == term and abs(term) < inf[DType.float64]():
+                green += term
+        row_s[s] = 0.0 if dead else expd(log_s)
+        row_v[s] = green
     var m = s_count if n_timeline == 0 else n_timeline
     fit.timeline = List[Float64](length=m, fill=0.0)
     fit.survival = List[Float64](length=m, fill=1.0)
