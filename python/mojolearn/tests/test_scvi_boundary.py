@@ -65,8 +65,10 @@ def test_fit_attributes_and_shapes():
     assert m.get_latent_representation(X, b).shape == (40, 2)
     assert m.get_normalized_expression(X, b).shape == (40, 9)
     assert m.get_normalized_expression(X, b, n_samples=3, return_mean=False).shape == (3, 40, 9)
-    assert m.posterior_predictive_sample(X, b, n_samples=2).shape == (2, 40, 9)
-    assert isinstance(m.get_elbo(X, b), float) and isinstance(m.get_reconstruction_error(X, b), float)
+    assert m.posterior_predictive_sample(X, b, n_samples=2).shape == (40, 9, 2)  # scvi-tools: samples last
+    assert isinstance(m.get_elbo(X, b), float)
+    rec = m.get_reconstruction_error(X, b)
+    assert list(rec) == ["reconstruction_loss"] and isinstance(rec["reconstruction_loss"], float)
     counts = m.posterior_predictive_sample(X, b)
     assert np.all(counts >= 0) and np.all(counts == np.floor(counts))
 
@@ -133,3 +135,132 @@ def test_program_fit_schedule_and_validation():
         assert fitted.validation_curve_.shape == fitted.loss_curve_.shape
         with pytest.raises(Exception, match="also trained"):
             prog.fit(X, targets=y, optimizer=opt, parameters=[w, klw], epochs=1, schedule=(klw, 0.0, 1.0, 2, "epoch"))
+
+
+# lane scvi-3 (2026-11-29): the methods as scvi-tools documents them; sparse input; the state; refusals by name
+_METHODS = {
+    "get_latent_representation": ["X", "batch", "indices", "give_mean", "mc_samples", "batch_size", "return_dist",
+                                  "dataloader"],
+    "get_normalized_expression": ["X", "batch", "labels", "indices", "transform_batch", "gene_list", "library_size",
+                                  "n_samples", "n_samples_overall", "weights", "batch_size", "return_mean",
+                                  "return_numpy", "silent", "dataloader"],
+    "posterior_predictive_sample": ["X", "batch", "labels", "indices", "n_samples", "gene_list", "batch_size",
+                                    "dataloader"],
+    "get_elbo": ["X", "batch", "labels", "indices", "batch_size", "return_mean", "dataloader"],
+    "get_reconstruction_error": ["X", "batch", "labels", "indices", "batch_size", "return_mean", "dataloader"],
+    "get_marginal_ll": ["X", "batch", "labels", "indices", "n_mc_samples", "batch_size", "return_mean",
+                        "dataloader"],
+}
+
+
+def test_method_signatures():
+    from mojolearn import SCVI
+    for name, want in _METHODS.items():  # over the methods
+        params = inspect.signature(getattr(SCVI, name)).parameters
+        assert [p for p in params if p != "self"] == want, name
+    p = inspect.signature(SCVI.get_latent_representation).parameters
+    assert p["give_mean"].default is True and p["mc_samples"].default == 5000 and p["return_dist"].default is False
+    p = inspect.signature(SCVI.get_normalized_expression).parameters
+    assert p["library_size"].default == 1 and p["n_samples"].default == 1 and p["return_mean"].default is True
+
+
+class _Csr:
+    """A CSR container without SciPy (the door reads indptr, indices, data, shape and format)."""
+    format = "csr"
+
+    def __init__(self, dense, index_dtype=np.int32):
+        rows, cols = np.nonzero(dense)
+        self.shape = dense.shape
+        self.indptr = np.searchsorted(rows, np.arange(dense.shape[0] + 1)).astype(index_dtype)
+        self.indices = cols.astype(index_dtype)
+        self.data = dense[rows, cols].astype(np.float32)
+
+
+@needs_binding
+@pytest.mark.parametrize("index_dtype", [np.int32, np.int64])
+def test_sparse_counts_match_dense(index_dtype):
+    from mojolearn import SCVI
+    X, b = _data()
+    kw = dict(n_hidden=6, n_latent=2, max_epochs=2, batch_size=16, train_size=0.75, check_val_every_n_epoch=1,
+              use_observed_lib_size=False)
+    dense = SCVI(**kw).fit(X, b)
+    sparse = SCVI(**kw).fit(_Csr(X, index_dtype), b)
+    # the same rows densified on the device: the same words as the dense fit
+    assert np.array_equal(dense.params_, sparse.params_)
+    assert np.array_equal(dense.get_latent_representation(X, b), sparse.get_latent_representation(_Csr(X), b))
+
+
+@needs_binding
+def test_sparse_refusals():
+    from mojolearn import SCVI
+    X, b = _data()
+    bad = _Csr(X)
+    bad.indices = bad.indices.copy()
+    bad.indices[0] = 99
+    with pytest.raises(Exception, match="column index"):
+        SCVI(max_epochs=1).fit(bad, b)
+    csc = _Csr(X)
+    csc.format = "csc"
+    with pytest.raises(Exception, match="CSR form"):
+        SCVI(max_epochs=1).fit(csc, b)
+
+
+@needs_binding
+def test_scvi_tools_outputs():
+    from mojolearn import SCVI
+    X, b = _data()
+    m = SCVI(n_hidden=6, n_latent=3, max_epochs=1).fit(X, b)
+    mean, var = m.get_latent_representation(X, b, return_dist=True)
+    assert mean.shape == var.shape == (40, 3) and np.all(var > 0)
+    assert np.array_equal(mean, m.get_latent_representation(X, b))
+    keep = m.get_normalized_expression(X, b, gene_list=[7, 2, 2])
+    assert keep.shape == (40, 2)
+    assert np.array_equal(keep, m.get_normalized_expression(X, b)[:, [2, 7]])  # var order, each once
+    assert m.get_normalized_expression(X, b, transform_batch=[0, 1]).shape == (40, 9)
+    assert m.posterior_predictive_sample(X, b, n_samples=3, gene_list=[0, 4]).shape == (40, 2, 3)
+    per_cell = m.get_elbo(X, b, return_mean=False)
+    assert per_cell.shape == (40,) and np.isclose(per_cell.mean(), m.get_elbo(X, b), rtol=1e-4)
+    assert m.get_elbo(X, b) < 0  # minus the loss: higher is better
+    assert m.get_reconstruction_error(X, b, return_mean=False)["reconstruction_loss"].shape == (40,)
+
+
+@needs_binding
+def test_logistic_normal_mean():
+    from mojolearn import SCVI
+    X, b = _data()
+    m = SCVI(n_hidden=6, n_latent=3, max_epochs=1, latent_distribution="ln").fit(X, b)
+    z = m.get_latent_representation(X, b, mc_samples=200)
+    assert z.shape == (40, 3) and np.allclose(z.sum(axis=1), 1.0, atol=1e-4)
+    assert np.array_equal(z, m.get_latent_representation(X, b, mc_samples=200, batch_size=7))  # chunking-free draws
+
+
+@needs_binding
+def test_state_and_pickle():
+    import pickle
+    from mojolearn import SCVI
+    X, b = _data()
+    m = SCVI(n_hidden=6, n_latent=2, max_epochs=1).fit(X, b)
+    state = m.get_state()
+    assert state["init_params"]["n_latent"] == 2 and state["params"].dtype == np.float32
+    restored = SCVI().set_state(state)
+    assert np.array_equal(restored.get_latent_representation(X, b), m.get_latent_representation(X, b))
+    loaded = pickle.loads(pickle.dumps(m))
+    assert np.array_equal(loaded.get_latent_representation(X, b), m.get_latent_representation(X, b))
+    state["params"] = state["params"][:-1]
+    with pytest.raises(Exception, match="params must hold"):
+        SCVI().set_state(state)
+
+
+@needs_binding
+def test_refused_by_name():
+    from mojolearn import SCVI
+    X, b = _data()
+    m = SCVI(n_hidden=6, n_latent=2, max_epochs=1).fit(X, b)
+    for call, words in ((lambda: m.get_marginal_ll(X, b), "get_marginal_ll is not offered"),
+                        (lambda: m.save("model_dir"), "save is not offered"),
+                        (lambda: SCVI.load("model_dir"), "load is not offered"),
+                        (lambda: m.get_latent_representation(X, b, indices=[0, 1]), "indices is not offered"),
+                        (lambda: m.get_normalized_expression(X, b, return_numpy=False), "return_numpy=False"),
+                        (lambda: m.get_normalized_expression(X, b, gene_list=["CD3E"]), "not names")):
+        with pytest.raises(Exception, match=words):
+            call()
