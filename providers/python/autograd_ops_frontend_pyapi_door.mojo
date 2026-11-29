@@ -214,6 +214,8 @@ def _adaptive_sizes(x: PythonObject, n: Int) raises -> List[Int]:
 # session-ops-pool end
 # session-ops-extra begin
 from autograd.autograd_ops_frontend_run import _SOP_SEQUENCE_MASK, _SOP_TOPK, _SOP_GATHER, _SOP_LOGSUMEXP
+from autograd.autograd_ops_frontend_run import _SOP_FLIP  # nn-3d-infer
+from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
 from autograd.session_ops_extra import (
     OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
     OPS_SOFT_CROSS_ENTROPY_WEIGHTED,
@@ -1701,5 +1703,11 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             code = _spf_unpack(op, args, hs, ints, fs)
             return PythonObject(s[].op(code, hs, ints, fs))
         # scvi-1 end
-        raise Error("unknown native session operation: " + String(operation))
+        # nn-3d-infer: flip after every name of before (the special functions' included); args (x, dims)
+        if op == _SOP_FLIP:
+            code = OPS_FLIP
+            hs.append(_int(args[0], "x", 1))
+            ints = _ints(args[1], "dims")
+        else:
+            raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))

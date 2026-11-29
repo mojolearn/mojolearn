@@ -1,0 +1,21 @@
+diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
+--- a/autograd/model_ops.mojo
++++ b/autograd/model_ops.mojo
+@@ -11,6 +11,7 @@
+ from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
+ from core.philox import philox4x32_10
+ from core.half_round import half_round_bits  # lane fp16-infer-1
++from std.sys.compile import is_defined  # SABOTAGE coverage (fp16-infer-1)
+ 
+ comptime OP_AGM_INIT_UNIFORM = 1040
+ comptime OP_AGM_ROW_ARGMAX = 1041
+@@ -118,7 +119,9 @@
+     Integer statements only (core/half_round.mojo half_round_bits): the words go through as bit patterns, never
+     through `ld` / `st` (whose flush to zero is never needed: every half is a normal float32 or a zero), so the
+     host and every GPU write the same words. Thread t = element t; p1 may be p0 (in place)."""
+     var w = bitcast[DType.uint32](a.p0.unsafe_load(t))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (fp16-infer-1): round toward zero, GPU bindings only
++        w = w & ~UInt32(0x1FFF)  # SABOTAGE coverage (fp16-infer-1)
+     a.p1.unsafe_store(t, bitcast[DType.float32](half_round_bits(w)))
+ 
+ 

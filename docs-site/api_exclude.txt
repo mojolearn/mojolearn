@@ -341,3 +341,8 @@ Sequential.instance_norm3d	not yet in a release verification
 # gbdt-import-1 begin: imported XGBoost / LightGBM models
 ImportedTreeModel	not yet in a release verification
 # gbdt-import-1 end
+# nn-3d-infer begin: flip and sliding-window inference
+Sequential.flip	not yet in a release verification
+Sequential.sliding_window_inference	not yet in a release verification
+Session.flip	not yet in a release verification
+# nn-3d-infer end
