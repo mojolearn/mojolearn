@@ -31,7 +31,7 @@ from x_prep.scorecard import (
     SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_HEAD, SCF_IV, SCF_HEAD, SC_METRIC_INDICES, SC_PSI_GIVEN, SC_KS_TWO_SIDED,
     SC_KS_LESS, SC_KS_GREATER, SC_KS_EXACT, SC_KS_OF, SC_COV_NONROBUST, SC_LOGIT_SCALARS, SC_SCALE_PDO_ODDS,
     sc_round_half_even, sc_key_value, sc_row_stats, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
-    sc_points_scale_unit, sc_ndtri, sc_kolmogorov_sf,
+    sc_points_scale_unit, sc_ndtri, sc_kolmogorov_sf, sc_logit_conf_int,
 )
 
 
@@ -215,6 +215,20 @@ def test_scales_and_tails() raises:
     require(_near(sc_ndtri(Float32(0.975)), 1.959963985, 2e-5), "the normal quantile at 0.975")
     require(_near(sc_kolmogorov_sf(Float32(1.0)), 0.2699996, 2e-5), "Kolmogorov Q(1)")
     require(_near(sc_kolmogorov_sf(Float32(0.5)), 0.9639452, 2e-5), "Kolmogorov Q(0.5)")
+
+
+def test_logit_conf_int_level() raises:
+    """lane audit-python: conf_int at another level, b -/+ z(1 - alpha / 2) se (statsmodels' normal interval):
+    b = (0.5, -1), se = (1, 0.25) at alpha 0.1, z(0.95) = 1.6448536."""
+    var beta: List[Float32] = [0.5, -1.0]
+    var bse: List[Float32] = [1.0, 0.25]
+    var ci = List[Float32](length=4, fill=Float32(0))
+    sc_logit_conf_int(2, Float32(0.1), ScF(unsafe_from_address=_fa(beta)), ScF(unsafe_from_address=_fa(bse)),
+                      ScF(unsafe_from_address=_fa(ci)))
+    var z = 1.6448536
+    require(_near(ci[0], 0.5 - z, 2e-5) and _near(ci[1], 0.5 + z, 2e-5), "the first parameter's 90% interval")
+    require(_near(ci[2], -1.0 - 0.25 * z, 2e-5) and _near(ci[3], -1.0 + 0.25 * z, 2e-5),
+            "the second parameter's 90% interval")
 
 
 def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
