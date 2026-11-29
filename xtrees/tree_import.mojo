@@ -1599,7 +1599,8 @@ def _gbdt_oblivious_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: Li
         var parent = pa.pop()
         var side = sd.pop()
         if level == tr.depth:
-            sh.link(parent, side, sh.add_leaf(prefix))
+            var at = sh.add_leaf(prefix)
+            sh.link(parent, side, at)
             continue
         var me = sh.add_split(tr.feature[level], tr.bin[level], borders, treat)
         sh.link(parent, side, me)
@@ -1646,7 +1647,8 @@ def _gbdt_non_symmetric_shape(tr: _GbdtTree, borders: List[List[Float32]], treat
             # a leaf: its bin
             if bin > n:
                 raise Error(who + " sends a row to bin " + String(bin) + " of " + String(n + 1))
-            sh.link(parent, side, sh.add_leaf(bin))
+            var at = sh.add_leaf(bin)
+            sh.link(parent, side, at)
             continue
         if node >= n:
             raise Error(who + " walks to node " + String(node) + " of " + String(n))
@@ -1734,8 +1736,8 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
               or kind == "feature_freq_tensor" or kind.startswith("combination")):
             raise _gbdt_refuse_categorical()
         elif kind == "feature":
-            if n_features < 0 or Int(t[1]) != len(borders):
-                raise Error(who + "features must follow the header, in order")
+            if n_features < 0 or len(t) < 12 or Int(t[1]) != len(borders):
+                raise Error(who + "features must follow the header, in order, with 12 fields or more")
             _gbdt_word(t, 2, "folds", "feature")
             _gbdt_word(t, 4, "one_hot", "feature")
             _gbdt_word(t, 6, "type", "feature")
@@ -1771,7 +1773,7 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             if len(t) != 8 or Int(t[1]) != len(trees) or len(borders) != n_features:
                 raise Error(who + "trees must follow every feature, in order")
             var oblivious = kind == "tree"
-            _gbdt_word(t, 2, "depth" if oblivious else "nodes", kind)
+            _gbdt_word(t, 2, String("depth") if oblivious else String("nodes"), kind)
             _gbdt_word(t, 4, "dim", kind)
             _gbdt_word(t, 6, "weights", kind)
             var size = Int(t[3])
@@ -1790,17 +1792,16 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             leaves_seen.append(0)
             weights_seen.append(0)
         elif kind == "split" or kind == "node":
-            var ti = Int(t[1])
-            if ti < 0 or ti >= len(trees) or trees[ti].oblivious != (kind == "split"):
-                raise Error(who + "a `" + kind + "` record of no " + ("oblivious" if kind == "split" else
-                            "non-symmetric") + " tree")
-            if Int(t[2]) != splits_seen[ti]:
-                raise Error(who + "tree " + t[1] + " records must arrive in order")
             var plain = 5 if kind == "split" else 7
             if len(t) == plain + 2:
                 raise _gbdt_refuse_categorical()  # `split_type take_bin`: a one-hot equality split
             if len(t) != plain:
                 raise Error(who + "malformed `" + kind + "` record")
+            var ti = Int(t[1])
+            if ti < 0 or ti >= len(trees) or trees[ti].oblivious != (kind == "split"):
+                raise Error(who + "a `" + kind + "` record of no tree of its shape")
+            if Int(t[2]) != splits_seen[ti]:
+                raise Error(who + "tree " + t[1] + " records must arrive in order")
             var fid = Int(t[3])
             var bin = Int(t[4])
             if fid < 0 or fid >= n_features or bin < 0:
@@ -1818,14 +1819,18 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
                 trees[ti].right.append(rs)
             splits_seen[ti] += 1
         elif kind == "leaf":
+            if len(t) != 4:
+                raise Error(who + "malformed `leaf` record")
             var ti = Int(t[1])
-            if len(t) != 4 or ti < 0 or ti >= len(trees) or Int(t[2]) != leaves_seen[ti]:
+            if ti < 0 or ti >= len(trees) or Int(t[2]) != leaves_seen[ti]:
                 raise Error(who + "leaf records must follow their tree, in order")
             trees[ti].leaves.append(_gbdt_f32(t[3]))
             leaves_seen[ti] += 1
         elif kind == "weight":
+            if len(t) != 4:
+                raise Error(who + "malformed `weight` record")
             var ti = Int(t[1])
-            if len(t) != 4 or ti < 0 or ti >= len(trees) or not trees[ti].weighted or Int(t[2]) != weights_seen[ti]:
+            if ti < 0 or ti >= len(trees) or not trees[ti].weighted or Int(t[2]) != weights_seen[ti]:
                 raise Error(who + "weight records must follow a weighted tree, in order")
             # 64-bit on the non-symmetric shape, 32-bit on the oblivious one
             if trees[ti].oblivious:
@@ -1840,7 +1845,7 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
         raise Error(who + "the header or the feature block is incomplete")
     if n_trees != len(trees) or len(trees) == 0:
         raise Error(who + "the model holds " + String(len(trees)) + " trees and declares " + String(n_trees)
-                    + (" (TreeExplainer needs at least one)" if len(trees) == 0 else ""))
+                    + " (TreeExplainer needs at least one, as declared)")
     var dim = trees[0].dim
     var covered = True
     for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
@@ -1865,9 +1870,14 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             f.nan_refuse.append(Int32(fe))
     for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
         ref tr = trees[ti]
-        var sh = _gbdt_oblivious_shape(tr, borders, treat) if tr.oblivious else _gbdt_non_symmetric_shape(
-            tr, borders, treat, ti)
-        var cov = _gbdt_covers(sh, tr) if covered else List[Float32]()
+        var sh: _GbdtShape
+        if tr.oblivious:
+            sh = _gbdt_oblivious_shape(tr, borders, treat)
+        else:
+            sh = _gbdt_non_symmetric_shape(tr, borders, treat, ti)
+        var cov = List[Float32]()
+        if covered:
+            cov = _gbdt_covers(sh, tr)
         var count = len(sh.feat)
         if f.n_nodes() + count * dim > 2147483647:
             raise Error(who + "the model's expanded trees exceed 2^31 nodes")
