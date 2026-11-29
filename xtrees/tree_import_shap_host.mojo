@@ -99,6 +99,10 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     if d != f.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(f.n_features))
+    if f.linear:
+        # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
+        raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"
+                    " not a sum of leaf values; tree SHAP values do not apply to it")
     var nt = f.n_trees()
     var nn = f.n_nodes()
     var k = f.n_groups

@@ -1,0 +1,13 @@
+diff --git a/gbdt/options/split_constraints_text.mojo b/gbdt/options/split_constraints_text.mojo
+index a3fffdd838..debbf97b4d 100644
+--- a/gbdt/options/split_constraints_text.mojo
++++ b/gbdt/options/split_constraints_text.mojo
+@@ -154,7 +154,7 @@ def _ctr_groups_on_columns(
+         if c < 0 or c >= n_columns or f < 0 or f >= n_features:
+             raise Error("gbdt_fit: a CTR column source is outside the data")
+         if column_feature[c] < 0:
+-            source[c] = f
++            source[c] = 0  # SABOTAGE coverage-gbdt-interaction_ctr_source: every CTR column read as feature 0
+     for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+         if source[c] < 0:
+             raise Error(

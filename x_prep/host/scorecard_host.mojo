@@ -20,6 +20,7 @@ from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
+    SC_KS_OI, SC_KS_EXACT, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
 )
 
 
@@ -177,7 +178,9 @@ def sc_psi_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUn
 
 
 def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
-    """SC_OP_KS: one unit per column over the host cores."""
+    """SC_OP_KS: the statistic one unit per column over the host cores; then the exact p-value's tiles, one
+    anti-diagonal of tiles after another, each diagonal's (column, tile) units over the host cores (lane
+    gbdt-gaps-1: the recurrence was one serial walk per column)."""
     var n1 = p[0]
     var n2 = p[1]
     var d = p[2]
@@ -185,8 +188,11 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var method = p[4]
     var labelled = p[5] != 0
     var total = n1 + n2
+    # per column, the exact p-value's edge row and column: n1 + n2 + 2 words (sc_ks_exact_words; labelled has the
+    # split of its one column's rows into events and non-events only after its unit, the total is known here)
+    var stride = total + 2
     var u_words = List[UInt64](length=max(d * total, 1), fill=UInt64(0))
-    var w_words = List[Float32](length=max(d * (total + 1), 1), fill=Float32(0))
+    var w_words = List[Float32](length=max(d * stride, 1), fill=Float32(0))
     var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
     var w = _f(Int(w_words.unsafe_ptr()))
     var s1 = _f(a[0])
@@ -197,13 +203,56 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var tasks = host_predict_task_count(d)
     var chunk = host_predict_chunk(d, tasks)
 
-    def columns(c: Int) {imm s1, imm s2, imm ylab, imm outi, imm outf, imm u, imm w, imm chunk, imm d, imm n1,
+    def columns(c: Int) {imm s1, imm s2, imm ylab, imm outi, imm outf, imm u, imm chunk, imm d, imm n1,
                          imm n2, imm alternative, imm method, imm labelled}:
         var lo = c * chunk
         for j in range(lo, min(lo + chunk, d)):
-            sc_ks_unit(j, s1, s2, ylab, n1, n2, d, alternative, method, labelled, u, w, outi, outf)
+            sc_ks_unit(j, s1, s2, ylab, n1, n2, d, alternative, method, labelled, u, outi, outf)
 
     host_parallelize(columns, tasks)
+    # the exact p-value: only when a column owes it (the lattice size is every column's: labelled has one column)
+    var rows_t = 0
+    var cols_t = 0
+    var owed = False
+    for j in range(d):  # small-loop(columns: the method words just written)
+        var oi = outi + j * SC_KS_OI
+        if Int(oi[1]) == SC_KS_EXACT:
+            owed = True
+        if sc_ks_exact_live(oi):
+            rows_t = max(rows_t, sc_ks_exact_tiles(Int(oi[2])))
+            cols_t = max(cols_t, sc_ks_exact_tiles(Int(oi[3])))
+
+    def edges(c: Int) {imm outi, imm w, imm chunk, imm d, imm stride, imm alternative}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_ks_exact_init_unit(j, alternative, outi, w, stride)
+
+    def ends(c: Int) {imm outi, imm outf, imm w, imm chunk, imm d, imm stride}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_ks_exact_end_unit(j, outi, outf, w, stride)
+
+    if owed:
+        host_parallelize(edges, tasks)
+    if owed and rows_t > 0 and cols_t > 0:
+        for diag in range(rows_t + cols_t - 1):  # driver-loop: over the lattice's tile anti-diagonals (each waits on the last)
+            var a_lo = max(0, diag - (cols_t - 1))
+            var a_hi = min(diag, rows_t - 1)
+            var per = a_hi - a_lo + 1
+            var units = d * per
+            var tile_tasks = host_predict_task_count(units)
+            var tile_chunk = host_predict_chunk(units, tile_tasks)
+
+            def tiles(c: Int) {imm outi, imm w, imm tile_chunk, imm units, imm per, imm a_lo, imm diag, imm stride,
+                               imm alternative}:
+                var lo = c * tile_chunk
+                for q in range(lo, min(lo + tile_chunk, units)):
+                    var a_ = a_lo + q % per
+                    sc_ks_exact_tile_unit(q // per, a_, diag - a_, alternative, outi, w, stride)
+
+            host_parallelize(tiles, tile_tasks)
+    if owed:
+        host_parallelize(ends, tasks)
     _ = u_words^
     _ = w_words^
 

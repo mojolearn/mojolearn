@@ -16,7 +16,7 @@ from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY, IMP_FORMAT_LIGHTGBM
-from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
 
 
@@ -79,6 +79,13 @@ def import_objective(handle: Int) raises -> String:
     return state[].entries[i].f.objective_name
 
 
+def import_feature_names(handle: Int) raises -> List[String]:
+    """The feature names the model file stores (lane gbdt-gaps-1); empty when it stores none."""
+    var state = _IMPORT_HOST.get_or_create_ptr()
+    var i = state[].find(handle)
+    return state[].entries[i].f.feature_names.copy()
+
+
 def import_release(handle: Int) raises:
     var state = _IMPORT_HOST.get_or_create_ptr()
     var i = state[].find(handle)
@@ -132,7 +139,24 @@ def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: In
     var to_margin = kind == IMP_KIND_MARGIN or f.objective == IMP_OBJ_IDENTITY
     var scratch = List[Float32](length=1 if to_margin else n * k, fill=0.0)
     var margin = F32P(unsafe_from_address=dst_addr) if to_margin else scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    if f.format == IMP_FORMAT_LIGHTGBM:
+    if f.format == IMP_FORMAT_LIGHTGBM and f.linear:
+        # LightGBM linear trees (lane gbdt-gaps-1): the leaf models, chosen
+        # once per call (a model without linear trees takes the branch below)
+        var value_lo = f.value_lo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var lin_off = f.lin_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var lin_len = f.lin_len.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var lin_feat = f.lin_feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var lin_hi = f.lin_hi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var lin_lo = f.lin_lo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        def _margin_lin(u: Int) {imm d, imm k, imm t0, imm t1, imm avg, imm x, imm base, imm tgroup, imm off,
+                                 imm feat, imm thr, imm left, imm right, imm flags, imm value, imm value_lo,
+                                 imm cat_off, imm cat_len, imm cats, imm lin_off, imm lin_len, imm lin_feat,
+                                 imm lin_hi, imm lin_lo, imm margin}:
+            imp_margin_ff_linear_unit(u, d, k, t0, t1, avg, x, base, tgroup, off, feat, thr, left, right, flags,
+                                      value, value_lo, cat_off, cat_len, cats, lin_off, lin_len, lin_feat, lin_hi,
+                                      lin_lo, margin)
+        _tasks_over(_margin_lin, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
+    elif f.format == IMP_FORMAT_LIGHTGBM:
         # LightGBM's double leaves: the float-float sum (lane shap-interact-1),
         # chosen once per call
         var value_lo = f.value_lo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

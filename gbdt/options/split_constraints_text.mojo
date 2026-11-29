@@ -126,14 +126,89 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
     return spec^
 
 
+def _ctr_groups_on_columns(
+    spec: TSplitConstraints,
+    column_feature: List[Int],
+    n_features: Int,
+    ctr_column: List[Int],
+    ctr_feature: List[Int],
+    mut moved: TSplitConstraints,
+) raises:
+    """The interaction groups of `spec` (over input features) over the
+    learner's columns when CTR columns exist (`split_constraints_on_columns`
+    states the rule). Once per constrained fit, over the columns, groups and
+    features (model structure), never over rows."""
+    var n_columns = len(column_feature)
+    if len(ctr_column) != len(ctr_feature):
+        raise Error("gbdt_fit: the CTR column sources do not pair up")
+    # the source feature of every column: its own input feature, or the
+    # categorical feature of a CTR column; -1 for none
+    var source = List[Int](length=n_columns, fill=-1)
+    for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+        var f = column_feature[c]
+        if f >= 0 and f < n_features:
+            source[c] = f
+    for k in range(len(ctr_column)):  # driver-loop: over the CTR columns (once per constrained fit)
+        var c = ctr_column[k]
+        var f = ctr_feature[k]
+        if c < 0 or c >= n_columns or f < 0 or f >= n_features:
+            raise Error("gbdt_fit: a CTR column source is outside the data")
+        if column_feature[c] < 0:
+            source[c] = f
+    for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+        if source[c] < 0:
+            raise Error(
+                "interaction_constraints with feature combinations"
+                " (max_ctr_complexity above 1, tree CTRs) are not supported:"
+                " a combination column is not one input feature's; set"
+                " max_ctr_complexity=1"
+            )
+    # each feature's columns, in column order (CSR over features)
+    var first = List[Int](length=n_features + 1, fill=0)
+    for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+        first[source[c] + 1] += 1
+    for f in range(n_features):  # driver-loop: over the input features (once per constrained fit)
+        first[f + 1] += first[f]
+    var fill = first.copy()
+    var cols = List[Int](length=n_columns, fill=0)
+    for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+        cols[fill[source[c]]] = c
+        fill[source[c]] += 1
+    moved.group_offsets.append(0)
+    for g in range(spec.group_count()):  # driver-loop: over the interaction groups (once per constrained fit)
+        for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+            var gf = spec.group_features[k]
+            if gf >= 0 and gf < n_features:
+                for q in range(first[gf], first[gf + 1]):  # driver-loop: over one feature's columns
+                    moved.group_features.append(cols[q])
+        moved.group_offsets.append(len(moved.group_features))
+    # a feature with several columns (its CTR columns): one group of its
+    # own, so that its path keeps its sibling columns (the union rule adds
+    # a group's columns below a split on any of them)
+    for f in range(n_features):  # driver-loop: over the input features (once per constrained fit)
+        if first[f + 1] - first[f] > 1:
+            for q in range(first[f], first[f + 1]):  # driver-loop: over one feature's columns
+                moved.group_features.append(cols[q])
+            moved.group_offsets.append(len(moved.group_features))
+
+
 def split_constraints_on_columns(
-    spec: TSplitConstraints, column_feature: List[Int], n_features: Int
+    spec: TSplitConstraints,
+    column_feature: List[Int],
+    n_features: Int,
+    ctr_column: List[Int],
+    ctr_feature: List[Int],
 ) raises -> TSplitConstraints:
     """`spec`, given over the caller's `n_features` input features, over the
     learner's columns: `column_feature[c]` is the input feature column `c`
     bins (a numeric or a one-hot column), or -1 for a column that is a
-    target statistic of categorical features (a CTR column). Called once per
-    constrained fit by both columns (`gbdt/train.mojo`, the host fit).
+    target statistic of categorical features (a CTR column) or a tree-CTR
+    slot. `ctr_column[k]` is a CTR column and `ctr_feature[k]` the ONE
+    categorical feature whose target statistic it is (the simple CTRs: a
+    fit on Depthwise or Lossguide, the only growers that take constraints,
+    builds no feature combinations; `max_ctr_complexity > 1` is refused
+    there). Called once per constrained fit by both columns
+    (`gbdt/train.mojo`, the host fit).
 
     A fit without CTR columns has one column per feature in feature order,
     and the result is the spec itself. With CTR columns:
@@ -145,11 +220,18 @@ def split_constraints_on_columns(
       splits, which is what a ONE-HOT column does here: its sign moves
       with it and the score reads it, `leafwise_score_body` rule 6.)
     - the other signs move to their columns, and CTR columns are free;
-    - interaction_constraints are refused when a CTR column exists: it is
-      not one input feature's, so a group cannot say whether it may be
-      used (one-hot encode the categorical columns, `one_hot_features`, to
-      constrain them). When every column bins one feature but in another
-      order, the groups move to the columns as the signs do.
+    - interaction_constraints name SOURCE features (lane gbdt-gaps-1): a
+      CTR column stands for its categorical feature. Each group moves to
+      the columns of its features (a CTR-encoded feature's every CTR
+      column), and every feature with more than one column gets one more
+      group of its own columns, so that a split on one of them puts the
+      feature on the path and its sibling columns stay allowed below it.
+      Under the union rule of `TAllowedRows` the column sets are then
+      exactly the columns of the source-feature sets: a column is allowed
+      where its feature is. A column with no source feature (a tree-CTR
+      slot, a feature combination) is refused with groups, by name.
+      When every column bins one feature but in another order, the groups
+      move to the columns as the signs do.
     reg_alpha, max_delta_step and monotone_penalty do not name features."""
     var n_columns = len(column_feature)
     if not spec.shapes_tree():
@@ -168,20 +250,17 @@ def split_constraints_on_columns(
     for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
         if column_feature[c] < 0 or column_feature[c] >= n_features:
             has_ctr = True
-    if spec.group_count() > 0 and has_ctr:
-        raise Error(
-            "interaction_constraints with categorical features encoded as"
-            " target statistics (CTR) are not supported: a CTR column is not"
-            " one input feature's; list the categorical columns in"
-            " one_hot_features"
-        )
     var moved = TSplitConstraints()
     moved.reg_alpha = spec.reg_alpha
     moved.max_delta_step = spec.max_delta_step
     moved.monotone_penalty = spec.monotone_penalty
-    # the groups, over columns: every column bins one input feature here
-    # (no CTR column), in another order than the features'
-    if spec.group_count() > 0:
+    if spec.group_count() > 0 and has_ctr:
+        _ctr_groups_on_columns(
+            spec, column_feature, n_features, ctr_column, ctr_feature, moved
+        )
+    elif spec.group_count() > 0:
+        # the groups, over columns: every column bins one input feature
+        # here (no CTR column), in another order than the features'
         moved.group_offsets.append(0)
         for g in range(spec.group_count()):  # driver-loop: over the interaction groups (once per constrained fit)
             for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
