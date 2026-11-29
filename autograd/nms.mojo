@@ -63,10 +63,12 @@ def nms_rows(boxes: Int, max_output: Int) -> Int:
 def nms_select[E: Exec](
     mut tape: Tape, mut ex: E, boxes: Tensor, scores: Tensor, max_output: Int, iou_threshold: Float32,
     score_threshold: Float32, has_score_threshold: Bool, center_point_box: Int, as_float: Bool = False,
+    sweep: Bool = False,
 ) raises -> Tensor:
     """ONNX NonMaxSuppression's selected indices in our fixed-shape form (this module's header): an (R, 3) tensor
     of int32 words [batch, class, box] (float values when `as_float`, lane onnx-ops-5), the selected rows first in
-    ONNX's order, then [-1, -1, -1] rows."""
+    ONNX's order, then [-1, -1, -1] rows. `sweep` (the native check's only use) takes the per-line sweep at any
+    size, so the check can compare the two forms word for word."""
     var bs = tape.shape_of(boxes)
     var ss = tape.shape_of(scores)
     if bs.ndim != 3 or bs.d[2] != 4:
@@ -109,7 +111,7 @@ def nms_select[E: Exec](
     var sel = tape.reserve(ex, lines * rows)
     var counts = tape.reserve(ex, lines)
     var W = (N + NMS_MASK_BITS - 1) // NMS_MASK_BITS
-    if lines * N * W <= _NMS_MASK_MAX_WORDS:
+    if not sweep and lines * N * W <= _NMS_MASK_MAX_WORDS:
         # lane onnx-ops-5, THE BITMASK FORM (autograd/nms_ops.mojo): every box's extents once (B N threads), every
         # pairwise test of every line at once (B C N W threads, one mask word each), then one thread per line
         # scans its order reading words only. The same kept boxes in the same order as the sweep.

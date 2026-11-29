@@ -55,11 +55,12 @@ SUPPORTED_OPS = (
     ("And", "inputs that broadcast; nonzero is true"),
     ("ArgMax", "select_last_index=0; the positions come back as int32"),
     ("AveragePool", "1-D, 2-D and 3-D; any kernel_shape and strides, pads smaller than the kernel or auto_pad, "
-                    "dilations 1, ceil_mode, count_include_pad 0 or 1"),
+                    "any dilations, ceil_mode, count_include_pad 0 or 1"),
     ("BatchNormalization", "inference (training_mode=0) with constant scale, bias, mean and variance"),
     ("Bernoulli", "probabilities that are constants of all zeros or all ones (a constant output); random sampling "
                   "is not imported"),
-    ("Cast", "to any float type; between integer and bool types; not from float to integer or bool"),
+    ("Cast", "to any float type; between integer and bool types; from float to an integer type (truncated "
+             "toward zero) or to bool (nonzero is true); not from integer to bool"),
     ("Ceil", "any input"),
     ("Clip", "constant or computed min and max"),
     ("Concat", "any axis"),
@@ -78,7 +79,7 @@ SUPPORTED_OPS = (
     ("Expand", "a static shape"),
     ("Flatten", "any axis"),
     ("Floor", "any input"),
-    ("Gather", "constant indices, or an integer model input read only as indices, each in [0, size)"),
+    ("Gather", "constant or computed indices, each in range (a negative one counts from the end)"),
     ("GatherND", "batch_dims=0; constant or computed indices, each in range"),
     ("Gelu", "approximate 'none' or 'tanh'"),
     ("Gemm", "any transA, transB, alpha and beta; a bias that broadcasts"),
@@ -106,10 +107,15 @@ SUPPORTED_OPS = (
     ("Mul", "inputs that broadcast"),
     ("Neg", "any input"),
     ("NonMaxSuppression", "static max_output_boxes_per_class, iou_threshold and score_threshold; "
-                          "center_point_box 0 or 1; selected_indices as a graph output only, in a fixed shape: "
-                          "num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) rows (one "
-                          "when that is 0), the selected rows first in ONNX's order, then [-1, -1, -1] rows; "
-                          "int32"),
+                          "center_point_box 0 or 1; selected_indices in a fixed shape: num_batches * num_classes "
+                          "* min(max_output_boxes_per_class, num_boxes) rows (one when that is 0), the selected "
+                          "rows first in ONNX's order, then [-1, -1, -1] rows (int32 as a graph output that no "
+                          "node reads, else float32); its readers keep ONNX's leading rows exactly: elementwise "
+                          "ops, Cast, column picks (Gather, Slice, Squeeze, Unsqueeze, Reshape, Transpose), "
+                          "Concat of selected columns, the Gather / GatherND of boxes or scores by the selected "
+                          "indices, a Slice of the leading rows, and Shape (the selected count, exact as data, "
+                          "or sizing ConstantOfShape, Expand, Reshape, Range or a Slice end); an output that "
+                          "follows the selection has its rows past the count set to -1 (integers) or 0"),
     ("NonZero", "only in the boolean-mask assignment idiom (NonZero, Transpose, GatherND reads, elementwise ops, "
                 "ScatterND or a masked fill), imported as a select over the full tensor; a masked fill whose "
                 "values are reshaped to a scalar while more than one position is true, which ONNX leaves "
@@ -309,8 +315,8 @@ def _c_div(G, n):
 def _c_cast(G, n):
     to = G.res.dtypes.get(n.outputs[0])
     src = G.res.dtypes.get(n.inputs[0])
-    if src in FLOAT_DTYPES and to not in FLOAT_DTYPES:
-        return [f"a cast of floating-point values to {to} is not supported"]
+    # lane onnx-ops-5: floating-point values to an integer or bool type lower natively (import_lower.mojo
+    # _Low._cast_from_float); this oracle mirrors the check only (no parity fixture holds such a cast)
     if src in ("i64", "i32") and to == "bool":
         return ["a cast of integer values to bool is not supported"]
     return []
@@ -402,9 +408,8 @@ def _c_slice(G, n):
 
 
 def _c_gather(G, n):
-    if G.ints(n.inputs[1]) is None and n.inputs[1] not in G.index_inputs:
-        return ["the indices are computed from the model's inputs (constant indices, or an integer "
-                "model input read only as indices, are supported)"]
+    # lane onnx-ops-5: computed indices lower natively (import_lower.mojo _Low._gather, one gather on the
+    # executor); this oracle mirrors the check only (no parity fixture holds such a Gather)
     return []
 
 
@@ -514,16 +519,15 @@ def _c_pool(G, n):
     if k and any(p < 0 or p >= k[j % len(k)] for j, p in enumerate(pads)):  # cpu-route: model graph lowered on the host (one per side)
         # a pad of the kernel's size or more makes windows of padding only
         out.append(f"pads={pads} (each pad must be between 0 and kernel_shape - 1)")
-    if any(d < 1 or (n.op == "AveragePool" and d != 1) for d in dil):  # cpu-route: model graph lowered on the host (one per spatial axis)
-        if n.op == "AveragePool":
-            out.append(f"dilations={dil} (an average pool takes dilations of 1)")
-        else:
-            out.append(f"dilations={dil} (each must be at least 1)")
+    # lane onnx-ops-5: an average pool's dilations and ceil_mode's dropped last window lower natively
+    # (import_lower.mojo _Low._avg_pool_dilated, _Low._pool_nd's trailing narrow); the check mirrors the native one
+    if any(d < 1 for d in dil):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        out.append(f"dilations={dil} (each must be at least 1)")
     if n.attrs.get("storage_order", 0):
         out.append("storage_order=1 is not supported")
     if len(k) == sp and len(st) == sp and len(pads) == 2 * sp and len(dil) == sp:
         native = _pool_native_out(k, st, pads, dil, s, bool(n.attrs.get("ceil_mode", 0)))
-        if tuple(G.shape(n.outputs[0])[2:]) != native:
+        if any(a < b for a, b in zip(native, tuple(G.shape(n.outputs[0])[2:]))):  # cpu-route: model graph lowered on the host (one per spatial axis)
             out.append("ceil_mode=1 with a last window that starts in the end padding is not supported")
     return out
 

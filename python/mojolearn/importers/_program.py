@@ -32,7 +32,12 @@ class ImportedProgram(Program):
         min(max_output_boxes_per_class, num_boxes)`` rows (one when that is
         0), whose leading rows are the ``[batch, class, box]`` rows ONNX
         returns, in the same order, followed by ``[-1, -1, -1]`` rows; the
-        selected count is the number of rows before the first ``-1``.
+        selected count is the number of rows before the first ``-1``. When
+        other nodes of the model read it, it comes back as ``'float32'``, and
+        every output computed from its rows (the boxes or scores gathered by
+        the selected indices, for example) keeps that fixed length, ONNX's
+        rows first, the rows past the count set to -1 for an integer output
+        and 0 otherwise.
     """
 
     def __init__(self, session, info, inputs, outputs):
@@ -102,7 +107,10 @@ def import_model(source, *, shapes=None, numeric_mode=None, device=None):
         weights are widened exactly.
         A ``NonMaxSuppression`` output keeps the fixed shape described in
         ``ImportedProgram.outputs`` (padded with ``[-1, -1, -1]`` rows where
-        ONNX returns fewer); a model whose other nodes read it is refused.
+        ONNX returns fewer), and so does every output computed from its rows.
+        A ``Bernoulli`` node with a ``seed`` attribute draws from Mojolearn's
+        own counter-based stream (not ONNX Runtime's): the same draw on every
+        device and every run.
 
     Raises
     ------
