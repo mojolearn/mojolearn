@@ -17,7 +17,11 @@ the driver loop over the plan's structure; the loop over passes is over the tran
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from std.atomic import Atomic, Ordering
 from std.memory import bitcast, unsafe_memcpy
+from core.ctx_key import ctx_cache_key
+from core.shared_slot import SharedSlot
+from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
@@ -25,11 +29,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
     fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point,
+    fft_real_gather_point, fft_real_scatter_point, fft_herm_gather_point, fft_herm_scatter_point,
 )
 from x_fft.fft_plan import (
     FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
-    fft_geometry, fft_radices, fft_twiddle_table,
-    fft_chirp_table,
+    fft_geometry, fft_radices, fft_pass_packed,
+    FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES,
+    fft_table_key, fft_table_make,
 )
 
 #: Threads per block of every launch.
@@ -42,6 +48,52 @@ comptime _FFT_DEVCTX_SLOT = (
 
 #: The staging pool of the one download.
 comptime _FFT_POOL = "MojolearnXFftDownloadV1"
+
+# ---------------------------------------------------------------- the spherical tables on the device (lane fft-2)
+# A RealSHT / InverseRealSHT object made for the GPU column takes a lease of this store at construction
+# (bindings/_mojolearn_x_fft.mojo `x_fft_sht_lease`): its Legendre table is uploaded at the object's first call and
+# kept on the device for the object's life (core/fitted_resident_store.mojo: re-uploaded only when the table's
+# address or size changed, evicted past the store's byte cap like any fitted array); the owner object's death
+# frees it. A call without a lease (0) uploads the table into a buffer that dies with the call.
+comptime _SHT_STORE = SharedSlot[FittedResidentStore, (
+    "MojolearnXFftShtResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnXFftShtResidentFastV1")]
+
+
+def x_fft_sht_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrigin]:
+    return _SHT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+# THE TIER IS PART OF THE TYPE (decomposition/tsvd_resident_state.mojo TsvdResidentLease has the note): the
+# identical and fast builds of `_mojolearn_x_fft` both register this owner in one process. MODE only names the type.
+comptime XFftShtLease = XFftShtLeaseTier[GLOBAL_NUMERIC_MODE]
+
+
+struct XFftShtLeaseTier[MODE: Int](Movable, Writable):
+    """The native owner of one spherical transform object's lease: dropping it frees the device copy."""
+
+    var lease: Int
+
+    def __init__(out self, lease: Int):
+        self.lease = lease
+
+    def write_to(self, mut writer: Some[Writer]):
+        writer.write("XFftShtLease(open=", self.lease != 0, ")")
+
+    def write_repr_to(self, mut writer: Some[Writer]):
+        self.write_to(writer)
+
+    def __deinit__(deinit self):
+        if self.lease != 0:
+            try:
+                fitted_lease_close(x_fft_sht_store(), self.lease)
+            except:
+                pass
+
+
+def x_fft_sht_lease_open() raises -> Int:
+    return fitted_lease_open(x_fft_sht_store())
+
 
 
 def fft_gather_kernel(
@@ -170,6 +222,99 @@ def fft_freq_kernel(
     fft_freq_point(dst, i, Int(n), Int(positive), val)
 
 
+def fft_real_gather_kernel(
+    src: MutPointer[Float32, MutAnyOrigin],
+    line_ptr: MutPointer[Float32, MutAnyOrigin],
+    chirp: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    src_len: Int32,
+    inner: Int32,
+    h: Int32,
+    line_len: Int32,
+    blue: Int32,
+):
+    """Packed work element e = line x line_len + j of a forward real pass (`fft_real_gather_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var ll = Int(line_len)
+    var line = e // ll
+    fft_real_gather_point(src, Int(src_len), Int(inner), line_ptr, chirp, line, e - line * ll, Int(h), ll, blue != 0)
+
+
+def fft_real_scatter_kernel(
+    line_ptr: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    chirp: MutPointer[Float32, MutAnyOrigin],
+    rtw: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    h: Int32,
+    line_len: Int32,
+    keep: Int32,
+    inner: Int32,
+    blue: Int32,
+    inv_m: Float32,
+    scale: Float32,
+    scaled: Int32,
+    conj_out: Int32,
+):
+    """Output element e = line x keep + k of a forward real pass (`fft_real_scatter_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    fft_real_scatter_point(line_ptr, dst, chirp, rtw, line, e - line * kp, Int(h), Int(line_len), kp, Int(inner),
+                           blue != 0, inv_m, scale, scaled != 0, conj_out != 0)
+
+
+def fft_herm_gather_kernel(
+    src: MutPointer[Float32, MutAnyOrigin],
+    line_ptr: MutPointer[Float32, MutAnyOrigin],
+    chirp: MutPointer[Float32, MutAnyOrigin],
+    rtw: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    src_real: Int32,
+    src_len: Int32,
+    inner: Int32,
+    h: Int32,
+    line_len: Int32,
+    conj_pre: Int32,
+    blue: Int32,
+):
+    """Packed work element e = line x line_len + k of an inverse real-output pass (`fft_herm_gather_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var ll = Int(line_len)
+    var line = e // ll
+    fft_herm_gather_point(src, src_real != 0, Int(src_len), Int(inner), line_ptr, chirp, rtw, line, e - line * ll,
+                          Int(h), ll, conj_pre != 0, blue != 0)
+
+
+def fft_herm_scatter_kernel(
+    line_ptr: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    chirp: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    line_len: Int32,
+    keep: Int32,
+    inner: Int32,
+    blue: Int32,
+    inv_m: Float32,
+    scale: Float32,
+    scaled: Int32,
+):
+    """Real output element e = line x keep + i of an inverse real-output pass (`fft_herm_scatter_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    fft_herm_scatter_point(line_ptr, dst, chirp, line, e - line * kp, Int(line_len), kp, Int(inner), blue != 0, inv_m,
+                           scale, scaled != 0)
+
+
 def sht_forward_kernel(
     f: MutPointer[Float32, MutAnyOrigin],
     table: MutPointer[Float32, MutAnyOrigin],
@@ -244,6 +389,172 @@ def _upload_list(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuff
     return buf^
 
 
+# ---------------------------------------------------------------- the device column's table store (lane fft-2)
+# The twiddles, chirps, real twiddles and Bluestein filter spectra this column uploaded or made, kept on the device
+# for the process (one store per numeric tier, as the device context) and handed to each pass as buffer HANDLES
+# (reference counted, the memory shared), so a later call of the same length uploads nothing and runs no filter
+# stages. Least recently used first out past FFT_TABLE_CAP_BYTES; a table larger than the cap is made for its pass
+# and dies with it. The lock word is held for one dictionary step only (core/fitted_resident_store.mojo's
+# pattern); uploads, launches and frees run outside it. An entry made on another context is a miss and is replaced.
+
+
+struct FftDeviceTable(Copyable, Movable):
+    # Copyable because the stdlib Dict iterates (`items()`) only Copyable values (the eviction walk); a copy holds
+    # new HANDLES to the same context and buffer.
+    var ctx: DeviceContext
+    var buf: DeviceBuffer[DType.float32]
+    var device: Int
+    var bytes: Int
+    var used: Int
+
+    def __init__(out self, var ctx: DeviceContext, var buf: DeviceBuffer[DType.float32], device: Int, bytes: Int,
+                 used: Int):
+        self.ctx = ctx^
+        self.buf = buf^
+        self.device = device
+        self.bytes = bytes
+        self.used = used
+
+    def __init__(out self, *, copy: Self):
+        self.ctx = copy.ctx.copy()
+        self.buf = copy.buf.copy()
+        self.device = copy.device
+        self.bytes = copy.bytes
+        self.used = copy.used
+
+    def __deinit__(deinit self):
+        # The buffer before the context it was created on (DEVIATION 1946).
+        _ = self.buf^
+        _ = self.ctx^
+
+
+struct FftDeviceTables(Defaultable, Movable):
+    var entries: Dict[Int, FftDeviceTable]
+    var tick: Int
+    var bytes: Int
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.entries = Dict[Int, FftDeviceTable]()
+        self.tick = 0
+        self.bytes = 0
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _DEVICE_TABLES = SharedSlot[
+    FftDeviceTables, ("MojolearnXFftDeviceTablesIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                      else "MojolearnXFftDeviceTablesFastV1"), 1]
+
+
+def _dev_lock(store: UnsafePointer[FftDeviceTables, MutUntrackedOrigin]):
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    while True:  # driver-loop: spin on the store's lock word (held for one dictionary step only)
+        var expected = Int64(0)
+        if Atomic.compare_exchange[
+            success_ordering=Ordering.SEQUENTIAL,
+            failure_ordering=Ordering.RELAXED,
+        ](word, expected, Int64(1)):
+            return
+
+
+def _dev_unlock(store: UnsafePointer[FftDeviceTables, MutUntrackedOrigin]):
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+
+
+def _dev_find(key: Int, device: Int) raises -> Optional[DeviceBuffer[DType.float32]]:
+    var store = _DEVICE_TABLES.get_or_create_ptr()
+    var found = Optional[DeviceBuffer[DType.float32]]()
+    _dev_lock(store)
+    try:
+        store[].tick += 1
+        if key in store[].entries:
+            ref entry = store[].entries[key]
+            if entry.device == device:
+                entry.used = store[].tick
+                found = Optional[DeviceBuffer[DType.float32]](entry.buf.copy())
+    except:
+        pass
+    _dev_unlock(store)
+    return found^
+
+
+def _dev_keep(ctx: DeviceContext, key: Int, device: Int, buf: DeviceBuffer[DType.float32], words: Int) raises:
+    var bytes = 4 * words
+    if bytes > FFT_TABLE_CAP_BYTES:
+        return
+    var store = _DEVICE_TABLES.get_or_create_ptr()
+    var dropped = List[FftDeviceTable]()
+    _dev_lock(store)
+    try:
+        if key in store[].entries:
+            # an entry of another context: the new one replaces it
+            var old = store[].entries.pop(key)
+            store[].bytes -= old.bytes
+            dropped.append(old^)
+        while len(store[].entries) > 0 and store[].bytes + bytes > FFT_TABLE_CAP_BYTES:  # driver-loop: LRU evictions
+            var oldest = -1
+            var age = Int.MAX
+            for item in store[].entries.items():  # driver-loop: over the kept tables (bounded by the byte cap)
+                if item.value.used < age:
+                    age = item.value.used
+                    oldest = item.key
+            var gone = store[].entries.pop(oldest)
+            store[].bytes -= gone.bytes
+            dropped.append(gone^)
+        store[].tick += 1
+        store[].entries[key] = FftDeviceTable(ctx.copy(), buf.copy(), device, bytes, store[].tick)
+        store[].bytes += bytes
+    except:
+        pass
+    _dev_unlock(store)
+    _ = dropped^  # freed outside the lock
+
+
+def _device_table(ctx: DeviceContext, kind: Int, n: Int, inverse: Bool) raises -> DeviceBuffer[DType.float32]:
+    """Table `kind` of length n on the device (x_fft/fft_plan.mojo `fft_table_make`): the kept one, else made on
+    the host by the one rule, uploaded once and kept."""
+    var key = fft_table_key(kind, n, inverse)
+    var device = ctx_cache_key(ctx)
+    var hit = _dev_find(key, device)
+    if hit:
+        return hit.value().copy()
+    var host = fft_table_make(kind, n, inverse)
+    var words = len(host)
+    var buf = _upload_list(ctx, host)
+    _dev_keep(ctx, key, device, buf, words)
+    return buf^
+
+
+def _device_filter(ctx: DeviceContext, chirp: DeviceBuffer[DType.float32], tw: DeviceBuffer[DType.float32], n: Int,
+                   inverse: Bool, line_len: Int, radices: List[Int],
+                   mut hold: List[DeviceBuffer[DType.float32]]) raises -> DeviceBuffer[DType.float32]:
+    """Bluestein's filter spectrum DFT_m(b) of length n on the device (fft_filter_kernel, then the stages on one
+    line): the kept one of this length and direction, else made here and kept. The launches are queued on `ctx`
+    before any later launch that reads the spectrum, on the same queue."""
+    var key = fft_table_key(FFT_TABLE_FILTER, n, inverse)
+    var device = ctx_cache_key(ctx)
+    var hit = _dev_find(key, device)
+    if hit:
+        return hit.value().copy()
+    var spectrum = ctx.enqueue_create_buffer[DType.float32](2 * line_len)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](2 * line_len)
+    ctx.enqueue_function[fft_filter_kernel](
+        chirp.unsafe_ptr(), spectrum.unsafe_ptr(), Int32(n), Int32(line_len),
+        grid_dim=(_grid(line_len), 1, 1), block_dim=(FFT_TPB, 1, 1),
+    )
+    var in_scratch = _device_stages(ctx, spectrum.unsafe_ptr(), scratch.unsafe_ptr(), tw.unsafe_ptr(), 1, line_len,
+                                    radices, False)
+    # the buffer that does not hold the spectrum goes to `hold`: the caller frees it after its synchronize
+    if in_scratch:
+        _dev_keep(ctx, key, device, scratch, 2 * line_len)
+        hold.append(spectrum^)
+        return scratch^
+    _dev_keep(ctx, key, device, spectrum, 2 * line_len)
+    hold.append(scratch^)
+    return spectrum^
+
+
 def _device_shift(ctx: DeviceContext, p: FftProgram) raises:
     var rank = len(p.dims)
     var total = p.count()
@@ -277,65 +588,96 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
                     conj_post: Bool, dst_real: Bool, dst: FftPtr) raises:
     """One pass on the device: `src` (a device array of `dims`, real words or complex pairs) into `dst` (the same
     array with axis `ps.axis` of `ps.keep` elements; real words when `dst_real`), every line in one launch per step.
-    Drains the queue before it returns (its work buffers and tables are released here)."""
-    var g = fft_geometry(dims, ps)
+    An even real pass runs at half size (x_fft/fft_body.mojo "the real transforms at half size"), decided once
+    here. The tables are the column's kept ones (`_device_table`). Drains the queue before it returns (its work
+    buffers are released here)."""
+    var packed = fft_pass_packed(ps, src_real, dst_real)
+    var g = fft_geometry(dims, ps, packed)
     var rest = 1
     var radices = fft_radices(g.line_len, rest)
-    var tw = _upload_list(ctx, fft_twiddle_table(g.line_len))
-    var chirp = _upload_list(ctx, fft_chirp_table(ps.n, ps.inverse) if g.bluestein
-                             else List[Float32](length=2, fill=Float32(0)))
+    # a packed forward pass is a forward transform whatever its direction (x_fft/host/fft_host.mojo, the same rule)
+    var inverse = False if (packed and not ps.herm) else ps.inverse
+    var tw = _device_table(ctx, FFT_TABLE_TWIDDLE, g.line_len, False)
+    var chirp = _device_table(ctx, FFT_TABLE_CHIRP, g.size, inverse) if g.bluestein else (
+        ctx.enqueue_create_buffer[DType.float32](2))
+    var rtw = _device_table(ctx, FFT_TABLE_REAL_TWIDDLE, ps.n, False) if packed else (
+        ctx.enqueue_create_buffer[DType.float32](2))
     var words = 2 * g.batch * g.line_len
     var la = ctx.enqueue_create_buffer[DType.float32](words)
     var lb = ctx.enqueue_create_buffer[DType.float32](words)
     var gather_total = g.batch * g.line_len
-    ctx.enqueue_function[fft_gather_kernel](
-        src, la.unsafe_ptr(), chirp.unsafe_ptr(), Int32(gather_total), Int32(1 if src_real else 0),
-        Int32(g.src_len), Int32(g.inner), Int32(ps.n), Int32(g.line_len), Int32(1 if ps.herm else 0),
-        Int32(1 if conj_pre else 0), Int32(1 if g.bluestein else 0),
-        grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-    )
+    var blue = Int32(1 if g.bluestein else 0)
+    if packed and not ps.herm:
+        ctx.enqueue_function[fft_real_gather_kernel](
+            src, la.unsafe_ptr(), chirp.unsafe_ptr(), Int32(gather_total), Int32(g.src_len), Int32(g.inner),
+            Int32(g.size), Int32(g.line_len), blue,
+            grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    elif packed:
+        ctx.enqueue_function[fft_herm_gather_kernel](
+            src, la.unsafe_ptr(), chirp.unsafe_ptr(), rtw.unsafe_ptr(), Int32(gather_total),
+            Int32(1 if src_real else 0), Int32(g.src_len), Int32(g.inner), Int32(g.size), Int32(g.line_len),
+            Int32(1 if conj_pre else 0), blue,
+            grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[fft_gather_kernel](
+            src, la.unsafe_ptr(), chirp.unsafe_ptr(), Int32(gather_total), Int32(1 if src_real else 0),
+            Int32(g.src_len), Int32(g.inner), Int32(ps.n), Int32(g.line_len), Int32(1 if ps.herm else 0),
+            Int32(1 if conj_pre else 0), blue,
+            grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
     var lap = la.unsafe_ptr()
     var lbp = lb.unsafe_ptr()
     var result = lap
     var spare = lbp
-    var spectrum = ctx.enqueue_create_buffer[DType.float32](2 * g.line_len if g.bluestein else 2)
-    var scratch = ctx.enqueue_create_buffer[DType.float32](2 * g.line_len if g.bluestein else 2)
+    var hold = List[DeviceBuffer[DType.float32]]()
     if g.bluestein:
-        var spp = spectrum.unsafe_ptr()
-        var scp = scratch.unsafe_ptr()
-        ctx.enqueue_function[fft_filter_kernel](
-            chirp.unsafe_ptr(), spp, Int32(ps.n), Int32(g.line_len),
-            grid_dim=(_grid(g.line_len), 1, 1), block_dim=(FFT_TPB, 1, 1),
-        )
-        var spec_ptr = scp if _device_stages(ctx, spp, scp, tw.unsafe_ptr(), 1, g.line_len, radices, False) else spp
+        # Bluestein's filter spectrum: the kept one of this length and direction, else made once (queued first)
+        var spectrum = _device_filter(ctx, chirp, tw, g.size, inverse, g.line_len, radices, hold)
         if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, False):
             result = lbp
             spare = lap
         ctx.enqueue_function[fft_pointwise_kernel](
-            result, spec_ptr, Int32(gather_total), Int32(g.line_len),
+            result, spectrum.unsafe_ptr(), Int32(gather_total), Int32(g.line_len),
             grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
         if _device_stages(ctx, result, spare, tw.unsafe_ptr(), g.batch, g.line_len, radices, True):
             result = spare
+        hold.append(spectrum^)  # read by the pointwise launch above; freed after the synchronize
     else:
-        if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, ps.inverse):
+        if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, inverse):
             result = lbp
     var scatter_total = g.batch * ps.keep
     var inv_m = Float32(1.0) / Float32(g.line_len) if g.bluestein else Float32(1)
-    ctx.enqueue_function[fft_scatter_kernel](
-        result, dst, chirp.unsafe_ptr(), Int32(scatter_total), Int32(g.line_len), Int32(ps.keep),
-        Int32(g.inner), Int32(1 if g.bluestein else 0), inv_m, ps.scale, Int32(1 if ps.scaled else 0),
-        Int32(1 if conj_post else 0), Int32(1 if dst_real else 0),
-        grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-    )
+    if packed and not ps.herm:
+        ctx.enqueue_function[fft_real_scatter_kernel](
+            result, dst, chirp.unsafe_ptr(), rtw.unsafe_ptr(), Int32(scatter_total), Int32(g.size),
+            Int32(g.line_len), Int32(ps.keep), Int32(g.inner), blue, inv_m, ps.scale, Int32(1 if ps.scaled else 0),
+            Int32(1 if ps.inverse != conj_post else 0),
+            grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    elif packed:
+        ctx.enqueue_function[fft_herm_scatter_kernel](
+            result, dst, chirp.unsafe_ptr(), Int32(scatter_total), Int32(g.line_len), Int32(ps.keep), Int32(g.inner),
+            blue, inv_m, ps.scale, Int32(1 if ps.scaled else 0),
+            grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[fft_scatter_kernel](
+            result, dst, chirp.unsafe_ptr(), Int32(scatter_total), Int32(g.line_len), Int32(ps.keep),
+            Int32(g.inner), blue, inv_m, ps.scale, Int32(1 if ps.scaled else 0),
+            Int32(1 if conj_post else 0), Int32(1 if dst_real else 0),
+            grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
     ctx.synchronize()
     # every buffer of this pass was read by the launches above, drained by the synchronize
     _ = tw^
     _ = chirp^
+    _ = rtw^
     _ = la^
     _ = lb^
-    _ = spectrum^
-    _ = scratch^
+    _ = hold^
 
 
 def _count_after(dims: List[Int], ps: FftPass) -> Int:
@@ -392,7 +734,8 @@ def fft_run_device(p: FftProgram) raises:
 def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     """The spherical harmonic transforms on the device (the host column is x_fft/host/fft_host.mojo
     `sht_run_host`): one upload of the fields (or coefficients) and of the transform object's table, the longitude
-    pass and the contraction (one thread per coefficient, or per latitude and order), one download."""
+    pass and the contraction (one thread per coefficient, or per latitude and order), one download. With a lease
+    (lane fft-2) the table is the object's kept device copy and is not uploaded again."""
     var batch = p.sht_batch
     var nlat = p.sht_nlat
     var nlon = p.sht_nlon
@@ -401,7 +744,14 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     var fm = nlon // 2 + 1
     var scaled = Int(bitcast[DType.uint32](p.sht_scale)) != FFT_SCALE_ONE
     var table_words = mmax * lmax * nlat
-    var table = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.sht_table), table_words, table_words)
+    var table: DeviceBuffer[DType.float32]
+    if p.sht_lease > 0:
+        # the object's kept device copy (uploaded at its first call; lane fft-2)
+        var view = fitted_resident_view(x_fft_sht_store(), ctx, p.sht_lease, 0, [p.sht_table], [table_words])
+        table = view.bufs[0].copy()
+        _ = view^
+    else:
+        table = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.sht_table), table_words, table_words)
     if p.op == FFT_OP_SHT_FORWARD:
         var in_words = batch * nlat * nlon
         var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
