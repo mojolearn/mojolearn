@@ -5,7 +5,7 @@ exponential, its affine (infusion) action and the subject simulation on pkpd/pkp
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.pkpd_api import PKPD_ABI, PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE
+from pkpd.pkpd_api import PKPD_ABI, PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from pkpd.pkpd_dispatch import pkpd_check, pkpd_answer, pkpd_first_failure
 from pkpd.pkpd_host_run import pkpd_expm_host, pkpd_expm_affine_host, pkpd_sim_host

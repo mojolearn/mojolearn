@@ -24,7 +24,7 @@ from core.function_device import FunctionDevice, function_device_default
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from core.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
+from pkpd.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
 from core.host_parallel import host_parallelize
 # Only the leaf of codes: the solvers stay out of the linalg and parallel host bindings' closures.
 from pkpd.codes import (

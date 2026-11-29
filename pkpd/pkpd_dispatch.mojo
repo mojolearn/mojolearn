@@ -13,7 +13,7 @@ from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.engine import PkOptions, pk_engine_words
 from pkpd.linear3_bodies import pk3_states
 from pkpd.rhs_bodies import pk_spec_check
-from core.pkpd_api import PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE, PKPD_SIM
+from pkpd.pkpd_api import PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE, PKPD_SIM
 from core.host_parallel import host_parallelize
 
 #: Units per host task of the first-failure scan (lane audit-devices): one status word each.
