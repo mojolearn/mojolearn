@@ -171,6 +171,7 @@ from gbdt.host.gbdt_oracle import (
     _binarize_columns,
     _deterministic_sum_lanes,
     _estimate_leaves,
+    _estimate_leaves_constrained,
     _binary_block,
     _half_byte_block,
     _logloss_search_pass,
@@ -194,7 +195,6 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     monotone_split_admissible,
     soft_threshold_l1,
 )
-from gbdt.host.gbdt_oracle_constrained import _estimate_leaves_constrained
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
     NS_VARIANT_HESSIAN_GUARD,
@@ -242,6 +242,7 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_OBJ_YETI_RANK,
     GbdtHostLoss,
     _estimate_leaves_for_loss,
+    _estimate_leaves_for_loss_constrained,
     _loss_search_pass,
     _loss_value,
 )
@@ -2037,23 +2038,23 @@ def _ns_fit_core(
             var row_index = List[Int](length=n_rows, fill=0)
             _ns_partition(bins, n_rows, n_bins, sizes, offsets, row_index)
             if leaf_constrained:
-                # lane gbdt-constraints-3: the constrained walk (the device's
-                # `_estimate_and_apply_constrained`), with the evaluation
-                # this loss's unconstrained walk uses; one branch per
-                # estimation task on a flag the fit resolved once
+                # lanes gbdt-constraints-3 and -4: the walk under the fit's
+                # constraints (the device's `_estimate_and_apply` with its
+                # `cons`): the constrained instantiation of the walker this
+                # loss's unconstrained fit uses; one branch per estimation
+                # task on a flag the fit resolved once
                 if plain_newton:
-                    estimated = _estimate_leaves_constrained[True](
-                        params.loss, y, cursors[p], row_index, offsets, sizes,
-                        n_rows, border, base.l2_leaf_reg,
+                    estimated = _estimate_leaves_constrained(
+                        y, cursors[p], row_index, offsets, sizes, n_rows,
+                        border, base.l2_leaf_reg,
                         base.leaf_estimation_iterations, weights,
                         leaf_cons_alpha, leaf_cons_delta, leaf_cons_signed,
                         cons_state[0].bin_lower, cons_state[0].bin_upper,
                     )
                 else:
-                    estimated = _estimate_leaves_constrained[False](
+                    estimated = _estimate_leaves_for_loss_constrained(
                         params.loss, y, cursors[p], row_index, offsets, sizes,
-                        n_rows, border, base.l2_leaf_reg,
-                        params.loss.iterations, weights,
+                        n_rows, base.l2_leaf_reg, weights,
                         leaf_cons_alpha, leaf_cons_delta, leaf_cons_signed,
                         cons_state[0].bin_lower, cons_state[0].bin_upper,
                     )

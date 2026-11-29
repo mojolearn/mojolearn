@@ -6,8 +6,9 @@ gbdt-constraints-3, 2026-11-29).
 A fit that sets monotone_constraints, reg_alpha or max_delta_step (the
 non-symmetric learner, one output, Newton or Gradient leaves) estimates
 every permutation's leaves with `constrained_walk_estimate` in place of
-`device_walker.device_walk_estimate`. No other fit calls anything here, and
-`device_walker`'s walk is not changed: this walk LAUNCHES that module's own
+`device_walker.device_walk_estimate`. No other fit calls anything here. The
+walk's sequence is `device_walker`'s own, written once for every fit
+(`device_walk_estimate_passes`); under constraints it LAUNCHES that module's
 kernels (`walker_move_kernel` through `_enqueue_move`, the evaluation, the
 value fold and `walker_accept_kernel` through `_enqueue_eval_and_decide`)
 and adds two passes of its own after them:

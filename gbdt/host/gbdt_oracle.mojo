@@ -222,6 +222,7 @@ from gbdt.grid_creator.binarization import (
 )
 # the device score kernels' AddLeaf (lane gbdt-cpu-rest-4-ns)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import add_leaf_score
+from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
 from gbdt.methods.score_calcer_body import cosine_gain
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
 from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE
@@ -3485,7 +3486,87 @@ def _estimate_leaves(
     `method` is the walker's second derivatives (`_second_derivatives`):
     the cached Hessian under Newton, the leaf weight plus lambda under
     Gradient (lane gbdt-cpu-rest-4-sym, 2026-11-23)."""
+    var none = List[Float32]()
+    return _estimate_leaves_walk[False](
+        targets, cursor, row_index, offsets, sizes, n_rows, border,
+        l2_leaf_reg, iterations, weights, objective, method, Float32(0.0),
+        Float32(0.0), False, none, none,
+    )
+
+
+def _estimate_leaves_constrained(
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    border: Float32,
+    l2_leaf_reg: Float32,
+    iterations: Int,
+    weights: List[Float32],
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_estimate_leaves` (its default objective and method: Logloss,
+    Newton) under split constraints: the constrained instantiation of the
+    one walk (`_estimate_leaves_walk`)."""
+    return _estimate_leaves_walk[True](
+        targets, cursor, row_index, offsets, sizes, n_rows, border,
+        l2_leaf_reg, iterations, weights, GBDT_BOOST_LOGLOSS,
+        LEAF_ESTIMATION_NEWTON, reg_alpha, max_delta_step, has_bounds, lower,
+        upper,
+    )
+
+
+def _estimate_leaves_walk[
+    constrained: Bool
+](
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    border: Float32,
+    l2_leaf_reg: Float32,
+    iterations: Int,
+    weights: List[Float32],
+    objective: Int,
+    method: Int,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_estimate_leaves`' body: THE walk of the oracle's losses, for a
+    plain fit (`constrained` False: the five last arguments are unread and
+    nothing of them is compiled) and for a fit with split constraints
+    (lane gbdt-constraints-4, 2026-11-29; the non-symmetric host fit,
+    `gbdt_oracle_depthwise.mojo::_ns_fit_core`). The constrained
+    instantiation adds the device walk's two passes at the same points
+    (`gbdt/methods/leaves_estimation/constrained_walk.mojo`):
+
+      constrain  after every move and its `_regularize`, the start point
+                 included: `_constrain_point` (the leaf's value bounds in
+                 the model's bin order, `lower` / `upper` read with
+                 `has_bounds`, and `max_delta_step`), before
+                 `_oracle_move_to`;
+      L1         after every accepted evaluation, when `reg_alpha > 0`:
+                 the direction is `_l1_direction`'s.
+
+    Every leaf of a constrained result is inside its limits."""
     var n_leaves = len(sizes)
+    comptime if constrained:
+        if has_bounds and (len(lower) != n_leaves or len(upper) != n_leaves):
+            raise Error(
+                "constrained leaf walk: " + String(len(lower)) + " bounds for "
+                + String(n_leaves) + " leaves"
+            )
     var g_target = List[Float32](length=n_rows, fill=Float32(0.0))
     var g_cursor = List[Float32](length=n_rows, fill=Float32(0.0))
     # the weighted arm gathers the weights in the same bin order
@@ -3545,6 +3626,10 @@ def _estimate_leaves(
     var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
 
     var cur_point = List[Float32](length=n_leaves, fill=Float32(0.0))
+    comptime if constrained:
+        # the start point: the zero point under the limits
+        _regularize(weights_cpu, cur_point)
+        _constrain_point(cur_point, max_delta_step, has_bounds, lower, upper)
     var cur_value = Float64(0.0)
     var cur_grad = List[Float64]()
     var cached_der2 = List[Float64]()
@@ -3555,10 +3640,15 @@ def _estimate_leaves(
     )
     var cur_hess = _second_derivatives(method, weights_cpu, lambda_reg, cached_der2)
     var direction = _diagonal_direction(cur_grad, cur_hess)
+    comptime if constrained:
+        if reg_alpha > Float32(0.0):
+            direction = _l1_direction(cur_grad, cur_hess, cur_point, reg_alpha)
 
     if iterations == 1:
         var result = _walker_move(cur_point, direction, 1.0)
         _regularize(weights_cpu, result)
+        comptime if constrained:
+            _constrain_point(result, max_delta_step, has_bounds, lower, upper)
         return result^
 
     var updated = False
@@ -3572,6 +3662,8 @@ def _estimate_leaves(
         while iteration < iterations or ((not updated) and iteration < 100):
             var next_point = _walker_move(cur_point, direction, step)
             _regularize(weights_cpu, next_point)
+            comptime if constrained:
+                _constrain_point(next_point, max_delta_step, has_bounds, lower, upper)
             _oracle_move_to(next_point, current_point, bins, g_cursor, n_rows)
             _oracle_eval(
                 g_target, g_cursor, offsets, sizes, n_rows, border, lambda_reg,
@@ -3583,6 +3675,9 @@ def _estimate_leaves(
                 cur_value = next_value
                 cur_grad = next_grad.copy()
                 direction = _diagonal_direction(cur_grad, cur_hess)
+                comptime if constrained:
+                    if reg_alpha > Float32(0.0):
+                        direction = _l1_direction(cur_grad, cur_hess, cur_point, reg_alpha)
                 iteration += 1
                 updated = True
                 accepted = True
