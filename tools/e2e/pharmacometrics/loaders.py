@@ -15,7 +15,13 @@ import os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data")
+# The published datasets and control streams are THIRD-PARTY material (R / nlme / saemix / Pharmpy / nonmem2rx /
+# vendor documentation, under their own licences) and are NOT kept in this repository. The harness reads them from
+# MOJOLEARN_E2E_PMX_DIR (a directory holding data/*.csv and ctl/*.ctl, staged by the operator; their sources are
+# listed in PUBLISHED_ESTIMATES.md and ctl/README.md beside this file).
+EXTERNAL = os.environ.get("MOJOLEARN_E2E_PMX_DIR", "")
+DATA = os.path.join(EXTERNAL, "data") if EXTERNAL else os.path.join(HERE, "data")
+CTL = os.path.join(EXTERNAL, "ctl") if EXTERNAL else os.path.join(HERE, "ctl")
 
 EVID_OBS, EVID_DOSE = 0, 1
 
