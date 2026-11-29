@@ -29,8 +29,8 @@ from gbdt.options.catboost_options import (
 # AddLeaf and the leafwise tail live in the GPU-free body the CPU
 # non-symmetric driver calls too (one body per operation)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
+    add_leaf_gain_at_weight,
     add_leaf_score,
-    add_leaf_score_at_value,
     child_hessian_below,
     constrained_leaf_value,
     cosine_gain,
@@ -660,10 +660,17 @@ def _leafwise_scan_part_constrained[
 
     Per candidate, in this order: the feature must be in the leaf's
     allowed set; the child-Hessian rejection (as the guarded scan); the two
-    child values under the leaf's bounds; the monotone order of the two on
-    a constrained feature; the calcer at those values; the shared tail; the
-    leaf's gain factor on a constrained feature when the gain is positive.
-    The parent's value and score are per leaf and computed once per thread.
+    child values under the leaf's bounds (the soft-thresholded sum over
+    weight + l2, the step limit, then the bounds: XGBoost's `CalcWeight`
+    order); the monotone order of the two on a constrained feature (a split
+    that breaks it is forbidden; `feature_sign` holds sign WORDS, twice the
+    sign on a one-hot column whose cell is the high side); the gain at
+    those values from the RAW sums with the explicit L1 term (XGBoost
+    v3.4's `CalcGainGivenWeight`, `add_leaf_gain_at_weight`); the shared
+    tail; the leaf's gain factor on a constrained feature when the gain is
+    positive (LightGBM's monotone penalty). The parent's value and score
+    are per leaf and computed once per thread. The reference lines are in
+    `leafwise_score_body.mojo`, rules 1 to 6.
     """
     var tid = Int(thread_idx.x)
     var leaf_base = this_part_id * 2 * bin_feature_count
@@ -681,8 +688,9 @@ def _leafwise_scan_part_constrained[
     )
     var score_b = Float32(0.0)
     var denum_sqr_b = Float32(1e-10)
-    add_leaf_score_at_value[score_function](
-        part_l1, part_weight, lambda_l2, value_part, score_b, denum_sqr_b
+    add_leaf_gain_at_weight[score_function](
+        part_stat, part_weight, lambda_l2, reg_alpha, value_part,
+        score_b, denum_sqr_b,
     )
 
     var offset = Int(block_idx.x) * block_size
@@ -731,11 +739,13 @@ def _leafwise_scan_part_constrained[
 
         var score = Float32(0.0)
         var denum_sqr = Float32(1e-10)
-        add_leaf_score_at_value[score_function](
-            left_l1, weight_left, lambda_l2, value_left, score, denum_sqr
+        add_leaf_gain_at_weight[score_function](
+            sum_left, weight_left, lambda_l2, reg_alpha, value_left,
+            score, denum_sqr,
         )
-        add_leaf_score_at_value[score_function](
-            right_l1, weight_right, lambda_l2, value_right, score, denum_sqr
+        add_leaf_gain_at_weight[score_function](
+            sum_right, weight_right, lambda_l2, reg_alpha, value_right,
+            score, denum_sqr,
         )
 
         var gain = leafwise_finish_gain[score_function](

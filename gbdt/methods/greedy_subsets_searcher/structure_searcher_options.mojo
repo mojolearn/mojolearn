@@ -270,7 +270,8 @@ struct TSplitConstraints(Copyable, Movable):
 
     var monotone: List[Int32]
     """Per feature: +1 the prediction never decreases in the feature, -1
-    never increases, 0 free. Empty: no monotone constraint."""
+    never increases, 0 free. Empty: no monotone constraint. On a one-hot
+    column the direction is of the split-off category against the rest."""
 
     var group_offsets: List[Int]
     """Interaction groups in CSR form: group `g` is
@@ -280,10 +281,12 @@ struct TSplitConstraints(Copyable, Movable):
     var group_features: List[Int]
 
     var reg_alpha: Float32
-    """L1 penalty on leaf values (soft threshold on the leaf's sum). 0 off."""
+    """L1 penalty on leaf values (soft threshold on the leaf's sum; an
+    explicit `2 * reg_alpha * |value|` term in the gain). 0 off."""
 
     var max_delta_step: Float32
-    """Largest absolute leaf value. 0 off."""
+    """Largest absolute leaf value before the learning rate. 0 or below: no
+    limit."""
 
     var monotone_penalty: Float32
     """LightGBM's `monotone_penalty`: splits on a constrained feature are
@@ -313,8 +316,10 @@ struct TSplitConstraints(Copyable, Movable):
         # (widened: the `isfinite` this module already calls is Float64's)
         if not isfinite(Float64(self.reg_alpha)) or self.reg_alpha < Float32(0.0):
             raise Error("reg_alpha must be finite and nonnegative")
-        if not isfinite(Float64(self.max_delta_step)) or self.max_delta_step < Float32(0.0):
-            raise Error("max_delta_step must be finite and nonnegative (0 disables it)")
+        # (0 or any value below it is no limit, as LightGBM documents:
+        # "<= 0 means no constraint"; XGBoost's 0 is the same)
+        if not isfinite(Float64(self.max_delta_step)):
+            raise Error("max_delta_step must be finite (0 or below is no limit)")
         if not isfinite(Float64(self.monotone_penalty)) or self.monotone_penalty < Float32(0.0):
             raise Error("monotone_penalty must be finite and nonnegative")
         if len(self.monotone) > 0 and len(self.monotone) != n_features:
@@ -342,9 +347,23 @@ struct TAllowedRows(Movable):
     (every feature). One body for the device driver (which stages the rows
     for its score kernel) and the CPU driver (which reads them).
 
-    XGBoost's rule (`FeatureInteractionConstraintHost::SplitImpl`): a node
-    may split on the features already on its path and on every feature of
-    each group that holds all of them. Without groups there is only row 0.
+    THE RULE (lane gbdt-constraints-5, from the references' source; quoted
+    in `gbdt-refcheck-1-FINDINGS.md` section 4). Below a split on feature
+    `f`, a node may split on:
+    - every feature already on its path (XGBoost
+      `FeatureInteractionConstraintHost::SplitImpl`, `constraints.cc` 58-101:
+      "Permit features used in previous splits"), and
+    - every feature of every group that holds ANY feature of the path: the
+      UNION over the path, which is XGBoost's documented behaviour (the
+      tutorial's `[[0, 1], [1, 3, 4]]` example allows `{0, 1, 3, 4}` below
+      splits on 0 and 1) and its GPU code (`constraints.cu`: `node |=
+      feature; left |= node; right |= node`). XGBoost's CPU code keeps only
+      the groups that hold ALL path features, which contradicts its own
+      tutorial on chained overlapping groups; that form is not taken.
+    The root may split on every feature (`Query` returns all features for
+    node 0). A feature in NO group is therefore allowed at the root, and
+    below a split on it only the features already on the path are allowed
+    (it adds no group). Without groups there is only row 0.
     Built once per fit; `begin_tree` resets it without allocating."""
 
     var n_features: Int
@@ -354,10 +373,6 @@ struct TAllowedRows(Movable):
     """Row of each leaf id (kept only with groups)."""
     var allowed: List[UInt8]
     """`rows x n_features`: 1 where the row's nodes may split on the feature."""
-    var row_path: List[UInt8]
-    """`rows x n_features`: 1 where the feature is on the row's path."""
-    var row_compat: List[UInt8]
-    """`rows x n_groups`: 1 where the group holds every path feature."""
 
     def __init__(out self, n_features: Int, rows: Int, n_groups: Int):
         self.n_features = n_features
@@ -367,10 +382,6 @@ struct TAllowedRows(Movable):
         self.leaf_row.append(0)
         var cells = rows if n_groups > 0 else 1
         self.allowed = List[UInt8](length=cells * n_features, fill=UInt8(1))
-        self.row_path = List[UInt8](length=cells * n_features, fill=UInt8(0))
-        self.row_compat = List[UInt8](
-            length=cells * (n_groups if n_groups > 0 else 1), fill=UInt8(1)
-        )
 
     def begin_tree(mut self):
         self.rows_used = 1
@@ -388,7 +399,12 @@ struct TAllowedRows(Movable):
         """The row the two children of `parent_leaf` share after a split on
         `feature`; 0 without groups. With groups it records the row for both
         children: the right child's id is the next one, as both drivers
-        append leaves in id order, one per split."""
+        append leaves in id order, one per split.
+
+        The children's set is the parent's (empty at the root, whose row 0
+        is "every feature" and is not inherited) plus `feature` plus every
+        feature of every group that holds `feature`: by induction the path's
+        features and the union of their groups."""
         if self.n_groups == 0:
             return 0
         var nf = self.n_features
@@ -396,23 +412,18 @@ struct TAllowedRows(Movable):
         var prow = self.leaf_row[parent_leaf]
         var row = self.rows_used
         self.rows_used += 1
-        for ft in range(nf):  # driver-loop: over features (the path set of one new node)
-            var on_path = self.row_path[prow * nf + ft]
-            if ft == feature:
-                on_path = UInt8(1)
-            self.row_path[row * nf + ft] = on_path
-            self.allowed[row * nf + ft] = on_path
+        for ft in range(nf):  # driver-loop: over features (the allowed set of one new node)
+            var inherited = UInt8(0)
+            if prow != 0:
+                inherited = self.allowed[prow * nf + ft]
+            self.allowed[row * nf + ft] = inherited
+        self.allowed[row * nf + feature] = UInt8(1)
         for g in range(ng):  # driver-loop: over interaction groups (one new node)
-            var keep = self.row_compat[prow * ng + g]
-            if keep != UInt8(0):
-                var holds = False
-                for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
-                    if spec.group_features[k] == feature:
-                        holds = True
-                if not holds:
-                    keep = UInt8(0)
-            self.row_compat[row * ng + g] = keep
-            if keep != UInt8(0):
+            var holds = False
+            for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+                if spec.group_features[k] == feature:
+                    holds = True
+            if holds:
                 for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
                     self.allowed[row * nf + spec.group_features[k]] = UInt8(1)
         self.leaf_row[parent_leaf] = row

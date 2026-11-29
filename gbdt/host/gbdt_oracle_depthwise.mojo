@@ -185,13 +185,14 @@ from gbdt.host.gbdt_oracle import (
 from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_normal_f
 # the device's leafwise score statements (lane gbdt-cpu-rest-4-ns)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
+    add_leaf_gain_at_weight,
     add_leaf_score,
-    add_leaf_score_at_value,
     child_hessian_below,
     constrained_leaf_value,
     leafwise_finish_gain,
     monotone_child_bounds,
     monotone_gain_factor,
+    monotone_sign_word,
     monotone_split_admissible,
     soft_threshold_l1,
 )
@@ -581,6 +582,8 @@ struct _NsConstraintState(Movable):
     """4 per leaf: the bounds its children take if it splits at its
     winner (left lower, left upper, right lower, right upper)."""
     var sign: List[Int32]
+    """Per column, the sign WORD the score reads (`monotone_sign_word`:
+    twice the sign on a one-hot column)."""
     var rows: TAllowedRows
     var bin_lower: List[Float32]
     """The finished tree's bounds in the model's bin order (monotone fits;
@@ -588,7 +591,11 @@ struct _NsConstraintState(Movable):
     var bin_upper: List[Float32]
 
     def __init__(
-        out self, max_leaves: Int, n_features: Int, spec: TSplitConstraints
+        out self,
+        max_leaves: Int,
+        n_features: Int,
+        spec: TSplitConstraints,
+        layout: CompressedIndexLayout,
     ):
         self.lower = List[Float32](length=max_leaves, fill=-GBDT_FLOAT32_MAX)
         self.upper = List[Float32](length=max_leaves, fill=GBDT_FLOAT32_MAX)
@@ -596,9 +603,13 @@ struct _NsConstraintState(Movable):
         self.factor[0] = monotone_gain_factor(spec.monotone_penalty, 0)
         self.prospect = List[Float32](length=4 * max_leaves, fill=Float32(0.0))
         self.sign = List[Int32](length=n_features, fill=Int32(0))
-        for f in range(len(spec.monotone)):  # driver-loop: over features (signs, once per tree)
+        for f in range(len(spec.monotone)):  # driver-loop: over features (sign words, once per fit)
             if f < n_features:
-                self.sign[f] = spec.monotone[f]
+                self.sign[f] = monotone_sign_word(
+                    spec.monotone[f],
+                    f < len(layout.features)
+                    and layout.features[f].one_hot_feature,
+                )
         var groups = spec.group_count()
         self.rows = TAllowedRows(
             n_features, max_leaves if groups > 0 else 1, groups
@@ -679,9 +690,9 @@ def _leafwise_gain_constrained(
         if not monotone_split_admissible(sign, value_left, value_right):
             rejected = True
             return Float32(0.0)
-        add_leaf_score_at_value[SCORE_FUNCTION_COSINE](part_l1, part_weight, lambda_l2, value_part, score_b, denum_sqr_b)
-        add_leaf_score_at_value[SCORE_FUNCTION_COSINE](left_l1, weight_left, lambda_l2, value_left, score, denum_sqr)
-        add_leaf_score_at_value[SCORE_FUNCTION_COSINE](right_l1, weight_right, lambda_l2, value_right, score, denum_sqr)
+        add_leaf_gain_at_weight[SCORE_FUNCTION_COSINE](part_stat, part_weight, lambda_l2, reg_alpha, value_part, score_b, denum_sqr_b)
+        add_leaf_gain_at_weight[SCORE_FUNCTION_COSINE](sum_left, weight_left, lambda_l2, reg_alpha, value_left, score, denum_sqr)
+        add_leaf_gain_at_weight[SCORE_FUNCTION_COSINE](sum_right, weight_right, lambda_l2, reg_alpha, value_right, score, denum_sqr)
         gain = leafwise_finish_gain[SCORE_FUNCTION_COSINE](
             score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
             score_std_dev, level_seed, feature_id, Float32(1.0),
@@ -699,9 +710,9 @@ def _leafwise_gain_constrained(
         if not monotone_split_admissible(sign, value_left, value_right):
             rejected = True
             return Float32(0.0)
-        add_leaf_score_at_value[SCORE_FUNCTION_L2](part_l1, part_weight, lambda_l2, value_part, score_b, denum_sqr_b)
-        add_leaf_score_at_value[SCORE_FUNCTION_L2](left_l1, weight_left, lambda_l2, value_left, score, denum_sqr)
-        add_leaf_score_at_value[SCORE_FUNCTION_L2](right_l1, weight_right, lambda_l2, value_right, score, denum_sqr)
+        add_leaf_gain_at_weight[SCORE_FUNCTION_L2](part_stat, part_weight, lambda_l2, reg_alpha, value_part, score_b, denum_sqr_b)
+        add_leaf_gain_at_weight[SCORE_FUNCTION_L2](sum_left, weight_left, lambda_l2, reg_alpha, value_left, score, denum_sqr)
+        add_leaf_gain_at_weight[SCORE_FUNCTION_L2](sum_right, weight_right, lambda_l2, reg_alpha, value_right, score, denum_sqr)
         gain = leafwise_finish_gain[SCORE_FUNCTION_L2](
             score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
             score_std_dev, level_seed, feature_id, Float32(1.0),
@@ -1015,7 +1026,9 @@ def _grow_non_symmetric_tree[
         cons_shaping = cons_spec[0].shapes_tree()
         if len(cons_state) == 0:
             cons_state.append(
-                _NsConstraintState(max_leaves, n_features, cons_spec[0])
+                _NsConstraintState(
+                    max_leaves, n_features, cons_spec[0], layout
+                )
             )
         else:
             cons_state[0].begin_tree(cons_spec[0])

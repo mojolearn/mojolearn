@@ -163,6 +163,7 @@ from gbdt.models.non_symmetric_tree import TNonSymmetricTree
 from gbdt.methods.score_calcer_body import FLOAT32_MAX
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     monotone_gain_factor,
+    monotone_sign_word,
 )
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
@@ -1171,6 +1172,7 @@ struct TConstraintWorkspace(Movable):
         max_leaves: Int,
         n_features: Int,
         spec: List[TSplitConstraints],
+        one_hot: List[Bool],
     ) raises:
         var groups = 0
         var signed = False
@@ -1217,7 +1219,12 @@ struct TConstraintWorkspace(Movable):
         for f in range(feats):  # driver-loop: over features (signs and the root's allowed set, once per fit)
             var s = Int32(0)
             if signed and f < len(spec[0].monotone):
-                s = spec[0].monotone[f]
+                # the sign WORD: twice the sign on a one-hot column, whose
+                # histogram cell is the high side of its split
+                # (`leafwise_score_body.monotone_sign_word`, rule 6)
+                s = monotone_sign_word(
+                    spec[0].monotone[f], f < len(one_hot) and one_hot[f]
+                )
             h_sign.unsafe_ptr().unsafe_store(f, s)
             h_allowed.unsafe_ptr().unsafe_store(f, UInt8(1))
         ctx.enqueue_copy(dst_buf=d_sign, src_ptr=h_sign.unsafe_ptr())
@@ -2406,7 +2413,7 @@ def fit_non_symmetric_tree[
         if len(dws[0].cons) == 0:
             dws[0].cons.append(
                 TConstraintWorkspace(
-                    ctx, max_leaves, len(fold_counts), cons_spec
+                    ctx, max_leaves, len(fold_counts), cons_spec, one_hot
                 )
             )
         if cons_shaping:

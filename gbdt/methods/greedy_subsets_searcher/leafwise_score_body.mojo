@@ -146,7 +146,8 @@ def leafwise_finish_gain[
 
 
 # ===========================================================================
-# THE CONSTRAINED CALCER (lane gbdt-constraints-2, 2026-11-29)
+# THE CONSTRAINED CALCER (lane gbdt-constraints-2, 2026-11-29; corrected to
+# the references' source by lane gbdt-constraints-5, 2026-11-29)
 # ===========================================================================
 # monotone_constraints, the L1 leaf penalty (reg_alpha / lambda_l1) and
 # max_delta_step, written once for the device's constrained score kernels
@@ -156,51 +157,83 @@ def leafwise_finish_gain[
 # Single-output fits only (stat count 2). A fit that sets none of them never
 # instantiates any of these: its score kernels call `add_leaf_score` above.
 #
-# The reference is XGBoost's `TreeEvaluator` (`CalcWeight`: the L1 soft
-# threshold, the max_delta_step clamp, then the clamp to the node's bounds;
-# `CalcGainGivenWeight`; `CalcSplitGain`: a split whose child values break
-# the feature's sign is not a candidate; `AddSplit`: the children's bounds
-# meet at the mid-point of the two child values). Our sums are descent
-# directions (value = sum / (weight + l2)), so no sign flips.
+# Our sums are descent directions: S = -G (XGBoost's gradient sum G), W = H,
+# so a leaf's value is `T(S, alpha) / (W + l2)` with no sign flip.
 #
-# THREE RULES SETTLED BY LANE gbdt-constraints-3 (2026-11-29), from the
-# references' published definitions (recalled, no source on this disk: each
-# is listed under DOUBTS in that lane's RESULT with what to check):
+# THE RULES, each with the reference lines it follows (quoted in
+# `gbdt-refcheck-1-FINDINGS.md`, fetched 2026-11-29: XGBoost v3.4.2 and
+# master, LightGBM master). They replace what lanes 2 and 3 recalled.
 #
-# 1. WHICH SUM IS THRESHOLDED IN THE GAIN. The gain of a leaf held at value
-#    `v` is `2 * T(S, alpha) * v - (W + l2) * v^2`, the soft-thresholded sum.
-#    That is LightGBM's `GetLeafGainGivenOutput` (`sg_l1 =
-#    ThresholdL1(sum_gradients, l1)`, `-(2 * sg_l1 * output + (sum_hessians +
-#    l2) * output^2)`), and it is the L1-penalized objective exactly whenever
-#    `v` keeps the sign of `S` (then `2 * S * v - 2 * alpha * |v| = 2 * T * v`);
-#    at the unclamped optimum it is `T^2 / (W + l2)`, both libraries'
-#    unconstrained gain. XGBoost's constrained `CalcGainGivenWeight` takes
-#    the RAW sum there (`-(2 * G * w + (H + lambda) * w^2)`), which at
-#    alpha > 0 does not reduce to XGBoost's own unconstrained gain
-#    (`ThresholdL1(G)^2 / (H + lambda)`); that form is not taken.
+# 1. THE LEAF WEIGHT, in XGBoost's order. `tree::CalcWeight`
+#    (`src/tree/param.h` 233-262 at v3.4.2): `dw = -ThresholdL1(sum_grad,
+#    reg_alpha) / (sum_hess + reg_lambda)`, then `if (max_delta_step != 0 &&
+#    fabs(dw) > max_delta_step) dw = copysign(max_delta_step, dw)`; then the
+#    evaluator clamps to the node's bounds (`split_evaluator.h` 255-258:
+#    "boxed by max_delta_step", `ApplyBounds`). LightGBM's
+#    `CalculateSplittedLeafOutput` (`feature_histogram.hpp` 713-832) has the
+#    same order with path smoothing between the two clamps, which is not
+#    built here. `constrained_leaf_value` and `clamp_leaf_value` below.
 #
-# 2. THE MONOTONE PENALTY. LightGBM's `ComputeMonotoneSplitGainPenalty`
-#    (`monotone_constraints.hpp`), `kEpsilon = 1e-15`, depth 0 at the root:
-#    `penalty >= depth + 1` gives `kEpsilon`; `penalty <= 1` gives
-#    `1 - penalty / 2^depth + kEpsilon`; otherwise
-#    `1 - 2^(penalty - 1 - depth) + kEpsilon`. LightGBM multiplies the gain
-#    of a split on a constrained feature by it; its candidate gains are
-#    positive by construction (gain above `min_gain_shift`), so the factor is
-#    applied here to positive gains only (a factor below 1 on a negative
-#    gain would raise it).
+# 2. THE GAIN AT A WEIGHT, XGBoost v3.4's `CalcGainGivenWeight` (`param.h`):
+#    `-(2 * sum_grad * w + (sum_hess + reg_lambda) * w^2 + 2 * reg_alpha *
+#    |w|)` with the RAW gradient sum. In our signs:
+#    `2 * S * v - (W + l2) * v^2 - 2 * alpha * |v|`, which is minus twice the
+#    penalized objective `G w + (H + lambda) w^2 / 2 + alpha |w|` at `v`: the
+#    exact objective reduction, whatever a clamp did to `v`
+#    (`split_gain.h` on master: "max_delta_step and monotone constraints
+#    clamp the weight, after which the gain is evaluated at the clamped
+#    weight"). Lanes 2 and 3 used the thresholded sum (LightGBM's
+#    `GetLeafGainGivenOutput`, `-(2 * sg_l1 * output + (H + l2) * output^2)`).
+#    The two agree when `v` keeps the sign of `S` and `|S| > alpha`, so at
+#    every unclamped optimum; they differ when a bound moves `v` across zero
+#    or off zero while `|S| <= alpha`. XGBoost's form is used everywhere
+#    (`add_leaf_gain_at_weight`).
 #
-# 3. THE UNITS OF THE BOUNDS. A bound is a mid-point of two score-plane
-#    values `T(sum) / (weight + l2)`. XGBoost's bounds are in leaf-weight
-#    units because its score plane IS the Newton step. Here the two agree
-#    only when the score plane's weight is the Hessian sum (NewtonL2 /
-#    NewtonCosine) and the leaf estimate is the Newton step. Monotonicity
-#    holds in any units (the final leaf values are clamped to ordered
-#    bounds), but with a first-order score function the mid-points sit on
-#    the gradient-step scale and would clamp Newton leaves far too tightly.
-#    So the fit REFUSES monotone_constraints unless the score function is
-#    NewtonL2 or NewtonCosine and the leaf estimation method is Newton
-#    (`doc_parallel_boosting.fit_with_test`,
-#    `gbdt/options/split_constraints_admission.mojo`).
+# 3. A SPLIT THAT BREAKS THE FEATURE'S DIRECTION IS FORBIDDEN. XGBoost's
+#    `CalcSplitGain` (`split_evaluator.h` 187-210): `constraint > 0` returns
+#    `wleft <= wright ? gain : kNegInf`, `constraint < 0` the reverse. The
+#    candidate is skipped here (LightGBM returns gain 0 instead; not taken).
+#    The children's bounds, `AddSplit` (`split_evaluator.h` 372-389): both
+#    children copy the parent's bounds, then `mid = (left_weight +
+#    right_weight) / 2` of the weights BEFORE the learning rate replaces one
+#    bound on each side (`c > 0`: `upper[left] = mid; lower[right] = mid`;
+#    `c < 0`: `lower[left] = mid; upper[right] = mid`). Both child weights are
+#    computed under the PARENT's bounds, so the mid-point lies inside them.
+#
+# 4. THE MONOTONE PENALTY, LightGBM's `ComputeMonotoneSplitGainPenalty`
+#    (`monotone_constraints.hpp` 358-366), `kEpsilon = 1e-15f` (`meta.h` 55),
+#    depth 0 at the root (`tree.cpp` 46): `penalization >= depth + 1` gives
+#    `kEpsilon`; `penalization <= 1` gives `1 - penalization / 2^depth +
+#    kEpsilon`; otherwise `1 - 2^(penalization - 1 - depth) + kEpsilon`.
+#    `serial_tree_learner.cpp` 1001-1004 multiplies the gain of a split on a
+#    constrained feature by it (`new_split.gain *= penalty`). LightGBM's
+#    recorded gains are above its `min_gain_shift`, so positive; ours may be
+#    negative, and a factor below 1 would RAISE a negative gain, so the
+#    factor multiplies positive gains only. A "forbidden" level scales by
+#    1e-15, it does not ban: such a split can still win when no other
+#    candidate has positive gain, as in LightGBM.
+#
+# 5. THE UNITS OF THE BOUNDS. A bound is a mid-point of two score-plane
+#    values `T(sum) / (weight + l2)`. XGBoost's bounds are leaf weights
+#    because its score plane IS the Newton step. Here the two agree only
+#    when the score plane's weight is the Hessian sum (NewtonL2 /
+#    NewtonCosine) and the leaf estimate is the Newton step, so a monotone
+#    fit runs with a Newton score function and Newton leaves: unset, both
+#    resolve to those; an explicit other value is refused by name
+#    (`gbdt/options/split_constraints_admission.mojo`).
+#
+# 6. WHICH SIDE IS LOW. XGBoost applies a feature's constraint to its
+#    categorical splits too (`hist/evaluate_splits.h` 246, 254, 457 call
+#    `CalcSplitGain` with the feature's sign; the matching category goes
+#    right). Here a histogram cell holds the LEFT (low, `<=` border) side of
+#    an ordered column and the RIGHT side (the rows EQUAL to the category) of
+#    a one-hot column (`kernel/split_points.mojo`: `goes_right` is
+#    `feature_val == value` for one-hot, `>` otherwise), and the left child
+#    keeps the parent's id in both. So the sign word of a one-hot column is
+#    twice its sign (`monotone_sign_word`), and the order test reads the
+#    cell's value as the high side for such a word. An increasing one-hot
+#    column therefore means: the rows of the split-off category never score
+#    below the rest (XGBoost's `wleft <= wright`).
 
 
 @always_inline
@@ -254,9 +287,11 @@ def clamp_leaf_value(
     value: Float32, max_delta_step: Float32, lower: Float32, upper: Float32
 ) -> Float32:
     """A leaf value under its limits: `[-max_delta_step, max_delta_step]`
-    when `max_delta_step > 0`, then `[lower, upper]` (the bounds win over
-    the step limit, as XGBoost's `TreeEvaluator::CalcWeight` clamps to the
-    node's bounds last). A NaN passes through. ONE body for the searcher's
+    when `max_delta_step > 0` (0 or below is no limit), then `[lower,
+    upper]` (the bounds win over the step limit: XGBoost's
+    `TreeEvaluator::CalcWeight` is "boxed by max_delta_step" and applies the
+    node's bounds last, rule 1 above). The value is the weight BEFORE the
+    learning rate. A NaN passes through. ONE body for the searcher's
     candidate values (`constrained_leaf_value`), the leaf walker's point on
     the device (`leaves_estimation/constrained_walk.mojo`) and on the host
     (`gbdt/host/gbdt_oracle_constrained.mojo`)."""
@@ -288,10 +323,10 @@ def add_leaf_score_at_value[
 
     Cosine / NewtonCosine: the two pinned mul-adds of `add_leaf_score`
     (which calls this with its own `mu`). L2 / NewtonL2:
-    `2 * sum * value - (weight + l2) * value^2`, XGBoost's
-    `CalcGainGivenWeight`; at `value = sum / (weight + l2)` it is
-    `add_leaf_score`'s `sum^2 / (weight + l2)` up to rounding, and only the
-    constrained kernels use this arm."""
+    `2 * sum * value - (weight + l2) * value^2`; at `value = sum / (weight +
+    l2)` it is `add_leaf_score`'s `sum^2 / (weight + l2)` up to rounding,
+    and only the constrained calcer (`add_leaf_gain_at_weight`, which adds
+    the L1 term) uses this arm."""
     comptime cosine = (
         score_function == SCORE_FUNCTION_COSINE
         or score_function == SCORE_FUNCTION_NEWTON_COSINE
@@ -312,16 +347,78 @@ def add_leaf_score_at_value[
 
 
 @always_inline
+def add_leaf_gain_at_weight[
+    score_function: Int
+](
+    sum: Float32,
+    weight: Float32,
+    lambda_l2: Float32,
+    reg_alpha: Float32,
+    value: Float32,
+    mut score: Float32,
+    mut denum_sqr: Float32,
+):
+    """One leaf's term of the constrained score, at the leaf's (clamped)
+    value: XGBoost v3.4's `CalcGainGivenWeight` (rule 2 above).
+
+    `sum` is the RAW sum (not soft-thresholded). L2 / NewtonL2:
+    `2 * sum * value - (weight + l2) * value^2 - 2 * reg_alpha * |value|`,
+    the exact reduction of the L1- and L2-penalized objective at `value`,
+    wherever the step limit or a monotone bound put it. Cosine /
+    NewtonCosine: the calcer's numerator is `sum * value`, half that scale,
+    so the L1 term is `reg_alpha * |value|`; the denominator is unchanged.
+    With `reg_alpha` 0 the subtraction is of +0 and the result is
+    `add_leaf_score_at_value`'s, bit for bit. ONE body for the device's
+    constrained scan and the CPU column's."""
+    comptime cosine = (
+        score_function == SCORE_FUNCTION_COSINE
+        or score_function == SCORE_FUNCTION_NEWTON_COSINE
+    )
+    add_leaf_score_at_value[score_function](
+        sum, weight, lambda_l2, value, score, denum_sqr
+    )
+    var magnitude = value
+    if magnitude < Float32(0.0):
+        magnitude = -magnitude
+    var l1_term = ftz(reg_alpha * magnitude)
+    comptime if cosine:
+        score = ftz(score - l1_term)
+    else:
+        if weight > Float32(1e-20):
+            score = ftz(score - ftz(l1_term + l1_term))
+
+
+@always_inline
+def monotone_sign_word(sign: Int32, one_hot: Bool) -> Int32:
+    """The word the score kernels read for a column's monotone constraint:
+    the sign (+1 increasing, -1 decreasing, 0 free) for an ordered column,
+    twice the sign for a one-hot column, whose histogram cell is the HIGH
+    side of its split (rule 6 above). Filled once per fit by both columns."""
+    if one_hot:
+        return sign + sign
+    return sign
+
+
+@always_inline
 def monotone_split_admissible(
-    sign: Int32, value_left: Float32, value_right: Float32
+    word: Int32, value_cell: Float32, value_rest: Float32
 ) -> Bool:
-    """Whether a split on a feature of constraint `sign` (+1 increasing, -1
-    decreasing, 0 none) keeps its order. Left is the low side of the
-    border."""
-    if sign > Int32(0):
-        return value_left <= value_right
-    if sign < Int32(0):
-        return value_left >= value_right
+    """Whether a split on a column of sign word `word`
+    (`monotone_sign_word`) keeps its direction: XGBoost's `CalcSplitGain`
+    test `wleft <= wright` for an increasing feature, `wleft >= wright` for
+    a decreasing one (a split that fails it is forbidden, rule 3 above).
+    `value_cell` is the value of the histogram cell's rows and `value_rest`
+    the other child's: the cell is the low (left) side of an ordered column
+    and the high (right) side of a one-hot column."""
+    var low = value_cell
+    var high = value_rest
+    if word > Int32(1) or word < Int32(-1):
+        low = value_rest
+        high = value_cell
+    if word > Int32(0):
+        return low <= high
+    if word < Int32(0):
+        return low >= high
     return True
 
 
@@ -338,9 +435,15 @@ def monotone_child_bounds(
     mut right_upper: Float32,
 ):
     """The children's value bounds after a split of a node bounded by
-    `[lower, upper]`: inherited, and on a constrained feature cut at the
-    mid-point of the two child values (increasing: left at most the
-    mid-point, right at least it; decreasing: the reverse)."""
+    `[lower, upper]`, XGBoost's `AddSplit` (rule 3 above): both children
+    copy the parent's bounds, and on a constrained column the mid-point of
+    the two child values (before the learning rate) replaces one bound on
+    each side (increasing: left at most the mid-point, right at least it;
+    decreasing: the reverse). `sign` is the column's sign word; only its
+    sign is read, and the mid-point is symmetric in the two values, so the
+    caller passes them in either order: the LEFT child (the one that keeps
+    the parent's id) is the low side of an ordered and of a one-hot split
+    alike (rule 6 above)."""
     left_lower = lower
     left_upper = upper
     right_lower = lower
@@ -357,10 +460,11 @@ def monotone_child_bounds(
 
 def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
     """LightGBM's `ComputeMonotoneSplitGainPenalty` for a leaf at `depth`
-    (root 0): the factor a positive gain on a monotone feature is
-    multiplied by. `penalty >= depth + 1` forbids such splits (1e-15);
-    `penalty <= 1` gives `1 - penalty / 2^depth`; otherwise
-    `1 - 2^(penalty - 1 - depth)`. 1.0 when `penalty` is 0.
+    (root 0; rule 4 above): the factor a positive gain on a monotone
+    feature is multiplied by. `penalty >= depth + 1` forbids such splits
+    (the factor is kEpsilon, 1e-15); `penalty <= 1` gives
+    `1 - penalty / 2^depth`; otherwise `1 - 2^(penalty - 1 - depth)`. 1.0
+    when `penalty` is 0.
 
     Host arithmetic in Float64 with a fixed operation order and no library
     call (exact halvings; a 24-term series for the fractional power), so
