@@ -20,7 +20,7 @@ x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the 
 """
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
-from x_cluster.post_bodies import order_key
+from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
 
 # R FlowSOM's `distf` codes
@@ -417,39 +417,80 @@ def fs_cc_merge_rep(dm: FPtr, ms: Int, k: Int, linkage: Int, lab: IPtr, size: FP
     var base = h * ms * ms
     var lb = h * ms
     for a in range(ms):
-        lab[lb + a] = Int32(a)
-        size[lb + a] = Float32(1)
+        fs_cc_merge_init(lab, size, lb, a)
     for _ in range(ms - k):
-        var bi = -1
-        var bj = -1
-        var bv = Float32(0)
+        var best = KEY_NONE
         for i in range(ms):
-            if size[lb + i] == Float32(0):
-                continue
-            for j in range(i + 1, ms):
-                if size[lb + j] == Float32(0):
-                    continue
-                var v = dm[base + i * ms + j]
-                if bi < 0 or v < bv:
-                    bi = i
-                    bj = j
-                    bv = v
-        if bi < 0:
+            var r = fs_cc_row_key(dm, ms, size, lb, base, i)
+            if r < best:
+                best = r
+        if best == KEY_NONE:
             return
+        var pair = fs_key_index(best)
+        var bi = pair // ms
+        var bj = pair - bi * ms
         var na = size[lb + bi]
         var nb = size[lb + bj]
         for q in range(ms):
-            if size[lb + q] == Float32(0) or q == bi or q == bj:
-                continue
-            var v = lance_williams(linkage, dm[base + bi * ms + q], dm[base + bj * ms + q], bv, na, nb,
-                                   size[lb + q], True, True)
-            dm[base + bi * ms + q] = v
-            dm[base + q * ms + bi] = v
-        size[lb + bi] = _a(na, nb)
-        size[lb + bj] = Float32(0)
+            fs_cc_merge_update(dm, ms, linkage, size, lb, base, bi, bj, na, nb, q)
+        fs_cc_merge_sizes(size, lb, bi, bj, na, nb)
         for q in range(ms):
-            if Int(lab[lb + q]) == bj:
-                lab[lb + q] = Int32(bi)
+            fs_cc_merge_relabel(lab, lb, bi, bj, q)
+
+
+# The pieces of `fs_cc_merge_rep`, written once (lane devices-gaps-b, 2026-11-29): the host column runs them in
+# order per repetition; the device's `fs_cc_merge_kernel` runs one block per repetition with each step's rows and
+# columns split over its threads and the pick the block minimum of the same keys. A pick is `order_key(value, i * ms
+# + j)`: the lowest dissimilarity, then the lowest i, then the lowest j (the serial scan's first minimum; -0.0 is
+# +0.0 as `<` has it). Selection only: the merged rows' words are the same statements in the same order.
+
+
+@always_inline
+def fs_cc_merge_init(lab: IPtr, size: FPtr, lb: Int, a: Int):
+    """Drawn code a starts as its own cluster of size 1."""
+    lab[lb + a] = Int32(a)
+    size[lb + a] = Float32(1)
+
+
+@always_inline
+def fs_cc_row_key(dm: FPtr, ms: Int, size: FPtr, lb: Int, base: Int, i: Int) -> UInt64:
+    """The lowest pick key of live row i's pairs (i, j > i) with a live j, KEY_NONE when none."""
+    var best = KEY_NONE
+    if size[lb + i] == Float32(0):
+        return best
+    for j in range(i + 1, ms):
+        if size[lb + j] == Float32(0):
+            continue
+        var key = order_key(dm[base + i * ms + j], i * ms + j)
+        if key < best:
+            best = key
+    return best
+
+
+@always_inline
+def fs_cc_merge_update(dm: FPtr, ms: Int, linkage: Int, size: FPtr, lb: Int, base: Int, bi: Int, bj: Int,
+                       na: Float32, nb: Float32, q: Int):
+    """Merging bj into bi: live slot q's dissimilarity to the merged cluster (`lance_williams`), both halves."""
+    if size[lb + q] == Float32(0) or q == bi or q == bj:
+        return
+    var v = lance_williams(linkage, dm[base + bi * ms + q], dm[base + bj * ms + q], dm[base + bi * ms + bj], na,
+                           nb, size[lb + q], True, True)
+    dm[base + bi * ms + q] = v
+    dm[base + q * ms + bi] = v
+
+
+@always_inline
+def fs_cc_merge_sizes(size: FPtr, lb: Int, bi: Int, bj: Int, na: Float32, nb: Float32):
+    """The merged cluster keeps slot bi; slot bj dies."""
+    size[lb + bi] = _a(na, nb)
+    size[lb + bj] = Float32(0)
+
+
+@always_inline
+def fs_cc_merge_relabel(lab: IPtr, lb: Int, bi: Int, bj: Int, q: Int):
+    """Drawn code q's cluster: bj's codes now belong to bi."""
+    if Int(lab[lb + q]) == bj:
+        lab[lb + q] = Int32(bi)
 
 
 @always_inline

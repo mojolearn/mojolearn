@@ -2552,7 +2552,7 @@ struct DeviceOps(ClusterOps):
         )
         self.ctx.enqueue_function[fs_cc_merge_kernel](
             self._fp(dm), Int32(ms), Int32(k), Int32(linkage), Int32(reps), self._ip(lab), self._fp(size),
-            grid_dim=_grid(reps), block_dim=TPB,
+            grid_dim=reps, block_dim=FS_TPB,
         )
         self.ctx.enqueue_function[fs_cc_consensus_kernel](
             self._ip(pos), self._ip(lab), Int32(reps), Int32(ms), Int32(m), self._fp(cons), self._fp(dist),
