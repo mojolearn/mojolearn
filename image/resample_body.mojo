@@ -220,7 +220,8 @@ def img_map_coordinate(cin: Float32, n: Int, mode: Int) -> Float32:
 @always_inline
 def img_fold_tap(i: Int, n: Int, mode: Int) -> Int:
     """The coefficient index a spline tap at integer position `i` reads (scipy maps a tap with the coordinate's
-    own `map_coordinate`; 'constant' taps fold whole-sample symmetric, as its mirror prefilter assumes). -1: the
+    own `map_coordinate`; 'constant' and 'wrap' taps fold whole-sample symmetric, as their mirror prefilter
+    assumes). -1: the
     tap is outside the grid of a 'grid-constant' input and reads cval."""
     if i >= 0 and i < n:
         return i
@@ -560,11 +561,29 @@ def img_gather_point(src: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF3
         var c = img_coord(rule, oi[ax], pf[FW_SCALE + ax], coords, ax, n_out, t)
         if not img_finite(c):
             return img_nan()
-        var m = img_map_coordinate(c, n, mode)
-        if mode == IMG_MODE_CONSTANT and m <= Float32(-1):
-            return cval
-        if Int(pi[IW_CDIM + ax]) != n:
-            m = img_add(m, Float32(npad))
+        var cdim = Int(pi[IW_CDIM + ax])
+        var m: Float32
+        if mode == IMG_MODE_NEAREST or mode == IMG_MODE_GRID_CONSTANT:
+            # final-nn: scipy does not map a 'nearest' / 'grid-constant' coordinate; it bounds it to
+            # [-order - 1, len + order + 1] of the (pre-padded) input and the taps fold instead
+            # (ni_interpolation.c:823-838). The coordinate was clamped to [0, n - 1] for 'nearest', which put
+            # the spline weights at the edge sample for every coordinate outside it (order >= 2 differed).
+            # bits change ('nearest' outside [0, n - 1])
+            m = c
+            if cdim != n:
+                m = img_add(m, Float32(npad))
+            var lo = Float32(-order - 1)
+            var hi = Float32(cdim + order + 1)
+            if m < lo:
+                m = lo
+            if m > hi:
+                m = hi
+        else:
+            m = img_map_coordinate(c, n, mode)
+            if mode == IMG_MODE_CONSTANT and m <= Float32(-1):
+                return cval
+            if cdim != n:
+                m = img_add(m, Float32(npad))
         cpos[ax] = m
         start[ax] = img_spline_start(m, order)
         taps[ax] = order + 1
