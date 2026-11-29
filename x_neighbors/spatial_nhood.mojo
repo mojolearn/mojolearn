@@ -694,8 +694,10 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
     par[W_KLO] = key_lo(key)
     par[W_KHI] = key_hi(key)
     ex.up_i(H_PAR, Int(par.unsafe_ptr()), W_WORDS)
+    _ = par^  # up_i read it through an address (it drains before returning)
     var info0: List[Int32] = [Int32(n), Int32(n)]
     ex.up_i(H_INFO, Int(info0.unsafe_ptr()), NH_INFO_WORDS)
+    _ = info0^
     ex.up_i(H_IP, request.indptr, n + 1)
     ex.up_i(H_IX, request.indices, nnz)
     ex.up_i(H_LAB, request.labels, n)
@@ -838,6 +840,7 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
                 j -= 1
             given[j + 1] = v
         ex.up_f(C_THR, Int(given.unsafe_ptr()), request.steps)
+        _ = given^  # up_f read it through an address (it drains before returning)
     else:
         # Squidpy's `_find_min_max`, then numpy's linspace in float64 rounded once to float32
         var a = q
@@ -866,6 +869,7 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
             thr[k] = Float32(lo + Float64(k) * step)
         thr[request.steps - 1] = Float32(hi)
         ex.up_f(C_THR, Int(thr.unsafe_ptr()), request.steps)
+        _ = thr^
     var zc = q
     zc.n4 = C_CO
     ex.run(NH_ZERO, kc * kc * nl, zc)
@@ -893,6 +897,7 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
             ex.up_i(C_PAR, Int(par.unsafe_ptr()), W_WORDS)
             var gpar: List[Float32] = [side, box[0], box[2]]
             ex.up_f(C_GPAR, Int(gpar.unsafe_ptr()), 3)
+            _ = gpar^
             ex.run(CG_KEYS, n, q)
             var gk = gp_sort(ex, g, C_GKEY, C_GKEY2, n)
             var pq = q

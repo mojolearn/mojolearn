@@ -245,6 +245,9 @@ def test_entry_by_hand() raises:
     _ = len(e)
     _ = len(w)
     _ = len(codes)
+    _ = len(x)
+    _ = len(t)
+    _ = len(ent)
 
 
 def _walk(t: List[Float64], e: List[Float64], r: List[Float64], tol: Float64) -> List[Float64]:

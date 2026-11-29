@@ -308,6 +308,7 @@ def _csr(model: PythonObject, kind: String, source: PythonObject, radius: Python
         if knn_index_scan_due(fields, index, key):
             admitted_finite_refuse(knn_finite_status(Int(py=classical_address(index)),
                                                      Int(py=index.shape[0]) * Int(py=index.shape[1])), name)
+            _ = index^
             knn_index_scan_done(fields, key)
     return radius_query_csr(model, source, kwargs, binding, tables, context, words)
 

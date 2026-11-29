@@ -156,6 +156,15 @@ def test_pairs() raises:
     var rr: List[Float64] = [2.0, 1.0]
     var s = pair_counts(_p(tt), _p(ee), _p(rr), _p(rr), False, 2, 0.0)
     require(s.values[PC_DENOMINATOR] == 1.0 and s.values[PC_TIED_TIME] == 1.0, "a censoring at an event's time")
+    # _p carries an address: each input stays alive past the calls that read it
+    _ = t^
+    _ = e^
+    _ = r1^
+    _ = r2^
+    _ = r3^
+    _ = tt^
+    _ = ee^
+    _ = rr^
 
 
 def test_censoring_estimate() raises:
@@ -165,6 +174,8 @@ def test_censoring_estimate() raises:
     require(g.at(0.5) == 1.0 and g.at(1.0) == 1.0, "G = 1 before the first censoring")
     require(_near(g.at(2.0), 2.0 / 3.0, 1e-15) and _near(g.at(3.5), 2.0 / 3.0, 1e-15), "G = 2/3")
     require(g.at(4.0) == 0.0, "G = 0 at the last censoring")
+    _ = t^
+    _ = e^
 
 
 def main() raises:

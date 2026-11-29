@@ -1464,6 +1464,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     meta[M_Y0] = Float32(request.wy0)
     meta[M_Y1] = Float32(request.wy1)
     ex.up_f(R_META, Int(meta.unsafe_ptr()), M_WORDS)
+    _ = len(meta)  # the value up_f read: `meta = got.copy()` below rebinds the name, it does not use this value
     ex.up_f(R_XY, request.coords, 2 * n)
     ex.up_i(R_CODES, request.codes, n)
     var q = g
@@ -1524,6 +1525,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     meta[M_AREA] = Float32(area)
     meta[M_MAXD] = Float32(max_dist)
     ex.up_f(R_META, Int(meta.unsafe_ptr()), M_WORDS)
+    _ = meta^  # up_f read it through an address (it drains before returning)
     # the clusters in order
     ex.run(RP_CKEYS, n, q)
     var ck = gp_sort(ex, g, R_KEY, R_KEY2, n)
@@ -1565,7 +1567,9 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
                                                                                        nobs)
         if fgrid:
             ex.up_i(R_FGI, Int(fgi.unsafe_ptr()), 4 * kc + 1)
+            _ = fgi^
             ex.up_f(R_FGF, Int(fgf.unsafe_ptr()), kc)
+            _ = fgf^
             ex.run(RF_KEYS, n, q)
             var fk = gp_sort(ex, g, R_GKEY, R_GKEY2, n)
             var fq = q
@@ -1578,6 +1582,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
             ex.up_i(R_PAR, Int(par.unsafe_ptr()), W_WORDS)
             var fpar: List[Float32] = [Float32(0), fsd[0]]
             ex.up_f(R_GPAR, Int(fpar.unsafe_ptr()), 2)
+            _ = fpar^
     # lane spatial-3: the K / L grids where they pay (module note "grid"; decided once per call)
     var ogrid = False
     var sgrid = False
@@ -1597,6 +1602,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
             ex.up_i(R_PAR, Int(par.unsafe_ptr()), W_WORDS)
             var gpar: List[Float32] = [od[0], sd[0]]
             ex.up_f(R_GPAR, Int(gpar.unsafe_ptr()), 2)
+            _ = gpar^
         if ogrid:
             ex.run(RG_KEYS, n, q)
             var gk = gp_sort(ex, g, R_GKEY, R_GKEY2, n)

@@ -855,8 +855,10 @@ def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
     par[W_ALT] = Int32(request.alternative)
     par[W_TRANSFORM] = Int32(1 if request.transform else 0)
     ex.up_i(A_PAR, Int(par.unsafe_ptr()), W_WORDS)
+    _ = par^  # up_i read it through an address (it drains before returning)
     var info0: List[Int32] = [Int32(n), Int32(n), Int32(m)]
     ex.up_i(A_INFO, Int(info0.unsafe_ptr()), SA_INFO_WORDS)
+    _ = info0^
     ex.up_i(A_IP, request.indptr, n + 1)
     ex.up_i(A_IX, request.indices, nnz)
     var q = g
@@ -961,6 +963,7 @@ def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
             qw[4] = Int32(RG_ADJ_BONFERRONI if request.corr == SA_CORR_BONFERRONI else 0)
             qw[5] = Int32(res0 + dst * m)
             ex.up_i(A_Q, Int(qw.unsafe_ptr()), 8)
+            _ = qw^
             ex.run(SA_ADJUST, m, q)
             var an = q
             an.n4 = src

@@ -364,6 +364,8 @@ def test_combined1_variance() raises:
     var want = (Float64(0.2) + Float64(0.1) * Float64(3.0)) ** 2
     require(abs(Float64(resid_var(s1, par, f)) - want) <= 1e-5 * want, "combined1 variance "
             + String(resid_var(s1, par, f)))
+    _ = phi^  # subject_params was handed their addresses
+    _ = cov^
     st.error = ERROR_COMBINED
     var r2 = nlme_request(st)
     require(r2.spec[SP_EXT] == Int32(0), "combined2 stays at the first width")

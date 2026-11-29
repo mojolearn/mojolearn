@@ -67,6 +67,7 @@ def _refused(text: String, needle: String) raises:
     var meta = List[Int32](length=IMP_META_WORDS, fill=0)
     try:
         _ = import_load(text, False, IMP_FORMAT_AUTO, Int(meta.unsafe_ptr()))
+        _ = len(meta)  # import_load wrote the words through its address
     except e:
         require(needle in String(e), "refusal text: " + String(e))
         return
@@ -424,6 +425,7 @@ def test_feature_names() raises:
     var hx = import_load(XGB_REG, False, IMP_FORMAT_AUTO, Int(meta.unsafe_ptr()))
     require(len(import_feature_names(hx)) == 0, "an XGBoost model with an empty feature_names stores none")
     import_release(hx)
+    _ = meta^  # import_load wrote the words through its address
 
 
 def test_refusals() raises:

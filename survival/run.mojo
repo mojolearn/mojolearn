@@ -546,6 +546,7 @@ def _host_sandwich(res: List[Float64], n: Int, p: Int, cluster: I32P, has_cluste
                       F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
     _ = len(outer)
     _ = len(dv)
+    _ = len(rr)
     return unpack_triangle(sums, p)
 
 
@@ -673,6 +674,7 @@ def cox_fit_host(r: CoxFitRequest) raises:
     out[COX_OUT_CINDEX] = pair_counts(fp(r.t), fp(r.e), etp, etp, False, n, 0.0).cindex()
     out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     _ = len(eta)
+    _ = risk^
 
 
 def cox_predict_host(r: CoxPredictRequest):

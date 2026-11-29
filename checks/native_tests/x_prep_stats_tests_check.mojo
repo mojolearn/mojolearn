@@ -427,6 +427,7 @@ def test_corrections_wide_equal_serial() raises:
                         "method " + String(methods[k]) + " order " + String(rs) + " position " + String(i))
                 require(bitcast[DType.uint64](sa[i]) == bitcast[DType.uint64](sb[i]),
                         "sorted p-values, method " + String(methods[k]) + " position " + String(i))
+    _ = p^  # pp is its address, read by every call above
 
 
 # ---------------------------------------------------------------- the resampling methods (lane stats-resample-1)

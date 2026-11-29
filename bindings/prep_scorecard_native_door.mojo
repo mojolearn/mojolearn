@@ -831,6 +831,8 @@ def _stability(args: PythonObject, columns: Bool, context: PythonObject, b: Pyth
         py_setitem(result, "expected_pct", ep)
         py_setitem(result, "actual_pct", ap)
         py_setitem(result, "contribution", co)
+        _ = outi^
+        _ = outf^
         return result
     var csi = _f32_out(Python.tuple(d), context)
     var nbin = _i32_out(Python.tuple(d), context)
@@ -867,6 +869,8 @@ def _stability(args: PythonObject, columns: Bool, context: PythonObject, b: Pyth
     py_setitem(result, "expected_pct", ep)
     py_setitem(result, "actual_pct", ap)
     py_setitem(result, "contribution", co)
+    _ = outi^
+    _ = outf^
     return result
 
 
@@ -1000,6 +1004,8 @@ def _scorecard_ks(args: PythonObject, context: PythonObject, b: PythonObject) ra
     py_setitem(result, "threshold", PythonObject(Float64(of_[2])))
     py_setitem(result, "n_event", PythonObject(Int(oi[2])))
     py_setitem(result, "n_non_event", PythonObject(Int(oi[3])))
+    _ = outi^
+    _ = outf^
     return result
 
 
@@ -1086,6 +1092,7 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     if icpt != 0:
         var im = _matrix(py_item(fields, PythonObject("intercept_")), fn_name, "intercept_", True, context)
         bp[0] = _F32P(unsafe_from_address=_addr(im.values))[0]
+        _ = im^
     unsafe_memcpy(dest=bp + icpt, src=_F32P(unsafe_from_address=_addr(coef.values)), count=pf)
     var vec = _f32_out(Python.tuple(6 * k), context)
     var cov = _f32_out(Python.tuple(k, k), context)
@@ -1101,9 +1108,11 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     _ = x^
     _ = coef^
     _ = labels^
+    _ = beta^
     if Int(_I32P(unsafe_from_address=_addr(status))[0]) != 0:
         raise Error("ValueError: logistic_inference: the information matrix is not positive definite (perfect "
                     "separation or collinear features)")
+    _ = status^
     var vp = _F32P(unsafe_from_address=_addr(vec))
     var sp = _F32P(unsafe_from_address=_addr(scal))
     var ci = _f32_out(Python.tuple(k, 2), context)
@@ -1141,6 +1150,8 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     py_setitem(rf, "cov_type", PythonObject(ct))
     py_setitem(rf, "k_constant", PythonObject(icpt))
     py_setitem(rf, "penalized", PythonObject(lam > 0.0))
+    _ = vec^
+    _ = scal^
     return result
 
 

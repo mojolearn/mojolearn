@@ -56,6 +56,10 @@ def _unit_linalg() raises:
     _near(Float64(d[0]), 0.5, 1e-6, "W00")
     _near(Float64(d[3]), 1.0 / 3.0, 1e-6, "W11")
     _near(Float64(d[1]), 0.0, 1e-6, "W01")
+    # _p carries an address: each buffer stays alive past the call that reads it
+    _ = bad^
+    _ = p^
+    _ = lam^
 
 
 def _unit_quantiles() raises:
@@ -81,6 +85,12 @@ def _unit_quantiles() raises:
     require(cq[0] != cq[0], "a quantile touching a censored value must be NaN")
     _near(Float64(cq[1]), 2.0, 0.0, "censored median")
     require(Int(cc.cens[0]) == 1, "censored count")
+    _ = v^
+    _ = s^
+    _ = probs^
+    _ = c^
+    _ = cs^
+    _ = cp^
 
 
 def _unit_npde() raises:
@@ -100,6 +110,11 @@ def _unit_npde() raises:
                                       PI(unsafe_from_address=Int(idx.unsafe_ptr())), _p(pde))
         require(status == 0, "npde subject status " + String(status))
         _near(Float64(pde[0]), 0.5, 1e-7, "one-observation pde, method " + String(method))
+        _ = y^
+        _ = ysim^
+        _ = keep^
+        _ = scratch^
+        _ = idx^
 
 
 def _unit_tests() raises:
@@ -127,6 +142,7 @@ def _unit_tests() raises:
     _near(Float64(pmx_sw_pvalue(block[PMX_TEST_W], 3)), want, 1e-4, "Shapiro-Wilk p")
     # gof.test reports each test's p-value Bonferroni-corrected, min(1, 3 p) (npde NpdeRes-methods.R:316)
     _near(Float64(block[PMX_TEST_P_NORMALITY]), min(1.0, 3.0 * want), 3e-4, "Shapiro-Wilk p, as gof.test reports it")
+    _ = sums^
 
 
 def _unit_bins() raises:
@@ -136,6 +152,7 @@ def _unit_bins() raises:
     require(pmx_bin_of(Float32(1), ep, 2) == 1 and pmx_bin_of(Float32(2), ep, 2) == 1, "bin 1, closed last bin")
     require(pmx_bin_of(Float32(-0.1), ep, 2) == -1 and pmx_bin_of(Float32(2.1), ep, 2) == -1, "outside")
     require(pmx_bin_of(_nd_nan(), ep, 2) == -1, "NaN outside")
+    _ = e^
 
 
 def pmx_unit(unit: Int) raises:

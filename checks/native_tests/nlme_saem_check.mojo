@@ -124,6 +124,7 @@ def _derivs(mut sb: SaemHost, phi: List[Float64], u: Int, want_h: Bool, mut hess
     else:
         saem_subject_derivs[False](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ,
                                    _fp(row), _fp(row), p)
+    _ = spar^  # _fp carries an address: spar stays alive past the call that reads it
     return row^
 
 

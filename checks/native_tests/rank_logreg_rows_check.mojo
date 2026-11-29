@@ -37,6 +37,9 @@ def test_tested_rows() raises:
     require(len(rows) == 3334, "chunked: 3334 cells, got " + String(len(rows)))
     for i in range(len(rows)):  # small-loop(fixture)
         require(Int(rows[i]) == 3 * i and sub[i] == 0, "chunked row " + String(i))
+    # the steps take addresses: each buffer stays alive past the call that reads it
+    _ = codes^
+    _ = many^
 
 
 def test_csr_dense() raises:
@@ -56,6 +59,10 @@ def test_csr_dense() raises:
     var want_two: List[Float32] = [0.0, 3.0, 0.0, 1.0, 0.0, 2.5]
     for i in range(6):  # small-loop(fixture)
         require(two[i] == want_two[i], "picked csr word " + String(i))
+    _ = indptr^
+    _ = indices^
+    _ = data^
+    _ = picked^
 
 
 def test_ranked_rows() raises:
@@ -76,6 +83,8 @@ def test_ranked_rows() raises:
     var topv = List[Float32](length=2, fill=Float32(0))
     rank_rows_sorted(Int(scores.unsafe_ptr()), 1, 4, False, 2, Int(top.unsafe_ptr()), Int(topv.unsafe_ptr()))
     require(top[0] == 3 and top[1] == 0, "width 2")
+    _ = scores^
+    _ = topv^
 
 
 def main() raises:
