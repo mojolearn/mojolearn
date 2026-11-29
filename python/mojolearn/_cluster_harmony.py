@@ -28,7 +28,8 @@ class Harmony(_XCluster):
     Parameters
     ----------
     n_clusters : int or None, default None
-        Number of soft clusters. None uses ``min(round(n_samples / 30), 100)``, as harmonypy.
+        Number of soft clusters. None uses ``min(round(n_samples / 30), 100)`` (Python's ``round``, a
+        half to the even integer), at least 1, as harmonypy.
     theta : float or list of float, default 2.0
         Diversity penalty, one value for every batch covariate or one per covariate. 0 turns
         the penalty off.
