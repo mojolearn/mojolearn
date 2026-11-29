@@ -24,7 +24,7 @@ from sequence.exec_trait import Exec
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from autograd.rankn import ShapeN
-from bindings.py_balanced import py_call, py_item, py_setitem, py_setattr
+from bindings.py_balanced import py_call, py_item, py_setitem, py_setattr, py_contains
 from providers.python.autograd_program_pyapi_door import array_input
 from autograd.scvi_model import (
     ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts, scvi_fit, scvi_infer,
@@ -417,7 +417,7 @@ def _state_file(dir_path: PythonObject, prefix: PythonObject, b: PythonObject, o
     if not _is_none(prefix):
         if not Bool(py=py_call(b.isinstance, prefix, b.str)):
             raise Error("TypeError: SCVI: prefix must be a str or None")
-        name = py_call(b.str.__add__, prefix, name)
+        name = prefix + name
     return py_call(os.path.join, py_call(os.fspath, dir_path), name)
 
 
@@ -471,7 +471,7 @@ def _load(cls: PythonObject, args: PythonObject, b: PythonObject, np: PythonObje
     var z = py_call(np.load, path, allow_pickle=PythonObject(False))
     var files = py_call(b.set, z.files)
     var fmt = PythonObject("")
-    if Bool(py=py_call(files.__contains__, PythonObject("format"))):
+    if py_contains(files, PythonObject("format")):
         fmt = py_call(py_item(z, PythonObject("format")).item)
     if not Bool(py=py_call(b.isinstance, fmt, b.str)) or String(py=fmt) != _SCVI_FILE_FORMAT:
         _ = py_call(z.close)
@@ -483,7 +483,7 @@ def _load(cls: PythonObject, args: PythonObject, b: PythonObject, np: PythonObje
     py_setitem(state, PythonObject("params"), py_item(z, PythonObject("params")))
     py_setitem(state, PythonObject("loss_curve"), py_item(z, PythonObject("loss_curve")))
     var vc = PythonObject(None)
-    if Bool(py=py_call(files.__contains__, PythonObject("validation_curve"))):
+    if py_contains(files, PythonObject("validation_curve")):
         vc = py_item(z, PythonObject("validation_curve"))
     py_setitem(state, PythonObject("validation_curve"), vc)
     var init = Python.dict()
@@ -491,12 +491,12 @@ def _load(cls: PythonObject, args: PythonObject, b: PythonObject, np: PythonObje
     var names = _init_names()
     for k in range(len(names)):  # small-loop(constructor parameters: 31 names): one member each
         var key = PythonObject("init_" + names[k])
-        if Bool(py=py_call(files.__contains__, key)):
+        if py_contains(files, key):
             py_setitem(init, PythonObject(names[k]), py_call(py_item(z, key).item))
-        elif Bool(py=py_call(none_names.__contains__, PythonObject(names[k]))):
+        elif py_contains(none_names, PythonObject(names[k])):
             py_setitem(init, PythonObject(names[k]), PythonObject(None))
     py_setitem(state, PythonObject("init_params"), init)
-    var model = py_call(cls.__new__, cls)
+    var model = py_call(py_call(b.getattr, cls, PythonObject("__new__")), cls)
     _ = _set_state(model, state, b, np)
     _ = py_call(z.close)
     var device = py_item(args, PythonObject(3))
