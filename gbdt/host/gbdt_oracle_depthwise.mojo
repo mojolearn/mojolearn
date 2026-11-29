@@ -194,7 +194,12 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     monotone_split_admissible,
     soft_threshold_l1,
 )
+from gbdt.host.gbdt_oracle_constrained import _estimate_leaves_constrained
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_HESSIAN_GUARD,
+    NS_VARIANT_PLAIN,
+    ns_variant_for,
     TAllowedRows,
     TSplitConstraints,
 )
@@ -226,7 +231,9 @@ from gbdt.host.ranking_fit import HostRankingFit
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, is_lightgbm_ranking, ranking_seed
 from gbdt.host.gbdt_oracle_losses import (
     GroupedTestLoss,
+    GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
+    GBDT_OBJ_CROSSENTROPY,
     GBDT_OBJ_LOGLOSS,
     GBDT_OBJ_PAIR_LOGIT,
     GBDT_OBJ_QUERY_RMSE,
@@ -573,6 +580,10 @@ struct _NsConstraintState(Movable):
     winner (left lower, left upper, right lower, right upper)."""
     var sign: List[Int32]
     var rows: TAllowedRows
+    var bin_lower: List[Float32]
+    """The finished tree's bounds in the model's bin order (monotone fits;
+    written at the end of each tree, read by the leaf walk)."""
+    var bin_upper: List[Float32]
 
     def __init__(
         out self, max_leaves: Int, n_features: Int, spec: TSplitConstraints
@@ -590,6 +601,8 @@ struct _NsConstraintState(Movable):
         self.rows = TAllowedRows(
             n_features, max_leaves if groups > 0 else 1, groups
         )
+        self.bin_lower = List[Float32]()
+        self.bin_upper = List[Float32]()
 
     def begin_tree(mut self, spec: TSplitConstraints):
         """Back to the root-only state (every leaf unbounded, the root's
@@ -918,7 +931,7 @@ def _is_terminal_leaf(
 
 
 def _grow_non_symmetric_tree[
-    constrained: Bool
+    ns_variant: Int
 ](
     n_rows: Int,
     n_features: Int,
@@ -976,33 +989,34 @@ def _grow_non_symmetric_tree[
     leaves.append(_fresh_leaf(n_rows))
     var parent_of = List[Int]()
     parent_of.append(0)
-    # lane gbdt-constraints-2: the constrained instantiation (a fit that sets
-    # min_child_hessian or passes a `TSplitConstraints`; `_ns_fit_core` picks
-    # it once per fit). `False` compiles none of it; the scalars are
-    # constants there.
-    var cons_full = False
+    # lanes gbdt-constraints-2 and -3: the instantiation (`ns_variant`,
+    # `structure_searcher_options.mojo`; `_ns_fit_core` picks it once per
+    # fit), as the device driver's: NS_VARIANT_PLAIN compiles none of the
+    # code below, NS_VARIANT_HESSIAN_GUARD the child-Hessian rejection and
+    # its terminal flags, NS_VARIANT_CONSTRAINED the constrained score and
+    # the per-leaf records. The scalars are read by the last one only.
+    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD
+    comptime cons_full = ns_variant == NS_VARIANT_CONSTRAINED
     var cons_shaping = False
     var cons_alpha = Float32(0.0)
     var cons_delta = Float32(0.0)
     var cons_penalty = Float32(0.0)
-    comptime if constrained:
-        if len(cons_spec) > 0:
-            cons_alpha = cons_spec[0].reg_alpha
-            cons_delta = cons_spec[0].max_delta_step
-            cons_penalty = cons_spec[0].monotone_penalty
-            cons_shaping = cons_spec[0].shapes_tree()
-            cons_full = (
-                cons_shaping
-                or cons_alpha > Float32(0.0)
-                or cons_delta > Float32(0.0)
+    comptime if cons_full:
+        if len(cons_spec) != 1:
+            raise Error(
+                "_grow_non_symmetric_tree: the constrained instantiation"
+                " needs the fit's one TSplitConstraints"
             )
-        if cons_full:
-            if len(cons_state) == 0:
-                cons_state.append(
-                    _NsConstraintState(max_leaves, n_features, cons_spec[0])
-                )
-            else:
-                cons_state[0].begin_tree(cons_spec[0])
+        cons_alpha = cons_spec[0].reg_alpha
+        cons_delta = cons_spec[0].max_delta_step
+        cons_penalty = cons_spec[0].monotone_penalty
+        cons_shaping = cons_spec[0].shapes_tree()
+        if len(cons_state) == 0:
+            cons_state.append(
+                _NsConstraintState(max_leaves, n_features, cons_spec[0])
+            )
+        else:
+            cons_state[0].begin_tree(cons_spec[0])
 
     var max_iterations = max_depth + 2
     if lossguide:
@@ -1111,32 +1125,30 @@ def _grow_non_symmetric_tree[
             # `Random.NextUniformL()`, one draw per launch (`:1656`)
             var level_seed = level_rand.next_uniform_l()
             var noise = score_std_dev if cosine else Float32(0.0)
-            comptime if constrained:
-                if cons_full:
-                    _score_leaves_constrained(
-                        hist, hist_cells, part_stats, visit, lambda_l2, cosine,
-                        params.min_child_hessian, noise, level_seed,
-                        argmax_blocks, bf_feature, bf_bin, layout,
-                        cons_alpha, cons_delta, cons_state[0], leaves,
-                    )
-                else:
-                    _score_leaves[True](
-                        hist, hist_cells, part_stats, visit, lambda_l2, cosine,
-                        params.min_child_hessian, noise, level_seed,
-                        argmax_blocks, bf_feature, bf_bin, layout, leaves,
-                    )
             # a rejected leaf cannot become eligible later in this tree
-            # (`:2001-2004`)
+            # (`:2001-2004`): the terminal flags, in the two instantiations
+            # that can reject a candidate
+            comptime if cons_full:
+                _score_leaves_constrained(
+                    hist, hist_cells, part_stats, visit, lambda_l2, cosine,
+                    params.min_child_hessian, noise, level_seed,
+                    argmax_blocks, bf_feature, bf_bin, layout,
+                    cons_alpha, cons_delta, cons_state[0], leaves,
+                )
                 if params.min_child_hessian >= Float32(0.0) or cons_shaping:
                     for i in range(len(visit)):  # driver-loop: over the visited leaves (terminal flags for rejected leaves)
                         if not leaves[visit[i]].best_defined:
                             leaves[visit[i]].is_terminal = True
             else:
-                _score_leaves[False](
+                _score_leaves[hessian_guard](
                     hist, hist_cells, part_stats, visit, lambda_l2, cosine,
                     params.min_child_hessian, noise, level_seed,
                     argmax_blocks, bf_feature, bf_bin, layout, leaves,
                 )
+                comptime if hessian_guard:
+                    for i in range(len(visit)):  # driver-loop: over the visited leaves (terminal flags for rejected leaves)
+                        if not leaves[visit[i]].best_defined:
+                            leaves[visit[i]].is_terminal = True
 
         # ---- SelectLeavesToSplit (`:2034-2045`) ----
         var to_split = List[Int]()
@@ -1213,7 +1225,7 @@ def _grow_non_symmetric_tree[
                 leaves.append(right^)
                 parent_of[left_id] = left_id
                 parent_of.append(left_id)
-                comptime if constrained:
+                comptime if cons_full:
                     if cons_shaping:
                         # the device's install record, applied: the
                         # children take the parent's prospect bounds, their
@@ -1270,6 +1282,22 @@ def _grow_non_symmetric_tree[
                 leaf_weights_by_id.append(Float64(leaf_weight_sums[i]))
             break
 
+    comptime if cons_full:
+        if cons_spec[0].has_monotone():
+            # lane gbdt-constraints-3: the leaves' value bounds in the
+            # MODEL's bin order, for the leaf walk of every permutation (the
+            # device's `stage_bin_bounds`): the builder run once more with
+            # each leaf's id as its weight, so `leaf_weights[bin]` is the id
+            var id_weights = List[Float64]()
+            for i in range(len(leaves)):  # driver-loop: over the leaves (each leaf's id)
+                id_weights.append(Float64(i))
+            var id_tree = _build_flat_tree(leaves, id_weights)
+            cons_state[0].bin_lower.clear()
+            cons_state[0].bin_upper.clear()
+            for b in range(len(id_tree.leaf_weights)):  # driver-loop: over the model's bins (their bounds)
+                var id_leaf = Int(id_tree.leaf_weights[b])
+                cons_state[0].bin_lower.append(cons_state[0].lower[id_leaf])
+                cons_state[0].bin_upper.append(cons_state[0].upper[id_leaf])
     return _build_flat_tree(leaves, leaf_weights_by_id)
 
 
@@ -1812,10 +1840,60 @@ def _ns_fit_core(
     # lane gbdt-constraints-2: resolved once per fit, which instantiation of
     # `_grow_non_symmetric_tree` grows the trees, and the constrained one's
     # per-leaf records (built by its first tree, reset by each later one)
-    var ns_constrained = (
-        params.min_child_hessian >= Float32(0.0) or len(split_constraints) > 0
+    var ns_variant = ns_variant_for(
+        Float64(params.min_child_hessian), len(split_constraints) > 0
     )
     var cons_state = List[_NsConstraintState]()
+    # lane gbdt-constraints-3: the constrained leaf walk's scalars and the
+    # fits it is refused for, the device fit's rules
+    # (`gbdt/options/split_constraints_admission.mojo`) in this column's
+    # option values; resolved once per fit
+    var leaf_constrained = len(split_constraints) > 0
+    var leaf_cons_alpha = Float32(0.0)
+    var leaf_cons_delta = Float32(0.0)
+    var leaf_cons_signed = False
+    if leaf_constrained:
+        if len(split_constraints) != 1:
+            raise Error("split_constraints holds the fit's one TSplitConstraints")
+        split_constraints[0].check(n_features)
+        if (
+            objective != GBDT_OBJ_RMSE
+            and objective != GBDT_OBJ_LOGLOSS
+            and objective != GBDT_OBJ_CROSSENTROPY
+        ):
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step support RMSE, Logloss and CrossEntropy"
+            )
+        if params.loss.method != GBDT_LEAF_NEWTON and params.loss.method != GBDT_LEAF_GRADIENT:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require leaf_estimation_method Newton or Gradient"
+            )
+        leaf_cons_signed = split_constraints[0].has_monotone()
+        if leaf_cons_signed:
+            if not newton or params.loss.method != GBDT_LEAF_NEWTON:
+                raise Error(
+                    "monotone_constraints requires score_function NewtonL2 or"
+                    " NewtonCosine and leaf_estimation_method Newton: the value"
+                    " bounds are Newton steps"
+                )
+            for f in range(n_features):  # driver-loop: over features (admission, once per fit)
+                if split_constraints[0].monotone[f] != Int32(0) and one_hot[f]:
+                    raise Error(
+                        String("monotone_constraints: feature ") + String(f)
+                        + " is categorical (one-hot); it has no order to"
+                        " constrain"
+                    )
+        leaf_cons_alpha = split_constraints[0].reg_alpha
+        leaf_cons_delta = split_constraints[0].max_delta_step
+        if leaf_cons_alpha > Float32(0.0) and (
+            base.leaf_estimation_iterations != 1 or params.loss.iterations != 1
+        ):
+            raise Error(
+                "reg_alpha requires leaf_estimation_iterations=1 (the one-step"
+                " soft threshold)"
+            )
     for iteration in range(base.n_estimators):
         # ---- which permutation the STRUCTURE is searched on
         # (`doc_parallel_boosting.mojo:4585-4607`), their modulus kept ----
@@ -1902,27 +1980,39 @@ def _ns_fit_core(
                 for b in range(Int(lf.folds)):
                     t_bf_feature[Int(lf.first_fold_index) + b] = f
                     t_bf_bin[Int(lf.first_fold_index) + b] = b
-            if ns_constrained:
-                tree = _grow_non_symmetric_tree[True](
+            if ns_variant == NS_VARIANT_PLAIN:
+                tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
+                    n_rows, n_features, t_layout, t_blocks, t_cindex, stats,
+                    fixed_scale, t_bf_feature, t_bf_bin, params, tree_strength,
+                    tree_seed, split_constraints, cons_state,
+                )
+            elif ns_variant == NS_VARIANT_HESSIAN_GUARD:
+                tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
                     n_rows, n_features, t_layout, t_blocks, t_cindex, stats,
                     fixed_scale, t_bf_feature, t_bf_bin, params, tree_strength,
                     tree_seed, split_constraints, cons_state,
                 )
             else:
-                tree = _grow_non_symmetric_tree[False](
+                tree = _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
                     n_rows, n_features, t_layout, t_blocks, t_cindex, stats,
                     fixed_scale, t_bf_feature, t_bf_bin, params, tree_strength,
                     tree_seed, split_constraints, cons_state,
                 )
         else:
-            if ns_constrained:
-                tree = _grow_non_symmetric_tree[True](
+            if ns_variant == NS_VARIANT_PLAIN:
+                tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
+                    n_rows, n_features, layout, blocks, cindexes[learn_p], stats,
+                    fixed_scale, bf_feature, bf_bin, params, tree_strength,
+                    tree_seed, split_constraints, cons_state,
+                )
+            elif ns_variant == NS_VARIANT_HESSIAN_GUARD:
+                tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
                     n_rows, n_features, layout, blocks, cindexes[learn_p], stats,
                     fixed_scale, bf_feature, bf_bin, params, tree_strength,
                     tree_seed, split_constraints, cons_state,
                 )
             else:
-                tree = _grow_non_symmetric_tree[False](
+                tree = _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
                     n_rows, n_features, layout, blocks, cindexes[learn_p], stats,
                     fixed_scale, bf_feature, bf_bin, params, tree_strength,
                     tree_seed, split_constraints, cons_state,
@@ -1941,7 +2031,28 @@ def _ns_fit_core(
             var offsets = List[Int](length=n_bins, fill=0)
             var row_index = List[Int](length=n_rows, fill=0)
             _ns_partition(bins, n_rows, n_bins, sizes, offsets, row_index)
-            if plain_newton:
+            if leaf_constrained:
+                # lane gbdt-constraints-3: the constrained walk (the device's
+                # `_estimate_and_apply_constrained`), with the evaluation
+                # this loss's unconstrained walk uses; one branch per
+                # estimation task on a flag the fit resolved once
+                if plain_newton:
+                    estimated = _estimate_leaves_constrained[True](
+                        params.loss, y, cursors[p], row_index, offsets, sizes,
+                        n_rows, border, base.l2_leaf_reg,
+                        base.leaf_estimation_iterations, weights,
+                        leaf_cons_alpha, leaf_cons_delta, leaf_cons_signed,
+                        cons_state[0].bin_lower, cons_state[0].bin_upper,
+                    )
+                else:
+                    estimated = _estimate_leaves_constrained[False](
+                        params.loss, y, cursors[p], row_index, offsets, sizes,
+                        n_rows, border, base.l2_leaf_reg,
+                        params.loss.iterations, weights,
+                        leaf_cons_alpha, leaf_cons_delta, leaf_cons_signed,
+                        cons_state[0].bin_lower, cons_state[0].bin_upper,
+                    )
+            elif plain_newton:
                 estimated = _estimate_leaves(
                     y, cursors[p], row_index, offsets, sizes, n_rows, border,
                     base.l2_leaf_reg, base.leaf_estimation_iterations, weights,
