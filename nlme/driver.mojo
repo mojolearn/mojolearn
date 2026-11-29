@@ -36,9 +36,11 @@ from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from nlme.layout import MQ, OUT_STRIDE, ERROR_ADDITIVE, ERROR_PROPORTIONAL
 
 
-trait NlmeBackend(Movable):
-    """One column's passes over the subjects (nlme/host_backend.mojo,
-    nlme/device_backend.mojo)."""
+trait NlmeObjective(Movable):
+    """What the outer optimiser `nlme_optimize` calls: an objective and its
+    gradient over phi, and the acceptance of a point. Every `NlmeBackend`
+    is one; the SAEM M-step's complete-data objective (nlme/saem_driver.mojo
+    `SaemBackend`, lane saem-1) is another."""
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         """The subject sums of [OFV_i, dOFV_i/dphi] (OUT_STRIDE words); the
@@ -48,6 +50,11 @@ trait NlmeBackend(Movable):
     def accept(mut self) raises:
         """The trial etas of the last evaluation become the warm start."""
         ...
+
+
+trait NlmeBackend(NlmeObjective):
+    """One column's passes over the subjects (nlme/host_backend.mojo,
+    nlme/device_backend.mojo)."""
 
     def cross_products(mut self, p: Int) raises -> List[Float32]:
         """sum_i g_i g_i' (p x p, row-major) of the last evaluation's
@@ -131,7 +138,7 @@ struct NlmeFitResult(Movable):
         self.eps_shrinkage = Float64(0.0)
 
 
-def _eval[B: NlmeBackend](mut be: B, phi: List[Float64], p: Int, mut g: List[Float64]) raises -> Float64:
+def _eval[B: NlmeObjective](mut be: B, phi: List[Float64], p: Int, mut g: List[Float64]) raises -> Float64:
     var sums = be.evaluate(_phi32(phi), True)
     for i in range(p):  # driver-loop: over the outer parameters
         g[i] = Float64(sums[1 + i])
@@ -143,7 +150,7 @@ def _finite64(x: Float64) -> Bool:
     return (x - x) == Float64(0.0)
 
 
-def nlme_optimize[B: NlmeBackend](mut be: B, phi0: List[Float64], p: Int, opts: NlmeOptions,
+def nlme_optimize[B: NlmeObjective](mut be: B, phi0: List[Float64], p: Int, opts: NlmeOptions,
                                   mut res: NlmeFitResult) raises:
     """Minimise the OFV over phi from phi0 (module note); fills phi, ofv,
     grad, n_iter, n_eval and status of `res`."""

@@ -45,6 +45,10 @@ comptime METHOD_FOCEI = 2
 # SAEM and importance sampling are later methods: a new code takes the next
 # number, and the subject body's method switch (nlme/subject.mojo) gains one
 # arm tested after these three. Laplace is NOT DONE (see the lane RESULT).
+# 3 is left for Laplace (lane nlme-2). SAEM (lane saem-1) never reaches the
+# subject body's switch: the door routes it to its own driver
+# (nlme/saem_driver.mojo) before any FO / FOCE / FOCEI code runs.
+comptime METHOD_SAEM = 4
 
 # ---- residual error models
 comptime ERROR_ADDITIVE = 0
