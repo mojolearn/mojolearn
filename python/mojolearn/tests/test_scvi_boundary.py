@@ -69,6 +69,8 @@ def test_fit_attributes_and_shapes():
     assert isinstance(m.get_elbo(X, b), float)
     rec = m.get_reconstruction_error(X, b)
     assert list(rec) == ["reconstruction_loss"] and isinstance(rec["reconstruction_loss"], float)
+    # api-gaps-sc: scvi-tools returns the positive loss, -log p of counts (model/base/_log_likelihood.py:121-122)
+    assert rec["reconstruction_loss"] > 0
     counts = m.posterior_predictive_sample(X, b)
     assert np.all(counts >= 0) and np.all(counts == np.floor(counts))
 

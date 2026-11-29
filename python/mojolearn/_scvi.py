@@ -270,9 +270,9 @@ class SCVI:
 
     def get_reconstruction_error(self, X, batch=None, labels=None, indices=None, batch_size=None,
                                  return_mean=True, dataloader=None):
-        """The log-likelihood term of the ELBO, as scvi-tools' ``get_reconstruction_error``: a dict
-        ``{'reconstruction_loss': value}``, the mean over cells (or each cell's) of the counts' log-likelihood
-        given one posterior sample; higher is better."""
+        """The reconstruction loss, as scvi-tools' ``get_reconstruction_error`` returns it: a dict
+        ``{'reconstruction_loss': value}``, the mean over cells (or each cell's) of the counts' negative
+        log-likelihood given one posterior sample; lower is better."""
         return _CALL(5, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None, False,
                                (("indices", indices), ("dataloader", dataloader))), _HOST)
 
