@@ -126,6 +126,7 @@ comptime P_ENTRIES = 7
 comptime P_TRANSFORM = 8
 comptime P_INTERVAL = 9
 comptime P_ZERO = 10
+comptime P_EXACT = 11
 comptime P_WORDS = 12
 
 # F_PAR words
@@ -349,8 +350,9 @@ def _sp_cell_keys(t: Int, g: GA):
     var n = _ip(g, P_N)
     var e = _ip(g, P_E)
     var xy = _f(g, S_XY)
-    _l(g, S_IXY).unsafe_store(2 * t, sp_exact_int(xy.unsafe_load(2 * t), e))
-    _l(g, S_IXY).unsafe_store(2 * t + 1, sp_exact_int(xy.unsafe_load(2 * t + 1), e))
+    if _ip(g, P_EXACT) != 0:
+        _l(g, S_IXY).unsafe_store(2 * t, sp_exact_int(xy.unsafe_load(2 * t), e))
+        _l(g, S_IXY).unsafe_store(2 * t + 1, sp_exact_int(xy.unsafe_load(2 * t + 1), e))
     var c = _cell_xy(g, t)
     _l(g, S_CKEY).unsafe_store(t, Int64(c[1] * _ip(g, P_GX) + c[0]) * Int64(n) + Int64(t))
 
@@ -894,7 +896,8 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         var exps = ex.get_is(S_EXPP, 2)
         var low = Int(exps[0])
         var top = Int(exps[1])
-        if top > low and top - low > SP_EXACT_BITS:
+        var exact = request.source == SP_SOURCE_DELAUNAY
+        if exact and top > low and top - low > SP_EXACT_BITS:
             _sp_info(request, 3, SP_REFUSE_RANGE)
             _sp_info(request, 4, top - low)
             return
@@ -907,6 +910,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         ipar[P_GX] = Int32(gx)
         ipar[P_GY] = Int32(gy)
         ipar[P_E] = Int32(low if top > low else 0)
+        ipar[P_EXACT] = Int32(1 if exact else 0)
         ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
         var fpar = List[Float32](length=Q_WORDS, fill=Float32(0))
         fpar[Q_H] = h
@@ -1032,3 +1036,20 @@ def sp_float_above(v: Float64) -> Float32:
     if Float64(f) < v:
         f = bitcast[DType.float32](bitcast[DType.uint32](f) + UInt32(1))
     return f
+
+
+def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> SpatialRequest:
+    """The descriptor operation `spatial_graph`'s words (x_neighbors/native_descriptor_aux_*.mojo, aux 19):
+    addresses (coords n x 2 float32, conn indptr n + 1, conn indices room, conn data room, dist indptr n + 1,
+    dist indices room, dist data room, info SP_INFO_WORDS int32), ints (n, source, k, interval, set_diag,
+    transform, room), floats (radius32, lo32, hi32, percentile; the first three are float32 values)."""
+    for w in range(8):  # driver-loop: over the operation's fixed address words
+        if a[w] == 0:
+            raise Error("x_neighbors: null buffer address")
+    for w in range(7):  # driver-loop: over the operation's fixed dimension words
+        if p[w] < 0:
+            raise Error("x_neighbors: a negative size was passed")
+    if p[0] < 1 or p[1] > SP_SOURCE_RADIUS or p[5] > SP_TRANSFORM_SPECTRAL:
+        raise Error("x_neighbors: spatial_graph: an invalid word was passed")
+    return SpatialRequest(a[0], p[0], p[1], p[2], Float32(f[0]), p[3] != 0, Float32(f[1]), Float32(f[2]), f[3],
+                          p[4] != 0, p[5], p[6], a[1], a[2], a[3], a[4], a[5], a[6], a[7])
