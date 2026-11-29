@@ -232,7 +232,12 @@ def _(ml, X, yc, yr, Xh=None):
     uw = ml.Leiden(resolution=1.0, use_weights=False, directed=True).fit(A)
     # lane ref-gaps-1: leidenalg's RBER (CPM at the density-scaled resolution) on the weighted graph
     rb = ml.Leiden(resolution=2.0, objective_function="RBERVertexPartition").fit(A)
-    return _fit(dict(lab_rb=_h(rb.labels_), q_rb=_h(np.float32(rb.quality_)),
+    # lane ref-gaps-3: leidenalg's Significance (unweighted, resolution None) and Surprise (weighted)
+    sg = ml.Leiden(resolution=None, objective_function="SignificanceVertexPartition", use_weights=False).fit(A)
+    sp = ml.Leiden(objective_function="Surprise", random_state=3).fit(A)
+    return _fit(dict(lab_sg=_h(sg.labels_), q_sg=_h(np.float32(sg.quality_)),
+                     lab_sp=_h(sp.labels_), q_sp=_h(np.float32(sp.quality_)),
+                     lab_rb=_h(rb.labels_), q_rb=_h(np.float32(rb.quality_)),
                      lab_s=_h(ls), lab_lvs=_h(lvs), lab_uw=_h(uw.labels_), q_uw=_h(np.float32(uw.quality_)),
                      lab=_h(m.labels_), q=_h(np.float32(m.quality_)), it=_h(np.int64(m.n_iterations_)),
                      lab_r=_h(r.labels_), q_r=_h(np.float32(r.quality_)),
