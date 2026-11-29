@@ -38,7 +38,7 @@ from core.padjust64 import padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SI
 from core.tails64 import student_ppf, student_p
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
-    st_t_tails,
+    st_t_tails, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
@@ -427,6 +427,128 @@ def test_corrections_wide_equal_serial() raises:
                         "method " + String(methods[k]) + " order " + String(rs) + " position " + String(i))
                 require(bitcast[DType.uint64](sa[i]) == bitcast[DType.uint64](sb[i]),
                         "sorted p-values, method " + String(methods[k]) + " position " + String(i))
+
+
+# ---------------------------------------------------------------- the resampling methods (lane stats-resample-1)
+#
+# Hand-enumerated exact permutation p-values (bindings/stats_tests_run.mojo `resample_stage`, x_prep/stats_tests.mojo
+# "the resampling methods"):
+#     Mann-Whitney, males against females: of the C(9, 5) = 126 splits, U1 >= 17 in 7 (= #{U1 <= 3}, the exact
+#         distribution above), so 'greater' 7 / 126 and two-sided 14 / 126 (n_resamples >= 126 enumerates them).
+#     Wilcoxon, the documentation d: of the 2^15 sign flips r+ >= 96 in 676 ('greater' exact above), so two-sided
+#         1352 / 32768 when n_resamples >= 32768; the zeros example's 2^8 <= 9999 flips: 2 * 18 / 64 = 0.5625.
+#     Student, females against males: the pooled values 11, 12, 16, 17, 19, 20, 22, 24, 29; t is increasing in the first
+#         sample's sum (the total and the total sum of squares are fixed), observed 60; the four-value subsets with
+#         sum <= 60 are {11, 12} with {16, 17}, {16, 19}, {16, 20}, {17, 19}, {17, 20}: five, so 'less' 5 / 126 and
+#         two-sided 10 / 126.
+# A sampled null's total is n_resamples + 1 and its count at least 1; the same seed gives the same words.
+
+
+def _i64w(arena: List[Float32], at: Int) -> Int:
+    var lo = UInt64(bitcast[DType.uint32](arena[at]))
+    var hi = UInt64(bitcast[DType.uint32](arena[at + 1]))
+    return Int(bitcast[DType.int64]((hi << UInt64(32)) | lo))
+
+
+def _mwu_perm(var x: List[Float32], var y: List[Float32], alt: Int, rs: StResample, par: Int = 0) raises -> List[Float64]:
+    """[statistic, p-value, count, total] of one feature's Mann-Whitney permutation test."""
+    var p = _Prog()
+    var xo = _vec(p, x^)
+    var yo = _vec(p, y^)
+    var flags = ST_F_MWU + ST_M_ASYMPTOTIC + alt
+    var plan = rank_sum_stage(p.prog, xo, yo, 1, flags, True, -1, par)
+    _ = resample_stage(p.prog, plan, rs, ST_RS_MWU, xo, yo, 1, flags, 0, List[Int](), False)
+    var arena = p.run()
+    var r = _rank_out(arena, plan, alt)
+    var out_: List[Float64] = [r[0], r[1], Float64(_i64w(arena, plan.out + 3)), Float64(_i64w(arena, plan.out + 5))]
+    return out_^
+
+
+def _sr_perm_method(var d: List[Float32], alt: Int, zmode: Int, rs: StResample, par: Int = 0) raises -> List[Float64]:
+    var p = _Prog()
+    var xo = _vec(p, d^)
+    var flags = ST_M_ASYMPTOTIC + alt + (zmode << ST_Z_SHIFT)
+    var plan = signed_rank_stage(p.prog, xo, xo.copy(), False, 1, flags, zmode, zmode == ST_Z_WILCOX, 0, par)
+    _ = resample_stage(p.prog, plan, rs, ST_RS_WILCOXON, xo, xo.copy(), 1, flags, 0, List[Int](),
+                       zmode == ST_Z_WILCOX)
+    var arena = p.run()
+    var r = _rank_out(arena, plan, alt)
+    var out_: List[Float64] = [r[0], r[1], Float64(_i64w(arena, plan.out + 3)), Float64(_i64w(arena, plan.out + 5))]
+    return out_^
+
+
+def _t_perm(var a: List[Float32], var b: List[Float32], alt: Int, kind: Int, trim_g: List[Int], rs: StResample,
+            par: Int = 0) raises -> List[Float64]:
+    """[t, p-value, df, count, total] of one feature's resampled ttest_ind."""
+    var p = _Prog()
+    var xo = _vec(p, a^)
+    var yo = _vec(p, b^)
+    var plan = ttest_ind_stage(p.prog, xo, yo, 1, alt, kind, trim_g, par)
+    var pw = resample_stage(p.prog, plan, rs, ST_RS_TTEST, xo, yo, 1, alt, kind, trim_g, False)
+    var arena = p.run()
+    var vals = List[Float64](length=5, fill=0.0)
+    st_t_tails[True](Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())), pw)
+    var out_: List[Float64] = [vals[0], vals[1], vals[2], Float64(_i64w(arena, pw)), Float64(_i64w(arena, pw + 2))]
+    return out_^
+
+
+def test_permutation_mannwhitneyu_exact() raises:
+    for par in range(0, 3):  # small-loop: the per-feature route, then the sample route forced at two chunk sizes
+        var two = _mwu_perm(_males(), _females(), ST_ALT_TWO, StResample(False, 9999, 0), 0 if par == 0 else par + 1)
+        _close(two[0], 17.0, 0.0, "U1")
+        require(two[3] == 126.0 and two[2] == 14.0, "every split enumerated, two-sided count 2 * 7")
+        _close(two[1], 14.0 / 126.0, 1e-15, "exact permutation two-sided p")
+    var gr = _mwu_perm(_males(), _females(), ST_ALT_GREATER, StResample(False, -1, 0))
+    _close(gr[1], 7.0 / 126.0, 1e-15, "n_resamples=inf 'greater' p")
+    var ls = _mwu_perm(_females(), _males(), ST_ALT_LESS, StResample(False, 126, 4))
+    _close(ls[1], 7.0 / 126.0, 1e-15, "females 'less' p (n_resamples = C(9, 4) enumerates)")
+
+
+def test_permutation_wilcoxon_exact() raises:
+    for par in range(0, 2):  # small-loop: the per-feature route, then the sample route forced
+        var w = _sr_perm_method(_doc_d(), ST_ALT_TWO, ST_Z_WILCOX, StResample(False, 40000, 0), 0 if par == 0 else 3)
+        _close(w[0], 24.0, 0.0, "two-sided statistic")
+        require(w[3] == 32768.0 and w[2] == 1352.0, "every sign flip enumerated, count 2 * 676")
+        _close(w[1], 1352.0 / 32768.0, 1e-15, "exact sign-flip two-sided p")
+    var z = _sr_perm_method(_zeros_d(), ST_ALT_TWO, ST_Z_WILCOX, StResample(False, 9999, 0))
+    _close(z[1], 0.5625, 1e-15, "zeros: 2^8 <= 9999, the 2^6 patterns of the nonzero differences")
+    var pr = _sr_perm_method(_zeros_d(), ST_ALT_GREATER, ST_Z_PRATT, StResample(False, 9999, 0))
+    require(pr[3] == 64.0, "'pratt': the zero differences carry ranks but no sign; 2^6 patterns")
+
+
+def test_permutation_ttest_exact() raises:
+    var none = List[Int]()
+    var less = _t_perm(_females(), _males(), ST_ALT_LESS, ST_T_STUDENT, none, StResample(False, 9999, 0))
+    _close(less[0], -2.239334696520584, 2e-6, "the statistic is the t-distribution call's")
+    _close(less[2], 7.0, 0.0, "df")
+    require(less[4] == 126.0 and less[3] == 5.0, "five of the 126 splits at or below the observed t")
+    _close(less[1], 5.0 / 126.0, 1e-15, "exact permutation 'less' p")
+    var two = _t_perm(_females(), _males(), ST_ALT_TWO, ST_T_STUDENT, none, StResample(False, 9999, 0), 2)
+    _close(two[1], 10.0 / 126.0, 1e-15, "exact permutation two-sided p (the sample route forced)")
+    # Yuen: C(10, 3) = 120 splits, every one enumerated; a count of them
+    var a: List[Float32] = [56.0, 128.6, 12.0, 123.8, 64.34, 78.0, 763.3]
+    var b: List[Float32] = [1.1, 2.9, 4.2]
+    var g: List[Int] = [0, 0, 0, 0, 0, 1, 1, 1]
+    var y = _t_perm(a^, b^, ST_ALT_GREATER, ST_T_STUDENT, g, StResample(False, 9999, 0))
+    require(y[4] == 120.0 and y[3] >= 1.0 and y[3] <= 120.0, "Yuen: 120 splits enumerated")
+    _close(y[0], 3.4463884028073513, 3e-4, "Yuen t, the t-distribution call's")
+
+
+def test_resampled_counts_and_seed() raises:
+    var none = List[Int]()
+    var s1 = _mwu_perm(_males(), _females(), ST_ALT_TWO, StResample(False, 99, 5))
+    var s2 = _mwu_perm(_males(), _females(), ST_ALT_TWO, StResample(False, 99, 5))
+    require(s1[3] == 100.0 and s1[2] >= 2.0, "sampled: total n_resamples + 1, two-sided count 2 (k + 1)")
+    require(s1[1] == s2[1], "the same seed gives the same p-value")
+    var mc = _t_perm(_females(), _males(), ST_ALT_TWO, ST_T_WELCH, none, StResample(True, 999, 3))
+    require(mc[4] == 1000.0 and mc[3] >= 2.0, "Monte Carlo: total n_resamples + 1")
+    var a: List[Float32] = [56.0, 128.6, 12.0, 123.8, 64.34, 78.0, 763.3]
+    var b: List[Float32] = [1.1, 2.9, 4.2]
+    var g: List[Int] = [0, 0, 0, 0, 0, 1, 1, 1]
+    var mcy = _t_perm(a^, b^, ST_ALT_LESS, ST_T_STUDENT, g, StResample(True, 199, 1))
+    require(mcy[4] == 200.0 and mcy[3] >= 1.0, "Monte Carlo Yuen: total n_resamples + 1")
+    var w = _sr_perm_method(_doc_d(), ST_ALT_GREATER, ST_Z_WILCOX, StResample(False, 999, 2))
+    require(w[3] == 1000.0 and w[2] >= 1.0, "sampled sign flips: total n_resamples + 1")
 
 
 def main() raises:
