@@ -138,6 +138,9 @@
      "_mojolearn_x_decomp",
      "_mojolearn_decomp",
      "_mojolearn_umap"
+    ],
+    "_mojolearn_native_image": [
+     "_mojolearn_x_image"
     ]
    },
    "optional": {
@@ -220,6 +223,9 @@
      "_mojolearn_x_decomp",
      "_mojolearn_decomp",
      "_mojolearn_umap"
+    ],
+    "_mojolearn_native_image": [
+     "_mojolearn_x_image"
     ]
    },
    "optional": {
@@ -372,6 +378,9 @@
     ],
     "_mojolearn_native_x_prep_host": [
      "_mojolearn_x_prep_host"
+    ],
+    "_mojolearn_native_image_host": [
+     "_mojolearn_x_image_host"
     ]
    },
    "optional": {}

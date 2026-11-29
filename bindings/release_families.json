@@ -211,6 +211,10 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "image": [
+   "_mojolearn_x_image",
+   "_mojolearn_x_image_host"
   ]
  },
  "lanes": {
@@ -7029,6 +7033,14 @@
    [
     "umap.py",
     "shared"
+   ],
+   [
+    "image.py",
+    "image"
+   ],
+   [
+    "_surface_image.py",
+    "image"
    ]
   ]
  },
