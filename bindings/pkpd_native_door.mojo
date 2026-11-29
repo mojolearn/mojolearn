@@ -376,12 +376,12 @@ def _catalogue_matrices(code: Int, given: List[Float32], w: Int, s: Int, n: Int,
     """Every subject's rate matrix (`_catalogue_matrix`) across the host's cores, chunks of subjects per task
     (perf-audit-12: was a serial loop over the subjects). A refusal names the lowest failing subject, as the serial
     loop did: each task stops at its first failing subject, and the lowest one over the tasks is raised."""
-    var gp = given.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var pp = prm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var gp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(given.unsafe_ptr()))  # read only
+    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prm.unsafe_ptr()))
     var per = _PK_SUBJECTS_PER_TASK
     var tasks = (s + per - 1) // per
     var first = List[Int](length=max(tasks, 1), fill=-1)
-    var fp = first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var fp = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(first.unsafe_ptr()))
 
     def rows(task: Int) {imm gp, imm pp, imm fp, imm code, imm w, imm s, imm n, imm nparams, imm per}:
         for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
@@ -685,8 +685,8 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         _per_subject(args[11], s, PK3_PARAMS, "params", Float32(0), given, PK3_PARAMS, 0, context)
         prm = List[Float32](length=s * nparams, fill=Float32(0))
         # into the closed form's order across the host's cores (perf-audit-12: was a serial loop over the subjects)
-        var gp3 = given.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var pp3 = prm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var gp3 = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(given.unsafe_ptr()))
+        var pp3 = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prm.unsafe_ptr()))
         var per3 = _PK_SUBJECTS_PER_TASK
         var tasks3 = (s + per3 - 1) // per3
 
