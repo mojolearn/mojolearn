@@ -22,7 +22,7 @@ and the tails of the program's results. No module state.
 """
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
-from bindings.py_balanced import py_call, py_type, py_setattr
+from bindings.py_balanced import py_call, py_type, py_setattr, py_fields, py_contains, py_item
 from bindings.admitted_input_unpack import admit_f32, AdmittedX
 from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_arrays_door import classical_address, classical_input
@@ -533,20 +533,24 @@ def _f64_in(value: PythonObject, name: String, context: PythonObject) raises -> 
 
 
 def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """TtestResult.confidence_interval: args = (interval, df, standard_error, estimate, alternative,
-    confidence_level). SciPy's `_t_confidence_interval`: 'two-sided' the t quantiles at (1 - level) / 2 and
+    """TtestResult.confidence_interval: args = (interval, the TtestResult, confidence_level); its `df`,
+    `standard_error`, `estimate` and `_alternative` are read here from its instance dictionary (lane audit-python:
+    Python read them and handed them over). SciPy's `_t_confidence_interval`: 'two-sided' the t quantiles at (1 - level) / 2 and
     (1 + level) / 2, 'less' (-inf, the quantile at level), 'greater' (the quantile at 1 - level, inf); each times the
     standard error plus the estimate. Fills `interval.low`, `interval.high` (floats or float64 Arrays of df's
     shape), one element per task chunk across the host cores."""
     var mods = NativeModules()
     var b = mods.module("builtins")
-    var level = Float64(py=py_call(b.float, args[5]))
+    var level = Float64(py=py_call(b.float, args[2]))
     if not (level >= 0.0 and level <= 1.0):
         raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
-    var alt = Int(py=args[4])
-    var df = _f64_in(args[1], "df", context)
-    var se = _f64_in(args[2], "standard_error", context)
-    var est = _f64_in(args[3], "estimate", context)
+    var fields = py_fields(args[1])
+    if not py_contains(fields, PythonObject("_alternative")):
+        raise Error("TypeError: confidence_interval: not a result of a t-test")
+    var alt = Int(py=py_item(fields, PythonObject("_alternative")))
+    var df = _f64_in(py_item(fields, PythonObject("df")), "df", context)
+    var se = _f64_in(py_item(fields, PythonObject("standard_error")), "standard_error", context)
+    var est = _f64_in(py_item(fields, PythonObject("estimate")), "estimate", context)
     var n = df.n
     if se.n != n or est.n != n:
         raise Error("ValueError: confidence_interval: df, standard_error and estimate must have one shape")
