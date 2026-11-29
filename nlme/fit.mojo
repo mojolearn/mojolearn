@@ -12,6 +12,7 @@ from nlme.driver import (
     NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
     nlme_omega, nlme_shrinkage, _phi32,
 )
+from nlme.saem_types import SaemSettings, SaemFitResult
 
 
 @fieldwise_init
@@ -39,6 +40,11 @@ trait NlmeColumn:
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        ...
+
+    @staticmethod
+    def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+        """method='saem' (lane saem-1; nlme/saem_driver.mojo)."""
         ...
 
 
