@@ -130,6 +130,22 @@ default is 0.1, so pass it to get the same spacing:
 embedding = mojolearn.UMAP(n_neighbors=15, min_dist=0.5).fit_transform(pcs)
 ```
 
+**Spatial data** (Squidpy's `gr.spatial_neighbors`): `spatial_neighbors` builds the graph of the spots or
+cells from their coordinates, either the Delaunay graph, the `n_neighs` nearest neighbors (6 by default) or
+every point within a `radius`, and returns the connectivities and the distances in the same CSR form. A
+pair `radius=(low, high)` keeps the edges whose length is between the two, `percentile` drops the longest
+edges, and `transform="spectral"` normalizes the connectivities. The graph goes straight into `Leiden` or
+`Louvain` for spatial domains:
+
+```python
+xy = np.random.default_rng(0).random((5_000, 2), dtype=np.float32) * 1000
+conn, dist = mojolearn.spatial_neighbors(xy, delaunay=True)
+domains = mojolearn.Leiden(resolution=0.5).fit_predict(conn)
+```
+
+On a square grid, four spots lie on one circle in every cell; the Delaunay graph then joins each spot to
+its four grid neighbors and never across a cell, so the graph does not depend on the order of the spots.
+
 Every step runs on the GPU and gives the same result on every device in `identical` mode. Partitions,
 diffusion components and PAGA trees can differ from Scanpy's and Seurat's in tie-breaks and in the last
 digits: the clustering moves nodes in a fixed parallel order, and the eigenvectors come from a seeded
