@@ -131,7 +131,10 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
     if op == _SOP_GNN_DMPNN:
         # (atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o, b_i, b_h, depth,
         #  activation, aggregation, aggregation_norm, atom_messages, undirected, dropout, training, seed, counter,
-        #  ffn, ffn_activation)
+        #  ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm)
+        if _gnn_flag(args[29], "batch_norm") == 1:
+            raise Error("ValueError: dmpnn: batch_norm=True is not part of this operation; pass ffn=() and apply "
+                        + "Session.batch_norm to the fingerprints, then the head's Session.linear layers")
         hs = [_gnn_handle(args[0], "atom_features"), _gnn_handle(args[1], "bond_features"),
               _gnn_handle(args[2], "src"), _gnn_handle(args[3], "dst")]
         var has_rev = 0 if _gnn_nil(args[4]) else 1
@@ -148,6 +151,19 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
             hs.append(_gnn_handle(args[12], "b_h"))
         hs.append(_gnn_handle(args[9], "W_o"))
         hs.append(_gnn_handle(args[10], "b_o"))
+        # chemprop v2's atom descriptors: V_d with its layer W_d, b_d (all three or none)
+        var has_vd = 0 if _gnn_nil(args[25]) else 1
+        if has_vd == 1:
+            if _gnn_nil(args[26]) or _gnn_nil(args[27]):
+                raise Error("ValueError: dmpnn: V_d needs W_d and b_d")
+            hs.append(_gnn_handle(args[25], "V_d"))
+            hs.append(_gnn_handle(args[26], "W_d"))
+            hs.append(_gnn_handle(args[27], "b_d"))
+        elif not _gnn_nil(args[26]) or not _gnn_nil(args[27]):
+            raise Error("ValueError: dmpnn: W_d and b_d are the layer of the atom descriptors V_d; pass V_d too")
+        var has_xd = 0 if _gnn_nil(args[28]) else 1
+        if has_xd == 1:
+            hs.append(_gnn_handle(args[28], "X_d"))
         var ffn = args[23]
         var n_ffn = len(ffn)
         for j in range(n_ffn):  # driver-loop: over the head's (weight, bias) pairs (model structure), handle metadata
@@ -170,13 +186,14 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
             raise Error("ValueError: dmpnn: aggregation must be 'mean', 'sum' or 'norm'")
         ints = [_gnn_int(args[13], "depth", 1), act, readout, _gnn_flag(args[17], "atom_messages"),
                 _gnn_flag(args[18], "undirected"), has_rev, has_b_i, has_b_h,
-                _gnn_int(args[6], "num_molecules", 1), n_ffn, ffn_act, _gnn_flag(args[20], "training")]
+                _gnn_int(args[6], "num_molecules", 1), n_ffn, ffn_act, _gnn_flag(args[20], "training"), has_vd,
+                has_xd]
         _gnn_seed(args[21], ints)
         ints.append(_gnn_int(args[22], "counter", 0))
         fs = [_gnn_number(args[19], "dropout"), _gnn_number(args[16], "aggregation_norm")]
         return OPS_GNN_DMPNN
     if op == _SOP_GNN_MESH_BLOCK:
-        # (grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation, eps)
+        # (grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation, eps, gnn_msg_steps)
         hs = [_gnn_handle(args[0], "grid_nodes"), _gnn_handle(args[1], "mesh_nodes")]
         _gnn_edge_set(args[2], "grid2mesh", hs)
         _gnn_edge_set(args[3], "mesh", hs)
@@ -184,7 +201,8 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
         var weights = args[5]
         for j in range(len(weights)):  # driver-loop: over the block's weight handles (model structure)
             hs.append(_gnn_handle(weights[j], "weight"))
-        ints = [_gnn_activation(args[6], "mesh_block: activation")]
+        ints = [_gnn_activation(args[6], "mesh_block: activation"),
+                -1 if _gnn_nil(args[8]) else _gnn_int(args[8], "gnn_msg_steps", 1)]
         fs = [_gnn_number(args[7], "eps")]
         return OPS_GNN_MESH_BLOCK
     raise Error("unknown native session operation code " + String(op))

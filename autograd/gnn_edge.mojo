@@ -23,14 +23,16 @@
 #       PyG NNConv / ECConv: y_i = aggr_{e: dst_e = i} x_{src_e} W_e (+ x_i root_weight) (+ bias); W_e the edge's
 #       (in, out) matrix from `weight` (E, in, out) or (E, in * out): the output of any edge network the caller
 #       composed from the edge features.
-#   301 dmpnn(V, E, src, dst, [rev], batch, W_i, [b_i], W_h, [b_h], W_o, b_o, (W_k, b_k) * n_ffn)
+#   301 dmpnn(V, E, src, dst, [rev], batch, W_i, [b_i], W_h, [b_h], W_o, b_o, [V_d, W_d, b_d], [X_d],
+#             (W_k, b_k) * n_ffn)
 #       ints [depth, activation, aggregation (0 mean, 1 sum, 2 norm), atom_messages, undirected, has_rev, has_b_i,
-#             has_b_h, num_molecules, n_ffn, ffn_activation, training, seed low 32, seed high 32, counter]
+#             has_b_h, num_molecules, n_ffn, ffn_activation, training, has_vd, has_xd, seed low 32, seed high 32,
+#             counter]
 #       floats [dropout, aggregation_norm]
 #       Chemprop's directed-edge MPNN (chemprop v2 BondMessagePassing / AtomMessagePassing, the readout
 #       aggregations and the feed-forward head), many molecules as one disjoint graph.
 #   302 mesh_block(Xg, Xm, E_g2m, src_g2m, dst_g2m, E_mesh, src_mesh, dst_mesh, E_m2g, src_m2g, dst_m2g, weights...)
-#       ints [activation], floats [eps]
+#       ints [activation, gnn_msg_steps (-1: from the weight count)], floats [eps]
 #       GraphCast's encoder-processor-decoder: embedding MLPs, the grid-to-mesh interaction network, L mesh
 #       interaction steps, the mesh-to-grid interaction network and the output MLP (L from the weight count).
 from sequence.exec_trait import Exec
@@ -276,10 +278,12 @@ def gnn_dmpnn[E: Exec](
     of [H, E] into each target atom, the same update. Then M_v = the sum of H into each atom, H_v =
     dropout(act(W_o [V, M_v])), the readout of each molecule's atoms (mean, sum, or sum / aggregation_norm) and the
     head: Linear, then (act, dropout, Linear) for each further layer (chemprop v2's MLP). Every sum is the fixed-order
-    aggregation of autograd/gnn_rules.mojo."""
+    aggregation of autograd/gnn_rules.mojo. With atom descriptors V_d (chemprop v2's d_vd): H_v =
+    dropout(W_d [H_v, V_d] + b_d) after the output layer; with molecule descriptors X_d: the fingerprint is
+    [readout, X_d] before the head (chemprop v2 MPNN.fingerprint)."""
     var name = String("dmpnn")
-    if len(ints) != 15 or len(fs) != 2:
-        raise Error("ValueError: ops: dmpnn takes 15 integers and 2 floats")
+    if len(ints) != 17 or len(fs) != 2:
+        raise Error("ValueError: ops: dmpnn takes 17 integers and 2 floats")
     var depth = ints[0]
     var act = _gnn_act_code(ints[1], name)
     var readout = ints[2]
@@ -292,9 +296,11 @@ def gnn_dmpnn[E: Exec](
     var n_ffn = ints[9]
     var ffn_act = _gnn_act_code(ints[10], name)
     var training = ints[11] != 0
-    var lo = ints[12]
-    var hi = ints[13]
-    var counter = ints[14]
+    var has_vd = ints[12] != 0
+    var has_xd = ints[13] != 0
+    var lo = ints[14]
+    var hi = ints[15]
+    var counter = ints[16]
     var p = fs[0]
     var norm = fs[1]
     if depth < 1:
@@ -317,8 +323,9 @@ def gnn_dmpnn[E: Exec](
     if need_rev and not has_rev:
         raise Error("ValueError: ops: dmpnn: rev (each bond's reverse bond) is required for bond messages and for "
                     + "undirected=True")
-    # V, E, src, dst, batch, W_i, W_h, W_o, b_o, the optional rev, b_i and b_h, two per head layer
-    var want = 9 + (1 if has_rev else 0) + (1 if has_b_i else 0) + (1 if has_b_h else 0) + 2 * n_ffn
+    # V, E, src, dst, batch, W_i, W_h, W_o, b_o, the optional rev, b_i and b_h, V_d W_d b_d, X_d, two per head layer
+    var want = (9 + (1 if has_rev else 0) + (1 if has_b_i else 0) + (1 if has_b_h else 0) + (3 if has_vd else 0)
+                + (1 if has_xd else 0) + 2 * n_ffn)
     if len(x) != want:
         raise Error("ValueError: ops: dmpnn takes " + String(want) + " tensors here, got " + String(len(x)))
     # operands
@@ -363,7 +370,16 @@ def gnn_dmpnn[E: Exec](
         k += 1
     var W_o = x[k]
     var b_o = x[k + 1]
-    var k_ffn = k + 2
+    k += 2
+    var k_vd = -1
+    if has_vd:
+        k_vd = k
+        k += 3
+    var k_xd = -1
+    if has_xd:
+        k_xd = k
+        k += 1
+    var k_ffn = k
     var wi = _gnn_matrix(tape, W_i, name, "W_i")
     var h = wi[1]
     _gnn_shape2(tape, W_i, (Fa if atom_messages else Fa + Fb), h, name, "W_i")
@@ -375,6 +391,18 @@ def gnn_dmpnn[E: Exec](
     if has_b_h:
         _gnn_shape2(tape, b_h.value(), 1, h, name, "b_h")
     var width = h
+    if has_vd:
+        var vd = _gnn_matrix(tape, x[k_vd], name, "V_d")
+        if vd[0] != Na:
+            raise Error("ValueError: ops: dmpnn: V_d must hold one row per atom (" + String(Na) + " atoms)")
+        width = h + vd[1]
+        _gnn_shape2(tape, x[k_vd + 1], width, width, name, "W_d")
+        _gnn_shape2(tape, x[k_vd + 2], 1, width, name, "b_d")
+    if has_xd:
+        var xd = _gnn_matrix(tape, x[k_xd], name, "X_d")
+        if xd[0] != B:
+            raise Error("ValueError: ops: dmpnn: X_d must hold one row per molecule (" + String(B) + " molecules)")
+        width += xd[1]
     for j in range(n_ffn):  # driver-loop: over the head's layers (model structure), metadata only
         var wk = _gnn_matrix(tape, x[k_ffn + 2 * j], name, "a head weight")
         if wk[0] != width:
@@ -418,6 +446,10 @@ def gnn_dmpnn[E: Exec](
     var Hv = _gnn_dense(tape, ex, _gnn_cat2(tape, ex, x[0], Mv), W_o, Optional[Tensor](b_o), act, True)
     Hv = _gnn_dropout(tape, ex, Hv, p, training, seed, site, counter)
     site += 1
+    if has_vd:
+        Hv = tape.linear(ex, _gnn_cat2(tape, ex, Hv, x[k_vd]), x[k_vd + 1], Optional[Tensor](x[k_vd + 2]), 0)
+        Hv = _gnn_dropout(tape, ex, Hv, p, training, seed, site, counter)
+        site += 1
     var fp: Tensor
     if readout == GNN_READ_MEAN:
         fp = gnn_segment(tape, ex, Hv, mol, GNN_AGG_MEAN)
@@ -425,6 +457,8 @@ def gnn_dmpnn[E: Exec](
         fp = gnn_segment(tape, ex, Hv, mol, GNN_AGG_SUM)
         if readout == GNN_READ_NORM:
             fp = tape.scale(ex, fp, identical_div(Float32(1), norm))
+    if has_xd:
+        fp = _gnn_cat2(tape, ex, fp, x[k_xd])
     # the feed-forward head
     for j in range(n_ffn):  # driver-loop: over the head's layers (model structure)
         if j > 0:
@@ -470,8 +504,8 @@ def gnn_mesh_block[E: Exec](
     """GraphCast's encoder-processor-decoder on the tape; the layout is this file's header and GNN_MESH_*. Returns
     the (num_grid_nodes, outputs) grid predictions."""
     var name = String("mesh_block")
-    if len(ints) != 1 or len(fs) != 1:
-        raise Error("ValueError: ops: mesh_block takes one integer (activation) and one float (eps)")
+    if len(ints) != 2 or len(fs) != 1:
+        raise Error("ValueError: ops: mesh_block takes two integers (activation, gnn_msg_steps) and one float (eps)")
     var act = _gnn_act_code(ints[0], name)
     var eps = fs[0]
     if not (eps > Float32(0)):
@@ -482,6 +516,9 @@ def gnn_mesh_block[E: Exec](
         raise Error("ValueError: ops: mesh_block: weights must hold 64 + 12 * processor_steps tensors with "
                     + "processor_steps >= 1, got " + String(n - GNN_MESH_DATA))
     var steps = rest // 12
+    if ints[1] != -1 and ints[1] != steps:
+        raise Error("ValueError: ops: mesh_block: gnn_msg_steps is " + String(ints[1]) + " but the weights hold "
+                    + String(steps) + " processor steps")
     _gnn_kind(name, iw, 0, False, "grid_nodes")
     _gnn_kind(name, iw, 1, False, "mesh_nodes")
     for s in range(3):  # driver-loop: over the three edge sets (model structure), metadata only

@@ -3262,7 +3262,7 @@ class Session:
     def dmpnn(self, atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o,
               b_i=None, b_h=None, depth=3, activation="relu", aggregation="mean", aggregation_norm=100.0,
               atom_messages=False, undirected=False, dropout=0.0, training=False, seed=0, counter=0, ffn=(),
-              ffn_activation=None):
+              ffn_activation=None, V_d=None, W_d=None, b_d=None, X_d=None, batch_norm=False):
         """Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.
 
         The molecules form one graph: every bond appears as two directed bonds ``src[b] -> dst[b]``, and
@@ -3320,6 +3320,15 @@ class Session:
             ``hidden_size`` inputs.
         ffn_activation : str, optional
             The head's activation; ``activation`` when None.
+        V_d, W_d, b_d : tensor, optional
+            Extra atom descriptors ``(num_atoms, d_vd)`` and their layer, ``(hidden_size + d_vd,
+            hidden_size + d_vd)`` and ``(1, hidden_size + d_vd)``: after the output layer each atom becomes
+            ``dropout([h_v, V_d] W_d + b_d)`` (chemprop's ``d_vd``).
+        X_d : tensor, optional
+            Extra molecule descriptors ``(num_molecules, d_xd)``, joined to each fingerprint before the head.
+        batch_norm : bool, default False
+            ``True`` is refused: pass ``ffn=()``, apply :meth:`batch_norm` to the fingerprints and then the
+            head's :meth:`linear` layers.
 
         Returns
         -------
@@ -3348,9 +3357,10 @@ class Session:
         return _SESSION_CALL(self, "dmpnn", (atom_features, bond_features, src, dst, rev, batch, num_molecules,
                                              W_i, W_h, W_o, b_o, b_i, b_h, depth, activation, aggregation,
                                              aggregation_norm, atom_messages, undirected, dropout, training, seed,
-                                             counter, ffn, ffn_activation))
+                                             counter, ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm))
 
-    def mesh_block(self, grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation="swish", eps=1e-5):
+    def mesh_block(self, grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation="swish", eps=1e-5,
+                   gnn_msg_steps=None):
         """GraphCast's encoder-processor-decoder over a grid and a mesh.
 
         Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh)
@@ -3360,9 +3370,10 @@ class Session:
         each mesh node from ``[node, sum of its incoming updated edges]``, with residual connections, and the
         grid nodes by their own MLP. The processor repeats such a step on the ``mesh`` edges, each step with
         its own weights; the decoder is one step on ``mesh2grid`` updating the grid nodes, and an output MLP
-        gives the grid predictions. Every MLP is ``Linear, activation, Linear, LayerNorm`` (the output MLP
-        has no LayerNorm). The sums are taken in a fixed order, so the result is the same bits on every
-        device.
+        gives the grid predictions. Every MLP is ``Linear, activation, Linear, LayerNorm`` (one hidden
+        layer, GraphCast's ``mlp_num_hidden_layers=1``; the output MLP has no LayerNorm). The latent and
+        hidden sizes follow from the weights' shapes. The sums are taken in a fixed order, so the result is
+        the same bits on every device.
 
         Parameters
         ----------
@@ -3382,6 +3393,8 @@ class Session:
             'swish' (or 'silu'), 'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'gelu' or 'sigmoid'.
         eps : float, default 1e-5
             The LayerNorm epsilon.
+        gnn_msg_steps : int, optional
+            GraphCast's number of processor steps; when given it must match the weights.
 
         Returns
         -------
@@ -3422,7 +3435,7 @@ class Session:
         (6, 1)
         """
         return _SESSION_CALL(self, "mesh_block", (grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights,
-                                                  activation, eps))
+                                                  activation, eps, gnn_msg_steps))
     # gnn-edge-1 end
 
 
