@@ -52,6 +52,12 @@ def test_fit_attributes_shapes_and_types():
     assert np.isnan(np.asarray(m.cwres_)[t == 0]).all()
     assert isinstance(m.ofv_, float) and isinstance(m.converged_, bool) and m.n_subjects_ == 5
     assert m.n_observations_ == 20
+    # lane pmx-e2e-1: logLik / AIC / BIC as nlmixr2 prints them beside OBJF (p = 5 estimated parameters here)
+    m2ll = m.ofv_ + 20 * np.log(2 * np.pi)
+    assert all(isinstance(v, float) for v in (m.loglik_, m.aic_, m.bic_))
+    assert np.isclose(m.loglik_, -0.5 * m2ll, rtol=0, atol=1e-9)
+    assert np.isclose(m.aic_, m2ll + 2 * 5, rtol=0, atol=1e-9)
+    assert np.isclose(m.bic_, m2ll + 5 * np.log(20), rtol=0, atol=1e-9)
     assert np.asarray(m.covariance_).shape == (5, 5)
     assert np.asarray(m.predict(ids, t, AMT=amt)).shape == ids.shape
 

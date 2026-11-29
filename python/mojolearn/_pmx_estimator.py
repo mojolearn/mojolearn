@@ -216,6 +216,12 @@ class NonlinearMixedEffects:
         Largest over smallest of those eigenvalues.
     ofv_ : float
         Objective function value at the estimates.
+    loglik_, aic_, bic_ : float
+        The log-likelihood with its constant, ``-(ofv_ + N log 2 pi) / 2``
+        with N the observations, and AIC ``-2 loglik_ + 2 p`` and BIC
+        ``-2 loglik_ + p log N`` with p the estimated parameters (what
+        nlmixr2 prints as Log-likelihood, AIC and BIC beside its OBJF). With
+        SAEM, ``loglik_`` is ``loglik_is_``.
     converged_ : bool
     n_iter_, n_evaluations_ : int
     eta_ : Array of float32, shape (n_subjects, n_eta)

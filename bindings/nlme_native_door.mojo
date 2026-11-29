@@ -52,12 +52,14 @@ from core.device_route import DEVICE_INSTALL, device_code, device_refusal
 from core.function_device import function_device_decide
 from nlme.saem_types import SaemFitResult
 from bindings.nlme_saem_unpack import SAEM_PARAMETERS, saem_parameter_names, saem_settings, saem_pack
+from checks.numerics import identical_mul64, identical_log64
 
 comptime NLME_OP_INITIALIZE = 0
 comptime NLME_OP_FIT = 1
 comptime NLME_OP_PREDICT = 2
 comptime NLME_OP_SIMULATE = 3
 
+comptime _NLME_PI = Float64(3.141592653589793)   # nlme/saem_driver.mojo `_PI` (the log-likelihood constant)
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -528,6 +530,13 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     py_setattr(model, "condition_number_", PythonObject(res.cond))
     py_setattr(model, "covariance_message_", PythonObject(res.cov_message))
     py_setattr(model, "ofv_", PythonObject(res.ofv))
+    # lane pmx-e2e-1: the log-likelihood with its constant and the criteria nlmixr2 prints beside its OBJF (logLik,
+    # AIC, BIC): -2 LL = OFV + N log(2 pi) with N the observations, AIC = -2 LL + 2 p, BIC = -2 LL + p log N, p the
+    # estimated parameters. Once per fit; with SAEM the OFV is the importance-sampling one, so loglik_ = loglik_is_.
+    var m2ll = res.ofv + identical_mul64(Float64(n_obs), identical_log64(identical_mul64(Float64(2.0), _NLME_PI)))
+    py_setattr(model, "loglik_", PythonObject(identical_mul64(Float64(-0.5), m2ll)))
+    py_setattr(model, "aic_", PythonObject(m2ll + Float64(2 * sh.p)))
+    py_setattr(model, "bic_", PythonObject(m2ll + identical_mul64(Float64(sh.p), identical_log64(Float64(n_obs)))))
     py_setattr(model, "gradient_", _vec64(res.grad, 0, sh.p, context))
     py_setattr(model, "n_iter_", PythonObject(res.n_iter))
     py_setattr(model, "n_evaluations_", PythonObject(res.n_eval))
