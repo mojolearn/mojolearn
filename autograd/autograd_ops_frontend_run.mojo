@@ -244,6 +244,10 @@ comptime _SOP_SPF_POISSON = 1245
 comptime _SOP_SPF_FIRST = 1240
 comptime _SOP_SPF_LAST = 1249
 # scvi-1 end
+# onnx-ops-4 begin: ONNX ScatterND and NonMaxSuppression, 1000 + the session codes 117 and 250
+comptime _SOP_SCATTER_ND = 1117
+comptime _SOP_NMS = 1250
+# onnx-ops-4 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -500,6 +504,10 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["zinb_log_prob"] = _SOP_SPF_ZINB
         self.codes["poisson_log_prob"] = _SOP_SPF_POISSON
         # scvi-1 end
+        # onnx-ops-4 begin
+        self.codes["scatter_nd"] = _SOP_SCATTER_ND
+        self.codes["non_max_suppression"] = _SOP_NMS
+        # onnx-ops-4 end
 
 
 # One table per process (identical contents in every extension that links this file).
