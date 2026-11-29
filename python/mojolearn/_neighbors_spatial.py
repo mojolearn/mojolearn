@@ -75,10 +75,10 @@ def spatial_neighbors(coords, *, coord_type=None, n_neighs=6, radius=None, delau
     percentile : float or None, default None
         Remove every edge whose distance is above this percentile (in
         ``[0, 100]``, numpy's linear method) of the stored distances. As
-        Squidpy's ``np.percentile(Dst.data, percentile)``, the stored
-        distances count a zero for each point's diagonal (Squidpy stores it
-        explicitly) and for each edge the radius pair removed. As in
-        Squidpy it has no effect with ``coord_type='grid'``.
+        Squidpy's, the stored distances are those of the edges (the
+        diagonal is not counted), with a zero for each edge the radius
+        pair removed. As in Squidpy, it raises ValueError with
+        ``coord_type='grid'``.
     transform : {None, 'spectral', 'cosine'}, default None
         'spectral' scales each connectivity ``a_ij`` to
         ``a_ij / sqrt(c_i c_j)`` with ``c_j`` the sum of column ``j``

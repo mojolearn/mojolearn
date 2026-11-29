@@ -1455,8 +1455,11 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         ipar[P_DIAG] = Int32(1 if request.set_diag else 0)
         ipar[P_TRANSFORM] = Int32(request.transform)
         ipar[P_INTERVAL] = Int32(1 if request.interval else 0)
+        # api-gaps-sc (2026-11-29): Squidpy's percentile leaves the diagonal out ("builders store explicit zeros on
+        # the diagonal; they are not edges", squidpy gr/neighbors.py:459-461), so with set_diag the n diagonal
+        # entries (the lowest keys, 0) are skipped (offset -n) and without it nothing is added (was n zeros).
         # (grid: the zero offset of the neigh_correct median, which has no diagonal zeros)
-        ipar[P_ZERO] = Int32(0 if request.set_diag or request.grid else n)
+        ipar[P_ZERO] = Int32(-n if request.set_diag and not request.grid else 0)
         ipar[P_GZ] = Int32(1)
         ipar[P_DIM] = Int32(request.dim)
         ipar[P_RINGS] = Int32(request.n_rings)
@@ -1646,11 +1649,12 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             ev.n4 = ek
             ev.n5 = 1 if request.percentile >= 0.0 else 0
             ex.run(SG_EVAL3 if three else SP_EVAL, entries, ev)
-        if request.percentile >= 0.0 and not request.grid:
-            # numpy's percentile ('linear') over Squidpy's Dst.data: the entries' percentile keys and, without
-            # the diagonal entries, n zeros (its explicit diagonal); the virtual index and the interpolation
+        var m = entries - (n if request.set_diag else 0)
+        if request.percentile >= 0.0 and not request.grid and m > 0:
+            # numpy's percentile ('linear') over Squidpy's off-diagonal Dst.data (squidpy gr/neighbors.py:459-463;
+            # api-gaps-sc: the diagonal is no longer counted): the edges' percentile keys, a pruned edge's 0
+            # included; with no edge Squidpy returns the graph unchanged. The virtual index and the interpolation
             # are numpy's float64 arithmetic on the two float32 order statistics, on the host
-            var m = entries + (0 if request.set_diag else n)
             var pk = gp_sort(ex, g, S_PKEY, S_PKEY2, entries) if entries > 0 else S_PKEY
             var vi = request.percentile / 100.0 * Float64(m - 1)
             var prev = Int(vi)

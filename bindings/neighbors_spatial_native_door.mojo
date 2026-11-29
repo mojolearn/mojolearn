@@ -174,10 +174,13 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     elif has_radius and not grid:
         source = SP_SOURCE_RADIUS
     if grid:
-        # Squidpy's grid builds the kNN (or Delaunay) rings; its radius and percentile prune generic
-        # coordinates only, so for the grid they are accepted and have no effect (documented)
+        # Squidpy's grid builds the kNN (or Delaunay) rings; its radius prunes generic coordinates only, so for
+        # the grid it is accepted and has no effect (documented). A percentile with grid coordinates Squidpy
+        # refuses (api-gaps-sc 2026-11-29; squidpy gr/_build.py:98-102), and so do we.
+        if percentile >= 0.0:
+            raise Error("ValueError: " + _WHO + ": percentile is not supported for grid coordinates; it only "
+                        "applies to generic (non-grid) graphs")
         interval = False
-        percentile = -1.0
     var x_pin = ArrayPin()
     var x = admit_family_meta(args[1], 2, "coords", context, x_pin, False, True,
                               refusal=admitted_finite_wording(_WHO, "coords"))
