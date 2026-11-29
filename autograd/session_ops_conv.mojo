@@ -24,16 +24,19 @@
 # session's rules already own; 133..134 record NNC_TAG_CONV_TRANSPOSE, answered by LayerRules (NnConvRules) once
 # the session's layer_nodes flag is set. No new kernel: the launches are the forward functions' own.
 #
-# conv_transpose3d is NOT exposed: nn_conv_transpose2d's host path is rank-4 only and its output body
-# (autograd/nn_conv_ops.mojo op_nnc_ct_out) indexes the bias channel over H W, not D H W; a 3-D transposed
-# convolution needs a depth-aware output body (docs/plans/SESSION_OPS_PARITY.md).
+#   135 conv_transpose3d   nn_conv_transpose3d (Sequential's conv_transpose3d, layer 79; lane conv3d-direct-1,
+#                          2026-11-29: the depth-aware output body exists since lane nn-layers-3d), per-axis words;
+#                          its node is NNC_TAG_CONV_TRANSPOSE, or RN_CT_DIRECT on the column-free path
+#                          (autograd/rankn_conv_direct.mojo), which every session's rules own
+#
+# Code 135 is tested after every older code in each function below.
 #
 # Host work here is shape metadata and admission, once per recorded node: no loop over data.
 from autograd.tape import Tape, Tensor
 from autograd.rankn_api import rn_as_shape, rn_shape
 from autograd.rankn_conv import rankn_conv1d, _rankn_conv
 from autograd.nn_conv3d import rankn_conv3d, Dhw
-from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d
+from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d, nn_conv_transpose3d
 from sequence.exec_trait import Exec
 
 comptime OPS_CONV1D = 130
@@ -41,6 +44,7 @@ comptime OPS_CONV2D_ND = 131
 comptime OPS_CONV3D = 132
 comptime OPS_CONV_TRANSPOSE1D = 133
 comptime OPS_CONV_TRANSPOSE2D = 134
+comptime OPS_CONV_TRANSPOSE3D = 135
 
 
 def session_conv_name(code: Int) -> String:
@@ -55,6 +59,8 @@ def session_conv_name(code: Int) -> String:
         return "conv_transpose1d"
     if code == OPS_CONV_TRANSPOSE2D:
         return "conv_transpose2d"
+    if code == OPS_CONV_TRANSPOSE3D:
+        return "conv_transpose3d"
     return "op_" + String(code)
 
 
@@ -64,13 +70,15 @@ def session_conv_axes(code: Int) -> Int:
         return 1
     if code == OPS_CONV2D_ND or code == OPS_CONV_TRANSPOSE2D:
         return 2
-    if code == OPS_CONV3D:
+    if code == OPS_CONV3D or code == OPS_CONV_TRANSPOSE3D:
         return 3
     return 0
 
 
 def session_conv_transposed(code: Int) -> Bool:
-    return code == OPS_CONV_TRANSPOSE1D or code == OPS_CONV_TRANSPOSE2D
+    # lane conv3d-direct-1: codes 133..135 as one unsigned range test (one subtract and one compare for every code;
+    # before: one compare for 133, two for every other code)
+    return UInt(code - OPS_CONV_TRANSPOSE1D) <= UInt(OPS_CONV_TRANSPOSE3D - OPS_CONV_TRANSPOSE1D)
 
 
 def session_conv_word_count(code: Int) -> Int:
@@ -132,13 +140,17 @@ def session_conv_forward[E: Exec](
         if tape.dim(x[1], 0) != c_in or c_in % groups != 0:
             raise Error("ValueError: ops: " + what + ": the weight's first dimension must be x's channels ("
                         + String(c_in) + ") and groups must divide it")
-        for k in range(n):  # small-loop(n: at most two spatial axes)
+        for k in range(n):  # small-loop(n: at most three spatial axes)
             if ints[2 * n + k] >= ints[k]:
                 raise Error("ValueError: ops: " + what + ": output_padding must be smaller than stride on every axis "
                             + "(output_padding >= stride, allowed by PyTorch when dilation is larger, is not supported)")
         var bias = _bias(tape, ex, x, tape.dim(x[1], 1) * groups, what)
         if code == OPS_CONV_TRANSPOSE1D:
             return nn_conv_transpose1d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], groups)
+        if n == 3:
+            # lane conv3d-direct-1: words [sd, sh, sw, pd, ph, pw, opd, oph, opw, dd, dh, dw, groups]
+            return nn_conv_transpose3d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4],
+                                       ints[5], ints[6], ints[7], ints[8], ints[9], ints[10], ints[11], groups)
         return nn_conv_transpose2d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4],
                                    ints[5], ints[6], ints[7], groups)
     # weight (out_channels, C // groups, k...)
