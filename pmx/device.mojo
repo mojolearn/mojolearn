@@ -744,7 +744,7 @@ def _tests_device(ctx: DeviceContext, mut v: DeviceBuffer[DType.float32], n: Int
     var terms = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     var sums = ctx.enqueue_create_buffer[DType.float32](PMX_SUM_SLOTS)
     enqueue_fill_n[DType.float32](ctx, sums, PMX_SUM_SLOTS, Float32(0))
-    var sp = sums.unsafe_ptr()
+    var sp: PF = sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # also handed to _fold_into (dst: PF)
     ctx.enqueue_function[pmx_sorted_dev_kernel](
         v.unsafe_ptr(), sq.order.unsafe_ptr(), sq.cnt.unsafe_ptr(), Int32(n), sp, d1.unsafe_ptr(), d2.unsafe_ptr(),
         d3.unsafe_ptr(), d4.unsafe_ptr(), Int32(0), grid_dim=_grid(n), block_dim=PMX_TPB,

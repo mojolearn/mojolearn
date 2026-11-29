@@ -301,10 +301,13 @@ struct SaemDevice[K: Int = MK](SaemBackend):
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._upload(phi)
+        # `hess` is not read without H: the rows' one any-origin pointer stands in for it (one buffer is never
+        # passed twice as a mutable launch argument; the form of x_neighbors/ocsvm_dev.mojo `op_ocsvm_x`)
+        var prows: NF = self.d_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[saem_derivs_kernel[Self.K, False]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
-            Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_rows.unsafe_ptr(),
+            Int32(self.ncov), self.d_z.unsafe_ptr(), prows, prows,
             Int32(self.n_sub), Int32(self.n_units), Int32(self.p),
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
