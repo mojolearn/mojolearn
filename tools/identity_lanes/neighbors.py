@@ -376,7 +376,8 @@ def _(ml, X, yc, yr, Xh=None):
     metric='minmax' on seeded counts. The fingerprint search and the neighbors
     table's vote, each reached once. Lane chem-graph-3: RadiusNeighbors on both metrics
     (sorted rows, the fitted rows as queries, MinMax counts), and the batch rows
-    of `_neighbors_batch_fp_knn`."""
+    of `_neighbors_batch_fp_knn`. SVC(kernel='tanimoto'), binary and one-vs-one, and
+    SVR(kernel='minmax'): their duals, supports and predictions."""
     bits = np.random.default_rng(53).random((256, 320)) < 0.08
     bits[5] = False
     bits[6] = False
@@ -399,6 +400,11 @@ def _(ml, X, yc, yr, Xh=None):
     own = rad.radius_neighbors(return_distance=False)
     rmm_d, rmm_i = ml.RadiusNeighbors(radius=0.7, metric="minmax").fit(cnt).radius_neighbors(cnt[:32])
     flat = lambda rows: np.concatenate([np.asarray(r) for r in rows])
+    # lane chem-graph-3: SVC(kernel='tanimoto') (binary and one-vs-one) and SVR(kernel='minmax')
+    yb = (bits[:, :40].sum(1) > 25).astype(np.int64)
+    svc = ml.SVC(kernel="tanimoto", C=2.0).fit(packed[:128], yb[:128])
+    svo = ml.SVC(kernel="tanimoto").fit(packed[:128], y[:128].astype(np.int64))
+    svr = ml.SVR(kernel="minmax", C=3.0).fit(cnt[:128], yt[:128])
     # Harness-only batch rows (the lane's float X is not a fingerprint): the batch declaration below asks
     # the fitted classifier for these rows whole, alone and split
     clf._identity_batch_rows = packed[192:]
@@ -407,7 +413,10 @@ def _(ml, X, yc, yr, Xh=None):
                      reg=_h(reg.predict(cnt[:64])),
                      rad=_h(np.cumsum([len(r) for r in ri]), flat(ri), flat(rd)),
                      rad_own=_h(np.cumsum([len(r) for r in own]), flat(own)),
-                     rad_mm=_h(np.cumsum([len(r) for r in rmm_i]), flat(rmm_i), flat(rmm_d))),
+                     rad_mm=_h(np.cumsum([len(r) for r in rmm_i]), flat(rmm_i), flat(rmm_d)),
+                     svc=_h(svc.dual_coef_, svc.support_, svc.decision_function(packed[128:192])),
+                     svo=_h(svo.dual_coef_, svo.predict(packed[128:192])),
+                     svr=_h(svr.dual_coef_, svr.predict(cnt[128:192]))),
                 clf, lambda e: (e.predict_proba(e._identity_batch_rows), e.kneighbors(e._identity_batch_rows)[1]),
                 model_na="n/a:no-save (save refuses a fingerprint fit by name; the fingerprints are refitted)")
 
