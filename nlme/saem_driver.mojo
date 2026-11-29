@@ -46,6 +46,7 @@ FOCEI ones at the conditional modes (nlme/fit.mojo nlme_fit_on's tail).
 """
 from std.math import sqrt
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
+from nlme.arith import ml, dv
 from nlme.layout import MQ, MC, ERROR_ADDITIVE, ERROR_PROPORTIONAL
 from nlme.driver import (
     NlmeObjective, NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_reported, nlme_omega,
@@ -117,6 +118,18 @@ trait SaemBackend(NlmeObjective):
 @always_inline
 def _m(a: Float64, b: Float64) -> Float64:
     return identical_mul64(a, b)
+
+
+def saem_objective_words(sums: List[Float32], bmask: List[Float32], n_chain: Int, want_grad: Bool) -> List[Float32]:
+    """The complete-data objective's unit sums as the optimiser reads them
+    (both columns' `evaluate`, on the same tree sums: the same words): divided
+    by the chain count, the gradient kept where `bmask` is set."""
+    var res = sums.copy()
+    var inv = dv(Float32(1.0), Float32(n_chain))
+    res[0] = ml(res[0], inv)
+    for i in range(len(bmask)):  # driver-loop: over the outer parameters
+        res[1 + i] = ml(res[1 + i], inv) if (want_grad and bmask[i] != Float32(0.0)) else Float32(0.0)
+    return res^
 
 
 def saem_gamma(k: Int, k1: Int, alpha_e: Float64, alpha_s: Float64) -> Float64:
