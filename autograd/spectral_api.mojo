@@ -519,7 +519,8 @@ def spx_transform[E: Exec](mut tape: Tape, mut ex: E, kind: Int, x: Tensor, axes
     var out_shape = ShapeN.of(out_full)
     var output = tape.reserve(ex, out_shape.count())
     var steps = spx_forward_steps(kind, plan)
-    spx_execute[E, SPX_SABOTAGE](ex, steps, tape.value_of(ex, x), not complex_in, dims, output)
+    var src = tape.value_of(ex, x)
+    spx_execute[E, SPX_SABOTAGE](ex, steps, src, not complex_in, dims, output)
     var saved = _pack_saved(kind, norm, dims, axes, s)
     return tape.custom_nd(ex, [x], output, out_shape, SPX_TAG, saved)
 

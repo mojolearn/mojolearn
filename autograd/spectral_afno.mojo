@@ -77,11 +77,17 @@ def afno2d_forward[E: Exec](
     var o1 = tape.reserve(ex, 2 * positions * num_blocks * hd)
     var o2 = tape.reserve(ex, 2 * positions * c)
     var y = tape.reserve(ex, 2 * positions * c)
-    afno_mlp_forward(ex, base, tape.value_of(ex, modes), tape.value_of(ex, w1), tape.value_of(ex, b1),
-                     tape.value_of(ex, w2), tape.value_of(ex, b2), o1, o2, y)
+    var mp = tape.value_of(ex, modes)
+    var w1p = tape.value_of(ex, w1)
+    var b1p = tape.value_of(ex, b1)
+    var w2p = tape.value_of(ex, w2)
+    var b2p = tape.value_of(ex, b2)
+    afno_mlp_forward(ex, base, mp, w1p, b1p, w2p, b2p, o1, o2, y)
     var saved = afno_saved_words(base)
     saved.p0 = o1
     saved.p1 = o2
-    var mixed = tape.custom_nd(ex, [modes, w1, b1, w2, b2], y, tape.shape_of(modes), SPX_TAG, saved)
+    var modes_shape = tape.shape_of(modes)
+    var mixed = tape.custom_nd(ex, [modes, w1, b1, w2, b2], y, modes_shape, SPX_TAG, saved)
     var back = spx_transform(tape, ex, SPX_IRFFT, mixed, [1, 2], [h, w], SPX_NORM_ORTHO)
-    return rn_as_shape(tape, ex, tape.add(ex, back, x), xs)
+    var summed = tape.add(ex, back, x)
+    return rn_as_shape(tape, ex, summed, xs)
