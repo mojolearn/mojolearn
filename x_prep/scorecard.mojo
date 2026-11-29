@@ -902,14 +902,20 @@ def _row_present(j: Int, r: Int, bmax: Int, bi: ScI) -> Bool:
     return False
 
 
-def sc_points_scale_unit(d: Int, bmax: Int, minmax: Bool, intercept_based: Bool, reverse: Bool, rounding: Bool,
+comptime SC_SCALE_PDO_ODDS = 0
+comptime SC_SCALE_MIN_MAX = 1
+comptime SC_SCALE_NONE = 2
+
+
+def sc_points_scale_unit(d: Int, bmax: Int, method: Int, intercept_based: Bool, reverse: Bool, rounding: Bool,
                          intercept: Float32, pdo: Float32, odds: Float32, points0: Float32, smin: Float32,
                          smax: Float32, coef: ScF, bi: ScI, bf: ScF, scale: ScF):
     """One unit: the scaling. The score is offset - factor L (offset + factor L with reverse_scorecard), L the
     model's log-odds of the event, intercept + sum_j coef_j WoE_j. pdo_odds: factor = pdo / ln 2 and the score is
     scorecard_points at odds `odds` (non-event to event), offset = scorecard_points - factor ln(odds) (with
     reverse_scorecard, + factor ln(odds)). min_max: L's range over the table rows, intercept + sum_j min / max_r
-    coef_j WoE_jr, mapped onto [min, max]. scale = [factor, offset, L min, L max, intercept points]."""
+    coef_j WoE_jr, mapped onto [min, max]. none: factor 1, offset 0. scale = [factor, offset, L min, L max,
+    intercept points]."""
     var lmin = intercept
     var lmax = intercept
     var rows = sc_rows(bmax)
@@ -931,7 +937,10 @@ def sc_points_scale_unit(d: Int, bmax: Int, minmax: Bool, intercept_based: Bool,
         lmax = add(lmax, mx)
     var factor: Float32
     var offset: Float32
-    if minmax:
+    if method == SC_SCALE_NONE:
+        factor = Float32(1)
+        offset = Float32(0)
+    elif method == SC_SCALE_MIN_MAX:
         var span = sub(lmax, lmin)
         factor = div(sub(smax, smin), span) if span > Float32(0) else Float32(0)
         if reverse:

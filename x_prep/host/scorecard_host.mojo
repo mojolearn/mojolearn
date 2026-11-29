@@ -124,7 +124,7 @@ def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     """SC_OP_POINTS: the scaling unit, then one unit per feature over the host cores."""
     var d = p[0]
     var bmax = p[1]
-    var minmax = p[2] != 0
+    var method = p[2]
     var ibased = p[3] != 0
     var reverse = p[4] != 0
     var rounding = p[5] != 0
@@ -134,7 +134,7 @@ def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     var coef = _f(a[3])
     var points = _f(a[4])
     var scale = _f(a[5])
-    sc_points_scale_unit(d, bmax, minmax, ibased, reverse, rounding, intercept, Float32(f[1]), Float32(f[2]),
+    sc_points_scale_unit(d, bmax, method, ibased, reverse, rounding, intercept, Float32(f[1]), Float32(f[2]),
                          Float32(f[3]), Float32(f[4]), Float32(f[5]), coef, bi, bf, scale)
     var tasks = host_predict_task_count(d)
     var chunk = host_predict_chunk(d, tasks)

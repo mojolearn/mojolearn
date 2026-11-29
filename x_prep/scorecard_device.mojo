@@ -76,13 +76,14 @@ def sc_score_kernel(x: ScF, kinds: ScI, special: ScF, bi: ScI, bf: ScF, cv: ScF,
                       base_pts, out_f)
 
 
-def sc_points_scale_kernel(d: Int32, bmax: Int32, flags: Int32, intercept: Float32, pdo: Float32, odds: Float32,
-                           points0: Float32, smin: Float32, smax: Float32, coef: ScF, bi: ScI, bf: ScF, scale: ScF):
-    """One thread: the scaling (a fold over the features, model-sized). flags: bit 0 min_max, 1 intercept_based,
-    2 reverse, 3 rounding."""
+def sc_points_scale_kernel(d: Int32, bmax: Int32, method: Int32, flags: Int32, intercept: Float32, pdo: Float32,
+                           odds: Float32, points0: Float32, smin: Float32, smax: Float32, coef: ScF, bi: ScI, bf: ScF,
+                           scale: ScF):
+    """One thread: the scaling (a fold over the features, model-sized). flags: bit 1 intercept_based, 2 reverse,
+    3 rounding."""
     if _tid() == 0:
         var fl = Int(flags)
-        sc_points_scale_unit(Int(d), Int(bmax), (fl & 1) != 0, (fl & 2) != 0, (fl & 4) != 0, (fl & 8) != 0,
+        sc_points_scale_unit(Int(d), Int(bmax), Int(method), (fl & 2) != 0, (fl & 4) != 0, (fl & 8) != 0,
                              intercept, pdo, odds, points0, smin, smax, coef, bi, bf, scale)
 
 
@@ -277,7 +278,7 @@ def sc_points_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, 
                      f: MutPointer[Float64, MutUntrackedOrigin]) raises:
     var d = p[0]
     var bmax = p[1]
-    var flags = (1 if p[2] != 0 else 0) | (2 if p[3] != 0 else 0) | (4 if p[4] != 0 else 0) | (8 if p[5] != 0 else 0)
+    var flags = (2 if p[3] != 0 else 0) | (4 if p[4] != 0 else 0) | (8 if p[5] != 0 else 0)
     var ctx = x_prep_ctx()
     var dbi = ctx.enqueue_create_buffer[DType.int32](max(d * sc_oi_stride(bmax), 1))
     ctx.enqueue_copy(dst_buf=dbi, src_ptr=_i(a[1]))
@@ -289,7 +290,7 @@ def sc_points_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, 
     var dpts = ctx.enqueue_create_buffer[DType.float32](max(npts, 1))
     var dscale = ctx.enqueue_create_buffer[DType.float32](5)
     ctx.enqueue_function[sc_points_scale_kernel](
-        Int32(d), Int32(bmax), Int32(flags), Float32(f[0]), Float32(f[1]), Float32(f[2]), Float32(f[3]),
+        Int32(d), Int32(bmax), Int32(p[2]), Int32(flags), Float32(f[0]), Float32(f[1]), Float32(f[2]), Float32(f[3]),
         Float32(f[4]), Float32(f[5]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(), dscale.unsafe_ptr(),
         grid_dim=1, block_dim=1,
     )

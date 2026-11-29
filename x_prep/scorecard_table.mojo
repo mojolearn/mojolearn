@@ -21,7 +21,7 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                    p [rows, d, s, max_n_bins, cstride (cv words per feature), metric, special const, missing const]
                    f [special value, missing value, intercept points]
   SC_OP_POINTS     a [kinds, bi, bf, coef (f32 d), points (f32 d x table rows, out), scale (f32 5, out)]
-                   p [d, max_n_bins, min_max, intercept_based, reverse, rounding]
+                   p [d, max_n_bins, method (0 pdo_odds, 1 min_max, 2 none), intercept_based, reverse, rounding]
                    f [intercept, pdo, odds, scorecard_points, min, max]
   SC_OP_PSI        a [expected (f32 ne x d), actual (f32 na x d), edges (f32 k, or 0), outi, outf]
                    p [ne, na, d, n_bins, method, k]   f [eps]
