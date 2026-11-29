@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# THE SURVIVAL FAMILY'S LANES (release family `survival`; lanes survival-1 and survival-2, 2026-11-29).
+#
+# tools/identity_break.py executes this file in its own namespace after `functions` (fragments load in id order),
+# so the `_functions_*` helpers defined there exist. Every lane here loads the survival host binding
+# (`_mojolearn_x_survival_host`) and nothing of another family, so a survival change re-records only these lanes.
+# The survival family runs on the host cores of every installation (no GPU route yet): each lane is one-sided,
+# missing its GPU side (`_one_sided`). Fixtures are light: seeded, generated, 1200 subjects at most.
+
+
+
+def _functions_survival_fixture(n, tag):
+    """n subjects: durations on a grid of tenths in [0.1, 20] (many tied times), about a third censored, an entry
+    time (left truncation) for every other subject, positive weights in hundredths, and four groups of unequal
+    size. Float64 rounding in NumPy is IEEE on every box, so every box gets the same input words."""
+    u = _hw((n,), tag + ":t", 0.0, 1.0).astype(np.float64)
+    dur = np.round(0.1 + 19.9 * u * u, 1)
+    ev = (_hw((n,), tag + ":e", 0.0, 3.0) > 1.0).astype(np.float64)
+    ent = np.where(np.arange(n) % 2 == 0, np.round(dur * 0.3, 1), 0.0)
+    w = np.round(_hw((n,), tag + ":w", 0.5, 3.0).astype(np.float64), 2)
+    g = np.array([0, 0, 0, 0, 1, 1, 1, 2, 2, 3], dtype=np.int32)[np.arange(n) % 10]
+    return dur, ev, ent, w, g
+
+
+@lane("fn-survival-km")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.KaplanMeierFitter (lane survival-1, 2026-11-29; RECORD OWED): 1200 subjects of `_functions_survival_fixture`;
+    the plain fit, the weighted fit with left truncation, the log and plain bands at alpha 0.1, a caller's timeline;
+    each part digests the timeline, estimate, band, Greenwood sums, event table, medians and the reads at fixed
+    times (step, interpolated, at-risk counts, percentiles)."""
+    dur, ev, ent, w, _g = _functions_survival_fixture(1200, "fn-survival-km")
+    at = np.array([0.0, 0.5, 2.0, 5.0, 7.5, 12.0, 25.0])
+
+    def parts(km):
+        return _functions_d(km.timeline_, km.survival_function_, km.confidence_interval_, km.variance_,
+                            km.event_table_, float(km.median_survival_time_), km.median_confidence_interval_,
+                            km.survival_function_at_times(at), km.survival_function_at_times(at, interpolate=True),
+                            km.cumulative_density_at_times(at), km.at_risk_counts(at),
+                            km.percentile(np.array([0.9, 0.5, 0.25])))
+
+    return _functions_resident(ml, "KaplanMeierFitter", lambda p: dict(
+        plain=parts(ml.KaplanMeierFitter().fit(dur, ev)),
+        entry=parts(ml.KaplanMeierFitter().fit(dur, ev, entry=ent, weights=w)),
+        log=parts(ml.KaplanMeierFitter(alpha=0.1, ci_transform="log").fit(dur, ev, weights=w)),
+        lin=parts(ml.KaplanMeierFitter(ci_transform="plain").fit(dur, ev, entry=ent)),
+        timeline=parts(ml.KaplanMeierFitter().fit(dur, ev, timeline=np.linspace(0.0, 20.0, 41)))), form="scalar")
+
+
+@lane("fn-survival-logrank")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.logrank_test and multivariate_logrank_test (lane survival-1, 2026-11-29; RECORD OWED): 1200
+    subjects of `_functions_survival_fixture` in four groups; the two-group test (groups 0 and 1, weighted, with t_0) and the
+    four-group test under each weighting."""
+    dur, ev, _ent, w, g = _functions_survival_fixture(1200, "fn-survival-logrank")
+    a = g == 0
+    b = g == 1
+
+    def parts(r):
+        return _functions_d(float(r.test_statistic), float(r.p_value), int(r.degrees_of_freedom))
+
+    return _functions_resident(ml, "logrank_test", lambda p: dict(
+        two=parts(ml.logrank_test(dur[a], dur[b], ev[a], ev[b])),
+        two_w=parts(ml.logrank_test(dur[a], dur[b], ev[a], ev[b], t_0=12.0, weights_A=w[a], weights_B=w[b])),
+        k=parts(ml.multivariate_logrank_test(dur, g, ev)),
+        wil=parts(ml.multivariate_logrank_test(dur, g, ev, weights=w, weightings="wilcoxon")),
+        tw=parts(ml.multivariate_logrank_test(dur, g, ev, weightings="tarone-ware")),
+        peto=parts(ml.multivariate_logrank_test(dur, g, ev, weightings="peto")),
+        fh=parts(ml.multivariate_logrank_test(dur, g, ev, weightings="fleming-harrington", p=1.0, q=0.5)),
+        t0=parts(ml.multivariate_logrank_test(dur, g, ev, t_0=8.0))), form="scalar")
+
+
+def _functions_survival_cox_fixture(n, tag):
+    """n subjects with three covariates (a hashed-stream column, a correlated one, a two-level one), durations on a
+    grid of tenths (tied times), about a third censored, positive weights in hundredths, two strata, four clusters.
+    Rounded in float64, IEEE on every box: every box gets the same input words."""
+    a = _hw((n,), tag + ":a", -1.0, 1.0).astype(np.float64)
+    b = np.round(0.5 * a + _hw((n,), tag + ":b", -0.5, 0.5).astype(np.float64), 3)
+    c = (_hw((n,), tag + ":c", 0.0, 1.0) > 0.5).astype(np.float64)
+    X = np.ascontiguousarray(np.stack([np.round(a, 3), b, c], axis=1))
+    u = _hw((n,), tag + ":t", 0.0, 1.0).astype(np.float64)
+    dur = np.round(0.1 + 9.9 * u * np.exp(-0.5 * X[:, 0]), 1)
+    ev = (_hw((n,), tag + ":e", 0.0, 3.0) > 1.0).astype(np.float64)
+    w = np.round(_hw((n,), tag + ":w", 0.5, 2.0).astype(np.float64), 2)
+    strata = (np.arange(n) % 2).astype(np.int32)
+    cluster = (np.arange(n) % 4).astype(np.int32)
+    return X, dur, ev, w, strata, cluster
+
+
+@lane("fn-survival-cox")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.CoxPHFitter (lane survival-2, 2026-11-29; RECORD OWED): 400 subjects of
+    `_functions_survival_cox_fixture`; the Efron fit, the Breslow fit with an elastic-net penalty, the stratified
+    weighted robust fit with clusters; each part digests the coefficients, variance, baseline, concordance,
+    log-likelihoods and the predictions (partial hazard, survival function at fixed times, median, expectation)."""
+    Xc, dur, ev, w, strata, cluster = _functions_survival_cox_fixture(400, "fn-survival-cox")
+    at = np.array([0.5, 1.0, 2.5, 5.0])
+
+    def parts(c, s=None):
+        return _functions_d(c.params_, c.variance_matrix_, c.baseline_hazard_, c.baseline_cumulative_hazard_,
+                            float(c.log_likelihood_), float(c.log_likelihood_null_), float(c.concordance_index_),
+                            int(c.iterations_), c.predict_partial_hazard(Xc[:32], strata=s),
+                            c.predict_survival_function(Xc[:32], times=at, strata=s),
+                            c.predict_median(Xc[:32], strata=s), c.predict_expectation(Xc[:32], strata=s),
+                            float(c.log_likelihood_ratio_test().p_value))
+
+    return _functions_resident(ml, "CoxPHFitter", lambda p: dict(
+        efron=parts(ml.CoxPHFitter().fit(Xc, dur, ev)),
+        breslow=parts(ml.CoxPHFitter(ties="breslow", penalizer=0.05, l1_ratio=0.5).fit(Xc, dur, ev)),
+        strata=parts(ml.CoxPHFitter().fit(Xc, dur, ev, strata=strata, weights=w, cluster=cluster),
+                     s=strata[:32])), form="scalar")
+
+
+@lane("fn-survival-metrics")
+def _(ml, X, yc, yr, Xh=None):
+    """The survival metrics (lane survival-2, 2026-11-29; RECORD OWED): 600 subjects (400 training, 200 test) of
+    `_functions_survival_cox_fixture` with a linear risk score and survival curves from it; Harrell's C in both
+    conventions, Uno's C with and without tau, the cumulative/dynamic AUC at four times, the Brier scores and the
+    integrated Brier score."""
+    Xc, dur, ev, _w, _s, _c = _functions_survival_cox_fixture(600, "fn-survival-metrics")
+    risk = np.round(Xc @ np.array([0.8, -0.3, 0.5]), 3)
+    train = (ev[:400].astype(bool), dur[:400])
+    test = (ev[400:].astype(bool), dur[400:])
+    rt = risk[400:]
+    times = np.array([1.0, 2.0, 3.0, 4.0])
+    surv = np.ascontiguousarray(np.round(np.exp(-np.outer(np.exp(rt), times) / 10.0), 6))
+    return _functions_resident(ml, "concordance_index", lambda p: dict(
+        harrell=_functions_d(ml.concordance_index(dur, -risk, ev)),
+        censored=_functions_d(ml.concordance_index_censored(ev.astype(bool), dur, risk)),
+        ipcw=_functions_d(ml.concordance_index_ipcw(train, test, rt)),
+        ipcw_tau=_functions_d(ml.concordance_index_ipcw(train, test, rt, tau=3.0)),
+        auc=_functions_d(ml.cumulative_dynamic_auc(train, test, rt, times)),
+        brier=_functions_d(ml.brier_score(train, test, surv, times)),
+        ibs=_functions_d(ml.integrated_brier_score(train, test, surv, times))), form="scalar")
+
+
+_one_sided("fn-survival-cox", missing="gpu",
+           reason="CoxPHFitter runs on the host cores in float64 (no GPU route yet); device='gpu' is refused by name")
+_one_sided("fn-survival-metrics", missing="gpu",
+           reason="the survival metrics run on the host cores (no GPU route yet); device='gpu' is refused by name")
+
+_one_sided("fn-survival-km", missing="gpu",
+           reason="KaplanMeierFitter runs on the host cores in float64 (a sort and one pass); device='gpu' is refused by name")
+_one_sided("fn-survival-logrank", missing="gpu",
+           reason="logrank_test and multivariate_logrank_test run on the host cores in float64; device='gpu' is refused by name")
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-survival-km", "fn-survival-logrank", "fn-survival-cox", "fn-survival-metrics")

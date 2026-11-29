@@ -118,7 +118,9 @@ EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence
                    # lane image-resample (2026-11-29): mojolearn.image (_surface_image.py)
                    "image",
                    # lane nlme-sim-1 (2026-11-29): mojolearn.pharmacometrics, `_surface_pmx.py`
-                   "pmx")
+                   "pmx",
+                   # lane survival-2 (2026-11-29): the survival family (python/mojolearn/_surface_survival.py)
+                   "survival")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
@@ -5457,9 +5459,6 @@ PUBLIC_PENDING_LANES = {
     "fn-ks-2samp": "no reference",
     "fn-logistic-inference": "no reference",
     "x-cluster-harmony": "no reference",
-    # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
-    "fn-survival-km": "no reference",
-    "fn-survival-logrank": "no reference",
     "fn-connected-components": "no reference",
     "fn-f-classif": "no reference",
     "fn-f-regression": "no reference",

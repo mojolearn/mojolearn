@@ -35,25 +35,21 @@ comptime PREP_OPN_F_REGRESSION = 22
 comptime PREP_OPN_R_REGRESSION = 23
 # lane sc-stats-1 (2026-11-28): rank_genes_groups (bindings/prep_markers_native_door.mojo)
 comptime PREP_OPN_RANK_GENES_GROUPS = 24
-# lane survival-1 (2026-11-29): the survival functions (bindings/survival_native_door.mojo), tested after every
-# older code of bindings/prep_owner_native_door.mojo
-comptime PREP_OPN_SURVIVAL_KM_FIT = 25
-comptime PREP_OPN_SURVIVAL_KM_AT = 26
-comptime PREP_OPN_SURVIVAL_LOGRANK = 27
-comptime PREP_OPN_SURVIVAL_LOGRANK_TWO = 28
 # lane scorecard-1 (2026-11-29): the scorecard and inference functions (bindings/prep_scorecard_native_door.mojo),
-# one contiguous range after every other prep operation (survival-1 holds 25..28; renumbered from 25..34 by
-# merge-pk-ode-1): bindings/prep_owner_native_door.mojo tests it last, after the survival range
-comptime PREP_OPN_WOE_BINNING = 29
-comptime PREP_OPN_WOE_TRANSFORM = 30
-comptime PREP_OPN_SELECT_FEATURES_BY_IV = 31
-comptime PREP_OPN_SCORECARD_POINTS = 32
-comptime PREP_OPN_SCORECARD_SCORE = 33
-comptime PREP_OPN_POPULATION_STABILITY_INDEX = 34
-comptime PREP_OPN_CHARACTERISTIC_STABILITY_INDEX = 35
-comptime PREP_OPN_KS_2SAMP = 36
-comptime PREP_OPN_SCORECARD_KS = 37
-comptime PREP_OPN_LOGISTIC_INFERENCE = 38
+# one contiguous range after every other prep operation: bindings/prep_owner_native_door.mojo tests it last, after
+# RANK_GENES_GROUPS. merge-pk-ode-1 had moved it to 29..38 behind survival-1's 25..28; survival-2 moved survival
+# out of the prep door into its own family (bindings/survival_family_door.mojo), so merge-wave-4 renumbered it back
+# to 25..34 (no gap, no dead range test).
+comptime PREP_OPN_WOE_BINNING = 25
+comptime PREP_OPN_WOE_TRANSFORM = 26
+comptime PREP_OPN_SELECT_FEATURES_BY_IV = 27
+comptime PREP_OPN_SCORECARD_POINTS = 28
+comptime PREP_OPN_SCORECARD_SCORE = 29
+comptime PREP_OPN_POPULATION_STABILITY_INDEX = 30
+comptime PREP_OPN_CHARACTERISTIC_STABILITY_INDEX = 31
+comptime PREP_OPN_KS_2SAMP = 32
+comptime PREP_OPN_SCORECARD_KS = 33
+comptime PREP_OPN_LOGISTIC_INFERENCE = 34
 comptime PREP_OPN_SCORECARD_FIRST = PREP_OPN_WOE_BINNING
 comptime PREP_OPN_SCORECARD_LAST = PREP_OPN_LOGISTIC_INFERENCE
 
@@ -336,7 +332,9 @@ struct PrepKeys(Defaultable, Movable):
         self.k_y_type_ = PythonObject(None)
 
 
-comptime _PREP_KEYS = SharedSlot[PrepKeys, "MojolearnPrepKeysV1"]
+# V2 (merge-wave-4, 2026-11-29): the ops dict lost the four survival names (survival-2's own family) and the
+# scorecard codes moved 29..38 -> 25..34, so a binary built before that keeps its own table.
+comptime _PREP_KEYS = SharedSlot[PrepKeys, "MojolearnPrepKeysV2"]
 
 
 def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
@@ -502,10 +500,6 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "f_regression", PREP_OPN_F_REGRESSION)
     py_op_add(ops, "r_regression", PREP_OPN_R_REGRESSION)
     py_op_add(ops, "rank_genes_groups", PREP_OPN_RANK_GENES_GROUPS)
-    py_op_add(ops, "survival_km_fit", PREP_OPN_SURVIVAL_KM_FIT)
-    py_op_add(ops, "survival_km_at", PREP_OPN_SURVIVAL_KM_AT)
-    py_op_add(ops, "survival_logrank", PREP_OPN_SURVIVAL_LOGRANK)
-    py_op_add(ops, "survival_logrank_two", PREP_OPN_SURVIVAL_LOGRANK_TWO)
     # lane scorecard-1: once per process, at table fill
     py_op_add(ops, "woe_binning", PREP_OPN_WOE_BINNING)
     py_op_add(ops, "woe_transform", PREP_OPN_WOE_TRANSFORM)

@@ -44,8 +44,6 @@ __all__ = ["f_classif", "rank_genes_groups", "f_regression", "r_regression", "ch
            "Scrublet",
            # lane sc-cyto-1: the cytometry arcsinh
            "ArcsinhTransformer",
-           # lane survival-1: the survival functions
-           "KaplanMeierFitter", "logrank_test", "multivariate_logrank_test",
            # lane scorecard-1: the scorecard and inference functions
            "woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
            "population_stability_index", "characteristic_stability_index", "ks_2samp", "scorecard_ks",
@@ -95,9 +93,6 @@ _EXPORTS = {
     # lane sc-scrublet-1: defined in `_prep_stateless` (its native kind), read through `_prep_scrublet`, which
     # connects the PCA and k-NN bindings its fit calls when the name is first read (no other prep import pays it)
     "Scrublet": "_prep_scrublet",
-    # lane survival-1: the survival functions (one native call each, the prep door's survival codes)
-    **dict.fromkeys(("KaplanMeierFitter", "StatisticalResult", "logrank_test", "multivariate_logrank_test"),
-                    "_survival"),
     # lane scorecard-1: the scorecard and inference functions, one module (it imports the encode owner only)
     **dict.fromkeys((
         "woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
