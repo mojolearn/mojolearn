@@ -17,7 +17,7 @@ from release_modes import record_modes  # noqa: E402
 MODES = {'fast': 0, 'identical': 1}
 # Every binding of _backend._MODULES except the byte LM, which expected_bindings
 # adds when packaged. packaging/check_ext_lists.py holds this set to _MODULES.
-BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
+BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_pkpd', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
             '_svm', '_iforest', '_dart', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_score', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
             '_mamba', '_transformer', '_kernel_methods', '_mixture', '_hdbscan', '_resample', '_ivf',
             '_embedding', '_nlme')}
@@ -207,6 +207,8 @@ CLASSICAL_FAST = frozenset({'_mojolearn' + suffix for suffix in (
     '', '_estimators', '_decomp', '_density','_svm', '_iforest', '_dart', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_score', '_preprocessing', '_tsa',
     '_linalg', '_arima', '_gp', '_kernel_methods', '_mixture', '_hdbscan',
     '_resample', '_ivf',
+    # pharmacokinetic simulation (lane pk-ode-1, 2026-11-29)
+    '_pkpd',
     # the neural blocks (lane neural, 2026-09-27)
     '_training', '_mamba', '_transformer', '_embedding')})
 # The expansion lanes' GPU bindings, appended and never spelled here:

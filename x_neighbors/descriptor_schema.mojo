@@ -196,7 +196,6 @@ def xn_operation_id(name: String) raises -> Int:
         return 94
     if name == "size_relabel":
         return 95
-    # lane chem-graph-1 (2026-11-29): the fingerprint operations (x_neighbors/fp_items.mojo), after every older name
     if name == "fp_check":
         return 96
     if name == "fp_pairs":
@@ -209,12 +208,10 @@ def xn_operation_id(name: String) raises -> Int:
         return 100
     if name == "spatial_graph":
         return 101
-    # lane sc-cyto-2 (2026-11-29): PhenoGraph, after every older name
     if name == "phenograph_graph":
         return 102
     if name == "size_relabel_cut":
         return 103
-    # lane spatial-2 (2026-11-29): the spatial statistics (x_neighbors/spatial_stats.mojo), after every older name
     if name == "spatial_autocorr":
         return 104
     if name == "spatial_ripley":

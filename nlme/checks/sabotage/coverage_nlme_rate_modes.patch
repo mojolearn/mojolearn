@@ -9,5 +9,5 @@ index 68f9b37399..738bcdd8a0 100644
 +        # SABOTAGE (coverage-nlme-rate_modes): the rate form's K21 is taken 1e-4 high
 +        k21 = jscale[S](k21, Float32(1.0001))
          _two_iv_modes[S](m, _two_cmt_rates_k[S](k10, k12, k21), v1)
-         return m
+         return m^
      if model == MODEL_TWO_CMT_ORAL_RATE:
