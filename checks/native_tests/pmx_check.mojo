@@ -13,10 +13,7 @@ table runs across the host cores.
     unit 3  the test functions: lgamma(5) = log 24; P(chi2_2 <= 2) = 1 - e^-1 = 0.6321206;
             P(|T_10| >= 2) = 0.0733880 (R `2 * pt(-2, 10)`); Shapiro-Wilk of 1, 2, 4: W = 27 / 28 = 0.9642857 and
             p = 1 - 6/pi acos(sqrt W) = 0.6368 (R `shapiro.test(c(1, 2, 4))`, SciPy `shapiro`)
-    unit 4  the draws: a stream is a pure function of (seed, replicate, unit, kind), the identity factor returns
-            the normals themselves, and 4000 standard normals have mean within 0.05 of 0 and variance within 0.1
-            of 1; pmx_draws_host's ETA with OMEGA = [[1, .5], [.5, 1]] has sample correlation within 0.05 of 0.5
-    unit 5  bin assignment: edges 0, 1, 2 put 0 and 0.5 in bin 0, 1 and 2 in bin 1 (the last bin is closed) and
+    unit 4  bin assignment: edges 0, 1, 2 put 0 and 0.5 in bin 0, 1 and 2 in bin 1 (the last bin is closed) and
             -0.1, 2.1 and NaN outside
 """
 from std.math import exp, log, sqrt, acos
@@ -25,15 +22,15 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import _nd_nan, _nd_inf
 from pmx.words import (
-    PF, PI, PU, PMX_KIND_ETA, PMX_DECORR_CHOLESKY, PMX_DECORR_INVERSE,
+    PF, PI, PU, PMX_DECORR_CHOLESKY, PMX_DECORR_INVERSE,
     pmx_cholesky, pmx_inverse_sqrt, pmx_pd_value, pmx_npde_subject, pmx_subject_scratch, pmx_lgamma,
-    pmx_chi2_cdf, pmx_t_two_sided, pmx_normal, pmx_correlated_draw, pmx_bin_of, pmx_tests_finish,
+    pmx_chi2_cdf, pmx_t_two_sided, pmx_bin_of, pmx_tests_finish,
     PMX_SUM_X, PMX_SUM_D2, PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS, PMX_TEST_W, PMX_TEST_P_NORMALITY,
     pmx_sw_term, pmx_moment_terms,
 )
-from pmx.host import pmx_segq_host, pmx_draws_host
+from pmx.host import pmx_segq_host
 
-comptime PMX_UNITS = 6
+comptime PMX_UNITS = 5
 
 
 def _p(mut v: List[Float32]) -> PF:
@@ -129,49 +126,6 @@ def _unit_tests() raises:
     _near(Float64(block[PMX_TEST_P_NORMALITY]), want, 1e-4, "Shapiro-Wilk p")
 
 
-def _unit_draws() raises:
-    var seed = UInt64(0x1234_5678_9ABC)
-    require(bitcast[DType.uint32](pmx_normal(seed, 3, 5, PMX_KIND_ETA, 7)) == bitcast[DType.uint32](pmx_normal(seed, 3, 5, PMX_KIND_ETA, 7)),
-            "a stream is a pure function of its counter")
-    require(pmx_normal(seed, 3, 5, PMX_KIND_ETA, 7) != pmx_normal(seed, 3, 6, PMX_KIND_ETA, 7), "two units share a word")
-    var eye: List[Float32] = [1.0, 0.0, 0.0, 1.0]
-    var out = List[Float32](length=2, fill=Float32(0))
-    pmx_correlated_draw(seed, 0, 0, PMX_KIND_ETA, _p(eye), 2, _p(out))
-    require(out[0] == pmx_normal(seed, 0, 0, PMX_KIND_ETA, 0) and out[1] == pmx_normal(seed, 0, 0, PMX_KIND_ETA, 1),
-            "the identity factor returns the normals")
-    var s1 = 0.0
-    var s2 = 0.0
-    for j in range(4000):  # small-loop(over one stream's words)
-        var z = Float64(pmx_normal(seed, 0, 0, PMX_KIND_ETA, j))
-        s1 += z
-        s2 += z * z
-    _near(s1 / 4000.0, 0.0, 0.05, "normal mean")
-    _near(s2 / 4000.0 - (s1 / 4000.0) ** 2, 1.0, 0.1, "normal variance")
-    var omega: List[Float32] = [1.0, 0.5, 0.5, 1.0]
-    var eta = List[Float32](length=2 * 4000, fill=Float32(0))
-    var none = List[Float32](length=1, fill=Float32(0))
-    var code = pmx_draws_host(Int(omega.unsafe_ptr()), 2, Int(none.unsafe_ptr()), 0, 4000, 0, 1, UInt64(11),
-                              Int(eta.unsafe_ptr()), Int(none.unsafe_ptr()))
-    require(code == 0, "draws status " + String(code))
-    var sa = 0.0
-    var sb = 0.0
-    var saa = 0.0
-    var sbb = 0.0
-    var sab = 0.0
-    for i in range(4000):  # small-loop(over the subjects)
-        var a = Float64(eta[2 * i])
-        var b = Float64(eta[2 * i + 1])
-        sa += a
-        sb += b
-        saa += a * a
-        sbb += b * b
-        sab += a * b
-    var n = 4000.0
-    var cov = sab / n - (sa / n) * (sb / n)
-    var r = cov / sqrt((saa / n - (sa / n) ** 2) * (sbb / n - (sb / n) ** 2))
-    _near(r, 0.5, 0.05, "ETA correlation")
-
-
 def _unit_bins() raises:
     var e: List[Float32] = [0.0, 1.0, 2.0]
     var ep = _p(e)
@@ -190,8 +144,6 @@ def pmx_unit(unit: Int) raises:
         _unit_npde()
     elif unit == 3:
         _unit_tests()
-    elif unit == 4:
-        _unit_draws()
     else:
         _unit_bins()
 

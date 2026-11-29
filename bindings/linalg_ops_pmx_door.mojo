@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# The public functions of python/mojolearn/pharmacometrics.py (simulate_random_effects, vpc, npde), one native call
-# each (`family_pm_*`, leaf codes 27-29 of bindings/operation_names_linops.mojo, owner word FR_PMX, tested after
+# The public functions of python/mojolearn/pharmacometrics.py (vpc, npde), one native call
+# each (`family_pm_*`, leaf codes 27-28 of bindings/operation_names_linops.mojo, owner word FR_PMX, tested after
 # every older owner of the linalg door). UNPACK / RUN / PACK as bindings/linalg_ops_resample_door.mojo: each
 # function admits its Python arguments into AdmittedBuf pins, Int words and Float64 scalars and allocates every
 # output (UNPACK), hands them to the table "mojolearn.pmx.v1" of `_mojolearn_x_pmx` (pmx/native_device.mojo; the
@@ -26,10 +26,10 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
 from bindings.operation_names_linops import (
-    LINOPS_OPN_FAMILY_PM_SIMULATE_RANDOM_EFFECTS, LINOPS_OPN_FAMILY_PM_VPC, LINOPS_OPN_FAMILY_PM_NPDE,
+    LINOPS_OPN_FAMILY_PM_VPC, LINOPS_OPN_FAMILY_PM_NPDE,
 )
 from pmx.native_words import (
-    PMX_NATIVE_ABI_NAME, PMX_NATIVE_OPERATION_COUNT, PMX_OP_DRAWS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
+    PMX_NATIVE_ABI_NAME, PMX_NATIVE_OPERATION_COUNT, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
     PMX_OP_NUMERIC_MODE,
 )
 from pmx.words import (
@@ -49,10 +49,8 @@ def pm_arguments(operation: Int, args: PythonObject, context: PythonObject) rais
     """The binding of one call, selected inside the native boundary: a public call's last item is its `device`, the
     item before it its numeric_mode. Returns (binding,) + args[1:-1]: the device word is not handed on."""
     var last = len(args) - 1
-    var name = String("simulate_random_effects")
-    if operation == LINOPS_OPN_FAMILY_PM_VPC:
-        name = "vpc"
-    elif operation == LINOPS_OPN_FAMILY_PM_NPDE:
+    var name = String("vpc")
+    if operation == LINOPS_OPN_FAMILY_PM_NPDE:
         name = "npde"
     var device: FunctionDevice
     if args[last] is None:
@@ -169,63 +167,6 @@ def _pm_tests(block: MutPointer[Float32, MutUntrackedOrigin]) raises -> PythonOb
     _pm_set(d, "w_statistic", PythonObject(Float64(block[8])))
     _pm_set(d, "p_normality", PythonObject(Float64(block[9])))
     _pm_set(d, "p_global", PythonObject(Float64(block[10])))
-    return d
-
-
-# ---------------------------------------------------------------------------
-# simulate_random_effects(omega, sigma, n_subjects, n_observations, n_replicates, random_state, numeric_mode)
-
-
-def _pm_square(value: PythonObject, name: String, where: String, context: PythonObject) raises -> AdmittedBuf:
-    var a = _rs_typed(value, "<f4", 2, name, context)
-    var k = a.dim(0)
-    if a.dim(1) != k:
-        raise Error("ValueError: mojolearn " + where + ": " + name + " must be square, got shape ("
-                    + String(k) + ", " + String(a.dim(1)) + ")")
-    var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.addr)
-    for i in range(k):  # driver-loop: over the parameter matrix's rows (a parameter, not the data)
-        for j in range(i):  # driver-loop: over the lower row
-            if p[i * k + j] != p[j * k + i]:
-                raise Error("ValueError: mojolearn " + where + ": " + name + " must be symmetric")
-    return a^
-
-
-def _pm_simulate(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """args: binding, omega, sigma, n_subjects, n_observations, n_replicates, random_state, numeric_mode."""
-    var where = String("simulate_random_effects")
-    var omega = _pm_square(args[1], "omega", where, context)
-    var k = omega.dim(0)
-    var m = 0
-    var sigma = admitted_zeros([1], "<f4", context)  # no residual draws: an unread placeholder
-    if not (args[2] is None):
-        sigma = _pm_square(args[2], "sigma", where, context)
-        m = sigma.dim(0)
-    var n_subjects = Int(py=rs_int(args[3], "n_subjects", where))
-    var n_obs = Int(py=rs_int(args[4], "n_observations", where))
-    var n_rep = Int(py=rs_int(args[5], "n_replicates", where))
-    var seed = Int(py=rs_int(args[6], "random_state", where))
-    if n_subjects < 0 or n_obs < 0:
-        raise Error("ValueError: mojolearn " + where + ": n_subjects and n_observations must be non-negative")
-    if n_rep < 1:
-        raise Error("ValueError: mojolearn " + where + ": n_replicates must be at least 1")
-    if seed < 0:
-        raise Error("ValueError: mojolearn " + where + ": random_state must be a non-negative int")
-    if n_rep * n_subjects >= PM_INT32_MAX or n_rep * n_obs >= PM_INT32_MAX or n_rep * n_subjects * k >= PM_INT32_MAX or n_rep * n_obs * m >= PM_INT32_MAX:
-        raise Error("ValueError: mojolearn " + where + ": n_replicates times the units exceeds 2^31")
-    var eta = admitted_zeros([n_rep, n_subjects, k], "<f4", context)
-    var eps = admitted_zeros([n_rep, n_obs, m], "<f4", context)
-    var provider = pm_extension(args[0], args[7], where, context)
-    # ORDER MATCHES pmx/native_words.mojo operation 0: omega, sigma, eta, eps; k, m, n_subjects, n_obs, n_rep, seed
-    var code = _pm_run(provider, PMX_OP_DRAWS, [omega.addr, sigma.addr, eta.addr, eps.addr],
-                       [k, m, n_subjects, n_obs, n_rep, seed], List[Float64]())
-    _ = sigma  # keep the Python object alive through the native call above
-    _ = omega  # keep the Python object alive through the native call above
-    _pm_raise(code, where)
-    var d = Python.dict()
-    _pm_set(d, "eta", eta.keep)
-    _pm_set(d, "eps", eps.keep)
-    _ = eps^
-    _ = eta^
     return d
 
 
@@ -408,19 +349,15 @@ def pm_operation(operation: Int, var args: PythonObject, context: PythonObject) 
     var last = len(args) - 1  # the numeric_mode word
     for i in range(1, len(args)):  # driver-loop: admit native public inputs before any scalar operation
         _classical_admit(mods, seq, kinds, args[i], context, 0)
-        # array arguments: simulate's omega/sigma (1, 2); vpc's time, observed, simulated, bins, stratify, pi, ci,
-        # pred (1-7, 9); npde's observed, simulated, ids (1-3)
+        # array arguments: vpc's time, observed, simulated, bins, stratify, pi, ci, pred (1-7, 9); npde's observed,
+        # simulated, ids (1-3)
         var data: Bool
-        if operation == LINOPS_OPN_FAMILY_PM_SIMULATE_RANDOM_EFFECTS:
-            data = i <= 2
-        elif operation == LINOPS_OPN_FAMILY_PM_VPC:
+        if operation == LINOPS_OPN_FAMILY_PM_VPC:
             data = i <= 7 or i == 9
         else:
             data = i <= 3
         if not data and i != last and not (args[i] is None):
             host_inference_scalar(args[i], context, True)
-    if operation == LINOPS_OPN_FAMILY_PM_SIMULATE_RANDOM_EFFECTS:
-        return _pm_simulate(args, context)
     if operation == LINOPS_OPN_FAMILY_PM_VPC:
         return _pm_vpc(args, context)
     if operation == LINOPS_OPN_FAMILY_PM_NPDE:

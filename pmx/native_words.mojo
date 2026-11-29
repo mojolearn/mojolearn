@@ -5,26 +5,24 @@
 table's addresses, integer words and Float64 scalars into typed requests. No kernels, no Python.
 
     op  operation        addresses                                         ints                                  floats
-    0   draws            omega, sigma, eta_out, eps_out                    k, m, n_subjects, n_obs, n_rep, seed
-    1   strata           codes                                             n                                     -> n_strata, -1 negative
-    2   vpc              x, y, sim, pred, strata, edges_in, pi, ci,        n, n_rep, n_strata, n_bins, n_pi,     lower, lloq,
+    0   strata           codes                                             n                                     -> n_strata, -1 negative
+    1   vpc              x, y, sim, pred, strata, edges_in, pi, ci,        n, n_rep, n_strata, n_bins, n_pi,     lower, lloq,
                          edges, count, bin_mid, obs_q, sim_q, ci_q,        n_ci, explicit_edges, pred_corr,      uloq
                          obs_blq, blq_ci, pred_bin (outputs)               bin_mid mode
-    3   npde             y, sim, ids, pd, pde, npd, npde, tests            n, n_sim, method                      lloq
-    4   numeric mode     (none)                                            (none)                                -> NUMERIC_* code
+    2   npde             y, sim, ids, pd, pde, npd, npde, tests            n, n_sim, method                      lloq
+    3   numeric mode     (none)                                            (none)                                -> NUMERIC_* code
 
-Every operation but 1 and 4 returns 0 or a PMX_ERR_* code of pmx/words.mojo; the door raises its text.
+Every operation but 0 and 3 returns 0 or a PMX_ERR_* code of pmx/words.mojo; the door raises its text.
 A null output address is refused here (the door always allocates every output).
 """
 from pmx.request import PmxVpcArgs
 
 comptime PMX_NATIVE_ABI_NAME = "mojolearn.pmx.v1"
-comptime PMX_NATIVE_OPERATION_COUNT = 5
-comptime PMX_OP_DRAWS = 0
-comptime PMX_OP_STRATA = 1
-comptime PMX_OP_VPC = 2
-comptime PMX_OP_NPDE = 3
-comptime PMX_OP_NUMERIC_MODE = 4
+comptime PMX_NATIVE_OPERATION_COUNT = 4
+comptime PMX_OP_STRATA = 0
+comptime PMX_OP_VPC = 1
+comptime PMX_OP_NPDE = 2
+comptime PMX_OP_NUMERIC_MODE = 3
 #: The most Float64 scalars one call carries (vpc's three).
 comptime PMX_NATIVE_MAX_FLOATS = 3
 

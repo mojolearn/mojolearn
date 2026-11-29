@@ -6,76 +6,27 @@
 # runs the table with the GIL released and returns a dict of arrays. The math is pmx/words.mojo.
 # References: the vpc R package (Keizer) and PsN `vpc` for the visual predictive check, the npde R
 # package (Comets, Brendel, Mentre) for NPDE/NPD and `gof.test`, Royston (1995) / SciPy for Shapiro-Wilk.
+# The simulated replicates these functions read come from `NonlinearMixedEffects.simulate(...,
+# n_replicates=K)` (nlme.py) or from any other simulator.
 """Simulation diagnostics for population (nonlinear mixed-effects) models.
 
-:func:`simulate_random_effects` draws the between-subject (ETA) and residual (EPS) random effects of a
-population model, :func:`vpc` computes a visual predictive check and :func:`npde` the normalised
-prediction distribution errors with their summary tests. The functions take arrays (observations in
-NONMEM's long layout, one row per observation; simulated replicates as the rows of a matrix) and return
-arrays: plotting is left to the caller.
-
-The draws use a counter-based generator with one stream per replicate and subject (ETA) or replicate and
-observation (EPS), so the same ``random_state`` gives the same draws whatever the device or the number of
-workers. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+:func:`vpc` computes a visual predictive check and :func:`npde` the normalised prediction distribution
+errors with their summary tests. Both take arrays: the observations in NONMEM's long layout (one row per
+observation) and the simulated replicates as the rows of a matrix, for example the output of
+``NonlinearMixedEffects.simulate(..., n_replicates=K)`` at the observation records. They return arrays:
+plotting is left to the caller. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and
+AMD GPUs.
 
 Examples
 --------
 >>> import numpy as np, mojolearn
 >>> from mojolearn import pharmacometrics as pmx
->>> draws = pmx.simulate_random_effects(np.eye(2, dtype=np.float32), n_subjects=10, n_replicates=100)
->>> draws["eta"].shape
-(100, 10, 2)
+>>> rng = np.random.default_rng(0)
+>>> t = np.tile(np.arange(1, 9, dtype=np.float32), 10)
+>>> sim = rng.normal(size=(50, t.size)).astype(np.float32)
+>>> pmx.vpc(t, sim[0], sim[1:], bins=4)["obs_quantiles"].shape
+(1, 4, 3)
 """
-
-
-def simulate_random_effects(omega, sigma=None, n_subjects=1, n_observations=0, n_replicates=1, random_state=0,
-                            *, numeric_mode=None, device=None):
-    """Draw between-subject and residual random effects of a population model.
-
-    ETA ~ N(0, OMEGA) for every (replicate, subject) and EPS ~ N(0, SIGMA) for every (replicate,
-    observation), as NONMEM's ``$SIMULATION`` draws them for a model with these variance blocks.
-
-    Parameters
-    ----------
-    omega : array-like of shape (n_eta, n_eta)
-        The between-subject covariance matrix, symmetric positive definite.
-    sigma : array-like of shape (n_eps, n_eps) or None, default=None
-        The residual covariance matrix; None draws no EPS.
-    n_subjects : int, default=1
-        Subjects per replicate.
-    n_observations : int, default=0
-        Observations per replicate (all subjects together).
-    n_replicates : int, default=1
-        Number of simulated replicates of the study.
-    random_state : int, default=0
-        Seed of the streams, a non-negative int.
-    numeric_mode : {'identical', 'fast'} or None, default=None
-        Numeric mode; None uses the package default.
-    device : {None, 'gpu', 'cpu'}, default=None
-        Where the computation runs. None uses this installation's device.
-
-    Returns
-    -------
-    dict
-        ``'eta'``: float32 array (n_replicates, n_subjects, n_eta); ``'eps'``: float32 array
-        (n_replicates, n_observations, n_eps).
-
-    Raises
-    ------
-    ValueError
-        For a matrix that is not square, symmetric and positive definite, or a negative count or seed.
-
-    Examples
-    --------
-    >>> import numpy as np, mojolearn
-    >>> omega = np.array([[0.09, 0.01], [0.01, 0.04]], dtype=np.float32)
-    >>> d = mojolearn.pharmacometrics.simulate_random_effects(omega, np.eye(1, dtype=np.float32) * 0.01,
-    ...     n_subjects=24, n_observations=240, n_replicates=200, random_state=7)
-    >>> d["eps"].shape
-    (200, 240, 1)
-    """
-    return _NATIVE(None, "family_pm_simulate_random_effects", (None, omega, sigma, n_subjects, n_observations,
-                   n_replicates, random_state, numeric_mode, device), _NATIVE_CONTEXT)
 
 
 def vpc(time, observed, simulated, *, bins=10, stratify=None, pi=(0.05, 0.5, 0.95), ci=(0.05, 0.5, 0.95),
@@ -225,4 +176,4 @@ _native_family_bridge.connect_bindings("_mojolearn_x_pmx")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)
 
-__all__ = ["simulate_random_effects", "vpc", "npde"]
+__all__ = ["vpc", "npde"]

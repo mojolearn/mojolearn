@@ -4,22 +4,21 @@
 bit for bit, on small generated fixtures (lane nlme-sim-1, 2026-11-29). The cases share the one device context, so
 they run in order (`check_cases_serial`).
 
-    unit 0  simulate_random_effects: ETA (3 replicates x 17 subjects x 2) and EPS (3 x 41 x 1) words equal
-    unit 1  vpc: 40 replicates of 60 observations, equal-count bins, two strata, prediction correction, an LLOQ:
+    unit 0  vpc: 40 replicates of 60 observations, equal-count bins, two strata, prediction correction, an LLOQ:
             every output word equal
-    unit 2  npde: 12 subjects of 5 observations, 80 replicates, both decorrelations, an LLOQ: pd, pde, npd, npde
+    unit 1  npde: 12 subjects of 5 observations, 80 replicates, both decorrelations, an LLOQ: pd, pde, npd, npde
             and both test blocks equal
 """
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.numerics import _nd_inf
-from pmx.words import PMX_KIND_EPS, PMX_TEST_SLOTS, pmx_normal
+from pmx.words import PMX_TEST_SLOTS
 from pmx.request import PmxVpcArgs
-from pmx.device import pmx_draws_device, pmx_vpc_device, pmx_npde_device, pmx_strata_device
-from pmx.host import pmx_draws_host, pmx_vpc_host, pmx_npde_host, pmx_strata_host
+from pmx.device import pmx_vpc_device, pmx_npde_device, pmx_strata_device
+from pmx.host import pmx_vpc_host, pmx_npde_host, pmx_strata_host
 
-comptime PMXD_UNITS = 3
+comptime PMXD_UNITS = 2
 
 
 def _a(v: List[Float32]) -> Int:
@@ -34,23 +33,21 @@ def _same(a: List[Float32], b: List[Float32], what: String) raises:
 
 
 def _normals(n: Int, unit: Int) -> List[Float32]:
+    """n fixture values in (-2, 2): the sum of four splitmix64 uniforms, centred (any fixed stream will do; both
+    columns read the same words)."""
     var v = List[Float32](length=n, fill=Float32(0))
+    var state = UInt64(0x9E3779B97F4A7C15) * UInt64(unit + 1)
     for i in range(n):  # small-loop(over the fixture)
-        v[i] = pmx_normal(UInt64(99), 0, unit, PMX_KIND_EPS, i)
+        var acc = Float32(0)
+        for _ in range(4):  # small-loop(four uniforms)
+            state += UInt64(0x9E3779B97F4A7C15)
+            var z = state
+            z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+            z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+            z = z ^ (z >> 31)
+            acc += Float32(Int(z >> 40)) * Float32(5.9604644775390625e-08)
+        v[i] = acc - Float32(2)
     return v^
-
-
-def _unit_draws() raises:
-    var omega: List[Float32] = [0.09, 0.02, 0.02, 0.04]
-    var sigma: List[Float32] = [0.01]
-    var ed = List[Float32](length=3 * 17 * 2, fill=Float32(0))
-    var pd = List[Float32](length=3 * 41, fill=Float32(0))
-    var eh = List[Float32](length=3 * 17 * 2, fill=Float32(0))
-    var ph = List[Float32](length=3 * 41, fill=Float32(0))
-    require(pmx_draws_device(_a(omega), 2, _a(sigma), 1, 17, 41, 3, UInt64(5), _a(ed), _a(pd)) == 0, "device draws")
-    require(pmx_draws_host(_a(omega), 2, _a(sigma), 1, 17, 41, 3, UInt64(5), _a(eh), _a(ph)) == 0, "host draws")
-    _same(ed, eh, "eta")
-    _same(pd, ph, "eps")
 
 
 def _vpc_args(x: List[Float32], y: List[Float32], sim: List[Float32], pred: List[Float32], strata: List[Int32],
@@ -147,8 +144,6 @@ def _unit_npde() raises:
 
 def pmxd_unit(unit: Int) raises:
     if unit == 0:
-        _unit_draws()
-    elif unit == 1:
         _unit_vpc()
     else:
         _unit_npde()

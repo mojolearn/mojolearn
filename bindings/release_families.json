@@ -225,10 +225,6 @@
  },
  "lanes": {
   "agglomerative": "cluster",
-  "pmx-draws": [
-   "linalg",
-   "nlme"
-  ],
   "pmx-npde": [
    "linalg",
    "nlme"

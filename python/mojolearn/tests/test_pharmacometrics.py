@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""mojolearn.pharmacometrics at the Python API boundary (lane nlme-sim-1, 2026-11-29): what simulate_random_effects,
+"""mojolearn.pharmacometrics at the Python API boundary (lane nlme-sim-1, 2026-11-29): what
 vpc and npde admit, refuse and return. NumPy restatements of the references (the vpc R package's binning and
 quantile type 7, the npde R package's Cholesky decorrelation) are the independent oracles; the numerical checks of
 the kernels are native (checks/native_tests/pmx_check.mojo, pmx_device_check.mojo)."""
@@ -8,43 +8,6 @@ import pytest
 
 import mojolearn
 from mojolearn import pharmacometrics as pmx
-
-
-def test_draws_shapes_reproducible_and_correlated():
-    omega = np.array([[1.0, 0.5], [0.5, 1.0]], np.float32)
-    sigma = np.array([[0.04]], np.float32)
-    d = pmx.simulate_random_effects(omega, sigma, n_subjects=3000, n_observations=50, n_replicates=2, random_state=3)
-    assert set(d) == {"eta", "eps"}
-    assert d["eta"].shape == (2, 3000, 2) and d["eta"].dtype == np.float32
-    assert d["eps"].shape == (2, 50, 1)
-    again = pmx.simulate_random_effects(omega, sigma, n_subjects=3000, n_observations=50, n_replicates=2,
-                                        random_state=3)
-    np.testing.assert_array_equal(again["eta"], d["eta"])
-    # one stream per (replicate, subject): fewer subjects is a prefix of every replicate
-    few = pmx.simulate_random_effects(omega, sigma, n_subjects=10, n_observations=5, n_replicates=2, random_state=3)
-    np.testing.assert_array_equal(few["eta"], d["eta"][:, :10])
-    np.testing.assert_array_equal(few["eps"], d["eps"][:, :5])
-    r = np.corrcoef(d["eta"][0].T)[0, 1]
-    assert abs(r - 0.5) < 0.05
-    assert abs(d["eps"].std() - 0.2) < 0.03
-    other = pmx.simulate_random_effects(omega, n_subjects=10, random_state=4)
-    assert not np.array_equal(other["eta"][0], few["eta"][0])
-    assert other["eps"].shape == (1, 0, 0)
-
-
-def test_draws_refusals():
-    with pytest.raises(ValueError, match="square"):
-        pmx.simulate_random_effects(np.ones((2, 3), np.float32))
-    with pytest.raises(ValueError, match="symmetric"):
-        pmx.simulate_random_effects(np.array([[1, 0.2], [0.3, 1]], np.float32))
-    with pytest.raises(ValueError, match="positive definite"):
-        pmx.simulate_random_effects(np.array([[1, 2], [2, 1]], np.float32))
-    with pytest.raises(ValueError, match="n_replicates"):
-        pmx.simulate_random_effects(np.eye(1, dtype=np.float32), n_replicates=0)
-    with pytest.raises(ValueError, match="random_state"):
-        pmx.simulate_random_effects(np.eye(1, dtype=np.float32), random_state=-1)
-    with pytest.raises((ValueError, TypeError), match="device"):
-        pmx.simulate_random_effects(np.eye(1, dtype=np.float32), device="nowhere")
 
 
 def _type7(v, p):
@@ -200,6 +163,6 @@ def test_npde_censoring_and_refusals():
 
 def test_public_names():
     assert mojolearn.pharmacometrics is pmx
-    assert pmx.__all__ == ["simulate_random_effects", "vpc", "npde"]
+    assert pmx.__all__ == ["vpc", "npde"]
     with pytest.raises(TypeError):
         pmx.vpc(np.zeros(3), np.zeros(3), np.zeros((2, 3)), callback=lambda: None)

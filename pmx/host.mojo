@@ -19,10 +19,10 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.device_fold import host_sum_f32_fixed
 from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div
 from pmx.words import (
-    PF, PI, PU, PMX_KIND_ETA, PMX_KIND_EPS, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
+    PF, PI, PU, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
     PMX_ERR_SUBJECT_SIZE, PMX_MAX_SUBJECT_OBS, PMX_SUM_X, PMX_SUM_D2, PMX_SUM_D3, PMX_SUM_D4, PMX_SUM_MTM,
     PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS,
-    pmx_is_finite, pmx_cholesky, pmx_correlated_draw, pmx_order_key, pmx_type7_position, pmx_type7_value,
+    pmx_is_finite, pmx_order_key, pmx_type7_position, pmx_type7_value,
     pmx_censor, pmx_pred_correct, pmx_bin_of, pmx_bin_mid, pmx_pd_value, pmx_subject_scratch, pmx_npde_subject,
     pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
 )
@@ -144,48 +144,6 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
 
 
 # ---------------------------------------------------------------------------------------------- the runs ----
-
-
-def pmx_draws_host(omega: Int, k: Int, sigma: Int, m: Int, n_subjects: Int, n_obs: Int, n_rep: Int, seed: UInt64,
-                   eta_out: Int, eps_out: Int) raises -> Int:
-    """pmx/device.mojo `pmx_draws_device` on the CPU column."""
-    var om = List[Float32](length=max(1, k * k), fill=Float32(0))
-    var sg = List[Float32](length=max(1, m * m), fill=Float32(0))
-    for i in range(k * k):  # driver-loop: over the parameter matrix (a parameter, not the data)
-        om[i] = _pf(omega).unsafe_load(i)
-    for i in range(m * m):  # driver-loop: over the parameter matrix (a parameter, not the data)
-        sg[i] = _pf(sigma).unsafe_load(i)
-    var omp = _pf(Int(om.unsafe_ptr()))
-    var sgp = _pf(Int(sg.unsafe_ptr()))
-    if k > 0 and not pmx_cholesky(omp, k, k):
-        return PMX_ERR_NOT_PD
-    if m > 0 and not pmx_cholesky(sgp, m, m):
-        return PMX_ERR_NOT_PD
-    var eta = _pf(eta_out)
-    var eps = _pf(eps_out)
-    var n_eta = n_rep * n_subjects
-    var n_eps = n_rep * n_obs
-    if k > 0 and n_eta > 0:
-        var tasks = host_predict_task_count(n_eta)
-        var chunk = host_predict_chunk(n_eta, tasks)
-
-        def draw_eta(c: Int) {imm omp, imm k, imm eta, imm n_subjects, imm seed, imm n_eta, imm chunk}:
-            for t in range(c * chunk, min(n_eta, (c + 1) * chunk)):  # driver-loop: over one task's (replicate, subject) units
-                pmx_correlated_draw(seed, t // n_subjects, t % n_subjects, PMX_KIND_ETA, omp, k, eta + t * k)
-
-        host_parallelize(draw_eta, tasks)
-    if m > 0 and n_eps > 0:
-        var tasks = host_predict_task_count(n_eps)
-        var chunk = host_predict_chunk(n_eps, tasks)
-
-        def draw_eps(c: Int) {imm sgp, imm m, imm eps, imm n_obs, imm seed, imm n_eps, imm chunk}:
-            for t in range(c * chunk, min(n_eps, (c + 1) * chunk)):  # driver-loop: over one task's (replicate, observation) units
-                pmx_correlated_draw(seed, t // n_obs, t % n_obs, PMX_KIND_EPS, sgp, m, eps + t * m)
-
-        host_parallelize(draw_eps, tasks)
-    _ = om^
-    _ = sg^
-    return 0
 
 
 def pmx_strata_host(codes: Int, n: Int) raises -> Int:

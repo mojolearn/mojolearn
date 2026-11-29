@@ -8,16 +8,13 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from pmx.native_words import (
-    PMX_NATIVE_ABI_NAME, PMX_NATIVE_MAX_FLOATS, PMX_OP_DRAWS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
+    PMX_NATIVE_ABI_NAME, PMX_NATIVE_MAX_FLOATS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
     PMX_OP_NUMERIC_MODE, pmx_counts, pmx_vpc_request,
 )
-from pmx.device import pmx_draws_device, pmx_strata_device, pmx_vpc_device, pmx_npde_device
+from pmx.device import pmx_strata_device, pmx_vpc_device, pmx_npde_device
 
 
 def pmx_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if op == PMX_OP_DRAWS:
-        pmx_counts("draws", a, 4, p, 6, f, 0)
-        return pmx_draws_device(a[0], p[0], a[1], p[1], p[2], p[3], p[4], UInt64(p[5]), a[2], a[3])
     if op == PMX_OP_STRATA:
         pmx_counts("strata", a, 1, p, 1, f, 0)
         return pmx_strata_device(a[0], p[0])

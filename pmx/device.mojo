@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The device column of the pharmacometric simulation diagnostics (`mojolearn.pharmacometrics`): the random-effect
-draws, the visual predictive check and the NPDE / NPD with their summary tests, as kernels over independent units
+"""The device column of the pharmacometric simulation diagnostics (`mojolearn.pharmacometrics`): the visual
+predictive check and the NPDE / NPD with their summary tests, as kernels over independent units
 (a replicate and subject, a replicate and observation, a bin, a subject), all in one stream; the host reads back only
 the outputs, the status flags and the two sizes it must allocate by (the scratch of `npde`). The math of every unit
 is pmx/words.mojo's, which pmx/host.mojo runs on the CPU column: the same bits on every vendor and the host.
@@ -28,10 +28,10 @@ from core.stable_radix_sort import (
 )
 from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div, _nd_mul, _nd_sub
 from pmx.words import (
-    PF, PI, PU, PMX_KIND_ETA, PMX_KIND_EPS, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
+    PF, PI, PU, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
     PMX_ERR_SUBJECT_SIZE, PMX_ERR_STRATUM, PMX_MAX_SUBJECT_OBS, PMX_SUM_X, PMX_SUM_D2, PMX_SUM_D3, PMX_SUM_D4,
     PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS,
-    pmx_is_finite, pmx_cholesky, pmx_correlated_draw, pmx_order_key, pmx_type7_position, pmx_type7_value,
+    pmx_is_finite, pmx_order_key, pmx_type7_position, pmx_type7_value,
     pmx_censor, pmx_pred_correct, pmx_bin_of, pmx_bin_mid, pmx_lower_bound_u32, pmx_pd_value, pmx_subject_scratch,
     pmx_npde_subject, pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
 )
@@ -178,26 +178,6 @@ def pmx_pair_fold_kernel(part: PI, pairs_in: Int32, dst: PI):
             lo = part.unsafe_load(2 * i + 1)
     dst.unsafe_store(0, hi)
     dst.unsafe_store(1, lo)
-
-
-def pmx_chol_kernel(a: PF, n_in: Int32, flags: PI):
-    """small-launch(one small parameter matrix): its Cholesky factor in place (pmx/words.mojo)."""
-    if _tid() != 0:
-        return
-    if not pmx_cholesky(a, Int(n_in), Int(n_in)):
-        flags.unsafe_store(PMX_ERR_NOT_PD, Int32(1))
-
-
-def pmx_draw_kernel(chol: PF, k_in: Int32, dst: PF, units_in: Int32, n_rep_in: Int32,
-                    seed_lo: UInt32, seed_hi: UInt32, kind: Int32):
-    """One (replicate, unit) per thread: dst[(r units + u) k .. + k) = L z of stream (seed, r, u, kind)."""
-    var t = _tid()
-    var units = Int(units_in)
-    if t >= units * Int(n_rep_in):
-        return
-    var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
-    var k = Int(k_in)
-    pmx_correlated_draw(seed, t // units, t % units, Int(kind), chol, k, dst + t * k)
 
 
 # ---- the segmented quantile ----
@@ -578,43 +558,6 @@ def _tests_device(ctx: DeviceContext, mut v: DeviceBuffer[DType.float32], n: Int
 
 
 # ---------------------------------------------------------------------------------------------- the runs ----
-
-
-def pmx_draws_device(omega: Int, k: Int, sigma: Int, m: Int, n_subjects: Int, n_obs: Int, n_rep: Int, seed: UInt64,
-                     eta_out: Int, eps_out: Int) raises -> Int:
-    """ETA (n_rep, n_subjects, k) ~ N(0, OMEGA) and EPS (n_rep, n_obs, m) ~ N(0, SIGMA) into the caller's
-    buffers. Returns 0 or a PMX_ERR_* code."""
-    var ctx = pmx_ctx()
-    var flags = _new_flags(ctx)
-    var lo = UInt32(seed & UInt64(0xFFFFFFFF))
-    var hi = UInt32((seed >> 32) & UInt64(0xFFFFFFFF))
-    var om = _upload_f32(ctx, omega, k * k)
-    var sg = _upload_f32(ctx, sigma, m * m)
-    if k > 0:
-        ctx.enqueue_function[pmx_chol_kernel](om.unsafe_ptr(), Int32(k), flags.unsafe_ptr(), grid_dim=1, block_dim=1)
-    if m > 0:
-        ctx.enqueue_function[pmx_chol_kernel](sg.unsafe_ptr(), Int32(m), flags.unsafe_ptr(), grid_dim=1, block_dim=1)
-    var eta = ctx.enqueue_create_buffer[DType.float32](max(1, n_rep * n_subjects * k))
-    var eps = ctx.enqueue_create_buffer[DType.float32](max(1, n_rep * n_obs * m))
-    if k > 0 and n_subjects > 0:
-        ctx.enqueue_function[pmx_draw_kernel](
-            om.unsafe_ptr(), Int32(k), eta.unsafe_ptr(), Int32(n_subjects), Int32(n_rep), lo, hi, Int32(PMX_KIND_ETA),
-            grid_dim=_grid(n_rep * n_subjects), block_dim=PMX_TPB,
-        )
-    if m > 0 and n_obs > 0:
-        ctx.enqueue_function[pmx_draw_kernel](
-            sg.unsafe_ptr(), Int32(m), eps.unsafe_ptr(), Int32(n_obs), Int32(n_rep), lo, hi, Int32(PMX_KIND_EPS),
-            grid_dim=_grid(n_rep * n_obs), block_dim=PMX_TPB,
-        )
-    _download_f32(ctx, eta, eta_out, n_rep * n_subjects * k)
-    _download_f32(ctx, eps, eps_out, n_rep * n_obs * m)
-    var code = _read_flags(ctx, flags)
-    _ = eps^
-    _ = eta^
-    _ = sg^
-    _ = om^
-    _ = flags^
-    return code
 
 
 def pmx_strata_device(codes: Int, n: Int) raises -> Int:

@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE PHARMACOMETRICS LANES (lane nlme-sim-1, 2026-11-29): mojolearn.pharmacometrics.simulate_random_effects, vpc and
+# THE PHARMACOMETRICS LANES (lane nlme-sim-1, 2026-11-29): mojolearn.pharmacometrics.vpc and
 # npde. tools/identity_break.py executes this file in its own namespace after every helper exists; it loads after
 # functions.py (id order), whose `_functions_d` digest it uses. Helpers carry the `_pmx_` prefix.
 #
 # LIGHT, DEDICATED FIXTURES (AGENTS.md "Verification has light fixtures"): every input is generated here from the
 # harness's hashed stream (`_hw`, a pure function of its seed string), never the board fixture `X`, at the smallest
-# size that reaches each path once: 8 replicates of 24 subjects for the draws, 96 observations and 50 replicates for
+# size that reaches each path once: 96 observations and 50 replicates for
 # the VPC, 12 subjects of 4 observations and 60 replicates for the NPDE. Device-agnostic: no `device=`, no vendor
 # read. Every reference is RECORD OWED to the release's one verification. The fault arms are
 # coverage-pmx-gpu / coverage-pmx-cpu (tools/identity_lanes/coverage_sabotage.tsv).
@@ -36,17 +36,6 @@ def _pmx_npde_data(tag):
 
 def _pmx_tests_d(block):
     return _functions_d(np.asarray([block[k] for k in sorted(block)], dtype=np.float64))
-
-
-@lane("pmx-draws")
-def _(ml, X, yc, yr, Xh=None):
-    """simulate_random_effects: a correlated 2 x 2 OMEGA and a 1 x 1 SIGMA, 8 replicates of 24 subjects and 96
-    observations (the Cholesky factor, the ETA and the EPS streams)."""
-    omega = np.array([[0.09, 0.03], [0.03, 0.04]], np.float32)
-    sigma = np.array([[0.01]], np.float32)
-    d = ml.pharmacometrics.simulate_random_effects(omega, sigma, n_subjects=24, n_observations=96, n_replicates=8,
-                                                   random_state=11)
-    return _fit(dict(eta=_functions_d(d["eta"]), eps=_functions_d(d["eps"])))
 
 
 @lane("pmx-vpc")
@@ -89,4 +78,4 @@ def _(ml, X, yc, yr, Xh=None):
                      npde_tests=_pmx_tests_d(out["npde_tests"])))
 
 
-_batch_decl(_PMX_BATCH_NA, "pmx-draws", "pmx-vpc", "pmx-vpc-pc-blq", "pmx-npde", "pmx-npde-inverse")
+_batch_decl(_PMX_BATCH_NA, "pmx-vpc", "pmx-vpc-pc-blq", "pmx-npde", "pmx-npde-inverse")

@@ -10,13 +10,6 @@ add, flushed), `_nd_mul` (`identical_mul`, never fused into the following add), 
 only (the GPU rule; Apple has no float64). A NaN that is a RESULT (an empty bin, a censored quantile, a refused
 statistic) is the stored canonical word 0x7FC00000 (`_nd_nan`), never a computed one.
 
-THE DRAWS. `pmx_normal(seed, replicate, unit, kind, j)` is the j-th standard normal of one stream: Philox4x32-10
-(core/philox.mojo) with key (seed low word, seed high word) and counter (j // 4, replicate, unit, kind), word
-j % 4, turned into the uniform ((w >> 8) + 0.5) * 2^-24 in (0, 1) (exact in float32) and then into a normal by the
-inverse CDF. A stream is a pure function of (seed, replicate, unit, kind): the result does not depend on the device,
-the vendor, the worker count or the launch shape. ETA streams are per (replicate, subject), EPS streams per
-(replicate, observation).
-
 THE QUANTILE is R's type 7 (NumPy's 'linear', the vpc R package's and PsN's default): over n sorted values,
 h = (n - 1) p, j = floor(h), q = x[j] + (h - j) (x[j + 1] - x[j]); a censored value is -inf (below the LLOQ) or
 +inf (above the ULOQ) and a quantile that touches one is NaN (the vpc package's `quantile_cens`).
@@ -26,15 +19,11 @@ from checks.numerics import (
     ftz, identical_ndtri, identical_ndtr, identical_log, identical_exp, identical_sqrt,
     _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf,
 )
-from core.philox import philox4x32_10
 from core.segmented_sort import float_to_sortable, sortable_to_float
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
 comptime PU = MutPointer[UInt32, MutAnyOrigin]
-
-comptime PMX_KIND_ETA = 0
-comptime PMX_KIND_EPS = 1
 
 # The decorrelation methods of `npde` (the npde R package's `decorr.method`).
 comptime PMX_DECORR_CHOLESKY = 0
@@ -58,37 +47,6 @@ comptime PMX_ERR_STRATUM = 5
 def pmx_is_finite(x: Float32) -> Bool:
     return (bitcast[DType.uint32](x) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
-
-@always_inline
-def pmx_uniform(seed: UInt64, replicate: Int, unit: Int, kind: Int, j: Int) -> Float32:
-    """The j-th uniform of stream (seed, replicate, unit, kind), in (0, 1), exact in float32."""
-    var ctr = SIMD[DType.uint32, 4](UInt32(j // 4), UInt32(replicate), UInt32(unit), UInt32(kind))
-    var key = SIMD[DType.uint32, 2](UInt32(seed & UInt64(0xFFFFFFFF)), UInt32((seed >> 32) & UInt64(0xFFFFFFFF)))
-    var w = philox4x32_10(ctr, key)
-    var word = w[j % 4]
-    # (w >> 8) < 2^24 converts exactly; + 0.5 and * 2^-24 are exact
-    return (Float32(Int(word >> 8)) + Float32(0.5)) * Float32(5.9604644775390625e-08)
-
-
-@always_inline
-def pmx_normal(seed: UInt64, replicate: Int, unit: Int, kind: Int, j: Int) -> Float32:
-    """The j-th standard normal of stream (seed, replicate, unit, kind)."""
-    return identical_ndtri(pmx_uniform(seed, replicate, unit, kind, j))
-
-
-@always_inline
-def pmx_correlated_draw(seed: UInt64, replicate: Int, unit: Int, kind: Int, chol: PF, k: Int, dst: PF):
-    """dst[0:k] = L z, z the first k normals of the stream, L the lower Cholesky factor (row major, k x k) at
-    `chol`; row a folds z_0 .. z_a in ascending order. Each normal is drawn once (into dst), then the rows are
-    formed from the last up, so row a still reads z_0 .. z_a."""
-    for b in range(k):  # small-loop(over the k random effects of one unit)
-        dst.unsafe_store(b, pmx_normal(seed, replicate, unit, kind, b))
-    for ar in range(k):  # small-loop(over the k random effects of one unit, last row first)
-        var a = k - 1 - ar
-        var acc = Float32(0)
-        for b in range(a + 1):  # small-loop(over the lower row of the factor)
-            acc = _nd_add(acc, _nd_mul(chol.unsafe_load(a * k + b), dst.unsafe_load(b)))
-        dst.unsafe_store(a, acc)
 
 
 @always_inline

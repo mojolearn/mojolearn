@@ -322,7 +322,6 @@ Scrublet	not yet in a release verification
 # sc-scrublet-1 end
 # nlme-sim-1 begin: the pharmacometric simulation diagnostics
 pharmacometrics	not yet in a release verification
-simulate_random_effects	not yet in a release verification
 vpc	not yet in a release verification
 npde	not yet in a release verification
 # nlme-sim-1 end
