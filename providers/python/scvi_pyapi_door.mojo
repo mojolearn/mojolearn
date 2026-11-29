@@ -383,9 +383,7 @@ def _set_state(model: PythonObject, state: PythonObject, b: PythonObject, np: Py
 
 
 def _refused_method(code: Int) raises:
-    if code == SCVI_MARGINAL_LL:
-        raise Error("NotImplementedError: SCVI.get_marginal_ll is not offered; get_elbo gives the evidence lower "
-                    + "bound and get_reconstruction_error the likelihood term")
+    # lane ref-gaps-1: get_marginal_ll is served (scvi_model.mojo SCVI_MARGINAL_LL), no longer refused here
     if code == SCVI_SAVE:
         raise Error("NotImplementedError: SCVI.save is not offered (scvi-tools writes a PyTorch file); pickle the "
                     + "fitted estimator, or keep get_state() and restore it with set_state()")
@@ -401,7 +399,7 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
     var code = Int(py=op)
     var b = Python.import_module("builtins")
     var np = Python.import_module("numpy")
-    if code == SCVI_MARGINAL_LL or code == SCVI_SAVE or code == SCVI_LOAD:
+    if code == SCVI_SAVE or code == SCVI_LOAD:
         _refused_method(code)
     if code == SCVI_SET_STATE:
         return _set_state(model, py_item(args, PythonObject(0)), b, np)
@@ -481,6 +479,8 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
         method = "get_elbo"
     elif code == SCVI_RECONSTRUCTION:
         method = "get_reconstruction_error"
+    elif code == SCVI_MARGINAL_LL:
+        method = "get_marginal_ll"
     _refuse_given(py_item(args, PythonObject(11)), method, b)
     if _is_none(py_call(b.getattr, model, PythonObject("params_"), PythonObject(None))):
         raise Error("NotFittedError: this SCVI instance is not fitted yet; call fit first")
@@ -491,7 +491,8 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
         raise Error("ValueError: SCVI: params_ does not match the model's settings")
     var paddr = Int(py=py_item(py_item(params.__array_interface__, PythonObject("data")), PythonObject(0)))
     var n = x.rows
-    var n_samples = _int(args[4], "mc_samples" if code == SCVI_LATENT else "n_samples", 1)
+    var n_samples = _int(args[4], "mc_samples" if code == SCVI_LATENT else (
+        "n_mc_samples" if code == SCVI_MARGINAL_LL else "n_samples"), 1)
     var lib = args[5]
     var latent_library = False
     var library_size = 1.0
@@ -508,11 +509,14 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
     var return_dist = Bool(py=py_item(args, PythonObject(10)))
     var infer_ints: List[Int] = [code, chunk, n_samples, 1 if Bool(py=args[3]) else 0, 1 if return_mean else 0,
                                  1 if latent_library else 0, seed[0], seed[1], 1 if return_dist else 0]
+    if code == SCVI_MARGINAL_LL:
+        # lane ref-gaps-1: the tenth word, n_mc_samples_per_pass (args[12]); above n_mc_samples it is n_mc_samples
+        infer_ints.append(_int(py_item(args, PythonObject(12)), "n_mc_samples_per_pass", 1))
     var infer_floats: List[Float64] = [library_size]
     var io = ScviInferOptions(infer_ints, infer_floats, transform, genes)
     var dims = PythonObject(None)
     var Gk = scvi_infer_width(cfg, io)
-    var scored = code == SCVI_ELBO or code == SCVI_RECONSTRUCTION
+    var scored = code == SCVI_ELBO or code == SCVI_RECONSTRUCTION or code == SCVI_MARGINAL_LL
     if code == SCVI_LATENT:
         dims = Python.tuple(2, n, cfg.latent) if return_dist else Python.tuple(n, cfg.latent)
     elif scored:

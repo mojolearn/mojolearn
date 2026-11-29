@@ -269,9 +269,47 @@ class SCVI:
                                              False, (("indices", indices), ("dataloader", dataloader))))
 
     def get_marginal_ll(self, X, batch=None, labels=None, indices=None, n_mc_samples=1000, batch_size=None,
-                        return_mean=True, dataloader=None):
-        """Not offered: raises NotImplementedError naming ``get_elbo`` and ``get_reconstruction_error``."""
-        return _entry(self.device)(7, self, ())
+                        return_mean=True, n_mc_samples_per_pass=1, dataloader=None):
+        """The marginal log-likelihood of each cell's counts, estimated by importance sampling, as scvi-tools'
+        ``get_marginal_ll``.
+
+        For each cell, ``n_mc_samples`` latent samples are drawn from the encoder's posterior and the estimate is
+        ``logsumexp_s(log p(x | z_s, l_s) + log p(z_s) - log q(z_s | x) [+ log p(l_s) - log q(l_s | x)]) -
+        log(n_mc_samples)`` (the library terms with a latent library size). Higher is better. With
+        ``latent_distribution='ln'`` the densities are those of the untransformed normal sample.
+
+        Parameters
+        ----------
+        X, batch, labels
+            The counts (dense or CSR) and each cell's batch and label codes.
+        n_mc_samples : int, default 1000
+            Posterior samples per cell.
+        batch_size : int or None, default None
+            Cells per pass (None: 1024).
+        return_mean : bool, default True
+            Return the mean over cells; False returns each cell's estimate.
+        n_mc_samples_per_pass : int, default 1
+            Samples drawn together in one pass over a batch of cells; a value above ``n_mc_samples`` is taken as
+            ``n_mc_samples``. As in scvi-tools, ``ceil(n_mc_samples / n_mc_samples_per_pass)`` passes are made.
+        indices, dataloader
+            Not offered: pass the cells' rows as X.
+
+        Returns
+        -------
+        float, or ndarray of shape (n_cells,) without ``return_mean``.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from mojolearn import SCVI
+        >>> X = np.random.default_rng(0).poisson(2.0, size=(100, 20)).astype(np.float32)
+        >>> model = SCVI(n_latent=4, max_epochs=2).fit(X)
+        >>> ll = model.get_marginal_ll(X, n_mc_samples=50)
+        """
+        return _entry(self.device)(7, self, (X, batch, labels, True, n_mc_samples, 1.0, None, return_mean,
+                                             batch_size, None, False,
+                                             (("indices", indices), ("dataloader", dataloader)),
+                                             n_mc_samples_per_pass))
 
     def get_state(self):
         """The fitted model as a dict of plain values and arrays.
