@@ -28,6 +28,7 @@ from bindings.nn_pgseq_compile_pack import pgseq_compile_groups
 # autograd/model.mojo is already in this module's closure (nn_pgseq_compile_pack imports parse_model).
 from bindings.py_balanced import py_get
 from autograd.model import LAYER_CONV1D, LAYER_CONV2D, SPEC2_HEADER, SPEC2_RECORD, SPEC2_SEG_OUTPUT
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # nn-3d-infer
 
 # decisions-fix-1: the scalar of a UNet builder's final convolution (a convolution's scalar is otherwise 0.0 and
 # read by nothing): the model is a segmentation model before it is compiled (bindings/sequential_unet_unpack.mojo).
@@ -1034,6 +1035,11 @@ def sequential_native_description(mut mods: NativeModules, model: PythonObject,
     if description.ranked and len(description.program) > SPEC2_HEADER:
         var code = description.program[len(description.program) - SPEC2_RECORD]
         if code == LAYER_CONV2D or code == LAYER_CONV1D:
+            _segmentation_output(model, description)
+        elif code == LAYER_CONV3D:
+            # nn-3d-infer: a 3-D segmentation model (conv3d output); after the test of before, so a model ending in
+            # conv2d or conv1d makes its compares of before; every other model pays this one Int compare once per
+            # BUILT description (a cached one returns above; never per batch)
             _segmentation_output(model, description)
     var stable = description.cacheable and not description.identities.retains(model)
     var result = PythonObject(alloc=description^)

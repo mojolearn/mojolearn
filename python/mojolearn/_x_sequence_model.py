@@ -110,7 +110,7 @@ class Sequential(_CheckMixin):
     A ``linear`` layer acts on the last axis of each sample. The model's
     output must be one vector per sample: end a model on images or
     sequences with :meth:`flatten` and a ``linear`` layer. A segmentation
-    model, one that ends in a ``conv1d`` or ``conv2d`` layer and is compiled
+    model, one that ends in a ``conv1d``, ``conv2d`` or ``conv3d`` layer and is compiled
     with ``loss="dice"`` or ``loss="dice_ce"`` (or built by :func:`UNet`),
     outputs that layer's ``(channels, *spatial)`` values, flat per sample in
     row-major order.

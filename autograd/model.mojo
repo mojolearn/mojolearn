@@ -32,6 +32,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # nn-3d-infer: a 3-D segmentation output (model_seg_output)
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
@@ -2305,9 +2306,11 @@ def model_ctc_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
 
 # nn-unet-2 begin
 def model_seg_output(kind: Int, shape: ShapeN) -> Bool:
-    """True for a model output that is a convolution's (C, *spatial) logits: the final layer is a conv1d or conv2d
-    (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial axes."""
-    return (kind == LAYER_CONV2D or kind == LAYER_CONV1D) and shape.ndim >= 2
+    """True for a model output that is a convolution's (C, *spatial) logits: the final layer is a conv1d, conv2d
+    or conv3d (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial
+    axes. nn-3d-infer: conv3d is tested last, so a conv2d or conv1d output makes the compares of before; every
+    other caller is on a refusal path (parse_model_v2) or runs once per call (the dice fit check, OUT_SEG_ARGMAX)."""
+    return (kind == LAYER_CONV2D or kind == LAYER_CONV1D or kind == LAYER_CONV3D) and shape.ndim >= 2
 
 
 def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:

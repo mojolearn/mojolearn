@@ -19,6 +19,7 @@ from bindings.sequential_route_door import sequential_route_entries
 from bindings.py_balanced import py_item
 from autograd.model import FIT_STATE_WORDS
 from autograd.model import LAYER_CONV1D, LAYER_CONV2D, OUT_SEG_ARGMAX  # lane small-fixes-1
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # nn-3d-infer
 from bindings.sequential_arrays_door import sequential_array_native  # lane small-fixes-1
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 # lane stream-fits: Sequential.fit(source=)
@@ -782,7 +783,9 @@ def sequential_predict_seg_labels(mut mods: NativeModules, model: PythonObject, 
     var last = layers[len(layers) - 1]
     var code = Int(py=last[0])
     if code != LAYER_CONV2D and code != LAYER_CONV1D:
-        raise Error(refusal)
+        # nn-3d-infer: a conv3d output inside the refusal of before (conv2d and conv1d compare as before)
+        if code != LAYER_CONV3D:
+            raise Error(refusal)
     # the final convolution's out_channels (the layer record's first argument) over the pixels of the sample;
     # the native predict refuses any spec whose output is not (channels, *spatial) (_seg_label_dims)
     var channels = Int(py=last[1])
