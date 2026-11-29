@@ -3,6 +3,8 @@
 # moves between devices. The common descriptor provider controls GIL/lifetimes.
 from x_neighbors.graph_dev import op_leiden, op_leiden_csr, op_snn, op_paga, op_paga_csr, op_size_relabel
 from x_neighbors.fp_dev import op_fp_check, op_fp_pairs, op_fp_knn, op_fp_radius_count, op_fp_radius_emit
+from x_neighbors.spatial_dev import op_spatial_graph
+from x_neighbors.spatial_par import sp_request_of
 from x_neighbors.ocsvm_init import XN_OCSVM_DEV_INIT, XN_UNIT_DEV, oci_nu_hi, oci_nu_lo
 from x_neighbors.ocsvm_dev import op_ocsvm_alpha_init, op_unit_ff, op_ocsvm_x, OCSVM_IDN_RES
 from x_neighbors.kfeat_rng import XN_IDN_SKETCH_CTR
@@ -255,5 +257,10 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
             op_fp_radius_count(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4], Float32(f[0]))
             return 0
         op_fp_radius_emit(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))
+        return 0
+    if op == 24:
+        # spatial_graph (lane spatial-1, 2026-11-29): x_neighbors/spatial_par.mojo sp_drive on this column; the
+        # words and their refusals are spatial_par.sp_request_of's.
+        op_spatial_graph(sp_request_of(a, p, f))
         return 0
     raise Error("x_neighbors auxiliary native ABI: unknown operation")
