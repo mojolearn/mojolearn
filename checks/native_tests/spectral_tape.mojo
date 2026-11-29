@@ -14,6 +14,8 @@ One test, test_spectral_tape, runs three independent units across host cores (ea
   - unit 2, AFNO2D on (1, 4, 6, 4), 2 blocks, hidden factor 1, threshold 0.01, every mode kept and then a
     fraction 0.5: the block against a float64 oracle of FourCastNet's forward (DFTs written here), and the
     gradients of x, w1, b1, w2, b2 against central differences of that oracle.
+    Unit 0 also repeats the first fft on the same executor: its twiddles are kept there (lane fft-3) and the
+    repeat reads the same buffer and returns the same words.
   - one `SPECTRAL_TAPE <unit> digest` line over each unit's words.
 
 Columns: the CPU column runs on HostExec. The device column runs each unit on DeviceExec AND HostExec and requires
@@ -28,13 +30,13 @@ from autograd.ops import AXIS_ALL
 from autograd.rankn import ShapeN
 from autograd.import_api import ImportRules
 from autograd.spectral_api import (
-    spx_transform, SPX_FFT, SPX_IFFT, SPX_RFFT, SPX_IRFFT, SPX_NORM_BACKWARD, SPX_NORM_ORTHO,
+    spx_transform, SPX_FFT, SPX_IFFT, SPX_RFFT, SPX_IRFFT, SPX_NORM_BACKWARD, SPX_NORM_ORTHO, SPX_KEPT_FAMILY,
 )
 from autograd.spectral_afno import afno2d_forward
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_SCALE_ONE
+from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_SCALE_ONE, FFT_TABLE_TWIDDLE, fft_table_key
 from x_fft.host.fft_host import fft_run_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
@@ -144,6 +146,14 @@ def run_forward[E: Exec](mut ex: E) raises -> List[Float32]:
     fft_run_host(fft_program_read(Int(prog.unsafe_ptr()), len(prog)))
     _ = len(prog)
     _same_words("tape fft vs the mojolearn.fft host column", f, col)
+    # lane fft-3: the length-12 twiddles are kept in this executor; a second transform (a later training step)
+    # reads the same buffer, uploads nothing and returns the same words
+    var tw_key = SPX_KEPT_FAMILY | fft_table_key(FFT_TABLE_TWIDDLE, 12, False)
+    var kept_at = ex.kept_find(tw_key)
+    _require(kept_at != 0, "the tape keeps its twiddles in the executor")
+    var again = _tape_values(ex, SPX_FFT, z, [2, 12, 2], [1], [12], SPX_NORM_BACKWARD)
+    _require(ex.kept_find(tw_key) == kept_at, "a repeat transform reads the kept twiddles")
+    _same_words("tape fft, repeated on kept tables", f, again)
     _rel_rms("fft 12", f, _rows_dft(z, 2, 12, True, 12, -1.0, 1.0))
     var z7 = _signal(28, 2)
     _rel_rms("fft 7", _tape_values(ex, SPX_FFT, z7, [2, 7, 2], [1], [7], SPX_NORM_BACKWARD),
