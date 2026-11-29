@@ -47,7 +47,10 @@ from ._neighbors_common import (  # noqa: F401 - the shared names this door alwa
 
 __all__ = ["LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch",
            "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer",
-           "PageRank", "connected_components", "Louvain", "Leiden", "SVGP", "shared_neighbors_graph", "PAGA"]
+           "PageRank", "connected_components", "Louvain", "Leiden", "SVGP", "shared_neighbors_graph", "PAGA",
+           # lane chem-graph-1 (2026-11-29): fingerprint similarity
+           "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors",
+           "fingerprint_radius_neighbors_graph"]
 
 # THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
 # module that defines it, a literal, in the order the names were defined in
@@ -69,6 +72,10 @@ _hub_parts.load(__name__, {
     "shared_neighbors_graph": "_neighbors_snn", "PAGA": "_neighbors_paga", "SVGP": "_neighbors_svgp",
     "_native_decomp_bridge": "_decomp_kernel_pca", "_KPCA_CALL": "_decomp_kernel_pca",
     "_KPCA_CONTEXT": "_decomp_kernel_pca",
+    # lane chem-graph-1 (2026-11-29)
+    "tanimoto_similarity": "_neighbors_fingerprint", "minmax_similarity": "_neighbors_fingerprint",
+    "fingerprint_distances": "_neighbors_fingerprint", "fingerprint_kneighbors": "_neighbors_fingerprint",
+    "fingerprint_radius_neighbors_graph": "_neighbors_fingerprint",
 })
 del _hub_parts
 

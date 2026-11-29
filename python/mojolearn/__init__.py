@@ -248,6 +248,10 @@ _LAZY_NAMES = {
     "PageRank": "._expansion_neighbors", "connected_components": "._expansion_neighbors",
     "Louvain": "._expansion_neighbors", "Leiden": "._expansion_neighbors", "SVGP": "._expansion_neighbors",
     "shared_neighbors_graph": "._expansion_neighbors", "PAGA": "._expansion_neighbors",
+    # lane chem-graph-1 (2026-11-29): fingerprint similarity
+    "tanimoto_similarity": "._expansion_neighbors", "minmax_similarity": "._expansion_neighbors",
+    "fingerprint_distances": "._expansion_neighbors", "fingerprint_kneighbors": "._expansion_neighbors",
+    "fingerprint_radius_neighbors_graph": "._expansion_neighbors",
     # _expansion_decomp
     "IncrementalPCA": "._expansion_decomp", "GaussianRandomProjection": "._expansion_decomp",
     "SparseRandomProjection": "._expansion_decomp", "johnson_lindenstrauss_min_dim": "._expansion_decomp",
