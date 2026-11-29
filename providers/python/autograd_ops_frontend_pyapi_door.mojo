@@ -227,6 +227,10 @@ from providers.python.session_ops_rest_pyapi_door import sor_unpack
 from autograd.autograd_ops_frontend_run import _SOP_SPF_FIRST, _SOP_SPF_LAST, _SOP_SPF_RANDN_LIKE, _SOP_SPF_POISSON
 from autograd.special_session import OPS_SPF_FIRST
 # scvi-1 end
+# gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (frontend codes 1300..1302, providers/python/gnn_edge_pyapi_door.mojo)
+from autograd.autograd_ops_frontend_run import _SOP_GNN_FIRST, _SOP_GNN_LAST
+from providers.python.gnn_edge_pyapi_door import gnn_unpack
+# gnn-edge-1 end
 
 
 struct _SessionOpNames(Defaultable, Movable):
@@ -1701,5 +1705,10 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             code = _spf_unpack(op, args, hs, ints, fs)
             return PythonObject(s[].op(code, hs, ints, fs))
         # scvi-1 end
+        # gnn-edge-1 begin: message passing with edge features, reached only where every older name has failed
+        if op >= _SOP_GNN_FIRST and op <= _SOP_GNN_LAST:
+            code = gnn_unpack(op, args, hs, ints, fs)
+            return PythonObject(s[].op(code, hs, ints, fs))
+        # gnn-edge-1 end
         raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))
