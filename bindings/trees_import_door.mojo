@@ -116,7 +116,6 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var nt = Int(mp[IMP_META_TREES])
     var per_iter = Int(mp[IMP_META_PER_ITER])
     var obj_code = Int(mp[IMP_META_OBJECTIVE])
-    var average = Int(mp[IMP_META_AVERAGE])
     var resolved = Int(mp[IMP_META_FORMAT])
     _ = meta
     var obj_name = py_call(objective, handle)
