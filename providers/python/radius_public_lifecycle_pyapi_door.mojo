@@ -303,7 +303,14 @@ def _radius_fp_fit(model: PythonObject, args: PythonObject, settings: PythonObje
 
 def radius_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
-    var settings = radius_settings(model, context)
+    return radius_fit_settings(model, args, radius_settings(model, context), context)
+
+
+def radius_fit_settings(model: PythonObject, args: PythonObject, settings: PythonObject,
+                        context: PythonObject) raises -> PythonObject:
+    """`radius_fit`'s body over settings the caller read (lane radius-est-1 split
+    it out): RadiusNeighborsClassifier / Regressor read their settings, map
+    scikit-learn's algorithm names onto the one exact search and fit here."""
     var fields = _fields(model)
     var depth = py_get(fields, "_mojolearn_fitting", PythonObject(0))
     if py_type(depth) is not py_type(PythonObject(0)):
