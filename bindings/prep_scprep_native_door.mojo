@@ -7,6 +7,7 @@ bindings/prep_stateless_native_door.mojo for the kinds that start with "sc_":
   sc_scale     ClippedStandardScaler  (x - mean) / std with ddof 1, clipped at max_value
   sc_hvg       HighlyVariableGenes    the seurat / cell_ranger / seurat_v3 variable-column recipes
   sc_regress   RegressOut             the residuals of a least-squares fit of every column on covariates
+  sc_asinh     ArcsinhTransformer     asinh(x / cofactor) and its inverse, cofactor * sinh(y) (lane sc-cyto-1)
 
 UNPACK: X as dense float32 rows (`xprep_values`) or as the caller's CSR buffers (`indptr`, `indices`, `data`, read
 as they are: no SciPy call, no import), the parameter
