@@ -221,48 +221,59 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         var operation = classical_operation_leaf(request[1])
         var args = request[2]
         var context = request[3]
-        if operation == CLASSICAL_LEAF_COMPOSITION_DOOR:
-            # Lane host-split-1: the estimators that hold a member of any
-            # family and the archive readers that restore any estimator are
-            # compiled in the composition host (bindings/classical_composition_door.mojo).
-            return classical_door_call(nk[].door_table, nk[].k_composition_native_call, "composition_native_call", args_ptr)
-        if operation == CLASSICAL_LEAF_TREES_DOOR or operation >= CLASSICAL_TREES_FIRST:
-            return classical_door_call(nk[].door_table, nk[].k_trees_native_call, "trees_native_call", args_ptr)
-        if operation == CLASSICAL_LEAF_FAMILY_DOOR:
-            return classical_door_call(nk[].door_table, nk[].k_family_native_call, "family_native_call", args_ptr)
-        if operation <= CLASSICAL_LEAF_CLUSTER_DOOR:
-            # Lane family-host-split-1: a family owner of another release
-            # family (clustering, metrics, linalg) or a parallel driver.
-            return classical_family_door_call(CLASSICAL_LEAF_TREES_DOOR - operation, nk, args_ptr)
-        if operation == OP_LEAF_NONE:
-            var name = String(request[1])
-            if classical_composition_operation(name):
+        # The door leaves are the negative codes (bindings/operation_names_classical.mojo: OP_LEAF_NONE = -1,
+        # CLASSICAL_LEAF_TREES_DOOR = -2, CLASSICAL_LEAF_FAMILY_DOOR = -3, CLASSICAL_LEAF_COMPOSITION_DOOR = -4,
+        # CLASSICAL_LEAF_CLUSTER_DOOR = -5 .. CLASSICAL_LEAF_PARALLEL_DOOR = -8); this door's own leaves are
+        # 0 .. 25 and the tree door's CLASSICAL_TREES_FIRST = 26 .. 48. Lane perf-fix-12a (perf-audit-11 A8): the
+        # door tests sit under one `operation < 0` test and the tree range beside it, so a classical leaf pays
+        # 2 compares before its own chain (it paid 6), a tree leaf 2 (it paid 3); the tests inside keep their
+        # order and every negative code reaches the branch it reached before (a code no branch takes, an
+        # unknown name, falls through to the chain below as before).
+        if operation < 0:
+            if operation == CLASSICAL_LEAF_COMPOSITION_DOOR:
+                # Lane host-split-1: the estimators that hold a member of any
+                # family and the archive readers that restore any estimator are
+                # compiled in the composition host (bindings/classical_composition_door.mojo).
                 return classical_door_call(nk[].door_table, nk[].k_composition_native_call, "composition_native_call", args_ptr)
-            if classical_trees_operation(name):
+            if operation == CLASSICAL_LEAF_TREES_DOOR:
                 return classical_door_call(nk[].door_table, nk[].k_trees_native_call, "trees_native_call", args_ptr)
-            if classical_family_operation(name):
-                # A `family_*` name the table does not hold: the door of the
-                # owner its prefix names (`family_route`, the chain that owner's
-                # door runs on the name again), for that owner's own
-                # unknown-operation text; an unknown prefix is the kernel door's.
-                var door = family_route_door(family_route(name))
-                if door == OP_DOOR_FAMILY:
-                    return classical_door_call(nk[].door_table, nk[].k_family_native_call, "family_native_call", args_ptr)
-                return classical_family_door_call(door, nk, args_ptr)
-            if name == "door_sets":
-                # Lane family-door-1: once per process, at the first family import
-                # that connects a door (python/mojolearn/_native_classical_bridge.py
-                # `connect_doors`): the shared host owner's namespace becomes the
-                # door table, and the glue families' door sets are returned.
-                # wave5-audit (2026-11-28): not a table name, so it is tested only
-                # here, on the path of a name the table does not hold (which
-                # raises below for every other caller); as a table leaf it was
-                # one more compare on every Ridge/LinearRegression string call.
-                if len(args) != 1 or py_type(args[0]) is not b.dict:
-                    raise Error("TypeError: door_sets requires the shared host owner's namespace dictionary")
-                nk[].door_table = args[0]
-                var sets = classical_door_sets()
-                return sets.steal_data()
+            if operation == CLASSICAL_LEAF_FAMILY_DOOR:
+                return classical_door_call(nk[].door_table, nk[].k_family_native_call, "family_native_call", args_ptr)
+            if operation <= CLASSICAL_LEAF_CLUSTER_DOOR:
+                # Lane family-host-split-1: a family owner of another release
+                # family (clustering, metrics, linalg) or a parallel driver.
+                return classical_family_door_call(CLASSICAL_LEAF_TREES_DOOR - operation, nk, args_ptr)
+            if operation == OP_LEAF_NONE:
+                var name = String(request[1])
+                if classical_composition_operation(name):
+                    return classical_door_call(nk[].door_table, nk[].k_composition_native_call, "composition_native_call", args_ptr)
+                if classical_trees_operation(name):
+                    return classical_door_call(nk[].door_table, nk[].k_trees_native_call, "trees_native_call", args_ptr)
+                if classical_family_operation(name):
+                    # A `family_*` name the table does not hold: the door of the
+                    # owner its prefix names (`family_route`, the chain that owner's
+                    # door runs on the name again), for that owner's own
+                    # unknown-operation text; an unknown prefix is the kernel door's.
+                    var door = family_route_door(family_route(name))
+                    if door == OP_DOOR_FAMILY:
+                        return classical_door_call(nk[].door_table, nk[].k_family_native_call, "family_native_call", args_ptr)
+                    return classical_family_door_call(door, nk, args_ptr)
+                if name == "door_sets":
+                    # Lane family-door-1: once per process, at the first family import
+                    # that connects a door (python/mojolearn/_native_classical_bridge.py
+                    # `connect_doors`): the shared host owner's namespace becomes the
+                    # door table, and the glue families' door sets are returned.
+                    # wave5-audit (2026-11-28): not a table name, so it is tested only
+                    # here, on the path of a name the table does not hold (which
+                    # raises below for every other caller); as a table leaf it was
+                    # one more compare on every Ridge/LinearRegression string call.
+                    if len(args) != 1 or py_type(args[0]) is not b.dict:
+                        raise Error("TypeError: door_sets requires the shared host owner's namespace dictionary")
+                    nk[].door_table = args[0]
+                    var sets = classical_door_sets()
+                    return sets.steal_data()
+        elif operation >= CLASSICAL_TREES_FIRST:
+            return classical_door_call(nk[].door_table, nk[].k_trees_native_call, "trees_native_call", args_ptr)
         if operation == CLASSICAL_OPN_OPERATION_CODES:
             # Read once at import by python/mojolearn/_native_ops.py.
             var names = operation_code_names()
