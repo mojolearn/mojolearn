@@ -93,10 +93,9 @@ weight storage, tokenized corpora and a built-in verifier.
 
 ## Numeric modes
 
-`identical` is the default. You can request `fast` on Apple, NVIDIA and AMD GPUs:
-the `mojolearn-nvidia` and `mojolearn-amd` packages ship fast kernels beside the
-identical ones. On a CPU-only install, `fast` uses the identical kernels. See the
-[support matrix](SUPPORT_MATRIX.md#numeric-modes).
+`identical` is the default. You can request `fast` on Apple GPUs and on Linux.
+On Linux, Mojolearn uses the identical kernels when the installation has no
+separate fast kernels. See the [support matrix](SUPPORT_MATRIX.md#numeric-modes).
 
 | mode | contract |
 |---|---|
