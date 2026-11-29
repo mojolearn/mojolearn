@@ -106,8 +106,8 @@ struct ScanTree(Copyable, Movable):
         self.rows = InlineArray[Int, SCAN_TREE_MAX](fill=0)
         self.t_off = InlineArray[Int, SCAN_TREE_MAX + 1](fill=0)
         self.h_off = InlineArray[Int, SCAN_TREE_MAX + 1](fill=0)
-        self.rows[0] = n
         self.depth = 1
+        self.rows[0] = n
         var r = n
         while r > SURV_CHUNK and self.depth < SCAN_TREE_MAX:  # driver-loop: over the tree's levels (at most four below 2^31 rows)
             r = chunk_count(r)
