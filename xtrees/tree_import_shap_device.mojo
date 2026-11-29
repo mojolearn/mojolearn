@@ -203,7 +203,7 @@ def _check_meta(ctx: DeviceContext, meta: DeviceBuffer[DType.int32], out_addr: I
     _ = h^
 
 
-def _nan_enqueue(ctx: DeviceContext, mut e: _ImpShapDevice, x: DeviceBuffer[DType.float32], n: Int,
+def _nan_enqueue(ctx: DeviceContext, mut e: _ImpShapDevice, mut x: DeviceBuffer[DType.float32], n: Int,
                  mut flag: List[DeviceBuffer[DType.int32]], mut host: List[HostBuffer[DType.int32]]) raises:
     """Lane shap-gbdt-1: enqueue the NaN check of the n rows of x (a
     GradientBoosting forest, e.nref > 0) and the copy of its word into
