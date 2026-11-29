@@ -216,6 +216,32 @@ def _up3_layer(mut mods: NativeModules, options: PythonObject, mode: Int, b: Pyt
     args = Python.list(od, oh, ow, mode, align, 0)
 
 
+def _afno_layer(mut mods: NativeModules, kind: String, supplied: PythonObject, keywords: PythonObject,
+                b: PythonObject, context: PythonObject, mut a0: PythonObject, mut a1: PythonObject,
+                mut f: PythonObject, mut args: PythonObject) raises:
+    """afno2d's admission (lane fft-3): FourCastNet's AFNO2D arguments, its names and defaults. a0 hidden_size,
+    a1 num_blocks; the words (hidden_size, num_blocks, hidden_size_factor, hard_thresholding_fraction's float32
+    bits, 0, 0); f sparsity_threshold (autograd/nn_afno.mojo LAYER_AFNO2D checks them against the input)."""
+    var options = _arguments(mods, kind, supplied, keywords,
+                             Python.tuple("hidden_size", "num_blocks", "sparsity_threshold",
+                                          "hard_thresholding_fraction", "hidden_size_factor"),
+                             Python.tuple(None, 8, 0.01, 1, 1), 1)
+    var hidden = _positive(options[0], "hidden_size", 1, context)
+    var blocks = _positive(options[1], "num_blocks", 1, context)
+    var factor = _positive(options[4], "hidden_size_factor", 1, context)
+    if hidden % blocks != 0:
+        raise Error("hidden_size " + String(hidden) + " should be divisible by num_blocks " + String(blocks))
+    if not Bool(py=options[2] >= PythonObject(0)):
+        raise Error("sparsity_threshold must be non-negative")
+    if not (Bool(py=options[3] >= PythonObject(0)) and Bool(py=options[3] <= PythonObject(1))):
+        raise Error("hard_thresholding_fraction must be in [0, 1]")
+    f = py_call(b.float, options[2])
+    var bits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[3])))))
+    a0 = PythonObject(hidden)
+    a1 = PythonObject(blocks)
+    args = Python.list(hidden, blocks, factor, bits, 0, 0)
+
+
 def _sample_shape_here(mut mods: NativeModules, model: PythonObject, b: PythonObject) raises -> PythonObject:
     """The per-sample shape the model's layers so far give, or None when the model has no input_shape: its
     description with a flatten and a linear(1) appended (so a partial model parses) through parse_model_v2, the
@@ -849,6 +875,9 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
             var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dims"), Python.tuple(None), 1)
             a0 = PythonObject(_flip_dims_mask(mods, options[0], context))
             args = Python.list(a0, 0, 0, 0, 0, 0)
+        # fft-3: afno2d always takes its hidden_size, so it is tested here too, after flip (autograd/nn_afno.mojo)
+        elif kind == "afno2d":
+            _afno_layer(mods, kind, supplied, keywords, b, context, a0, a1, f, args)
         else:
             raise Error("TypeError: " + kind + " takes no arguments")
         # nn-3d-infer end

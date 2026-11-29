@@ -364,3 +364,9 @@ Session.rfft2	not yet in a release verification
 Session.irfft2	not yet in a release verification
 Session.afno2d	not yet in a release verification
 # fft-2 end
+# fft-3 begin: AFNO2D as a Sequential layer; the parts of an Array (lane fft-3, 2026-11-29)
+AFNO2D	not yet in a release verification
+Sequential.afno2d	not yet in a release verification
+Array.real	not yet in a release verification
+Array.imag	not yet in a release verification
+# fft-3 end

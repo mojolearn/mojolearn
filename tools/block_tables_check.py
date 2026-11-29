@@ -107,6 +107,11 @@ DELEGATES = (
         "block_param_sizes": "nn_layers3d_sizes", "block_param_names": "nn_layers3d_names",
         "block_init_bounds": "nn_layers3d_bounds", "block_tensor_dims": "nn_layers3d_dims",
         "block_shape": "nn_layers3d_shape", "block_forward": "nn_layers3d_forward"}),
+    # lane fft-3 (2026-11-29): afno2d (82)
+    ("autograd/nn_afno.mojo", "is_nn_afno", {
+        "block_param_sizes": "nn_afno_sizes", "block_param_names": "nn_afno_names",
+        "block_init_bounds": "nn_afno_bounds", "block_tensor_dims": "nn_afno_dims",
+        "block_shape": "nn_afno_shape", "block_forward": "nn_afno_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",
