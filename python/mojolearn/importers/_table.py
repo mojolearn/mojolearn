@@ -13,13 +13,15 @@ SUPPORTED_OPS = (
     ("AveragePool", "1-D, 2-D and 3-D; any kernel_shape and strides, pads smaller than the kernel or auto_pad, "
                     "dilations 1, ceil_mode, count_include_pad 0 or 1"),
     ("BatchNormalization", "inference (training_mode=0) with constant scale, bias, mean and variance"),
+    ("Bernoulli", "probabilities that are constants of all zeros or all ones (a constant output); random sampling "
+                  "is not imported"),
     ("Cast", "to any float type; between integer and bool types; not from float to integer or bool"),
     ("Ceil", "any input"),
     ("Clip", "constant or computed min and max"),
     ("Concat", "any axis"),
     ("ConstantOfShape", "a static shape"),
     ("Conv", "1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad"),
-    ("ConvTranspose", "1-D and 2-D; any group, strides and dilations; the same pad at both ends of an axis, "
+    ("ConvTranspose", "1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, "
                       "output_padding below the stride, output_shape or auto_pad"),
     ("Cos", "any input"),
     ("CumSum", "a static axis; exclusive and reverse"),
@@ -45,6 +47,7 @@ SUPPORTED_OPS = (
     ("HardSwish", "any input"),
     ("Identity", "any input"),
     ("InstanceNormalization", "rank 3 or more"),
+    ("IsNaN", "any input"),
     ("LayerNormalization", "the last axis; the Mean and InvStdDev outputs unused"),
     ("LeakyRelu", "any alpha"),
     ("Less", "inputs that broadcast"),
@@ -58,10 +61,13 @@ SUPPORTED_OPS = (
     ("Min", "inputs that broadcast"),
     ("Mul", "inputs that broadcast"),
     ("Neg", "any input"),
+    ("NonZero", "only in the boolean-mask assignment idiom (NonZero, Transpose, GatherND reads, elementwise ops, "
+                "ScatterND or a masked fill), imported as a select over the full tensor"),
     ("Not", "any input"),
     ("Or", "inputs that broadcast; nonzero is true"),
     ("Pad", "mode 'constant'; static pads and axes"),
     ("Pow", "a tensor or constant exponent"),
+    ("Range", "static bounds (integer bounds are folded; float bounds as constants)"),
     ("Reciprocal", "any input"),
     ("ReduceL2", "static axes"),
     ("ReduceMax", "static axes; on bool values, any"),
@@ -70,8 +76,11 @@ SUPPORTED_OPS = (
     ("ReduceSum", "static axes"),
     ("Relu", "any input"),
     ("Reshape", "a static target shape"),
+    ("Resize", "1-D, 2-D and 3-D, static scales or sizes; mode nearest with asymmetric coordinates and floor, mode "
+               "linear with half_pixel, pytorch_half_pixel or align_corners"),
     ("RMSNormalization", "the last axis"),
     ("Round", "any input; a half rounds to the even integer"),
+    ("ScatterND", "reduction none, as the write of the boolean-mask idiom (see NonZero)"),
     ("Shape", "folded at import"),
     ("Sigmoid", "any input"),
     ("Sign", "any input"),
@@ -91,6 +100,7 @@ SUPPORTED_OPS = (
     ("Transpose", "any permutation"),
     ("Trilu", "rank 2 or more; a static k"),
     ("Unsqueeze", "static axes"),
+    ("Upsample", "mode nearest, static scales"),
     ("Where", "inputs that broadcast; a nonzero condition selects the first value"),
 )
 
