@@ -2649,7 +2649,9 @@ FAMILIES = (
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the metric functions."
+            # lane host-surface-2 split the UMAP transform and spectral off this family
+            "Ships: the metric functions (label, classification, ranking, regression, r2, KL, "
+            "silhouette and trustworthiness)."
         ),
         ships_in_wheel=True,
     ),
@@ -5340,6 +5342,8 @@ PUBLIC_PENDING_LANES = {
     "x-prep-clipped-standard-scaler": "no reference",
     "x-prep-highly-variable-genes": "no reference",
     "x-prep-regress-out": "no reference",
+    # lane sc-scrublet-1 (2026-11-28): the doublet detector's new lane; RECORD OWED (the next release record)
+    "x-prep-scrublet": "no reference",
     "x-prep-da-solvers": "stale reference",
     "x-prep-nb-weights": "stale reference",
     "x-prep-priors": "stale reference",
