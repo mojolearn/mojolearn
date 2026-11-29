@@ -47,7 +47,8 @@ COST: none for any existing estimator call. This module runs only inside the thr
 and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse and one report). No loop over data.
 MODULE STATE: none (constants only).
 """
-from std.math import exp, log, sqrt
+from std.math import sqrt
+from checks.numerics import identical_exp64, identical_log64
 from std.collections.string import chr
 from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT, MODEL_THREE_CMT_ORAL, MQ,
@@ -2821,12 +2822,12 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             v0 = m.th_init[th - 1]
         if pk.scale[tv] == 1:
             _use_theta(m, th, line, TH_STRUCT_LOG, k, -1, "log typical value of " + theirs[k] + " (MU)")
-            m.theta.append(exp(v0))
+            m.theta.append(identical_exp64(v0))
             # lane pmx-gaps-2: the bounds of a log typical value are the typical value's bounds exp(lo), exp(hi)
             m.t_has_lo.append(m.th_has_lo[th - 1])
-            m.t_lo.append(exp(m.th_lo[th - 1]) if m.th_has_lo[th - 1] else Float64(0.0))
+            m.t_lo.append(identical_exp64(m.th_lo[th - 1]) if m.th_has_lo[th - 1] else Float64(0.0))
             m.t_has_hi.append(m.th_has_hi[th - 1])
-            m.t_hi.append(exp(m.th_hi[th - 1]) if m.th_has_hi[th - 1] else Float64(0.0))
+            m.t_hi.append(identical_exp64(m.th_hi[th - 1]) if m.th_has_hi[th - 1] else Float64(0.0))
         else:
             _use_theta(m, th, line, TH_STRUCT, k, -1, "typical value of " + theirs[k] + (
                 String(" (ELSE branch)") if alt >= 0 else String("")))
@@ -2889,7 +2890,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                             "positive")
                 m.cv_kind.append(String("exponential"))
                 m.cv_ref.append(Float64(0.0))
-                m.cv_init.append(log(ei))
+                m.cv_init.append(identical_log64(ei))
                 what = String("exp")
             elif kind == E_FIXEDPOW:
                 # lane pmx-gaps-2: (COV/ref)**v with v a number, or COV alone (v = 1): no THETA, the exponent held
@@ -2912,7 +2913,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                             "value must be positive")
                 m.cv_kind.append(String("exponential"))
                 m.cv_ref.append(Float64(0.0))
-                m.cv_init.append(log(ei) - log(v0))
+                m.cv_init.append(identical_log64(ei) - identical_log64(v0))
                 what = String("exp")
             m.cv_param.append(ours[k])
             m.cv_col.append(col)
@@ -2934,9 +2935,9 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 c_fix = m.th_fix[et - 1]
             elif kind == E_THETAPOW or kind == E_IND:
                 c_lo_on = m.th_has_lo[et - 1] and m.th_lo[et - 1] > Float64(0.0)
-                c_lo = log(m.th_lo[et - 1]) if c_lo_on else Float64(0.0)
+                c_lo = identical_log64(m.th_lo[et - 1]) if c_lo_on else Float64(0.0)
                 c_hi_on = m.th_has_hi[et - 1] and m.th_hi[et - 1] > Float64(0.0)
-                c_hi = log(m.th_hi[et - 1]) if c_hi_on else Float64(0.0)
+                c_hi = identical_log64(m.th_hi[et - 1]) if c_hi_on else Float64(0.0)
                 c_fix = m.th_fix[et - 1]
             else:
                 c_fix = m.th_fix[et - 1]
@@ -3304,19 +3305,19 @@ def _report(m: NmModel, rep: List[Float64], se: List[Float64], cov: List[Float64
             v = rep[m.th_k[i]]
             s = se[m.th_k[i]]
         elif role == TH_STRUCT_LOG:
-            v = log(rep[m.th_k[i]])
+            v = identical_log64(rep[m.th_k[i]])
             s = se[m.th_k[i]] / rep[m.th_k[i]]
         elif role == TH_COV:
             v = rep[k + m.th_e[i]]
             s = se[k + m.th_e[i]]
         elif role == TH_COV_EXP:
-            v = exp(rep[k + m.th_e[i]])
+            v = identical_exp64(rep[k + m.th_e[i]])
             s = v * se[k + m.th_e[i]]
         elif role == TH_ALT:
             var kb = m.th_k[i]
             var ke = k + m.th_e[i]
             var b = rep[kb]
-            var g = exp(rep[ke])
+            var g = identical_exp64(rep[ke])
             v = b * g
             var var_ = g * g * (cov[kb * p + kb] + Float64(2.0) * b * cov[kb * p + ke] + b * b * cov[ke * p + ke])
             s = sqrt(var_) if var_ >= Float64(0.0) else nan
