@@ -320,3 +320,6 @@ diffusion_pseudotime	not yet in a release verification
 # sc-scrublet-1 begin: the doublet detector
 Scrublet	not yet in a release verification
 # sc-scrublet-1 end
+# fft-1 begin: mojolearn.fft (lane fft-1, 2026-11-29)
+fft	not yet in a release verification
+# fft-1 end
