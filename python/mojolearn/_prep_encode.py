@@ -1198,12 +1198,16 @@ def rank_genes_groups(X, groupby, *, method="t-test", reference="rest", tie_corr
         Order each row by the absolute value of the score; the returned scores keep their sign (Scanpy's
         ``rankby_abs``).
     pts : bool, default False
-        Also return the fraction of each result group's cells with a nonzero value of every gene
-        (``"pts"``) and, against the rest, the same fraction over the rest of the cells (``"pts_rest"``),
-        float32 arrays of shape (n_result_groups, n_columns of X) in gene (column) order (Scanpy's ``pts``).
+        Also return the fraction of each group's cells with a nonzero value of every gene (``"pts"``)
+        and, against the rest, the same fraction over the rest of the cells (``"pts_rest"``), float32
+        arrays of shape (n_pts_groups, n_columns of X) in gene (column) order, with their group labels
+        as ``"pts_groups"`` (Scanpy's ``pts``). The groups are the result's groups and, with a reference
+        group, that group too (Scanpy's ``groups_order``: every group for ``groups='all'``, else the
+        listed groups with the reference last unless listed); ``"pts_rest"`` is returned against
+        ``'rest'`` only, as Scanpy's.
     groups : 'all' or list, default 'all'
-        The group labels to test, as Scanpy's ``groups``: the result has their rows only, in label
-        order; the rest of a group is still every other cell.
+        The group labels to test, as Scanpy's ``groups``: the result has their rows only, in the order
+        given (each label once); the rest of a group is still every other cell.
 
     Returns
     -------

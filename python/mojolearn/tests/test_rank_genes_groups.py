@@ -273,9 +273,14 @@ def test_n_genes_and_subset_select_rows_of_the_full_result(method):
     X, g = _data(d=9, k=4)
     full = mojolearn.rank_genes_groups(X, g, method=method)
     part = mojolearn.rank_genes_groups(X, g, method=method, n_genes=3, groups=[3, 1])
-    assert list(part["groups"]) == [1, 3]
+    # api-gaps-sc: the rows in the order given, as Scanpy's select_groups (scanpy _utils/__init__.py:852-875)
+    assert list(part["groups"]) == [3, 1]
     for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
-        assert np.array_equal(np.asarray(part[key]), np.asarray(full[key])[[1, 3], :3]), key
+        assert np.array_equal(np.asarray(part[key]), np.asarray(full[key])[[3, 1], :3]), key
+    same = mojolearn.rank_genes_groups(X, g, method=method, groups=[3, 2, 1, 0, 3])
+    assert list(same["groups"]) == [3, 2, 1, 0]
+    for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
+        assert np.array_equal(np.asarray(same[key]), np.asarray(full[key])[[3, 2, 1, 0]]), key
     every = mojolearn.rank_genes_groups(X, g, method=method, n_genes=100)
     assert np.array_equal(np.asarray(every["scores"]), np.asarray(full["scores"]))
     ref = mojolearn.rank_genes_groups(X, g, method=method, reference=0, groups=[0, 2])
@@ -298,9 +303,16 @@ def test_pts_against_numpy():
     rest = np.stack([(X[g != c] != 0).mean(0) for c in range(3)])
     np.testing.assert_allclose(np.asarray(res["pts"]), want, rtol=1e-6)
     np.testing.assert_allclose(np.asarray(res["pts_rest"]), rest, rtol=1e-6)
+    assert list(res["pts_groups"]) == [0, 1, 2]
+    # api-gaps-sc: with a reference, Scanpy's pts frame holds every group of groups_order, the reference too
+    # (scanpy tools/_rank_genes_groups.py:338-343, 874-878), and no pts_rest
     ref = mojolearn.rank_genes_groups(X, g, pts=True, reference=1)
-    np.testing.assert_allclose(np.asarray(ref["pts"]), want[[0, 2]], rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(ref["pts"]), want, rtol=1e-6)
+    assert list(ref["pts_groups"]) == [0, 1, 2]
     assert "pts_rest" not in ref
+    sub = mojolearn.rank_genes_groups(X, g, pts=True, reference=1, groups=[2])
+    assert list(sub["groups"]) == [2] and list(sub["pts_groups"]) == [2, 1]
+    np.testing.assert_allclose(np.asarray(sub["pts"]), want[[2, 1]], rtol=1e-6)
 
 
 @pytest.mark.parametrize("kwargs, match", [

@@ -1115,9 +1115,13 @@ def _rank_genes(adata, args, result, names):
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
         value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
-    for stat in ("pts", "pts_rest"):  # pts=True: Scanpy's genes x groups data frames (a transposed view)
-        if stat in result:
-            value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names, columns=groups)
+    if "pts" in result:  # pts=True: Scanpy's genes x groups data frames (a transposed view), its groups_order
+        pts_groups = list(_pandas.Categorical.from_codes(_np.asarray(result["pts_groups"]),
+                                                         categories=categories).astype(str))
+        for stat in ("pts", "pts_rest"):  # over the two frames
+            if stat in result:
+                value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names,
+                                                columns=pts_groups)
     return value
 
 

@@ -517,10 +517,11 @@ def test_rank_genes_groups_scanpys_groups_n_genes_and_pts():
     adata = _adata()
     mla.tl.rank_genes_groups(adata, "group", groups=["2", "0"], n_genes=5, pts=True)
     result = adata.uns["rank_genes_groups"]
-    assert list(result["names"].dtype.names) == ["0", "2"] and len(result["names"]) == 5
+    # api-gaps-sc: the groups in the order given, as Scanpy's select_groups
+    assert list(result["names"].dtype.names) == ["2", "0"] and len(result["names"]) == 5
     codes = adata.obs["group"].cat.codes.to_numpy()
-    direct = mojolearn.rank_genes_groups(adata.X, codes, method="t-test", groups=[0, 2], n_genes=5, pts=True)
-    assert list(result["pts"].columns) == ["0", "2"] and list(result["pts"].index) == list(adata.var_names)
+    direct = mojolearn.rank_genes_groups(adata.X, codes, method="t-test", groups=[2, 0], n_genes=5, pts=True)
+    assert list(result["pts"].columns) == ["2", "0"] and list(result["pts"].index) == list(adata.var_names)
     assert _same(result["pts"].to_numpy().T.copy(), np.asarray(direct["pts"]))
     with pytest.raises(ValueError, match="not a category"):
         mla.tl.rank_genes_groups(adata, "group", groups=["9"])
