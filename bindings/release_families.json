@@ -211,6 +211,10 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "pkpd": [
+   "_mojolearn_pkpd",
+   "_mojolearn_pkpd_host"
   ]
  },
  "lanes": {
@@ -1192,6 +1196,12 @@
    "tokenizer",
    "trees"
   ],
+  "fn-pkpd-expm": "shared",
+  "fn-pkpd-expm-multiply": "shared",
+  "fn-pkpd-simulate-analytic": "shared",
+  "fn-pkpd-simulate-bdf": "shared",
+  "fn-pkpd-simulate-expm": "shared",
+  "fn-pkpd-simulate-rk45": "shared",
   "fn-r-regression": [
    "linalg",
    "metrics",

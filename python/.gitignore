@@ -83,6 +83,7 @@ mojolearn/_mojolearn_kernel_methods.so
 mojolearn/_mojolearn_mixture.so
 mojolearn/_mojolearn_hdbscan.so
 mojolearn/_mojolearn_resample.so
+mojolearn/_mojolearn_pkpd.so
 mojolearn/_mojolearn_ivf.so
 mojolearn/_mojolearn_embedding.so
 # The algorithm expansion's GPU bindings (lane/algos-prep, 2026-09-27): one per

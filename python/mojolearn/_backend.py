@@ -305,6 +305,8 @@ _MODULES = (
     # microbatch carry). IDENTICAL only, like every non-tree binding.
     "_mojolearn_ivf",
     "_mojolearn_embedding",
+    # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics (expm, expm_multiply, simulate), both tiers.
+    "_mojolearn_pkpd",
 )
 # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27): read from
 # the per-lane fragments host_surface.py merges (`_surface_<lane>.py`), so a
@@ -387,6 +389,7 @@ _CLASSICAL_FAST = frozenset({
     "_mojolearn_mamba",
     "_mojolearn_transformer",
     "_mojolearn_embedding",
+    "_mojolearn_pkpd",  # lane pk-ode-1
 })
 # Every expansion lane builds FAST too, sequence and cnn included
 # (2026-09-27); host_surface.EXPANSION_IDENTICAL_ONLY is empty.
