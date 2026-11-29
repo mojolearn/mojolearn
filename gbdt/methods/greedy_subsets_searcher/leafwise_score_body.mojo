@@ -457,6 +457,124 @@ def monotone_split_admissible(
     return True
 
 
+# ===========================================================================
+# THE CONSTRAINED CANDIDATE, written once (lane devices-gaps-b, 2026-11-29):
+# the device's `_leafwise_scan_part_constrained` and the CPU column's
+# `_leafwise_gain_constrained` held two copies of this composition. Three
+# bodies so each caller keeps its order of loads and its hoisting: the
+# parent's score (once per leaf on the device, once per (leaf, block) task on
+# the host), the child masses with the child-Hessian rejection (before the
+# sum plane is read), then the candidate's gain.
+# ===========================================================================
+
+
+@always_inline
+def constrained_parent_score[score_function: Int, normalize: Bool](
+    part_stat: Float32,
+    part_weight: Float32,
+    lambda_l2: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    lower: Float32,
+    upper: Float32,
+    mut score_b: Float32,
+    mut denum_sqr_b: Float32,
+):
+    """The parent leaf's own term under its bounds: its constrained value
+    (rule 1) and the calcer at that value from the raw sums (rule 4),
+    written into `score_b` / `denum_sqr_b` from their zero state."""
+    var value_part = constrained_leaf_value[score_function, normalize](
+        soft_threshold_l1(part_stat, reg_alpha), part_weight, lambda_l2,
+        max_delta_step, lower, upper,
+    )
+    score_b = Float32(0.0)
+    denum_sqr_b = Float32(1e-10)
+    add_leaf_gain_at_weight[score_function](
+        part_stat, part_weight, lambda_l2, reg_alpha, value_part,
+        score_b, denum_sqr_b,
+    )
+
+
+@always_inline
+def constrained_child_masses(
+    weight_left_cell: Float32,
+    part_weight: Float32,
+    min_child_hessian: Float32,
+    mut weight_left: Float32,
+    mut weight_right: Float32,
+) -> Bool:
+    """The two children's masses (the cell clamped nonnegative, the rest of
+    the parent) and the child-Hessian rejection: True when the candidate is
+    rejected (`min_child_hessian >= 0` and either child below it)."""
+    weight_left = max(weight_left_cell, Float32(0.0))
+    weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
+    return min_child_hessian >= Float32(0.0) and (
+        child_hessian_below(weight_left, min_child_hessian)
+        or child_hessian_below(weight_right, min_child_hessian)
+    )
+
+
+@always_inline
+def constrained_candidate_gain[score_function: Int, normalize: Bool](
+    weight_left: Float32,
+    weight_right: Float32,
+    sum_left: Float32,
+    part_stat: Float32,
+    score_b: Float32,
+    denum_sqr_b: Float32,
+    lambda_l2: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    lower: Float32,
+    upper: Float32,
+    sign: Int32,
+    mono_factor: Float32,
+    score_std_dev: Float32,
+    global_seed: UInt64,
+    feature_id: Int,
+    feature_weight: Float32,
+    mut rejected: Bool,
+) -> Float32:
+    """One candidate past its allowed-set test and `constrained_child_masses`:
+    the two child values under the leaf's bounds (rule 1), the monotone order
+    (rule 3; `rejected` when it breaks), the calcer at those values (rule 4),
+    the shared tail (`leafwise_finish_gain`), the leaf's gain factor on a
+    constrained feature when the gain is positive (rule 6)."""
+    rejected = False
+    var to_zero_part_split = (
+        weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
+    )
+    var sum_right = ftz(part_stat - sum_left)
+    var value_left = constrained_leaf_value[score_function, normalize](
+        soft_threshold_l1(sum_left, reg_alpha), weight_left, lambda_l2,
+        max_delta_step, lower, upper,
+    )
+    var value_right = constrained_leaf_value[score_function, normalize](
+        soft_threshold_l1(sum_right, reg_alpha), weight_right, lambda_l2,
+        max_delta_step, lower, upper,
+    )
+    if not monotone_split_admissible(sign, value_left, value_right):
+        rejected = True
+        return Float32(0.0)
+    var score = Float32(0.0)
+    var denum_sqr = Float32(1e-10)
+    add_leaf_gain_at_weight[score_function](
+        sum_left, weight_left, lambda_l2, reg_alpha, value_left,
+        score, denum_sqr,
+    )
+    add_leaf_gain_at_weight[score_function](
+        sum_right, weight_right, lambda_l2, reg_alpha, value_right,
+        score, denum_sqr,
+    )
+    var gain = leafwise_finish_gain[score_function](
+        score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
+        score_std_dev, global_seed, feature_id, feature_weight,
+    )
+    if sign != Int32(0) and gain > Float32(0.0):
+        gain = ftz(gain * mono_factor)
+    return gain
+
+
 @always_inline
 def monotone_child_bounds(
     sign: Int32,
