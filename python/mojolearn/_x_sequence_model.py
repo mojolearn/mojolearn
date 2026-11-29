@@ -2291,6 +2291,83 @@ class Sequential(_CheckMixin):
         # sequential_predict_seg_labels); one binding call
         return _SEQUENTIAL_ENTRY(self, "predict_seg_labels", (X,), _SEQUENTIAL_CONTEXT)
 
+    # nn-3d-infer begin
+    def sliding_window_inference(self, X, roi_size=None, sw_batch_size=4, overlap=0.25, mode="constant",
+                                 sigma_scale=0.125, padding_mode="constant", cval=0.0, roi_weight_map=None,
+                                 mirror_axes=None, precision="float32", *, progress=False, process_fn=None,
+                                 buffer_steps=None, with_coord=False, sw_device=None, device=None):
+        """Predict volumes larger than the model's window, as MONAI's
+        ``sliding_window_inference``, optionally with nnU-Net's mirror
+        test-time augmentation.
+
+        The fitted model must predict one window: it is built with
+        ``input_shape=(channels, *window)`` (1 to 3 spatial axes) and ends
+        in a convolution whose output keeps the window's shape, such as a
+        model built by :func:`UNet`. Each volume is padded to at least the
+        window along every axis, covered by windows that step
+        ``int(window * (1 - overlap))`` voxels (the last window of an axis
+        ends on the volume's end), each window predicted, weighted by an
+        importance map, summed into one volume and divided by the summed
+        weights. The sum adds the windows covering a voxel in one fixed
+        order, so the result has the same bits on every device. The run
+        is float32.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_volumes, channels, *volume)
+            The volumes, one spatial axis per window axis, C-contiguous.
+        roi_size : int, tuple of int or None, default None
+            The window; it must equal the model's (None takes it).
+        sw_batch_size : int, default 4
+            The windows predicted together.
+        overlap : float or tuple of float, default 0.25
+            The fraction of a window shared with the next one along each
+            axis, in [0, 1).
+        mode : {'constant', 'gaussian'}, default 'constant'
+            The importance map: every voxel 1, or a Gaussian centred on
+            the window with standard deviation ``sigma_scale * window``
+            along each axis, its smallest weight raised to at least 1e-3.
+        sigma_scale : float or tuple of float, default 0.125
+            The Gaussian's standard deviation as a fraction of the window.
+        padding_mode : {'constant', 'reflect', 'replicate', 'circular'}, default 'constant'
+            How a volume smaller than the window is padded.
+        cval : float, default 0.0
+            The value of ``'constant'`` padding.
+        roi_weight_map : array-like of shape window or None, default None
+            Your own importance map, used instead of ``mode``'s.
+        mirror_axes : int, tuple of int or None, default None
+            Spatial axes (0 for the first) to mirror for test-time
+            augmentation: each window is also predicted flipped along
+            every non-empty subset of these axes, each prediction flipped
+            back, and the predictions averaged before blending.
+        precision : {'float32'}, default 'float32'
+            The arithmetic of the run.
+        progress, process_fn, buffer_steps, with_coord, sw_device, device
+            MONAI's options that need Python inside the run or a second
+            device; only their defaults are accepted.
+
+        Returns
+        -------
+        ndarray of float32, shape (n_volumes, out_channels, *volume)
+            The blended model outputs (logits for a segmentation model).
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> model = mojolearn.UNet(1, 2, (16, 16), depth=1, base_channels=4)
+        >>> model = model.compile(loss="dice_ce", optimizer="adam", lr=1e-3)
+        >>> X = np.random.default_rng(0).random((4, 1, 16, 16), dtype=np.float32)
+        >>> masks = np.zeros((4, 2, 16, 16), dtype=np.float32)
+        >>> masks[:, 0] = 1.0
+        >>> model = model.fit(X, masks, epochs=1, batch_size=4, seed=0)
+        >>> volume = np.random.default_rng(1).random((1, 1, 40, 24), dtype=np.float32)
+        >>> logits = model.sliding_window_inference(volume, overlap=0.5, mode="gaussian", mirror_axes=(0, 1))
+        >>> logits.shape
+        (1, 2, 40, 24)
+        """
+        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, precision, progress, process_fn, buffer_steps, with_coord, sw_device, device), _SEQUENTIAL_CONTEXT)
+    # nn-3d-infer end
+
     def vendor_used(self):
         """The accelerator API of the compiled binary this model runs on.
 

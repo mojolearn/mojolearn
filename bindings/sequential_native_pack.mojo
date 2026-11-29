@@ -43,9 +43,11 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_TARGETS,
     SEQUENTIAL_OPN_UNET,
     SEQUENTIAL_OPN_PREDICT_SEG_LABELS,  # lane small-fixes-1
+    SEQUENTIAL_OPN_SLIDING_WINDOW,  # lane nn-3d-infer
     SequentialKeys,
 )
 from bindings.sequential_execution_pack import sequential_predict_seg_labels  # lane small-fixes-1
+from bindings.sequential_sliding_window_pack import sequential_sliding_window  # lane nn-3d-infer
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
     unet_input_shape,
@@ -162,6 +164,10 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # lane small-fixes-1: medimage.predict_labels (Sequential._predict_labels), one native predict that
             # returns the per-pixel labels. After the last branch, so every other operation's dispatch is unchanged.
             result = sequential_predict_seg_labels(mods, model, args[0], context)
+        elif operation == SEQUENTIAL_OPN_SLIDING_WINDOW:
+            # lane nn-3d-infer: Sequential.sliding_window_inference, one native predict over the windows. After the
+            # last branch, so every other operation's dispatch is unchanged.
+            result = sequential_sliding_window(mods, model, args, context)
         else:
             raise Error("Sequential: unknown native operation")
         return result.steal_data()
