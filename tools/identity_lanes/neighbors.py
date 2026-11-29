@@ -228,7 +228,9 @@ def _(ml, X, yc, yr, Xh=None):
     # lane sc-graph-1: Scanpy's numbering (label_order="size") for Leiden and Louvain
     ls = ml.Leiden(resolution=1.0, label_order="size").fit_predict(A)
     lvs = ml.Louvain(resolution=1.0, label_order="size").fit_predict(A)
-    return _fit(dict(lab_s=_h(ls), lab_lvs=_h(lvs),
+    # lane sc-cyto-2: use_weights=False (every edge at weight 1) on the dense graph, directed=True admitted
+    uw = ml.Leiden(resolution=1.0, use_weights=False, directed=True).fit(A)
+    return _fit(dict(lab_s=_h(ls), lab_lvs=_h(lvs), lab_uw=_h(uw.labels_), q_uw=_h(np.float32(uw.quality_)),
                      lab=_h(m.labels_), q=_h(np.float32(m.quality_)), it=_h(np.int64(m.n_iterations_)),
                      lab_r=_h(r.labels_), q_r=_h(np.float32(r.quality_)),
                      lab_c=_h(c.labels_), q_c=_h(np.float32(c.quality_)),

@@ -553,8 +553,20 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
         n = Int(py=a.shape[0])
     var resolution = _float_of(model, "resolution")
     var by_size = xn_label_order(family_str(_attr(model, "label_order")))
+    # lane sc-cyto-2 (2026-11-29): Scanpy's `directed` and `use_weights`, read once per fit. The graph is
+    # symmetric (refused otherwise), where the directed and undirected qualities are one function, so `directed`
+    # is admitted, not routed. use_weights=False clusters every stored edge at weight 1: the CSR forms drop
+    # their weights; a dense adjacency becomes its unweighted CSR (native, parallel), only for these callers.
+    var directed = _attr(model, "directed")
+    if directed is not None and py_type(directed) is not _b().bool:
+        raise Error("ValueError: Leiden: directed must be None, True or False")
+    var use_weights = _truth(_attr(model, "use_weights"))
+    if not use_weights and not csr.present:
+        var lists = _csr_of_dense(a, n, False, context)
+        csr = _Csr(True, lists[0], lists[1], PythonObject(None), n)
+        a = PythonObject(None)
     var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
-    var has_vals = csr.present and csr.vals is not None
+    var has_vals = csr.present and csr.vals is not None and use_weights
     var request = LeidenRequest(csr.present, _addr(csr.indptr) if csr.present else 0,
                                 _addr(csr.indices) if csr.present else 0, _addr(csr.vals) if has_vals else 0,
                                 Int(py=csr.indices.shape[0]) if csr.present else 0,
