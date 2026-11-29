@@ -342,12 +342,14 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=False, ord
     is_seg : bool, default False
         The values are segmentation labels.
     order : int, default 3
-        The interpolation order (0 to 5 for images, 0 or 1 for labels).
+        The interpolation order (0 to 5 for images, 0 or 1 for labels). nnU-Net's planner resamples labels with
+        ``order=1``; pass it with ``is_seg=True`` (label orders 2 to 5 are refused).
     order_z : int, default 0
         The order along a separately resampled axis.
     force_separate_z : bool, optional
         True or False forces the decision (True resamples the axis of the largest current spacing separately);
-        None applies the anisotropy rule.
+        None applies the anisotropy rule. None is what nnU-Net's planner passes; nnU-Net's resampling function
+        itself defaults to False.
     separate_z_anisotropy_threshold : float, default 3.0
         The anisotropy ratio above which one axis is resampled separately.
     channel_axis : int, optional
