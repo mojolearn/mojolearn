@@ -27,6 +27,8 @@ from autograd.rankn import rn_word
 from autograd.rankn_conv_ops import op_rnv_col2im
 from x_cnn.ops import FP as XFP, IP as XIP
 from x_cnn.ops import CP_C, CP_H, CP_W
+from x_cnn.ops import CP_LEN  # lane nn-layers-3d: the depth words follow the CP_ block
+from autograd.rankn_conv_ops import RN_DEPTH_D  # lane nn-layers-3d
 from x_cnn.ops import (
     pad_fwd_at, pad_bwd_at, adapt_avg_blk_at, adapt_avg_fin_at, adapt_avg_bwd_at,
     adapt_max_fwd_at, adapt_max_bwd_at,
@@ -42,6 +44,10 @@ comptime OP_NNC_AMAX = 5566
 comptime OP_NNC_AMAX_VJP = 5567
 comptime OP_NNC_UP = 5568
 comptime OP_NNC_UP_VJP = 5569
+# lane nn-layers-3d (2026-11-29): the 3-D transposed convolution's output and the 3-D upsampling
+comptime OP_NNC_CT3_OUT = 5570
+comptime OP_NNC_UP3 = 5571
+comptime OP_NNC_UP3_VJP = 5572
 comptime OP_NNC_FIRST = 5560
 comptime OP_NNC_LAST = 5579
 
@@ -66,6 +72,27 @@ comptime UP_ALIGN = 6
 comptime UP_SH = 7
 comptime UP_SW = 8
 comptime UP_WORDS = 9
+
+# lane nn-layers-3d (2026-11-29). SABOTAGE ARMS (test builds only, never defaults), shown caught by
+# checks/native_tests/nn_layers3d.mojo: CT3 the 3-D transposed convolution drops its bias; UP3 trilinear swaps
+# its two depth weights.
+comptime NN_LAYERS3D_SABOTAGE_CT3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_CT3"]()
+comptime NN_LAYERS3D_SABOTAGE_UP3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_UP3"]()
+# The 3-D upsampling descriptor (autograd/nn_conv.mojo nn_upsample3d): words
+# [NC, D, H, W, OD, OH, OW, mode (0 nearest, 1 trilinear), align_corners, scale_d bits, scale_h bits, scale_w bits].
+comptime UP3_NC = 0
+comptime UP3_D = 1
+comptime UP3_H = 2
+comptime UP3_W = 3
+comptime UP3_OD = 4
+comptime UP3_OH = 5
+comptime UP3_OW = 6
+comptime UP3_MODE = 7
+comptime UP3_ALIGN = 8
+comptime UP3_SD = 9
+comptime UP3_SH = 10
+comptime UP3_SW = 11
+comptime UP3_WORDS = 12
 
 
 @always_inline
@@ -102,8 +129,32 @@ def op_nnc_ct_out(t: Int, a: Args):
     if with_bias:
         var d = a.p11
         var hw = rn_word(d, CP_H) * rn_word(d, CP_W)
-        var c = _um(_ud(t, hw), rn_word(d, CP_C))
-        a.p1.unsafe_store(t, ftz(a.p1.unsafe_load(t) + ftz(a.p2.unsafe_load(c))))
+        _ct_add_bias(t, a, hw)
+
+
+@always_inline
+def _ct_add_bias(t: Int, a: Args, spatial: Int):
+    """out[t] += bias[c], c the channel of output word t over `spatial` positions per channel: the one bias add of
+    the 2-D and 3-D transposed convolutions (op_nnc_ct_out, op_nnc_ct3_out). p1 out, p2 bias; p11 the CP_ words.
+    (lane nn-layers-3d: moved here from op_nnc_ct_out unchanged, the same loads, adds and order.)"""
+    var c = _um(_ud(t, spatial), rn_word(a.p11, CP_C))
+    a.p1.unsafe_store(t, ftz(a.p1.unsafe_load(t) + ftz(a.p2.unsafe_load(c))))
+
+
+@always_inline
+def op_nnc_ct3_out(t: Int, a: Args):
+    """out[n, c, z, h, w] of a 3-D transposed convolution (lane nn-layers-3d): op_rnv_col2im with the depth words
+    (the 3-D convolution's own input-gradient gather, (kd, kh, kw) ascending from +0.0), then + bias[c] when
+    i0 = 1 over D H W positions per channel (_ct_add_bias). p0 dcols [rows, C KD KH KW], p1 out, p2 bias; p11 the
+    CP_* descriptor and the depth words of the convolution whose input is this output. A separate code from
+    op_nnc_ct_out so the 2-D output reads no depth word."""
+    op_rnv_col2im(t, a)
+    var with_bias = a.i0 != 0
+    comptime if NN_LAYERS3D_SABOTAGE_CT3:
+        with_bias = False
+    if with_bias:
+        var d = a.p11
+        _ct_add_bias(t, a, rn_word(d, CP_LEN + RN_DEPTH_D) * rn_word(d, CP_H) * rn_word(d, CP_W))
 
 
 # ---------------------------------------------------------------- padding (x_cnn's bodies)
@@ -225,13 +276,61 @@ def op_nnc_up(t: Int, a: Args):
     comptime if NN_CONV_SABOTAGE_UP:
         l0h = th[3]
         l1h = th[2]
-    var x00 = ftz(a.p0.unsafe_load(base + th[0] * W + tw[0]))
-    var x01 = ftz(a.p0.unsafe_load(base + th[0] * W + tw[1]))
-    var x10 = ftz(a.p0.unsafe_load(base + th[1] * W + tw[0]))
-    var x11 = ftz(a.p0.unsafe_load(base + th[1] * W + tw[1]))
-    var r0 = ftz(ftz(identical_mul(tw[2], x00)) + ftz(identical_mul(tw[3], x01)))
-    var r1 = ftz(ftz(identical_mul(tw[2], x10)) + ftz(identical_mul(tw[3], x11)))
-    a.p1.unsafe_store(t, ftz(ftz(identical_mul(l0h, r0)) + ftz(identical_mul(l1h, r1))))
+    a.p1.unsafe_store(t, up_bilinear_at(a.p0, base, W, th[0], th[1], tw[0], tw[1], l0h, l1h, tw[2], tw[3]))
+
+
+@always_inline
+def up_bilinear_at(
+    x: FP, base: Int, W: Int, h0: Int, h1: Int, w0: Int, w1: Int, l0h: Float32, l1h: Float32, l0w: Float32,
+    l1w: Float32,
+) -> Float32:
+    """One plane's bilinear value, l0h (l0w x00 + l1w x01) + l1h (l0w x10 + l1w x11) (PyTorch's order), x the
+    plane at `base` with W columns: the one body of the 2-D upsampling (op_nnc_up) and of each depth plane of the
+    3-D one (op_nnc_up3). Moved out of op_nnc_up unchanged by lane nn-layers-3d (the same loads, products and
+    adds in the same order). A half-precision variant specialises the loads here (fp16-infer)."""
+    var x00 = ftz(x.unsafe_load(base + h0 * W + w0))
+    var x01 = ftz(x.unsafe_load(base + h0 * W + w1))
+    var x10 = ftz(x.unsafe_load(base + h1 * W + w0))
+    var x11 = ftz(x.unsafe_load(base + h1 * W + w1))
+    var r0 = ftz(ftz(identical_mul(l0w, x00)) + ftz(identical_mul(l1w, x01)))
+    var r1 = ftz(ftz(identical_mul(l0w, x10)) + ftz(identical_mul(l1w, x11)))
+    return ftz(ftz(identical_mul(l0h, r0)) + ftz(identical_mul(l1h, r1)))
+
+
+@always_inline
+def op_nnc_up3(t: Int, a: Args):
+    """Output word t of a 3-D upsampling (NCDHW, lane nn-layers-3d): nearest, the source voxel; trilinear,
+    l0d plane(z0) + l1d plane(z1), each plane up_bilinear_at's (PyTorch's upsample_trilinear3d order).
+    p0 x, p1 out; p11 UP3_*."""
+    var d = a.p11
+    var D = rn_word(d, UP3_D); var H = rn_word(d, UP3_H); var W = rn_word(d, UP3_W)
+    var OD = rn_word(d, UP3_OD); var OH = rn_word(d, UP3_OH); var OW = rn_word(d, UP3_OW)
+    var ow = _um(t, OW)
+    var s = _ud(t, OW)
+    var oh = _um(s, OH)
+    s = _ud(s, OH)
+    var od = _um(s, OD)
+    var nc = _ud(s, OD)
+    var hw = H * W
+    var base = nc * D * hw
+    if rn_word(d, UP3_MODE) == 0:
+        var z = up_nearest_index(od, D, _scale(d, UP3_SD))
+        var h = up_nearest_index(oh, H, _scale(d, UP3_SH))
+        var w = up_nearest_index(ow, W, _scale(d, UP3_SW))
+        a.p1.unsafe_store(t, ftz(a.p0.unsafe_load(base + z * hw + h * W + w)))
+        return
+    var align = rn_word(d, UP3_ALIGN) != 0
+    var td = up_linear_taps(od, D, _scale(d, UP3_SD), align)
+    var th = up_linear_taps(oh, H, _scale(d, UP3_SH), align)
+    var tw = up_linear_taps(ow, W, _scale(d, UP3_SW), align)
+    var l0d = td[2]
+    var l1d = td[3]
+    comptime if NN_LAYERS3D_SABOTAGE_UP3:
+        l0d = td[3]
+        l1d = td[2]
+    var p0 = up_bilinear_at(a.p0, base + td[0] * hw, W, th[0], th[1], tw[0], tw[1], th[2], th[3], tw[2], tw[3])
+    var p1 = up_bilinear_at(a.p0, base + td[1] * hw, W, th[0], th[1], tw[0], tw[1], th[2], th[3], tw[2], tw[3])
+    a.p1.unsafe_store(t, ftz(ftz(identical_mul(l0d, p0)) + ftz(identical_mul(l1d, p1))))
 
 
 @always_inline
@@ -312,6 +411,82 @@ def op_nnc_up_vjp(t: Int, a: Args):
 
 
 @always_inline
+def _up3_term(acc: Float32, hit: Bool, ld: Float32, lh: Float32, lw: Float32, g: Float32) -> Float32:
+    """acc + ((ld lh) lw) g when this tap reads the voxel (PyTorch's t0lambda * h0lambda * w0lambda * g)."""
+    if not hit:
+        return acc
+    return ftz(acc + ftz(identical_mul(ftz(identical_mul(ftz(identical_mul(ld, lh)), lw)), g)))
+
+
+@always_inline
+def op_nnc_up3_vjp(t: Int, a: Args):
+    """Input voxel t's gradient of a 3-D upsampling (lane nn-layers-3d): over the outputs (od, oh, ow) ascending
+    that read this voxel (up_candidates per axis, a hit tested per axis before the next axis's loop), the upstream
+    times its weight, each output's taps in the forward's order (d0 h0 w0, d0 h0 w1, .., d1 h1 w1), added from
+    +0.0. Parallel over input voxels, one thread a word, no atomics. p0 upstream, p1 dx; p11 UP3_*."""
+    var d = a.p11
+    var D = rn_word(d, UP3_D); var H = rn_word(d, UP3_H); var W = rn_word(d, UP3_W)
+    var OD = rn_word(d, UP3_OD); var OH = rn_word(d, UP3_OH); var OW = rn_word(d, UP3_OW)
+    var sd = _scale(d, UP3_SD); var sh = _scale(d, UP3_SH); var sw = _scale(d, UP3_SW)
+    var w = _um(t, W)
+    var s = _ud(t, W)
+    var h = _um(s, H)
+    s = _ud(s, H)
+    var z = _um(s, D)
+    var nc = _ud(s, D)
+    var gbase = nc * OD * OH * OW
+    var nearest = rn_word(d, UP3_MODE) == 0
+    var align = rn_word(d, UP3_ALIGN) != 0
+    var rd = up_candidates(z, OD, sd)
+    var rh = up_candidates(h, OH, sh)
+    var rw = up_candidates(w, OW, sw)
+    var acc = Float32(0)
+    for od in range(rd[0], rd[1]):
+        if nearest:
+            if up_nearest_index(od, D, sd) != z:
+                continue
+            for oh in range(rh[0], rh[1]):
+                if up_nearest_index(oh, H, sh) != h:
+                    continue
+                for ow in range(rw[0], rw[1]):
+                    if up_nearest_index(ow, W, sw) == w:
+                        acc = ftz(acc + ftz(a.p0.unsafe_load(gbase + (od * OH + oh) * OW + ow)))
+            continue
+        var td = up_linear_taps(od, D, sd, align)
+        var l0d = td[2]
+        var l1d = td[3]
+        comptime if NN_LAYERS3D_SABOTAGE_UP3:
+            l0d = td[3]
+            l1d = td[2]
+        if td[0] != z and td[1] != z:
+            continue
+        for oh in range(rh[0], rh[1]):
+            var th = up_linear_taps(oh, H, sh, align)
+            if th[0] != h and th[1] != h:
+                continue
+            for ow in range(rw[0], rw[1]):
+                var tw = up_linear_taps(ow, W, sw, align)
+                if tw[0] != w and tw[1] != w:
+                    continue
+                var g = ftz(a.p0.unsafe_load(gbase + (od * OH + oh) * OW + ow))
+                var d0 = td[0] == z
+                var d1 = td[1] == z
+                var h0 = th[0] == h
+                var h1 = th[1] == h
+                var w0 = tw[0] == w
+                var w1 = tw[1] == w
+                acc = _up3_term(acc, d0 and h0 and w0, l0d, th[2], tw[2], g)
+                acc = _up3_term(acc, d0 and h0 and w1, l0d, th[2], tw[3], g)
+                acc = _up3_term(acc, d0 and h1 and w0, l0d, th[3], tw[2], g)
+                acc = _up3_term(acc, d0 and h1 and w1, l0d, th[3], tw[3], g)
+                acc = _up3_term(acc, d1 and h0 and w0, l1d, th[2], tw[2], g)
+                acc = _up3_term(acc, d1 and h0 and w1, l1d, th[2], tw[3], g)
+                acc = _up3_term(acc, d1 and h1 and w0, l1d, th[3], tw[2], g)
+                acc = _up3_term(acc, d1 and h1 and w1, l1d, th[3], tw[3], g)
+    a.p1.unsafe_store(t, acc)
+
+
+@always_inline
 def apply_nn_conv[OP: Int](t: Int, a: Args):
     comptime if OP == OP_NNC_CT_OUT:
         op_nnc_ct_out(t, a)
@@ -333,3 +508,10 @@ def apply_nn_conv[OP: Int](t: Int, a: Args):
         op_nnc_up(t, a)
     elif OP == OP_NNC_UP_VJP:
         op_nnc_up_vjp(t, a)
+    # lane nn-layers-3d: the 3-D codes, after every 2-D code (a compile-time chain: nothing at run time)
+    elif OP == OP_NNC_CT3_OUT:
+        op_nnc_ct3_out(t, a)
+    elif OP == OP_NNC_UP3:
+        op_nnc_up3(t, a)
+    elif OP == OP_NNC_UP3_VJP:
+        op_nnc_up3_vjp(t, a)
