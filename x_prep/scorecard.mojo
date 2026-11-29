@@ -81,7 +81,9 @@ comptime SCQ_MIN_EV = 11
 comptime SCQ_MIN_NEV = 12
 comptime SCQ_CAT_MIN = 13
 comptime SCQ_HAS_CAT = 14
-comptime SCQ_WORDS = 15
+comptime SCQ_MAX_EV = 15
+comptime SCQ_MAX_NEV = 16
+comptime SCQ_WORDS = 17
 
 # the per-feature integer outputs (header words, then 3 words per table row: count, event, non-event)
 comptime SCO_NBINS = 0
@@ -273,6 +275,8 @@ struct ScPlan(Copyable, Movable):
     var min_nev: Int
     var cat_min: Int
     var has_cat: Int
+    var max_ev: Int
+    var max_nev: Int
     var diff: Float32
 
 
@@ -281,7 +285,7 @@ def sc_plan(q: ScI, qf: ScF) -> ScPlan:
     return ScPlan(Int(q[SCQ_N]), Int(q[SCQ_D]), Int(q[SCQ_S]), Int(q[SCQ_METHOD]), Int(q[SCQ_M]),
                   Int(q[SCQ_MIN_PREBIN]), Int(q[SCQ_MIN_BIN]), Int(q[SCQ_MAX_BIN]), Int(q[SCQ_MIN_NB]),
                   Int(q[SCQ_MAX_NB]), Int(q[SCQ_TREND]), Int(q[SCQ_MIN_EV]), Int(q[SCQ_MIN_NEV]),
-                  Int(q[SCQ_CAT_MIN]), Int(q[SCQ_HAS_CAT]), qf[0])
+                  Int(q[SCQ_CAT_MIN]), Int(q[SCQ_HAS_CAT]), Int(q[SCQ_MAX_EV]), Int(q[SCQ_MAX_NEV]), qf[0])
 
 
 @fieldwise_init
@@ -355,6 +359,8 @@ def _group_ok(a: Int, b: Int, ct: ScI, ce: ScI, plan: ScPlan) -> Bool:
     var t = Int(ct[b + 1]) - Int(ct[a])
     var e = Int(ce[b + 1]) - Int(ce[a])
     if t < plan.min_bin or (plan.max_bin > 0 and t > plan.max_bin):
+        return False
+    if (plan.max_ev > 0 and e > plan.max_ev) or (plan.max_nev > 0 and t - e > plan.max_nev):
         return False
     return e >= plan.min_ev and t - e >= plan.min_nev and e > 0 and e < t
 
@@ -1193,6 +1199,18 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     var oi = outi + j * SC_KS_OI
     var of_ = outf + j * SC_KS_OF
     sc_heap_sort_u64(u, ub, total)
+    if total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF):
+        # a NaN (the key order puts it last): scipy's nan_policy "propagate", every result NaN, method word -1
+        var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+        of_[0] = nan
+        of_[1] = nan
+        of_[2] = nan
+        of_[3] = Float32(0)
+        oi[0] = Int32(0)
+        oi[1] = Int32(-1)
+        oi[2] = Int32(n1)
+        oi[3] = Int32(n2)
+        return
     var c1 = 0
     var c2 = 0
     var k0 = 0

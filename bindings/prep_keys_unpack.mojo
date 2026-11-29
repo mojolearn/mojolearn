@@ -35,6 +35,20 @@ comptime PREP_OPN_F_REGRESSION = 22
 comptime PREP_OPN_R_REGRESSION = 23
 # lane sc-stats-1 (2026-11-28): rank_genes_groups (bindings/prep_markers_native_door.mojo)
 comptime PREP_OPN_RANK_GENES_GROUPS = 24
+# lane scorecard-1 (2026-11-29): the scorecard and inference functions (bindings/prep_scorecard_native_door.mojo),
+# one contiguous range after every other prep operation: bindings/prep_owner_native_door.mojo tests it last
+comptime PREP_OPN_WOE_BINNING = 25
+comptime PREP_OPN_WOE_TRANSFORM = 26
+comptime PREP_OPN_SELECT_FEATURES_BY_IV = 27
+comptime PREP_OPN_SCORECARD_POINTS = 28
+comptime PREP_OPN_SCORECARD_SCORE = 29
+comptime PREP_OPN_POPULATION_STABILITY_INDEX = 30
+comptime PREP_OPN_CHARACTERISTIC_STABILITY_INDEX = 31
+comptime PREP_OPN_KS_2SAMP = 32
+comptime PREP_OPN_SCORECARD_KS = 33
+comptime PREP_OPN_LOGISTIC_INFERENCE = 34
+comptime PREP_OPN_SCORECARD_FIRST = PREP_OPN_WOE_BINNING
+comptime PREP_OPN_SCORECARD_LAST = PREP_OPN_LOGISTIC_INFERENCE
 
 
 struct PrepKeys(Defaultable, Movable):
@@ -481,6 +495,17 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "f_regression", PREP_OPN_F_REGRESSION)
     py_op_add(ops, "r_regression", PREP_OPN_R_REGRESSION)
     py_op_add(ops, "rank_genes_groups", PREP_OPN_RANK_GENES_GROUPS)
+    # lane scorecard-1: once per process, at table fill
+    py_op_add(ops, "woe_binning", PREP_OPN_WOE_BINNING)
+    py_op_add(ops, "woe_transform", PREP_OPN_WOE_TRANSFORM)
+    py_op_add(ops, "select_features_by_iv", PREP_OPN_SELECT_FEATURES_BY_IV)
+    py_op_add(ops, "scorecard_points", PREP_OPN_SCORECARD_POINTS)
+    py_op_add(ops, "scorecard_score", PREP_OPN_SCORECARD_SCORE)
+    py_op_add(ops, "population_stability_index", PREP_OPN_POPULATION_STABILITY_INDEX)
+    py_op_add(ops, "characteristic_stability_index", PREP_OPN_CHARACTERISTIC_STABILITY_INDEX)
+    py_op_add(ops, "ks_2samp", PREP_OPN_KS_2SAMP)
+    py_op_add(ops, "scorecard_ks", PREP_OPN_SCORECARD_KS)
+    py_op_add(ops, "logistic_inference", PREP_OPN_LOGISTIC_INFERENCE)
     nk[].ops = ops
     nk[].ready = True
 

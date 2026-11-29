@@ -14,7 +14,7 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
   SC_OP_BIN_FIT    a [x (f32 n x d, NaN = missing), y (i32 n, 0 / 1), kinds (i32 d), special (f32 s; 0 when s = 0),
                       outi (i32 d x sc_oi_stride), outf (f32 d x sc_of_stride), cv (f32 d x n, or 1), cb (i32 d x n,
                       or 1)]
-                   p [the 15 plan words SCQ_*]   f [min_event_rate_diff]
+                   p [the 17 plan words SCQ_*]   f [min_event_rate_diff]
   SC_OP_BIN_APPLY  a [x (f32 rows x d), kinds, special, bi (the fit's outi), bf (outf), cv, cb, points (f32 d x rows of
                       the table; 0 unless the score), out_f (f32 rows x d, or rows for the score; 0 for indices),
                       out_i (i32 rows x d for indices, else 0)]
@@ -61,7 +61,7 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     var want_f = 0
     if operation == SC_OP_BIN_FIT:
         want_a = 8
-        want_p = 15
+        want_p = 17
         want_f = 1
     elif operation == SC_OP_BIN_APPLY:
         want_a = 10
