@@ -193,7 +193,7 @@ struct LouvainRequest(Copyable, Movable):
 
 
 struct LouvainOutcome(Copyable, Movable):
-    var communities: Int
+    var communities = 0
     var modularity: Float64
     var levels: Float64
 
@@ -271,7 +271,7 @@ struct LeidenRequest(Copyable, Movable):
 
 
 struct LeidenOutcome(Copyable, Movable):
-    var communities: Int
+    var communities = 0
     var quality: Float64
     var iterations: Float64
 
@@ -565,7 +565,7 @@ struct PhenographOutcome(Movable):
     var indices: List[Int32]
     var data: List[Float32]
     var nnz: Int
-    var communities: Int
+    var communities = 0
     var quality: Float64
     var iterations: Float64
 
@@ -626,7 +626,7 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest) raises -> Pheno
     _ = info^
     xn_ph_edges_check(out.nnz)
     var vals = _f32_at(out.data) if request.weighted else 0
-    var communities: Int
+    var communities = 0
     if request.algo == XN_PH_LOUVAIN:
         var lo = louvain_fit_run(driver, LouvainRequest(True, request.out_indptr, _i32_at(out.indices), vals,
                                                         out.nnz, 0, request.labels, n, 0, request.resolution,
