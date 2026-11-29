@@ -54,7 +54,7 @@ FAMILIES = (
         ),
         inference_lanes=(),
         forest_kinds=(),
-        classes=("LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "PageRank", "connected_components", "Louvain", "Leiden", "shared_neighbors_graph", "PAGA", "SVGP", "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors", "fingerprint_radius_neighbors_graph", "spatial_neighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor"),
+        classes=("LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "PageRank", "connected_components", "Louvain", "Leiden", "shared_neighbors_graph", "PAGA", "SVGP", "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors", "fingerprint_radius_neighbors_graph", "spatial_neighbors"),
         display="the neighbors + kernel expansion lane",
         host_modules=("x_neighbors/items.mojo", "x_neighbors/host_ops.mojo",
                       "x_neighbors/proba64_nc.mojo", "checks/f64_words.mojo"),
