@@ -294,8 +294,8 @@ def gnn_dmpnn[E: Exec](
     dropout(W_d [H_v, V_d] + b_d) after the output layer; with molecule descriptors X_d: the fingerprint is
     [readout, X_d] before the head (chemprop v2 MPNN.fingerprint)."""
     var name = String("dmpnn")
-    if len(ints) != 17 or len(fs) != 2:
-        raise Error("ValueError: ops: dmpnn takes 17 integers and 2 floats")
+    if len(ints) != 17 or len(fs) != 3:
+        raise Error("ValueError: ops: dmpnn takes 17 integers and 3 floats")
     var depth = ints[0]
     var act = _gnn_act_code(ints[1], name)
     var readout = ints[2]
@@ -315,6 +315,12 @@ def gnn_dmpnn[E: Exec](
     var counter = ints[16]
     var p = fs[0]
     var norm = fs[1]
+    # the head's own dropout: chemprop v2 MLP.build(..., dropout) of the predictor
+    # (chemprop/nn/predictors.py:115, chemprop/nn/ffn.py:45-56), separate from the message passing's
+    # (chemprop/nn/message_passing/base.py:62); the door passes `dropout` when ffn_dropout is None
+    var p_ffn = fs[2]
+    if not (p_ffn >= Float32(0) and p_ffn < Float32(1)):
+        raise Error("ValueError: ops: dmpnn: ffn_dropout must be in [0, 1)")
     if depth < 1:
         raise Error("ValueError: ops: dmpnn: depth must be at least 1, got " + String(depth))
     if readout != GNN_READ_MEAN and readout != GNN_READ_SUM and readout != GNN_READ_NORM:
@@ -474,7 +480,7 @@ def gnn_dmpnn[E: Exec](
     # the feed-forward head
     for j in range(n_ffn):  # driver-loop: over the head's layers (model structure)
         if j > 0:
-            fp = _gnn_dropout(tape, ex, _gnn_act(tape, ex, fp, ffn_act), p, training, seed, site, counter)
+            fp = _gnn_dropout(tape, ex, _gnn_act(tape, ex, fp, ffn_act), p_ffn, training, seed, site, counter)
             site += 1
         fp = tape.linear(ex, fp, x[k_ffn + 2 * j], Optional[Tensor](x[k_ffn + 2 * j + 1]), 0)
     return fp

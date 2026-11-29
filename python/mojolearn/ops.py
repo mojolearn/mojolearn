@@ -3655,7 +3655,7 @@ class Session:
     def dmpnn(self, atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o,
               b_i=None, b_h=None, depth=3, activation="relu", aggregation="mean", aggregation_norm=100.0,
               atom_messages=False, undirected=False, dropout=0.0, training=False, seed=0, counter=0, ffn=(),
-              ffn_activation=None, V_d=None, W_d=None, b_d=None, X_d=None, batch_norm=False):
+              ffn_activation=None, V_d=None, W_d=None, b_d=None, X_d=None, batch_norm=False, ffn_dropout=None):
         """Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.
 
         The molecules form one graph: every bond appears as two directed bonds ``src[b] -> dst[b]``, and
@@ -3696,6 +3696,7 @@ class Session:
             'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'silu' (or 'swish'), 'gelu' or 'sigmoid'.
         aggregation : {'mean', 'sum', 'norm'}, default 'mean'
             How each molecule combines its atoms; 'norm' is the sum divided by ``aggregation_norm``.
+            chemprop's command line trains with 'norm'.
         aggregation_norm : float, default 100.0
         atom_messages : bool, default False
             Pass messages on atoms instead of bonds (chemprop's ``AtomMessagePassing``).
@@ -3720,13 +3721,18 @@ class Session:
         X_d : tensor, optional
             Extra molecule descriptors ``(num_molecules, d_xd)``, joined to each fingerprint before the head.
         batch_norm : bool, default False
-            ``True`` is refused: pass ``ffn=()``, apply :meth:`batch_norm` to the fingerprints and then the
-            head's :meth:`linear` layers.
+            ``True`` is refused: pass ``ffn=()`` and ``X_d=None``, apply :meth:`batch_norm` to the
+            fingerprints, join ``X_d`` (chemprop normalises before joining the descriptors), then the head's
+            :meth:`linear` layers.
+        ffn_dropout : float, optional
+            The head's dropout probability (chemprop's predictor ``dropout``); ``dropout`` when None.
 
         Returns
         -------
         tensor
-            ``(num_molecules, hidden_size)``, or with a head ``(num_molecules, outputs)``.
+            ``(num_molecules, hidden_size)``, or with a head ``(num_molecules, outputs)``: the head's raw
+            outputs (chemprop's training outputs); apply a sigmoid, a softmax or the target scaling for
+            chemprop's ``predict`` outputs. chemprop's default head (``n_layers=1``) is two ``ffn`` pairs.
 
         Example
         -------
@@ -3750,7 +3756,8 @@ class Session:
         return _SESSION_CALL(self, "dmpnn", (atom_features, bond_features, src, dst, rev, batch, num_molecules,
                                              W_i, W_h, W_o, b_o, b_i, b_h, depth, activation, aggregation,
                                              aggregation_norm, atom_messages, undirected, dropout, training, seed,
-                                             counter, ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm))
+                                             counter, ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm,
+                                             ffn_dropout))
 
     def mesh_block(self, grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation="swish", eps=1e-5,
                    gnn_msg_steps=None):

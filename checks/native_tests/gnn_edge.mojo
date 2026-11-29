@@ -523,7 +523,7 @@ def run_dmpnn_case[E: Exec](mut ex: E, atom: Bool) raises -> List[Float32]:
         ts.append(_put(tape, ex, run, host[t], shapes[t][0], shapes[t][1], not descriptor))
     var ints: List[Int] = [3, act, readout, 1 if atom else 0, 1 if atom else 0, 1, 1, 1, _B, n_ffn, act, 0,
                            1 if d_vd > 0 else 0, 1 if d_xd > 0 else 0, 0, 0, 0]
-    var fs: List[Float32] = [Float32(0.0), norm]
+    var fs: List[Float32] = [Float32(0.0), norm, Float32(0.0)]
     var y = gnn_session_op(tape, ex, OPS_GNN_DMPNN, run.x, run.iw, ints, fs)
     _require(tape.rows(y) == _B and tape.cols(y) == width, name + ": the result shape")
     var got = tape.values(ex, y)
@@ -754,7 +754,7 @@ def _dm_dropout_call[E: Exec](mut ex: E, p: Float32, training: Int, counter: Int
     _ = _put(tape, ex, run, _vals((_FA + _H) * _H, UInt64(67), 0.6), _FA + _H, _H, False)
     _ = _put(tape, ex, run, _vals(_H, UInt64(71), 0.2), 1, _H, False)
     var ints: List[Int] = [3, 0, GNN_READ_MEAN, 0, 0, 1, 0, 0, _B, 0, 0, training, 0, 0, 7, 0, counter]
-    var fs: List[Float32] = [p, Float32(100.0)]
+    var fs: List[Float32] = [p, Float32(100.0), p]
     var y = gnn_session_op(tape, ex, OPS_GNN_DMPNN, run.x, run.iw, ints, fs)
     var got = tape.values(ex, y)
     tape.release(ex)
@@ -831,7 +831,7 @@ def run_refusals[E: Exec](mut ex: E) raises -> List[Float32]:
     _ = _put(t3, ex, r3, _vals((_FA + _H) * _H, UInt64(67), 0.6), _FA + _H, _H, False)
     _ = _put(t3, ex, r3, _vals(_H, UInt64(71), 0.2), 1, _H, False)
     var i3: List[Int] = [3, 0, GNN_READ_MEAN, 0, 0, 0, 0, 0, _B, 0, 0, 0, 0, 0, 0, 0, 0]
-    var f3: List[Float32] = [Float32(0.0), Float32(100.0)]
+    var f3: List[Float32] = [Float32(0.0), Float32(100.0), Float32(0.0)]
     try:
         _ = gnn_session_op(t3, ex, OPS_GNN_DMPNN, r3.x, r3.iw, i3, f3)
         _fail("dmpnn accepted bond messages without rev")

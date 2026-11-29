@@ -35,7 +35,7 @@ def test_parameter_names():
         "self", "atom_features", "bond_features", "src", "dst", "rev", "batch", "num_molecules", "W_i", "W_h",
         "W_o", "b_o", "b_i", "b_h", "depth", "activation", "aggregation", "aggregation_norm", "atom_messages",
         "undirected", "dropout", "training", "seed", "counter", "ffn", "ffn_activation", "V_d", "W_d", "b_d", "X_d",
-        "batch_norm"]
+        "batch_norm", "ffn_dropout"]
     assert list(inspect.signature(ops.Session.mesh_block).parameters) == [
         "self", "grid_nodes", "mesh_nodes", "grid2mesh", "mesh", "mesh2grid", "weights", "activation", "eps",
         "gnn_msg_steps"]
@@ -50,6 +50,7 @@ def test_defaults():
     assert (p["depth"].default, p["activation"].default, p["aggregation"].default) == (3, "relu", "mean")
     assert (p["aggregation_norm"].default, p["dropout"].default) == (100.0, 0.0)
     assert (p["atom_messages"].default, p["undirected"].default, p["batch_norm"].default) == (False, False, False)
+    assert p["ffn_dropout"].default is None  # chemprop's predictor dropout; the message dropout when None
     p = inspect.signature(ops.Session.mesh_block).parameters
     assert (p["activation"].default, p["eps"].default) == ("swish", 1e-5)  # GraphCast
 

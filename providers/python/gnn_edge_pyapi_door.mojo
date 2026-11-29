@@ -146,10 +146,11 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
     if op == _SOP_GNN_DMPNN:
         # (atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o, b_i, b_h, depth,
         #  activation, aggregation, aggregation_norm, atom_messages, undirected, dropout, training, seed, counter,
-        #  ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm)
+        #  ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm, ffn_dropout)
         if _gnn_flag(args[29], "batch_norm") == 1:
-            raise Error("ValueError: dmpnn: batch_norm=True is not part of this operation; pass ffn=() and apply "
-                        + "Session.batch_norm to the fingerprints, then the head's Session.linear layers")
+            raise Error("ValueError: dmpnn: batch_norm=True is not part of this operation; pass ffn=() and X_d=None, "
+                        + "apply Session.batch_norm to the fingerprints, join X_d, then the head's Session.linear "
+                        + "layers")
         hs = [_gnn_handle(args[0], "atom_features"), _gnn_handle(args[1], "bond_features"),
               _gnn_handle(args[2], "src"), _gnn_handle(args[3], "dst")]
         var has_rev = 0 if _gnn_nil(args[4]) else 1
@@ -205,7 +206,9 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
                 has_xd]
         _gnn_seed(args[21], ints)
         ints.append(_gnn_int(args[22], "counter", 0))
-        fs = [_gnn_number(args[19], "dropout"), _gnn_number(args[16], "aggregation_norm")]
+        var p = _gnn_number(args[19], "dropout")
+        var p_ffn = p if _gnn_nil(args[30]) else _gnn_number(args[30], "ffn_dropout")
+        fs = [p, _gnn_number(args[16], "aggregation_norm"), p_ffn]
         return OPS_GNN_DMPNN
     if op == _SOP_GNN_MESH_BLOCK:
         # (grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation, eps, gnn_msg_steps)
