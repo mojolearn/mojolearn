@@ -20,6 +20,10 @@ requires the same words. One `AUTOCAST_HALF digest` line over every compared wor
     becomes 1176 x 2^-11 (ties to even), where the float32 difference would keep 2353 x 2^-12.
 Fault arms: coverage-autograd-autocast_round_toward_zero_cpu / _gpu (the table's round-up cases fail).
 Fault arm coverage-autograd-autocast_resident_unrounded_gpu: the kept block's case fails (unrounded 0.1).
+  - (lane fp16-storage-1) the kept float32 block: model_predict(resident=True) of the float32 instantiation reads
+    the block in place and gives the per-call words (0.1, unrounded); the host store of the float16 block
+    (sequence/model_resident_host.mojo) finds a kept block at its address under its token and frees it for a new
+    token. Fault arm coverage-autograd-autocast_resident_unrounded_cpu: the kept block's case fails on the CPU column.
 """
 from std.memory import bitcast
 from std.testing import TestSuite
@@ -33,6 +37,9 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from sequence.model_resident_host import _lookup as _host_lookup, _adopt as _host_adopt  # lane fp16-storage-1
+from sequence.model_resident_host import model_resident_host_unpin
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY
 
 
 def _fail(message: String) raises:
@@ -241,7 +248,9 @@ def _predict_words[E: Exec](mut ex: E, prog: List[Int], params: List[Float32], x
     if kept:
         var block = ex.alloc(spec.n_params)
         ex.upload(block, host_params, spec.n_params)
-        model_half_params_build(ex, spec, block)
+        if transform >= OUT_AUTOCAST_F16:
+            # lane fp16-storage-1: only the float16 block is rounded; the float32 block is the parameters as they are
+            model_half_params_build(ex, spec, block)
         _ = model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), 1, 2), 1, block,
                           FP(unsafe_from_address=Int(out.unsafe_ptr())), 4096, transform, resident=True)
     else:
@@ -298,3 +307,46 @@ def test_kept_block_and_binary_probabilities() raises:
                 _fail("kept case " + String(i) + ": the device word " + hex(dw[i]) + " differs from the host's "
                       + hex(hw[i]))
     print("AUTOCAST_HALF kept digest", digest)
+
+
+# lane fp16-storage-1: the kept float32 block (read in place, resident=True, by the float32 instantiation) and the
+# host store of the float16 block (sequence/model_resident_host.mojo)
+def _f32_kept_cases[E: Exec](mut ex: E) raises -> List[UInt32]:
+    var words = List[UInt32]()
+    var tenth: List[Float32] = [Float32(1.0), Float32(0.1), Float32(0.0)]
+    # the float32 block read in place: 0.1 x 1 = 0.1 exactly as the per-call copy gives (no rounding on this path)
+    var kept = _predict_words(ex, _linear_prog(), tenth, Float32(0.0), Float32(1.0), OUT_RAW, 1, True)
+    var per_call = _predict_words(ex, _linear_prog(), tenth, Float32(0.0), Float32(1.0), OUT_RAW, 1, False)
+    if kept[0] != UInt32(0x3DCCCCCD) or per_call[0] != kept[0]:
+        _fail("the kept float32 block gives " + hex(kept[0]) + ", the per-call copy " + hex(per_call[0])
+              + ", want 0x3dcccccd (0.1)")
+    words.append(kept[0])
+    _ = tenth^
+    return words^
+
+
+def test_kept_float32_block_and_host_store() raises:
+    var host = HostExec()
+    var hw = _f32_kept_cases(host)
+    comptime if not CPU_COLUMN_BUILD:
+        var dev = DeviceExec()
+        var dw = _f32_kept_cases(dev)
+        if dw[0] != hw[0]:
+            _fail("kept float32 case: the device word " + hex(dw[0]) + " differs from the host's " + hex(hw[0]))
+    # the host store: a block kept under (key, token) is found pinned at the same address; a new token frees it
+    var key = 0x5000 + SEQ_RESIDENT_HALF_KEY  # an aligned owner word (no live model has it in this process)
+    var block: List[Float32] = [Float32(0.5), Float32(0.25)]
+    var address = _host_adopt(key, 7, 2, block^)
+    if address == 0:
+        _fail("the host store kept nothing")
+    model_resident_host_unpin(key)
+    var again = _host_lookup(key, 7, 2)
+    if again != address:
+        _fail("the host store lookup gave " + String(again) + ", the kept block is at " + String(address))
+    var kept_value = FP(unsafe_from_address=again)[1]
+    model_resident_host_unpin(key)
+    if kept_value != Float32(0.25):
+        _fail("the host store block holds " + String(kept_value) + ", want 0.25")
+    if _host_lookup(key, 8, 2) != 0:
+        _fail("a new token found the old host block")
+    print("AUTOCAST_HALF kept float32", hex(hw[0]))

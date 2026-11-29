@@ -67,14 +67,36 @@ def test_half_spelling_and_the_kept_weights_give_the_same_bits():
     assert np.array_equal(a, m.predict(x, dtype="float16"))
 
 
-def test_params_are_read_only_after_a_float16_predict_only():
+def test_params_are_read_only_after_the_first_predict():
+    # lane fp16-storage-1: the float32 weights are kept too, so any predict marks params_ read-only
     m, x, _ = regressor()
-    m.predict(x)
-    assert m.params_.flags.writeable  # the float32 predict changes nothing
+    assert m.params_.flags.writeable  # a fit alone changes nothing
+    full = m.predict(x)
+    assert not m.params_.flags.writeable
+    with pytest.raises(ValueError):
+        m.params_[0] = 1.0  # an in-place edit cannot leave the kept float32 weights stale
+    assert np.array_equal(full, m.predict(x))  # the kept float32 weights give the same bits
     m.predict(x, dtype="float16")
     assert not m.params_.flags.writeable
     with pytest.raises(ValueError):
-        m.params_[0] = 1.0  # an in-place edit cannot leave the kept float16 weights stale
+        m.params_[0] = 1.0  # nor the kept float16 weights
+
+
+def test_float32_predict_follows_new_weights():
+    m, x, y = regressor(lr=0.2)
+    before = m.predict(x)
+    m.fit(x, y, epochs=2, batch_size=16, shuffle=False, seed=0, resume=True)  # in place
+    twin, _, _ = regressor(lr=0.2)
+    twin.load_state_dict(m.state_dict())
+    resumed = m.predict(x)
+    assert np.array_equal(resumed, twin.predict(x)) and not np.array_equal(resumed, before)
+    m.load_state_dict(regressor(lr=0.2)[0].state_dict())
+    assert np.array_equal(m.predict(x), before)
+    m.params_ = np.zeros_like(m.params_)  # a new params_ array: the supported way to change weights
+    assert np.array_equal(m.predict(x), np.zeros_like(before))
+    m.params_.flags.writeable = True
+    m.params_[:] = twin.params_  # made writeable again and edited: the next predict sees it
+    assert np.array_equal(m.predict(x), resumed)
 
 
 def test_new_weights_after_fit_resume_and_load_state_dict():
