@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The GPU column of the pharmacometrics numerics (lane pk-ode-1): the inputs are uploaded once, ONE launch runs
+every unit (one thread per matrix, (matrix, time) pair or subject; pkpd/kernels.mojo), the results come back in one
+synchronize. No host step between upload and download."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from pkpd.bodies import FPtr, IPtr, PK_MMAX
+from pkpd.expm_bodies import pk_expm_ws_words
+from pkpd.engine import PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_STAT_WORDS, PK_REC_F, PK_REC_I, pk_engine_words
+from pkpd.ode_bodies import PK_METHOD_RK45, PK_METHOD_BDF
+from pkpd.rhs_bodies import PK_TERMS_MAX, PK_TERM_WORDS
+from pkpd.kernels import pk_expm_kernel, pk_expm_affine_kernel, pk_sim_kernel
+from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr, pkpd_affine_words
+
+#: Threads per block. A subject's thread carries the engine's scalars and its solver's loop state in registers; a
+#: small block keeps occupancy from collapsing on the register-heavy integrators (cost reasoning, every vendor).
+comptime _TPB = 64
+
+
+def _grid(units: Int) -> Int:
+    return (units + _TPB - 1) // _TPB if units > 0 else 1
+
+
+struct _PkpdContext(Defaultable, Movable):
+    """ONE process-lifetime DeviceContext for every pkpd entry (the x_cluster `_ClusterContext` pattern: a context
+    per call tore down while buffers lived; on Metal it exhausts the command queues). One slot per numeric tier."""
+    var ctx: Optional[DeviceContext]
+    var ctx_lock: List[Int64]
+
+    def __init__(out self):
+        self.ctx = Optional[DeviceContext]()
+        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _CTX_NAME = "MojolearnPkpdContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPkpdContextFastV1"
+comptime PKPD_CONTEXT = SharedSlot[_PkpdContext, _CTX_NAME, 1]
+
+
+def pkpd_ctx() raises -> DeviceContext:
+    var slot = PKPD_CONTEXT.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    shared_slot_lock(word)
+    try:
+        if not slot[].ctx:
+            slot[].ctx = DeviceContext()
+        return slot[].ctx.value().copy()
+    finally:
+        shared_slot_unlock(word)
+
+
+def _up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_fptr(address))
+    return buf^
+
+
+def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    var buf = ctx.enqueue_create_buffer[DType.int32](count if count > 0 else 1)
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_iptr(address))
+    return buf^
+
+
+def pkpd_expm_device(aa: Int, pp: Int) raises:
+    var b = pk_word(pp, 0)
+    var n = pk_word(pp, 1)
+    var words = pk_expm_ws_words(n)
+    var ctx = pkpd_ctx()
+    var d_a = _up_f(ctx, pk_word(aa, 0), b * n * n)
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](b * n * n)
+    var d_st = ctx.enqueue_create_buffer[DType.int32](b)
+    var d_ws = ctx.enqueue_create_buffer[DType.float32](b * words)
+    var d_piv = ctx.enqueue_create_buffer[DType.int32](b * PK_MMAX)
+    ctx.enqueue_function[pk_expm_kernel](
+        d_a.unsafe_ptr(), d_dst.unsafe_ptr(), d_st.unsafe_ptr(), d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(b),
+        Int32(n), Int32(words), grid_dim=_grid(b), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 1)), src_buf=d_dst)
+    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 2)), src_buf=d_st)
+    ctx.synchronize()
+    _ = d_a^
+    _ = d_dst^
+    _ = d_st^
+    _ = d_ws^
+    _ = d_piv^
+
+
+def pkpd_expm_affine_device(aa: Int, pp: Int) raises:
+    var b = pk_word(pp, 0)
+    var n = pk_word(pp, 1)
+    var m = pk_word(pp, 2)
+    var units = b * m
+    var words = pkpd_affine_words(n)
+    var ctx = pkpd_ctx()
+    var d_a = _up_f(ctx, pk_word(aa, 0), b * n * n)
+    var d_x0 = _up_f(ctx, pk_word(aa, 1), b * n)
+    var d_u = _up_f(ctx, pk_word(aa, 2), b * n)
+    var d_t = _up_f(ctx, pk_word(aa, 3), m)
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](units * n)
+    var d_st = ctx.enqueue_create_buffer[DType.int32](units)
+    var d_ws = ctx.enqueue_create_buffer[DType.float32](units * words)
+    var d_piv = ctx.enqueue_create_buffer[DType.int32](units * PK_MMAX)
+    ctx.enqueue_function[pk_expm_affine_kernel](
+        d_a.unsafe_ptr(), d_x0.unsafe_ptr(), d_u.unsafe_ptr(), d_t.unsafe_ptr(), d_dst.unsafe_ptr(),
+        d_st.unsafe_ptr(), d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(units), Int32(n), Int32(m), Int32(words),
+        grid_dim=_grid(units), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 4)), src_buf=d_dst)
+    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 5)), src_buf=d_st)
+    ctx.synchronize()
+    _ = d_a^
+    _ = d_x0^
+    _ = d_u^
+    _ = d_t^
+    _ = d_dst^
+    _ = d_st^
+    _ = d_ws^
+    _ = d_piv^
+
+
+def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
+    var route = pk_word(pp, 1)
+    var n = pk_word(pp, 2)
+    var subjects = pk_word(pp, 3)
+    var rows = pk_word(pp, 4)
+    var nparams = pk_word(pp, 5)
+    var words = pk_engine_words(METHOD, route, n)
+    var ctx = pkpd_ctx()
+    var d_rf = _up_f(ctx, pk_word(aa, 0), rows * PK_REC_F)
+    var d_ri = _up_i(ctx, pk_word(aa, 1), rows * PK_REC_I)
+    var d_off = _up_i(ctx, pk_word(aa, 2), subjects + 1)
+    var d_prm = _up_f(ctx, pk_word(aa, 3), subjects * nparams)
+    var d_dmod = _up_f(ctx, pk_word(aa, 4), subjects * 4 * n)
+    var d_x0 = _up_f(ctx, pk_word(aa, 5), subjects * n)
+    var d_spec = _up_i(ctx, pk_word(aa, 6), 1 + PK_TERM_WORDS * PK_TERMS_MAX)
+    var d_out = ctx.enqueue_create_buffer[DType.float32](rows * n)
+    var d_stat = ctx.enqueue_create_buffer[DType.int32](subjects * PK_STAT_WORDS)
+    var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
+    var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * PK_MMAX)
+    ctx.enqueue_function[pk_sim_kernel[METHOD]](
+        d_rf.unsafe_ptr(), d_ri.unsafe_ptr(), d_off.unsafe_ptr(), d_prm.unsafe_ptr(), d_dmod.unsafe_ptr(),
+        d_x0.unsafe_ptr(), d_spec.unsafe_ptr(), d_out.unsafe_ptr(), d_stat.unsafe_ptr(), d_ws.unsafe_ptr(),
+        d_piv.unsafe_ptr(), Int32(subjects), Int32(rows), Int32(route), Int32(n), Int32(nparams),
+        Int32(pk_word(pp, 6)), Int32(pk_word(pp, 7)), Int32(pk_word(pp, 8)), Float32(pk_real(ff, 0)),
+        Float32(pk_real(ff, 1)), Float32(pk_real(ff, 2)), Float32(pk_real(ff, 3)), Float32(pk_real(ff, 4)),
+        Float32(pk_real(ff, 5)), Int32(words), grid_dim=_grid(subjects), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_out)
+    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 8)), src_buf=d_stat)
+    ctx.synchronize()
+    _ = d_rf^
+    _ = d_ri^
+    _ = d_off^
+    _ = d_prm^
+    _ = d_dmod^
+    _ = d_x0^
+    _ = d_spec^
+    _ = d_out^
+    _ = d_stat^
+    _ = d_ws^
+    _ = d_piv^
+
+
+def pkpd_sim_device(aa: Int, pp: Int, ff: Int) raises:
+    var method = pk_word(pp, 0)
+    if method == PK_METHOD_ANALYTIC3:
+        _sim_device[PK_METHOD_ANALYTIC3](aa, pp, ff)
+    elif method == PK_METHOD_EXPM:
+        _sim_device[PK_METHOD_EXPM](aa, pp, ff)
+    elif method == PK_METHOD_RK45:
+        _sim_device[PK_METHOD_RK45](aa, pp, ff)
+    else:
+        _sim_device[PK_METHOD_BDF](aa, pp, ff)

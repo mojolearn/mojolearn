@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The typed pharmacometrics requests and their native descriptor ABI (lane pk-ode-1, 2026-11-29).
+
+Both pkpd bindings export `pkpd_native_api_v1` (pkpd/pkpd_device.mojo, pkpd/pkpd_host.mojo); the door
+(bindings/pkpd_native_door.mojo) connects the selected binding's table once per call and calls it with the GIL
+released. Every buffer is the caller's (an address); the door keeps it alive through the call. No Python import.
+
+Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
+    PKPD_MODE         -> the compiled numeric mode.
+    PKPD_EXPM         aa = [A (b n n f32), dst (b n n f32), status (b i32)]; pp = [b, n].
+    PKPD_EXPM_AFFINE  aa = [A (b n n), x0 (b n), u (b n), times (m), dst (b m n), status (b m)]; pp = [b, n, m].
+    PKPD_SIM          aa = [rows_f (R 4 f32), rows_i (R 4 i32), offsets (S + 1 i32), params (S P f32),
+                            dose modifiers (S 4 n f32), x0 (S n f32), terms (1 + 5 PK_TERMS_MAX i32),
+                            out (R n f32), stats (S 6 i32)];
+                      pp = [method, route, n, S, R, P, dense, max_steps, max_ss_iter];
+                      ff = [rtol, atol, max_step, first_step, ss_rtol, ss_atol].
+"""
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from core.native_descriptor_abi import NativeDescriptorCall
+
+comptime PKPD_ABI = "mojolearn.pkpd.native.v1"
+comptime PKPD_COUNT = 4
+comptime PKPD_MODE = 0
+comptime PKPD_EXPM = 1
+comptime PKPD_EXPM_AFFINE = 2
+comptime PKPD_SIM = 3
+
+
+@fieldwise_init
+struct PkpdSimRequest(Copyable, Movable):
+    var rows_f: Int
+    var rows_i: Int
+    var offsets: Int
+    var params: Int
+    var dmod: Int
+    var x0: Int
+    var terms: Int
+    var out: Int
+    var stats: Int
+    var method: Int
+    var route: Int
+    var n: Int
+    var subjects: Int
+    var rows: Int
+    var nparams: Int
+    var dense: Int
+    var max_steps: Int
+    var max_ss_iter: Int
+    var rtol: Float64
+    var atol: Float64
+    var max_step: Float64
+    var first_step: Float64
+    var ss_rtol: Float64
+    var ss_atol: Float64
+
+
+@fieldwise_init
+struct PkpdDriver(Copyable, Movable):
+    var entry: NativeDescriptorCall
+
+    def mode(self) raises -> Int:
+        var a: Array[Int, 0] = []
+        var p: Array[Int, 0] = []
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, PKPD_MODE, a, p, f)
+
+    def expm(self, a_addr: Int, dst: Int, status: Int, b: Int, n: Int) raises:
+        var a: Array[Int, 3] = [a_addr, dst, status]
+        var p: Array[Int, 2] = [b, n]
+        var f: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(self.entry, PKPD_EXPM, a, p, f)
+
+    def expm_affine(self, a_addr: Int, x0: Int, u: Int, times: Int, dst: Int, status: Int, b: Int, n: Int,
+                    m: Int) raises:
+        var a: Array[Int, 6] = [a_addr, x0, u, times, dst, status]
+        var p: Array[Int, 3] = [b, n, m]
+        var f: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(self.entry, PKPD_EXPM_AFFINE, a, p, f)
+
+    def sim(self, r: PkpdSimRequest) raises:
+        var a: Array[Int, 9] = [r.rows_f, r.rows_i, r.offsets, r.params, r.dmod, r.x0, r.terms, r.out, r.stats]
+        var p: Array[Int, 9] = [r.method, r.route, r.n, r.subjects, r.rows, r.nparams, r.dense, r.max_steps,
+                                r.max_ss_iter]
+        var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
+        _ = native_descriptor_call_fixed(self.entry, PKPD_SIM, a, p, f)
