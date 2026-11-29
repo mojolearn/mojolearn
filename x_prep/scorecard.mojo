@@ -230,22 +230,23 @@ struct ScStats(Copyable, Movable):
 
 @always_inline
 def sc_row_stats(e: Int, t: Int, e_tot: Int, ne_tot: Int) -> ScStats:
-    """event rate E / T; WoE = ln(%non-event / %event) (0 for a row without both); IV = (%ne - %e) WoE; JS the
-    Jensen-Shannon term 1/2 (p ln(p / m) + q ln(q / m)), m = (p + q) / 2, 0 ln 0 = 0."""
+    """event rate E / T; WoE = ln(%non-event / %event); IV = (%ne - %e) WoE; JS the Jensen-Shannon term
+    1/2 (p ln(p / m) + q ln(q / m)), m = (p + q) / 2. optbinning 1.1.0 binning/binning_statistics.py:1140-1153
+    computes all four only for a row with both events and non-events (`mask`): a pure row has event rate, WoE, IV
+    and JS 0 (api-gaps-tab: the event rate and JS of a pure row were computed)."""
     var ne = t - e
     var er = Float32(0)
-    if t > 0:
-        er = div(_f32(e), _f32(t))
     var pe = div(_f32(e), _f32(max(e_tot, 1)))
     var pn = div(_f32(ne), _f32(max(ne_tot, 1)))
     var woe = Float32(0)
     var iv = Float32(0)
+    var js = Float32(0)
     if e > 0 and ne > 0:
+        er = div(_f32(e), _f32(t))
         woe = logf(div(pn, pe))
         iv = mul(sub(pn, pe), woe)
-    var js = Float32(0)
     var mid = mul(Float32(0.5), add(pn, pe))
-    if mid > Float32(0):
+    if e > 0 and ne > 0 and mid > Float32(0):
         var acc = Float32(0)
         if pn > Float32(0):
             acc = add(acc, mul(pn, logf(div(pn, mid))))
