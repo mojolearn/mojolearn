@@ -188,8 +188,9 @@ def test_scipy_doc_shift_modes() raises:
     for m in range(4):
         var y = _map(b, in_d, coords, 5, 3, modes[m], 0.0, True)
         # scipy's documentation prints these through an integer output (rounded). The interpolating modes hit the
-        # samples to float32 error; legacy 'wrap' folds its taps with period n - 1 over mirror-boundary
-        # coefficients, so it is not interpolating at the edges and is held to the rounding only.
+        # samples to float32 error; legacy 'wrap' maps the coordinate with period n - 1 but folds its taps and
+        # prefilters whole-sample mirror (scipy's spline boundary mode), so it is not interpolating at the edges
+        # and is held to the rounding only.
         var tol = 0.5 if modes[m] == IMG_MODE_WRAP else 1e-4
         for k in range(5):
             _near(y[k], want[m][k], tol, "mode " + String(modes[m]) + " element " + String(k))
