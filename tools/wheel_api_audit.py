@@ -245,7 +245,7 @@ def split_audit(wheels, allow_over_limit=False):
             # Extras only forward to the core: `mojolearn[x]` == `mojolearn-core[x]` at this version.
             extras = sorted(metadata.get_all('Provides-Extra', []))
             forwarded = sorted(r for r in requires if 'extra ==' in r)
-            if (set(extras) - {'verify', 'numpy', 'torch', 'max', 'anndata'}
+            if (set(extras) - {'verify', 'numpy', 'torch', 'max', 'anndata', 'medimage'}
                     or forwarded != sorted(f'{plugins.CORE_DISTRIBUTION}[{x}]=={version}; extra == "{x}"' for x in extras)):
                 problems.append(f'{wheel.name}: meta extras must each forward exactly to {plugins.CORE_DISTRIBUTION}[extra]=={version}')
             marker_name, expected = plugins.PLUGIN_MARKER, plugins.meta_marker(version)
