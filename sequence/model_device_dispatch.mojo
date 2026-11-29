@@ -17,6 +17,7 @@ from sequence.cnn_classifier_program import cnn_fit_program, cnn_open_program, c
 from x_cnn.device import cnn_ctx
 
 from sequence.perf3_seq_resident import seq_resident_resolve, seq_resident_unpin
+from sequence.model_resident_device import model_resident_resolve  # lane fp16-infer-2
 from sequence.seq_member_store import seq_member_store_ptr
 from sequence.model_outputs_device import model_output_device
 from autograd.program_device_execution import program_device_request
@@ -208,6 +209,18 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 var codes = ex.alloc(request.sources[1].rows)
                 var count = device_unique_inverse_cast(ex.ctx, request.sources[1], kind, request.classes, Int(codes), True)
                 value = model_request_execute(ex, op, request, Int(codes), count)
+            elif request.resident_owner != 0:
+                # lane fp16-infer-2: a float16 predict naming the model's resident float16 weight block
+                # (sequence/model_resident_device.mojo); the block stays pinned until the launches that read it
+                # are queued (here: run), on every path. A predict that names none (every float32 predict) takes
+                # the branch below, one compare more a call.
+                var pinned = model_resident_resolve(ex, request)
+                try:
+                    value = model_request_execute(ex, op, request)
+                except launch_error:
+                    seq_resident_unpin(pinned)
+                    raise launch_error^
+                seq_resident_unpin(pinned)
             else:
                 value = model_request_execute(ex, op, request)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
