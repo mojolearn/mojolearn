@@ -249,6 +249,7 @@ def test_names_given_twice_or_with_another_meaning_are_refused():
 
 
 def test_get_params_set_params_and_clone_round_trip():
+    # optional framework interoperability (sklearn.base.clone of our estimator), not a numeric oracle
     sklearn_base = pytest.importorskip("sklearn.base")
     signs = {0: 1, 1: -1}
     groups = [[0, 1], [2, 3]]
@@ -317,6 +318,7 @@ def test_monotone_fit_keeps_its_direction_and_the_free_fit_does_not():
 
 
 def test_features_named_by_dataframe_column():
+    # optional framework interoperability (DataFrame column names resolve the constraints), not a numeric oracle
     pd = pytest.importorskip("pandas")
     X, y = _data()
     frame = pd.DataFrame(X, columns=["a", "b", "c", "d"])
