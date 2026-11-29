@@ -1,0 +1,926 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The device column of the pharmacometric simulation diagnostics (`mojolearn.pharmacometrics`): the random-effect
+draws, the visual predictive check and the NPDE / NPD with their summary tests, as kernels over independent units
+(a replicate and subject, a replicate and observation, a bin, a subject), all in one stream; the host reads back only
+the outputs, the status flags and the two sizes it must allocate by (the scratch of `npde`). The math of every unit
+is pmx/words.mojo's, which pmx/host.mojo runs on the CPU column: the same bits on every vendor and the host.
+
+THE SEGMENTED QUANTILE (`pmx_segq_device`) is the one order statistic every result reads: values with a segment id
+(an id >= n_seg excludes the value) are sorted ascending by value (stable LSD radix, core/stable_radix_sort.mojo,
+integer keys only), then stably by segment, so each segment's values are contiguous and ascending, ties in input
+order; a segment's bounds are two binary searches, its censored count (-inf values) a third, and each type 7
+quantile reads two sorted values. No atomics and no float accumulation: the order is a pure function of the input.
+
+Called from pmx/native_device.mojo with the GIL released. Typed Mojo only: no Python.
+"""
+from std.math import ceildiv
+from std.memory import bitcast
+from max.gpu import block_idx, block_dim, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from core.neural_context import process_ctx
+from core.device_zero import enqueue_fill_n
+from core.device_fold import fold_blocks, device_sum_i32, device_exclusive_scan_total, _sum_f32_kernel
+from core.device_scan import SCAN_TPB
+from core.stable_radix_sort import (
+    stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
+)
+from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div, _nd_mul, _nd_sub
+from pmx.words import (
+    PF, PI, PU, PMX_KIND_ETA, PMX_KIND_EPS, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
+    PMX_ERR_SUBJECT_SIZE, PMX_ERR_STRATUM, PMX_MAX_SUBJECT_OBS, PMX_SUM_X, PMX_SUM_D2, PMX_SUM_D3, PMX_SUM_D4,
+    PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS,
+    pmx_is_finite, pmx_cholesky, pmx_correlated_draw, pmx_order_key, pmx_type7_position, pmx_type7_value,
+    pmx_censor, pmx_pred_correct, pmx_bin_of, pmx_bin_mid, pmx_lower_bound_u32, pmx_pd_value, pmx_subject_scratch,
+    pmx_npde_subject, pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
+)
+
+#: This family's ONE process-lifetime DeviceContext slot (a context per call exhausts Metal command queues).
+comptime PMX_CTX_SLOT = "MojolearnPmxContextV1"
+comptime PMX_TPB = 256
+#: Status words (one per PMX_ERR_* code; a kernel only ever stores 1 into a word, so the race is benign and exact).
+comptime PMX_FLAGS = 8
+
+comptime _HF = MutPointer[Float32, MutUntrackedOrigin]
+comptime _HI = MutPointer[Int32, MutUntrackedOrigin]
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def _grid(n: Int) -> Int:
+    return max(1, ceildiv(n, PMX_TPB))
+
+
+def _hf(addr: Int) -> _HF:
+    return _HF(unsafe_from_address=addr)
+
+
+def _hi(addr: Int) -> _HI:
+    return _HI(unsafe_from_address=addr)
+
+
+def pmx_ctx() raises -> DeviceContext:
+    return process_ctx[PMX_CTX_SLOT]()
+
+
+def _upload_f32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    var buf = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    if n > 0:
+        var head = buf.create_sub_buffer[DType.float32](0, n)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=_hf(addr))
+        _ = head^
+    return buf^
+
+
+def _upload_i32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
+    var buf = ctx.enqueue_create_buffer[DType.int32](max(1, n))
+    if n > 0:
+        var head = buf.create_sub_buffer[DType.int32](0, n)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=_hi(addr))
+        _ = head^
+    return buf^
+
+
+def _upload_list(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
+    var buf = ctx.enqueue_create_buffer[DType.float32](max(1, len(values)))
+    if len(values) > 0:
+        var head = buf.create_sub_buffer[DType.float32](0, len(values))
+        ctx.enqueue_copy(dst_buf=head, src_ptr=values.unsafe_ptr())
+        _ = head^
+    ctx.synchronize()  # `values` is the caller's List: the copy completes before it can be freed
+    return buf^
+
+
+def _download_f32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], addr: Int, n: Int) raises:
+    if n > 0:
+        var head = buf.create_sub_buffer[DType.float32](0, n)
+        ctx.enqueue_copy(dst_ptr=_hf(addr), src_buf=head)
+        _ = head^
+
+
+def _download_i32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], addr: Int, n: Int) raises:
+    if n > 0:
+        var head = buf.create_sub_buffer[DType.int32](0, n)
+        ctx.enqueue_copy(dst_ptr=_hi(addr), src_buf=head)
+        _ = head^
+
+
+def _new_flags(ctx: DeviceContext) raises -> DeviceBuffer[DType.int32]:
+    var flags = ctx.enqueue_create_buffer[DType.int32](PMX_FLAGS)
+    enqueue_fill_n[DType.int32](ctx, flags, PMX_FLAGS, Int32(0))
+    return flags^
+
+
+def _read_flags(ctx: DeviceContext, mut flags: DeviceBuffer[DType.int32]) raises -> Int:
+    """Synchronizes; the lowest PMX_ERR_* code whose word is set, else 0."""
+    var host = ctx.enqueue_create_host_buffer[DType.int32](PMX_FLAGS)
+    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=flags)
+    ctx.synchronize()
+    var code = 0
+    for i in range(1, PMX_FLAGS):  # small-loop(over the fixed status words)
+        if code == 0 and host.unsafe_ptr().unsafe_load(i) != Int32(0):
+            code = i
+    _ = host^
+    return code
+
+
+# ----------------------------------------------------------------------------------------------- kernels ----
+
+
+def pmx_check_finite_kernel(v: PF, n_in: Int32, flags: PI):
+    var i = _tid()
+    if i < Int(n_in) and not pmx_is_finite(v.unsafe_load(i)):
+        flags.unsafe_store(PMX_ERR_NONFINITE, Int32(1))
+
+
+def pmx_check_pred_kernel(pred: PF, n_in: Int32, lower: Float32, flags: PI):
+    var i = _tid()
+    if i < Int(n_in) and not (pred.unsafe_load(i) > lower):
+        flags.unsafe_store(PMX_ERR_PRED_LB, Int32(1))
+
+
+def pmx_strata_fold_kernel(codes: PI, n_in: Int32, part: PI, width_in: Int32):
+    """Thread t of the grid: part[2 t] = the largest and part[2 t + 1] the smallest of codes[t w .. (t + 1) w)
+    (w = width; exact integer folds, order free). Run twice: over the codes, then over the partials' pairs."""
+    var t = _tid()
+    var n = Int(n_in)
+    var w = Int(width_in)
+    var first = t * w
+    if first >= n:
+        return
+    var hi = Int32(-1)
+    var lo = Int32(0)
+    for i in range(first, min(n, first + w)):  # small-loop(over one thread's share of the codes)
+        var c = codes.unsafe_load(i)
+        if c > hi:
+            hi = c
+        if c < lo:
+            lo = c
+    part.unsafe_store(2 * t, hi)
+    part.unsafe_store(2 * t + 1, lo)
+
+
+def pmx_pair_fold_kernel(part: PI, pairs_in: Int32, dst: PI):
+    """small-launch(one fold of the per-thread partial pairs): dst[0] = max of the maxima, dst[1] = min of the minima."""
+    if _tid() != 0:
+        return
+    var hi = Int32(-1)
+    var lo = Int32(0)
+    for i in range(Int(pairs_in)):  # small-loop(over at most n / 64 partial pairs)
+        if part.unsafe_load(2 * i) > hi:
+            hi = part.unsafe_load(2 * i)
+        if part.unsafe_load(2 * i + 1) < lo:
+            lo = part.unsafe_load(2 * i + 1)
+    dst.unsafe_store(0, hi)
+    dst.unsafe_store(1, lo)
+
+
+def pmx_chol_kernel(a: PF, n_in: Int32, flags: PI):
+    """small-launch(one small parameter matrix): its Cholesky factor in place (pmx/words.mojo)."""
+    if _tid() != 0:
+        return
+    if not pmx_cholesky(a, Int(n_in), Int(n_in)):
+        flags.unsafe_store(PMX_ERR_NOT_PD, Int32(1))
+
+
+def pmx_draw_kernel(chol: PF, k_in: Int32, dst: PF, units_in: Int32, n_rep_in: Int32,
+                    seed_lo: UInt32, seed_hi: UInt32, kind: Int32):
+    """One (replicate, unit) per thread: dst[(r units + u) k .. + k) = L z of stream (seed, r, u, kind)."""
+    var t = _tid()
+    var units = Int(units_in)
+    if t >= units * Int(n_rep_in):
+        return
+    var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
+    var k = Int(k_in)
+    pmx_correlated_draw(seed, t // units, t % units, Int(kind), chol, k, dst + t * k)
+
+
+# ---- the segmented quantile ----
+
+
+def pmx_value_key_kernel(vals: PF, n_in: Int32, keys: PU, idx: PU):
+    var i = _tid()
+    if i < Int(n_in):
+        keys.unsafe_store(i, pmx_order_key(vals.unsafe_load(i)))
+        idx.unsafe_store(i, UInt32(i))
+
+
+def pmx_segment_key_kernel(segs: PU, idx: PU, n_in: Int32, keys: PU):
+    var i = _tid()
+    if i < Int(n_in):
+        keys.unsafe_store(i, segs.unsafe_load(Int(idx.unsafe_load(i))))
+
+
+def pmx_bounds_kernel(keys: PU, n_in: Int32, n_seg_in: Int32, vals: PF, idx: PU,
+                      start: PI, cnt: PI, cens: PI):
+    """Segment s: its first sorted position, its length and its count of -inf values (they sort first)."""
+    var s = _tid()
+    if s >= Int(n_seg_in):
+        return
+    var n = Int(n_in)
+    var lo = pmx_lower_bound_u32(keys, 0, n, UInt32(s))
+    var hi = pmx_lower_bound_u32(keys, lo, n, UInt32(s + 1))
+    start.unsafe_store(s, Int32(lo))
+    cnt.unsafe_store(s, Int32(hi - lo))
+    var ninf = -_nd_inf()
+    var a = lo
+    var b = hi
+    while a < b:  # small-loop(binary search for the first value above -inf)
+        var mid = (a + b) // 2
+        if vals.unsafe_load(Int(idx.unsafe_load(mid))) == ninf:
+            a = mid + 1
+        else:
+            b = mid
+    cens.unsafe_store(s, Int32(a - lo))
+
+
+def pmx_quantile_kernel(vals: PF, idx: PU, start: PI, cnt: PI, probs: PF, n_p_in: Int32, n_seg_in: Int32, q: PF):
+    """q[s n_p + p] = the type 7 quantile probs[p] of segment s (NaN for an empty segment)."""
+    var t = _tid()
+    var n_p = Int(n_p_in)
+    if t >= Int(n_seg_in) * n_p:
+        return
+    var s = t // n_p
+    var c = Int(cnt.unsafe_load(s))
+    if c == 0:
+        q.unsafe_store(t, _nd_nan())
+        return
+    var base = Int(start.unsafe_load(s))
+    var pos = pmx_type7_position(c, probs.unsafe_load(t % n_p))
+    var j = pos[0]
+    var lo = vals.unsafe_load(Int(idx.unsafe_load(base + j)))
+    var hi = vals.unsafe_load(Int(idx.unsafe_load(base + min(j + 1, c - 1))))
+    q.unsafe_store(t, pmx_type7_value(lo, hi, pos[1]))
+
+
+struct PmxSegq(Movable):
+    """The sorted order and the bounds of one segmented quantile, kept on the device for later reads."""
+    var order: DeviceBuffer[DType.uint32]
+    var start: DeviceBuffer[DType.int32]
+    var cnt: DeviceBuffer[DType.int32]
+    var cens: DeviceBuffer[DType.int32]
+
+    def __init__(out self, var order: DeviceBuffer[DType.uint32], var start: DeviceBuffer[DType.int32],
+                 var cnt: DeviceBuffer[DType.int32], var cens: DeviceBuffer[DType.int32]):
+        self.order = order^
+        self.start = start^
+        self.cnt = cnt^
+        self.cens = cens^
+
+
+def pmx_segq_device(ctx: DeviceContext, mut vals: DeviceBuffer[DType.float32], mut segs: DeviceBuffer[DType.uint32],
+                    n: Int, n_seg: Int, mut probs: DeviceBuffer[DType.float32], n_p: Int,
+                    mut q: DeviceBuffer[DType.float32]) raises -> PmxSegq:
+    """The type 7 quantiles probs[0:n_p] of every segment (module note) into q[0 : n_seg n_p]. Enqueued only."""
+    var keys = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+    var idx = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+    var tkeys = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+    var tidx = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+    var counts = ctx.enqueue_create_buffer[DType.int32](stable_radix_counts_len(max(1, n)))
+    var bsum = ctx.enqueue_create_buffer[DType.int32](stable_radix_bsum_len(max(1, n)))
+    ctx.enqueue_function[pmx_value_key_kernel](
+        vals.unsafe_ptr(), Int32(n), keys.unsafe_ptr(), idx.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    stable_radix_sort_pairs_u32(ctx, n, 32, keys, idx, tkeys, tidx, counts, bsum)
+    ctx.enqueue_function[pmx_segment_key_kernel](
+        segs.unsafe_ptr(), idx.unsafe_ptr(), Int32(n), keys.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    # the excluded id is n_seg itself (every caller's sentinel), so the keys are below 2^key_bits_for(n_seg)
+    stable_radix_sort_pairs_u32(ctx, n, key_bits_for(n_seg), keys, idx, tkeys, tidx, counts, bsum)
+    var start = ctx.enqueue_create_buffer[DType.int32](max(1, n_seg))
+    var cnt = ctx.enqueue_create_buffer[DType.int32](max(1, n_seg))
+    var cens = ctx.enqueue_create_buffer[DType.int32](max(1, n_seg))
+    ctx.enqueue_function[pmx_bounds_kernel](
+        keys.unsafe_ptr(), Int32(n), Int32(n_seg), vals.unsafe_ptr(), idx.unsafe_ptr(),
+        start.unsafe_ptr(), cnt.unsafe_ptr(), cens.unsafe_ptr(), grid_dim=_grid(n_seg), block_dim=PMX_TPB,
+    )
+    if n_p > 0:
+        ctx.enqueue_function[pmx_quantile_kernel](
+            vals.unsafe_ptr(), idx.unsafe_ptr(), start.unsafe_ptr(), cnt.unsafe_ptr(), probs.unsafe_ptr(),
+            Int32(n_p), Int32(n_seg), q.unsafe_ptr(), grid_dim=_grid(n_seg * n_p), block_dim=PMX_TPB,
+        )
+    ctx.synchronize()  # the sort's temporaries are freed when this returns
+    _ = keys^
+    _ = tkeys^
+    _ = tidx^
+    _ = counts^
+    _ = bsum^
+    return PmxSegq(idx^, start^, cnt^, cens^)
+
+
+# ---- the visual predictive check ----
+
+
+def pmx_bin_kernel(x: PF, edges: PF, n_bins_in: Int32, strata: PI, has_strata: Int32, n_in: Int32,
+                   g_count_in: Int32, seg: PU):
+    """seg[j] = stratum * n_bins + bin of observation j, or the sentinel g_count outside the bins."""
+    var j = _tid()
+    if j >= Int(n_in):
+        return
+    var n_bins = Int(n_bins_in)
+    var b = pmx_bin_of(x.unsafe_load(j), edges, n_bins)
+    var s = Int(strata.unsafe_load(j)) if has_strata != Int32(0) else 0
+    seg.unsafe_store(j, UInt32(Int(g_count_in)) if b < 0 else UInt32(s * n_bins + b))
+
+
+def pmx_vpc_value_kernel(src: PF, n_total_in: Int32, n_in: Int32, pred: PF, pred_bin: PF, seg: PU,
+                         g_count_in: Int32, correct: Int32, lower: Float32, lloq: Float32, uloq: Float32, dst: PF):
+    """dst[t] = the censored (raw scale), then prediction-corrected value of src[t], column t % n."""
+    var t = _tid()
+    if t >= Int(n_total_in):
+        return
+    var j = t % Int(n_in)
+    var y = src.unsafe_load(t)
+    var c = pmx_censor(y, lloq, uloq)
+    if pmx_is_finite(c) and correct != Int32(0):
+        var g = Int(seg.unsafe_load(j))
+        if g < Int(g_count_in):
+            c = pmx_pred_correct(y, pred.unsafe_load(j), pred_bin.unsafe_load(g), lower)
+    dst.unsafe_store(t, c)
+
+
+def pmx_sim_segment_kernel(seg: PU, n_in: Int32, n_rep_in: Int32, g_count_in: Int32, dst: PU):
+    """dst[r n + j] = r G + seg[j] (the sentinel R G for an observation outside the bins)."""
+    var t = _tid()
+    var n = Int(n_in)
+    var g_count = Int(g_count_in)
+    if t >= n * Int(n_rep_in):
+        return
+    var g = Int(seg.unsafe_load(t % n))
+    dst.unsafe_store(t, UInt32(g_count * Int(n_rep_in)) if g >= g_count else UInt32((t // n) * g_count + g))
+
+
+def pmx_bin_mid_kernel(x: PF, order: PU, start: PI, cnt: PI, edges: PF, n_bins_in: Int32, g_count_in: Int32,
+                       mode: Int32, dst: PF):
+    """Bin g: the mean of its x in sorted order (mode 0, vpc's bin_mid='mean'; NaN when empty) or the middle of its
+    edges (mode 1)."""
+    var g = _tid()
+    if g >= Int(g_count_in):
+        return
+    var b = g % Int(n_bins_in)
+    dst.unsafe_store(g, pmx_bin_mid(x, order, Int(start.unsafe_load(g)), Int(cnt.unsafe_load(g)),
+                                    edges.unsafe_load(b), edges.unsafe_load(b + 1), Int(mode)))
+
+
+def pmx_fraction_kernel(cens: PI, cnt: PI, n_seg_in: Int32, dst: PF):
+    """dst[s] = cens[s] / cnt[s] (NaN for an empty segment)."""
+    var s = _tid()
+    if s >= Int(n_seg_in):
+        return
+    var c = Int(cnt.unsafe_load(s))
+    dst.unsafe_store(s, _nd_nan() if c == 0 else _nd_div(Float32(Int(cens.unsafe_load(s))), Float32(c)))
+
+
+def pmx_replicate_segment_kernel(vals: PF, n_total_in: Int32, period_in: Int32, dst: PU):
+    """dst[t] = t % period (the bin-and-level a replicate's value belongs to), or the sentinel period for NaN."""
+    var t = _tid()
+    if t >= Int(n_total_in):
+        return
+    var period = Int(period_in)
+    var v = vals.unsafe_load(t)
+    dst.unsafe_store(t, UInt32(period) if v != v else UInt32(t % period))
+
+
+# ---- npde ----
+
+
+def pmx_keep_kernel(y: PF, n_in: Int32, lloq: Float32, keep: PI):
+    var j = _tid()
+    if j < Int(n_in):
+        keep.unsafe_store(j, Int32(0) if y.unsafe_load(j) < lloq else Int32(1))
+
+
+def pmx_subject_size_kernel(ids: PI, n_in: Int32, length: PI, words: PI, flags: PI):
+    """At a subject's first row (the ID changes, NONMEM's rule): its row count and its scratch words; 0 elsewhere."""
+    var j = _tid()
+    var n = Int(n_in)
+    if j >= n:
+        return
+    var me = ids.unsafe_load(j)
+    if j > 0 and ids.unsafe_load(j - 1) == me:
+        length.unsafe_store(j, Int32(0))
+        words.unsafe_store(j, Int32(0))
+        return
+    var e = j + 1
+    while e < n and ids.unsafe_load(e) == me and e - j <= PMX_MAX_SUBJECT_OBS:  # small-loop(over one subject's rows)
+        e += 1
+    var n_i = e - j
+    if n_i > PMX_MAX_SUBJECT_OBS:
+        flags.unsafe_store(PMX_ERR_SUBJECT_SIZE, Int32(1))
+        n_i = PMX_MAX_SUBJECT_OBS
+    length.unsafe_store(j, Int32(n_i))
+    words.unsafe_store(j, Int32(pmx_subject_scratch(n_i)))
+
+
+def pmx_subject_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, length: PI, offset: PI, keep: PI, method: Int32,
+                       scratch: PF, idx: PI, pde: PF, flags: PI):
+    """One subject per first row: its pde (pmx/words.mojo `pmx_npde_subject`)."""
+    var j = _tid()
+    if j >= Int(n_in):
+        return
+    var n_i = Int(length.unsafe_load(j))
+    if n_i == 0:
+        return
+    var status = pmx_npde_subject(y, ysim, Int(n_in), Int(k_in), j, n_i, keep, Int(method),
+                                  scratch + Int(offset.unsafe_load(j)), idx + j, pde)
+    if status != 0:
+        flags.unsafe_store(status, Int32(1))
+
+
+def pmx_pd_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, keep: PI, pd: PF):
+    """pd[j] = pd(#{r : ysim_r,j < y_j}, K), NaN for an omitted (censored) observation."""
+    var j = _tid()
+    var n = Int(n_in)
+    if j >= n:
+        return
+    if keep.unsafe_load(j) == Int32(0):
+        pd.unsafe_store(j, _nd_nan())
+        return
+    var yj = y.unsafe_load(j)
+    var k = Int(k_in)
+    var below = 0
+    for r in range(k):  # small-loop(over the replicates of one observation)
+        if ysim.unsafe_load(r * n + j) < yj:
+            below += 1
+    pd.unsafe_store(j, pmx_pd_value(below, k))
+
+
+def pmx_normal_score_kernel(p: PF, n_in: Int32, dst: PF):
+    var j = _tid()
+    if j < Int(n_in):
+        dst.unsafe_store(j, identical_ndtri(p.unsafe_load(j)))
+
+
+def pmx_finite_segment_kernel(v: PF, n_in: Int32, seg: PU):
+    var j = _tid()
+    if j < Int(n_in):
+        seg.unsafe_store(j, UInt32(0) if pmx_is_finite(v.unsafe_load(j)) else UInt32(1))
+
+
+def pmx_sorted_dev_kernel(v: PF, order: PU, cnt: PI, n_in: Int32, sums: PF, d1: PF, d2: PF, d3: PF, d4: PF, mode: Int32):
+    """mode 0: d1[i] = the i-th smallest finite value (0 beyond the finite count). mode 1: with m = sums[X] / nf,
+    d1[i] = x_(i) - m and its square, cube and fourth power (0 beyond the finite count)."""
+    var i = _tid()
+    var n = Int(n_in)
+    if i >= n:
+        return
+    var nf = Int(cnt.unsafe_load(0))
+    if i >= nf:
+        d1.unsafe_store(i, Float32(0))
+        if mode != Int32(0):
+            d2.unsafe_store(i, Float32(0))
+            d3.unsafe_store(i, Float32(0))
+            d4.unsafe_store(i, Float32(0))
+        return
+    var x = v.unsafe_load(Int(order.unsafe_load(i)))
+    if mode == Int32(0):
+        d1.unsafe_store(i, x)
+        return
+    var terms = pmx_moment_terms(x, sums.unsafe_load(PMX_SUM_X), nf)
+    d1.unsafe_store(i, terms[0])
+    d2.unsafe_store(i, terms[1])
+    d3.unsafe_store(i, terms[2])
+    d4.unsafe_store(i, terms[3])
+
+
+def pmx_sw_terms_kernel(d1: PF, cnt: PI, n_in: Int32, sums: PF, mode: Int32, dst: PF):
+    """mode 0: dst[i] = m_i^2 (i < nf). mode 1: dst[i] = a_i (x_(i) - mean). 0 beyond nf, and everywhere when
+    nf < 3."""
+    var i = _tid()
+    var n = Int(n_in)
+    if i >= n:
+        return
+    var nf = Int(cnt.unsafe_load(0))
+    if i >= nf:
+        dst.unsafe_store(i, Float32(0))
+        return
+    dst.unsafe_store(i, pmx_sw_term(i, nf, Int(mode), sums.unsafe_load(PMX_SUM_MTM), d1.unsafe_load(i)))
+
+
+def pmx_tests_finish_kernel(cnt: PI, sums: PF, dst: PF):
+    """small-launch(one test block from its folded sums)."""
+    if _tid() == 0:
+        pmx_tests_finish(Int(cnt.unsafe_load(0)), sums, dst)
+
+
+def _fold_into(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], n: Int, dst: PF) raises:
+    """core/device_fold.mojo's fixed-order float32 sum of src[0:n], the total left at `dst` on the device (the
+    order `host_sum_f32_fixed` reproduces on the CPU column)."""
+    var blocks = fold_blocks(n)
+    var part = ctx.enqueue_create_buffer[DType.float32](blocks)
+    ctx.enqueue_function[_sum_f32_kernel](
+        part.unsafe_ptr(), src.unsafe_ptr(), Int32(n), grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
+    )
+    ctx.enqueue_function[_sum_f32_kernel](
+        dst, part.unsafe_ptr(), Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = part^
+
+
+def _tests_device(ctx: DeviceContext, mut v: DeviceBuffer[DType.float32], n: Int, dst_addr: Int) raises:
+    """One test block (pmx/words.mojo PMX_TEST_*) over the finite values of v[0:n], downloaded to dst_addr."""
+    var seg = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+    ctx.enqueue_function[pmx_finite_segment_kernel](v.unsafe_ptr(), Int32(n), seg.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    var none = ctx.enqueue_create_buffer[DType.float32](1)
+    var qnone = ctx.enqueue_create_buffer[DType.float32](1)
+    var sq = pmx_segq_device(ctx, v, seg, n, 1, none, 0, qnone)
+    var d1 = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var d2 = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var d3 = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var d4 = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var terms = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var sums = ctx.enqueue_create_buffer[DType.float32](PMX_SUM_SLOTS)
+    enqueue_fill_n[DType.float32](ctx, sums, PMX_SUM_SLOTS, Float32(0))
+    var sp = sums.unsafe_ptr()
+    ctx.enqueue_function[pmx_sorted_dev_kernel](
+        v.unsafe_ptr(), sq.order.unsafe_ptr(), sq.cnt.unsafe_ptr(), Int32(n), sp, d1.unsafe_ptr(), d2.unsafe_ptr(),
+        d3.unsafe_ptr(), d4.unsafe_ptr(), Int32(0), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    _fold_into(ctx, d1, n, sp + PMX_SUM_X)
+    ctx.enqueue_function[pmx_sorted_dev_kernel](
+        v.unsafe_ptr(), sq.order.unsafe_ptr(), sq.cnt.unsafe_ptr(), Int32(n), sp, d1.unsafe_ptr(), d2.unsafe_ptr(),
+        d3.unsafe_ptr(), d4.unsafe_ptr(), Int32(1), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    _fold_into(ctx, d2, n, sp + PMX_SUM_D2)
+    _fold_into(ctx, d3, n, sp + PMX_SUM_D3)
+    _fold_into(ctx, d4, n, sp + PMX_SUM_D4)
+    ctx.enqueue_function[pmx_sw_terms_kernel](
+        d1.unsafe_ptr(), sq.cnt.unsafe_ptr(), Int32(n), sp, Int32(0), terms.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    _fold_into(ctx, terms, n, sp + PMX_SUM_MTM)
+    ctx.enqueue_function[pmx_sw_terms_kernel](
+        d1.unsafe_ptr(), sq.cnt.unsafe_ptr(), Int32(n), sp, Int32(1), terms.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    _fold_into(ctx, terms, n, sp + PMX_SUM_AY)
+    var block = ctx.enqueue_create_buffer[DType.float32](PMX_TEST_SLOTS)
+    ctx.enqueue_function[pmx_tests_finish_kernel](
+        sq.cnt.unsafe_ptr(), sp, block.unsafe_ptr(), grid_dim=1, block_dim=1,
+    )
+    _download_f32(ctx, block, dst_addr, PMX_TEST_SLOTS)
+    ctx.synchronize()
+    _ = block^
+    _ = sums^
+    _ = terms^
+    _ = d4^
+    _ = d3^
+    _ = d2^
+    _ = d1^
+    _ = sq^
+    _ = qnone^
+    _ = none^
+    _ = seg^
+
+
+# ---------------------------------------------------------------------------------------------- the runs ----
+
+
+def pmx_draws_device(omega: Int, k: Int, sigma: Int, m: Int, n_subjects: Int, n_obs: Int, n_rep: Int, seed: UInt64,
+                     eta_out: Int, eps_out: Int) raises -> Int:
+    """ETA (n_rep, n_subjects, k) ~ N(0, OMEGA) and EPS (n_rep, n_obs, m) ~ N(0, SIGMA) into the caller's
+    buffers. Returns 0 or a PMX_ERR_* code."""
+    var ctx = pmx_ctx()
+    var flags = _new_flags(ctx)
+    var lo = UInt32(seed & UInt64(0xFFFFFFFF))
+    var hi = UInt32((seed >> 32) & UInt64(0xFFFFFFFF))
+    var om = _upload_f32(ctx, omega, k * k)
+    var sg = _upload_f32(ctx, sigma, m * m)
+    if k > 0:
+        ctx.enqueue_function[pmx_chol_kernel](om.unsafe_ptr(), Int32(k), flags.unsafe_ptr(), grid_dim=1, block_dim=1)
+    if m > 0:
+        ctx.enqueue_function[pmx_chol_kernel](sg.unsafe_ptr(), Int32(m), flags.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var eta = ctx.enqueue_create_buffer[DType.float32](max(1, n_rep * n_subjects * k))
+    var eps = ctx.enqueue_create_buffer[DType.float32](max(1, n_rep * n_obs * m))
+    if k > 0 and n_subjects > 0:
+        ctx.enqueue_function[pmx_draw_kernel](
+            om.unsafe_ptr(), Int32(k), eta.unsafe_ptr(), Int32(n_subjects), Int32(n_rep), lo, hi, Int32(PMX_KIND_ETA),
+            grid_dim=_grid(n_rep * n_subjects), block_dim=PMX_TPB,
+        )
+    if m > 0 and n_obs > 0:
+        ctx.enqueue_function[pmx_draw_kernel](
+            sg.unsafe_ptr(), Int32(m), eps.unsafe_ptr(), Int32(n_obs), Int32(n_rep), lo, hi, Int32(PMX_KIND_EPS),
+            grid_dim=_grid(n_rep * n_obs), block_dim=PMX_TPB,
+        )
+    _download_f32(ctx, eta, eta_out, n_rep * n_subjects * k)
+    _download_f32(ctx, eps, eps_out, n_rep * n_obs * m)
+    var code = _read_flags(ctx, flags)
+    _ = eps^
+    _ = eta^
+    _ = sg^
+    _ = om^
+    _ = flags^
+    return code
+
+
+def pmx_strata_device(codes: Int, n: Int) raises -> Int:
+    """max(codes) + 1, or -1 when a code is negative."""
+    comptime W = 64
+    var ctx = pmx_ctx()
+    var buf = _upload_i32(ctx, codes, n)
+    var threads = max(1, ceildiv(n, W))
+    var part = ctx.enqueue_create_buffer[DType.int32](2 * threads)
+    ctx.enqueue_function[pmx_strata_fold_kernel](
+        buf.unsafe_ptr(), Int32(n), part.unsafe_ptr(), Int32(W), grid_dim=_grid(threads), block_dim=PMX_TPB,
+    )
+    var pair = ctx.enqueue_create_buffer[DType.int32](2)
+    ctx.enqueue_function[pmx_pair_fold_kernel](part.unsafe_ptr(), Int32(threads), pair.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var host = ctx.enqueue_create_host_buffer[DType.int32](2)
+    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=pair)
+    ctx.synchronize()
+    var hi = host.unsafe_ptr().unsafe_load(0)
+    var lo = host.unsafe_ptr().unsafe_load(1)
+    _ = host^
+    _ = pair^
+    _ = part^
+    _ = buf^
+    if lo < Int32(0):
+        return -1
+    return Int(hi) + 1
+
+
+struct PmxVpcArgs(Copyable, Movable):
+    """The typed request of one `vpc` call (pmx/native_device.mojo unpacks the table words into it)."""
+    var x: Int
+    var y: Int
+    var sim: Int
+    var pred: Int
+    var strata: Int
+    var edges_in: Int
+    var pi: Int
+    var ci: Int
+    var n: Int
+    var n_rep: Int
+    var n_strata: Int
+    var n_bins: Int
+    var n_pi: Int
+    var n_ci: Int
+    var explicit_edges: Bool
+    var correct: Bool
+    var mid_mode: Int
+    var lower: Float32
+    var lloq: Float32
+    var uloq: Float32
+    # outputs
+    var edges_out: Int
+    var count_out: Int
+    var mid_out: Int
+    var obs_q_out: Int
+    var sim_q_out: Int
+    var ci_q_out: Int
+    var obs_blq_out: Int
+    var blq_ci_out: Int
+    var pred_bin_out: Int
+
+    def __init__(out self):
+        self.x = 0
+        self.y = 0
+        self.sim = 0
+        self.pred = 0
+        self.strata = 0
+        self.edges_in = 0
+        self.pi = 0
+        self.ci = 0
+        self.n = 0
+        self.n_rep = 0
+        self.n_strata = 1
+        self.n_bins = 0
+        self.n_pi = 0
+        self.n_ci = 0
+        self.explicit_edges = False
+        self.correct = False
+        self.mid_mode = 0
+        self.lower = Float32(0)
+        self.lloq = -_nd_inf()
+        self.uloq = _nd_inf()
+        self.edges_out = 0
+        self.count_out = 0
+        self.mid_out = 0
+        self.obs_q_out = 0
+        self.sim_q_out = 0
+        self.ci_q_out = 0
+        self.obs_blq_out = 0
+        self.blq_ci_out = 0
+        self.pred_bin_out = 0
+
+
+def pmx_count_probs(n_bins: Int) -> List[Float32]:
+    """k / n_bins, k = 0 .. n_bins: the equal-count bin edges' probabilities (one division each)."""
+    var probs = List[Float32](capacity=n_bins + 1)
+    for kk in range(n_bins + 1):  # driver-loop: over the bin edges (a parameter, not the data)
+        probs.append(_nd_div(Float32(kk), Float32(n_bins)))
+    return probs^
+
+
+def pmx_vpc_device(a: PmxVpcArgs) raises -> Int:
+    """The visual predictive check into the caller's output buffers. Returns 0 or a PMX_ERR_* code."""
+    var ctx = pmx_ctx()
+    var flags = _new_flags(ctx)
+    var n = a.n
+    var R = a.n_rep
+    var B = a.n_bins
+    var G = a.n_strata * B
+    var P = a.n_pi
+    var C = a.n_ci
+    var x = _upload_f32(ctx, a.x, n)
+    var y = _upload_f32(ctx, a.y, n)
+    var sim = _upload_f32(ctx, a.sim, R * n)
+    var pred = _upload_f32(ctx, a.pred, n if a.correct else 0)
+    var strata = _upload_i32(ctx, a.strata, n if a.n_strata > 1 else 0)
+    var pi = _upload_f32(ctx, a.pi, P)
+    var ci = _upload_f32(ctx, a.ci, C)
+    var fp = flags.unsafe_ptr()
+    ctx.enqueue_function[pmx_check_finite_kernel](x.unsafe_ptr(), Int32(n), fp, grid_dim=_grid(n), block_dim=PMX_TPB)
+    ctx.enqueue_function[pmx_check_finite_kernel](y.unsafe_ptr(), Int32(n), fp, grid_dim=_grid(n), block_dim=PMX_TPB)
+    ctx.enqueue_function[pmx_check_finite_kernel](sim.unsafe_ptr(), Int32(R * n), fp, grid_dim=_grid(R * n), block_dim=PMX_TPB)
+    if a.correct:
+        ctx.enqueue_function[pmx_check_finite_kernel](pred.unsafe_ptr(), Int32(n), fp, grid_dim=_grid(n), block_dim=PMX_TPB)
+        ctx.enqueue_function[pmx_check_pred_kernel](pred.unsafe_ptr(), Int32(n), a.lower, fp, grid_dim=_grid(n), block_dim=PMX_TPB)
+    # the bin edges: given, or the equal-count quantiles of x over every observation
+    var edges = ctx.enqueue_create_buffer[DType.float32](B + 1)
+    if a.explicit_edges:
+        ctx.enqueue_copy(dst_buf=edges, src_ptr=_hf(a.edges_in))
+    else:
+        var one = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+        enqueue_fill_n[DType.uint32](ctx, one, n, UInt32(0))
+        var probs = _upload_list(ctx, pmx_count_probs(B))
+        var eq = pmx_segq_device(ctx, x, one, n, 1, probs, B + 1, edges)
+        _ = eq^
+        _ = probs^
+        _ = one^
+    var seg = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
+    ctx.enqueue_function[pmx_bin_kernel](
+        x.unsafe_ptr(), edges.unsafe_ptr(), Int32(B), strata.unsafe_ptr(), Int32(1 if a.n_strata > 1 else 0),
+        Int32(n), Int32(G), seg.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    # the prediction-corrected scale: the median PRED of every bin
+    var pred_bin = ctx.enqueue_create_buffer[DType.float32](max(1, G))
+    if a.correct:
+        var half: List[Float32] = [Float32(0.5)]
+        var hp = _upload_list(ctx, half)
+        var pq = pmx_segq_device(ctx, pred, seg, n, G, hp, 1, pred_bin)
+        _ = pq^
+        _ = hp^
+    else:
+        enqueue_fill_n[DType.float32](ctx, pred_bin, G, _nd_nan())
+    var yv = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var sv = ctx.enqueue_create_buffer[DType.float32](max(1, R * n))
+    var corr = Int32(1 if a.correct else 0)
+    ctx.enqueue_function[pmx_vpc_value_kernel](
+        y.unsafe_ptr(), Int32(n), Int32(n), pred.unsafe_ptr(), pred_bin.unsafe_ptr(), seg.unsafe_ptr(), Int32(G), corr,
+        a.lower, a.lloq, a.uloq, yv.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    ctx.enqueue_function[pmx_vpc_value_kernel](
+        sim.unsafe_ptr(), Int32(R * n), Int32(n), pred.unsafe_ptr(), pred_bin.unsafe_ptr(), seg.unsafe_ptr(), Int32(G),
+        corr, a.lower, a.lloq, a.uloq, sv.unsafe_ptr(), grid_dim=_grid(R * n), block_dim=PMX_TPB,
+    )
+    # observed percentiles, counts, bin middles, BLQ fractions
+    var obs_q = ctx.enqueue_create_buffer[DType.float32](max(1, G * P))
+    var oq = pmx_segq_device(ctx, yv, seg, n, G, pi, P, obs_q)
+    var mid = ctx.enqueue_create_buffer[DType.float32](max(1, G))
+    ctx.enqueue_function[pmx_bin_mid_kernel](
+        x.unsafe_ptr(), oq.order.unsafe_ptr(), oq.start.unsafe_ptr(), oq.cnt.unsafe_ptr(), edges.unsafe_ptr(), Int32(B),
+        Int32(G), Int32(a.mid_mode), mid.unsafe_ptr(), grid_dim=_grid(G), block_dim=PMX_TPB,
+    )
+    var obs_blq = ctx.enqueue_create_buffer[DType.float32](max(1, G))
+    ctx.enqueue_function[pmx_fraction_kernel](
+        oq.cens.unsafe_ptr(), oq.cnt.unsafe_ptr(), Int32(G), obs_blq.unsafe_ptr(), grid_dim=_grid(G), block_dim=PMX_TPB,
+    )
+    # simulated percentiles per replicate and their BLQ fractions
+    var sseg = ctx.enqueue_create_buffer[DType.uint32](max(1, R * n))
+    ctx.enqueue_function[pmx_sim_segment_kernel](
+        seg.unsafe_ptr(), Int32(n), Int32(R), Int32(G), sseg.unsafe_ptr(), grid_dim=_grid(R * n), block_dim=PMX_TPB,
+    )
+    var sim_q = ctx.enqueue_create_buffer[DType.float32](max(1, R * G * P))
+    var sq = pmx_segq_device(ctx, sv, sseg, R * n, R * G, pi, P, sim_q)
+    var sim_blq = ctx.enqueue_create_buffer[DType.float32](max(1, R * G))
+    ctx.enqueue_function[pmx_fraction_kernel](
+        sq.cens.unsafe_ptr(), sq.cnt.unsafe_ptr(), Int32(R * G), sim_blq.unsafe_ptr(), grid_dim=_grid(R * G), block_dim=PMX_TPB,
+    )
+    # the confidence intervals across replicates (NaN replicates left out)
+    var cseg = ctx.enqueue_create_buffer[DType.uint32](max(1, R * G * P))
+    ctx.enqueue_function[pmx_replicate_segment_kernel](
+        sim_q.unsafe_ptr(), Int32(R * G * P), Int32(G * P), cseg.unsafe_ptr(), grid_dim=_grid(R * G * P), block_dim=PMX_TPB,
+    )
+    var ci_q = ctx.enqueue_create_buffer[DType.float32](max(1, G * P * C))
+    var cq = pmx_segq_device(ctx, sim_q, cseg, R * G * P, G * P, ci, C, ci_q)
+    var bseg = ctx.enqueue_create_buffer[DType.uint32](max(1, R * G))
+    ctx.enqueue_function[pmx_replicate_segment_kernel](
+        sim_blq.unsafe_ptr(), Int32(R * G), Int32(G), bseg.unsafe_ptr(), grid_dim=_grid(R * G), block_dim=PMX_TPB,
+    )
+    var blq_ci = ctx.enqueue_create_buffer[DType.float32](max(1, G * C))
+    var bq = pmx_segq_device(ctx, sim_blq, bseg, R * G, G, ci, C, blq_ci)
+    _download_f32(ctx, edges, a.edges_out, B + 1)
+    _download_i32(ctx, oq.cnt, a.count_out, G)
+    _download_f32(ctx, mid, a.mid_out, G)
+    _download_f32(ctx, obs_q, a.obs_q_out, G * P)
+    _download_f32(ctx, sim_q, a.sim_q_out, R * G * P)
+    _download_f32(ctx, ci_q, a.ci_q_out, G * P * C)
+    _download_f32(ctx, obs_blq, a.obs_blq_out, G)
+    _download_f32(ctx, blq_ci, a.blq_ci_out, G * C)
+    _download_f32(ctx, pred_bin, a.pred_bin_out, G)
+    var code = _read_flags(ctx, flags)
+    _ = bq^
+    _ = blq_ci^
+    _ = bseg^
+    _ = cq^
+    _ = ci_q^
+    _ = cseg^
+    _ = sim_blq^
+    _ = sq^
+    _ = sim_q^
+    _ = sseg^
+    _ = obs_blq^
+    _ = mid^
+    _ = oq^
+    _ = obs_q^
+    _ = sv^
+    _ = yv^
+    _ = pred_bin^
+    _ = seg^
+    _ = edges^
+    _ = ci^
+    _ = pi^
+    _ = strata^
+    _ = pred^
+    _ = sim^
+    _ = y^
+    _ = x^
+    _ = flags^
+    return code
+
+
+def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, method: Int, lloq: Float32,
+                    pd_out: Int, pde_out: Int, npd_out: Int, npde_out: Int, tests_out: Int) raises -> Int:
+    """NPDE and NPD of every observation and the two test blocks (npde first, npd second, PMX_TEST_SLOTS words
+    each) into the caller's buffers. Returns 0 or a PMX_ERR_* code."""
+    var ctx = pmx_ctx()
+    var flags = _new_flags(ctx)
+    var fp = flags.unsafe_ptr()
+    var y = _upload_f32(ctx, y_addr, n)
+    var sim = _upload_f32(ctx, sim_addr, k * n)
+    var ids = _upload_i32(ctx, ids_addr, n)
+    ctx.enqueue_function[pmx_check_finite_kernel](y.unsafe_ptr(), Int32(n), fp, grid_dim=_grid(n), block_dim=PMX_TPB)
+    ctx.enqueue_function[pmx_check_finite_kernel](sim.unsafe_ptr(), Int32(k * n), fp, grid_dim=_grid(k * n), block_dim=PMX_TPB)
+    var keep = ctx.enqueue_create_buffer[DType.int32](max(1, n))
+    ctx.enqueue_function[pmx_keep_kernel](y.unsafe_ptr(), Int32(n), lloq, keep.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    var length = ctx.enqueue_create_buffer[DType.int32](max(1, n))
+    var words = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    ctx.enqueue_function[pmx_subject_size_kernel](
+        ids.unsafe_ptr(), Int32(n), length.unsafe_ptr(), words.unsafe_ptr(), fp, grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    # the scratch is sized by the data: one exact integer total read back, then the offsets stay on the device
+    var total = device_sum_i32(ctx, words, n)
+    var early = _read_flags(ctx, flags)
+    if early != 0:
+        _ = words^
+        _ = length^
+        _ = keep^
+        _ = ids^
+        _ = sim^
+        _ = y^
+        _ = flags^
+        return early
+    if total >= Int64(2147483647):
+        raise Error("ValueError: npde: the subjects' decorrelation needs more than 2^31 scratch words; split the data")
+    device_exclusive_scan_total(ctx, words, n)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](max(1, Int(total)))
+    var idx = ctx.enqueue_create_buffer[DType.int32](max(1, n))
+    var pde = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    enqueue_fill_n[DType.float32](ctx, pde, n, _nd_nan())
+    ctx.enqueue_function[pmx_subject_kernel](
+        y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
+        Int32(method), scratch.unsafe_ptr(), idx.unsafe_ptr(), pde.unsafe_ptr(), fp, grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    var pd = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    ctx.enqueue_function[pmx_pd_kernel](
+        y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), keep.unsafe_ptr(), pd.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+    )
+    var npde = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var npd = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    ctx.enqueue_function[pmx_normal_score_kernel](pde.unsafe_ptr(), Int32(n), npde.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    ctx.enqueue_function[pmx_normal_score_kernel](pd.unsafe_ptr(), Int32(n), npd.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    _tests_device(ctx, npde, n, tests_out)
+    _tests_device(ctx, npd, n, tests_out + 4 * PMX_TEST_SLOTS)
+    _download_f32(ctx, pd, pd_out, n)
+    _download_f32(ctx, pde, pde_out, n)
+    _download_f32(ctx, npd, npd_out, n)
+    _download_f32(ctx, npde, npde_out, n)
+    var code = _read_flags(ctx, flags)
+    _ = npd^
+    _ = npde^
+    _ = pd^
+    _ = pde^
+    _ = idx^
+    _ = scratch^
+    _ = words^
+    _ = length^
+    _ = keep^
+    _ = ids^
+    _ = sim^
+    _ = y^
+    _ = flags^
+    return code

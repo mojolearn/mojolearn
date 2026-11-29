@@ -264,6 +264,20 @@ def pmx_bin_of(x: Float32, edges: PF, n_bins: Int) -> Int:
 
 
 @always_inline
+def pmx_bin_mid(x: PF, order: PU, base: Int, c: Int, e_lo: Float32, e_hi: Float32, mode: Int) -> Float32:
+    """A bin's x position: mode 0 the mean of its c observations' x, folded in the segment's sorted order
+    order[base .. base + c) (vpc's bin_mid = 'mean'; NaN when empty), mode 1 the middle of its edges ('middle')."""
+    if mode != 0:
+        return _nd_mul(Float32(0.5), _nd_add(e_lo, e_hi))
+    if c == 0:
+        return _nd_nan()
+    var acc = Float32(0)
+    for i in range(c):  # small-loop(over one bin's observations, sorted order)
+        acc = _nd_add(acc, x.unsafe_load(Int(order.unsafe_load(base + i))))
+    return _nd_div(acc, Float32(c))
+
+
+@always_inline
 def pmx_lower_bound_u32(keys: PU, lo_in: Int, hi_in: Int, value: UInt32) -> Int:
     """The first index in [lo, hi) whose key is >= value (hi when none)."""
     var lo = lo_in
@@ -663,6 +677,27 @@ comptime PMX_SUM_D4 = 3
 comptime PMX_SUM_MTM = 4
 comptime PMX_SUM_AY = 5
 comptime PMX_SUM_SLOTS = 6
+
+
+@always_inline
+def pmx_moment_terms(x: Float32, sum_x: Float32, nf: Int) -> Tuple[Float32, Float32, Float32, Float32]:
+    """(d, d^2, d^3, d^4), d = x - sum_x / nf: the terms the moment folds add."""
+    var d = _nd_sub(x, _nd_div(sum_x, Float32(nf)))
+    var sq = _nd_mul(d, d)
+    return (d, sq, _nd_mul(sq, d), _nd_mul(sq, sq))
+
+
+@always_inline
+def pmx_sw_term(i: Int, nf: Int, mode: Int, mtm: Float32, d: Float32) -> Float32:
+    """The i-th (0-based) term of the Shapiro-Wilk folds over nf sorted values: mode 0 m_i^2, mode 1 a_i d_i
+    (d_i the centred i-th smallest value); 0 when nf < 3."""
+    if nf < 3:
+        return Float32(0)
+    if mode == 0:
+        var m = pmx_sw_coefficient_m(i + 1, nf)
+        return _nd_mul(m, m)
+    var ends = pmx_sw_end_coefficients(nf, mtm)
+    return _nd_mul(pmx_sw_coefficient(i + 1, nf, ends[0], ends[1], ends[2]), d)
 
 
 @always_inline
