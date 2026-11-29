@@ -1620,6 +1620,14 @@ def _estimate_and_apply(
     # other path ignores it and drains as before.
     defer_tail: Bool = False,
     var rank_derivatives: Optional[DeviceBuffer[DType.float32]] = None,
+    # lane gbdt-constraints-4: the fit's split constraints for this task (the
+    # leaves' value bounds, the step limit, the L1 threshold); None for
+    # every fit without them. A task that carries them takes the
+    # single-dimensional device walk under them (`constrained_walk_estimate`)
+    # and no other arm: not the FAST Apple task, which has no constrained
+    # form, and never the multi-output or Exact arms (admission refused
+    # those fits; reaching them raises).
+    var cons: Optional[LeafValueConstraints] = None,
     # TOMBSTONE: MOJOLEARN_SYM_DERIV_FUSED (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the
     # `tail_drain` argument); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SYM_DERIV_FUSED.patch.
     # TOMBSTONE: MOJOLEARN_EST_SHRINK_FUSED (DROPPED-inconclusive) deleted 2026-10-09 on lane/owed-deletions-D1 (the
@@ -1684,7 +1692,8 @@ def _estimate_and_apply(
     comptime if EST_APPLE_ANY:
         if apple_est_handles(
             objective, leaf_estimation_method, approx_dim, iters,
-            query.__bool__() or pairs.__bool__() or yeti.__bool__() or rank_derivatives.__bool__(),
+            query.__bool__() or pairs.__bool__() or yeti.__bool__() or rank_derivatives.__bool__()
+            or cons.__bool__(),
         ):
             var a_sm = est_sm
             if a_sm < 0:
@@ -1871,7 +1880,13 @@ def _estimate_and_apply(
     ):
         oracle.times.enabled = stage_times.enabled
         var walk = est_ws[0].walk.handles()
-        device_walk_estimate(ctx, oracle, walk, iters)
+        if cons.__bool__():
+            # the same walk under the task's constraints: one test per
+            # estimation task; the launches are `device_walker`'s own
+            var held = cons.take()
+            constrained_walk_estimate(ctx, oracle, walk, iters, held)
+        else:
+            device_walk_estimate(ctx, oracle, walk, iters)
         stage_times.begin(ctx)
         var est_buf = walk.result()
         if objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK:
@@ -1927,6 +1942,12 @@ def _estimate_and_apply(
         _ = walk^
         _ = oracle^  # past the drain (step-33 race class, device side)
         return
+    if cons.__bool__():
+        raise Error(
+            "_estimate_and_apply: no constrained walk for objective "
+            + String(objective) + " over " + String(n_leaves)
+            + " leaves (admission should have refused this fit)"
+        )
     # lane fix-g1-gbdt (`IDN_GBDT_MC_ONE_STEP_DEVICE`): the one-step
     # MultiClass Newton estimation (blocked Hessian) finishes on the device:
     # the evaluation and every Hessian row are enqueued and stashed, one
@@ -2214,158 +2235,6 @@ def _estimate_and_apply(
     #     the step-33 race class, device side.
     ctx.synchronize()
     stage_times.end(ctx, "est.tail_apply")
-    _ = oracle^  # past the drain (step-33 race class, device side)
-
-
-def _estimate_and_apply_constrained(
-    ctx: DeviceContext,
-    n_rows: Int,
-    n_leaves: Int,
-    sizes: List[Int],
-    leaf_offsets: List[Int],
-    mut row_index: DeviceBuffer[DType.uint32],
-    mut targets: DeviceBuffer[DType.float32],
-    mut weights: DeviceBuffer[DType.float32],
-    has_weights: Bool,
-    mut cursor: DeviceBuffer[DType.float32],
-    objective: Int,
-    alpha: Float32,
-    estimator_alpha: Float32,
-    logloss_border: Float32,
-    l2_leaf_reg: Float32,
-    est_sm: Int,
-    leaf_estimation_method: Int,
-    num_classes: Int,
-    iters: Int,
-    learning_rate: Float32,
-    mut leaf_values: List[Float32],
-    mut trace: IdentityTrace,
-    mut stage_times: StageTimes,
-    leaf_tag: String,
-    mut est_ws: List[TEstimationWorkspace],
-    mut cons: LeafValueConstraints,
-) raises:
-    """`_estimate_and_apply` for a fit with split constraints (lane
-    gbdt-constraints-3): ONE single-output estimation task whose walk is
-    `constrained_walk_estimate` (the leaves clamped to their value bounds
-    and the step limit, the L1 threshold). Only such a fit calls it; every
-    other fit calls `_estimate_and_apply`, which is not changed.
-
-    The task is `_estimate_and_apply`'s single-dimensional device-walk arm,
-    step for step (the workspace, the three gathers, the partition's
-    offsets, the oracle, the walk, the cursor add, the read-back and the
-    one settle point), without the arms a constrained fit is refused for
-    (`check_split_constraints_fit`: no Exact estimate, no ranking target,
-    no multi-output solve) and without the FAST Apple task
-    (`apple_fast_est.mojo`), which has no constrained form: a constrained
-    fit walks here on every vendor and in every mode. A change to that arm
-    of `_estimate_and_apply` is to be made here too."""
-    if len(est_ws) > 0 and len(est_ws[0].pending) > 0:
-        raise Error(
-            "_estimate_and_apply_constrained: the previous task's deferred"
-            " tail was never settled (finish_deferred_estimation)"
-        )
-    stage_times.begin(ctx)
-    if (
-        len(est_ws) == 0
-        or est_ws[0].n_rows_key != n_rows
-        or est_ws[0].approx_dim_key != 1
-        or est_ws[0].target_planes_key != 1
-        or est_ws[0].n_leaves_cap < n_leaves
-    ):
-        est_ws.clear()
-        est_ws.append(TEstimationWorkspace(ctx, n_rows, 1, n_leaves, 1))
-    var oracle_ws = Optional[OracleDeviceScratch]()
-    comptime if ORACLE_SCRATCH_POOLED:
-        oracle_ws = est_ws[0].oracle_scratch.take(
-            ctx, n_rows, n_leaves, objective, num_classes, est_sm, 0,
-        )
-    ref g_target = est_ws[0].g_target
-    ref g_weights = est_ws[0].g_weights
-    ref g_cursor = est_ws[0].g_cursor
-    ref d_p_off = est_ws[0].d_p_off
-    ref d_p_sz = est_ws[0].d_p_sz
-    ref h_po = est_ws[0].h_po
-    ref h_ps = est_ws[0].h_ps
-    ref d_est = est_ws[0].d_est
-    ref h_est = est_ws[0].h_est
-    launch_gather_with_mask_f32(
-        ctx, g_target, targets, row_index, n_rows, UInt32(0xFFFFFFFF),
-    )
-    if has_weights:
-        launch_gather_with_mask_f32(
-            ctx, g_weights, weights, row_index, n_rows, UInt32(0xFFFFFFFF),
-        )
-    launch_gather_planes_with_mask_f32(
-        ctx, g_cursor, cursor, row_index, n_rows,
-        UInt32(0xFFFFFFFF), 1, n_rows,
-    )
-    for i in range(n_leaves):  # driver-loop: over the leaves (the partition's offsets and sizes)
-        h_po.unsafe_ptr().unsafe_store(i, UInt32(leaf_offsets[i]))
-        h_ps.unsafe_ptr().unsafe_store(i, UInt32(sizes[i]))
-    ctx.enqueue_copy(dst_buf=d_p_off, src_ptr=h_po.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_p_sz, src_ptr=h_ps.unsafe_ptr())
-    stage_times.end(ctx, "est.stage_in")
-    stage_times.begin(ctx)
-    var oracle = make_bin_optimized_oracle(
-        ctx, n_rows, n_leaves, sizes,
-        g_target.copy(), g_weights.copy(), g_cursor.copy(),
-        d_p_off.copy(), d_p_sz.copy(),
-        has_weights,
-        objective,
-        alpha,
-        estimator_alpha,
-        logloss_border,
-        Float64(l2_leaf_reg),
-        est_sm,
-        leaf_estimation_method,
-        num_classes,
-        scratch=oracle_ws^,
-    )
-    stage_times.end(ctx, "est.make_oracle")
-    if leaf_estimation_method == LEAF_ESTIMATION_EXACT or not device_walk_supported(
-        oracle, BACKTRACKING_ANY_IMPROVEMENT, n_leaves, est_ws[0].walk.cap
-    ):
-        raise Error(
-            "_estimate_and_apply_constrained: no constrained walk for"
-            " objective " + String(objective) + " over " + String(n_leaves)
-            + " leaves (admission should have refused this fit)"
-        )
-    oracle.times.enabled = stage_times.enabled
-    var walk = est_ws[0].walk.handles()
-    constrained_walk_estimate(ctx, oracle, walk, iters, cons)
-    stage_times.begin(ctx)
-    var est_buf = walk.result()
-    enqueue_copy_values(ctx, est_buf, n_leaves, d_est)
-    var walk_gx = 2 * oracle.sm_count
-    if walk_gx < 1:
-        walk_gx = 1
-    ctx.enqueue_function[add_model_value_kernel](
-        oracle.d_p_off.unsafe_ptr(),
-        oracle.d_p_sz.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        d_est.unsafe_ptr(),
-        learning_rate,
-        cursor.unsafe_ptr(),
-        Int32(1), Int32(n_rows),
-        grid_dim=(walk_gx, n_leaves, 1),
-        block_dim=(256, 1, 1),
-    )
-    ctx.enqueue_copy(dst_ptr=h_est.unsafe_ptr(), src_buf=d_est)
-    # the task's one settle point (DEVIATION 1891's holds)
-    ctx.synchronize()
-    leaf_values.clear()
-    if n_leaves > 0:
-        leaf_values.resize(unsafe_uninit_length=n_leaves)
-        unsafe_memcpy(
-            dest=leaf_values.unsafe_ptr(),
-            src=h_est.unsafe_ptr(),
-            count=n_leaves,
-        )
-    merge_stage_times(stage_times, oracle.times)
-    trace.record_list_f32(leaf_tag, leaf_values)
-    stage_times.end(ctx, "est.tail_apply")
-    _ = walk^
     _ = oracle^  # past the drain (step-33 race class, device side)
 
 
@@ -5404,7 +5273,7 @@ def fit_with_test(
                         leaf_estimation_iterations,
                     )
                     # lane gbdt-constraints-3: a constrained fit walks each
-                    # permutation in turn (`_estimate_and_apply_constrained`);
+                    # permutation in turn (`_estimate_and_apply` with `cons`);
                     # the last test of the chain, once per tree
                     and not leaf_constrained
                 ):
@@ -5560,57 +5429,45 @@ def fit_with_test(
                     part = partition_from_bins(ctx, d_bins, n_rows, n_bins)
                     loop_times.stop_host("iter_partition", t_part)
                 var t_est = loop_times.start()
+                # lanes gbdt-constraints-3 and -4: a constrained fit's task
+                # carries this tree's value bounds in the model's bin order
+                # (the searcher staged them, `stage_bin_bounds`), the step
+                # limit and the L1 threshold; the one estimation task below
+                # walks under them. One branch per estimation task on a flag
+                # the fit resolved once.
+                var leaf_cons = Optional[LeafValueConstraints]()
                 if leaf_constrained:
-                    # lane gbdt-constraints-3: the constrained walk, held to
-                    # this tree's value bounds in the model's bin order (the
-                    # searcher staged them, `stage_bin_bounds`), the step
-                    # limit and the L1 threshold. One branch per estimation
-                    # task on a flag the fit resolved once.
                     if len(dws) != 1 or len(dws[0].cons) != 1:
                         raise Error(
                             "constrained fit: the searcher left no"
                             " constraint workspace"
                         )
-                    var leaf_cons = LeafValueConstraints(
-                        dws[0].cons[0].d_bin_bounds.copy(),
-                        dws[0].cons[0].signed,
-                        leaf_cons_alpha,
-                        leaf_cons_delta,
+                    leaf_cons = Optional(
+                        LeafValueConstraints(
+                            dws[0].cons[0].d_bin_bounds.copy(),
+                            dws[0].cons[0].signed,
+                            leaf_cons_alpha,
+                            leaf_cons_delta,
+                        )
                     )
-                    _estimate_and_apply_constrained(
-                        ctx, n_rows, len(part.sizes),
-                        part.sizes, part.offsets,
-                        part.row_index, targets, weights, has_weights,
-                        cursors[p],
-                        objective, alpha, estimator_alpha, logloss_border,
-                        l2_leaf_reg, est_sm, leaf_estimation_method,
-                        num_classes, leaf_estimation_iterations,
-                        learning_rate,
-                        pv,
-                        trace, stage_times,
-                        _tree_tag(iteration) + ".perm" + String(p)
-                        + ".leaves.estimated",
-                        est_ws, leaf_cons,
-                    )
-                else:
-                    var rank_est = Optional[DeviceBuffer[DType.float32]]()
-                    if rank:
-                        rank_est = Optional(rank.value().raw.copy())
-                    _estimate_and_apply(
-                        ctx, n_rows, approx_dim, len(part.sizes),
-                        part.sizes, part.offsets,
-                        part.row_index, targets, weights, has_weights,
-                        cursors[p],
-                        objective, alpha, estimator_alpha, logloss_border,
-                        l2_leaf_reg, est_sm, leaf_estimation_method,
-                        num_classes, leaf_estimation_iterations,
-                        learning_rate,
-                        pv, not_pd_total,
-                        trace, stage_times,
-                        _tree_tag(iteration) + ".perm" + String(p)
-                        + ".leaves.estimated",
-                        est_ws, rank_derivatives=rank_est^,
-                    )
+                var rank_est = Optional[DeviceBuffer[DType.float32]]()
+                if rank:
+                    rank_est = Optional(rank.value().raw.copy())
+                _estimate_and_apply(
+                    ctx, n_rows, approx_dim, len(part.sizes),
+                    part.sizes, part.offsets,
+                    part.row_index, targets, weights, has_weights,
+                    cursors[p],
+                    objective, alpha, estimator_alpha, logloss_border,
+                    l2_leaf_reg, est_sm, leaf_estimation_method,
+                    num_classes, leaf_estimation_iterations,
+                    learning_rate,
+                    pv, not_pd_total,
+                    trace, stage_times,
+                    _tree_tag(iteration) + ".perm" + String(p)
+                    + ".leaves.estimated",
+                    est_ws, rank_derivatives=rank_est^, cons=leaf_cons^,
+                )
                 loop_times.stop_host("iter_estimate_apply", t_est)
                 if p == est_p:
                     leaf_values.clear()
