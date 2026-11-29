@@ -451,21 +451,24 @@ def false_discovery_control(ps, *, axis=0, method="bh", device=None):
 def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, returnsorted=False, *, device=None):
     """Test results and p-value correction for multiple tests.
 
-    Follows statsmodels' ``stats.multitest.multipletests`` for the methods 'bonferroni', 'sidak',
-    'holm-sidak', 'holm', 'fdr_bh' and 'fdr_by' (and their short names); the other statsmodels methods raise
+    Follows statsmodels' ``stats.multitest.multipletests``: the same corrected values and the same reject
+    decisions (each method's own step rule on the sorted p-values). The support-line method 'lfdr' raises
     ValueError. Computation is float64.
 
     Parameters
     ----------
     pvals : array-like of rank 1
-        The p-values, each in [0, 1].
+        The p-values, each in [0, 1]. An empty input gives empty results and NaN corrected alphas.
     alpha : float, default 0.05
         Family-wise error rate (or false discovery rate for the 'fdr' methods).
     method : str, default 'hs'
-        The correction: 'bonferroni' ('b'), 'sidak' ('s'), 'holm-sidak' ('hs'), 'holm' ('h'), 'fdr_bh'
-        ('fdr_i', 'fdr_p'), 'fdr_by' ('fdr_n', 'fdr_c').
-    maxiter : int, default 1
-        Read by statsmodels' two-stage methods only, which are not offered.
+        The correction: 'bonferroni' ('b', 'bonf'), 'sidak' ('s'), 'holm-sidak' ('hs'), 'holm' ('h'),
+        'simes-hochberg' ('sh'), 'hommel' ('ho'), 'fdr_bh' ('fdr_i', 'fdr_p', 'fdri', 'fdrp'), 'fdr_by'
+        ('fdr_n', 'fdr_c', 'fdrn', 'fdrcorr'), 'fdr_tsbh' ('fdr_2sbh'), 'fdr_tsbky' ('fdr_2sbky',
+        'fdr_twostage'), 'fdr_gbs'.
+    maxiter : int or None, default 1
+        Stages of the two-stage FDR methods ('fdr_tsbh', 'fdr_tsbky'); -1 or None iterates to convergence, 0 is
+        the single stage. Ignored by the other methods.
     is_sorted : bool, default False
         The p-values are already sorted ascending.
     returnsorted : bool, default False
@@ -475,8 +478,9 @@ def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, re
 
     Returns
     -------
-    reject : Array
-        Boolean mask (uint8 0 / 1) of the hypotheses rejected at `alpha`.
+    reject : numpy.ndarray of bool, or Array
+        True for the hypotheses rejected at `alpha`: a NumPy bool array when NumPy is imported, else a uint8
+        (0 / 1) Array.
     pvals_corrected : Array
         The corrected p-values, float64.
     alphacSidak : float
