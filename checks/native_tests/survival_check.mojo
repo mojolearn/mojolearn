@@ -135,5 +135,66 @@ def test_logrank_three_groups() raises:
     require(chi2_sf(0.0, 3) == 1.0, "the tail at 0 is 1")
 
 
+def test_blocked_scans_many_times() raises:
+    """Lane devices-gaps-a: the blocked scans (survival/common.mojo, chunks of SURV_SCAN_CHUNK unique times) over
+    5000 distinct times, so the scans cross two chunk boundaries. Kaplan-Meier, unit weights, every third subject
+    censored: the at-risk counts are exact integers (n - s at table row s, the birth row 0 included), S is the
+    product of (1 - 1 / at risk) over the events, the Greenwood sum the sum of 1 / (at (at - 1)), against a direct
+    float64 pass at 1e-12 relative. Log-rank of two interleaved groups (every subject an event): the logrank,
+    Wilcoxon and Peto statistics against a direct pass over the times at 1e-10 relative."""
+    var n = 5000
+    var dur = List[Float64](length=n, fill=0.0)
+    var ev = List[Float64](length=n, fill=1.0)
+    var wt = List[Float64](length=n, fill=1.0)
+    for i in range(n):  # small-loop: the fixture
+        dur[i] = Float64(i + 1)
+        if i % 3 == 2:
+            ev[i] = 0.0
+    var none: List[Float64] = [0.0]
+    var fit = km_fit(_p(dur), _p(ev), _p(wt), _p(none), n, False, _p(none), 0, 0.05, KM_CI_LOGLOG)
+    require(fit.table.count() == n + 1, "n + 1 table rows (the birth time first)")
+    var s = 1.0
+    var g = 0.0
+    for r in range(n + 1):  # small-loop: the rows
+        var at = Float64(n - r + 1) if r > 0 else Float64(n)
+        require(fit.table.at_risk[r] == at, "at risk " + String(r) + ": " + String(fit.table.at_risk[r]))
+        if r > 0 and ev[r - 1] != 0.0 and at > 1.0:
+            s *= 1.0 - 1.0 / at
+            g += 1.0 / (at * (at - 1.0))
+        if r > 0 and ev[r - 1] != 0.0 and at <= 1.0:
+            s = 0.0
+        if s > 0.0:
+            require(abs(fit.survival[r] - s) <= 1e-12 * s, "S " + String(r))
+            require(abs(fit.variance[r] - g) <= 1e-12 * max(g, 1e-300), "Greenwood " + String(r))
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var all_ev = List[Float64](length=n, fill=1.0)
+    for i in range(n):  # small-loop: the fixture
+        codes[i] = Int32(i % 2)
+    for w in range(3):  # small-loop: logrank, Wilcoxon, Peto
+        var weighting = LR_LOGRANK if w == 0 else (LR_WILCOXON if w == 1 else LR_PETO)
+        var r = logrank(_p(dur), _p(all_ev), _p(wt), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), n, 2, -1.0,
+                        weighting, 0.0, 0.0)
+        # the direct pass: one event per time, at risk n - j in all, group 0 holds ceil((n - j) / 2) of them
+        var z = 0.0
+        var v = 0.0
+        var peto = 1.0
+        for j in range(n):  # small-loop: the times
+            var nn = Float64(n - j)
+            var n0 = Float64((n - j + 1) // 2) if j % 2 == 0 else Float64((n - j) // 2)
+            var d0 = 1.0 if j % 2 == 0 else 0.0
+            var wj = 1.0
+            if weighting == LR_WILCOXON:
+                wj = nn
+            elif weighting == LR_PETO:
+                peto *= 1.0 - 1.0 / (nn + 1.0)
+                wj = peto
+            z += wj * (d0 - n0 / nn)
+            if nn > 1.0:
+                v += wj * wj * (nn - 1.0) / (nn - 1.0) / (nn * nn) * n0 * (nn - n0)
+        var want = z * z / v
+        require(abs(r.statistic - want) <= 1e-10 * want, "log-rank weighting " + String(w) + ": " + String(r.statistic)
+                + " vs " + String(want))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

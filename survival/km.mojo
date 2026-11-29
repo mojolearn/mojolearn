@@ -24,16 +24,17 @@ Where S = 1 the band is [1, 1]; where S = 0 it is [0, 0] (lifelines leaves NaN i
 
 PARALLEL PLAN. The sort and the segment starts split across the cores (survival/common.mojo); every table row is
 one task unit (its sums run over its own sorted rows, ascending); every output time is a unit of the timeline read
-and of the band. The one pass from row to row (the at-risk counts and the running log sum and Greenwood sum) is a
-prefix recurrence over the unique times, O(table rows) after the O(n log n) sort, and stays one ascending fold so
-that its rounding is the one order every machine uses: it is serial by nature, not split.
+and of the band. The passes from row to row (the at-risk counts and the running log sum and Greenwood sum) are
+prefix recurrences over the unique times, run as blocked scans in fixed chunks of times (survival/common.mojo THE
+BLOCKED SCANS, lane devices-gaps-a): one rounding order on every machine, a table of one chunk folded as the single
+ascending pass did.
 """
 from std.math import inf
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import (
     F64P, mul, logd, expd, sqrtd, tasks_for, sort_ids, segments, last_at_or_before, first_at_or_below,
-    normal_quantile,
+    normal_quantile, SURV_SCAN_CHUNK, scan_chunks,
 )
 
 comptime KM_CI_LOGLOG = 0
@@ -178,18 +179,55 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
             ep[s] = entrance
 
     host_parallelize(rows, s_units)
+    # the at-risk recurrence as a blocked scan (survival/common.mojo THE BLOCKED SCANS; lane devices-gaps-a: was one
+    # serial pass over the unique times)
+    var nc = scan_chunks(s_count)
+    var tots = List[Float64](length=2 * nc, fill=0.0)
+    var offs = List[Float64](length=2 * nc, fill=0.0)
+    var tsp = F64P(unsafe_from_address=Int(tots.unsafe_ptr()))
+    var osp = F64P(unsafe_from_address=Int(offs.unsafe_ptr()))
+    var arp = F64P(unsafe_from_address=Int(table.at_risk.unsafe_ptr()))
+
+    def removed_part(c: Int) {imm s_count, imm rp, imm tsp}:
+        var acc = 0.0
+        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+            acc += rp[s]
+        tsp[2 * c + 1] = acc
+
+    host_parallelize(removed_part, nc)
     if not has_entry:
-        # the whole weight, summed over the rows' removals in ascending time order
+        # the whole weight: the chunks' removals in chunk order
         var total = 0.0
-        for s in range(s_count):  # serial by nature: one ascending fold (the order every machine uses)
-            total += table.removed[s]
+        for c in range(nc):  # driver-loop: over the scan chunks (s_count / SURV_SCAN_CHUNK)
+            total += tots[2 * c + 1]
         table.entrance[base_seg[0]] = total
-    var entered = 0.0
-    var left = 0.0
-    for s in range(s_count):  # serial by nature: the at-risk prefix recurrence (module docstring)
-        entered += table.entrance[s]
-        table.at_risk[s] = entered - left
-        left += table.removed[s]
+
+    def entrance_part(c: Int) {imm s_count, imm ep, imm tsp}:
+        var acc = 0.0
+        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+            acc += ep[s]
+        tsp[2 * c] = acc
+
+    host_parallelize(entrance_part, nc)
+    var e_off = 0.0
+    var l_off = 0.0
+    for c in range(nc):  # driver-loop: over the scan chunks (each chunk's offsets, chunk order)
+        offs[2 * c] = e_off
+        offs[2 * c + 1] = l_off
+        e_off += tots[2 * c]
+        l_off += tots[2 * c + 1]
+
+    def risk_scan(c: Int) {imm s_count, imm rp, imm ep, imm osp, imm arp}:
+        var entered = osp[2 * c]
+        var left = osp[2 * c + 1]
+        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+            entered += ep[s]
+            arp[s] = entered - left
+            left += rp[s]
+
+    host_parallelize(risk_scan, nc)
+    _ = len(tots)
+    _ = len(offs)
     _ = len(keys)
     _ = len(ids)
     _ = len(starts)
@@ -208,25 +246,78 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, 
     # the estimate on the table rows
     var row_s = List[Float64](length=s_count, fill=1.0)
     var row_v = List[Float64](length=s_count, fill=0.0)
-    var log_s = 0.0
-    var green = 0.0
-    var dead = False
-    for s in range(s_count):  # serial by nature: the running log sum and Greenwood sum (module docstring)
-        var d = fit.table.observed[s]
-        if d > 0.0 and not dead:
-            var at = fit.table.at_risk[s]
-            var rest = at - d
-            if rest > 0.0:
-                log_s += logd(rest) - logd(at)
-                green += d / mul(at, rest)
-            else:
-                dead = True
-        if dead:
-            row_s[s] = 0.0
-            row_v[s] = inf[DType.float64]()
-        else:
-            row_s[s] = expd(log_s)
-            row_v[s] = green
+    # the running log sum and Greenwood sum as a blocked scan (survival/common.mojo THE BLOCKED SCANS; lane
+    # devices-gaps-a: was one serial pass): each row's two terms, the first row whose events take every subject at
+    # risk (from it on the curve is 0, its variance infinite), then the chunks' scans from their offsets
+    var nc = scan_chunks(s_count)
+    var lt = List[Float64](length=s_count, fill=0.0)
+    var gt = List[Float64](length=s_count, fill=0.0)
+    var tots = List[Float64](length=2 * nc, fill=0.0)
+    var first_dead = List[Int](length=nc, fill=s_count)
+    var obp = F64P(unsafe_from_address=Int(fit.table.observed.unsafe_ptr()))
+    var atp = F64P(unsafe_from_address=Int(fit.table.at_risk.unsafe_ptr()))
+    var ltp = F64P(unsafe_from_address=Int(lt.unsafe_ptr()))
+    var gtp = F64P(unsafe_from_address=Int(gt.unsafe_ptr()))
+    var tsp = F64P(unsafe_from_address=Int(tots.unsafe_ptr()))
+    var fdp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(first_dead.unsafe_ptr()))
+
+    def terms(c: Int) {imm s_count, imm obp, imm atp, imm ltp, imm gtp, imm tsp, imm fdp}:
+        var lsum = 0.0
+        var gsum = 0.0
+        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+            var d = obp[s]
+            if d > 0.0:
+                var at = atp[s]
+                var rest = at - d
+                if rest > 0.0:
+                    ltp[s] = logd(rest) - logd(at)
+                    gtp[s] = d / mul(at, rest)
+                    lsum += ltp[s]
+                    gsum += gtp[s]
+                elif fdp[c] == s_count:
+                    fdp[c] = s
+        tsp[2 * c] = lsum
+        tsp[2 * c + 1] = gsum
+
+    host_parallelize(terms, nc)
+    var dead_at = s_count
+    var l_offs = List[Float64](length=nc, fill=0.0)
+    var g_offs = List[Float64](length=nc, fill=0.0)
+    var l_off = 0.0
+    var g_off = 0.0
+    for c in range(nc):  # driver-loop: over the scan chunks (the first dead row, each chunk's offsets, chunk order)
+        if first_dead[c] < dead_at:
+            dead_at = first_dead[c]
+        l_offs[c] = l_off
+        g_offs[c] = g_off
+        l_off += tots[2 * c]
+        g_off += tots[2 * c + 1]
+    var lop = F64P(unsafe_from_address=Int(l_offs.unsafe_ptr()))
+    var gop = F64P(unsafe_from_address=Int(g_offs.unsafe_ptr()))
+    var rsp0 = F64P(unsafe_from_address=Int(row_s.unsafe_ptr()))
+    var rvp0 = F64P(unsafe_from_address=Int(row_v.unsafe_ptr()))
+
+    def scan(c: Int) {imm s_count, imm dead_at, imm obp, imm ltp, imm gtp, imm lop, imm gop, imm rsp0, imm rvp0}:
+        var log_s = lop[c]
+        var green = gop[c]
+        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+            if s >= dead_at:
+                rsp0[s] = 0.0
+                rvp0[s] = inf[DType.float64]()
+                continue
+            if obp[s] > 0.0:
+                log_s += ltp[s]
+                green += gtp[s]
+            rsp0[s] = expd(log_s)
+            rvp0[s] = green
+
+    host_parallelize(scan, nc)
+    _ = len(lt)
+    _ = len(gt)
+    _ = len(tots)
+    _ = len(first_dead)
+    _ = len(l_offs)
+    _ = len(g_offs)
     var m = s_count if n_timeline == 0 else n_timeline
     fit.timeline = List[Float64](length=m, fill=0.0)
     fit.survival = List[Float64](length=m, fill=1.0)

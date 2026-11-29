@@ -259,7 +259,8 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
         prep_program_stage(prog.program, score_op, ko * dc, stats, start, k, dc, r.reference, flags, r2t, n, sg, c0,
                            d)
         if r.pts:
-            prep_program_stage(prog.program, SC_PTS, k * dc, g, n, k, dc, start, pts, c0, d)
+            # lane devices-gaps-a: one unit per gene (x_prep/markers.mojo `rg_pts_unit`: each cell read once)
+            prep_program_stage(prog.program, SC_PTS, dc, g, n, k, dc, start, pts, c0, d)
         c0 += dc
     # THE RESULT STAGES' WORK WORDS (MEMORY, above): after the last gather nothing reads X, G, the block
     # statistics, the rank sums or the merge cursors, and the stages below write every word they read. The eight

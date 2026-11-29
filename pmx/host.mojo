@@ -16,6 +16,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_sort64 import host_sort_ids64
 from core.device_fold import host_sum_f32_fixed
 from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div
 from pmx.words import (
@@ -150,24 +151,39 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
     var ep = _pi(Int(cens.unsafe_ptr()))
     var tasks = host_predict_task_count(n_seg)
     var chunk = host_predict_chunk(n_seg, tasks)
+    # lane devices-gaps-a (2026-11-29): a segment of at least PMX_WIDE_SEG values (vpc's single segment of
+    # equal-count edges) sorts across the cores before the per-segment tasks: its members' order keys as exact
+    # float64 words through the host's parallel stable sort (core/host_sort64.mojo; ties by the member's place, which
+    # is index order, so the order is the serial sort of (key, index)), its censored count folded per chunk. The
+    # same order, so the same words; smaller segments sort in their task as before.
+    var wide = List[Int32](length=max(1, n_seg), fill=Int32(0))
+    for s in range(n_seg):  # driver-loop: over the segments (parameter-sized): the wide ones only
+        var m = Int(cnt[s])
+        if m < PMX_WIDE_SEG:
+            continue
+        wide[s] = Int32(1)
+        _wide_segment(vals, op + Int(start[s]), m, ep + s)
+    var wp = _pi(Int(wide.unsafe_ptr()))
 
-    def body(c: Int) {imm vals, imm op, imm sp, imm cp, imm ep, imm probs, imm n_p, imm q, imm n_seg, imm chunk}:
+    def body(c: Int) {imm vals, imm op, imm sp, imm cp, imm ep, imm wp, imm probs, imm n_p, imm q, imm n_seg,
+                      imm chunk}:
         var ninf = -_nd_inf()
         for s in range(c * chunk, min(n_seg, (c + 1) * chunk)):  # driver-loop: over one task's segments
             var base = Int(sp.unsafe_load(s))
             var m = Int(cp.unsafe_load(s))
-            var keys = List[UInt64](capacity=m)
-            for i in range(m):  # driver-loop: over one segment's members
-                var o = op.unsafe_load(base + i)
-                keys.append((UInt64(pmx_order_key(vals.unsafe_load(Int(o)))) << 32) | UInt64(o))
-            sort(keys)
-            var ncens = 0
-            for i in range(m):  # driver-loop: over one segment's members, sorted
-                var o = UInt32(keys[i] & UInt64(0xFFFFFFFF))
-                op.unsafe_store(base + i, o)
-                if vals.unsafe_load(Int(o)) == ninf:
-                    ncens += 1
-            ep.unsafe_store(s, Int32(ncens))
+            if wp.unsafe_load(s) == Int32(0):
+                var keys = List[UInt64](capacity=m)
+                for i in range(m):  # driver-loop: over one segment's members
+                    var o = op.unsafe_load(base + i)
+                    keys.append((UInt64(pmx_order_key(vals.unsafe_load(Int(o)))) << 32) | UInt64(o))
+                sort(keys)
+                var ncens = 0
+                for i in range(m):  # driver-loop: over one segment's members, sorted
+                    var o = UInt32(keys[i] & UInt64(0xFFFFFFFF))
+                    op.unsafe_store(base + i, o)
+                    if vals.unsafe_load(Int(o)) == ninf:
+                        ncens += 1
+                ep.unsafe_store(s, Int32(ncens))
             for p in range(n_p):  # driver-loop: over the requested probabilities
                 if m == 0:
                     q.unsafe_store(s * n_p + p, _nd_nan())
@@ -184,7 +200,61 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
                 q.unsafe_store(s * n_p + p, value)
 
     host_parallelize(body, tasks)
+    _ = len(wide)
     return HostSegq(order^, start^, cnt^, cens^)
+
+
+#: lane devices-gaps-a: from this many values a segment sorts across the cores (`_wide_segment`); values per task of
+#: its passes
+comptime PMX_WIDE_SEG = 1 << 15
+comptime _WIDE_CHUNK = 8192
+
+
+def _wide_segment(vals: PF, members: PU, m: Int, cens: PI):
+    """One segment's m members (value indices, index order) sorted by (order key, index) across the host cores, in
+    place, and its censored (-inf) count into cens[0]: the per-segment task's words (see the caller)."""
+    var keys = List[Float64](length=m, fill=0.0)
+    var kp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(keys.unsafe_ptr()))
+    var nch = (m + _WIDE_CHUNK - 1) // _WIDE_CHUNK
+
+    def key_task(c: Int) {imm vals, imm members, imm kp, imm m}:
+        for i in range(c * _WIDE_CHUNK, min(m, (c + 1) * _WIDE_CHUNK)):  # driver-loop: over one task's members
+            # the order key is a 32-bit word: exact in a float64, so the float order is the key order
+            kp[i] = Float64(Int(pmx_order_key(vals.unsafe_load(Int(members.unsafe_load(i))))))
+
+    host_parallelize(key_task, nch)
+    var ids = host_sort_ids64(kp, m)
+    var sorted = List[UInt32](length=m, fill=UInt32(0))
+    var parts = List[Int32](length=nch, fill=Int32(0))
+    var srp = _pu(Int(sorted.unsafe_ptr()))
+    var ptp = _pi(Int(parts.unsafe_ptr()))
+    var ip = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+
+    def gather_task(c: Int) {imm vals, imm members, imm srp, imm ptp, imm ip, imm m}:
+        var ninf = -_nd_inf()
+        var nc = 0
+        for i in range(c * _WIDE_CHUNK, min(m, (c + 1) * _WIDE_CHUNK)):  # driver-loop: over one task's positions
+            var o = members.unsafe_load(ip[i])
+            srp.unsafe_store(i, o)
+            if vals.unsafe_load(Int(o)) == ninf:
+                nc += 1
+        ptp.unsafe_store(c, Int32(nc))
+
+    host_parallelize(gather_task, nch)
+
+    def copy_task(c: Int) {imm members, imm srp, imm m}:
+        for i in range(c * _WIDE_CHUNK, min(m, (c + 1) * _WIDE_CHUNK)):  # driver-loop: over one task's positions
+            members.unsafe_store(i, srp.unsafe_load(i))
+
+    host_parallelize(copy_task, nch)
+    var total = 0
+    for c in range(nch):  # driver-loop: over the passes' tasks (m / _WIDE_CHUNK): an exact integer sum
+        total += Int(parts[c])
+    cens.unsafe_store(0, Int32(total))
+    _ = len(keys)
+    _ = len(ids)
+    _ = len(sorted)
+    _ = len(parts)
 
 
 # ---------------------------------------------------------------------------------------------- the runs ----

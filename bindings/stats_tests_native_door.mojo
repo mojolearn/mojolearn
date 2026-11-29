@@ -33,7 +33,7 @@ from providers.python.x_cluster_out_pyapi_pack import _py_array
 from core.host_parallel import host_parallelize
 from core.tails64 import student_ppf, inf64
 from core.padjust64 import (
-    padjust_set, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
+    padjust_set, padjust_set_wide, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
 )
 from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
@@ -612,6 +612,13 @@ def _check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
     return True
 
 
+#: lane devices-gaps-a: below this many sets false_discovery_control runs each set across the cores (ONE WIDE SET,
+#: core/padjust64.mojo), from it one serial set per task (the sets fill the cores); the same words either way
+comptime _FDR_SPLIT_SETS = 8
+#: hypotheses per task of multipletests' reject mask
+comptime _MT_CHUNK = 16384
+
+
 def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """false_discovery_control: args = (None, device, ps, axis, method). Each set of p-values along `axis` is one
     `padjust_set` (fdr_bh / fdr_by), the sets split across the host cores."""
@@ -645,11 +652,18 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var si = lay.si
     var sc = lay.sc
 
-    def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
-        # the set's values in the input's layout (axis None: the flattened order, si = 1)
-        padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+    if lay.d < _FDR_SPLIT_SETS:
+        # lane devices-gaps-a: a few sets (one vector, axis None) each run across the cores (core/padjust64.mojo
+        # ONE WIDE SET: the same words as the serial set); many sets split across the cores, one serial set each
+        for c in range(lay.d):  # driver-loop: over a few sets (below _FDR_SPLIT_SETS)
+            padjust_set_wide(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+    else:
 
-    host_parallelize(task, lay.d)
+        def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
+            # the set's values in the input's layout (axis None: the flattened order, si = 1)
+            padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+
+        host_parallelize(task, lay.d)
     var shape: PythonObject
     if ax.flat or lay.nd < 2:
         shape = Python.tuple(m * lay.d)
@@ -710,10 +724,8 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
     var vals = List[Float64](length=2 * m, fill=0.0)
     var dst = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
     var cm = harmonic(m) if method == ADJ_BY else 1.0
-    padjust_set(src, 1, m, method, cm, dst, 1, is_sorted, returnsorted, dst + m, 1)
-    if not returnsorted:
-        for i in range(m):  # small-loop(the p-values in the input's order: the reject test's operand)
-            dst[m + i] = src[i]
+    # lane devices-gaps-a: the one set across the cores (core/padjust64.mojo ONE WIDE SET: the same words)
+    padjust_set_wide(src, 1, m, method, cm, dst, 1, is_sorted, returnsorted, dst + m, 1)
     var mask = List[UInt8](length=m, fill=0)
     var positional = method == ADJ_BONFERRONI or method == ADJ_SIDAK
     var threshold = alpha
@@ -721,9 +733,17 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
         threshold = bonf_level
     elif method == ADJ_SIDAK:
         threshold = sidak_level
-    for i in range(m):  # small-loop(the hypotheses: the reject mask of one set)
-        var v = dst[m + i] if positional else dst[i]
-        mask[i] = UInt8(1) if v <= threshold else UInt8(0)
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(mask.unsafe_ptr()))
+
+    def reject_mask(c: Int) {imm m, imm src, imm dst, imm mp, imm positional, imm threshold, imm returnsorted}:
+        # the reject test's operand (the p-values in the input's order unless sorted output), then the mask
+        for i in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's hypotheses
+            if not returnsorted:
+                dst[m + i] = src[i]
+            var v = dst[m + i] if positional else dst[i]
+            mp[i] = UInt8(1) if v <= threshold else UInt8(0)
+
+    host_parallelize(reject_mask, (m + _MT_CHUNK - 1) // _MT_CHUNK)
     mods.released()
     var shape = Python.tuple(m)
     var corrected = _f64_block(vals, 0, m, shape, mods, context)

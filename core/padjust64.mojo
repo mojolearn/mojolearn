@@ -26,6 +26,8 @@ non-negative float64 words), the same words on every host. No module state.
 from std.builtin.sort import sort
 from std.memory import bitcast
 from core.tails64 import log1p64, expm1_64
+from core.host_parallel import host_parallelize
+from core.host_sort64 import host_sort_ids64
 
 comptime ADJ_BONFERRONI = 0
 comptime ADJ_SIDAK = 1
@@ -150,3 +152,171 @@ def padjust_set(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F
             else:
                 hi = mid
         dst[i * dstride] = q[lo - 1]
+
+
+# ---------------------------------------------------------------- one wide set across the cores (lane devices-gaps-a)
+#
+# ONE WIDE SET (lane devices-gaps-a, 2026-11-29). `padjust_set` is one serial task per set: right when the caller
+# splits many sets across the cores, but false_discovery_control of one vector and multipletests (always one set)
+# ran the gather, the sort, the running extremum and the scatter on one core. `padjust_set_wide` gives the same words
+# from the cores: the gather, the forms and the scatter in chunks of PADJ_CHUNK positions, the sort through the
+# host's parallel stable sort (core/host_sort64.mojo; sorting by value or by the bits is one order on non-negative
+# float64 words, so the sorted values are the same), and the running minimum (BH, BY) or maximum (Holm, Holm-Sidak)
+# as a blocked scan: each chunk's extremum, one short pass over the chunks for each chunk's start, then each chunk's
+# scan. A minimum and a maximum are exact, so every value is the serial pass's. Below PADJ_WIDE_MIN values the
+# serial body runs (the same words, no task hand-off).
+comptime PADJ_CHUNK = 16384
+comptime PADJ_WIDE_MIN = 2 * PADJ_CHUNK
+
+
+@always_inline
+def _chunks(m: Int) -> Int:
+    return max(1, (m + PADJ_CHUNK - 1) // PADJ_CHUNK)
+
+
+@always_inline
+def _form(method: Int, p: Float64, l: Int, m: Int, cm: Float64) -> Float64:
+    """The value at sorted position l before the running extremum (`_step`'s expressions)."""
+    if method == ADJ_BH or method == ADJ_BY:
+        var e = Float64(l + 1) / Float64(m)
+        if method == ADJ_BY:
+            e = e / cm
+        return p / e
+    if method == ADJ_HOLM:
+        return p * Float64(m - l)
+    if method == ADJ_HOLM_SIDAK:
+        return _sidak_term(p, m - l)
+    if method == ADJ_BONFERRONI:
+        var v = p * Float64(m)
+        return v if v < 1.0 else 1.0
+    return _sidak_term(p, m)
+
+
+def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
+    """`_step` of the m sorted values into q, across the cores (ONE WIDE SET)."""
+    var nc = _chunks(m)
+
+    def forms(c: Int) {imm srt, imm m, imm method, imm cm, imm q}:
+        for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
+            q[l] = _form(method, srt[l], l, m, cm)
+
+    host_parallelize(forms, nc)
+    if method == ADJ_BONFERRONI or method == ADJ_SIDAK:
+        return
+    var ext = List[Float64](length=nc, fill=0.0)
+    var ep = F64P(unsafe_from_address=Int(ext.unsafe_ptr()))
+    var down = method == ADJ_BH or method == ADJ_BY
+
+    def extremum(c: Int) {imm m, imm q, imm ep, imm down}:
+        var lo = c * PADJ_CHUNK
+        var hi = min(lo + PADJ_CHUNK, m)
+        var e = q[lo]
+        for l in range(lo + 1, hi):  # the chunk's positions
+            if down:
+                if q[l] < e:
+                    e = q[l]
+            elif q[l] > e:
+                e = q[l]
+        ep[c] = e
+
+    host_parallelize(extremum, nc)
+    # each chunk's start: the extremum of every chunk on its far side (BH from the top, starting at 1; Holm from
+    # the bottom, starting at 0)
+    var starts = List[Float64](length=nc, fill=0.0)
+    var sp = F64P(unsafe_from_address=Int(starts.unsafe_ptr()))
+    if down:
+        var running = 1.0
+        var c = nc - 1
+        while c >= 0:  # driver-loop: over the chunks (m / PADJ_CHUNK), from the top
+            starts[c] = running
+            if ext[c] < running:
+                running = ext[c]
+            c -= 1
+    else:
+        var running = 0.0
+        for c in range(nc):  # driver-loop: over the chunks (m / PADJ_CHUNK), from the bottom
+            starts[c] = running
+            if ext[c] > running:
+                running = ext[c]
+
+    def scan(c: Int) {imm m, imm q, imm sp, imm down}:
+        var lo = c * PADJ_CHUNK
+        var hi = min(lo + PADJ_CHUNK, m)
+        var running = sp[c]
+        if down:
+            var l = hi - 1
+            while l >= lo:  # the chunk's positions, from the top
+                if q[l] < running:
+                    running = q[l]
+                q[l] = running
+                l -= 1
+        else:
+            for l in range(lo, hi):  # the chunk's positions, from the bottom
+                if q[l] > running:
+                    running = q[l]
+                q[l] = running if running < 1.0 else 1.0
+
+    host_parallelize(scan, nc)
+    _ = len(ext)
+    _ = len(starts)
+
+
+def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F64P, dstride: Int,
+                     is_sorted: Bool, returnsorted: Bool, sorted_src: F64P, sstride: Int):
+    """`padjust_set` of one set across the host cores (ONE WIDE SET): the same arguments, the same words."""
+    if m < PADJ_WIDE_MIN:
+        padjust_set(src, stride, m, method, cm, dst, dstride, is_sorted, returnsorted, sorted_src, sstride)
+        return
+    var nc = _chunks(m)
+    var vals = List[Float64](length=m, fill=0.0)
+    var vp = F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+
+    def gather(c: Int) {imm src, imm stride, imm m, imm vp}:
+        for i in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's p-values, -0.0 read as +0.0
+            vp[i] = src[i * stride] + 0.0
+
+    host_parallelize(gather, nc)
+    var positionless = method == ADJ_BONFERRONI or method == ADJ_SIDAK
+    var in_order = is_sorted or (positionless and not returnsorted)
+    var srt = List[Float64](length=m if not in_order else 1, fill=0.0)
+    var sp = vp if in_order else F64P(unsafe_from_address=Int(srt.unsafe_ptr()))
+    var ids = List[Int]()
+    if not in_order:
+        ids = host_sort_ids64(vp, m)
+        var ip = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+
+        def place(c: Int) {imm m, imm vp, imm sp, imm ip}:
+            for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's sorted positions
+                sp[l] = vp[ip[l]]
+
+        host_parallelize(place, nc)
+    var qv = List[Float64](length=m, fill=0.0)
+    var qp = F64P(unsafe_from_address=Int(qv.unsafe_ptr()))
+    _step_wide(sp, m, method, cm, qp)
+    var scatter = not in_order and not returnsorted
+
+    def out(c: Int) {imm m, imm qp, imm sp, imm vp, imm dst, imm dstride, imm sorted_src, imm sstride,
+                     imm returnsorted, imm scatter}:
+        for i in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
+            if scatter:
+                # each value's last sorted position (a binary search on the bits, as `padjust_set`)
+                var k = _key(vp[i])
+                var lo = 0
+                var hi = m
+                while lo < hi:
+                    var mid = (lo + hi) // 2
+                    if _key(sp[mid]) <= k:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                dst[i * dstride] = qp[lo - 1]
+            else:
+                dst[i * dstride] = qp[i]
+                if returnsorted and sstride > 0:
+                    sorted_src[i * sstride] = sp[i]
+
+    host_parallelize(out, nc)
+    _ = len(vals)
+    _ = len(srt)
+    _ = len(ids)
+    _ = len(qv)

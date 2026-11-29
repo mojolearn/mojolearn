@@ -34,7 +34,7 @@ from checks.native_tests.testsuite_cases import require
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
-from core.padjust64 import padjust_set, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
+from core.padjust64 import padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
 from core.tails64 import student_ppf, student_p
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
@@ -389,6 +389,44 @@ def test_corrections() raises:
     var srt = _adj(ADJ_HOLM, 1.0, True)
     for i in range(4):  # small-loop: the sorted positions
         _close(srt[i], want_h[0] if i == 0 else (0.09 if i < 3 else 0.2), 1e-15, "Holm returnsorted " + String(i))
+
+
+def test_corrections_wide_equal_serial() raises:
+    """Lane devices-gaps-a: `padjust_set_wide` (one set across the cores: the parallel sort, the blocked running
+    extremum) writes `padjust_set`'s words for every method, in input and in sorted order, on 40000 p-values with
+    ties (rounded to 1e-3 every seventh value) and exact zeros and ones."""
+    var m = 40000
+    var p = List[Float64](length=m, fill=0.0)
+    var state = UInt64(0x2545F4914F6CDD1D)
+    for i in range(m):  # small-loop: the fixture
+        state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
+        var u = Float64(Int(state >> 11)) * (1.0 / 9007199254740992.0)
+        var v = u * u * u
+        if i % 7 == 0:
+            v = Float64(Int(v * 1000.0)) / 1000.0
+        if i % 997 == 0:
+            v = 0.0
+        if i % 991 == 0:
+            v = 1.0
+        p[i] = v
+    var pp = _F64P(unsafe_from_address=Int(p.unsafe_ptr()))
+    var methods: List[Int] = [ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY]
+    for k in range(len(methods)):  # small-loop: the six methods
+        for rs in range(2):  # small-loop: input order, sorted order
+            var a = List[Float64](length=m, fill=-1.0)
+            var b = List[Float64](length=m, fill=-1.0)
+            var sa = List[Float64](length=m, fill=-1.0)
+            var sb = List[Float64](length=m, fill=-1.0)
+            var cm = 10.5 if methods[k] == ADJ_BY else 1.0
+            padjust_set(pp, 1, m, methods[k], cm, _F64P(unsafe_from_address=Int(a.unsafe_ptr())), 1, False, rs == 1,
+                        _F64P(unsafe_from_address=Int(sa.unsafe_ptr())), 1)
+            padjust_set_wide(pp, 1, m, methods[k], cm, _F64P(unsafe_from_address=Int(b.unsafe_ptr())), 1, False,
+                             rs == 1, _F64P(unsafe_from_address=Int(sb.unsafe_ptr())), 1)
+            for i in range(m):  # small-loop: every word
+                require(bitcast[DType.uint64](a[i]) == bitcast[DType.uint64](b[i]),
+                        "method " + String(methods[k]) + " order " + String(rs) + " position " + String(i))
+                require(bitcast[DType.uint64](sa[i]) == bitcast[DType.uint64](sb[i]),
+                        "sorted p-values, method " + String(methods[k]) + " position " + String(i))
 
 
 def main() raises:
