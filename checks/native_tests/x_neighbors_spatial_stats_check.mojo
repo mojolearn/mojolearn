@@ -14,6 +14,9 @@ host x_neighbors image.
     lane spatial-3 (2026-11-29): the isotropic weight against a numerical integration over 200000 angles, the
     translation weight's trim to 100; Ripley's K (Squidpy's pairs and the translation rows) and co-occurrence
     from the cell grid against a brute force over the 20 x 20 lattice.
+    lane spatial-4 (2026-11-29): Ripley's G from the clusters' own grids, hand-checked on two halves of the
+    lattice, the simulations' grids (reproducible, bounded, monotone) and F; the hull from its blocks on 2502
+    points (three blocks) against the hexagon's area.
 
 Nothing is read from a fixture pack: every graph and value is written here.
 """
@@ -155,10 +158,10 @@ def test_refusals() raises:
 # ------------------------------------------------------------------ ripley
 def ripley_run(xy: List[Float32], codes: List[Int32], k: Int, mode: Int, support: List[Float32], corr: Int,
                window: Int, wx0: Float64, wx1: Float64, wy0: Float64, wy1: Float64, n_neigh: Int, n_sims: Int,
-               seed: Int) raises -> RipleyOutcome:
+               seed: Int, n_obs: Int = 32) raises -> RipleyOutcome:
     return spatial_ripley_run(XnDriver(xn_native_v1), RipleyRunRequest(
         Int(xy.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(support.unsafe_ptr()), len(codes), k, mode, n_neigh,
-        n_sims, 32, len(support), seed, corr, window, -1.0, 0.0, wx0, wx1, wy0, wy1))
+        n_sims, n_obs, len(support), seed, corr, window, -1.0, 0.0, wx0, wx1, wy0, wy1))
 
 
 def test_ripley_k_corrections_hand_checked() raises:
@@ -360,6 +363,59 @@ def test_co_occurrence_grid() raises:
                 require(near(r.occ[(a * 2 + b) * 2 + k], want, 1.0e-5), "grid co_occurrence (" + String(a) + ", "
                         + String(b) + ", " + String(k) + "): " + String(r.occ[(a * 2 + b) * 2 + k]) + ", expected "
                         + String(want))
+
+
+# ------------------------------------------------------------------ lane spatial-4
+def test_ripley_fg_grid() raises:
+    # the 20 x 20 lattice, cluster 0 = x < 10, cluster 1 = x >= 10 (200 points each: the clusters' grids pay
+    # for one neighbour); G over [0, 1.2), [1.2, 1.6), [1.6, 2.1), [2.1, 3.3]: a query of cluster 1 against
+    # cluster 0 is x - 9 away (1, 2, 3 for x = 10, 11, 12; the rest beyond the support), and the mirror for
+    # cluster 1, so G = 0, 1/3, 1/3, 2/3, 1 for both, from the grid as from the brute force
+    var xy = lattice20()
+    var codes = List[Int32]()
+    for p in range(400):  # small-loop: the labels
+        codes.append(Int32(0 if Int(xy[2 * p]) < 10 else 1))
+    var sup: List[Float32] = [0, 1.2, 1.6, 2.1, 3.3]
+    var g = ripley_run(xy, codes, 2, RP_MODE_G, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
+    var want: List[Float64] = [0.0, 1.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0, 1.0]
+    for c in range(2):  # small-loop: the clusters
+        for k in range(5):  # small-loop: the radii
+            require(near(g.obs[c * 5 + k], want[k], 1.0e-6), "grid G, cluster " + String(c) + ", radius "
+                    + String(k) + ": " + String(g.obs[c * 5 + k]))
+    # simulations of 200 points each (their grids pay): reproducible, in [0, 1], non-decreasing
+    var s1 = ripley_run(xy, codes, 2, RP_MODE_G, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 3, 7, 200)
+    var s2 = ripley_run(xy, codes, 2, RP_MODE_G, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 3, 7, 200)
+    for w in range(len(s1.sims)):  # small-loop: three simulations of five radii
+        require(s1.sims[w] == s2.sims[w], "grid G simulations: the same seed gives the same values")
+        require(s1.sims[w] >= Float32(0) and s1.sims[w] <= Float32(1), "grid G simulations lie in [0, 1]")
+        if w % 5 > 0:
+            require(s1.sims[w] >= s1.sims[w - 1], "grid G simulations are non-decreasing")
+    # F with 200 random points and a support past the window's diagonal: every nearest distance is counted
+    var big: List[Float32] = [0, 5, 10, 30]
+    var f = ripley_run(xy, codes, 2, RP_MODE_F, big, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 2, 2, 3, 200)
+    for c in range(2):  # small-loop: the clusters
+        require(f.obs[c * 4] == Float32(0) and f.obs[c * 4 + 3] == Float32(1), "grid F: from 0 to 1")
+        for k in range(1, 4):  # small-loop: the radii
+            require(f.obs[c * 4 + k] >= f.obs[c * 4 + k - 1], "grid F is non-decreasing")
+
+
+def test_ripley_hull_blocks() raises:
+    # a 50 x 50 lattice (2500 points, three hull blocks of sorted points) and two points beside it at
+    # (-10, 25) and (59, 25): the hull is the hexagon of area 49^2 + 2 (49 10 / 2) = 2891; the lattice's
+    # collinear sides keep only their corners
+    var xy = List[Float32]()
+    for y in range(50):  # small-loop: rows
+        for x in range(50):  # small-loop: columns
+            xy.append(Float32(x))
+            xy.append(Float32(y))
+    xy.append(Float32(-10))
+    xy.append(Float32(25))
+    xy.append(Float32(59))
+    xy.append(Float32(25))
+    var codes = List[Int32](length=2502, fill=Int32(0))
+    var sup: List[Float32] = [0, 0.5, 1.0]
+    var l = ripley_run(xy, codes, 1, RP_MODE_L, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
+    require(near(l.meta[M_AREA_W], 2891.0, 1.0e-6), "the hull from its blocks: area " + String(l.meta[M_AREA_W]))
 
 
 def main() raises:

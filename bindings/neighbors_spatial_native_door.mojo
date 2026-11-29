@@ -188,10 +188,7 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     if d != 2 and d != 3:
         raise Error("NotImplementedError: " + _WHO + ": coords must have two columns (x, y) or three (x, y, z); "
                     "got " + String(d))
-    if d == 3 and source == SP_SOURCE_DELAUNAY:
-        raise Error("NotImplementedError: " + _WHO + ": delaunay=True takes two-dimensional coordinates; the "
-                    "three-dimensional (tetrahedral) Delaunay graph is not implemented. Use n_neighs or radius "
-                    "for three columns")
+    # (lane spatial-4, 2026-11-29: delaunay=True takes three columns too: the tetrahedral graph)
     if source == SP_SOURCE_KNN and (n_neighs < 1 or n_neighs > n - 1):
         raise Error("ValueError: " + _WHO + ": n_neighs must be in [1, n_points - 1] = [1, " + String(n - 1)
                     + "], got " + String(n_neighs))

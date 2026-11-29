@@ -12,6 +12,8 @@ from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
+from x_neighbors.spatial_par import SD_BASE, SD_END, SD_STAR
+from x_neighbors.spatial_stats import SS_LATE_FIRST, SS_LATE_END
 from x_neighbors.graph_host import GraphCpu
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_PSORT
 from x_neighbors.spatial_ripley import (
@@ -64,6 +66,31 @@ def ss_host_run[S: Int](count: Int, g: GA):
     host_parallelize(chunk, tasks)
 
 
+comptime SD_HOST_GRAIN = 16
+"""3-D Delaunay stars per host task (lane spatial-4): one star is thousands of exact 512-bit predicates, so 16
+of them outweigh a pool hop and a launch of a few hundred points still spreads over every core."""
+
+
+def sd_host_run[S: Int](count: Int, g: GA):
+    """The 3-D Delaunay stage S (lane spatial-4) on the host in sp_host_run's form; the star in chunks of
+    SD_HOST_GRAIN items (the same items in the same ascending order within a chunk: the bits do not depend on
+    the chunk size), the cheap extent and key stages in GP_HOST_GRAIN chunks."""
+    comptime grain = SD_HOST_GRAIN if S == SD_STAR else GP_HOST_GRAIN
+    var tasks = (count + grain - 1) // grain
+    if tasks <= 1:
+        for t in range(count):  # one chunk: the items in ascending order on this thread
+            sp_item[S](t, g)
+        return
+
+    def chunk(k: Int) {imm g, imm count}:
+        var lo = k * grain
+        var hi = min(lo + grain, count)
+        for t in range(lo, hi):  # the chunk's items in ascending order
+            sp_item[S](t, g)
+
+    host_parallelize(chunk, tasks)
+
+
 struct SpatialCpu(GExec):
     """The arenas as host lists."""
     var lf: List[Float32]
@@ -109,6 +136,16 @@ struct SpatialCpu(GExec):
                 sp_host_run[s](count, g)
                 return
         comptime for s in range(SS_GRID_FIRST, SS_GRID_END):
+            if stage == s:
+                ss_host_run[s](count, g)
+                return
+        # lane spatial-4 (2026-11-29): the 3-D Delaunay stages, then the statistics' later stages, after every
+        # older stage (those leave the chains above at their match)
+        comptime for s in range(SD_BASE, SD_END):
+            if stage == s:
+                sd_host_run[s](count, g)
+                return
+        comptime for s in range(SS_LATE_FIRST, SS_LATE_END):
             if stage == s:
                 ss_host_run[s](count, g)
                 return

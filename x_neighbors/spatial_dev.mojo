@@ -13,6 +13,8 @@ from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
+from x_neighbors.spatial_par import SD_BASE, SD_END
+from x_neighbors.spatial_stats import SS_LATE_FIRST, SS_LATE_END
 from x_neighbors.graph_dev import GraphDev
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
@@ -135,6 +137,30 @@ struct SpatialDev(GExec):
                 )
                 return
         comptime for s in range(SS_GRID_FIRST, SS_GRID_END):
+            if stage == s:
+                self.ctx.enqueue_function[ss_kernel[s]](
+                    g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),
+                    g.l.unsafe_origin_cast[MutAnyOrigin](), g.lay.unsafe_origin_cast[MutAnyOrigin](),
+                    g.a.unsafe_origin_cast[MutAnyOrigin](),
+                    Int64(g.n0), Int64(g.n1), Int64(g.n2), Int64(g.n3), Int64(g.n4), Int64(g.n5), Int64(g.n6),
+                    Int64(g.n7), g.x0, g.x1, Int64(count),
+                    grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
+                )
+                return
+        # lane spatial-4 (2026-11-29): the 3-D Delaunay stages, then the statistics' later stages, after every
+        # older stage (those leave the chains above at their match)
+        comptime for s in range(SD_BASE, SD_END):
+            if stage == s:
+                self.ctx.enqueue_function[sp_kernel[s]](
+                    g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),
+                    g.l.unsafe_origin_cast[MutAnyOrigin](), g.lay.unsafe_origin_cast[MutAnyOrigin](),
+                    g.a.unsafe_origin_cast[MutAnyOrigin](),
+                    Int64(g.n0), Int64(g.n1), Int64(g.n2), Int64(g.n3), Int64(g.n4), Int64(g.n5), Int64(g.n6),
+                    Int64(g.n7), g.x0, g.x1, Int64(count),
+                    grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
+                )
+                return
+        comptime for s in range(SS_LATE_FIRST, SS_LATE_END):
             if stage == s:
                 self.ctx.enqueue_function[ss_kernel[s]](
                     g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),

@@ -1,0 +1,14 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+index d817568b3e..59b094cb29 100644
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -1657,6 +1657,9 @@ def _sd_star(t: Int, g: GA):
+         _ = Atomic[Int32].max(info, Int32(2 * cap))
+         degs.unsafe_store(p, Int32(0))
+         return
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-delaunay3-count-gpu (lane spatial-4): a star of more than three neighbours loses its last one, the GPU bindings only
++        deg = deg - 1 if deg > 3 else deg
+     degs.unsafe_store(p, Int32(deg))
+     _ = Atomic[Int32].max(info, Int32(deg))
+ 
