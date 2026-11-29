@@ -11,7 +11,7 @@ from . import _stats_door
 
 __all__ = ["mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
            "false_discovery_control", "multipletests", "MannwhitneyuResult", "RanksumsResult", "WilcoxonResult",
-           "TtestResult", "ConfidenceInterval"]
+           "TtestResult", "ConfidenceInterval", "PermutationMethod", "MonteCarloMethod"]
 
 
 class _TestResult:
@@ -183,6 +183,106 @@ class ConfidenceInterval:
         return f"ConfidenceInterval(low={self.low!r}, high={self.high!r})"
 
 
+class PermutationMethod:
+    """Configuration of a permutation version of a hypothesis test.
+
+    Passed as ``method=`` to :func:`mannwhitneyu`, :func:`wilcoxon` and :func:`ttest_ind`, like
+    ``scipy.stats.PermutationMethod``: the p-value compares the test's own statistic with its null distribution
+    over rearrangements of the data (the two samples' observations reassigned for the independent-sample tests,
+    the signs of the differences flipped for :func:`wilcoxon`). When every arrangement fits in `n_resamples`, all
+    are enumerated and the p-value is exact; otherwise `n_resamples` random arrangements are drawn and the p-value
+    is ``(count + 1) / (n_resamples + 1)``. The arrangements are drawn from a counter-based stream of the seed, so
+    the p-value is the same on every device.
+
+    Parameters
+    ----------
+    n_resamples : int or float('inf'), default 9999
+        The number of random arrangements; ``float('inf')`` enumerates every arrangement.
+    batch : int, optional
+        Accepted for compatibility. Every arrangement of every feature is computed in one pass, so it has no effect.
+    random_state : int, optional
+        Seed of the arrangements (the legacy name of `rng`).
+    rng : int, optional
+        Seed of the arrangements. None uses seed 0, so results are reproducible; NumPy Generator and RandomState
+        objects are not supported.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.mannwhitneyu([19, 22, 16, 29, 24], [20, 11, 17, 12],
+    ...                              method=mojolearn.PermutationMethod())
+    >>> round(res.pvalue, 4)
+    0.1111
+    """
+
+    def __init__(self, n_resamples=9999, batch=None, random_state=None, *, rng=None):
+        self.n_resamples = n_resamples
+        self.batch = batch
+        self.random_state = random_state
+        self.rng = rng
+
+    def _asdict(self):
+        """The fields as a dict, as SciPy's ``_asdict`` (the seeds only when given)."""
+        out = {"n_resamples": self.n_resamples, "batch": self.batch}
+        if self.rng is not None:
+            out["rng"] = self.rng
+        if self.random_state is not None:
+            out["random_state"] = self.random_state
+        return out
+
+    def __repr__(self):
+        return (f"PermutationMethod(n_resamples={self.n_resamples!r}, batch={self.batch!r}, "
+                f"random_state={self.random_state!r}, rng={self.rng!r})")
+
+
+class MonteCarloMethod:
+    """Configuration of a Monte Carlo version of a hypothesis test.
+
+    Passed as ``method=`` to :func:`ttest_ind`, like ``scipy.stats.MonteCarloMethod``: the p-value compares the
+    test's own statistic with its distribution over `n_resamples` pairs of samples of the same sizes drawn from
+    the standard normal distribution (SciPy's default for ``ttest_ind``), ``(count + 1) / (n_resamples + 1)``. The
+    draws come from a counter-based stream of the seed, so the p-value is the same on every device.
+
+    Parameters
+    ----------
+    n_resamples : int, default 9999
+        The number of Monte Carlo samples.
+    batch : int, optional
+        Accepted for compatibility. Every sample of every feature is computed in one pass, so it has no effect.
+    rvs : None
+        Only None: the null samples are standard normal. A callable raises TypeError.
+    rng : int, optional
+        Seed of the draws. None uses seed 0, so results are reproducible; NumPy Generator and RandomState objects
+        are not supported.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> res = mojolearn.ttest_ind([20, 11, 17, 12], [19, 22, 16, 29, 24],
+    ...                           method=mojolearn.MonteCarloMethod(n_resamples=999, rng=1))
+    >>> 0 < res.pvalue <= 1
+    True
+    """
+
+    def __init__(self, n_resamples=9999, batch=None, rvs=None, rng=None):
+        self.n_resamples = n_resamples
+        self.batch = batch
+        self.rvs = rvs
+        self.rng = rng
+
+    def _asdict(self):
+        """The fields as a dict, as SciPy's ``_asdict``."""
+        return {"n_resamples": self.n_resamples, "batch": self.batch, "rvs": self.rvs, "rng": self.rng}
+
+    def __repr__(self):
+        return (f"MonteCarloMethod(n_resamples={self.n_resamples!r}, batch={self.batch!r}, rvs={self.rvs!r}, "
+                f"rng={self.rng!r})")
+
+
+# the two classes, handed to the native door with every call that takes `method`: it admits them by exact type
+_RESAMPLING = (PermutationMethod, MonteCarloMethod)
+
+
 def mannwhitneyu(x, y, use_continuity=True, alternative="two-sided", axis=0, method="auto", *,
                  nan_policy="propagate", keepdims=False, device=None):
     """Perform the Mann-Whitney U rank test on two independent samples.
@@ -204,11 +304,12 @@ def mannwhitneyu(x, y, use_continuity=True, alternative="two-sided", axis=0, met
         The alternative hypothesis.
     axis : int or None, default 0
         Axis along which the samples run; None tests all values of each input as one sample.
-    method : {'auto', 'asymptotic', 'exact'}, default 'auto'
+    method : {'auto', 'asymptotic', 'exact'} or PermutationMethod, default 'auto'
         'auto' is SciPy's rule: 'exact' when either sample has at most 8 values and no value ties anywhere in
         the call (per feature, with that feature's own sizes and ties, when ``nan_policy="omit"`` left NaNs
         out), and the exact counts fit 64-bit integers; else 'asymptotic'. 'exact' raises ValueError when
-        ``C(n_x + n_y, n_x)`` exceeds ``2**62``.
+        ``C(n_x + n_y, n_x)`` exceeds ``2**62``. A :class:`PermutationMethod` compares U with its permutation
+        distribution (every split of the pooled sample when there are at most `n_resamples` of them).
     nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
         'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' raises ValueError.
     keepdims : bool, default False
@@ -231,7 +332,7 @@ def mannwhitneyu(x, y, use_continuity=True, alternative="two-sided", axis=0, met
     """
     return _stats_door.CALL(_stats_door.MANNWHITNEYU,
                         (MannwhitneyuResult(), device, x, y, use_continuity, alternative, axis, method, nan_policy,
-                         keepdims), _stats_door.CONTEXT)
+                         keepdims, _RESAMPLING), _stats_door.CONTEXT)
 
 
 def ranksums(x, y, alternative="two-sided", *, axis=0, nan_policy="propagate", keepdims=False, device=None):
@@ -294,7 +395,9 @@ def wilcoxon(x, y=None, zero_method="wilcox", correction=False, alternative="two
         Apply the continuity correction to the asymptotic statistic.
     alternative : {'two-sided', 'less', 'greater'}, default 'two-sided'
         The alternative hypothesis.
-    method : {'auto', 'asymptotic', 'exact'}, default 'auto'
+    method : {'auto', 'asymptotic', 'exact'} or PermutationMethod, default 'auto'
+        A :class:`PermutationMethod` compares the positive rank sum with its distribution over sign flips of
+        the differences (every assignment when ``2**n`` is at most `n_resamples`).
         'auto' is SciPy's rule, decided over the whole call (over each feature when ``nan_policy="omit"``
         left NaNs out, with that feature's own count and ties): with n the number of samples (every pair,
         the zero differences included, as SciPy's ``d.shape[-1]``), 'asymptotic' when n > 50; else 'exact' when no
@@ -325,7 +428,7 @@ def wilcoxon(x, y=None, zero_method="wilcox", correction=False, alternative="two
     """
     return _stats_door.CALL(_stats_door.WILCOXON,
                         (WilcoxonResult(), device, x, y, zero_method, correction, alternative, method, axis,
-                         nan_policy, keepdims), _stats_door.CONTEXT)
+                         nan_policy, keepdims, _RESAMPLING), _stats_door.CONTEXT)
 
 
 def ttest_ind(a, b, *, axis=0, equal_var=True, nan_policy="propagate", alternative="two-sided", trim=0, method=None,
@@ -350,8 +453,11 @@ def ttest_ind(a, b, *, axis=0, equal_var=True, nan_policy="propagate", alternati
         The alternative hypothesis.
     trim : float, default 0
         Fraction trimmed from each end of each sample (``int(trim * n)`` values), in [0, 0.5).
-    method : None, default None
-        Only the t distribution is offered; a resampling method raises ValueError.
+    method : None, PermutationMethod or MonteCarloMethod, default None
+        None uses the t distribution. A :class:`PermutationMethod` compares t with its distribution over
+        reassignments of the pooled observations (every one when there are at most `n_resamples`); a
+        :class:`MonteCarloMethod` with its distribution over standard normal samples of the same sizes. The
+        statistic, ``df``, ``standard_error`` and ``estimate`` are the same as with None.
     keepdims : bool, default False
         Keep the tested axis as a dimension of length one.
     device : {None, 'gpu', 'cpu'}, default None
@@ -371,7 +477,7 @@ def ttest_ind(a, b, *, axis=0, equal_var=True, nan_policy="propagate", alternati
     """
     return _stats_door.CALL(_stats_door.TTEST_IND,
                         (TtestResult(), device, a, b, axis, equal_var, nan_policy, alternative, trim, method,
-                         keepdims), _stats_door.CONTEXT)
+                         keepdims, _RESAMPLING), _stats_door.CONTEXT)
 
 
 def ttest_rel(a, b, axis=0, nan_policy="propagate", alternative="two-sided", *, keepdims=False, device=None):
