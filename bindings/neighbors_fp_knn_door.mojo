@@ -121,6 +121,8 @@ def _fp_query(model: PythonObject, fields: PythonObject, source: PythonObject, c
               context: PythonObject) raises -> _FpQuery:
     """UNPACK of a query: the rows in the fitted metric's form, their width
     against the fitted one."""
+    host_inference_scalar(py_get(fields, "_fp_metric"), context)
+    host_inference_scalar(py_get(fields, "_fp_width"), context)
     var metric = Int(py=py_get(fields, "_fp_metric"))
     var index = py_get(fields, "_fp_index")
     # the fitted rows are this fit's own Array (`knn_fp_fit`); a replaced attribute is refused before its
