@@ -85,9 +85,6 @@ comptime ST_Z_ZSPLIT = 2
 comptime ST_T_WELCH = 0
 comptime ST_T_STUDENT = 1
 comptime ST_T_ONE = 2
-#: ST_STEP_* methods
-comptime ST_STEP_HOLM = 0
-comptime ST_STEP_HOLM_SIDAK = 1
 #: words a feature an ST_ANY unit folds
 comptime ST_ANY_BLOCK = 1024
 #: words per feature of the signed-rank sums: S+ (2), S- (2), S0 (2) (64-bit, twice the rank sums), the tie
