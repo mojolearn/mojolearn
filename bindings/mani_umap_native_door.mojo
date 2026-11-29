@@ -769,6 +769,16 @@ def _umap_concat_tuple(config: PythonObject, extras: PythonObject) raises -> Pyt
     return py_call(native_loaded_module("operator").add, py_call(b.tuple, config), py_call(b.tuple, extras))
 
 
+def umap_transform_refused_without_x(settings: ManifoldSettings) raises:
+    """Raise transform's by-name refusal when this model was fitted from a supplied graph alone. Called ONLY on
+    the refusal path of transform's lifecycle admission (bindings/manifold_native_pack.mojo): such a model's
+    `n_features_in_` is the graph's n, so the width check refused any X before the door could name the reason
+    (verify smoke 681314a2cc, test_umap_graph). An accepted transform never reaches it."""
+    if py_contains(settings.values, PythonObject(_UMAP_SUPPLIED_NO_X)):
+        raise Error("ValueError: UMAP transform needs the training rows: this model was fitted from a graph "
+                    + "without X; fit(X, graph=...) keeps X for transform")
+
+
 def _umap_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`UMAP.transform(X)`."""
     classical_connect_numpy(context)

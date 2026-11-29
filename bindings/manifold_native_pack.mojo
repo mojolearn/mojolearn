@@ -6,7 +6,7 @@
 # bindings/mani_kit.mojo).
 from std.python import Python, PythonObject
 from bindings.mani_tsne_native_unpack import tsne_operation
-from bindings.mani_umap_native_door import umap_operation, umap_graph_attribute
+from bindings.mani_umap_native_door import umap_operation, umap_graph_attribute, umap_transform_refused_without_x
 from bindings.mani_decomp_native_door import mani_decomp_operation, mani_decomp_vendor_used
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_transforms
 from bindings.manifold_lifecycle_native_door import (
@@ -72,7 +72,15 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
         manifold_require_fitted(model, settings, umap_method, context)
         var umap_source = args[0]
         var umap_names = _feature_names(umap_source, context)
-        var depth = lifecycle_begin(model, umap_method, umap_source, True, False, True, context)
+        var depth = 0
+        try:
+            depth = lifecycle_begin(model, umap_method, umap_source, True, False, True, context)
+        except error:
+            # Refusal path only: a model fitted from a supplied graph without X is refused by name, not by the
+            # width check its n_features_in_ (the graph's n) fails first.
+            if operation == MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM:
+                umap_transform_refused_without_x(settings)
+            raise error^
         var umap_result: PythonObject
         try:
             umap_result = umap_operation(model, settings, operation, args, context)
