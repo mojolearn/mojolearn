@@ -107,6 +107,53 @@ def swi_mirror_masks(axes: Int, r: Int) -> List[Int]:
     return out^
 
 
+def swi_geometry(window: List[Int], sizes: List[Int], steps: List[Int], N: Int, C: Int, OC: Int,
+                 pad: Int) raises -> List[Int]:
+    """The geometry descriptor words (autograd/sliding_window_ops.mojo SWD_*) of windows `window` stepping `steps`
+    over volumes `sizes` (one entry per spatial axis, 1 to 3), N volumes of C channels, OC output channels, padding
+    mode `pad`. Refuses a padding the mode cannot make."""
+    var r = len(window)
+    if r < 1 or r > 3 or len(sizes) != r or len(steps) != r:
+        raise Error("sliding window: 1 to 3 spatial axes, one size and one step each")
+    var words = List[Int](length=SWD_WORDS, fill=0)
+    var PR = 1
+    var PS = 1
+    var PSP = 1
+    for k in range(r):  # small-loop(r: at most 3 axes): the call's geometry, no data
+        var R = window[k]
+        var S = sizes[k]
+        var I = steps[k]
+        if R < 1 or S < 1 or I < 1:
+            raise Error("sliding window: window sizes, volume sizes and steps must be positive")
+        var Sp = S if S > R else R
+        var lo = (Sp - S) // 2
+        if pad == SWI_PAD_REFLECT and Sp > S and (lo >= S or Sp - S - lo >= S):
+            raise Error("sliding window: reflect padding needs a volume larger than half the missing window along "
+                        + "every axis")
+        if pad == SWI_PAD_CIRCULAR and Sp - S - lo > S:
+            raise Error("sliding window: circular padding needs a volume at least as large as its padding")
+        var n = swi_window_count(Sp, R, I)
+        var base = SWD_AXIS + SWD_AXIS_WORDS * k
+        words[base + SWA_R] = R
+        words[base + SWA_S] = S
+        words[base + SWA_SP] = Sp
+        words[base + SWA_PAD] = lo
+        words[base + SWA_STEP] = I
+        words[base + SWA_N] = n
+        words[base + SWA_C] = swi_colours(Sp, R, I, n)
+        PR *= R
+        PS *= S
+        PSP *= Sp
+    words[SWD_R] = r
+    words[SWD_N] = N
+    words[SWD_C] = C
+    words[SWD_OC] = OC
+    words[SWD_PR] = PR
+    words[SWD_PSP] = PSP
+    words[SWD_PS] = PS
+    return words^
+
+
 def _f32_of(word: Int) -> Float32:
     return bitcast[DType.float32](Int32(word))
 
@@ -166,45 +213,20 @@ def _swi_run[E: Exec, PRECISION: Int](
     if blend != SWI_BLEND_CONSTANT and blend != SWI_BLEND_GAUSSIAN:
         raise Error("sliding window: unknown blend mode")
     # the geometry (call metadata, at most three axes)
-    var words = List[Int](length=SWD_WORDS, fill=0)
-    var PR = 1
-    var PS = 1
-    var PSP = 1
-    var classes = 1
+    var window = List[Int]()
+    var sizes = List[Int]()
+    var steps = List[Int]()
     for k in range(r):  # small-loop(r: at most 3 axes): the call's geometry, no data
-        var R = sample.d[k + 1]
-        var S = ip[SWI_OPT_SIZE + k]
-        var I = ip[SWI_OPT_STEP + k]
-        if S < 1 or I < 1:
-            raise Error("sliding window: volume sizes and steps must be positive")
-        var Sp = S if S > R else R
-        var lo = (Sp - S) // 2
-        if pad == SWI_PAD_REFLECT and Sp > S and (lo >= S or Sp - S - lo >= S):
-            raise Error("sliding window: reflect padding needs a volume larger than half the missing window along "
-                        + "every axis")
-        if pad == SWI_PAD_CIRCULAR and Sp - S - lo > S:
-            raise Error("sliding window: circular padding needs a volume at least as large as its padding")
-        var n = swi_window_count(Sp, R, I)
-        var c = swi_colours(Sp, R, I, n)
-        var base = SWD_AXIS + SWD_AXIS_WORDS * k
-        words[base + SWA_R] = R
-        words[base + SWA_S] = S
-        words[base + SWA_SP] = Sp
-        words[base + SWA_PAD] = lo
-        words[base + SWA_STEP] = I
-        words[base + SWA_N] = n
-        words[base + SWA_C] = c
-        PR *= R
-        PS *= S
-        PSP *= Sp
-        classes *= c
-    words[SWD_R] = r
-    words[SWD_N] = N
-    words[SWD_C] = C
-    words[SWD_OC] = OC
-    words[SWD_PR] = PR
-    words[SWD_PSP] = PSP
-    words[SWD_PS] = PS
+        window.append(sample.d[k + 1])
+        sizes.append(ip[SWI_OPT_SIZE + k])
+        steps.append(ip[SWI_OPT_STEP + k])
+    var words = swi_geometry(window, sizes, steps, N, C, OC, pad)
+    var PR = words[SWD_PR]
+    var PS = words[SWD_PS]
+    var PSP = words[SWD_PSP]
+    var classes = 1
+    for k in range(r):  # small-loop(r: at most 3 axes)
+        classes *= words[SWD_AXIS + SWD_AXIS_WORDS * k + SWA_C]
     if X.rows != N or X.cols != C * PS:
         raise Error("sliding window: X must be (n_volumes, " + String(C) + ", *volume)")
     if spec.n_inputs != C * PR or spec.out_features() != OC * PR:
