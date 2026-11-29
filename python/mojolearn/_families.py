@@ -77,6 +77,14 @@ EXPANSION_DOORS = (
     "_expansion_ann", "_expansion_metrics",
 )
 
+#: The doors that import nothing at their top and whose module `__getattr__`
+#: only imports the module that defines a name (lanes py-algo-b, b3): the
+#: package resolves their names through `import_attr`, one connection pass for
+#: the door and that module. `_expansion_sequence` is not one: its
+#: `__getattr__` connects the loaded module's classes itself and relies on the
+#: pass of that module's own import having run first.
+SPLIT_DOORS = frozenset(("._expansion_prep", "._expansion_decomp", "._expansion_cnn"))
+
 #: Connections that join two families: when the key is loaded, the values are
 #: imported too, before the class connections run (`_import_dependencies`,
 #: repeated until a pass imports nothing new). Each entry names the module
@@ -200,6 +208,34 @@ class _CountingLoader:
         finally:
             _STATE.depth = depth
         if depth == 0 and not getattr(_STATE, "in_pass", False) and not _SUSPENDED[0]:
+            if getattr(_STATE, "hold", False):
+                _STATE.pending = True  # `import_attr` runs the one pass after its attribute read
+            else:
+                connect_loaded()
+
+
+def import_attr(where, name):
+    """`getattr(import_module(where, package), name)` as ONE outermost import
+    (lane perf-fix-12b, 2026-11-29). A split door (`_expansion_prep`,
+    `_expansion_decomp`, `_expansion_cnn`) imports nothing at its top and
+    imports the module that defines a name at its first read (its module
+    `__getattr__`), so the package's first touch of a lazy name imported two
+    modules one after the other, each the outermost import, and ran two
+    connection passes where the one door file did one. Here the pass a
+    completed outermost import would run is held until the attribute is read,
+    then run once over both modules; nothing imported, no pass, as before."""
+    if _depth() or getattr(_STATE, "hold", False):
+        # inside an import or another `import_attr`: the outer one connects
+        return getattr(importlib.import_module(where, _PKG), name)
+    _STATE.hold = True
+    _STATE.pending = False
+    try:
+        return getattr(importlib.import_module(where, _PKG), name)
+    finally:
+        _STATE.hold = False
+        if _STATE.pending:
+            # also when the second import raised: the first one's pass runs, as it did
+            _STATE.pending = False
             connect_loaded()
 
 
