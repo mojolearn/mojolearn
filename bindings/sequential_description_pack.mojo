@@ -267,7 +267,15 @@ def _add_layer_object(mut mods: NativeModules, model: PythonObject, layer: Pytho
     var by_rank = Bool(py=spec[4])
     var shape = PythonObject(None)
     if in_channels is not None or by_rank:
-        shape = _sample_shape_here(mods, model, b)
+        try:
+            shape = _sample_shape_here(mods, model, b)
+        except error:
+            # lane conv3d-direct-1: the layers so far do not parse as a model of their own (a container whose
+            # sources come later, a reference the parse refuses): refused in words that name the cause and the way
+            # round it, never the bare parse error
+            raise Error(name + ": the layer's input is read when it is added, and the layers so far do not form a "
+                        + "model on their own (" + String(error) + "); add the layer by its method (Sequential."
+                        + kind + "), which takes its input when the whole model is built")
     if in_channels is not None:
         if shape is None:
             raise Error(name + ": in_channels is checked against the layer's input when it is added: give the "
