@@ -365,6 +365,8 @@ _LAZY_NAMES = {
     "mannwhitneyu": "._expansion_stats", "ranksums": "._expansion_stats", "wilcoxon": "._expansion_stats",
     "ttest_ind": "._expansion_stats", "ttest_rel": "._expansion_stats", "ttest_1samp": "._expansion_stats",
     "false_discovery_control": "._expansion_stats", "multipletests": "._expansion_stats",
+    # lane stats-resample-1: the statistics tests' resampling methods (`method=`)
+    "PermutationMethod": "._expansion_stats", "MonteCarloMethod": "._expansion_stats",
 }
 
 __all__ = [

@@ -31,16 +31,22 @@ feature's non-NaN values first (x's, then y's), with its own group starts START[
 KS = 2: [0, m]).
 """
 from std.memory import bitcast
-from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan
+from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, heap_sort
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.sc_prep import seg_sum, seg_ss
 from x_prep.markers import _rg_seg_sort, _rg_stats, _rg_ranksum, _ld64, _f32, rg_wilcoxon_var, rg_welch_den
 from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
+# lane stats-resample-1: the resample family's position map (the counter-based draws of its permutation tests) and
+# the neural stream's one normal body (Box-Muller through the identical seams), read by the resampling units below
+from core.philox import PhiloxState
+from core.philox_neural import neural_normal_words
+from resample.checks.index_map import draw_row_index, draw_pair_flip, key_join, position_subsequence
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 355),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
+#: ST_BASE + ST_N = 430 stays below 512, so the device's binary stage split keeps its nine compares for every kind.
 comptime ST_BASE = 400
-comptime ST_N = 24
+comptime ST_N = 30
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -67,6 +73,14 @@ comptime ST_P_T_FIN = ST_BASE + 20
 comptime ST_P_TRIM1 = ST_BASE + 21
 comptime ST_P_TRIM2 = ST_BASE + 22
 comptime ST_P_TRIM_FIN = ST_BASE + 23
+#: THE RESAMPLING METHODS (lane stats-resample-1, 2026-11-29), after every older kind: see "the resampling methods"
+#: below. Only a call with `method=PermutationMethod(...)` / `MonteCarloMethod(...)` builds these stages.
+comptime ST_R_W2 = ST_BASE + 24
+comptime ST_R_SW = ST_BASE + 25
+comptime ST_R_IND = ST_BASE + 26
+comptime ST_R_FLIP = ST_BASE + 27
+comptime ST_R_T = ST_BASE + 28
+comptime ST_R_FIN = ST_BASE + 29
 # REMOVED (lane stats-kit-2, 2026-11-29; not an experiment): the float32 correction units ST_FDR_GATHER, ST_SCALE_CLIP, ST_STEP_PART,
 # ST_STEP_SCAN, ST_SIDAK, ST_REJECT (lane stats-kit-1, never merged) left for the float64 host correction,
 # core/padjust64.mojo; recoverable at 2936088ccc.
@@ -704,6 +718,42 @@ def st_sr_score_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- t-tests
 
 
+@always_inline
+def st_yuen_of(f: FP, col: Int, lo: Int, hi: Int, g: Int) -> SIMD[DType.float32, 2]:
+    """Yuen's (trimmed mean, winsorized variance) of the sorted words col[lo .. hi) (m = hi - lo > 0, g = int(m *
+    trim)): the trimmed mean of [g, m - g); the g-times winsorized variance with ddof 2g + 1 as one two-pass fold in
+    ascending order. The ONE body of both: `st_trim_stats_unit` (the asymptotic test, lane stats-kit-1's operations
+    in their order, moved here by lane stats-resample-1) and the Monte Carlo null of a trimmed test (`st_r_t_unit`)."""
+    var m = hi - lo
+    var h = m - 2 * g
+    var mean = div(seg_sum(f, col, lo + g, hi - g, Float32(0)), _f32(h))
+    var ss: Float32
+    if g == 0:
+        ss = seg_ss(f, col, lo, hi, mean, Float32(0))
+    else:
+        var xl = ld(f, col + lo + g)
+        var xh = ld(f, col + hi - g - 1)
+        var sw = Float32(0)
+        for _ in range(g):
+            sw = add(sw, xl)
+        sw = seg_sum(f, col, lo + g, hi - g, sw)
+        for _ in range(g):
+            sw = add(sw, xh)
+        var wmean = div(sw, _f32(m))
+        var el = sub(xl, wmean)
+        var eh = sub(xh, wmean)
+        ss = Float32(0)
+        for _ in range(g):
+            ss = add(ss, mul(el, el))
+        ss = seg_ss(f, col, lo + g, hi - g, wmean, ss)
+        for _ in range(g):
+            ss = add(ss, mul(eh, eh))
+    var r = SIMD[DType.float32, 2](0)
+    r[0] = mean
+    r[1] = div(ss, _f32(m - 2 * g - 1))
+    return r
+
+
 def st_trim_stats_unit(t: Int, f: FP, q: IP):
     """q = [G, n, START, GT, STATS, d, H]; t = feature c, after both segments are sorted (ST_SEG_SORT). Yuen's
     statistics of each sample (SciPy's `_ttest_trim_var_mean_len`): g = GT[m] (the door's int(m * trim) table),
@@ -726,32 +776,55 @@ def st_trim_stats_unit(t: Int, f: FP, q: IP):
         if m > 0:
             var g = ldi(f, p(q, 3) + m)
             h = m - 2 * g
-            mean = div(seg_sum(f, col, lo + g, hi - g, Float32(0)), _f32(h))
-            var ss: Float32
-            if g == 0:
-                ss = seg_ss(f, col, lo, hi, mean, Float32(0))
-            else:
-                var xl = ld(f, col + lo + g)
-                var xh = ld(f, col + hi - g - 1)
-                var sw = Float32(0)
-                for _ in range(g):
-                    sw = add(sw, xl)
-                sw = seg_sum(f, col, lo + g, hi - g, sw)
-                for _ in range(g):
-                    sw = add(sw, xh)
-                var wmean = div(sw, _f32(m))
-                var el = sub(xl, wmean)
-                var eh = sub(xh, wmean)
-                ss = Float32(0)
-                for _ in range(g):
-                    ss = add(ss, mul(el, el))
-                ss = seg_ss(f, col, lo + g, hi - g, wmean, ss)
-                for _ in range(g):
-                    ss = add(ss, mul(eh, eh))
-            var_ = div(ss, _f32(m - 2 * g - 1))
+            var mv = st_yuen_of(f, col, lo, hi, g)
+            mean = mv[0]
+            var_ = mv[1]
         st(f, stats + 2 * s * d + t, mean)
         st(f, stats + (2 * s + 1) * d + t, var_)
         sti(f, p(q, 6) + s * d + t, h)
+
+
+@always_inline
+def st_t_sizes_ok(kind: Int, n1: Int, n2: Int) -> Bool:
+    """The sizes for which `st_t_two` defines the statistic: Welch at least two values per sample; Student one per
+    sample and three in all (the outputs are NaN otherwise)."""
+    if kind == ST_T_WELCH:
+        return n1 >= 2 and n2 >= 2
+    return n1 >= 1 and n2 >= 1 and n1 + n2 >= 3
+
+
+@always_inline
+def st_t_two(kind: Int, m1: Float32, v1: Float32, n1: Int, m2: Float32, v2: Float32,
+             n2: Int) -> SIMD[DType.float32, 4]:
+    """(0, degrees of freedom, standard error, estimate) of two samples from their means, variances (ddof 1; Yuen's
+    winsorized variances with the h counts as sizes) and sizes. ST_T_WELCH (SciPy's `_unequal_var_ttest_denom`):
+    se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite (`rg_welch_den`; 1 where it is 0/0, SciPy's); ST_T_STUDENT
+    (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the pooled variance (a one-value sample's variance taken as 0).
+    The ONE body of the two-sample statistic: the asymptotic score (`st_t_score_unit`) and every resampled
+    statistic of the permutation and Monte Carlo nulls (`st_r_t_unit`)."""
+    var est = sub(m1, m2)
+    var den: Float32
+    var dof: Float32
+    if kind == ST_T_WELCH:
+        var e1 = div(v1, _f32(n1))
+        var e2 = div(v2, _f32(n2))
+        var s = add(e1, e2)
+        den = sqrtf(s)
+        dof = div(mul(s, s), rg_welch_den(e1, e2, n1, n2))
+        if is_nan(dof):
+            dof = Float32(1)
+    else:
+        var w1 = v1 if n1 > 1 else Float32(0)
+        var w2 = v2 if n2 > 1 else Float32(0)
+        dof = _f32(n1 + n2 - 2)
+        var svar = div(add(mul(_f32(n1 - 1), w1), mul(_f32(n2 - 1), w2)), dof)
+        den = sqrtf(mul(svar, add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2)))))
+    # the statistic itself is div(est, den), formed by the caller (the asymptotic score once per feature, as before)
+    var r = SIMD[DType.float32, 4](0)
+    r[1] = dof
+    r[2] = den
+    r[3] = est
+    return r
 
 
 def st_t_score_unit(t: Int, f: FP, q: IP):
@@ -799,28 +872,16 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
         est = sub(m1, pop)
         den = sqrtf(div(v1, _f32(n1)))
         dof = _f32(n1 - 1)
-    elif kind == ST_T_WELCH:
-        if n1 < 2 or n2 < 2:
-            _put_nan(f, out, d, c, 5)
-            return
-        est = sub(m1, m2)
-        var e1 = div(v1, _f32(n1))
-        var e2 = div(v2, _f32(n2))
-        var s = add(e1, e2)
-        den = sqrtf(s)
-        dof = div(mul(s, s), rg_welch_den(e1, e2, n1, n2))
-        if is_nan(dof):
-            dof = Float32(1)
     else:
-        if n1 < 1 or n2 < 1 or n1 + n2 < 3:
+        # Welch's and Student's two-sample statistic: `st_t_two`, the one body this unit and the resampling nulls
+        # (`st_r_t_unit`) share (lane stats-resample-1 moved the two arms there, operations and order unchanged)
+        if not st_t_sizes_ok(kind, n1, n2):
             _put_nan(f, out, d, c, 5)
             return
-        est = sub(m1, m2)
-        var w1 = v1 if n1 > 1 else Float32(0)
-        var w2 = v2 if n2 > 1 else Float32(0)
-        dof = _f32(n1 + n2 - 2)
-        var svar = div(add(mul(_f32(n1 - 1), w1), mul(_f32(n2 - 1), w2)), dof)
-        den = sqrtf(mul(svar, add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2)))))
+        var two = st_t_two(kind, m1, v1, n1, m2, v2, n2)
+        dof = two[1]
+        den = two[2]
+        est = two[3]
     var tv = div(est, den)
     st(f, out + c, tv)
     st(f, out + 2 * d + c, dof)
@@ -1328,6 +1389,702 @@ def st_p_trim_fin_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 8) + t, (nx - m0) + (ny - m1))
 
 
+# ---------------------------------------------------------------- the resampling methods (lane stats-resample-1)
+#
+# THE RESAMPLING METHODS (lane stats-resample-1, 2026-11-29): `method=PermutationMethod(...)` of mannwhitneyu,
+# wilcoxon and ttest_ind, `method=MonteCarloMethod(...)` of ttest_ind (SciPy 1.18 `stats/_resampling.py`
+# `permutation_test` :2060-2153 and `monte_carlo_test` :795-1012, `_mannwhitneyu.py:520-527`, `_wilcoxon.py:268-273`,
+# `_stats_py.py:6848-6866`). Each resample's statistic is the test's OWN statistic, by the asymptotic path's
+# bodies: the doubled pooled midranks of the rank sums (lo + hi + 1, as `st_signed_rank_unit` and `st_p_rank_unit`
+# form them), the signed doubled ranks, and the two-sample t of `st_t_two` (Yuen's samples by `st_yuen_of`, or the
+# same fold over a replicate's members). The draws are the resample family's position map
+# (resample/checks/index_map.mojo, DEVIATION 1690 there: a pure function of (key, replicate, position)), so a
+# replicate's arrangement is the same on every device and the host, whatever the launch or the worker count.
+#   operand  ST_R_W2 (Mann-Whitney: each pooled position's doubled midrank) or ST_R_SW (Wilcoxon: each difference's
+#            signed doubled rank), units (feature, position), once per call;
+#   null     ST_R_IND / ST_R_FLIP / ST_R_T: units (feature, chunk of RCH replicates): EVERY resample of every
+#            feature in this ONE launch; a unit counts its replicates at or below / at or above the observed
+#            statistic into a record [le, ge, count, exact] (exact -1: a NaN feature);
+#   finish   ST_R_FIN: per feature, the records added (integers: any order gives the same words) into SciPy's
+#            p-value as a count over a total (THE TAIL WORDS of the rank tests; the t-tests' four words per feature).
+# Arrangements. An independent-sample null with C(N, n1) <= n_resamples (SciPy `_calculate_null_both`) enumerates
+# every split (replicate r is the r-th n1-subset in lexicographic order, exact integer unranking) and drops the +1;
+# else replicate r keeps a uniform n1-subset of the N pooled positions by selection sampling (pooled position j of
+# feature c joins when `draw_row_index(key, r, c*L + j, left) < need`, exact integers). A sign-flip null with 2^n <=
+# n_resamples (n the feature's samples, zeros included, SciPy's `d.shape[-1]`) enumerates the sign patterns of the
+# nonzero differences (a zero difference flips to itself: every count over the 2^n patterns is the count over these
+# times one power of two, so the float64 ratio is the same); else each difference flips by `draw_pair_flip`. Monte
+# Carlo draws every value as a standard normal (SciPy's `rvs` for ttest_ind, rng.normal: the t statistic does not
+# depend on location or scale) by the neural stream's Box-Muller body (core/philox_neural.mojo
+# `neural_normal_words`) on the position's two Philox words.
+# P-values (`_resampling.py:2101-2153`; monte_carlo_test the same with adj 1): less = (#{null <= obs + gamma} + adj)
+# / (n + adj), greater with null >= obs - gamma, two-sided twice the smaller, clipped to 1; adj 0 for an enumerated
+# null, else 1; gamma = 100 eps |obs| for the float32 t (eps = 2^-23, SciPy's rule for a float32 statistic). The rank
+# statistics are exact integers compared exactly (SciPy's float64 gamma separates no two of its half-integer values).
+
+#: replicates per null unit: a launch-cost size (enough per thread to cover its setup, few enough that one feature's
+#: 9999 resamples fill hundreds of threads); the builder raises it only to bound the Monte Carlo trimmed scratch
+comptime ST_R_CHUNK = 16
+#: words of one null record: [le, ge, count, exact]
+comptime ST_R_REC = 4
+#: 100 eps of float32: SciPy's relative tolerance for a float32 statistic
+comptime ST_R_GAMMA = Float32(1.1920928955078125e-05)
+#: THE PARAMETER BLOCK of the null units (int words, the builder's `put_ints`), by index
+comptime ST_RP_R = 0
+comptime ST_RP_USER = 1
+comptime ST_RP_KLO = 2
+comptime ST_RP_KHI = 3
+comptime ST_RP_RCH = 4
+comptime ST_RP_NCH = 5
+comptime ST_RP_L = 6
+comptime ST_RP_D = 7
+comptime ST_RP_MODE = 8
+comptime ST_RP_KIND = 9
+comptime ST_RP_OMIT = 10
+comptime ST_RP_NX = 11
+comptime ST_RP_XSI = 12
+comptime ST_RP_XSC = 13
+comptime ST_RP_NY = 14
+comptime ST_RP_YSI = 15
+comptime ST_RP_YSC = 16
+comptime ST_RP_TRIM = 17
+comptime ST_RP_XS = 18
+comptime ST_RP_YS = 19
+comptime ST_RP_YREL = 20
+comptime ST_RP_WORDS = 21
+#: ST_RP_MODE: a permutation null, or Monte Carlo
+comptime ST_R_PERM = 0
+comptime ST_R_MC = 1
+
+
+@always_inline
+def _rkey(f: FP, prm: Int) -> UInt64:
+    """The stream key of the call (the builder's `resample_key(seed, kind)`, two int words)."""
+    return key_join(Int32(ldi(f, prm + ST_RP_KLO)), Int32(ldi(f, prm + ST_RP_KHI)))
+
+
+@always_inline
+def _rec4(f: FP, at: Int, le: Int, ge: Int, cnt: Int, exact: Int):
+    sti(f, at, le)
+    sti(f, at + 1, ge)
+    sti(f, at + 2, cnt)
+    sti(f, at + 3, exact)
+
+
+def st_binom_upto(big: Int, m: Int, bound: Int) -> Int:
+    """C(big + m, m) when it is at most `bound`, else -1: `st_binom`'s exact steps, each product tested before it is
+    formed (the steps grow, so the first one past the bound ends it); `bound` below 2^31."""
+    var total = 1
+    for i in range(1, m + 1):  # driver-loop: over the smaller sample's size, sizes only; stops past the bound
+        var g = _gcd(total, i)
+        var a = total // g
+        var b = (big + i) // (i // g)
+        if a > bound // b:
+            return -1
+        total = a * b
+    return total
+
+
+struct _Pick(Movable):
+    """Replicate r's first-group membership of N pooled positions, one position at a time, ascending. Mode 1: the
+    r-th n1-subset in lexicographic order (a position taken first), by exact integer unranking (`c` = C(left - 1,
+    need - 1), the subsets left that take this position); mode 0: selection sampling, the position joins when
+    `draw_row_index(key, r, pos, left) < need` (every n1-subset equally likely, exact integers); mode 2: the observed
+    split, the first n1 positions."""
+
+    var mode: Int
+    var key: UInt64
+    var r: Int
+    var pos: Int
+    var need: Int
+    var left: Int
+    var rem: Int
+    var c: Int
+
+    def __init__(out self, mode: Int, key: UInt64, r: Int, pos0: Int, big: Int, k1: Int):
+        self.mode = mode
+        self.key = key
+        self.r = r
+        self.pos = pos0
+        self.need = k1
+        self.left = big
+        self.rem = r
+        self.c = 0
+        if mode == 1 and k1 > 0:
+            # C(big - 1, k1 - 1): at most the call's C(big, k1) <= n_resamples < 2^31
+            self.c = st_binom(big - k1, k1 - 1)
+
+    @always_inline
+    def take(mut self) -> Bool:
+        var m = False
+        if self.need > 0:
+            if self.mode == 2:
+                m = True
+            elif self.mode == 1:
+                var a = self.left - 1
+                if self.rem < self.c:
+                    m = True
+                    if a > 0:
+                        self.c = self.c * (self.need - 1) // a
+                else:
+                    self.rem -= self.c
+                    if a > 0:
+                        self.c = self.c * (a - self.need + 1) // a
+            else:
+                m = Int(draw_row_index(self.key, self.r, self.pos, Int32(self.left))) < self.need
+        if m:
+            self.need -= 1
+        self.left -= 1
+        self.pos += 1
+        return m
+
+
+def st_r_w2_unit(t: Int, f: FP, q: IP):
+    """q = [XS, XST, YS, YST, YREL, START, L, W]; t = c*L + j. Mann-Whitney's operand: W[c*L + j] (an int word) = twice
+    the average rank of pooled position j of feature c among its m0 + m1 values (x's sorted run XS + c*XST, m0
+    words, then y's sorted run YS + c*YST, plus m0 with YREL when both runs lie in one gathered column; START[3c ..] =
+    [0, m0, m0 + m1]): lo + hi + 1 over both runs by four binary searches, the doubled rank of the asymptotic rank
+    sums; 0 past the feature's values."""
+    var l = p(q, 6)
+    var c = t // l
+    var j = t - c * l
+    var sb = p(q, 5) + 3 * c
+    var m0 = ldi(f, sb + 1) - ldi(f, sb)
+    var m1 = ldi(f, sb + 2) - ldi(f, sb + 1)
+    var xs = p(q, 0) + c * p(q, 1)
+    var ys = p(q, 2) + c * p(q, 3)
+    if p(q, 4) != 0:
+        ys += m0
+    var wv = 0
+    if j < m0 + m1:
+        var v: Float32
+        if j < m0:
+            v = ld(f, xs + j)
+        else:
+            v = ld(f, ys + j - m0)
+        wv = _lower(f, xs, m0, v) + _upper(f, xs, m0, v) + _lower(f, ys, m1, v) + _upper(f, ys, m1, v) + 1
+    sti(f, p(q, 7) + t, wv)
+
+
+def st_r_sw_unit(t: Int, f: FP, q: IP):
+    """q = [D, A, n, START, SAMPLE, ZDROP, W]; t = c*n + j. Wilcoxon's operand: W[c*n + j] (an int word) = the signed
+    doubled rank of difference j of feature c, +-(lo + hi + 1) of |d| among the feature's m kept |d| (A + c*n, sorted;
+    START[2c + 1] = m), 0 for a zero difference or a left-out sample. The per-feature route (SAMPLE 0) holds the m
+    kept d at D + c*n; the sample route (SAMPLE 1) every sample's d (a NaN, or a zero under ZDROP, left out)."""
+    var n = p(q, 2)
+    var c = t // n
+    var j = t - c * n
+    var m = ldi(f, p(q, 3) + 2 * c + 1)
+    var acol = p(q, 1) + c * n
+    var keep: Bool
+    var v = Float32(0)
+    if p(q, 4) == 0:
+        keep = j < m
+        if keep:
+            v = ld(f, p(q, 0) + c * n + j)
+    else:
+        v = ld(f, p(q, 0) + c * n + j)
+        keep = not is_nan(v) and not (v == Float32(0) and p(q, 5) != 0)
+    var wv = 0
+    if keep and v != Float32(0):
+        var av = abs(v)
+        var tw = _lower(f, acol, m, av) + _upper(f, acol, m, av) + 1
+        wv = tw if v > Float32(0) else -tw
+    sti(f, p(q, 6) + t, wv)
+
+
+def st_r_ind_unit(t: Int, f: FP, q: IP):
+    """q = [PRM, W, START, NANS, REC]; t = c*nch + k. Mann-Whitney's permutation null over replicates [k*RCH, ..) of
+    feature c: a replicate's statistic is the sum of W (ST_R_W2) over its first group (`_Pick`), twice U1 plus the
+    constant n1 (n1 + 1), compared exactly with the observed sum over the first m0 positions. REC record t: [le, ge,
+    count, exact]."""
+    var prm = p(q, 0)
+    var nch = ldi(f, prm + ST_RP_NCH)
+    var c = t // nch
+    var k = t - c * nch
+    var at = p(q, 4) + ST_R_REC * t
+    var sb = p(q, 2) + 3 * c
+    var n1 = ldi(f, sb + 1) - ldi(f, sb)
+    var n2 = ldi(f, sb + 2) - ldi(f, sb + 1)
+    if (ldi(f, p(q, 3) + c) > 0 and ldi(f, prm + ST_RP_OMIT) == 0) or n1 < 1 or n2 < 1:
+        _rec4(f, at, 0, 0, 0, -1)
+        return
+    var big = n1 + n2
+    var l = ldi(f, prm + ST_RP_L)
+    var w = p(q, 1) + c * l
+    var obs = 0
+    for j in range(n1):
+        obs += ldi(f, w + j)
+    var user = ldi(f, prm + ST_RP_USER)
+    var nmax = st_binom_upto(max(n1, n2), min(n1, n2), user if user > 0 else ldi(f, prm + ST_RP_R))
+    var exact = nmax > 0
+    if not exact and user < 0:
+        _rec4(f, at, 0, 0, 0, -1)
+        return
+    var limit = nmax if exact else user
+    var rch = ldi(f, prm + ST_RP_RCH)
+    var lo = k * rch
+    var hi = min(limit, lo + rch)
+    var key = _rkey(f, prm)
+    var le = 0
+    var ge = 0
+    var cnt = 0
+    for r in range(lo, hi):
+        var pick = _Pick(1 if exact else 0, key, r, c * l, big, n1)
+        var s = 0
+        for j in range(big):
+            if pick.take():
+                s += ldi(f, w + j)
+        if s <= obs:
+            le += 1
+        if s >= obs:
+            ge += 1
+        cnt += 1
+    _rec4(f, at, le, ge, cnt, 1 if exact else 0)
+
+
+def st_r_flip_unit(t: Int, f: FP, q: IP):
+    """q = [PRM, W, NANS, REC, n]; t = c*nch + k. Wilcoxon's sign-flip null (`permutation_type='samples'`) over
+    replicates [k*RCH, ..) of feature c: a replicate's statistic is the sum of |W| (ST_R_SW) over the differences
+    positive after their flips, twice r+ less the zero split's constant, compared exactly with the observed sum of
+    the positive W. Enumerated (2^n <= n_resamples, n the feature's non-NaN samples): bit b of r flips the b-th
+    nonzero difference; else `draw_pair_flip(key, r, c*n + j)`."""
+    var prm = p(q, 0)
+    var nch = ldi(f, prm + ST_RP_NCH)
+    var c = t // nch
+    var k = t - c * nch
+    var at = p(q, 3) + ST_R_REC * t
+    var n = p(q, 4)
+    var nanc = ldi(f, p(q, 2) + c)
+    if nanc > 0 and ldi(f, prm + ST_RP_OMIT) == 0:
+        _rec4(f, at, 0, 0, 0, -1)
+        return
+    var w = p(q, 1) + c * n
+    var obs = 0
+    var nzw = 0
+    for j in range(n):
+        var wv = ldi(f, w + j)
+        if wv > 0:
+            obs += wv
+        if wv != 0:
+            nzw += 1
+    var nfull = n - nanc
+    var user = ldi(f, prm + ST_RP_USER)
+    var exact = user < 0 or (nfull < 31 and (1 << nfull) <= user)
+    var limit = (1 << nzw) if exact else user
+    var rch = ldi(f, prm + ST_RP_RCH)
+    var lo = k * rch
+    var hi = min(limit, lo + rch)
+    var key = _rkey(f, prm)
+    var le = 0
+    var ge = 0
+    var cnt = 0
+    for r in range(lo, hi):
+        var s = 0
+        var b = 0
+        for j in range(n):
+            var wv = ldi(f, w + j)
+            if wv == 0:
+                continue
+            var flip: Bool
+            if exact:
+                flip = ((r >> b) & 1) != 0
+            else:
+                flip = draw_pair_flip(key, r, c * n + j)
+            b += 1
+            if (wv > 0) != flip:
+                s += abs(wv)
+        if s <= obs:
+            le += 1
+        if s >= obs:
+            ge += 1
+        cnt += 1
+    _rec4(f, at, le, ge, cnt, 1 if exact else 0)
+
+
+@always_inline
+def _var_of(ss: Float32, m: Int) -> Float32:
+    """`_rg_stats`' variance: ddof 1, 0 below two values."""
+    if m > 1:
+        return div(ss, _f32(m - 1))
+    return Float32(0)
+
+
+def _rt_raw(f: FP, prm: Int, xb: Int, yb: Int, mode: Int, key: UInt64, r: Int, pos0: Int, n1: Int, n2: Int,
+            kind: Int) -> Float32:
+    """Replicate r's t over the raw samples of one feature (x's words from xb, then y's from yb, NaNs left out, in
+    sample order: the per-feature route's gathered order), its first group by `_Pick` (mode 2: the observed split):
+    two walks, the sums then the squared deviations about the group means, each re-deriving the same membership
+    (nothing is stored per replicate), then `st_t_two`."""
+    var nx = ldi(f, prm + ST_RP_NX)
+    var xsi = ldi(f, prm + ST_RP_XSI)
+    var ny = ldi(f, prm + ST_RP_NY)
+    var ysi = ldi(f, prm + ST_RP_YSI)
+    var big = n1 + n2
+    var s1 = Float32(0)
+    var s2 = Float32(0)
+    var pick = _Pick(mode, key, r, pos0, big, n1)
+    for i in range(nx + ny):
+        var v = canon(ld(f, xb + i * xsi)) if i < nx else canon(ld(f, yb + (i - nx) * ysi))
+        if is_nan(v):
+            continue
+        if pick.take():
+            s1 = add(s1, v)
+        else:
+            s2 = add(s2, v)
+    var mean1 = _mean_of(s1, n1)
+    var mean2 = _mean_of(s2, n2)
+    var q1 = Float32(0)
+    var q2 = Float32(0)
+    var again = _Pick(mode, key, r, pos0, big, n1)
+    for i in range(nx + ny):
+        var v = canon(ld(f, xb + i * xsi)) if i < nx else canon(ld(f, yb + (i - nx) * ysi))
+        if is_nan(v):
+            continue
+        if again.take():
+            var e = sub(v, mean1)
+            q1 = add(q1, mul(e, e))
+        else:
+            var e = sub(v, mean2)
+            q2 = add(q2, mul(e, e))
+    if not st_t_sizes_ok(kind, n1, n2):
+        return canonical_nan()
+    var two = st_t_two(kind, mean1, _var_of(q1, n1), n1, mean2, _var_of(q2, n2), n2)
+    return div(two[3], two[2])
+
+
+@always_inline
+def _merge_next(f: FP, xs: Int, ys: Int, m0: Int, m1: Int, mut i: Int, mut jy: Int, mut from_x: Bool) -> Float32:
+    """The next word of the merged ascending walk of two sorted runs (x's first on a tie), advancing its run."""
+    if i < m0 and (jy >= m1 or ld(f, xs + i) <= ld(f, ys + jy)):
+        from_x = True
+        i += 1
+        return ld(f, xs + i - 1)
+    from_x = False
+    jy += 1
+    return ld(f, ys + jy - 1)
+
+
+def _rt_yuen(f: FP, xs: Int, ys: Int, ident: Bool, mode: Int, key: UInt64, r: Int, pos0: Int, n1: Int, n2: Int,
+             g1: Int, g2: Int, kind: Int) -> Float32:
+    """Replicate r's Yuen t of one feature from its two sorted runs (x's n1 words at xs, y's n2 at ys): the pooled
+    values ascending by a merge walk, the first group by `_Pick` (`ident`: the observed split, the words from x's
+    run), so each group's members come in ascending order and `st_yuen_of`'s fold is formed over them: walk 1 the
+    trimmed sums and the winsorizing words (group positions g and m - g - 1), walk 2 the winsorized sums (or, at
+    g = 0, the squared deviations), walk 3 the winsorized squared deviations; then `st_t_two` with the h counts."""
+    var big = n1 + n2
+    var h1 = n1 - 2 * g1
+    var h2 = n2 - 2 * g2
+    if not st_t_sizes_ok(kind, h1, h2):
+        return canonical_nan()
+    # walk 1: the trimmed sums [g, m - g) and the words at g and m - g - 1, members in ascending order
+    var t1 = Float32(0)
+    var t2 = Float32(0)
+    var l1 = Float32(0)
+    var u1 = Float32(0)
+    var l2 = Float32(0)
+    var u2 = Float32(0)
+    var a1 = 0
+    var a2 = 0
+    var i = 0
+    var jy = 0
+    var from_x = False
+    var pick = _Pick(mode, key, r, pos0, big, n1)
+    for _ in range(big):
+        var v = _merge_next(f, xs, ys, n1, n2, i, jy, from_x)
+        var first = pick.take()
+        if ident:
+            first = from_x
+        if first:
+            if a1 >= g1 and a1 < n1 - g1:
+                t1 = add(t1, v)
+            if a1 == g1:
+                l1 = v
+            if a1 == n1 - g1 - 1:
+                u1 = v
+            a1 += 1
+        else:
+            if a2 >= g2 and a2 < n2 - g2:
+                t2 = add(t2, v)
+            if a2 == g2:
+                l2 = v
+            if a2 == n2 - g2 - 1:
+                u2 = v
+            a2 += 1
+    var mean1 = div(t1, _f32(h1))
+    var mean2 = div(t2, _f32(h2))
+    # walk 2: at g = 0 the squared deviations about the mean; else the winsorized sum, g words at g first
+    var w1 = Float32(0)
+    var w2 = Float32(0)
+    for _ in range(g1):
+        w1 = add(w1, l1)
+    for _ in range(g2):
+        w2 = add(w2, l2)
+    a1 = 0
+    a2 = 0
+    i = 0
+    jy = 0
+    var again = _Pick(mode, key, r, pos0, big, n1)
+    for _ in range(big):
+        var v = _merge_next(f, xs, ys, n1, n2, i, jy, from_x)
+        var first = again.take()
+        if ident:
+            first = from_x
+        if first:
+            if g1 == 0:
+                var e = sub(v, mean1)
+                w1 = add(w1, mul(e, e))
+            elif a1 >= g1 and a1 < n1 - g1:
+                w1 = add(w1, v)
+            a1 += 1
+        else:
+            if g2 == 0:
+                var e = sub(v, mean2)
+                w2 = add(w2, mul(e, e))
+            elif a2 >= g2 and a2 < n2 - g2:
+                w2 = add(w2, v)
+            a2 += 1
+    var ss1 = w1
+    var ss2 = w2
+    if g1 > 0 or g2 > 0:
+        # walk 3: the winsorized squared deviations about the winsorized means, g words at each end
+        var wm1 = div(_add_g(w1, u1, g1), _f32(n1))
+        var wm2 = div(_add_g(w2, u2, g2), _f32(n2))
+        var e1l = sub(l1, wm1)
+        var e1h = sub(u1, wm1)
+        var e2l = sub(l2, wm2)
+        var e2h = sub(u2, wm2)
+        var z1 = Float32(0)
+        var z2 = Float32(0)
+        for _ in range(g1):
+            z1 = add(z1, mul(e1l, e1l))
+        for _ in range(g2):
+            z2 = add(z2, mul(e2l, e2l))
+        a1 = 0
+        a2 = 0
+        i = 0
+        jy = 0
+        var third = _Pick(mode, key, r, pos0, big, n1)
+        for _ in range(big):
+            var v = _merge_next(f, xs, ys, n1, n2, i, jy, from_x)
+            var first = third.take()
+            if ident:
+                first = from_x
+            if first:
+                if g1 > 0 and a1 >= g1 and a1 < n1 - g1:
+                    var e = sub(v, wm1)
+                    z1 = add(z1, mul(e, e))
+                a1 += 1
+            else:
+                if g2 > 0 and a2 >= g2 and a2 < n2 - g2:
+                    var e = sub(v, wm2)
+                    z2 = add(z2, mul(e, e))
+                a2 += 1
+        for _ in range(g1):
+            z1 = add(z1, mul(e1h, e1h))
+        for _ in range(g2):
+            z2 = add(z2, mul(e2h, e2h))
+        if g1 > 0:
+            ss1 = z1
+        if g2 > 0:
+            ss2 = z2
+    var two = st_t_two(kind, mean1, div(ss1, _f32(n1 - 2 * g1 - 1)), h1, mean2, div(ss2, _f32(n2 - 2 * g2 - 1)), h2)
+    return div(two[3], two[2])
+
+
+@always_inline
+def _add_g(s: Float32, v: Float32, g: Int) -> Float32:
+    """s plus g additions of v, one at a time (`st_yuen_of`'s winsorized tail)."""
+    var acc = s
+    for _ in range(g):
+        acc = add(acc, v)
+    return acc
+
+
+@always_inline
+def _rt_normal(key: UInt64, r: Int, pos: Int) -> Float32:
+    """The standard normal of replicate r at position pos: two words of the position's Philox stream through the
+    neural stream's Box-Muller body."""
+    var gen = PhiloxState.init(key, position_subsequence(UInt64(r), UInt64(pos)), UInt64(0))
+    var x0 = gen.next_u32()
+    var x1 = gen.next_u32()
+    return neural_normal_words(x0, x1)
+
+
+def _rt_mc(key: UInt64, r: Int, pos0: Int, n1: Int, n2: Int, kind: Int) -> Float32:
+    """Replicate r's Monte Carlo t: n1 then n2 standard normals at positions pos0 .., two passes (the sums, then the
+    squared deviations, every value drawn again), then `st_t_two`."""
+    if not st_t_sizes_ok(kind, n1, n2):
+        return canonical_nan()
+    var s1 = Float32(0)
+    var s2 = Float32(0)
+    for i in range(n1):
+        s1 = add(s1, _rt_normal(key, r, pos0 + i))
+    for i in range(n2):
+        s2 = add(s2, _rt_normal(key, r, pos0 + n1 + i))
+    var mean1 = _mean_of(s1, n1)
+    var mean2 = _mean_of(s2, n2)
+    var q1 = Float32(0)
+    var q2 = Float32(0)
+    for i in range(n1):
+        var e = sub(_rt_normal(key, r, pos0 + i), mean1)
+        q1 = add(q1, mul(e, e))
+    for i in range(n2):
+        var e = sub(_rt_normal(key, r, pos0 + n1 + i), mean2)
+        q2 = add(q2, mul(e, e))
+    var two = st_t_two(kind, mean1, _var_of(q1, n1), n1, mean2, _var_of(q2, n2), n2)
+    return div(two[3], two[2])
+
+
+def _rt_mc_yuen(f: FP, scr: Int, key: UInt64, r: Int, pos0: Int, n1: Int, n2: Int, g1: Int, g2: Int,
+                kind: Int) -> Float32:
+    """Replicate r's Monte Carlo Yuen t: the n1 + n2 normals into this unit's scratch, each sample sorted (the lane's
+    heap sort), then `st_yuen_of` per sample (the asymptotic test's body) and `st_t_two` with the h counts."""
+    var h1 = n1 - 2 * g1
+    var h2 = n2 - 2 * g2
+    if not st_t_sizes_ok(kind, h1, h2):
+        return canonical_nan()
+    for i in range(n1 + n2):
+        st(f, scr + i, _rt_normal(key, r, pos0 + i))
+    heap_sort(f, scr, n1)
+    heap_sort(f, scr + n1, n2)
+    var a = st_yuen_of(f, scr, 0, n1, g1)
+    var b = st_yuen_of(f, scr, n1, n1 + n2, g2)
+    var two = st_t_two(kind, a[0], a[1], h1, b[0], b[1], h2)
+    return div(two[3], two[2])
+
+
+def st_r_t_unit(t: Int, f: FP, q: IP):
+    """q = [PRM, X, Y, START, NANS, GT, REC, SCR]; t = c*nch + k. ttest_ind's null over replicates [k*RCH, ..) of
+    feature c (sizes n1, n2 from START[3c ..]): the observed t by the replicate body on the observed split (so equal
+    arrangements give equal words), then each replicate's t: a permutation of the raw samples (`_rt_raw`; X, Y the
+    inputs with the block's strides) or of Yuen's sorted runs (TRIM: `_rt_yuen`; X, Y the runs with XS, YS, YREL;
+    GT the door's int(m * trim) table), or Monte Carlo normals (`_rt_mc`, `_rt_mc_yuen` on SCR + t*L); counted against
+    obs +- gamma. A NaN observed t (a NaN feature, too few values) writes exact -1 (a NaN p-value)."""
+    var prm = p(q, 0)
+    var nch = ldi(f, prm + ST_RP_NCH)
+    var c = t // nch
+    var k = t - c * nch
+    var at = p(q, 6) + ST_R_REC * t
+    var sb = p(q, 3) + 3 * c
+    var n1 = ldi(f, sb + 1) - ldi(f, sb)
+    var n2 = ldi(f, sb + 2) - ldi(f, sb + 1)
+    if ldi(f, p(q, 4) + c) > 0 and ldi(f, prm + ST_RP_OMIT) == 0:
+        _rec4(f, at, 0, 0, 0, -1)
+        return
+    var mode = ldi(f, prm + ST_RP_MODE)
+    var kind = ldi(f, prm + ST_RP_KIND)
+    var trim = ldi(f, prm + ST_RP_TRIM) != 0
+    var l = ldi(f, prm + ST_RP_L)
+    var key = _rkey(f, prm)
+    var big = n1 + n2
+    var g1 = 0
+    var g2 = 0
+    var xs = p(q, 1)
+    var ys = p(q, 2)
+    var obs: Float32
+    if trim:
+        if n1 < 1 or n2 < 1:
+            _rec4(f, at, 0, 0, 0, -1)
+            return
+        g1 = ldi(f, p(q, 5) + n1)
+        g2 = ldi(f, p(q, 5) + n2)
+        xs += c * ldi(f, prm + ST_RP_XS)
+        ys += c * ldi(f, prm + ST_RP_YS)
+        if ldi(f, prm + ST_RP_YREL) != 0:
+            ys += n1
+        obs = _rt_yuen(f, xs, ys, True, 2, key, 0, c * l, n1, n2, g1, g2, kind)
+    else:
+        xs += c * ldi(f, prm + ST_RP_XSC)
+        ys += c * ldi(f, prm + ST_RP_YSC)
+        obs = _rt_raw(f, prm, xs, ys, 2, key, 0, c * l, n1, n2, kind)
+    if is_nan(obs):
+        _rec4(f, at, 0, 0, 0, -1)
+        return
+    var gam = abs(mul(ST_R_GAMMA, obs))
+    var up = add(obs, gam)
+    var dn = sub(obs, gam)
+    var user = ldi(f, prm + ST_RP_USER)
+    var exact = False
+    var limit = user
+    if mode == ST_R_PERM:
+        var nmax = st_binom_upto(max(n1, n2), min(n1, n2), user if user > 0 else ldi(f, prm + ST_RP_R))
+        exact = nmax > 0
+        if not exact and user < 0:
+            _rec4(f, at, 0, 0, 0, -1)
+            return
+        if exact:
+            limit = nmax
+    var pmode = 1 if exact else 0
+    var rch = ldi(f, prm + ST_RP_RCH)
+    var lo = k * rch
+    var hi = min(limit, lo + rch)
+    var scr = p(q, 7) + t * l
+    var le = 0
+    var ge = 0
+    var cnt = 0
+    for r in range(lo, hi):
+        var tv: Float32
+        if mode == ST_R_MC:
+            if trim:
+                tv = _rt_mc_yuen(f, scr, key, r, c * l, n1, n2, g1, g2, kind)
+            else:
+                tv = _rt_mc(key, r, c * l, n1, n2, kind)
+        elif trim:
+            tv = _rt_yuen(f, xs, ys, False, pmode, key, r, c * l, n1, n2, g1, g2, kind)
+        else:
+            tv = _rt_raw(f, prm, xs, ys, pmode, key, r, c * l, n1, n2, kind)
+        if tv <= up:
+            le += 1
+        if tv >= dn:
+            ge += 1
+        cnt += 1
+    _rec4(f, at, le, ge, cnt, 1 if exact else 0)
+
+
+def st_r_fin_unit(t: Int, f: FP, q: IP):
+    """q = [REC, nch, DST, d, ALT, TMODE]; t = feature c. The records of c's nch null units added (integers: the same
+    words in any order) into SciPy's p-value as a count and a total, adj = 0 for an enumerated null, else 1: 'less'
+    (le + adj) / (count + adj), 'greater' with ge, 'two-sided' 2 (min(le, ge) + adj) over the same total (the door
+    divides once in float64 and clips to 1). TMODE 0 (the rank tests): THE TAIL WORDS at DST (`_put_exact`); TMODE 1
+    (ttest_ind): DST + 4c the count and the total (64-bit integers). A NaN feature gets total 0 (the door's ratio is
+    then NaN, SciPy's p-value of a NaN statistic)."""
+    var nch = p(q, 1)
+    var rec = p(q, 0) + ST_R_REC * t * nch
+    var dst = p(q, 2)
+    var ex = ldi(f, rec + 3)
+    var tmode = p(q, 5) != 0
+    if ex < 0:
+        if tmode:
+            _sti64(f, dst + 4 * t, 0)
+            _sti64(f, dst + 4 * t + 2, 0)
+        else:
+            _put_exact(f, dst, p(q, 3), t, 0, 0)
+        return
+    var le = 0
+    var ge = 0
+    var cnt = 0
+    for k in range(nch):  # driver-loop: over one feature's null units (replicates / RCH of them), integer counts
+        le += ldi(f, rec + ST_R_REC * k)
+        ge += ldi(f, rec + ST_R_REC * k + 1)
+        cnt += ldi(f, rec + ST_R_REC * k + 2)
+    var adj = 0 if ex == 1 else 1
+    var alt = p(q, 4)
+    var num: Int
+    if alt == ST_ALT_LESS:
+        num = le + adj
+    elif alt == ST_ALT_GREATER:
+        num = ge + adj
+    else:
+        num = 2 * (min(le, ge) + adj)
+    var total = cnt + adj
+    if tmode:
+        _sti64(f, dst + 4 * t, num)
+        _sti64(f, dst + 4 * t + 2, total)
+    else:
+        _put_exact(f, dst, p(q, 3), t, num, total)
+
+
 @always_inline
 def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == ST_GATHER2:
@@ -1379,3 +2136,16 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
         st_p_trim2_unit(t, f, q)
     comptime if OP == ST_P_TRIM_FIN:
         st_p_trim_fin_unit(t, f, q)
+    # the resampling methods (lane stats-resample-1), after every older kind
+    comptime if OP == ST_R_W2:
+        st_r_w2_unit(t, f, q)
+    comptime if OP == ST_R_SW:
+        st_r_sw_unit(t, f, q)
+    comptime if OP == ST_R_IND:
+        st_r_ind_unit(t, f, q)
+    comptime if OP == ST_R_FLIP:
+        st_r_flip_unit(t, f, q)
+    comptime if OP == ST_R_T:
+        st_r_t_unit(t, f, q)
+    comptime if OP == ST_R_FIN:
+        st_r_fin_unit(t, f, q)

@@ -8,12 +8,14 @@ at its top: a name is resolved by importing its module at its first read (`__get
 `_expansion_survival` does. Until lane stats-kit-2 these names were `_expansion_prep`'s.
 """
 __all__ = ["mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
-           "false_discovery_control", "multipletests"]
+           "false_discovery_control", "multipletests",
+           "PermutationMethod", "MonteCarloMethod"]  # lane stats-resample-1: the tests' resampling methods
 
 #: name -> the module that defines it
 _EXPORTS = dict.fromkeys(("mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
                           "false_discovery_control", "multipletests", "MannwhitneyuResult", "RanksumsResult",
-                          "WilcoxonResult", "TtestResult", "ConfidenceInterval"), "_stats")
+                          "WilcoxonResult", "TtestResult", "ConfidenceInterval",
+                          "PermutationMethod", "MonteCarloMethod"), "_stats")
 _DIR = frozenset(_EXPORTS) | {"__all__", "__builtins__", "__cached__", "__doc__", "__file__", "__loader__",
                               "__name__", "__package__", "__spec__", "_EXPORTS", "_DIR"}
 

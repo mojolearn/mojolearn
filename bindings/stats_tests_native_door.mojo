@@ -16,13 +16,18 @@ and the test's other attributes, a float for one feature, a float64 Array for ma
 float64 is float64, the statistics widened once from their float32 words) or the corrections' arrays;
 nan_policy='raise' refuses from the program's NaN flag.
 
+A resampling `method` (lane stats-resample-1: PermutationMethod for mannwhitneyu, wilcoxon and ttest_ind,
+MonteCarloMethod for ttest_ind) is admitted by exact type in UNPACK (`_resampling`) and adds its stages to the same
+program (bindings/stats_tests_run.mojo `resample_stage`): the null of the test's own statistic, every resample in one
+launch, and SciPy's p-value as a count over a total; a call without one builds and runs exactly the stages it did.
+
 Every value is computed natively: the door does arithmetic only on the method parameters (the exact methods' size
 bounds, the trimmed counts int(m * trim), Benjamini-Yekutieli's sum 1/i, the Sidak and Bonferroni levels of alpha)
 and the tails of the program's results. No module state.
 """
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
-from bindings.py_balanced import py_call, py_type, py_setattr, py_fields, py_contains, py_item
+from bindings.py_balanced import py_call, py_type, py_setattr, py_fields, py_contains, py_item, py_get
 from bindings.admitted_input_unpack import admit_f32, AdmittedX
 from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_arrays_door import classical_address, classical_input
@@ -45,7 +50,7 @@ from std.math import nan
 from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails, st_t_tails,
-    st_tail_tasks, ST_TAIL_CHUNK,
+    st_tail_tasks, ST_TAIL_CHUNK, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
@@ -107,8 +112,9 @@ def _nan_policy(value: PythonObject, who: String, b: PythonObject) raises -> Int
 
 
 def _method(value: PythonObject, who: String, b: PythonObject) raises -> Int:
-    """'auto', 'asymptotic' or 'exact'. A `PermutationMethod` (or any other object) is refused: it runs a Python
-    statistic per resample, which no native call does."""
+    """'auto', 'asymptotic' or 'exact'. The callers hand a non-str `method` to `_resampling` (lane stats-resample-1:
+    a `PermutationMethod` is admitted there by exact type, anything else refused by name); this text stays the
+    refusal of any other value."""
     var choices = String("{'auto', 'asymptotic', 'exact'}")
     if py_type(value) is not b.str:
         raise Error("ValueError: " + who + ": `method` must be one of " + choices + "; a PermutationMethod instance"
@@ -121,6 +127,132 @@ def _method(value: PythonObject, who: String, b: PythonObject) raises -> Int:
     if text == "exact":
         return ST_M_EXACT
     raise Error("ValueError: " + who + ": `method` must be one of " + choices + ".")
+
+
+# ---------------------------------------------------------------- UNPACK: the resampling methods (lane stats-resample-1)
+#
+# `method=PermutationMethod(...)` (mannwhitneyu, wilcoxon, ttest_ind) and `method=MonteCarloMethod(...)` (ttest_ind),
+# python/mojolearn/_stats.py: admitted by exact type (the two classes travel in the call's last argument), their
+# fields read from the instance dictionary (no Python hook runs), with SciPy 1.18's validation words
+# (`_resampling.py:1607-1677`, `:2203-2290`). A user `rvs` callable, a NumPy Generator or RandomState, or another
+# library's resampling object is refused by name before any work: the null is drawn natively from an integer seed.
+
+
+def _rs_int(value: PythonObject, mut mods: NativeModules) raises -> Int:
+    """An integer argument through `operator.index` (int and NumPy integers; a bool is refused by the callers)."""
+    return Int(py=py_call(mods.module("operator").index, value))
+
+
+def _rs_count(value: PythonObject, mc: Bool, who: String, mut mods: NativeModules) raises -> Int:
+    """`n_resamples`: a positive integer (an integral float too: SciPy tests int(n) == n), below 2**31; for a
+    PermutationMethod also infinity, every arrangement (-1)."""
+    var b = mods.module("builtins")
+    var bad = String("ValueError: " + who + ": `n_resamples` must be a positive integer.")
+    if py_type(value) is b.bool:
+        raise Error(bad)
+    var n = 0
+    if py_type(value) is b.float:
+        var v = Float64(py=value)
+        if v == inf64() and not mc:
+            return -1
+        if not (v >= 1.0 and v < 2147483648.0) or v != Float64(Int(v)):
+            raise Error(bad)
+        n = Int(v)
+    else:
+        try:
+            n = _rs_int(value, mods)
+        except:
+            raise Error(bad)
+    if n < 1:
+        raise Error(bad)
+    if n >= (1 << 31):
+        raise Error("ValueError: " + who + ": `n_resamples` is at most 2**31 - 1 here (every resample of every"
+                    " feature runs in one launch, addressed in 31 bits); got " + String(n))
+    return n
+
+
+def _rs_batch(value: PythonObject, who: String, mut mods: NativeModules) raises:
+    """`batch`: None or a positive integer (SciPy's check). It changes no value: every resample runs in one launch."""
+    if value is None:
+        return
+    var b = mods.module("builtins")
+    var bad = String("ValueError: " + who + ": `batch` must be a positive integer or None.")
+    if py_type(value) is b.bool:
+        raise Error(bad)
+    var n = 0
+    try:
+        n = _rs_int(value, mods)
+    except:
+        raise Error(bad)
+    if n < 1:
+        raise Error(bad)
+
+
+def _rs_seed(value: PythonObject, name: String, who: String, mut mods: NativeModules) raises -> Int:
+    """`rng` / `random_state`: None (the stream of seed 0, the same on every device) or a non-negative integer seed.
+    A NumPy Generator or RandomState (or any other object) is refused by name: it would draw in Python."""
+    if value is None:
+        return 0
+    var b = mods.module("builtins")
+    var refused = String("TypeError: " + who + ": `" + name + "` must be None or an integer seed; a "
+                         + String(py_type(value).__name__) + " is refused: the resamples are drawn natively from the"
+                         " seed's stream (a NumPy Generator or RandomState would draw in Python)")
+    if py_type(value) is b.bool or py_type(value) is b.float:
+        raise Error(refused)
+    var s = 0
+    try:
+        s = _rs_int(value, mods)
+    except:
+        raise Error(refused)
+    if s < 0:
+        raise Error("ValueError: " + who + ": `" + name + "` must be a non-negative integer seed; got " + String(s))
+    return s
+
+
+def _resampling(value: PythonObject, types: PythonObject, allow_mc: Bool, who: String,
+                mut mods: NativeModules) raises -> StResample:
+    """UNPACK of a resampling `method`: `types` = (PermutationMethod, MonteCarloMethod), python/mojolearn/_stats.py
+    `_RESAMPLING`. Exact type admission, then the fields: n_resamples, batch (checked, no effect: one launch), and
+    rng / random_state (PermutationMethod; both given is SciPy's TypeError) or rng with rvs None (MonteCarloMethod;
+    a user `rvs` callable is refused by name)."""
+    var ty = py_type(value)
+    var mc: Bool
+    if ty is py_item(types, PythonObject(0)):
+        mc = False
+    elif ty is py_item(types, PythonObject(1)):
+        if not allow_mc:
+            raise Error("ValueError: " + who + ": `method` must be one of {'auto', 'asymptotic', 'exact'} or an"
+                        " instance of `PermutationMethod`; a MonteCarloMethod is accepted by ttest_ind")
+        mc = True
+    else:
+        var what = String("{'auto', 'asymptotic', 'exact'} or an instance of `mojolearn.PermutationMethod`")
+        if allow_mc:
+            what = String("None, an instance of `mojolearn.PermutationMethod` or an instance of"
+                          " `mojolearn.MonteCarloMethod`")
+        raise Error("ValueError: " + who + ": `method` must be " + what + ", got " + String(ty.__name__)
+                    + " (another library's resampling object is refused by name: its fields are Python properties;"
+                    " pass mojolearn's class with the same fields)")
+    var fields = py_fields(value)
+    var count = _rs_count(py_get(fields, PythonObject("n_resamples")), mc, who, mods)
+    _rs_batch(py_get(fields, PythonObject("batch")), who, mods)
+    var seed: Int
+    if mc:
+        if py_get(fields, PythonObject("rvs")) is not None:
+            raise Error("TypeError: " + who + ": MonteCarloMethod `rvs` is a Python callable and is refused: the"
+                        " native null draws standard normal samples (SciPy's own for ttest_ind, rng.normal); leave"
+                        " rvs=None and seed the draws with `rng` (an int)")
+        seed = _rs_seed(py_get(fields, PythonObject("rng")), "rng", who, mods)
+    else:
+        var rng = py_get(fields, PythonObject("rng"))
+        var state = py_get(fields, PythonObject("random_state"))
+        if rng is not None and state is not None:
+            raise Error("TypeError: " + who + ": the PermutationMethod has both `rng` and `random_state`; specify"
+                        " one of `rng` or `random_state`.")
+        if rng is not None:
+            seed = _rs_seed(rng, "rng", who, mods)
+        else:
+            seed = _rs_seed(state, "random_state", who, mods)
+    return StResample(mc, count, seed)
 
 
 @fieldwise_init
@@ -256,11 +388,18 @@ def stats_rank_sum(mwu: Bool, args: PythonObject, context: PythonObject) raises 
     var method = ST_M_ASYMPTOTIC
     var policy: Int
     var keepdims: Bool
+    # a PermutationMethod (lane stats-resample-1): the statistic as the asymptotic call forms it, then the null
+    var resampled = False
+    var rs = StResample(False, 0, 0)
     if mwu:
         cont = _flag(args[4], "use_continuity", who, b)
         alt = _alternative(args[5], who, b)
         ax = _axis(args[6], who, b)
-        method = _method(args[7], who, b)
+        if py_type(args[7]) is b.str:
+            method = _method(args[7], who, b)
+        else:
+            rs = _resampling(args[7], args[10], False, who, mods)
+            resampled = True
         policy = _nan_policy(args[8], who, b)
         keepdims = _flag(args[9], "keepdims", who, b)
     else:
@@ -297,16 +436,19 @@ def stats_rank_sum(mwu: Bool, args: PythonObject, context: PythonObject) raises 
     var fin = EncProg()
     var xo = fin.own(x.array, x.rows * x.cols)
     var yo = fin.own(y.array, y.rows * y.cols)
-    var plan = rank_sum_stage(fin.prog, StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc),
-                              StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc), lx.d, flags, mwu, kmax)
+    var xop = StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc)
+    var yop = StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc)
+    var plan = rank_sum_stage(fin.prog, xop, yop, lx.d, flags, mwu, kmax)
+    if resampled:
+        _ = resample_stage(fin.prog, plan, rs, ST_RS_MWU, xop, yop, lx.d, flags, 0, List[Int](), False)
     var ran = fin.run(_run_entries(context), context)
     # PACK
     mods.released()  # the run may have released the GIL: re-check on this request
     _raise_nan(ran, plan, policy)
     var result = args[0]
     # SciPy's MannwhitneyuResult carries `zstatistic` for method='asymptotic' only (RanksumsResult never)
-    _publish_rank(result, ran, plan, lx.d, alt, _shape(lx, keepdims), mwu and method == ST_M_ASYMPTOTIC, mods,
-                  context)
+    _publish_rank(result, ran, plan, lx.d, alt, _shape(lx, keepdims),
+                  mwu and method == ST_M_ASYMPTOTIC and not resampled, mods, context)
     _ = ran
     _ = fin^
     _ = x^
@@ -333,7 +475,15 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
         raise Error("ValueError: wilcoxon: `zero_method` must be one of " + zchoices + ".")
     var cont = _flag(args[5], "correction", who, b)
     var alt = _alternative(args[6], who, b)
-    var method = _method(args[7], who, b)
+    # a PermutationMethod (lane stats-resample-1): the statistic as the asymptotic call forms it, then the null
+    var method = ST_M_ASYMPTOTIC
+    var resampled = False
+    var rs = StResample(False, 0, 0)
+    if py_type(args[7]) is b.str:
+        method = _method(args[7], who, b)
+    else:
+        rs = _resampling(args[7], args[11], False, who, mods)
+        resampled = True
     var ax = _axis(args[8], who, b)
     var policy = _nan_policy(args[9], who, b)
     var keepdims = _flag(args[10], "keepdims", who, b)
@@ -370,14 +520,18 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
     var yo = xo
     if paired:
         yo = fin.own(y.array, y.rows * y.cols)
-    var plan = signed_rank_stage(fin.prog, StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc),
-                                 StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc), paired, lx.d, flags, zmode,
-                                 zmode == ST_Z_WILCOX, hw)
+    var xop = StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc)
+    var yop = StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc)
+    var plan = signed_rank_stage(fin.prog, xop, yop, paired, lx.d, flags, zmode, zmode == ST_Z_WILCOX, hw)
+    if resampled:
+        _ = resample_stage(fin.prog, plan, rs, ST_RS_WILCOXON, xop, yop, lx.d, flags, 0, List[Int](),
+                           zmode == ST_Z_WILCOX)
     var ran = fin.run(_run_entries(context), context)
     mods.released()
     _raise_nan(ran, plan, policy)
     var result = args[0]
-    _publish_rank(result, ran, plan, lx.d, alt, _shape(lx, keepdims), method == ST_M_ASYMPTOTIC, mods, context)
+    _publish_rank(result, ran, plan, lx.d, alt, _shape(lx, keepdims), method == ST_M_ASYMPTOTIC and not resampled,
+                  mods, context)
     _ = ran
     _ = fin^
     _ = x^
@@ -388,10 +542,12 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
 # ---------------------------------------------------------------- the t-tests
 
 
-def _publish_t(result: PythonObject, ran: PythonObject, plan: StPlan, d: Int, alt: Int, shape: PythonObject,
-               mut mods: NativeModules, context: PythonObject) raises:
+def _publish_t[PERM: Bool = False](result: PythonObject, ran: PythonObject, plan: StPlan, d: Int, alt: Int,
+                                   shape: PythonObject, mut mods: NativeModules, context: PythonObject,
+                                   pw: Int = -1) raises:
+    """PERM (lane stats-resample-1): the p-value is the resampling null's (`st_t_tails[True]`, words at pw)."""
     var vals = List[Float64](length=5 * d, fill=0.0)
-    st_t_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    st_t_tails[PERM](_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())), pw)
     py_setattr(result, "statistic", _f64_block(vals, 0, d, shape, mods, context))
     py_setattr(result, "pvalue", _f64_block(vals, d, d, shape, mods, context))
     py_setattr(result, "df", _f64_block(vals, 2 * d, d, shape, mods, context))
@@ -414,9 +570,12 @@ def stats_ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonO
     var trim = Float64(py=py_call(b.float, args[8]))
     if not (trim >= 0.0 and trim < 0.5):
         raise Error("ValueError: ttest_ind: Trimming percentage should be 0 <= `trim` < .5.")
-    if args[9] is not None:
-        raise Error("ValueError: ttest_ind: `method` must be None (the t distribution); a PermutationMethod or"
-                    " MonteCarloMethod (a Python statistic per resample) is not supported")
+    # a PermutationMethod or MonteCarloMethod (lane stats-resample-1): the statistic and the other outputs as the
+    # t-distribution call forms them, the p-value from the null
+    var resampled = args[9] is not None
+    var rs = StResample(False, 0, 0)
+    if resampled:
+        rs = _resampling(args[9], args[11], True, who, mods)
     var keepdims = _flag(args[10], "keepdims", who, b)
     var x = _operand(args[2], "a", who, context)
     var y = _operand(args[3], "b", who, context)
@@ -433,14 +592,21 @@ def stats_ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonO
     var fin = EncProg()
     var xo = fin.own(x.array, x.rows * x.cols)
     var yo = fin.own(y.array, y.rows * y.cols)
-    var plan = ttest_ind_stage(fin.prog, StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc),
-                               StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc), lx.d, flags,
-                               ST_T_STUDENT if equal_var else ST_T_WELCH, trim_g)
+    var xop = StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc)
+    var yop = StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc)
+    var kind = ST_T_STUDENT if equal_var else ST_T_WELCH
+    var plan = ttest_ind_stage(fin.prog, xop, yop, lx.d, flags, kind, trim_g)
+    var pw = -1
+    if resampled:
+        pw = resample_stage(fin.prog, plan, rs, ST_RS_TTEST, xop, yop, lx.d, flags, kind, trim_g, False)
     var ran = fin.run(_run_entries(context), context)
     mods.released()
     _raise_nan(ran, plan, policy)
     var result = args[0]
-    _publish_t(result, ran, plan, lx.d, alt, _shape(lx, keepdims), mods, context)
+    if resampled:
+        _publish_t[True](result, ran, plan, lx.d, alt, _shape(lx, keepdims), mods, context, pw)
+    else:
+        _publish_t(result, ran, plan, lx.d, alt, _shape(lx, keepdims), mods, context)
     _ = ran
     _ = fin^
     _ = x^

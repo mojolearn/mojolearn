@@ -236,3 +236,86 @@ def test_confidence_interval():
     assert np.asarray(band.low).shape == (3,) and np.asarray(band.low).dtype == np.float64
     with pytest.raises(ValueError, match="confidence_level"):
         res.confidence_interval(confidence_level=1.5)
+
+
+# lane stats-resample-1: the resampling methods. Hand-enumerated exact permutation p-values (the same cases as
+# checks/native_tests/x_prep_stats_tests_check.mojo `test_permutation_*`): Mann-Whitney's 126 splits of the
+# documentation example (U >= 17 in 7, so two-sided 14 / 126); the 2**15 sign flips of D15 (r+ >= 96 in 676); the
+# 2**8 flips of the zeros example (0.5625); Student's t of FEMALES against MALES over its 126 splits (t is increasing
+# in the first sample's sum, 60: five splits sum at most 60, so 'less' 5 / 126 and two-sided 10 / 126).
+
+
+def test_permutation_method_fields():
+    pm = mojolearn.PermutationMethod()
+    assert pm.n_resamples == 9999 and pm.batch is None and pm.rng is None and pm.random_state is None
+    assert pm._asdict() == {"n_resamples": 9999, "batch": None}
+    assert mojolearn.PermutationMethod(5, rng=3)._asdict() == {"n_resamples": 5, "batch": None, "rng": 3}
+    mc = mojolearn.MonteCarloMethod(n_resamples=99, rng=1)
+    assert mc._asdict() == {"n_resamples": 99, "batch": None, "rvs": None, "rng": 1}
+
+
+def test_permutation_exact_known_values():
+    res = mojolearn.mannwhitneyu(MALES, FEMALES, method=mojolearn.PermutationMethod())
+    assert res.statistic == 17.0 and math.isclose(res.pvalue, 14 / 126, rel_tol=1e-12)
+    assert not hasattr(res, "zstatistic")
+    greater = mojolearn.mannwhitneyu(MALES, FEMALES, alternative="greater",
+                                     method=mojolearn.PermutationMethod(n_resamples=math.inf))
+    assert math.isclose(greater.pvalue, 7 / 126, rel_tol=1e-12)
+    w = mojolearn.wilcoxon(D15, method=mojolearn.PermutationMethod(n_resamples=40000))
+    assert w.statistic == 24.0 and math.isclose(w.pvalue, 2 * 676 / 2 ** 15, rel_tol=1e-12)
+    assert not hasattr(w, "zstatistic")
+    zeros = mojolearn.wilcoxon([0, 0, 1, -2, 3, 4, -5, 6], method=mojolearn.PermutationMethod())
+    assert math.isclose(zeros.pvalue, 0.5625, rel_tol=1e-12)
+    t = mojolearn.ttest_ind(FEMALES, MALES, alternative="less", method=mojolearn.PermutationMethod())
+    asy = mojolearn.ttest_ind(FEMALES, MALES, alternative="less")
+    assert t.statistic == asy.statistic and t.df == asy.df and t.standard_error == asy.standard_error
+    assert math.isclose(t.pvalue, 5 / 126, rel_tol=1e-12)
+    two = mojolearn.ttest_ind(FEMALES, MALES, method=mojolearn.PermutationMethod(batch=7))
+    assert math.isclose(two.pvalue, 10 / 126, rel_tol=1e-12)
+
+
+def test_resampled_pvalues_are_counts():
+    """A sampled null: p = (count + 1) / (n_resamples + 1), reproducible from the seed (the same words on a repeat)."""
+    pm = mojolearn.PermutationMethod(n_resamples=99, rng=5)  # 99 < 126 splits: sampled
+    p = mojolearn.mannwhitneyu(MALES, FEMALES, method=pm).pvalue
+    assert 0.0 < p <= 1.0 and abs(p * 100 - round(p * 100)) < 1e-9
+    assert mojolearn.mannwhitneyu(MALES, FEMALES, method=pm).pvalue == p
+    mc = mojolearn.ttest_ind(FEMALES, MALES, method=mojolearn.MonteCarloMethod(n_resamples=999, rng=3))
+    assert 0.0 < mc.pvalue <= 1.0 and abs(mc.pvalue * 1000 - round(mc.pvalue * 1000)) < 1e-9
+    assert mc.statistic == mojolearn.ttest_ind(FEMALES, MALES).statistic
+    trimmed = mojolearn.ttest_ind((56, 128.6, 12, 123.8, 64.34, 78, 763.3), (1.1, 2.9, 4.2), trim=0.2,
+                                  method=mojolearn.MonteCarloMethod(n_resamples=199, rng=2))
+    assert 0.0 < trimmed.pvalue <= 1.0 and trimmed.df == 6.0
+    w = mojolearn.wilcoxon(D15, method=mojolearn.PermutationMethod(rng=11))  # 2**15 > 9999: sampled
+    assert abs(w.pvalue * 10000 - round(w.pvalue * 10000)) < 1e-9
+    x = np.random.default_rng(4).normal(size=(12, 3)).astype(np.float32)
+    y = np.random.default_rng(5).normal(size=(10, 3)).astype(np.float32)
+    batched = mojolearn.ttest_ind(x, y, method=mojolearn.PermutationMethod(n_resamples=199, rng=1))
+    one = mojolearn.ttest_ind(x[:, 2], y[:, 2], method=mojolearn.PermutationMethod(n_resamples=199, rng=1))
+    assert np.asarray(batched.pvalue).shape == (3,)
+    # each feature's stream is its own: feature 2 of a batch is not the 1-D call's stream, only its sizes
+    assert 0.0 < float(np.asarray(batched.pvalue)[2]) <= 1.0 and 0.0 < one.pvalue <= 1.0
+
+
+def test_resampling_refusals():
+    with pytest.raises(TypeError, match="rvs"):
+        mojolearn.ttest_ind(FEMALES, MALES, method=mojolearn.MonteCarloMethod(rvs=lambda size: np.zeros(size)))
+    with pytest.raises(TypeError, match="Generator"):
+        mojolearn.mannwhitneyu(MALES, FEMALES, method=mojolearn.PermutationMethod(rng=np.random.default_rng(0)))
+    with pytest.raises(TypeError, match="random_state"):
+        mojolearn.wilcoxon(D15, method=mojolearn.PermutationMethod(random_state=1, rng=2))
+    with pytest.raises(ValueError, match="n_resamples"):
+        mojolearn.mannwhitneyu(MALES, FEMALES, method=mojolearn.PermutationMethod(n_resamples=0))
+    with pytest.raises(ValueError, match="n_resamples"):
+        mojolearn.ttest_ind(FEMALES, MALES, method=mojolearn.MonteCarloMethod(n_resamples=math.inf))
+    with pytest.raises(ValueError, match="batch"):
+        mojolearn.ttest_ind(FEMALES, MALES, method=mojolearn.PermutationMethod(batch=0))
+    with pytest.raises(ValueError, match="MonteCarloMethod"):
+        mojolearn.mannwhitneyu(MALES, FEMALES, method=mojolearn.MonteCarloMethod())
+    with pytest.raises(ValueError, match="seed"):
+        mojolearn.ttest_ind(FEMALES, MALES, method=mojolearn.PermutationMethod(rng=-1))
+
+    class PermutationMethod:  # another library's object of the same name
+        n_resamples = 9999
+    with pytest.raises(ValueError, match="another library"):
+        mojolearn.wilcoxon(D15, method=PermutationMethod())

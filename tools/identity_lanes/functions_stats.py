@@ -96,7 +96,21 @@ def _(ml, X, yc, yr, Xh=None):
         w_exact_less=_functions_stats_test(ml.wilcoxon(db, alternative="less", method="exact"), *sp),
         w_perm=_functions_stats_test(ml.wilcoxon(dc), *sp),
         w_omit=_functions_stats_test(ml.wilcoxon(dan, nan_policy="omit"), *sp),
-        w_flat=_functions_stats_test(ml.wilcoxon(da, axis=None), *sp)), form="scalar")
+        w_flat=_functions_stats_test(ml.wilcoxon(da, axis=None), *sp),
+        # lane stats-resample-1 (RECORD OWED): the PermutationMethod nulls, enumerated (C(13, 6) = 1716 splits, 2^10
+        # sign flips) and sampled (a few hundred resamples), per-feature route and sample route
+        mwu_perm=_functions_stats_test(ml.mannwhitneyu(xs, ys, method=ml.PermutationMethod()), *sp),
+        mwu_perm_sampled=_functions_stats_test(ml.mannwhitneyu(
+            x[:40], y[:30], alternative="less", method=ml.PermutationMethod(n_resamples=499, rng=7)), *sp),
+        mwu_perm_omit=_functions_stats_test(ml.mannwhitneyu(
+            xn[:80], y[:60], nan_policy="omit", method=ml.PermutationMethod(n_resamples=199, rng=3)), *sp),
+        mwu_perm_long=_functions_stats_test(ml.mannwhitneyu(
+            xl, yl, method=ml.PermutationMethod(n_resamples=49, rng=2)), *sp),
+        w_perm_method=_functions_stats_test(ml.wilcoxon(dc, method=ml.PermutationMethod()), *sp),
+        w_perm_sampled=_functions_stats_test(ml.wilcoxon(
+            da[:60], zero_method="zsplit", method=ml.PermutationMethod(n_resamples=499, rng=1)), *sp),
+        w_perm_long=_functions_stats_test(ml.wilcoxon(
+            dl, alternative="greater", method=ml.PermutationMethod(n_resamples=99, rng=2)), *sp)), form="scalar")
 
 
 @lane("fn-stats-ttest")
@@ -142,7 +156,23 @@ def _(ml, X, yc, yr, Xh=None):
         one_omit=_functions_stats_test(ml.ttest_1samp(an, 0.0, nan_policy="omit"), *tp),
         # lane stats-kit-2: the confidence intervals (Student's quantile), two-sided and one-sided
         ci=_functions_d(*ml.ttest_ind(a, b).confidence_interval()),
-        ci_less=_functions_d(*ml.ttest_rel(a[:300], b[:300], alternative="less").confidence_interval(0.9))),
+        ci_less=_functions_d(*ml.ttest_rel(a[:300], b[:300], alternative="less").confidence_interval(0.9)),
+        # lane stats-resample-1 (RECORD OWED): the PermutationMethod and MonteCarloMethod nulls (enumerated
+        # C(9, 4) = 126 splits; sampled; Yuen's; the sample route)
+        perm_exact=_functions_stats_test(ml.ttest_ind(a[:5], b[:4], method=ml.PermutationMethod()), *tp),
+        perm=_functions_stats_test(ml.ttest_ind(
+            a[:40], b[:35], method=ml.PermutationMethod(n_resamples=499, rng=4)), *tp),
+        perm_welch_trim=_functions_stats_test(ml.ttest_ind(
+            a[:40], b[:35], equal_var=False, trim=0.2, alternative="greater",
+            method=ml.PermutationMethod(n_resamples=199, rng=5)), *tp),
+        perm_omit=_functions_stats_test(ml.ttest_ind(
+            an[:90], b[:60], nan_policy="omit", method=ml.PermutationMethod(n_resamples=199, rng=9)), *tp),
+        mc=_functions_stats_test(ml.ttest_ind(a[:40], b[:35], method=ml.MonteCarloMethod(n_resamples=499, rng=6)),
+                                 *tp),
+        mc_trim=_functions_stats_test(ml.ttest_ind(
+            a[:20], b[:15], trim=0.1, alternative="less", method=ml.MonteCarloMethod(n_resamples=199, rng=8)), *tp),
+        perm_long=_functions_stats_test(ml.ttest_ind(
+            al, bl, method=ml.PermutationMethod(n_resamples=19, rng=1)), *tp)),
         form="scalar")
 
 

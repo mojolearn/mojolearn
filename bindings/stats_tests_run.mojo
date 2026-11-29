@@ -18,6 +18,12 @@ from x_prep.stats_tests import (
     ST_ANY_BLOCK, ST_SR_WORDS, ST_T_ONE, ST_TAIL_EXACT,
     ST_P_COPY, ST_P_DIFF, ST_P_RANK, ST_P_FOLD, ST_P_RS_FIN, ST_P_SRANK, ST_P_SR_FIN, ST_P_TSUM, ST_P_TSS,
     ST_P_T_FIN, ST_P_TRIM1, ST_P_TRIM2, ST_P_TRIM_FIN, ST_PREC,
+    ST_F_OMIT, ST_R_W2, ST_R_SW, ST_R_IND, ST_R_FLIP, ST_R_T, ST_R_FIN, ST_R_CHUNK, ST_R_REC, ST_R_PERM, ST_R_MC,
+    st_binom_upto,
+)
+# lane stats-resample-1: the resample family's stream keys (FNV of the seed and the kind byte, host only)
+from resample.checks.index_map import (
+    resample_key, key_lo, key_hi, RESAMPLE_KIND_PERMUTATION, RESAMPLE_KIND_PERM_SAMPLES, RESAMPLE_KIND_MONTE_CARLO,
 )
 
 #: x_prep/units.mojo op 0, `sort_cols` (the device's parallel column sort, x_prep/dsort.mojo / dradix.mojo; the
@@ -44,10 +50,26 @@ struct StOperand(Copyable, Movable):
 struct StPlan(Copyable, Movable):
     """Arena offsets the door reads after the run (host words): `out`, the result blocks (d words each, in the
     unit's order); `flag`, the int word that is 1 when an input held a NaN (the corrections run no program; a p-value
-    outside [0, 1]); `mask`, unused (-1)."""
+    outside [0, 1]); `mask`, unused (-1).
+    The program offsets a resampling method's stages read (lane stats-resample-1, `resample_stage`; recorded by
+    every builder, read only when a call asked for a resampling method): `xin`, `yin` the operands' input words;
+    `start`, `nans`, `aux` the START, NANS and (signed ranks) NZ words; `xrun` with `xstride` and `yrun` with
+    `ystride` the sorted runs (rank sums, Yuen) or the differences and sorted |d| (signed ranks), `yrel` 1 when y's run
+    follows x's m0 words in one gathered column; `sample` 1 on the sample route."""
     var out: Int
     var flag: Int
     var mask: Int
+    var xin: Int
+    var yin: Int
+    var start: Int
+    var nans: Int
+    var aux: Int
+    var xrun: Int
+    var xstride: Int
+    var yrun: Int
+    var ystride: Int
+    var yrel: Int
+    var sample: Int
 
 
 # ---------------------------------------------------------------- the route rule (lane devices-gaps-a)
@@ -138,6 +160,12 @@ def rank_sum_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fla
     var nans: Int
     var r2t: Int
     var scr = -1
+    # the sorted runs, for a resampling method's operand (`resample_stage`)
+    var xrun: Int
+    var xst: Int
+    var yrun: Int
+    var yst: Int
+    var yrel: Int
     if ch > 0:
         start = prog.work(3 * d)
         nans = prog.work(d)
@@ -146,6 +174,11 @@ def rank_sum_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fla
             scr = prog.work(2 * (kmax + 1) * d)
         var sx = _par_sorted(prog, x, xo, d)
         var sy = _par_sorted(prog, y, yo, d)
+        xrun = sx
+        xst = x.n
+        yrun = sy
+        yst = y.n
+        yrel = 0
         var tie = 1 if mwu else 0
         # the tie terms need y's run starts too; the rank sums only x's positions
         var pooled = x.n + (y.n if mwu else 0)
@@ -165,12 +198,17 @@ def rank_sum_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fla
         prep_program_stage(prog.program, ST_GATHER2, d, xo, x.n, x.si, x.sc, yo, y.n, y.si, y.sc, g, start, nans)
         prep_program_stage(prog.program, ST_SEG_SORT, 2 * d, g, n, d, start, 2)
         prep_program_stage(prog.program, ST_RANKSUM, d, g, n, 2, d, start, 1, cur, r2t, 1 if mwu else 0)
+        xrun = g
+        xst = n
+        yrun = g
+        yst = n
+        yrel = 1
     if mwu:
         _any_flag(prog, r2t, d, 4, 2, True, anyw)
     _any_flag(prog, nans, d, 1, 0, False, anyw + 1)
     prep_program_stage(prog.program, ST_RS_SCORE, d, start, r2t, nans, out, d, flags, anyw, scr, max(kmax, 0),
                        x.n, y.n)
-    return StPlan(out, anyw + 1, -1)
+    return StPlan(out, anyw + 1, -1, xo, yo, start, nans, -1, xrun, xst, yrun, yst, yrel, 1 if ch > 0 else 0)
 
 
 def signed_rank_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bool, d: Int, flags: Int,
@@ -234,7 +272,8 @@ def signed_rank_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: 
     _any_flag(prog, nans, d, 1, 0, False, anyw + 2)
     prep_program_stage(prog.program, ST_SR_SCORE, d, start, sr, nans, out, d, flags, anyw, scr, max(hw, 0), n, aa,
                        n, nz, dd)
-    return StPlan(out, anyw + 2, -1)
+    # the differences (D) and their sorted |d| (A), for a resampling method's operand (`resample_stage`)
+    return StPlan(out, anyw + 2, -1, xo, yo, start, nans, nz, dd, n, aa, n, 0, 1 if ch > 0 else 0)
 
 
 def ttest_ind_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, flags: Int, kind: Int,
@@ -258,11 +297,16 @@ def ttest_ind_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fl
         var nch = max(1, (n + ch - 1) // ch)
         var w = _fold_w(par)
         var hw = -1
+        # Yuen's sorted runs, for a resampling method's null (`resample_stage`)
+        var xrun = -1
+        var yrun = -1
         if len(trim_g) > 0:
             var gt = prog.put_ints(trim_g)
             hw = prog.work(2 * d)
             var sx = _par_sorted(prog, x, xo, d)
             var sy = _par_sorted(prog, y, yo, d)
+            xrun = sx
+            yrun = sy
             var rec1 = prog.work(ST_PREC * d * nch)
             prep_program_stage(prog.program, ST_P_TRIM1, d * nch, sx, x.n, sy, y.n, gt, rec1, ch, nch)
             var one1 = _par_fold(prog, rec1, nch, d, w)
@@ -283,7 +327,7 @@ def ttest_ind_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fl
             prep_program_stage(prog.program, ST_P_T_FIN, d, one1, one2, start, nans, stats, d)
         _any_flag(prog, nans, d, 1, 0, False, anyw)
         prep_program_stage(prog.program, ST_T_SCORE, d, start, stats, nans, out, d, flags, -1, kind, hw, 0)
-        return StPlan(out, anyw, -1)
+        return StPlan(out, anyw, -1, xo, yo, start, nans, -1, xrun, x.n, yrun, y.n, 0, 1)
     var g = prog.work(n * d)
     var start = prog.work(3 * d)
     var nans = prog.work(d)
@@ -299,7 +343,9 @@ def ttest_ind_stage(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, fl
         prep_program_stage(prog.program, ST_STATS, d, g, n, 2, d, start, 1, stats)
     _any_flag(prog, nans, d, 1, 0, False, anyw)
     prep_program_stage(prog.program, ST_T_SCORE, d, start, stats, nans, out, d, flags, -1, kind, hw, 0)
-    return StPlan(out, anyw, -1)
+    # with trim, G's two segments are each sorted (Yuen's runs, y's after x's m0 words); else the raw operands
+    var grun = g if len(trim_g) > 0 else -1
+    return StPlan(out, anyw, -1, xo, yo, start, nans, -1, grun, n, grun, n, 1, 0)
 
 
 def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bool, d: Int, flags: Int,
@@ -353,9 +399,112 @@ def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bo
     _any_flag(prog, nans, d, 1, 0, False, anyw)
     prep_program_stage(prog.program, ST_T_SCORE, d, start, stats, nans, out, d, flags, pop_at, ST_T_ONE, -1,
                        pop_stride)
-    return StPlan(out, anyw, -1)
+    return StPlan(out, anyw, -1, xo, yo, start, nans, -1, -1, 0, -1, 0, 0, 1 if ch > 0 else 0)
 
 
+# ---------------------------------------------------------------- the resampling methods (lane stats-resample-1)
+
+
+@fieldwise_init
+struct StResample(Copyable, Movable):
+    """A resampling method's words, the door's UNPACK of `PermutationMethod` / `MonteCarloMethod`: `monte_carlo`;
+    `n_resamples` (-1: every arrangement, `PermutationMethod(n_resamples=inf)`); `seed` (rng / random_state, an
+    integer seed of the resample family's stream)."""
+    var monte_carlo: Bool
+    var n_resamples: Int
+    var seed: Int
+
+
+#: `resample_stage`'s tests
+comptime ST_RS_MWU = 0
+comptime ST_RS_WILCOXON = 1
+comptime ST_RS_TTEST = 2
+#: the largest device scratch (words) the Monte Carlo trimmed null keeps, one sample pair per null unit: a memory
+#: size (256 MB), never a shape; a larger call takes more replicates per unit instead
+comptime ST_R_SCRATCH_WORDS = 1 << 26
+
+
+def resample_stage(mut prog: EncProgram, plan: StPlan, rs: StResample, test: Int, x: StOperand, y: StOperand,
+                   d: Int, flags: Int, kind: Int, trim_g: List[Int], zdrop: Bool) raises -> Int:
+    """A resampling method's stages, appended after a test's own stages (`plan` its builder's offsets, so the test's
+    statistic, its other outputs and its stages are the asymptotic call's): the operand (Mann-Whitney's doubled
+    midranks ST_R_W2, Wilcoxon's signed doubled ranks ST_R_SW, once per (feature, position)); ONE null stage of d x
+    nch units holding every resample of every feature (ST_R_IND, ST_R_FLIP, ST_R_T; x_prep/stats_tests.mojo "the
+    resampling methods"); the finish ST_R_FIN, per feature, writing the rank tests' TAIL WORDS at plan.out, or for
+    ttest_ind 4d host words whose offset is returned (else -1). `trim_g`: ttest_ind's int(m * trim) table (empty:
+    no trim); `zdrop`: wilcoxon's 'wilcox' zero method. The bounds are refused by name before any stage."""
+    var who = String("mannwhitneyu") if test == ST_RS_MWU else (String("wilcoxon") if test == ST_RS_WILCOXON
+                                                                 else String("ttest_ind"))
+    var alt = flags & 3
+    var omit = 1 if (flags & ST_F_OMIT) != 0 else 0
+    var l = x.n if test == ST_RS_WILCOXON else x.n + y.n
+    if d * l >= (1 << 31):
+        raise Error("ValueError: " + who + ": a resampling method addresses every (feature, sample) position of one"
+                    " call in 31 bits; " + String(d) + " features of " + String(l) + " samples exceed it: test fewer"
+                    " features per call")
+    var launch = rs.n_resamples
+    if launch < 0:
+        # n_resamples=inf: every arrangement (SciPy enumerates when n_resamples >= n_max); the largest feature's
+        # count bounds the launch (omitted NaNs only shrink a feature)
+        if test == ST_RS_WILCOXON:
+            if x.n > 30:
+                raise Error("ValueError: wilcoxon: n_resamples=inf enumerates every one of the 2**" + String(x.n)
+                            + " sign assignments; at most 2**30 are enumerated: pass a finite n_resamples")
+            launch = 1 << x.n
+        else:
+            launch = st_binom_upto(max(x.n, y.n), min(x.n, y.n), (1 << 31) - 1)
+            if launch < 0:
+                raise Error("ValueError: " + who + ": n_resamples=inf enumerates every one of the C(" + String(x.n + y.n)
+                            + ", " + String(x.n) + ") arrangements of the two samples, more than 2**31: pass a"
+                            " finite n_resamples")
+    var trim = len(trim_g) > 0 and test == ST_RS_TTEST
+    var rch = ST_R_CHUNK
+    if rs.monte_carlo and trim:
+        # one scratch pair of samples per unit: enough replicates per unit to keep the scratch within its size
+        rch = max(rch, (d * launch * l + ST_R_SCRATCH_WORDS - 1) // ST_R_SCRATCH_WORDS)
+    var nch = (launch + rch - 1) // rch
+    var mode = ST_R_MC if rs.monte_carlo else ST_R_PERM
+    var kind_byte = RESAMPLE_KIND_PERMUTATION
+    if rs.monte_carlo:
+        kind_byte = RESAMPLE_KIND_MONTE_CARLO
+    elif test == ST_RS_WILCOXON:
+        kind_byte = RESAMPLE_KIND_PERM_SAMPLES
+    var key = resample_key(UInt64(rs.seed), kind_byte)
+    # THE PARAMETER BLOCK, in ST_RP_* order (x_prep/stats_tests.mojo)
+    var words: List[Int] = [launch, rs.n_resamples, Int(key_lo(key)), Int(key_hi(key)), rch, nch, l, d, mode, kind,
+                            omit, x.n, x.si, x.sc, y.n, y.si, y.sc, 1 if trim else 0, plan.xstride, plan.ystride,
+                            plan.yrel]
+    var prm = prog.put_ints(words)
+    var units = d * nch
+    var rec = prog.work(ST_R_REC * units)
+    if test == ST_RS_MWU:
+        var w = prog.work(d * l)
+        prep_program_stage(prog.program, ST_R_W2, d * l, plan.xrun, plan.xstride, plan.yrun, plan.ystride, plan.yrel,
+                           plan.start, l, w)
+        prep_program_stage(prog.program, ST_R_IND, units, prm, w, plan.start, plan.nans, rec)
+        prep_program_stage(prog.program, ST_R_FIN, d, rec, nch, plan.out, d, alt, 0)
+        return -1
+    if test == ST_RS_WILCOXON:
+        var w = prog.work(d * l)
+        prep_program_stage(prog.program, ST_R_SW, d * l, plan.xrun, plan.yrun, l, plan.start, plan.sample,
+                           1 if zdrop else 0, w)
+        prep_program_stage(prog.program, ST_R_FLIP, units, prm, w, plan.nans, rec, l)
+        prep_program_stage(prog.program, ST_R_FIN, d, rec, nch, plan.out, d, alt, 0)
+        return -1
+    var gt = 0
+    var xsrc = plan.xin
+    var ysrc = plan.yin
+    if trim:
+        gt = prog.put_ints(trim_g)
+        xsrc = plan.xrun
+        ysrc = plan.yrun
+    var scr = 0
+    if rs.monte_carlo and trim:
+        scr = prog.work(units * l)
+    prep_program_stage(prog.program, ST_R_T, units, prm, xsrc, ysrc, plan.start, plan.nans, gt, rec, scr)
+    var pw = prog.alloc(4 * d)
+    prep_program_stage(prog.program, ST_R_FIN, d, rec, nch, pw, d, alt, 1)
+    return pw
 
 
 # ---------------------------------------------------------------- the float64 tails (lane stats-kit-2)
@@ -398,10 +547,13 @@ def st_rank_tails(arena: Int, base: Int, d: Int, alt: Int, stat: _F64P, pv: _F64
     host_parallelize(task, st_tail_tasks(d))
 
 
-def st_t_tails(arena: Int, base: Int, d: Int, alt: Int, vals: _F64P):
+def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals: _F64P, pw: Int = -1):
     """A t-test's float64 outputs, five blocks of d (statistic, p-value, df, standard error, estimate): the float32
-    words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores."""
-    def task(i: Int) {imm arena, imm base, imm d, imm alt, imm vals}:
+    words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores.
+    PERM (lane stats-resample-1, a compile-time variant, so the asymptotic callers' loop is the one it was): the
+    p-value is a resampling null's count over its total, the 64-bit integers at arena words pw + 4c (ST_R_FIN), one
+    float64 quotient clipped to 1 (NaN for a total of 0)."""
+    def task(i: Int) {imm arena, imm base, imm d, imm alt, imm vals, imm pw}:
         var words = _F32P(unsafe_from_address=arena)
         var lo = i * ST_TAIL_CHUNK
         var hi = min(d, lo + ST_TAIL_CHUNK)
@@ -409,7 +561,10 @@ def st_t_tails(arena: Int, base: Int, d: Int, alt: Int, vals: _F64P):
             var t = Float64(words[base + c])
             var df = Float64(words[base + 2 * d + c])
             vals[c] = t
-            vals[d + c] = student_p(t, df, alt)
+            comptime if PERM:
+                vals[d + c] = ratio_p(_i64(arena, pw + 4 * c), _i64(arena, pw + 4 * c + 2))
+            else:
+                vals[d + c] = student_p(t, df, alt)
             vals[2 * d + c] = df
             vals[3 * d + c] = Float64(words[base + 3 * d + c])
             vals[4 * d + c] = Float64(words[base + 4 * d + c])

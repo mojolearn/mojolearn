@@ -1,7 +1,7 @@
 diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
 --- a/x_prep/stats_tests.mojo
 +++ b/x_prep/stats_tests.mojo
-@@ -848,6 +848,9 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
+@@ -817,6 +817,9 @@ def st_t_two(kind: Int, m1: Float32, v1: Float32, n1: Int, m2: Float32, v2: Floa
          var w1 = v1 if n1 > 1 else Float32(0)
          var w2 = v2 if n2 > 1 else Float32(0)
          dof = _f32(n1 + n2 - 2)
@@ -10,4 +10,4 @@ diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
 +            dof = _f32(n1 + n2 - 1)
          var svar = div(add(mul(_f32(n1 - 1), w1), mul(_f32(n2 - 1), w2)), dof)
          den = sqrtf(mul(svar, add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2)))))
-     var tv = div(est, den)
+     # the statistic itself is div(est, den), formed by the caller (the asymptotic score once per feature, as before)
