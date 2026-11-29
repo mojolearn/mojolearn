@@ -21,6 +21,7 @@ from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
+from autograd.sliding_window import SWI_OPT_PRECISION, SWI_PRECISION_F16  # fp16-infer-2
 
 comptime FIT_INTS = 14
 comptime FIT_FLOATS = 9
@@ -272,9 +273,12 @@ def model_fit_native[E: Exec](
 
 def model_predict_native[E: Exec](
     mut ex: E, addrs: List[Int], source: CastIn, prog: List[Int], table: List[Float64], ip: List[Int],
-    labels: Bool = False,
+    labels: Bool = False, resident: Bool = False, resident_count: Int = 0,
 ) raises -> Int:
     # lane seq-blocks-3: one more trailing address holds N float32 sequence lengths (0: none)
+    # lane fp16-infer-2: `resident`: addrs[1] is the model's device-resident float16 weight block of
+    # `resident_count` floats (the device dispatch put it there, sequence/model_resident_device.mojo); only a float16
+    # predict may read it, and only when its count is this model's (_resident_admit, on that path only)
     var base = 4 if labels else 3
     if labels:
         if (len(addrs) != 4 and len(addrs) != 5) or len(ip) != 5:
@@ -294,25 +298,38 @@ def model_predict_native[E: Exec](
             for k in range(len(ip) - 1):  # small-loop(SWI_OPT_WORDS = 18 option words): metadata, no data
                 sw_options.append(ip[k])
             var sw_spec = parse_model(prog, model_float_words(table))
+            if resident:
+                _resident_admit(sw_spec, resident_count, sw_options[SWI_OPT_PRECISION] == SWI_PRECISION_F16)
             var sw_weights = FP(unsafe_from_address=addrs[3]) if addrs[3] != 0 else model_fptr(addrs[2], "out")
             return model_sliding_window_native(ex, sw_spec, source, model_fptr(addrs[1], "params"),
-                                               model_fptr(addrs[2], "out"), sw_weights, sw_options)
+                                               model_fptr(addrs[2], "out"), sw_weights, sw_options, resident)
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()
     if len(addrs) == base + 1 and addrs[base] != 0:
         lengths = Optional[FP](model_fptr(addrs[base], "lengths"))
     var spec = parse_model(prog, model_float_words(table))
     var n = ip[0]
+    if resident:
+        _resident_admit(spec, resident_count, ip[2] >= OUT_AUTOCAST_F16)
     if labels:
         if addrs[2] == 0 or addrs[3] == 0:
             raise Error("model_gather_labels: null buffer address")
         _ = model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
-                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths)
+                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths, resident)
         return n
     # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
     # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
     return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1],
-                         ip[2], 0, 0, 0, lengths)
+                         ip[2], 0, 0, 0, lengths, resident)
+
+
+def _resident_admit(spec: ModelSpec, count: Int, half: Bool) raises:
+    """lane fp16-infer-2: a device-resident weight block is the float16 block of this model: only a float16 predict
+    reads it (the float32 predict uploads params_ itself), and only when it holds this model's parameter count."""
+    if not half:
+        raise Error("model_predict: a resident weight block is read by a float16 predict only")
+    if count != spec.n_params:
+        raise Error("model_predict: the resident weight block does not hold this model's parameters")
 
 
 def model_class_count(k: Int, outputs: Int, target: Int) raises -> Int:

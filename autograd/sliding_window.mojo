@@ -15,10 +15,14 @@ LAUNCHES per call: 1 upload of the volumes, 1 weight map (or the caller's map up
 the driver loops are over the colour classes (at most prod c_k), the batches of a class and the mirror combinations.
 The windows of every volume of a class share each batch (volumes are batched together, not one after the other).
 
-PRECISION. The run is float32. `model_sliding_window_native` reads the precision word once and selects
-`_swi_run[E, PRECISION]`, the one specialisation of the whole call (SWI_PRECISION_F32 is the only one this file
-builds); a half-precision variant (lane fp16-infer-1) is another PRECISION value of `_swi_run`, its kernels and its
-forward specialised on it, selected at that one test, never per patch or per launch.
+PRECISION. `model_sliding_window_native` reads the precision word once and selects `_swi_run[E, T]`, the one
+specialisation of the whole call, never per patch or per launch: T = _ModelForwardTopology (float32) or
+_HalfForwardTopology (float16, lane fp16-infer-2: each window predicted by the fp16 autocast forward of
+Sequential.predict(dtype='float16'), its float16 weights the model's resident block on a device or rounded once a
+call on the host). The importance map, the mirror sum, the blend and the division stay float32 (an accumulation:
+autocast's float32 list); the blended result is rounded to float16 once, after FINISH, when the model's output is
+float16, so the result holds float16 values as predict's does. The kernels of the blend are the float32 ones:
+the only new arithmetic is that rounding (core/half_round.mojo, integer statements, the same words everywhere).
 """
 from std.memory import bitcast
 from sequence.exec_trait import Exec
@@ -28,6 +32,9 @@ from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
 from autograd.model import (
     ModelSpec, SPEC2_VERSION, MODEL_MAX_ROWS, model_seg_output, _model_forward_prepared, _ModelForwardTopology,
+)
+from autograd.model import (  # fp16-infer-2: the float16 window forward
+    _ForwardTopology, _HalfForwardTopology, _half_round_into, model_half_round_params,
 )
 from autograd.sliding_window_ops import (
     OP_SWI_WEIGHTS, OP_SWI_EXTRACT, OP_SWI_TTA, OP_SWI_BLEND, OP_SWI_FINISH,
@@ -42,8 +49,9 @@ from autograd.nn_3d_infer_sabotage import (
 #: the last option word of a MODEL_PREDICT call that is a sliding-window inference (autograd/model_execution.mojo
 #: model_predict_native reads it on its refusal path only, so a predict of before makes the tests it made)
 comptime SWI_MARK = 0x53574931
-#: the precision word (SWI_OPT_PRECISION): float32; a half-precision variant takes the next value
+#: the precision word (SWI_OPT_PRECISION): float32, or float16 (lane fp16-infer-2)
 comptime SWI_PRECISION_F32 = 0
+comptime SWI_PRECISION_F16 = 1
 #: option words of a sliding-window call (before SWI_MARK)
 comptime SWI_OPT_N = 0           # volumes
 comptime SWI_OPT_BATCH = 1       # windows a batch (sw_batch_size)
@@ -170,24 +178,25 @@ def _swi_upload_words[E: Exec](mut ex: E, words: List[Int]) raises -> FP:
 
 
 def model_sliding_window_native[E: Exec](
-    mut ex: E, spec: ModelSpec, X: CastIn, Pin: FP, dst: FP, weights: FP, ip: List[Int],
+    mut ex: E, spec: ModelSpec, X: CastIn, Pin: FP, dst: FP, weights: FP, ip: List[Int], resident: Bool = False,
 ) raises -> Int:
     """The sliding-window inference of `spec` (parsed, its parameters Pin on the host) over the N volumes of X
     (rows: volumes, cols: C * prod S, row-major (C, *S)) into dst (N, OC * prod S); `ip` the option words above
     (SWI_MARK taken off), `weights` the caller's window weight map (prod R floats) when SWI_OPT_WEIGHTS is 1.
-    Returns the words written. The precision word selects the one specialisation of the call."""
+    Returns the words written. The precision word selects the one specialisation of the call. `resident`
+    (float16 only, admitted by the caller): Pin is the model's device-resident float16 weight block."""
     if len(ip) != SWI_OPT_WORDS:
         raise Error("sliding window: " + String(SWI_OPT_WORDS) + " option words are required")
     if ip[SWI_OPT_PRECISION] == SWI_PRECISION_F32:
-        return _swi_run[E, SWI_PRECISION_F32](ex, spec, X, Pin, dst, weights, ip)
-    # lane fp16-infer-1: `elif ip[SWI_OPT_PRECISION] == SWI_PRECISION_F16: return _swi_run[E, SWI_PRECISION_F16](...)`
-    raise Error("sliding window: precision must be float32")
+        return _swi_run[E, _ModelForwardTopology](ex, spec, X, Pin, dst, weights, ip, False)
+    if ip[SWI_OPT_PRECISION] == SWI_PRECISION_F16:
+        return _swi_run[E, _HalfForwardTopology](ex, spec, X, Pin, dst, weights, ip, resident)
+    raise Error("sliding window: precision must be float32 or float16")
 
 
-def _swi_run[E: Exec, PRECISION: Int](
-    mut ex: E, spec: ModelSpec, X: CastIn, Pin: FP, dst: FP, weights: FP, ip: List[Int],
+def _swi_run[E: Exec, T: _ForwardTopology](
+    mut ex: E, spec: ModelSpec, X: CastIn, Pin: FP, dst: FP, weights: FP, ip: List[Int], resident: Bool,
 ) raises -> Int:
-    comptime assert PRECISION == SWI_PRECISION_F32, "sliding window: only the float32 run is built here"
     var last = spec.n_layers() - 1
     if spec.version != SPEC2_VERSION or last < 0 or not model_seg_output(spec.kinds[last], spec.out_shape[last]):
         raise Error("sliding window: the model must predict a window: give input_shape (channels, *spatial) and end "
@@ -233,12 +242,26 @@ def _swi_run[E: Exec, PRECISION: Int](
         raise Error("sliding window: the model's input and output must be one window")
     var masks = swi_mirror_masks(ip[SWI_OPT_MIRROR], r)
     var combos = len(masks)
+    var topology = T(spec)
+    comptime if T.HALF:
+        # fp16-infer-2: a model with no float16 form is refused before anything is uploaded
+        topology.half_check()
     # on the executor, once per call
     var desc = _swi_upload_words(ex, words)
     var dX = ex.alloc(N * C * PS)
     upload_cast(ex, dX, X)
-    var P = ex.alloc(spec.n_params)
-    ex.upload(P, Pin, spec.n_params)
+    var P: FP
+    comptime if T.HALF:
+        # fp16-infer-2: the model's resident float16 block read in place, else this call's copy rounded once
+        if resident:
+            P = Pin
+        else:
+            P = ex.alloc(spec.n_params)
+            ex.upload(P, Pin, spec.n_params)
+            model_half_round_params(ex, P, topology)
+    else:
+        P = ex.alloc(spec.n_params)
+        ex.upload(P, Pin, spec.n_params)
     var dW = ex.alloc(PR)
     if ip[SWI_OPT_WEIGHTS] == 1:
         ex.upload(dW, weights, PR)
@@ -259,7 +282,6 @@ def _swi_run[E: Exec, PRECISION: Int](
     var patches = ex.alloc(Bmax * C * PR)
     var acc = ex.alloc(Bmax * OC * PR)
     var tape = Tape()
-    var topology = _ModelForwardTopology(spec)
     var cval = _f32_of(ip[SWI_OPT_CVAL])
     for cls in range(classes):  # driver-loop: over the colour classes (geometry, at most prod c_k)
         # the class's members per volume: prod over axes of the windows of its colour
@@ -318,6 +340,11 @@ def _swi_run[E: Exec, PRECISION: Int](
     fa.p2 = result
     fa.p11 = desc
     ex.launch[OP_SWI_FINISH](fa, N * OC * PS)
+    comptime if T.HALF:
+        # fp16-infer-2: the blended float32 result rounded to float16 once (the model's output is float16), one
+        # launch; a model ending in a float32-list layer keeps float32
+        if topology.half_final():
+            _half_round_into(ex, result, result, N * OC * PS)
     ex.sync()
     ex.download(dst, result, N * OC * PS)
     tape.release(ex)
