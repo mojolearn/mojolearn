@@ -5,7 +5,7 @@ index ee475323a5..fff769e35f 100644
 @@ -19,6 +19,7 @@
  from std.memory import bitcast
  from sequence.ops import FP, Args
- from checks.numerics import ftz, identical_div
+ from checks.numerics import ftz, identical_div, identical_mul
 +from std.sys.info import is_gpu
  
  comptime OP_SCT_KEYS = 6800
