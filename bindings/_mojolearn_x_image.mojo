@@ -3,12 +3,14 @@
 """CPython boundary of the image expansion lane (lane image-resample, 2026-11-29): `mojolearn.image` (resize,
 rescale, zoom, map_coordinates, spline_filter, spline_filter1d, resample_to_spacing) on the device.
 
-Its own binding, so an edit of the family touches no other family's image. It publishes one typed operations
-table, `image_native_api_v1` ("mojolearn.image.v1", image/image_native.mojo), which the public door
-(bindings/linalg_ops_image_door.mojo) calls with the GIL released, plus the read-back probes the loader asks every
-binding for. No Python entry computes anything. Module state: the table slot (`IMAGE_NATIVE_TABLE`, one per
-numeric tier, never written after creation) and the process DeviceContext slot (image/resample_device.mojo
-`IMG_CTX_SLOT`), both SharedSlots by name, so a second load of this image in one process reuses them.
+Its own binding and its own door, so an edit of the family touches no other family's image and no other family's
+call path. It registers the public functions' door `x_image_call` (bindings/x_image_door.mojo: UNPACK, the image
+of the call, PACK) and publishes one typed operations table, `image_native_api_v1` ("mojolearn.image.v1",
+image/image_native.mojo), which the door runs with the GIL released, plus the read-back probes the loader asks
+every binding for. Module state: the table slot (`IMAGE_NATIVE_TABLE`, one per numeric tier, never written after
+creation) and the process DeviceContext slot (image/resample_device.mojo `IMG_CTX_SLOT`), both SharedSlots by
+name, so a second load of this image in one process reuses them; the door's provider connections live in the shared
+connection record of providers/python/neural_descriptor_pyapi_door.mojo, keyed by module and ABI name.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
@@ -18,6 +20,7 @@ from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from image.image_native import IMAGE_NATIVE_TABLE
+from bindings.x_image_door import x_image_c
 
 
 def x_image_numeric_mode_binding() raises -> PythonObject:
@@ -42,6 +45,7 @@ def build__mojolearn_x_image() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_image")
+        m.def_py_c_function(x_image_c, "x_image_call")
         m.def_function[x_image_vendor_binding]("x_image_vendor")
         m.def_function[x_image_numeric_mode_binding]("x_image_numeric_mode")
         m.def_function[x_image_native_api_v1_binding]("image_native_api_v1")

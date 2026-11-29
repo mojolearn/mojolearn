@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE PUBLIC FUNCTIONS OF python/mojolearn/image.py (lane image-resample, 2026-11-29): resize, rescale, zoom,
-# map_coordinates, spline_filter, spline_filter1d and resample_to_spacing, one native call each (`family_img_*`,
-# bindings/operation_names_image.mojo), routed here by the linalg door after every existing owner
-# (bindings/classical_linalg_door.mojo FR_IMAGE).
+# THE DOOR OF python/mojolearn/image.py (lane image-resample, 2026-11-29): resize, rescale, zoom, map_coordinates,
+# spline_filter, spline_filter1d and resample_to_spacing, ONE native call each: `x_image_call(op, args, context)`,
+# compiled into both image bindings (`_mojolearn_x_image`, `_mojolearn_x_image_host`; the form of lane fft-1's
+# bindings/x_fft_door.mojo). image.py connects the entry once, at import, and passes an operation code
+# (`IMG_DOOR_*` below, literals there). The operation codes belong to this door alone: no existing dispatch chain
+# reads them, so no existing call makes one more compare.
 #
 # UNPACK / RUN / PACK. Each function admits its Python arguments (the image through the one admission path,
 # bindings/admitted_input_unpack.mojo, as C-order float32 words; every option through exact scalar admission,
@@ -29,6 +31,9 @@
 # Every output is float32 (the references keep an integer input's dtype or compute in float64): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from std.python._cpython import PyObjectPtr
+from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_get, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -47,11 +52,6 @@ from core.function_device import FunctionDevice, function_device_default
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
-from bindings.operation_names_image import (
-    IMG_OPN_FAMILY_IMG_RESIZE, IMG_OPN_FAMILY_IMG_RESCALE, IMG_OPN_FAMILY_IMG_ZOOM,
-    IMG_OPN_FAMILY_IMG_MAP_COORDINATES, IMG_OPN_FAMILY_IMG_SPLINE_FILTER, IMG_OPN_FAMILY_IMG_SPLINE_FILTER1D,
-    IMG_OPN_FAMILY_IMG_RESAMPLE_TO_SPACING,
-)
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT,
     IMG_MODE_GRID_WRAP, IMG_MODE_GRID_CONSTANT, IMG_FMODE_NEAREST, IMG_FMODE_WRAP, IMG_FMODE_REFLECT,
@@ -63,6 +63,15 @@ from image.image_plan import (
     IMG_OP_LABELS, IMAGE_NATIVE_ABI_NAME, img_pil_ksize, IMG_GAUSS_MAX_RADIUS, img_gauss_radius,
 )
 
+# The operation codes python/mojolearn/image.py passes (literals there, in this order).
+comptime IMG_DOOR_RESIZE = 1
+comptime IMG_DOOR_RESCALE = 2
+comptime IMG_DOOR_ZOOM = 3
+comptime IMG_DOOR_MAP_COORDINATES = 4
+comptime IMG_DOOR_SPLINE_FILTER = 5
+comptime IMG_DOOR_SPLINE_FILTER1D = 6
+comptime IMG_DOOR_RESAMPLE_TO_SPACING = 7
+
 #: The image binding and its table's factory entry (bindings/_mojolearn_x_image.mojo).
 comptime IMG_BINDING = "_mojolearn_x_image"
 #: Both columns exist (the device image and its host twin), so device="cpu" beside a GPU set runs the host image.
@@ -70,11 +79,6 @@ comptime IMG_HAS_GPU = True
 comptime IMG_HAS_CPU = True
 #: The kernels index with 32-bit words: an array of more elements is refused by name.
 comptime IMG_MAX_ELEMENTS = 2147483647
-
-
-def img_unknown_operation(operation: String) raises:
-    """The error of a `family_img_*` name that is not an operation. Always raises."""
-    raise Error("RuntimeError: unknown image operation " + operation)
 
 
 # ---------------------------------------------------------------------------------------------------- scalars
@@ -916,21 +920,51 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
 # ---------------------------------------------------------------------------------------------------- dispatch
 
 
-def img_operation(operation: Int, var args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`operation` is a leaf code of bindings/operation_names_image.mojo, resolved once by the family door."""
+def x_image_operation(operation: Int, var args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`operation` is an `IMG_DOOR_*` code; `args` the public function's arguments in its signature's order,
+    after a leading None (slot 0, unused), its last two items `numeric_mode` and `device`."""
     classical_connect_numpy(context)
-    if operation == IMG_OPN_FAMILY_IMG_RESIZE:
+    if operation == IMG_DOOR_RESIZE:
         return _img_resize(args, context)
-    if operation == IMG_OPN_FAMILY_IMG_RESCALE:
+    if operation == IMG_DOOR_RESCALE:
         return _img_rescale(args, context)
-    if operation == IMG_OPN_FAMILY_IMG_ZOOM:
+    if operation == IMG_DOOR_ZOOM:
         return _img_zoom(args, context)
-    if operation == IMG_OPN_FAMILY_IMG_MAP_COORDINATES:
+    if operation == IMG_DOOR_MAP_COORDINATES:
         return _img_map_coordinates(args, context)
-    if operation == IMG_OPN_FAMILY_IMG_SPLINE_FILTER:
+    if operation == IMG_DOOR_SPLINE_FILTER:
         return _img_spline_filter(args, False, context)
-    if operation == IMG_OPN_FAMILY_IMG_SPLINE_FILTER1D:
+    if operation == IMG_DOOR_SPLINE_FILTER1D:
         return _img_spline_filter(args, True, context)
-    if operation == IMG_OPN_FAMILY_IMG_RESAMPLE_TO_SPACING:
+    if operation == IMG_DOOR_RESAMPLE_TO_SPACING:
         return _img_resample_to_spacing(args, context)
-    raise Error("RuntimeError: unknown image operation " + String(operation))
+    raise Error("RuntimeError: mojolearn.image: unknown operation " + String(operation))
+
+
+def _python_error(error: Error) -> PyObjectPtr:
+    """The Python exception of a refusal: its class from the message's prefix (bindings/x_fft_door.mojo's
+    mapping), ValueError when it names none."""
+    var message = String(error)
+    if message.startswith("TypeError:"):
+        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+    if message.startswith("RuntimeError:"):
+        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
+    if message.startswith("ImportError:"):
+        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
+    if message.startswith("NotImplementedError:"):
+        return raise_python_exception(error_without_class(error, "NotImplementedError"),
+                                      ExceptionType("PyExc_NotImplementedError"))
+    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+
+
+def x_image_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """`x_image_call(op, args, context)`: the public functions' one native call."""
+    try:
+        var call = PythonObject(from_borrowed=args_ptr)
+        if len(call) != 3:
+            raise Error("TypeError: x_image_call takes (op, args, context)")
+        var op = Int(py=call[0])
+        var result = x_image_operation(op, call[1], call[2])
+        return result.steal_data()
+    except error:
+        return _python_error(error)

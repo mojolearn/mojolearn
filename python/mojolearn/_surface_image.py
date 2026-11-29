@@ -26,7 +26,7 @@ FAMILIES = (
                       "image/image_plan.mojo", "image/image_words.mojo"),
         exports=(
             "x_image_host_numeric_mode", "x_image_host_vendor", "x_image_host_column", "x_image_host_sabotage",
-            "x_image_numeric_mode", "x_image_vendor", "image_native_api_v1",
+            "x_image_numeric_mode", "x_image_vendor", "image_native_api_v1", "x_image_call",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the image lane's CPU route (resize, rescale, zoom, map_coordinates, spline filters, "

@@ -28,8 +28,7 @@ from bindings.linalg_ops_native_unpack import linalg_ops_operation, linalg_ops_u
 from providers.python.lowbit_weight_pyapi_door import lowbit_weight_operation, lowbit_weight_unknown_operation
 from bindings.native_operation_codes import (
     operation_table, OP_ROUTE_FAMILY, family_route, family_route_owner, OP_LEAF_NONE,
-    FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_IMAGE)
-from bindings.linalg_ops_image_door import img_operation, img_unknown_operation
+    FR_CHOL, FR_LOW, FR_LINALG_OPS)
 
 
 def family_linalg_operation_routed(model: PythonObject, route: Int, leaf: Int, operation: String,
@@ -52,12 +51,6 @@ def family_linalg_operation_routed(model: PythonObject, route: Int, leaf: Int, o
         if leaf == OP_LEAF_NONE:
             linalg_ops_unknown_operation(operation)
         return linalg_ops_operation(model, leaf, args, context)
-    # lane image-resample (2026-11-29): the newest owner, tested after every existing one, so no existing
-    # operation makes one more compare.
-    if owner == FR_IMAGE:
-        if leaf == OP_LEAF_NONE:
-            img_unknown_operation(operation)
-        return img_operation(leaf, args, context)
     raise Error("RuntimeError: unknown family operation " + operation)
 
 

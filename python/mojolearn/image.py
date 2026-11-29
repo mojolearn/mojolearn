@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Maintainer notes (lane image-resample, 2026-11-29): the Python door of the image expansion lane. Each public
-# function is ONE native call, `_NATIVE(None, "family_img_<op>", args, _NATIVE_CONTEXT)`: the compiled door
-# (bindings/linalg_ops_image_door.mojo) admits the arguments, makes every refusal, selects the binding
-# (`_mojolearn_x_image`, or its CPU column `_mojolearn_x_image_host`) and runs the table "mojolearn.image.v1"
-# (image/image_plan.mojo) with the GIL released. Python here only forwards the arguments.
+# function is ONE native call, `_DOOR(op, args, _CONTEXT)`: the compiled door `x_image_call`
+# (bindings/x_image_door.mojo, in both image bindings) admits the arguments, makes every refusal, selects the image
+# that runs the call (`_mojolearn_x_image`, or its CPU column `_mojolearn_x_image_host` for device="cpu") and runs
+# its table "mojolearn.image.v1" (image/image_plan.mojo) with the GIL released. Python here only forwards the
+# arguments; the operation codes are the door's `IMG_DOOR_*`.
 """Image and volume resampling: resize, rescale, spline zoom, arbitrary-coordinate interpolation, the B-spline
 prefilter and resampling a volume to a target voxel spacing.
 
@@ -35,10 +36,31 @@ Examples
 >>> small = mojolearn.image.resize(img, (2, 2))
 >>> big = mojolearn.image.zoom(img, 2.0, order=3)
 """
-from . import _native_family_bridge
+from . import _backend as _image_backend
+from . import _native_family_bridge as _image_bridge
 
 __all__ = ["resize", "rescale", "zoom", "map_coordinates", "spline_filter", "spline_filter1d",
            "resample_to_spacing"]
+
+# The image bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
+# a call.
+_image_bridge.connect_bindings("_mojolearn_x_image")
+_CONTEXT = _image_bridge.shared_context()
+
+
+def _connect():
+    # glue: the door of the default tier's image, read once at import from the connection record
+    record = _CONTEXT["family_binding_connections"]["_mojolearn_x_image"][_image_backend.default_mode()]
+    if len(record) == 1:
+        reason = record[0]
+
+        def unavailable(*args):
+            raise ImportError("mojolearn.image needs the compiled _mojolearn_x_image binding: " + reason)
+        return unavailable
+    return record[0].x_image_call
+
+
+_DOOR = _connect()
 
 
 def resize(image, output_shape, order=None, mode="reflect", cval=0.0, clip=True, preserve_range=False,
@@ -104,10 +126,8 @@ def resize(image, output_shape, order=None, mode="reflect", cval=0.0, clip=True,
     (32, 48, 3)
     >>> pil = mojolearn.image.resize(img, (32, 48), convention="pil", resample="bilinear")
     """
-    return _NATIVE(None, "family_img_resize",
-                   (None, image, output_shape, order, mode, cval, clip, preserve_range, anti_aliasing,
-                    anti_aliasing_sigma, convention, resample, box, reducing_gap, numeric_mode, device),
-                   _NATIVE_CONTEXT)
+    return _DOOR(1, (None, image, output_shape, order, mode, cval, clip, preserve_range, anti_aliasing,
+                     anti_aliasing_sigma, convention, resample, box, reducing_gap, numeric_mode, device), _CONTEXT)
 
 
 def rescale(image, scale, order=None, mode="reflect", cval=0.0, clip=True, preserve_range=False,
@@ -144,10 +164,8 @@ def rescale(image, scale, order=None, mode="reflect", cval=0.0, clip=True, prese
     >>> mojolearn.image.rescale(vol, 0.5).shape
     (10, 15, 20)
     """
-    return _NATIVE(None, "family_img_rescale",
-                   (None, image, scale, order, mode, cval, clip, preserve_range, anti_aliasing, anti_aliasing_sigma,
-                    channel_axis, numeric_mode, device),
-                   _NATIVE_CONTEXT)
+    return _DOOR(2, (None, image, scale, order, mode, cval, clip, preserve_range, anti_aliasing, anti_aliasing_sigma,
+                     channel_axis, numeric_mode, device), _CONTEXT)
 
 
 def zoom(input, zoom, output=None, order=3, mode="constant", cval=0.0, prefilter=True, *, grid_mode=False,
@@ -190,9 +208,8 @@ def zoom(input, zoom, output=None, order=3, mode="constant", cval=0.0, prefilter
     >>> mojolearn.image.zoom(a, (2, 1.5), order=1).shape
     (6, 6)
     """
-    return _NATIVE(None, "family_img_zoom",
-                   (None, input, zoom, output, order, mode, cval, prefilter, grid_mode, numeric_mode, device),
-                   _NATIVE_CONTEXT)
+    return _DOOR(3, (None, input, zoom, output, order, mode, cval, prefilter, grid_mode, numeric_mode, device),
+                 _CONTEXT)
 
 
 def map_coordinates(input, coordinates, output=None, order=3, mode="constant", cval=0.0, prefilter=True, *,
@@ -232,9 +249,7 @@ def map_coordinates(input, coordinates, output=None, order=3, mode="constant", c
     >>> a = np.arange(12, dtype=np.float32).reshape(4, 3)
     >>> mojolearn.image.map_coordinates(a, [[0.5, 2], [0.5, 1]], order=1)
     """
-    return _NATIVE(None, "family_img_map_coordinates",
-                   (None, input, coordinates, output, order, mode, cval, prefilter, numeric_mode, device),
-                   _NATIVE_CONTEXT)
+    return _DOOR(4, (None, input, coordinates, output, order, mode, cval, prefilter, numeric_mode, device), _CONTEXT)
 
 
 def spline_filter(input, order=3, output=None, mode="mirror", *, numeric_mode=None, device=None):
@@ -266,8 +281,7 @@ def spline_filter(input, order=3, output=None, mode="mirror", *, numeric_mode=No
     >>> import numpy as np, mojolearn
     >>> c = mojolearn.image.spline_filter(np.eye(8, dtype=np.float32), order=3)
     """
-    return _NATIVE(None, "family_img_spline_filter", (None, input, order, output, mode, numeric_mode, device),
-                   _NATIVE_CONTEXT)
+    return _DOOR(5, (None, input, order, output, mode, numeric_mode, device), _CONTEXT)
 
 
 def spline_filter1d(input, order=3, axis=-1, output=None, mode="mirror", *, numeric_mode=None, device=None):
@@ -300,8 +314,7 @@ def spline_filter1d(input, order=3, axis=-1, output=None, mode="mirror", *, nume
     >>> import numpy as np, mojolearn
     >>> c = mojolearn.image.spline_filter1d(np.eye(8, dtype=np.float32), axis=0)
     """
-    return _NATIVE(None, "family_img_spline_filter1d",
-                   (None, input, order, axis, output, mode, numeric_mode, device), _NATIVE_CONTEXT)
+    return _DOOR(6, (None, input, order, axis, output, mode, numeric_mode, device), _CONTEXT)
 
 
 def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=False, order=3, order_z=0,
@@ -355,15 +368,11 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=False, ord
     >>> out.shape
     (1, 200, 51, 51)
     """
-    return _NATIVE(None, "family_img_resample_to_spacing",
-                   (None, data, current_spacing, new_spacing, is_seg, order, order_z, force_separate_z,
-                    separate_z_anisotropy_threshold, channel_axis, numeric_mode, device),
-                   _NATIVE_CONTEXT)
+    return _DOOR(7, (None, data, current_spacing, new_spacing, is_seg, order, order_z, force_separate_z,
+                     separate_z_anisotropy_threshold, channel_axis, numeric_mode, device), _CONTEXT)
 
 
-# The compiled owner of this module's public functions (bindings/linalg_ops_image_door.mojo, reached through the
-# linalg door), connected once at import; the image binding is connected beside it, never on a call.
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_img_* (lane image-resample)
-_native_family_bridge.connect_bindings("_mojolearn_x_image")
+# The admission context's native owner slots (the Array storage owners the door pins through a call), connected
+# once at import, as every family module that admits arrays connects them.
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
-_connect_owner_context(_NATIVE_CONTEXT)
+_connect_owner_context(_CONTEXT)

@@ -3,7 +3,8 @@
 """CPU binding of the image expansion lane (lane image-resample, 2026-11-29): `mojolearn.image` on the host
 column.
 
-HOST ONLY: no DeviceContext, no kernel. THE EXPORTED NAMES ARE THE GPU BINDING'S (`image_native_api_v1`, the
+HOST ONLY: no DeviceContext, no kernel. THE EXPORTED NAMES ARE THE GPU BINDING'S (the door `x_image_call`,
+bindings/x_image_door.mojo, the same file the GPU binding compiles; `image_native_api_v1`, the
 same table "mojolearn.image.v1" over image/host/image_native.mojo; `x_image_vendor` answering "cpu",
 `x_image_numeric_mode`), so the door runs unchanged on a CPU-only install through `_backend._HOST_MODULES`
 (`"_mojolearn_x_image": "_mojolearn_x_image_host"`) and with `device="cpu"` beside a GPU set. The read-back probes
@@ -19,6 +20,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from image.host.image_native import IMAGE_NATIVE_TABLE
 from image.host.resample_host import IMAGE_HOST_SABOTAGE
+from bindings.x_image_door import x_image_c
 
 
 def x_image_host_numeric_mode_binding() raises -> PythonObject:
@@ -55,6 +57,7 @@ def build__mojolearn_x_image_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_image_host")
+        m.def_py_c_function(x_image_c, "x_image_call")
         m.def_function[x_image_host_numeric_mode_binding]("x_image_host_numeric_mode")
         m.def_function[x_image_host_vendor_binding]("x_image_host_vendor")
         m.def_function[x_image_host_column_binding]("x_image_host_column")

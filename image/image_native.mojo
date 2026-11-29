@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The image binding's typed operations table ("mojolearn.image.v1"), device image (lane image-resample,
 2026-11-29). The operations, their addresses, integer words and Float64 scalars are image/image_plan.mojo's; the
-public door (bindings/linalg_ops_image_door.mojo) hands two List[Int] and one List[Float64] to the table with the
+public door (bindings/x_image_door.mojo) hands two List[Int] and one List[Float64] to the table with the
 GIL released (the shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python
 import. The host image's table is image/host/image_native.mojo: the same operations, words and checks
 (image/image_words.mojo)."""
