@@ -40,14 +40,17 @@ def _(ml, X, yc, yr, Xh=None):
                             km.event_table_, float(km.median_survival_time_), km.median_confidence_interval_,
                             km.survival_function_at_times(at), km.survival_function_at_times(at, interpolate=True),
                             km.cumulative_density_at_times(at), km.at_risk_counts(at),
-                            km.percentile(np.array([0.9, 0.5, 0.25])))
+                            km.percentile(np.array([0.9, 0.5, 0.25])),
+                            km.predict(at))  # lane audit-verify (2026-11-29): predict, lifelines' alias
 
     return _functions_resident(ml, "KaplanMeierFitter", lambda p: dict(
         plain=parts(ml.KaplanMeierFitter().fit(dur, ev)),
         entry=parts(ml.KaplanMeierFitter().fit(dur, ev, entry=ent, weights=w)),
         log=parts(ml.KaplanMeierFitter(alpha=0.1, ci_transform="log").fit(dur, ev, weights=w)),
         lin=parts(ml.KaplanMeierFitter(ci_transform="plain").fit(dur, ev, entry=ent)),
-        timeline=parts(ml.KaplanMeierFitter().fit(dur, ev, timeline=np.linspace(0.0, 20.0, 41)))), form="scalar")
+        timeline=parts(ml.KaplanMeierFitter().fit(dur, ev, timeline=np.linspace(0.0, 20.0, 41))),
+        # lane audit-verify (2026-11-29): fit_right_censoring, lifelines' explicit name, with a weight and an alpha
+        right=parts(ml.KaplanMeierFitter().fit_right_censoring(dur, ev, weights=w, alpha=0.2))), form="scalar")
 
 
 @lane("fn-survival-logrank")
@@ -106,7 +109,11 @@ def _(ml, X, yc, yr, Xh=None):
                             int(c.iterations_), c.predict_partial_hazard(Xc[:32], strata=s),
                             c.predict_survival_function(Xc[:32], times=at, strata=s),
                             c.predict_median(Xc[:32], strata=s), c.predict_expectation(Xc[:32], strata=s),
-                            float(c.log_likelihood_ratio_test().p_value))
+                            float(c.log_likelihood_ratio_test().p_value),
+                            # lane audit-verify (2026-11-29): the three predictions no part reached
+                            c.predict_log_partial_hazard(Xc[:32], strata=s),
+                            c.predict_cumulative_hazard(Xc[:32], times=at, strata=s),
+                            c.predict_percentile(Xc[:32], p=0.75, strata=s))
 
     return _functions_resident(ml, "CoxPHFitter", lambda p: dict(
         efron=parts(ml.CoxPHFitter().fit(Xc, dur, ev)),
