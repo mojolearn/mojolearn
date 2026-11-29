@@ -10,7 +10,7 @@
 #   sequence-composed-conv-transpose3d  conv_transpose3d grouped with stride 2 and output_padding (the layer
 #                                       object), then the method form with an anisotropic kernel and padding
 #   sequence-composed-upsample3d        Upsample on a volume chosen by rank (nearest x2), then trilinear to a size
-#                                       triple with align_corners
+#                                       triple with align_corners, then the method form upsample3d without
 #   sequence-composed-layer-objects     Conv3d and ConvTranspose2d objects (the existing layers' codes) and
 #                                       batch_norm3d / instance_norm3d
 #   sequence-composed-unet3d            UNet((2, 4, 4) volumes, depth 1, two classes), transposed and trilinear
@@ -28,10 +28,12 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("sequence-composed-upsample3d")
 def _(ml, X, yc, yr, Xh=None):
     """Over (1, 2, 2, 2) volumes: Upsample(scale_factor=2) (nearest, the 3-D kind chosen by the input's rank),
-    conv3d(2, 3, padding=1), Upsample(size=(5, 6, 7), mode='trilinear', align_corners=True), flatten,
-    linear(1)."""
+    conv3d(2, 3, padding=1), Upsample(size=(5, 6, 7), mode='trilinear', align_corners=True), the method form
+    upsample3d(size=(6, 7, 8), mode='trilinear') (align_corners off; lane fault-links-1, 2026-11-29: no lane called
+    Sequential.upsample3d), flatten, linear(1)."""
     return _composed(ml, (1, 2, 2, 2), lambda m: m.add(ml.Upsample(scale_factor=2)).conv3d(2, 3, padding=1)
-                     .add(ml.Upsample(size=(5, 6, 7), mode="trilinear", align_corners=True)).flatten().linear(1), 91)
+                     .add(ml.Upsample(size=(5, 6, 7), mode="trilinear", align_corners=True))
+                     .upsample3d(size=(6, 7, 8), mode="trilinear").flatten().linear(1), 91)
 
 
 @lane("sequence-composed-layer-objects")
