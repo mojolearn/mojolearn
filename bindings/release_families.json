@@ -211,6 +211,10 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "fft": [
+   "_mojolearn_x_fft",
+   "_mojolearn_x_fft_host"
   ]
  },
  "lanes": {
@@ -5920,7 +5924,12 @@
    "linear",
    "metrics",
    "trees"
-  ]
+  ],
+  "fn-fft-c2c": "fft",
+  "fn-fft-real": "fft",
+  "fn-fft-nd": "fft",
+  "fn-fft-helpers": "fft",
+  "fn-fft-sht": "fft"
  },
  "lane_rules": [],
  "python": {
@@ -6369,6 +6378,18 @@
    [
     "_surface_tokenizer.py",
     "tokenizer"
+   ],
+   [
+    "_expansion_fft.py",
+    "fft"
+   ],
+   [
+    "_surface_fft.py",
+    "fft"
+   ],
+   [
+    "fft.py",
+    "fft"
    ],
    [
     "_hub_parts.py",
