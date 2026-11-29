@@ -28,15 +28,17 @@
 # operand is a non-negative element index or dimension below 2^31 (the
 # executor bounds every launch to Int32).
 #
-# Codes OP_RNV_FIRST..OP_RNV_LAST (4500..4529) are this family; 4508..4517
-# are the batch norm of Sequential (lane seq-blocks-3, below), 4518..4521 the
-# direct convolution (lane conv3d-direct-1, below), 4522..4529 reserved.
-# sequence/dispatch.mojo routes and fences them.
+# Codes OP_RNV_FIRST..OP_RNV_LAST (4500..4519) are this family; 4508..4517
+# are the batch norm of Sequential (lane seq-blocks-3, below), 4518..4519
+# reserved. sequence/dispatch.mojo routes and fences them.
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from sequence.ops import Args, FP, fma3, add, ld
+from sequence.ops import Args, FP
 from checks.numerics import ftz, identical_div, identical_rsqrt
 from autograd.rankn import rn_word
+# lane conv3d-direct-1: OP_RNV_LAST is now 4529 (the paragraph above keeps its words so the sabotage patches'
+# context applies): 4518..4521 are the direct convolution (below), 4522..4529 reserved.
+from sequence.ops import fma3, add, ld
 from x_cnn.ops import FP as XFP, IP as XIP
 from x_cnn.ops import (
     avg_pool_plane_count, avg_pool_axis_count, canon, conv_out_val, BN_GAMMA, BN_BETA, BN_SUMG, BN_SUMGX,
