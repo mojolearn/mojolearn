@@ -5,7 +5,7 @@ from sequence.exec_trait import Exec
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from sequence.fit_loop_words import fit_loop_publish
 from std.memory import bitcast
-from sequence.ops import FP, Args, OP_COPY, OP_SEQ_IOTA
+from sequence.ops import FP, Args, OP_COPY, OP_SEQ_IOTA, OP_FILL, dummy_ptr
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape
 from autograd.program_choice import ProgramChoice, conditional_program
@@ -214,6 +214,274 @@ def _free_loop_owned[E: Exec](mut ex: E, owned: List[FP]) raises:
         ex.free(owned[k])
 
 
+struct FitExtras(Movable):
+    """What Program.fit adds for a fit that asks (lane scvi-2, 2026-11-29): a per-step scalar SCHEDULE and a
+    VALIDATION pass with its curve and its early stopping. `train_program_extras` hands it to the loop's EXTRAS
+    instance (`_train_program_control[..., extras=True]`), chosen once per fit like the grouped, custom and streamed
+    instances: every other fit runs the instance it ran before and never reads this struct.
+
+    SCHEDULE. `schedule_param` is the handle of one (1, 1) parameter of the program that is NOT trained; before each
+    optimizer step its word is written (one OP_FILL launch) with
+        v = start + (end - start) * u / warmup  while u < warmup,  v = end  after (and when warmup is 0),
+    u the optimizer's epoch (`schedule_steps` False: once per epoch, before its first step) or the optimizer steps
+    taken so far (`schedule_steps` True: before every step). It is scvi-tools' `_compute_kl_weight` (TrainingPlan:
+    n_epochs_kl_warmup / n_steps_kl_warmup, min_kl_weight, max_kl_weight): float64 on the host, rounded once to
+    float32; the host computes it, so every vendor writes the same word. The optimizer's epoch and step counts are
+    the fit's resumable clock (a second fit continues the ramp where the first stopped).
+
+    VALIDATION. `val_srcs` / `val_shapes` (and `val_target` with a named loss) are held-out rows, one array per
+    program input with the training inputs' trailing widths; `val_device` as Program.fit's `device_srcs`. Every
+    `val_every` epochs, after the epoch's steps, the program `val_program` (0: the trained program; any program of
+    the session with the same inputs and one output, typically the evaluation capture: batch norm on its running
+    statistics, no dropout) is replayed with no gradient over the held-out rows in minibatches of the fit's
+    batch size, in row order, read in place (no gather, no copy); its rows-weighted mean loss is the epoch's
+    validation loss (written to `val_curve`, `epochs` float32 words, NaN for an epoch not validated). With
+    `n_iter_no_change` > 0 the stopping rule (OP_LOOP_FIT_TICK, scikit-learn's `tol` rule) reads the VALIDATION
+    loss instead of the training loss, which then needs `val_every` 1 (scvi-tools' early_stopping monitors
+    elbo_validation every epoch with patience = n_iter_no_change and min_delta = tol; the rule counts an epoch as
+    stalled when loss > best - tol, Lightning's when loss >= best - min_delta: the two differ only at equality).
+
+    The remaining fields are the loop's own scratch for this fit (filled at admission, freed with the loop's
+    buffers): the caller leaves them at their defaults."""
+    var schedule_param: Int
+    var schedule_start: Float64
+    var schedule_end: Float64
+    var schedule_warmup: Int
+    var schedule_steps: Bool
+    var val_srcs: List[CastIn]
+    var val_shapes: List[ShapeN]
+    var val_target: CastIn
+    var val_program: Int
+    var val_every: Int
+    var val_curve: Int
+    var val_device: Bool
+    # the loop's scratch (lane scvi-2: resolved once per fit, never per batch)
+    var sched_j: Int
+    var has_val: Bool
+    var val_rows: Int
+    var val_batches: Int
+    var val_inputs: List[FP]
+    var val_in_run: List[FP]
+    var val_ty: FP
+    var val_bl: FP
+    var val_losses: FP
+    var val_params: List[FP]
+    var val_trainable: List[Bool]
+    var val_phs: List[Int]
+    var val_shapes_run: List[ShapeN]
+    var val_prog: OpsProgram
+    var val_replay: PreparedProgramReplay
+
+    def __init__(out self):
+        self.schedule_param = 0
+        self.schedule_start = 0.0
+        self.schedule_end = 0.0
+        self.schedule_warmup = 0
+        self.schedule_steps = False
+        self.val_srcs = List[CastIn]()
+        self.val_shapes = List[ShapeN]()
+        self.val_target = CastIn.f32_c(0, 1, 1)
+        self.val_program = 0
+        self.val_every = 1
+        self.val_curve = 0
+        self.val_device = False
+        self.sched_j = -1
+        self.has_val = False
+        self.val_rows = 0
+        self.val_batches = 0
+        self.val_inputs = List[FP]()
+        self.val_in_run = List[FP]()
+        self.val_ty = dummy_ptr()
+        self.val_bl = dummy_ptr()
+        self.val_losses = dummy_ptr()
+        self.val_params = List[FP]()
+        self.val_trainable = List[Bool]()
+        self.val_phs = List[Int]()
+        self.val_shapes_run = List[ShapeN]()
+        self.val_prog = OpsProgram()
+        self.val_replay = PreparedProgramReplay()
+
+
+@always_inline
+def fit_schedule_value(start: Float64, end: Float64, warmup: Int, u: Int) -> Float32:
+    """The schedule's word at clock `u` (FitExtras): scvi-tools `_compute_kl_weight`, float64, rounded once."""
+    if warmup > 0 and u < warmup:
+        return Float32((end - start) * (Float64(u) / Float64(warmup)) + start)
+    return Float32(end)
+
+
+def _fit_schedule_write[E: Exec & Movable & Deinitable](mut s: OpsSession[E], dst: FP, value: Float32) raises:
+    var fa = Args()
+    fa.p0 = dst
+    fa.f0 = value
+    s.ex.launch[OP_FILL](fa, 1)
+
+
+def _fit_extras_admit[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], p: OpsProgram, mut ext: FitExtras, trainable: List[Bool],
+    widths: List[Int], tcols: Int, loss_kind: Int, n_iter_no_change: Int, epochs: Int, bs: Int,
+    conditional: Bool, mut owned: List[FP],
+) raises:
+    """Admit a FitExtras once per fit (the EXTRAS instance only) and take its buffers; every buffer goes to `owned`
+    (the loop's register block list), which both exits of the loop free."""
+    if conditional:
+        raise Error("ValueError: Program.fit: a schedule or validation does not combine with a conditional program")
+    ext.sched_j = -1
+    if ext.schedule_param != 0:
+        for j in range(len(p.params)):  # driver-loop: over captured parameters, once per fit
+            if p.params[j] == ext.schedule_param:
+                ext.sched_j = j
+        if ext.sched_j < 0:
+            raise Error("ValueError: Program.fit schedule: the scheduled tensor is not a parameter of this program")
+        if trainable[ext.sched_j]:
+            raise Error("ValueError: Program.fit schedule: the scheduled tensor is also trained; leave it out of "
+                        + "the trained parameters")
+        if p.param_shapes[ext.sched_j].count() != 1 or s.int_words[s._slot(p.params[ext.sched_j])]:
+            raise Error("ValueError: Program.fit schedule: the scheduled tensor must be one float32 value")
+        if ext.schedule_warmup < 0:
+            raise Error("ValueError: Program.fit schedule: the warm-up must be a nonnegative integer")
+    ext.has_val = len(ext.val_srcs) > 0
+    if not ext.has_val:
+        if ext.val_curve != 0:
+            raise Error("ValueError: Program.fit: a validation curve needs validation inputs")
+        return
+    if ext.val_every < 1:
+        raise Error("ValueError: Program.fit validation: check every must be a positive integer")
+    if n_iter_no_change > 0 and ext.val_every != 1:
+        raise Error("ValueError: Program.fit validation: early stopping on the validation loss validates every "
+                    + "epoch (check every 1)")
+    if ext.val_program == 0:
+        ext.val_prog = p.copy()
+    else:
+        ext.val_prog = s.program(ext.val_program)
+    var vp = ext.val_prog.copy()  # once per fit: the admitted snapshot's metadata, read below
+    if len(ext.val_srcs) != p.n_in or vp.n_in != p.n_in or len(vp.outs) != 1 or len(ext.val_shapes) != p.n_in:
+        raise Error("ValueError: Program.fit validation needs one held-out array per program input and a "
+                    + "validation program with the trained program's inputs and one output")
+    var nv = ext.val_shapes[0].d[0]
+    if nv < 1:
+        raise Error("ValueError: Program.fit validation needs at least one held-out row")
+    for k in range(p.n_in):  # driver-loop: over program inputs (held-out shape contracts, once per fit)
+        var sh = ext.val_shapes[k]
+        if (sh.ndim != p.in_shapes[k].ndim or sh.d[0] != nv or sh.count() // nv != widths[k]
+                or vp.in_kinds[k] != p.in_kinds[k]):
+            raise Error("ValueError: Program.fit validation: held-out input " + String(k) + " must have the "
+                        + "training input's rank, kind and width and the held-out row count")
+    if loss_kind != 0 and (ext.val_target.rows != nv or ext.val_target.cols != tcols):
+        raise Error("ValueError: Program.fit validation targets must have one row per held-out row and the "
+                    + "training targets' width")
+    ext.val_rows = nv
+    ext.val_inputs.clear()
+    for k in range(p.n_in):  # driver-loop: over program inputs (held-out arrays, uploaded once per fit)
+        if ext.val_device:
+            if p.in_kinds[k] == PROGRAM_IN_IDS or not ext.val_srcs[k].is_f32_c():
+                raise Error("Program.fit: device-resident validation inputs are float32 in C order")
+            ext.val_inputs.append(FP(unsafe_from_address=ext.val_srcs[k].addr))
+            continue
+        var buf = s.ex.alloc(ext.val_srcs[k].count())
+        owned.append(buf)
+        ext.val_inputs.append(buf)
+        if p.in_kinds[k] == PROGRAM_IN_IDS:
+            upload_cast_i32(s.ex, buf, ext.val_srcs[k], "program ids")
+        else:
+            upload_cast(s.ex, buf, ext.val_srcs[k])
+    ext.val_ty = s.ex.alloc(max(1, nv * tcols))
+    owned.append(ext.val_ty)
+    if loss_kind != 0:
+        upload_cast(s.ex, ext.val_ty, ext.val_target)
+    ext.val_params = parameter_buffers(s, vp)
+    ext.val_trainable = List[Bool](length=len(vp.params), fill=False)
+    ext.val_shapes_run = ext.val_shapes.copy()
+    ext.val_replay = PreparedProgramReplay(vp)
+    ext.val_batches = (nv + bs - 1) // bs
+    ext.val_bl = s.ex.alloc(ext.val_batches)  # one word a held-out minibatch
+    owned.append(ext.val_bl)
+    ext.val_in_run = List[FP](capacity=p.n_in)
+    ext.val_losses = s.ex.alloc(epochs)
+    owned.append(ext.val_losses)
+    var nan = Args()
+    nan.p0 = ext.val_losses
+    nan.f0 = bitcast[DType.float32](UInt32(0x7FC00000))
+    s.ex.launch[OP_FILL](nan, epochs)  # an epoch not validated keeps NaN in the validation curve
+
+
+def _fit_validate[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], mut ext: FitExtras, bs: Int, tcols: Int, loss_kind: Int, delta: Float32,
+    mut temps: List[Int], epoch_index: Int, words: FP,
+) raises -> FP:
+    """One validation pass (FitExtras): the held-out rows in minibatches of `bs`, no gradient; returns the device
+    word of the rows-weighted mean loss, committed behind the epoch's gate to the validation curve. Leaves the
+    tape recording, as the loop expects at its next minibatch."""
+    var nv = ext.val_rows
+    var nvb = ext.val_batches
+    for vb in range(nvb):  # driver-loop: over held-out minibatches
+        var start = vb * bs
+        var count = minibatch_rows(start, nv, bs)
+        s._drop_temps(temps)
+        temps.clear()
+        s.tape.reset()
+        s.tape.no_grad()
+        ext.val_in_run.clear()
+        for k in range(len(ext.val_inputs)):  # driver-loop: over program inputs (in-place views, no copy)
+            var width = ext.val_shapes[k].count() // nv
+            ext.val_in_run.append(ext.val_inputs[k] + start * width)
+            ext.val_shapes_run[k].d[0] = count
+        ext.val_phs.clear()
+        var outs = replay_values_prepared(s, ext.val_prog, ext.val_replay, ext.val_in_run, ext.val_shapes_run,
+                                          ext.val_params, ext.val_trainable, temps, ext.val_phs)
+        var out = s.tensor(outs[0])
+        var y = s.tape.variable(s.ex, ext.val_ty + start * tcols, count, max(1, tcols), False)
+        var loss = program_loss(s.tape, s.ex, out, y, loss_kind, delta)
+        var weighted = s.tape.scale(s.ex, loss, Float32(count))
+        var a = Args()
+        a.p0 = s.tape.value(weighted)
+        a.p1 = ext.val_bl + vb
+        s.ex.launch[OP_COPY](a, 1)
+    var terms = s.tape.variable(s.ex, ext.val_bl, 1, nvb, False)
+    var average = s.tape.scale(s.ex, s.tape.sum(s.ex, terms), identical_div(Float32(1), Float32(nv)))
+    var c = Args()
+    c.p0 = s.tape.value(average)
+    c.p1 = ext.val_losses + epoch_index
+    c.p2 = words
+    s.ex.launch[OP_LOOP_COMMIT](c, 1)
+    s.tape.record()
+    return s.tape.value(average)
+
+
+def train_program_extras[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN],
+    target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
+    epochs: Int, batch: Int, shuffle_rows: Bool, seed: UInt64, curve: FP,
+    tol: Float32, n_iter_no_change: Int, mut extras: FitExtras,
+    step_curve: Int = 0, loop_words: Int = 0, device_srcs: Bool = False,
+) raises -> Tuple[Int, Int, Int]:
+    """Program.fit with a schedule and / or a validation pass (FitExtras, lane scvi-2): the loop's EXTRAS
+    instance, chosen here once per fit as `train_program_control` chooses its instance (grouped, custom). Returns
+    as `train_program_control`; the validation curve is written to `extras.val_curve` after the loop. The held-out
+    buffers are freed before returning; `extras` keeps no executor memory."""
+    var grouped = optimizer >= 1 and optimizer <= len(s.opts) and s.opts[optimizer - 1].pg >= 0
+    var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
+    if extras.val_program > 0:
+        custom = custom or _fit_may_record_custom(s.programs[s._program_index(extras.val_program)])
+    var address = Int(UnsafePointer(to=extras))
+    var none = List[Int]()
+    if grouped:
+        if custom:
+            return _train_program_control[E, True, True, False, True](
+                s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+                seed, curve, 0, 0, tol, n_iter_no_change, step_curve, none, loop_words, device_srcs, 0, 0, address)
+        return _train_program_control[E, True, False, False, True](
+            s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+            seed, curve, 0, 0, tol, n_iter_no_change, step_curve, none, loop_words, device_srcs, 0, 0, address)
+    if custom:
+        return _train_program_control[E, False, True, False, True](
+            s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+            seed, curve, 0, 0, tol, n_iter_no_change, step_curve, none, loop_words, device_srcs, 0, 0, address)
+    return _train_program_control[E, False, False, False, True](
+        s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+        seed, curve, 0, 0, tol, n_iter_no_change, step_curve, none, loop_words, device_srcs, 0, 0, address)
+
+
 def train_program_control[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN],
     target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
@@ -300,13 +568,15 @@ def _fit_may_record_custom(p: OpsProgram) -> Bool:
     return False
 
 
-def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom: Bool, streamed: Bool](
+def _train_program_control[
+    E: Exec & Movable & Deinitable, grouped: Bool, custom: Bool, streamed: Bool, extras: Bool = False
+](
     mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN],
     target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
     epochs: Int, batch: Int, shuffle_rows: Bool, seed: UInt64, curve: FP,
     condition_id: Int, otherwise_id: Int, tol: Float32, n_iter_no_change: Int,
     step_curve: Int, grads_out: List[Int], loop_words: Int,
-    device_srcs: Bool, stream_address: Int, max_steps: Int,
+    device_srcs: Bool, stream_address: Int, max_steps: Int, extras_address: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit: `epochs` epochs of minibatch steps as the executor's
     bounded device loop (lane x1b-executor-gated-state-chunked-loop).
@@ -351,8 +621,12 @@ def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom
     OPS_ATTN_STEP trains through it.
     `streamed` (lane batch-source): the instance of `train_program_source`; `stream_address` is its BatchSource
     and `max_steps` its batch cap (0: none). Every `comptime if streamed` below is that instance's only
-    difference; the array instances (streamed False, stream_address 0) compile the loop as it was."""
+    difference; the array instances (streamed False, stream_address 0) compile the loop as it was.
+    `extras` (lane scvi-2): the instance of `train_program_extras`; `extras_address` is its FitExtras (the
+    schedule and the validation pass). Every `comptime if extras` below is that instance's only difference; every
+    other instance (extras False, the default) compiles the loop as it was."""
     var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
+    var ext = UnsafePointer[FitExtras, MutUntrackedOrigin](unsafe_from_address=extras_address)
     var p = s.program(pid)
     var conditional = condition_id > 0 and otherwise_id > 0
     if (condition_id > 0) != (otherwise_id > 0):
@@ -546,6 +820,10 @@ def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom
         losses = s.ex.alloc(epochs)
         var words = s.ex.alloc(LOOP_WORDS)  # zero-filled: running, iteration 0
         loop_owned.append(words)
+        comptime if extras:
+            # lane scvi-2: the schedule's parameter and the held-out buffers, once per fit (freed with loop_owned)
+            _fit_extras_admit(s, p, ext[], trainable, widths, tcols, loss_kind, n_iter_no_change, epochs, bs,
+                              conditional, loop_owned)
         # The chunk rule (autograd/program_loop.mojo): with no criterion
         # nothing can stop the loop early, so no read before the end and no
         # shadow; with one, whole epochs per read, and the shadow only when
@@ -621,6 +899,11 @@ def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom
             var epoch = s.opts[oi].epoch
             # Scheduler advancement occurs only at the end of this epoch.
             var lr = s.learning_rate(optimizer)
+            comptime if extras:
+                # lane scvi-2: an epoch schedule's word, once before the epoch's first step
+                if ext[].sched_j >= 0 and not ext[].schedule_steps:
+                    _fit_schedule_write(s, params[ext[].sched_j], fit_schedule_value(
+                        ext[].schedule_start, ext[].schedule_end, ext[].schedule_warmup, epoch))
             comptime if grouped:
                 rates = s._pg_rates(oi)  # nn-blocks-pg: each group's rate, once an epoch
             comptime if not streamed:
@@ -670,6 +953,11 @@ def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom
                 for j in range(len(states)):  # driver-loop: over optimizer states
                     if states[j] >= 0:
                         step = max(step, s.opt_states[states[j]].t)
+                comptime if extras:
+                    # lane scvi-2: a step schedule's word before this step (u = the steps taken so far)
+                    if ext[].sched_j >= 0 and ext[].schedule_steps:
+                        _fit_schedule_write(s, params[ext[].sched_j], fit_schedule_value(
+                            ext[].schedule_start, ext[].schedule_end, ext[].schedule_warmup, step))
                 var take_body = True
                 var random_stride = 0
                 var random_offset = 0
@@ -833,9 +1121,14 @@ def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom
             a.p1 = losses.value() + e
             a.p2 = words
             s.ex.launch[OP_LOOP_COMMIT](a, 1)
+            var criterion_word = s.tape.value(average)
+            comptime if extras:
+                # lane scvi-2: the validation pass; with it the stopping rule reads the validation loss
+                if ext[].has_val and (e + 1) % ext[].val_every == 0:
+                    criterion_word = _fit_validate(s, ext[], bs, tcols, loss_kind, delta, temps, e, words)
             var tick = Args()
             tick.p0 = words
-            tick.p1 = s.tape.value(average)
+            tick.p1 = criterion_word
             tick.f0 = tol
             tick.i0 = n_iter_no_change
             s.ex.launch[OP_LOOP_FIT_TICK](tick, 1)
@@ -874,6 +1167,9 @@ def _train_program_control[E: Exec & Movable & Deinitable, grouped: Bool, custom
             true_batches = marks[committed - chunk_start].true_batches
             false_batches = marks[committed - chunk_start].false_batches
         s.ex.download(curve, losses.value(), epochs)
+        comptime if extras:
+            if ext[].has_val and ext[].val_curve != 0:
+                s.ex.download(FP(unsafe_from_address=ext[].val_curve), ext[].val_losses, epochs)
         if step_losses and committed > 0:
             s.ex.download(FP(unsafe_from_address=step_curve), step_losses.value(), committed * n_batches)
     except err:
