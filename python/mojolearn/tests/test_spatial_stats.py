@@ -160,6 +160,11 @@ def test_nhood_enrichment_returns_zscore_and_count():
     assert np.isnan(np.asarray(zl)).all()
     mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, n_perms=5, numba_parallel=True, n_jobs=2, backend="threading",
                                show_progress_bar=False)
+    # api-gaps-sc: Squidpy's handle_nan and normalization (squidpy gr/_nhood.py:321-323, 516-520)
+    z0, _ = mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, libraries=[0, 0, 1, 1], n_perms=5, handle_nan="zero")
+    assert np.asarray(z0).tolist() == [[0.0, 0.0], [0.0, 0.0]]
+    zt, ct = mojolearn.nhood_enrichment(["x", "x", "y", "y"], _PATH, n_perms=20, seed=3, normalization="total")
+    assert np.asarray(zt).tobytes() == np.asarray(z).tobytes() and np.asarray(ct).tolist() == [[2, 1], [1, 2]]
 
 
 def test_nhood_enrichment_refusals():
@@ -171,6 +176,12 @@ def test_nhood_enrichment_refusals():
         mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, libraries=[0, 1])
     with pytest.raises(TypeError, match="numba_parallel"):
         mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, numba_parallel=1)
+    with pytest.raises(ValueError, match="conditional"):
+        mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, normalization="conditional")
+    with pytest.raises(ValueError, match="min_cell_count"):
+        mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, min_cell_count=2)
+    with pytest.raises(ValueError, match="handle_nan"):
+        mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, handle_nan="drop")
 
 
 def test_co_occurrence_returns_occ_and_interval():

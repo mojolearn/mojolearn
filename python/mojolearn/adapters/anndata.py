@@ -830,7 +830,8 @@ FUNCTIONS = (
         (P("cluster_key", None, pos=True), P("library_key", None, "libraries", False, _library_codes),
          P("connectivity_key", None), P("n_perms", 1000, "n_perms"), P("numba_parallel", False, "numba_parallel"),
          P("seed", None, "seed"), _COPY, P("n_jobs", None, "n_jobs"), P("backend", "loky", "backend"),
-         P("show_progress_bar", True, "show_progress_bar")),
+         P("show_progress_bar", True, "show_progress_bar"), P("normalization", "none", "normalization"),
+         P("min_cell_count", 0, "min_cell_count"), P("handle_nan", "keep", "handle_nan")),
         (O("uns", "{cluster_key}_nhood_enrichment/zscore", None, ("result_item", 0)),
          O("uns", "{cluster_key}_nhood_enrichment/count", None, ("result_item", 1))),
         "main",
@@ -849,7 +850,7 @@ FUNCTIONS = (
             The categorical ``obs`` column of the libraries; permutations stay within a library.
         connectivity_key : str or None, default None
             The ``obsp`` graph; None is ``'spatial_connectivities'``.
-        n_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar
+        n_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar, normalization, min_cell_count, handle_nan
             As :func:`mojolearn.nhood_enrichment`.
         copy : bool, default False
             Return a modified copy instead of modifying ``adata``.

@@ -233,12 +233,16 @@ def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simul
 # Reference: Squidpy `gr.nhood_enrichment` (squidpy/gr/_nhood.py). One native
 # call (x_neighbors/spatial_nhood.mojo `nh_drive`).
 def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, numba_parallel=False, seed=None,
-                     n_jobs=None, backend="loky", show_progress_bar=True, numeric_mode=None, device=None):
+                     n_jobs=None, backend="loky", show_progress_bar=True, normalization="none", min_cell_count=0,
+                     handle_nan="keep", numeric_mode=None, device=None):
     """Neighbourhood enrichment of cluster pairs on a spatial graph.
 
     Follows Squidpy's ``gr.nhood_enrichment``: ``count[i, j]`` is the number
     of graph edges from a cell of cluster ``i`` to a cell of cluster ``j``
-    (every stored entry counts once), and the z-score compares it with the
+    (every stored entry counts once, so a stored zero or a repeated entry
+    counts too: Squidpy first merges repeats and drops zeros, so pass a
+    canonical graph, ``g.sum_duplicates(); g.eliminate_zeros()``, for its
+    counts), and the z-score compares it with the
     counts after ``n_perms`` random permutations of the labels:
     ``(count - mean) / std``. In `identical` mode both results are the same
     bits on every device.
@@ -260,6 +264,17 @@ def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, 
         computation always uses the whole device.
     seed : int or None, default None
         Seed of the permutations. None is seed 0.
+    normalization : {'none', 'total'}, default 'none'
+        Squidpy's normalization of the counts. ``'total'`` divides each
+        count by its index cluster's size, which the permutations keep, so
+        the z-scores (and the returned raw counts) are those of ``'none'``.
+        Squidpy's ``'conditional'`` raises ValueError.
+    min_cell_count : int, default 0
+        Only 0, every cluster kept; Squidpy's dropping of small clusters
+        raises ValueError for a larger value.
+    handle_nan : {'keep', 'zero'}, default 'keep'
+        A z-score the permutations leave undefined (their standard
+        deviation is 0) is NaN; ``'zero'`` returns 0 there, as Squidpy.
     numeric_mode : {'identical', 'fast'} or None, default None
         Numeric mode for the call. None uses the process default.
     device : {None, 'gpu', 'cpu'}, default None
@@ -269,7 +284,8 @@ def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, 
     Returns
     -------
     zscore : ndarray of shape (n_clusters, n_clusters)
-        float32 z-scores, rows and columns in the order of the sorted labels.
+        float32 z-scores, rows and columns in the order of the sorted labels;
+        NaN where the permutations' standard deviation is 0 (Squidpy's).
     count : ndarray of shape (n_clusters, n_clusters)
         int32 edge counts (Squidpy stores them as uint32).
 
@@ -291,7 +307,7 @@ def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, 
     """
     return _NATIVE(None, _OP.family_xn_spatial_nhood_enrichment,
                    (numeric_mode, clusters, connectivities, libraries, n_perms, numba_parallel, seed, n_jobs,
-                    backend, show_progress_bar, device), _NATIVE_CONTEXT)
+                    backend, show_progress_bar, device, normalization, min_cell_count, handle_nan), _NATIVE_CONTEXT)
 
 
 # ====================================================================== co-occurrence

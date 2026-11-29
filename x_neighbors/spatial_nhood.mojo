@@ -301,10 +301,15 @@ def _nh_acc(t: Int, g: GA):
 
 @always_inline
 def _nh_z(t: Int, g: GA):
-    """Cluster pair t: (count - mean) / std, the std of the replicates with ddof 0 (Squidpy)."""
+    """Cluster pair t: (count - mean) / std, the std of the replicates with ddof 0 (Squidpy). api-gaps-sc
+    (2026-11-29): a zero std gives NaN, as Squidpy's `std[std == 0] = np.nan` (squidpy gr/_nhood.py:516; was
+    the signed infinity or NaN of the division)."""
     var mean = _f(g, H_ACC).unsafe_load(2 * t)
     var sd = sqrtf(div(_f(g, H_ACC).unsafe_load(2 * t + 1), _f32(_hw(g, W_P))))
-    _f(g, H_Z).unsafe_store(t, div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd))
+    var z = bitcast[DType.float32](UInt32(0x7FC00000))
+    if sd != Float32(0):
+        z = div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd)
+    _f(g, H_Z).unsafe_store(t, z)
 
 
 # ------------------------------------------------------------------ co-occurrence
