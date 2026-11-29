@@ -317,13 +317,23 @@ def nn_scatter_nd[E: Exec](
             R *= ds.d[d]
         else:
             S *= ds.d[d]
-    # updates: indices.shape[:-1] + data.shape[k:] (a rank-0 updates tensor when both are empty)
-    var want_rank = (q - 1) + (r - k)
-    var same = us.ndim == want_rank
+    # updates: indices.shape[:-1] + data.shape[k:], compared without leading axes of length 1 (they do not move a
+    # word: a rank-0 updates tensor is the same as a (1,) or a session's (1, 1) one)
+    var want = List[Int]()
+    for d in range(q - 1):  # small-loop(q <= 8: tensor rank, shape metadata)
+        want.append(qs.d[d])
+    for d in range(k, r):  # small-loop(r <= 8: tensor rank, shape metadata)
+        want.append(ds.d[d])
+    var wa = 0
+    while wa < len(want) and want[wa] == 1:  # small-loop(<= 16 axes: shape metadata)
+        wa += 1
+    var ua = 0
+    while ua < us.ndim and us.d[ua] == 1:  # small-loop(<= 8 axes: shape metadata)
+        ua += 1
+    var same = us.ndim - ua == len(want) - wa
     if same:
-        for d in range(want_rank):  # small-loop(<= 8: tensor rank, shape metadata)
-            var w = qs.d[d] if d < q - 1 else ds.d[k + d - (q - 1)]
-            if us.d[d] != w:
+        for d in range(len(want) - wa):  # small-loop(<= 8: tensor rank, shape metadata)
+            if us.d[ua + d] != want[wa + d]:
                 same = False
     if not same:
         raise Error("ValueError: ScatterND: updates must have the shape indices.shape[:-1] + data.shape[k:]")
