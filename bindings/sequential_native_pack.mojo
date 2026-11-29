@@ -47,9 +47,11 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_UNET,
     SEQUENTIAL_OPN_PREDICT_SEG_LABELS,  # lane small-fixes-1
     SEQUENTIAL_OPN_LAYER_SPEC,  # lane nn-layers-3d
+    SEQUENTIAL_OPN_PREDICT_AUTOCAST,  # lane fp16-infer-1
     SequentialKeys,
 )
 from bindings.sequential_execution_pack import sequential_predict_seg_labels  # lane small-fixes-1
+from bindings.sequential_execution_pack import sequential_predict_autocast  # lane fp16-infer-1
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
     unet_input_shape,
@@ -223,6 +225,10 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # lane nn-layers-3d: a layer object's construction (python/mojolearn/_x_sequence_layers.py), after the
             # last branch, so every other operation's dispatch is unchanged
             _sequential_layer_spec(mods, model, args, nk, context)
+        elif operation == SEQUENTIAL_OPN_PREDICT_AUTOCAST:
+            # lane fp16-infer-1: Sequential.predict_autocast (X, dtype, method, lengths). After the last branch, so
+            # every other operation's dispatch is unchanged.
+            result = sequential_predict_autocast(mods, model, args, context)
         else:
             raise Error("Sequential: unknown native operation")
         return result.steal_data()

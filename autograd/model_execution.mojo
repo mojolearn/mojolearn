@@ -9,6 +9,7 @@ from core.cast_in import CastIn
 from autograd.model import (
     FS_EPOCH, FS_SOURCE, IP64, SPEC2_HEADER, SPEC2_VERSION, FitConfig, FitValidation, ModelSpec, model_fit,
     model_fit_state, model_fit_state_source, model_predict, parse_model,
+    OUT_AUTOCAST_F16,  # lane fp16-infer-1
 )
 from autograd.batch_source import (
     batch_source_fit_held, source_part_load, program_training_source_refuse, batch_source_part_of,
@@ -279,7 +280,10 @@ def model_predict_native[E: Exec](
             raise Error("model_predict_labels: requires 4 addresses (5 with sequence lengths) and "
                         + "[N, chunk, transform, k, item size]")
         if ip[2] != 4 and ip[2] != 5:
-            raise Error("model_predict_labels: transform must be 4 (argmax) or 5 (threshold)")
+            # lane fp16-infer-1: the fp16 autocast labels (OUT_AUTOCAST_F16 + 4 / + 5), tested on this refusal's
+            # path only; model_predict selects its half instantiation from the flag
+            if ip[2] != OUT_AUTOCAST_F16 + 4 and ip[2] != OUT_AUTOCAST_F16 + 5:
+                raise Error("model_predict_labels: transform must be 4 (argmax) or 5 (threshold)")
     elif (len(addrs) != 3 and len(addrs) != 4) or len(ip) != 3:
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()

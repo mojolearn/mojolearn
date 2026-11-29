@@ -78,6 +78,9 @@ FAMILIES = (
                         # nn-unet-2 begin (tools/identity_lanes/nn_unet.py): UNet under dice and dice_ce
                         "sequence-composed-unet",
                         # nn-unet-2 end
+                        # fp16-infer-1 begin (tools/identity_lanes/nn_autocast.py): fp16 autocast inference
+                        "sequence-autocast-unet", "sequence-autocast-dense", "sequence-autocast-conv1d", "sequence-autocast-conv3d",
+                        # fp16-infer-1 end
                         # nn-layers-3d begin (tools/identity_lanes/nn_layers3d.py)
                         "sequence-composed-conv-transpose3d", "sequence-composed-upsample3d",
                         "sequence-composed-layer-objects", "sequence-composed-unet3d",
@@ -314,6 +317,12 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-pool3d": "Sequential composed: grouped conv3d, avg_pool3d, max_pool3d",
                        # nn-conv3d end
                        "sequence-composed-unet": "UNet under the dice and dice_ce losses",  # nn-unet-2
+                       # fp16-infer-1 begin
+                       "sequence-autocast-unet": "UNet predict_autocast: conv2d, the norms, transposed and bilinear upsampling",
+                       "sequence-autocast-dense": "Sequential predict_autocast: linear, the activations, layer_norm, residual",
+                       "sequence-autocast-conv1d": "Sequential predict_autocast: conv1d on the float32 input, avg_pool1d",
+                       "sequence-autocast-conv3d": "Sequential predict_autocast: conv3d and the 3-D pools",
+                       # fp16-infer-1 end
                        # nn-layers-3d begin
                        "sequence-composed-conv-transpose3d": "Sequential composed: ConvTranspose3d, conv_transpose3d",
                        "sequence-composed-upsample3d": "Sequential composed: Upsample on volumes, nearest and trilinear",
@@ -462,6 +471,10 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-pool3d": "no reference",
     # nn-conv3d end
     "sequence-composed-unet": "no reference",  # nn-unet-2
+    # fp16-infer-1 begin
+    "sequence-autocast-unet": "no reference", "sequence-autocast-dense": "no reference",
+    "sequence-autocast-conv1d": "no reference", "sequence-autocast-conv3d": "no reference",
+    # fp16-infer-1 end
     # nn-layers-3d begin
     "sequence-composed-conv-transpose3d": "no reference",
     "sequence-composed-upsample3d": "no reference",

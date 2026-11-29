@@ -38,6 +38,8 @@ comptime SEQUENTIAL_OPN_PREDICT_SEG_LABELS = 20
 # lane nn-layers-3d (2026-11-29): a Sequential layer object's construction (Conv3d, ConvTranspose2d, ConvTranspose3d,
 # Upsample; python/mojolearn/_x_sequence_layers.py): its arguments admitted and recorded for Sequential.add
 comptime SEQUENTIAL_OPN_LAYER_SPEC = 21
+# lane fp16-infer-1 (2026-11-29): Sequential.predict_autocast, fp16 autocast inference
+comptime SEQUENTIAL_OPN_PREDICT_AUTOCAST = 22
 
 
 struct SequentialKeys(Defaultable, Movable):
@@ -243,7 +245,8 @@ struct SequentialKeys(Defaultable, Movable):
 # V3 (lane small-fixes-1, 2026-11-28): the ops dict gained "predict_seg_labels" and the struct k_int32.
 # V4 (lane nn-layers-3d, 2026-11-29): the ops dict gained "layer_spec" and the struct k_layer_spec_classes,
 # k__sequential_layer.
-comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV4"]
+# V5 (lane fp16-infer-1, 2026-11-29): the ops dict gained "predict_autocast".
+comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV5"]
 
 
 def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises:
@@ -366,6 +369,7 @@ def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin])
     py_op_add(ops, "unet", SEQUENTIAL_OPN_UNET)  # lane nn-unet-2
     py_op_add(ops, "predict_seg_labels", SEQUENTIAL_OPN_PREDICT_SEG_LABELS)  # lane small-fixes-1
     py_op_add(ops, "layer_spec", SEQUENTIAL_OPN_LAYER_SPEC)  # lane nn-layers-3d
+    py_op_add(ops, "predict_autocast", SEQUENTIAL_OPN_PREDICT_AUTOCAST)  # lane fp16-infer-1
     nk[].ops = ops
     nk[].ready = True
 
