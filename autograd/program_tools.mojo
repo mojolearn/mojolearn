@@ -333,7 +333,7 @@ def program_op_name(code: Int) -> String:
         return "poisson_sample"
     # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo gnn_session_name)
     if code == 300:
-        return "edge_conv"
+        return "nn_conv"
     if code == 301:
         return "dmpnn"
     if code == 302:

@@ -46,7 +46,8 @@ comptime SWA_BUFFER_STEPS = 13
 comptime SWA_WITH_COORD = 14
 comptime SWA_SW_DEVICE = 15
 comptime SWA_DEVICE = 16
-comptime SWA_ARGS = 17
+comptime SWA_BUFFER_DIM = 17  # lane api-gaps-nn: MONAI's buffer_dim (monai/inferers/utils.py:58), read with buffer_steps only
+comptime SWA_ARGS = 18
 
 
 def _per_axis(mut mods: NativeModules, value: PythonObject, r: Int, name: String) raises -> List[Float64]:
@@ -114,30 +115,35 @@ def sequential_sliding_window(mut mods: NativeModules, model: PythonObject, args
         raise Error("TypeError: process_fn is not supported: no Python runs inside the native call")
     if args[SWA_BUFFER_STEPS] is not None:
         raise Error("ValueError: buffer_steps is not supported: the windows are blended on the model's device")
+    if not _integer(args[SWA_BUFFER_DIM], context):
+        raise Error("TypeError: buffer_dim must be an integer")
     if Bool(py=args[SWA_WITH_COORD]):
         raise Error("ValueError: with_coord=True is not supported: the model takes the window only")
     if args[SWA_SW_DEVICE] is not None or args[SWA_DEVICE] is not None:
         raise Error("ValueError: sw_device and device are not supported: the model runs on its own device "
                     + "(Sequential(device=...) or model.to(...))")
-    # roi_size: the model's window (its input_shape); None takes it
+    # roi_size: the model's window (its input_shape); None takes it. A None or non-positive component is the
+    # volume's size on that axis (MONAI fall_back_tuple: monai/inferers/utils.py:182, monai/utils/misc.py), held
+    # as -1 here and resolved against X below; the result must still be the model's window.
     var roi = args[SWA_ROI]
+    var given = List[Int]()
     if roi is not None:
-        var given = List[Int]()
         if _integer(roi, context):
+            var v = Int(py=roi)
             for _ in range(r):  # small-loop(r: at most 3 axes)
-                given.append(Int(py=roi))
+                given.append(v if v > 0 else -1)
         else:
             var items = py_call(b.tuple, roi)
             if len(items) != r:
                 raise Error("ValueError: roi_size must give one size per spatial axis (" + String(r) + ")")
             for k in range(r):  # small-loop(r: at most 3 axes)
+                if items[k] is None:
+                    given.append(-1)
+                    continue
                 if not _integer(items[k], context):
                     raise Error("TypeError: roi_size must hold integers")
-                given.append(Int(py=items[k]))
-        for k in range(r):  # small-loop(r: at most 3 axes)
-            if given[k] != window[k]:
-                raise Error("ValueError: roi_size must equal the model's window (its input_shape after the "
-                            + "channels); build the model with input_shape=(channels, *roi_size)")
+                var v = Int(py=items[k])
+                given.append(v if v > 0 else -1)
     var batch = args[SWA_BATCH]
     if not _integer(batch, context) or Int(py=batch) < 1:
         raise Error("ValueError: sw_batch_size must be a positive integer")
@@ -170,6 +176,11 @@ def sequential_sliding_window(mut mods: NativeModules, model: PythonObject, args
     if len(x_snapshot.shape) != r + 2 or x_snapshot.shape[1] != C:
         raise Error("ValueError: X must be (n_volumes, " + String(C) + ", *volume) with " + String(r)
                     + " spatial axes")
+    for k in range(len(given)):  # small-loop(r: at most 3 axes): roi_size against the window, once per call
+        var want = given[k] if given[k] > 0 else x_snapshot.shape[k + 2]
+        if want != window[k]:
+            raise Error("ValueError: roi_size must equal the model's window (its input_shape after the "
+                        + "channels); build the model with input_shape=(channels, *roi_size)")
     var options = List[Int](length=SWI_OPT_WORDS, fill=0)
     options[SWI_OPT_N] = x_snapshot.source.rows
     options[SWI_OPT_BATCH] = Int(py=batch)

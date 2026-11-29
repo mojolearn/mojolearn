@@ -410,8 +410,10 @@ class Sequential(_CheckMixin):
             The window along depth, height and width.
         stride : int or tuple of 3 ints, default 1
             The step between windows.
-        padding : int, tuple of 3 ints or 'valid', default 0
-            Zeros added at both ends of each axis.
+        padding : int, tuple of 3 ints, 'valid' or 'same', default 0
+            Zeros added at both ends of each axis; ``'same'`` (stride 1)
+            pads ``dilation * (kernel_size - 1) // 2`` on each side, an odd
+            total being refused.
         dilation : int or tuple of 3 ints, default 1
             The spacing between kernel taps.
         groups : int, default 1
@@ -435,7 +437,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("conv3d", (out_channels, kernel_size, stride, padding, dilation, groups, bias), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def max_pool3d(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False):
+    def max_pool3d(self, kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False):
         """Append a max pooling of ``(channels, depth, height, width)``
         samples, as PyTorch's ``nn.MaxPool3d``.
 
@@ -454,6 +456,8 @@ class Sequential(_CheckMixin):
             window.
         dilation : int or tuple of 3 ints, default 1
             The spacing between window taps.
+        return_indices : bool, default False
+            ``True`` is refused: the layer returns the pooled values only.
         ceil_mode : bool, default False
             Round the output sizes up instead of down.
 
@@ -461,7 +465,7 @@ class Sequential(_CheckMixin):
 
             model.max_pool3d(2)
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("max_pool3d", (kernel_size, stride, padding, dilation, ceil_mode), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("max_pool3d", (kernel_size, stride, padding, dilation, return_indices, ceil_mode), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
     def avg_pool3d(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True,
                    divisor_override=None):
@@ -576,7 +580,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("upsample3d", (size, scale_factor, mode, align_corners), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def batch_norm3d(self, num_features, eps=1e-5, momentum=0.1):
+    def batch_norm3d(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
         """Append a batch normalization of ``(channels, depth, height,
         width)`` samples, as PyTorch's ``nn.BatchNorm3d``: each channel is
         normalized over the batch and its voxels, with a learned scale and
@@ -589,13 +593,16 @@ class Sequential(_CheckMixin):
         eps : float, default 1e-5
             Added to the variance.
         momentum : float, default 0.1
-            The running statistics' update weight, in [0, 1].
+            The running statistics' update weight, in [0, 1]; ``None`` (a
+            cumulative average) is refused.
+        affine, track_running_stats : bool, default True
+            PyTorch's options; only ``True`` is supported.
 
         Example::
 
             model.conv3d(8, 3, padding=1).batch_norm3d(8).relu()
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm3d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm3d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
     def instance_norm3d(self, num_features, eps=1e-5, momentum=0.1, affine=False, track_running_stats=False):
         """Append an instance normalization of ``(channels, depth, height,
@@ -996,7 +1003,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("rnn", (hidden_size, num_layers, bidirectional, dropout, output), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def batch_norm1d(self, num_features, eps=1e-5, momentum=0.1):
+    def batch_norm1d(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
         """Append batch normalization over the channels of ``(channels,)`` or
         ``(channels, length)`` samples, as PyTorch's ``nn.BatchNorm1d``.
 
@@ -1017,7 +1024,11 @@ class Sequential(_CheckMixin):
         eps : float, default 1e-5
             Added to the variance before its square root.
         momentum : float, default 0.1
-            Weight of the batch statistics in the running update, in [0, 1].
+            Weight of the batch statistics in the running update, in [0, 1];
+            ``None`` (a cumulative average) is refused.
+        affine, track_running_stats : bool, default True
+            PyTorch's options; only ``True`` is supported (a learned scale
+            and shift, and running statistics for :meth:`predict`).
 
         Example::
 
@@ -1025,13 +1036,13 @@ class Sequential(_CheckMixin):
                      .conv1d(16, 5, padding=2).batch_norm1d(16).relu()
                      .adaptive_avg_pool1d(1).flatten().linear(2))
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm1d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm1d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def batch_norm2d(self, num_features, eps=1e-5, momentum=0.1):
+    def batch_norm2d(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
         """Append batch normalization over the channels of
         ``(channels, height, width)`` samples, as PyTorch's
         ``nn.BatchNorm2d``: :meth:`batch_norm1d` with the statistics taken
-        over the rows and both spatial axes.
+        over the rows and both spatial axes (the same parameters).
 
         Example::
 
@@ -1039,7 +1050,7 @@ class Sequential(_CheckMixin):
                      .conv2d(8, 3, padding=1).batch_norm2d(8).relu()
                      .flatten().linear(10))
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm2d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm2d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
     # nn-norms begin
     def group_norm(self, num_groups, num_channels, eps=1e-5, affine=True):
@@ -2409,7 +2420,8 @@ class Sequential(_CheckMixin):
     def sliding_window_inference(self, X, roi_size=None, sw_batch_size=4, overlap=0.25, mode="constant",
                                  sigma_scale=0.125, padding_mode="constant", cval=0.0, roi_weight_map=None,
                                  mirror_axes=None, dtype="float32", *, progress=False, process_fn=None,
-                                 buffer_steps=None, with_coord=False, sw_device=None, device=None):
+                                 buffer_steps=None, with_coord=False, sw_device=None, device=None,
+                                 buffer_dim=-1):
         """Predict volumes larger than the model's window, as MONAI's
         ``sliding_window_inference``, optionally with nnU-Net's mirror
         test-time augmentation.
@@ -2430,7 +2442,9 @@ class Sequential(_CheckMixin):
         X : array-like of shape (n_volumes, channels, *volume)
             The volumes, one spatial axis per window axis, C-contiguous.
         roi_size : int, tuple of int or None, default None
-            The window; it must equal the model's (None takes it).
+            The window; it must equal the model's (None takes it). As in
+            MONAI, a None or non-positive component is the volume's size on
+            that axis.
         sw_batch_size : int, default 4
             The windows predicted together.
         overlap : float or tuple of float, default 0.25
@@ -2466,6 +2480,9 @@ class Sequential(_CheckMixin):
         progress, process_fn, buffer_steps, with_coord, sw_device, device
             MONAI's options that need Python inside the run or a second
             device; only their defaults are accepted.
+        buffer_dim : int, default -1
+            MONAI's buffering axis; it is read only with ``buffer_steps``,
+            which is refused, so any integer has no effect.
 
         Returns
         -------
@@ -2487,7 +2504,7 @@ class Sequential(_CheckMixin):
         >>> logits.shape
         (1, 2, 40, 24)
         """
-        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device, buffer_dim), _SEQUENTIAL_CONTEXT)
     # nn-3d-infer end
 
     def vendor_used(self):

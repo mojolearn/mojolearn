@@ -20,7 +20,7 @@
 # model-structure loops below (message-passing steps, processor steps, FFN layers) are driver loops: each iteration
 # records whole-tensor nodes; nothing loops over nodes, edges or values on the host.
 #
-#   300 edge_conv(x, src, dst, weight[, root_weight][, bias][, x_dst])
+#   300 nn_conv(x, src, dst, weight[, root_weight][, bias][, x_dst])
 #       ints [aggr (0 sum, 1 mean, 2 max), has_root, has_bias, has_x_dst]
 #       PyG NNConv / ECConv: y_i = aggr_{e: dst_e = i} x_{src_e} W_e (+ x_i root_weight) (+ bias); W_e the edge's
 #       (in, out) matrix from `weight` (E, in, out) or (E, in * out): the output of any edge network the caller
@@ -52,7 +52,7 @@ from autograd.gnn_rules import (
     GnnIndex, GnnIndexCache, gnn_index, gnn_gather, gnn_segment, GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX,
 )
 
-comptime OPS_GNN_EDGE_CONV = 300
+comptime OPS_GNN_NN_CONV = 300
 comptime OPS_GNN_DMPNN = 301
 comptime OPS_GNN_MESH_BLOCK = 302
 comptime OPS_GNN_FIRST = 300
@@ -89,8 +89,8 @@ comptime _GNN_SITE_STEP = UInt64(0x5851F42D4C957F2D)
 
 def gnn_session_name(code: Int) -> String:
     """The public name of session code `code` (300..302), for the program tools and refusals."""
-    if code == OPS_GNN_EDGE_CONV:
-        return "edge_conv"
+    if code == OPS_GNN_NN_CONV:
+        return "nn_conv"
     if code == OPS_GNN_DMPNN:
         return "dmpnn"
     if code == OPS_GNN_MESH_BLOCK:
@@ -194,8 +194,8 @@ def _gnn_any_grad(mut tape: Tape, x: List[Tensor]) raises -> Bool:
     return False
 
 
-# ---------------------------------------------------------------- 300 edge_conv
-def gnn_edge_conv[E: Exec](
+# ---------------------------------------------------------------- 300 nn_conv
+def gnn_nn_conv[E: Exec](
     mut tape: Tape, mut ex: E, x: List[Tensor], iw: List[Bool], ints: List[Int],
     mut cache: GnnIndexCache, keys: List[Int],
 ) raises -> Tensor:
@@ -203,18 +203,18 @@ def gnn_edge_conv[E: Exec](
     [root_weight (in_dst, out)], [bias (1, out)], [x_dst (N_dst, in_dst)]], ints [aggr, has_root, has_bias,
     has_x_dst]; an (N, out) tensor, or (N_dst, out) for a bipartite pair (PyG's (x_src, x_dst)): the messages
     gather x by src, aggregate into the x_dst rows, and the root term reads x_dst."""
-    var name = String("edge_conv")
+    var name = String("nn_conv")
     if len(ints) != 4:
-        raise Error("ValueError: ops: edge_conv takes four integers (aggr, has_root, has_bias, has_x_dst)")
+        raise Error("ValueError: ops: nn_conv takes four integers (aggr, has_root, has_bias, has_x_dst)")
     var aggr = ints[0]
     if aggr != GNN_AGG_SUM and aggr != GNN_AGG_MEAN and aggr != GNN_AGG_MAX:
-        raise Error("ValueError: ops: edge_conv: aggr must be 'add', 'sum', 'mean' or 'max'")
+        raise Error("ValueError: ops: nn_conv: aggr must be 'add', 'sum', 'mean' or 'max'")
     var has_root = ints[1] != 0
     var has_bias = ints[2] != 0
     var has_xd = ints[3] != 0
     var want = 4 + (1 if has_root else 0) + (1 if has_bias else 0) + (1 if has_xd else 0)
     if len(x) != want:
-        raise Error("ValueError: ops: edge_conv takes " + String(want) + " tensors, got " + String(len(x)))
+        raise Error("ValueError: ops: nn_conv takes " + String(want) + " tensors, got " + String(len(x)))
     _gnn_kind(name, iw, 0, False, "x")
     _gnn_kind(name, iw, 1, True, "src")
     _gnn_kind(name, iw, 2, True, "dst")
@@ -224,7 +224,7 @@ def gnn_edge_conv[E: Exec](
     var fin = nf[1]
     var n_edges = _gnn_count(tape, x[1])
     if _gnn_count(tape, x[2]) != n_edges:
-        raise Error("ValueError: ops: edge_conv: src and dst must hold one id per edge (" + String(n_edges) + " and "
+        raise Error("ValueError: ops: nn_conv: src and dst must hold one id per edge (" + String(n_edges) + " and "
                     + String(_gnn_count(tape, x[2])) + ")")
     var ws = tape.shape_of(x[3])
     var fout = 0
@@ -233,7 +233,7 @@ def gnn_edge_conv[E: Exec](
     elif ws.ndim == 2 and ws.d[0] == n_edges and ws.d[1] % fin == 0:
         fout = ws.d[1] // fin
     else:
-        raise Error("ValueError: ops: edge_conv: weight must be (num_edges, in_channels, out_channels) or "
+        raise Error("ValueError: ops: nn_conv: weight must be (num_edges, in_channels, out_channels) or "
                     + "(num_edges, in_channels * out_channels) with num_edges " + String(n_edges)
                     + " and in_channels " + String(fin))
     # the target nodes: x itself, or the bipartite pair's x_dst (the last operand)
@@ -255,8 +255,8 @@ def gnn_edge_conv[E: Exec](
         _gnn_shape2(tape, x[k_bias], 1, fout, name, "bias")
     # the indices: the source runs only for x's gradient, the target runs for the aggregation
     var grad_x = tape.is_recording() and tape.requires_grad(x[0])
-    var src = gnn_index(tape, ex, tape.value_of(ex, x[1]), n_edges, N, grad_x, "edge_conv", "src id", cache, keys[1])
-    var dst = gnn_index(tape, ex, tape.value_of(ex, x[2]), n_edges, n_dst, True, "edge_conv", "dst id", cache, keys[2])
+    var src = gnn_index(tape, ex, tape.value_of(ex, x[1]), n_edges, N, grad_x, "nn_conv", "src id", cache, keys[1])
+    var dst = gnn_index(tape, ex, tape.value_of(ex, x[2]), n_edges, n_dst, True, "nn_conv", "dst id", cache, keys[2])
     var xj = gnn_gather(tape, ex, x[0], src)
     var d3: List[Int] = [n_edges, 1, fin]
     var w3: List[Int] = [n_edges, fin, fout]
@@ -298,8 +298,8 @@ def gnn_dmpnn[E: Exec](
     dropout(W_d [H_v, V_d] + b_d) after the output layer; with molecule descriptors X_d: the fingerprint is
     [readout, X_d] before the head (chemprop v2 MPNN.fingerprint)."""
     var name = String("dmpnn")
-    if len(ints) != 17 or len(fs) != 2:
-        raise Error("ValueError: ops: dmpnn takes 17 integers and 2 floats")
+    if len(ints) != 17 or len(fs) != 3:
+        raise Error("ValueError: ops: dmpnn takes 17 integers and 3 floats")
     var depth = ints[0]
     var act = _gnn_act_code(ints[1], name)
     var readout = ints[2]
@@ -319,6 +319,12 @@ def gnn_dmpnn[E: Exec](
     var counter = ints[16]
     var p = fs[0]
     var norm = fs[1]
+    # the head's own dropout: chemprop v2 MLP.build(..., dropout) of the predictor
+    # (chemprop/nn/predictors.py:115, chemprop/nn/ffn.py:45-56), separate from the message passing's
+    # (chemprop/nn/message_passing/base.py:62); the door passes `dropout` when ffn_dropout is None
+    var p_ffn = fs[2]
+    if not (p_ffn >= Float32(0) and p_ffn < Float32(1)):
+        raise Error("ValueError: ops: dmpnn: ffn_dropout must be in [0, 1)")
     if depth < 1:
         raise Error("ValueError: ops: dmpnn: depth must be at least 1, got " + String(depth))
     if readout != GNN_READ_MEAN and readout != GNN_READ_SUM and readout != GNN_READ_NORM:
@@ -478,7 +484,7 @@ def gnn_dmpnn[E: Exec](
     # the feed-forward head
     for j in range(n_ffn):  # driver-loop: over the head's layers (model structure)
         if j > 0:
-            fp = _gnn_dropout(tape, ex, _gnn_act(tape, ex, fp, ffn_act), p, training, seed, site, counter)
+            fp = _gnn_dropout(tape, ex, _gnn_act(tape, ex, fp, ffn_act), p_ffn, training, seed, site, counter)
             site += 1
         fp = tape.linear(ex, fp, x[k_ffn + 2 * j], Optional[Tensor](x[k_ffn + 2 * j + 1]), 0)
     return fp
@@ -600,10 +606,10 @@ def gnn_session_op[E: Exec](
     `keys[k]` its `GnnIndexCache` key (0: not kept; OpsSession._gnn_op passes a session-owned upload's address)."""
     if len(keys) != len(x):
         raise Error("gnn: one index key per operand (internal)")
-    if code == OPS_GNN_EDGE_CONV:
+    if code == OPS_GNN_NN_CONV:
         if len(fs) != 0:
-            raise Error("ValueError: ops: edge_conv takes no floats")
-        return gnn_edge_conv(tape, ex, x, iw, ints, cache, keys)
+            raise Error("ValueError: ops: nn_conv takes no floats")
+        return gnn_nn_conv(tape, ex, x, iw, ints, cache, keys)
     if code == OPS_GNN_DMPNN:
         return gnn_dmpnn(tape, ex, x, iw, ints, fs, cache, keys)
     if code == OPS_GNN_MESH_BLOCK:

@@ -111,11 +111,18 @@ def _flip_dims_mask(mut mods: NativeModules, value: PythonObject, context: Pytho
 # nn-3d-infer end
 
 
-def _half_of_window(kernel: Int, padding: Int) -> Bool:
-    """True when every axis's padding is at most half of the window (PyTorch's pooling rule)."""
+comptime _UNIT_DILATION = 1 + (1 << 10) + (1 << 20)  # a packed triple (1, 1, 1): avg_pool3d's windows
+
+
+def _half_of_window(kernel: Int, padding: Int, dilation: Int) -> Bool:
+    """True when every axis's padding is at most half of the effective window, PyTorch's pooling rule
+    pad <= ((kernel_size - 1) * dilation + 1) // 2 (torch/_meta_registrations.py:5170-5177); `dilation` is a
+    packed triple like the others."""
     for k in range(3):  # small-loop(3: depth, height, width)
         var shift = 10 * k
-        if 2 * ((padding >> shift) & 1023) > ((kernel >> shift) & 1023):
+        var kk = (kernel >> shift) & 1023
+        var dd = (dilation >> shift) & 1023
+        if ((padding >> shift) & 1023) > ((kk - 1) * dd + 1) // 2:
             return False
     return True
 # nn-conv3d end
@@ -139,11 +146,20 @@ def _bn_layer(mut mods: NativeModules, kind: String, supplied: PythonObject, key
               mut f: PythonObject, mut args: PythonObject) raises:
     """batch_norm1d / 2d / 3d's admission (lane seq-blocks-3's branch, moved here whole): a1 carries the
     momentum's float32 bits, a2 the public name's dims."""
-    var options = _arguments(mods, kind, supplied, keywords, Python.tuple("num_features", "eps", "momentum"),
-                             Python.tuple(None, 1e-5, 0.1), 1)
+    # torch.nn.BatchNorm1d / 2d / 3d's arguments (torch/nn/modules/batchnorm.py:41-44): affine and
+    # track_running_stats accepted by name, only their defaults (True) built (lane api-gaps-nn)
+    var options = _arguments(mods, kind, supplied, keywords,
+                             Python.tuple("num_features", "eps", "momentum", "affine", "track_running_stats"),
+                             Python.tuple(None, 1e-5, 0.1, True, True), 1)
     var channels = _positive(options[0], "num_features", 1, context)
     if not Bool(py=options[1] > PythonObject(0)):
         raise Error("eps must be positive")
+    if not Bool(py=options[3]):
+        raise Error("affine=False is not supported: the layer learns a scale and shift (weight and bias)")
+    if not Bool(py=options[4]):
+        raise Error("track_running_stats=False is not supported: predict normalizes with the running statistics")
+    if options[2] is None:
+        raise Error("momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
     if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
         raise Error("momentum must be in [0, 1]")
     f = py_call(b.float, options[1])
@@ -637,12 +653,30 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         var kernel = _triple(mods, options[1], "kernel_size", 1, context)
         var stride = _triple(mods, options[2], "stride", 1, context)
         var pad_arg = options[3]
+        var same = False
         if Bool(py=py_call(b.isinstance, pad_arg, b.str)):
-            if String(py_call(b.str, pad_arg)) != "valid":
-                raise Error("padding must be an integer, a tuple of three integers or 'valid'")
+            var word = String(py_call(b.str, pad_arg))
+            if word == "same":
+                same = True
+            elif word != "valid":
+                raise Error("padding must be an integer, a tuple of three integers, 'valid' or 'same'")
             pad_arg = PythonObject(0)
         var padding = _triple(mods, pad_arg, "padding", 0, context)
         var dilation = _triple(mods, options[4], "dilation", 1, context)
+        if same:
+            # torch.nn.Conv3d padding='same' (torch/nn/modules/conv.py:117,143; F.conv's _pad_same): stride 1, and
+            # each axis padded by dilation * (kernel - 1) in total, half on each side; an odd total (torch pads
+            # the extra position at the end) is refused, the padding here being symmetric (lane api-gaps-nn)
+            if stride != (1 | (1 << 10) | (1 << 20)):
+                raise Error("padding='same' is not supported for strided convolutions")
+            padding = 0
+            for k in range(3):  # small-loop(3: depth, height, width)
+                var shift = 10 * k
+                var total = ((dilation >> shift) & 1023) * (((kernel >> shift) & 1023) - 1)
+                if total % 2 != 0:
+                    raise Error("padding='same' needs dilation * (kernel_size - 1) even on every axis (symmetric "
+                                + "padding); give the padding as integers")
+                padding |= (total // 2) << shift
         var groups = _positive(options[5], "groups", 1, context)
         var with_bias = 1 if Bool(py=options[6]) else 0
         a0 = PythonObject(oc)
@@ -650,19 +684,20 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         args = Python.list(oc, kernel, stride, padding, with_bias + 2 * groups, dilation)
     elif kind == "max_pool3d":
         var options = _arguments(mods, kind, supplied, keywords,
-            Python.tuple("kernel_size", "stride", "padding", "dilation", "ceil_mode", "return_indices"),
+            Python.tuple("kernel_size", "stride", "padding", "dilation", "return_indices", "ceil_mode"),
             Python.tuple(None, None, 0, 1, False, False), 1)
-        if Bool(py=options[5]):
+        # torch.nn.MaxPool3d's order: return_indices before ceil_mode (torch/nn/modules/pooling.py:56-63)
+        if Bool(py=options[4]):
             raise Error("return_indices is not supported: max_pool3d returns the pooled values only")
         var kernel = _triple(mods, options[0], "kernel_size", 1, context)
         var stride = kernel if options[1] is None else _triple(mods, options[1], "stride", 1, context)
         var padding = _triple(mods, options[2], "padding", 0, context)
-        if not _half_of_window(kernel, padding):
-            raise Error("padding must be at most half of kernel_size")
         var dilation = _triple(mods, options[3], "dilation", 1, context)
+        if not _half_of_window(kernel, padding, dilation):
+            raise Error("padding must be at most half of kernel_size")
         a0 = PythonObject(kernel)
         a1 = PythonObject(stride)
-        args = Python.list(kernel, stride, padding, dilation, 1 if Bool(py=options[4]) else 0, 0)
+        args = Python.list(kernel, stride, padding, dilation, 1 if Bool(py=options[5]) else 0, 0)
     elif kind == "avg_pool3d":
         var options = _arguments(mods, kind, supplied, keywords,
             Python.tuple("kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override"),
@@ -670,7 +705,7 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         var kernel = _triple(mods, options[0], "kernel_size", 1, context)
         var stride = kernel if options[1] is None else _triple(mods, options[1], "stride", 1, context)
         var padding = _triple(mods, options[2], "padding", 0, context)
-        if not _half_of_window(kernel, padding):
+        if not _half_of_window(kernel, padding, _UNIT_DILATION):
             raise Error("padding must be at most half of kernel_size")
         var divisor = 0 if options[5] is None else _positive(options[5], "divisor_override", 1, context)
         a0 = PythonObject(kernel)

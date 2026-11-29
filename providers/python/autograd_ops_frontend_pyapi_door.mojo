@@ -240,7 +240,7 @@ from autograd.autograd_ops_frontend_run import _SOP_SPX_FIRST, _SOP_SPX_LAST, _S
 from autograd.autograd_ops_frontend_run import _SOP_SPX_FFTN  # merge-wave-7: the n-axis offset
 from autograd.spectral_session import OPS_SPX_FIRST
 # scvi-1 end
-# gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (frontend codes 1300..1302, providers/python/gnn_edge_pyapi_door.mojo)
+# gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (frontend codes 1300..1302, providers/python/gnn_edge_pyapi_door.mojo)
 from autograd.autograd_ops_frontend_run import _SOP_GNN_FIRST, _SOP_GNN_LAST
 from providers.python.gnn_edge_pyapi_door import gnn_unpack
 # gnn-edge-1 end

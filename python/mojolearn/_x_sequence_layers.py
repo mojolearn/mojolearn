@@ -30,8 +30,10 @@ class Conv3d:
         The window along depth, height and width.
     stride : int or tuple of 3 ints, default 1
         The step between windows.
-    padding : int, tuple of 3 ints or 'valid', default 0
-        Zeros added at both ends of each axis.
+    padding : int, tuple of 3 ints, 'valid' or 'same', default 0
+        Zeros added at both ends of each axis. ``'same'`` (stride 1) keeps
+        the spatial size, padding ``dilation * (kernel_size - 1) // 2`` on
+        each side; an odd total, which PyTorch pads unevenly, is refused.
     dilation : int or tuple of 3 ints, default 1
         The spacing between kernel taps.
     groups : int, default 1
@@ -39,7 +41,8 @@ class Conv3d:
     bias : bool, default True
         Add a learned bias per output channel.
     padding_mode : {'zeros'}, default 'zeros'
-        The padding's values.
+        The padding's values; PyTorch's 'reflect', 'replicate' and
+        'circular' are refused.
 
     Examples
     --------

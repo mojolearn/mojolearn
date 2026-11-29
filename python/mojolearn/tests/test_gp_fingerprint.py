@@ -65,6 +65,29 @@ def test_boolean_rows_are_the_same_kernel():
     np.testing.assert_array_equal(a, b)
 
 
+def test_packed_words_are_their_bits():
+    # lane api-gaps-nn: a Tanimoto-only kernel reads unsigned words as packed bits, as tanimoto_similarity does
+    X = _bits(32)
+    y = X[:, :8].sum(1).astype(np.float32)
+    packed = np.packbits(X.astype(np.uint8), axis=1)
+    kernel = mojolearn.TanimotoKernel(1.5) + mojolearn.WhiteKernel(0.01)
+    a = mojolearn.GaussianProcessRegressor(kernel).fit(X, y)
+    b = mojolearn.GaussianProcessRegressor(kernel).fit(packed, y)
+    assert b.n_features_in_ == X.shape[1]
+    np.testing.assert_array_equal(np.asarray(b.X_train_), X)
+    np.testing.assert_array_equal(a.predict(X[:5]), b.predict(packed[:5]))
+    np.testing.assert_array_equal(a.sample_y(X[:3], random_state=0), b.sample_y(packed[:3], random_state=0))
+    # uint64 words of the same bytes give the same columns
+    np.testing.assert_array_equal(b.predict(packed[:5].view(np.uint64)), b.predict(packed[:5]))
+    c = mojolearn.GaussianProcessClassifier(mojolearn.TanimotoKernel()).fit(packed, (y > 1).astype(int))
+    assert c.n_features_in_ == X.shape[1]
+    # a mixed tree and signed words keep reading the values as counts
+    mixed = mojolearn.GaussianProcessRegressor(mojolearn.TanimotoKernel() + mojolearn.RBF(1.0)).fit(packed, y)
+    assert mixed.n_features_in_ == packed.shape[1]
+    signed = mojolearn.GaussianProcessRegressor(mojolearn.TanimotoKernel()).fit(packed.astype(np.int16), y)
+    assert signed.n_features_in_ == packed.shape[1]
+
+
 def test_minmax_composed_matches_numpy():
     X = _counts(40)
     y = X[:, :6].sum(1).astype(np.float32)

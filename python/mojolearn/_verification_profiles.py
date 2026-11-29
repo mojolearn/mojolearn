@@ -104,7 +104,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'ops-count-samplers', 'neural-scvi',
                           # scvi-2 end
                           # gnn-edge-1 begin: message passing with edge features, one seeded backward each and a fit
-                          'ops-gnn-edge-conv',
+                          'ops-gnn-nn-conv',
                           'ops-gnn-dmpnn',
                           'ops-gnn-mesh-block',
                           # gnn-edge-1 end

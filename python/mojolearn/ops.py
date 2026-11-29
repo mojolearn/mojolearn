@@ -119,7 +119,7 @@ _OP = {
     "gamma_sample": 246, "poisson_sample": 247,
     # scvi-2 end
     # gnn-edge-1 begin
-    "edge_conv": 300, "dmpnn": 301, "mesh_block": 302,
+    "nn_conv": 300, "dmpnn": 301, "mesh_block": 302,
     # gnn-edge-1 end
     # onnx-ops-4 begin
     "scatter_nd": 117, "non_max_suppression": 250, "non_max_suppression_count": 251,
@@ -3601,8 +3601,12 @@ class Session:
         return _SESSION_CALL(self, "trapezoid_scan", (v, k, q, dt, A, trap, D, heads))
     # session-ops-rest end
     # gnn-edge-1 begin ---------------------------------------- message passing with edge features
-    def edge_conv(self, x, src, dst, weight, aggr="add", root_weight=None, bias=None):
+    def nn_conv(self, x, src, dst, weight, aggr="add", root_weight=None, bias=None):
         """The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).
+
+        This is not PyG's ``EdgeConv`` (which applies a network to ``[x_i, x_j - x_i]``). PyG's
+        ``root_weight=True, bias=True`` defaults correspond to passing both tensors; here each term is added
+        only when its tensor is given.
 
         Each edge ``e`` from node ``src[e]`` to node ``dst[e]`` carries its own ``(in, out)`` matrix
         ``W_e``, and node ``i`` receives
@@ -3626,7 +3630,8 @@ class Session:
         weight : tensor
             ``(num_edges, in_channels, out_channels)`` or ``(num_edges, in_channels * out_channels)``.
         aggr : {'add', 'sum', 'mean', 'max'}, default 'add'
-            How the messages of a node are combined. A node no edge reaches gets 0.
+            How the messages of a node are combined. A node no edge reaches gets 0. PyG's other
+            aggregations ('min', 'mul', lists of aggregations) are refused.
         root_weight : tensor, optional
             ``(in_channels, out_channels)`` (``x_dst``'s width for a pair): adds ``x_i root_weight``
             (PyG's ``root_weight=True``).
@@ -3650,15 +3655,15 @@ class Session:
         ...     edge_attr = s.tensor(rng.standard_normal((5, 2), dtype=np.float32))
         ...     theta = s.tensor(rng.standard_normal((2, 3 * 8), dtype=np.float32))
         ...     w = s.linear(edge_attr, theta)
-        ...     s.shape(s.edge_conv(x, src, dst, w, aggr="mean"))
+        ...     s.shape(s.nn_conv(x, src, dst, w, aggr="mean"))
         (4, 8)
         """
-        return _SESSION_CALL(self, "edge_conv", (x, src, dst, weight, aggr, root_weight, bias))
+        return _SESSION_CALL(self, "nn_conv", (x, src, dst, weight, aggr, root_weight, bias))
 
     def dmpnn(self, atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o,
               b_i=None, b_h=None, depth=3, activation="relu", aggregation="mean", aggregation_norm=100.0,
               atom_messages=False, undirected=False, dropout=0.0, training=False, seed=0, counter=0, ffn=(),
-              ffn_activation=None, V_d=None, W_d=None, b_d=None, X_d=None, batch_norm=False):
+              ffn_activation=None, V_d=None, W_d=None, b_d=None, X_d=None, batch_norm=False, ffn_dropout=None):
         """Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.
 
         The molecules form one graph: every bond appears as two directed bonds ``src[b] -> dst[b]``, and
@@ -3699,6 +3704,7 @@ class Session:
             'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'silu' (or 'swish'), 'gelu' or 'sigmoid'.
         aggregation : {'mean', 'sum', 'norm'}, default 'mean'
             How each molecule combines its atoms; 'norm' is the sum divided by ``aggregation_norm``.
+            chemprop's command line trains with 'norm'.
         aggregation_norm : float, default 100.0
         atom_messages : bool, default False
             Pass messages on atoms instead of bonds (chemprop's ``AtomMessagePassing``).
@@ -3723,13 +3729,18 @@ class Session:
         X_d : tensor, optional
             Extra molecule descriptors ``(num_molecules, d_xd)``, joined to each fingerprint before the head.
         batch_norm : bool, default False
-            ``True`` is refused: pass ``ffn=()``, apply :meth:`batch_norm` to the fingerprints and then the
-            head's :meth:`linear` layers.
+            ``True`` is refused: pass ``ffn=()`` and ``X_d=None``, apply :meth:`batch_norm` to the
+            fingerprints, join ``X_d`` (chemprop normalises before joining the descriptors), then the head's
+            :meth:`linear` layers.
+        ffn_dropout : float, optional
+            The head's dropout probability (chemprop's predictor ``dropout``); ``dropout`` when None.
 
         Returns
         -------
         tensor
-            ``(num_molecules, hidden_size)``, or with a head ``(num_molecules, outputs)``.
+            ``(num_molecules, hidden_size)``, or with a head ``(num_molecules, outputs)``: the head's raw
+            outputs (chemprop's training outputs); apply a sigmoid, a softmax or the target scaling for
+            chemprop's ``predict`` outputs. chemprop's default head (``n_layers=1``) is two ``ffn`` pairs.
 
         Example
         -------
@@ -3753,7 +3764,8 @@ class Session:
         return _SESSION_CALL(self, "dmpnn", (atom_features, bond_features, src, dst, rev, batch, num_molecules,
                                              W_i, W_h, W_o, b_o, b_i, b_h, depth, activation, aggregation,
                                              aggregation_norm, atom_messages, undirected, dropout, training, seed,
-                                             counter, ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm))
+                                             counter, ffn, ffn_activation, V_d, W_d, b_d, X_d, batch_norm,
+                                             ffn_dropout))
 
     def mesh_block(self, grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation="swish", eps=1e-5,
                    gnn_msg_steps=None):

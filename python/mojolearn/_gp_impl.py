@@ -337,9 +337,20 @@ class TanimotoKernel(Kernel):
     ``k(x, x) = variance`` for every row. Combine it with the other kernels
     by ``+`` and ``*``, for example ``TanimotoKernel() + WhiteKernel(0.1)``.
 
-    Pass one column per bit: bit-packed words (``numpy.packbits``) are read
-    as counts, not unpacked; ``numpy.unpackbits(packed, axis=1)`` gives the
-    rows this kernel expects.
+    Bit-packed fingerprints are read as their bits, as
+    :func:`tanimoto_similarity` reads them: when every feature-reading part
+    of the model's kernel is a ``TanimotoKernel``, an unsigned integer X
+    (``numpy.packbits(bits, axis=1)`` rows, or uint32 / uint64 words of the
+    same bytes) is unpacked to one column per bit, so ``fit``, ``predict``
+    and ``sample_y`` take the packed rows and ``n_features_in_`` counts
+    bits. Signed integers, floats, and a kernel combining Tanimoto with
+    another feature kernel read the values as counts (the continuous
+    Tanimoto similarity).
+
+    GAUCHE adds ``eps = 1e-6`` to the numerator and denominator and clamps
+    negative values to 0; this kernel is exact: an all-zero row has
+    similarity 0 with a non-zero row, and real-valued rows with negative
+    entries are not clamped.
 
     Parameters
     ----------

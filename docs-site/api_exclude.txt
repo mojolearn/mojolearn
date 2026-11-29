@@ -389,7 +389,7 @@ SCVI.save	not yet in a release verification (audit-api: writes the model directo
 SCVI.load	not yet in a release verification (audit-api: reads the model directory's npz)
 # scvi-2 end
 # gnn-edge-1 begin: message passing with edge features of ops.Session
-Session.edge_conv	not yet in a release verification
+Session.nn_conv	not yet in a release verification
 Session.dmpnn	not yet in a release verification
 Session.mesh_block	not yet in a release verification
 # gnn-edge-1 end

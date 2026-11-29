@@ -1698,7 +1698,7 @@ mojolearn.ops.Session.ifftn	ops-spectral	called by the lane (audit-verify, 2026-
 mojolearn.ops.Session.rfft2	ops-spectral	called by the lane (audit-verify, 2026-11-29)
 mojolearn.ops.Session.irfft2	ops-spectral	called by the lane (audit-verify, 2026-11-29)
 mojolearn.ops.Session.afno2d	ops-spectral	called by the lane (audit-verify, 2026-11-29)
-mojolearn.ops.Session.edge_conv	ops-gnn-edge-conv	called by the lane (audit-verify, 2026-11-29)
+mojolearn.ops.Session.nn_conv	ops-gnn-nn-conv	called by the lane (audit-verify, 2026-11-29; renamed with Session.nn_conv by merge-wave-10)
 mojolearn.ops.Session.dmpnn	ops-gnn-dmpnn	called by the lane (audit-verify, 2026-11-29)
 mojolearn.ops.Session.mesh_block	ops-gnn-mesh-block	called by the lane (audit-verify, 2026-11-29)
 mojolearn.ops.Session.conv_transpose3d	ops-conv-layers	called by the lane (audit-verify, 2026-11-29)

@@ -199,11 +199,13 @@ def test_refusals():
 @pytest.mark.parametrize("grid", ["legendre-gauss", "equiangular", "lobatto"])
 def test_sht_constant_field(grid):
     sht = fft.RealSHT(8, 16, grid=grid)
-    assert (sht.nlat, sht.nlon, sht.lmax, sht.mmax, sht.grid, sht.norm, sht.csphase) == (8, 16, 8, 9, grid, "ortho",
-                                                                                         True)
+    lmax = 7 if grid == "lobatto" else 8  # torch_harmonics/sht.py:97: lmax or nlat - 1 on the Lobatto grid
+    assert (sht.nlat, sht.nlon, sht.lmax, sht.mmax, sht.grid, sht.norm, sht.csphase) == (8, 16, lmax, 9, grid,
+                                                                                         "ortho", True)
+    assert fft.RealSHT(8, 16, lmax=0, mmax=0, grid=grid).lmax == lmax  # 0 takes the default, as `or` does
     field = np.full((2, 8, 16), 3.0, dtype=np.float32)
     a = _c(sht(field))
-    assert a.shape == (2, 8, 9)
+    assert a.shape == (2, lmax, 9)
     want = np.zeros_like(a)
     want[:, 0, 0] = 3.0 * np.sqrt(4 * np.pi)
     _close(a, want, tol=1e-5)

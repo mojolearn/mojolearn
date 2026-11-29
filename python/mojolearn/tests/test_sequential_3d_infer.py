@@ -36,6 +36,9 @@ def test_3d_layers_describe_their_arguments():
     (lambda m: m.flip(9), r"\[-8, 8\]"),
     (lambda m: m.flip(()), "at least one"),
     (lambda m: m.batch_norm3d(2, momentum=2.0), "momentum"),
+    (lambda m: m.batch_norm3d(2, momentum=None), "momentum=None"),  # torch's cumulative average, not built
+    (lambda m: m.batch_norm3d(2, affine=False), "affine=False"),
+    (lambda m: m.batch_norm3d(2, track_running_stats=False), "track_running_stats=False"),
     (lambda m: m.instance_norm3d(2, momentum=None), "momentum=None"),
 ])
 def test_3d_layer_refusals_at_add(call, message):
@@ -214,6 +217,8 @@ def test_sliding_window_takes_a_weight_map_and_a_3d_model():
     (dict(with_coord=True), "with_coord"),
     (dict(device="cpu"), "sw_device and device"),
     (dict(roi_size=8), "roi_size must equal"),
+    (dict(roi_size=(None, 0)), "roi_size must equal"),  # MONAI: None / <= 0 is the volume's size (6, not the window)
+    (dict(buffer_dim="x"), "buffer_dim must be an integer"),
     (dict(overlap=1.0), r"overlap must be in \[0, 1\)"),
     (dict(sigma_scale=0.0), "sigma_scale"),
     (dict(mode="median"), "mode must be one of"),

@@ -232,9 +232,15 @@ def _pil_filter(v: PythonObject, where: String, context: PythonObject) raises ->
             return IMG_PIL_BICUBIC
         if s == "lanczos":
             return IMG_PIL_LANCZOS
+        if s == "mks2013" or s == "mks2021":
+            raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (PIL/Image.py:153-164) are"
+                        + " not supported; use 'lanczos' or 'bicubic'")
         raise Error("ValueError: " + where + ": resample must be one of 'nearest', 'box', 'bilinear', 'hamming',"
                     + " 'bicubic', 'lanczos' or Pillow's code 0..5, got " + family_repr(v))
     var code = _img_int(v, "resample", where, context)
+    if code == 6 or code == 7:
+        raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (codes 6 and 7) are not"
+                    + " supported; use 'lanczos' or 'bicubic'")
     if code < 0 or code > 5:
         raise Error("ValueError: " + where + ": Unknown resampling filter (" + String(code) + ")")
     return code

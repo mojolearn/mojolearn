@@ -184,8 +184,8 @@ FAMILIES = (
                         # scvi-2 begin: the count samplers and SCVI (tools/identity_lanes/scvi.py)
                         "ops-count-samplers", "neural-scvi",
                         # scvi-2 end
-                        # gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (tools/identity_lanes/gnn_edge.py)
-                        "ops-gnn-edge-conv",
+                        # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (tools/identity_lanes/gnn_edge.py)
+                        "ops-gnn-nn-conv",
                         "ops-gnn-dmpnn",
                         "ops-gnn-mesh-block",
                         # gnn-edge-1 end
@@ -443,7 +443,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
     "ops-count-samplers": "Session: gamma_sample, poisson_sample",  # lane scvi-2
     "neural-scvi": "SCVI: fit (KL warm-up, validation, early stopping), latent, normalized expression, predictive sample, ELBO",  # lane scvi-2
-    "ops-gnn-edge-conv": "Session: edge_conv (NNConv), aggr add / mean / max, Program",  # lane gnn-edge-1
+    "ops-gnn-nn-conv": "Session: nn_conv (NNConv), aggr add / mean / max, Program",  # lane gnn-edge-1
     "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
     "ops-scatter-nd-nms": "Session: scatter_nd (none, add, mul, min, max), non_max_suppression and its count",  # onnx-ops-4
@@ -567,7 +567,7 @@ PUBLIC_PENDING_LANES = {
     "ops-flip": "no reference",  # nn-3d-infer
     "ops-count-samplers": "no reference",  # lane scvi-2
     "neural-scvi": "no reference",  # lane scvi-2
-    "ops-gnn-edge-conv": "no reference",  # lane gnn-edge-1
+    "ops-gnn-nn-conv": "no reference",  # lane gnn-edge-1
     "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1
     "ops-scatter-nd-nms": "no reference",  # onnx-ops-4
