@@ -10,7 +10,7 @@ from x_neighbors.items import FP, IP
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, GP_NST, gp_item, pr_drive, lv_drive, pr_drive_csr, lv_drive_csr,
-    ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive,
+    ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive, ph_drive, sr_cut_drive,
 )
 
 
@@ -267,4 +267,26 @@ def op_size_relabel(labels: Int, n: Int, c: Int) raises:
     """Community labels renumbered by size in place (graph_par.sr_drive), on this column."""
     var ex = GraphDev(0, 0)
     sr_drive(ex, n, c, labels)
+    _ = ex^
+
+
+def op_phenograph_graph(
+    indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+    n: Int, nnz: Int, k_uniform: Int, prune: Int,
+) raises:
+    """PhenoGraph's symmetrized Jaccard kNN graph on the device
+    (graph_par.ph_drive, lane sc-cyto-2): a CSR of neighbor lists, or an
+    (n, k_uniform) index array (indptr unused), in; the CSR out (room
+    2 * nnz)."""
+    var ex = GraphDev(0, 0)
+    ph_drive(ex, n, nnz, indptr, indices, k_uniform, prune, out_indptr, out_indices, out_data, info)
+    _ = ex^
+
+
+def op_size_relabel_cut(labels: Int, info: Int, n: Int, c: Int, min_size: Int) raises:
+    """Labels renumbered by size, then those of communities of min_size
+    members or fewer set to -1, in place (graph_par.sr_cut_drive), on this
+    column; info[0] the kept count."""
+    var ex = GraphDev(0, 0)
+    sr_cut_drive(ex, n, c, labels, min_size, info)
     _ = ex^
