@@ -116,7 +116,9 @@ def _(ml, X, yc, yr, Xh=None):
         gauss=_functions_d(gl(p(fields))),
         equi=_functions_d(eq(p(fields))),
         inverse=_functions_d(inv(p(coeffs))),
-        lobatto=_functions_d(lob(p(fields)))), form="scalar")
+        lobatto=_functions_d(lob(p(fields))),
+        # lane audit-verify (2026-11-29): the float32 (real, imaginary) pairs output, which no part reached
+        pairs=_functions_d(gl(p(fields), pairs=True))), form="scalar")
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-fft-c2c", "fn-fft-real", "fn-fft-nd", "fn-fft-helpers", "fn-fft-sht")
