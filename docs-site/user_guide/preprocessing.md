@@ -68,6 +68,8 @@ matrix in CSR form; the first three return a sparse result for a sparse input.
   words or genes; every column is still divided by that total. `exclude_highly_expressed=True` finds that subset
   for you: it leaves out every column holding more than `max_fraction` of some row's total.
 - `Log1pTransformer` applies `log(1 + x)`, in base `base` when given.
+- `ArcsinhTransformer` applies `asinh(x / cofactor)`, the transform of cytometry intensities, and undoes it with
+  `inverse_transform`; it accepts negative values ([single-cell preprocessing](single_cell_preprocessing.md#cytometry)).
 - `ClippedStandardScaler` centers and scales each column by its sample standard deviation and clips the result at
   `max_value`; with `zero_center=False` it only scales, which keeps a sparse input sparse.
 - `RegressOut` removes the part of every column explained by covariates you pass as `y`, such as each row's total.

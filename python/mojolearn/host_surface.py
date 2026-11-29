@@ -1429,6 +1429,8 @@ TRAINING_LANE_NAMES = {
     "umap-neighbors-graph": "neighbors_graph and UMAP.graph_, exact",
     "umap-neighbors-graph-ivf": "neighbors_graph and UMAP.graph_, IVF",
     "umap-supplied-graph": "UMAP from a supplied k-NN distance or connectivities graph",
+    # lane nlme-1 (2026-11-29): RECORD OWED, the release's one verification records it
+    "nlme": "population nonlinear mixed-effects models (FOCEI, FOCE, FO)",
 }
 # The expansion lanes' covered lanes (`_surface_<lane>.py`; see EXPANSION_LANES).
 TRAINING_LANE_NAMES = _merge_expansion("TRAINING_LANE_NAMES", TRAINING_LANE_NAMES)
@@ -4640,6 +4642,33 @@ FAMILIES = (
         wheel_note="Ships: native orchestration for the existing model-selection public API.",
         ships_in_wheel=True,
     ),
+    dict(
+        # lane nlme-1 (2026-11-29): NonlinearMixedEffects on the CPU column, its own
+        # host binding (bindings/_mojolearn_nlme_host.mojo); it routes `_mojolearn_nlme`
+        # on a CPU-only install. Its estimation, covariance step, diagnostics, predict
+        # and simulate run one task per subject (nlme/host_backend.mojo).
+        family="nlme",
+        binding="_mojolearn_nlme_host",
+        routes="_mojolearn_nlme",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("nlme",),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("NonlinearMixedEffects",),
+        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI)",
+        host_modules=("nlme/host_backend.mojo", "nlme/subject.mojo", "nlme/diagnostics.mojo"),
+        exports=(
+            "nlme_host_numeric_mode", "nlme_host_vendor", "nlme_host_column", "nlme_host_sabotage",
+            "nlme_vendor", "nlme_numeric_mode", "nlme_native_call",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the population model fits (FO, FOCE, FOCEI), their covariance step, predictions, residuals "
+            "and simulation on the CPU column, one training lane."
+        ),
+        ships_in_wheel=True,
+    ),
 )
 # The expansion lanes' host families (`_surface_<lane>.py`; see EXPANSION_LANES).
 FAMILIES = _merge_expansion("FAMILIES", FAMILIES)
@@ -5341,6 +5370,7 @@ PUBLIC_PENDING_LANES = {
     # lane sc-prep-1 (2026-11-28): the count-data transformers' new lanes; RECORD OWED (the next release record)
     "x-prep-total-count-normalizer": "no reference",
     "x-prep-log1p-transformer": "no reference",
+    "x-prep-arcsinh-transformer": "no reference",  # lane sc-cyto-1 (2026-11-29); RECORD OWED
     "x-prep-clipped-standard-scaler": "no reference",
     "x-prep-highly-variable-genes": "no reference",
     "x-prep-regress-out": "no reference",
@@ -5383,6 +5413,9 @@ PUBLIC_PENDING_LANES = {
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
     "x-cluster-harmony": "no reference",
+    # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "fn-survival-km": "no reference",
+    "fn-survival-logrank": "no reference",
     "fn-connected-components": "no reference",
     "fn-f-classif": "no reference",
     "fn-f-regression": "no reference",
@@ -5707,6 +5740,8 @@ PUBLIC_PENDING_LANES = {
     # lane sc-graph-1 (2026-11-28): the single-cell graph lanes; RECORD OWED (the next release record)
     "x-neighbors-snn": "no reference",
     "x-neighbors-paga": "no reference",
+    # lane chem-graph-1 (2026-11-29): RECORD OWED (the next release record)
+    "x-neighbors-fingerprint": "no reference",
     "x-neighbors-nearest-centroid-score": "no reference",
     "x-neighbors-ocsvm-fit-predict": "no reference",
     "x-neighbors-ocsvm-score-samples": "no reference",

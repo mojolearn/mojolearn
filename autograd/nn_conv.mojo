@@ -26,6 +26,9 @@
 #   reflect / replicate pad   forward 1, backward 1 (x_cnn's pad bodies).
 #   upsample         forward 1, backward 1 (the gather).
 #   pixel (un)shuffle a view, a permute (a strided view) and a view: forward 1 copy, backward 1.
+#   conv_transpose3d (lane nn-layers-3d) the same launches with the depth words set (the tape convolution's
+#                    bodies read them) and OP_NNC_CT3_OUT for the output; the same tag and VJP.
+#   upsample3d       forward 1 (OP_NNC_UP3, nearest or trilinear), backward 1 (OP_NNC_UP3_VJP, the gather).
 # Host work here is shape metadata and descriptor words, once per recorded node: no loop over data.
 from std.memory import bitcast
 from std.sys.compile import is_defined
@@ -42,6 +45,7 @@ from autograd.rules_conv2d import rn_conv_gemm, rn_conv_group_gemm, rn_conv_grou
 from autograd.nn_conv_ops import (
     OP_NNC_CT_OUT, OP_NNC_PAD, OP_NNC_PAD_VJP, OP_NNC_AAVG_BLK, OP_NNC_AAVG_FIN, OP_NNC_AAVG_VJP,
     OP_NNC_AMAX, OP_NNC_AMAX_VJP, OP_NNC_UP, OP_NNC_UP_VJP,
+    OP_NNC_CT3_OUT, OP_NNC_UP3, OP_NNC_UP3_VJP,  # lane nn-layers-3d
 )
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
@@ -52,6 +56,9 @@ comptime NNC_TAG_PAD = 561
 comptime NNC_TAG_ADAPT_AVG = 562
 comptime NNC_TAG_ADAPT_MAX = 563
 comptime NNC_TAG_UPSAMPLE = 564
+#: lane nn-layers-3d: the 3-D upsampling (the 3-D transposed convolution is NNC_TAG_CONV_TRANSPOSE: its VJP is
+#: depth-aware through its descriptor words)
+comptime NNC_TAG_UPSAMPLE3 = 565
 comptime NNC_TAG_FIRST = 560
 comptime NNC_TAG_LAST = 575
 
@@ -67,12 +74,12 @@ def _sh(dims: List[Int]) raises -> ShapeN:
     return rn_shape(dims, "nn_conv")
 
 
-def _words(block: List[Int32]) -> List[Int]:
+def _depth_words(block: List[Int32], depth: List[Int]) -> List[Int]:
     """A conv node's descriptor: x_cnn's CP_ block, then the RN_DEPTH_LEN depth words of a node without a depth
     axis (lane nn-integrate, 2026-11-23: nn-conv3d's rankn_conv_ops bodies read the depth words after the CP_
     block; without them OP_RNV_CONV_GROWS / IM2COL / CONV_OUT read past the descriptor, and the transposed
-    convolution's bias came out wrong)."""
-    var depth = rn_flat_depth()
+    convolution's bias came out wrong). Lane nn-layers-3d: the depth words are the caller's, rn_flat_depth()
+    for a 2-D node and the real depth of a 3-D transposed convolution."""
     var words = List[Int](capacity=len(block) + len(depth))
     for v in block:  # small-loop(len(block): the CP_ parameter block, 17 words)
         words.append(Int(v))
@@ -95,16 +102,51 @@ def nn_conv_transpose2d[E: Exec](
     PyTorch's conv_transpose2d: the output (N, C_out, OH, OW), OH = (H - 1) stride - 2 padding +
     dilation (KH - 1) + output_padding + 1, is the adjoint of the convolution of that output with the
     same weight, stride, padding and dilation (whose output is x), plus bias (C_out)."""
+    return _conv_transpose[E, False](tape, ex, x, weight, bias, 1, stride_h, stride_w, 0, padding_h, padding_w,
+                                     0, out_pad_h, out_pad_w, 1, dilation_h, dilation_w, groups)
+
+
+def nn_conv_transpose3d[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor],
+    stride_d: Int, stride_h: Int, stride_w: Int, padding_d: Int, padding_h: Int, padding_w: Int,
+    out_pad_d: Int, out_pad_h: Int, out_pad_w: Int, dilation_d: Int, dilation_h: Int, dilation_w: Int, groups: Int,
+) raises -> Tensor:
+    """The 3-D transposed convolution of x (N, C_in, D, H, W) with weight (C_in, C_out // groups, KD, KH, KW), as
+    PyTorch's conv_transpose3d (lane nn-layers-3d): nn_conv_transpose2d's launches with the depth words set (the
+    tape convolution's depth-aware bodies), the output (N, C_out, OD, OH, OW)."""
+    return _conv_transpose[E, True](tape, ex, x, weight, bias, stride_d, stride_h, stride_w, padding_d, padding_h,
+                                    padding_w, out_pad_d, out_pad_h, out_pad_w, dilation_d, dilation_h, dilation_w,
+                                    groups)
+
+
+def _conv_transpose[E: Exec, VOL: Bool](
+    mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor],
+    stride_d: Int, stride_h: Int, stride_w: Int, padding_d: Int, padding_h: Int, padding_w: Int,
+    out_pad_d: Int, out_pad_h: Int, out_pad_w: Int, dilation_d: Int, dilation_h: Int, dilation_w: Int, groups: Int,
+) raises -> Tensor:
+    """The one transposed convolution (lane nn-layers-3d: nn_conv_transpose2d's body, moved here; VOL selects at
+    compile time the rank-5 form with its depth words and OP_NNC_CT3_OUT, so the 2-D instantiation has the 2-D
+    function's checks, words, reservations and launches, in the same order)."""
     var sx = tape.shape_of(x)
     var sw = tape.shape_of(weight)
-    if sx.ndim != 4 or sw.ndim != 4:
-        raise Error("conv_transpose: x and weight must be rank-4 tensors")
+    comptime if VOL:
+        if sx.ndim != 5 or sw.ndim != 5:
+            raise Error("conv_transpose3d: x and weight must be rank-5 tensors")
+    else:
+        if sx.ndim != 4 or sw.ndim != 4:
+            raise Error("conv_transpose: x and weight must be rank-4 tensors")
+    comptime ax = 1 if VOL else 0
     var N = sx.d[0]
     var Cin = sx.d[1]
-    var H = sx.d[2]
-    var W = sx.d[3]
-    var KH = sw.d[2]
-    var KW = sw.d[3]
+    var D = 1
+    var KD = 1
+    comptime if VOL:
+        D = sx.d[2]
+        KD = sw.d[2]
+    var H = sx.d[2 + ax]
+    var W = sx.d[3 + ax]
+    var KH = sw.d[2 + ax]
+    var KW = sw.d[3 + ax]
     if groups < 1 or Cin % groups != 0 or sw.d[0] != Cin:
         raise Error("conv_transpose: weight's first dimension must equal x's channels, and groups divide it")
     var Cout = sw.d[1] * groups
@@ -112,9 +154,15 @@ def nn_conv_transpose2d[E: Exec](
         raise Error("conv_transpose: stride and dilation must be positive and padding non-negative")
     if out_pad_h < 0 or out_pad_w < 0 or out_pad_h >= stride_h or out_pad_w >= stride_w:
         raise Error("conv_transpose: output_padding must be non-negative and smaller than stride")
+    var OD = 1
+    comptime if VOL:
+        if stride_d < 1 or dilation_d < 1 or padding_d < 0 or out_pad_d < 0 or out_pad_d >= stride_d:
+            raise Error("conv_transpose3d: the depth's stride and dilation must be positive, padding non-negative "
+                        + "and output_padding smaller than stride")
+        OD = (D - 1) * stride_d - 2 * padding_d + dilation_d * (KD - 1) + out_pad_d + 1
     var OH = (H - 1) * stride_h - 2 * padding_h + dilation_h * (KH - 1) + out_pad_h + 1
     var OW = (W - 1) * stride_w - 2 * padding_w + dilation_w * (KW - 1) + out_pad_w + 1
-    if OH < 1 or OW < 1:
+    if OH < 1 or OW < 1 or OD < 1:
         raise Error("conv_transpose: the output would be empty (padding too large)")
     var has_bias = Bool(bias)
     if has_bias:
@@ -128,9 +176,19 @@ def nn_conv_transpose2d[E: Exec](
     var block = conv_params(raw)
     if Int(block[CP_OH]) != H or Int(block[CP_OW]) != W:
         raise Error("conv_transpose: the geometry does not invert (output_padding must be smaller than stride)")
-    var rows = N * H * W
-    var ckk = Cout * KH * KW
-    var desc = tape.descriptor(ex, _words(block))
+    var depth = rn_flat_depth()
+    comptime if VOL:
+        # the depth by the same rule (x_cnn conv_params over the depth as its height, as _rankn_conv does): the
+        # convolution's input depth is OD, its output depth D
+        var rawd: List[Int] = [N, Cout, OD, 1, Cin, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0, 0]
+        if Int(conv_params(rawd)[CP_OH]) != D:
+            raise Error("conv_transpose3d: the depth's geometry does not invert (output_padding must be smaller "
+                        + "than stride)")
+        depth = [OD, KD, stride_d, padding_d, dilation_d, D]
+    var rows = N * D * H * W
+    var taps = KD * KH * KW
+    var ckk = Cout * taps
+    var desc = tape.descriptor(ex, _depth_words(block, depth))
     var xv = tape.value_of(ex, x)
     var wv = tape.value_of(ex, weight)
     var bv = dummy_ptr()
@@ -143,14 +201,14 @@ def nn_conv_transpose2d[E: Exec](
     g.p1 = xrows
     g.p11 = desc
     ex.launch[OP_RNV_CONV_GROWS](g, rows * Cin)
-    # dcols [rows, C_out KH KW] = xrows @ W
+    # dcols [rows, C_out KD KH KW] = xrows @ W
     var dcols = tape.reserve(ex, rows * ckk)
     if groups == 1:
         rn_conv_gemm(ex, dcols, xrows, wv, rows, ckk, Cin, Cin, 1, ckk, 1)
     else:
-        var cdesc = tape.descriptor(ex, rn_conv_group_words(RNG_DCOLS, rows, Cout, Cin, KH * KW, groups))
+        var cdesc = tape.descriptor(ex, rn_conv_group_words(RNG_DCOLS, rows, Cout, Cin, taps, groups))
         rn_conv_group_gemm(ex, dcols, xrows, wv, cdesc, rows * ckk)
-    var count = N * Cout * OH * OW
+    var count = N * Cout * OD * OH * OW
     var out = tape.reserve(ex, count)
     var o = Args()
     o.p0 = dcols
@@ -158,7 +216,10 @@ def nn_conv_transpose2d[E: Exec](
     o.p2 = bv
     o.p11 = desc
     o.i0 = 1 if has_bias else 0
-    ex.launch[OP_NNC_CT_OUT](o, count)
+    comptime if VOL:
+        ex.launch[OP_NNC_CT3_OUT](o, count)
+    else:
+        ex.launch[OP_NNC_CT_OUT](o, count)
     var rec = tape.is_recording()
     var need_x = rec and tape.requires_grad(x)
     var need_w = rec and tape.requires_grad(weight)
@@ -170,23 +231,27 @@ def nn_conv_transpose2d[E: Exec](
         saved.p1 = tape.reserve(ex, rows * ckk)  # the upstream's im2col
     if need_x:
         saved.p2 = tape.reserve(ex, rows * Cin)  # dx in the row layout
-    var orows = N * OH * OW
+    var orows = N * OD * OH * OW
     if need_b:
         saved.p3 = tape.reserve(ex, orows * Cout)
         saved.p5 = tape.reserve(ex, fold_partials(orows, Cout, AXIS_ROWS))
-        # a 1x1 convolution over the output: its CP_* words put the upstream in row layout
+        # a 1x1 convolution over the output: its CP_* words put the upstream in row layout (for a volume, a
+        # 1x1x1 convolution: its depth words [OD, 1, 1, 0, 1, OD])
         var braw: List[Int] = [N, Cout, OH, OW, Cout, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0]
-        saved.p4 = tape.descriptor(ex, _words(conv_params(braw)))
+        var bdepth = rn_flat_depth()
+        comptime if VOL:
+            bdepth = [OD, 1, 1, 0, 1, OD]
+        saved.p4 = tape.descriptor(ex, _depth_words(conv_params(braw), bdepth))
     if groups > 1:
         if need_w:
-            saved.p6 = tape.descriptor(ex, rn_conv_group_words(RNG_DW, rows, Cout, Cin, KH * KW, groups))
+            saved.p6 = tape.descriptor(ex, rn_conv_group_words(RNG_DW, rows, Cout, Cin, taps, groups))
         if need_x:
-            saved.p7 = tape.descriptor(ex, rn_conv_group_words(RNG_FWD, rows, Cout, Cin, KH * KW, groups))
+            saved.p7 = tape.descriptor(ex, rn_conv_group_words(RNG_FWD, rows, Cout, Cin, taps, groups))
     saved.i0 = 1 if has_bias else 0
     saved.i1 = rows
     saved.i2 = ckk
     saved.i3 = Cin
-    saved.i4 = N * Cin * H * W
+    saved.i4 = N * Cin * D * H * W
     saved.i5 = 1 if need_x else 0
     saved.i6 = 1 if need_w else 0
     saved.i7 = 1 if need_b else 0
@@ -196,7 +261,13 @@ def nn_conv_transpose2d[E: Exec](
     var inputs: List[Tensor] = [x, weight]
     if has_bias:
         inputs.append(bias.value())
-    var od: List[Int] = [N, Cout, OH, OW]
+    var od = List[Int]()
+    od.append(N)
+    od.append(Cout)
+    comptime if VOL:
+        od.append(OD)
+    od.append(OH)
+    od.append(OW)
     return tape.custom_nd(ex, inputs, out, _sh(od), NNC_TAG_CONV_TRANSPOSE, saved)
 
 
@@ -461,6 +532,37 @@ def nn_upsample[E: Exec](
     return tape.custom_nd(ex, [x], out, _sh(od), NNC_TAG_UPSAMPLE, saved)
 
 
+def nn_upsample3d[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, OD: Int, OH: Int, OW: Int, scale_d: Float32, scale_h: Float32,
+    scale_w: Float32, trilinear: Bool, align: Bool,
+) raises -> Tensor:
+    """x (N, C, D, H, W) resampled to (N, C, OD, OH, OW), as PyTorch's interpolate (mode 'nearest' or
+    'trilinear'), with the per-axis source scales of up_scale (lane nn-layers-3d). Forward 1 launch
+    (OP_NNC_UP3), backward 1 (OP_NNC_UP3_VJP, the gather); the per-plane math is the 2-D upsampling's body."""
+    var s = tape.shape_of(x)
+    if s.ndim != 5:
+        raise Error("upsample3d: x must be (N, C, D, H, W)")
+    if OD < 1 or OH < 1 or OW < 1:
+        raise Error("upsample3d: the output size must be positive")
+    var N = s.d[0]; var C = s.d[1]; var D = s.d[2]; var H = s.d[3]; var W = s.d[4]
+    var words: List[Int] = [N * C, D, H, W, OD, OH, OW, 1 if trilinear else 0, 1 if align else 0,
+                            _f32_word(scale_d), _f32_word(scale_h), _f32_word(scale_w)]
+    var desc = tape.descriptor(ex, words)
+    var count = N * C * OD * OH * OW
+    var out = tape.reserve(ex, count)
+    var a = Args()
+    a.p0 = tape.value_of(ex, x)
+    a.p1 = out
+    a.p11 = desc
+    ex.launch[OP_NNC_UP3](a, count)
+    var saved = Args()
+    saved.p11 = desc
+    saved.i4 = s.count()
+    saved.i5 = 1 if (tape.is_recording() and tape.requires_grad(x)) else 0
+    var od: List[Int] = [N, C, OD, OH, OW]
+    return tape.custom_nd(ex, [x], out, _sh(od), NNC_TAG_UPSAMPLE3, saved)
+
+
 # ---------------------------------------------------------------- pixel shuffle
 def nn_pixel_shuffle[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, r: Int, unshuffle: Bool) raises -> Tensor:
     """PyTorch's pixel_shuffle (C r^2, H, W) -> (C, H r, W r) per sample, out[c, h r + i, w r + j] =
@@ -511,7 +613,7 @@ struct NnConvRules(BackwardRules, ImplicitlyCopyable, Movable):
 
     def supports(self, tag: Int) -> Bool:
         return (tag == NNC_TAG_CONV_TRANSPOSE or tag == NNC_TAG_PAD or tag == NNC_TAG_ADAPT_AVG
-                or tag == NNC_TAG_ADAPT_MAX or tag == NNC_TAG_UPSAMPLE)
+                or tag == NNC_TAG_ADAPT_MAX or tag == NNC_TAG_UPSAMPLE or tag == NNC_TAG_UPSAMPLE3)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
@@ -541,5 +643,7 @@ struct NnConvRules(BackwardRules, ImplicitlyCopyable, Movable):
             ex.launch[OP_NNC_AMAX_VJP](a, saved.i4)
         elif tag == NNC_TAG_UPSAMPLE:
             ex.launch[OP_NNC_UP_VJP](a, saved.i4)
+        elif tag == NNC_TAG_UPSAMPLE3:  # lane nn-layers-3d, after every 2-D tag
+            ex.launch[OP_NNC_UP3_VJP](a, saved.i4)
         else:
             raise Error("nn_conv rules: unknown tag")

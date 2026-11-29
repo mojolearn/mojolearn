@@ -61,6 +61,9 @@ comptime OPS_GATHER_AXIS = 182
 comptime OPS_LOGSUMEXP = 183
 comptime OPS_SOFT_CROSS_ENTROPY = 184
 comptime OPS_SOFT_CROSS_ENTROPY_WEIGHTED = 185
+# lane nn-3d-infer (2026-11-29): flip(x, dims), torch.flip (autograd/rankn_layout.mojo rankn_flip: one slab copy, its
+# backward the same copy of the upstream); the family's last reserved code, tested after every code of before
+comptime OPS_FLIP = 189
 
 comptime _SOX_I32_MAX = 2147483647
 

@@ -56,6 +56,8 @@ struct UNetPlan(Copyable, Movable):
     var transposed: Bool
     var norm: Int
     var groups: Int
+    var vdepth: Int  # lane nn-layers-3d: the volume's depth of a 3-D U-Net, 0 for a 2-D one
+    var trilinear: Bool  # lane nn-layers-3d: upsampling='trilinear' (a 3-D U-Net's interpolating decoder)
 
     def __init__(out self):
         self.in_channels = 0
@@ -67,6 +69,8 @@ struct UNetPlan(Copyable, Movable):
         self.transposed = True
         self.norm = UNET_NORM_BATCH
         self.groups = 8
+        self.vdepth = 0
+        self.trilinear = False
 
 
 def unet_plan(mut mods: NativeModules, args: PythonObject, context: PythonObject) raises -> UNetPlan:
@@ -77,11 +81,12 @@ def unet_plan(mut mods: NativeModules, args: PythonObject, context: PythonObject
     var plan = UNetPlan()
     plan.in_channels = _positive(args[UNET_ARG_IN], "in_channels", 1, context)
     plan.out_channels = _positive(args[UNET_ARG_OUT], "out_channels", 1, context)
-    var hw = _nnc_pair(mods, args[UNET_ARG_SIZE], "size", False, context)
+    var hw = _unet_size(mods, args[UNET_ARG_SIZE], b, context)
     if hw[0] < 1:
         raise Error("size must be an integer or a (height, width) pair of integers")
     plan.height = hw[0]
     plan.width = hw[1]
+    plan.vdepth = hw[2]
     plan.depth = _positive(args[UNET_ARG_DEPTH], "depth", 1, context)
     if plan.depth > UNET_MAX_DEPTH:
         raise Error("depth must be at most " + String(UNET_MAX_DEPTH))
@@ -91,6 +96,10 @@ def unet_plan(mut mods: NativeModules, args: PythonObject, context: PythonObject
         raise Error("UNet: the height and width must be multiples of 2**depth = " + String(step)
                     + " (each of the " + String(plan.depth) + " poolings halves them); got " + String(plan.height)
                     + " x " + String(plan.width))
+    if plan.vdepth > 0 and plan.vdepth % step != 0:
+        # lane nn-layers-3d: a 3-D U-Net's poolings halve the depth too (reached only for a size triple)
+        raise Error("UNet: the depth, height and width must be multiples of 2**depth = " + String(step) + "; got "
+                    + String(plan.vdepth) + " x " + String(plan.height) + " x " + String(plan.width))
     var up = args[UNET_ARG_UPSAMPLING]
     if not Bool(py=py_call(b.isinstance, up, b.str)):
         raise Error("upsampling must be 'transposed' or 'bilinear'")
@@ -100,7 +109,13 @@ def unet_plan(mut mods: NativeModules, args: PythonObject, context: PythonObject
     elif up_name == "bilinear":
         plan.transposed = False
     else:
-        raise Error("upsampling must be 'transposed' or 'bilinear'")
+        # lane nn-layers-3d: 'trilinear', a 3-D U-Net's interpolating decoder, on this refusal path only
+        if up_name != "trilinear":
+            raise Error("upsampling must be 'transposed', 'bilinear' or (for a 3-D U-Net) 'trilinear'")
+        if plan.vdepth == 0:
+            raise Error("upsampling='trilinear' is for a 3-D U-Net: give size as (depth, height, width)")
+        plan.transposed = False
+        plan.trilinear = True
     var norm = args[UNET_ARG_NORM]
     if norm is None:
         plan.norm = UNET_NORM_NONE
@@ -123,8 +138,24 @@ def unet_plan(mut mods: NativeModules, args: PythonObject, context: PythonObject
     return plan^
 
 
+def _unet_size(mut mods: NativeModules, value: PythonObject, b: PythonObject, context: PythonObject) raises -> List[Int]:
+    """[height, width, depth]: _nnc_pair's int or (height, width) pair with depth 0 (a 2-D U-Net), or, lane
+    nn-layers-3d, a (depth, height, width) triple (a 3-D U-Net). Construction only, once per UNet call."""
+    if Bool(py=py_call(b.isinstance, value, Python.tuple(b.tuple, b.list))) and len(value) == 3:
+        var items = py_call(b.tuple, value)
+        var out: List[Int] = [_positive(items[1], "size", 1, context), _positive(items[2], "size", 1, context),
+                              _positive(items[0], "size", 1, context)]
+        return out^
+    var hw = _nnc_pair(mods, value, "size", False, context)
+    var out: List[Int] = [hw[0], hw[1], 0]
+    return out^
+
+
 def unet_input_shape(plan: UNetPlan) raises -> PythonObject:
-    """The model's input_shape, (in_channels, height, width)."""
+    """The model's input_shape, (in_channels, height, width), or (in_channels, depth, height, width) for a 3-D
+    U-Net (lane nn-layers-3d)."""
+    if plan.vdepth > 0:
+        return Python.tuple(plan.in_channels, plan.vdepth, plan.height, plan.width)
     return Python.tuple(plan.in_channels, plan.height, plan.width)
 
 
@@ -158,6 +189,10 @@ def _unet_double(mut mods: NativeModules, model: PythonObject, plan: UNetPlan, c
 def sequential_unet_layers(mut mods: NativeModules, model: PythonObject, plan: UNetPlan,
                            context: PythonObject) raises:
     """Append the U-Net of `plan` to `model` (a Sequential just constructed with unet_input_shape(plan))."""
+    if plan.vdepth > 0:
+        # lane nn-layers-3d: the 3-D U-Net (a size triple); the 2-D builder below is unchanged
+        _unet3d_layers(mods, model, plan, context)
+        return
     var keywords = Python.dict()
     var skips = List[Int]()
     for level in range(plan.depth + 1):  # driver-loop: over the encoder levels (model structure, no data)
@@ -183,6 +218,67 @@ def sequential_unet_layers(mut mods: NativeModules, model: PythonObject, plan: U
     # description admits the (C, *spatial) output before compile (SEQUENTIAL_UNET_OUTPUT_MARK; once compiled, the
     # loss decides: dice or dice_ce). The layer record is (code, a0, a1, scalar, arguments), as sequential_append
     # stores it.
+    var nk = sequential_keys()
+    var layers = py_item(sequential_fields(model), nk[].k__layers)
+    var record = py_item(layers, PythonObject(output))
+    py_setitem(layers, PythonObject(output), Python.tuple(record[0], record[1], record[2],
+                                                         PythonObject(SEQUENTIAL_UNET_OUTPUT_MARK), record[4]))
+
+
+# lane nn-layers-3d (2026-11-29): the 3-D U-Net (Cicek et al., 2016, the 3-D form of the same architecture), built
+# when size is a (depth, height, width) triple: the 2-D builder's levels with the 3-D layers, appended by
+# `sequential_add` as every layer is.
+#   double(c) = [conv3d(c, 3, padding=1, bias=norm is None), norm(c), relu] twice
+#   norm(c)   = batch_norm3d(c) | group_norm(num_groups, c) | instance_norm3d(c, affine=True) | none
+#   pool      = max_pool3d(2)
+#   up        = conv_transpose3d(c, 2, stride=2) ('transposed') or upsample3d(scale_factor=2, mode='trilinear',
+#               align_corners=True) ('trilinear')
+#   output    = conv3d(out_channels, 1): the (out_channels, depth, height, width) logits
+def _unet3d_double(mut mods: NativeModules, model: PythonObject, plan: UNetPlan, channels: Int,
+                   keywords: PythonObject, context: PythonObject) raises -> Int:
+    var last = -1
+    var bias = plan.norm == UNET_NORM_NONE
+    for _ in range(2):  # driver-loop: over the two convolutions of a level (model structure, no data)
+        _ = _unet_add(mods, model, "conv3d", Python.tuple(channels, 3, 1, 1, 1, 1, bias), keywords, context)
+        if plan.norm == UNET_NORM_BATCH:
+            _ = _unet_add(mods, model, "batch_norm3d", Python.tuple(channels, 1e-5, 0.1), keywords, context)
+        elif plan.norm == UNET_NORM_GROUP:
+            _ = _unet_add(mods, model, "group_norm", Python.tuple(plan.groups, channels, 1e-5, True), keywords,
+                          context)
+        elif plan.norm == UNET_NORM_INSTANCE:
+            _ = _unet_add(mods, model, "instance_norm3d", Python.tuple(channels, 1e-5, 0.1, True, False), keywords,
+                          context)
+        last = _unet_add(mods, model, "relu", Python.tuple(), keywords, context)
+    return last
+
+
+def _unet3d_layers(mut mods: NativeModules, model: PythonObject, plan: UNetPlan, context: PythonObject) raises:
+    """Append the 3-D U-Net of `plan` (plan.vdepth > 0) to `model`."""
+    if not plan.transposed and not plan.trilinear:
+        raise Error("upsampling must be 'transposed' or 'trilinear' for a 3-D U-Net (a (depth, height, width) size)")
+    var keywords = Python.dict()
+    var skips = List[Int]()
+    for level in range(plan.depth + 1):  # driver-loop: over the encoder levels (model structure, no data)
+        if level > 0:
+            _ = _unet_add(mods, model, "max_pool3d", Python.tuple(2, PythonObject(None)), keywords, context)
+        var skip = _unet3d_double(mods, model, plan, plan.base << level, keywords, context)
+        if level < plan.depth:
+            skips.append(skip)
+    for step in range(plan.depth):  # driver-loop: over the decoder levels (model structure, no data)
+        var level = plan.depth - 1 - step
+        var channels = plan.base << level
+        var up: Int
+        if plan.transposed:
+            up = _unet_add(mods, model, "conv_transpose3d", Python.tuple(channels, 2, 2, 0, 0, 1, True, 1), keywords,
+                           context)
+        else:
+            up = _unet_add(mods, model, "upsample3d", Python.tuple(PythonObject(None), 2, "trilinear", True), keywords,
+                           context)
+        _ = _unet_add(mods, model, "concat", Python.tuple(Python.list(skips[level], up), 0), keywords, context)
+        _ = _unet3d_double(mods, model, plan, channels, keywords, context)
+    var output = _unet_add(mods, model, "conv3d", Python.tuple(plan.out_channels, 1, 1, 0, 1, 1, True), keywords,
+                           context)
+    # the builder's mark on the final convolution's scalar (SEQUENTIAL_UNET_OUTPUT_MARK), as the 2-D builder writes it
     var nk = sequential_keys()
     var layers = py_item(sequential_fields(model), nk[].k__layers)
     var record = py_item(layers, PythonObject(output))

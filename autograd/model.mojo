@@ -51,6 +51,8 @@ from autograd.model_blocks import (
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
 # nn-conv begin
 from autograd.nn_conv_blocks import nnc_is_projection
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane nn-layers-3d: a 3-D segmentation network's output
+from autograd.nn_layers3d import LAYER_CONV_TRANSPOSE3D  # lane nn-layers-3d
 # nn-conv end
 # nn-losses begin
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, ls_per_row, cross_entropy
@@ -87,6 +89,23 @@ from autograd.nn_pgseq import (
     PgSeqLamb, PgSeqState, PgSeqTable, pgseq_admit_fit, pgseq_fill_accumulators, pgseq_step,
 )
 # nn-blocks-pgseq end
+# fp16-infer-1 begin: the layer codes the fp16 autocast plan (_HalfForwardTopology) classifies, and its rounding op
+from autograd.model_ops import OP_AGM_ROUND_HALF
+from autograd.model_blocks import (
+    LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_NARROW, LAYER_BATCH_NORM, LAYER_GROUP_NORM, LAYER_INSTANCE_NORM,
+    LAYER_LOG_SOFTMAX,
+)
+from autograd.nn_activations import (
+    LAYER_IDENTITY, LAYER_LEAKY_RELU, LAYER_ELU, LAYER_PRELU, LAYER_MISH, LAYER_HARDSWISH, LAYER_HARDSIGMOID,
+)
+from autograd.nn_conv_blocks import (
+    LAYER_CONV_TRANSPOSE1D, LAYER_CONV_TRANSPOSE2D, LAYER_ADAPTIVE_AVGPOOL2D, LAYER_ADAPTIVE_MAXPOOL2D,
+    LAYER_ADAPTIVE_MAXPOOL1D, LAYER_GLOBAL_MAXPOOL, LAYER_CONSTANT_PAD, LAYER_REFLECTION_PAD, LAYER_REPLICATION_PAD,
+    LAYER_UPSAMPLE, LAYER_PIXEL_SHUFFLE,
+)
+from autograd.nn_conv3d_layers import LAYER_CONV3D, LAYER_MAXPOOL3D, LAYER_AVGPOOL3D, LAYER_ADAPTIVE_AVGPOOL3D
+from autograd.nn_layers3d import LAYER_UPSAMPLE3D
+# fp16-infer-1 end
 
 # Tape.dropout is part of the native tape. Its mask is keyed by seed,
 # optimizer step and layer, including across checkpoint/resume.
@@ -249,6 +268,9 @@ comptime OUT_THRESHOLD = 5       # one output: sigmoid p > 0.5, N float32 class 
 # lane small-fixes-1 (2026-11-28): a model ending in a convolution over (C, *spatial) samples: the channel of the
 # largest logit at each of the S pixels, N * S int32 labels (medimage.predict_labels)
 comptime OUT_SEG_ARGMAX = 6
+# lane fp16-infer-1 (2026-11-29): added to any transform above, the same transform under fp16 autocast
+# (Sequential.predict_autocast); model_predict tests it on its refusal path only
+comptime OUT_AUTOCAST_F16 = 256
 
 # Row indices travel as float32 words (the shuffle and the gather), exact
 # below 2^24; the parameter counter of the initialisation is an Int32 slot.
@@ -690,7 +712,9 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
         # segmentation network's final 1 x 1 convolution, UNet); tested only on this refusal's path.
         # decisions-fix-1: only where the description admits it (SPEC2_SEG_OUTPUT); every other model is refused
         # here with the words of before UNet.
-        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur):
+        # nn-layers-3d: a transposed 3-D convolution is a learned projection too (as nnc_is_projection says of the
+        # 2-D one), tested on this refusal path only
+        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur) and not _has_kind(s.kinds, LAYER_CONV_TRANSPOSE3D):
             raise Error("model: add at least one Linear layer")
     # lm_head (lane neural-blocks-3-lm): a final lm_head gives every position's logits, (length, vocab) per
     # sample; the outputs are that sample flat (n_samples, length * vocab), in the layer's row-major order
@@ -988,12 +1012,59 @@ def model_forward[E: Exec](
     return _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
 
 
-struct _ModelForwardTopology(Movable):
+# fp16-infer-1: the forward's topology is a type parameter (inferred from the argument), so the float32 forward
+# (_ModelForwardTopology, HALF False) and the fp16 autocast forward (_HalfForwardTopology, HALF True) are two
+# instantiations of the same loop. Every half-only statement sits under `comptime if T.HALF`, so the float32
+# instantiation has no new branch, read or launch anywhere: per layer, per chunk or per call.
+trait _ForwardTopology(Movable & Deinitable):
+    #: True for the fp16 autocast plan (_HalfForwardTopology)
+    comptime HALF: Bool
+
+    def __init__(out self, spec: ModelSpec):
+        ...
+
+    def activation(self, i: Int) -> Int:
+        """The tape activation code fused into Linear layer i (0: none)."""
+        ...
+
+    def layer_stop(self) -> Int:
+        """The layers the forward runs."""
+        ...
+
+    def half_check(self) raises:
+        """Raise the plan's refusal (half only; the float32 topology never refuses)."""
+        ...
+
+    def half_cast(self, i: Int) -> Bool:
+        """Layer i reads a binary16 copy of its float32 input (half only)."""
+        ...
+
+    def half_round(self, i: Int) -> Bool:
+        """Layer i's output is rounded to binary16 in place (half only)."""
+        ...
+
+    def half_final(self) -> Bool:
+        """The model's output is binary16 (half only)."""
+        ...
+
+    def half_ranges(self) -> Int:
+        """The parameter ranges rounded to binary16 once per call (half only)."""
+        ...
+
+    def half_range_offset(self, j: Int) -> Int:
+        ...
+
+    def half_range_count(self, j: Int) -> Int:
+        ...
+
+
+struct _ModelForwardTopology(Movable, _ForwardTopology):
     """Fusion eligibility for one operation's immutable parsed description.
 
     No parameters, shapes, execution options or borrowed addresses are cached.
     Keep this owner private to the call that owns the matching ModelSpec.
     """
+    comptime HALF: Bool = False
     var activations: List[Int]
     # lm_head (lane neural-blocks-3-lm): the layers the forward runs (all; the token cross-entropy's fit
     # stops before its final lm_head layer)
@@ -1007,10 +1078,230 @@ struct _ModelForwardTopology(Movable):
             if spec.kinds[i] == LAYER_LINEAR:
                 self.activations[i] = _absorbed_activation(spec, i)
 
+    # fp16-infer-1: the trait's accessors. activation and layer_stop are the two field reads the forward made
+    # before (inlined, the same loads); the half accessors are never called (every call sits under
+    # `comptime if T.HALF`).
+    @always_inline
+    def activation(self, i: Int) -> Int:
+        return self.activations[i]
 
-def _model_forward_prepared[E: Exec](
+    @always_inline
+    def layer_stop(self) -> Int:
+        return self.stop
+
+    def half_check(self) raises:
+        pass
+
+    def half_cast(self, i: Int) -> Bool:
+        return False
+
+    def half_round(self, i: Int) -> Bool:
+        return False
+
+    def half_final(self) -> Bool:
+        return False
+
+    def half_ranges(self) -> Int:
+        return 0
+
+    def half_range_offset(self, j: Int) -> Int:
+        return 0
+
+    def half_range_count(self, j: Int) -> Int:
+        return 0
+
+
+# ---------------------------------------------------------------- fp16 autocast inference (lane fp16-infer-1)
+# torch.autocast(dtype=torch.float16)'s op policy (torch 2.11, torch/testing/_internal/autocast_test_lists.py,
+# the CUDA lists): convolutions, transposed convolutions, linear / matmul and prelu run in float16 (inputs and
+# weights cast to float16, the product accumulated in float32, the output float16); softmax, log_softmax,
+# layer_norm, group_norm and softplus run in float32 (inputs cast up, output float32); cat / stack and the binary
+# ops promote (float16 only when every input is float16); every other op runs in its input's dtype, computing in
+# float32 internally and rounding its output once. A layer's class below is that policy; the plan is built once
+# per call from the description (no data) and the kernels are the float32 ones, so the only new arithmetic is the
+# rounding op (core/half_round.mojo, integer statements: the same words on the host and every vendor).
+comptime _HC_COMPUTE = 0   # float16 compute: input cast to half, weights rounded once a call, output rounded
+comptime _HC_FLOAT32 = 1   # float32 list: output float32, nothing rounded
+comptime _HC_ROUND = 2     # input dtype, inexact: output rounded when the input is half
+comptime _HC_EXACT = 3     # input dtype, exact (a subset, a copy or a sign test of half values): nothing rounded
+comptime _HC_BRANCH = 4    # the source's dtype, nothing rounded
+comptime _HC_CONCAT = 5    # promote: half when every part is half, nothing rounded (a join copies words)
+comptime _HC_BINARY = 6    # promote: half when both inputs are half, output rounded then
+comptime _HC_REFUSED = -1
+
+
+def _half_class(k: Int) -> Int:
+    """Layer code k's autocast class (the _HC_* above); _HC_REFUSED for a layer with no autocast form here.
+    Called by _HalfForwardTopology only: once a layer of a half call, never by the float32 path."""
+    if (k == LAYER_LINEAR or k == LAYER_CONV2D or k == LAYER_CONV1D or k == LAYER_CONV3D
+            or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D or k == LAYER_CONV_TRANSPOSE3D
+            or k == LAYER_PRELU):
+        return _HC_COMPUTE
+    if (k == LAYER_SOFTMAX or k == LAYER_LOG_SOFTMAX or k == LAYER_LAYER_NORM or k == LAYER_GROUP_NORM
+            or k == LAYER_SOFTPLUS):
+        return _HC_FLOAT32
+    if (k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SILU or k == LAYER_GELU or k == LAYER_LEAKY_RELU
+            or k == LAYER_ELU or k == LAYER_MISH or k == LAYER_HARDSWISH or k == LAYER_HARDSIGMOID
+            or k == LAYER_BATCH_NORM or k == LAYER_INSTANCE_NORM or k == LAYER_AVGPOOL1D or k == LAYER_AVGPOOL2D
+            or k == LAYER_AVGPOOL3D or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D
+            or k == LAYER_ADAPTIVE_AVGPOOL3D or k == LAYER_UPSAMPLE or k == LAYER_UPSAMPLE3D or k == LAYER_CONSTANT_PAD):
+        # CONSTANT_PAD: torch pads a half tensor with the pad value cast to half; UPSAMPLE: nearest copies
+        # (rounding a half is the identity), linear modes interpolate in float32 and round once
+        return _HC_ROUND
+    if (k == LAYER_RELU or k == LAYER_IDENTITY or k == LAYER_DROPOUT or k == LAYER_RESHAPE or k == LAYER_FLATTEN
+            or k == LAYER_PERMUTE or k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_MAXPOOL3D
+            or k == LAYER_ADAPTIVE_MAXPOOL1D or k == LAYER_ADAPTIVE_MAXPOOL2D or k == LAYER_GLOBAL_MAXPOOL
+            or k == LAYER_REFLECTION_PAD or k == LAYER_REPLICATION_PAD or k == LAYER_PIXEL_SHUFFLE
+            or k == LAYER_NARROW):
+        return _HC_EXACT
+    if k == LAYER_BRANCH:
+        return _HC_BRANCH
+    if k == LAYER_CONCAT:
+        return _HC_CONCAT
+    if k == LAYER_RESIDUAL or k == LAYER_MULTIPLY:
+        return _HC_BINARY
+    return _HC_REFUSED
+
+
+struct _HalfForwardTopology(Movable, _ForwardTopology):
+    """The fp16 autocast plan of one predict call (lane fp16-infer-1): per layer, whether it reads a binary16
+    copy of a float32 input and whether its output is rounded to binary16; the parameter ranges rounded once a
+    call (the float16-compute layers' weights and biases; norms keep float32 affine parameters and statistics, as
+    autocast does). No activation is fused into a Linear (a fused sigmoid or tanh would act before the Linear's
+    rounding point). Built from the description only, once a call; a layer with no autocast form is refused by
+    half_check, before anything is uploaded."""
+    comptime HALF: Bool = True
+    var stop: Int
+    var cast_in: List[Bool]
+    var round_out: List[Bool]
+    var final: Bool
+    var range_offset: List[Int]
+    var range_count: List[Int]
+    var refusal: String
+
+    def __init__(out self, spec: ModelSpec):
+        var n = spec.n_layers()
+        self.stop = n
+        self.cast_in = List[Bool](length=n, fill=False)
+        self.round_out = List[Bool](length=n, fill=False)
+        self.final = False
+        self.range_offset = List[Int]()
+        self.range_count = List[Int]()
+        self.refusal = String()
+        # the dtype of every layer's output (the model input is float32, as a caller's float32 tensor under
+        # autocast: the first float16-compute layer casts it)
+        var half = List[Bool](length=n, fill=False)
+        var h = False
+        for i in range(n):  # driver-loop: over layers (the autocast plan, description only)
+            var k = spec.kinds[i]
+            var c = _half_class(k)
+            var dt = h
+            if c == _HC_REFUSED:
+                self.refusal = ("predict_autocast: layer " + String(i) + " (code " + String(k)
+                                + ") has no float16 autocast form; the supported layers are linear, the "
+                                + "convolutions and transposed convolutions, the norms, the activations, the "
+                                + "pools, padding, upsampling, the shape layers, branch, concat, residual and "
+                                + "multiply")
+                return
+            if c == _HC_COMPUTE:
+                self.cast_in[i] = not h
+                self.round_out[i] = True
+                dt = True
+                var off = spec.param_off[i]
+                if off >= 0:
+                    # parameters are one flat vector, layers in order: this layer's range ends at the next
+                    # larger offset (or the end of the vector)
+                    var end = spec.n_params
+                    for j in range(n):  # driver-loop: over layers (parameter offsets, description only)
+                        var o = spec.param_off[j]
+                        if o > off and o < end:
+                            end = o
+                    if end > off:
+                        self.range_offset.append(off)
+                        self.range_count.append(end - off)
+            elif c == _HC_FLOAT32:
+                dt = False
+            elif c == _HC_ROUND:
+                self.round_out[i] = h
+            elif c == _HC_BRANCH:
+                dt = False if spec.arg0[i] == -1 else half[spec.arg0[i]]
+            elif c == _HC_CONCAT:
+                dt = True
+                for j in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): metadata, no data
+                    var v = spec.xargs[SPEC2_ARGS * i + j]
+                    if v == CONCAT_UNUSED:
+                        continue
+                    if v == -1 or not half[v]:
+                        dt = False
+            elif c == _HC_BINARY:
+                var other = False if spec.arg0[i] == -1 else half[spec.arg0[i]]
+                dt = h and other
+                self.round_out[i] = dt
+            half[i] = dt
+            h = dt
+        self.final = h
+
+    def activation(self, i: Int) -> Int:
+        return 0
+
+    def layer_stop(self) -> Int:
+        return self.stop
+
+    def half_check(self) raises:
+        if self.refusal.byte_length() > 0:
+            raise Error(self.refusal)
+
+    def half_cast(self, i: Int) -> Bool:
+        return self.cast_in[i]
+
+    def half_round(self, i: Int) -> Bool:
+        return self.round_out[i]
+
+    def half_final(self) -> Bool:
+        return self.final
+
+    def half_ranges(self) -> Int:
+        return len(self.range_offset)
+
+    def half_range_offset(self, j: Int) -> Int:
+        return self.range_offset[j]
+
+    def half_range_count(self, j: Int) -> Int:
+        return self.range_count[j]
+
+
+def _half_round_into[E: Exec](mut ex: E, src: FP, dst: FP, n: Int) raises:
+    """dst[0..n) = src rounded to binary16 (OP_AGM_ROUND_HALF; dst may be src): one launch, parallel over the
+    elements, on the executor."""
+    var a = Args()
+    a.p0 = src
+    a.p1 = dst
+    ex.launch[OP_AGM_ROUND_HALF](a, n)
+
+
+def _half_cast_copy[E: Exec](mut tape: Tape, mut ex: E, h: Tensor) raises -> Tensor:
+    """A binary16 copy of float32 tensor h, same shape, in tape storage (until the tape's next reset): the cast
+    autocast applies to a float16-compute layer's float32 input. The source keeps its float32 words (another
+    layer may read it as float32)."""
+    var src = tape.value_of(ex, h)
+    var shape = tape.shape_of(h)
+    var n = tape.rows(h) * tape.cols(h)
+    var buf = tape.reserve(ex, n)
+    _half_round_into(ex, src, buf, n)
+    return tape.variable_nd(ex, buf, shape, False)
+
+
+def _half_round_inplace[E: Exec](mut tape: Tape, mut ex: E, h: Tensor) raises:
+    """Round layer output h to binary16 in place. Only a half output is rounded, and a layer whose output could
+    share storage with its input (a view) reads a half input, whose rounding is the identity: no float32 word
+    another layer reads ever changes."""
+    var p = tape.value_of(ex, h)
+    _half_round_into(ex, p, p, tape.rows(h) * tape.cols(h))
+
+
+def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, train: Bool,
-    seed: UInt64, step: Int, topology: _ModelForwardTopology, lengths: Optional[FP] = None,
+    seed: UInt64, step: Int, topology: T, lengths: Optional[FP] = None,
 ) raises -> Tensor:
     if spec.version == SPEC2_VERSION:
         return _model_forward_v2(tape, ex, spec, P, Gr, x, train, seed, step, topology, lengths)
@@ -1019,6 +1310,10 @@ def _model_forward_prepared[E: Exec](
     var i = 0
     while i < spec.n_layers():  # driver-loop: over layers
         var k = spec.kinds[i]
+        comptime if T.HALF:
+            # fp16-infer-1: a float16-compute layer's float32 input is read as a binary16 copy
+            if topology.half_cast(i):
+                h = _half_cast_copy(tape, ex, h)
         if k == LAYER_LINEAR:
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
@@ -1027,7 +1322,7 @@ def _model_forward_prepared[E: Exec](
             var bias: Optional[Tensor] = None
             if spec.arg1[i] == 1:
                 bias = Optional[Tensor](_param(tape, ex, P, Gr, off + fi * fo, 1, fo, train))
-            var act = topology.activations[i]
+            var act = topology.activation(i)
             h = tape.linear(ex, h, w, bias, act)
             if act != 0:
                 # the activation layer i + 1 rode in this node; layer i's
@@ -1060,14 +1355,18 @@ def _model_forward_prepared[E: Exec](
         elif k == LAYER_RESIDUAL:
             var src = x if spec.arg0[i] == -1 else outs[spec.arg0[i]]
             h = tape.add(ex, h, src)
+        comptime if T.HALF:
+            # fp16-infer-1: the layer's one rounding point (the half plan fuses no activation, so i is layer i)
+            if topology.half_round(i):
+                _half_round_inplace(tape, ex, h)
         outs.append(h)
         i += 1
     return h
 
 
-def _model_forward_v2[E: Exec](
+def _model_forward_v2[E: Exec, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, train: Bool,
-    seed: UInt64, step: Int, topology: _ModelForwardTopology, lengths: Optional[FP] = None,
+    seed: UInt64, step: Int, topology: T, lengths: Optional[FP] = None,
 ) raises -> Tensor:
     """model_forward of a version-2 description: x is the (B, n_inputs)
     batch, viewed as (B,) + the per-sample shape (free). Each layer's output
@@ -1081,9 +1380,13 @@ def _model_forward_v2[E: Exec](
     var outs = List[Tensor]()
     var h = x0
     var i = 0
-    while i < topology.stop:  # driver-loop: over layers
+    while i < topology.layer_stop():  # driver-loop: over layers
         var k = spec.kinds[i]
         var xa = SPEC2_ARGS * i
+        comptime if T.HALF:
+            # fp16-infer-1: a float16-compute layer's float32 input is read as a binary16 copy
+            if topology.half_cast(i):
+                h = _half_cast_copy(tape, ex, h)
         if k == LAYER_LINEAR:
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
@@ -1092,7 +1395,7 @@ def _model_forward_v2[E: Exec](
             var bias: Optional[Tensor] = None
             if spec.arg1[i] == 1:
                 bias = Optional[Tensor](_param(tape, ex, P, Gr, off + fi * fo, 1, fo, train))
-            var act = topology.activations[i]
+            var act = topology.activation(i)
             h = tape.linear(ex, h, w, bias, act)
             h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
             if act != 0:
@@ -1215,6 +1518,10 @@ def _model_forward_v2[E: Exec](
             h = block_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
                               spec.param_off[i], h, other, train, lengths)
         h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
+        comptime if T.HALF:
+            # fp16-infer-1: the layer's one rounding point (the half plan fuses no activation, so i is layer i)
+            if topology.half_round(i):
+                _half_round_inplace(tape, ex, h)
         outs.append(h)
         i += 1
     # the (B, outputs) result is read densely by the loss and the prediction copy
@@ -2307,7 +2614,16 @@ def model_ctc_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
 def model_seg_output(kind: Int, shape: ShapeN) -> Bool:
     """True for a model output that is a convolution's (C, *spatial) logits: the final layer is a conv1d or conv2d
     (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial axes."""
-    return (kind == LAYER_CONV2D or kind == LAYER_CONV1D) and shape.ndim >= 2
+    # nn-layers-3d: conv3d last, so a conv2d or conv1d output does the same two compares as before
+    return (kind == LAYER_CONV2D or kind == LAYER_CONV1D or kind == LAYER_CONV3D) and shape.ndim >= 2
+
+
+def _has_kind(kinds: List[Int], kind: Int) -> Bool:
+    """True when a layer of the description has this code (parse_model_v2's refusal path only)."""
+    for k in kinds:  # driver-loop: over the model's layers (description metadata), on a refusal path
+        if k == kind:
+            return True
+    return False
 
 
 def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
@@ -2448,7 +2764,7 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
     return c
 
 
-def model_predict[E: Exec](
+def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
 ) raises -> Int:
@@ -2468,13 +2784,26 @@ def model_predict[E: Exec](
     `dst`: the same launches, and only the labels come down.
 
     `lengths`: N float32 sequence lengths on the host for the recurrent
-    layers (as model_fit_state's), uploaded once; each chunk reads its rows'."""
+    layers (as model_fit_state's), uploaded once; each chunk reads its rows'.
+
+    fp16 autocast (lane fp16-infer-1): a transform plus OUT_AUTOCAST_F16 runs
+    the same transform under torch.autocast(dtype=torch.float16)'s op policy
+    (_HalfForwardTopology): the instantiation T = _HalfForwardTopology,
+    selected once a call on this refusal path only."""
     if N < 1 or N >= MODEL_MAX_ROWS or chunk < 1:
         raise Error("model predict: the number of samples must be between 1 and 2^24 - 1 and chunk >= 1")
     if transform < OUT_RAW or transform > OUT_THRESHOLD:
         # lane small-fixes-1: OUT_SEG_ARGMAX is admitted on this refusal's path only, so the transforms of before
         # pay nothing new; it needs a segmentation output
         if transform != OUT_SEG_ARGMAX:
+            comptime if not T.HALF:
+                # fp16-infer-1: the autocast flag, tested after OUT_SEG_ARGMAX on this refusal path only, so no
+                # transform of before makes a new compare; the half instantiation takes the plain transform
+                if transform >= OUT_AUTOCAST_F16 and transform <= OUT_AUTOCAST_F16 + OUT_SEG_ARGMAX:
+                    return model_predict[E, _HalfForwardTopology](
+                        ex, spec, X, N, Pin, dst, chunk, transform - OUT_AUTOCAST_F16, classes_addr, n_classes,
+                        class_itemsize, lengths,
+                    )
             raise Error("model predict: unknown output transform " + String(transform))
         _ = _seg_label_dims(spec)
     if (transform == OUT_PROBA2 or transform == OUT_THRESHOLD) and spec.out_features() != 1:
@@ -2495,7 +2824,15 @@ def model_predict[E: Exec](
     ex.upload(P, Pin, spec.n_params)
     var dout = ex.alloc(N * O)
     var tape = Tape()
-    var topology = _ModelForwardTopology(spec)
+    var topology = T(spec)
+    comptime if T.HALF:
+        # fp16-infer-1: a layer with no autocast form is refused before any launch; then the float16-compute
+        # layers' weights and biases are rounded to binary16 once a call, in this call's executor copy P (the
+        # caller's parameters are untouched), one launch a layer
+        topology.half_check()
+        for j in range(topology.half_ranges()):  # driver-loop: over the float16-compute layers' parameter ranges
+            var at = P + topology.half_range_offset(j)
+            _half_round_into(ex, at, at, topology.half_range_count(j))
     var b0 = 0
     while b0 < N:  # driver-loop: over row chunks (bounded tape scratch)
         var B = bs if b0 + bs <= N else N - b0
@@ -2506,9 +2843,14 @@ def model_predict[E: Exec](
             blens = Optional[FP](dLen + b0)
         var out = _model_forward_prepared(tape, ex, spec, P, P, x, False, UInt64(0), 0, topology, blens)
         if transform == OUT_SOFTMAX:
+            # (fp16-infer-1: softmax is on autocast's float32 list: a float32 output, nothing rounded)
             out = tape.softmax(ex, out)
         elif transform == OUT_SIGMOID or transform == OUT_PROBA2 or transform == OUT_THRESHOLD:
             out = tape.sigmoid(ex, out)
+            comptime if T.HALF:
+                # fp16-infer-1: sigmoid runs in its input's dtype: a half output rounds once
+                if topology.half_final():
+                    _half_round_inplace(tape, ex, out)
         _copy(ex, dout + b0 * O, tape.value(out), B * O)
         b0 += B
     # lane small-fixes-1: the words written to dst are returned from the branch that wrote them (model_predict_native

@@ -2,7 +2,7 @@
 # Element bodies of the model-description trainer (autograd/model.mojo),
 # shared by HostExec and DeviceExec through sequence/dispatch.mojo.
 #
-# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1046) are this family. They sit
+# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1047) are this family. They sit
 # above the autograd tape range (autograd/ops.mojo, 1000..1010) with room for
 # that family to grow; sequence/dispatch.mojo asserts the two ranges and the
 # recurrent scan codes do not collide.
@@ -10,6 +10,7 @@ from std.memory import bitcast
 from sequence.lengths import recurrent_length_valid
 from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
 from core.philox import philox4x32_10
+from core.half_round import half_round_bits  # lane fp16-infer-1
 
 comptime OP_AGM_INIT_UNIFORM = 1040
 comptime OP_AGM_ROW_ARGMAX = 1041
@@ -19,8 +20,11 @@ comptime OP_AGM_PAD_MASK = 1044
 comptime OP_AGM_PAD_MASK_BT = 1045
 # lane small-fixes-1 (2026-11-28): a segmentation model's per-pixel labels (model_predict OUT_SEG_ARGMAX)
 comptime OP_AGM_SEG_ARGMAX = 1046
+# lane fp16-infer-1 (2026-11-29): fp16 autocast inference's rounding point (model_predict's half instantiation):
+# p1[t] = p0[t] rounded to the nearest binary16 value (core/half_round.mojo), in place when p1 == p0
+comptime OP_AGM_ROUND_HALF = 1047
 comptime OP_AGM_FIRST = OP_AGM_INIT_UNIFORM
-comptime OP_AGM_LAST = OP_AGM_SEG_ARGMAX
+comptime OP_AGM_LAST = OP_AGM_ROUND_HALF
 
 # Third counter word of every parameter-initialisation draw ("MODE"), so the
 # initialisation stream never shares a counter with another Philox user that
@@ -109,6 +113,16 @@ def op_agm_threshold(t: Int, a: Args):
 
 
 @always_inline
+def op_agm_round_half(t: Int, a: Args):
+    """p1[t] = p0[t] rounded to the nearest binary16 value, ties to even, held in float32 (lane fp16-infer-1).
+    Integer statements only (core/half_round.mojo half_round_bits): the words go through as bit patterns, never
+    through `ld` / `st` (whose flush to zero is never needed: every half is a normal float32 or a zero), so the
+    host and every GPU write the same words. Thread t = element t; p1 may be p0 (in place)."""
+    var w = bitcast[DType.uint32](a.p0.unsafe_load(t))
+    a.p1.unsafe_store(t, bitcast[DType.float32](half_round_bits(w)))
+
+
+@always_inline
 def apply_model_ops[OP: Int](t: Int, a: Args):
     comptime if OP == OP_AGM_INIT_UNIFORM:
         op_agm_init_uniform(t, a)
@@ -126,3 +140,5 @@ def apply_model_ops[OP: Int](t: Int, a: Args):
         st(a.p1, t, Float32(1 if recurrent_step_padded(step, ld(a.p0, row)) else 0))
     elif OP == OP_AGM_SEG_ARGMAX:
         op_agm_seg_argmax(t, a)
+    elif OP == OP_AGM_ROUND_HALF:
+        op_agm_round_half(t, a)

@@ -225,3 +225,29 @@ def test_refusals():
     with pytest.raises(ValueError, match="fewer than two cells"):
         mojolearn.rank_genes_groups(x, lone)
 
+
+
+def test_t_test_overestim_var():
+    # lane sc-cyto-1: Scanpy's 't-test_overestim_var' is Welch's t-test with the rest's count taken as the group's.
+    # With two groups of equal size the two counts are the same, so the words equal 't-test''s; with unequal
+    # groups the smaller group's standard error grows, so its |score| is no larger than with 't-test'.
+    rng = np.random.default_rng(3)
+    x = np.round(rng.gamma(1.0, 1.0, (40, 6)), 1).astype(np.float32)
+    even = np.repeat([0, 1], 20)
+    a = mojolearn.rank_genes_groups(x, even, method="t-test")
+    b = mojolearn.rank_genes_groups(x, even, method="t-test_overestim_var")
+    for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
+        np.testing.assert_array_equal(_a(a, key), _a(b, key))
+    uneven = np.repeat([0, 1, 2], [6, 14, 20])
+    t = mojolearn.rank_genes_groups(x, uneven, method="t-test")
+    o = mojolearn.rank_genes_groups(x, uneven, method="t-test_overestim_var")
+    assert _a(o, "scores").shape == _a(t, "scores").shape
+    small_t = np.sort(np.abs(_a(t, "scores")[0]))
+    small_o = np.sort(np.abs(_a(o, "scores")[0]))
+    assert np.all(small_o <= small_t + 1e-6)
+
+
+def test_logreg_refused_by_name():
+    x, g = _data()
+    with pytest.raises(ValueError, match="logreg.*not supported"):
+        mojolearn.rank_genes_groups(x, g, method="logreg")

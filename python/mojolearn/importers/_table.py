@@ -10,15 +10,17 @@ SUPPORTED_OPS = (
     ("Add", "inputs that broadcast"),
     ("And", "inputs that broadcast; nonzero is true"),
     ("ArgMax", "select_last_index=0; the positions come back as int32"),
-    ("AveragePool", "2-D, square kernel_shape, equal strides, dilations 1; any pads or auto_pad, "
-                    "count_include_pad 0 or 1"),
+    ("AveragePool", "1-D, 2-D and 3-D; any kernel_shape and strides, pads smaller than the kernel or auto_pad, "
+                    "dilations 1, ceil_mode, count_include_pad 0 or 1"),
     ("BatchNormalization", "inference (training_mode=0) with constant scale, bias, mean and variance"),
     ("Cast", "to any float type; between integer and bool types; not from float to integer or bool"),
     ("Ceil", "any input"),
     ("Clip", "constant or computed min and max"),
     ("Concat", "any axis"),
     ("ConstantOfShape", "a static shape"),
-    ("Conv", "1-D and 2-D, any group, dilations 1, equal strides; any pads or auto_pad"),
+    ("Conv", "1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad"),
+    ("ConvTranspose", "1-D and 2-D; any group, strides and dilations; the same pad at both ends of an axis, "
+                      "output_padding below the stride, output_shape or auto_pad"),
     ("Cos", "any input"),
     ("CumSum", "a static axis; exclusive and reverse"),
     ("Div", "inputs that broadcast; floating-point values"),
@@ -51,9 +53,8 @@ SUPPORTED_OPS = (
     ("LogSoftmax", "any axis"),
     ("MatMul", "any ranks that broadcast as NumPy's matmul"),
     ("Max", "inputs that broadcast"),
-    ("MaxPool", "2-D, square kernel_shape, equal strides, dilations 1; any pads or auto_pad; "
-                "the Indices output unused"),
-    ("MaxPool", "2-D, square kernel_shape, equal strides, pads smaller than the kernel, dilations 1; the Indices output unused"),
+    ("MaxPool", "1-D, 2-D and 3-D; any kernel_shape, strides and dilations, pads smaller than the kernel or "
+                "auto_pad, ceil_mode; the Indices output unused"),
     ("Min", "inputs that broadcast"),
     ("Mul", "inputs that broadcast"),
     ("Neg", "any input"),
@@ -76,7 +77,7 @@ SUPPORTED_OPS = (
     ("Sign", "any input"),
     ("Sin", "any input"),
     ("Size", "folded at import"),
-    ("Slice", "static starts, ends and axes; steps 1"),
+    ("Slice", "static starts, ends, axes and steps (negative steps included)"),
     ("Softmax", "any axis"),
     ("Softplus", "any input"),
     ("Split", "static sizes; no empty piece"),
@@ -84,6 +85,9 @@ SUPPORTED_OPS = (
     ("Squeeze", "static axes"),
     ("Sub", "inputs that broadcast"),
     ("Tanh", "any input"),
+    ("Tile", "static repeats"),
+    ("TopK", "a static K; any axis, largest and sorted (the values come back sorted, ties to the lower index); "
+             "the Indices output as a graph output (int32)"),
     ("Transpose", "any permutation"),
     ("Trilu", "rank 2 or more; a static k"),
     ("Unsqueeze", "static axes"),

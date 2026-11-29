@@ -102,6 +102,11 @@ DELEGATES = (
         "block_param_sizes": "conv3d_layer_sizes", "block_param_names": "conv3d_layer_names",
         "block_init_bounds": "conv3d_layer_bounds", "block_tensor_dims": "conv3d_layer_dims",
         "block_shape": "conv3d_layer_shape", "block_forward": "conv3d_layer_forward"}),
+    # lane nn-layers-3d (2026-11-29): conv_transpose3d (79), upsample3d (80)
+    ("autograd/nn_layers3d.mojo", "is_nn_layers3d", {
+        "block_param_sizes": "nn_layers3d_sizes", "block_param_names": "nn_layers3d_names",
+        "block_init_bounds": "nn_layers3d_bounds", "block_tensor_dims": "nn_layers3d_dims",
+        "block_shape": "nn_layers3d_shape", "block_forward": "nn_layers3d_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",
@@ -522,6 +527,8 @@ def check_files(read):
     text = texts.get(DESCRIPTION)
     if text is not None:
         add_body = "\n".join(function_body(text, "sequential_add", required=False) or [])
+        # lane nn-layers-3d: the named-kind body moved to _sequential_add_named (sequential_add is its wrapper)
+        add_body += "\n" + "\n".join(function_body(text, "_sequential_add_named", required=False) or [])
         kinds = set(re.findall(r'\bkind == "([a-z0-9_]+)"', add_body))
         for name in sorted(layer):
             if name not in NO_ARGUMENTS and name not in kinds:

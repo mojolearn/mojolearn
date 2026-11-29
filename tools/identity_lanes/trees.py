@@ -508,3 +508,115 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl("n/a:position-seeded (each explained row draws its permutations from the stream of its position"
             " in the call, as shap's sequential RNG does)", "trees-shap-permutation")
+
+
+# lane gbdt-import-1 (2026-11-29): ImportedTreeModel. The models are generated here (seeded, a few hundred bytes of
+# trees each, no XGBoost or LightGBM needed): full depth-3 trees over six columns of the fixture, thresholds taken
+# from the column's own values (so rows land exactly on a threshold), NaNs in every seventh cell, one categorical
+# split per tree over an integer column, default directions both ways; LightGBM's missing types none, zero and NaN.
+def _trees_import_cols(X):
+    Xi = np.array(X[:512, :6], dtype=np.float32, copy=True)
+    Xi[:, 5] = np.floor(np.abs(Xi[:, 5]) * 4.0) % 8.0
+    Xi.reshape(-1)[::7] = np.nan
+    return np.ascontiguousarray(Xi)
+
+
+def _trees_import_num(v):
+    return repr(float(np.float32(v)))
+
+
+def _trees_import_xgb(X, objective, num_class, seed, booster="gbtree"):
+    rng = np.random.default_rng(seed)
+    groups = max(num_class, 1)
+    trees, info = [], []
+    for t in range(4 * groups):
+        lc, rc, si, sc, dl, st = [], [], [], [], [], []
+        cnodes, csegs, csizes, cats = [], [], [], []
+        for u in range(15):
+            if u >= 7:
+                lc.append(-1); rc.append(-1); si.append(0); dl.append(0); st.append(0)
+                sc.append(_trees_import_num(rng.normal() * 0.25))
+                continue
+            f = int(rng.integers(0, 6))
+            lc.append(2 * u + 1); rc.append(2 * u + 2); si.append(f); dl.append(int(rng.integers(0, 2)))
+            if f == 5 and u == 0:
+                st.append(1); sc.append("0")
+                chosen = sorted(set(int(c) for c in rng.integers(0, 8, 3)))
+                cnodes.append(u); csegs.append(len(cats)); csizes.append(len(chosen)); cats.extend(chosen)
+            else:
+                st.append(0)
+                col = X[:, f]
+                sc.append(_trees_import_num(col[np.isfinite(col)][int(rng.integers(0, 100))]))
+        trees.append('{"left_children":%s,"right_children":%s,"split_indices":%s,"split_conditions":[%s],'
+                     '"default_left":%s,"split_type":%s,"categories":%s,"categories_nodes":%s,'
+                     '"categories_segments":%s,"categories_sizes":%s,"tree_param":{"num_nodes":"15"}}'
+                     % (lc, rc, si, ",".join(sc), dl, st, cats, cnodes, csegs, csizes))
+        info.append(t % groups)
+    model = ('{"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"%d"},"tree_info":%s,"trees":[%s]}'
+             % (len(trees), info, ",".join(trees)))
+    gb = '{"name":"gbtree","model":%s}' % model
+    if booster == "dart":
+        drops = ",".join(_trees_import_num(w) for w in rng.uniform(0.25, 1.0, len(trees)))
+        gb = '{"name":"dart","gbtree":{"name":"gbtree","model":%s},"weight_drop":[%s]}' % (model, drops)
+    return ('{"learner":{"learner_model_param":{"base_score":"%s","num_class":"%d","num_feature":"6"},'
+            '"objective":{"name":"%s"},"gradient_booster":%s},"version":[2,0,3]}'
+            % ("5E-1", num_class, objective, gb))
+
+
+def _trees_import_lgb(X, objective, num_class, seed):
+    rng = np.random.default_rng(seed)
+    per = num_class if num_class > 1 else 1
+    lines = ["tree", "version=v4", "num_class=%d" % num_class, "num_tree_per_iteration=%d" % per,
+             "label_index=0", "max_feature_idx=5", "objective=%s" % objective, ""]
+    for t in range(3 * per):
+        feat, thr, dt, cb, ct = [], [], [], [0], []
+        for u in range(7):
+            f = int(rng.integers(0, 6))
+            feat.append(f)
+            if f == 5 and u == 0:
+                thr.append("0"); dt.append(1)
+                ct.append(str(int(rng.integers(1, 256)))); cb.append(1)
+            else:
+                col = X[:, f]
+                thr.append(repr(float(col[np.isfinite(col)][int(rng.integers(0, 100))]) + 1e-12))
+                dt.append(int(rng.integers(0, 2)) * 2 + int(rng.integers(0, 3)) * 4)
+        left = [1, 3, 5, -1, -3, -5, -7]
+        right = [2, 4, 6, -2, -4, -6, -8]
+        leaves = " ".join(repr(float(np.float32(v))) for v in rng.normal(size=8) * 0.25)
+        lines += ["Tree=%d" % t, "num_leaves=8", "num_cat=%d" % (1 if len(ct) else 0),
+                  "split_feature=" + " ".join(map(str, feat)), "threshold=" + " ".join(thr),
+                  "decision_type=" + " ".join(map(str, dt)), "left_child=" + " ".join(map(str, left)),
+                  "right_child=" + " ".join(map(str, right)), "leaf_value=" + leaves]
+        if ct:
+            lines += ["cat_boundaries=" + " ".join(map(str, cb)), "cat_threshold=" + " ".join(ct)]
+        lines += ["is_linear=0", "shrinkage=0.1", ""]
+    return "\n".join(lines + ["end of trees", ""])
+
+
+@lane("trees-import-model")
+def _(ml, X, yc, yr, Xh=None):
+    """XGBoost JSON (binary:logistic, multi:softprob, dart) and LightGBM text (multiclass, regression) models read
+    by ImportedTreeModel: margins, outputs, leaf ids, an iteration range and XGBoost's missing value."""
+    Xi = _trees_import_cols(X)
+    xb = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "binary:logistic", 0, 11))
+    xm = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "multi:softprob", 3, 12))
+    xd = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "reg:squarederror", 0, 13, booster="dart"))
+    lm = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "multiclass num_class:3", 3, 14))
+    lr = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "regression", 1, 15), format="lightgbm")
+    parts = dict(xgb_prob=_h(xb.predict(Xi)), xgb_margin=_h(xb.predict(Xi, output_margin=True)),
+                     xgb_leaf=_h(xb.predict(Xi, pred_leaf=True)), xgb_soft=_h(xm.predict(Xi)),
+                     xgb_range=_h(xm.predict(Xi, iteration_range=(1, 3))),
+                     xgb_missing=_h(xb.predict(np.nan_to_num(Xi, nan=0.0), missing=0.0)),
+                     dart=_h(xd.predict(Xi)), lgb_soft=_h(lm.predict(Xi)),
+                     lgb_raw=_h(lm.predict(Xi, raw_score=True, num_iteration=2)),
+                     lgb_leaf=_h(lm.predict(Xi, pred_leaf=True)), lgb_reg=_h(lr.predict(Xi)))
+    lr.close()
+    try:
+        lr.predict(Xi)
+        parts["closed"] = _h(np.int64(0))
+    except RuntimeError:
+        parts["closed"] = _h(np.int64(1))
+    return _fit(parts, xm, lambda e: (e.predict(_trees_import_cols(Xh)),))
+
+
+_batch_decl(_rows_calls("predict", sl=slice(0, 64), prep=_trees_import_cols), "trees-import-model")
