@@ -54,7 +54,9 @@ class KaplanMeierFitter:
         One row per unique time: the time, the subjects removed, observed (events), censored, entering, and at
         risk, all weighted.
     median_survival_time_ : float
-        First time at which the survival function is at most 0.5 (``inf`` if never).
+        First time at which the survival function is at most 0.5 (``inf`` if never). The estimate is the
+        exponential of a float64 sum of logarithms, as in lifelines, so a curve that is exactly one half in exact
+        arithmetic is compared after that rounding and may sit one unit in the last place on either side of 0.5.
     median_confidence_interval_ : Array of shape (2,), float64
         The same time read on the lower and on the upper band.
     alpha_ : float
@@ -89,7 +91,8 @@ class KaplanMeierFitter:
         durations : array-like of shape (n_samples,)
             Time of the event or of censoring of each subject.
         event_observed : array-like of shape (n_samples,) or None, default None
-            1 (or True) when the event was observed, 0 when the subject was censored. None means every event
+            1 (or True) when the event was observed, 0 when the subject was censored. Boolean arrays are
+            accepted (True is 1). None means every event
             was observed.
         timeline : array-like or None, default None
             Times at which to report the estimate (sorted). None uses the unique durations and entry times.
@@ -238,7 +241,10 @@ def logrank_test(durations_A, durations_B, event_observed_A=None, event_observed
     weightings : {None, 'wilcoxon', 'tarone-ware', 'peto', 'fleming-harrington'}, default None
         Weighting of the event times: None is the log-rank test, 'wilcoxon' weights by the number at risk
         (Gehan-Breslow), 'tarone-ware' by its square root, 'peto' by the Peto-Peto survival estimate,
-        'fleming-harrington' by ``S(t-)**p * (1 - S(t-))**q`` of the pooled Kaplan-Meier estimate.
+        'fleming-harrington' by ``S(t-)**p * (1 - S(t-))**q`` with ``S(t-)`` the pooled Kaplan-Meier estimate
+        just before each time (Fleming and Harrington), and the Peto-Peto weight is
+        ``prod over u <= t of (1 - d_u / (n_u + 1))``, the current time included (Klein and Moeschberger). The
+        p-value is the float64 chi-square tail.
     p, q : float or None, default None
         Exponents of the Fleming-Harrington weights (required with that weighting).
     device : {None, 'cpu'}, default None

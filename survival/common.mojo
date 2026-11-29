@@ -14,10 +14,9 @@ ARITHMETIC. Float64 on the host (the survival functions have no device implement
 by their door), products through `identical_mul64` (no fused multiply-add), logarithms and exponentials through
 the portable `identical_log64` / `identical_exp64`, square roots and divisions IEEE (correctly rounded).
 
-TAILS (reused, not rewritten): the chi-square upper tail is the regularized upper incomplete gamma
-Q(dof / 2, x / 2) of the univariate scores (x_prep/stats.mojo `gammaincc`), and the normal two-sided tail is
-Q(1 / 2, z^2 / 2), as rank_genes_groups computes it (x_prep/markers.mojo); both are float32 there, so a p-value
-carries float32 precision. The normal quantile of a confidence level is `normal_inv_cdf64`
+TAILS: the chi-square upper tail Q(dof / 2, x / 2) and the normal two-sided tail Q(1 / 2, z^2 / 2) are float64
+(survival/tails.mojo, lane survival-2; survival-1 reused the float32 `gammaincc` of x_prep/stats.mojo, so its
+p-values carried float32 precision: bits change). The normal quantile of a confidence level is `normal_inv_cdf64`
 (bindings/normal_dist_helpers_run.mojo). No Python, no module state.
 """
 from std.builtin.sort import sort
@@ -25,15 +24,13 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
-from x_prep.stats import gammaincc
+from survival.tails import chi2_sf as _chi2_sf64, normal_sf2
 from bindings.normal_dist_helpers_run import normal_inv_cdf64
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 
-#: the largest chi-square statistic the float32 tail takes (above it the tail is 0 in float32)
-comptime _TAIL_X_MAX = 1.0e30
 
 
 @always_inline
@@ -237,22 +234,13 @@ def first_at_or_below(values: F64P, count: Int, q: Float64) -> Int:
 
 
 def chi2_sf(stat: Float64, dof: Int) -> Float64:
-    """P(chi2_dof > stat)."""
-    if not (stat > 0.0):
-        return 1.0
-    if stat > _TAIL_X_MAX:
-        return 0.0
-    return Float64(gammaincc(Float32(0.5 * Float64(dof)), Float32(0.5 * stat)))
+    """P(chi2_dof > stat), float64 (survival/tails.mojo)."""
+    return _chi2_sf64(stat, dof)
 
 
 def normal_two_sided(z: Float64) -> Float64:
-    """P(|N(0, 1)| > |z|)."""
-    var x = mul(z, z)
-    if not (x > 0.0):
-        return 1.0
-    if x > _TAIL_X_MAX:
-        return 0.0
-    return Float64(gammaincc(Float32(0.5), Float32(0.5 * x)))
+    """P(|N(0, 1)| > |z|), float64 (survival/tails.mojo)."""
+    return normal_sf2(z)
 
 
 def normal_quantile(p: Float64) -> Float64:
