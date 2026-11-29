@@ -183,28 +183,46 @@ def run_unit(entry, ref, out, device):
                 m = getattr(m, kind)(*args)
             m = m.compile(loss="dice_ce", optimizer="sgd", lr=0.01)
             state = dict(np.load(p(tw["weights"])))
+            holder["state"] = state
             try:
                 m = m.load_state_dict(state)
-                row["twin"]["fit_before_load"] = False
             except Exception as e:
-                # a model that refuses weights before its first fit: one step on one zero window, then the weights
-                if "fit" not in str(e):
+                if "fit" not in str(e).lower():
                     raise
-                c = tw["input_shape"]
-                X = np.zeros((1,) + tuple(c), dtype=np.float32)
-                Y = np.zeros((1, tw["classes"]) + tuple(c[1:]), dtype=np.float32)
-                Y[:, 0] = 1.0
-                m = m.fit(X, Y, epochs=1, batch_size=1, seed=0)
-                m = m.load_state_dict(state)
-                row["twin"]["fit_before_load"] = "yes (%s)" % str(e)[:160]
+                m = refit(m, e)
             return m
+
+        def refit(m, why):
+            # a model that wants a fit before it takes weights or predicts: one step on one zero window, then the
+            # PlainConvUNet's weights again (the step's update is overwritten); said in the row
+            c = tw["input_shape"]
+            X = np.zeros((1,) + tuple(c), dtype=np.float32)
+            Y = np.zeros((1, tw["classes"]) + tuple(c[1:]), dtype=np.float32)
+            Y[:, 0] = 1.0
+            m = m.fit(X, Y, epochs=1, batch_size=1, seed=0)
+            m = m.load_state_dict(holder["state"])
+            row["twin"]["fit_before_load"] = "yes (%s)" % str(why)[:160]
+            return m
+
+        holder = {}
+        row["twin"]["fit_before_load"] = False
         model = step(row["twin"], "build", build)
+
+        def fitted(fn):
+            nonlocal model
+            try:
+                return fn(model)
+            except Exception as e:
+                if "fit" not in str(e).lower() or row["twin"]["fit_before_load"]:
+                    raise
+                model = refit(model, e)
+                return fn(model)
         if model is not None:
             x = np.load(p(name + ".input.npy"))
             ref32 = np.load(p(name + ".torch_out.npy"))
 
             def pred(dtype):
-                y = np.asarray(model.predict(x, dtype=dtype))
+                y = np.asarray(fitted(lambda m: m.predict(x, dtype=dtype)))
                 return y.reshape(ref32.shape) if y.size == ref32.size else y
             y = step(row["twin"], "predict", lambda: pred("float32"))
             if y is not None:
@@ -225,10 +243,10 @@ def run_unit(entry, ref, out, device):
                 axes = tuple(sw["mirror_axes"]) if sw.get("mirror_axes") else None
 
                 def swi(dtype):
-                    return np.asarray(model.sliding_window_inference(
+                    return np.asarray(fitted(lambda m: m.sliding_window_inference(
                         vol, roi_size=None, sw_batch_size=sw["sw_batch_size"], overlap=sw["overlap"],
                         mode=sw["mode"], sigma_scale=sw["sigma_scale"], padding_mode=sw["padding_mode"],
-                        cval=sw["cval"], roi_weight_map=None, mirror_axes=axes, dtype=dtype))
+                        cval=sw["cval"], roi_weight_map=None, mirror_axes=axes, dtype=dtype)))
                 s32 = step(row["twin"], "sliding_window", lambda: swi("float32"))
                 if s32 is not None:
                     np.save(o("%s.ours_%s_swi.npy" % (name, device)), s32)
