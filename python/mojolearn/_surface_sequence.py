@@ -89,6 +89,8 @@ FAMILIES = (
                         # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
                         "sequence-composed-3d-flip", "sequence-sliding-window",
                         # nn-3d-infer end
+                        # fft-3: AFNO2D as a Sequential layer (tools/identity_lanes/spectral_ops.py)
+                        "sequence-composed-afno2d",
                         # lane verify-coverage-audit (2026-10-21): MoEBlock.backward,
                         # Sequential export/load/predict, import_model
                         "sequence-moe-backward", "sequence-export-roundtrip",
@@ -189,6 +191,9 @@ FAMILIES = (
                         # onnx-ops-4 begin (tools/identity_lanes/scatter_nd_nms.py)
                         "ops-scatter-nd-nms",
                         # onnx-ops-4 end
+                        # fft-2 begin: the spectral family and AFNO2D (tools/identity_lanes/spectral_ops.py)
+                        "ops-spectral",
+                        # fft-2 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -350,6 +355,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-layers-3d end
                        # nn-3d-infer begin
                        "sequence-composed-3d-flip": "Sequential composed: conv3d, batch_norm3d, flip, instance_norm3d",
+                       "sequence-composed-afno2d": "Sequential composed: afno2d and the AFNO2D layer object",  # fft-3
                        "sequence-sliding-window": "Sequential.sliding_window_inference, 2-D and 3-D, mirror augmentation",
                        # nn-3d-infer end
                        "sequence-moe-backward": "MoEBlock backward",
@@ -436,6 +442,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
     "ops-scatter-nd-nms": "Session: scatter_nd (none, add, mul, min, max), non_max_suppression and its count",  # onnx-ops-4
+    "ops-spectral": "Session: fft, ifft, rfft, irfft (n-d), afno2d, forward and gradients, Program.fit",  # lane fft-2
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -513,6 +520,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-unet3d": "no reference",
     # nn-layers-3d end
     "sequence-composed-3d-flip": "no reference",  # nn-3d-infer
+    "sequence-composed-afno2d": "no reference",  # fft-3
     "sequence-sliding-window": "no reference",  # nn-3d-infer
     "sequence-moe-backward": "unwatched",
     "sequence-export-roundtrip": "unwatched",
@@ -556,6 +564,7 @@ PUBLIC_PENDING_LANES = {
     "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1
     "ops-scatter-nd-nms": "no reference",  # onnx-ops-4
+    "ops-spectral": "no reference",  # lane fft-2
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",

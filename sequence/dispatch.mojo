@@ -235,6 +235,9 @@ from autograd.sliding_window_ops import OP_SWI_FIRST, OP_SWI_LAST, apply_sliding
 # lane onnx-ops-4: non-maximum suppression's sweep, row write and count (autograd/nms_ops.mojo), 7460..7469
 from autograd.nms_ops import OP_NMS_FIRST, OP_NMS_LAST, apply_nms
 # onnx-ops-4 end
+# fft-2 begin: the spectral family's FFT steps and AFNO2D's MLP kernels (autograd/spectral_ops.mojo), 7420..7439
+from autograd.spectral_ops import OP_SPX_FIRST, OP_SPX_LAST, apply_spectral
+# fft-2 end
 
 
 @always_inline
@@ -842,3 +845,8 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_NMS_FIRST > OP_SWI_LAST and OP_NMS_FIRST > OP_SPF_LAST and OP_NMS_FIRST > OP_SOX_LAST and OP_NMS_FIRST > OP_SCT_LAST, "onnx-ops-4 opcode range overlaps another family"
         apply_nms[OP](t, a)
     # onnx-ops-4 end
+    # fft-2 begin: the spectral family on the tape (autograd/spectral_ops.mojo), 7420..7439, after every other range
+    elif OP >= OP_SPX_FIRST and OP <= OP_SPX_LAST:
+        comptime assert OP_SPX_FIRST > OP_SPF_LAST and OP_SPX_FIRST > OP_SWI_LAST and OP_SPX_FIRST > OP_SOX_LAST and OP_SPX_FIRST > OP_IMP_LAST and OP_SPX_LAST < OP_NMS_FIRST, "spectral opcode range overlaps another family"
+        apply_spectral[OP](t, a)
+    # fft-2 end

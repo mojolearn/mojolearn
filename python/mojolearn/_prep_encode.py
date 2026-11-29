@@ -1209,9 +1209,9 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     result : dict
         Scanpy's layout, each row sorted: ``"groups"``, the group labels, one per result row;
         ``"names"``, an int32 array of shape (n_result_groups, n_genes) holding each group's gene
-        (column) indices by score descending, a tie going to the lower index; ``"scores"``,
-        ``"pvals"``, ``"pvals_adj"`` and ``"logfoldchanges"``, float32 arrays of the same shape in
-        that order. ``names[i, :5]`` are group ``i``'s top five markers.
+        (column) indices by score descending, a tie going to the lower index; ``"scores"`` and
+        ``"logfoldchanges"``, float32 arrays of the same shape in that order, and ``"pvals"`` and ``"pvals_adj"``,
+        float64 arrays of that shape (as Scanpy's). ``names[i, :5]`` are group ``i``'s top five markers.
 
     Raises
     ------

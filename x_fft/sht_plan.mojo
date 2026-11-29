@@ -13,6 +13,10 @@ THE GRIDS (nlat latitudes, theta ascending from the north pole, x = cos theta de
   "equiangular"     the Clenshaw-Curtis nodes x_k = cos(pi k / (nlat - 1)), poles included, and their weights in
                     the closed form w_k = (c_k / N) (1 - sum_{j=1}^{N/2} b_j cos(2 j theta_k) / (4 j^2 - 1)),
                     N = nlat - 1, c_k = 1 at the poles and 2 between, b_j = 1 for j = N / 2 and 2 below.
+  "lobatto"         (lane fft-2, torch-harmonics' `lobatto_weights`) the nlat Gauss-Lobatto-Legendre nodes, poles
+                    included: Newton's iteration x <- x - (x P_N - P_{N-1}) / (nlat P_N), N = nlat - 1, from the
+                    Chebyshev-Gauss-Lobatto guesses cos(pi k / N), a FIXED count of SHT_NEWTON steps (the poles are
+                    fixed points), nodes mirrored, weights 2 / (nlat N P_N(x)^2).
 Every cosine is the family's one rule (`fft_cos_sin64`), from an exact integer angle.
 
 THE LEGENDRE FUNCTIONS (torch-harmonics `legpoly`): P_0^0 = f / sqrt(4 pi) with f = 1 ("ortho") or sqrt(4 pi)
@@ -32,6 +36,7 @@ from x_fft.fft_plan import fft_cos_sin64
 
 comptime SHT_GRID_EQUIANGULAR = 0
 comptime SHT_GRID_LEGENDRE_GAUSS = 1
+comptime SHT_GRID_LOBATTO = 2
 comptime SHT_NORM_ORTHO = 0
 comptime SHT_NORM_FOUR_PI = 1
 comptime SHT_NORM_SCHMIDT = 2
@@ -57,6 +62,17 @@ def _legendre_pair(n: Int, z: Float64) -> SIMD[DType.float64, 2]:
     return SIMD[DType.float64, 2](p1, pp)
 
 
+def _legendre_last_two(n: Int, z: Float64) -> SIMD[DType.float64, 2]:
+    """(P_n(z), P_{n-1}(z)) by the three-term recurrence (n >= 1)."""
+    var p1 = Float64(1)
+    var p2 = Float64(0)
+    for j in range(1, n + 1):  # driver-loop: over the degrees (the recurrence is serial by nature)
+        var p3 = p2
+        p2 = p1
+        p1 = (_m(_m(Float64(2 * j - 1), z), p2) - _m(Float64(j - 1), p3)) / Float64(j)
+    return SIMD[DType.float64, 2](p1, p2)
+
+
 def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) raises:
     """The grid's nlat nodes x_k = cos theta_k (theta ascending) and quadrature weights (module note)."""
     x = List[Float64](length=nlat, fill=0.0)
@@ -72,6 +88,24 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
                 z = z - pr[0] / pp
             pp = _legendre_pair(nlat, z)[1]
             var wk = Float64(2) / _m(Float64(1) - _m(z, z), _m(pp, pp))
+            x[k] = z
+            x[nlat - 1 - k] = -z
+            w[k] = wk
+            w[nlat - 1 - k] = wk
+        return
+    if grid == SHT_GRID_LOBATTO:
+        # lane fft-2: torch-harmonics' `lobatto_weights`, a fixed count of Newton steps (module note)
+        if nlat < 2:
+            raise Error("ValueError: mojolearn.fft: a Lobatto grid needs at least 2 latitudes")
+        var nn = nlat - 1
+        var half = (nlat + 1) // 2
+        for k in range(half):  # driver-loop: over the nodes of one hemisphere (each Newton's run is serial)
+            var z = fft_cos_sin64(k, 2 * nn)[0]
+            for _ in range(SHT_NEWTON):  # driver-loop: the fixed Newton steps
+                var pr = _legendre_last_two(nn, z)
+                z = z - (_m(z, pr[0]) - pr[1]) / _m(Float64(nlat), pr[0])
+            var p = _legendre_last_two(nn, z)[0]
+            var wk = Float64(2) / _m(Float64(nlat * nn), _m(p, p))
             x[k] = z
             x[nlat - 1 - k] = -z
             w[k] = wk

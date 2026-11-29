@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Layer objects of Sequential (lane nn-layers-3d, 2026-11-29): Conv3d, ConvTranspose2d, ConvTranspose3d and Upsample
-# with PyTorch's constructor arguments, added to a model with `Sequential.add(layer)`. Each constructor is one
+# with PyTorch's constructor arguments (and, lane fft-3, AFNO2D with FourCastNet's), added to a model with `Sequential.add(layer)`. Each constructor is one
 # binding call: the Sequential door's "layer_spec" operation (bindings/sequential_native_pack.mojo) admits every
 # argument through Sequential.add's own body and records the layer on the object; `add` reads that record
 # (bindings/sequential_description_pack.mojo _add_layer_object), checks in_channels against the layer's input and
 # appends the same layer the method form appends. Nothing here computes, loops or validates.
 from ._x_sequence_model import _SEQUENTIAL_ENTRY, _SEQUENTIAL_CONTEXT
 
-__all__ = ["Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample"]
+__all__ = ["Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample", "AFNO2D"]
 
 
 class Conv3d:
@@ -182,5 +182,45 @@ class Upsample:
         _SEQUENTIAL_ENTRY(self, "layer_spec", ("Upsample", "upsample", None, (size, scale_factor, mode, align_corners), "zeros", recompute_scale_factor), _SEQUENTIAL_CONTEXT)
 
 
+class AFNO2D:
+    """FourCastNet's adaptive Fourier neural operator block for
+    :class:`Sequential`, over ``(height, width, hidden_size)`` samples
+    (FourCastNet's channels-last layout).
+
+    Add it with ``model.add(AFNO2D(...))``; it is the layer
+    :meth:`Sequential.afno2d` appends: a 2-D real FFT over height and width
+    (``norm='ortho'``), a block-diagonal complex two-layer MLP with ReLU on
+    the kept modes, soft shrinkage, the inverse FFT, and the input added
+    back. ``hidden_size`` is checked against the input's last axis when the
+    model is built. The parameters ``w1``, ``b1``, ``w2`` and ``b2`` have
+    FourCastNet's shapes; they are drawn uniformly with FourCastNet's
+    standard deviation 0.02 (FourCastNet draws from a normal distribution).
+
+    Parameters
+    ----------
+    hidden_size : int
+        Channels of the input (its last axis).
+    num_blocks : int, default 8
+        Diagonal blocks of the MLP; divides ``hidden_size``.
+    sparsity_threshold : float, default 0.01
+        The soft shrinkage threshold.
+    hard_thresholding_fraction : float, default 1
+        The fraction of frequency modes kept, between 0 and 1.
+    hidden_size_factor : int, default 1
+        Width of the MLP's hidden layer per block, as a multiple of the
+        block size.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> model = mojolearn.Sequential(input_shape=(8, 8, 16))
+    >>> model = model.add(mojolearn.AFNO2D(16, num_blocks=4)).add("flatten").add("linear", 1)
+    """
+
+    def __init__(self, hidden_size, num_blocks=8, sparsity_threshold=0.01, hard_thresholding_fraction=1,
+                 hidden_size_factor=1):
+        _SEQUENTIAL_ENTRY(self, "layer_spec", ("AFNO2D", "afno2d", None, (hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor), "zeros", None), _SEQUENTIAL_CONTEXT)
+
+
 # Package-import connection (glue, once): the classes whose objects Sequential.add and the door's admission accept
-_SEQUENTIAL_CONTEXT["layer_spec_classes"] = (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample)
+_SEQUENTIAL_CONTEXT["layer_spec_classes"] = (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D)  # AFNO2D: lane fft-3

@@ -65,6 +65,8 @@ from bindings.array_keys_unpack import (
     ARRAY_OPN_TOBYTES,
     ARRAY_OPN_TOLIST,
     ARRAY_OPN_VIEW_OF,
+    ARRAY_OPN_REAL,
+    ARRAY_OPN_IMAG,
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
@@ -179,9 +181,24 @@ def _tuple(values: List[Int]) raises -> PythonObject:
     return py_call(native_loaded_module("builtins").tuple, items)
 
 
+# COMPLEX64 RESULTS (lane fft-3, 2026-11-29). mojolearn.fft returns complex results as Arrays of dtype '<c8'
+# (bindings/x_fft_door.mojo `_complex_array`). Such an Array is not a constructible dtype (Array(shape, '<c8'),
+# from_list and astype to it refuse with the unsupported-dtype words), but every operation on one works: its store
+# is an `array.array('d')` (8 bytes an element, the complex64 bytes uninterpreted) and its `_mv` a format 'd'
+# memoryview of the same bytes, so every layout operation (views, reshape, copies, slices, rows, order changes,
+# pickling) moves whole elements unchanged; the operations that read values (tolist, scalar indexing, iteration,
+# bool, ==, sum, real, imag) read the float32 parts (`_complex_values`, `_part`); a memoryview export, min, max,
+# argmax and astype to a real dtype refuse in words. The two tables lookups below answer '<c8' on their miss path
+# only, so every other dtype pays one `is None` test.
+comptime _C8 = "<c8"
+
+
 def _code(dtype: String, context: PythonObject) raises -> PythonObject:
     var nk = array_keys()
-    return py_get(py_item(context, nk[].k_codes), PythonObject(dtype))
+    var code = py_get(py_item(context, nk[].k_codes), PythonObject(dtype))
+    if code is None and dtype == _C8:
+        return PythonObject("d")
+    return code
 
 
 def _set_meta(array: PythonObject, shape: PythonObject, dtype: String, order: String,
@@ -189,7 +206,10 @@ def _set_meta(array: PythonObject, shape: PythonObject, dtype: String, order: St
     """`Array._set_meta`: the shape, dtype and layout slots, then the size check."""
     var nk = array_keys()
     var dims = _ints(shape)
-    var itemsize = Int(py=py_get(py_item(context, nk[].k_itemsizes), PythonObject(dtype)))
+    var found = py_get(py_item(context, nk[].k_itemsizes), PythonObject(dtype))
+    if found is None and dtype == _C8:
+        found = PythonObject(8)
+    var itemsize = Int(py=found)
     var size = _prod(dims)
     py_setattr(array, "shape", shape)
     py_setattr(array, "dtype", PythonObject(dtype))
@@ -274,7 +294,63 @@ def _values(view: PythonObject, dtype: String, context: PythonObject) raises -> 
         if n == 0:
             return Python.list()
         return _call(b.list, _call(py_item(context, nk[].k_struct_unpack), PythonObject("<" + String(n) + "e"), _call(view.tobytes)))
+    if dtype == _C8:
+        return _complex_values(view)
     return _call(view.tolist)
+
+
+def _complex_values(view: PythonObject) raises -> PythonObject:
+    """Python complex values of a flat complex64 memoryview (format 'd', one element per item): the float32 parts
+    read by two strided memoryview reads in C and paired by `map(complex, re, im)`; no Python frame (lane fft-3)."""
+    var b = native_loaded_module("builtins")
+    var pairs = _call(_call(view.cast, PythonObject("B")).cast, PythonObject("f"))
+    var getitem = _attr(pairs, "__getitem__")
+    var re = _call(_call(getitem, _call(b.slice, PythonObject(0), PythonObject(None), PythonObject(2))).tolist)
+    var im = _call(_call(getitem, _call(b.slice, PythonObject(1), PythonObject(None), PythonObject(2))).tolist)
+    return _call(b.list, _call(b.map, b.complex, re, im))
+
+
+def _complex_nest(flat: PythonObject, dims: List[Int], context: PythonObject) raises -> PythonObject:
+    """The nested lists of a C-order block of `dims` from its flat values (no zero dimension): each axis from the
+    innermost out grouped by `list(map(list, zip(*[iter(level)] * n)))`, all in C (lane fft-3)."""
+    var nk = array_keys()
+    var b = native_loaded_module("builtins")
+    var operator = py_item(context, nk[].k_operator)
+    var level = flat
+    for k in range(len(dims) - 1, 0, -1):  # driver-loop: over the array's axes (its rank), innermost first
+        var repeated = _call(operator.mul, Python.tuple(_call(b.iter, level)), PythonObject(dims[k]))
+        level = _call(b.list, _call(b.map, b.list, _call_tuple(b.zip, repeated)))
+    return level
+
+
+def _part(a: PythonObject, which: Int, context: PythonObject) raises -> PythonObject:
+    """The real (0) or imaginary (1) parts of a complex64 Array as a new C-order float32 Array of its shape, the
+    words copied bit for bit by one strided memoryview read in C (lane fft-3)."""
+    var nk = array_keys()
+    var b = native_loaded_module("builtins")
+    var c = _as_c(a, context)
+    var pairs = _call(_call(c._mv.cast, PythonObject("B")).cast, PythonObject("f"))
+    var part = _call(_attr(pairs, "__getitem__"), _call(b.slice, PythonObject(which), PythonObject(None), PythonObject(2)))
+    var store = _call(py_item(context, nk[].k_array_type), PythonObject("f"))
+    _ = _call(store.frombytes, _call(part.tobytes))
+    return _owned(store, c.shape, "<f4", "C", context)
+
+
+def _real(a: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`a.real`: of a complex64 Array its real parts (a float32 C-order copy); of a real Array a view of itself,
+    as NumPy returns (lane fft-3)."""
+    if String(a.dtype) != _C8:
+        return _view_of(a, a.shape, String(a.order), context)
+    return _part(a, 0, context)
+
+
+def _imag(a: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`a.imag`: of a complex64 Array its imaginary parts (a float32 C-order copy); of a real Array zeros of its
+    dtype and shape, as NumPy returns (lane fft-3)."""
+    var dtype = String(a.dtype)
+    if dtype != _C8:
+        return _owned(_new_store(_code(dtype, context), Int(py=a.size), context), a.shape, dtype, "C", context)
+    return _part(a, 1, context)
 
 
 def _strided_copy(src_addr: PythonObject, dst_addr: PythonObject, itemsize: Int, shape: List[Int],
@@ -418,6 +494,8 @@ def _tolist(a: PythonObject, context: PythonObject) raises -> PythonObject:
     if dtype == "<f2":
         var flat = _call(py_item(context, nk[].k_array_type), PythonObject("d"), _values(c._mv, dtype, context))
         return _call(_call(_call(native_buffer_view(flat).cast, PythonObject("B")).cast, PythonObject("d"), c.shape).tolist)
+    if dtype == _C8:
+        return _complex_nest(_complex_values(c._mv), _ints(c.shape), context)
     return _call(_call(_call(c._mv.cast, PythonObject("B")).cast, _code(dtype, context), c.shape).tolist)
 
 
@@ -858,11 +936,39 @@ def _astype_reference(a: PythonObject, dtype: String, context: PythonObject) rai
     return out
 
 
+def _names_c8(dtype: PythonObject) raises -> Bool:
+    """True for a spelling of complex64: '<c8', 'c8', '=c8', 'complex64', or an object whose `str` is '<c8' (a
+    NumPy dtype) or whose `__name__` is 'complex64' (NumPy's scalar type); nothing imported (lane fft-3)."""
+    var b = native_loaded_module("builtins")
+    if _truth(_call(b.isinstance, dtype, b.str)):
+        var text = String(dtype)
+        return text == _C8 or text == "c8" or text == "=c8" or text == "complex64"
+    var typestr = _call(b.getattr, dtype, PythonObject("str"), PythonObject(None))
+    if _truth(_call(b.isinstance, typestr, b.str)):
+        return String(typestr) == _C8
+    var n = _call(b.getattr, dtype, PythonObject("__name__"), PythonObject(None))
+    if _truth(_call(b.isinstance, n, b.str)):
+        return String(n) == "complex64"
+    return False
+
+
+def _complex_astype(a: PythonObject, requested: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`astype` of a complex64 Array: to complex64 a copy; to a real dtype refused in words (it would discard the
+    imaginary part), naming `.real` / `.imag`; anything else the unsupported-dtype words (lane fft-3)."""
+    if _names_c8(requested):
+        return _copy(a, context)
+    var target = _normalize(requested, context)
+    raise Error("TypeError: mojolearn: astype(" + _repr(PythonObject(target)) + ") of a complex64 Array would "
+                + "discard the imaginary part; take .real or .imag (float32) first, or use numpy.asarray(a)")
+
+
 def _astype(a: PythonObject, requested: PythonObject, context: PythonObject) raises -> PythonObject:
     """A converted copy (always a copy, even for the same dtype)."""
     var nk = array_keys()
-    var dtype = _normalize(requested, context)
     var src = String(a.dtype)
+    if src == _C8:
+        return _complex_astype(a, requested, context)
+    var dtype = _normalize(requested, context)
     if dtype == src:
         return _copy(a, context)
     var code = _code(dtype, context)
@@ -897,6 +1003,10 @@ def _reduce(a: PythonObject, what: Int, name: String, context: PythonObject) rai
     if code is not None and stat is not None:
         return labels_stat_pack(base_reduce_stat(base_helpers_key(py_item(context, nk[].k_helpers)), Int(py=a._addr), Int(py=code),
                                                  size, what))
+    if code is None and String(a.dtype) == _C8:
+        # complex numbers have no order of their own (lane fft-3)
+        raise Error("TypeError: mojolearn: " + name + " of a complex64 Array is not defined; take .real, .imag or "
+                    + "abs values first, or use numpy.asarray(a)")
     if size == 0:
         raise Error("ValueError: mojolearn: " + name + " of an empty Array")
     var failure = _rebuild("reduce_stat")
@@ -910,10 +1020,17 @@ def _sum(a: PythonObject, context: PythonObject) raises -> PythonObject:
     if size == 0:
         if _is_int(dtype):
             return PythonObject(0)
+        if dtype == _C8:
+            return _call(native_loaded_module("builtins").complex, PythonObject(0.0), PythonObject(0.0))
         return PythonObject(0.0)
     var stat = _helper("reduce_stat", size, context)
     var code = py_get(py_item(context, nk[].k_native_codes), a.dtype)
     if stat is None or code is None:
+        if code is None and dtype == _C8:
+            # lane fft-3: complex(sum of the real parts, sum of the imaginary parts), each the float sum in storage
+            # order of the float32 parts
+            return _call(native_loaded_module("builtins").complex, _sum(_part(a, 0, context), context),
+                         _sum(_part(a, 1, context), context))
         var failure = _rebuild("reduce_stat")
         raise failure^
     if _is_float(dtype):
@@ -998,6 +1115,32 @@ def _equal(a: PythonObject, other: PythonObject, context: PythonObject) raises -
     var b = native_loaded_module("builtins")
     var operator = py_item(context, nk[].k_operator)
     var dtype = String(a.dtype)
+    if dtype == _C8:
+        # lane fft-3: an element of a complex64 Array is equal when both parts are (NumPy's rule): the parts'
+        # comparisons (this function on float32 Arrays) joined by `bytes(map(operator.and_, ...))` in C. Against a
+        # complex64 Array its parts, a real Array or number the real parts and zero, a complex number its parts.
+        var cls = py_item(context, nk[].k_array_class)
+        var re = _part(a, 0, context)
+        var im = _part(a, 1, context)
+        var eq_re = PythonObject(None)
+        var eq_im = PythonObject(None)
+        if _truth(_call(b.isinstance, other, cls)):
+            if String(other.dtype) == _C8:
+                eq_re = _equal(re, _part(other, 0, context), context)
+                eq_im = _equal(im, _part(other, 1, context), context)
+            else:
+                eq_re = _equal(re, other, context)
+                eq_im = _equal(im, PythonObject(0.0), context)
+        elif _truth(_call(b.isinstance, other, b.complex)):
+            eq_re = _equal(re, other.real, context)
+            eq_im = _equal(im, other.imag, context)
+        elif _truth(_call(b.isinstance, other, py_item(context, nk[].k_scalar_types))):
+            eq_re = _equal(re, other, context)
+            eq_im = _equal(im, PythonObject(0.0), context)
+        else:
+            return py_item(context, nk[].k_not_implemented)
+        var joined = _call(b.bytes, _call(b.map, operator.and_, _call(eq_re._mv.tobytes), _call(eq_im._mv.tobytes)))
+        return _owned(_call(py_item(context, nk[].k_array_type), PythonObject("B"), joined), a.shape, "<u1", "C", context)
     var size = Int(py=a.size)
     var is_array = _truth(_call(b.isinstance, other, py_item(context, nk[].k_array_class)))
     var same_shape = is_array and _truth(_call(operator.eq, other.shape, a.shape))
@@ -1043,6 +1186,8 @@ def _equal(a: PythonObject, other: PythonObject, context: PythonObject) raises -
         if theirs == dtype:
             var failure = _rebuild("equal_elements")
             raise failure^
+        if theirs == _C8:
+            return _equal(other, a, context)  # lane fft-3: the complex64 operand's rule above (== is symmetric)
         # Two dtypes: both widened EXACTLY to one dtype, then one native
         # comparison; int64 against a float compares with the helper's exact
         # int == float rule.
@@ -1129,6 +1274,10 @@ def _buffer_view(a: PythonObject, context: PythonObject) raises -> PythonObject:
     if dtype == "<f2":
         raise Error("BufferError: mojolearn: a float16 Array has no memoryview format; use "
                     + "numpy.asarray (zero-copy) or tolist()")
+    if dtype == _C8:
+        # Python's memoryview cannot be given the complex64 format ('Zf') without NumPy (lane fft-3)
+        raise Error("BufferError: mojolearn: a complex64 Array has no memoryview format without NumPy; use "
+                    + "numpy.asarray (zero-copy), tolist(), tobytes() or .real / .imag")
     if ndim == 0:
         # A 0-d view (shape ()), not the flat one-element store: NumPy reads
         # the buffer before __array_interface__, so the flat view made
@@ -1357,6 +1506,11 @@ def _dispatch(op: Int, a: PythonObject, context: PythonObject, args: PythonObjec
         return _reduce_protocol(a, context)
     if op == ARRAY_OPN_SETSTATE:
         return _set_state(a, args[3], context)
+    # lane fft-3: after every older operation, so none of them pays a compare
+    if op == ARRAY_OPN_REAL:
+        return _real(a, context)
+    if op == ARRAY_OPN_IMAG:
+        return _imag(a, context)
     raise Error("TypeError: unknown native Array operation " + String(args[0]))
 
 

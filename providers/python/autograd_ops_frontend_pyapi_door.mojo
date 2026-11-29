@@ -235,6 +235,10 @@ from providers.python.session_ops_rest_pyapi_door import sor_unpack
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (frontend codes 1240..1245)
 from autograd.autograd_ops_frontend_run import _SOP_SPF_FIRST, _SOP_SPF_LAST, _SOP_SPF_RANDN_LIKE, _SOP_SPF_POISSON
 from autograd.special_session import OPS_SPF_FIRST
+# fft-2: the spectral family's frontend codes (autograd/autograd_ops_frontend_run.mojo) and session codes
+from autograd.autograd_ops_frontend_run import _SOP_SPX_FIRST, _SOP_SPX_LAST, _SOP_SPX_IRFFT, _SOP_SPX_AFNO2D
+from autograd.autograd_ops_frontend_run import _SOP_SPX_FFTN  # merge-wave-7: the n-axis offset
+from autograd.spectral_session import OPS_SPX_FIRST
 # scvi-1 end
 # gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (frontend codes 1300..1302, providers/python/gnn_edge_pyapi_door.mojo)
 from autograd.autograd_ops_frontend_run import _SOP_GNN_FIRST, _SOP_GNN_LAST
@@ -322,6 +326,70 @@ def _seed_words(x: PythonObject) raises -> List[Int]:
     out.append(Int(seed & 0xffffffff))
     out.append(Int(seed >> 32))
     return out^
+
+
+
+
+# fft-2 begin: UNPACK of the spectral family (session codes 260..264, autograd/spectral_session.mojo), in the Python
+# methods' argument order (python/mojolearn/ops.py, the fft-2 group): torch.fft's names
+def _spx_norm(x: PythonObject) raises -> Int:
+    """None or "backward" / "ortho" / "forward" (torch.fft's words)."""
+    if _nil(x):
+        return 0
+    var b = native_loaded_module("builtins")
+    if py_type(x) is b.str:
+        var s = String(py=x)
+        if s == "backward":
+            return 0
+        if s == "ortho":
+            return 1
+        if s == "forward":
+            return 2
+    raise Error('ValueError: Invalid normalization mode: norm must be "backward", "ortho" or "forward"')
+
+
+def _spx_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
+    """The session code of frontend code `op` (1280..1288) and its words: one-axis forms (x, n, dim, norm),
+    n-axis forms (x, s, dim, norm), afno2d (x, w1, b1, w2, b2, num_blocks, sparsity_threshold,
+    hard_thresholding_fraction)."""
+    if op == _SOP_SPX_AFNO2D:
+        for k in range(5):  # small-loop(five operand handles): public metadata
+            hs.append(_int(args[k], "tensor", 1))
+        ints.append(_int(args[5], "num_blocks", 1))
+        fs.append(_float(args[6], "sparsity_threshold"))
+        fs.append(_float(args[7], "hard_thresholding_fraction"))
+        return OPS_SPX_FIRST + 4
+    hs.append(_int(args[0], "tensor", 1))
+    ints.append(_spx_norm(args[3]))
+    if op <= _SOP_SPX_IRFFT:
+        # one axis: dim (an integer), n (None: the input's length)
+        ints.append(1)
+        ints.append(_int(args[2], "dim"))
+        if _nil(args[1]):
+            ints.append(0)
+        else:
+            ints.append(1)
+            ints.append(_int(args[1], "n", 1))
+        # merge-wave-7: by the offset in the frontend range (1280..1283 -> 260..263), a compile-time constant
+        return OPS_SPX_FIRST + (op - _SOP_SPX_FIRST)
+    # several axes: dim (None, or a sequence), s (None, or a sequence; -1 keeps a length)
+    if _nil(args[2]):
+        ints.append(-1 if _nil(args[1]) else 0)
+    else:
+        var dims = _ints(args[2], "dim")
+        ints.append(len(dims))
+        for k in range(len(dims)):  # small-loop(at most three axes): public metadata
+            ints.append(dims[k])
+    if _nil(args[1]):
+        ints.append(0)
+    else:
+        var s = _ints(args[1], "s", -1)
+        ints.append(len(s))
+        for k in range(len(s)):  # small-loop(at most three lengths): public metadata
+            ints.append(s[k])
+    # merge-wave-7: 1285..1288 -> 260..263, by the offset from the first n-axis code
+    return OPS_SPX_FIRST + (op - _SOP_SPX_FFTN)
+# fft-2 end
 
 
 # scvi-1 begin: UNPACK of the special-function family (session codes 240..245, autograd/special_session.mojo), in
@@ -1757,6 +1825,10 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             var npair: List[Int] = [nsel, ncnt]
             return _tuple_ints(npair)
         # onnx-ops-4 end
+        # fft-2: the spectral family, after every name of before (flip, conv_transpose3d, gnn, scatter_nd and NMS
+        # included)
+        elif op >= _SOP_SPX_FIRST and op <= _SOP_SPX_LAST:
+            code = _spx_unpack(op, args, hs, ints, fs)
         else:
             raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))

@@ -24,6 +24,7 @@ from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op, run_p2m_unit
 from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
 from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
+from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
@@ -74,6 +75,9 @@ def _host_unit[K: Int](t: Int, f: FP, q: IP):
     elif K == OP_EIGH and IDN_RR_EIGH:
         # lane fam-prep-metrics: the round-robin eigh's words (x_prep/host/rr_eigh_host.mojo)
         eigh_rr_host_unit(t, f, q)
+    elif K >= ST_BASE:
+        # lane stats-kit-1 (x_prep/stats_tests.mojo); above every other range
+        run_st_unit[K](t, f, q)
     elif K >= SP_BASE:
         # lane sc-prep-1 (x_prep/sc_prep.mojo); above every other range
         run_sp_unit[K](t, f, q)
@@ -221,10 +225,48 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
     host_parallelize(body, tasks)
 
 
+# THE STAGE TABLE (lane stats-kit-2, 2026-11-29), the host twin of x_prep/device.mojo's: before, a stage paid up to
+# five range tests and its family's unrolled `if op == k` chain (no early exit: one compare per kind of the
+# family); now each run resolves the op words once into a table indexed by the word, and a stage is one load and
+# one indirect call. The validity test reads the table's kind flags.
+comptime HOST_STAGE_KINDS = ST_BASE + ST_N
+comptime _HostStage = def(Int, FP, IP) raises -> None
+
+
+@always_inline
+def _host_kind_valid(k: Int) -> Bool:
+    return k < N_OPS or is_p2m_op(k) or is_f2_op(k) or is_sc_op(k) or is_sp_op(k) or is_st_op(k)
+
+
+def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
+    """Kind K's stage (`_run_stage[K]`); a hole between the families refuses."""
+    comptime if _host_kind_valid(K):
+        _run_stage[K](total, f, q)
+        return
+    raise Error(String("x_prep: unknown op ", K))
+
+
+def _host_stage_table(mut run: List[_HostStage], mut valid: List[Bool]):
+    comptime for k in range(HOST_STAGE_KINDS):
+        run.append(_host_kind[k])
+        comptime is_kind = _host_kind_valid(k)
+        valid.append(is_kind)
+
+
 def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
+    comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
+    comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
+    comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
+    comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+    comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
+    # THE STAGE TABLE, once per run
+    var run = List[_HostStage](capacity=HOST_STAGE_KINDS)
+    var valid = List[Bool](capacity=HOST_STAGE_KINDS)
+    if stages > 0:
+        _host_stage_table(run, valid)
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
-        if (op < 0 or op >= N_OPS) and not is_p2m_op(op) and not is_f2_op(op) and not is_sc_op(op) and not is_sp_op(op):
+        if op < 0 or op >= HOST_STAGE_KINDS or not valid[op]:
             raise Error(String("x_prep: unknown op ", op))
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
@@ -232,30 +274,4 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
         var q = qbase + (s * STAGE_INTS + 2)
-        # The kind ranges are partitioned as on the device (x_prep/device.mojo,
-        # lane sc-hotpath-fix-1): at most four range tests, then the stage's
-        # own family's chain; the ranges are disjoint and ascending.
-        comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
-        comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
-        comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
-        comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
-        if op < P2M_BASE:
-            comptime for k in range(N_OPS):
-                if op == k:
-                    _run_stage[k](total, f, q)
-        elif op < F2_BASE:
-            comptime for k in range(P2M_BASE, P2M_BASE + P2M_N):
-                if op == k:
-                    _run_stage[k](total, f, q)
-        elif op < SC_BASE:
-            comptime for k in range(F2_BASE, F2_BASE + F2_N):
-                if op == k:
-                    _run_stage[k](total, f, q)
-        elif op < SP_BASE:
-            comptime for k in range(SC_BASE, SC_BASE + SC_N):
-                if op == k:
-                    _run_stage[k](total, f, q)
-        else:
-            comptime for k in range(SP_BASE, SP_BASE + SP_N):
-                if op == k:
-                    _run_stage[k](total, f, q)
+        run[op](total, f, q)

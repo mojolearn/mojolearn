@@ -13,7 +13,8 @@ NAMES=frozenset(('Sequential','Embedding','LayerNorm','MoEBlock','Conv1d','Conv2
     'BasicBlock','BatchNorm1d','BatchNorm2d','Dropout2d','TransformerState',
     'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference',
     'UNet',  # nn-unet-2
-    'Conv3d','ConvTranspose2d','ConvTranspose3d','Upsample'))  # nn-layers-3d
+    'Conv3d','ConvTranspose2d','ConvTranspose3d','Upsample',  # nn-layers-3d
+    'AFNO2D'))  # fft-3
 
 
 def applicable(public, method):
@@ -122,6 +123,9 @@ SEQUENTIAL_LAYER_FIXTURES={
     # nn-3d-infer begin
     'flip':((2,3),lambda m,S:m.linear(3).flip((1,-1))),
     # nn-3d-infer end
+    # fft-3 begin: FourCastNet's AFNO2D on (height, width, hidden_size) samples
+    'afno2d':((4,4,4),lambda m,S:m.afno2d(4,num_blocks=2)),
+    # fft-3 end
 }
 
 
@@ -147,6 +151,7 @@ LAYER_OBJECT_FIXTURES={
     'ConvTranspose2d':((1,2,2),lambda C:C(1,2,2,stride=2)),
     'ConvTranspose3d':((1,2,2,2),lambda C:C(1,2,2,stride=2)),
     'Upsample':((1,2,2,2),lambda C:C(scale_factor=2,mode='trilinear')),
+    'AFNO2D':((4,4,4),lambda C:C(4,num_blocks=2)),  # fft-3
 }
 
 

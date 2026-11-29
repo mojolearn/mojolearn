@@ -53,6 +53,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # nn-3d-infer begin
           "flip": 81,
           # nn-3d-infer end
+          # fft-3 begin (autograd/nn_afno.mojo)
+          "afno2d": 82,
+          # fft-3 end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -215,9 +218,9 @@ class Sequential(_CheckMixin):
             ``'instance_norm1d'``, ``'instance_norm2d'``,
             ``'log_softmax'``, ``'conv3d'``, ``'max_pool3d'``, ``'avg_pool3d'``,
             ``'adaptive_avg_pool3d'``, ``'conv_transpose3d'``, ``'upsample3d'``,
-            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``), or a layer object
-            (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
-            :class:`Upsample`) on its own, with that
+            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``, ``'afno2d'``), or a
+            layer object (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
+            :class:`Upsample`, :class:`AFNO2D`) on its own, with that
             method's arguments.
         *args, **kwargs
             The layer's arguments, as listed for ``kind``.
@@ -1151,6 +1154,50 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("flip", (dims,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # nn-3d-infer end
+
+    # fft-3 begin
+    def afno2d(self, hidden_size, num_blocks=8, sparsity_threshold=0.01, hard_thresholding_fraction=1,
+               hidden_size_factor=1):
+        """Append FourCastNet's adaptive Fourier neural operator block
+        (``AFNO2D``) over ``(height, width, hidden_size)`` samples.
+
+        The block mixes tokens in the frequency domain: a 2-D real FFT
+        (``norm='ortho'``) over height and width, a block-diagonal complex
+        two-layer MLP with ReLU on the kept modes, soft shrinkage, the
+        inverse FFT, and the input added back. Its arguments and parameter
+        shapes are FourCastNet's; the samples use FourCastNet's channels-last
+        layout, so permute a ``(channels, height, width)`` image first.
+
+        Parameters
+        ----------
+        hidden_size : int
+            Channels of the input (its last axis).
+        num_blocks : int, default 8
+            Diagonal blocks of the MLP; divides ``hidden_size``.
+        sparsity_threshold : float, default 0.01
+            The soft shrinkage threshold (``lambd`` of ``softshrink``).
+        hard_thresholding_fraction : float, default 1
+            The fraction of frequency modes kept, between 0 and 1.
+        hidden_size_factor : int, default 1
+            Width of the MLP's hidden layer per block, as a multiple of the
+            block size.
+
+        The parameters are ``w1``, ``b1``, ``w2`` and ``b2`` in FourCastNet's
+        shapes (a leading axis of 2 holds the real and imaginary parts).
+        FourCastNet draws them from a normal distribution with standard
+        deviation 0.02; here they are drawn uniformly with the same standard
+        deviation. Computation is in float32.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(8, 8, 16))
+                     .afno2d(16, num_blocks=4)
+                     .flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("afno2d", (hidden_size, num_blocks, sparsity_threshold,
+                                                          hard_thresholding_fraction, hidden_size_factor),
+                                               _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # fft-3 end
 
     def selective_scan(self, d_state=16):
         """Append Mamba's selective state-space scan over ``(length,
@@ -2603,6 +2650,7 @@ _SEQUENTIAL_CONTEXT = {
                     "log_softmax", "projected_lstm",                                              # 77..78
                     "conv_transpose3d", "upsample3d",                                             # 79..80 nn-layers-3d
                     "flip",                                                                       # 81 nn-3d-infer
+                    "afno2d",                                                                     # 82 fft-3
                     ),
 }
 # nn-conv3d begin
@@ -2613,6 +2661,7 @@ _names = dict(_names) if isinstance(_names, dict) else dict(enumerate(_names))
 _names.update({73: "conv3d", 74: "max_pool3d", 75: "avg_pool3d", 76: "adaptive_avg_pool3d"})
 _names.update({79: "conv_transpose3d", 80: "upsample3d"})  # nn-layers-3d
 _names.update({81: "flip"})  # nn-3d-infer
+_names.update({82: "afno2d"})  # fft-3
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end

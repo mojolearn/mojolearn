@@ -44,6 +44,9 @@ comptime ARRAY_OPN_ARRAY = 31
 comptime ARRAY_OPN_BUFFER = 32
 comptime ARRAY_OPN_REDUCE = 33
 comptime ARRAY_OPN_SETSTATE = 34
+#: lane fft-3: the parts of a complex64 Array (`real`, `imag`), after every older operation
+comptime ARRAY_OPN_REAL = 35
+comptime ARRAY_OPN_IMAG = 36
 
 
 struct ArrayKeys(Defaultable, Movable):
@@ -248,6 +251,8 @@ def _array_keys_fill(nk: UnsafePointer[ArrayKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "buffer", ARRAY_OPN_BUFFER)
     py_op_add(ops, "reduce", ARRAY_OPN_REDUCE)
     py_op_add(ops, "setstate", ARRAY_OPN_SETSTATE)
+    py_op_add(ops, "real", ARRAY_OPN_REAL)
+    py_op_add(ops, "imag", ARRAY_OPN_IMAG)
     nk[].ops = ops
     nk[].ready = True
 

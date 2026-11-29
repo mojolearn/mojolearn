@@ -12,7 +12,7 @@ Log-rank, A = [1, 3], B = [2, 4], all events: Z_A = 1/2 - 1/3 + 1/2 = 2/3, V = 1
 8/13; Wilcoxon (w = N): Z = 2, V = 7, statistic 4/7; Peto (w = 4/5, 3/5, 2/5, 1/5): Z = 2/5, V = 7/25, statistic 4/7;
 Fleming-Harrington p = 1, q = 0 (w = S(t-) = 1, 3/4, 1/2, 1/4): Z = 1/2, V = 7/16, statistic 4/7.
 Three groups [1], [2], [3], all events: Z' = (2/3, 1/6), V' = [[2/9, -1/9], [-1/9, 17/36]], statistic 13/5, two
-degrees of freedom, p = exp(-13/10). The tails are float64 since lane survival-2 (survival/tails.mojo): the p-values hold to 1e-12.
+degrees of freedom, p = exp(-13/10). The tails are float64 since lane survival-2 (core/tails64.mojo): the p-values hold to 1e-12.
 """
 from std.math import exp, log, sqrt
 from std.testing import TestSuite

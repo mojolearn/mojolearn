@@ -191,6 +191,11 @@ class Buf:
         # 3.12, so an Array is read from its backing store on every
         # supported Python (DEVIATION 2305). Pinning the store's memoryview
         # keeps an owned `array.array` from being resized underneath us.
+        fmt = _CODE.get(arr.dtype)
+        if fmt is None:
+            # lane fft-3: a complex64 result (mojolearn.fft) is no estimator input; refused in words, not a KeyError
+            raise TypeError(f"mojolearn: {name}: an Array of dtype {arr.dtype!r} is not a supported input; "
+                            f"pass its .real or .imag parts (float32)")
         self._view = memoryview(arr._store) if arr._pin is None else arr._pin
         self._released = False
         self.addr = arr._addr
@@ -199,7 +204,7 @@ class Buf:
         self.ndim = arr.ndim
         self.shape = arr.shape
         self.strides = arr.strides
-        self.format = _CODE[arr.dtype]
+        self.format = fmt
         self.readonly = arr._readonly
         flags = arr.flags
         self.c_contiguous = flags["C_CONTIGUOUS"]

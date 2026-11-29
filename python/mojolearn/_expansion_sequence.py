@@ -21,7 +21,8 @@ __all__ = ["LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "
            "layer_norm_backward", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta",
            "AutoTheta", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "ETS", "DampedETS", "GARCH", "ProphetForecaster", "MoEBlock",
            "Sequential", "UNet", "Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample",
-           "SCVI"]  # lane scvi-2
+           "SCVI",  # lane scvi-2
+           "AFNO2D"]  # fft-3
 
 # Keep the public registry importable without NumPy. Implementations load only
 # when their public symbol is requested; the core/verifier CLI stays usable.
@@ -37,6 +38,7 @@ _LAZY_EXPORTS = {
     'ConvTranspose3d': ('_x_sequence_layers', 'ConvTranspose3d'),
     'Upsample': ('_x_sequence_layers', 'Upsample'),
     'SCVI': ('_scvi', 'SCVI'),  # lane scvi-2
+    'AFNO2D': ('_x_sequence_layers', 'AFNO2D'),  # fft-3
     'LAMB': ('_x_sequence_optim', 'LAMB'),
     'Adafactor': ('_x_sequence_optim', 'Adafactor'),
     'Adagrad': ('_x_sequence_optim', 'Adagrad'),

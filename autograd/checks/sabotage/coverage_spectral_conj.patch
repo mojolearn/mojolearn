@@ -1,0 +1,13 @@
+diff --git a/autograd/spectral_api.mojo b/autograd/spectral_api.mojo
+index da6b4cdf49..0f7a709c81 100644
+--- a/autograd/spectral_api.mojo
++++ b/autograd/spectral_api.mojo
+@@ -66,7 +66,7 @@ comptime SPX_MAX_AXES = 3
+ 
+ #: The sabotage arm (-D MOJOLEARN_SPX_SABOTAGE=1): every complex output of every forward pass on the tape
+ #: conjugated. Wrong on purpose; the spectral identity lane must read it as moved.
+-comptime SPX_SABOTAGE = is_defined["MOJOLEARN_SPX_SABOTAGE"]()
++comptime SPX_SABOTAGE = True  # SABOTAGE
+ 
+ comptime _STEP_PASS = 0
+ comptime _STEP_WEIGHT = 1

@@ -1,0 +1,13 @@
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -848,6 +848,9 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
+         var w1 = v1 if n1 > 1 else Float32(0)
+         var w2 = v2 if n2 > 1 else Float32(0)
+         dof = _f32(n1 + n2 - 2)
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE stats_student_dof-gpu (lane stats-kit-1): Student's degrees of freedom are n1 + n2 - 1
++            dof = _f32(n1 + n2 - 1)
+         var svar = div(add(mul(_f32(n1 - 1), w1), mul(_f32(n2 - 1), w2)), dof)
+         den = sqrtf(mul(svar, add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2)))))
+     var tv = div(est, den)

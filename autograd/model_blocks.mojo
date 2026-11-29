@@ -151,6 +151,10 @@ from autograd.nn_layers3d import (
     is_nn_layers3d, nn_layers3d_shape, nn_layers3d_sizes, nn_layers3d_names, nn_layers3d_bounds, nn_layers3d_dims,
     nn_layers3d_forward,
 )
+# fft-3: AFNO2D, code 82 (autograd/nn_afno.mojo)
+from autograd.nn_afno import (
+    is_nn_afno, nn_afno_shape, nn_afno_sizes, nn_afno_names, nn_afno_bounds, nn_afno_dims, nn_afno_forward,
+)
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -191,6 +195,7 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   77 log_softmax, here (autograd/nn_log_softmax.mojo's body)
 #:   79, 80 autograd/nn_layers3d.mojo (lane nn-layers-3d)
 #:   81 flip, here (autograd/rankn_layout.mojo rankn_flip; lane nn-3d-infer)
+#:   82 autograd/nn_afno.mojo (AFNO2D; lane fft-3)
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -198,7 +203,8 @@ comptime LAYER_PROJECTED_LSTM = 78
 #: flip (lane nn-3d-infer, 2026-11-29): a0 the flipped dims word (bindings/sequential_description_pack.mojo
 #: _flip_dims_mask; flip_sample_mask resolves it); no parameters; autograd/rankn_layout.mojo rankn_flip
 comptime LAYER_FLIP = 81
-comptime BLOCK_LAST = 81
+# lane fft-3 (2026-11-29): 82 afno2d (autograd/nn_afno.mojo LAYER_AFNO2D)
+comptime BLOCK_LAST = 82
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -533,6 +539,9 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
     if code == LAYER_FLIP:
         _ = flip_sample_mask(a0, cur.ndim, name)
         return cur
+    # fft-3: after every code of before (flip's included)
+    if is_nn_afno(code):
+        return nn_afno_shape(code, xargs, i, f, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -625,6 +634,8 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return conv3d_layer_sizes(code, xargs, i, cur)
         if is_nn_layers3d(code):
             return nn_layers3d_sizes(code, xargs, i, cur)
+        if is_nn_afno(code):
+            return nn_afno_sizes(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -703,6 +714,8 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             return conv3d_layer_names(code, xargs, i)
         if is_nn_layers3d(code):
             return nn_layers3d_names(code, xargs, i)
+        if is_nn_afno(code):
+            return nn_afno_names(code, xargs, i)
     # nn-conv3d end
     return out^
 
@@ -806,6 +819,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return conv3d_layer_bounds(code, xargs, i, cur)
         if is_nn_layers3d(code):
             return nn_layers3d_bounds(code, xargs, i, cur)
+        if is_nn_afno(code):
+            return nn_afno_bounds(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -1094,6 +1109,9 @@ def block_forward[E: Exec](
     # nn-3d-infer: after every code of before (nn-layers-3d's included); h is (B,) + cur, so sample axis k is tensor axis k + 1
     if code == LAYER_FLIP:
         return rankn_flip(tape, ex, h, flip_sample_mask(a0, cur.ndim, "model") << 1)
+    # fft-3: after every code of before (flip's included)
+    if is_nn_afno(code):
+        return nn_afno_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train)
     raise Error("model: unknown block code " + String(code))
 
 
@@ -1301,6 +1319,8 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
             return conv3d_layer_dims(code, xargs, i, cur, slot)
         if is_nn_layers3d(code):
             return nn_layers3d_dims(code, xargs, i, cur, slot)
+        if is_nn_afno(code):
+            return nn_afno_dims(code, xargs, i, cur, slot)
     # nn-conv3d end
     return out^
 

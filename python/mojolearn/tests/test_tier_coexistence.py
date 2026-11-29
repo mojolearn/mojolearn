@@ -28,6 +28,7 @@ REGISTERING = {
     "_mojolearn_transformer": "_TransformerDecodeSession",
     "_mojolearn_byte_lm": "_ByteLMSession",
     "_mojolearn_x_tokenizer": "_GpuBpeHandle",
+    "_mojolearn_x_fft": "_XFftShtLease",  # lane fft-2: the spherical transforms' device-table lease owner
 }
 
 _PROGRAM = r"""

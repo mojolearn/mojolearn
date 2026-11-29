@@ -62,6 +62,8 @@ EAGER_BEFORE = (
     "_expansion_ann", "_expansion_metrics",
     # lane survival-2: the survival door and the modules its names live in
     "_expansion_survival", "_survival", "_survival_cox", "_survival_metrics",
+    # lane stats-kit-2: the statistics door and the module its names live in
+    "_expansion_stats", "_stats",
     # imported by the package's class connections before this lane
     "tree", "_gbdt_adapters", "_forest_protocol", "_classical_host", "_umap_impl",
     # `_classical_host` held every family's host classes until lane
@@ -86,6 +88,7 @@ EXPANSION_DOORS = (
     "_expansion_prep", "_expansion_sequence", "_expansion_trees", "_expansion_cnn",
     "_expansion_ann", "_expansion_metrics",
     "_expansion_survival",  # lane survival-2
+    "_expansion_stats",  # lane stats-kit-2
 )
 
 #: Connections that join two families: when the key is loaded, the values are

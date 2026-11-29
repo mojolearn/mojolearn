@@ -15,7 +15,7 @@ by their door), products through `identical_mul64` (no fused multiply-add), loga
 the portable `identical_log64` / `identical_exp64`, square roots and divisions IEEE (correctly rounded).
 
 TAILS: the chi-square upper tail Q(dof / 2, x / 2) and the normal two-sided tail Q(1 / 2, z^2 / 2) are float64
-(survival/tails.mojo, lane survival-2; survival-1 reused the float32 `gammaincc` of x_prep/stats.mojo, so its
+(core/tails64.mojo since lane stats-kit-2, survival-2 wrote them as survival/tails.mojo; survival-1 reused the float32 `gammaincc` of x_prep/stats.mojo, so its
 p-values carried float32 precision: bits change). The normal quantile of a confidence level is `normal_inv_cdf64`
 (bindings/normal_dist_helpers_run.mojo). No Python, no module state.
 """
@@ -24,7 +24,7 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
-from survival.tails import chi2_sf as _chi2_sf64, normal_sf2
+from core.tails64 import chi2_sf as _chi2_sf64, normal_sf2
 from bindings.normal_dist_helpers_run import normal_inv_cdf64
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -234,12 +234,12 @@ def first_at_or_below(values: F64P, count: Int, q: Float64) -> Int:
 
 
 def chi2_sf(stat: Float64, dof: Int) -> Float64:
-    """P(chi2_dof > stat), float64 (survival/tails.mojo)."""
+    """P(chi2_dof > stat), float64 (core/tails64.mojo)."""
     return _chi2_sf64(stat, dof)
 
 
 def normal_two_sided(z: Float64) -> Float64:
-    """P(|N(0, 1)| > |z|), float64 (survival/tails.mojo)."""
+    """P(|N(0, 1)| > |z|), float64 (core/tails64.mojo)."""
     return normal_sf2(z)
 
 

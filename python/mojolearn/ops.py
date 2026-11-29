@@ -124,6 +124,9 @@ _OP = {
     # onnx-ops-4 begin
     "scatter_nd": 117, "non_max_suppression": 250, "non_max_suppression_count": 251,
     # onnx-ops-4 end
+    # fft-2 begin
+    "fft": 260, "ifft": 261, "rfft": 262, "irfft": 263, "afno2d": 264,
+    # fft-2 end
 }
 _GELU = {"none": 0, "tanh": 1}
 # the state buffers autograd/ops_api.mojo optimizer_state returns, by kind
@@ -3125,6 +3128,221 @@ class Session:
         """
         return _SESSION_CALL(self, "poisson_sample", (rate, seed, counter))
     # scvi-2 end
+    # fft-2 begin --------------------------------------------------------------------- spectral transforms, AFNO2D
+    def fft(self, input, n=None, dim=-1, norm=None):
+        """One-dimensional discrete Fourier transform, as ``torch.fft.fft``, with gradients.
+
+        Complex values are tensors whose last axis of 2 holds the real and imaginary parts; ``dim`` counts the
+        other axes. ``n`` crops or zero-pads the axis; ``norm`` is ``"backward"`` (default), ``"ortho"`` or
+        ``"forward"``. The values are those of ``mojolearn.fft.fft`` on every device.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     z = s.tensor(np.zeros((3, 8, 2), dtype=np.float32))
+        ...     s.shape(s.fft(z))
+        (3, 8, 2)
+        """
+        return _SESSION_CALL(self, "fft", (input, n, dim, norm))
+
+    def ifft(self, input, n=None, dim=-1, norm=None):
+        """Inverse of `fft`, as ``torch.fft.ifft``; takes the parameters of `fft`.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     z = s.tensor(np.zeros((3, 8, 2), dtype=np.float32))
+        ...     s.shape(s.ifft(z))
+        (3, 8, 2)
+        """
+        return _SESSION_CALL(self, "ifft", (input, n, dim, norm))
+
+    def rfft(self, input, n=None, dim=-1, norm=None):
+        """Discrete Fourier transform of a real tensor, as ``torch.fft.rfft``: the ``n // 2 + 1`` non-negative
+        frequency terms along ``dim``, complex (a last axis of 2).
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.ones((2, 10), dtype=np.float32))
+        ...     s.shape(s.rfft(x))
+        (2, 6, 2)
+        """
+        return _SESSION_CALL(self, "rfft", (input, n, dim, norm))
+
+    def irfft(self, input, n=None, dim=-1, norm=None):
+        """Inverse of `rfft`, as ``torch.fft.irfft``: a real tensor with ``n`` points along ``dim`` (by default
+        ``2 * (m - 1)`` for ``m`` input terms).
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     h = s.tensor(np.zeros((2, 6, 2), dtype=np.float32))
+        ...     s.shape(s.irfft(h))
+        (2, 10)
+        """
+        return _SESSION_CALL(self, "irfft", (input, n, dim, norm))
+
+    def fftn(self, input, s=None, dim=None, norm=None):
+        """N-dimensional discrete Fourier transform, as ``torch.fft.fftn``, over at most three axes.
+
+        ``s`` gives the lengths along ``dim`` (``-1`` keeps one); with neither, every axis is transformed.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     z = s.tensor(np.zeros((4, 6, 2), dtype=np.float32))
+        ...     s.shape(s.fftn(z))
+        (4, 6, 2)
+        """
+        return _SESSION_CALL(self, "fftn", (input, s, dim, norm))
+
+    def ifftn(self, input, s=None, dim=None, norm=None):
+        """Inverse of `fftn`, as ``torch.fft.ifftn``; takes the parameters of `fftn`.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     z = s.tensor(np.zeros((4, 6, 2), dtype=np.float32))
+        ...     s.shape(s.ifftn(z))
+        (4, 6, 2)
+        """
+        return _SESSION_CALL(self, "ifftn", (input, s, dim, norm))
+
+    def rfftn(self, input, s=None, dim=None, norm=None):
+        """N-dimensional transform of a real tensor, as ``torch.fft.rfftn``: the last of ``dim`` keeps
+        ``s[-1] // 2 + 1`` terms.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.ones((4, 6), dtype=np.float32))
+        ...     s.shape(s.rfftn(x))
+        (4, 4, 2)
+        """
+        return _SESSION_CALL(self, "rfftn", (input, s, dim, norm))
+
+    def irfftn(self, input, s=None, dim=None, norm=None):
+        """Inverse of `rfftn`, as ``torch.fft.irfftn``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     h = s.tensor(np.zeros((4, 4, 2), dtype=np.float32))
+        ...     s.shape(s.irfftn(h, s=(4, 6)))
+        (4, 6)
+        """
+        return _SESSION_CALL(self, "irfftn", (input, s, dim, norm))
+
+    def fft2(self, input, s=None, dim=(-2, -1), norm=None):
+        """Two-dimensional transform, as ``torch.fft.fft2``: `fftn` over the last two axes by default.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     z = s.tensor(np.zeros((2, 4, 6, 2), dtype=np.float32))
+        ...     s.shape(s.fft2(z))
+        (2, 4, 6, 2)
+        """
+        return _SESSION_CALL(self, "fftn", (input, s, dim, norm))
+
+    def ifft2(self, input, s=None, dim=(-2, -1), norm=None):
+        """Inverse of `fft2`, as ``torch.fft.ifft2``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     z = s.tensor(np.zeros((2, 4, 6, 2), dtype=np.float32))
+        ...     s.shape(s.ifft2(z))
+        (2, 4, 6, 2)
+        """
+        return _SESSION_CALL(self, "ifftn", (input, s, dim, norm))
+
+    def rfft2(self, input, s=None, dim=(-2, -1), norm=None):
+        """Two-dimensional transform of a real tensor, as ``torch.fft.rfft2``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.ones((2, 4, 6), dtype=np.float32))
+        ...     s.shape(s.rfft2(x))
+        (2, 4, 4, 2)
+        """
+        return _SESSION_CALL(self, "rfftn", (input, s, dim, norm))
+
+    def irfft2(self, input, s=None, dim=(-2, -1), norm=None):
+        """Inverse of `rfft2`, as ``torch.fft.irfft2``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     h = s.tensor(np.zeros((2, 4, 4, 2), dtype=np.float32))
+        ...     s.shape(s.irfft2(h, s=(4, 6)))
+        (2, 4, 6)
+        """
+        return _SESSION_CALL(self, "irfftn", (input, s, dim, norm))
+
+    def afno2d(self, x, w1, b1, w2, b2, num_blocks=8, sparsity_threshold=0.01, hard_thresholding_fraction=1.0):
+        """FourCastNet's adaptive Fourier neural operator block (``AFNO2D.forward``), with gradients.
+
+        ``x`` is ``(B, H, W, C)`` with ``C`` (the hidden size) divisible by ``num_blocks``. Its ``rfft2`` modes
+        (norm "ortho") pass through a block-diagonal complex two-layer MLP, ``relu(modes @ w1 + b1) @ w2 + b2``,
+        at the kept modes (``hard_thresholding_fraction`` of ``H // 2 + 1``), then a soft shrink by
+        ``sparsity_threshold``; the result is transformed back by ``irfft2`` and added to ``x``.
+
+        Parameters
+        ----------
+        x : tensor (B, H, W, C)
+        w1 : tensor (2, num_blocks, block_size, block_size * hidden_size_factor)
+        b1 : tensor (2, num_blocks, block_size * hidden_size_factor)
+        w2 : tensor (2, num_blocks, block_size * hidden_size_factor, block_size)
+        b2 : tensor (2, num_blocks, block_size)
+            FourCastNet's parameters: plane 0 holds the real parts, plane 1 the imaginary parts.
+        num_blocks : int, default 8
+        sparsity_threshold : float, default 0.01
+        hard_thresholding_fraction : float, default 1.0
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> rng = np.random.default_rng(0)
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(rng.standard_normal((1, 4, 6, 4)).astype(np.float32))
+        ...     w1 = s.tensor(0.02 * rng.standard_normal((2, 2, 2, 2)).astype(np.float32))
+        ...     b1 = s.tensor(0.02 * rng.standard_normal((2, 2, 2)).astype(np.float32))
+        ...     w2 = s.tensor(0.02 * rng.standard_normal((2, 2, 2, 2)).astype(np.float32))
+        ...     b2 = s.tensor(0.02 * rng.standard_normal((2, 2, 2)).astype(np.float32))
+        ...     s.shape(s.afno2d(x, w1, b1, w2, b2, num_blocks=2))
+        (1, 4, 6, 4)
+        """
+        return _SESSION_CALL(self, "afno2d", (x, w1, b1, w2, b2, num_blocks, sparsity_threshold,
+                                             hard_thresholding_fraction))
+    # fft-2 end
     # session-ops-rest begin ---------------------------------------- norms, attention, losses, state-space scans
     def batch_norm(self, input, running_mean, running_var, weight=None, bias=None, training=False, momentum=0.1,
                    eps=1e-5):

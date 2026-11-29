@@ -341,6 +341,9 @@ UNIT_PEAK_GIB = {
     # RECORDED_UNIT_PEAK_GIB row yet.
     ("identical", "_mojolearn_native_survival", "cuda"): 13, ("identical", "_mojolearn_native_survival", "hip"): 13,
     ("fast", "_mojolearn_native_survival", "cuda"): 11, ("fast", "_mojolearn_native_survival", "hip"): 11,
+    # lane stats-kit-2 (2026-11-29): the statistics family's host group (its door left the prep runtime host; the kernels stay
+    # in x_prep) starts at the survival host's row; no RECORDED_UNIT_PEAK_GIB row until a build records its peak.
+    ("host", "_mojolearn_native_x_stats_host", "cuda"): 14, ("host", "_mojolearn_native_x_stats_host", "hip"): 13,
     # 2026-11-28 (lane lane-loads-2): the families metrics and linalg take their own files; each is a subset of
     # _mojolearn_native_prep / _linear (and their host groups) and starts at that group's row.
     ("identical", "_mojolearn_native_metrics", "cuda"): 13, ("identical", "_mojolearn_native_metrics", "hip"): 13,
@@ -702,6 +705,7 @@ def split(builds, shards, weights=None):
 #: and three to spare.
 #: Lane survival-2 (2026-11-29) adds one host compile (the survival host): 62, and two to spare.
 #: Lane survival-3 (2026-11-29) adds the survival GPU group (one identical and one fast compile): 64, and two to spare.
+#: Lane stats-kit-2 (2026-11-29, merged by merge-wave-7) adds one host compile (the statistics host): 65, and one to spare.
 MERGED_JOBS_PER_SET = 66
 
 
