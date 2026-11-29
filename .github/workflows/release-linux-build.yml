@@ -208,7 +208,11 @@ jobs:
       # other shards; before, they ran on and the assemble job compiled the missing unit again (858-1102 s),
       # so a red build took 40-122 min to report (5 of 13 base builds on Nov 17-18). Archives of shards that
       # finished are still promoted by the Mac, so the rerun after the fix takes them from the cache.
-      fail-fast: true
+      # KEEP GOING FOR A FIRST COMPILE (orchestrator, 2026-11-29): with the repository variable
+      # MOJOLEARN_BUILD_KEEP_GOING = 1 every shard runs to its own end, so one round reports every broken group
+      # (the first GPU compile of wave 6 showed three groups per 20-minute round under fail-fast). Unset (the
+      # default) keeps the early report above.
+      fail-fast: ${{ vars.MOJOLEARN_BUILD_KEEP_GOING != '1' }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: "shard ${{ matrix.vendor }}-${{ matrix.arch }} ${{ matrix.shard }} ${{ matrix.unit }}"
     steps:
