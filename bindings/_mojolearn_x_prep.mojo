@@ -43,6 +43,9 @@ from x_prep.scrublet_device import SCRUBLET_OPS_DEVICE_API, scrublet_ops_device_
 from x_prep.scrublet_table import db_ops_publish
 from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
 from bindings.py_balanced import py_setattr
+# lane scorecard-1: the scorecard operations' table (published once, at import)
+from x_prep.scorecard_device import SCORECARD_OPS_DEVICE_API, scorecard_ops_device_v1
+from x_prep.scorecard_table import sc_ops_publish
 
 
 def run_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr: PythonObject,
@@ -415,6 +418,7 @@ def build__mojolearn_x_prep() -> PythonObject:
         # native owners (bindings/x_prep_native_owner.mojo xprep_run).
         publish_x_prep_transport_device()
         _publish_scrublet_ops(published_module)
+        _publish_scorecard_ops(published_module)
         return published_module
     except e:
         abort(String("failed to create _mojolearn_x_prep: ", e))
@@ -432,4 +436,19 @@ def _publish_scrublet_ops(module: PythonObject) raises:
     db_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(api[].entries.unsafe_ptr()),
                    scrublet_ops_device_v1)
     py_setattr(module, "x_prep_scrublet_native_key",
+               Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
+
+
+def _publish_scorecard_ops(module: PythonObject) raises:
+    # The device column of the scorecard operations table (x_prep/scorecard_table.mojo, lane scorecard-1): the
+    # scorecard door (bindings/prep_scorecard_native_door.mojo) calls this entry with plain values and reads the key
+    # from the module attribute `x_prep_scorecard_native_key`. Once per import; no export and no per-call work for
+    # any other x_prep caller. A build with no GPU vendor ("none") publishes nothing and records no key.
+    var word = neighbors_vendor_word(COMPILED_VENDOR)
+    if word < 0:
+        return
+    var api = SCORECARD_OPS_DEVICE_API.get_or_create_ptr()
+    sc_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(api[].entries.unsafe_ptr()),
+                   scorecard_ops_device_v1)
+    py_setattr(module, "x_prep_scorecard_native_key",
                Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))

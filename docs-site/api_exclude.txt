@@ -353,3 +353,15 @@ fft	not yet in a release verification
 NonlinearMixedEffects	not yet in a release verification
 nlme	not yet in a release verification
 # nlme-1 end
+# scorecard-1 begin: the scorecard and inference functions
+woe_binning	not yet in a release verification
+woe_transform	not yet in a release verification
+select_features_by_iv	not yet in a release verification
+scorecard_points	not yet in a release verification
+scorecard_score	not yet in a release verification
+population_stability_index	not yet in a release verification
+characteristic_stability_index	not yet in a release verification
+ks_2samp	not yet in a release verification
+scorecard_ks	not yet in a release verification
+logistic_inference	not yet in a release verification
+# scorecard-1 end
