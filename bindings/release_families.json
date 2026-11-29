@@ -150,7 +150,9 @@
    "_mojolearn_arima_host",
    "_mojolearn_resample",
    "_mojolearn_resample_host",
-   "_mojolearn_forecast_host"
+   "_mojolearn_forecast_host",
+   "_mojolearn_x_pmx",
+   "_mojolearn_x_pmx_host"
   ],
   "cluster": [
    "_mojolearn_mixture",
@@ -215,6 +217,26 @@
  },
  "lanes": {
   "agglomerative": "cluster",
+  "pmx-draws": [
+   "linalg",
+   "series"
+  ],
+  "pmx-npde": [
+   "linalg",
+   "series"
+  ],
+  "pmx-npde-inverse": [
+   "linalg",
+   "series"
+  ],
+  "pmx-vpc": [
+   "linalg",
+   "series"
+  ],
+  "pmx-vpc-pc-blq": [
+   "linalg",
+   "series"
+  ],
   "agglomerative-fit-predict": "cluster",
   "arima": [
    "decomp",
@@ -6301,6 +6323,14 @@
    [
     "_surface_metrics.py",
     "metrics"
+   ],
+   [
+    "_surface_pmx.py",
+    "series"
+   ],
+   [
+    "pharmacometrics.py",
+    "series"
    ],
    [
     "_surface_prep.py",

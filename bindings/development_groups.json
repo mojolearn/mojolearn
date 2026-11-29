@@ -136,6 +136,9 @@
       ],
       "arima": [
         "_mojolearn_arima"
+      ],
+      "x_pmx": [
+        "_mojolearn_x_pmx"
       ]
     },
     "host": {
@@ -342,6 +345,9 @@
       ],
       "runtime_neural": [
         "_mojolearn_runtime_neural_host"
+      ],
+      "x_pmx": [
+        "_mojolearn_x_pmx_host"
       ]
     }
   }
