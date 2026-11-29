@@ -161,10 +161,12 @@ class Leiden(_XNeighbors):
 
     Parameters
     ----------
-    resolution : float, default 1.0
+    resolution : float or None, default 1.0
         Resolution of the quality function; larger values favor smaller
-        communities.
-    objective_function : {'modularity', 'CPM', 'RBER'}, default 'modularity'
+        communities. None is 1.0, leidenalg's value when no resolution is
+        passed. Significance and Surprise have no resolution: they take None
+        or 1.0, and any other value raises ``ValueError``.
+    objective_function : {'modularity', 'CPM', 'RBER', 'Significance', 'Surprise'}, default 'modularity'
         Quality to optimize: modularity with resolution, the Constant
         Potts Model, in which ``resolution`` is the edge density a community
         must exceed, or leidenalg's RBER (the Erdos-Renyi null model), in
@@ -176,8 +178,19 @@ class Leiden(_XNeighbors):
         ``'RBConfigurationVertexPartition'`` (Scanpy's default) and
         ``'ModularityVertexPartition'`` are ``'modularity'`` (the latter is
         leidenalg's with ``resolution=1``), ``'CPMVertexPartition'`` is
-        ``'CPM'``, ``'RBERVertexPartition'`` is ``'RBER'``. Significance and
-        Surprise raise ``ValueError``.
+        ``'CPM'``, ``'RBERVertexPartition'`` is ``'RBER'``. ``'Significance'``
+        (``'SignificanceVertexPartition'``) is leidenalg's Significance,
+        ``sum_c C(n_c, 2) D(p_c || p)`` with ``p_c`` the edge density of
+        community ``c``, ``p`` the density of the graph and ``D`` the binary
+        Kullback-Leibler divergence; it is defined for unweighted graphs, so
+        it needs ``use_weights=False`` (or an ``(indptr, indices, n)`` tuple)
+        and raises ``ValueError`` on a weighted graph. ``'Surprise'``
+        (``'SurpriseVertexPartition'``) is leidenalg's asymptotic Surprise,
+        ``m D(q || <q>)`` with ``q`` the fraction of the edge weight inside
+        communities and ``<q>`` the fraction of node pairs inside them.
+        Their refinement merges a node into the part of its community that
+        raises the quality most, without the resolution-based
+        well-connectedness test.
     n_iterations : int, default -1
         Number of iterations of the whole algorithm, each starting from the
         previous partition; a negative value runs until the quality stops
@@ -209,7 +222,8 @@ class Leiden(_XNeighbors):
         Number of communities.
     quality_ : float
         Value of the objective function for the partition (computed in
-        float32): the modularity, or the CPM quality.
+        float32): the modularity, the CPM quality, the Significance or the
+        Surprise.
     n_iterations_ : int
         Number of iterations run.
 
@@ -254,9 +268,10 @@ class Leiden(_XNeighbors):
         Raises
         ------
         ValueError
-            If ``objective_function`` is not 'modularity', 'CPM' or 'RBER',
-            ``n_iterations`` is 0, the matrix is not symmetric, or the graph
-            has no edges.
+            If ``objective_function`` is not one of the qualities above,
+            ``n_iterations`` is 0, the matrix is not symmetric, the graph
+            has no edges, Significance or Surprise gets a resolution other
+            than None or 1.0, or Significance gets a weighted graph.
         """
         return _NATIVE(self, _OP.family_xn_graph_leiden_fit, (None, A), _NATIVE_CONTEXT)
 

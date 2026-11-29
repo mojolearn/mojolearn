@@ -92,7 +92,9 @@ def test_leiden_forms():
     (dict(k=200), "smaller than the number of samples"),
     (dict(min_cluster_size=-1), "min_cluster_size"),
     (dict(clustering_algo="leiden", n_iterations=0), "n_iterations"),
-    (dict(clustering_algo="leiden", partition_type="SurpriseVertexPartition"), "Surprise"),
+    (dict(clustering_algo="leiden", partition_type="SignificanceVertexPartition"), "unweighted"),
+    (dict(clustering_algo="leiden", partition_type="SurpriseVertexPartition", resolution_parameter=0.5),
+     "no resolution"),
 ])
 def test_refusals(kwargs, match):
     X = np.random.default_rng(2).normal(size=(50, 3)).astype(np.float32)
