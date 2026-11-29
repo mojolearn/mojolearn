@@ -102,6 +102,16 @@ def test_result_layout_and_groups():
     assert np.asarray(ref["scores"]).shape == (2, 7)
 
 
+def test_default_method_is_scanpys_t_test():
+    # api-gaps-sc (2026-11-29): Scanpy's default `method=None` runs 't-test'
+    # (scanpy 1.12.6 tools/_rank_genes_groups.py:792-793)
+    x, g = _data()
+    default = mojolearn.rank_genes_groups(x, g)
+    tt = mojolearn.rank_genes_groups(x, g, method="t-test")
+    for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
+        assert np.asarray(default[key]).tobytes() == np.asarray(tt[key]).tobytes()
+
+
 def test_string_labels_are_sorted_groups():
     x, g = _data()
     names = np.array(["b", "c", "a"])[g]
@@ -112,7 +122,7 @@ def test_string_labels_are_sorted_groups():
 @pytest.mark.parametrize("tie", [False, True])
 def test_wilcoxon_rest_matches_oracle(tie):
     x, g = _data()
-    res = mojolearn.rank_genes_groups(x, g, tie_correct=tie)
+    res = mojolearn.rank_genes_groups(x, g, method="wilcoxon", tie_correct=tie)
     for j in range(3):
         z, p = _oracle_wilcoxon(x, g, j, tie=tie)
         np.testing.assert_allclose(_a(res, "scores")[j], z, rtol=2e-5, atol=2e-5)
@@ -123,7 +133,7 @@ def test_wilcoxon_rest_matches_oracle(tie):
 
 def test_wilcoxon_reference_matches_oracle():
     x, g = _data()
-    res = mojolearn.rank_genes_groups(x, g, reference=2)
+    res = mojolearn.rank_genes_groups(x, g, method="wilcoxon", reference=2)
     for row, group in enumerate((0, 1)):
         z, _ = _oracle_wilcoxon(x, g, group, ref=2)
         np.testing.assert_allclose(_a(res, "scores")[row], z, rtol=2e-5, atol=2e-5)

@@ -1153,7 +1153,7 @@ def chi2(X, y, *, device=None):
     return _ENCODE_CALL(None, "chi2", (X, y, device), _ENCODE_CONTEXT)
 
 
-def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_correct=False,
+def rank_genes_groups(X, groupby, *, method="t-test", reference="rest", tie_correct=False,
                       corr_method="benjamini-hochberg", device=None, n_genes=None, rankby_abs=False, pts=False,
                       groups="all"):
     """Rank genes for characterizing groups (marker genes).
@@ -1178,10 +1178,9 @@ def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_co
         Group label of each cell, such as cluster labels (the values of Scanpy's ``obs[groupby]``
         column; :mod:`mojolearn.adapters.anndata` takes the column name). Groups are ordered
         by sorted label. Every group needs at least two cells.
-    method : {'wilcoxon', 't-test', 't-test_overestim_var'}, default 'wilcoxon'
-        Statistical test. Scanpy's own default is ``'t-test'``; pass it explicitly for Scanpy's
-        result. Scanpy's ``'logreg'`` is not offered (it raises ValueError); fit
-        ``LogisticRegression`` on the cells for it.
+    method : {'t-test', 'wilcoxon', 't-test_overestim_var'}, default 't-test'
+        Statistical test, Scanpy's default ``'t-test'`` unless another is named. Scanpy's ``'logreg'`` is
+        not offered (it raises ValueError); fit ``LogisticRegression`` on the cells for it.
     reference : 'rest' or a group label, default 'rest'
         Compare each group with all other cells (``'rest'``), or with the cells of this group.
         With a reference group, that group has no row in the result.
