@@ -513,14 +513,18 @@ _batch_decl("n/a:transductive (SpectralClustering with rbf labels the fitted row
 
 @lane("x-cluster-harmony")
 def _(ml, X, yc, yr, Xh=None):
-    """Harmony (lane sc-stats-1, 2026-11-28; RECORD OWED): 1200 cells x 10 dimensions of a two-batch
-    embedding (batch 1 shifted), one covariate with the defaults (n_clusters 40, theta 2); two covariates
-    (batch and a three-level second covariate) with per-covariate theta, tau > 0, block_size 0.1 and fixed
-    rounds; the corrected embedding, the soft assignments, the centroids and the objective of each."""
-    Z = np.ascontiguousarray(np.tanh(np.asarray(X[:1200, :10], dtype=np.float64)).astype(np.float32))
-    b = (np.arange(1200) % 2).astype(np.int32)
+    """Harmony (lane sc-stats-1, 2026-11-28; RECORD OWED): 600 cells x 10 dimensions of a two-batch
+    embedding (batch 1 shifted), one covariate with the defaults (n_clusters None: 20 by the n / 30 rule, theta
+    2); two covariates (batch and a three-level second covariate) with per-covariate theta, tau > 0, block_size
+    0.1 and fixed rounds; the corrected embedding, the soft assignments, the centroids and the objective of each;
+    the reference fit in two rounds."""
+    # lane fixtures-light-1, 2026-11-29: 600 cells (was 1200) and the reference fit in two rounds (was the default
+    # ten): the penalty and reference arms change the first round's R update and ridge design
+    n = 600
+    Z = np.ascontiguousarray(np.tanh(np.asarray(X[:n, :10], dtype=np.float64)).astype(np.float32))
+    b = (np.arange(n) % 2).astype(np.int32)
     Z = np.ascontiguousarray(Z + (b[:, None] * np.float32(0.4)).astype(np.float32))
-    s = (np.arange(1200) % 3).astype(np.int32)
+    s = (np.arange(n) % 3).astype(np.int32)
     m = ml.Harmony(random_state=0).fit(Z, b)
     t = ml.Harmony(n_clusters=12, theta=[2.0, 1.0], lamb=[1.0, 0.5], tau=5.0, block_size=0.1,
                    max_iter_harmony=3, max_iter_kmeans=6, random_state=5).fit(Z, [b, s])
@@ -528,7 +532,7 @@ def _(ml, X, yc, yr, Xh=None):
                      obj=_h(np.asarray(m.objective_, dtype=np.float64)), it=_h(np.int64(m.n_iter_)),
                      z2=_h(t.embedding_), r2=_h(t.R_), obj2=_h(np.asarray(t.objective_, dtype=np.float64)),
                      # lane flowsom-1: batch 0 as the reference (reference_values), its cells unmoved
-                     zref=_h(ml.Harmony(reference_values=0, random_state=0).fit(Z, b).embedding_)))
+                     zref=_h(ml.Harmony(reference_values=0, max_iter_harmony=2, random_state=0).fit(Z, b).embedding_)))
 
 
 _batch_decl("n/a:whole-embedding integration (Harmony's clusters and corrections pool every cell; a row "
@@ -543,17 +547,19 @@ def _cluster_fs_rows(X, n):
 
 @lane("x-cluster-som")
 def _(ml, X, yc, yr, Xh=None):
-    """SelfOrganizingMap (lane flowsom-1, 2026-11-29; RECORD OWED): 1200 x 5 rows on a 5 x 4 map. Batch training
+    """SelfOrganizingMap (lane flowsom-1, 2026-11-29; RECORD OWED): 600 x 5 rows on a 5 x 4 map. Batch training
     with the bubble neighbourhood (the defaults); online training with the gaussian neighbourhood, two mst runs
     and manhattan distance; the PCA initialization with chebyshev distance and given radius; given codes with
     importance weights and cosine distance. The codes, the rows' codes and distances of each; infer maps held-out
     rows."""
-    Z = _cluster_fs_rows(X, 1200)
+    # lane fixtures-light-1, 2026-11-29: 600 rows (was 1200): online training is rlen * n_samples sequential
+    # steps; the batch-self arm moves the first batch update of any size
+    Z = _cluster_fs_rows(X, 600)
     a = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=4, seed=3).fit(Z)
     o = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=2, mst=2, training="online", neighborhood="gaussian",
                              distf="manhattan", seed=4).fit(Z)
     p = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=3, init="pca", distf=3, radius=(2.0, 0.5)).fit(Z)
-    c0 = np.ascontiguousarray(Z[::60][:20])
+    c0 = np.ascontiguousarray(Z[::30][:20])
     w = np.asarray([1.0, 2.0, 0.5, 1.0, 1.5], dtype=np.float32)
     g = ml.SelfOrganizingMap(xdim=5, ydim=4, rlen=3, codes=c0, importance=w, distf=4, seed=5).fit(Z)
     return _fit(dict(codes=_h(a.codes_), labels=_h(a.cluster_labels_), dist=_h(a.distances_),
@@ -568,13 +574,15 @@ _batch_decl(_rows_calls("predict", prep=lambda Xh: _cluster_fs_rows(Xh, 256)), "
 
 @lane("x-cluster-flowsom")
 def _(ml, X, yc, yr, Xh=None):
-    """FlowSOM (lane flowsom-1, 2026-11-29; RECORD OWED): 1200 x 5 rows on a 5 x 4 map, 20 consensus repetitions of
-    90% of the codes into four metaclusters (average linkage); ward linkage with K = 5 inner clusters and online
-    training. The codes, the metaclustering, the consensus matrix, the tree and the rows' metaclusters of each;
-    infer gives held-out rows' metaclusters."""
-    Z = _cluster_fs_rows(X, 1200)
-    m = ml.FlowSOM(n_clusters=4, xdim=5, ydim=4, rlen=4, H=20, seed=3).fit(Z)
-    w = ml.FlowSOM(n_clusters=3, K=5, xdim=5, ydim=4, rlen=2, H=12, resample_proportion=0.8, linkage="ward",
+    """FlowSOM (lane flowsom-1, 2026-11-29; RECORD OWED): 600 x 5 rows on a 5 x 4 map, 6 consensus repetitions of
+    90% of the codes into four metaclusters (average linkage); ward linkage with K = 5 inner clusters, 4
+    repetitions and online training. The codes, the metaclustering, the consensus matrix, the tree and the rows'
+    metaclusters of each; infer gives held-out rows' metaclusters."""
+    # lane fixtures-light-1, 2026-11-29: 600 rows (was 1200) and 6 / 4 consensus repetitions (was 20 / 12): more
+    # than one repetition reaches the consensus fold; the batch-self arm moves the first SOM batch update
+    Z = _cluster_fs_rows(X, 600)
+    m = ml.FlowSOM(n_clusters=4, xdim=5, ydim=4, rlen=4, H=6, seed=3).fit(Z)
+    w = ml.FlowSOM(n_clusters=3, K=5, xdim=5, ydim=4, rlen=2, H=4, resample_proportion=0.8, linkage="ward",
                    training="online", seed=7).fit(Z)
     return _fit(dict(codes=_h(m.codes_), meta=_h(m.metaclustering_), cons=_h(m.consensus_matrix_),
                      edges=_h(m.mst_edges_), lengths=_h(m.mst_lengths_), labels=_h(m.metacluster_labels_),
