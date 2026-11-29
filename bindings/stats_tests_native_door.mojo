@@ -316,7 +316,7 @@ def _same_features(a: _Layout, b2: _Layout, who: String, an: String, bn: String)
                     " `axis` (" + String(a.d) + " and " + String(b2.d) + " features)")
 
 
-def _shape(lay: _Layout, keepdims: Bool) -> PythonObject:
+def _shape(lay: _Layout, keepdims: Bool) raises -> PythonObject:
     """The result's shape; None for one Python float (a vector, a scalar, or axis=None without keepdims)."""
     if lay.axis < 0:
         if not keepdims or lay.nd == 0:

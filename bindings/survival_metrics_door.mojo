@@ -336,7 +336,8 @@ def survival_brier(args: PythonObject, context: PythonObject) raises -> PythonOb
     var times = List[Float64]()
     var integral = 0.0
     var scores = _brier(args, context, "brier_score", False, times, integral)
-    var am = NativeModules().module("array")
+    var mods = NativeModules()
+    var am = mods.module("array")
     var nt = len(times)
     return Python.tuple(_f64_out(times, Python.tuple(nt), am, context), _f64_out(scores, Python.tuple(nt), am, context))
 

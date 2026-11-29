@@ -343,7 +343,7 @@ def _set_state(model: PythonObject, state: PythonObject, b: PythonObject, np: Py
     var keys: List[String] = ["init_params", "params", "n_genes", "n_batch", "n_labels", "n_epochs", "loss_curve",
                               "validation_curve"]
     for k in range(len(keys)):  # small-loop(state keys: eight names): admission
-        if not Bool(py=py_call(state.__contains__, PythonObject(keys[k]))):
+        if not py_contains(state, PythonObject(keys[k])):
             raise Error("ValueError: SCVI.set_state: the state has no '" + keys[k] + "'")
     var init = py_item(state, PythonObject("init_params"))
     if not Bool(py=py_call(b.isinstance, init, b.dict)):
@@ -355,12 +355,12 @@ def _set_state(model: PythonObject, state: PythonObject, b: PythonObject, np: Py
     var given = py_call(b.list, init)
     for k in range(Int(py=py_call(b.len, given))):  # small-loop(given settings: at most 31 names): admission
         var name = py_item(given, PythonObject(k))
-        if not Bool(py=py_call(known.__contains__, name)):
+        if not py_contains(known, name):
             raise Error("ValueError: SCVI.set_state: '" + String(py=py_call(b.str, name)) + "' is not a parameter of SCVI")
     # the settings the state names, merged over the estimator's (a dict of the estimator's own fields first)
     var f = py_call(b.dict, py_call(b.vars, model))
     for k in range(len(names)):  # small-loop(constructor parameters: 31 names): the merged settings
-        if Bool(py=py_call(init.__contains__, PythonObject(names[k]))):
+        if py_contains(init, PythonObject(names[k])):
             py_setitem(f, PythonObject(names[k]), py_item(init, PythonObject(names[k])))
     var genes = _int(py_item(state, PythonObject("n_genes")), "n_genes", 1)
     var nb = _int(py_item(state, PythonObject("n_batch")), "n_batch", 1)
@@ -375,7 +375,7 @@ def _set_state(model: PythonObject, state: PythonObject, b: PythonObject, np: Py
     var curve = py_call(np.array, py_item(state, PythonObject("loss_curve")), dtype=PythonObject("float32"))
     var vc = py_item(state, PythonObject("validation_curve"))
     for k in range(len(names)):  # small-loop(constructor parameters: 31 names): the settings set
-        if Bool(py=py_call(init.__contains__, PythonObject(names[k]))):
+        if py_contains(init, PythonObject(names[k])):
             py_setattr(model, names[k], py_item(init, PythonObject(names[k])))
     py_setattr(model, "params_", params)
     py_setattr(model, "n_genes_", PythonObject(genes))

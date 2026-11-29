@@ -11,7 +11,7 @@ the input for the min / max, whose partial words fold in task order (a min / max
 task count moves no bit). The task count decides WHICH THREAD computes an element, never what it computes.
 """
 from std.math import ceildiv
-from std.memory import memcpy
+from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
@@ -216,7 +216,7 @@ def _copy_in(addr: Int, n: Int) -> List[Float32]:
     """The caller's input words, copied once (the prefilter and the passes work in place on this call's copy)."""
     var l = List[Float32](unsafe_uninit_length=max(n, 1))
     if n > 0:
-        memcpy(dest=l.unsafe_ptr(), src=_f(addr), count=n)
+        unsafe_memcpy(dest=l.unsafe_ptr(), src=_f(addr), count=n)
     return l^
 
 
@@ -319,7 +319,7 @@ def image_spline_filter_host(a: List[Int], p: List[Int], f: List[Float64]) raise
         pi[IW_CDIM + ax] = pi[IW_IN + ax]
     # filter straight in the caller's output: the input's words first, then each axis in place
     if n > 0:
-        memcpy(dest=_f(a[1]), src=_f(a[0]), count=n)
+        unsafe_memcpy(dest=_f(a[1]), src=_f(a[0]), count=n)
     for ax in range(rank):  # driver-loop: over the filtered axes (at most IMG_MAX_RANK)
         if (st.pre_mask >> ax) & 1 == 1:
             _prefilter_host(a[1], _addr_i(pi), ax, p[SW_ORDER], p[SW_MODE], n // in_d[ax], in_d[ax])
@@ -394,7 +394,7 @@ def image_pil_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n_in = img_count(in_d, rank)
     var buf0 = List[Float32](unsafe_uninit_length=cap)
     if n_in > 0:
-        memcpy(dest=buf0.unsafe_ptr(), src=_f(a[0]), count=n_in)
+        unsafe_memcpy(dest=buf0.unsafe_ptr(), src=_f(a[0]), count=n_in)
     _pil_passes_host(buf0, rank, in_d, out_d, cap, p, f, a[1])
     _ = len(buf0)
 
@@ -460,7 +460,7 @@ def _pil_passes_host(mut buf0: List[Float32], rank: Int, in_d: List[Int], out_d:
             _ = len(kk)
         ax -= 1
     var n_out = img_count(out_d, rank)
-    memcpy(dest=_f(dst), src=_f(_addr_f(buf1) if in1 else _addr_f(buf0)), count=n_out)
+    unsafe_memcpy(dest=_f(dst), src=_f(_addr_f(buf1) if in1 else _addr_f(buf0)), count=n_out)
     _ = len(pi)
     _ = len(buf1)
 
@@ -476,7 +476,7 @@ def image_area_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var buf0 = List[Float32](unsafe_uninit_length=cap)
     var buf1 = List[Float32](unsafe_uninit_length=cap)
     if n_in > 0:
-        memcpy(dest=buf0.unsafe_ptr(), src=_f(a[0]), count=n_in)
+        unsafe_memcpy(dest=buf0.unsafe_ptr(), src=_f(a[0]), count=n_in)
     var in1 = False
     var ax = rank - 1
     while ax >= 0:  # driver-loop: over the resized axes, last first (at most IMG_MAX_RANK)
@@ -490,7 +490,7 @@ def image_area_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             in1 = not in1
         ax -= 1
     var n_out = img_count(out_d, rank)
-    memcpy(dest=_f(a[1]), src=_f(_addr_f(buf1) if in1 else _addr_f(buf0)), count=n_out)
+    unsafe_memcpy(dest=_f(a[1]), src=_f(_addr_f(buf1) if in1 else _addr_f(buf0)), count=n_out)
     _ = len(pi)
     _ = len(buf1)
     _ = len(buf0)
