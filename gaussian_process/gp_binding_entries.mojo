@@ -17,14 +17,18 @@ from checks.vendor import COMPILED_VENDOR
 from gaussian_process.checks.kernels import (
     GP_K_CONST,
     GP_K_MATERN,
+    GP_K_MINMAX,
     GP_K_PROD,
     GP_K_RBF,
     GP_K_SUM,
+    GP_K_TANIMOTO,
     GP_K_WHITE,
     GPKernelSpec,
     gp_kernel_const,
     gp_kernel_matern,
+    gp_kernel_minmax,
     gp_kernel_prod,
+    gp_kernel_tanimoto,
     gp_kernel_rbf,
     gp_kernel_sum,
     gp_kernel_white,
@@ -174,6 +178,11 @@ def _rebuild_kernel_spec(
                 stack.append(gp_kernel_sum(a, b))
             else:
                 stack.append(gp_kernel_prod(a, b))
+        elif k == GP_K_TANIMOTO:
+            # lane chem-graph-4: the fingerprint leaves consume no length scale
+            stack.append(gp_kernel_tanimoto(param))
+        elif k == GP_K_MINMAX:
+            stack.append(gp_kernel_minmax(param))
         else:
             raise Error(
                 what
@@ -182,7 +191,7 @@ def _rebuild_kernel_spec(
                 + " has unknown kind "
                 + String(k)
                 + ". The GP_K_* codes are 0 CONST, 1 WHITE, 2 RBF,"
-                " 3 MATERN, 4 SUM, 5 PROD, mirrored in _gp_impl.py; a"
+                " 3 MATERN, 4 SUM, 5 PROD, 6 TANIMOTO, 7 MINMAX, mirrored in _gp_impl.py; a"
                 " silent renumbering on either side is a WRONG KERNEL,"
                 " which is why this refuses by value instead of clamping"
             )

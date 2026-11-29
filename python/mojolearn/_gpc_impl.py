@@ -42,7 +42,8 @@ every host):
 WHAT IS HONORED AND WHAT IS REFUSED, one line per parameter:
 
     kernel                honored   RBF, Matern (nu in {0.5, 1.5, 2.5}),
-                                    ConstantKernel and WhiteKernel via + and *;
+                                    ConstantKernel, WhiteKernel, TanimotoKernel and
+                                    MinMaxKernel (lane chem-graph-4) via + and *;
                                     None is scikit-learn's default
                                     ConstantKernel(1.0) * RBF(1.0)
     optimizer             refused   anything but None (DEVIATION 1761). THE
@@ -167,8 +168,9 @@ class GaussianProcessClassifier(NumericModeMixin):
     Parameters
     ----------
     kernel : Kernel or None, default None
-        A combination of `RBF`, `Matern`, `ConstantKernel` and `WhiteKernel`
-        with ``+`` and ``*``. None means ``ConstantKernel(1.0) * RBF(1.0)``.
+        A combination of `RBF`, `Matern`, `ConstantKernel`, `WhiteKernel`,
+        `TanimotoKernel` and `MinMaxKernel` with ``+`` and ``*``. None means
+        ``ConstantKernel(1.0) * RBF(1.0)``.
         Other kernel types raise ``TypeError``.
     optimizer : None, default None
         Only None (or ``"none"``) is accepted; anything else raises

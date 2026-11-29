@@ -6,7 +6,7 @@ import struct
 from ._verify_api import resolve, encode
 from ._verify_api_metadata import factory
 
-CLASSES = frozenset(('Array','ConstantKernel','RBF','Matern','WhiteKernel',
+CLASSES = frozenset(('Array','ConstantKernel','RBF','Matern','WhiteKernel','TanimotoKernel','MinMaxKernel',
     'ParameterGrid','ParameterSampler','ConstantLR','WarmupLinearLR','WarmupCosineLR',
     'StepLR','ExponentialLR','OneCycleLR','Generator','BootstrapResult',
     'MonteCarloResult','PermutationTestResult'))
@@ -50,7 +50,7 @@ def check(public, method):
             return restored
         if method=='flags:get': return a.flags
         return getattr(a,method)()
-    if name in ('ConstantKernel','RBF','Matern','WhiteKernel'):
+    if name in ('ConstantKernel','RBF','Matern','WhiteKernel','TanimotoKernel','MinMaxKernel'):
         kernel=cls()
         if method in ('__add__','__mul__'):
             combined=getattr(kernel,method)(ml.RBF(.5))

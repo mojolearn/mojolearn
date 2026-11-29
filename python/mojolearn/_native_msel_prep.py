@@ -165,6 +165,8 @@ def connect(context, register, registry):
             (gp.WhiteKernel, ('noise_level', 'noise_level_bounds')),
             (gp.RBF, ('length_scale', 'length_scale_bounds')),
             (gp.Matern, ('length_scale', 'length_scale_bounds', 'nu')),
+            (gp.TanimotoKernel, ('variance', 'variance_bounds')),  # lane chem-graph-4
+            (gp.MinMaxKernel, ('variance', 'variance_bounds')),
             (gp._Combined, ('a', 'b', 'op', 'sym')),
             (gp._SavedKernel, ('_SavedKernel__nodes',)),
         ):

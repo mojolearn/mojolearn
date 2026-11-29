@@ -94,6 +94,8 @@ _K_RBF = 2
 _K_MATERN = 3
 _K_SUM = 4
 _K_PROD = 5
+_K_TANIMOTO = 6
+_K_MINMAX = 7
 
 
 #: scikit-learn's default hyperparameter bounds, `kernels.py` (every leaf).
@@ -321,6 +323,100 @@ class Matern(Kernel):
         return f"Matern({self.length_scale!r}, nu={self.nu!r})"
 
 
+# Reference (lane chem-graph-4, 2026-11-29): GAUCHE `gauche.kernels.fingerprint_kernels`
+# TanimotoKernel / MinMaxKernel, with GAUCHE's ScaleKernel folded in as `variance`
+# (gaussian_process/gp_fp_items.mojo).
+class TanimotoKernel(Kernel):
+    """Tanimoto (Jaccard) kernel for molecular fingerprints.
+
+    ``k(x, y) = variance * <x, y> / (<x, x> + <y, y> - <x, y>)``, the
+    Tanimoto kernel of GAUCHE's ``TanimotoKernel`` scaled by ``variance``.
+    On rows holding one column per fingerprint bit (0 or 1, or booleans) it
+    is the Tanimoto similarity of the two bit sets; on count rows it is the
+    continuous Tanimoto similarity. Two all-zero rows have similarity 1, so
+    ``k(x, x) = variance`` for every row. Combine it with the other kernels
+    by ``+`` and ``*``, for example ``TanimotoKernel() + WhiteKernel(0.1)``.
+
+    Pass one column per bit: bit-packed words (``numpy.packbits``) are read
+    as counts, not unpacked; ``numpy.unpackbits(packed, axis=1)`` gives the
+    rows this kernel expects.
+
+    Parameters
+    ----------
+    variance : float, default 1.0
+        The kernel's scale. Must be non-negative; NaN and negative values
+        are refused when the model is fitted.
+    variance_bounds : pair of float or "fixed", default (1e-5, 1e5)
+        Bounds for the optimizer, or ``"fixed"`` to keep the value fixed.
+        Both bounds must be finite and positive with ``low <= high``;
+        otherwise ``ValueError`` is raised.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> bits = (np.random.default_rng(0).random((64, 256)) < 0.1).astype(np.float32)
+    >>> y = bits[:, :16].sum(axis=1)
+    >>> kernel = mojolearn.TanimotoKernel(1.0) + mojolearn.WhiteKernel(0.01)
+    >>> model = mojolearn.GaussianProcessRegressor(kernel).fit(bits, y)
+    """
+
+    def __init__(self, variance=1.0, variance_bounds=_DEFAULT_BOUNDS):
+        _NATIVE(self, "family_gp_kernel_initialize", (variance, variance_bounds), _NATIVE_CONTEXT)
+
+    def _nodes(self):
+        return [(_K_TANIMOTO, self.variance, [])]
+
+    def _hyper(self):
+        b = self.variance_bounds
+        return [None if b == "fixed" else ([self.variance], b)]
+
+    def _name(self):
+        return f"TanimotoKernel({self.variance!r})"
+
+
+class MinMaxKernel(Kernel):
+    """MinMax kernel for count fingerprints.
+
+    ``k(x, y) = variance * sum_f min(x_f, y_f) / sum_f max(x_f, y_f)``, the
+    MinMax kernel of GAUCHE's ``MinMaxKernel`` scaled by ``variance``, for
+    rows of non-negative counts (on 0/1 rows it equals the Tanimoto
+    similarity). Two all-zero rows have similarity 1, so ``k(x, x) =
+    variance`` for every row. X must hold non-negative counts: the kernel is
+    positive semi-definite only there.
+
+    Parameters
+    ----------
+    variance : float, default 1.0
+        The kernel's scale. Must be non-negative; NaN and negative values
+        are refused when the model is fitted.
+    variance_bounds : pair of float or "fixed", default (1e-5, 1e5)
+        Bounds for the optimizer, or ``"fixed"`` to keep the value fixed.
+        Both bounds must be finite and positive with ``low <= high``;
+        otherwise ``ValueError`` is raised.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> counts = np.random.default_rng(0).poisson(0.5, size=(64, 128)).astype(np.float32)
+    >>> y = counts[:, :8].sum(axis=1)
+    >>> kernel = mojolearn.MinMaxKernel(2.0) + mojolearn.WhiteKernel(0.01)
+    >>> model = mojolearn.GaussianProcessRegressor(kernel, optimizer="fmin_l_bfgs_b").fit(counts, y)
+    """
+
+    def __init__(self, variance=1.0, variance_bounds=_DEFAULT_BOUNDS):
+        _NATIVE(self, "family_gp_kernel_initialize", (variance, variance_bounds), _NATIVE_CONTEXT)
+
+    def _nodes(self):
+        return [(_K_MINMAX, self.variance, [])]
+
+    def _hyper(self):
+        b = self.variance_bounds
+        return [None if b == "fixed" else ([self.variance], b)]
+
+    def _name(self):
+        return f"MinMaxKernel({self.variance!r})"
+
+
 class _Combined(Kernel):
     def __init__(self, a, b, op, sym):
         _NATIVE(self, "family_gp_kernel_initialize", (a, b, op, sym), _NATIVE_CONTEXT)
@@ -388,6 +484,8 @@ _KERNEL_NODES = {
     WhiteKernel: ("leaf", _K_WHITE, "noise_level", None),
     RBF: ("leaf", _K_RBF, None, "length_scale"),
     Matern: ("leaf", _K_MATERN, "nu", "length_scale"),
+    TanimotoKernel: ("leaf", _K_TANIMOTO, "variance", None),
+    MinMaxKernel: ("leaf", _K_MINMAX, "variance", None),
     _Combined: ("pair", "a", "b", "op"),
     _SavedKernel: ("nodes", "_SavedKernel__nodes"),
 }
@@ -470,8 +568,9 @@ class GaussianProcessRegressor(NumericModeMixin):
     Parameters
     ----------
     kernel : Kernel or None, default None
-        A combination of `RBF`, `Matern`, `ConstantKernel` and `WhiteKernel`
-        with ``+`` and ``*``. None means ``ConstantKernel(1.0, "fixed") *
+        A combination of `RBF`, `Matern`, `ConstantKernel`, `WhiteKernel`,
+        `TanimotoKernel` and `MinMaxKernel` with ``+`` and ``*``. None means
+        ``ConstantKernel(1.0, "fixed") *
         RBF(1.0, "fixed")``, scikit-learn's default. Other kernel types,
         including scikit-learn kernel objects, raise ``TypeError``.
     alpha : float, default 2**-20
@@ -840,7 +939,8 @@ _native_family_bridge.tables(
     family_gp_kernel_base=Kernel,
     family_gp_kernel_nodes=dict(_KERNEL_NODES),
     family_gp_kernel_bounds={ConstantKernel: "constant_value_bounds", WhiteKernel: "noise_level_bounds",
-                             RBF: "length_scale_bounds", Matern: "length_scale_bounds"},
+                             RBF: "length_scale_bounds", Matern: "length_scale_bounds",
+                             TanimotoKernel: "variance_bounds", MinMaxKernel: "variance_bounds"},
     family_gp_classes={"const": ConstantKernel, "rbf": RBF, "combined": _Combined},
     family_gp_opt_stops=_OPT_STOPS,
     family_gp_mode_codes=dict(_MODE_CODE),

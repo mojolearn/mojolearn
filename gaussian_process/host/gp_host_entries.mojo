@@ -11,14 +11,18 @@ from gaussian_process.host.gpc_steps import gpc_proba
 from gaussian_process.host.gpr_oracle import (
     GPR_K_CONST,
     GPR_K_MATERN,
+    GPR_K_MINMAX,
     GPR_K_PROD,
     GPR_K_RBF,
     GPR_K_SUM,
+    GPR_K_TANIMOTO,
     GPR_K_WHITE,
     GPHostKernelSpec,
     gpr_host_kernel_const,
     gpr_host_kernel_matern,
+    gpr_host_kernel_minmax,
     gpr_host_kernel_prod,
+    gpr_host_kernel_tanimoto,
     gpr_host_kernel_rbf,
     gpr_host_kernel_sum,
     gpr_host_kernel_white,
@@ -110,6 +114,11 @@ def _rebuild_kernel_spec(
                 stack.append(gpr_host_kernel_sum(a, b))
             else:
                 stack.append(gpr_host_kernel_prod(a, b))
+        elif k == GPR_K_TANIMOTO:
+            # lane chem-graph-4: the fingerprint leaves consume no length scale
+            stack.append(gpr_host_kernel_tanimoto(param))
+        elif k == GPR_K_MINMAX:
+            stack.append(gpr_host_kernel_minmax(param))
         else:
             raise Error(
                 what
@@ -118,7 +127,7 @@ def _rebuild_kernel_spec(
                 + " has unknown kind "
                 + String(k)
                 + ". The GP_K_* codes are 0 CONST, 1 WHITE, 2 RBF,"
-                " 3 MATERN, 4 SUM, 5 PROD, mirrored in _gp_impl.py"
+                " 3 MATERN, 4 SUM, 5 PROD, 6 TANIMOTO, 7 MINMAX, mirrored in _gp_impl.py"
             )
     if len(stack) != 1:
         raise Error(
