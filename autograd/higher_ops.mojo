@@ -188,6 +188,12 @@ def higher_family(op: Int) -> String:
     if tag >= 240 and tag <= 247:
         return "selective_scan / ssd_scan / trapezoid_scan"
     # session-ops-rest end
+    # scvi-1 begin: autograd/special_api.mojo SPF_TAG_UNARY, SPF_TAG_COUNT
+    if tag == 204:
+        return "lgamma / digamma"
+    if tag == 205:
+        return "nb_log_prob / zinb_log_prob / poisson_log_prob"
+    # scvi-1 end
     return "custom"
 
 
