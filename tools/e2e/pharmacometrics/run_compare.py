@@ -145,6 +145,32 @@ CASES = [
           dict(method="laplace", theta=[E(0.45), E(-3.2), E(-3.2) / E(-2.45)],
                omega=[[0.4, 0.0, 0.0], [0.0, 0.07, 0.0], [0.0, 0.0, 0.02]], sigma=[0.5], error="additive", **_DET),
           "DET", "nlme_fm1", [("nlme-fm1Theo", "NEAREST")], "as nlme-fm1-foce with the Laplace method"),
+    # lane pmx-gaps-2: the (KE, KA, CL) parameterisation (rate_clearance: KA, K, CL with V = CL / K)
+    _case("nlme-fm2-foce", "theoph_mgkg", "one_compartment_oral",
+          dict(method="foce", parameterization="rate_clearance", theta=[E(0.45), E(-2.45), E(-3.2)],
+               omega=[0.4, 0.01, 0.03], sigma=[0.5], error="additive", **_DET),
+          "DET", "nlme_fm2", [("nlme-fm2Theo", "NEAREST")],
+          "nlme fm2Theo.nlme: SSfol(Dose, Time, lKe, lKa, lCl) with pdDiag(lKe + lKa + lCl): exponential (log-normal) "
+          "random effects on KE, KA and CL, diagonal; ours parameterization='rate_clearance' (KA, K, CL; V = CL / K). "
+          "nlme fits an SD of lKe at its boundary (1.93e-05); the method differs (Lindstrom-Bates vs FOCE): INFO"),
+    _case("nlme-fm2-laplace", "theoph_mgkg", "one_compartment_oral",
+          dict(method="laplace", parameterization="rate_clearance", theta=[E(0.45), E(-2.45), E(-3.2)],
+               omega=[0.4, 0.01, 0.03], sigma=[0.5], error="additive", **_DET),
+          "DET", "nlme_fm2", [("nlme-fm2Theo", "NEAREST")], "as nlme-fm2-foce with the Laplace method"),
+    # lane pmx-gaps-2: NONMEM 7.3.0's theophylline $PRED model, now expressible
+    _case("nonmem-theo-fo", "theoph_mg", "one_compartment_oral",
+          dict(method="fo", parameterization="rate_clearance", theta=[3.0, 0.08, 0.04],
+               theta_bounds=[(0.1, 10.0), (0.008, 0.8), (0.004, 0.9)],
+               eta_model="additive", omega=[[2.0, 0.005, 0.1], [0.005, 0.0001, 0.006], [0.1, 0.006, 0.4]],
+               sigma=[0.4], error="additive", covariates=[("CL", 0, "power", 1.0, 1.0)], covariate_fixed=[True],
+               covariance_matrix="sandwich", max_iter=9999),
+          "DET", "nonmem_theo", [("nonmem-theo-fo", None)],
+          "ctl/theo_nonmem730_pharmpy_lst_echo.ctl: KA = THETA(1) + ETA(1), KE = THETA(2) + ETA(2), CL = THETA(3) * W "
+          "+ ETA(3) (a power effect of WT, reference 1, exponent FIXED at 1, then an additive eta), F = DS KE KA / "
+          "(CL (KA - KE)) (D(t)) = the one-compartment oral closed form with V = CL / KE (rate_clearance), DS = DOSE * "
+          "WT (AMT = Dose x Wt), Y = F + EPS(1), $THETA (0.1,3,10) (0.008,0.08,0.8) (0.004,0.04,0.9) held, OMEGA "
+          "BLOCK(3), FO (MAXEVAL=9999). DATA ASSUMED: NONMEM's theo.csv is not on disk; R's Theoph is the same 12 "
+          "subjects"),
     _case("pheno-focei", "pheno_per_kg", "one_compartment",
           dict(method="focei", theta=[0.00469307, 1.00916], omega=[0.0309626, 0.031128], sigma=[0.0130865],
                error="proportional", covariates=[("V", 1, "linear", 0.0, 0.1)], covariance_matrix="sandwich", **_DET),
@@ -292,6 +318,26 @@ def ex_nlme_fm1(r):
     return q
 
 
+def ex_nlme_fm2(r):
+    """fm2Theo: ours (KA, K, CL) with a diagonal OMEGA in that order; nlme's (lKe, lKa, lCl) SDs."""
+    th, om, sg = _a(r, "theta_"), _a(r, "omega_"), _a(r, "sigma_")
+    q = {"lKa": _safe_log(th[0]), "lKe": _safe_log(th[1]), "lCl": _safe_log(th[2]), "sd.resid": math.sqrt(sg[0])}
+    q["sd.lKa"], q["sd.lKe"], q["sd.lCl"] = (math.sqrt(_diag(om, i)) for i in range(3))
+    _crit(q, _f(r, "ofv_"), _f(r, "n_observations_"), _p(r, 7))
+    return q
+
+
+def ex_nonmem_theo(r):
+    """NONMEM theo FO: THETA(1) KA, THETA(2) KE, THETA(3) CL per kg (ours KA, K, CL in that order), OMEGA's lower
+    triangle in the same order, SIGMA."""
+    th, om, sg = _a(r, "theta_"), _a(r, "omega_"), _a(r, "sigma_")
+    q = {"OFV": _f(r, "ofv_"), "TH1.KA": th[0], "TH2.KE": th[1], "TH3.CL": th[2], "SIGMA11": sg[0]}
+    for i in range(3):
+        for j in range(i + 1):
+            q[f"OMEGA{i + 1}{j + 1}"] = om[i][j]
+    return q
+
+
 def ex_nonmem_pheno(r):
     th, om, sg = _a(r, "theta_"), _a(r, "omega_"), _a(r, "sigma_")
     ct, se, cse = _a(r, "covariate_theta_"), _a(r, "theta_se_"), _a(r, "covariate_theta_se_")
@@ -352,7 +398,7 @@ def ex_nlmixr2_pheno(r):
 
 EXTRACTORS = {"nlmixr2_theo": ex_nlmixr2_theo, "saemix_jss": ex_saemix_jss, "nlme_fm1": ex_nlme_fm1,
               "nonmem_pheno": ex_nonmem_pheno, "nonmem_bauer402": ex_nonmem_bauer402,
-              "nlmixr2_pheno": ex_nlmixr2_pheno}
+              "nlmixr2_pheno": ex_nlmixr2_pheno, "nlme_fm2": ex_nlme_fm2, "nonmem_theo": ex_nonmem_theo}
 
 # ---------------------------------------------------------------- tolerances
 #: kind -> (mode, DET value, SAEM floor); mode 'abs' or 'rel'

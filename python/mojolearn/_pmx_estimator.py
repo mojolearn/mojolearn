@@ -223,6 +223,18 @@ class NonlinearMixedEffects:
     sigma_fixed : bool, sequence of bool or None, default=None
         True fixes every residual variance; or one bool per variance (two for
         a combined error: additive, proportional).
+    parameterization : {'clearance', 'rate', 'rate_clearance'}, default='clearance'
+        The structural parameters ``theta`` (and ``eta``, ``covariates``)
+        name: ``'clearance'`` the clearances and volumes above (NONMEM's
+        TRANS2 / TRANS4); ``'rate'`` the elimination rate constant K, the
+        central volume and the transfer rate constants (NONMEM's TRANS1):
+        (K, V), (KA, K, V), (K, V1, K12, K21), (KA, K, V1, K12, K21),
+        (K, V1, K12, K21, K13, K31) and (KA, K, V1, K12, K21, K13, K31), the
+        central compartment numbered 1 also for the oral models (NONMEM's
+        ADVAN4 K23, K32 are K12, K21 here); ``'rate_clearance'`` K and CL with
+        V = CL / K, for the one-compartment models only: (K, CL) and
+        (KA, K, CL), the form of nlme's ``SSfol``. The same closed forms; only
+        which quantities carry THETAs and random effects changes.
 
     Attributes
     ----------
@@ -320,7 +332,8 @@ class NonlinearMixedEffects:
                  simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=(2, 2, 2),
                  target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=1e-4,
                  n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None,
-                 covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None):
+                 covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None,
+                 parameterization="clearance"):
         # Stored by the native owner; validated at fit.
         return _NLME(self, _OP_INITIALIZE, (model, method, theta, omega, sigma, eta, eta_model, error, covariates,
                                             max_iter, tol, max_inner_iter, covariance, covariance_matrix, device,
@@ -329,7 +342,7 @@ class NonlinearMixedEffects:
                                             n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter,
                                             optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds,
                                             theta_fixed, covariate_bounds, covariate_fixed, omega_fixed,
-                                            sigma_fixed), _CONTEXT)
+                                            sigma_fixed, parameterization), _CONTEXT)
 
     def fit(self, ID, TIME, DV, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
             ADDL=None, COV=None):

@@ -49,6 +49,19 @@ comptime MODEL_TWO_CMT_ORAL = 4   # ADVAN4: KA, CL, V1, Q, V2 (CMT 1 depot, 2 ce
 # lane pmx-gaps-1: the three-compartment closed forms (width MK3)
 comptime MODEL_THREE_CMT = 5      # ADVAN11: CL, V1, Q2, V2, Q3, V3          (CMT 1 central)
 comptime MODEL_THREE_CMT_ORAL = 6 # ADVAN12: KA, CL, V1, Q2, V2, Q3, V3      (CMT 1 depot, 2 central)
+# lane pmx-gaps-2: the same six models parameterised by their rate constants (NONMEM's TRANS1: the elimination
+# rate K and the transfer rates, with the central volume as the scale), and the one-compartment models by K and CL
+# (V = CL / K: nlme's SSfol, the NONMEM theophylline $PRED form). Odd codes are IV, even codes oral, as above
+# (`model_is_oral`); each is the same closed form, its parameters mapped to the clearance form's once per subject
+# pass in nlme/pk.mojo `pk_modes` (arms tested after the six above).
+comptime MODEL_ONE_CMT_RATE = 7         # K, V
+comptime MODEL_ONE_CMT_ORAL_RATE = 8    # KA, K, V
+comptime MODEL_TWO_CMT_RATE = 9         # K, V1, K12, K21
+comptime MODEL_TWO_CMT_ORAL_RATE = 10   # KA, K, V1, K12, K21
+comptime MODEL_THREE_CMT_RATE = 11      # K, V1, K12, K21, K13, K31
+comptime MODEL_THREE_CMT_ORAL_RATE = 12 # KA, K, V1, K12, K21, K13, K31
+comptime MODEL_ONE_CMT_KCL = 13         # K, CL
+comptime MODEL_ONE_CMT_ORAL_KCL = 14    # KA, K, CL
 
 # ---- estimation methods
 comptime METHOD_FO = 0
@@ -211,19 +224,34 @@ def model_params(model: Int) -> Int:
         return 6
     if model == MODEL_THREE_CMT_ORAL:
         return 7
+    # lane pmx-gaps-2: the rate-constant forms (after the six above)
+    if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL:
+        return 2
+    if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
+        return 3
+    if model == MODEL_TWO_CMT_RATE:
+        return 4
+    if model == MODEL_TWO_CMT_ORAL_RATE:
+        return 5
+    if model == MODEL_THREE_CMT_RATE:
+        return 6
+    if model == MODEL_THREE_CMT_ORAL_RATE:
+        return 7
     return 0
 
 
 @always_inline
 def model_width(model: Int) -> Int:
     """The derivative width K a model runs at (lane pmx-gaps-1): MK for codes 1-4, MK3 for the
-    three-compartment models."""
-    return MK3 if model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL else MK
+    three-compartment models (lane pmx-gaps-2: their rate-constant forms 11, 12 too)."""
+    return MK3 if (model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL or model == MODEL_THREE_CMT_RATE
+                   or model == MODEL_THREE_CMT_ORAL_RATE) else MK
 
 
 @always_inline
 def model_is_oral(model: Int) -> Bool:
-    return model == MODEL_ONE_CMT_ORAL or model == MODEL_TWO_CMT_ORAL or model == MODEL_THREE_CMT_ORAL
+    """Even catalogue codes are the oral models (lane pmx-gaps-2: one parity test where three compares were)."""
+    return model > 0 and (model & 1) == 0
 
 
 @always_inline

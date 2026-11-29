@@ -47,7 +47,8 @@ from nlme.layout import (
     METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, METHOD_SAEM, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE,
     ERROR_PROPORTIONAL, ERROR_COMBINED,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
-    DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params, sigma_params,
+    DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params, sigma_params, model_is_oral,
+    MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
 )
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
@@ -76,8 +77,8 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 #: The constructor's parameters, in its order (python/mojolearn/_pmx_estimator.py): the
 #: family's 15 (lane nlme-2's covariance_matrix and device included), then
 #: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5), then the
-#: bounds and fixed parameters (lane pmx-gaps-2; the six names in `_nlme_initialize`).
-comptime NLME_PMX2_PARAMETERS = 6
+#: bounds, fixed parameters and parameterization (lane pmx-gaps-2; the names in `_nlme_initialize`).
+comptime NLME_PMX2_PARAMETERS = 7
 comptime NLME_PARAMETERS = 15 + SAEM_PARAMETERS + NLME_PMX2_PARAMETERS
 
 
@@ -101,6 +102,22 @@ def _param_names(model: Int) -> List[String]:
         names.append("V1")
         names.append("Q")
         names.append("V2")
+    elif model >= MODEL_ONE_CMT_RATE:
+        # lane pmx-gaps-2: the rate-constant forms (NONMEM TRANS1 names; central compartment 1)
+        if model_is_oral(model):
+            names.append("KA")
+        names.append("K")
+        if model == MODEL_ONE_CMT_KCL or model == MODEL_ONE_CMT_ORAL_KCL:
+            names.append("CL")
+        elif model <= MODEL_ONE_CMT_ORAL_RATE:
+            names.append("V")
+        else:
+            names.append("V1")
+            names.append("K12")
+            names.append("K21")
+            if model >= MODEL_THREE_CMT_RATE:
+                names.append("K13")
+                names.append("K31")
     else:
         # lane pmx-gaps-1: the three-compartment models (NONMEM ADVAN11 / ADVAN12 TRANS4 names)
         if model == MODEL_THREE_CMT_ORAL:
@@ -181,6 +198,18 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
     else:
         raise Error("ValueError: model must be 'one_compartment', 'one_compartment_oral', 'two_compartment', "
                     "'two_compartment_oral', 'three_compartment' or 'three_compartment_oral', not '" + mname + "'")
+    # lane pmx-gaps-2: the parameterisation, once per public call: the clearance form (NONMEM TRANS2 / TRANS4, the
+    # default), the rate constants (TRANS1), or K and CL (one-compartment models: V = CL / K)
+    var trans = _str(py_attr(model_obj, "parameterization"), "parameterization")
+    if trans == "rate":
+        model = model + (MODEL_ONE_CMT_RATE - MODEL_ONE_CMT)
+    elif trans == "rate_clearance":
+        if model != MODEL_ONE_CMT and model != MODEL_ONE_CMT_ORAL:
+            raise Error("ValueError: parameterization='rate_clearance' (K and CL) is offered for the one-compartment "
+                        "models; use 'clearance' or 'rate' for " + mname)
+        model = MODEL_ONE_CMT_KCL if model == MODEL_ONE_CMT else MODEL_ONE_CMT_ORAL_KCL
+    elif trans != "clearance":
+        raise Error("ValueError: parameterization must be 'clearance', 'rate' or 'rate_clearance', not '" + trans + "'")
     var meth = _str(py_attr(model_obj, "method"), "method")
     var method = 0
     if meth == "fo":
@@ -525,7 +554,7 @@ def _nlme_initialize(model: PythonObject, args: PythonObject) raises -> PythonOb
     saem_parameter_names(names)
     # lane pmx-gaps-2: the bounds and fixed parameters, after SAEM's (the constructor's order)
     for nm in ["theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
-               "sigma_fixed"]:  # driver-loop: over the constructor's parameter names
+               "sigma_fixed", "parameterization"]:  # driver-loop: over the constructor's parameter names
         names.append(String(nm))
     for i in range(NLME_PARAMETERS):  # driver-loop: over the constructor's parameters
         py_setattr(model, names[i], py_item(args, PythonObject(i)))

@@ -15,6 +15,17 @@ FOCEI use at width MK, unchanged.
     4     two compartments, oral        KA, CL, V1, Q, V2           ADVAN4 TRANS4   MK
     5     three compartments, IV        CL, V1, Q2, V2, Q3, V3      ADVAN11 TRANS4  MK3 (7)
     6     three compartments, oral      KA, CL, V1, Q2, V2, Q3, V3  ADVAN12 TRANS4  MK3
+    lane pmx-gaps-2, the rate-constant forms of the same models (`_rate_modes`, after the six above):
+    7     one compartment, IV           K, V                        ADVAN1 TRANS1   MK
+    8     one compartment, oral         KA, K, V                    ADVAN2 TRANS1   MK
+    9     two compartments, IV          K, V1, K12, K21             ADVAN3 TRANS1   MK
+    10    two compartments, oral        KA, K, V1, K12, K21         ADVAN4 TRANS1   MK
+    11    three compartments, IV        K, V1, K12, K21, K13, K31   ADVAN11 TRANS1  MK3
+    12    three compartments, oral      KA, K, V1, K12, K21, K13, K31  ADVAN12 TRANS1  MK3
+    13    one compartment, IV           K, CL (V = CL / K)          (nlme SSfol)    MK
+    14    one compartment, oral         KA, K, CL (V = CL / K)      (nlme SSfol)    MK
+    (NONMEM's ADVAN4 / ADVAN12 number the compartments from the depot: its K23, K32, K24, K42 are K12, K21, K13, K31
+    here, central 1.)
 
 The central concentration after a unit bolus into the dosing compartment is a
 sum of exponential modes, C(t) = sum_m A_m exp(-lambda_m t) (`pk_modes`): at
@@ -54,6 +65,8 @@ from nlme.jet import JetN, jconst, jvar, jadd, jsub, jscale, jmul, jdiv, jexp, j
 from nlme.layout import (
     MK, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, model_is_oral, RF_STRIDE, RI_STRIDE, RI_EVID, EVID_OBS,
+    MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE,
+    MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_sqrt, pk_acos, pk_cos, pk_abs, pk_max, pk_finite
 from pkpd.codes import PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV
@@ -98,6 +111,14 @@ def _two_cmt_rates[K: Int, T: Int, //, S: Bool](cl: JetN[K, T], v1: JetN[K, T], 
     var k10 = jdiv[S](cl, v1)
     var k12 = jdiv[S](q, v1)
     var k21 = jdiv[S](q, v2)
+    return _two_cmt_rates_k[S](k10, k12, k21)
+
+
+@always_inline
+def _two_cmt_rates_k[K: Int, T: Int, //, S: Bool](k10: JetN[K, T], k12: JetN[K, T],
+                                                  k21: JetN[K, T]) -> TwoRates[K, T]:
+    """alpha, beta and k21 from the rate constants (lane pmx-gaps-2: `_two_cmt_rates`' tail, moved here unchanged so
+    the rate-constant form shares it)."""
     var s = jadd[S](jadd[S](k10, k12), k21)
     var p = jmul[S](k10, k21)
     var disc = jsqrt[S](jsub[S](jmul[S](s, s), jscale[S](p, Float32(4.0))))
@@ -138,6 +159,30 @@ def _three_cmt_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], o: Int, d
     var k21 = jdiv[S](q2, v2)
     var k13 = jdiv[S](q3, v1)
     var k31 = jdiv[S](q3, v3)
+    _three_cmt_modes_k[S](m, k10, k12, k21, k13, k31, v1, o, depot, pv)
+
+
+@always_inline
+def _three_cmt_modes_rate[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], o: Int, depot: Bool,
+                                                       pv: SIMD[DType.float32, 8]):
+    """Lane pmx-gaps-2: the three-compartment modes from the rate-constant form K, V1, K12, K21, K13, K31 at
+    pv[o ..] (KA at pv[0] for the oral model's depot)."""
+    var k10 = jvar[K, T](pv[o], o)
+    var v1 = jvar[K, T](pv[o + 1], o + 1)
+    var k12 = jvar[K, T](pv[o + 2], o + 2)
+    var k21 = jvar[K, T](pv[o + 3], o + 3)
+    var k13 = jvar[K, T](pv[o + 4], o + 4)
+    var k31 = jvar[K, T](pv[o + 5], o + 5)
+    _three_cmt_modes_k[S](m, k10, k12, k21, k13, k31, v1, o, depot, pv)
+
+
+@always_inline
+def _three_cmt_modes_k[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], k10: JetN[K, T], k12: JetN[K, T],
+                                                    k21: JetN[K, T], k13: JetN[K, T], k31: JetN[K, T],
+                                                    v1: JetN[K, T], o: Int, depot: Bool,
+                                                    pv: SIMD[DType.float32, 8]):
+    """The three-compartment modes from the rate constants and V1 (lane pmx-gaps-2: `_three_cmt_modes`' body after
+    its rate constants, moved here unchanged so the rate-constant form shares it)."""
     var a2 = jadd[S](jadd[S](jadd[S](jadd[S](k10, k12), k13), k21), k31)
     var a1 = jmul[S](k10, k21)
     a1 = jadd[S](a1, jmul[S](k10, k31))
@@ -229,13 +274,7 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         var cl = jvar[K, T](pv[1], 1)
         var v = jvar[K, T](pv[2], 2)
         var k = jdiv[S](cl, v)
-        # c = KA / (V (KA - k))
-        var c = jdiv[S](ka, jmul[S](v, jsub[S](ka, k)))
-        m.n = 2
-        m.a[0] = c
-        m.l[0] = k
-        m.a[1] = jscale[S](c, Float32(-1.0))
-        m.l[1] = ka
+        _one_oral_modes[S](m, ka, k, v)
         return m
     if model == MODEL_TWO_CMT or (model == MODEL_TWO_CMT_ORAL and not depot):
         var o = 0 if model == MODEL_TWO_CMT else 1
@@ -243,16 +282,7 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         var v1 = jvar[K, T](pv[o + 1], o + 1)
         var q = jvar[K, T](pv[o + 2], o + 2)
         var v2 = jvar[K, T](pv[o + 3], o + 3)
-        var r = _two_cmt_rates[S](cl, v1, q, v2)
-        var alpha = r.alpha
-        var beta = r.beta
-        var k21 = r.k21
-        var den = jmul[S](v1, jsub[S](alpha, beta))
-        m.n = 2
-        m.a[0] = jdiv[S](jsub[S](alpha, k21), den)
-        m.l[0] = alpha
-        m.a[1] = jdiv[S](jsub[S](k21, beta), den)
-        m.l[1] = beta
+        _two_iv_modes[S](m, _two_cmt_rates[S](cl, v1, q, v2), v1)
         return m
     if model == MODEL_TWO_CMT_ORAL:
         var ka = jvar[K, T](pv[0], 0)
@@ -260,21 +290,7 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         var v1 = jvar[K, T](pv[2], 2)
         var q = jvar[K, T](pv[3], 3)
         var v2 = jvar[K, T](pv[4], 4)
-        var r = _two_cmt_rates[S](cl, v1, q, v2)
-        var alpha = r.alpha
-        var beta = r.beta
-        var k21 = r.k21
-        var kv = jdiv[S](ka, v1)
-        # A_alpha = KA (k21 - alpha) / (V1 (KA - alpha) (beta - alpha))
-        m.a[0] = jdiv[S](jmul[S](kv, jsub[S](k21, alpha)), jmul[S](jsub[S](ka, alpha), jsub[S](beta, alpha)))
-        m.l[0] = alpha
-        # A_beta = KA (k21 - beta) / (V1 (KA - beta) (alpha - beta))
-        m.a[1] = jdiv[S](jmul[S](kv, jsub[S](k21, beta)), jmul[S](jsub[S](ka, beta), jsub[S](alpha, beta)))
-        m.l[1] = beta
-        # A_ka = KA (k21 - KA) / (V1 (alpha - KA) (beta - KA))
-        m.a[2] = jdiv[S](jmul[S](kv, jsub[S](k21, ka)), jmul[S](jsub[S](alpha, ka), jsub[S](beta, ka)))
-        m.l[2] = ka
-        m.n = 3
+        _two_oral_modes[S](m, _two_cmt_rates[S](cl, v1, q, v2), v1, ka)
         return m
     # lane pmx-gaps-1: the three-compartment models, tested after the four above (an existing model's call reaches
     # none of this), and compiled only where the jet has their seven lanes
@@ -284,6 +300,104 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
             return m
         if model == MODEL_THREE_CMT_ORAL:
             _three_cmt_modes[S](m, 1, depot, pv)
+            return m
+    # lane pmx-gaps-2: the rate-constant forms (codes 7-14), tested after every clearance form (an existing model's
+    # call reaches none of this): the same closed forms from K, K12, K21 ... (and V = CL / K for codes 13, 14)
+    return _rate_modes[S, K, T](model, depot, pv)
+
+
+@always_inline
+def _one_oral_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], ka: JetN[K, T], k: JetN[K, T], v: JetN[K, T]):
+    """The one-compartment oral depot response: c = KA / (V (KA - k)) at rates k and KA (lane pmx-gaps-2: the
+    clearance arm's lines, moved here unchanged so the rate forms share them)."""
+    var c = jdiv[S](ka, jmul[S](v, jsub[S](ka, k)))
+    m.n = 2
+    m.a[0] = c
+    m.l[0] = k
+    m.a[1] = jscale[S](c, Float32(-1.0))
+    m.l[1] = ka
+
+
+@always_inline
+def _two_iv_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], r: TwoRates[K, T], v1: JetN[K, T]):
+    """The two-compartment central-dose response from its rates (lane pmx-gaps-2: moved here unchanged)."""
+    var alpha = r.alpha
+    var beta = r.beta
+    var k21 = r.k21
+    var den = jmul[S](v1, jsub[S](alpha, beta))
+    m.n = 2
+    m.a[0] = jdiv[S](jsub[S](alpha, k21), den)
+    m.l[0] = alpha
+    m.a[1] = jdiv[S](jsub[S](k21, beta), den)
+    m.l[1] = beta
+
+
+@always_inline
+def _two_oral_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], r: TwoRates[K, T], v1: JetN[K, T],
+                                                 ka: JetN[K, T]):
+    """The two-compartment depot response from its rates (lane pmx-gaps-2: moved here unchanged)."""
+    var alpha = r.alpha
+    var beta = r.beta
+    var k21 = r.k21
+    var kv = jdiv[S](ka, v1)
+    # A_alpha = KA (k21 - alpha) / (V1 (KA - alpha) (beta - alpha))
+    m.a[0] = jdiv[S](jmul[S](kv, jsub[S](k21, alpha)), jmul[S](jsub[S](ka, alpha), jsub[S](beta, alpha)))
+    m.l[0] = alpha
+    # A_beta = KA (k21 - beta) / (V1 (KA - beta) (alpha - beta))
+    m.a[1] = jdiv[S](jmul[S](kv, jsub[S](k21, beta)), jmul[S](jsub[S](ka, beta), jsub[S](alpha, beta)))
+    m.l[1] = beta
+    # A_ka = KA (k21 - KA) / (V1 (alpha - KA) (beta - KA))
+    m.a[2] = jdiv[S](jmul[S](kv, jsub[S](k21, ka)), jmul[S](jsub[S](alpha, ka), jsub[S](beta, ka)))
+    m.l[2] = ka
+    m.n = 3
+
+
+def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> ModesN[K, T]:
+    """Lane pmx-gaps-2: the rate-constant forms (nlme/layout.mojo codes 7-14). Not inlined into `pk_modes`, so the
+    clearance forms' code is the same as before; reached only by the new codes."""
+    var m = _no_modes[K, T]()
+    if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL or (
+            (model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL) and not depot):
+        # the central response: A = 1 / V at rate K
+        var o = 0 if (model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL) else 1
+        var k = jvar[K, T](pv[o], o)
+        var w = jvar[K, T](pv[o + 1], o + 1)
+        m.n = 1
+        if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_ORAL_RATE:
+            m.a[0] = jrecip[S](w)                 # w = V
+        else:
+            m.a[0] = jdiv[S](k, w)                # w = CL: 1 / V = K / CL
+        m.l[0] = k
+        return m
+    if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
+        var ka = jvar[K, T](pv[0], 0)
+        var k = jvar[K, T](pv[1], 1)
+        var w = jvar[K, T](pv[2], 2)
+        var v = w if model == MODEL_ONE_CMT_ORAL_RATE else jdiv[S](w, k)
+        _one_oral_modes[S](m, ka, k, v)
+        return m
+    if model == MODEL_TWO_CMT_RATE or (model == MODEL_TWO_CMT_ORAL_RATE and not depot):
+        var o = 0 if model == MODEL_TWO_CMT_RATE else 1
+        var k10 = jvar[K, T](pv[o], o)
+        var v1 = jvar[K, T](pv[o + 1], o + 1)
+        var k12 = jvar[K, T](pv[o + 2], o + 2)
+        var k21 = jvar[K, T](pv[o + 3], o + 3)
+        _two_iv_modes[S](m, _two_cmt_rates_k[S](k10, k12, k21), v1)
+        return m
+    if model == MODEL_TWO_CMT_ORAL_RATE:
+        var ka = jvar[K, T](pv[0], 0)
+        var k10 = jvar[K, T](pv[1], 1)
+        var v1 = jvar[K, T](pv[2], 2)
+        var k12 = jvar[K, T](pv[3], 3)
+        var k21 = jvar[K, T](pv[4], 4)
+        _two_oral_modes[S](m, _two_cmt_rates_k[S](k10, k12, k21), v1, ka)
+        return m
+    comptime if K >= 7:
+        if model == MODEL_THREE_CMT_RATE:
+            _three_cmt_modes_rate[S](m, 0, False, pv)
+            return m
+        if model == MODEL_THREE_CMT_ORAL_RATE:
+            _three_cmt_modes_rate[S](m, 1, depot, pv)
             return m
     return m
 

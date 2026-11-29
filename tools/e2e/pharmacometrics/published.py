@@ -22,6 +22,8 @@ U_JSS = "https://www.jstatsoft.org/index.php/jss/article/download/v080i03/1144"
 U_NLME = "https://raw.githubusercontent.com/cran/nlme/master/tests/extras/scripts.Rout.save"
 U_PHENO_LST = "https://raw.githubusercontent.com/pharmpy/pharmpy/main/src/pharmpy/internals/example_models/pheno.lst"
 U_PHENO_EXT = "https://raw.githubusercontent.com/pharmpy/pharmpy/main/src/pharmpy/internals/example_models/pheno.ext"
+U_THEO_LST = ("https://raw.githubusercontent.com/pharmpy/pharmpy/main/tests/testdata/nonmem/modelfit_results/onePROB/"
+              "oneEST/noSIM/theo.lst")
 U_402 = ("https://raw.githubusercontent.com/nlmixr2/nonmem2rx/main/inst/mods/bauer_2019_cptpsp_tutorial_1/supp1/"
          "402.ext")
 
@@ -137,6 +139,27 @@ FITS = {
             "sd.resid": ("0.682", "SD"),
             "cor.lKe.lKa": ("0.012", "corr"), "cor.lKe.lCl": ("0.995", "corr"), "cor.lKa.lCl": ("-0.089", "corr"),
         }),
+    # lane pmx-gaps-2: fm2Theo (pdDiag on lKe, lKa, lCl) is expressible with parameterization='rate_clearance'
+    "nlme-fm2Theo": dict(
+        software="nlme", version="3.1-172", method="ML (Lindstrom-Bates), pdDiag(lKe + lKa + lCl)",
+        source=U_NLME, section="1c",
+        values={
+            "LL": ("-177", "LL"), "AIC": ("368", "AIC"), "BIC": ("388", "BIC"),
+            "lKe": ("-2.455", "log"), "lKa": ("0.466", "log"), "lCl": ("-3.227", "log"),
+            "sd.lKe": ("1.93e-05", "SD"), "sd.lKa": ("0.644", "SD"), "sd.lCl": ("0.167", "SD"),
+            "sd.resid": ("0.709", "SD"),
+        }),
+    # ---- 1d. NONMEM 7.3.0 theophylline FO ($PRED; lane pmx-gaps-2: KA, KE, CL with V = CL / KE, CL = THETA(3) * WT
+    # a power effect of WT with the exponent fixed at 1, additive etas under a full OMEGA, THETA bounds)
+    "nonmem-theo-fo": dict(
+        software="NONMEM", version="7.3.0 (listing dated 2015-04-28)", method="FO", source=U_THEO_LST, section="1d",
+        values={
+            "OFV": ("103.963", "NONMEM OFV"),
+            "TH1.KA": ("2.81E+00", "natural"), "TH2.KE": ("7.79E-02", "natural"), "TH3.CL": ("3.62E-02", "natural"),
+            "OMEGA11": ("5.71E+00", "var"), "OMEGA21": ("7.56E-03", "var"), "OMEGA22": ("2.42E-04", "var"),
+            "OMEGA31": ("-8.48E-02", "var"), "OMEGA32": ("9.08E-03", "var"), "OMEGA33": ("5.12E-01", "var"),
+            "SIGMA11": ("3.86E-01", "var"),
+        }),
     # ---- 3a. NONMEM PHENO (FOCE INTERACTION)
     "nonmem-pheno": dict(
         software="NONMEM", version="7.5.1 (listing dated 27 May 2024)", method="FOCE with INTERACTION",
@@ -195,14 +218,13 @@ NOT_EXPRESSIBLE = [
     ("1a nlmixr2 theo: nlme (Lindstrom-Bates)", "the Lindstrom-Bates alternating algorithm is not built; reported "
      "beside our FOCE (its nearest method) as INFO, never as a pass"),
     ("1b saemix theo: -2LL by Gaussian quadrature (344.7868)", "quadrature log-likelihood not built (saemix ll.gq)"),
-    ("1c nlme fm2Theo.nlme (pdDiag lKe+lKa+lCl)", "a one-compartment oral parameterisation by (KE, KA, CL) "
-     "(NONMEM ADVAN2 TRANS1-style, nlme SSfol) with a random effect on KE: a diagonal OMEGA on log ke is not a "
-     "diagonal OMEGA on log V; plus the Lindstrom-Bates method (fm1Theo, a full block, IS expressible by the exact "
-     "linear map of its random effects and is reported as INFO)"),
+    # lane pmx-gaps-2: fm2Theo (parameterization='rate_clearance') and NONMEM theo FO (rate_clearance, a fixed WT
+    # exponent, THETA bounds) are compared now (nlme-fm2-foce, nonmem-theo-fo); what remains of them:
+    ("1c nlme fm2Theo.nlme (pdDiag lKe+lKa+lCl)", "the Lindstrom-Bates method itself (ours FOCE / Laplace beside it as "
+     "the nearest methods, INFO)"),
     ("1c nlme fm3Theo.nlme", "values not printed in the source"),
-    ("1d NONMEM 7.3.0 theo FO ($PRED, OFV 103.963)", "a $PRED model: KA, KE, CL parameterisation (V = CL / KE); "
-     "additive etas on KA and KE (supported) and on CL AFTER a fixed weight scaling (CL = THETA(3) * WT + ETA(3)): "
-     "a covariate effect with a fixed (not estimated) exponent; THETA bounds (lower, upper) are not offered"),
+    ("1d NONMEM 7.3.0 theo FO", "the NONMEM data file theo.csv is not on disk: R's Theoph (the same 12 subjects) is "
+     "used, DATA ASSUMED"),
     ("2a warfarin PK only", "no published fit found"),
     ("2a NONMEM 7.2.0 DDMoRe warfarin SAEM", "ODE model ($DES, ADVAN13); absorption lag time with a random effect "
      "(TLAG); allometric weight effects with FIXED exponents (THETA 0.75 FIX, 1.0 FIX); a combined error whose "

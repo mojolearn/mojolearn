@@ -3,7 +3,7 @@
 # LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/_pmx_estimator.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): eight small fits (lane pmx-gaps-1 added two, lane pmx-gaps-2 one), each path once,
+# LIGHT (AGENTS.md "Verification has light fixtures"): ten small fits (lane pmx-gaps-1 added two, lane pmx-gaps-2 three), each path once,
 # six subjects each, the outer iterations capped (max_iter 2, lane fixtures-light-2; was 4) so each fit stops
 # after a few steps:
 #   nlme_focei_  one compartment, IV bolus with an additional dose (ADDL 1, II 12), FOCEI, proportional error, a
@@ -21,6 +21,8 @@
 #   nlme_three_oral_ (lane pmx-gaps-1) three compartments oral, Laplace (width-7 third-order jets), no covariance step
 #   nlme_bounds_ (lane pmx-gaps-2) one compartment, FOCEI, THETA bounds (CL above 0.5, V below 40), the weight
 #                exponent fixed at 0.75 and OMEGA_V fixed, the covariance step over the free parameters
+#   nlme_rate_   (lane pmx-gaps-2) two compartments in the rate-constant form (K, V1, K12, K21), FOCE
+#   nlme_kcl_    (lane pmx-gaps-2) one compartment oral by (KA, K, CL), FO, no covariance step
 # The observations are simulated by the estimator itself (`simulate`: Mojo, fixed seeds, from the initial
 # estimates); the record designs below are plain arrays.
 
@@ -72,7 +74,7 @@ def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
 
 @lane("nlme")
 def _(ml, X, yc, yr, Xh=None):
-    """Eight small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
+    """Ten small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
     model, Laplace; FOCEI and Laplace on the three-compartment models; bolus with ADDL, oral steady state, infusion;
     the three covariance forms), observations simulated by the estimator from fixed
     seeds; estimates, OFV, EBEs, predictions, CWRES, shrinkage and standard errors digested."""
@@ -108,6 +110,14 @@ def _(ml, X, yc, yr, Xh=None):
                model="one_compartment", method="focei", theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01],
                error="proportional", covariates=[("CL", 0, "power", 70.0, 0.75)], covariate_fixed=[True],
                theta_bounds=[(0.5, None), (None, 40.0)], omega_fixed=[False, True])
+    # lane pmx-gaps-2: the rate-constant parameterisation (NONMEM TRANS1) of the two-compartment model, FOCE, and
+    # K and CL (V = CL / K) of the one-compartment oral model, FO
+    _nlme_case(ml, "nlme_rate_", parts, _nlme_design(6), 139, model="two_compartment", parameterization="rate",
+               method="foce", theta=[0.2, 10.0, 0.3, 0.1], omega=[0.09, 0.04], eta=["K", "V1"], sigma=[0.01],
+               error="proportional")
+    _nlme_case(ml, "nlme_kcl_", parts, _nlme_design(6, cmt=1.0), 149, covariance=False,
+               model="one_compartment_oral", parameterization="rate_clearance", method="fo", theta=[1.2, 0.1, 2.0],
+               omega=[0.1, 0.05, 0.09], sigma=[0.05], error="additive")
     return _fit(parts)
 
 

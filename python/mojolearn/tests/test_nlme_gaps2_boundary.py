@@ -68,7 +68,28 @@ def test_omega_and_sigma_fixed():
     assert np.allclose(full.omega_, [[0.09, 0.01], [0.01, 0.04]], rtol=1e-12, atol=0)
 
 
+def test_parameterization_names_and_fit():
+    ids, t, amt, wt, dv = _data()
+    assert _model().parameterization == "clearance"
+    m = _model(parameterization="rate", theta=[0.1, 20.0], eta=["K", "V"]).fit(ids, t, dv, AMT=amt)
+    assert np.asarray(m.theta_).shape == (2,) and np.isfinite(m.ofv_)
+    # the same model as (CL, V) at K = CL / V: the same predictions at the initial estimates
+    a = _model(theta=[2.0, 20.0], eta=["CL"], omega=[0.09])
+    b = _model(parameterization="rate", theta=[0.1, 20.0], eta=["K"], omega=[0.09])
+    pa = a.simulate(ids, t, AMT=amt, seed=5)
+    pb = b.simulate(ids, t, AMT=amt, seed=5)
+    assert np.allclose(pa[t > 0], pb[t > 0], rtol=1e-5, atol=0)
+    k = _model(model="one_compartment_oral", parameterization="rate_clearance", theta=[1.2, 0.1, 2.0],
+               omega=[0.1, 0.1, 0.1])
+    assert np.asarray(k.simulate(ids, t, AMT=amt, seed=1)).shape == ids.shape
+
+
 @pytest.mark.parametrize("kw, error, text", [
+    (dict(parameterization="trans3"), ValueError, "parameterization must be"),
+    (dict(parameterization=2), TypeError, "must be a string"),
+    (dict(model="two_compartment", theta=[2.0, 10.0, 3.0, 30.0], omega=[0.1, 0.1],
+          parameterization="rate_clearance"), ValueError, "one-compartment"),
+    (dict(parameterization="rate", eta=["CL", "V"]), ValueError, "not a parameter of this model (K, V)"),
     (dict(theta_fixed=[True]), ValueError, "2 booleans"),
     (dict(theta_fixed="CL"), TypeError, "booleans"),
     (dict(theta_fixed=[1, 0]), TypeError, "True or False"),

@@ -14,8 +14,14 @@ simulated by the family from a fixed seed: no published data set.
 from std.math import exp, log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, f64s
-from nlme.layout import MODEL_ONE_CMT, METHOD_FOCEI, METHOD_SAEM, ERROR_PROPORTIONAL
+from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, f64s, gradient_case
+from nlme.layout import (
+    MK, MK3, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
+    MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
+    MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
+    METHOD_SAEM, ERROR_PROPORTIONAL,
+)
+from nlme.pk import pk_modes
 from nlme.bounds import (
     NlmeFree, FREE_IDENTITY, FREE_FIXED, FREE_LOWER, FREE_UPPER, FREE_BOTH, nlme_free_x, nlme_free_phi,
     nlme_free_chain,
@@ -177,6 +183,93 @@ def test_bounds_refusals() raises:
     e.omega_block_fixed = True
     e.sigma_fixed[0] = True
     _refused(e, "nothing is left to estimate")
+
+
+# ---- item 2: the rate-constant parameterisations ---------------------------------------------------------------
+
+
+def _response[K: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], t: Float32) -> Float64:
+    """The unit-bolus central response sum_i A_i exp(-l_i t) of the modes (float64 sum of the float32 modes)."""
+    var m = pk_modes[False, K](model, depot, pv)
+    var c = Float64(0.0)
+    for i in range(m.n):
+        c += Float64(m.a[i].v) * exp(-Float64(m.l[i].v) * Float64(t))
+    return c
+
+
+def _same_response[K: Int](clr: Int, rate: Int, depot: Bool, pc: SIMD[DType.float32, 8],
+                           pr: SIMD[DType.float32, 8], what: String) raises:
+    var times: List[Float32] = [0.25, 1.0, 3.0, 9.0, 24.0]
+    for i in range(len(times)):
+        var a = _response[K](clr, depot, pc, times[i])
+        var b = _response[K](rate, depot, pr, times[i])
+        require(abs(a - b) <= 2e-5 * max(abs(a), Float64(1e-6)), what + " at t " + String(times[i]) + ": "
+                + String(a) + " vs " + String(b))
+
+
+def test_rate_forms_match_the_clearance_forms() raises:
+    # one compartment: CL 2, V 20 -> K 0.1; oral KA 1.3
+    var c1 = SIMD[DType.float32, 8](2.0, 20.0, 0, 0, 0, 0, 0, 0)
+    _same_response[MK](MODEL_ONE_CMT, MODEL_ONE_CMT_RATE, False, c1,
+                       SIMD[DType.float32, 8](0.1, 20.0, 0, 0, 0, 0, 0, 0), "K, V")
+    _same_response[MK](MODEL_ONE_CMT, MODEL_ONE_CMT_KCL, False, c1,
+                       SIMD[DType.float32, 8](0.1, 2.0, 0, 0, 0, 0, 0, 0), "K, CL")
+    var o1 = SIMD[DType.float32, 8](1.3, 2.0, 20.0, 0, 0, 0, 0, 0)
+    for dep in [True, False]:
+        _same_response[MK](MODEL_ONE_CMT_ORAL, MODEL_ONE_CMT_ORAL_RATE, dep, o1,
+                           SIMD[DType.float32, 8](1.3, 0.1, 20.0, 0, 0, 0, 0, 0), "KA, K, V")
+        _same_response[MK](MODEL_ONE_CMT_ORAL, MODEL_ONE_CMT_ORAL_KCL, dep, o1,
+                           SIMD[DType.float32, 8](1.3, 0.1, 2.0, 0, 0, 0, 0, 0), "KA, K, CL")
+    # two compartments: CL 2, V1 10, Q 3, V2 30 -> K 0.2, K12 0.3, K21 0.1
+    var c2 = SIMD[DType.float32, 8](2.0, 10.0, 3.0, 30.0, 0, 0, 0, 0)
+    _same_response[MK](MODEL_TWO_CMT, MODEL_TWO_CMT_RATE, False, c2,
+                       SIMD[DType.float32, 8](0.2, 10.0, 0.3, 0.1, 0, 0, 0, 0), "K, V1, K12, K21")
+    var o2 = SIMD[DType.float32, 8](1.5, 2.0, 10.0, 3.0, 30.0, 0, 0, 0)
+    for dep in [True, False]:
+        _same_response[MK](MODEL_TWO_CMT_ORAL, MODEL_TWO_CMT_ORAL_RATE, dep, o2,
+                           SIMD[DType.float32, 8](1.5, 0.2, 10.0, 0.3, 0.1, 0, 0, 0), "KA, K, V1, K12, K21")
+    # three compartments: CL 2, V1 10, Q2 3, V2 30, Q3 0.5, V3 50 -> K 0.2, K12 0.3, K21 0.1, K13 0.05, K31 0.01
+    var c3 = SIMD[DType.float32, 8](2.0, 10.0, 3.0, 30.0, 0.5, 50.0, 0, 0)
+    _same_response[MK3](MODEL_THREE_CMT, MODEL_THREE_CMT_RATE, False, c3,
+                        SIMD[DType.float32, 8](0.2, 10.0, 0.3, 0.1, 0.05, 0.01, 0, 0), "three, rate")
+    var o3 = SIMD[DType.float32, 8](1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0, 0)
+    for dep in [True, False]:
+        _same_response[MK3](MODEL_THREE_CMT_ORAL, MODEL_THREE_CMT_ORAL_RATE, dep, o3,
+                            SIMD[DType.float32, 8](1.5, 0.2, 10.0, 0.3, 0.1, 0.05, 0.01, 0), "three oral, rate")
+
+
+def _rate_settings() -> NlmeSettings:
+    """`one_cmt_settings` in the rate form (K, V): K = CL / V = 0.1, the weight effect on K."""
+    var st = one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.model = MODEL_ONE_CMT_RATE
+    st.theta = f64s(0.1, 20.0)
+    return st^
+
+
+def test_rate_form_objective_and_gradient() raises:
+    var pop = _population(12)
+    # (CL, V) with etas on both against (K, V) at K = CL / V with no eta on V: the same model when V has none
+    var a = one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL)
+    a.eta_of[1] = -1
+    a.q = 1
+    a.omega = f64s(0.09)
+    a.c = 0
+    var b = _rate_settings()
+    b.eta_of[1] = -1
+    b.q = 1
+    b.omega = f64s(0.09)
+    b.c = 0
+    var ra = nlme_request(a)
+    var rb = nlme_request(b)
+    var ha = NlmeHost(ra.spec.copy(), ra.fs.copy(), pop.records(MODEL_ONE_CMT, True), ra.sh.q, ra.sh.p)
+    var hb = NlmeHost(rb.spec.copy(), rb.fs.copy(), pop.records(MODEL_ONE_CMT_RATE, True), rb.sh.q, rb.sh.p)
+    var fa = nlme_sum_ofv(ha.evaluate(_phi32(ra.phi), False))
+    var fb = nlme_sum_ofv(hb.evaluate(_phi32(rb.phi), False))
+    require(abs(fa - fb) <= 1e-4 * max(Float64(1.0), abs(fa)), "the same OFV: " + String(fa) + " vs " + String(fb))
+    # the rate form's exact gradient against differences of its OFV
+    var g = nlme_request(_rate_settings())
+    var hg = NlmeHost(g.spec.copy(), g.fs.copy(), pop.records(MODEL_ONE_CMT_RATE, True), g.sh.q, g.sh.p)
+    gradient_case(hg, g, 1e-2, 5e-2, "FOCEI, (K, V)")
 
 
 def main() raises:
