@@ -351,13 +351,20 @@ def _neighbors_spatial_points():
 def _(ml, X, yc, yr, Xh=None):
     """spatial_neighbors (lane spatial-1, 2026-11-29; RECORD OWED): the Delaunay graph of seeded points, of a
     square grid (cocircular) and of collinear points; the kNN graph with the spectral transform; the radius
-    graph with the diagonal and a percentile; the Delaunay graph pruned to a radius interval. Both CSR graphs
-    of each are hashed."""
+    graph with the diagonal and a percentile; the Delaunay graph pruned to a radius interval. Lane spatial-3:
+    Squidpy's grid coordinates (a hexagonal array with one and three rings, the square one with two), the
+    cosine transform, the kNN and radius graphs of 3-D points. Both CSR graphs of each are hashed."""
     pts, grid, line = _neighbors_spatial_points()
 
     def both(pair):
         c, d = pair
         return _h(c.indptr, c.indices, c.data, d.indptr, d.indices, d.data)
+    # lane spatial-3 (2026-11-29; RECORD OWED): a hexagonal spot array (Visium's layout, 15 x 14 spots) with
+    # Squidpy's grid rings, the cosine transform, and 300 seeded points in [0, 10)^3
+    hx, hy = np.meshgrid(np.arange(15, dtype=np.float32), np.arange(14, dtype=np.float32))
+    hexa = np.ascontiguousarray(np.stack([(hx + np.float32(0.5) * (hy % 2)).ravel(),
+                                          (hy * np.float32(np.sqrt(3.0) / 2.0)).ravel()], axis=1).astype(np.float32))
+    cube = (np.random.default_rng(20261130).random((300, 3)) * 10.0).astype(np.float32)
     return _fit(dict(
         dt=both(ml.spatial_neighbors(pts, delaunay=True)),
         grid=both(ml.spatial_neighbors(grid, delaunay=True)),
@@ -365,6 +372,12 @@ def _(ml, X, yc, yr, Xh=None):
         knn=both(ml.spatial_neighbors(pts, n_neighs=6, transform="spectral")),
         rad=both(ml.spatial_neighbors(pts, radius=1.2, set_diag=True, percentile=90.0)),
         ival=both(ml.spatial_neighbors(pts, delaunay=True, radius=(0.2, 0.9))),
+        hex1=both(ml.spatial_neighbors(hexa, coord_type="grid", n_neighs=6)),
+        hex3=both(ml.spatial_neighbors(hexa, coord_type="grid", n_neighs=6, n_rings=3, set_diag=True)),
+        sq2=both(ml.spatial_neighbors(grid, coord_type="grid", n_neighs=4, n_rings=2, transform="spectral")),
+        cos=both(ml.spatial_neighbors(pts, n_neighs=6, transform="cosine")),
+        knn3=both(ml.spatial_neighbors(cube, n_neighs=8)),
+        rad3=both(ml.spatial_neighbors(cube, radius=1.5, percentile=80.0)),
     ))
 
 
@@ -407,9 +420,11 @@ def _neighbors_spatial_clusters(pts):
 def _(ml, X, yc, yr, Xh=None):
     """ripley (lane spatial-2, 2026-11-29; RECORD OWED): Squidpy's F (the hull, its rejection sampling, the
     k-NN histogram), G, and L on the convex hull; spatstat's K with the border correction on the hull and the
-    isotropic and translation corrections on the bounding box. Small simulation counts: each code path once."""
+    isotropic and translation corrections on the bounding box. Small simulation counts: each code path once.
+    Lane spatial-3: L and translation-corrected K of one cluster at short radii (the cell-grid pairs)."""
     pts, _grid, _line = _neighbors_spatial_points()
     cl = _neighbors_spatial_clusters(pts)
+    one = np.zeros(len(pts), np.int32)
 
     def res(r):
         return _h(*[np.asarray(v) for k, v in r.items() if k not in ("clusters", "area")])
@@ -423,6 +438,11 @@ def _(ml, X, yc, yr, Xh=None):
                          n_observations=40, max_dist=2.0, n_steps=8, seed=11)),
         kt=res(ml.ripley(pts, cl, mode="K", edge_correction="translation", window="bbox", n_simulations=2,
                          n_observations=40, support=np.linspace(0, 2, 6, dtype=np.float32), seed=12)),
+        # lane spatial-3 (RECORD OWED): one cluster and short radii, so the observed and the simulated pairs
+        # come from the cell grid (Squidpy's pairs and the translation rows)
+        lg=res(ml.ripley(pts, one, mode="L", n_simulations=2, n_observations=200, max_dist=0.6, n_steps=6, seed=13)),
+        ktg=res(ml.ripley(pts, one, mode="K", edge_correction="translation", window="bbox", n_simulations=2,
+                          n_observations=200, support=np.linspace(0, 0.6, 4, dtype=np.float32), seed=14)),
     ))
 
 
