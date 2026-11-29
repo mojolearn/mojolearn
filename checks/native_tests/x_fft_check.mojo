@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+"""The FFT family (lane fft-1, 2026-11-29; x_fft/) through RUN on this binary's column: the host column on the CPU
+build; on the GPU build the device column, whose words must equal the host column's bit for bit.
+
+    the twiddle rule: W_n^0 = (1, -0), W_n^{n/4} = (-0, -1), W_n^{n/2} = (-1, +0) exactly; every word of n = 7,
+        16, 30, 1000 within 1e-7 of the float64 exp(-2 pi i t / n)
+    the radix rule: 8 -> [4, 2], 12 -> [4, 3], 15 -> [3, 5], 30 -> [2, 3, 5], 7 -> Bluestein m = 16
+    fft of every length 1 .. 40 (each radix mix and Bluestein's 7, 11, 13, 14, 17, ...), two rows, against the
+        check's own float64 DFT: relative RMS error below the stated bound
+    ifft(fft(x)) returns x to 1e-5; norm ortho preserves the energy
+    rfft keeps n // 2 + 1 terms of the complex transform; irfft(rfft(x)) returns x for even and odd n
+    a transform along axis 0 of a (5, 3) array equals the transform of its columns
+    fftshift of an odd (3, 5) array is numpy.roll by (1, 2); ifftshift undoes it
+    fftfreq(8, 0.25) and rfftfreq(9) are numpy's values
+"""
+from std.testing import TestSuite
+from std.math import cos, sin, sqrt
+from std.memory import bitcast
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
+from x_fft.fft_plan import (
+    FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_SCALE_ONE, fft_program_read, fft_radices,
+    fft_bluestein_length, fft_twiddle,
+)
+from x_fft.host.fft_host import fft_run_host
+from x_fft.device.fft_device import fft_run_device
+
+comptime _PI = 3.14159265358979323846
+
+
+def _run_words(words: List[Int64]) raises:
+    var p = fft_program_read(Int(words.unsafe_ptr()), len(words))
+    comptime if CPU_COLUMN_BUILD:
+        fft_run_host(p)
+    else:
+        fft_run_device(p)
+    _ = len(words)
+
+
+def _host_words(words: List[Int64]) raises:
+    fft_run_host(fft_program_read(Int(words.unsafe_ptr()), len(words)))
+    _ = len(words)
+
+
+def _transform(x: List[Float32], dims: List[Int], in_real: Bool, out_real: Bool, axis: Int, n: Int, keep: Int,
+               inverse: Bool, herm: Bool, scale_bits: Int, out_count: Int) raises -> List[Float32]:
+    """One pass through this binary's column; on the GPU build also through the host column, the words compared."""
+    var out = List[Float32](length=out_count, fill=Float32(-7))
+    var words: List[Int64] = [Int64(FFT_OP_TRANSFORM), Int64(Int(x.unsafe_ptr())), Int64(Int(out.unsafe_ptr())),
+                              Int64(1 if in_real else 0), Int64(1 if out_real else 0), 0, 0, Int64(len(dims)), 1]
+    for i in range(len(dims)):  # small-loop: the array's axes
+        words.append(Int64(dims[i]))
+    words.append(Int64(axis))
+    words.append(Int64(n))
+    words.append(Int64(keep))
+    words.append(Int64(1 if inverse else 0))
+    words.append(Int64(1 if herm else 0))
+    words.append(Int64(scale_bits))
+    _run_words(words)
+    comptime if not CPU_COLUMN_BUILD:
+        var host = List[Float32](length=out_count, fill=Float32(-7))
+        words[2] = Int64(Int(host.unsafe_ptr()))
+        _host_words(words)
+        assert_same_words[DType.float32](out, host, "device vs host column, n " + String(n))
+    _ = len(x)
+    return out^
+
+
+def _bits(v: Float32) -> Int:
+    return Int(bitcast[DType.uint32](v))
+
+
+def _signal(rows: Int, n: Int, complex: Bool) -> List[Float32]:
+    var width = 2 if complex else 1
+    var x = List[Float32](length=rows * n * width, fill=Float32(0))
+    for i in range(len(x)):  # small-loop: the fixture's words
+        x[i] = Float32(sin(Float64(i) * 0.731 + 0.2) + 0.25 * cos(Float64(i * i % 17)))
+    return x^
+
+
+def _dft(x: List[Float32], rows: Int, n: Int, inverse: Bool) -> List[Float64]:
+    """The check's own float64 DFT of `rows` complex lines (no scaling)."""
+    var out = List[Float64](length=2 * rows * n, fill=0.0)
+    var sign = 1.0 if inverse else -1.0
+    for r in range(rows):  # small-loop: the rows
+        for k in range(n):  # small-loop: the frequencies
+            var re = 0.0
+            var im = 0.0
+            for j in range(n):  # small-loop: the samples
+                var a = sign * 2.0 * _PI * Float64((j * k) % n) / Float64(n)
+                var xr = Float64(x[2 * (r * n + j)])
+                var xi = Float64(x[2 * (r * n + j) + 1])
+                re += xr * cos(a) - xi * sin(a)
+                im += xr * sin(a) + xi * cos(a)
+            out[2 * (r * n + k)] = re
+            out[2 * (r * n + k) + 1] = im
+    return out^
+
+
+def _rel_rms(got: List[Float32], want: List[Float64]) -> Float64:
+    var num = 0.0
+    var den = 0.0
+    for i in range(len(want)):  # small-loop: the words
+        var d = Float64(got[i]) - want[i]
+        num += d * d
+        den += want[i] * want[i]
+    return sqrt(num / max(den, 1e-30))
+
+
+def test_twiddle_rule() raises:
+    var w0 = fft_twiddle(0, 12)
+    require(_bits(w0[0]) == 0x3F800000 and _bits(w0[1]) == 0x80000000, "W^0 is not (1, -0)")
+    var w4 = fft_twiddle(3, 12)
+    require(_bits(w4[0]) == 0x80000000 and _bits(w4[1]) == 0xBF800000, "W^{n/4} is not (-0, -1)")
+    var w2 = fft_twiddle(6, 12)
+    require(_bits(w2[0]) == 0xBF800000 and w2[1] == Float32(0), "W^{n/2} is not (-1, 0)")
+    var lengths: List[Int] = [7, 16, 30, 1000]
+    for li in range(len(lengths)):  # small-loop: the lengths
+        var n = lengths[li]
+        for t in range(n):  # small-loop: the table
+            var w = fft_twiddle(t, n)
+            var a = -2.0 * _PI * Float64(t) / Float64(n)
+            require(abs(Float64(w[0]) - cos(a)) < 1e-7 and abs(Float64(w[1]) - sin(a)) < 1e-7,
+                    "twiddle " + String(t) + " of " + String(n))
+
+
+def test_radix_rule() raises:
+    var rest = 0
+    var r8 = fft_radices(8, rest)
+    require(len(r8) == 2 and r8[0] == 4 and r8[1] == 2 and rest == 1, "8")
+    var r12 = fft_radices(12, rest)
+    require(len(r12) == 2 and r12[0] == 4 and r12[1] == 3 and rest == 1, "12")
+    var r15 = fft_radices(15, rest)
+    require(len(r15) == 2 and r15[0] == 3 and r15[1] == 5 and rest == 1, "15")
+    var r30 = fft_radices(30, rest)
+    require(len(r30) == 3 and r30[0] == 2 and r30[1] == 3 and r30[2] == 5 and rest == 1, "30")
+    _ = fft_radices(7, rest)
+    require(rest == 7 and fft_bluestein_length(7) == 16, "7 is Bluestein's with m = 16")
+
+
+def test_fft_lengths_against_dft() raises:
+    for n in range(1, 41):  # small-loop: every length 1 .. 40
+        var x = _signal(2, n, True)
+        var got = _transform(x, [2, n], False, False, 1, n, n, False, False, FFT_SCALE_ONE, 4 * n)
+        var want = _dft(x, 2, n, False)
+        var err = _rel_rms(got, want)
+        require(err < 5e-6, "fft length " + String(n) + ": relative RMS error " + String(err))
+
+
+def test_roundtrip_and_ortho() raises:
+    var n = 21
+    var x = _signal(3, n, True)
+    var f = _transform(x, [3, n], False, False, 1, n, n, False, False, FFT_SCALE_ONE, 6 * n)
+    var inv_bits = _bits(Float32(1.0 / Float64(n)))
+    var back = _transform(f, [3, n], False, False, 1, n, n, True, False, inv_bits, 6 * n)
+    assert_close[DType.float32](back, x, 1e-5, 1e-5, "ifft(fft(x))")
+    var o = _transform(x, [3, n], False, False, 1, n, n, False, False, _bits(Float32(1.0 / sqrt(Float64(n)))),
+                       6 * n)
+    var ex = 0.0
+    var eo = 0.0
+    for i in range(len(x)):  # small-loop: the words
+        ex += Float64(x[i]) * Float64(x[i])
+        eo += Float64(o[i]) * Float64(o[i])
+    require(abs(ex - eo) < 1e-4 * ex, "ortho energy " + String(eo) + " vs " + String(ex))
+
+
+def test_real_forms() raises:
+    var ns: List[Int] = [12, 11]
+    for which in range(2):  # small-loop: an even and an odd length
+        var n = ns[which]
+        var h = n // 2 + 1
+        var x = _signal(2, n, False)
+        var half = _transform(x, [2, n], True, False, 1, n, h, False, False, FFT_SCALE_ONE, 4 * h)
+        var xc = List[Float32](length=4 * n, fill=Float32(0))
+        for i in range(2 * n):  # small-loop: the real words as complex
+            xc[2 * i] = x[i]
+        var full = _transform(xc, [2, n], False, False, 1, n, n, False, False, FFT_SCALE_ONE, 4 * n)
+        for r in range(2):  # small-loop: the rows
+            for k in range(h):  # small-loop: the kept terms
+                require(half[2 * (r * h + k)] == full[2 * (r * n + k)]
+                        and half[2 * (r * h + k) + 1] == full[2 * (r * n + k) + 1], "rfft keeps the first terms")
+        var back = _transform(half, [2, h], False, True, 1, n, n, True, True, _bits(Float32(1.0 / Float64(n))),
+                              2 * n)
+        assert_close[DType.float32](back, x, 1e-5, 1e-5, "irfft(rfft(x)) n " + String(n))
+
+
+def test_inner_axis() raises:
+    var x = _signal(5, 3, True)  # a (5, 3) complex array
+    var got = _transform(x, [5, 3], False, False, 0, 5, 5, False, False, FFT_SCALE_ONE, 30)
+    for c in range(3):  # small-loop: the columns
+        var col = List[Float32](length=10, fill=Float32(0))
+        for r in range(5):  # small-loop: the rows
+            col[2 * r] = x[2 * (r * 3 + c)]
+            col[2 * r + 1] = x[2 * (r * 3 + c) + 1]
+        var want = _transform(col, [1, 5], False, False, 1, 5, 5, False, False, FFT_SCALE_ONE, 10)
+        for r in range(5):  # small-loop: the rows
+            require(got[2 * (r * 3 + c)] == want[2 * r] and got[2 * (r * 3 + c) + 1] == want[2 * r + 1],
+                    "axis 0 column " + String(c))
+
+
+def _shift(x: List[Float32], s0: Int, s1: Int) raises -> List[Float32]:
+    var out = List[Float32](length=15, fill=Float32(-7))
+    var words: List[Int64] = [Int64(FFT_OP_SHIFT), Int64(Int(x.unsafe_ptr())), Int64(Int(out.unsafe_ptr())), 2, 3,
+                              5, Int64(s0), Int64(s1)]
+    _run_words(words)
+    _ = len(x)
+    return out^
+
+
+def test_shift() raises:
+    var x = List[Float32](length=15, fill=Float32(0))
+    for i in range(15):  # small-loop: the words
+        x[i] = Float32(i)
+    var s = _shift(x, 1, 2)  # fftshift of (3, 5): roll by (3 // 2, 5 // 2)
+    for r in range(3):  # small-loop: the rows
+        for c in range(5):  # small-loop: the columns
+            var want = Float32(((r + 2) % 3) * 5 + (c + 3) % 5)
+            require(s[r * 5 + c] == want, "fftshift (" + String(r) + ", " + String(c) + ")")
+    var back = _shift(s, 2, 3)  # ifftshift: roll by (3 - 1, 5 - 2)
+    assert_same_words[DType.float32](back, x, "ifftshift(fftshift(x))")
+
+
+def test_freq() raises:
+    var out = List[Float32](length=8, fill=Float32(-7))
+    var val = Float32(1.0 / (8.0 * 0.25))
+    var words: List[Int64] = [Int64(FFT_OP_FREQ), 0, Int64(Int(out.unsafe_ptr())), 8, 8, 4, Int64(_bits(val))]
+    _run_words(words)
+    var want: List[Float32] = [0.0, 0.5, 1.0, 1.5, -2.0, -1.5, -1.0, -0.5]
+    assert_same_words[DType.float32](out, want, "fftfreq(8, 0.25)")
+    var rout = List[Float32](length=5, fill=Float32(-7))
+    var rval = Float32(1.0 / 9.0)
+    var rwords: List[Int64] = [Int64(FFT_OP_FREQ), 0, Int64(Int(rout.unsafe_ptr())), 9, 5, 5, Int64(_bits(rval))]
+    _run_words(rwords)
+    for k in range(5):  # small-loop: the frequencies
+        require(abs(Float64(rout[k]) - Float64(k) / 9.0) < 1e-7, "rfftfreq(9) term " + String(k))
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
