@@ -1451,6 +1451,8 @@ TRAINING_LANE_NAMES = {
     "fn-pkpd-simulate-bdf": "pharmacometrics.simulate, BDF: target-mediated binding (stiff), iterated steady state",
     # lane saem-1 (2026-11-29): RECORD OWED, the release's one verification records it
     "nlme-saem": "population nonlinear mixed-effects models by SAEM (importance sampling, SA Fisher information)",
+    # lane nmtran-1 (2026-11-29): RECORD OWED, the release's one verification records it
+    "nlme-nmtran": "NM-TRAN control streams: read_nmtran, NonlinearMixedEffects.from_nmtran, a two-iteration fit, to_nmtran",
 }
 # The expansion lanes' covered lanes (`_surface_<lane>.py`; see EXPANSION_LANES).
 TRAINING_LANE_NAMES = _merge_expansion("TRAINING_LANE_NAMES", TRAINING_LANE_NAMES)
@@ -4672,7 +4674,7 @@ FAMILIES = (
         routes="_mojolearn_nlme",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("nlme", "pmx-nlme-replicates", "nlme-saem"),  # lane nlme-sim-1: simulate(n_replicates=K); lane saem-1: method='saem'
+        training_lanes=("nlme", "pmx-nlme-replicates", "nlme-saem", "nlme-nmtran"),  # lane nlme-sim-1: simulate(n_replicates=K); lane saem-1: method='saem'; lane nmtran-1: NM-TRAN
         inference_lanes=(),
         forest_kinds=(),
         classes=("NonlinearMixedEffects",),

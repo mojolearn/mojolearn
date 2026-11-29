@@ -242,6 +242,7 @@
   "agglomerative": "cluster",
   "pmx-nlme-replicates": "nlme",
   "nlme-saem": "nlme",
+  "nlme-nmtran": "nlme",
   "pmx-npde": [
    "linalg",
    "nlme"
