@@ -29,7 +29,7 @@ from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.params_metadata_native_door import _resolved
 from bindings.full_reset_params_native_door import _release_owned
 from bindings.declared_params_native_door import _release as _declared_release
-from bindings.umap_parameters_native_door import umap_parameters_fields
+from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_code
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from providers.python.device_route_boundary_door import device_admit_class
@@ -253,12 +253,15 @@ def _construct(model: PythonObject, positional: PythonObject, keywords: PythonOb
         if umap and String(targets[i]) == "numeric_mode":
             # UMAP validates after its own writes, before NumericModeMixin's
             # mode injection. A failed re-initialization preserves that order.
-            _ = umap_parameters_fields(fields, context["umap_validation_context"])
+            var checked = umap_parameters_fields(fields, context["umap_validation_context"])
+            # the neighbor search (lane perf-fix-12a: no longer inside umap_parameters_fields, which transform runs)
+            _ = umap_neighbors_code(fields, Int(py=checked[1][0]))
             validated = True
         py_setitem(fields, targets[i], sources[i])
     if umap and not validated:
         # A pre-existing mode can suppress the wrapper's None write.
-        _ = umap_parameters_fields(fields, context["umap_validation_context"])
+        var checked_after = umap_parameters_fields(fields, context["umap_validation_context"])
+        _ = umap_neighbors_code(fields, Int(py=checked_after[1][0]))
     return PythonObject(None)
 
 

@@ -35,7 +35,15 @@ def test_existing_provider_is_admitted_outside_packed_operation_loops():
     assert 'neural_descriptor_execute(snapshot[].provider, xn_operation_id(name), a, p, f)' in execute
     for filename in ('neighbors_local_native_door','neighbors_semi_native_door','neighbors_graph_native_door'):
         source = (ROOT / 'bindings' / (filename+'.mojo')).read_text()
-        assert source.count('args = xn_admit_arguments(args, context)') == 1
+        if filename == 'neighbors_graph_native_door':
+            # lane perf-fix-12a: the graph route dispatches first and admits once inside each
+            # operation's branch (the 0f0842675b operations before the single-cell ones).
+            route = source[source.index('def _neighbors_graph_operation_route'):]
+            route = route[:route.index('# an unknown operation')]
+            branches = route.split('    if operation == ')[1:]
+            assert branches and all(b.count('xn_admit_arguments(') == 1 for b in branches), filename
+        else:
+            assert source.count('args = xn_admit_arguments(args, context)') == 1
         # Every step of these doors runs on one typed connection (the image's native descriptor
         # entry) inside a single GIL release; no door packs Python lists for a named xn_* export.
         assert 'xn_execute(' not in source and 'Python.list(classical_address' not in source, filename

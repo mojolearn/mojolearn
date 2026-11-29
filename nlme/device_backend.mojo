@@ -28,7 +28,7 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.subject import nlme_subject_objective
-from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate
+from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
 
 comptime NLME_TPB = 64
@@ -90,6 +90,20 @@ def nlme_diagnostics_kernel[K: Int](
     var s = spec_read[K](sp, fs)
     nlme_subject_diagnostics(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                              eta + t * MQ, posthoc != Int32(0), residuals != Int32(0), dg)
+
+
+def nlme_ebv_kernel[K: Int](
+    sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF, eta: NF, dst: NF,
+    n_sub: Int32,
+):
+    """Lane pmx-gaps-2, once per fit: each subject's conditional eta variances (nlme/diagnostics.mojo
+    `nlme_subject_ebv`) into its stats row."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    var s = spec_read[K](sp, fs)
+    nlme_subject_ebv(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch, eta + t * MQ,
+                     dst + t * ST_STRIDE)
 
 
 def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub: Int32):
@@ -309,6 +323,20 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
         )
         var src = self.d_st.unsafe_ptr()
         return self._column_sums(src, self.n_sub, ST_STRIDE, 3 + 2 * q, -1)
+
+    def ebv(mut self, phi: List[Float32], q: Int) raises -> List[Float32]:
+        """Lane pmx-gaps-2: one launch of `nlme_ebv_kernel` into the stats buffer (read by `stats` before), then
+        its fixed-tree sums on the device (one read)."""
+        self._upload_phi(phi)
+        var eta = self._acc()
+        self.ctx.enqueue_function[nlme_ebv_kernel[Self.K]](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+            self.d_scratch.unsafe_ptr(), eta, self.d_st.unsafe_ptr(), Int32(self.n_sub),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = self.d_st.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, ST_STRIDE, q, -1)
 
     def etas(mut self) raises -> List[Float32]:
         var eta = List[Float32](length=self.n_sub * MQ, fill=Float32(0.0))

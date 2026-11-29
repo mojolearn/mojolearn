@@ -30,6 +30,24 @@ def _fast_tier():
 
 
 @functools.lru_cache(maxsize=None)
+def _identical_process():
+    # The counterpart of `needs_fast_tier` (lane fast-tier-fix-1): a test that
+    # is an identical-mode unit by nature (it fits under the process default
+    # and asks what only identical answers: device='cpu', a host model,
+    # digest_, the identical tier's own entries) skips in a process whose
+    # default numeric mode is fast (the fast smoke); the identical smoke runs it.
+    try:
+        from mojolearn import _backend
+        name = _backend.default_name()
+    except Exception as error:  # the import failure is the reason
+        return f"mojolearn did not import: {type(error).__name__}: {error}"
+    if name == "fast":
+        return ("the process default numeric mode is 'fast'; this is an identical-mode unit, "
+                "which the identical run covers")
+    return None
+
+
+@functools.lru_cache(maxsize=None)
 def _identity_harness():
     # The IMPORTED package, not the directory above this file: a suite run
     # from a source checkout against the installed wheel must see the
@@ -80,6 +98,7 @@ def _gpu():
 
 ENVIRONMENT = {
     "needs_fast_tier": _fast_tier,
+    "needs_identical_process": _identical_process,
     "needs_identity_harness": _identity_harness,
     "needs_numpy_free_python": _numpy_free_python,
     "needs_installed_package": _installed_package,

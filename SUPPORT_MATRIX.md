@@ -46,9 +46,17 @@ requirements above apply to the current wheel.
 | `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. CPU coverage is documented per API. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
-On Apple GPUs, `fast` requires fast kernels for the selected operation. On Linux
-(NVIDIA, AMD or CPU only), a request for `fast` uses the identical kernels when the
-installation has no separate fast kernels.
+`fast` runs on a GPU whose wheel carries fast kernels for the selected family:
+
+| Family | Apple GPUs | NVIDIA and AMD GPUs (Linux) |
+|---|---|---|
+| Trees: gradient boosting, random forests, extra trees | `fast` | `fast` |
+| Classical ML: clustering, neighbors, decomposition, linear and kernel models, SVM, Gaussian processes, mixtures, preprocessing, metrics, time series, manifold learning, linear algebra | `fast` | `fast` |
+| Neural blocks: transformer, Mamba, embedding, training primitives | `fast` | `fast` |
+| Byte language model, `CausalLM` | `fast` | `identical` |
+
+`device='cpu'` runs `identical`. On a CPU-only Linux installation, a request
+for `fast` uses the identical kernels.
 
 Select a process mode with `mojolearn.set_numeric_mode(...)` or the
 `MOJOLEARN_NUMERIC_MODE` environment variable. Estimators that accept

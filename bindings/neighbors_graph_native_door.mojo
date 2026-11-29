@@ -50,6 +50,7 @@ from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle
 from providers.python.family_public_lifecycle_run import family_lifecycle_spec
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from bindings.py_optional import py_or_none, py_present
+from bindings.cluster_keys_unpack import cluster_keys
 from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
 from neighbors.svgp_run import (
@@ -116,6 +117,29 @@ def _attr(model: PythonObject, name: String) raises -> PythonObject:
     if not py_contains(fields, PythonObject(name)):
         raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute '" + name + "'")
     return fields[PythonObject(name)]
+
+
+def _label_order(model: PythonObject, fields: PythonObject) raises -> Bool:
+    """`label_order == "size"` of a Louvain / Leiden fit (`xn_label_order`), read once from the instance
+    dictionary the fit already holds under the interned key (lane perf-fix-12a, perf-audit-11 A7: it was `_attr`,
+    which fetched `__dict__` again and built the key twice). A missing attribute is refused as `_attr` refused
+    it; the membership test runs only when the read returns None."""
+    var nk = cluster_keys()
+    var value = py_get(fields, nk[].k_label_order)
+    if value is None and not py_contains(fields, nk[].k_label_order):
+        raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute 'label_order'")
+    return xn_label_order(family_str(value))
+
+
+def _held(model: PythonObject, fields: PythonObject, name: String) raises -> PythonObject:
+    """`model.<name>` read from the instance dictionary the caller already holds (`_attr` without fetching
+    `__dict__` again; merge-release-1). A missing attribute is refused as `_attr` refused it; the membership
+    test runs only when the read returns None."""
+    var key = PythonObject(name)
+    var value = py_get(fields, key)
+    if value is None and not py_contains(fields, key):
+        raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute '" + name + "'")
+    return value
 
 
 def _addr(array: PythonObject) raises -> Int:
@@ -502,7 +526,7 @@ def _louvain_fit(model: PythonObject, args: PythonObject, context: PythonObject)
         n = Int(py=a.shape[0])
     var resolution = _float_of(model, "resolution")
     var threshold = _float_of(model, "threshold")
-    var by_size = xn_label_order(family_str(_attr(model, "label_order")))
+    var by_size = _label_order(model, fields)
     # `_p2m_relabel`'s answer: one word for an empty graph, as before.
     var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
     var has_vals = csr.present and csr.vals is not None
@@ -552,18 +576,20 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
         a = _adjacency(args[1], context)
         n = Int(py=a.shape[0])
     # lane ref-gaps-3: resolution=None is leidenalg's "not passed" (Scanpy and phenograph pass it only when not
-    # None), whose default resolution_parameter is 1.0; Significance and Surprise take only None or 1
-    var resolution_obj = _attr(model, "resolution")
+    # None), whose default resolution_parameter is 1.0; Significance and Surprise take only None or 1.
+    # merge-release-1: resolution, directed and use_weights are read from the fields this fit already holds
+    # (`_held`), label_order under its interned key (`_label_order`, perf-fix-12a A7): no second __dict__ fetch.
+    var resolution_obj = _held(model, fields, "resolution")
     var resolution = 1.0 if resolution_obj is None else _float(resolution_obj)
-    var by_size = xn_label_order(family_str(_attr(model, "label_order")))
+    var by_size = _label_order(model, fields)
     # lane sc-cyto-2 (2026-11-29): Scanpy's `directed` and `use_weights`, read once per fit. The graph is
     # symmetric (refused otherwise), where the directed and undirected qualities are one function, so `directed`
     # is admitted, not routed. use_weights=False clusters every stored edge at weight 1: the CSR forms drop
     # their weights; a dense adjacency becomes its unweighted CSR (native, parallel), only for these callers.
-    var directed = _attr(model, "directed")
+    var directed = _held(model, fields, "directed")
     if directed is not None and py_type(directed) is not _b().bool:
         raise Error("ValueError: Leiden: directed must be None, True or False")
-    var use_weights = _truth(_attr(model, "use_weights"))
+    var use_weights = _truth(_held(model, fields, "use_weights"))
     xn_leiden_kl_check(quality, resolution_obj is not None, resolution,
                        use_weights and (not csr.present or csr.vals is not None), "resolution", "Leiden")
     if not use_weights and not csr.present:
@@ -1042,20 +1068,19 @@ comptime _CC_HAS_GPU = True
 comptime _CC_HAS_CPU = True
 
 
-def _neighbors_graph_operation_route(model: PythonObject, operation: String, var args: PythonObject,
+def _neighbors_graph_operation_route(model: PythonObject, operation: String, args: PythonObject,
                                      context: PythonObject) raises -> PythonObject:
-    if operation == "family_xn_graph_snn":
-        # shared_neighbors_graph(numeric_mode, knn, prune_snn, device): the
-        # one binding lookup after the call's `device`, as
-        # connected_components makes it (the family door resolves none).
-        var snn_device = function_device_default()
-        if args[3] is not None:
-            snn_device = function_device_admit(args[3], "shared_neighbors_graph", _CC_HAS_GPU, _CC_HAS_CPU, context,
-                                               _b())
-        var chosen = Python.list(estimator_binding_device(snn_device, args[0], "_mojolearn_x_neighbors", context))
-        for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
-            _ = py_call(chosen.append, args[i])
-        args = chosen
+    # Dispatch order (lane perf-fix-12a, perf-audit-11 A2): the operations of
+    # 0f0842675b first, in their order (connected components, pagerank,
+    # louvain, svgp); the single-cell additions (leiden, paga, snn) after
+    # them, so an existing operation pays no compare for them. Each branch
+    # admits its arguments once (`xn_admit_arguments`, as the shared admission
+    # did); connected_components and shared_neighbors_graph first resolve
+    # their binding from the call's `device`, as before. An existing operation
+    # now makes the same compares as at 0f0842675b or fewer (connected
+    # components 1 instead of 5, svgp one fewer: the duplicate connected
+    # components test after admission is gone). The second snn test that
+    # could never be reached is deleted.
     if operation == "family_xn_graph_connected_components":
         # connected_components(numeric_mode, A, directed, connection,
         # return_labels, device): the family door resolves no binding for it
@@ -1071,45 +1096,56 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, var
         var selected = Python.list(estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context))
         for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
             _ = py_call(selected.append, args[i])
-        args = selected
-    args = xn_admit_arguments(args, context)
+        return _connected_components(xn_admit_arguments(selected, context), context)
     if operation == "family_xn_graph_pagerank_fit":
-        _pagerank_fit(model, args, context)
+        _pagerank_fit(model, xn_admit_arguments(args, context), context)
         return model
     if operation == "family_xn_graph_louvain_fit":
-        _louvain_fit(model, args, context)
+        _louvain_fit(model, xn_admit_arguments(args, context), context)
         return model
     if operation == "family_xn_graph_louvain_fit_predict":
-        _louvain_fit(model, args, context)
+        _louvain_fit(model, xn_admit_arguments(args, context), context)
         return _attr(model, "labels_")
-    if operation == "family_xn_graph_leiden_fit":
-        _leiden_fit(model, args, context)
-        return model
-    if operation == "family_xn_graph_leiden_fit_predict":
-        _leiden_fit(model, args, context)
-        return _attr(model, "labels_")
-    if operation == "family_xn_graph_connected_components":
-        return _connected_components(args, context)
-    if operation == "family_xn_graph_snn":
-        return _snn(args, context)
-    if operation == "family_xn_graph_paga_fit":
-        _paga_fit(model, args, context)
-        return model
     if operation == "family_xn_graph_svgp_fit":
-        _svgp_fit(model, args, context)
+        _svgp_fit(model, xn_admit_arguments(args, context), context)
         return model
     if operation == "family_xn_graph_svgp_predict":
-        return _svgp_predict(model, args, context)
+        return _svgp_predict(model, xn_admit_arguments(args, context), context)
     if operation == "family_xn_graph_svgp_predict_f":
-        return _svgp_predict_f(model, args, context)
+        return _svgp_predict_f(model, xn_admit_arguments(args, context), context)
     if operation == "family_xn_graph_svgp_predict_y":
-        return _svgp_predict_y(model, args, context)
+        return _svgp_predict_y(model, xn_admit_arguments(args, context), context)
     if operation == "family_xn_graph_svgp_score":
-        return _svgp_score(model, args, context)
-    # lane sc-cyto-2: PhenoGraph, after every older operation (its lifecycle
-    # is applied here: `family_lifecycle_spec` has no row for it)
+        return _svgp_score(model, xn_admit_arguments(args, context), context)
+    if operation == "family_xn_graph_leiden_fit":
+        _leiden_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    if operation == "family_xn_graph_leiden_fit_predict":
+        _leiden_fit(model, xn_admit_arguments(args, context), context)
+        return _attr(model, "labels_")
+    if operation == "family_xn_graph_paga_fit":
+        _paga_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    if operation == "family_xn_graph_snn":
+        # shared_neighbors_graph(numeric_mode, knn, prune_snn, device): the
+        # one binding lookup after the call's `device`, as
+        # connected_components makes it (the family door resolves none).
+        var snn_device = function_device_default()
+        if args[3] is not None:
+            snn_device = function_device_admit(args[3], "shared_neighbors_graph", _CC_HAS_GPU, _CC_HAS_CPU, context,
+                                               _b())
+        var chosen = Python.list(estimator_binding_device(snn_device, args[0], "_mojolearn_x_neighbors", context))
+        for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
+            _ = py_call(chosen.append, args[i])
+        return _snn(xn_admit_arguments(chosen, context), context)
+    # lane sc-cyto-2: PhenoGraph, after every older operation and after the
+    # single-cell additions above (merge-release-1: perf-fix-12a's order), its
+    # arguments admitted once as the shared admission admitted them (its
+    # lifecycle is applied here: `family_lifecycle_spec` has no row for it)
     if operation == "family_xn_graph_phenograph_fit" or operation == "family_xn_graph_phenograph_fit_predict":
-        return _phenograph_public(model, operation, args, context)
+        return _phenograph_public(model, operation, xn_admit_arguments(args, context), context)
+    # an unknown operation: the shared admission ran before this refusal, as before
+    _ = xn_admit_arguments(args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 

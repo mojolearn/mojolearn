@@ -708,9 +708,9 @@ def cox_predict_host(r: CoxPredictRequest):
         host_parallelize(at_times, t_units)
 
     def rows(unit: Int) {imm m, imm chunk, imm kind, imm qw, imm xw, imm pw, imm mw, imm tw, imm nt, imm aw,
-                         imm sp, imm k, imm cw, imm ow, imm p}:
+                         imm bw, imm nb, imm sp, imm k, imm cw, imm ow, imm p}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            cox_predict_body(i, kind, qw, xw, pw, mw, tw, nt, aw, sp, k, cw, ow, m, p)
+            cox_predict_body(i, kind, qw, xw, pw, mw, tw, nt, aw, bw, nb, sp, k, cw, ow, m, p)
 
     host_parallelize(rows, units)
     _ = at_list^

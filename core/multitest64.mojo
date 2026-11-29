@@ -31,6 +31,7 @@ host cores. No module state.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from checks.numerics import identical_pow64
 from core.padjust64 import ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, padjust_sorted_step
 
 comptime MT_SIMES_HOCHBERG = 6
@@ -95,7 +96,8 @@ def multitest_sorted(srt: List[Float64], method: Int, alpha: Float64, maxiter: I
             var stop = m
             for l in range(m):  # serial by nature: the step-down's first non-rejection (one set)
                 var k = Float64(m - l)
-                var level = alpha / k if method == ADJ_HOLM else 1.0 - (1.0 - alpha) ** (1.0 / k)
+                # final-tab: the portable pow (one word on every host), not the platform libm's `**`
+                var level = alpha / k if method == ADJ_HOLM else 1.0 - identical_pow64(1.0 - alpha, 1.0 / k)
                 if srt[l] > level:
                     stop = l
                     break

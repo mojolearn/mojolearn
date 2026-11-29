@@ -37,7 +37,8 @@ CONVENTIONS, handled here and written into the report (``CONVENTIONS``):
 - Dosing: a dose record at TIME 0 placed before the observation at TIME 0 (records at equal times keep their
   order): that observation is the pre-absorption concentration 0, as in every source model.
 - PHENO's CL = THETA(1) * WGT, V = THETA(2) * WGT is fitted EXACTLY by dividing each dose by WGT (loaders.pheno:
-  the same likelihood for every parameter value; the estimator has no fixed-exponent covariate effect).
+  the same likelihood for every parameter value), and (lane pmx-gaps-2) also as written: power effects of WGT with
+  the exponent fixed at 1 (covariate_fixed) and $THETA's bounds held (pheno-focei-nonmem-form).
 
 TOLERANCES (stated per method from estimation theory, ``TOL``): two exact implementations of one objective at one
 optimum differ by their convergence only. FO / FOCE / FOCEI / Laplace against the same method: fixed effects within
@@ -94,10 +95,11 @@ CASES = [
           "nlmixr2 reference model (PUBLISHED_ESTIMATES.md 1a): ini tka 0.45, tcl 1, tv 3.45, eta.ka ~ 0.6, eta.cl ~ "
           "0.3, eta.v ~ 0.1, add.sd 0.7; the ODE of the sources is this closed form"),
     _case("theo-focei-lincmt", "theoph_mg", "one_compartment_oral",
-          dict(_THEO_INIT, theta=[E(0.45), 2.7, E(3.45)], method="focei", **_DET), "DET", "nlmixr2_theo",
+          dict(_THEO_INIT, theta=[E(0.45), 2.7, E(3.45)], theta_bounds=[None, (0.0, 100.0), None], method="focei",
+               **_DET), "DET", "nlmixr2_theo",
           [("nlmixr2-theo-focei-lincmt", None)],
-          "running_nlmixr's linCmt() model: tcl <- log(c(0, 2.7, 100)) (initial CL 2.7; the bounds 0 and 100 are not "
-          "offered: positivity only, the estimate is inside them), the rest as theo-focei"),
+          "running_nlmixr's linCmt() model: tcl <- log(c(0, 2.7, 100)) (initial CL 2.7 with its bounds 0 and 100 held: "
+          "lane pmx-gaps-2), the rest as theo-focei"),
     _case("theo-foce", "theoph_mg", "one_compartment_oral", dict(_THEO_INIT, method="foce", **_DET), "DET",
           "nlmixr2_theo", [("nlmixr2-theo-foce-ladder", None), ("nlmixr2-theo-nlme-running", "NEAREST")],
           "ladder article est='foce'; nlmixr2's 'nlme' fit beside it as the nearest method (INFO)"),
@@ -143,6 +145,32 @@ CASES = [
           dict(method="laplace", theta=[E(0.45), E(-3.2), E(-3.2) / E(-2.45)],
                omega=[[0.4, 0.0, 0.0], [0.0, 0.07, 0.0], [0.0, 0.0, 0.02]], sigma=[0.5], error="additive", **_DET),
           "DET", "nlme_fm1", [("nlme-fm1Theo", "NEAREST")], "as nlme-fm1-foce with the Laplace method"),
+    # lane pmx-gaps-2: the (KE, KA, CL) parameterisation (rate_clearance: KA, K, CL with V = CL / K)
+    _case("nlme-fm2-foce", "theoph_mgkg", "one_compartment_oral",
+          dict(method="foce", parameterization="rate_clearance", theta=[E(0.45), E(-2.45), E(-3.2)],
+               omega=[0.4, 0.01, 0.03], sigma=[0.5], error="additive", **_DET),
+          "DET", "nlme_fm2", [("nlme-fm2Theo", "NEAREST")],
+          "nlme fm2Theo.nlme: SSfol(Dose, Time, lKe, lKa, lCl) with pdDiag(lKe + lKa + lCl): exponential (log-normal) "
+          "random effects on KE, KA and CL, diagonal; ours parameterization='rate_clearance' (KA, K, CL; V = CL / K). "
+          "nlme fits an SD of lKe at its boundary (1.93e-05); the method differs (Lindstrom-Bates vs FOCE): INFO"),
+    _case("nlme-fm2-laplace", "theoph_mgkg", "one_compartment_oral",
+          dict(method="laplace", parameterization="rate_clearance", theta=[E(0.45), E(-2.45), E(-3.2)],
+               omega=[0.4, 0.01, 0.03], sigma=[0.5], error="additive", **_DET),
+          "DET", "nlme_fm2", [("nlme-fm2Theo", "NEAREST")], "as nlme-fm2-foce with the Laplace method"),
+    # lane pmx-gaps-2: NONMEM 7.3.0's theophylline $PRED model, now expressible
+    _case("nonmem-theo-fo", "theoph_mg", "one_compartment_oral",
+          dict(method="fo", parameterization="rate_clearance", theta=[3.0, 0.08, 0.04],
+               theta_bounds=[(0.1, 10.0), (0.008, 0.8), (0.004, 0.9)],
+               eta_model="additive", omega=[[2.0, 0.005, 0.1], [0.005, 0.0001, 0.006], [0.1, 0.006, 0.4]],
+               sigma=[0.4], error="additive", covariates=[("CL", 0, "power", 1.0, 1.0)], covariate_fixed=[True],
+               covariance_matrix="sandwich", max_iter=9999),
+          "DET", "nonmem_theo", [("nonmem-theo-fo", None)],
+          "ctl/theo_nonmem730_pharmpy_lst_echo.ctl: KA = THETA(1) + ETA(1), KE = THETA(2) + ETA(2), CL = THETA(3) * W "
+          "+ ETA(3) (a power effect of WT, reference 1, exponent FIXED at 1, then an additive eta), F = DS KE KA / "
+          "(CL (KA - KE)) (D(t)) = the one-compartment oral closed form with V = CL / KE (rate_clearance), DS = DOSE * "
+          "WT (AMT = Dose x Wt), Y = F + EPS(1), $THETA (0.1,3,10) (0.008,0.08,0.8) (0.004,0.04,0.9) held, OMEGA "
+          "BLOCK(3), FO (MAXEVAL=9999). DATA ASSUMED: NONMEM's theo.csv is not on disk; R's Theoph is the same 12 "
+          "subjects"),
     _case("pheno-focei", "pheno_per_kg", "one_compartment",
           dict(method="focei", theta=[0.00469307, 1.00916], omega=[0.0309626, 0.031128], sigma=[0.0130865],
                error="proportional", covariates=[("V", 1, "linear", 0.0, 0.1)], covariance_matrix="sandwich", **_DET),
@@ -156,6 +184,17 @@ CASES = [
                covariance_matrix="sandwich", **_DET),
           "DET", "nonmem_pheno", [("nonmem-pheno", None)],
           "the same model started AT NONMEM's final estimates: the objective there and how far the estimates move"),
+    # lane pmx-gaps-2: the stream as written, with THETA bounds and fixed covariate exponents (no per-kg data identity)
+    _case("pheno-focei-nonmem-form", "pheno", "one_compartment",
+          dict(method="focei", theta=[0.00469307, 1.00916], omega=[0.0309626, 0.031128], sigma=[0.0130865],
+               error="proportional",
+               covariates=[("V", 1, "linear", 0.0, 0.1), ("CL", 0, "power", 1.0, 1.0), ("V", 0, "power", 1.0, 1.0)],
+               covariate_fixed=[False, True, True], covariate_bounds=[(-0.99, None), None, None],
+               theta_bounds=[(0.0, None), (0.0, None)], covariance_matrix="sandwich", **_DET),
+          "DET", "nonmem_pheno", [("nonmem-pheno", None)],
+          "ctl/pheno_pharmpy_example.ctl as written: TVCL = THETA(1) * WGT and TVV = THETA(2) * WGT as power effects "
+          "of WGT (reference 1) with the exponent FIXED at 1, IF(APGR.LT.5) TVV = TVV * (1 + THETA(3)) with THETA(3)'s "
+          "$THETA (-.99, .1) lower bound held, THETA (0, ...) bounds (a typical value's own), raw doses"),
     _case("bauer402-focei", "bauer402", "two_compartment",
           dict(method="focei", theta=[3.7, 9.8, 31.0, 8.6], eta=["V1", "CL", "V2", "Q"], omega=[0.02] * 4,
                sigma=[0.02], error="proportional", covariance_matrix="sandwich", **_DET),
@@ -279,6 +318,26 @@ def ex_nlme_fm1(r):
     return q
 
 
+def ex_nlme_fm2(r):
+    """fm2Theo: ours (KA, K, CL) with a diagonal OMEGA in that order; nlme's (lKe, lKa, lCl) SDs."""
+    th, om, sg = _a(r, "theta_"), _a(r, "omega_"), _a(r, "sigma_")
+    q = {"lKa": _safe_log(th[0]), "lKe": _safe_log(th[1]), "lCl": _safe_log(th[2]), "sd.resid": math.sqrt(sg[0])}
+    q["sd.lKa"], q["sd.lKe"], q["sd.lCl"] = (math.sqrt(_diag(om, i)) for i in range(3))
+    _crit(q, _f(r, "ofv_"), _f(r, "n_observations_"), _p(r, 7))
+    return q
+
+
+def ex_nonmem_theo(r):
+    """NONMEM theo FO: THETA(1) KA, THETA(2) KE, THETA(3) CL per kg (ours KA, K, CL in that order), OMEGA's lower
+    triangle in the same order, SIGMA."""
+    th, om, sg = _a(r, "theta_"), _a(r, "omega_"), _a(r, "sigma_")
+    q = {"OFV": _f(r, "ofv_"), "TH1.KA": th[0], "TH2.KE": th[1], "TH3.CL": th[2], "SIGMA11": sg[0]}
+    for i in range(3):
+        for j in range(i + 1):
+            q[f"OMEGA{i + 1}{j + 1}"] = om[i][j]
+    return q
+
+
 def ex_nonmem_pheno(r):
     th, om, sg = _a(r, "theta_"), _a(r, "omega_"), _a(r, "sigma_")
     ct, se, cse = _a(r, "covariate_theta_"), _a(r, "theta_se_"), _a(r, "covariate_theta_se_")
@@ -296,13 +355,18 @@ def ex_nonmem_pheno(r):
     if sse is not None:
         q["se:SIGMA11"] = sse[0]
     sh = _a(r, "eta_shrinkage_")
+    shv = _a(r, "eta_shrinkage_vr_")   # lane pmx-gaps-2: the estimator's own VR and EBV forms
+    ebv = _a(r, "ebv_shrinkage_")
     if sh is not None:
         for i in range(2):
             q[f"ETASHRINKSD{i + 1}"] = 100.0 * sh[i]
-            q[f"ETASHRINKVR{i + 1}"] = 100.0 * (1.0 - (1.0 - sh[i]) ** 2)
+            q[f"ETASHRINKVR{i + 1}"] = 100.0 * (shv[i] if shv is not None else 1.0 - (1.0 - sh[i]) ** 2)
+            if ebv is not None:
+                q[f"EBVSHRINKSD{i + 1}"] = 100.0 * ebv[i]
     eps = _f(r, "eps_shrinkage_")
+    epsv = r.get("eps_shrinkage_vr_")
     q["EPSSHRINKSD"] = 100.0 * eps
-    q["EPSSHRINKVR"] = 100.0 * (1.0 - (1.0 - eps) ** 2)
+    q["EPSSHRINKVR"] = 100.0 * (_f(r, "eps_shrinkage_vr_") if epsv is not None else 1.0 - (1.0 - eps) ** 2)
     return q
 
 
@@ -339,7 +403,7 @@ def ex_nlmixr2_pheno(r):
 
 EXTRACTORS = {"nlmixr2_theo": ex_nlmixr2_theo, "saemix_jss": ex_saemix_jss, "nlme_fm1": ex_nlme_fm1,
               "nonmem_pheno": ex_nonmem_pheno, "nonmem_bauer402": ex_nonmem_bauer402,
-              "nlmixr2_pheno": ex_nlmixr2_pheno}
+              "nlmixr2_pheno": ex_nlmixr2_pheno, "nlme_fm2": ex_nlme_fm2, "nonmem_theo": ex_nonmem_theo}
 
 # ---------------------------------------------------------------- tolerances
 #: kind -> (mode, DET value, SAEM floor); mode 'abs' or 'rel'
@@ -419,7 +483,9 @@ def compare(key, pub_text, scale, ours, klass, mc_sd, se_known):
 _ATTRS = ("theta_", "covariate_theta_", "sigma_", "omega_", "theta_se_", "covariate_theta_se_", "omega_se_",
           "sigma_se_", "covariance_", "ofv_", "converged_", "n_iter_", "n_evaluations_", "eta_shrinkage_",
           "eps_shrinkage_", "covariance_ok_", "covariance_message_", "n_observations_", "n_subjects_", "eta_",
-          "loglik_is_", "loglik_lin_", "ofv_lin_", "se_lin_", "covariance_lin_ok_", "loglik_", "aic_", "bic_")
+          "loglik_is_", "loglik_lin_", "ofv_lin_", "se_lin_", "covariance_lin_ok_", "loglik_", "aic_", "bic_",
+          # lane pmx-gaps-2: NONMEM's other shrinkage forms
+          "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eps_shrinkage_vr_")
 #: the attributes whose bytes the CPU and GPU columns must share
 BIT_ATTRS = ("theta_", "covariate_theta_", "omega_", "sigma_", "eta_", "ofv_", "ofv_lin_", "loglik_is_")
 

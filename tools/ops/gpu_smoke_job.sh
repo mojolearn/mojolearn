@@ -18,7 +18,9 @@
 # smoke's STEPS), GS_MEMORY_FROM (an earlier GPU smoke's results dir: plan each pool from its measured seconds and RSS),
 # GS_NUMERIC_MODE (identical, the default, or fast: the smoke's SMOKE_NUMERIC_MODE, every unit's MOJOLEARN_NUMERIC_MODE;
 # a build with MOJOLEARN_RELEASE_MODES="identical fast" is smoked once per mode, each into its own results dir; the
-# fast run stages its evidence as part smoke-fast; lane fast-tier-coexist, 2026-11-29).
+# fast run stages its evidence as part smoke-fast; lane fast-tier-coexist, 2026-11-29). Under fast the smoke's steps
+# are install, imports, selftest (verify's exit 3), fast (tools/ops/fast_smoke.py: what fast promises), test-deps and
+# the tests that ask the fast tier; the identical-mode lanes are the identical run's (lane fast-tier-fix-1).
 #
 # PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU, parallel by default): one process per unit (public
 # module, lane, test file), workers = the core allocation (cgroup quota, not the 128 host CPUs) capped by the GPU's

@@ -506,11 +506,11 @@ def backend_public_operation(operation: String, args: PythonObject, context: Pyt
         # verification): the selector installed the host bindings under the
         # canonical names and there is no tier directory, so the import-time
         # plan for either tier holds the no-GPU refusal. Setting the mode the
-        # install already runs is accepted; 'fast' is Apple only and refused
-        # by name (cpu-surface-defects, 2026-11-16).
+        # install already runs is accepted; 'fast' needs a GPU wheel with fast
+        # kernels and is refused by name (cpu-surface-defects, 2026-11-16).
         if fields["_CPU_ONLY"] is not None:
             if String(answered) != "identical":
-                raise Error("ValueError: mojolearn: numeric_mode='fast' is available on Apple GPUs only; this CPU-only install runs 'identical'. Pass 'identical' or drop the call.")
+                raise Error("ValueError: mojolearn: numeric_mode='fast' runs on a GPU whose wheel carries fast kernels; this CPU-only install runs 'identical'. Pass 'identical' or drop the call.")
             py_setitem(fields, "_DEFAULT_MODE", answered)
             py_setitem(fields, "_DEFAULT_NAME", name)
             return previous

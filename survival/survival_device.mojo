@@ -665,11 +665,11 @@ def k_cox_predict_at(times: WP64, nt: Int32, base_t: WP64, nb: Int32, at_idx: IP
 
 
 def k_cox_predict(kind: Int32, q: UInt64, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int32, at_idx: IP32,
-                  strata: IP32, k: Int32, cum: WP64, dst: WP64, m: Int32, p: Int32):
+                  base_t: WP64, nb: Int32, strata: IP32, k: Int32, cum: WP64, dst: WP64, m: Int32, p: Int32):
     var i = _tid()
     if i < Int(m):
-        cox_predict_body(i, Int(kind), q, x, params, mean, times, Int(nt), at_idx, strata, Int(k), cum, dst,
-                         Int(m), Int(p))
+        cox_predict_body(i, Int(kind), q, x, params, mean, times, Int(nt), at_idx, base_t, Int(nb), strata, Int(k),
+                         cum, dst, Int(m), Int(p))
 
 
 # ================================================================ kernels: the metrics (survival/metrics.mojo)
@@ -1333,7 +1333,8 @@ def cox_predict_device(r: CoxPredictRequest) raises:
         )
     ctx.enqueue_function[k_cox_predict](
         Int32(r.kind), bitcast[DType.uint64](r.q), x.unsafe_ptr(), params.unsafe_ptr(), mean.unsafe_ptr(),
-        times.unsafe_ptr(), Int32(r.nt), at_idx.unsafe_ptr(), strata.unsafe_ptr(), Int32(r.k),
+        times.unsafe_ptr(), Int32(r.nt), at_idx.unsafe_ptr(), base_t.unsafe_ptr(), Int32(r.nb), strata.unsafe_ptr(),
+        Int32(r.k),
         cum.unsafe_ptr(), out.unsafe_ptr(), Int32(m), Int32(p), grid_dim=(_grid(m), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     _down_w(ctx, out, m * r.width, r.out)

@@ -8,7 +8,12 @@
 # and no reference; it compares our estimates with published numbers only.
 #
 #   tools/nvidia_central.sh submit <lane> --cap 30 --results box-out/pmxe2e-<sha12> \
-#       --env E2E_WHEEL_DIR=/root/pc-in/<sha12>/nvidia tools/e2e/pharmacometrics/job.sh
+#       --env E2E_WHEEL_DIR=/root/pc-in/<sha12>/nvidia --env E2E_PMX_DIR=/root/pc-in/pmx-e2e tools/e2e/pharmacometrics/job.sh
+# E2E_PMX_DIR names the staged directory of the published data sets and control streams (data/*.csv, ctl/*.ctl:
+# third-party material, never in the repository; their sources are listed in data/README.md and ctl/README.md),
+# staged once per box the way the imaging job stages its reference directory:
+#   tar -C ~/mojolearn-evidence/e2e-20261129/pharmacometrics -cf - data ctl | ssh $T 'mkdir -p /root/pc-in/pmx-e2e && tar -C /root/pc-in/pmx-e2e -xf -'
+# The job checks it in preflight and exports it as MOJOLEARN_E2E_PMX_DIR for run_compare.py (loaders.py DATA, CTL).
 # (a CPU box: E2E_WHEEL_DIR holding the core wheel alone runs the CPU column only.) E2E_WHEEL_DIR holds one
 # mojolearn_core-*.whl and optionally one mojolearn_nvidia-*.whl, as `tools/ops/measure_candidate.py stage nvidia`
 # leaves them; the lane tree must be the build's commit (the fixtures and the comparison come from it).
@@ -48,6 +53,10 @@ e2e_preflight() {   # PREFLIGHT lines; 0 when the job would start, 4 otherwise
             else pf_fail "$rest (sync the lane tree to the build's commit)"; fi
         done < <(wheels_match_tree "$REPO" $(e2e_wheels))
     fi
+    if [ -z "${E2E_PMX_DIR:-}" ]; then pf_fail "E2E_PMX_DIR is not set (the staged published data and streams, /root/pc-in/pmx-e2e)"
+    elif [ ! -d "$E2E_PMX_DIR/data" ] || [ ! -d "$E2E_PMX_DIR/ctl" ]; then
+        pf_fail "E2E_PMX_DIR $E2E_PMX_DIR has no data/ and ctl/ (stage ~/mojolearn-evidence/e2e-20261129/pharmacometrics/{data,ctl})"
+    else echo "PREFLIGHT ok published inputs $E2E_PMX_DIR ($(ls "$E2E_PMX_DIR"/data/*.csv 2> /dev/null | grep -c .) data sets, $(ls "$E2E_PMX_DIR"/ctl/*.ctl 2> /dev/null | grep -c .) streams)"; fi
     [ -f "$HERE/run_compare.py" ] || pf_fail "no tools/e2e/pharmacometrics/run_compare.py in $REPO"
     [ -n "${MOJOLEARN_RESULTS_DIR:-}" ] || pf_fail "MOJOLEARN_RESULTS_DIR is not set"
     [ "$fails" -eq 0 ] && return 0 || return 4
@@ -86,7 +95,7 @@ if [ "$irc" -ne 0 ]; then
 fi
 
 # the comparison runs from the tree (its fixtures), with the installed wheel; its own script dir is the tree's
-SOURCE_COMMIT="$(tree_commit "$REPO")" "$VPY" "$HERE/run_compare.py" --out "$RES/e2e" \
+MOJOLEARN_E2E_PMX_DIR="$E2E_PMX_DIR" SOURCE_COMMIT="$(tree_commit "$REPO")" "$VPY" "$HERE/run_compare.py" --out "$RES/e2e" \
     --devices "${E2E_DEVICES:-auto}" --seeds "${E2E_SEEDS:-5}" --gpu-workers "${E2E_GPU_WORKERS:-4}" \
     > "$RES/logs/compare.log" 2>&1
 rc=$?

@@ -12,7 +12,7 @@ from bindings.native_error_class import error_without_class
 from bindings.native_owner_lifetime_door import native_release_weakrefs
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.native_mode_recipe_pack import mode_recipe_call
-from bindings.umap_parameters_native_door import umap_parameters_fields
+from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_code
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.params_metadata_native_door import _read, _connected_plan, _resolved
 from bindings.linear_constructor_native_pack import _constructor_plan
@@ -227,7 +227,9 @@ def _reset(model: PythonObject, params: PythonObject, context: PythonObject, dep
     if py_get(plan, "validation_kind") is not None and String(plan["validation_kind"]) == "umap":
         # The original setter validates a replacement constructor before
         # clearing fitted state. Failed settings leave this model untouched.
-        _ = umap_parameters_fields(fresh, context["umap_validation_context"])
+        var checked = umap_parameters_fields(fresh, context["umap_validation_context"])
+        # the neighbor search (lane perf-fix-12a: no longer inside umap_parameters_fields, which transform runs)
+        _ = umap_neighbors_code(fresh, Int(py=checked[1][0]))
     var previous = py_call(b.list, fields.values())
     var retained = py_call(b.list, fresh.values())
     _release_owned(previous, retained, context)

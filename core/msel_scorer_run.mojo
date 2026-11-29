@@ -259,7 +259,7 @@ comptime SCORER_GROUP_WORDS = 26
 #: Lane mf-r9d: the shared refusal of device='cpu' with the fast tier
 #: (core/device_route.mojo `device_cpu_fast`, which the native scorer door's
 #: prepare raises for a host estimator's fast-mode scorer), per side.
-comptime SCORER_CPU_FAST_WORDS = "ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' is for Apple GPUs"
+comptime SCORER_CPU_FAST_WORDS = "ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels"
 #: Lane mf-score6: the sample_weight refusal word: none, or an empty weights
 #: array (each side refuses its length in the door's words).
 comptime SCORER_WEIGHTS_OK = -1

@@ -33,6 +33,12 @@ functions of phi (nlme/driver.mojo `nlme_reported`).
 comptime MK = 5      # structural parameters of the one- and two-compartment models (their width)
 comptime MK3 = 7     # the three-compartment models' width
 comptime MKMAX = 8   # spec slots per structural parameter (eta index, eta kind): every width fits
+# lane pmx-gaps-2: THE EXTENDED WIDTH. A fit that asks for what the first two widths do not compile -- the combined
+# error with standard deviations adding (ERROR_COMBINED1), the absorption lag time ALAG1 or the bioavailability F1
+# as estimated parameters (SP_ALAG_K, SP_F_K) -- runs at width MKX (spec word SP_EXT set; the columns pick it once
+# per public call). Only the MKX instantiation compiles that code (`comptime if K == MKX`), so a fit at MK or MK3
+# runs exactly the code it ran before; MKX holds up to 8 structural parameters (a model's own plus ALAG1, F1).
+comptime MKX = 8
 comptime MQ = 5      # random effects (etas)
 comptime MC = 8      # covariate effects
 comptime MZ = MK + MC + MQ   # 18: log thetas, covariate thetas, etas (width MK; `nlme_mz(K)` in general)
@@ -49,6 +55,19 @@ comptime MODEL_TWO_CMT_ORAL = 4   # ADVAN4: KA, CL, V1, Q, V2 (CMT 1 depot, 2 ce
 # lane pmx-gaps-1: the three-compartment closed forms (width MK3)
 comptime MODEL_THREE_CMT = 5      # ADVAN11: CL, V1, Q2, V2, Q3, V3          (CMT 1 central)
 comptime MODEL_THREE_CMT_ORAL = 6 # ADVAN12: KA, CL, V1, Q2, V2, Q3, V3      (CMT 1 depot, 2 central)
+# lane pmx-gaps-2: the same six models parameterised by their rate constants (NONMEM's TRANS1: the elimination
+# rate K and the transfer rates, with the central volume as the scale), and the one-compartment models by K and CL
+# (V = CL / K: nlme's SSfol, the NONMEM theophylline $PRED form). Odd codes are IV, even codes oral, as above
+# (`model_is_oral`); each is the same closed form, its parameters mapped to the clearance form's once per subject
+# pass in nlme/pk.mojo `pk_modes` (arms tested after the six above).
+comptime MODEL_ONE_CMT_RATE = 7         # K, V
+comptime MODEL_ONE_CMT_ORAL_RATE = 8    # KA, K, V
+comptime MODEL_TWO_CMT_RATE = 9         # K, V1, K12, K21
+comptime MODEL_TWO_CMT_ORAL_RATE = 10   # KA, K, V1, K12, K21
+comptime MODEL_THREE_CMT_RATE = 11      # K, V1, K12, K21, K13, K31
+comptime MODEL_THREE_CMT_ORAL_RATE = 12 # KA, K, V1, K12, K21, K13, K31
+comptime MODEL_ONE_CMT_KCL = 13         # K, CL
+comptime MODEL_ONE_CMT_ORAL_KCL = 14    # KA, K, CL
 
 # ---- estimation methods
 comptime METHOD_FO = 0
@@ -74,7 +93,11 @@ comptime COVMAT_S = 2          # MATRIX=S: 4 S^-1
 # ---- residual error models
 comptime ERROR_ADDITIVE = 0
 comptime ERROR_PROPORTIONAL = 1
-comptime ERROR_COMBINED = 2
+comptime ERROR_COMBINED = 2      # variances add: V = a^2 + b^2 f^2 (NONMEM Y = F + F*EPS(1) + EPS(2); nlmixr2
+                                 # 'combined2', its default)
+# lane pmx-gaps-2: standard deviations add, V = (a + b f)^2 (nlmixr2 'combined1'; NONMEM Y = F + W*EPS(1) with
+# W = THETA(a) + THETA(b)*F and $SIGMA 1 FIX). Width MKX only.
+comptime ERROR_COMBINED1 = 3
 
 # ---- random-effect forms
 comptime ETA_EXPONENTIAL = 0   # P = TV * exp(eta)
@@ -105,6 +128,10 @@ comptime SP_ETA_KIND = 21      # MKMAX words
 comptime SP_COV_PARAM = 29     # MC words
 comptime SP_COV_COL = 37       # MC words
 comptime SP_COV_KIND = 45      # MC words
+# lane pmx-gaps-2: the extended width's words (read only at width MKX)
+comptime SP_EXT = 53           # 1: the fit runs at width MKX
+comptime SP_ALAG_K = 54        # the structural parameter that is ALAG1 (the lag of doses into CMT 1), -1 for none
+comptime SP_F_K = 55           # the structural parameter that is F1 (their bioavailability), -1 for none
 comptime SPEC_WORDS = 56
 
 # ---- float spec words
@@ -211,19 +238,34 @@ def model_params(model: Int) -> Int:
         return 6
     if model == MODEL_THREE_CMT_ORAL:
         return 7
+    # lane pmx-gaps-2: the rate-constant forms (after the six above)
+    if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL:
+        return 2
+    if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
+        return 3
+    if model == MODEL_TWO_CMT_RATE:
+        return 4
+    if model == MODEL_TWO_CMT_ORAL_RATE:
+        return 5
+    if model == MODEL_THREE_CMT_RATE:
+        return 6
+    if model == MODEL_THREE_CMT_ORAL_RATE:
+        return 7
     return 0
 
 
 @always_inline
 def model_width(model: Int) -> Int:
     """The derivative width K a model runs at (lane pmx-gaps-1): MK for codes 1-4, MK3 for the
-    three-compartment models."""
-    return MK3 if model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL else MK
+    three-compartment models (lane pmx-gaps-2: their rate-constant forms 11, 12 too)."""
+    return MK3 if (model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL or model == MODEL_THREE_CMT_RATE
+                   or model == MODEL_THREE_CMT_ORAL_RATE) else MK
 
 
 @always_inline
 def model_is_oral(model: Int) -> Bool:
-    return model == MODEL_ONE_CMT_ORAL or model == MODEL_TWO_CMT_ORAL or model == MODEL_THREE_CMT_ORAL
+    """Even catalogue codes are the oral models (lane pmx-gaps-2: one parity test where three compares were)."""
+    return model > 0 and (model & 1) == 0
 
 
 @always_inline
@@ -233,7 +275,8 @@ def omega_params(q: Int, full: Bool) -> Int:
 
 @always_inline
 def sigma_params(error: Int) -> Int:
-    return 2 if error == ERROR_COMBINED else 1
+    # lane pmx-gaps-2: both combined forms (codes 2, 3) have two
+    return 2 if error >= ERROR_COMBINED else 1
 
 
 @always_inline

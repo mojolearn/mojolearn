@@ -7,7 +7,7 @@ CONTEXT_CONNECTION = None
 
 #: What the CPU template's `scaler_bindings["fast"]` holds: the doors say a
 #: text entry as the reason the mode is not connected.
-_FAST_ON_CPU = "device='cpu' runs in identical mode only; numeric_mode='fast' is for Apple GPUs"
+_FAST_ON_CPU = "device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels"
 
 
 def _entries(module):

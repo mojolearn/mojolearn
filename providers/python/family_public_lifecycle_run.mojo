@@ -83,12 +83,10 @@ def family_lifecycle_spec(operation: String) -> FamilyLifecycle:
         return FamilyLifecycle("predict", scan=True, defer=True)
     if operation == "family_xn_semi_lp_score":
         return FamilyLifecycle("score", scan=True, defer=True)
-    # PageRank / Louvain / Leiden take an adjacency (dense, scipy.sparse or a CSR tuple).
-    # PAGA (lane sc-graph-1): the adjacency and the group labels.
-    if (operation == "family_xn_graph_pagerank_fit" or operation == "family_xn_graph_louvain_fit"
-            or operation == "family_xn_graph_leiden_fit" or operation == "family_xn_graph_paga_fit"):
+    # PageRank / Louvain take an adjacency (dense, scipy.sparse or a CSR tuple).
+    if operation == "family_xn_graph_pagerank_fit" or operation == "family_xn_graph_louvain_fit":
         return FamilyLifecycle("fit", replace=False, graph=True)
-    if operation == "family_xn_graph_louvain_fit_predict" or operation == "family_xn_graph_leiden_fit_predict":
+    if operation == "family_xn_graph_louvain_fit_predict":
         return FamilyLifecycle("fit_predict", replace=False, graph=True)
     # SVGP (predict_f / predict_y are latent-function queries outside this table).
     if operation == "family_xn_graph_svgp_fit":
@@ -97,6 +95,14 @@ def family_lifecycle_spec(operation: String) -> FamilyLifecycle:
         return FamilyLifecycle("predict")
     if operation == "family_xn_graph_svgp_score":
         return FamilyLifecycle("score")
+    # Leiden (an adjacency, as Louvain) and PAGA (lane sc-graph-1: the
+    # adjacency and the group labels), tested after the operations of
+    # 0f0842675b (lane perf-fix-12a, perf-audit-11 A2) so PageRank, Louvain and
+    # SVGP pay no compare for them.
+    if operation == "family_xn_graph_leiden_fit" or operation == "family_xn_graph_paga_fit":
+        return FamilyLifecycle("fit", replace=False, graph=True)
+    if operation == "family_xn_graph_leiden_fit_predict":
+        return FamilyLifecycle("fit_predict", replace=False, graph=True)
     # KMeans: coded in its owner (lane bw2-cluster,
     # bindings/kmeans_native_pack.mojo `_kmeans_lifecycle`).
     return FamilyLifecycle("")
