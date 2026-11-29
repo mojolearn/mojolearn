@@ -226,6 +226,7 @@
  "lanes": {
   "agglomerative": "cluster",
   "pmx-nlme-replicates": "nlme",
+  "nlme-saem": "nlme",
   "pmx-npde": [
    "linalg",
    "nlme"
