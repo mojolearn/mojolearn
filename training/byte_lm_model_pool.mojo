@@ -7,6 +7,7 @@ initial schedule is sequential; pooling capacity does not imply speedup.
 """
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.device_scan import DeviceScanScratch
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
     _require_profile, _byte_validate_allocations, _require_device_finite,
@@ -117,7 +118,12 @@ def _chunk_target(address: Int, first: Int) -> MutPointer[Float32, MutUntrackedO
     return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address + 4 * first)
 
 
-struct ByteModelPool(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29; the note is
+# at training/byte_lm_binding_impl.mojo ByteLMSession). MODE is never read.
+comptime ByteModelPool = ByteModelPoolTier[GLOBAL_NUMERIC_MODE]
+
+
+struct ByteModelPoolTier[MODE: Int](Movable, Writable):
     var layers: ByteLayerPool
     var head_context: Optional[DeviceContext]
     var head: Optional[BytePooledHead]

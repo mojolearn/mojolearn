@@ -194,7 +194,12 @@ comptime BYTE_SCHEDULE_KIND = 13
 comptime BYTE_SCHEDULE_CAPABILITY = 14
 
 
-struct ByteScheduleSession(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29; the note is
+# at training/byte_lm_binding_impl.mojo ByteLMSession). MODE is never read.
+comptime ByteScheduleSession = ByteScheduleSessionTier[GLOBAL_NUMERIC_MODE]
+
+
+struct ByteScheduleSessionTier[MODE: Int](Movable, Writable):
     """The one session value of a byte-LM schedule. Construction is lazy:
     no device work until OPEN. Only `kind`'s member is ever opened."""
     var magic: Int

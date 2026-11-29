@@ -45,9 +45,17 @@ from gaussian_process.estimator import _family_ctx
 from core.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
 from gaussian_process.gpr_resident import gpr_predict_dev
 from gaussian_process.gp_resident_store import gp_resident_store
+from checks.numerics import GLOBAL_NUMERIC_MODE
 
 
-struct GpResidentLease(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of `_mojolearn_gp` both register this owner in one
+# process; one type id aborted the second import (svm/svm_resident_state.mojo
+# SvmResidentLease has the whole note). MODE is never read: it only names the type.
+comptime GpResidentLease = GpResidentLeaseTier[GLOBAL_NUMERIC_MODE]
+
+
+struct GpResidentLeaseTier[MODE: Int](Movable, Writable):
     """The native owner of one fitted state's lease: dropping it frees the
     device copies (a refit, a replaced fitted array, the model's death)."""
 
