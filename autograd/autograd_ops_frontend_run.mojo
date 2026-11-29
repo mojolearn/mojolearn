@@ -232,6 +232,16 @@ comptime _SOP_TOPK = 1181
 comptime _SOP_GATHER = 1182
 comptime _SOP_LOGSUMEXP = 1183
 # session-ops-extra end
+# scvi-1 begin: the special-function family, 1000 + the session codes 240..245 (autograd/special_session.mojo)
+comptime _SOP_SPF_LGAMMA = 1240
+comptime _SOP_SPF_DIGAMMA = 1241
+comptime _SOP_SPF_RANDN_LIKE = 1242
+comptime _SOP_SPF_NB = 1243
+comptime _SOP_SPF_ZINB = 1244
+comptime _SOP_SPF_POISSON = 1245
+comptime _SOP_SPF_FIRST = 1240
+comptime _SOP_SPF_LAST = 1249
+# scvi-1 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -479,6 +489,14 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["ssd_scan"] = _SOP_SOR_SSD_SCAN
         self.codes["trapezoid_scan"] = _SOP_SOR_TRAPEZOID_SCAN
         # session-ops-rest end
+        # scvi-1 begin
+        self.codes["lgamma"] = _SOP_SPF_LGAMMA
+        self.codes["digamma"] = _SOP_SPF_DIGAMMA
+        self.codes["randn_like"] = _SOP_SPF_RANDN_LIKE
+        self.codes["nb_log_prob"] = _SOP_SPF_NB
+        self.codes["zinb_log_prob"] = _SOP_SPF_ZINB
+        self.codes["poisson_log_prob"] = _SOP_SPF_POISSON
+        # scvi-1 end
 
 
 # One table per process (identical contents in every extension that links this file).
