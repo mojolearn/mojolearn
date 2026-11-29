@@ -1,7 +1,8 @@
 diff --git a/x_fft/device/fft_device.mojo b/x_fft/device/fft_device.mojo
+index ae4a7e6749..ed5eb6d526 100644
 --- a/x_fft/device/fft_device.mojo
 +++ b/x_fft/device/fft_device.mojo
-@@ -137,7 +137,7 @@ def fft_scatter_kernel(
+@@ -138,7 +138,7 @@ def fft_scatter_kernel(
      var kp = Int(keep)
      var line = e // kp
      fft_scatter_point(line_ptr, dst, chirp, line, e - line * kp, Int(line_len), kp, Int(inner), blue != 0, inv_m,

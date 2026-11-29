@@ -141,3 +141,46 @@ def test_refusals():
         fft.fft(z, device="tpu")
     with pytest.raises(ValueError, match="n must be a positive integer"):
         fft.fftfreq(0)
+
+
+@pytest.mark.parametrize("grid", ["legendre-gauss", "equiangular"])
+def test_sht_constant_field(grid):
+    sht = fft.RealSHT(8, 16, grid=grid)
+    assert (sht.nlat, sht.nlon, sht.lmax, sht.mmax, sht.grid, sht.norm, sht.csphase) == (8, 16, 8, 9, grid, "ortho",
+                                                                                         True)
+    a = _complex(sht(np.full((2, 8, 16), 3.0, dtype=np.float32)))
+    assert a.shape == (2, 8, 9)
+    want = np.zeros_like(a)
+    want[:, 0, 0] = 3.0 * np.sqrt(4 * np.pi)
+    _close(a, want, tol=1e-5)
+
+
+@pytest.mark.parametrize("norm", ["ortho", "four-pi", "schmidt"])
+def test_sht_roundtrip_band_limited(norm):
+    nlat, nlon = 10, 20
+    rng = np.random.default_rng(3)
+    c = rng.standard_normal((nlat, nlat)) + 1j * rng.standard_normal((nlat, nlat))
+    c[np.triu_indices(nlat, 1)] = 0  # orders above the degree
+    c[:, 0] = c[:, 0].real
+    isht = fft.InverseRealSHT(nlat, nlon, mmax=nlat, grid="legendre-gauss", norm=norm)
+    sht = fft.RealSHT(nlat, nlon, mmax=nlat, grid="legendre-gauss", norm=norm)
+    field = np.asarray(isht(_pairs(c)))
+    assert field.shape == (nlat, nlon) and field.dtype == np.float32
+    _close(_complex(sht(field)), c, tol=1e-4)
+
+
+def test_sht_refusals():
+    with pytest.raises(NotImplementedError, match="lobatto"):
+        fft.RealSHT(8, 16, grid="lobatto")
+    with pytest.raises(ValueError, match="grid"):
+        fft.RealSHT(8, 16, grid="healpix")
+    with pytest.raises(ValueError, match="norm"):
+        fft.RealSHT(8, 16, norm="unit")
+    with pytest.raises(ValueError, match="mmax"):
+        fft.RealSHT(8, 16, mmax=10)
+    with pytest.raises(TypeError, match="csphase"):
+        fft.RealSHT(8, 16, csphase=1)
+    with pytest.raises(ValueError, match="last axes"):
+        fft.RealSHT(8, 16)(np.zeros((8, 15), dtype=np.float32))
+    with pytest.raises(ValueError, match="device"):
+        fft.RealSHT(8, 16, device="tpu")

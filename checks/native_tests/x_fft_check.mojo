@@ -13,16 +13,19 @@ build; on the GPU build the device column, whose words must equal the host colum
     a transform along axis 0 of a (5, 3) array equals the transform of its columns
     fftshift of an odd (3, 5) array is numpy.roll by (1, 2); ifftshift undoes it
     fftfreq(8, 0.25) and rfftfreq(9) are numpy's values
+    the spherical grids: weights sum to 2, nodes descend, Gauss-Legendre integrates x^4 and x^16 exactly; a constant
+        field has only a00 = c sqrt(4 pi) (ortho); RealSHT(InverseRealSHT(c)) returns band-limited coefficients
 """
 from std.testing import TestSuite
 from std.math import cos, sin, sqrt
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
 from x_fft.fft_plan import (
-    FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_SCALE_ONE, fft_program_read, fft_radices,
+    FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE, fft_program_read, fft_radices,
     fft_bluestein_length, fft_twiddle,
 )
 from x_fft.host.fft_host import fft_run_host
+from x_fft.sht_plan import sht_nodes, sht_table, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_NORM_ORTHO
 from x_fft.device.fft_device import fft_run_device
 
 comptime _PI = 3.14159265358979323846
@@ -233,6 +236,73 @@ def test_freq() raises:
     _run_words(rwords)
     for k in range(5):  # small-loop: the frequencies
         require(abs(Float64(rout[k]) - Float64(k) / 9.0) < 1e-7, "rfftfreq(9) term " + String(k))
+
+
+def _sht(op: Int, x: List[Float32], table: List[Float32], batch: Int, nlat: Int, nlon: Int, lmax: Int, mmax: Int,
+         scale: Float32, out_count: Int) raises -> List[Float32]:
+    var out = List[Float32](length=out_count, fill=Float32(-7))
+    var words: List[Int64] = [Int64(op), Int64(Int(x.unsafe_ptr())), Int64(Int(out.unsafe_ptr())),
+                              Int64(Int(table.unsafe_ptr())), Int64(batch), Int64(nlat), Int64(nlon), Int64(lmax),
+                              Int64(mmax), Int64(_bits(scale))]
+    _run_words(words)
+    comptime if not CPU_COLUMN_BUILD:
+        var host = List[Float32](length=out_count, fill=Float32(-7))
+        words[2] = Int64(Int(host.unsafe_ptr()))
+        _host_words(words)
+        assert_same_words[DType.float32](out, host, "sht device vs host column")
+    _ = len(x)
+    _ = len(table)
+    return out^
+
+
+def test_sht_grids() raises:
+    var grids: List[Int] = [SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR]
+    for gi in range(2):  # small-loop: the two grids
+        var x = List[Float64]()
+        var w = List[Float64]()
+        sht_nodes(9, grids[gi], x, w)
+        var total = 0.0
+        for k in range(9):  # small-loop: the nodes
+            total += w[k]
+            require(k == 0 or x[k] < x[k - 1], "nodes descend (theta ascends)")
+        require(abs(total - 2.0) < 1e-13, "quadrature weights sum to 2, got " + String(total))
+    var x = List[Float64]()
+    var w = List[Float64]()
+    sht_nodes(9, SHT_GRID_LEGENDRE_GAUSS, x, w)
+    var cubic = 0.0  # the fourth moment
+    var eighth = 0.0
+    for k in range(9):  # small-loop: the nodes
+        var x2 = x[k] * x[k]
+        var x4 = x2 * x2
+        var x8 = x4 * x4
+        cubic += w[k] * x4
+        eighth += w[k] * x8 * x8
+    require(abs(cubic - 2.0 / 5.0) < 1e-13 and abs(eighth - 2.0 / 17.0) < 1e-13, "Gauss-Legendre exact to degree 17")
+
+
+def test_sht_constant_and_roundtrip() raises:
+    var nlat = 6
+    var nlon = 12
+    var lmax = 6
+    var mmax = 6
+    var fwd = sht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, True, False)
+    var inv = sht_table(nlat, lmax, mmax, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, True, True)
+    var scale = Float32(2.0 * _PI / Float64(nlon))
+    var field = List[Float32](length=nlat * nlon, fill=Float32(2))
+    var a = _sht(FFT_OP_SHT_FORWARD, field, fwd, 1, nlat, nlon, lmax, mmax, scale, 2 * lmax * mmax)
+    require(abs(Float64(a[0]) - 2.0 * sqrt(4.0 * _PI)) < 1e-5, "a00 of a constant field " + String(a[0]))
+    for i in range(2, len(a)):  # small-loop: every other coefficient
+        require(abs(Float64(a[i])) < 1e-5, "coefficient word " + String(i) + " of a constant field")
+    # a band-limited field: coefficients for l >= m, m < nlon / 2, the m = 0 imaginary parts 0
+    var c = List[Float32](length=2 * lmax * mmax, fill=Float32(0))
+    for l in range(lmax):  # small-loop: the degrees
+        for m in range(min(l + 1, mmax)):  # small-loop: the orders
+            c[2 * (l * mmax + m)] = Float32(sin(Float64(3 * l + 7 * m) + 0.5))
+            if m > 0:
+                c[2 * (l * mmax + m) + 1] = Float32(cos(Float64(5 * l + m)))
+    var y = _sht(FFT_OP_SHT_INVERSE, c, inv, 1, nlat, nlon, lmax, mmax, Float32(1), nlat * nlon)
+    var back = _sht(FFT_OP_SHT_FORWARD, y, fwd, 1, nlat, nlon, lmax, mmax, scale, 2 * lmax * mmax)
+    assert_close[DType.float32](back, c, 1e-4, 1e-4, "RealSHT(InverseRealSHT(c))")
 
 
 def main() raises:

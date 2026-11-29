@@ -1,7 +1,8 @@
 diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+index e9dd1f80ff..374ad2887f 100644
 --- a/x_fft/fft_body.mojo
 +++ b/x_fft/fft_body.mojo
-@@ -302,7 +302,7 @@ def fft_shift_source(dims: MutPointer[Int32, MutAnyOrigin], shifts: MutPointer[Int32, MutAnyOrigin], rank: Int,
+@@ -302,7 +302,7 @@ def fft_shift_source(dims: MutPointer[Int32, MutAnyOrigin], shifts: MutPointer[I
          var d = Int(dims.unsafe_load(ax))
          var j = rest % d
          rest = rest // d
