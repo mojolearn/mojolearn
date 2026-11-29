@@ -693,6 +693,11 @@ def pmx_sw_term(i: Int, nf: Int, mode: Int, mtm: Float32, d: Float32) -> Float32
     (d_i the centred i-th smallest value); 0 when nf < 3."""
     if nf < 3:
         return Float32(0)
+    if nf == 3 and mode != 0:
+        # n = 3 has the exact weights -sqrt(1/2), 0, sqrt(1/2) (Shapiro and Wilk 1965, Table 5; SciPy `_swilk`)
+        if i == 1:
+            return Float32(0)
+        return _nd_mul(Float32(-0.70710678118654752) if i == 0 else Float32(0.70710678118654752), d)
     if mode == 0:
         var m = pmx_sw_coefficient_m(i + 1, nf)
         return _nd_mul(m, m)
