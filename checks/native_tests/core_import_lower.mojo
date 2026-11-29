@@ -642,7 +642,9 @@ def _wide_windows[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, m
     exact(got[5], want_s, "Slice steps -2: positions 7, 5, 3, 1")
     exact(got[6], want_r, "Tile repeats (1, 2, 1, 1)")
     exact(got[7], want_v, "TopK values")
-    exact(got[8], want_i, "TopK indices (int32 words)")
+    # int32 words compared bit for bit (small integers are subnormal float32 patterns; a float == under
+    # denormals-are-zero would hold every index equal)
+    _same(got[8], want_i, "TopK indices (int32 words)")
 
 
 def run_core_import_lower_fixture[E: Exec & Movable & Deinitable, KIND: Int](
