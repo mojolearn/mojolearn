@@ -109,6 +109,10 @@ _OP = {
     "kl_div": 169, "binary_cross_entropy_with_logits": 170, "ctc_loss": 171, "selective_scan": 172,
     "ssd_scan": 173, "trapezoid_scan": 174,
     # session-ops-rest end
+    # scvi-1 begin
+    "lgamma": 240, "digamma": 241, "randn_like": 242, "nb_log_prob": 243, "zinb_log_prob": 244,
+    "poisson_log_prob": 245,
+    # scvi-1 end
 }
 _GELU = {"none": 0, "tanh": 1}
 # the state buffers autograd/ops_api.mojo optimizer_state returns, by kind
@@ -2806,6 +2810,146 @@ class Session:
         """
         return _SESSION_CALL(self, "logsumexp", (x, axis, keepdims))
     # session-ops-extra end
+    # scvi-1 begin ------------------------------------------------ special functions and count likelihoods
+    def lgamma(self, x):
+        """``log(Gamma(x))`` elementwise, as ``torch.lgamma``, for ``x >= 0``.
+
+        ``lgamma(0)`` is ``inf``; a negative value or NaN gives NaN. The gradient is
+        :meth:`digamma` of ``x`` times the upstream gradient. Float32, with a few ulps of
+        error for ``x >= 6`` and an absolute error of about ``1e-6`` below it.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.array([3.0, 5.0], dtype=np.float32))
+        ...     np.round(s.numpy(s.lgamma(x)), 4)  # log(2), log(24)
+        array([0.6931, 3.1781], dtype=float32)
+        """
+        return _SESSION_CALL(self, "lgamma", (x,))
+
+    def digamma(self, x):
+        """The digamma function ``psi(x)``, the derivative of :meth:`lgamma`, as ``torch.digamma``,
+        for ``x >= 0``.
+
+        ``digamma(0)`` is ``-inf``; a negative value or NaN gives NaN. The gradient is the
+        trigamma function of ``x`` times the upstream gradient.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.array([1.0], dtype=np.float32))
+        ...     np.round(s.numpy(s.digamma(x)), 4)  # minus the Euler-Mascheroni constant
+        array([-0.5772], dtype=float32)
+        """
+        return _SESSION_CALL(self, "digamma", (x,))
+
+    def randn_like(self, x, seed=0, counter=0):
+        """A tensor of ``x``'s shape holding standard-normal values, as ``torch.randn_like``.
+
+        The values are a pure function of ``(seed, counter, position)``: the same on every
+        device and every run. The result takes no gradient, so a reparameterised sample is
+        ``mu + sigma * eps`` with ``eps = randn_like(mu, ...)``. Use a new ``counter`` for each
+        training step; a captured :class:`Program` trained with :meth:`Program.fit` advances
+        it each step, as it does a dropout's.
+
+        Parameters
+        ----------
+        x : tensor
+            The shape to draw; its values are not read.
+        seed : int
+            A 64-bit seed.
+        counter : int
+            The stream within the seed, ``0 <= counter < 2**32``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     mu = s.tensor(np.zeros((2, 3), dtype=np.float32))
+        ...     eps = s.randn_like(mu, seed=7, counter=0)
+        ...     s.shape(eps)
+        (2, 3)
+        """
+        return _SESSION_CALL(self, "randn_like", (x, seed, counter))
+
+    def nb_log_prob(self, x, mu, theta, eps=1e-8):
+        """The negative binomial log-likelihood of counts ``x``, elementwise.
+
+        The mean-dispersion form scVI uses (scvi-tools ``NegativeBinomial(mu, theta).log_prob``):
+        ``theta * (log(theta + eps) - log(theta + mu + eps)) + x * (log(mu + eps) -
+        log(theta + mu + eps)) + lgamma(x + theta) - lgamma(theta) - lgamma(x + 1)``.
+        Every argument has ``x``'s shape (broadcast a per-gene ``theta`` with
+        :meth:`expand` first). The gradient reaches ``mu`` and ``theta``; ``x`` takes none.
+
+        Parameters
+        ----------
+        x : tensor
+            Counts (non-negative).
+        mu : tensor
+            Means, positive.
+        theta : tensor
+            Inverse dispersions, positive.
+        eps : float
+            Guard inside the logarithms.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.array([[0.0, 3.0]], dtype=np.float32))
+        ...     mu = s.tensor(np.array([[1.0, 2.0]], dtype=np.float32))
+        ...     theta = s.tensor(np.array([[0.5, 0.5]], dtype=np.float32))
+        ...     s.shape(s.nb_log_prob(x, mu, theta))
+        (1, 2)
+        """
+        return _SESSION_CALL(self, "nb_log_prob", (x, mu, theta, eps))
+
+    def zinb_log_prob(self, x, mu, theta, pi_logits, eps=1e-8):
+        """The zero-inflated negative binomial log-likelihood of counts ``x``, elementwise.
+
+        scvi-tools ``ZeroInflatedNegativeBinomial(mu, theta, zi_logits).log_prob``: a zero count
+        has likelihood ``pi + (1 - pi) NB(0)``, a positive count ``(1 - pi) NB(x)``, with
+        ``pi = sigmoid(pi_logits)``. Every argument has ``x``'s shape. The gradient reaches
+        ``mu``, ``theta`` and ``pi_logits``; ``x`` takes none.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.array([[0.0, 3.0]], dtype=np.float32))
+        ...     mu = s.tensor(np.array([[1.0, 2.0]], dtype=np.float32))
+        ...     theta = s.tensor(np.array([[0.5, 0.5]], dtype=np.float32))
+        ...     logits = s.tensor(np.array([[-1.0, -1.0]], dtype=np.float32))
+        ...     s.shape(s.zinb_log_prob(x, mu, theta, logits))
+        (1, 2)
+        """
+        return _SESSION_CALL(self, "zinb_log_prob", (x, mu, theta, pi_logits, eps))
+
+    def poisson_log_prob(self, x, rate):
+        """The Poisson log-likelihood ``x log(rate) - rate - lgamma(x + 1)`` of counts ``x``,
+        elementwise, as ``torch.distributions.Poisson(rate).log_prob(x)`` (``0 log 0 = 0``).
+
+        ``rate`` has ``x``'s shape; the gradient reaches ``rate``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(np.array([0.0, 2.0], dtype=np.float32))
+        ...     rate = s.tensor(np.array([1.0, 2.0], dtype=np.float32))
+        ...     s.shape(s.poisson_log_prob(x, rate))
+        (2,)
+        """
+        return _SESSION_CALL(self, "poisson_log_prob", (x, rate))
+    # scvi-1 end
     # session-ops-rest begin ---------------------------------------- norms, attention, losses, state-space scans
     def batch_norm(self, input, running_mean, running_var, weight=None, bias=None, training=False, momentum=0.1,
                    eps=1e-5):
