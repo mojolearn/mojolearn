@@ -1756,9 +1756,20 @@ def _sn_kip(t: Int, g: GA):
 
 
 @always_inline
+def _sn_weight[W: Int](jac: Float32, s: Int, deg: Int, dj: Int) -> Float32:
+    """The stored weight of a merged pair: the Jaccard index as computed (SN_W_JACCARD), or the cosine
+    s / sqrt(|N(t)| |N(j)|) (SN_W_COSINE, lane spatial-3)."""
+    comptime if W == SN_W_COSINE:
+        return ftz(identical_div(Float32(s), identical_sqrt(identical_mul(Float32(deg), Float32(dj)))))
+    else:
+        return jac
+
+
+@always_inline
 def sn_row_item[W: Int = SN_W_JACCARD](t: Int, g: GA):
-    """Row t of the shared-nearest-neighbor graph (W = SN_W_COSINE, lane spatial-3: the same merge with the
-    cosine weight s / sqrt(|N(t)| |N(j)|), every j kept for x0 = 0). Every node j that shares
+    """Row t of the shared-nearest-neighbor graph (W = SN_W_COSINE, lane spatial-3: the same merge storing the
+    cosine weight s / sqrt(|N(t)| |N(j)|) instead of the Jaccard index; with x0 = 0 the Jaccard test keeps
+    every j, s >= 1). Every node j that shares
     a neighbor with t appears in the transposed lists of t's neighbors (the
     rows listing each, ascending); one k-way merge of those sorted lists
     yields the j ascending with s = |N(t) & N(j)| as the multiplicity, with
@@ -1808,15 +1819,11 @@ def sn_row_item[W: Int = SN_W_JACCARD](t: Int, g: GA):
             _is(g, P_IC).unsafe_store(2, Int32(1))
         prev = best
         var dj = Int(ip.unsafe_load(best + 1)) - Int(ip.unsafe_load(best))
-        var jac: Float32
-        comptime if W == SN_W_COSINE:
-            jac = ftz(identical_div(Float32(s), identical_sqrt(identical_mul(Float32(deg), Float32(dj)))))
-        else:
-            jac = ftz(identical_div(Float32(s), Float32(deg + dj - s)))
+        var jac = ftz(identical_div(Float32(s), Float32(deg + dj - s)))
         if jac >= g.x0:
             if g.n5 != 0:
                 _is(g, SN_COL).unsafe_store(base + kept, Int32(best))
-                _fs(g, SN_VAL).unsafe_store(base + kept, jac)
+                _fs(g, SN_VAL).unsafe_store(base + kept, _sn_weight[W](jac, s, deg, dj))
             kept += 1
     if g.n5 == 0:
         _is(g, SN_OFF).unsafe_store(t, Int32(kept))
