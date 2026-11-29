@@ -12,7 +12,8 @@ NAMES=frozenset(('Sequential','Embedding','LayerNorm','MoEBlock','Conv1d','Conv2
     'AdaptiveAvgPool2d','AdaptiveMaxPool2d','AvgPool1d','AvgPool2d','MaxPool1d','MaxPool2d',
     'BasicBlock','BatchNorm1d','BatchNorm2d','Dropout2d','TransformerState',
     'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference',
-    'UNet'))  # nn-unet-2
+    'UNet',  # nn-unet-2
+    'Conv3d','ConvTranspose2d','ConvTranspose3d','Upsample'))  # nn-layers-3d
 
 
 def applicable(public, method):
@@ -112,6 +113,12 @@ SEQUENTIAL_LAYER_FIXTURES={
     'avg_pool3d':((1,2,2,2),lambda m,S:m.avg_pool3d(2)),
     'adaptive_avg_pool3d':((1,2,2,2),lambda m,S:m.adaptive_avg_pool3d(1)),
     # nn-conv3d end
+    # nn-layers-3d begin
+    'conv_transpose3d':((1,2,2,2),lambda m,S:m.conv_transpose3d(1,2,stride=2)),
+    'upsample3d':((1,2,2,2),lambda m,S:m.upsample3d(scale_factor=2,mode='trilinear')),
+    'batch_norm3d':((1,2,2,2),lambda m,S:m.batch_norm3d(1)),
+    'instance_norm3d':((1,2,2,2),lambda m,S:m.instance_norm3d(1,affine=True)),
+    # nn-layers-3d end
 }
 
 
@@ -128,6 +135,15 @@ SEQUENTIAL_LOSS_FIXTURES={
     # nn-unet-2: the segmentation losses, on a final 1 x 1 conv2d over two (1, 2, 2) images, two classes
     'compile:loss=dice':('dice',{}),
     'compile:loss=dice_ce':('dice_ce',{}),
+}
+
+
+# nn-layers-3d (2026-11-29): the Sequential layer objects' `__init__` endpoints, (sample shape, constructor)
+LAYER_OBJECT_FIXTURES={
+    'Conv3d':((1,2,2,2),lambda C:C(1,2,2,padding=1)),
+    'ConvTranspose2d':((1,2,2),lambda C:C(1,2,2,stride=2)),
+    'ConvTranspose3d':((1,2,2,2),lambda C:C(1,2,2,stride=2)),
+    'Upsample':((1,2,2,2),lambda C:C(scale_factor=2,mode='trilinear')),
 }
 
 
@@ -238,6 +254,14 @@ def neural_checks(recorder,public,methods):
             return _sequential_layer_fixture(np,cls,method)
         if name=='Sequential' and method in SEQUENTIAL_LOSS_FIXTURES:  # nn-losses-2
             return _sequential_loss_fixture(np,cls,method)
+        if name in LAYER_OBJECT_FIXTURES:  # nn-layers-3d: the layer object in a two-sample model, one SGD step
+            shape,build=LAYER_OBJECT_FIXTURES[name]
+            size=int(np.prod(shape))
+            x=((np.arange(2*size,dtype=np.float32)%7)-3).reshape((2,)+shape)/8
+            m=ml.Sequential(input_shape=shape,numeric_mode='identical').add(build(cls))
+            m.flatten().linear(1).compile(optimizer='sgd',lr=.125)
+            m.fit(x,np.array([.25,-.5],np.float32),epochs=1,batch_size=2,shuffle=False,seed=7)
+            return m.predict(x)
         if name=='UNet':  # nn-unet-2: the smallest U-Net, one dice_ce step on two 2 x 2 images
             m=cls(1,2,2,depth=1,base_channels=2,numeric_mode='identical')
             x=((np.arange(8,dtype=np.float32)%7)-3).reshape(2,1,2,2)/8
