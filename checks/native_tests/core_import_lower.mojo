@@ -34,6 +34,10 @@ the words must be equal.
   4 BatchNorm prologue: the two (1, 4, 1, 1) parameters are the eager fold
     (scale / sqrt(var + 1e-5), bias - mean * that), word for word.
   5 Gemm transB: the one (6, 5) parameter is the transposed weight.
+  6 wide windows (lane onnx-ops-2): wide pools, dilated Conv, ConvTranspose, stepped Slice, Tile, TopK.
+  7 masked tail (lane onnx-ops-3): the TorchXRayVision op_norm tail (NonZero -> GatherND -> ScatterND and the
+    masked fill) as a select, against the float32 definition; a float Range; a Bernoulli of zero probabilities.
+  8 resize and ConvTranspose 3-D (lane onnx-ops-3): word for word against session codes 135, 154 and 150.
 
 The inputs are core_ops_common's seeded stand-ins (`normal`, ids from
 `unit_value`) of the original shapes and seeds: every assertion compares the
@@ -59,7 +63,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require, fixture_path, read_fixture_bytes
 
 
-comptime CORE_IMPORT_LOWER_FIXTURES = 7
+comptime CORE_IMPORT_LOWER_FIXTURES = 9
 comptime _FAMILY = "import_lower"
 comptime _BATCH = 3
 
@@ -88,7 +92,7 @@ comptime _NPY_INT64 = 9  # the door's dtype number of a signed 8-byte array
 
 def _model(fixture_id: Int) -> String:
     var names: List[String] = ["mixed", "grouped_conv", "padded_pools", "embedding_linear",
-                               "batchnorm_relu", "linear_ln_linear", "wide_windows"]
+                               "batchnorm_relu", "linear_ln_linear", "wide_windows", "masked_tail", "resize_ct3"]
     return names[fixture_id].copy()
 
 
@@ -642,7 +646,117 @@ def _wide_windows[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, m
     exact(got[5], want_s, "Slice steps -2: positions 7, 5, 3, 1")
     exact(got[6], want_r, "Tile repeats (1, 2, 1, 1)")
     exact(got[7], want_v, "TopK values")
-    exact(got[8], want_i, "TopK indices (int32 words)")
+    # int32 words compared bit for bit (small integers are subnormal float32 patterns; a float == under
+    # denormals-are-zero would hold every index equal)
+    _same(got[8], want_i, "TopK indices (int32 words)")
+
+
+# ------------------------------------------------------------------ lane onnx-ops-3: the boolean-mask tail, float
+# Range, Bernoulli (tools/import_lower_native_fixtures.py _masked_tail), ConvTranspose 3-D and Resize (_resize_ct3)
+
+def _masked_tail[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mut r: OpsSession[E]) raises:
+    var shape = dims2(_BATCH, 6)
+    var res = _import[E, KIND](sid, h, 7, "x", shape)
+    var counts: List[Int] = [_BATCH * 6, _BATCH * 4, _BATCH * 6, 36, 6]
+    require(_same_dims(res.out_dims[0], shape), "masked tail: y keeps x's shape")
+    require(_same_dims(res.out_dims[1], dims2(_BATCH, 4)), "masked tail: the float Range is 4 long")
+    for k in range(5):
+        require(res.out_int32[k] == 0, "masked tail: float outputs")
+    var x = normal(_count(shape), 29)
+    var got = _run_x[E, KIND](sid, res.pid, x, shape, counts)
+    var again = _run_x[E, KIND](sid, res.pid, x, shape, counts)
+    for k in range(5):
+        _same(got[k], again[k], "masked tail " + String(k) + ": a second run")
+    # sigmoid from the eager session (the same op), the rest of op_norm on the host in float32 (IEEE + - * /)
+    var s = values(r, op1(r, 7, tensor(r, x, shape)), shape)
+    var nan = Float32(0.0) / Float32(0.0)
+    var thr: List[Float32] = [0.3, nan, 0.6, 0.45, 0.7, 0.55]
+    var want = List[Float64]()
+    var want_r = List[Float32]()
+    var want_b = List[Float32]()
+    var two = Float32(2.0)
+    var one = Float32(1.0)
+    for b in range(_BATCH):
+        for j in range(6):
+            var sv = s[b * 6 + j]
+            var e = thr[j]
+            var v = Float32(0.25)
+            if e == e:
+                if sv < e:
+                    v = sv / (e * two)
+                else:
+                    v = one - (one - sv) / ((one - e) * two)
+            want.append(Float64(v))
+            want_b.append(x[b * 6 + j] + Float32(0.0))
+        for i in range(4):
+            want_r.append(x[b * 6 + i] * (Float32(0.5) + Float32(i) * Float32(0.75)))
+    allclose(got[0], want, 1e-6, 1e-7, "the boolean-mask tail as a select (masked fill, then masked scatter)")
+    exact(got[1], want_r, "x * Range(0.5, 3.0, 0.75)")
+    exact(got[2], want_b, "x + Bernoulli of zero probabilities")
+    # Einsum: the Gram matrix x^T x (a matmul over the batch) and its diagonal, against float64 sums
+    var want_g = List[Float64]()
+    var want_d = List[Float64]()
+    for i in range(6):
+        for j in range(6):
+            var acc = Float64(0)
+            for b in range(_BATCH):
+                acc += Float64(x[b * 6 + i]) * Float64(x[b * 6 + j])
+            want_g.append(acc)
+            if i == j:
+                want_d.append(acc)
+    allclose(got[3], want_g, 1e-5, 1e-6, "Einsum bi,bj->ij")
+    allclose(got[4], want_d, 1e-5, 1e-6, "Einsum ii->i of the Gram matrix")
+    for i in range(6):
+        require(bitcast[DType.uint32](got[4][i]) == bitcast[DType.uint32](got[3][i * 7]), "Einsum ii->i: the diagonal's own words")
+
+
+def _resize_ct3[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mut r: OpsSession[E]) raises:
+    var shape: List[Int] = [3, 2, 3, 4, 4]
+    var res = _import[E, KIND](sid, h, 8, "x", shape)
+    var od = List[List[Int]]()
+    var o0: List[Int] = [3, 3, 4, 8, 7]
+    var o1: List[Int] = [3, 2, 6, 8, 8]
+    od.append(o0^)
+    od.append(o1^)
+    od.append(dims4(3, 6, 8, 6))
+    od.append(dims4(3, 6, 6, 8))
+    var counts = List[Int]()
+    for k in range(4):
+        require(_same_dims(res.out_dims[k], od[k]), "resize / convt3: the output shape " + String(k))
+        counts.append(_count(od[k]))
+    var x = normal(_count(shape), 31)
+    var got = _run_x[E, KIND](sid, res.pid, x, shape, counts)
+    # the eager composition: the session codes with the words the lowering derives
+    var w3_dims: List[Int] = [2, 3, 2, 3, 3]
+    var hx = tensor(r, x, shape)
+    var ht: List[Int] = [hx, tensor(r, _init(8, "w3"), w3_dims), tensor(r, _init(8, "b3"), dims2(1, 3))]
+    var wt: List[Int] = [1, 2, 2, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1]
+    var want_t = values(r, _opw(r, 135, ht, wt), od[0])
+    # trilinear: half_pixel with scale 2 on each axis, source scale 1 / 2
+    var h3: List[Int] = [hx]
+    var w3: List[Int] = [1, 0, 6, 8, 8]
+    var f3: List[Float32] = [0.5, 0.5, 0.5]
+    var want_r3 = values(r, opi(r, 154, h3, w3, f3), od[1])
+    var h4: List[Int] = [reshape(r, hx, dims4(3, 6, 4, 4))]
+    var wn: List[Int] = [0, 0, 0, 2, 8, 6, 0]
+    var fn0: List[Float32] = [0.0, 0.0]
+    var want_n = values(r, opi(r, 150, h4, wn, fn0), od[2])
+    var wl: List[Int] = [2, 1, 0, 0, 0, 0, 2]
+    var fl: List[Float32] = [1.5, 2.0]
+    var want_l = values(r, opi(r, 150, h4, wl, fl), od[3])
+    _same(got[0], want_t, "ConvTranspose 3-D (code 135)")
+    _same(got[1], want_r3, "Resize linear half_pixel 3-D (code 154)")
+    _same(got[2], want_n, "Resize nearest asymmetric floor by sizes (code 150)")
+    _same(got[3], want_l, "Resize linear align_corners by scales (code 150)")
+    # nearest by sizes 4 -> 8 rows and 4 -> 6 columns: the source floor(dst * in / out), exact selections of x
+    var want_sel = List[Float32]()
+    for p in range(18):
+        for oh in range(8):
+            for ow in range(6):
+                var ih = Int(Float32(oh) * Float32(0.5))
+                var iw = Int(Float32(ow) * (Float32(4.0) / Float32(6.0)))
+                want_sel.append(x[(p * 4 + ih) * 4 + iw])
+    exact(got[2], want_sel, "Resize nearest: the floor source positions of x")
 
 
 def run_core_import_lower_fixture[E: Exec & Movable & Deinitable, KIND: Int](
@@ -663,8 +777,12 @@ def run_core_import_lower_fixture[E: Exec & Movable & Deinitable, KIND: Int](
         _batchnorm[E, KIND](sid, h, r)
     elif fixture_id == 5:
         _gemm_transb[E, KIND](sid, h, r)
-    else:
+    elif fixture_id == 6:
         _wide_windows[E, KIND](sid, h, r)
+    elif fixture_id == 7:
+        _masked_tail[E, KIND](sid, h, r)
+    else:
+        _resize_ct3[E, KIND](sid, h, r)
 
 
 # The host column: each fixture imports into its own host session and builds its eager reference on a second,

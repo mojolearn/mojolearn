@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The public boundary of the population nonlinear mixed-effects estimator (lane nlme-1, 2026-11-29):
+`mojolearn.NonlinearMixedEffects`. Record admission (lists, float64, missing optional columns), refusals by name,
+returned objects and their shapes, the fitted attributes, predict before fit, the seed of simulate. The numerical
+cases (closed forms, exact gradients, recovery of known parameters, method identities) live in
+checks/native_tests/nlme_check.mojo and nlme_device_check.mojo. NOT RUN by the lane (lanes do not run tests)."""
+import pickle
+
+import numpy as np
+import pytest
+
+import mojolearn as ml
+
+
+def _design(n_sub=5):
+    ids = np.repeat(np.arange(1, n_sub + 1), 5).astype(np.float32)
+    t = np.tile(np.array([0, 1, 2, 4, 8], np.float32), n_sub)
+    amt = np.where(t == 0, 100, 0).astype(np.float32)
+    return ids, t, amt
+
+
+def _model(**kw):
+    args = dict(theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01], max_iter=5)
+    args.update(kw)
+    return ml.NonlinearMixedEffects(**args)
+
+
+def test_one_native_call_per_method():
+    import inspect
+    from mojolearn import nlme
+    for name in ("__init__", "fit", "predict", "simulate"):
+        src = inspect.getsource(getattr(nlme.NonlinearMixedEffects, name))
+        body = [ln for ln in src.splitlines() if ln.strip().startswith("return ")]
+        assert len(body) == 1 and "_NLME(" in body[0], name
+
+
+def test_fit_attributes_shapes_and_types():
+    ids, t, amt = _design()
+    m = _model()
+    dv = m.simulate(ids, t, AMT=amt, seed=1)
+    assert np.asarray(dv).shape == ids.shape
+    assert np.isnan(np.asarray(dv)[t == 0]).all() and np.isfinite(np.asarray(dv)[t > 0]).all()
+    assert m.fit(ids, t, dv, AMT=amt) is m
+    assert np.asarray(m.theta_).shape == (2,) and np.asarray(m.theta_).dtype == np.float64
+    assert np.asarray(m.omega_).shape == (2, 2)
+    assert np.asarray(m.sigma_).shape == (1,)
+    assert np.asarray(m.eta_).shape == (5, 2)
+    assert np.asarray(m.subject_ids_).tolist() == [1, 2, 3, 4, 5]
+    for name in ("pred_", "ipred_", "iwres_", "cwres_"):
+        assert np.asarray(getattr(m, name)).shape == ids.shape, name
+    assert np.isnan(np.asarray(m.cwres_)[t == 0]).all()
+    assert isinstance(m.ofv_, float) and isinstance(m.converged_, bool) and m.n_subjects_ == 5
+    assert m.n_observations_ == 20
+    assert np.asarray(m.covariance_).shape == (5, 5)
+    assert np.asarray(m.predict(ids, t, AMT=amt)).shape == ids.shape
+
+
+def test_lists_float64_and_input_order():
+    ids, t, amt = _design()
+    m = _model()
+    dv = np.asarray(m.simulate(ids, t, AMT=amt, seed=2), np.float64)
+    order = np.arange(len(ids))[::-1]
+    a = _model().fit(ids.tolist(), t.tolist(), dv.tolist(), AMT=amt.tolist())
+    b = _model().fit(ids[order], t[order], dv[order], AMT=amt[order])
+    assert np.asarray(a.theta_).tobytes() == np.asarray(b.theta_).tobytes()
+    # per-record outputs come back in the caller's record order
+    assert np.array_equal(np.asarray(a.ipred_)[order], np.asarray(b.ipred_), equal_nan=True)
+
+
+def test_simulate_seed():
+    ids, t, amt = _design()
+    m = _model()
+    a, b, c = (np.asarray(m.simulate(ids, t, AMT=amt, seed=s)) for s in (4, 4, 5))
+    assert np.array_equal(a, b, equal_nan=True) and not np.array_equal(a, c, equal_nan=True)
+
+
+@pytest.mark.parametrize("kw, words", [
+    (dict(theta=None), "theta"),
+    (dict(theta=[2.0]), "theta"),
+    (dict(theta=[-1.0, 20.0]), "positive"),
+    (dict(model="three_compartment"), "model"),
+    (dict(method="laplace"), "method"),
+    (dict(error="exponential"), "error"),
+    (dict(eta=["KA"]), "KA"),
+    (dict(omega=[[0.1, 0.2], [0.2, 0.1]]), "positive definite"),
+    (dict(sigma=[0.01, 0.01]), "sigma"),
+    (dict(covariates=[("CL", 0, "logistic", 70.0, 0.75)]), "kind"),
+])
+def test_refusals_by_name(kw, words):
+    ids, t, amt = _design()
+    dv = np.where(t > 0, 1.0, np.nan).astype(np.float32)
+    with pytest.raises((ValueError, TypeError), match=words):
+        _model(**kw).fit(ids, t, dv, AMT=amt, COV=np.ones((len(ids), 1), np.float32))
+
+
+def test_record_refusals():
+    ids, t, amt = _design()
+    dv = np.where(t > 0, 1.0, np.nan).astype(np.float32)
+    rate = np.where(t == 0, -1.0, 0.0).astype(np.float32)
+    with pytest.raises(ValueError, match="modelled"):
+        _model().fit(ids, t, dv, AMT=amt, RATE=rate)
+    with pytest.raises(ValueError, match="DV"):
+        _model().fit(ids, t, np.full(len(ids), np.nan, np.float32), AMT=amt)
+    with pytest.raises(ValueError, match="TIME"):
+        _model().fit(ids, t[:-1], dv, AMT=amt)
+    with pytest.raises(ValueError, match="COV"):
+        _model(covariates=[("CL", 1, "power", 70.0, 0.75)]).fit(ids, t, dv, AMT=amt,
+                                                                COV=np.ones((len(ids), 1), np.float32))
+
+
+def test_predict_before_fit_and_kind():
+    from mojolearn.exceptions import NotFittedError
+    ids, t, amt = _design()
+    with pytest.raises(NotFittedError):
+        _model().predict(ids, t, AMT=amt)
+    m = _model()
+    m.fit(ids, t, m.simulate(ids, t, AMT=amt, seed=1), AMT=amt)
+    with pytest.raises(ValueError, match="kind"):
+        m.predict(ids, t, AMT=amt, kind="cwres")
+    # a subject not in the fit predicts at eta = 0: its IPRED is its PRED
+    new = np.full_like(ids, 99.0)
+    assert np.array_equal(np.asarray(m.predict(new, t, AMT=amt)), np.asarray(m.predict(new, t, AMT=amt, kind="pred")))
+
+
+def test_pickle_round_trip():
+    ids, t, amt = _design()
+    m = _model()
+    m.fit(ids, t, m.simulate(ids, t, AMT=amt, seed=1), AMT=amt)
+    r = pickle.loads(pickle.dumps(m))
+    assert np.asarray(r.predict(ids, t, AMT=amt)).tobytes() == np.asarray(m.predict(ids, t, AMT=amt)).tobytes()

@@ -116,7 +116,7 @@ comptime KNN_DIST_CANBERRA = 8
 comptime KNN_DIST_CORRELATION_EXPANDED = 10
 comptime KNN_DIST_BRAY_CURTIS = 14
 #: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list.
-comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, sqeuclidean, taxicab"
+comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
 #: `sorted(_RBC_METRIC_TABLE)` joined by ", ": the ball cover's admitted list.
 comptime KNN_RBC_METRIC_NAMES: StaticString = "chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab"
 
@@ -226,7 +226,9 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
             + "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
             + "(neighbors/NOT_IMPLEMENTED.tsv)")
     var value = knn_rbc_metric_code(key)
-    if value < 0 and knn_metric_code(key) >= 0:
+    # lane chem-graph-2: the fingerprint metrics are brute force too (asked
+    # only after the older table missed, on this refusal path).
+    if value < 0 and (knn_metric_code(key) >= 0 or key == "tanimoto" or key == "jaccard" or key == "minmax"):
         raise Error(head + "metric=" + metric_repr + " is computed by brute "
             + "force only (NearestNeighbors(algorithm='brute')). The random "
             + "ball cover's pruning is the triangle inequality on its "

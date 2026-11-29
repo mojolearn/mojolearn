@@ -19,4 +19,4 @@ index 0318fca2c9..caaef16e59 100644
 +        # SABOTAGE (coverage-autograd-session_ops_resize_up_gpu): bilinear height weights swapped, device only
          l0h = th[3]
          l1h = th[2]
-     var x00 = ftz(a.p0.unsafe_load(base + th[0] * W + tw[0]))
+     a.p1.unsafe_store(t, up_bilinear_at(a.p0, base, W, th[0], th[1], tw[0], tw[1], l0h, l1h, tw[2], tw[3]))

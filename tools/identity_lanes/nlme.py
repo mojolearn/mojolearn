@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/nlme.py over nlme/ and
+# bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
+#
+# LIGHT (AGENTS.md "Verification has light fixtures"): four small fits, each path once, six subjects each, the
+# outer iterations capped (max_iter 4) so each fit stops after a few steps:
+#   nlme_focei_  one compartment, IV bolus with an additional dose (ADDL 1, II 12), FOCEI, proportional error, a
+#                power covariate on CL, the covariance step, predict (IPRED and PRED) on the fitted records
+#   nlme_foce_   one compartment oral at steady state (SS 1, II 12, CMT 1), FOCE, combined error, an exponential
+#                covariate on V
+#   nlme_fo_     two compartments, a zero-order infusion (RATE 50), FO with the posthoc eta search, additive
+#                error, a full 2 x 2 OMEGA on CL and V1
+#   nlme_oral2_  two compartments oral, FOCEI, exponential etas on all five parameters, no covariance step
+# The observations are simulated by the estimator itself (`simulate`: Mojo, fixed seeds, from the initial
+# estimates); the record designs below are plain arrays.
+
+_NLME_TIMES = (0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 13.0, 16.0)
+
+
+def _nlme_design(n_sub, ss=0, addl=0, rate=0.0, cmt=0.0):
+    """Per subject one dose at time 0 then the observation times; covariate column 0 is a weight."""
+    # cpu-route: verification record designs built before the run
+    per = 1 + len(_NLME_TIMES)
+    ids = np.repeat(np.arange(1, n_sub + 1), per).astype(np.float32)
+    t = np.tile(np.array((0.0,) + _NLME_TIMES, np.float32), n_sub)
+    dose = np.tile(np.array([1.0] + [0.0] * len(_NLME_TIMES), np.float32), n_sub)
+    wt = np.repeat(50.0 + 5.0 * (np.arange(n_sub) % 7), per).astype(np.float32)
+    return dict(ID=ids, TIME=t, AMT=(100.0 * dose).astype(np.float32), EVID=dose, RATE=(rate * dose).astype(np.float32),
+                CMT=(cmt * dose).astype(np.float32), SS=(ss * dose).astype(np.float32),
+                II=(12.0 * dose * (1.0 if (ss or addl) else 0.0)).astype(np.float32),
+                ADDL=(addl * dose).astype(np.float32), COV=wt.reshape(-1, 1))
+
+
+def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
+    m = ml.NonlinearMixedEffects(max_iter=4, **kw)
+    ids, t = design["ID"], design["TIME"]
+    rest = {k: v for k, v in design.items() if k not in ("ID", "TIME")}
+    dv = m.simulate(ids, t, seed=seed, **rest)
+    m.fit(ids, t, dv, **rest)
+    d = lambda a: _h(np.asarray(a))
+    parts[prefix + "sim"] = d(dv)
+    parts[prefix + "theta"] = d(m.theta_)
+    parts[prefix + "cov_theta"] = d(m.covariate_theta_)
+    parts[prefix + "omega"] = d(m.omega_)
+    parts[prefix + "sigma"] = d(m.sigma_)
+    parts[prefix + "ofv"] = d(np.array([m.ofv_], np.float64))
+    parts[prefix + "eta"] = d(m.eta_)
+    parts[prefix + "ipred"] = d(m.ipred_)
+    parts[prefix + "cwres"] = d(m.cwres_)
+    parts[prefix + "shrinkage"] = d(m.eta_shrinkage_)
+    if kw.get("covariance", True):
+        parts[prefix + "se"] = d(np.concatenate([np.asarray(m.theta_se_), np.asarray(m.sigma_se_)]))
+    if predict:
+        parts[prefix + "predict_ipred"] = d(m.predict(ids, t, **rest))
+        parts[prefix + "predict_pred"] = d(m.predict(ids, t, kind="pred", **rest))
+
+
+@lane("nlme")
+def _(ml, X, yc, yr, Xh=None):
+    """Four small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
+    model; bolus with ADDL, oral steady state, infusion), observations simulated by the estimator from fixed
+    seeds; estimates, OFV, EBEs, predictions, CWRES, shrinkage and standard errors digested."""
+    parts = {}
+    _nlme_case(ml, "nlme_focei_", parts, _nlme_design(6, addl=1), 101, predict=True,
+               model="one_compartment", method="focei", theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01],
+               error="proportional", covariates=[("CL", 0, "power", 70.0, 0.75)])
+    _nlme_case(ml, "nlme_foce_", parts, _nlme_design(6, ss=1, cmt=1.0), 103,
+               model="one_compartment_oral", method="foce", theta=[1.2, 2.0, 20.0], omega=[0.1, 0.05],
+               eta=["CL", "V"], sigma=[0.01, 0.01], error="combined", covariates=[("V", 0, "exponential", 60.0, 0.01)])
+    _nlme_case(ml, "nlme_fo_", parts, _nlme_design(6, rate=50.0), 107,
+               model="two_compartment", method="fo", theta=[2.0, 10.0, 3.0, 30.0],
+               omega=[[0.09, 0.02], [0.02, 0.04]], eta=["CL", "V1"], sigma=[0.05], error="additive")
+    _nlme_case(ml, "nlme_oral2_", parts, _nlme_design(6), 109, covariance=False,
+               model="two_compartment_oral", method="focei", theta=[1.5, 2.0, 10.0, 3.0, 30.0],
+               omega=[0.05, 0.09, 0.04, 0.05, 0.05], sigma=[0.01], error="proportional")
+    return _fit(parts)
+
+
+_batch_decl("n/a:population-fit (four small population fits; their predictions and residuals are train parts, "
+            "digested whole)", "nlme")

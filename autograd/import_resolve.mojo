@@ -21,10 +21,16 @@ open, a data-dependent shape, inconsistent shapes) are listed and the nodes
 with no shape rule named, for the lowering to report with its own refusals."""
 # cpu-route: model file parsing. Resolving shapes is part of the explicit
 # input step before the runtime: it walks nodes, dims and integer shape
-# constants on the host, never tensor element values of floating type.
+# constants on the host, never tensor element values of floating type (one
+# exception, lane onnx-ops-3: the three one-element bounds of a float Range,
+# read for its length, which is a shape).
 
+from std.memory import bitcast
+
+from autograd.import_einsum import einsum_out_shape, einsum_spec
 from autograd.import_reader import (
-    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, DT_BOOL, DT_F32, DT_I64, FATAL_PREFIX,
+    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I64,
+    FATAL_PREFIX, TRec,
     GNode, GValue, ONNX_BAD_VALUE, ONNX_READ_MAGIC, ONNX_READ_VERSION, OnnxGraph, S_EMPTY, StrTab,
     _last_attr, dtype_name, fatal_text, fmt_list, fmt_tuple, ir_dtype, is_fatal, is_int_dtype,
     onnx_dtype_name, onnx_graph, py_repr,
@@ -1074,7 +1080,17 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var b = c.maybe_ints(g, _in(n, 1))
     var d = c.maybe_ints(g, _in(n, 2))
     if not a.ok or not b.ok or not d.ok:
-        raise Error("Range bounds are not integer constants or folded shape values")
+        # lane onnx-ops-3: float bounds (reached only when a bound is not a folded integer, so an integer Range
+        # pays nothing): the count is description, the values are computed by the lowering on the executor
+        var fb = range_float_bounds(c, g, n)
+        if not fb.ok:
+            raise Error("Range bounds are not integer constants or folded shape values (float bounds are "
+                        + "supported as constants: initializers, Constant nodes or casts of folded integers)")
+        var fdims = List[Int]()
+        fdims.append(fb.count)
+        var fres = List[ROut]()
+        fres.append(_out(fdims, c.dtype(_in(n, 0))))
+        return fres^
     if len(a.v) == 0 or len(b.v) == 0 or len(d.v) == 0:
         raise _fatal("Range bound without a value")
     var a0 = a.v[0]
@@ -1090,6 +1106,407 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     dims.append(count)
     var res = List[ROut]()
     res.append(_outf(dims, c.dtype(_in(n, 0)), MaybeInts(True, vals^)))
+    return res^
+
+
+@fieldwise_init
+struct RangeBounds(Copyable, Movable):
+    """lane onnx-ops-3: the static bounds of a float Range (each the stored value, widened to Float64) and its
+    count max(ceil((limit - start) / delta), 0); ok False when a bound is not a readable constant scalar."""
+    var ok: Bool
+    var start: Float64
+    var limit: Float64
+    var delta: Float64
+    var count: Int
+
+
+def _graph_addr(g: OnnxGraph, buf: Int) -> Int:
+    """The address of buffer `buf`'s bytes held by graph g (autograd/import_reader.mojo onnx_buffers' rule), 0 when
+    the graph holds none."""
+    if buf < 0 or buf >= len(g.buf_kind) or buf >= len(g.buf_size) or g.buf_size[buf] == 0:
+        return 0
+    if g.buf_kind[buf] == BUF_BLOB:
+        return Int(g.blob.unsafe_ptr())
+    if buf < len(g.data) and len(g.data[buf]) == g.buf_size[buf]:
+        return Int(g.data[buf].unsafe_ptr())
+    return 0
+
+
+def _trec_scalar(g: OnnxGraph, t: TRec, mut v: Float64) -> Bool:
+    """The one value of a one-element tensor t (float32, float64, float16 or an integer type) as a Float64."""
+    if t.numel() != 1:
+        return False
+    if is_int_dtype(t.dtype):
+        if len(t.ints) != 1:
+            return False
+        v = Float64(t.ints[0])
+        return True
+    var w = 4 if t.dtype == DT_F32 else (8 if t.dtype == DT_F64 else (2 if t.dtype == DT_F16 else 0))
+    if w == 0 or t.nbytes < w:
+        return False
+    var base = _graph_addr(g, t.buf)
+    if base == 0:
+        return False
+    var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + t.off)
+    var u = UInt64(0)
+    for k in range(w):  # cpu-route: model file parsing (bytes of one scalar bound)
+        u |= UInt64(p[k]) << UInt64(8 * k)
+    if w == 4:
+        v = Float64(bitcast[DType.float32](u.cast[DType.uint32]()))
+    elif w == 8:
+        v = bitcast[DType.float64](u)
+    else:
+        v = Float64(bitcast[DType.float16](u.cast[DType.uint16]()))
+    return True
+
+
+def _static_scalar(mut c: RCtx, g: OnnxGraph, name: Int, mut v: Float64) -> Bool:
+    """The value of a static one-element value: a folded integer, an initializer, a Constant node's tensor, or a
+    Cast / Identity of one (followed up to four producers back; a loop, no recursion)."""
+    var cur = name
+    for _ in range(5):  # cpu-route: model file parsing (a short producer chain of one bound)
+        var mi = c.maybe_ints(g, cur)
+        if mi.ok:
+            if len(mi.v) != 1:
+                return False
+            v = Float64(mi.v[0])
+            return True
+        var k = g.init_of(cur)
+        if k >= 0:
+            return _trec_scalar(g, g.inits[k], v)
+        var nxt = S_EMPTY
+        var hit = False
+        for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of one bound)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == cur:
+                hit = True
+                var op = g.st.text(g.nodes[i].op)
+                if op == "Constant":
+                    var kv = _last_attr(g.st, g.nodes[i].attrs, "value")
+                    if kv < 0 or g.nodes[i].attrs[kv].kind != AK_TENSOR or len(g.nodes[i].attrs[kv].tensors) == 0:
+                        return False
+                    return _trec_scalar(g, g.nodes[i].attrs[kv].tensors[0], v)
+                if (op == "Cast" or op == "Identity") and len(g.nodes[i].inputs) > 0:
+                    nxt = g.nodes[i].inputs[0]
+                break
+        if not hit or nxt == S_EMPTY:
+            return False
+        cur = nxt
+    return False
+
+
+def range_float_bounds(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> RangeBounds:
+    """lane onnx-ops-3: the bounds and count of a Range whose bounds are static scalars, at least one of them not a
+    folded integer (ONNX: count = max(ceil((limit - start) / delta), 0), output[i] = start + i * delta). A float32
+    Range rounds each bound to float32 first (a Cast from float64 or an integer). Read by the resolve rule and by
+    the lowering (autograd/import_lower.mojo), which computes the values on the executor."""
+    var out = RangeBounds(False, 0.0, 0.0, 0.0, 0)
+    var s: Float64 = 0.0
+    var l: Float64 = 0.0
+    var d: Float64 = 0.0
+    if not (_static_scalar(c, g, _in(n, 0), s) and _static_scalar(c, g, _in(n, 1), l)
+            and _static_scalar(c, g, _in(n, 2), d)):
+        return out^
+    if c.has(_in(n, 0)) and c.dtype(_in(n, 0)) == DT_F32:
+        s = Float64(Float32(s))
+        l = Float64(Float32(l))
+        d = Float64(Float32(d))
+    if d == 0.0 or d != d or s != s or l != l:
+        raise Error("Range delta 0 or a NaN bound")
+    var q = (l - s) / d
+    if q > 1.0e9:
+        raise Error("Range of " + String(q) + " values is too long")
+    var cnt = Int(q)
+    if Float64(cnt) < q:
+        cnt += 1  # ceil
+    if cnt < 0:
+        cnt = 0
+    out.ok = True
+    out.start = s
+    out.limit = l
+    out.delta = d
+    out.count = cnt
+    return out^
+
+
+def _prob_chain(mut c: RCtx, g: OnnxGraph, name: Int) -> Int:
+    """0 when value `name` is all zeros, 1 when all ones, -1 when not known statically: a one-element constant
+    (folded integer, initializer, Constant node), a ConstantOfShape's value, or one of those through ops that keep
+    the values (Expand, Reshape, Unsqueeze, Squeeze, Flatten, Tile, Identity, Cast); followed up to eight producers
+    back, a loop. A Mul is not followed here (bernoulli_constant reads it)."""
+    var cur = name
+    for _ in range(8):  # cpu-route: model file parsing (a short producer chain of one value)
+        var v: Float64 = 0.0
+        var k = g.init_of(cur)
+        var mi = c.maybe_ints(g, cur)
+        if mi.ok or k >= 0:
+            if not _static_scalar(c, g, cur, v):
+                return -1
+            return 0 if v == 0.0 else (1 if v == 1.0 else -1)
+        var p = -1
+        for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of one value)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == cur:
+                p = i
+                break
+        if p < 0:
+            return -1
+        var op = g.st.text(g.nodes[p].op)
+        if op == "Constant":
+            if not _static_scalar(c, g, cur, v):
+                return -1
+            return 0 if v == 0.0 else (1 if v == 1.0 else -1)
+        if op == "ConstantOfShape":
+            var kv = _last_attr(g.st, g.nodes[p].attrs, "value")
+            if kv < 0:
+                return 0  # ONNX's default value is a float32 zero
+            if g.nodes[p].attrs[kv].kind != AK_TENSOR or len(g.nodes[p].attrs[kv].tensors) == 0:
+                return -1
+            if not _trec_scalar(g, g.nodes[p].attrs[kv].tensors[0], v):
+                return -1
+            return 0 if v == 0.0 else (1 if v == 1.0 else -1)
+        if ((op == "Expand" or op == "Reshape" or op == "Unsqueeze" or op == "Squeeze" or op == "Flatten"
+                or op == "Tile" or op == "Identity" or op == "Cast") and len(g.nodes[p].inputs) > 0):
+            cur = g.nodes[p].inputs[0]
+            continue
+        return -1
+    return -1
+
+
+def bernoulli_constant(mut c: RCtx, g: OnnxGraph, n: GNode) -> Int:
+    """lane onnx-ops-3: 0 when Bernoulli node n's probabilities are statically all zeros, 1 when all ones, else -1.
+    Besides _prob_chain's forms, a Mul with a factor of all zeros is all zeros (a non-finite other factor gives a
+    NaN probability, outside ONNX's [0, 1], whose sample ONNX leaves undefined) and a Mul of two all-ones factors
+    is all ones."""
+    var x = n.inputs[0] if len(n.inputs) > 0 else S_EMPTY
+    if x == S_EMPTY:
+        return -1
+    var direct = _prob_chain(c, g, x)
+    if direct >= 0:
+        return direct
+    for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of the probabilities)
+        if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == x:
+            if g.st.text(g.nodes[i].op) != "Mul" or len(g.nodes[i].inputs) != 2:
+                return -1
+            var a = _prob_chain(c, g, g.nodes[i].inputs[0])
+            var b = _prob_chain(c, g, g.nodes[i].inputs[1])
+            if a == 0 or b == 0:
+                return 0
+            if a == 1 and b == 1:
+                return 1
+            return -1
+    return -1
+
+
+def _r_bernoulli(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX Bernoulli whose probabilities are statically all zeros or all ones (an inference graph's
+    disabled sampling): a constant of the input's shape and the `dtype` attribute's type (the input's when absent),
+    integers folded. Any other Bernoulli samples at random and is refused."""
+    var s = c.shape(_in(n, 0))
+    var dt = c.dtype(_in(n, 0))
+    var k = _attr_ix(g, n, "dtype")
+    if k >= 0:
+        if n.attrs[k].kind != AK_INT:
+            raise _fatal("attribute 'dtype' of " + g.st.text(n.name) + " is not an int")
+        dt = ir_dtype(n.attrs[k].i)
+        if dt < 0:
+            raise Error("dtype " + onnx_dtype_name(n.attrs[k].i) + " is not supported")
+    var v = bernoulli_constant(c, g, n)
+    if v < 0:
+        raise Error("random sampling nodes are not imported (Bernoulli is imported only when its probabilities "
+                    + "are constants of all zeros or all ones)")
+    var folded = MaybeInts(False, List[Int]())
+    if is_int_dtype(dt):
+        folded.ok = True
+        folded.v = List[Int](length=_numel(s), fill=v)
+    var res = List[ROut]()
+    res.append(_outf(s, dt, folded))
+    return res^
+
+
+def _static_floats(g: OnnxGraph, name: Int, mut out: List[Float64]) -> Bool:
+    """The values of a static float tensor (an initializer or a Constant node's, float32 / float64 / float16), at
+    most 8 of them (a Resize's scales: one per axis)."""
+    var t = g.init_of(name)
+    var rec: TRec
+    if t >= 0:
+        rec = g.inits[t].copy()
+    else:
+        var found = False
+        rec = TRec(S_EMPTY, DT_F32, List[Int](), -1, 0, 0, List[Int]())
+        for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of one constant)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == name:
+                if g.st.text(g.nodes[i].op) != "Constant":
+                    return False
+                var kv = _last_attr(g.st, g.nodes[i].attrs, "value")
+                if kv < 0 or g.nodes[i].attrs[kv].kind != AK_TENSOR or len(g.nodes[i].attrs[kv].tensors) == 0:
+                    return False
+                rec = g.nodes[i].attrs[kv].tensors[0].copy()
+                found = True
+                break
+        if not found:
+            return False
+    var cnt = rec.numel()
+    var w = 4 if rec.dtype == DT_F32 else (8 if rec.dtype == DT_F64 else (2 if rec.dtype == DT_F16 else 0))
+    if w == 0 or cnt > 8 or rec.nbytes < w * cnt:
+        return False
+    var base = _graph_addr(g, rec.buf)
+    if base == 0 and cnt > 0:
+        return False
+    out = List[Float64]()
+    for e in range(cnt):  # cpu-route: model file parsing (one scale per axis)
+        var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + rec.off + e * w)
+        var u = UInt64(0)
+        for k in range(w):  # cpu-route: model file parsing (bytes of one scale)
+            u |= UInt64(p[k]) << UInt64(8 * k)
+        if w == 4:
+            out.append(Float64(bitcast[DType.float32](u.cast[DType.uint32]())))
+        elif w == 8:
+            out.append(bitcast[DType.float64](u))
+        else:
+            out.append(Float64(bitcast[DType.float16](u.cast[DType.uint16]())))
+    return True
+
+
+struct ResizePlan(Movable):
+    """lane onnx-ops-3: an ONNX Resize (opset 11+) or Upsample (opset 7-9) as the native upsampling: the output
+    shape, linear (else nearest), align_corners, and the spatial sizes or scales the node gives."""
+    var out: List[Int]
+    var linear: Bool
+    var align: Bool
+    var by_sizes: Bool
+    var scales: List[Float64]  # spatial axes (by_sizes False)
+
+    def __init__(out self):
+        self.out = List[Int]()
+        self.linear = False
+        self.align = False
+        self.by_sizes = False
+        self.scales = List[Float64]()
+
+
+def resize_plan(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> ResizePlan:
+    """The supported subset of Resize / Upsample, everything else refused by name. The native upsampling is
+    PyTorch's interpolate: 'nearest' is ONNX mode nearest with coordinate_transformation_mode asymmetric and
+    nearest_mode floor; 'linear' / 'bilinear' / 'trilinear' are mode linear with half_pixel (pytorch_half_pixel
+    when every output axis is longer than 1) or align_corners. Spatial axes 1 to 3 (rank 3 to 5); the batch and
+    channel axes keep their size; scales or sizes static."""
+    var p = ResizePlan()
+    var op = g.st.text(n.op)
+    var s = c.shape(_in(n, 0))
+    var r = len(s)
+    if r < 3 or r > 5:
+        raise Error("input " + fmt_tuple(s) + ": 1-D, 2-D and 3-D resizing of (N, C, ...) is supported")
+    var mode = _as(g, n, "mode", "nearest")
+    var ctm = String("asymmetric")
+    var nmode = String("floor")
+    var scales_in = 1
+    var sizes_in = -1
+    if op == "Resize":
+        ctm = _as(g, n, "coordinate_transformation_mode", "half_pixel")
+        nmode = _as(g, n, "nearest_mode", "round_prefer_floor")
+        if _ai(g, n, "antialias", 0) != 0:
+            raise Error("antialias=1 is not supported")
+        if _ai(g, n, "exclude_outside", 0) != 0:
+            raise Error("exclude_outside=1 is not supported")
+        if _has(g, n, "axes"):
+            var ax = List[Int]()
+            _ = _ail(g, n, "axes", ax)
+            var full = len(ax) == r
+            for i in range(len(ax)):  # cpu-route: model file parsing (one per axis)
+                if full and _norm_axis(ax[i], r) != i:
+                    full = False
+            if not full:
+                raise Error("axes " + fmt_tuple(ax) + " (only every axis in order is supported)")
+        var kar = _as(g, n, "keep_aspect_ratio_policy", "stretch")
+        if kar != "stretch":
+            raise Error("keep_aspect_ratio_policy=" + py_repr(kar) + " (only 'stretch' is supported)")
+        scales_in = 2
+        sizes_in = 3
+        if g.opset > 0 and g.opset < 11:
+            # opset 10: Resize(X, scales), asymmetric coordinates
+            scales_in = 1
+            sizes_in = -1
+            ctm = String("asymmetric")
+    if mode == "cubic":
+        raise Error("mode='cubic' has no kernel (modes 'nearest' and 'linear' are supported)")
+    if mode != "nearest" and mode != "linear" and mode != "bilinear":
+        raise Error("mode=" + py_repr(mode) + " (modes 'nearest' and 'linear' are supported)")
+    p.linear = mode != "nearest"
+    if op == "Upsample" and p.linear:
+        raise Error("Upsample mode 'linear' uses asymmetric coordinates, which the native linear upsampling does "
+                    + "not (mode 'nearest' is supported; Resize covers half_pixel and align_corners)")
+    if not p.linear:
+        if ctm != "asymmetric" or nmode != "floor":
+            raise Error("mode 'nearest' with coordinate_transformation_mode " + py_repr(ctm) + " and nearest_mode "
+                        + py_repr(nmode) + " (only 'asymmetric' with 'floor', PyTorch's nearest, is supported)")
+    elif ctm == "align_corners":
+        p.align = True
+    elif ctm != "half_pixel" and ctm != "pytorch_half_pixel":
+        raise Error("mode 'linear' with coordinate_transformation_mode " + py_repr(ctm)
+                    + " (half_pixel, pytorch_half_pixel and align_corners are supported)")
+    p.out = s.copy()
+    if sizes_in >= 0 and _has_in(n, sizes_in):
+        var sz = c.maybe_ints(g, n.inputs[sizes_in])
+        if not sz.ok:
+            raise Error("the sizes are computed from the model's inputs (static sizes are supported)")
+        if len(sz.v) != r or sz.v[0] != s[0] or sz.v[1] != s[1]:
+            raise Error("sizes " + fmt_tuple(sz.v) + " must keep the batch and channel axes of " + fmt_tuple(s))
+        for i in range(2, r):  # cpu-route: model file parsing (one per spatial axis)
+            if sz.v[i] < 1:
+                raise Error("sizes " + fmt_tuple(sz.v) + " hold an empty axis")
+            p.out[i] = sz.v[i]
+        p.by_sizes = True
+    else:
+        var sc = List[Float64]()
+        var got = _has_in(n, scales_in) and _static_floats(g, n.inputs[scales_in], sc)
+        if op == "Upsample" and not got and _has(g, n, "scales"):
+            var k = _attr_ix(g, n, "scales")
+            if n.attrs[k].kind == AK_FLOATS:
+                sc = n.attrs[k].floats.copy()
+                got = True
+        if not got:
+            raise Error("the scales are not a static float tensor (static scales or sizes are supported)")
+        if len(sc) != r or sc[0] != 1.0 or sc[1] != 1.0:
+            raise Error("the scales must hold one value per axis with 1 on the batch and channel axes")
+        for i in range(2, r):  # cpu-route: model file parsing (one per spatial axis)
+            var f = Float64(Float32(sc[i]))
+            if not (f > 0.0):
+                raise Error("the scales must be positive")
+            var o = Int(Float64(s[i]) * f)  # floor of a positive value
+            if o < 1:
+                raise Error("the scales give an empty output for " + fmt_tuple(s))
+            p.out[i] = o
+            p.scales.append(f)
+    if p.linear and ctm == "pytorch_half_pixel":
+        for i in range(2, r):  # cpu-route: model file parsing (one per spatial axis)
+            if p.out[i] == 1:
+                raise Error("coordinate_transformation_mode 'pytorch_half_pixel' with an output axis of length 1 "
+                            + "(not supported)")
+    return p^
+
+
+def _r_resize(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX Resize / Upsample (resize_plan's subset)."""
+    var p = resize_plan(c, g, n)
+    var res = List[ROut]()
+    res.append(_out(p.out, c.dtype(_in(n, 0))))
+    return res^
+
+
+def _r_einsum(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX Einsum, its output shape from the equation (autograd/import_einsum.mojo)."""
+    var shapes = List[List[Int]]()
+    for i in range(len(n.inputs)):  # cpu-route: model file parsing (the operands)
+        shapes.append(c.shape(n.inputs[i]))
+    var spec = einsum_spec(_as(g, n, "equation", ""), shapes)
+    var res = List[ROut]()
+    res.append(_out(einsum_out_shape(spec), c.dtype(_in(n, 0))))
+    return res^
+
+
+def _r_isnan(mut c: RCtx, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX IsNaN, a bool of the input's shape."""
+    var res = List[ROut]()
+    res.append(_out(c.shape(_in(n, 0)), DT_BOOL))
     return res^
 
 
@@ -1342,6 +1759,15 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_topk(c, g, n)
     if op == "Tile":
         return _r_tile(c, g, n)
+    # lane onnx-ops-3 (after every older rule)
+    if op == "IsNaN":
+        return _r_isnan(c, n)
+    if op == "Bernoulli":
+        return _r_bernoulli(c, g, n)
+    if op == "Resize" or op == "Upsample":
+        return _r_resize(c, g, n)
+    if op == "Einsum":
+        return _r_einsum(c, g, n)
     found = False
     return List[ROut]()
 

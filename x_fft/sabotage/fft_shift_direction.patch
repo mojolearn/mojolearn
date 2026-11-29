@@ -1,0 +1,13 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+index e9dd1f80ff..374ad2887f 100644
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -302,7 +302,7 @@ def fft_shift_source(dims: MutPointer[Int32, MutAnyOrigin], shifts: MutPointer[I
+         var d = Int(dims.unsafe_load(ax))
+         var j = rest % d
+         rest = rest // d
+-        var s = j - Int(shifts.unsafe_load(ax))
++        var s = j + Int(shifts.unsafe_load(ax)) - d  # SABOTAGE fft-shift (lane fft-1): every axis rolled the other way, both columns
+         if s < 0:
+             s += d
+         src += s * stride

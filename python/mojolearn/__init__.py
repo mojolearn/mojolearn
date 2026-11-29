@@ -198,8 +198,12 @@ _LAZY_NAMES = {
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
+    # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
+    "fft": None,
     "lm_corpus": None,
     "Cholesky": "._cholesky_impl",
+    # lane nlme-1 (2026-11-29): population nonlinear mixed-effects models, the family's own module
+    "nlme": None, "NonlinearMixedEffects": ".nlme",
     "kernel_methods": None, "KernelRidge": ".kernel_methods", "Nystroem": ".kernel_methods",
     "RBFSampler": ".kernel_methods",
     "mixture": None, "GaussianMixture": ".mixture",
@@ -248,6 +252,11 @@ _LAZY_NAMES = {
     "PageRank": "._expansion_neighbors", "connected_components": "._expansion_neighbors",
     "Louvain": "._expansion_neighbors", "Leiden": "._expansion_neighbors", "SVGP": "._expansion_neighbors",
     "shared_neighbors_graph": "._expansion_neighbors", "PAGA": "._expansion_neighbors",
+    # lane chem-graph-1 (2026-11-29): fingerprint similarity
+    "tanimoto_similarity": "._expansion_neighbors", "minmax_similarity": "._expansion_neighbors",
+    "fingerprint_distances": "._expansion_neighbors", "fingerprint_kneighbors": "._expansion_neighbors",
+    "fingerprint_radius_neighbors_graph": "._expansion_neighbors",
+    "spatial_neighbors": "._expansion_neighbors",
     "PhenoGraph": "._expansion_neighbors",  # lane sc-cyto-2
     # _expansion_decomp
     "IncrementalPCA": "._expansion_decomp", "GaussianRandomProjection": "._expansion_decomp",
@@ -276,6 +285,9 @@ _LAZY_NAMES = {
     "ClippedStandardScaler": "._expansion_prep", "HighlyVariableGenes": "._expansion_prep", "RegressOut": "._expansion_prep",
     "Scrublet": "._expansion_prep",
     "ArcsinhTransformer": "._expansion_prep",  # lane sc-cyto-1
+    # lane survival-1: the survival functions
+    "KaplanMeierFitter": "._expansion_prep", "logrank_test": "._expansion_prep",
+    "multivariate_logrank_test": "._expansion_prep",
     "PolynomialFeatures": "._expansion_prep", "SplineTransformer": "._expansion_prep",
     "Binarizer": "._expansion_prep", "LabelEncoder": "._expansion_prep", "LabelBinarizer": "._expansion_prep",
     "MultiLabelBinarizer": "._expansion_prep", "IterativeImputer": "._expansion_prep",
@@ -298,6 +310,8 @@ _LAZY_NAMES = {
     "CrostonSBA": "._expansion_sequence", "ETS": "._expansion_sequence", "DampedETS": "._expansion_sequence",
     "GARCH": "._expansion_sequence", "ProphetForecaster": "._expansion_sequence",
     "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence", "UNet": "._expansion_sequence",
+    "Conv3d": "._expansion_sequence", "ConvTranspose2d": "._expansion_sequence",  # nn-layers-3d
+    "ConvTranspose3d": "._expansion_sequence", "Upsample": "._expansion_sequence",  # nn-layers-3d
     # _expansion_trees
     "DecisionTreeClassifier": "._expansion_trees", "DecisionTreeRegressor": "._expansion_trees",
     "BaggingClassifier": "._expansion_trees", "BaggingRegressor": "._expansion_trees",
@@ -309,6 +323,8 @@ _LAZY_NAMES = {
     "MultiOutputRegressor": "._expansion_trees", "OneVsRestClassifier": "._expansion_trees",
     "CalibratedClassifierCV": "._expansion_trees", "TreeExplainer": "._expansion_trees",
     "KernelExplainer": "._expansion_trees", "PermutationExplainer": "._expansion_trees",
+    # lane gbdt-import-1: imported XGBoost / LightGBM models (its own module, loaded on first use)
+    "ImportedTreeModel": "._trees_import",
     # _expansion_cnn
     "Conv2d": "._expansion_cnn", "Conv1d": "._expansion_cnn", "MaxPool2d": "._expansion_cnn",
     "AvgPool2d": "._expansion_cnn", "MaxPool1d": "._expansion_cnn", "AvgPool1d": "._expansion_cnn",
@@ -439,6 +455,7 @@ __all__ = [
     "ops",
     "importers",
     "import_model",
+    "ImportedTreeModel",
     "tokenizer",
     "transformer",
     "training",
@@ -459,6 +476,9 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "fft",
+    "nlme",
+    "NonlinearMixedEffects",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

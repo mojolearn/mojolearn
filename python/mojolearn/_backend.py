@@ -305,6 +305,9 @@ _MODULES = (
     # microbatch carry). IDENTICAL only, like every non-tree binding.
     "_mojolearn_ivf",
     "_mojolearn_embedding",
+    # lane nlme-1 (2026-11-29): NonlinearMixedEffects (bindings/_mojolearn_nlme.mojo +
+    # build_nlme.sh), IDENTICAL only: not in _CLASSICAL_FAST, so `_IDENTICAL_ONLY` holds it.
+    "_mojolearn_nlme",
 )
 # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27): read from
 # the per-lane fragments host_surface.py merges (`_surface_<lane>.py`), so a

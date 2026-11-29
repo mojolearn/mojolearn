@@ -241,7 +241,8 @@ def test_refusals_list_every_node_before_any_upload(tmp_path, monkeypatch):
     msg = str(e.value)
     # a dilated grouped Conv lowers (lane onnx-ops-2): only the other nodes are refused
     assert "conv_d2" not in names, str(e.value)
-    assert "no kernel" in msg and "indices" in msg
+    # lane onnx-ops-3: Resize has an entry now; its default half_pixel nearest (round_prefer_floor) is refused by name
+    assert "nearest_mode" in msg and "indices" in msg
     assert isinstance(e.value, ValueError)
     assert all(s._id is None for s in opened), "the refused import left its session open"
 
@@ -250,4 +251,34 @@ def test_supported_ops_lists_the_table():
     table = dict(importers.supported_ops())
     for op in ("Gemm", "Conv", "LayerNormalization", "BatchNormalization", "Softmax", "MatMul", "Gather"):
         assert op in table and table[op]
-    assert "Resize" not in table
+    assert "Det" not in table  # lane onnx-ops-3: Resize has an entry now
+
+
+def test_random_bernoulli_and_lone_nonzero_are_refused_by_name(tmp_path):
+    # lane onnx-ops-3: a Bernoulli over computed probabilities samples at random, and a NonZero outside the
+    # boolean-mask idiom has a data-dependent length: both refused, naming the node and the reason
+    nodes = [fx.node("Sigmoid", ["x"], ["p"], name="prob"),
+             fx.node("Bernoulli", ["p"], ["b"], name="sample"),
+             fx.node("NonZero", ["x"], ["nz"], name="where_nonzero")]
+    path = fx.make_model(str(tmp_path / "random.onnx"), nodes, [("x", "f32", (2, 3))],
+                         [("b", "f32", (2, 3)), ("nz", "i64", (2, 6))])
+    with pytest.raises(UnsupportedModel) as e:
+        importers.import_model(path)
+    names = [p[0] for p in e.value.problems]
+    msg = str(e.value)
+    assert "sample" in names and "where_nonzero" in names, msg
+    assert "random sampling nodes are not imported" in msg
+    assert "data-dependent output length" in msg
+
+
+def test_zero_bernoulli_imports_as_a_constant(tmp_path):
+    # lane onnx-ops-3: probabilities statically zero (a weight times a zero constant) import as zeros
+    inits = [fx.tensor("kept", "f32", (3,), (1.0, 0.0, 1.0)), fx.tensor("zero", "f32", (), (0.0,))]
+    nodes = [fx.node("Mul", ["kept", "zero"], ["p"], name="prob"),
+             fx.node("Bernoulli", ["p"], ["b"], name="sample"),
+             fx.node("Add", ["x", "b"], ["y"], name="plus")]
+    path = fx.make_model(str(tmp_path / "zero_bernoulli.onnx"), nodes, [("x", "f32", (2, 3))],
+                         [("y", "f32", (2, 3))], inits)
+    prog = importers.import_model(path)
+    x = np.arange(6, dtype=np.float32).reshape(2, 3) - np.float32(2.5)
+    np.testing.assert_array_equal(np.asarray(prog.run(x)), x)

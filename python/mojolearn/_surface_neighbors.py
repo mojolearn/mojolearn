@@ -17,6 +17,8 @@ FAMILIES = (
             "x-neighbors-poly-sketch", "x-neighbors-additive-chi2", "x-neighbors-skewed-chi2",
             "x-neighbors-label-propagation", "x-neighbors-label-spreading", "x-neighbors-knn-imputer",
             "x-neighbors-pagerank", "x-neighbors-connected-components", "x-neighbors-louvain", "x-neighbors-leiden", "x-neighbors-snn", "x-neighbors-paga", "x-neighbors-svgp",
+            "x-neighbors-fingerprint",  # lane chem-graph-1 (2026-11-29); RECORD OWED (the next release record)
+            "x-neighbors-fingerprint-knn",  # lane chem-graph-2 (2026-11-29); RECORD OWED (the next release record)
             "x-neighbors-phenograph",  # lane sc-cyto-2 (2026-11-29): RECORD OWED (the next release record)
             "x-neighbors-gamma-scale", "x-neighbors-svm-weights", "x-neighbors-svc-sigmoid", "x-neighbors-svc-multiclass",
             "x-neighbors-krr-options", "x-neighbors-svm-precomputed", "x-neighbors-km-kernels",
@@ -46,10 +48,12 @@ FAMILIES = (
                         "x-neighbors-skewed-chi2-fit-transform",
                         "x-neighbors-svc-multiclass-score",
                         "x-neighbors-svgp-score",
+                        # lane spatial-1 (2026-11-29): spatial_neighbors; RECORD OWED
+                        "x-neighbors-spatial-neighbors",
         ),
         inference_lanes=(),
         forest_kinds=(),
-        classes=("LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "PageRank", "connected_components", "Louvain", "Leiden", "shared_neighbors_graph", "PAGA", "SVGP", "PhenoGraph"),
+        classes=("LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "PageRank", "connected_components", "Louvain", "Leiden", "shared_neighbors_graph", "PAGA", "SVGP", "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors", "fingerprint_radius_neighbors_graph", "spatial_neighbors", "PhenoGraph"),
         display="the neighbors + kernel expansion lane",
         host_modules=("x_neighbors/items.mojo", "x_neighbors/host_ops.mojo",
                       "x_neighbors/proba64_nc.mojo", "checks/f64_words.mojo"),
@@ -173,6 +177,9 @@ TRAINING_LANE_NAMES = {
     "x-neighbors-snn": "shared_neighbors_graph",
     "x-neighbors-paga": "PAGA",
     "x-neighbors-svgp": "SVGP",
+    "x-neighbors-fingerprint": "tanimoto_similarity, minmax_similarity, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph",
+    "x-neighbors-spatial-neighbors": "spatial_neighbors",
+    "x-neighbors-fingerprint-knn": "NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor metric='tanimoto' / 'jaccard' / 'minmax'",
     "x-neighbors-phenograph": "PhenoGraph",
     "x-neighbors-gamma-scale": "SVC / SVR / RBFSampler gamma='scale'",
     "x-neighbors-svm-weights": "SVC / SVR sample_weight, SVC class_weight",

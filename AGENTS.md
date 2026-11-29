@@ -23,6 +23,16 @@ and every lane brief carries it.
   calls, lookups, copies, reads or synchronizations inside a loop, and never adds a loop, where that may degrade
   performance. New work is paid only by the callers who ask for the new feature. If the only way seen to add a
   feature costs existing callers something, stop and report it; do not ship it.
+- **Care is about loops, not about single calls (Andrew, 2026-11-29).** What must stay cheap is the inside of a
+  loop: per row, element, bin, node, tile, batch, iteration, tree, member. A cost paid ONCE per public call, per
+  fit, per model build or per import (reading an optional parameter, one compare, one small allocation, resolving
+  a variant) is an acceptable amortized cost and is never a reason to refuse a parameter, to hide a feature
+  behind a second method, or to leave the reference API's shape. Take the natural API (a keyword on the existing
+  method) and resolve it once, outside every loop: by a `comptime` variant where the choice is known at compile
+  time, else once at admission. Work that is good for the result (a check that catches a wrong answer, a
+  compensated sum, a refusal) stays in the loop when the loop is where it belongs; only waste is removed. Hoist
+  whatever does not change across iterations (rounded weights, tables, plans, uploaded parameters) so it is
+  computed once and kept, not once per call when once per model is possible.
 - **Read the old version of a function before editing it; existing callers must do the same work or less.**
 - **One report row for every changed function:** who calls it, how often, what the old code did, and what an
   existing caller now pays. A change without a row does not merge.
@@ -126,6 +136,31 @@ that is already queued or running is left to finish: never cancel a job without 
   **Mojolearn**: capital M, the rest lower case. Never "mojolearn", "MojoLearn" or "MOJOLEARN" as the name.
 - Code stays lower case: the package, module and command names (`pip install mojolearn`, `import mojolearn`,
   `python -m mojolearn verify`), paths, URLs and domains (mojolearn.org). Put them in backticks in prose.
+
+### Parameters are what people expect (Andrew, 2026-11-29)
+
+- A public estimator, layer, transform or function takes the parameters its reference implementation documents
+  (scikit-learn, SciPy, statsmodels, lifelines, scikit-image, Scanpy, XGBoost, LightGBM, PyTorch, ONNX, NONMEM:
+  whichever a user of that algorithm already knows), with the same names, the same defaults and the same meaning,
+  on the method where that user would look for them. A user moving from the reference changes the import, not the
+  call. The commonly used aliases of a parameter (for example `reg_alpha` / `lambda_l1`) are accepted as aliases
+  of one mechanism; giving two spellings of the same thing is refused.
+- A parameter we cannot honour (a Python callable, a backend or thread switch, a mode that is not built) is
+  accepted by name and refused with a clear message that names the supported alternative, or documented as fixed.
+  It is never silently ignored, never renamed, and never given a different default without the docstring saying
+  so. Where our rules force a different result (FP32, a fixed reduction order), the parameter keeps its name and
+  the docstring states the difference.
+- Returned objects and fitted attributes follow the reference too (`labels_`, `coef_`, `feature_importances_`,
+  the summary columns of a statistics result), so downstream code written for the reference keeps working.
+- The references are read for names, defaults, semantics and oracle numbers in tests. They are never a run-time
+  dependency: a third-party package may be imported only inside an opt-in adapter ("No Python in the runtime").
+- Adapters map to what the framework's users expect. An adapter (Torch, MAX, AnnData and any later one) takes
+  that framework's own objects and conventions (where it reads its inputs, the keys and slots it writes results
+  to, the argument names of the call it mirrors) and hands arrays to the same compiled kernels; it computes
+  nothing. Every wave that adds public names ends with a pass that checks each new name's signature against its
+  reference and each adapter's mapping against its framework, and fixes what differs.
+- This costs nothing inside a loop: a parameter is read once per call or per fit and resolved outside every loop
+  ("Care").
 
 ### Identity and bits
 

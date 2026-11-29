@@ -248,7 +248,8 @@
       "SVGP",
       "SkewedChi2Sampler",
       "connected_components",
-      "shared_neighbors_graph"
+      "shared_neighbors_graph",
+      "spatial_neighbors"
     ],
     "python/mojolearn/_expansion_prep.py": [
       "ArcsinhTransformer",
@@ -7446,6 +7447,15 @@
       "source": "python/mojolearn/_expansion_decomp.py",
       "canonical_algorithm": "mojolearn.sparse_encode",
       "symbol_origin": "mojolearn._expansion_decomp.sparse_encode"
+    },
+    {
+      "algorithm": "mojolearn.spatial_neighbors",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_neighbors.py",
+      "canonical_algorithm": "mojolearn.spatial_neighbors",
+      "symbol_origin": "mojolearn._neighbors_spatial.spatial_neighbors"
     },
     {
       "algorithm": "mojolearn.svm",

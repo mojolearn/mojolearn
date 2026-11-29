@@ -292,6 +292,112 @@ def _(ml, X, yc, yr, Xh=None):
                      con_k=csr(k.connectivities_), tree_k=csr(k.connectivities_tree_), ns_k=_h(k.group_sizes_)))
 
 
+def _neighbors_fp_bits(n_bits, n=128, rate=0.08, seed=29):
+    """Seeded fingerprint bits (n rows of n_bits), a few rows empty and two
+    rows equal, packed eight to a byte by numpy.packbits."""
+    bits = np.random.default_rng(seed).random((n, n_bits)) < rate
+    bits[5] = False
+    bits[6] = False
+    bits[9] = bits[3]
+    return np.ascontiguousarray(np.packbits(bits, axis=1))
+
+
+@lane("x-neighbors-fingerprint")
+def _(ml, X, yc, yr, Xh=None):
+    """Fingerprint similarity (lane chem-graph-1, 2026-11-29; RECORD OWED):
+    Tanimoto on packed bits through all three popcount words (40 bytes a row:
+    uint64; 36: uint32; 37: single bytes; the same 40-byte rows as uint64
+    words), MinMax on seeded counts, the distances, the k-nearest search of a
+    few queries against 512 rows (several index chunks and their merge) and of
+    X against itself (self left out), and the radius graph both ways. Two
+    empty rows (similarity 1) and two equal rows (a distance tie) are planted."""
+    b40 = _neighbors_fp_bits(320)
+    b36 = _neighbors_fp_bits(288, seed=31)
+    b37 = _neighbors_fp_bits(296, seed=37)
+    w64 = np.ascontiguousarray(b40.view(np.uint64))
+    lib = _neighbors_fp_bits(320, n=512, seed=41)
+    cnt = np.random.default_rng(43).poisson(0.4, size=(96, 64)).astype(np.float32)
+    cnt[7] = 0
+    s40 = ml.tanimoto_similarity(b40)
+    s36 = ml.tanimoto_similarity(b36[:64], b36[64:])
+    s37 = ml.tanimoto_similarity(b37)
+    s64 = ml.tanimoto_similarity(w64)
+    mm = ml.minmax_similarity(cnt)
+    dt = ml.fingerprint_distances(b40[:32], lib)
+    dm = ml.fingerprint_distances(cnt, metric="minmax")
+    kd, ki = ml.fingerprint_kneighbors(b40[:3], lib, n_neighbors=7)
+    sd, si = ml.fingerprint_kneighbors(b40, n_neighbors=5)
+    md, mi = ml.fingerprint_kneighbors(cnt, n_neighbors=4, metric="minmax")
+    g = ml.fingerprint_radius_neighbors_graph(b40, radius=0.85)
+    q = ml.fingerprint_radius_neighbors_graph(b40[:3], lib, radius=0.8)
+    return _fit(dict(s40=_h(s40), s36=_h(s36), s37=_h(s37), s64=_h(s64), mm=_h(mm), dt=_h(dt), dm=_h(dm),
+                     knn=_h(kd, ki), self_knn=_h(sd, si), mm_knn=_h(md, mi),
+                     rad=_h(g.indptr, g.indices, g.data), rad_q=_h(q.indptr, q.indices, q.data)))
+
+
+def _neighbors_spatial_points():
+    """spatial_neighbors' light fixture: 300 seeded points in [0, 10)^2 (float32), a 7 x 7 unit square grid
+    (every cell cocircular: the Delaunay graph's tie rule decides it) and 9 collinear points."""
+    rng = np.random.default_rng(20261129)
+    pts = (rng.random((300, 2)) * 10.0).astype(np.float32)
+    gx, gy = np.meshgrid(np.arange(7, dtype=np.float32), np.arange(7, dtype=np.float32))
+    grid = np.ascontiguousarray(np.stack([gx.ravel(), gy.ravel()], axis=1))
+    line = np.ascontiguousarray(np.stack([np.arange(9, dtype=np.float32) * np.float32(0.5),
+                                          np.arange(9, dtype=np.float32) * np.float32(0.25)], axis=1))
+    return pts, grid, line
+
+
+@lane("x-neighbors-spatial-neighbors")
+def _(ml, X, yc, yr, Xh=None):
+    """spatial_neighbors (lane spatial-1, 2026-11-29; RECORD OWED): the Delaunay graph of seeded points, of a
+    square grid (cocircular) and of collinear points; the kNN graph with the spectral transform; the radius
+    graph with the diagonal and a percentile; the Delaunay graph pruned to a radius interval. Both CSR graphs
+    of each are hashed."""
+    pts, grid, line = _neighbors_spatial_points()
+
+    def both(pair):
+        c, d = pair
+        return _h(c.indptr, c.indices, c.data, d.indptr, d.indices, d.data)
+    return _fit(dict(
+        dt=both(ml.spatial_neighbors(pts, delaunay=True)),
+        grid=both(ml.spatial_neighbors(grid, delaunay=True)),
+        line=both(ml.spatial_neighbors(line, delaunay=True)),
+        knn=both(ml.spatial_neighbors(pts, n_neighs=6, transform="spectral")),
+        rad=both(ml.spatial_neighbors(pts, radius=1.2, set_diag=True, percentile=90.0)),
+        ival=both(ml.spatial_neighbors(pts, delaunay=True, radius=(0.2, 0.9))),
+    ))
+
+
+@lane("x-neighbors-fingerprint-knn")
+def _(ml, X, yc, yr, Xh=None):
+    """The k-NN estimators on the fingerprint metrics (lane chem-graph-2,
+    2026-11-29; RECORD OWED): NearestNeighbors(metric='tanimoto') on packed
+    bits (fit 256 rows, kneighbors of 32 queries) and metric='jaccard' on the
+    same rows as booleans (the same bits), KNeighborsClassifier with uniform
+    and distance weights (predict, predict_proba), KNeighborsRegressor with
+    metric='minmax' on seeded counts. The fingerprint search and the neighbors
+    table's vote, each reached once."""
+    bits = np.random.default_rng(53).random((256, 320)) < 0.08
+    bits[5] = False
+    bits[6] = False
+    bits[9] = bits[3]
+    packed = np.ascontiguousarray(np.packbits(bits, axis=1))
+    flags = np.ascontiguousarray(bits)
+    y = (bits[:, :40].sum(1) % 3).astype(np.int32)
+    cnt = np.random.default_rng(59).poisson(0.4, size=(256, 48)).astype(np.float32)
+    cnt[7] = 0
+    yt = cnt[:, :8].sum(1).astype(np.float32)
+    nn = ml.NearestNeighbors(n_neighbors=6, metric="tanimoto").fit(packed)
+    nd, ni = nn.kneighbors(packed[:32])
+    jd, ji = ml.NearestNeighbors(n_neighbors=6, metric="jaccard").fit(flags).kneighbors(flags[:32])
+    clf = ml.KNeighborsClassifier(n_neighbors=7, metric="tanimoto").fit(packed, y)
+    clw = ml.KNeighborsClassifier(n_neighbors=7, metric="tanimoto", weights="distance").fit(packed, y)
+    reg = ml.KNeighborsRegressor(n_neighbors=5, metric="minmax", weights="distance").fit(cnt, yt)
+    return _fit(dict(nn=_h(nd, ni), jac=_h(jd, ji), clf=_h(clf.predict(packed[:64])),
+                     proba=_h(clf.predict_proba(packed[:64])), clw=_h(clw.predict_proba(packed[:64])),
+                     reg=_h(reg.predict(cnt[:64]))))
+
+
 @lane("x-neighbors-phenograph")
 def _(ml, X, yc, yr, Xh=None):
     """PhenoGraph (lane sc-cyto-2, 2026-11-29; RECORD OWED): Louvain on the
@@ -581,6 +687,16 @@ _batch_decl("n/a:whole-graph function (each node's shared-neighbor edges depend 
             "neighbor list; there are no input rows to split)", "x-neighbors-snn", revision="expansion-batch-2026-09-28-v1")
 _batch_decl("n/a:whole-graph summary (the group connectivities count edges across the whole graph; there "
             "is no held-out prediction API)", "x-neighbors-paga", revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-matrix function (the fingerprint functions answer every query row against a whole "
+            "library in one call; there is no fitted model whose rows could be split)", "x-neighbors-fingerprint",
+            revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-graph function (each point's spatial edges depend on every other point's coordinates; "
+            "there are no input rows to split)", "x-neighbors-spatial-neighbors", revision="expansion-batch-2026-09-28-v1")
+
+
+_batch_decl("n/a:fingerprint rows (the estimators take integer or boolean fingerprint rows, not the lane's float "
+            "X; each query row is answered by its own (row, chunk) items of the fingerprint search, which "
+            "x-neighbors-fingerprint hashes)", "x-neighbors-fingerprint-knn", revision="expansion-batch-2026-09-28-v1")
 
 
 def _neighbors_batch_gp_cov(ml, e, Xh):

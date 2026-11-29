@@ -211,6 +211,14 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "fft": [
+   "_mojolearn_x_fft",
+   "_mojolearn_x_fft_host"
+  ],
+  "nlme": [
+   "_mojolearn_nlme",
+   "_mojolearn_nlme_host"
   ]
  },
  "lanes": {
@@ -2763,6 +2771,7 @@
    "neural",
    "tokenizer"
   ],
+  "nlme": "nlme",
   "nn-cbw-custom-vjp": [
    "cluster",
    "linalg",
@@ -5437,6 +5446,13 @@
    "linear",
    "metrics"
   ],
+  "x-neighbors-spatial-neighbors": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
   "x-neighbors-svc-multiclass": "kernel",
   "x-neighbors-svc-multiclass-score": "kernel",
   "x-neighbors-svc-probability": "kernel",
@@ -5920,7 +5936,12 @@
    "linear",
    "metrics",
    "trees"
-  ]
+  ],
+  "fn-fft-c2c": "fft",
+  "fn-fft-real": "fft",
+  "fn-fft-nd": "fft",
+  "fn-fft-helpers": "fft",
+  "fn-fft-sht": "fft"
  },
  "lane_rules": [],
  "python": {
@@ -6235,6 +6256,10 @@
     "neural"
    ],
    [
+    "_x_sequence_layers.py",
+    "neural"
+   ],
+   [
     "_surface_sequence.py",
     "neural"
    ],
@@ -6347,6 +6372,10 @@
     "prep"
    ],
    [
+    "_survival.py",
+    "prep"
+   ],
+   [
     "_scrublet_tables.py",
     "shared"
    ],
@@ -6361,6 +6390,18 @@
    [
     "_surface_tokenizer.py",
     "tokenizer"
+   ],
+   [
+    "_expansion_fft.py",
+    "fft"
+   ],
+   [
+    "_surface_fft.py",
+    "fft"
+   ],
+   [
+    "fft.py",
+    "fft"
    ],
    [
     "_hub_parts.py",
@@ -6459,6 +6500,10 @@
     "shared"
    ],
    [
+    "_trees_import.py",
+    "shared"
+   ],
+   [
     "_cluster_common.py",
     "shared"
    ],
@@ -6540,6 +6585,14 @@
    ],
    [
     "_neighbors_svgp.py",
+    "shared"
+   ],
+   [
+    "_neighbors_fingerprint.py",
+    "shared"
+   ],
+   [
+    "_neighbors_spatial.py",
     "shared"
    ],
    [
@@ -7005,6 +7058,10 @@
    [
     "neural_inference.py",
     "shared"
+   ],
+   [
+    "nlme.py",
+    "nlme"
    ],
    [
     "preprocessing.py",
@@ -15973,6 +16030,7 @@
   "x-neighbors-skewed-chi2": "s135",
   "x-neighbors-skewed-chi2-fit-transform": "s135",
   "x-neighbors-snn": "s135",
+  "x-neighbors-spatial-neighbors": "s135",
   "x-neighbors-svc-multiclass": "s000",
   "x-neighbors-svc-multiclass-score": "s000",
   "x-neighbors-svc-probability": "s000",

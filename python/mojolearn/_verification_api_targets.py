@@ -283,6 +283,17 @@ TARGETS += [
     {'endpoint': 'mojolearn.UNet.call', 'public': 'mojolearn.UNet', 'op': 'call',
      'reason': 'segmentation model added 2026-11-28 (lane nn-unet-2)'},
 ]
+# nn-layers-3d (2026-11-29): the 3-D Sequential layer methods and the four layer objects, rows of the payload's form
+# (the payload is regenerated with them folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.Sequential.' + _m, 'public': 'mojolearn.Sequential', 'op': _m,
+     'reason': 'Sequential layer added 2026-11-29 (lane nn-layers-3d)'}
+    for _m in ('conv_transpose3d', 'upsample3d', 'batch_norm3d', 'instance_norm3d')
+] + [
+    {'endpoint': 'mojolearn.' + _c + '.__init__', 'public': 'mojolearn.' + _c, 'op': '__init__',
+     'reason': 'Sequential layer object added 2026-11-29 (lane nn-layers-3d)'}
+    for _c in ('Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample')
+]
 # frame-output-1 (2026-11-28): set_output on the transformers that define get_feature_names_out, rows of the
 # payload's form (the payload is regenerated with them folded in when the endpoint audit next writes it)
 TARGETS += [
@@ -330,6 +341,21 @@ TARGETS += [
     {'endpoint': 'mojolearn.ArcsinhTransformer.' + _op, 'public': 'mojolearn.ArcsinhTransformer', 'op': _op,
      'reason': 'cytometry arcsinh added 2026-11-29 (lane sc-cyto-1)'}
     for _op in ('fit', 'transform', 'fit_transform', 'inverse_transform')
+]
+
+# gbdt-import-1 (2026-11-29): the imported tree model's public methods, rows of the payload's form (folded in when the
+# endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.ImportedTreeModel.' + _op, 'public': 'mojolearn.ImportedTreeModel', 'op': _op,
+     'reason': 'imported XGBoost / LightGBM models added 2026-11-29 (lane gbdt-import-1)'}
+    for _op in ('predict', 'close')
+]
+# nlme-1 (2026-11-29): the population nonlinear mixed-effects estimator's public methods, rows of the payload's form
+# (folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.NonlinearMixedEffects.' + _op, 'public': 'mojolearn.NonlinearMixedEffects', 'op': _op,
+     'reason': 'nonlinear mixed-effects estimator added 2026-11-29 (lane nlme-1)'}
+    for _op in ('fit', 'predict', 'simulate')
 ]
 # sc-cyto-2 (2026-11-29): PhenoGraph's public methods, rows of the payload's form (folded in when the endpoint audit
 # next writes it)
