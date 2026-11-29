@@ -62,7 +62,7 @@ class SCVI:
         Whether the inverse dispersion is constant per gene, per gene and batch, per gene and label,
         or decoded per gene and cell.
     gene_likelihood : {'zinb', 'nb', 'poisson'}, default 'zinb'
-        The count distribution.
+        The count distribution (scvi-tools' ``'normal'`` raises ValueError).
     latent_distribution : {'normal', 'ln'}, default 'normal'
         A normal latent space, or a logistic normal one (the softmax of a normal sample).
     use_observed_lib_size : bool, default True

@@ -174,6 +174,12 @@ def _config_words(f: PythonObject, genes: Int, batches: Int, labels: Int) raises
     var lik: List[String] = ["zinb", "nb", "poisson"]
     var lat: List[String] = ["normal", "ln"]
     var norm: List[String] = ["none", "encoder", "decoder", "both"]
+    # api-gaps-sc (2026-11-29): scvi-tools' fourth likelihood, 'normal' (scvi model/_scvi.py:123), refused by name
+    var gl = _word(f, "gene_likelihood")
+    var b0 = Python.import_module("builtins")
+    if Bool(py=py_call(b0.isinstance, gl, b0.str)) and String(py=gl) == "normal":
+        raise Error("ValueError: SCVI: gene_likelihood='normal' (scvi-tools' Gaussian likelihood) is not "
+                    + "supported; use 'zinb', 'nb' or 'poisson'")
     var bn = _choice(_word(f, "use_batch_norm"), "use_batch_norm", norm)
     var ln = _choice(_word(f, "use_layer_norm"), "use_layer_norm", norm)
     var ints: List[Int] = [
