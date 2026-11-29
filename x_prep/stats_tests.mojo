@@ -1848,8 +1848,8 @@ def _rt_yuen(f: FP, xs: Int, ys: Int, ident: Bool, mode: Int, key: UInt64, r: In
     var ss2 = w2
     if g1 > 0 or g2 > 0:
         # walk 3: the winsorized squared deviations about the winsorized means, g words at each end
-        var wm1 = div(add_g(w1, u1, g1), _f32(n1))
-        var wm2 = div(add_g(w2, u2, g2), _f32(n2))
+        var wm1 = div(_add_g(w1, u1, g1), _f32(n1))
+        var wm2 = div(_add_g(w2, u2, g2), _f32(n2))
         var e1l = sub(l1, wm1)
         var e1h = sub(u1, wm1)
         var e2l = sub(l2, wm2)
@@ -1893,7 +1893,7 @@ def _rt_yuen(f: FP, xs: Int, ys: Int, ident: Bool, mode: Int, key: UInt64, r: In
 
 
 @always_inline
-def add_g(s: Float32, v: Float32, g: Int) -> Float32:
+def _add_g(s: Float32, v: Float32, g: Int) -> Float32:
     """s plus g additions of v, one at a time (`st_yuen_of`'s winsorized tail)."""
     var acc = s
     for _ in range(g):
