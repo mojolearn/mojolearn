@@ -174,6 +174,12 @@ def tree_import_shap_release_binding(handle: PythonObject) raises -> PythonObjec
     return PythonObject(0)
 
 
+# lane shap-gbdt-1: the release of a GradientBoosting explainer, which owns its converted forest
+def tree_import_shap_release_model_binding(handle: PythonObject) raises -> PythonObject:
+    import_shap_cpu.import_shap_release_model(Int(py=handle))
+    return PythonObject(0)
+
+
 # Lane gbdt-import-1 (2026-11-29): imported XGBoost / LightGBM models
 # (xtrees/tree_import*.mojo), called only by bindings/trees_import_door.mojo.
 def tree_import_load_binding(source: PythonObject, is_path: PythonObject, format: PythonObject,
@@ -244,6 +250,7 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         m.def_function[tree_import_shap_values_binding]("x_trees_import_shap_values")
         m.def_function[tree_import_shap_interactions_binding]("x_trees_import_shap_interactions")
         m.def_function[tree_import_shap_release_binding]("x_trees_import_shap_release")
+        m.def_function[tree_import_shap_release_model_binding]("x_trees_import_shap_release_model")
         # The DART entry and the DART member entry: bindings/_mojolearn_dart_host.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.
         ensemble_member_publish_image(0)
