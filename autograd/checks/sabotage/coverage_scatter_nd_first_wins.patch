@@ -1,0 +1,14 @@
+diff --git a/autograd/nn_scatter_ops.mojo b/autograd/nn_scatter_ops.mojo
+index ee598cb173..4b6eb65885 100644
+--- a/autograd/nn_scatter_ops.mojo
++++ b/autograd/nn_scatter_ops.mojo
+@@ -155,7 +155,8 @@ def op_sct_nd_fold(t: Int, a: Args):
+         return
+     var kind = a.i1
+     if kind == SCT_ND_NONE:
+-        a.p3.unsafe_store(t, ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, hi - 1) * width + j)))
++        # SABOTAGE (coverage-autograd-scatter_nd_first_wins): ScatterND none keeps the FIRST update, both columns
++        a.p3.unsafe_store(t, ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, lo) * width + j)))
+         return
+     var acc = ftz(a.p4.unsafe_load(t))
+     if kind == SCT_ND_MUL:
