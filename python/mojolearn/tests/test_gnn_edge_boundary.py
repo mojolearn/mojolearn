@@ -78,8 +78,13 @@ def test_edge_conv_shapes_gradients_and_aggr():
         assert np.asarray(s.numpy(same)).tobytes() == np.asarray(s.numpy(outs[0])).tobytes()
         # node 5 receives no edge: its row is the root term plus the bias
         assert np.allclose(s.numpy(outs[1])[5], x0[5] @ np.ones((3, 2), np.float32), atol=1e-5)
-        loss = s.add(s.add(s.sum(outs[0]), s.sum(outs[1])), s.sum(outs[2]))
+        # PyG's bipartite pair: gather x by src, aggregate into the four x_dst rows, the root term on x_dst
+        xd = s.tensor(rng.standard_normal((4, 2)).astype(np.float32), requires_grad=True)
+        yb = s.edge_conv((x, xd), src, s.ids(_DST % 4), w, aggr="mean", root_weight=s.tensor(np.ones((2, 2), np.float32)))
+        assert s.shape(yb) == (4, 2)
+        loss = s.add(s.add(s.add(s.sum(outs[0]), s.sum(outs[1])), s.sum(outs[2])), s.sum(yb))
         s.backward(loss)
+        assert np.asarray(s.grad(xd)).shape == (4, 2)
         for t, shape in ((x, (6, 3)), (w, (9, 3, 2)), (root, (3, 2)), (bias, (1, 2))):
             g = np.asarray(s.grad(t))
             assert g.shape == shape and np.all(np.isfinite(g))

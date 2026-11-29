@@ -18,8 +18,8 @@
 # model-structure loops below (message-passing steps, processor steps, FFN layers) are driver loops: each iteration
 # records whole-tensor nodes; nothing loops over nodes, edges or values on the host.
 #
-#   300 edge_conv(x, src, dst, weight[, root_weight][, bias])
-#       ints [aggr (0 sum, 1 mean, 2 max), has_root, has_bias]
+#   300 edge_conv(x, src, dst, weight[, root_weight][, bias][, x_dst])
+#       ints [aggr (0 sum, 1 mean, 2 max), has_root, has_bias, has_x_dst]
 #       PyG NNConv / ECConv: y_i = aggr_{e: dst_e = i} x_{src_e} W_e (+ x_i root_weight) (+ bias); W_e the edge's
 #       (in, out) matrix from `weight` (E, in, out) or (E, in * out): the output of any edge network the caller
 #       composed from the edge features.
@@ -197,16 +197,19 @@ def gnn_edge_conv[E: Exec](
     mut tape: Tape, mut ex: E, x: List[Tensor], iw: List[Bool], ints: List[Int],
 ) raises -> Tensor:
     """PyG NNConv on the tape: operands [x (N, in), src (E), dst (E), weight (E, in, out) or (E, in * out),
-    [root_weight (in, out)], [bias (1, out)]], ints [aggr, has_root, has_bias]; an (N, out) tensor."""
+    [root_weight (in_dst, out)], [bias (1, out)], [x_dst (N_dst, in_dst)]], ints [aggr, has_root, has_bias,
+    has_x_dst]; an (N, out) tensor, or (N_dst, out) for a bipartite pair (PyG's (x_src, x_dst)): the messages
+    gather x by src, aggregate into the x_dst rows, and the root term reads x_dst."""
     var name = String("edge_conv")
-    if len(ints) != 3:
-        raise Error("ValueError: ops: edge_conv takes three integers (aggr, has_root, has_bias)")
+    if len(ints) != 4:
+        raise Error("ValueError: ops: edge_conv takes four integers (aggr, has_root, has_bias, has_x_dst)")
     var aggr = ints[0]
     if aggr != GNN_AGG_SUM and aggr != GNN_AGG_MEAN and aggr != GNN_AGG_MAX:
         raise Error("ValueError: ops: edge_conv: aggr must be 'add', 'sum', 'mean' or 'max'")
     var has_root = ints[1] != 0
     var has_bias = ints[2] != 0
-    var want = 4 + (1 if has_root else 0) + (1 if has_bias else 0)
+    var has_xd = ints[3] != 0
+    var want = 4 + (1 if has_root else 0) + (1 if has_bias else 0) + (1 if has_xd else 0)
     if len(x) != want:
         raise Error("ValueError: ops: edge_conv takes " + String(want) + " tensors, got " + String(len(x)))
     _gnn_kind(name, iw, 0, False, "x")
@@ -230,18 +233,27 @@ def gnn_edge_conv[E: Exec](
         raise Error("ValueError: ops: edge_conv: weight must be (num_edges, in_channels, out_channels) or "
                     + "(num_edges, in_channels * out_channels) with num_edges " + String(n_edges)
                     + " and in_channels " + String(fin))
-    var at = 4
+    # the target nodes: x itself, or the bipartite pair's x_dst (the last operand)
+    var k_root = 4
+    var k_bias = 4 + (1 if has_root else 0)
+    var k_xd = len(x) - 1
+    var n_dst = N
+    var fin_dst = fin
+    if has_xd:
+        _gnn_kind(name, iw, k_xd, False, "x_dst")
+        var xd = _gnn_matrix(tape, x[k_xd], name, "x_dst")
+        n_dst = xd[0]
+        fin_dst = xd[1]
     if has_root:
-        _gnn_kind(name, iw, at, False, "root_weight")
-        _gnn_shape2(tape, x[at], fin, fout, name, "root_weight")
-        at += 1
+        _gnn_kind(name, iw, k_root, False, "root_weight")
+        _gnn_shape2(tape, x[k_root], fin_dst, fout, name, "root_weight")
     if has_bias:
-        _gnn_kind(name, iw, at, False, "bias")
-        _gnn_shape2(tape, x[at], 1, fout, name, "bias")
+        _gnn_kind(name, iw, k_bias, False, "bias")
+        _gnn_shape2(tape, x[k_bias], 1, fout, name, "bias")
     # the indices: the source runs only for x's gradient, the target runs for the aggregation
     var grad_x = tape.is_recording() and tape.requires_grad(x[0])
     var src = gnn_index(tape, ex, tape.value_of(ex, x[1]), n_edges, N, grad_x, "edge_conv", "src id")
-    var dst = gnn_index(tape, ex, tape.value_of(ex, x[2]), n_edges, N, True, "edge_conv", "dst id")
+    var dst = gnn_index(tape, ex, tape.value_of(ex, x[2]), n_edges, n_dst, True, "edge_conv", "dst id")
     var xj = gnn_gather(tape, ex, x[0], src)
     var d3: List[Int] = [n_edges, 1, fin]
     var w3: List[Int] = [n_edges, fin, fout]
@@ -249,10 +261,10 @@ def gnn_edge_conv[E: Exec](
                            rn_as_shape(tape, ex, x[3], rn_shape(w3, name)))
     var y = gnn_segment(tape, ex, rn_as_shape(tape, ex, msg, ShapeN.matrix(n_edges, fout)), dst, aggr)
     if has_root:
-        var bias = Optional[Tensor](x[5]) if has_bias else Optional[Tensor](None)
-        y = tape.add(ex, y, tape.linear(ex, x[0], x[4], bias, 0))
+        var bias = Optional[Tensor](x[k_bias]) if has_bias else Optional[Tensor](None)
+        y = tape.add(ex, y, tape.linear(ex, x[k_xd] if has_xd else x[0], x[k_root], bias, 0))
     elif has_bias:
-        y = tape.add(ex, y, x[4])
+        y = tape.add(ex, y, x[k_bias])
     return y
 
 

@@ -3223,8 +3223,10 @@ class Session:
 
         Parameters
         ----------
-        x : tensor
-            Node features ``(num_nodes, in_channels)``.
+        x : tensor or (tensor, tensor)
+            Node features ``(num_nodes, in_channels)``, or PyG's bipartite pair ``(x_src, x_dst)``: the
+            messages gather ``x_src``, the result has one row per ``x_dst`` row and the root term reads
+            ``x_dst``.
         src, dst : ids tensor
             The source and target node of each edge (made with :meth:`ids`), ``num_edges`` each; PyG's
             ``edge_index[0]`` and ``edge_index[1]``.
@@ -3233,14 +3235,15 @@ class Session:
         aggr : {'add', 'sum', 'mean', 'max'}, default 'add'
             How the messages of a node are combined. A node no edge reaches gets 0.
         root_weight : tensor, optional
-            ``(in_channels, out_channels)``: adds ``x_i root_weight`` (PyG's ``root_weight=True``).
+            ``(in_channels, out_channels)`` (``x_dst``'s width for a pair): adds ``x_i root_weight``
+            (PyG's ``root_weight=True``).
         bias : tensor, optional
             ``(1, out_channels)``.
 
         Returns
         -------
         tensor
-            ``(num_nodes, out_channels)``.
+            ``(num_nodes, out_channels)`` (``x_dst``'s rows for a pair).
 
         Example
         -------

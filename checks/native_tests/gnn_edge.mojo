@@ -318,7 +318,7 @@ def run_edge_conv_case[E: Exec](mut ex: E, aggr: Int) raises -> List[Float32]:
     var wt = _put(tape, ex, run, w, nE, _EIN * _EOUT, True)
     var rt = _put(tape, ex, run, root, _EIN, _EOUT, True)
     var bt = _put(tape, ex, run, bias, 1, _EOUT, True)
-    var ints: List[Int] = [aggr, 1, 1]
+    var ints: List[Int] = [aggr, 1, 1, 0]
     var fs = List[Float32]()
     var y = gnn_session_op(tape, ex, OPS_GNN_EDGE_CONV, run.x, run.iw, ints, fs)
     _require(tape.rows(y) == _EN and tape.cols(y) == _EOUT, name + ": the result is not (6, 2)")
@@ -794,7 +794,7 @@ def run_refusals[E: Exec](mut ex: E) raises -> List[Float32]:
     bad[4] = 9
     _put_ids(t1, ex, r1, bad)
     _ = _put(t1, ex, r1, _vals(nE * _EIN * _EOUT, UInt64(2), 1.0), nE, _EIN * _EOUT, False)
-    var i1: List[Int] = [GNN_AGG_SUM, 0, 0]
+    var i1: List[Int] = [GNN_AGG_SUM, 0, 0, 0]
     var f1 = List[Float32]()
     try:
         _ = gnn_session_op(t1, ex, OPS_GNN_EDGE_CONV, r1.x, r1.iw, i1, f1)

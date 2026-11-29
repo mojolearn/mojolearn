@@ -107,9 +107,22 @@ def _gnn_edge_set(x: PythonObject, name: String, mut hs: List[Int]) raises:
 def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
     """The session code of frontend code `op` (1300..1302) and its operands, integers and floats."""
     if op == _SOP_GNN_EDGE_CONV:
-        # (x, src, dst, weight, aggr, root_weight, bias): PyG NNConv's aggr names
-        hs = [_gnn_handle(args[0], "x"), _gnn_handle(args[1], "src"), _gnn_handle(args[2], "dst"),
-              _gnn_handle(args[3], "weight")]
+        # (x, src, dst, weight, aggr, root_weight, bias): PyG NNConv's aggr names; x one handle or PyG's bipartite
+        # (x_src, x_dst) pair
+        var b = native_loaded_module("builtins")
+        var kind_x = py_type(args[0])
+        var pair = kind_x is b.tuple or kind_x is b.list
+        var x_dst = -1
+        if pair:
+            if len(args[0]) != 2:
+                raise Error("ValueError: edge_conv: x must be a tensor or an (x_src, x_dst) pair")
+            hs = [_gnn_handle(args[0][0], "x_src")]
+            x_dst = _gnn_handle(args[0][1], "x_dst")
+        else:
+            hs = [_gnn_handle(args[0], "x")]
+        hs.append(_gnn_handle(args[1], "src"))
+        hs.append(_gnn_handle(args[2], "dst"))
+        hs.append(_gnn_handle(args[3], "weight"))
         var aggr = _gnn_word(args[4], "edge_conv: aggr")
         var kind = -1
         if aggr == "add" or aggr == "sum":
@@ -126,7 +139,9 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
             hs.append(_gnn_handle(args[5], "root_weight"))
         if has_bias == 1:
             hs.append(_gnn_handle(args[6], "bias"))
-        ints = [kind, has_root, has_bias]
+        if pair:
+            hs.append(x_dst)
+        ints = [kind, has_root, has_bias, 1 if pair else 0]
         return OPS_GNN_EDGE_CONV
     if op == _SOP_GNN_DMPNN:
         # (atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o, b_i, b_h, depth,
