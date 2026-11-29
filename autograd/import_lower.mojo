@@ -886,6 +886,8 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
             out.append("storage_order=1 is not supported")
         if len(w.k) == sp and len(w.st) == sp and len(w.pads) == 2 * sp and len(w.dil) == sp:
             var o = c.shape(n.outputs[0])
+            if _pool_old_route(w, s, o):
+                return out^  # the square 2-D route the lowering took before lane onnx-ops-2
             var native = _pool_native_out(w, s, _ai(g, n, "ceil_mode", 0) != 0)
             if not _same(_slice(o, 2, len(o)), native):
                 # pads that differ at the two ends are placed first; ONNX then drops a last window that starts
@@ -2111,7 +2113,9 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if sym:
             p = _slice(w.pads, 0, sp)
         else:
-            var fill = Float64(bitcast[DType.float32](UInt32(0xFF800000))) if is_max else 0.0
+            var fill: Float64 = 0.0
+            if is_max:
+                fill = Float64(bitcast[DType.float32](UInt32(0xFF800000)))
             hx = self.pad(hx, counts, fill)
             p = List[Int](length=sp, fill=0)
         # every placed pad is now input, so a pool over the padded value counts it (cip 1)
