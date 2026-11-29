@@ -411,9 +411,12 @@ def _(ml, X, yc, yr, Xh=None):
 
     def cols(res):
         return _h(*[np.asarray(v) for v in res.values()])
+    # lane fixtures-light-2, 2026-11-29: 8 permutations each (were 40 and 20): the draws, the per-replicate sort, the
+    # folded count and both corrections run for any count (one replicate batch, SA_BATCH_WORDS), and both arms
+    # (`_sa_sfin`, n - 1 for n) move the statistic itself
     return _fit(dict(
-        moran=cols(ml.spatial_autocorr(vals, knn, n_perms=40, seed=3)),
-        geary=cols(ml.spatial_autocorr(vals, dt, mode="geary", n_perms=20, seed=5, corr_method="bonferroni",
+        moran=cols(ml.spatial_autocorr(vals, knn, n_perms=8, seed=3)),
+        geary=cols(ml.spatial_autocorr(vals, dt, mode="geary", n_perms=8, seed=5, corr_method="bonferroni",
                                        alternative="greater")),
         raw=cols(ml.spatial_autocorr(vals, knn, genes=[1, 0], transformation=False, two_tailed=True)),
     ))
@@ -474,8 +477,10 @@ def _(ml, X, yc, yr, Xh=None):
     cl = _neighbors_spatial_clusters(pts)
     knn = ml.spatial_neighbors(pts, n_neighs=6)[0]
     libs = (np.arange(len(pts)) % 2).astype(np.int32)
-    z, c = ml.nhood_enrichment(cl, knn, n_perms=30, seed=3)
-    zl, cl2 = ml.nhood_enrichment(cl, knn, libraries=libs, n_perms=20, seed=4)
+    # lane fixtures-light-2, 2026-11-29: 6 permutations each (were 30 and 20): the draws, the sort within libraries
+    # and Welford's fold run for any count, and the ddof arms (`_nh_z`) still differ (6 against 5)
+    z, c = ml.nhood_enrichment(cl, knn, n_perms=6, seed=3)
+    zl, cl2 = ml.nhood_enrichment(cl, knn, libraries=libs, n_perms=6, seed=4)
     occ, iv = ml.co_occurrence(pts, cl, interval=8)
     occ2, iv2 = ml.co_occurrence(pts, cl, interval=np.array([2.0, 0.5, 1.0], np.float32))
     return _fit(dict(nh=_h(z, c), lib=_h(zl, cl2), occ=_h(occ, iv), given=_h(occ2, iv2)))
