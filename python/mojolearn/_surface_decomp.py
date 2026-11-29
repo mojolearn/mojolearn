@@ -53,7 +53,11 @@ FAMILIES = (
                         "x-decomp-pls-fit-calls",
                         "x-decomp-robust-cov-fit-predict",
                         "x-decomp-sparse-pca-fit-calls",
-                        "x-decomp-srp-fit-calls",),
+                        "x-decomp-srp-fit-calls",
+                        # lane sc-sparse-pca-1 (2026-11-28): PCA / TruncatedSVD on a CSR X; the CPU route is
+                        # this binding's tsvd_decomp_native_api_v1 (_native_pca_bridge pca_csr_cpu_decomp).
+                        # RECORD OWED: the release's one verification records it
+                        "x-decomp-pca-csr",),
         inference_lanes=(),
         forest_kinds=(),
         classes=("IncrementalPCA", "GaussianRandomProjection", "SparseRandomProjection", "NMF", "FastICA", "FactorAnalysis", "SpectralEmbedding", "lu_factor", "lstsq", "PLSRegression", "PLSCanonical", "CCA", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparsePCA", "MiniBatchSparsePCA", "LatentDirichletAllocation", "Isomap", "MDS", "ClassicalMDS", "LocallyLinearEmbedding", "MinCovDet", "EllipticEnvelope", "AlternatingLeastSquares", "SparseCoder"),
@@ -121,6 +125,10 @@ TRAINING_LANE_NAMES = {"public-sparse-encode": "sparse_encode (threshold, lasso_
     "x-decomp-pls-fit-calls": "PLSRegression, PLSCanonical, CCA: fit call forms",
     "x-decomp-robust-cov-fit-predict": "EllipticEnvelope: fit_predict",
     "x-decomp-sparse-pca-fit-calls": "SparsePCA, MiniBatchSparsePCA: fit call forms",
-    "x-decomp-srp-fit-calls": "SparseRandomProjection: fit call forms",}
+    "x-decomp-srp-fit-calls": "SparseRandomProjection: fit call forms",
+    # lane sc-sparse-pca-1 (2026-11-28, RECORD OWED)
+    "x-decomp-pca-csr": "PCA, TruncatedSVD: CSR input without densifying",}
 PUBLIC_PENDING_LANES = {"x-decomp-rsvd-rank-deficient": "unwatched",
-                        "public-sparse-encode": "unwatched"}
+                        "public-sparse-encode": "unwatched",
+                        # lane sc-sparse-pca-1 (2026-11-28): new lane; RECORD OWED (the next release record)
+                        "x-decomp-pca-csr": "no reference"}

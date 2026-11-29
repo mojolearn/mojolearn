@@ -86,12 +86,20 @@ def connect(pca_class):
     for mode in (selected, "fast" if selected == "identical" else "identical"):  # glue: fixed native provider images
         try:
             image = _backend.binding("_mojolearn_x_decomp", mode)
-            factory = getattr(image, "x_decomp_store_v1")
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError):
             image = None
+        # The two names are read apart (vfix-host, verify smoke 681314a2cc): the CPU-only install's host
+        # image exports no `x_decomp_store_v1` (NoCpuEntry), and reading both in one `try` dropped its CSR
+        # factory too, so a CSR X was densified there (test_decomp_csr_boundary).
+        try:
+            factory = getattr(image, "x_decomp_store_v1") if image is not None else None
+        except (ImportError, AttributeError, TypeError, ValueError, RuntimeError):
             factory = None
         store[mode] = factory if isinstance(factory, BuiltinFunctionType) else None
-        csr_factory = getattr(image, "tsvd_decomp_native_api_v1", None)
+        try:
+            csr_factory = getattr(image, "tsvd_decomp_native_api_v1", None) if image is not None else None
+        except (ImportError, AttributeError, TypeError, ValueError, RuntimeError):
+            csr_factory = None
         csr[mode] = (csr_factory if isinstance(csr_factory, BuiltinFunctionType)
                      else "ImportError: the decomposition image exports no tsvd_decomp_native_api_v1")
     context["pca_decomp_store"] = store
