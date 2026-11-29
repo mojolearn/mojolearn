@@ -395,6 +395,51 @@ def _(ml, X, yc, yr, Xh=None):
     ))
 
 
+def _neighbors_spatial_clusters(pts):
+    """Three seeded clusters of the 300 spatial points: by x in thirds, so the clusters are spatially
+    segregated (enrichment and co-occurrence then differ from 1 and 0) and every cluster holds tens of cells."""
+    return (pts[:, 0] * np.float32(0.3)).astype(np.int32)
+
+
+@lane("x-neighbors-spatial-ripley")
+def _(ml, X, yc, yr, Xh=None):
+    """ripley (lane spatial-2, 2026-11-29; RECORD OWED): Squidpy's F (the hull, its rejection sampling, the
+    k-NN histogram), G, and L on the convex hull; spatstat's K with the border correction on the hull and the
+    isotropic and translation corrections on the bounding box. Small simulation counts: each code path once."""
+    pts, _grid, _line = _neighbors_spatial_points()
+    cl = _neighbors_spatial_clusters(pts)
+
+    def res(r):
+        return _h(*[np.asarray(v) for k, v in r.items() if k not in ("clusters", "area")])
+    return _fit(dict(
+        f=res(ml.ripley(pts, cl, mode="F", n_simulations=4, n_observations=64, n_steps=12, seed=7)),
+        g=res(ml.ripley(pts, cl, mode="G", n_simulations=3, n_observations=48, n_steps=10, seed=8)),
+        l=res(ml.ripley(pts, cl, mode="L", n_simulations=3, n_observations=48, n_steps=10, seed=9)),
+        kb=res(ml.ripley(pts, cl, mode="K", edge_correction="border", n_simulations=2, n_observations=40,
+                         max_dist=2.0, n_steps=8, seed=10)),
+        ki=res(ml.ripley(pts, cl, mode="L", edge_correction="isotropic", window="bbox", n_simulations=2,
+                         n_observations=40, max_dist=2.0, n_steps=8, seed=11)),
+        kt=res(ml.ripley(pts, cl, mode="K", edge_correction="translation", window="bbox", n_simulations=2,
+                         n_observations=40, support=np.linspace(0, 2, 6, dtype=np.float32), seed=12)),
+    ))
+
+
+@lane("x-neighbors-spatial-nhood")
+def _(ml, X, yc, yr, Xh=None):
+    """nhood_enrichment and co_occurrence (lane spatial-2, 2026-11-29; RECORD OWED): the enrichment of the three
+    clusters on the 6-NN graph with and without libraries (the permutation draws, the sort within libraries,
+    Welford's fold), the co-occurrence with Squidpy's thresholds and with a given interval."""
+    pts, _grid, _line = _neighbors_spatial_points()
+    cl = _neighbors_spatial_clusters(pts)
+    knn = ml.spatial_neighbors(pts, n_neighs=6)[0]
+    libs = (np.arange(len(pts)) % 2).astype(np.int32)
+    z, c = ml.nhood_enrichment(cl, knn, n_perms=30, seed=3)
+    zl, cl2 = ml.nhood_enrichment(cl, knn, libraries=libs, n_perms=20, seed=4)
+    occ, iv = ml.co_occurrence(pts, cl, interval=8)
+    occ2, iv2 = ml.co_occurrence(pts, cl, interval=np.array([2.0, 0.5, 1.0], np.float32))
+    return _fit(dict(nh=_h(z, c), lib=_h(zl, cl2), occ=_h(occ, iv), given=_h(occ2, iv2)))
+
+
 @lane("x-neighbors-fingerprint-knn")
 def _(ml, X, yc, yr, Xh=None):
     """The k-NN estimators on the fingerprint metrics (lane chem-graph-2,
@@ -699,6 +744,11 @@ _batch_decl("n/a:whole-graph function (each point's spatial edges depend on ever
             "there are no input rows to split)", "x-neighbors-spatial-neighbors", revision="expansion-batch-2026-09-28-v1")
 _batch_decl("n/a:whole-graph statistic (each feature's statistic sums over every cell and every edge of the graph; "
             "there are no input rows to split)", "x-neighbors-spatial-autocorr", revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-pattern statistic (each cluster's function counts distances to every other point of the "
+            "pattern and the window comes from all points; there are no input rows to split)",
+            "x-neighbors-spatial-ripley", revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-graph statistic (every count sums over all edges or all pairs of cells; there are no input "
+            "rows to split)", "x-neighbors-spatial-nhood", revision="expansion-batch-2026-09-28-v1")
 
 
 _batch_decl("n/a:fingerprint rows (the estimators take integer or boolean fingerprint rows, not the lane's float "
