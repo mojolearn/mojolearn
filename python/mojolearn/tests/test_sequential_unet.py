@@ -31,14 +31,17 @@ def names(model):
 
 def test_unet_layers_transposed_batch():
     m = UNet(1, 3, 8, depth=2, base_channels=4, numeric_mode="identical")
-    double = ["conv2d", "batch_norm2d", "relu"] * 2
+    # `layers` records the layer kind, not the builder's name: batch_norm2d and instance_norm2d are recorded as
+    # "batch_norm" / "instance_norm" with the spatial rank in their arguments (bindings/sequential_description_pack.mojo,
+    # as test_sequential_blocks_boundary asserts for every Sequential)
+    double = ["conv2d", "batch_norm", "relu"] * 2
     up = ["conv_transpose2d", "concat"]
     want = double + ["max_pool2d"] + double + ["max_pool2d"] + double + up + double + up + double + ["conv2d"]
     assert names(m) == want
     assert m.input_shape == (1, 8, 8)
 
 
-@pytest.mark.parametrize("norm, layer", [("group", "group_norm"), ("instance", "instance_norm2d"), (None, None)])
+@pytest.mark.parametrize("norm, layer", [("group", "group_norm"), ("instance", "instance_norm"), (None, None)])
 def test_unet_norm_and_bilinear(norm, layer):
     m = UNet(2, 1, (4, 8), depth=1, base_channels=4, upsampling="bilinear", norm=norm, num_groups=2)
     got = names(m)
