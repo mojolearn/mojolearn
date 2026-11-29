@@ -6,7 +6,10 @@ spectra, autograd/spectral_api.mojo), so a training step's forward and backward 
 
 The store holds only words (the caller's key, the buffer's address and float count); the buffers themselves are the
 executor's own `alloc` buffers, freed by that executor: on eviction through its `free`, else with everything else
-it allocated when it ends. One owner frees, the executor that allocated.
+it allocated when it ends. One owner frees, the executor that allocated. A POOLED device executor's store is its
+sub-pool's (lane devices-gaps-b, sequence/exec_device.mojo `_SeqPool.kept`): the tables stay taken in the sub-pool when
+the executor ends and the next executor that takes it reads them, so a public call that makes a fresh pooled executor
+(a Sequential predict) uploads none after the first.
 
 Least recently used first out past SEQ_EXEC_KEPT_WORDS, never the SEQ_EXEC_KEPT_RECENT most recently used (one
 operation reads at most four kept buffers together, so a buffer handed out for the operation in progress is never

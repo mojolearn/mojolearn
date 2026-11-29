@@ -465,6 +465,11 @@ struct _SeqPool(Defaultable, Movable):
     var host_n: List[Int]
     var host_free: List[Bool]
     var bytes: Int
+    #: lane devices-gaps-b (2026-11-29): the kept constant tables of a POOLED executor (sequence/exec_kept.mojo) live
+    #: with its sub-pool, so the next executor that takes the sub-pool finds them: a Sequential model's AFNO2D runs on
+    #: a fresh pooled DeviceExec per public call, and its FFT tables were made and uploaded at every call. Their
+    #: device buffers are this sub-pool's `dev` entries, held out of every lease (`_pool_give` keeps them taken).
+    var kept: ExecKept
 
     def __init__(out self):
         self.dev = List[DeviceBuffer[DType.float32]]()
@@ -474,6 +479,7 @@ struct _SeqPool(Defaultable, Movable):
         self.host_n = List[Int]()
         self.host_free = List[Bool]()
         self.bytes = 0
+        self.kept = ExecKept()
 
 
 # OWNED SUB-POOLS (lane r5-proving, 2026-11-23). The pool was ONE process-wide
@@ -503,8 +509,9 @@ struct _SeqPools(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-# V2: a registry of owned sub-pools replaced the one shared pool (new layout).
-comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolsFastV2"
+# V2: a registry of owned sub-pools replaced the one shared pool (new layout). V3 (lane devices-gaps-b): a sub-pool
+# holds its kept tables (`_SeqPool.kept`), a new layout again.
+comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolsFastV3"
 comptime X_SEQUENCE_POOLS = SharedSlot[_SeqPools, _POOL_NAME]
 
 
@@ -536,6 +543,13 @@ def _pool_give(var pool: _SeqPool) raises:
     SEQ_POOL_BYTES, else dropped whole, after the lock is released."""
     for i in range(len(pool.dev_free)):  # small-loop(pool: this owner's device buffers): free flags, no data
         pool.dev_free[i] = True
+    if len(pool.kept.addrs) > 0:
+        # the kept tables stay taken: the next owner reads them (`DeviceExec.kept_find`)
+        for i in range(len(pool.dev)):  # small-loop(pool: this owner's device buffers): kept-address match, no data
+            var at = Int(pool.dev[i].unsafe_ptr())
+            for k in range(len(pool.kept.addrs)):  # small-loop(kept: a few tables): address match, no data
+                if pool.kept.addrs[k] == at:
+                    pool.dev_free[i] = False
     for i in range(len(pool.host_free)):  # small-loop(pool: this owner's pinned stages): free flags, no data
         pool.host_free[i] = True
     var reg = X_SEQUENCE_POOLS.get_or_create_ptr()
@@ -1731,16 +1745,44 @@ struct DeviceExec(Exec, Movable):
         _ = vs^
 
     def kept_find(mut self, key: Int) -> Int:
+        # lane devices-gaps-b: a pooled executor's kept tables are its sub-pool's (`_SeqPool.kept`), so they outlive
+        # the executor with the sub-pool and the next owner finds them
+        if self.pooled:
+            var pool = self._own_pool()
+            return pool[].kept.find(key)
         return self.kept.find(key)
 
     def kept_add(mut self, key: Int, p: FP, n: Int) raises:
         # an evicted buffer is freed like any other: its storage goes at the next sync, after the queued kernels
+        if self.pooled:
+            var pool = self._own_pool()
+            pool[].kept.add(key, Int(p), n)
+            while True:  # driver-loop: over the kept store's evictions (a few tables)
+                var gone = pool[].kept.evict()
+                if gone == 0:
+                    break
+                self._free_kept_pooled(gone)
+            return
         self.kept.add(key, Int(p), n)
         while True:  # driver-loop: over the kept store's evictions (a few tables)
             var gone = self.kept.evict()
             if gone == 0:
                 break
             self.free(FP(unsafe_from_address=gone))
+
+    def _free_kept_pooled(mut self, addr: Int) raises:
+        """An evicted kept table of the sub-pool: this executor's own lease goes through `free`; a table an earlier
+        owner kept is the sub-pool's entry, released at the next sync like a freed lease (after the queued kernels)."""
+        for i in range(len(self.base)):  # small-loop(base: buffers this Exec allocated): address lookup, no data
+            if self.base[i] == addr:
+                self.free(FP(unsafe_from_address=addr))
+                return
+        var pool = self._own_pool()
+        for j in range(len(pool[].dev)):  # small-loop(pool: this owner's device buffers): address lookup, no data
+            if Int(pool[].dev[j].unsafe_ptr()) == addr:
+                self.retired_pdev.append(j)
+                return
+        raise Error("sequence: an evicted kept table names no buffer of this executor's sub-pool")
 
     def sync(mut self) raises:
         var staged_bytes = self._profile_staged_bytes()
