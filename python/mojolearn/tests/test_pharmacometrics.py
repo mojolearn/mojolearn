@@ -166,3 +166,43 @@ def test_public_names():
     assert pmx.__all__ == ["vpc", "npde"]
     with pytest.raises(TypeError):
         pmx.vpc(np.zeros(3), np.zeros(3), np.zeros((2, 3)), callback=lambda: None)
+
+
+def _nlme_design(n_sub=12):
+    ids = np.repeat(np.arange(1, n_sub + 1), 6).astype(np.float32)
+    t = np.tile(np.array([0, 0.5, 1, 2, 4, 8], np.float32), n_sub)
+    amt = np.where(t == 0, 100, 0).astype(np.float32)
+    return ids, t, amt
+
+
+def test_nlme_simulate_replicates():
+    ids, t, amt = _nlme_design()
+    m = mojolearn.NonlinearMixedEffects(theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01])
+    one = np.asarray(m.simulate(ids, t, AMT=amt, seed=4))
+    five = np.asarray(m.simulate(ids, t, AMT=amt, seed=4, n_replicates=5))
+    three = np.asarray(m.simulate(ids, t, AMT=amt, seed=4, n_replicates=3))
+    assert five.shape == (5, ids.size) and five.dtype == np.float32
+    np.testing.assert_array_equal(five[0], one)          # replicate 0 is the single simulation
+    np.testing.assert_array_equal(five[:3], three)       # a replicate does not depend on the replicate count
+    obs = t > 0
+    assert np.isnan(five[:, ~obs]).all() and np.isfinite(five[:, obs]).all()
+    assert not np.array_equal(five[1], five[2])
+    with pytest.raises(ValueError, match="n_replicates"):
+        m.simulate(ids, t, AMT=amt, n_replicates=0)
+    with pytest.raises(TypeError, match="n_replicates"):
+        m.simulate(ids, t, AMT=amt, n_replicates=2.0)
+
+
+def test_vpc_and_npde_from_nlme_replicates():
+    ids, t, amt = _nlme_design()
+    m = mojolearn.NonlinearMixedEffects(theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01])
+    obs = t > 0
+    dv = np.asarray(m.simulate(ids, t, AMT=amt, seed=1))[obs]
+    sim = np.asarray(m.simulate(ids, t, AMT=amt, seed=2, n_replicates=200))[:, obs]
+    v = pmx.vpc(t[obs], dv, sim, bins=np.array([0.25, 0.75, 1.5, 3, 6, 9], np.float32))
+    assert v["bin_count"].sum() == obs.sum()
+    lo, hi = v["sim_quantiles_ci"][0, :, 1, 0], v["sim_quantiles_ci"][0, :, 1, -1]
+    assert np.all(lo <= hi)
+    d = pmx.npde(dv, sim, ids[obs].astype(np.int32))
+    # the data were simulated from the model itself: the global test should not reject at 1%
+    assert d["npde_tests"]["p_global"] > 0.01

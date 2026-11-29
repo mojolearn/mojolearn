@@ -25,6 +25,7 @@ struct NlmeRequest(Copyable, Movable):
     var eta: List[Float32]       # predict: n_sub x MQ etas (zeros for a subject not fitted)
     var seed: UInt64
     var pred_only: Bool          # predict: PRED and IPRED only, no residuals
+    var n_rep: Int               # simulate: replicates in the one launch (lane nlme-sim-1)
 
 
 trait NlmeColumn:
@@ -67,4 +68,4 @@ def nlme_predict_on[B: NlmeBackend](mut be: B, req: NlmeRequest) raises -> List[
 
 
 def nlme_simulate_on[B: NlmeBackend](mut be: B, req: NlmeRequest) raises -> List[Float32]:
-    return be.simulate(_phi32(req.phi), req.seed)
+    return be.simulate(_phi32(req.phi), req.seed, req.n_rep)

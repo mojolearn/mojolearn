@@ -83,15 +83,21 @@ def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub
 
 def nlme_simulate_kernel(
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32, seed_hi: UInt32,
-    eta: NF, sim: NF, n_sub: Int32,
+    eta: NF, sim: NF, n_sub: Int32, n_rep: Int32, n_rec: Int32, eta_more: NF,
 ):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t >= Int(n_sub):
+    """One (replicate, subject) per thread (lane nlme-sim-1: every replicate in this one launch). Replicate 0's
+    etas go to the accepted table, the others' to `eta_more`; replicate r's DV to sim[r n_rec ..]."""
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var ns = Int(n_sub)
+    if u >= ns * Int(n_rep):
         return
+    var r = u // ns
+    var t = u % ns
     var s = spec_read(sp, fs)
     var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
-    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t,
-                          eta + t * MQ, sim)
+    var ep = eta + t * MQ if r == 0 else eta_more + (u - ns) * MQ
+    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r, ns,
+                          ep, sim + r * Int(n_rec))
 
 
 @always_inline
@@ -316,18 +322,22 @@ struct NlmeDevice(NlmeBackend):
             self.ctx.enqueue_copy(dst_buf=self.d_eta_b, src_ptr=eta.unsafe_ptr())
         self.ctx.synchronize()
 
-    def simulate(mut self, phi: List[Float32], seed: UInt64) raises -> List[Float32]:
+    def simulate(mut self, phi: List[Float32], seed: UInt64, n_rep: Int) raises -> List[Float32]:
         self._upload_phi(phi)
-        var sim = self.ctx.enqueue_create_buffer[DType.float32](self.n_rec)
+        var sim = self.ctx.enqueue_create_buffer[DType.float32](n_rep * self.n_rec)
         var eta = self._acc()
+        # replicates 1 .. n_rep - 1 keep their etas here (one word when there are none)
+        var more = self.ctx.enqueue_create_buffer[DType.float32](max(1, (n_rep - 1) * self.n_sub * MQ))
         self.ctx.enqueue_function[nlme_simulate_kernel](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
-            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+            Int32(n_rep), Int32(self.n_rec), more.unsafe_ptr(),
+            grid_dim=(_blocks(n_rep * self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var out = List[Float32](length=self.n_rec, fill=Float32(0.0))
+        var out = List[Float32](length=n_rep * self.n_rec, fill=Float32(0.0))
         self.ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=sim)
         self.ctx.synchronize()
+        _ = more^
         _ = sim^
         return out^

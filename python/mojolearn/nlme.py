@@ -182,16 +182,26 @@ class NonlinearMixedEffects:
         return _NLME(self, _OP_PREDICT, (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind), _CONTEXT)
 
     def simulate(self, ID, TIME, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
-                 ADDL=None, COV=None, seed=0):
+                 ADDL=None, COV=None, seed=0, n_replicates=None):
         """Simulate observations from the model.
 
         Each subject's random effects are drawn from N(0, OMEGA) and each
         observation's residual from the error model, from ``seed``. Uses the
         fitted estimates when fitted, else the initial estimates.
 
+        ``n_replicates`` simulates that many replicates of the whole data
+        set at once (NONMEM's ``$SIMULATION NSUBPROBLEMS``), each subject of
+        each replicate from its own random streams, so a replicate's values do
+        not depend on how many replicates are drawn or where they run. The
+        rows are what :func:`mojolearn.pharmacometrics.vpc` and
+        :func:`mojolearn.pharmacometrics.npde` take as ``simulated`` (at the
+        observation records).
+
         Returns
         -------
-        Array of float32, shape (n_records,)
+        Array of float32, shape (n_records,), or (n_replicates, n_records) when ``n_replicates`` is given
             Simulated DV of each observation record (NaN on other records).
+            Replicate 0 equals the single simulation with the same ``seed``.
         """
-        return _NLME(self, _OP_SIMULATE, (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed), _CONTEXT)
+        return _NLME(self, _OP_SIMULATE, (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed,
+                                          n_replicates), _CONTEXT)

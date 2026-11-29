@@ -198,7 +198,7 @@ struct NlmeHost(NlmeBackend):
         else:
             self.eta_b = eta.copy()
 
-    def simulate(mut self, phi: List[Float32], seed: UInt64) raises -> List[Float32]:
+    def simulate(mut self, phi: List[Float32], seed: UInt64, n_rep: Int) raises -> List[Float32]:
         self._set_phi(phi)
         var sp = _ip(self.spec)
         var fsp = _fp(self.fs)
@@ -209,14 +209,24 @@ struct NlmeHost(NlmeBackend):
         var cov = _fp(self.rec.sub_cov)
         var ncov = self.rec.ncov
         var eta = self._acc()
-        var sim = List[Float32](length=self.rec.n_rec, fill=Float32(0.0))
+        var n_rec = self.rec.n_rec
+        var n_sub = self.rec.n_sub
+        var sim = List[Float32](length=n_rep * n_rec, fill=Float32(0.0))
         var simp = _fp(sim)
+        # replicates 1 .. n_rep - 1 keep their etas here (lane nlme-sim-1; the device kernel's `eta_more`)
+        var more = List[Float32](length=max(1, (n_rep - 1) * n_sub * MQ), fill=Float32(0.0))
+        var morep = _fp(more)
 
-        def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
-                                 imm eta, imm simp, imm seed}:
+        def subject(u: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
+                              imm eta, imm simp, imm seed, imm n_sub, imm n_rec, imm morep}:
+            var r = u // n_sub
+            var sidx = u % n_sub
             var s = spec_read(sp, fsp)
+            var ep = eta + sidx * MQ if r == 0 else morep + (u - n_sub) * MQ
             nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
-                                  sidx, eta + sidx * MQ, simp)
+                                  sidx, r, n_sub, ep, simp + r * n_rec)
 
-        host_parallelize(subject, self.rec.n_sub)
+        # one task per (replicate, subject): independent units across every core
+        host_parallelize(subject, n_rep * n_sub)
+        _ = more^
         return sim^

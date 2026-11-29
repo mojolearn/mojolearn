@@ -113,7 +113,7 @@ def one_cmt_settings(method: Int, error: Int) -> NlmeSettings:
 def simulate_into[B: NlmeBackend](mut be: B, mut pop: Population, req: NlmeRequest, seed: UInt64) raises:
     """The family's own simulation at req.phi into pop.dv (sorted order is the
     population's order)."""
-    var sim = be.simulate(_phi32(req.phi), seed)
+    var sim = be.simulate(_phi32(req.phi), seed, 1)
     for i in range(pop.n()):
         pop.dv[i] = sim[i] if pop.evid[i] == Float32(0.0) else Float32(0.0)
 
