@@ -1,0 +1,17 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+index 64ed66405b..c3e3e5fa00 100644
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -390,7 +390,11 @@ def _rp_hblk(t: Int, g: GA):
+         h.unsafe_store(2 * k + 1, Int32(w))
+         k += 1
+         w -= 1
+-    for e in range(k):
++    var marked = k
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-hull-blocks-cpu (lane spatial-4): a hull block flags its lower chain only, so the upper hull's vertices are lost, the CPU bindings only
++        marked = lower - 1
++    for e in range(marked):
+         fl.unsafe_store(Int(h.unsafe_load(2 * e + 1)), Int32(1))
+ 
+ 
