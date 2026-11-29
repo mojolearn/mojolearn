@@ -279,6 +279,9 @@ _LAZY_NAMES = {
     "ClippedStandardScaler": "._expansion_prep", "HighlyVariableGenes": "._expansion_prep", "RegressOut": "._expansion_prep",
     "Scrublet": "._expansion_prep",
     "ArcsinhTransformer": "._expansion_prep",  # lane sc-cyto-1
+    # lane survival-1: the survival functions
+    "KaplanMeierFitter": "._expansion_prep", "logrank_test": "._expansion_prep",
+    "multivariate_logrank_test": "._expansion_prep",
     "PolynomialFeatures": "._expansion_prep", "SplineTransformer": "._expansion_prep",
     "Binarizer": "._expansion_prep", "LabelEncoder": "._expansion_prep", "LabelBinarizer": "._expansion_prep",
     "MultiLabelBinarizer": "._expansion_prep", "IterativeImputer": "._expansion_prep",
