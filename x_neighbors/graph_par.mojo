@@ -3481,7 +3481,9 @@ def _ld_kl_quality[E: GExec](mut ex: E, g: GA, gb: Int, nn: Int) raises -> Float
     return ex.get_f(L_FV, 1)
 
 
-def _ld_quality[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, res: Float32, labels_slot: Int) raises -> Float32:
+def _ld_quality[E: GExec, //, KQ: Int = 0](
+    mut ex: E, g: GA, n: Int, res: Float32, labels_slot: Int,
+) raises -> Float32:
     """The quality of the original graph under the labels in L_LAB
     (labels_slot == L_LAB) or L_BEST: sizes 1, node weights, the totals
     rebuilt, the blocked fold. KQ (lane ref-gaps-3): LD_SIG / LD_SUR also
@@ -3651,6 +3653,8 @@ def _ld_run[E: GExec](
         var pairs = Float64(n) * Float64(n - 1) * 0.5
         g.x1 = Float32(pairs)
         res = Float32(Float64(mtot) / pairs) if pairs > 0.0 else Float32(0)
+        # on the base arguments too, so every stage built from g (the quality folds, the rebuilds) reads p
+        g.x0 = res
         if quality == LD_SIG:
             _ld_iterate[LD_SIG](ex, g, n, nnz, n_iterations, res, mix, labels, info)
         else:
