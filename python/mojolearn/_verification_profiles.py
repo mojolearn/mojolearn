@@ -89,6 +89,9 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # scvi-1 begin: the special-function family, one seeded backward and a three-step fit
                           'ops-special-count',
                           # scvi-1 end
+                          # scvi-2 begin: seeded draws, and SCVI's seeded fits
+                          'ops-count-samplers', 'neural-scvi',
+                          # scvi-2 end
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',

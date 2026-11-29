@@ -1,0 +1,13 @@
+diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
+index 70cb079371..63d8790df8 100644
+--- a/autograd/scvi_sabotage.mojo
++++ b/autograd/scvi_sabotage.mojo
+@@ -9,7 +9,7 @@
+ #       other than 0 draws the counter-0 counts.
+ from std.sys.compile import is_defined
+ 
+-comptime SCVI_SABOTAGE_KL = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL"]()
++comptime SCVI_SABOTAGE_KL = True  # SABOTAGE
+ comptime SCVI_SABOTAGE_KL_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL_HOST"]()
+ comptime SCVI_SABOTAGE_SAMPLE_COUNTER = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER"]()
+ comptime SCVI_SABOTAGE_SAMPLE_COUNTER_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER_HOST"]()
