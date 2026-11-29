@@ -2042,6 +2042,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 # point on one plane from n (none)
                 var info3: List[Int32] = [Int32(0), Int32(n), Int32(n)]
                 ex.up_i(S_INFO, Int(info3.unsafe_ptr()), 3)
+                _ = info3^  # up_i read it through an address (it drains before returning)
                 var chunk = sd_star_chunk(n, cap)
                 var sq = q
                 var p0 = 0
@@ -2065,6 +2066,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 # the maximum degree from 0, the lowest repeated point from n (none)
                 var info0: List[Int32] = [Int32(0), Int32(n)]
                 ex.up_i(S_INFO, Int(info0.unsafe_ptr()), 2)
+                _ = info0^
                 ex.run(SP_WRAP, n, q)
                 var flags = ex.get_is(S_INFO, 2)
                 if Int(flags[1]) < n:
@@ -2113,6 +2115,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
                 var kept0: List[Int32] = [Int32(0), Int32(0)]
                 ex.up_i(S_INFO, Int(kept0.unsafe_ptr()), 2)
+                _ = kept0^
                 ex.run(SG_NC_PRUNE, edges, q)
                 base = ex.get_i(S_INFO, 0)
                 bk = gp_sort(ex, g, S_EKEY, S_EKEY2, edges)
@@ -2125,6 +2128,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             ex.run(SP_ROW_START, n + 1, br)
             var ring0: List[Int32] = [Int32(0), Int32(0)]
             ex.up_i(S_INFO, Int(ring0.unsafe_ptr()), 2)
+            _ = ring0^
             var rq = q
             rq.n4 = bk
             rq.n5 = 0
@@ -2152,6 +2156,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             ek = rq.n6
             ipar[P_ENTRIES] = Int32(entries)
             ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
+            _ = ipar^
             var eg = q
             eg.n4 = ek
             ex.run(SG_EVAL_GRID, entries, eg)
@@ -2163,6 +2168,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 entries = edges + n
             ipar[P_ENTRIES] = Int32(entries)
             ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
+            _ = ipar^
             ek = gp_sort(ex, g, S_EKEY, S_EKEY2, entries) if entries > 0 else S_EKEY
             var ev = q
             ev.n4 = ek
@@ -2193,6 +2199,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 thr = b - diff * (1.0 - gamma)
             fpar[Q_THR] = sp_float_below(thr)
             ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
+            _ = fpar^
             ex.run(SP_PRUNE, entries, q)
         ex.run(SP_FLAGS, entries, q)
         gp_scan(ex, g, S_FC, S_FCP, entries)
