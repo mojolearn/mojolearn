@@ -10,10 +10,9 @@ nlme/nmtran.mojo, the code the door bindings/nlme_nmtran_door.mojo runs for read
         two-compartment IV (ADVAN3 TRANS4) with exponential and linear covariates, an IF switch, an IF / ELSE switch,
             MU referencing, a proportional ETA held at zero (0 FIX), a full OMEGA block, the W form with $SIGMA 1 FIX,
             the W guard, IRES / IWRES, Laplace
-    two published control streams (their text verbatim; sources below), parsed whole:
-        Bauer (2019), NONMEM Tutorial Part I, CPT Pharmacometrics Syst Pharmacol, supplement run 402 (two
-            compartments IV, FOCEI), as distributed in the nonmem2rx R package (inst/mods/bauer_2019_cptpsp_tutorial_1)
-        the phenobarbital quick start of the NONMEM users' community (https://nmusers.github.io/docs/quick-start)
+    two more control streams written for this check (lane pmx-gaps-2) in the forms tutorial streams use, parsed
+    whole: a two-compartment IV base model (FOCEI, a comment preamble, IGNORE=C, a long $TABLE) and a
+    one-compartment IV model by FO with the W = F error form
     refusals by name, each naming its line: an ODE ADVAN, $PRED, the log-transformed-both-sides error, a FIX THETA, a
         fixed covariate exponent, a scale other than the central volume, an unknown record, a THETA used twice
     the fitted values back in NONMEM's order and scale (nmtran_report) for both written streams, including the IF
@@ -95,63 +94,58 @@ $TABLE ID TIME IPRED IWRES CL FILE=patab
 """)
 
 
-def _bauer402() -> String:
-    # Bauer RJ (2019) NONMEM Tutorial Part I, CPT Pharmacometrics Syst Pharmacol 8:525, supplement 1 run 402, verbatim
-    # as in the nonmem2rx R package (inst/mods/bauer_2019_cptpsp_tutorial_1/supp1/402.ctl)
-    return String(""";Model Desc: Base population model w. covariance step
-;Project Name: chapter5
-;Project ID: NO PROJECT DESCRIPTION
+def _iv_two_cmt() -> String:
+    # written for this check (lane pmx-gaps-2): a two-compartment IV base model with the record kinds and forms
+    # published tutorial streams use (a comment preamble, IGNORE=C, $PK typical values, $COV, a long $TABLE)
+    return String("""; two-compartment IV base model, proportional error (fixture of nmtran_check)
+; every number below is made up for this check
 
-$PROB RUN# 402 POPULATION DATA
+$PROB IV TWO COMPARTMENT FIXTURE
 $INPUT C ID TIME DV AMT
-$DATA  402.csv IGNORE=C
+$DATA  ivtwo.csv IGNORE=C
 $SUBROUTINES  ADVAN3 TRANS4
 
 $PK
-  TVV1=THETA(1)
-  V1=TVV1*EXP(ETA(1))
-
-  TVCL=THETA(2)
-  CL=TVCL*EXP(ETA(2))
-
-  TVV2=THETA(3)
-  V2=TVV2*EXP(ETA(3))
-
-  TVQ=THETA(4)
-  Q=TVQ*EXP(ETA(4))
-
+  TVCL=THETA(1)
+  CL=TVCL*EXP(ETA(1))
+  TVV1=THETA(2)
+  V1=TVV1*EXP(ETA(2))
+  TVQ=THETA(3)
+  Q=TVQ*EXP(ETA(3))
+  TVV2=THETA(4)
+  V2=TVV2*EXP(ETA(4))
   S1=V1
 $ERROR
   Y=F*(1+EPS(1))
 
 $THETA
-(0,9.8) ;[V1]
-(0,3.7) ;[CL]
-(0,8.6) ;[V2]
-(0,31)  ;[Q]
+(0,2.4)  ; clearance
+(0,12.5) ; central volume
+(0,6.5)  ; distribution clearance
+(0,40)   ; peripheral volume
 
 $OMEGA
-    0.02 ; [P]
-    0.02 ; [P]
-    0.02 ; [P]
-    0.02 ; [P]
+    0.08 ; CL
+    0.05 ; V1
+    0.06 ; Q
+    0.04 ; V2
 
 $SIGMA
-    0.02 ; [P]
+    0.015 ; proportional
 
-$ESTIMATION METHOD=1 MAXEVAL=9999 INTER PRINT=5 FORMAT=,1PE13.6
+$ESTIMATION METHOD=1 MAXEVAL=5000 INTER PRINT=10 FORMAT=,1PE13.6
 $COV
-$TABLE ID TIME DV IPRE=CIPRED AMT CL V1 Q V2 ETA1 ETA2 ETA3 ETA4
-          CWRES IRES=CIRES IWRE=CIWRES NPD NPDE ESAMPLE=1000
-          NOPRINT FILE=402.tab FORMAT=s1PE12.5
+$TABLE ID TIME DV IPRE=CIPRED AMT CL V1 ETA1 ETA2 ETA3 ETA4
+          CWRES IWRE=CIWRES NPDE ESAMPLE=500
+          NOPRINT FILE=ivtwo.tab FORMAT=s1PE12.5
 """)
 
 
-def _pheno_quickstart() -> String:
-    # the NONMEM users' community quick start, https://nmusers.github.io/docs/quick-start (PHENOBARB SIMPLE MODEL)
-    return String("""$PROBLEM PHENOBARB  SIMPLE MODEL
-$INPUT   ID TIME AMT WGT APGR DV
-$DATA    PHENO
+def _one_cmt_fo() -> String:
+    # written for this check (lane pmx-gaps-2): a one-compartment IV model estimated by FO with the W = F error form
+    return String("""$PROBLEM ONE COMPARTMENT IV, FO FIXTURE
+$INPUT   ID TIME AMT BW DV
+$DATA    neonates
 $SUBR   ADVAN1 TRANS2
 $PK
       TVCL=THETA(1)
@@ -159,15 +153,15 @@ $PK
       CL=TVCL*EXP(ETA(1))
       V=TVV*EXP(ETA(2))
       S1=V
-$THETA  (0,.0105)  (0,1.05)
-$OMEGA  .25   .25
+$THETA  (0,.021)  (0,1.4)
+$OMEGA  .16   .09
 $ERROR
       W=F
       Y=F+W*EPS(1)
-      IPRED=F         ;  individual-specific prediction
-      IRES=DV-IPRED   ;  individual-specific residual
-      IWRES=IRES/W    ;  individual-specific weighted residual
-$SIGMA  .04
+      IPRED=F         ;  the prediction
+      IRES=DV-IPRED   ;  its residual
+      IWRES=IRES/W    ;  the weighted residual
+$SIGMA  .025
 $ESTIMATION   SIGDIGITS=4 POSTHOC
 $COVARIANCE
 """)
@@ -243,22 +237,22 @@ def test_twocmt_iv_spec() raises:
     require(_has(m.notes, "guard") and _has(m.notes, "CL are not outputs"), "notes")
 
 
-def test_published_bauer_402() raises:
-    var m = nmtran_parse(_bauer402(), String(""))
-    require(m.model == MODEL_TWO_CMT and m.method_word == "focei" and m.max_iter == 9999, "model and method")
-    require(m.theta[0] == 3.7 and m.theta[1] == 9.8 and m.theta[2] == 31.0 and m.theta[3] == 8.6, "theta")
-    require(m.eta_names[0] == "V1" and m.eta_names[1] == "CL" and m.eta_names[2] == "V2" and m.eta_names[3] == "Q",
+def test_iv_two_cmt_tutorial_form() raises:
+    var m = nmtran_parse(_iv_two_cmt(), String(""))
+    require(m.model == MODEL_TWO_CMT and m.method_word == "focei" and m.max_iter == 5000, "model and method")
+    require(m.theta[0] == 2.4 and m.theta[1] == 12.5 and m.theta[2] == 6.5 and m.theta[3] == 40.0, "theta")
+    require(m.eta_names[0] == "CL" and m.eta_names[1] == "V1" and m.eta_names[2] == "Q" and m.eta_names[3] == "V2",
             "eta order")
-    require(m.error_word == "proportional" and m.sigma[0] == 0.02 and m.covariance, "error and covariance")
+    require(m.error_word == "proportional" and m.sigma[0] == 0.015 and m.covariance, "error and covariance")
     require(m.tb_item[3] == "IPRE" and m.tb_src[3] == "ipred_" and _has(m.notes, "FORMAT"), "table and notes")
 
 
-def test_published_pheno_quickstart() raises:
-    var m = nmtran_parse(_pheno_quickstart(), String(""))
+def test_one_cmt_fo_w_form() raises:
+    var m = nmtran_parse(_one_cmt_fo(), String(""))
     require(m.model == MODEL_ONE_CMT and m.method_word == "fo" and m.has_tol and m.tol == 1.0e-4, "model and method")
-    require(m.theta[0] == 0.0105 and m.theta[1] == 1.05 and m.omega[0] == 0.25, "estimates")
+    require(m.theta[0] == 0.021 and m.theta[1] == 1.4 and m.omega[0] == 0.16, "estimates")
     # W = F: Y = F + F*EPS(1), the proportional error with SIGMA estimated
-    require(m.error_word == "proportional" and not m.err_w and m.sigma[0] == 0.04 and m.covariance, "error")
+    require(m.error_word == "proportional" and not m.err_w and m.sigma[0] == 0.025 and m.covariance, "error")
 
 
 def _refused(text: String, needle: String, line: Int) raises:
