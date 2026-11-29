@@ -24,6 +24,7 @@
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
 from autograd.rankn_api import rn_shape
+from autograd.nn_conv import nn_upsample3d
 from autograd.nn_conv import nn_pad, nn_upsample, nn_pixel_shuffle, up_scale, NNC_PAD_REFLECT, NNC_PAD_REPLICATE
 from autograd.nn_conv_blocks import _up_out
 from autograd.session_ops_layer_sabotage import SOL_SABOTAGE_PIXEL_SHUFFLE, SOL_SABOTAGE_PIXEL_SHUFFLE_HOST
@@ -32,6 +33,7 @@ comptime OPS_INTERPOLATE = 150
 comptime OPS_PIXEL_SHUFFLE = 151
 comptime OPS_PIXEL_UNSHUFFLE = 152
 comptime OPS_PAD_MODE = 153
+comptime OPS_INTERPOLATE3D = 154  # lane onnx-ops-3: nn_upsample3d, recorded by the ONNX importer
 
 # the interpolate mode words
 comptime RSZ_NEAREST = 0
@@ -195,3 +197,21 @@ def session_pad_mode[E: Exec](
             raise Error("ValueError: pad: a 'reflect' count must be smaller than the axis it pads")
     var kernel_mode = NNC_PAD_REFLECT if mode == RSZ_PAD_REFLECT else NNC_PAD_REPLICATE
     return nn_pad(tape, ex, x, left, right, top, bottom, kernel_mode, Float32(0))
+
+
+def session_interpolate3d[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, ints: List[Int], fs: List[Float32],
+) raises -> Tensor:
+    """lane onnx-ops-3: code 154, the 3-D upsampling of x (N, C, D, H, W) (autograd/nn_conv.mojo nn_upsample3d, lane
+    nn-layers-3d): ints [trilinear (0 nearest, 1 trilinear), align_corners (0, 1), OD, OH, OW], floats the source
+    scales [scale_d, scale_h, scale_w] (nn_conv.mojo up_scale's, resolved by the caller). Recorded by the ONNX
+    importer; ops.Session's door does not name it."""
+    if len(ints) != 5 or len(fs) != 3:
+        raise Error("ops: interpolate3d takes one tensor, 5 integers and 3 floats")
+    if tape.shape_of(x).ndim != 5:
+        raise Error("ValueError: interpolate3d: x must be (N, C, D, H, W)")
+    if ints[0] != 0 and ints[0] != 1:
+        raise Error("ValueError: interpolate3d: unknown mode word " + String(ints[0]))
+    if ints[1] == 1 and ints[0] == 0:
+        raise Error("ValueError: interpolate3d: align_corners can only be set with mode 'trilinear'")
+    return nn_upsample3d(tape, ex, x, ints[2], ints[3], ints[4], fs[0], fs[1], fs[2], ints[0] == 1, ints[1] == 1)

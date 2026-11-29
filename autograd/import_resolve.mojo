@@ -1321,6 +1321,176 @@ def _r_bernoulli(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     return res^
 
 
+def _static_floats(g: OnnxGraph, name: Int, mut out: List[Float64]) -> Bool:
+    """The values of a static float tensor (an initializer or a Constant node's, float32 / float64 / float16), at
+    most 8 of them (a Resize's scales: one per axis)."""
+    var t = g.init_of(name)
+    var rec: TRec
+    if t >= 0:
+        rec = g.inits[t].copy()
+    else:
+        var found = False
+        rec = TRec(S_EMPTY, DT_F32, List[Int](), -1, 0, 0, List[Int]())
+        for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of one constant)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == name:
+                if g.st.text(g.nodes[i].op) != "Constant":
+                    return False
+                var kv = _last_attr(g.st, g.nodes[i].attrs, "value")
+                if kv < 0 or g.nodes[i].attrs[kv].kind != AK_TENSOR or len(g.nodes[i].attrs[kv].tensors) == 0:
+                    return False
+                rec = g.nodes[i].attrs[kv].tensors[0].copy()
+                found = True
+                break
+        if not found:
+            return False
+    var cnt = rec.numel()
+    var w = 4 if rec.dtype == DT_F32 else (8 if rec.dtype == DT_F64 else (2 if rec.dtype == DT_F16 else 0))
+    if w == 0 or cnt > 8 or rec.nbytes < w * cnt:
+        return False
+    var base = _graph_addr(g, rec.buf)
+    if base == 0 and cnt > 0:
+        return False
+    out = List[Float64]()
+    for e in range(cnt):  # cpu-route: model file parsing (one scale per axis)
+        var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + rec.off + e * w)
+        var u = UInt64(0)
+        for k in range(w):  # cpu-route: model file parsing (bytes of one scale)
+            u |= UInt64(p[k]) << UInt64(8 * k)
+        if w == 4:
+            out.append(Float64(bitcast[DType.float32](u.cast[DType.uint32]())))
+        elif w == 8:
+            out.append(bitcast[DType.float64](u))
+        else:
+            out.append(Float64(bitcast[DType.float16](u.cast[DType.uint16]())))
+    return True
+
+
+struct ResizePlan(Movable):
+    """lane onnx-ops-3: an ONNX Resize (opset 11+) or Upsample (opset 7-9) as the native upsampling: the output
+    shape, linear (else nearest), align_corners, and the spatial sizes or scales the node gives."""
+    var out: List[Int]
+    var linear: Bool
+    var align: Bool
+    var by_sizes: Bool
+    var scales: List[Float64]  # spatial axes (by_sizes False)
+
+    def __init__(out self):
+        self.out = List[Int]()
+        self.linear = False
+        self.align = False
+        self.by_sizes = False
+        self.scales = List[Float64]()
+
+
+def resize_plan(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> ResizePlan:
+    """The supported subset of Resize / Upsample, everything else refused by name. The native upsampling is
+    PyTorch's interpolate: 'nearest' is ONNX mode nearest with coordinate_transformation_mode asymmetric and
+    nearest_mode floor; 'linear' / 'bilinear' / 'trilinear' are mode linear with half_pixel (pytorch_half_pixel
+    when every output axis is longer than 1) or align_corners. Spatial axes 1 to 3 (rank 3 to 5); the batch and
+    channel axes keep their size; scales or sizes static."""
+    var p = ResizePlan()
+    var op = g.st.text(n.op)
+    var s = c.shape(_in(n, 0))
+    var r = len(s)
+    if r < 3 or r > 5:
+        raise Error("input " + fmt_tuple(s) + ": 1-D, 2-D and 3-D resizing of (N, C, ...) is supported")
+    var mode = _as(g, n, "mode", "nearest")
+    var ctm = String("asymmetric")
+    var nmode = String("floor")
+    var scales_in = 1
+    var sizes_in = -1
+    if op == "Resize":
+        ctm = _as(g, n, "coordinate_transformation_mode", "half_pixel")
+        nmode = _as(g, n, "nearest_mode", "round_prefer_floor")
+        if _ai(g, n, "antialias", 0) != 0:
+            raise Error("antialias=1 is not supported")
+        if _ai(g, n, "exclude_outside", 0) != 0:
+            raise Error("exclude_outside=1 is not supported")
+        if _has(g, n, "axes"):
+            var ax = List[Int]()
+            _ = _ail(g, n, "axes", ax)
+            var full = len(ax) == r
+            for i in range(len(ax)):  # cpu-route: model file parsing (one per axis)
+                if full and _norm_axis(ax[i], r) != i:
+                    full = False
+            if not full:
+                raise Error("axes " + fmt_tuple(ax) + " (only every axis in order is supported)")
+        var kar = _as(g, n, "keep_aspect_ratio_policy", "stretch")
+        if kar != "stretch":
+            raise Error("keep_aspect_ratio_policy=" + py_repr(kar) + " (only 'stretch' is supported)")
+        scales_in = 2
+        sizes_in = 3
+        if g.opset > 0 and g.opset < 11:
+            # opset 10: Resize(X, scales), asymmetric coordinates
+            scales_in = 1
+            sizes_in = -1
+            ctm = String("asymmetric")
+    if mode == "cubic":
+        raise Error("mode='cubic' has no kernel (modes 'nearest' and 'linear' are supported)")
+    if mode != "nearest" and mode != "linear" and mode != "bilinear":
+        raise Error("mode=" + py_repr(mode) + " (modes 'nearest' and 'linear' are supported)")
+    p.linear = mode != "nearest"
+    if op == "Upsample" and p.linear:
+        raise Error("Upsample mode 'linear' uses asymmetric coordinates, which the native linear upsampling does "
+                    + "not (mode 'nearest' is supported; Resize covers half_pixel and align_corners)")
+    if not p.linear:
+        if ctm != "asymmetric" or nmode != "floor":
+            raise Error("mode 'nearest' with coordinate_transformation_mode " + py_repr(ctm) + " and nearest_mode "
+                        + py_repr(nmode) + " (only 'asymmetric' with 'floor', PyTorch's nearest, is supported)")
+    elif ctm == "align_corners":
+        p.align = True
+    elif ctm != "half_pixel" and ctm != "pytorch_half_pixel":
+        raise Error("mode 'linear' with coordinate_transformation_mode " + py_repr(ctm)
+                    + " (half_pixel, pytorch_half_pixel and align_corners are supported)")
+    p.out = s.copy()
+    if sizes_in >= 0 and _has_in(n, sizes_in):
+        var sz = c.maybe_ints(g, n.inputs[sizes_in])
+        if not sz.ok:
+            raise Error("the sizes are computed from the model's inputs (static sizes are supported)")
+        if len(sz.v) != r or sz.v[0] != s[0] or sz.v[1] != s[1]:
+            raise Error("sizes " + fmt_tuple(sz.v) + " must keep the batch and channel axes of " + fmt_tuple(s))
+        for i in range(2, r):  # cpu-route: model file parsing (one per spatial axis)
+            if sz.v[i] < 1:
+                raise Error("sizes " + fmt_tuple(sz.v) + " hold an empty axis")
+            p.out[i] = sz.v[i]
+        p.by_sizes = True
+    else:
+        var sc = List[Float64]()
+        var got = _has_in(n, scales_in) and _static_floats(g, n.inputs[scales_in], sc)
+        if op == "Upsample" and not got and _has(g, n, "scales"):
+            var k = _attr_ix(g, n, "scales")
+            if n.attrs[k].kind == AK_FLOATS:
+                sc = n.attrs[k].floats.copy()
+                got = True
+        if not got:
+            raise Error("the scales are not a static float tensor (static scales or sizes are supported)")
+        if len(sc) != r or sc[0] != 1.0 or sc[1] != 1.0:
+            raise Error("the scales must hold one value per axis with 1 on the batch and channel axes")
+        for i in range(2, r):  # cpu-route: model file parsing (one per spatial axis)
+            var f = Float64(Float32(sc[i]))
+            if not (f > 0.0):
+                raise Error("the scales must be positive")
+            var o = Int(Float64(s[i]) * f)  # floor of a positive value
+            if o < 1:
+                raise Error("the scales give an empty output for " + fmt_tuple(s))
+            p.out[i] = o
+            p.scales.append(f)
+    if p.linear and ctm == "pytorch_half_pixel":
+        for i in range(2, r):  # cpu-route: model file parsing (one per spatial axis)
+            if p.out[i] == 1:
+                raise Error("coordinate_transformation_mode 'pytorch_half_pixel' with an output axis of length 1 "
+                            + "(not supported)")
+    return p^
+
+
+def _r_resize(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX Resize / Upsample (resize_plan's subset)."""
+    var p = resize_plan(c, g, n)
+    var res = List[ROut]()
+    res.append(_out(p.out, c.dtype(_in(n, 0))))
+    return res^
+
+
 def _r_isnan(mut c: RCtx, n: GNode) raises -> List[ROut]:
     """lane onnx-ops-3: ONNX IsNaN, a bool of the input's shape."""
     var res = List[ROut]()
@@ -1582,6 +1752,8 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_isnan(c, n)
     if op == "Bernoulli":
         return _r_bernoulli(c, g, n)
+    if op == "Resize" or op == "Upsample":
+        return _r_resize(c, g, n)
     found = False
     return List[ROut]()
 

@@ -59,7 +59,7 @@ from autograd.import_reader import (
 )
 from autograd.import_resolve import (
     MaybeInts, RCtx, _RProblem, _ail, _as, _fatal, _in, _numel, _resolve, _slice, _slice_range,
-    bernoulli_constant, range_float_bounds,
+    bernoulli_constant, range_float_bounds, resize_plan,
 )
 from autograd.ops_api import (
     OPS_ABS, OPS_ADD, OPS_ARGMAX, OPS_AVGPOOL2D, OPS_CEIL, OPS_COMPARE, OPS_CONCAT, OPS_CONV2D,
@@ -73,11 +73,16 @@ from autograd.ops_api import (
 )
 # lane onnx-ops-2: the Sequential layer ops the wider Conv / pool / ConvTranspose / TopK entries record
 # (codes 130..148 and 181..182, on the op chain's no-match path; no existing lowering reaches them)
-from autograd.session_ops_conv import OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D
+from autograd.session_ops_conv import (
+    OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D, OPS_CONV_TRANSPOSE3D,
+)
 from autograd.session_ops_pool import (
     OPS_POOL_MAX1D, OPS_POOL_AVG1D, OPS_POOL_MAX2D, OPS_POOL_AVG2D, OPS_POOL_MAX3D, OPS_POOL_AVG3D,
 )
 from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS
+# lane onnx-ops-3: Resize / Upsample (code 150, and 154 for 3-D) with the upsampling's source scales
+from autograd.session_ops_resize import OPS_INTERPOLATE, OPS_INTERPOLATE3D
+from autograd.nn_conv import up_scale
 # lane onnx-ops-3: the boolean-mask idiom (NonZero -> GatherND -> ScatterND as a select)
 from autograd.import_masked import MaskedRewrite, masked_problems, masked_restore, masked_rewrite
 from autograd.program import OpsProgram
@@ -258,6 +263,13 @@ def _desc_inputs(op: String) -> List[Int]:
     elif op == "Bernoulli":
         # lane onnx-ops-3: the probabilities are read statically (all zeros or all ones), never computed
         d.append(0)
+    elif op == "Resize":
+        # lane onnx-ops-3: roi, scales and sizes, read statically
+        d.append(1)
+        d.append(2)
+        d.append(3)
+    elif op == "Upsample":
+        d.append(1)
     return d^
 
 
@@ -334,7 +346,7 @@ def _in_table(op: String) -> Bool:
         or op == "ConvTranspose" or op == "Tile" or op == "TopK"
         # lane onnx-ops-3 (after lane onnx-ops-2's): a float Range (an integer Range is folded and never reaches
         # the table) and IsNaN
-        or op == "Range" or op == "IsNaN" or op == "Bernoulli")
+        or op == "Range" or op == "IsNaN" or op == "Bernoulli" or op == "Resize" or op == "Upsample")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -817,10 +829,6 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
         var tr = op == "ConvTranspose"
         if len(s) != 3 and len(s) != 4 and len(s) != 5:
             out.append("input " + fmt_tuple(s) + ": only 1-D, 2-D and 3-D convolutions are supported")
-            return out^
-        if tr and len(s) == 5:
-            # the native transposed convolution is 1-D and 2-D (autograd/session_ops_conv.mojo)
-            out.append("input " + fmt_tuple(s) + ": only 1-D and 2-D transposed convolutions are supported")
             return out^
         var w: _Win
         if tr:
@@ -1821,6 +1829,9 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             y = self.op2(OPS_ADD, y, self.const_scalar(fb.start))
             res.append(self.fit(y, n.outputs[0]))
             return res^
+        if op == "Resize" or op == "Upsample":
+            res.append(self._resize(n))
+            return res^
         if op == "Bernoulli":
             # probabilities statically all zeros or all ones (the resolve refuses any other): that constant
             var bv = bernoulli_constant(self.c, self.g[], n)
@@ -2138,7 +2149,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         var hs: List[Int] = [hx, hw]
         if hb != _NO_HANDLE:
             hs.append(hb)
-        var code = OPS_CONV_TRANSPOSE1D if sp == 1 else OPS_CONV_TRANSPOSE2D
+        # lane onnx-ops-3: 3-D as session code 135 (nn_conv_transpose3d)
+        var code = OPS_CONV_TRANSPOSE1D if sp == 1 else (OPS_CONV_TRANSPOSE2D if sp == 2 else OPS_CONV_TRANSPOSE3D)
         return self.fit(self.op(code, hs, ints, List[Float32]()), n.outputs[0])
 
     def _pool_nd(mut self, n: GNode, op: String, w: _Win) raises -> Int:
@@ -2226,6 +2238,38 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if not self.cur_const:
             count = self.persist(count)
         return self.op2(OPS_DIV, total, count)
+
+    def _resize(mut self, n: GNode) raises -> Int:
+        """lane onnx-ops-3: Resize / Upsample (import_resolve.mojo resize_plan's subset) as the native upsampling:
+        1-D and 2-D through session code 150 (interpolate: the sizes, or the scales as scale_factor), 3-D through
+        code 154 (nn_upsample3d) with the per-axis source scales of nn_conv.mojo up_scale."""
+        var p = resize_plan(self.c, self.g[], n)
+        var s = self.c.shape(_in(n, 0))
+        var sp = len(s) - 2
+        var hx = self.x(n, 0)
+        if sp == 3:
+            var fsc = List[Float32]()
+            for i in range(3):  # cpu-route: model graph lowered on the host (one per spatial axis)
+                var sf = p.scales[i] if not p.by_sizes else 0.0
+                fsc.append(up_scale(s[2 + i], p.out[2 + i], sf, p.align, not p.linear))
+            var w3: List[Int] = [1 if p.linear else 0, 1 if p.align else 0, p.out[2], p.out[3], p.out[4]]
+            return self.fit(self.op(OPS_INTERPOLATE3D, [hx], w3, fsc), n.outputs[0])
+        var mode = 0 if not p.linear else (1 if sp == 1 else 2)
+        var words: List[Int] = [mode, 1 if p.align else 0, 0]
+        var fl = List[Float32]()
+        if p.by_sizes:
+            words.append(sp)
+            words.append(p.out[2])
+            words.append(p.out[3] if sp == 2 else 0)
+            words.append(0)
+            fl = [Float32(0), Float32(0)]
+        else:
+            words.append(0)
+            words.append(0)
+            words.append(0)
+            words.append(sp)
+            fl = [Float32(p.scales[0]), Float32(p.scales[1] if sp == 2 else 0.0)]
+        return self.fit(self.op(OPS_INTERPOLATE, [hx], words, fl), n.outputs[0])
 
     def _pad(mut self, n: GNode) raises -> Int:
         var xn = _in(n, 0)

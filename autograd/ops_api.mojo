@@ -196,7 +196,7 @@ from autograd.session_ops_extra import (
 # session-ops end
 # session-ops-resize begin: interpolate, pixel_shuffle / unshuffle, pad with a mode (codes 150..153)
 from autograd.session_ops_resize import (
-    OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE,
+    OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, OPS_INTERPOLATE3D, session_interpolate3d,
     session_interpolate, session_pixel_shuffle, session_pad_mode,
 )
 # session-ops-resize end
@@ -2815,6 +2815,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return session_pixel_shuffle(self.tape, self.ex, x[0], ints, code == OPS_PIXEL_UNSHUFFLE)
         if code == OPS_PAD_MODE:
             return session_pad_mode(self.tape, self.ex, x[0], ints)
+        if code == OPS_INTERPOLATE3D:
+            # lane onnx-ops-3 (after every older code): the 3-D upsampling the ONNX importer records
+            return session_interpolate3d(self.tape, self.ex, x[0], ints, fs)
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-resize end
 
