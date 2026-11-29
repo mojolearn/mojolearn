@@ -203,13 +203,9 @@ def _host_table(kind: Int, n: Int, inverse: Bool) raises -> FftTable:
     return table^
 
 
-def _host_filter(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> FftTable:
+def _filter_make(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> List[Float32]:
     """Bluestein's filter spectrum DFT_m(b) of length n (b from the chirp, `fft_chirp_line_point`), the same stages
-    on one line; kept like the other tables."""
-    var key = fft_table_key(FFT_TABLE_FILTER, n, inverse)
-    var hit = _host_table_find(key)
-    if hit:
-        return hit.value().copy()
+    on one line. Touches no store (lane fft-3: the tape's maker `fft_tape_table` and `_host_filter` share it)."""
     var spectrum = List[Float32](unsafe_uninit_length=2 * line_len)
     var scratch = List[Float32](unsafe_uninit_length=2 * line_len)
     var spp = spectrum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -222,31 +218,42 @@ def _host_filter(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int
 
     host_parallelize(filt, fft_chunks(line_len))
     var in_scratch = _host_stages(spp, scp, tw, 1, line_len, radices, False)
-    var table: FftTable
     if in_scratch:
-        table = FftTable(scratch^)
         _ = len(spectrum)  # read by the stages above
-    else:
-        table = FftTable(spectrum^)
-        _ = len(scratch)
+        return scratch^
+    _ = len(scratch)
+    return spectrum^
+
+
+def _host_filter(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> FftTable:
+    """Bluestein's filter spectrum of length n (`_filter_make`), kept like the other tables."""
+    var key = fft_table_key(FFT_TABLE_FILTER, n, inverse)
+    var hit = _host_table_find(key)
+    if hit:
+        return hit.value().copy()
+    var table = FftTable(_filter_make(chirp, tw, n, inverse, line_len, radices))
     _host_table_keep(key, table)
     return table^
 
 
-def fft_kept_table(kind: Int, n: Int, inverse: Bool) raises -> FftTable:
-    """Table `kind` of length n from this tier's host store (made and kept on a miss), the filter spectrum included
-    (made by the host stages, the words every column's stages make): the tables the tape's spectral operations
-    upload (autograd/spectral_api.mojo; lane fft-2)."""
+def fft_tape_table(kind: Int, n: Int, inverse: Bool) raises -> List[Float32]:
+    """The host words of table `kind` of length n, the filter spectrum included (made by the host stages, the words
+    every column's stages make), for the tape's spectral operations (autograd/spectral_api.mojo), which keep each
+    table in their executor for its life (lane fft-3). It reads and writes NO store: this column's process store
+    (`_HOST_TABLES`) is held and freed by the x_fft host binary alone, so no table one binary allocated is ever
+    freed by another (the fft-2 doubt, settled by having one owner). Called once per table per executor."""
     if kind != FFT_TABLE_FILTER:
-        return _host_table(kind, n, inverse)
+        return fft_table_make(kind, n, inverse)
     var m = fft_bluestein_length(n)
     var rest = 1
     var radices = fft_radices(m, rest)
-    var chirp = _host_table(FFT_TABLE_CHIRP, n, inverse)
-    var tw = _host_table(FFT_TABLE_TWIDDLE, m, False)
-    var table = _host_filter(_table_ptr(chirp), _table_ptr(tw), n, inverse, m, radices)
-    _ = chirp^
-    _ = tw^
+    var chirp = fft_table_make(FFT_TABLE_CHIRP, n, inverse)
+    var tw = fft_table_make(FFT_TABLE_TWIDDLE, m, False)
+    var cp: FftPtr = chirp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tp: FftPtr = tw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var table = _filter_make(cp, tp, n, inverse, m, radices)
+    _ = len(chirp)  # read by the filter's stages above
+    _ = len(tw)
     return table^
 
 
