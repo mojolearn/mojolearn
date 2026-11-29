@@ -114,3 +114,49 @@ def dot5(a: Vec8, b: Vec8, q: Int) -> Float32:
 def quad5(a: Mat5, q: Int, x: Vec8) -> Float32:
     """x' A x."""
     return dot5(x, matvec5(a, q, x), q)
+
+
+@always_inline
+def lu_solve5(a: Mat5, q: Int, b: Vec8, mut x: Vec8) -> Bool:
+    """x with A x = b for a general (here: symmetric indefinite) q x q A, by
+    Gaussian elimination with partial pivoting (the first row of largest
+    |pivot| in row order, so the order of every operation depends on the
+    values alone). False when a pivot is zero or not finite: A is singular to
+    float32 (lane nlme-2: the eta Hessian's rule, nlme/subject.mojo)."""
+    var m = a.copy()
+    var r = b
+    for c in range(q):
+        var piv = c
+        var best = abs(m[c * MQ + c])
+        for i in range(c + 1, q):
+            var v = abs(m[i * MQ + c])
+            if v > best:
+                best = v
+                piv = i
+        if not (best > Float32(0.0)) or not is_finite32(best):
+            return False
+        if piv != c:
+            for k in range(q):
+                var tmp = m[c * MQ + k]
+                m[c * MQ + k] = m[piv * MQ + k]
+                m[piv * MQ + k] = tmp
+            var tb = r[c]
+            r[c] = r[piv]
+            r[piv] = tb
+        var d = m[c * MQ + c]
+        for i in range(c + 1, q):
+            var f = dv(m[i * MQ + c], d)
+            for k in range(c + 1, q):
+                m[i * MQ + k] = sb(m[i * MQ + k], ml(f, m[c * MQ + k]))
+            m[i * MQ + c] = Float32(0.0)
+            r[i] = sb(r[i], ml(f, r[c]))
+    for ii in range(q):
+        var i = q - 1 - ii
+        var s = r[i]
+        for k in range(i + 1, q):
+            s = sb(s, ml(m[i * MQ + k], x[k]))
+        x[i] = dv(s, m[i * MQ + i])
+    for i in range(q):
+        if not is_finite32(x[i]):
+            return False
+    return True
