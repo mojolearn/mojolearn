@@ -48,6 +48,17 @@ per-call upload), a stale-token replacement of a pinned slot is deferred
 (per-call upload for that call), and a posted death of a pinned slot is
 posted again for the next drain. Every free synchronizes the shared context
 first, so launches queued before the unpin finish before the block goes.
+
+SEQUENTIAL'S FLOAT16 WEIGHTS (lane fp16-infer-2, 2026-11-29). The same store
+keeps the float16 weight block of a Sequential model (`predict(X,
+dtype='float16')`, `sliding_window_inference(..., dtype='float16')`): its
+key is the model's identity word plus SEQ_RESIDENT_HALF_KEY, so a model's
+death frees it with the model's other block. The block is built by the
+caller before it is kept (`seq_resident_upload`, the float16 rounding of the
+float16-compute layers' ranges queued on it, then `seq_resident_adopt`), so
+it is published only after its rounding is queued
+(sequence/model_resident_device.mojo). Lookup, eviction, caps, pins and
+death are the store's own, one mechanism for both kinds of block.
 """
 from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceBuffer
@@ -59,6 +70,9 @@ from core.shared_slot import SharedSlot
 
 comptime _SLOTS = 64
 comptime _KEEP_BYTES = 1 << 30
+#: lane fp16-infer-2: the store key of a model's float16 block is its identity word plus this (an object address
+#: is aligned to at least 8 bytes, so it never names another model's float32 block)
+comptime SEQ_RESIDENT_HALF_KEY = 1
 
 
 struct _SeqResidentStore(Defaultable, Movable):
@@ -139,8 +153,17 @@ def _evict_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex:
 
 def _drop_owner_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec,
                        owner: Int) raises:
+    # lane fp16-infer-2: a model may hold two blocks, its float32 one (key `owner`) and the float16 one of
+    # Sequential.predict(dtype='float16') (key `owner + SEQ_RESIDENT_HALF_KEY`, sequence/model_resident_device.mojo);
+    # its death frees both. One more scan of at most _SLOTS words, at a model's death only.
+    _drop_key_locked(store, ex, owner, owner)
+    _drop_key_locked(store, ex, owner + SEQ_RESIDENT_HALF_KEY, owner)
+
+
+def _drop_key_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec,
+                     key: Int, owner: Int) raises:
     for i in range(len(store[].owners)):  # driver-loop: over resident fitted-model slots (at most _SLOTS), owner lookup
-        if store[].owners[i] == owner:
+        if store[].owners[i] == key:
             if store[].pins[i] > 0:
                 # A predict is between its lookup and its launch: keep the
                 # slot and post the death again for the next drain.
@@ -203,11 +226,12 @@ def _resident_params(mut ex: DeviceExec, owner: Int, token: Int, src: Int, n: In
         raise error^
 
 
-def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
-                            token: Int, src: Int, n: Int) raises -> Int:
-    """The device address of the resident copy of the `n` floats at host
-    address `src` named (`owner`, `token`); 0 when the block is not kept."""
-    store[].tick += 1
+def _find_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
+                 token: Int, n: Int) raises -> Int:
+    """The owner's slot: its device address when it holds (`token`, `n`) on this executor's device (the slot
+    PINNED); 0 when there is none (a stale unpinned slot of the owner is freed here); -1 when the owner's stale slot
+    is pinned by another thread's predict (that call takes the per-call upload, the slot is replaced later). The
+    caller holds the lock and has advanced the tick."""
     var device = Int(ex.ctx.id())
     for i in range(len(store[].owners)):  # driver-loop: over resident fitted-model slots (at most _SLOTS), owner lookup
         if store[].owners[i] == owner:
@@ -218,11 +242,15 @@ def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin
             if store[].pins[i] > 0:
                 # Another thread's predict still reads the old block: this
                 # call takes the per-call upload, the slot is replaced later.
-                return 0
+                return -1
             _evict_locked(store, ex, i)  # refit, replaced or edited fitted block of this model, or another device
             break
-    if token <= 0 or n <= 0 or src == 0 or n * 4 > _KEEP_BYTES:
-        return 0
+    return 0
+
+
+def _room_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, n: Int) raises -> Bool:
+    """Free least recently used unpinned slots until a block of `n` floats fits the caps; False (nothing more
+    freed) when every slot left is pinned by a running predict. The caller holds the lock."""
     while len(store[].owners) > 0 and (len(store[].owners) >= _SLOTS or store[].bytes + n * 4 > _KEEP_BYTES):
         var oldest = -1
         for i in range(len(store[].used)):  # driver-loop: over resident fitted-model slots (at most _SLOTS), least recently used unpinned
@@ -231,8 +259,13 @@ def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin
         if oldest < 0:
             # Every slot is pinned by a running predict: keep none for this
             # call (the per-call upload), free nothing.
-            return 0
+            return False
         _evict_locked(store, ex, oldest)
+    return True
+
+
+def _upload_block(mut ex: DeviceExec, src: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """A new device buffer holding the `n` floats at host address `src`, queued on the executor's context."""
     var buf = ex.ctx.enqueue_create_buffer[DType.float32](n)
     # The executor's own upload route: the caller's floats are copied into a
     # staging buffer now (the host array may change once this returns), the
@@ -242,6 +275,13 @@ def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin
     _pcopy(FP(unsafe_from_address=Int(host.unsafe_ptr())), FP(unsafe_from_address=src), n)
     ex.ctx.enqueue_copy(dst_buf=buf, src_ptr=host.unsafe_ptr())
     ex.staged.append(host^)
+    return buf^
+
+
+def _append_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], device: Int, owner: Int,
+                   token: Int, n: Int, var buf: DeviceBuffer[DType.float32]) -> Int:
+    """Keep `buf` (n floats) as the owner's slot on `device`, PINNED; its device address. The caller holds the lock,
+    has found no slot of the owner and made room. Non-raising, so no error can leave the lock held."""
     var address = Int(buf.unsafe_ptr())
     store[].owners.append(owner)
     store[].devices.append(device)
@@ -257,6 +297,90 @@ def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin
     var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
     bufs[].append(buf^)
     return address
+
+
+def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
+                            token: Int, src: Int, n: Int) raises -> Int:
+    """The device address of the resident copy of the `n` floats at host
+    address `src` named (`owner`, `token`); 0 when the block is not kept.
+    (lane fp16-infer-2: its steps are the four helpers above, unchanged in
+    order and work, shared with seq_resident_lookup / seq_resident_adopt.)"""
+    store[].tick += 1
+    var found = _find_locked(store, ex, owner, token, n)
+    if found != 0:
+        return found if found > 0 else 0
+    if token <= 0 or n <= 0 or src == 0 or n * 4 > _KEEP_BYTES:
+        return 0
+    if not _room_locked(store, ex, n):
+        return 0
+    var device = Int(ex.ctx.id())
+    return _append_locked(store, device, owner, token, n, _upload_block(ex, src, n))
+
+
+# ---------------------------------------------------------------- lane fp16-infer-2: blocks built by the caller
+# A block the caller makes from the uploaded floats before it is kept (Sequential's float16 weights:
+# sequence/model_resident_device.mojo uploads params_ with seq_resident_upload, rounds the float16-compute layers'
+# ranges in place on the same queue, then adopts it). The block is published only after those launches are queued,
+# so every predict that finds it queues its own launches behind them on the same in-order context.
+
+def seq_resident_keeps(n: Int) -> Bool:
+    """Whether a block of `n` floats can be kept at all (the byte cap)."""
+    return n > 0 and n * 4 <= _KEEP_BYTES
+
+
+def seq_resident_upload(mut ex: DeviceExec, src: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """A new device buffer holding the `n` floats at host address `src` (not kept yet: seq_resident_adopt)."""
+    if src == 0 or n <= 0:
+        raise Error("sequence resident store: nothing to upload")
+    return _upload_block(ex, src, n)
+
+
+def seq_resident_lookup(mut ex: DeviceExec, owner: Int, token: Int, n: Int) raises -> Int:
+    """The device address of the kept block (`owner`, `token`, `n`), PINNED (seq_resident_unpin(owner) after the
+    launches that read it are queued); 0 when none is kept (build one and adopt it); -1 when the owner's stale block
+    is pinned by another predict (this call keeps none: the per-call path)."""
+    var store = _store()
+    _store_lock(store)
+    try:
+        _drain_dead_locked(store, ex)
+        store[].tick += 1
+        var found = _find_locked(store, ex, owner, token, n)
+        _store_unlock(store)
+        return found
+    except error:
+        _store_unlock(store)
+        raise error^
+
+
+def seq_resident_adopt(mut ex: DeviceExec, owner: Int, token: Int, n: Int,
+                       var buf: DeviceBuffer[DType.float32]) raises -> Int:
+    """Keep `buf` (n floats, its launches queued) as the block (`owner`, `token`); its device address, PINNED. When
+    another thread kept the same block first, that one is returned (pinned) and `buf` is freed; 0 when nothing can
+    be kept (the byte cap, or every slot pinned): `buf` is freed and the call takes the per-call path."""
+    var store = _store()
+    _store_lock(store)
+    var found = 0
+    var keep = False
+    var device = 0
+    try:
+        _drain_dead_locked(store, ex)
+        store[].tick += 1
+        device = Int(ex.ctx.id())
+        found = _find_locked(store, ex, owner, token, n)
+        keep = found == 0 and token > 0 and n * 4 <= _KEEP_BYTES and _room_locked(store, ex, n)
+    except error:
+        _store_unlock(store)
+        raise error^
+    if keep:
+        # non-raising: the lock is released on the next line
+        var address = _append_locked(store, device, owner, token, n, buf^)
+        _store_unlock(store)
+        return address
+    _store_unlock(store)
+    # not kept: the launches queued on `buf` finish before it goes (as every free in this store)
+    ex.ctx.synchronize()
+    _ = buf^
+    return found if found > 0 else 0
 
 
 def seq_resident_unpin(owner: Int):

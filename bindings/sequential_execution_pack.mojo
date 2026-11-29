@@ -22,6 +22,12 @@ from autograd.model import FIT_STATE_WORDS
 from autograd.model import LAYER_CONV1D, LAYER_CONV2D, OUT_SEG_ARGMAX  # lane small-fixes-1
 from autograd.model import OUT_AUTOCAST_F16  # lane fp16-infer-1
 from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane fp16-infer-1
+# lane fp16-infer-2: the float16 predict's resident weight block record
+from autograd.model_descriptor import MODEL_RESIDENT_MARK
+from bindings.native_identity_key_door import NativeIdentityKey
+from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
+from bindings.py_model_records import records_open, model_generation, model_identity_key
+from sequence.perf3_seq_resident_words import seq_resident_token
 from bindings.sequential_arrays_door import sequential_array_native  # lane small-fixes-1
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 # lane stream-fits: Sequential.fit(source=)
@@ -323,6 +329,7 @@ def sequential_fit(mut mods: NativeModules, model: PythonObject, args: PythonObj
     _ = third  # lane stream-fits: read and written by the native call above
     py_setitem(fields, nk[].k_params_, params)
     py_setitem(fields, nk[].k_n_iter_, n_iter)
+    sequential_half_drop(mods, model)  # lane fp16-infer-2: the float16 block of the old weights is never read again
     py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
     if validation is not None:
         var info = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=sequential_address(val_info)))
@@ -624,6 +631,7 @@ def sequential_fit_source(mut mods: NativeModules, model: PythonObject, args: Py
     _ = position^
     py_setitem(fields, nk[].k_params_, params)
     py_setitem(fields, nk[].k_n_iter_, n_iter)
+    sequential_half_drop(mods, model)  # lane fp16-infer-2: the float16 block of the old weights is never read again
     py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
     py_setitem(fields, nk[].k_loss_curve_, sequential_curve(curve, n_iter))
     py_setitem(fields, nk[].k_n_features_in_, d)
@@ -650,6 +658,87 @@ def sequential_fit_source(mut mods: NativeModules, model: PythonObject, args: Py
     return model
 
 
+# lane fp16-infer-2 begin: the float16 predict's resident weight block (sequence/model_resident_device.mojo)
+comptime _SEQ_HALF_BLOCK_SLOT = "sequential_half_block_v1"
+
+
+def sequential_half_dtype(dtype: PythonObject, b: PythonObject) raises -> Bool:
+    """The `dtype=` keyword of predict, predict_proba, the label predict and sliding_window_inference, read once a
+    call: True for 'float16' (or 'half'), False for 'float32'; refused otherwise."""
+    if py_type(dtype) is b.str:
+        var name = String(dtype)
+        if name == "float32":
+            return False
+        if name == "float16" or name == "half":
+            return True
+    raise Error("ValueError: dtype must be 'float32' or 'float16'; got " + String(py_call(b.repr, dtype)))
+
+
+def sequential_half_drop(mut mods: NativeModules, model: PythonObject) raises:
+    """Forget the model's float16 block record: a fit writes params_ (in place when warm or resuming)."""
+    prepared_drop(mods, _SEQ_HALF_BLOCK_SLOT, model)
+
+
+def _sequential_half_block(mut mods: NativeModules, model: PythonObject, fields: PythonObject, params: PythonObject,
+                           entries: PythonObject, context: PythonObject) raises -> List[Int]:
+    """The option words naming the model's device-resident float16 weight block ([owner, token, count,
+    MODEL_RESIDENT_MARK], autograd/model_descriptor.mojo), or none (the predict uploads and rounds its own copy, as
+    before): a params_ that is not an exact ndarray, a model that takes no weak reference. Every route records the
+    block, so params_ is read-only after a float16 predict on every device alike; a host executor (`device="cpu"`,
+    the CPU column) ignores the words and rounds its own copy each call (sequence/model_host_dispatch.mojo).
+    `entries` (the model's route) is not read.
+
+    The record is (identity key of params_ and of the layer list with its items, token, generation word). It is
+    valid while params_ and the layer list are the very objects it was made from, the model's generation word is
+    unchanged (any field assignment, load_state_dict, to()), and params_ is read-only: the first float16 predict
+    marks params_ read-only, so an in-place edit raises instead of reading a stale float16 block (an array made
+    writeable again is seen at the next float16 predict, which makes a new block). A fit drops the record
+    (sequential_half_drop). Once a call: one record read, one identity walk of the layer list (model structure),
+    one flag read; no pass over the parameters."""
+    var nk = sequential_keys()
+    var b = native_loaded_module("builtins")
+    if py_type(params) is not py_item(context, nk[].k_ndarray):
+        return List[Int]()
+    var layers = py_item(fields, nk[].k__layers)
+    var token = 0
+    var record = prepared_get(mods, _SEQ_HALF_BLOCK_SLOT, model)
+    if record is not None:
+        var same = False
+        try:
+            var saved = record[0]
+            var key = saved.downcast_value_ptr[NativeIdentityKey]()
+            var offset = 0
+            same = key[].matches(params, offset) and key[].matches(layers, offset) and key[].complete(offset)
+            var kept = Int(py=record[2])
+            same = same and (kept == 0 or model_generation(model) == kept)
+            same = same and not Bool(py=params.flags.writeable)
+            _ = saved  # the key stays pinned through the reads above
+        except:
+            same = False
+        if same:
+            token = Int(py=record[1])
+        else:
+            prepared_drop(mods, _SEQ_HALF_BLOCK_SLOT, model)
+    if token == 0:
+        var key = NativeIdentityKey(mods)
+        key.add(params)
+        key.add(layers)
+        if key.retains(model):
+            return List[Int]()  # a self-referential field must not keep its weak owner alive
+        if records_open(model) == 0:
+            return List[Int]()
+        token = seq_resident_token()
+        # the read-only mark comes first, so the generation word kept is the one after every change this call makes
+        _ = py_call(b.setattr, params.flags, "writeable", PythonObject(False))
+        prepared_put(mods, _SEQ_HALF_BLOCK_SLOT, model,
+                     Python.tuple(PythonObject(alloc=key^), PythonObject(token), PythonObject(model_generation(model))))
+        if prepared_get(mods, _SEQ_HALF_BLOCK_SLOT, model) is None:
+            return List[Int]()
+    var words: List[Int] = [model_identity_key(model), token, Int(py=params.size), MODEL_RESIDENT_MARK]
+    return words^
+# lane fp16-infer-2 end
+
+
 def sequential_forward(mut mods: NativeModules, model: PythonObject, source: PythonObject, transform: Int,
                        width: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
     # An overload, not a `classes = PythonObject(None)` default: a non-raising
@@ -668,7 +757,7 @@ def sequential_forward[FLAG: Int = 0](mut mods: NativeModules, model: PythonObje
                        transform: Int, width: PythonObject, entries: PythonObject, context: PythonObject,
                        classes: PythonObject, lengths_source: PythonObject) raises -> PythonObject:
     # lane fp16-infer-1: FLAG (a compile-time word, 0 for every caller of before, so `transform + FLAG` is the
-    # transform itself) is OUT_AUTOCAST_F16 for Sequential.predict_autocast's instantiation only
+    # transform itself) is OUT_AUTOCAST_F16 for the dtype='float16' instantiation only (lane fp16-infer-2)
     var nk = sequential_keys()
     var fields = sequential_fields(model)
     if not py_contains(fields, nk[].k_params_):
@@ -706,6 +795,9 @@ def sequential_forward[FLAG: Int = 0](mut mods: NativeModules, model: PythonObje
         if lengths is not None:
             addresses.append(Int(py=sequential_address(lengths)))
         var options: List[Int] = [x_snapshot.source.rows, 4096, transform + FLAG, Int(py=classes.shape[0]), Int(py=classes.dtype.itemsize)]
+        comptime if FLAG != 0:
+            # lane fp16-infer-2: the float16 predict names the model's resident float16 weight block
+            options.extend(_sequential_half_block(mods, model, fields, params, entries, context))
         var words = model_descriptor_words(native_program, options, sources)
         _ = neural_descriptor_execute(provider, MODEL_PREDICT_LABELS, addresses, words, native_table)
         mods.released()
@@ -721,6 +813,9 @@ def sequential_forward[FLAG: Int = 0](mut mods: NativeModules, model: PythonObje
     if lengths is not None:
         addresses.append(Int(py=sequential_address(lengths)))
     var options: List[Int] = [x_snapshot.source.rows, 4096, transform + FLAG]
+    comptime if FLAG != 0:
+        # lane fp16-infer-2: the float16 predict names the model's resident float16 weight block
+        options.extend(_sequential_half_block(mods, model, fields, params, entries, context))
     var words = model_descriptor_words(native_program, options, sources)
     _ = neural_descriptor_execute(provider, MODEL_PREDICT, addresses, words, native_table)
     mods.released()
@@ -832,6 +927,9 @@ def sequential_predict_seg_labels[FLAG: Int = 0](mut mods: NativeModules, model:
     var out = sequential_array_native(mods, shape, py_item(context, nk[].k_int32), context)
     var addresses: List[Int] = [0, Int(py=sequential_address(params)), Int(py=sequential_address(out))]
     var options: List[Int] = [x_snapshot.source.rows, 4096, OUT_SEG_ARGMAX + FLAG]  # FLAG: lane fp16-infer-1 (0 before)
+    comptime if FLAG != 0:
+        # lane fp16-infer-2: the float16 label predict names the model's resident float16 weight block
+        options.extend(_sequential_half_block(mods, model, fields, params, entries, context))
     var words = model_descriptor_words(native_program, options, sources)
     _ = neural_descriptor_execute(provider, MODEL_PREDICT, addresses, words, native_table)
     mods.released()
@@ -842,32 +940,22 @@ def sequential_predict_seg_labels[FLAG: Int = 0](mut mods: NativeModules, model:
 # lane small-fixes-1 end
 
 
-# lane fp16-infer-1 begin
-def sequential_predict_autocast(mut mods: NativeModules, model: PythonObject, args: PythonObject,
-                                context: PythonObject) raises -> PythonObject:
-    """`Sequential.predict_autocast(X, dtype, method, lengths)`: `method` ('predict', 'predict_proba' or
-    'predict_labels') under fp16 autocast. The same door bodies as predict, predict_proba and _predict_labels, in
-    their FLAG = OUT_AUTOCAST_F16 instantiations, so the one native predict runs model_predict's half instantiation
-    (autograd/model.mojo _HalfForwardTopology). The door's own operation (SEQUENTIAL_OPN_PREDICT_AUTOCAST, its
-    last branch): no other call reaches this. `dtype` is admitted by exact type: the str 'float16' (or 'half')."""
-    var b = native_loaded_module("builtins")
-    var dtype = args[1]
-    var method = args[2]
-    var lengths = args[3]
-    if py_type(dtype) is not b.str or (String(dtype) != "float16" and String(dtype) != "half"):
-        raise Error("predict_autocast: dtype must be 'float16' (the float16 autocast of torch.autocast); got "
-                    + String(py_call(b.repr, dtype)))
-    if py_type(method) is not b.str:
-        raise Error("TypeError: predict_autocast: method must be a str")
-    var name = String(method)
-    if name == "predict":
-        return sequential_predict[OUT_AUTOCAST_F16](mods, model, args[0], False, context, lengths)
-    if name == "predict_proba":
-        return sequential_predict[OUT_AUTOCAST_F16](mods, model, args[0], True, context, lengths)
-    if name == "predict_labels":
-        if lengths is not None:
-            raise Error("predict_autocast: method 'predict_labels' takes no lengths")
+# lane fp16-infer-2 begin: the dtype= keyword of predict, predict_proba and the label predict (one way to ask)
+def sequential_predict_dtype(mut mods: NativeModules, model: PythonObject, args: PythonObject, probabilities: Bool,
+                             context: PythonObject) raises -> PythonObject:
+    """`Sequential.predict(X, lengths, dtype)` / `predict_proba(X, lengths, dtype)`: `dtype` read once
+    (sequential_half_dtype) and resolved to the door body's compile-time instantiation: FLAG 0 (float32, the body
+    of before) or OUT_AUTOCAST_F16 (the fp16 autocast plan, autograd/model.mojo _HalfForwardTopology)."""
+    var lengths = args[1] if len(args) > 1 else PythonObject(None)
+    if len(args) > 2 and sequential_half_dtype(args[2], native_loaded_module("builtins")):
+        return sequential_predict[OUT_AUTOCAST_F16](mods, model, args[0], probabilities, context, lengths)
+    return sequential_predict(mods, model, args[0], probabilities, context, lengths)
+
+
+def sequential_predict_seg_labels_dtype(mut mods: NativeModules, model: PythonObject, args: PythonObject,
+                                        context: PythonObject) raises -> PythonObject:
+    """`Sequential._predict_labels(X, dtype)` (medimage.predict_labels): as sequential_predict_dtype."""
+    if len(args) > 1 and sequential_half_dtype(args[1], native_loaded_module("builtins")):
         return sequential_predict_seg_labels[OUT_AUTOCAST_F16](mods, model, args[0], context)
-    raise Error("predict_autocast: method must be 'predict', 'predict_proba' or 'predict_labels'; got '" + name
-                + "'")
-# lane fp16-infer-1 end
+    return sequential_predict_seg_labels(mods, model, args[0], context)
+# lane fp16-infer-2 end

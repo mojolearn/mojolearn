@@ -218,7 +218,7 @@ def test_sliding_window_takes_a_weight_map_and_a_3d_model():
     (dict(sigma_scale=0.0), "sigma_scale"),
     (dict(mode="median"), "mode must be one of"),
     (dict(padding_mode="zeros"), "padding_mode must be one of"),
-    (dict(precision="float16"), "precision"),
+    (dict(dtype="bfloat16"), "dtype must be"),  # fp16-infer-2: dtype= (was precision=, float32 only)
     (dict(mirror_axes=(2,)), "mirror_axes must be spatial axes"),
     (dict(mirror_axes=(0, 0)), "twice"),
     (dict(sw_batch_size=0), "sw_batch_size"),

@@ -193,15 +193,18 @@ def test_predict_labels_is_one_call_of_the_models_native_label_predict():
     labels = np.array([[[1, 0, 0]]], dtype=np.int32)
 
     class Model:
-        def _predict_labels(self, X):
-            calls.append(X)
+        def _predict_labels(self, X, dtype):
+            calls.append((X, dtype))
             return labels
 
         def predict(self, X):
             raise AssertionError("predict_labels must not download the logits")
     X = np.zeros((1, 1, 1, 3), dtype=np.float32)
     assert medimage.predict_labels(Model(), X) is labels
-    assert len(calls) == 1 and calls[0] is X
+    assert len(calls) == 1 and calls[0][0] is X and calls[0][1] == "float32"
+    # fp16-infer-2: dtype is handed to the same one call
+    assert medimage.predict_labels(Model(), X, dtype="float16") is labels
+    assert len(calls) == 2 and calls[1][0] is X and calls[1][1] == "float16"
 
 
 def test_predict_labels_of_a_fitted_unet_takes_the_largest_logit():
