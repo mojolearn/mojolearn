@@ -1,33 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The door of the survival metrics (lane survival-2, 2026-11-29), reached from the survival family's entry
-(bindings/survival_family_door.mojo) for SURV_OP_CONCORDANCE .. SURV_OP_INTEGRATED_BRIER.
+"""The door of the survival metrics (lane survival-2, 2026-11-29; the GPU route: lane survival-3), reached from the
+survival family's entry (bindings/survival_family_door.mojo) for SURV_OP_CONCORDANCE .. SURV_OP_INTEGRATED_BRIER.
 
 UNPACK: the arrays as float64 words (refused when not finite or of the wrong length), the event flags (0 and 1, bool
 accepted), a scikit-survival survival pair as a tuple (event, time) or a NumPy structured array whose two fields
-are (event, time) in that order (its fields read once by name), the options. RUN, GIL released:
-survival/metrics.mojo on the host cores (exact pair counts, fixed-order sums). PACK: floats, tuples and Arrays.
-DEVICE: the metrics run on the host cores of every installation; `device="gpu"` is refused by name. No module state.
+are (event, time) in that order (its fields read once by name), the options, the `device` and from it the image of
+the call (survival_unpack `surv_image`). The door writes ONE request (survival/run.mojo `MetricRequest`) and RUN is
+that request on the host cores or the device (`surv_run`): exact rank counts in the O(n log^2 n) form, fixed-order
+sums, the same words on both columns. PACK: floats, tuples and Arrays. No module state.
 """
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type
 from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from core.host_finite_scan import host_all_finite_f64
-from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _events, surv_device
-from survival.common import F64P, mul, any_not_binary, tasks_for, last_at_or_before, min_max
-from survival.metrics import (
-    PairCounts, pair_counts, Censoring, censoring_estimate, ipcw_weights, dynamic_auc, brier_terms, trapezoid,
-    PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK, PC_TIED_TIME, PC_DENOMINATOR,
-)
-from survival.km import km_event_table
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk
+from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _events, surv_device, surv_image, surv_run
+from survival.common import F64P, any_not_binary, min_max
+from survival.metrics import PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK, PC_TIED_TIME, PC_NUMERATOR, PC_DENOMINATOR
+from survival.metrics import PC_WORDS
+from survival.run import MetricRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER
 
-comptime _METRICS_HAS_GPU = False
+#: the metrics run on the host cores and on the device (lane survival-3)
+comptime _METRICS_HAS_GPU = True
 comptime _FORM_LIFELINES = 0
 comptime _FORM_SKSURV = 1
 
@@ -87,18 +84,10 @@ def _ints(values: List[Float64]) raises -> PythonObject:
                         Int(values[PC_TIED_RISK] + 0.5), Int(values[PC_TIED_TIME] + 0.5))
 
 
-def _negate(src: F64P, n: Int) -> List[Float64]:
-    var out = List[Float64](length=n, fill=0.0)
-    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var units = tasks_for(n, n)
-    var chunk = host_predict_chunk(n, units)
-
-    def neg(unit: Int) {imm src, imm op, imm n, imm chunk}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = -src[i]
-
-    host_parallelize(neg, units)
-    return out^
+@always_inline
+def _cindex(values: List[Float64]) -> Float64:
+    var den = values[PC_DENOMINATOR]
+    return values[PC_NUMERATOR] / den if den > 0.0 else 0.0
 
 
 def survival_concordance(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -108,7 +97,7 @@ def survival_concordance(args: PythonObject, context: PythonObject) raises -> Py
     var b = mods.module("builtins")
     var form = Int(py=py_call(b.int, args[0]))
     var who = String("concordance_index") if form == _FORM_LIFELINES else String("concordance_index_censored")
-    _ = surv_device(args[5], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
+    var device = surv_device(args[5], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
     var tm = _vec(args[1], who, "event_times" if form == _FORM_LIFELINES else "event_time", context)
     var n = tm.n
     var sc = _vec(args[2], who, "predicted_scores" if form == _FORM_LIFELINES else "estimate", context)
@@ -118,32 +107,32 @@ def survival_concordance(args: PythonObject, context: PythonObject) raises -> Py
     if ev.address != 0:
         _flags(ev, who, "event_observed" if form == _FORM_LIFELINES else "event_indicator")
     var tol = 0.0 if form == _FORM_LIFELINES else _tol(args[4], b)
+    var image = surv_image(device, context, "mojolearn." + who, b)
     var ones = _ones(n if ev.address == 0 else 0)
-    var ev_ptr = ev.ptr() if ev.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
-    var tp = tm.ptr()
-    var sp = sc.ptr()
-    var counts = PairCounts()
-    with GILReleased(Python()):
-        if form == _FORM_LIFELINES:
-            # lifelines' score is a survival time: the risk is its negative
-            var risk = _negate(sp, n)
-            var rp = F64P(unsafe_from_address=Int(risk.unsafe_ptr()))
-            counts = pair_counts(tp, ev_ptr, rp, rp, False, n, tol)
-            _ = len(risk)
-        else:
-            counts = pair_counts(tp, ev_ptr, sp, sp, False, n, tol)
+    var counts = List[Float64](length=PC_WORDS, fill=0.0)
+    var req = MetricRequest(RUN_PAIRS)
+    req.n = n
+    req.t = tm.address
+    req.e = ev.address if ev.address != 0 else Int(ones.unsafe_ptr())
+    req.risk = sc.address
+    req.negate = form == _FORM_LIFELINES  # lifelines' score is a survival time: the risk is its negative
+    req.tol = tol
+    req.out = Int(counts.unsafe_ptr())
+    var words = req.write()
+    surv_run(image, words)
+    _ = words^
     _ = tm^
     _ = sc^
     _ = ev^
     _ = len(ones)
     mods.released()
-    if not (counts.values[PC_DENOMINATOR] > 0.0):
+    if not (counts[PC_DENOMINATOR] > 0.0):
         raise Error("ValueError: " + who + ": no comparable pairs (every subject censored, or no event before "
                     + "another subject's time)")
-    var c = counts.cindex()
+    var c = _cindex(counts)
     if form == _FORM_LIFELINES:
         return PythonObject(c)
-    var tail = _ints(counts.values)
+    var tail = _ints(counts)
     return Python.tuple(c, tail[0], tail[1], tail[2], tail[3])
 
 
@@ -152,7 +141,7 @@ def survival_concordance_ipcw(args: PythonObject, context: PythonObject) raises 
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("concordance_index_ipcw")
-    _ = surv_device(args[5], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
+    var device = surv_device(args[5], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
     var train = _surv(args[0], who, "survival_train", context, b)
     var test = _surv(args[1], who, "survival_test", context, b)
     var n = test.time.n
@@ -163,36 +152,33 @@ def survival_concordance_ipcw(args: PythonObject, context: PythonObject) raises 
     var has_tau = args[3] is not None
     var tau = Float64(py=py_call(b.float, args[3])) if has_tau else 0.0
     var tol = _tol(args[4], b)
-    var trp = train.time.ptr()
-    var tre = train.event.ptr()
-    var nt = train.time.n
-    var tp = test.time.ptr()
-    var ep = test.event.ptr()
-    var sp = est.ptr()
-    var weights = List[Float64](length=n, fill=0.0)
-    var wp = F64P(unsafe_from_address=Int(weights.unsafe_ptr()))
-    var counts = PairCounts()
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            var g = censoring_estimate(trp, tre, nt)
-            ipcw_weights(g, tp, ep, n, True, tau, has_tau, wp)
-            # scikit-survival: a test subject at or past tau keeps its place as a partner; its own weight is 0
-            counts = pair_counts(tp, ep, sp, wp, True, n, tol)
-        except error:
-            failure = String(error)
+    var image = surv_image(device, context, "mojolearn." + who, b)
+    var counts = List[Float64](length=PC_WORDS, fill=0.0)
+    var req = MetricRequest(RUN_PAIRS)
+    req.n = n
+    req.t = test.time.address
+    req.e = test.event.address
+    req.risk = est.address
+    req.tol = tol
+    # scikit-survival: a test subject at or past tau keeps its place as a partner; its own weight is 0
+    req.weighted = True
+    req.ntr = train.time.n
+    req.train_t = train.time.address
+    req.train_e = train.event.address
+    req.has_tau = has_tau
+    req.tau = tau
+    req.out = Int(counts.unsafe_ptr())
+    var words = req.write()
+    surv_run(image, words)
+    _ = words^
     _ = train^
     _ = test^
     _ = est^
-    _ = len(weights)
     mods.released()
-    if failure != "":
-        raise Error(failure)
-    if not (counts.values[PC_DENOMINATOR] > 0.0):
+    if not (counts[PC_DENOMINATOR] > 0.0):
         raise Error("ValueError: " + who + ": no comparable pairs")
-    var tail = _ints(counts.values)
-    return Python.tuple(counts.cindex(), tail[0], tail[1], tail[2], tail[3])
-
+    var tail = _ints(counts)
+    return Python.tuple(_cindex(counts), tail[0], tail[1], tail[2], tail[3])
 
 
 struct _Est(Movable):
@@ -250,7 +236,7 @@ def survival_dynamic_auc(args: PythonObject, context: PythonObject) raises -> Py
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("cumulative_dynamic_auc")
-    _ = surv_device(args[5], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
+    var device = surv_device(args[5], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
     var train = _surv(args[0], who, "survival_train", context, b)
     var test = _surv(args[1], who, "survival_test", context, b)
     var n = test.time.n
@@ -258,77 +244,43 @@ def survival_dynamic_auc(args: PythonObject, context: PythonObject) raises -> Py
     var nt = times.n
     var est = _estimate(args[2], who, n, nt, context)
     var tol = _tol(args[4], b)
+    var image = surv_image(device, context, "mojolearn." + who, b)
     var auc = List[Float64](length=nt, fill=0.0)
-    var weights = List[Float64](length=n, fill=0.0)
-    var ap = F64P(unsafe_from_address=Int(auc.unsafe_ptr()))
-    var wp = F64P(unsafe_from_address=Int(weights.unsafe_ptr()))
-    var trp = train.time.ptr()
-    var tre = train.event.ptr()
-    var ntr = train.time.n
-    var tp = test.time.ptr()
-    var ep = test.event.ptr()
-    var xp = times.ptr()
-    var sp = est.ptr()
-    var cols = est.cols
-    var mean_auc = 0.0
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            var g = censoring_estimate(trp, tre, ntr)
-            ipcw_weights(g, tp, ep, n, False, 0.0, False, wp)
-            dynamic_auc(tp, ep, sp, cols, wp, n, xp, nt, tol, ap)
-            if nt == 1:
-                mean_auc = auc[0]
-            else:
-                # the mean over the times, weighted by the test data's Kaplan-Meier drops (scikit-survival)
-                var surv_t = _km_at(tp, ep, n, xp, nt)
-                var integral = 0.0
-                var before = 1.0
-                for k in range(nt):  # small-loop(evaluation times)
-                    integral += mul(auc[k], before - surv_t[k])
-                    before = surv_t[k]
-                mean_auc = integral / (1.0 - surv_t[nt - 1])
-        except error:
-            failure = String(error)
+    var mean_auc = List[Float64](length=1, fill=0.0)
+    var req = MetricRequest(RUN_AUC)
+    req.n = n
+    req.t = test.time.address
+    req.e = test.event.address
+    req.risk = est.address
+    req.cols = est.cols
+    req.tol = tol
+    req.ntr = train.time.n
+    req.train_t = train.time.address
+    req.train_e = train.event.address
+    req.nt = nt
+    req.times = times.address
+    req.out = Int(auc.unsafe_ptr())
+    req.out_scalar = Int(mean_auc.unsafe_ptr())
+    var words = req.write()
+    surv_run(image, words)
+    _ = words^
     _ = train^
     _ = test^
     _ = est^
-    _ = len(weights)
     mods.released()
-    if failure != "":
-        raise Error(failure)
     var am = mods.module("array")
     var out = _f64_out(auc, Python.tuple(nt), am, context)
     _ = times^
-    return Python.tuple(out, mean_auc)
-
-
-def _km_at(t: F64P, e: F64P, n: Int, xs: F64P, nx: Int) -> List[Float64]:
-    """The Kaplan-Meier estimate of (t, e), unweighted, at the times xs (a right-continuous step)."""
-    var ones = List[Float64](length=n, fill=1.0)
-    var op = F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
-    var table = km_event_table(t, e, op, op, n, False)
-    var curve = List[Float64](length=table.count(), fill=1.0)
-    var running = 1.0
-    for s in range(table.count()):  # serial by nature: the curve's prefix product over unique times
-        if table.at_risk[s] > 0.0:
-            running = mul(running, 1.0 - table.observed[s] / table.at_risk[s])
-        curve[s] = running
-    var out = List[Float64](length=nx, fill=1.0)
-    var tt = F64P(unsafe_from_address=Int(table.times.unsafe_ptr()))
-    for k in range(nx):  # small-loop(evaluation times: a binary search each)
-        var j = last_at_or_before(tt, table.count(), xs[k])
-        out[k] = 1.0 if j < 0 else curve[j]
-    _ = len(ones)
-    return out^
+    return Python.tuple(out, mean_auc[0])
 
 
 def _brier(args: PythonObject, context: PythonObject, who: String, need_two: Bool,
-           mut times_out: List[Float64]) raises -> List[Float64]:
-    """The Brier scores of args = (survival_train, survival_test, estimate, times, device) at their times."""
+           mut times_out: List[Float64], mut integral: Float64) raises -> List[Float64]:
+    """The Brier scores of args = (survival_train, survival_test, estimate, times, device) at their times, and their
+    integral over the time range divided by it (when there are two times or more)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
-    _ = surv_device(args[4], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
+    var device = surv_device(args[4], "mojolearn." + who, _METRICS_HAS_GPU, context, b)
     var train = _surv(args[0], who, "survival_train", context, b)
     var test = _surv(args[1], who, "survival_test", context, b)
     var n = test.time.n
@@ -339,21 +291,30 @@ def _brier(args: PythonObject, context: PythonObject, who: String, need_two: Boo
     var est = _estimate(args[2], who, n, nt, context)
     if est.cols != nt:
         raise Error("ValueError: " + who + ": estimate must hold one survival probability per test subject and time")
+    var image = surv_image(device, context, "mojolearn." + who, b)
     var scores = List[Float64](length=nt, fill=0.0)
-    var sp = F64P(unsafe_from_address=Int(scores.unsafe_ptr()))
-    var trp = train.time.ptr()
-    var tre = train.event.ptr()
-    var ntr = train.time.n
-    var tp = test.time.ptr()
-    var ep = test.event.ptr()
+    var area = List[Float64](length=1, fill=0.0)
+    var req = MetricRequest(RUN_BRIER)
+    req.n = n
+    req.t = test.time.address
+    req.e = test.event.address
+    req.risk = est.address
+    req.cols = nt
+    req.ntr = train.time.n
+    req.train_t = train.time.address
+    req.train_e = train.event.address
+    req.nt = nt
+    req.times = times.address
+    req.out = Int(scores.unsafe_ptr())
+    req.out_scalar = Int(area.unsafe_ptr())
+    var words = req.write()
+    surv_run(image, words)
+    _ = words^
     var xp = times.ptr()
-    var es = est.ptr()
-    with GILReleased(Python()):
-        var g = censoring_estimate(trp, tre, ntr)
-        brier_terms(tp, ep, es, n, xp, nt, g, sp)
     times_out = List[Float64](length=nt, fill=0.0)
-    for k in range(nt):  # small-loop(evaluation times)
+    for k in range(nt):  # small-loop(evaluation times: the caller's grid copied for PACK)
         times_out[k] = xp[k]
+    integral = area[0]
     _ = train^
     _ = test^
     _ = est^
@@ -365,7 +326,8 @@ def _brier(args: PythonObject, context: PythonObject, who: String, need_two: Boo
 def survival_brier(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """brier_score: returns (times, scores)."""
     var times = List[Float64]()
-    var scores = _brier(args, context, "brier_score", False, times)
+    var integral = 0.0
+    var scores = _brier(args, context, "brier_score", False, times, integral)
     var am = NativeModules().module("array")
     var nt = len(times)
     return Python.tuple(_f64_out(times, Python.tuple(nt), am, context), _f64_out(scores, Python.tuple(nt), am, context))
@@ -374,11 +336,9 @@ def survival_brier(args: PythonObject, context: PythonObject) raises -> PythonOb
 def survival_integrated_brier(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """integrated_brier_score: the trapezoid integral of the Brier scores over the times, divided by their range."""
     var times = List[Float64]()
-    var scores = _brier(args, context, "integrated_brier_score", True, times)
-    var nt = len(times)
-    var area = trapezoid(F64P(unsafe_from_address=Int(scores.unsafe_ptr())),
-                         F64P(unsafe_from_address=Int(times.unsafe_ptr())), nt)
-    return PythonObject(area / (times[nt - 1] - times[0]))
+    var integral = 0.0
+    _ = _brier(args, context, "integrated_brier_score", True, times, integral)
+    return PythonObject(integral)
 
 
 def survival_metrics_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:

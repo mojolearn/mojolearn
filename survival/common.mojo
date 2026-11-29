@@ -336,3 +336,25 @@ def min_max(p: F64P, n: Int) -> Tuple[Float64, Float64]:
         a = min(a, lo[u])
         b = max(b, hi[u])
     return (a, b)
+
+
+def any_at_or_after(a: F64P, b: F64P, n: Int) -> Bool:
+    """Whether a[i] >= b[i] for any i (a left-truncation entry not before its duration; lane survival-3), one flag
+    per task."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = WP(unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm a, imm b, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if a[i] >= b[i]:
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            found = True
+    return found

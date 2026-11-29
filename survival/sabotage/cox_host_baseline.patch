@@ -1,0 +1,13 @@
+diff --git a/survival/run.mojo b/survival/run.mojo
+index d87d9da34c..b316970899 100644
+--- a/survival/run.mojo
++++ b/survival/run.mojo
+@@ -600,7 +600,7 @@ def _host_baseline(r: CoxFitRequest, risk: CoxRisk) -> Int:
+ 
+     def copy(unit: Int) {imm cells_n, imm c_chunk, imm hp, imm cup}:
+         for c in range(unit * c_chunk, min((unit + 1) * c_chunk, cells_n)):  # this task's cells
+-            cup[c] = hp[c]
++            cup[c] = hp[c] + hp[c]  # SABOTAGE survival-cox-cpu (lane survival-3): the host column's cumulative baseline doubled
+ 
+     host_parallelize(copy, c_units)
+     var first = List[Int8](length=max(u_count, 1), fill=Int8(0))

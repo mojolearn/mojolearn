@@ -1,13 +1,13 @@
 diff --git a/survival/metrics.mojo b/survival/metrics.mojo
-index 50cd239580..f1e40f75c8 100644
+index f31ee8af3d..5002bbc1ce 100644
 --- a/survival/metrics.mojo
 +++ b/survival/metrics.mojo
-@@ -84,7 +84,7 @@ def pair_counts(t: F64P, e: F64P, risk: F64P, weight: F64P, has_weight: Bool, n:
-                     disc += 1
-             var row = pp + i * PC_WORDS
-             var comparable = conc + disc + tied
--            row[PC_NUMERATOR] = mul(wi, Float64(conc)) + mul(0.5 * wi, Float64(tied))
-+            row[PC_NUMERATOR] = mul(wi, Float64(conc)) + mul(wi, Float64(tied))  # SABOTAGE survival-metrics (lane survival-2): a tied pair counts one, not one half
-             row[PC_DENOMINATOR] = mul(wi, Float64(comparable))
-             row[PC_CONCORDANT] = Float64(conc)
-             row[PC_DISCORDANT] = Float64(disc)
+@@ -209,7 +209,7 @@ def pair_row_body(i: Int, e: WP64, risk: WP64, weight: WP64, has_weight: Bool, p
+     var ge = tree_suffix_count[False](tree, n, levels, s, ri, tol)
+     var comparable = n - s
+     var tied = ge - conc
+-    row[PC_NUMERATOR] = wadd(wmul(wi, wint(conc)), wmul(wmul(W_HALF, wi), wint(tied)))
++    row[PC_NUMERATOR] = wadd(wmul(wi, wint(conc)), wmul(wi, wint(tied)))  # SABOTAGE survival-metrics (lanes survival-2, survival-3): a tied pair counts one, not one half, both columns
+     row[PC_DENOMINATOR] = wmul(wi, wint(comparable))
+     row[PC_CONCORDANT] = wint(conc)
+     row[PC_DISCORDANT] = wint(comparable - ge)

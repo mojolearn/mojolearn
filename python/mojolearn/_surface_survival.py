@@ -5,15 +5,18 @@ Owned by the `survival` expansion lane and merged by host_surface.py at import
 The survival family (release family `survival`, bindings/release_families.json):
 Kaplan-Meier, the log-rank tests, the Cox proportional hazards model and the
 survival metrics, one host binding `_mojolearn_x_survival_host` loaded by the
-glue itself (python/mojolearn/_survival_door.py). No GPU binding yet: the
-family's operations run on the host cores of every installation.
+glue itself (python/mojolearn/_survival_door.py). The GPU binding
+`_mojolearn_x_survival` (lane survival-3, bindings/build_x_survival.sh) runs the
+Cox model and the survival metrics on the device from the same bodies; the host
+binding exports the same RUN entry (the host column) so it routes the GPU name on a
+CPU-only installation. Kaplan-Meier and the log-rank tests stay on the host.
 """
-GPU_BINDINGS = ()
+GPU_BINDINGS = ("_mojolearn_x_survival",)
 FAMILIES = (
     dict(
         family="x_survival",
         binding="_mojolearn_x_survival_host",
-        routes=None,
+        routes="_mojolearn_x_survival",
         loaded_by="python/mojolearn/_survival_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
@@ -30,7 +33,8 @@ FAMILIES = (
         display="survival analysis (Kaplan-Meier, log-rank tests, Cox model, survival metrics)",
         host_modules=(
             "survival/common.mojo", "survival/km.mojo", "survival/logrank.mojo", "survival/cox.mojo",
-            "survival/metrics.mojo", "survival/tails.mojo",
+            "survival/metrics.mojo", "survival/tails.mojo", "survival/scan.mojo", "survival/w64.mojo",
+            "survival/run.mojo",
             "bindings/survival_family_door.mojo", "bindings/survival_native_door.mojo",
             "bindings/survival_cox_door.mojo", "bindings/survival_metrics_door.mojo", "bindings/survival_unpack.mojo",
         ),
@@ -38,9 +42,12 @@ FAMILIES = (
             "x_survival_call",
             "x_survival_host_numeric_mode", "x_survival_host_vendor", "x_survival_host_column",
             "x_survival_host_sabotage",
+            # lane survival-3: the RUN entry and read-backs of the GPU binding, the host column behind them
+            "x_survival_run", "x_survival_numeric_mode", "x_survival_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the survival family (host cores, every installation).",
+        wheel_note="Ships: the survival family (host cores, every installation; the CPU route of the Cox model and "
+                   "the metrics beside the GPU binding).",
         ships_in_wheel=True,
     ),
 )

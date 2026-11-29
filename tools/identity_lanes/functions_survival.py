@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE SURVIVAL FAMILY'S LANES (release family `survival`; lanes survival-1 and survival-2, 2026-11-29).
+# THE SURVIVAL FAMILY'S LANES (release family `survival`; lanes survival-1, survival-2 and survival-3, 2026-11-29).
 #
 # tools/identity_break.py executes this file in its own namespace after `functions` (fragments load in id order),
-# so the `_functions_*` helpers defined there exist. Every lane here loads the survival host binding
-# (`_mojolearn_x_survival_host`) and nothing of another family, so a survival change re-records only these lanes.
-# The survival family runs on the host cores of every installation (no GPU route yet): each lane is one-sided,
-# missing its GPU side (`_one_sided`). Fixtures are light: seeded, generated, 1200 subjects at most.
+# so the `_functions_*` helpers defined there exist. Every lane here loads the survival bindings
+# (`_mojolearn_x_survival_host`, and `_mojolearn_x_survival` on a GPU) and nothing of another family, so a survival
+# change re-records only these lanes.
+# Kaplan-Meier and the log-rank tests run on the host cores of every installation: their lanes are one-sided, missing
+# their GPU side (`_one_sided`). The Cox model and the metrics have a GPU route (lane survival-3, the GPU binding
+# `_mojolearn_x_survival`, the same bodies as the host column): their lanes record both sides, and the GPU column
+# must equal the CPU column word for word. Fixtures are light: seeded, generated, 1200 subjects at most.
 
 
 
@@ -89,11 +92,12 @@ def _functions_survival_cox_fixture(n, tag):
 
 @lane("fn-survival-cox")
 def _(ml, X, yc, yr, Xh=None):
-    """mojolearn.CoxPHFitter (lane survival-2, 2026-11-29; RECORD OWED): 400 subjects of
-    `_functions_survival_cox_fixture`; the Efron fit, the Breslow fit with an elastic-net penalty, the stratified
-    weighted robust fit with clusters; each part digests the coefficients, variance, baseline, concordance,
+    """mojolearn.CoxPHFitter (lane survival-2, 2026-11-29; GPU side and left truncation lane survival-3; RECORD OWED):
+    400 subjects of `_functions_survival_cox_fixture`; the Efron fit, the Breslow fit with an elastic-net penalty, the
+    stratified weighted robust fit with clusters, the left-truncated robust fit stratified at the constructor; each part digests the coefficients, variance, baseline, concordance,
     log-likelihoods and the predictions (partial hazard, survival function at fixed times, median, expectation)."""
     Xc, dur, ev, w, strata, cluster = _functions_survival_cox_fixture(400, "fn-survival-cox")
+    ent = np.where(np.arange(400) % 2 == 0, np.round(dur * 0.3, 1), 0.0)
     at = np.array([0.5, 1.0, 2.5, 5.0])
 
     def parts(c, s=None):
@@ -108,12 +112,14 @@ def _(ml, X, yc, yr, Xh=None):
         efron=parts(ml.CoxPHFitter().fit(Xc, dur, ev)),
         breslow=parts(ml.CoxPHFitter(ties="breslow", penalizer=0.05, l1_ratio=0.5).fit(Xc, dur, ev)),
         strata=parts(ml.CoxPHFitter().fit(Xc, dur, ev, strata=strata, weights=w, cluster=cluster),
-                     s=strata[:32])), form="scalar")
+                     s=strata[:32]),
+        entry=parts(ml.CoxPHFitter(strata=strata).fit(Xc, dur, ev, entry=ent, robust=True), s=strata[:32])),
+        form="scalar")
 
 
 @lane("fn-survival-metrics")
 def _(ml, X, yc, yr, Xh=None):
-    """The survival metrics (lane survival-2, 2026-11-29; RECORD OWED): 600 subjects (400 training, 200 test) of
+    """The survival metrics (lane survival-2, 2026-11-29; GPU side lane survival-3; RECORD OWED): 600 subjects (400 training, 200 test) of
     `_functions_survival_cox_fixture` with a linear risk score and survival curves from it; Harrell's C in both
     conventions, Uno's C with and without tau, the cumulative/dynamic AUC at four times, the Brier scores and the
     integrated Brier score."""
@@ -133,11 +139,6 @@ def _(ml, X, yc, yr, Xh=None):
         brier=_functions_d(ml.brier_score(train, test, surv, times)),
         ibs=_functions_d(ml.integrated_brier_score(train, test, surv, times))), form="scalar")
 
-
-_one_sided("fn-survival-cox", missing="gpu",
-           reason="CoxPHFitter runs on the host cores in float64 (no GPU route yet); device='gpu' is refused by name")
-_one_sided("fn-survival-metrics", missing="gpu",
-           reason="the survival metrics run on the host cores (no GPU route yet); device='gpu' is refused by name")
 
 _one_sided("fn-survival-km", missing="gpu",
            reason="KaplanMeierFitter runs on the host cores in float64 (a sort and one pass); device='gpu' is refused by name")

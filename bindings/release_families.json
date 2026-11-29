@@ -231,6 +231,7 @@
    "_mojolearn_x_image_host"
   ],
   "survival": [
+   "_mojolearn_x_survival",
    "_mojolearn_x_survival_host"
   ]
  },

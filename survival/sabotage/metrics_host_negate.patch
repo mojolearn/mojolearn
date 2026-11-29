@@ -1,0 +1,13 @@
+diff --git a/survival/run.mojo b/survival/run.mojo
+index d87d9da34c..fce49138b7 100644
+--- a/survival/run.mojo
++++ b/survival/run.mojo
+@@ -724,7 +724,7 @@ def metric_host(r: MetricRequest) raises:
+     var e = fp(r.e)
+     if r.op == RUN_PAIRS:
+         var risk = _negated(fp(r.risk), n) if r.negate else List[Float64]()
+-        var rp = F64P(unsafe_from_address=Int(risk.unsafe_ptr())) if r.negate else fp(r.risk)
++        var rp = fp(r.risk)  # SABOTAGE survival-metrics-cpu (lane survival-3): lifelines' score not negated on the host
+         var weights = List[Float64](length=n if r.weighted else 1, fill=0.0)
+         var wptr = F64P(unsafe_from_address=Int(weights.unsafe_ptr()))
+         if r.weighted:

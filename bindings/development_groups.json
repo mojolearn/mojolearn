@@ -151,6 +151,9 @@
       ],
       "x_pmx": [
         "_mojolearn_x_pmx"
+      ],
+      "x_survival": [
+        "_mojolearn_x_survival"
       ]
     },
     "host": {

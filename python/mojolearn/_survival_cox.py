@@ -4,7 +4,7 @@
 
 Every public method is one native call of the survival family's entry (`_survival_door.py`,
 bindings/survival_cox_door.mojo), which reads the inputs, runs survival/cox.mojo on the host cores and publishes the
-results.
+results. The fit and the predictions run on the device or on the CPU from the same native steps (float64 on both).
 """
 from ._survival_door import CALL as _CALL, CONTEXT as _CONTEXT, COX_FIT, COX_PREDICT
 from ._survival import StatisticalResult
@@ -27,7 +27,7 @@ class CoxPHFitter:
 
     Follows lifelines' ``CoxPHFitter``: the coefficients maximize the partial likelihood by Newton-Raphson with
     lifelines' step-size control, on covariates centred and divided by their standard deviation; the baseline
-    hazard is Breslow's. Computation is float64 on the CPU.
+    hazard is Breslow's. Computation is float64 on the GPU or the CPU, with the same result on every device.
 
     Parameters
     ----------
@@ -36,19 +36,22 @@ class CoxPHFitter:
     baseline_estimation_method : {'breslow'}, default 'breslow'
         The baseline hazard estimator. The spline and piecewise baselines are not available and raise ValueError.
     penalizer : float or array-like of shape (n_features,), default 0.0
-        Strength of the penalty on the standardized coefficients:
-        ``1/2 * penalizer * ((1 - l1_ratio) * beta**2 + l1_ratio * |beta|)`` summed over the coefficients (the
-        absolute value smoothed as lifelines does), subtracted from the log partial likelihood.
-    strata : None, default None
-        Must be None: pass the stratum of every subject to `fit` (``strata=``).
+        Strength of the penalty on the standardized coefficients, as lifelines:
+        ``n_samples / 2 * penalizer * ((1 - l1_ratio) * beta**2 + l1_ratio * |beta|)`` summed over the coefficients
+        (the absolute value smoothed as lifelines does), subtracted from the log partial likelihood.
+    strata : array-like of shape (n_samples,) or None, default None
+        Stratum label of each training subject (each stratum has its own baseline hazard), as an alternative to
+        ``fit(strata=...)``; giving both raises ValueError. lifelines names DataFrame columns here; this estimator
+        takes the labels themselves.
     l1_ratio : float, default 0.0
         Share of the penalty that is the L1 term (elastic net); 0 is ridge.
     n_baseline_knots, knots, breakpoints : None, default None
         Parameters of the spline and piecewise baselines, which are not available; must be None.
     ties : {'efron', 'breslow'}, default 'efron'
         Handling of tied event times in the partial likelihood (lifelines uses Efron's).
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The model runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Attributes
     ----------
@@ -123,7 +126,8 @@ class CoxPHFitter:
         event_observed : array-like of shape (n_samples,) or None, default None
             1 (or True) when the event was observed, 0 when censored. None means every event was observed.
         strata : array-like of shape (n_samples,) or None, default None
-            Stratum label of each subject: each stratum has its own baseline hazard.
+            Stratum label of each subject: each stratum has its own baseline hazard. Give strata here or to the
+            constructor, not both.
         weights : array-like of shape (n_samples,) or None, default None
             Positive weight of each subject.
         cluster : array-like of shape (n_samples,) or None, default None
@@ -135,15 +139,17 @@ class CoxPHFitter:
             Starting coefficients of the iterations, on the standardized covariates (zeros when None).
         timeline : array-like or None, default None
             Times at which predictions are reported (sorted); None uses the unique durations.
-        entry : None, default None
-            Left truncation is not available; must be None.
+        entry : array-like of shape (n_samples,) or None, default None
+            Time at which each subject entered the study (left truncation, lifelines' ``entry_col``): a subject is
+            at risk on ``(entry, duration]``, so each entry must be before its duration.
         fit_options : dict or None, default None
             ``step_size`` (0.95), ``precision`` (1e-7), ``r_precision`` (1e-9) and ``max_steps`` (500) of the
             iterations.
         show_progress : bool, default False
             Must be False; read `iterations_` and `converged_` after the fit.
         batch_mode : bool or None, default None
-            Accepted for lifelines compatibility; it selects one of lifelines' loops and has no effect here.
+            Accepted for lifelines compatibility and fixed: lifelines uses it to choose between two equivalent
+            computations of the same likelihood; this estimator has one, so every value gives the same fit.
 
         Returns
         -------
