@@ -22,6 +22,7 @@ from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.csr_cells import (
     csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
     csr_segment_css_cell, csr_segment_sum_cell, csr_gram_blocks, csr_gram_block_cell, csr_cov_cell,
+    csr_gram_words,
 )
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.graph_device import _xscan
@@ -78,11 +79,12 @@ def csc_scatter_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, offsets: I32Ptr, c
 
 
 def csr_gram_block_kernel(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr,
-                          part: F32Ptr, blocks: Int, chunk_rows: Int, rows: Int, cols: Int):
+                          mean: F32Ptr, part: F32Ptr, blocks: Int, chunk_rows: Int, rows: Int, cols: Int):
     var t = _tid()
     if t < blocks * cols:
         var blk = t // cols
-        csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, part, blk, t - blk * cols, chunk_rows, rows, cols)
+        csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, mean, part, blocks, blk, t - blk * cols, chunk_rows,
+                            rows, cols)
 
 
 def csr_cov_kernel(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, dst: F32Ptr, rows: Int, inv: Float32):
@@ -102,7 +104,8 @@ def dev_csr_cov_run(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: In
         return
     var blocks = csr_gram_blocks(rows, cols)
     var chunk_rows = (rows + blocks - 1) // blocks
-    var words = blocks * cols * cols
+    # the three tables of every block (csr_cells.mojo CSR_GRAM_TABLES; audit-9), zero words (K: int32 0)
+    var words = csr_gram_words(rows, cols)
     var ctx = xd_ctx()
     var pid = pool_alloc(words)
     var pp = _ptr(pid, words)
@@ -110,8 +113,8 @@ def dev_csr_cov_run(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: In
     if nnz > 0:
         ctx.enqueue_function[csr_gram_block_kernel](
             _iview(_ptr(cptr, cols + 1)), _iview(_ptr(crow, max(nnz, 1))), _ptr(cval, max(nnz, 1)),
-            _iview(_ptr(ptr, rows + 1)), _iview(_ptr(idx, max(nnz, 1))), _ptr(val, max(nnz, 1)), pp, blocks,
-            chunk_rows, rows, cols, grid_dim=_blocks(blocks * cols), block_dim=TPB)
+            _iview(_ptr(ptr, rows + 1)), _iview(_ptr(idx, max(nnz, 1))), _ptr(val, max(nnz, 1)),
+            _ptr(mean, cols), pp, blocks, chunk_rows, rows, cols, grid_dim=_blocks(blocks * cols), block_dim=TPB)
     ctx.enqueue_function[csr_cov_kernel](pp, blocks, cols, _ptr(mean, cols), _ptr(dst, cols * cols), rows, inv,
                                          grid_dim=_blocks(cols * cols), block_dim=TPB)
     pool_free(pid)

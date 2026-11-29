@@ -16,7 +16,6 @@ from bindings.decomp_device_route_door import (
 )
 from bindings.py_balanced import py_get, py_type
 from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_factory, tsvd_run_fit
-from core.admitted_refusals import admitted_finite_refuse
 from core.pca_native_api import PCAFoldStore
 from core.tsvd_native_api import TSVDFitRequest
 from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
@@ -66,7 +65,12 @@ def decomp_csr_fit(connection: Int, mut x: DecompCsr, center: Bool, exact: Bool,
         PCAFoldStore())
     var result = tsvd_run_fit(connection, request)
     x.keep_alive()
-    admitted_finite_refuse(result.finite, est)
+    # audit-9: the densified fit this route replaces (decomp_admit's sparse branch, admit_x(dense, 2, "X", ...))
+    # refused a non-finite sparse X in admit_x's plain words, without the estimator suffix; an existing sparse
+    # caller gets the same refusal text from the CSR route
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+    _ = est
     return noise[0]
 
 
@@ -74,15 +78,19 @@ def decomp_csr_project(connection: Int, mut x: DecompCsr, components: Int, mean:
                        est: String) raises:
     """dst (rows x count) = X components^T, minus the fitted mean's
     projection when `mean` is nonzero (PCA), for the admitted CSR. The
-    stored values are NOT tested finite: the densified sparse transform
-    these doors ran before carried a NaN or an infinity into the projection
-    (the host projection's contract, python/mojolearn/tests/
-    test_host_projection_native.py `test_sparse_nonfinite_values_keep_existing_kernel_contract`),
-    and the sparse projection keeps that, so no sparse transform that ran
-    before is now refused."""
+    stored values are tested finite by the route over its own upload and a
+    non-finite X is refused in admit_x's plain words (audit-9): the
+    densified transform these doors replaced (decomp_admit's sparse branch,
+    admit_x(dense, 2, "X") with its finite test) refused it. The host
+    inference classes, whose densified projection carries a NaN through
+    (python/mojolearn/tests/test_host_projection_native.py
+    `test_sparse_nonfinite_values_keep_existing_kernel_contract`), never
+    reach this route."""
     var block = x.request_block(False, mean, dst, 0)
-    var request = TSVDFitRequest(block, components, 0, 0, 0, x.rows, x.cols, count, 0, 0, False, 0, False,
+    var request = TSVDFitRequest(block, components, 0, 0, 0, x.rows, x.cols, count, 0, 0, False, 0, True,
         TSVD_CSR_PROJECT, PCAFoldStore())
-    _ = tsvd_run_fit(connection, request)
+    var result = tsvd_run_fit(connection, request)
     x.keep_alive()
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
     _ = est

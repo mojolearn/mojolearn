@@ -27,7 +27,7 @@ def check_model[E: Exec](mut ex: E) raises:
     # dW = -2*mean(x*y) = -35; db = -2*mean(y) = -12.
     if abs(params[0] - Float32(0.35)) > Float32(1e-6) or abs(params[1] - Float32(0.12)) > Float32(1e-6):
         raise Error("native-only model: SGD parameters differ from closed form")
-    model_predict(ex, spec, xin, 4, pp, FP(unsafe_from_address=Int(output.unsafe_ptr())), 2, OUT_RAW)
+    _ = model_predict(ex, spec, xin, 4, pp, FP(unsafe_from_address=Int(output.unsafe_ptr())), 2, OUT_RAW)
     for i in range(4):
         var want = Float32(0.35) * Float32(i + 1) + Float32(0.12)
         if abs(output[i] - want) > Float32(1e-6):

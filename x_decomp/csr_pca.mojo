@@ -196,7 +196,9 @@ def csr_cov_fit_run[E: Exec, D: RDev, RES: Bool](
     finite_word: Int,
 ) raises -> Float64:
     """PCA's EXACT sparse fit (the orchestrator's addition of 2026-11-28): the
-    centred covariance C = (X^T X - n mean^T mean) / (n - 1) accumulated from
+    centred covariance C = (X - 1 mean)^T (X - 1 mean) / (n - 1) accumulated
+    from centred sums only (audit-9: the centred products of the stored
+    pairs, their centred values and counts, the implicit zeros' terms) of
     the CSR and its CSC form (x_decomp/csr_cells.mojo `csr_gram_block_cell`,
     `csr_cov_cell`: fixed row blocks, each Gram entry one fold over its
     block's rows ascending, the blocks added in ascending order), never the

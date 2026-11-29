@@ -57,3 +57,36 @@ def csr_index_words(source: Int, stride: Int, width: Int, native: Bool, count: I
             ok = False
     _ = len(bad)
     return ok
+
+
+def csr_rows_ascending(ptr: Int, idx: Int, rows: Int) -> Bool:
+    """Whether every row's int32 columns (offsets at `ptr`, columns at
+    `idx`, the structure already checked) strictly increase: SciPy's
+    canonical format, no column stored twice in a row (audit-9, 2026-11-28:
+    the sparse PCA fits centre each stored word, which is exact only when a
+    row stores a column once; a densified X sums the duplicates). Split
+    across the host cores over row chunks; each task writes one word."""
+    if rows <= 0:
+        return True
+    var pp = _I32P(unsafe_from_address=ptr)
+    var ip = _I32P(unsafe_from_address=idx)
+    var tasks = _tasks(Int(pp.unsafe_load(rows)))
+    var chunk = (rows + tasks - 1) // tasks
+    var bad = List[Int](length=tasks, fill=0)
+    var bp = _WP(unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def task(t: Int) {imm pp, imm ip, imm rows, imm chunk, imm bp}:
+        var flagged = 0
+        for r in range(t * chunk, min(rows, t * chunk + chunk)):  # this task's rows
+            for p in range(Int(pp.unsafe_load(r)) + 1, Int(pp.unsafe_load(r + 1))):  # the row's stored columns
+                if ip.unsafe_load(p) <= ip.unsafe_load(p - 1):
+                    flagged = 1
+        bp.unsafe_store(t, flagged)
+
+    host_parallelize(task, tasks)
+    var ok = True
+    for t in range(tasks):  # small-loop(one word per task, at most the core count)
+        if bad[t] != 0:
+            ok = False
+    _ = len(bad)
+    return ok

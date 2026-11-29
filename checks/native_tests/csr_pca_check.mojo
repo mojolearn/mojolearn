@@ -17,7 +17,7 @@ same sketch through other products).
             min(n, d) refused by the randomized fit; an int64 placement is not needed (int32 only here)
     case 6  repeat: the sparse covariance and randomized fits twice give the same bytes (no state)
 
-Fail-proof edits (each must fail its case): in `csr_cov_cell` drop the `- n mean_a mean_b` shift (case 0); in
+Fail-proof edits (each must fail its case): in `csr_cov_cell` drop the rows-in-neither term `neither` (case 0); in
 `csr_apply` drop the centring of the transposed product (case 1); in `csr_dot_cell` skip the last entry of a row
 (cases 1 to 4); in `_csr_open` ignore `test` (case 5).
 """

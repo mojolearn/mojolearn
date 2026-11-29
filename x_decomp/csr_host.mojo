@@ -14,6 +14,7 @@ from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.csr_cells import (
     csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
     csr_segment_css_cell, csr_segment_sum_cell, csr_gram_blocks, csr_gram_block_cell, csr_cov_cell,
+    csr_gram_words,
 )
 
 #: Rows (or columns) per host task of the products and the moments: a size
@@ -73,15 +74,16 @@ def csr_cov_host(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32
         return
     var blocks = csr_gram_blocks(rows, cols)
     var chunk_rows = (rows + blocks - 1) // blocks
-    var part = List[Float32](length=blocks * cols * cols, fill=Float32(0))
+    # the three tables of every block (csr_cells.mojo CSR_GRAM_TABLES; audit-9), zero words (K: int32 0)
+    var part = List[Float32](length=csr_gram_words(rows, cols), fill=Float32(0))
     var pp = F32Ptr(unsafe_from_address=Int(part.unsafe_ptr()))
     var runs = (cols + _CSR_TASK_ROWS - 1) // _CSR_TASK_ROWS
 
-    def gram(t: Int) {imm cptr, imm crow, imm cval, imm ptr, imm idx, imm val, imm pp, imm runs, imm chunk_rows, imm rows, imm cols}:
+    def gram(t: Int) {imm cptr, imm crow, imm cval, imm ptr, imm idx, imm val, imm mean, imm pp, imm blocks, imm runs, imm chunk_rows, imm rows, imm cols}:
         var blk = t // runs
         var run = t - blk * runs
         for a in range(run * _CSR_TASK_ROWS, min(cols, (run + 1) * _CSR_TASK_ROWS)):  # this task's columns
-            csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, pp, blk, a, chunk_rows, rows, cols)
+            csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, mean, pp, blocks, blk, a, chunk_rows, rows, cols)
 
     host_parallelize(gram, blocks * runs)
 

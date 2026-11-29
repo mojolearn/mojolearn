@@ -696,9 +696,9 @@ def _copy_fit[E: Exec](mut ex: E) raises -> Tuple[Float64, List[Float32]]:
     var yt = List[Int32]()
     _copy_data(_CP_TEST, 2, xt, yt)
     var out = List[Float32](length=_CP_TEST * _CP_L * _CP_V, fill=Float32(-7.0))
-    model_predict(ex, spec, CastIn.f32_c(Int(xt.unsafe_ptr()), _CP_TEST, features), _CP_TEST,
-                  FP(unsafe_from_address=Int(params.unsafe_ptr())), FP(unsafe_from_address=Int(out.unsafe_ptr())),
-                  4096, OUT_RAW, 0, 0, 0, Optional[FP]())
+    _ = model_predict(ex, spec, CastIn.f32_c(Int(xt.unsafe_ptr()), _CP_TEST, features), _CP_TEST,
+                      FP(unsafe_from_address=Int(params.unsafe_ptr())), FP(unsafe_from_address=Int(out.unsafe_ptr())),
+                      4096, OUT_RAW, 0, 0, 0, Optional[FP]())
     ex.sync()
     _ = xt^
     var right = 0
