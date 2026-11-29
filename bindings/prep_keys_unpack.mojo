@@ -35,12 +35,6 @@ comptime PREP_OPN_F_REGRESSION = 22
 comptime PREP_OPN_R_REGRESSION = 23
 # lane sc-stats-1 (2026-11-28): rank_genes_groups (bindings/prep_markers_native_door.mojo)
 comptime PREP_OPN_RANK_GENES_GROUPS = 24
-# lane survival-1 (2026-11-29): the survival functions (bindings/survival_native_door.mojo), tested after every
-# older code of bindings/prep_owner_native_door.mojo
-comptime PREP_OPN_SURVIVAL_KM_FIT = 25
-comptime PREP_OPN_SURVIVAL_KM_AT = 26
-comptime PREP_OPN_SURVIVAL_LOGRANK = 27
-comptime PREP_OPN_SURVIVAL_LOGRANK_TWO = 28
 
 
 struct PrepKeys(Defaultable, Movable):
@@ -487,10 +481,6 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "f_regression", PREP_OPN_F_REGRESSION)
     py_op_add(ops, "r_regression", PREP_OPN_R_REGRESSION)
     py_op_add(ops, "rank_genes_groups", PREP_OPN_RANK_GENES_GROUPS)
-    py_op_add(ops, "survival_km_fit", PREP_OPN_SURVIVAL_KM_FIT)
-    py_op_add(ops, "survival_km_at", PREP_OPN_SURVIVAL_KM_AT)
-    py_op_add(ops, "survival_logrank", PREP_OPN_SURVIVAL_LOGRANK)
-    py_op_add(ops, "survival_logrank_two", PREP_OPN_SURVIVAL_LOGRANK_TWO)
     nk[].ops = ops
     nk[].ready = True
 
