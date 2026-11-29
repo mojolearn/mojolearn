@@ -70,6 +70,13 @@ from autograd.ops_api import (
     OPS_SOFTMAX, OPS_SOFTMAX_N, OPS_SOFTPLUS, OPS_SQRT, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_TANH,
     OPS_TRANSPOSE, OPS_WHERE, OPS_ANY_ALL, OPS_CUMSUM, OPS_INDEX, OpsSession, ops_session,
 )
+# lane onnx-ops-2: the Sequential layer ops the wider Conv / pool / ConvTranspose / TopK entries record
+# (codes 130..148 and 181..182, on the op chain's no-match path; no existing lowering reaches them)
+from autograd.session_ops_conv import OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D
+from autograd.session_ops_pool import (
+    OPS_POOL_MAX1D, OPS_POOL_AVG1D, OPS_POOL_MAX2D, OPS_POOL_AVG2D, OPS_POOL_MAX3D, OPS_POOL_AVG3D,
+)
+from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS
 from autograd.program import OpsProgram
 from autograd.rankn_api import rn_dims, rn_shape
 from autograd.weight_import import session_load_check, wi_record_words, wi_source
@@ -242,6 +249,9 @@ def _desc_inputs(op: String) -> List[Int]:
         d.append(0)
         d.append(1)
         d.append(2)
+    elif op == "Tile" or op == "TopK":
+        # lane onnx-ops-2: the repeats and K, folded at import
+        d.append(1)
     return d^
 
 
@@ -313,7 +323,9 @@ def _in_table(op: String) -> Bool:
         or op == "Transpose" or op == "Expand" or op == "Concat" or op == "Split" or op == "Slice"
         or op == "Gather" or op == "ArgMax" or op == "GlobalAveragePool" or op == "GlobalMaxPool"
         or op == "Conv" or op == "MaxPool" or op == "AveragePool" or op == "Pad" or op == "Trilu"
-        or op == "ConstantOfShape" or op == "Constant" or op == "CumSum" or op == "GatherND")
+        or op == "ConstantOfShape" or op == "Constant" or op == "CumSum" or op == "GatherND"
+        # lane onnx-ops-2 (tested last: an op of the older table returns before these compares)
+        or op == "ConvTranspose" or op == "Tile" or op == "TopK" or op == "Einsum")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -428,7 +440,10 @@ def _window(g: OnnxGraph, c: RCtx, n: GNode) raises -> _Win:
     var spatial = len(s) - 2 if len(s) > 2 else 0
     var k = List[Int]()
     if not _ail(g, n, "kernel_shape", k):
-        if g.st.text(n.op) == "Conv":
+        var kop = g.st.text(n.op)
+        # lane onnx-ops-2: ConvTranspose's kernel from its weight too (a pool always names kernel_shape, and a
+        # Conv returns on the first compare)
+        if kop == "Conv" or kop == "ConvTranspose":
             var ws = c.shape(_in(n, 1))
             k = _slice(ws, 2, len(ws))
     var st = List[Int]()
@@ -471,6 +486,102 @@ def _pad_counts(pads: List[Int]) raises -> List[Int]:
     out[3] = _at(pads, 1)
     out[6] = _at(pads, 2)
     out[7] = _at(pads, 3)
+    return out^
+
+
+# ------------------------------------------- lane onnx-ops-2: wider windows --
+
+def _conv_t_output_padding(g: OnnxGraph, n: GNode, sp: Int) raises -> List[Int]:
+    """ConvTranspose's output_padding (zeros when absent), one per spatial axis."""
+    var op = List[Int]()
+    if not _ail(g, n, "output_padding", op):
+        op = List[Int](length=sp, fill=0)
+    if len(op) != sp:
+        raise Error("output_padding=" + fmt_tuple(op) + " does not match " + String(sp) + " spatial axes")
+    return op^
+
+
+def _window_t(g: OnnxGraph, c: RCtx, n: GNode) raises -> _Win:
+    """The window of a ConvTranspose node, its pads explicit (ONNX's rule): output_shape, or auto_pad SAME_UPPER /
+    SAME_LOWER (output = input * stride), sets total = stride * (in - 1) + output_padding + (k - 1) * dilation + 1
+    - output, split total // 2 first for SAME_UPPER and total - total // 2 first otherwise; VALID no padding."""
+    var w = _window(g, c, n)
+    var s = c.shape(_in(n, 0))
+    var sp = len(s) - 2
+    var auto = _as(g, n, "auto_pad", "NOTSET")
+    var osh = List[Int]()
+    var has_os = _ail(g, n, "output_shape", osh)
+    if auto == "VALID" and not has_os:
+        w.pads = List[Int](length=2 * sp, fill=0)
+        return w^
+    if not has_os and auto != "SAME_UPPER" and auto != "SAME_LOWER":
+        return w^
+    if len(w.k) != sp or len(w.st) != sp or len(w.dil) != sp:
+        raise Error("kernel_shape, strides or dilations do not match " + String(sp) + " spatial axes")
+    var opad = _conv_t_output_padding(g, n, sp)
+    if has_os and len(osh) == sp + 2:
+        osh = _slice(osh, 2, len(osh))
+    if has_os and len(osh) != sp:
+        raise Error("output_shape=" + fmt_tuple(osh) + " does not match " + String(sp) + " spatial axes")
+    var before = List[Int]()
+    var after = List[Int]()
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        var want = osh[i] if has_os else s[2 + i] * w.st[i]
+        var total = w.st[i] * (s[2 + i] - 1) + opad[i] + (w.k[i] - 1) * w.dil[i] + 1 - want
+        var first = total // 2 if auto == "SAME_UPPER" else total - total // 2
+        before.append(first)
+        after.append(total - first)
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        before.append(after[i])
+    w.pads = before^
+    return w^
+
+
+def _pool_native_out(w: _Win, s: List[Int], ceil: Bool) raises -> List[Int]:
+    """The output sizes the native pool gives for window w over s (N, C, spatial...): the symmetric pads in its
+    words, or pads that differ at the two ends placed first and none in the words (PyTorch's rule: ceil keeps a last
+    window that starts inside the padded input)."""
+    var sp = len(s) - 2
+    var sym = _pool_sym(w, sp)
+    var out = List[Int]()
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        var size = s[2 + i]
+        var p = w.pads[i]
+        if not sym:
+            size += w.pads[i] + w.pads[sp + i]
+            p = 0
+        var span = size + 2 * p - (w.k[i] - 1) * w.dil[i] - 1
+        if w.st[i] < 1:
+            raise _fatal("strides hold " + String(w.st[i]))
+        var o = (-(-span // w.st[i]) if ceil else span // w.st[i]) + 1
+        if ceil and (o - 1) * w.st[i] >= size + p:
+            o -= 1
+        out.append(o)
+    return out^
+
+
+def _pool_sym(w: _Win, sp: Int) -> Bool:
+    """Each axis pads the same at both ends, at most half the kernel (the native pool's padding words)."""
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        if w.pads[i] != w.pads[sp + i] or 2 * w.pads[i] > w.k[i]:
+            return False
+    return True
+
+
+def _pads_sym(pads: List[Int], sp: Int) -> Bool:
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        if pads[i] != pads[sp + i]:
+            return False
+    return True
+
+
+def _pad_counts_nd(pads: List[Int], sp: Int) -> List[Int]:
+    """Session.pad counts of a rank-(sp + 2) (N, C, spatial...) value from ONNX window pads (begins, then ends)."""
+    var r = sp + 2
+    var out = List[Int](length=2 * r, fill=0)
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        out[2 + i] = pads[i]
+        out[r + 2 + i] = pads[sp + i]
     return out^
 
 
@@ -640,70 +751,95 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
         elif len(axis.v) != 1:
             out.append("the axis must be one integer")
         return out^
-    if op == "Conv":
+    if op == "Conv" or op == "ConvTranspose":
+        # lane onnx-ops-2: 1-D, 2-D and 3-D, any group, any dilation, per-axis strides, any pads or auto_pad
         var s = c.shape(_in(n, 0))
-        if len(s) != 3 and len(s) != 4:
-            out.append("input " + fmt_tuple(s) + ": only 1-D and 2-D convolutions are supported")
+        var tr = op == "ConvTranspose"
+        if len(s) != 3 and len(s) != 4 and len(s) != 5:
+            out.append("input " + fmt_tuple(s) + ": only 1-D, 2-D and 3-D convolutions are supported")
             return out^
-        var w = _window(g, c, n)
+        if tr and len(s) == 5:
+            # the native transposed convolution is 1-D and 2-D (autograd/session_ops_conv.mojo)
+            out.append("input " + fmt_tuple(s) + ": only 1-D and 2-D transposed convolutions are supported")
+            return out^
+        var w: _Win
+        if tr:
+            w = _window_t(g, c, n)
+        else:
+            w = _window(g, c, n)
         var group = _ai(g, n, "group", 1)
-        var oc = c.shape(_in(n, 1))[0]
-        if group < 1 or s[1] % group != 0 or oc % group != 0:
-            out.append("group=" + String(group) + " does not divide " + String(s[1]) + " input and "
+        var ws = c.shape(_in(n, 1))
+        var ic = s[1]
+        var oc = ws[1] * group if tr else ws[0]
+        if group < 1 or ic % group != 0 or oc % group != 0:
+            out.append("group=" + String(group) + " does not divide " + String(ic) + " input and "
                        + String(oc) + " output channels")
-        var dbad = False
+        var bad = False
         for j in range(len(w.dil)):  # cpu-route: model graph lowered on the host (one per spatial axis)
-            if w.dil[j] != 1:
-                dbad = True
-        if dbad:
-            out.append("dilations=" + fmt_tuple(w.dil) + " (only 1 is supported)")
-        if not _all_equal(w.st):
-            out.append("strides=" + fmt_tuple(w.st) + " (only equal strides are supported)")
+            if w.dil[j] < 1:
+                bad = True
+        if bad:
+            out.append("dilations=" + fmt_tuple(w.dil) + " (each must be at least 1)")
+        bad = False
+        for j in range(len(w.st)):  # cpu-route: model graph lowered on the host (one per spatial axis)
+            if w.st[j] < 1:
+                bad = True
+        if bad:
+            out.append("strides=" + fmt_tuple(w.st) + " (each must be at least 1)")
         var pbad = False
         for j in range(len(w.pads)):  # cpu-route: model graph lowered on the host (one per side)
             if w.pads[j] < 0:
                 pbad = True
         if pbad:
             out.append("pads=" + fmt_tuple(w.pads) + " (negative pads are not supported)")
+        if tr and not pbad:
+            var sp = len(s) - 2
+            var opad = _conv_t_output_padding(g, n, sp)
+            for j in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+                if _at(w.pads, j) != _at(w.pads, sp + j):
+                    out.append("pads=" + fmt_tuple(w.pads) + " (a transposed convolution takes the same pad at "
+                               + "both ends of an axis)")
+                    return out^
+                if opad[j] < 0 or opad[j] >= _at(w.st, j):
+                    out.append("output_padding=" + fmt_tuple(opad) + " (each must be between 0 and stride - 1)")
+                    return out^
         return out^
     if op == "MaxPool" or op == "AveragePool":
+        # lane onnx-ops-2: 1-D, 2-D and 3-D, any kernel_shape, strides and pads below the kernel, max pool
+        # dilations, ceil_mode and count_include_pad
         out = _extra_outputs(g, a, n, "Indices")
         var s = c.shape(_in(n, 0))
-        if len(s) != 4:
-            out.append("input " + fmt_tuple(s) + ": only 2-D pooling is supported")
+        if len(s) != 3 and len(s) != 4 and len(s) != 5:
+            out.append("input " + fmt_tuple(s) + ": only 1-D, 2-D and 3-D pooling is supported")
             return out^
         var w = _window(g, c, n)
-        if not _all_equal(w.k):
-            out.append("kernel_shape=" + fmt_tuple(w.k) + " (only a square kernel is supported)")
-        if not _all_equal(w.st):
-            out.append("strides=" + fmt_tuple(w.st) + " (only equal strides are supported)")
+        var sp = len(s) - 2
         if len(w.k) > 0:
             var pbad = False
             for j in range(len(w.pads)):  # cpu-route: model graph lowered on the host (one per side)
-                if w.pads[j] < 0 or w.pads[j] >= w.k[0]:
+                if w.pads[j] < 0 or w.pads[j] >= w.k[j % len(w.k)]:
                     pbad = True
             if pbad:
                 # a pad of the kernel's size or more makes windows of padding only
                 out.append("pads=" + fmt_tuple(w.pads) + " (each pad must be between 0 and kernel_shape - 1)")
         var dbad = False
         for j in range(len(w.dil)):  # cpu-route: model graph lowered on the host (one per spatial axis)
-            if w.dil[j] != 1:
+            if w.dil[j] < 1 or (op == "AveragePool" and w.dil[j] != 1):
                 dbad = True
         if dbad:
-            out.append("dilations=" + fmt_tuple(w.dil) + " (only 1 is supported)")
+            if op == "AveragePool":
+                out.append("dilations=" + fmt_tuple(w.dil) + " (an average pool takes dilations of 1)")
+            else:
+                out.append("dilations=" + fmt_tuple(w.dil) + " (each must be at least 1)")
         if _ai(g, n, "storage_order", 0) != 0:
             out.append("storage_order=1 is not supported")
-        if _ai(g, n, "ceil_mode", 0) != 0 and len(w.k) > 0 and len(w.st) > 0:
-            # ceil_mode changes nothing when every window fits exactly
-            var fl = List[Int]()
-            for i in range(2):  # cpu-route: model graph lowered on the host (two spatial axes)
-                var sti = _at(w.st, i)
-                if sti == 0:
-                    raise _fatal("strides of " + g.st.text(n.name) + " hold 0")
-                fl.append((s[2 + i] + _at(w.pads, i) + _at(w.pads, 2 + i) - _at(w.k, i)) // sti + 1)
-            var os = c.shape(n.outputs[0])
-            if not _same(_slice(os, 2, len(os)), fl):
-                out.append("ceil_mode=1 with a partial last window is not supported")
+        if len(w.k) == sp and len(w.st) == sp and len(w.pads) == 2 * sp and len(w.dil) == sp:
+            var o = c.shape(n.outputs[0])
+            var native = _pool_native_out(w, s, _ai(g, n, "ceil_mode", 0) != 0)
+            if not _same(_slice(o, 2, len(o)), native):
+                # pads that differ at the two ends are placed first; ONNX then drops a last window that starts
+                # in the end padding, which the native pool keeps
+                out.append("ceil_mode=1 with a last window that starts in the end padding is not supported")
         return out^
     if op == "Pad":
         var mode = _as(g, n, "mode", "constant")
