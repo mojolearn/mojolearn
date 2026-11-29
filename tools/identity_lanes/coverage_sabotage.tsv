@@ -891,4 +891,5 @@ coverage-nlme-nmtran_theta_index	nlme/checks/sabotage/coverage_nlme_nmtran_theta
 # nmtran-1 end
 # pmx-gaps-2 begin
 coverage-nlme-free_map	nlme/checks/sabotage/coverage_nlme_free_map.patch	build_nlme,build_nlme_host	cpu+gpu	nlme	nlme/bounds.mojo nlme_free_phi, the THETA bounds and fixed parameters map both nlme bindings compile (host driver code): every fixed entry is held 1e-4 off its value, so the nlme_bounds_ fit of the nlme lane (a fixed exponent and a fixed OMEGA_V) moves on every column and the fits without bounds or FIX do not (they never build the map). Lane pmx-gaps-2, 2026-11-29 (RECORD OWED: the case has no reference yet, so the arm is proven at the release record).
+coverage-nlme-rate_modes	nlme/checks/sabotage/coverage_nlme_rate_modes.patch	build_nlme,build_nlme_host	cpu+gpu	nlme	nlme/pk.mojo _rate_modes, the rate-constant parameterisations both nlme bindings compile: the two-compartment rate form's K21 is taken 1e-4 high, so the nlme_rate_ fit of the nlme lane moves on every column and the clearance-form fits do not (their arms never reach _rate_modes). Lane pmx-gaps-2, 2026-11-29 (RECORD OWED).
 # pmx-gaps-2 end

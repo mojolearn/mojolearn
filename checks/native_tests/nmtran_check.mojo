@@ -28,7 +28,7 @@ from nlme.nmtran import (
     NmModel, NmReport, nmtran_parse, nmtran_report, nmtran_write, TH_STRUCT, TH_STRUCT_LOG, TH_COV, TH_COV_EXP,
     TH_ALT, TH_W_ADD, TH_W_PROP,
 )
-from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT
+from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE
 
 
 def _theo() -> String:
@@ -294,6 +294,35 @@ def test_refusals_by_name() raises:
     _refused(_replace_line(t, "$COVARIANCE MATRIX=R", "$FOO MATRIX=R"), "$FOO", 25)
     _refused(_replace_line(t, "$PK", "$PRED"), "$PRED", 5)
     _refused(_replace_line(t, "  TVKA = THETA(3)", "  TVKA = THETA(1)"), "THETA(1) is used twice", 0)
+
+
+def test_trans1_rate_constants_mapped() raises:
+    # lane pmx-gaps-2: TRANS1 with the rate constants as parameters -> parameterization='rate'
+    var text = String("""$PROBLEM rate constants (written for this check)
+$INPUT ID TIME AMT DV
+$DATA rates.csv IGNORE=@
+$SUBROUTINES ADVAN4 TRANS1
+$PK
+  KA = THETA(1)*EXP(ETA(1))
+  K = THETA(2)*EXP(ETA(2))
+  VC = THETA(3)
+  K23 = THETA(4)
+  K32 = THETA(5)
+  S2 = VC
+$ERROR
+  Y = F*(1+EPS(1))
+$THETA (0, 1.1) (0, 0.15) (0, 12) (0, 0.4) (0, 0.08)
+$OMEGA 0.2 0.1
+$SIGMA 0.02
+$ESTIMATION METHOD=1 INTERACTION
+""")
+    var m = nmtran_parse(text, String(""))
+    require(m.param_word == "rate" and m.model == MODEL_TWO_CMT_ORAL_RATE, "the rate form of ADVAN4")
+    require(m.param_names[0] == "KA" and m.param_names[2] == "V1" and m.param_names[3] == "K12", "catalogue names")
+    require(m.nm_param_names[2] == "VC" and m.nm_param_names[3] == "K23", "NONMEM names")
+    require(m.theta[0] == 1.1 and m.theta[1] == 0.15 and m.theta[2] == 12.0 and m.theta[3] == 0.4
+            and m.theta[4] == 0.08, "theta in catalogue order")
+    require(m.eta_names[0] == "KA" and m.eta_names[1] == "K", "etas")
 
 
 def test_bounds_and_fix_mapped() raises:

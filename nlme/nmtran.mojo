@@ -50,7 +50,7 @@ from std.math import exp, log, sqrt
 from std.collections.string import chr
 from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT, MODEL_THREE_CMT_ORAL, MQ,
-    MC,
+    MC, MODEL_ONE_CMT_RATE,
 )
 
 # ---- record kinds
@@ -170,6 +170,7 @@ struct NmModel(Copyable, Movable):
     var trans: Int
     var model: Int                   # nlme/layout.mojo MODEL_*
     var model_word: String
+    var param_word: String           # lane pmx-gaps-2: the estimator's parameterization ('clearance' or 'rate')
     # the estimator's spec (the constructor's words, python/mojolearn/_pmx_estimator.py)
     var theta: List[Float64]         # K initial typical values, catalogue order
     var param_names: List[String]    # the catalogue's parameter names (K)
@@ -288,6 +289,7 @@ struct NmModel(Copyable, Movable):
         self.trans = 0
         self.model = 0
         self.model_word = String("")
+        self.param_word = String("clearance")
         self.theta = List[Float64]()
         self.param_names = List[String]()
         self.nm_param_names = List[String]()
@@ -2576,6 +2578,57 @@ def _micro(m: NmModel, mut names: List[String], mut nums: List[Int], mut dens: L
         dens = [2, 2, 4, 2, 6]
 
 
+def _trans1_direct(pk: _Pk) -> Bool:
+    """TRANS1 whose K is a parameter of its own (not a ratio K = CL/V): the rate-constant parameterisation."""
+    var s = _lookup(pk, String("K"))
+    return s >= 0 and pk.kind[s] != SY_RATIO
+
+
+def _rate_direct(mut m: NmModel, mut pk: _Pk, mut ours: List[String], mut theirs: List[String],
+                 mut role_sym: List[Int], oral: Bool, sub_line: Int) raises:
+    """Lane pmx-gaps-2: TRANS1 as the estimator's rate-constant form (nlme/layout.mojo codes 7-12). The catalogue
+    order and names (ours), NONMEM's names (theirs: ADVAN4 / ADVAN12 number from the depot, K23 K32 K24 K42), each
+    role's $PK symbol; the central volume is the symbol the scale S<central> names."""
+    var adv = m.advan
+    if adv == 1:
+        ours = ["K", "V"]
+        theirs = ["K", ""]
+    elif adv == 2:
+        ours = ["KA", "K", "V"]
+        theirs = ["KA", "K", ""]
+    elif adv == 3:
+        ours = ["K", "V1", "K12", "K21"]
+        theirs = ["K", "", "K12", "K21"]
+    elif adv == 4:
+        ours = ["KA", "K", "V1", "K12", "K21"]
+        theirs = ["KA", "K", "", "K23", "K32"]
+    elif adv == 11:
+        ours = ["K", "V1", "K12", "K21", "K13", "K31"]
+        theirs = ["K", "", "K12", "K21", "K13", "K31"]
+    else:
+        ours = ["KA", "K", "V1", "K12", "K21", "K13", "K31"]
+        theirs = ["KA", "K", "", "K23", "K32", "K24", "K42"]
+    var vc = 2 if oral else 1
+    var s_sym = _deref(pk, _lookup(pk, pk.s_var))
+    if s_sym < 0 or (pk.kind[s_sym] != SY_TV and pk.kind[s_sym] != SY_PARAM):
+        _refuse(m, sub_line, "TRANS1 with rate constants needs the scale S" + String(2 if oral else 1) + " to name "
+                "the central volume, a parameter defined by a recognised form")
+    for k in range(len(ours)):  # cpu-route: control-stream symbols (the catalogue's parameters)
+        if k == vc:
+            role_sym[k] = s_sym
+            theirs[k] = pk.name[s_sym]
+            continue
+        var s = _role_symbol(m, pk, theirs[k])
+        if s < 0 or (pk.kind[s] != SY_TV and pk.kind[s] != SY_PARAM):
+            _refuse(m, sub_line, "ADVAN" + String(adv) + " TRANS1 with rate constants needs $PK to define "
+                    + theirs[k] + " (or every rate constant as a ratio of CL, V, Q)")
+        role_sym[k] = s
+    m.param_names = ours.copy()
+    m.nm_param_names = theirs.copy()
+    m.model = m.model + (MODEL_ONE_CMT_RATE - MODEL_ONE_CMT)
+    m.param_word = String("rate")
+
+
 def _cov_column(mut m: NmModel, col: String, has_eq: Bool, eqv: Float64, op: String) -> Int:
     """The COV column of a covariate effect: the $INPUT column, or for an IF switch its indicator (COL.OP.v: 1 where
     it holds, 0 elsewhere), each once, in the order of first use."""
@@ -2637,6 +2690,11 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 _refuse(m, sub_line, "ADVAN" + String(m.advan) + " TRANS" + String(m.trans) + " needs $PK to define "
                         + theirs[k])
             role_sym[k] = s
+    elif _trans1_direct(pk):
+        # lane pmx-gaps-2: TRANS1 with the rate constants as parameters of their own (K = THETA(i)*EXP(ETA(j)) ...):
+        # the estimator's parameterization='rate' (K, V1, K12, K21 ...; the central volume is the scale's)
+        _rate_direct(m, pk, ours, theirs, role_sym, oral, sub_line)
+        kk = len(ours)
     else:
         var names = List[String]()
         var nums = List[Int]()

@@ -127,6 +127,7 @@ def _estimator_kwargs(m: NmModel) raises -> PythonObject:
     """The NonlinearMixedEffects constructor values the control stream sets (python/mojolearn/_pmx_estimator.py)."""
     var d = Python.dict()
     _set(d, "model", PythonObject(m.model_word))
+    _set(d, "parameterization", PythonObject(m.param_word))   # lane pmx-gaps-2: TRANS1 rate constants -> 'rate'
     _set(d, "method", PythonObject(m.method_word))
     _set(d, "theta", _flist(m.theta))
     _set(d, "omega", _omega_object(m))
@@ -275,7 +276,7 @@ def nmtran_from(model: PythonObject, args: PythonObject) raises -> PythonObject:
     # lane pmx-gaps-2: $THETA bounds / FIX and $OMEGA / $SIGMA FIX are the stream's too
     var defined: List[String] = ["model", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates",
                                  "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
-                                 "sigma_fixed"]
+                                 "sigma_fixed", "parameterization"]
     var pkeys = py_call(b.list, params)
     for i in range(_nm_len(pkeys)):  # driver-loop: over the keyword parameters (once per call)
         var key = py_item(pkeys, PythonObject(i))
