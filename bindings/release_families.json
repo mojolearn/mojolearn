@@ -5430,7 +5430,28 @@
    "linear",
    "metrics"
   ],
+  "x-neighbors-spatial-autocorr": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
   "x-neighbors-spatial-neighbors": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
+  "x-neighbors-spatial-nhood": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
+  "x-neighbors-spatial-ripley": [
    "cluster",
    "decomp",
    "kernel",
@@ -6560,6 +6581,10 @@
    ],
    [
     "_neighbors_spatial.py",
+    "shared"
+   ],
+   [
+    "_neighbors_spatial_stats.py",
     "shared"
    ],
    [
@@ -15992,7 +16017,10 @@
   "x-neighbors-skewed-chi2": "s135",
   "x-neighbors-skewed-chi2-fit-transform": "s135",
   "x-neighbors-snn": "s135",
+  "x-neighbors-spatial-autocorr": "s135",
   "x-neighbors-spatial-neighbors": "s135",
+  "x-neighbors-spatial-nhood": "s135",
+  "x-neighbors-spatial-ripley": "s135",
   "x-neighbors-svc-multiclass": "s000",
   "x-neighbors-svc-multiclass-score": "s000",
   "x-neighbors-svc-probability": "s000",
