@@ -1,0 +1,14 @@
+diff --git a/nlme/subject.mojo b/nlme/subject.mojo
+index c9a275ea5f..e389771c3e 100644
+--- a/nlme/subject.mojo
++++ b/nlme/subject.mojo
+@@ -185,7 +185,8 @@ def resid_var[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32) -> Floa
+     only: (sd_add + sd_prop f)^2 for the combined error whose standard deviations add."""
+     comptime if K == MKX:
+         if s.error == ERROR_COMBINED1:
+-            return sqr(ad(par.sd_add, ml(par.sd_prop, f)))
++            # SABOTAGE (coverage-nlme-combined1): the sds-add variance is taken 1e-4 high
++            return ml(Float32(1.0001), sqr(ad(par.sd_add, ml(par.sd_prop, f))))
+     return ad(sqr(par.sd_add), ml(sqr(par.sd_prop), sqr(f)))
+ 
+ 

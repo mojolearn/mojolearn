@@ -45,9 +45,10 @@ from nlme.layout import (
     MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL,
     METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, METHOD_SAEM, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE,
-    ERROR_PROPORTIONAL, ERROR_COMBINED,
+    ERROR_PROPORTIONAL, ERROR_COMBINED, ERROR_COMBINED1,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
-    DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params,
+    DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params, sigma_params, model_is_oral,
+    MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
 )
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
@@ -75,8 +76,10 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The constructor's parameters, in its order (python/mojolearn/_pmx_estimator.py): the
 #: family's 15 (lane nlme-2's covariance_matrix and device included), then
-#: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5).
-comptime NLME_PARAMETERS = 15 + SAEM_PARAMETERS
+#: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5), then the
+#: bounds, fixed parameters and parameterization (lane pmx-gaps-2; the names in `_nlme_initialize`).
+comptime NLME_PMX2_PARAMETERS = 8
+comptime NLME_PARAMETERS = 15 + SAEM_PARAMETERS + NLME_PMX2_PARAMETERS
 
 
 def _param_names(model: Int) -> List[String]:
@@ -99,6 +102,22 @@ def _param_names(model: Int) -> List[String]:
         names.append("V1")
         names.append("Q")
         names.append("V2")
+    elif model >= MODEL_ONE_CMT_RATE:
+        # lane pmx-gaps-2: the rate-constant forms (NONMEM TRANS1 names; central compartment 1)
+        if model_is_oral(model):
+            names.append("KA")
+        names.append("K")
+        if model == MODEL_ONE_CMT_KCL or model == MODEL_ONE_CMT_ORAL_KCL:
+            names.append("CL")
+        elif model <= MODEL_ONE_CMT_ORAL_RATE:
+            names.append("V")
+        else:
+            names.append("V1")
+            names.append("K12")
+            names.append("K21")
+            if model >= MODEL_THREE_CMT_RATE:
+                names.append("K13")
+                names.append("K31")
     else:
         # lane pmx-gaps-1: the three-compartment models (NONMEM ADVAN11 / ADVAN12 TRANS4 names)
         if model == MODEL_THREE_CMT_ORAL:
@@ -179,6 +198,18 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
     else:
         raise Error("ValueError: model must be 'one_compartment', 'one_compartment_oral', 'two_compartment', "
                     "'two_compartment_oral', 'three_compartment' or 'three_compartment_oral', not '" + mname + "'")
+    # lane pmx-gaps-2: the parameterisation, once per public call: the clearance form (NONMEM TRANS2 / TRANS4, the
+    # default), the rate constants (TRANS1), or K and CL (one-compartment models: V = CL / K)
+    var trans = _str(py_attr(model_obj, "parameterization"), "parameterization")
+    if trans == "rate":
+        model = model + (MODEL_ONE_CMT_RATE - MODEL_ONE_CMT)
+    elif trans == "rate_clearance":
+        if model != MODEL_ONE_CMT and model != MODEL_ONE_CMT_ORAL:
+            raise Error("ValueError: parameterization='rate_clearance' (K and CL) is offered for the one-compartment "
+                        "models; use 'clearance' or 'rate' for " + mname)
+        model = MODEL_ONE_CMT_KCL if model == MODEL_ONE_CMT else MODEL_ONE_CMT_ORAL_KCL
+    elif trans != "clearance":
+        raise Error("ValueError: parameterization must be 'clearance', 'rate' or 'rate_clearance', not '" + trans + "'")
     var meth = _str(py_attr(model_obj, "method"), "method")
     var method = 0
     if meth == "fo":
@@ -199,13 +230,20 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
         error = ERROR_ADDITIVE
     elif ename == "proportional":
         error = ERROR_PROPORTIONAL
-    elif ename == "combined":
+    elif ename == "combined" or ename == "combined2":
+        # variances add (NONMEM Y = F + F*EPS(1) + EPS(2); nlmixr2 'combined2', its default); 'combined2' an alias
         error = ERROR_COMBINED
+    elif ename == "combined1":
+        # lane pmx-gaps-2: standard deviations add (nlmixr2 'combined1'): the extended width
+        error = ERROR_COMBINED1
     else:
-        raise Error("ValueError: error must be 'additive', 'proportional' or 'combined', not '" + ename + "'")
+        raise Error("ValueError: error must be 'additive', 'proportional', 'combined' (or 'combined2', variances add) "
+                    "or 'combined1' (standard deviations add), not '" + ename + "'")
     var st = NlmeSettings(model, method, error)
     var names = _param_names(model)
-    var k = model_params(model)
+    # lane pmx-gaps-2: ALAG1 and F1 (doses into CMT 1) as estimated parameters, named after the model's own
+    _dose_parameters(py_attr(model_obj, "dose_parameters"), st, names)
+    var k = len(names)
     for req_name in ["theta", "omega", "sigma"]:  # driver-loop: over the three required initial estimates
         if py_attr(model_obj, String(req_name)) is None:
             raise Error("ValueError: " + String(req_name) + " (initial estimates) is required")
@@ -285,9 +323,103 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
     st.max_inner = Int(py=py_attr(model_obj, "max_inner_iter"))
     st.covariance = Int(py=py_attr(model_obj, "covariance")) != 0
     st.matrix = _covariance_matrix(py_attr(model_obj, "covariance_matrix"))
+    # lane pmx-gaps-2: THETA bounds and fixed parameters, read once per public call (None: none)
+    _bounds_into(py_attr(model_obj, "theta_bounds"), k, "theta_bounds", st.theta_has_lo, st.theta_lo,
+                 st.theta_has_hi, st.theta_hi)
+    _flags_into(py_attr(model_obj, "theta_fixed"), k, "theta_fixed", st.theta_fixed)
+    _bounds_into(py_attr(model_obj, "covariate_bounds"), c, "covariate_bounds", st.cov_has_lo, st.cov_lo,
+                 st.cov_has_hi, st.cov_hi)
+    _flags_into(py_attr(model_obj, "covariate_fixed"), c, "covariate_fixed", st.cov_fixed)
+    var omf = py_attr(model_obj, "omega_fixed")
+    if _is_bool(omf):
+        st.omega_block_fixed = Bool(py=omf)
+    else:
+        _flags_into(omf, q, "omega_fixed", st.omega_fixed)
+    var sgf = py_attr(model_obj, "sigma_fixed")
+    if _is_bool(sgf):
+        var all_fixed = Bool(py=sgf)
+        for i in range(sigma_params(error)):  # driver-loop: over the residual parameters
+            st.sigma_fixed[i] = all_fixed
+    else:
+        _flags_into(sgf, sigma_params(error), "sigma_fixed", st.sigma_fixed)
     var host = _device_host[HAS_GPU](py_attr(model_obj, "device"))
     var req = nlme_request(st)
     return _Parsed(req^, model, k, q, ncov_needed, host)
+
+
+def _dose_parameters(value: PythonObject, mut st: NlmeSettings, mut names: List[String]) raises:
+    """`dose_parameters`: None, or names among 'ALAG1' (the lag time of doses into CMT 1) and 'F1' (their
+    bioavailability), case-insensitive, each at most once. They become structural parameters after the model's own,
+    ALAG1 first (theta, eta, covariates and the bounds name them so); lane pmx-gaps-2."""
+    if value is None:
+        return
+    if _is_str(value):
+        raise Error("TypeError: dose_parameters must be None or a sequence of names ('ALAG1', 'F1')")
+    for i in range(_len(value)):  # driver-loop: over at most two names
+        var w = _str(py_item(value, PythonObject(i)), "each dose_parameters name")
+        if w == "alag1":
+            if st.dose_alag:
+                raise Error("ValueError: dose_parameters names ALAG1 twice")
+            st.dose_alag = True
+        elif w == "f1":
+            if st.dose_f:
+                raise Error("ValueError: dose_parameters names F1 twice")
+            st.dose_f = True
+        else:
+            raise Error("ValueError: dose_parameters takes 'ALAG1' and 'F1' (doses into CMT 1), not '" + w + "'")
+    if st.dose_alag:
+        names.append("ALAG1")
+    if st.dose_f:
+        names.append("F1")
+
+
+def _is_bool(value: PythonObject) raises -> Bool:
+    return py_type(value) is py_type(PythonObject(True))
+
+
+def _flags_into(value: PythonObject, n: Int, what: String, mut flags: List[Bool]) raises:
+    """`what`: None (nothing fixed) or n booleans, one per parameter in order (lane pmx-gaps-2)."""
+    if value is None:
+        return
+    if _is_str(value) or _is_bool(value):
+        raise Error("TypeError: " + what + " must be None or a sequence of " + String(n) + " booleans")
+    if _len(value) != n:
+        raise Error("ValueError: " + what + " must hold " + String(n) + " booleans (one per parameter), got "
+                    + String(_len(value)))
+    for i in range(n):  # driver-loop: over a model-size vector
+        var item = py_item(value, PythonObject(i))
+        if not _is_bool(item):
+            raise Error("TypeError: each entry of " + what + " must be True or False")
+        flags[i] = Bool(py=item)
+
+
+def _bounds_into(value: PythonObject, n: Int, what: String, mut has_lo: List[Bool], mut lo: List[Float64],
+                 mut has_hi: List[Bool], mut hi: List[Float64]) raises:
+    """`what`: None (no bounds) or n pairs (lower, upper), one per parameter in order, either side None for no
+    bound (NONMEM's $THETA (lower, initial, upper); lane pmx-gaps-2)."""
+    if value is None:
+        return
+    if _is_str(value):
+        raise Error("TypeError: " + what + " must be None or a sequence of (lower, upper) pairs")
+    if _len(value) != n:
+        raise Error("ValueError: " + what + " must hold " + String(n) + " (lower, upper) pairs (one per parameter), got "
+                    + String(_len(value)))
+    for i in range(n):  # driver-loop: over a model-size vector
+        var pair = py_item(value, PythonObject(i))
+        if pair is None:
+            continue
+        if _is_str(pair) or _len(pair) != 2:
+            raise Error("ValueError: each entry of " + what + " is None or a (lower, upper) pair")
+        var a = py_item(pair, PythonObject(0))
+        var b = py_item(pair, PythonObject(1))
+        if a is not None:
+            has_lo[i] = True
+            lo[i] = Float64(py=a)
+        if b is not None:
+            has_hi[i] = True
+            hi[i] = Float64(py=b)
+        if has_lo[i] and has_hi[i] and not (lo[i] < hi[i]):
+            raise Error("ValueError: a lower bound in " + what + " must be below its upper bound")
 
 
 def _covariance_matrix(value: PythonObject) raises -> Int:
@@ -453,6 +585,10 @@ def _nlme_initialize(model: PythonObject, args: PythonObject) raises -> PythonOb
                "tol", "max_inner_iter", "covariance", "covariance_matrix", "device"]:  # driver-loop: over the constructor's parameter names
         names.append(String(nm))
     saem_parameter_names(names)
+    # lane pmx-gaps-2: the bounds and fixed parameters, after SAEM's (the constructor's order)
+    for nm in ["theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
+               "sigma_fixed", "parameterization", "dose_parameters"]:  # driver-loop: over the constructor's parameter names
+        names.append(String(nm))
     for i in range(NLME_PARAMETERS):  # driver-loop: over the constructor's parameters
         py_setattr(model, names[i], py_item(args, PythonObject(i)))
     return PythonObject(None)
@@ -536,7 +672,8 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     # lane nlme-2: the covariance step's correlation matrix, its eigenvalues and condition number, and
     # NONMEM's message when the step failed ("" otherwise)
     py_setattr(model, "correlation_", _mat64(res.corr, sh.p, context))
-    py_setattr(model, "covariance_eigenvalues_", _vec64(res.eig, 0, sh.p, context))
+    # lane pmx-gaps-2: the eigenvalues of the estimated parameters' correlation (p, or the free ones when some are fixed)
+    py_setattr(model, "covariance_eigenvalues_", _vec64(res.eig, 0, len(res.eig), context))
     py_setattr(model, "condition_number_", PythonObject(res.cond))
     py_setattr(model, "covariance_message_", PythonObject(res.cov_message))
     py_setattr(model, "ofv_", PythonObject(res.ofv))
@@ -545,8 +682,10 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     # estimated parameters. Once per fit; with SAEM the OFV is the importance-sampling one, so loglik_ = loglik_is_.
     var m2ll = res.ofv + identical_mul64(Float64(n_obs), identical_log64(identical_mul64(Float64(2.0), _NLME_PI)))
     py_setattr(model, "loglik_", PythonObject(identical_mul64(Float64(-0.5), m2ll)))
-    py_setattr(model, "aic_", PythonObject(m2ll + Float64(2 * sh.p)))
-    py_setattr(model, "bic_", PythonObject(m2ll + identical_mul64(Float64(sh.p), identical_log64(Float64(n_obs)))))
+    # lane pmx-gaps-2: p counts the estimated parameters only (a fixed one is not estimated)
+    var p_est = sh.p if res.n_est < 0 else res.n_est
+    py_setattr(model, "aic_", PythonObject(m2ll + Float64(2 * p_est)))
+    py_setattr(model, "bic_", PythonObject(m2ll + identical_mul64(Float64(p_est), identical_log64(Float64(n_obs)))))
     py_setattr(model, "gradient_", _vec64(res.grad, 0, sh.p, context))
     py_setattr(model, "n_iter_", PythonObject(res.n_iter))
     py_setattr(model, "n_evaluations_", PythonObject(res.n_eval))
@@ -555,6 +694,11 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     py_setattr(model, "n_observations_", PythonObject(n_obs))
     py_setattr(model, "eta_shrinkage_", _vec64(res.eta_shrinkage, 0, q, context))
     py_setattr(model, "eps_shrinkage_", PythonObject(res.eps_shrinkage))
+    # lane pmx-gaps-2: NONMEM's other shrinkage forms (ETASHRINKVR, EBVSHRINKSD / VR, EPSSHRINKVR), fractions
+    py_setattr(model, "eta_shrinkage_vr_", _vec64(res.eta_shrinkage_vr, 0, q, context))
+    py_setattr(model, "ebv_shrinkage_", _vec64(res.ebv_shrinkage, 0, q, context))
+    py_setattr(model, "ebv_shrinkage_vr_", _vec64(res.ebv_shrinkage_vr, 0, q, context))
+    py_setattr(model, "eps_shrinkage_vr_", PythonObject(res.eps_shrinkage_vr))
     # EBEs and subjects
     py_setattr(model, "eta_", _rows32(res.eta, MQ, n_sub, q, context))
     py_setattr(model, "subject_ids_", _rows32(sub_id, 1, n_sub, 0, context))

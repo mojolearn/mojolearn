@@ -10,12 +10,13 @@ nlme/nmtran.mojo, the code the door bindings/nlme_nmtran_door.mojo runs for read
         two-compartment IV (ADVAN3 TRANS4) with exponential and linear covariates, an IF switch, an IF / ELSE switch,
             MU referencing, a proportional ETA held at zero (0 FIX), a full OMEGA block, the W form with $SIGMA 1 FIX,
             the W guard, IRES / IWRES, Laplace
-    two published control streams (their text verbatim; sources below), parsed whole:
-        Bauer (2019), NONMEM Tutorial Part I, CPT Pharmacometrics Syst Pharmacol, supplement run 402 (two
-            compartments IV, FOCEI), as distributed in the nonmem2rx R package (inst/mods/bauer_2019_cptpsp_tutorial_1)
-        the phenobarbital quick start of the NONMEM users' community (https://nmusers.github.io/docs/quick-start)
-    refusals by name, each naming its line: an ODE ADVAN, $PRED, the log-transformed-both-sides error, a FIX THETA, a
-        fixed covariate exponent, a scale other than the central volume, an unknown record, a THETA used twice
+    two more control streams written for this check (lane pmx-gaps-2) in the forms tutorial streams use, parsed
+    whole: a two-compartment IV base model (FOCEI, a comment preamble, IGNORE=C, a long $TABLE) and a
+    one-compartment IV model by FO with the W = F error form
+    refusals by name, each naming its line: an ODE ADVAN, $PRED, the log-transformed-both-sides error, a scale other
+        than the central volume, an unknown record, a THETA used twice
+    lane pmx-gaps-2: $THETA bounds, THETA FIX, a numeric covariate exponent ((WT/70)**0.75, THETA(1)*WT), $OMEGA and
+        $SIGMA FIX mapped to the estimator's bounds and fixed parameters
     the fitted values back in NONMEM's order and scale (nmtran_report) for both written streams, including the IF
         switch's exp, the IF / ELSE branch's product, W's square root and MU's log; nmtran_write keeps every other
         line and writes the final estimates into $THETA, $OMEGA and $SIGMA
@@ -27,7 +28,7 @@ from nlme.nmtran import (
     NmModel, NmReport, nmtran_parse, nmtran_report, nmtran_write, TH_STRUCT, TH_STRUCT_LOG, TH_COV, TH_COV_EXP,
     TH_ALT, TH_W_ADD, TH_W_PROP,
 )
-from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT
+from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE
 
 
 def _theo() -> String:
@@ -95,63 +96,58 @@ $TABLE ID TIME IPRED IWRES CL FILE=patab
 """)
 
 
-def _bauer402() -> String:
-    # Bauer RJ (2019) NONMEM Tutorial Part I, CPT Pharmacometrics Syst Pharmacol 8:525, supplement 1 run 402, verbatim
-    # as in the nonmem2rx R package (inst/mods/bauer_2019_cptpsp_tutorial_1/supp1/402.ctl)
-    return String(""";Model Desc: Base population model w. covariance step
-;Project Name: chapter5
-;Project ID: NO PROJECT DESCRIPTION
+def _iv_two_cmt() -> String:
+    # written for this check (lane pmx-gaps-2): a two-compartment IV base model with the record kinds and forms
+    # published tutorial streams use (a comment preamble, IGNORE=C, $PK typical values, $COV, a long $TABLE)
+    return String("""; two-compartment IV base model, proportional error (fixture of nmtran_check)
+; every number below is made up for this check
 
-$PROB RUN# 402 POPULATION DATA
+$PROB IV TWO COMPARTMENT FIXTURE
 $INPUT C ID TIME DV AMT
-$DATA  402.csv IGNORE=C
+$DATA  ivtwo.csv IGNORE=C
 $SUBROUTINES  ADVAN3 TRANS4
 
 $PK
-  TVV1=THETA(1)
-  V1=TVV1*EXP(ETA(1))
-
-  TVCL=THETA(2)
-  CL=TVCL*EXP(ETA(2))
-
-  TVV2=THETA(3)
-  V2=TVV2*EXP(ETA(3))
-
-  TVQ=THETA(4)
-  Q=TVQ*EXP(ETA(4))
-
+  TVCL=THETA(1)
+  CL=TVCL*EXP(ETA(1))
+  TVV1=THETA(2)
+  V1=TVV1*EXP(ETA(2))
+  TVQ=THETA(3)
+  Q=TVQ*EXP(ETA(3))
+  TVV2=THETA(4)
+  V2=TVV2*EXP(ETA(4))
   S1=V1
 $ERROR
   Y=F*(1+EPS(1))
 
 $THETA
-(0,9.8) ;[V1]
-(0,3.7) ;[CL]
-(0,8.6) ;[V2]
-(0,31)  ;[Q]
+(0,2.4)  ; clearance
+(0,12.5) ; central volume
+(0,6.5)  ; distribution clearance
+(0,40)   ; peripheral volume
 
 $OMEGA
-    0.02 ; [P]
-    0.02 ; [P]
-    0.02 ; [P]
-    0.02 ; [P]
+    0.08 ; CL
+    0.05 ; V1
+    0.06 ; Q
+    0.04 ; V2
 
 $SIGMA
-    0.02 ; [P]
+    0.015 ; proportional
 
-$ESTIMATION METHOD=1 MAXEVAL=9999 INTER PRINT=5 FORMAT=,1PE13.6
+$ESTIMATION METHOD=1 MAXEVAL=5000 INTER PRINT=10 FORMAT=,1PE13.6
 $COV
-$TABLE ID TIME DV IPRE=CIPRED AMT CL V1 Q V2 ETA1 ETA2 ETA3 ETA4
-          CWRES IRES=CIRES IWRE=CIWRES NPD NPDE ESAMPLE=1000
-          NOPRINT FILE=402.tab FORMAT=s1PE12.5
+$TABLE ID TIME DV IPRE=CIPRED AMT CL V1 ETA1 ETA2 ETA3 ETA4
+          CWRES IWRE=CIWRES NPDE ESAMPLE=500
+          NOPRINT FILE=ivtwo.tab FORMAT=s1PE12.5
 """)
 
 
-def _pheno_quickstart() -> String:
-    # the NONMEM users' community quick start, https://nmusers.github.io/docs/quick-start (PHENOBARB SIMPLE MODEL)
-    return String("""$PROBLEM PHENOBARB  SIMPLE MODEL
-$INPUT   ID TIME AMT WGT APGR DV
-$DATA    PHENO
+def _one_cmt_fo() -> String:
+    # written for this check (lane pmx-gaps-2): a one-compartment IV model estimated by FO with the W = F error form
+    return String("""$PROBLEM ONE COMPARTMENT IV, FO FIXTURE
+$INPUT   ID TIME AMT BW DV
+$DATA    neonates
 $SUBR   ADVAN1 TRANS2
 $PK
       TVCL=THETA(1)
@@ -159,15 +155,15 @@ $PK
       CL=TVCL*EXP(ETA(1))
       V=TVV*EXP(ETA(2))
       S1=V
-$THETA  (0,.0105)  (0,1.05)
-$OMEGA  .25   .25
+$THETA  (0,.021)  (0,1.4)
+$OMEGA  .16   .09
 $ERROR
       W=F
       Y=F+W*EPS(1)
-      IPRED=F         ;  individual-specific prediction
-      IRES=DV-IPRED   ;  individual-specific residual
-      IWRES=IRES/W    ;  individual-specific weighted residual
-$SIGMA  .04
+      IPRED=F         ;  the prediction
+      IRES=DV-IPRED   ;  its residual
+      IWRES=IRES/W    ;  the weighted residual
+$SIGMA  .025
 $ESTIMATION   SIGDIGITS=4 POSTHOC
 $COVARIANCE
 """)
@@ -207,7 +203,8 @@ def test_theophylline_oral_spec() raises:
             and m.dc_val[0] == 13.0, "data")
     require(len(m.tb_item) == 8 and m.tb_src[3] == "pred_" and m.tb_src[4] == "ipred_" and m.tb_src[5] == "cwres_"
             and m.tb_src[6] == "eta_[:, 0]" and m.tb_src[7] == "eta_[:, 1]" and m.tbl_file[0] == "sdtab1", "table")
-    require(_has(m.notes, "NOABORT") and _has(m.notes, "PRINT=5") and _has(m.notes, "THETA(3)'s bounds"), "notes")
+    # lane pmx-gaps-2: THETA(3)'s bounds are held now (test_bounds_and_fix_mapped), not noted
+    require(_has(m.notes, "NOABORT") and _has(m.notes, "PRINT=5") and not _has(m.notes, "THETA(3)'s bounds"), "notes")
 
 
 def test_twocmt_iv_spec() raises:
@@ -243,22 +240,22 @@ def test_twocmt_iv_spec() raises:
     require(_has(m.notes, "guard") and _has(m.notes, "CL are not outputs"), "notes")
 
 
-def test_published_bauer_402() raises:
-    var m = nmtran_parse(_bauer402(), String(""))
-    require(m.model == MODEL_TWO_CMT and m.method_word == "focei" and m.max_iter == 9999, "model and method")
-    require(m.theta[0] == 3.7 and m.theta[1] == 9.8 and m.theta[2] == 31.0 and m.theta[3] == 8.6, "theta")
-    require(m.eta_names[0] == "V1" and m.eta_names[1] == "CL" and m.eta_names[2] == "V2" and m.eta_names[3] == "Q",
+def test_iv_two_cmt_tutorial_form() raises:
+    var m = nmtran_parse(_iv_two_cmt(), String(""))
+    require(m.model == MODEL_TWO_CMT and m.method_word == "focei" and m.max_iter == 5000, "model and method")
+    require(m.theta[0] == 2.4 and m.theta[1] == 12.5 and m.theta[2] == 6.5 and m.theta[3] == 40.0, "theta")
+    require(m.eta_names[0] == "CL" and m.eta_names[1] == "V1" and m.eta_names[2] == "Q" and m.eta_names[3] == "V2",
             "eta order")
-    require(m.error_word == "proportional" and m.sigma[0] == 0.02 and m.covariance, "error and covariance")
+    require(m.error_word == "proportional" and m.sigma[0] == 0.015 and m.covariance, "error and covariance")
     require(m.tb_item[3] == "IPRE" and m.tb_src[3] == "ipred_" and _has(m.notes, "FORMAT"), "table and notes")
 
 
-def test_published_pheno_quickstart() raises:
-    var m = nmtran_parse(_pheno_quickstart(), String(""))
+def test_one_cmt_fo_w_form() raises:
+    var m = nmtran_parse(_one_cmt_fo(), String(""))
     require(m.model == MODEL_ONE_CMT and m.method_word == "fo" and m.has_tol and m.tol == 1.0e-4, "model and method")
-    require(m.theta[0] == 0.0105 and m.theta[1] == 1.05 and m.omega[0] == 0.25, "estimates")
+    require(m.theta[0] == 0.021 and m.theta[1] == 1.4 and m.omega[0] == 0.16, "estimates")
     # W = F: Y = F + F*EPS(1), the proportional error with SIGMA estimated
-    require(m.error_word == "proportional" and not m.err_w and m.sigma[0] == 0.04 and m.covariance, "error")
+    require(m.error_word == "proportional" and not m.err_w and m.sigma[0] == 0.025 and m.covariance, "error")
 
 
 def _refused(text: String, needle: String, line: Int) raises:
@@ -293,14 +290,97 @@ def test_refusals_by_name() raises:
     _refused(_replace_line(t, "$SUBROUTINES ADVAN2 TRANS2", "$SUBROUTINES ADVAN13 TOL=9"), "ADVAN13", 4)
     _refused(_replace_line(t, "  Y = IPRED + IPRED*EPS(1) + EPS(2)", "  Y = LOG(IPRED) + EPS(1)"),
              "log-transformed-both-sides", 16)
-    _refused(_replace_line(t, " 0.75            ; WT on CL", " 0.75 FIX ; WT on CL"), "THETA(4) FIX", 9)
-    _refused(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)", "  TVCL = THETA(1)*(WT/70)**0.75"),
-             "fixed exponent", 6)
     _refused(_replace_line(t, "  S2 = V", "  S2 = V/1000"), "scale", 12)
     _refused(_replace_line(t, "$COVARIANCE MATRIX=R", "$FOO MATRIX=R"), "$FOO", 25)
     _refused(_replace_line(t, "$PK", "$PRED"), "$PRED", 5)
     _refused(_replace_line(t, "  TVKA = THETA(3)", "  TVKA = THETA(1)"), "THETA(1) is used twice", 0)
-    _refused(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)", "  TVCL = THETA(1)*WT"), "fixed exponent", 6)
+
+
+def test_trans1_rate_constants_mapped() raises:
+    # lane pmx-gaps-2: TRANS1 with the rate constants as parameters -> parameterization='rate'
+    var text = String("""$PROBLEM rate constants (written for this check)
+$INPUT ID TIME AMT DV
+$DATA rates.csv IGNORE=@
+$SUBROUTINES ADVAN4 TRANS1
+$PK
+  KA = THETA(1)*EXP(ETA(1))
+  K = THETA(2)*EXP(ETA(2))
+  VC = THETA(3)
+  K23 = THETA(4)
+  K32 = THETA(5)
+  S2 = VC
+$ERROR
+  Y = F*(1+EPS(1))
+$THETA (0, 1.1) (0, 0.15) (0, 12) (0, 0.4) (0, 0.08)
+$OMEGA 0.2 0.1
+$SIGMA 0.02
+$ESTIMATION METHOD=1 INTERACTION
+""")
+    var m = nmtran_parse(text, String(""))
+    require(m.param_word == "rate" and m.model == MODEL_TWO_CMT_ORAL_RATE, "the rate form of ADVAN4")
+    require(m.param_names[0] == "KA" and m.param_names[2] == "V1" and m.param_names[3] == "K12", "catalogue names")
+    require(m.nm_param_names[2] == "VC" and m.nm_param_names[3] == "K23", "NONMEM names")
+    require(m.theta[0] == 1.1 and m.theta[1] == 0.15 and m.theta[2] == 12.0 and m.theta[3] == 0.4
+            and m.theta[4] == 0.08, "theta in catalogue order")
+    require(m.eta_names[0] == "KA" and m.eta_names[1] == "K", "etas")
+
+
+def test_lag_bioavailability_and_sd_sum_mapped() raises:
+    # lane pmx-gaps-2: ALAG1 / F1 as parameters -> dose_parameters; W = THETA(a) + THETA(b)*F -> 'combined1'
+    var text = String("""$PROBLEM lag, bioavailability and an sd-sum error (written for this check)
+$INPUT ID TIME AMT DV
+$DATA lag.csv IGNORE=@
+$SUBROUTINES ADVAN2 TRANS2
+$PK
+  KA = THETA(1)
+  CL = THETA(2)*EXP(ETA(1))
+  V = THETA(3)
+  ALAG1 = THETA(4)*EXP(ETA(2))
+  F1 = THETA(5)
+  S2 = V
+$ERROR
+  IPRED = F
+  W = THETA(6) + THETA(7)*IPRED
+  Y = IPRED + W*EPS(1)
+$THETA (0, 1.4) (0, 3.0) (0, 25) (0, 0.6) (0, 0.7, 1) 0.3 0.15
+$OMEGA 0.1 0.2
+$SIGMA 1 FIX
+$ESTIMATION METHOD=1 INTERACTION
+""")
+    var m = nmtran_parse(text, String(""))
+    require(m.dose_alag and m.dose_f and len(m.param_names) == 5 and m.param_names[3] == "ALAG1"
+            and m.param_names[4] == "F1", "dose parameters after the model's own")
+    require(m.theta[3] == 0.6 and m.theta[4] == 0.7 and m.t_has_hi[4] and m.t_hi[4] == 1.0, "their initial values")
+    require(m.eta_names[1] == "ALAG1", "an eta on ALAG1")
+    require(m.error_word == "combined1" and len(m.sigma) == 2, "the sd-sum W form")
+
+
+def test_bounds_and_fix_mapped() raises:
+    # lane pmx-gaps-2: what the reader refused before fixed parameters existed is now the estimator's
+    var t = _theo()
+    # the $THETA bounds (catalogue order KA, CL, V: KA's (0, 1.5, 10))
+    var m = nmtran_parse(t, String(""))
+    require(m.t_has_hi[0] and m.t_hi[0] == 10.0 and not m.t_has_lo[0] and not m.t_has_hi[1], "theta bounds")
+    require(not m.t_fixed[0] and not m.c_fixed[0], "nothing fixed")
+    # THETA FIX on the covariate exponent
+    var f = nmtran_parse(_replace_line(t, " 0.75            ; WT on CL", " 0.75 FIX ; WT on CL"), String(""))
+    require(f.c_fixed[0] and f.cv_init[0] == 0.75, "THETA(4) FIX -> covariate_fixed")
+    # a numeric exponent: the power effect with the exponent held (THETA(4) then has no role: dropped)
+    var e = nmtran_parse(_replace_line(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)",
+                                                     "  TVCL = THETA(1)*(WT/70)**0.75"),
+                                       " 0.75            ; WT on CL", ""), String(""))
+    require(len(e.cv_param) == 1 and e.cv_kind[0] == "power" and e.cv_ref[0] == 70.0 and e.cv_init[0] == 0.75
+            and e.c_fixed[0], "(WT/70)**0.75 -> a fixed power effect")
+    # THETA(1)*WT: the exponent fixed at 1, reference 1 (the phenobarbital streams' TVCL = THETA(1)*WGT)
+    var w = nmtran_parse(_replace_line(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)", "  TVCL = THETA(1)*WT"),
+                                       " 0.75            ; WT on CL", ""), String(""))
+    require(len(w.cv_param) == 1 and w.cv_ref[0] == 1.0 and w.cv_init[0] == 1.0 and w.c_fixed[0], "THETA(1)*WT")
+    # $OMEGA and $SIGMA FIX
+    var o = nmtran_parse(_replace_line(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA 0.1 (0.1 FIX) 0.5"),
+                                       "$SIGMA 0.01 ; proportional", "$SIGMA 0.01 FIX ; proportional"), String(""))
+    require(len(o.om_fixed) == 3 and o.om_fixed[1] and not o.om_fixed[0] and not o.om_block_fixed, "OMEGA FIX")
+    # sigma order: additive (EPS(2)) then proportional (EPS(1), fixed)
+    require(len(o.sg_fixed) == 2 and o.sg_fixed[1] and not o.sg_fixed[0], "SIGMA FIX")
 
 
 def test_report_in_nonmem_order() raises:

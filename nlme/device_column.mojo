@@ -4,8 +4,8 @@
 
 Lane pmx-gaps-1: every operation picks the backend's derivative width once per public call from the model code
 (nlme/layout.mojo `model_width`) and runs that instantiation of the backend and its kernels."""
-from nlme.layout import SP_METHOD, SP_MODEL, METHOD_FOCEI, MK, MK3, model_width
-from nlme.records import NlmeRecords
+from nlme.layout import SP_METHOD, SP_MODEL, METHOD_FOCEI, MK, MK3, model_width, MKX, SP_EXT, SP_ALAG_K, SP_F_K
+from nlme.records import NlmeRecords, nlme_dose_param_check
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest, nlme_fit_on, nlme_predict_on, nlme_simulate_on
 from nlme.device_backend import NlmeDevice
@@ -17,6 +17,18 @@ from nlme.saem_device import SaemDevice
 @always_inline
 def _three(req: NlmeRequest) -> Bool:
     return model_width(Int(req.spec[SP_MODEL])) == MK3
+
+
+@always_inline
+def _ext(req: NlmeRequest) -> Bool:
+    """Lane pmx-gaps-2: the extended width MKX (nlme/layout.mojo SP_EXT), tested once per public call."""
+    return req.spec[SP_EXT] != Int32(0)
+
+
+def _ext_records(rec: NlmeRecords, req: NlmeRequest) raises:
+    """The extended width's admission (ALAG1 / F1: boluses into CMT 1 only)."""
+    if Int(req.spec[SP_ALAG_K]) >= 0 or Int(req.spec[SP_F_K]) >= 0:
+        nlme_dose_param_check(rec)
 
 
 def _device_fit[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
@@ -66,24 +78,36 @@ def _device_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: SaemSet
 struct NlmeDeviceColumn(NlmeColumn):
     @staticmethod
     def fit(var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _device_fit[MKX](rec^, req)
         if _three(req):
             return _device_fit[MK3](rec^, req)
         return _device_fit[MK](rec^, req)
 
     @staticmethod
     def predict(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _device_predict[MKX](rec^, req)
         if _three(req):
             return _device_predict[MK3](rec^, req)
         return _device_predict[MK](rec^, req)
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _device_simulate[MKX](rec^, req)
         if _three(req):
             return _device_simulate[MK3](rec^, req)
         return _device_simulate[MK](rec^, req)
 
     @staticmethod
     def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _device_fit_saem[MKX](rec^, req, st)
         if _three(req):
             return _device_fit_saem[MK3](rec^, req, st)
         return _device_fit_saem[MK](rec^, req, st)

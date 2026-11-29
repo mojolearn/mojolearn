@@ -32,11 +32,11 @@ vendor draws the same numbers for the same seed whatever the launch shape.
 from nlme.arith import ml, ad, sb, dv, lg, sq, sqr, is_finite32, nan32
 from nlme.layout import (
     MK, MQ, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, RF_TIME, RF_DV, RF_STRIDE, WS_STRIDE, WS_STRIDE3,
-    DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
+    DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE, METHOD_FOCE,
 )
-from nlme.small_linalg import Vec8, dot5
+from nlme.small_linalg import Vec8, dot5, chol5, chol_inverse
 from nlme.spec import Spec, subject_params, NF, NI
-from nlme.subject import individual, subject_dose, eta_grad, resid_var, inner_search, _is_obs
+from nlme.subject import individual, subject_dose, eta_grad, resid_var, inner_search, _is_obs, inner_eval, _f0_pass
 from checks.numerics import identical_cos
 
 
@@ -141,6 +141,36 @@ def nlme_subject_stats(ri: NI, dg: NF, r0: Int, r1: Int, eta: NF, q: Int, dst: N
     for a in range(q):
         dst[3 + a] = eta[a]
         dst[3 + q + a] = sqr(eta[a])
+
+
+def nlme_subject_ebv[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF,
+                                 eta: NF, dst: NF):
+    """Lane pmx-gaps-2, once per fit (NONMEM's EBV shrinkage): the conditional variance of each of the subject's
+    random effects at its EBE, the diagonal of M^-1 with M = OMEGA^-1 + sum_j (g_j g_j' / V_j + interaction term)
+    (nlme/subject.mojo `inner_eval`: the first-order approximation of half the Hessian of the individual objective,
+    the matrix FOCE / FOCEI already use), into dst[0 .. q); V at f(eta) except for FOCE (at f(0), its own
+    population pass first). NaN when M is not positive definite at the EBE."""
+    var par = subject_params(s, phi, cov)
+    var et = Vec8(0.0)
+    for a in range(s.q):
+        et[a] = eta[a]
+    for a in range(s.q):
+        dst[a] = nan32()
+    if not par.ok:
+        return
+    var interaction = s.method != METHOD_FOCE
+    if not interaction:
+        if not _f0_pass(s, par, rf, ri, r0, r1, scratch):
+            return
+    var inn = inner_eval(s, par, et, rf, ri, r0, r1, scratch, interaction)
+    if not inn.ok:
+        return
+    var lm = inn.m.copy()
+    if not chol5(lm, s.q):
+        return
+    var minv = chol_inverse(lm, s.q)
+    for a in range(s.q):
+        dst[a] = minv[a * MQ + a]
 
 
 @always_inline

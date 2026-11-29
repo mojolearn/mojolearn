@@ -11,10 +11,11 @@ from nlme.layout import (
     MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
-    omega_params, sigma_params,
+    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1,
 )
 from nlme.driver import NlmeOptions, NlmeShape
 from nlme.fit import NlmeRequest
+from nlme.bounds import NlmeFree, FREE_IDENTITY, FREE_FIXED, FREE_LOWER, FREE_UPPER, FREE_BOTH
 
 
 struct NlmeSettings(Copyable, Movable):
@@ -39,8 +40,41 @@ struct NlmeSettings(Copyable, Movable):
     var tol: Float64
     var covariance: Bool
     var matrix: Int                # COVMAT_* (lane nlme-2)
+    # lane pmx-gaps-2: THETA bounds (NONMEM $THETA (lower, initial, upper)) and FIX, per structural THETA (MKMAX
+    # slots) and per covariate THETA (MC slots); OMEGA FIX per diagonal entry or for the whole (full) block; SIGMA FIX
+    var theta_has_lo: List[Bool]
+    var theta_lo: List[Float64]
+    var theta_has_hi: List[Bool]
+    var theta_hi: List[Float64]
+    var theta_fixed: List[Bool]
+    var cov_has_lo: List[Bool]
+    var cov_lo: List[Float64]
+    var cov_has_hi: List[Bool]
+    var cov_hi: List[Float64]
+    var cov_fixed: List[Bool]
+    var omega_fixed: List[Bool]    # MQ: a diagonal OMEGA's entries
+    var omega_block_fixed: Bool    # the whole OMEGA (diagonal or full block)
+    var sigma_fixed: List[Bool]    # 2
+    # lane pmx-gaps-2: ALAG1 and F1 as estimated structural parameters (after the model's own, in that order)
+    var dose_alag: Bool
+    var dose_f: Bool
 
     def __init__(out self, model: Int, method: Int, error: Int):
+        self.dose_alag = False
+        self.dose_f = False
+        self.theta_has_lo = List[Bool](length=MKMAX, fill=False)
+        self.theta_lo = List[Float64](length=MKMAX, fill=Float64(0.0))
+        self.theta_has_hi = List[Bool](length=MKMAX, fill=False)
+        self.theta_hi = List[Float64](length=MKMAX, fill=Float64(0.0))
+        self.theta_fixed = List[Bool](length=MKMAX, fill=False)
+        self.cov_has_lo = List[Bool](length=MC, fill=False)
+        self.cov_lo = List[Float64](length=MC, fill=Float64(0.0))
+        self.cov_has_hi = List[Bool](length=MC, fill=False)
+        self.cov_hi = List[Float64](length=MC, fill=Float64(0.0))
+        self.cov_fixed = List[Bool](length=MC, fill=False)
+        self.omega_fixed = List[Bool](length=MQ, fill=False)
+        self.omega_block_fixed = False
+        self.sigma_fixed = List[Bool](length=2, fill=False)
         self.model = model
         self.method = method
         self.error = error
@@ -74,6 +108,23 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     var k = model_params(st.model)
     if k == 0:
         raise Error("ValueError: unknown model code " + String(st.model))
+    # lane pmx-gaps-2: ALAG1 and F1 follow the model's own parameters; with them, or the combined error whose
+    # standard deviations add, the fit runs at the extended width MKX (nlme/layout.mojo)
+    var k_model = k
+    var alag_k = -1
+    var f_k = -1
+    if st.dose_alag:
+        alag_k = k
+        k += 1
+    if st.dose_f:
+        f_k = k
+        k += 1
+    var ext = st.dose_alag or st.dose_f or st.error == ERROR_COMBINED1
+    if k > MKX:
+        raise Error("ValueError: the model has " + String(k_model) + " parameters; with ALAG1 / F1 at most "
+                    + String(MKX) + " structural parameters are supported")
+    if st.error < ERROR_ADDITIVE or st.error > ERROR_COMBINED1:
+        raise Error("ValueError: unknown error model code " + String(st.error))
     if len(st.theta) != k:
         raise Error("ValueError: theta must have " + String(k) + " values for this model, got " + String(len(st.theta)))
     for i in range(k):  # driver-loop: over the structural parameters
@@ -166,6 +217,9 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     for i in range(MKMAX):  # driver-loop: over the structural parameter slots
         spec[SP_ETA_OF + i] = Int32(st.eta_of[i])
         spec[SP_ETA_KIND + i] = Int32(st.eta_kind[i])
+    spec[SP_EXT] = Int32(1) if ext else Int32(0)
+    spec[SP_ALAG_K] = Int32(alag_k)
+    spec[SP_F_K] = Int32(f_k)
     for e in range(MC):  # driver-loop: over the covariate effect slots
         spec[SP_COV_PARAM + e] = Int32(st.cov_param[e])
         spec[SP_COV_COL + e] = Int32(st.cov_col[e])
@@ -184,5 +238,94 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     for i in range(nsig):  # driver-loop: over the residual parameters
         phi.append(Float64(0.5) * identical_log64(st.sigma[i]))
     var sh = NlmeShape(k, c, q, full, st.error, nom, nsig, p)
+    var fr = _free_map(st, phi, k, c, q, full, nom, nsig)
     return NlmeRequest(spec^, fs^, phi^, sh, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
-                       List[Float32](), UInt64(0), False, 1)
+                       List[Float32](), UInt64(0), False, 1, fr^)
+
+
+@always_inline
+def _finite(x: Float64) -> Bool:
+    return (x - x) == Float64(0.0)
+
+
+def _bounded(mut fr: NlmeFree, i: Int, has_lo: Bool, lo: Float64, has_hi: Bool, hi: Float64, init: Float64,
+             structural: Bool, what: String) raises:
+    """Phi entry i's transform from its bounds (nlme/bounds.mojo); `init` is the natural-scale initial value. A
+    structural THETA's natural lower bound is 0 (phi holds its log)."""
+    if (has_lo and not _finite(lo)) or (has_hi and not _finite(hi)):
+        raise Error("ValueError: the bounds of " + what + " must be finite numbers (None for no bound)")
+    if structural and has_lo and lo < Float64(0.0):
+        raise Error("ValueError: the lower bound of " + what + " must be at least 0 (a typical value is positive)")
+    var lower = has_lo and (lo > Float64(0.0) or not structural)
+    var l = lo if has_lo else Float64(0.0)
+    if (lower or (structural and has_hi)) and not (l < init):
+        raise Error("ValueError: the initial value of " + what + " must lie above its lower bound (NONMEM's "
+                    "lower < initial < upper)")
+    if has_hi and not (init < hi):
+        raise Error("ValueError: the initial value of " + what + " must lie below its upper bound (NONMEM's "
+                    "lower < initial < upper)")
+    fr.lo[i] = l
+    fr.hi[i] = hi if has_hi else Float64(0.0)
+    if has_hi and (lower or structural):
+        fr.code[i] = FREE_BOTH
+    elif has_hi:
+        fr.code[i] = FREE_UPPER
+    elif lower:
+        fr.code[i] = FREE_LOWER
+
+
+def _free_map(st: NlmeSettings, phi: List[Float64], k: Int, c: Int, q: Int, full: Bool, nom: Int,
+              nsig: Int) raises -> NlmeFree:
+    """THETA bounds and fixed parameters (lane pmx-gaps-2): per phi entry its transform (nlme/bounds.mojo). Without
+    any bound or FIX the map is empty (`mapped` False) and the fit runs the code it ran before the map existed."""
+    var p = len(phi)
+    var fr = NlmeFree()
+    fr.p = p
+    fr.code = List[Int](length=p, fill=FREE_IDENTITY)
+    fr.lo = List[Float64](length=p, fill=Float64(0.0))
+    fr.hi = List[Float64](length=p, fill=Float64(0.0))
+    fr.log_out = List[Bool](length=p, fill=False)
+    fr.hold = phi.copy()
+    for i in range(k):  # driver-loop: over the structural parameters
+        fr.log_out[i] = True
+        var what = "THETA " + String(i + 1)
+        _bounded(fr, i, st.theta_has_lo[i], st.theta_lo[i], st.theta_has_hi[i], st.theta_hi[i], st.theta[i], True,
+                 what)
+        if st.theta_fixed[i]:
+            fr.code[i] = FREE_FIXED
+    for e in range(c):  # driver-loop: over the covariate effects
+        var what = "covariate effect " + String(e + 1)
+        _bounded(fr, k + e, st.cov_has_lo[e], st.cov_lo[e], st.cov_has_hi[e], st.cov_hi[e], st.cov_init[e], False,
+                 what)
+        if st.cov_fixed[e]:
+            fr.code[k + e] = FREE_FIXED
+    var om = k + c
+    if st.omega_block_fixed:
+        for i in range(nom):  # driver-loop: over the OMEGA parameters
+            fr.code[om + i] = FREE_FIXED
+    else:
+        for a in range(MQ):  # driver-loop: over the eta slots
+            if st.omega_fixed[a] and (full or a >= q):
+                raise Error("ValueError: omega_fixed per eta needs a diagonal omega with that eta; a full OMEGA block "
+                            "is fixed whole (omega_fixed=True), as NONMEM's $OMEGA BLOCK(n) FIX")
+            if st.omega_fixed[a]:
+                fr.code[om + a] = FREE_FIXED
+    for i in range(2):  # driver-loop: over the residual parameter slots
+        if st.sigma_fixed[i] and i >= nsig:
+            raise Error("ValueError: sigma_fixed names more residual parameters than the error model has")
+        if st.sigma_fixed[i]:
+            fr.code[om + nom + i] = FREE_FIXED
+    for i in range(p):  # driver-loop: over the outer parameters
+        if fr.code[i] != FREE_IDENTITY:
+            fr.mapped = True
+        if fr.code[i] != FREE_FIXED:
+            fr.idx.append(i)
+    if not fr.mapped:
+        return NlmeFree()
+    if len(fr.idx) == 0:
+        raise Error("ValueError: every parameter is fixed; nothing is left to estimate")
+    if st.method == METHOD_SAEM:
+        raise Error("ValueError: THETA bounds and fixed parameters are supported by method 'fo', 'foce', 'focei' and "
+                    "'laplace'; with method='saem' leave theta_bounds, covariate_bounds and the *_fixed settings at "
+                    "None")
+    return fr^

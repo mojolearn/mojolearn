@@ -32,6 +32,7 @@ order, so a unit's result is the same on every column and vendor.
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32
 from nlme.layout import (
     MK, MQ, MC, MP, hixk, ETA_ADDITIVE, COV_LINEAR, ERROR_COMBINED, RF_DV, RF_STRIDE, OUT_STRIDE,
+    MKX, ERROR_COMBINED1,
 )
 from nlme.small_linalg import Mat5, Vec8, matvec5, dot5, quad5, lower_inverse
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI, IVec8
@@ -379,6 +380,15 @@ def _sig_hess[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, i: Int
     var iv2 = sqr(t.iv)
     var r2 = sqr(t.rr)
     var x = ml(ad(-iv2, ml(Float32(2.0), ml(r2, ml(iv2, t.iv)))), ml(vi, vj))
+    comptime if K == MKX:
+        # lane pmx-gaps-2: V = (a + b f)^2 (ERROR_COMBINED1): V_aa = V_a + 2 a^2, V_bb = V_b + 2 (b f)^2,
+        # V_ab = 2 a b f (V_ii = 2 V_i and V_ab = 0 hold for the forms below only)
+        if s.error == ERROR_COMBINED1:
+            var bf = ml(par.sd_prop, t.fv)
+            var vij = ml(Float32(2.0), ml(par.sd_add, bf))
+            if i == j:
+                vij = ad(vi, ml(Float32(2.0), sqr(par.sd_add if i == 0 else bf)))
+            return ad(x, ml(sb(t.iv, ml(r2, iv2)), vij))
     if i == j:
         x = ad(x, ml(sb(t.iv, ml(r2, iv2)), ml(Float32(2.0), vi)))
     return x

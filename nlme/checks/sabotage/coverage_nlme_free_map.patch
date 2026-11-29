@@ -1,0 +1,15 @@
+diff --git a/nlme/bounds.mojo b/nlme/bounds.mojo
+index 479284cd17..63e2f587ea 100644
+--- a/nlme/bounds.mojo
++++ b/nlme/bounds.mojo
+@@ -116,6 +116,10 @@ def nlme_free_x(fr: NlmeFree, phi: List[Float64]) -> List[Float64]:
+ def nlme_free_phi(fr: NlmeFree, x: List[Float64]) -> List[Float64]:
+     """phi at free coordinates x: fixed entries at their held values, the others through their transforms."""
+     var phi = fr.hold.copy()
++    # SABOTAGE (coverage-nlme-free_map): every fixed entry is held 1e-4 off its value
++    for i in range(fr.p):
++        if fr.code[i] == FREE_FIXED:
++            phi[i] = phi[i] + Float64(1e-4)
+     for j in range(len(fr.idx)):  # driver-loop: over the free outer parameters
+         var i = fr.idx[j]
+         if fr.code[i] == FREE_IDENTITY:
