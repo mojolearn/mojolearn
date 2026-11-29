@@ -17,6 +17,7 @@ from x_neighbors.spatial_nhood import NH_BASE, NH_END, nh_item
 from x_neighbors.spatial_par import SG_BASE, SG_END
 from x_neighbors.spatial_ripley import RG_BASE, RG_END
 from x_neighbors.spatial_nhood import CG_BASE, CG_END
+from x_neighbors.spatial_psort import PS_BASE, PS_END, ps_item
 
 comptime SS_FIRST = SA_BASE
 comptime SS_END = NH_END
@@ -24,6 +25,9 @@ comptime SS_END = NH_END
 # SG_END - 1, which starts after SS_END): the executors' fourth chain
 comptime SS_GRID_FIRST = RG_BASE
 comptime SS_GRID_END = CG_END
+# lane devices-gaps-a (2026-11-29): the permutation sort's stages, the executors' fifth chain
+comptime SS_PSORT_FIRST = PS_BASE
+comptime SS_PSORT_END = PS_END
 
 
 @always_inline
@@ -40,3 +44,7 @@ def ss_item[S: Int](t: Int, g: GA):
         rp_item[S](t, g)
     elif S >= CG_BASE and S < CG_END:
         nh_item[S](t, g)
+    elif S >= PS_BASE and S < PS_END:
+        # lane devices-gaps-a: the replicates' permutation sort across the threads (x_neighbors/spatial_psort.mojo)
+        comptime assert PS_BASE == CG_END, "the permutation sort's range starts after the co-occurrence grid's"
+        ps_item[S](t, g)

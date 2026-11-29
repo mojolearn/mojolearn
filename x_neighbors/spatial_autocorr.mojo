@@ -47,6 +47,7 @@ from std.memory import bitcast
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
+from x_neighbors.spatial_psort import ps_sort_pairs, PS_FILL_REPLICATES
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.stats import gammaincc
@@ -102,7 +103,10 @@ comptime A_CKEY2 = 29
 comptime A_PKEY = 30     # l: a batch's permutation keys (B n)
 comptime A_SKEY = 31     # l: sort keys of a result column (m)
 comptime A_SKEY2 = 32
-comptime A_NSLOT = 33
+# lane devices-gaps-a: the permutation sort's second slots (x_neighbors/spatial_psort.mojo)
+comptime A_PIDX2 = 33    # i: (B n)
+comptime A_PKEY2 = 34    # l: (B n)
+comptime A_NSLOT = 35
 
 # A_PAR words
 comptime W_N = 0
@@ -814,6 +818,10 @@ def _sa_layout(mut lb: Lay, request: AutocorrRequest, batch: Int):
     lb.l(A_PKEY, batch * n if request.n_perms > 0 else 1)
     lb.l(A_SKEY, m)
     lb.l(A_SKEY2, m)
+    # the permutation sort's second slots, only where a batch sorts across the threads
+    var pairs2 = batch * n if request.n_perms > 0 and batch < PS_FILL_REPLICATES else 1
+    lb.i(A_PIDX2, pairs2)
+    lb.l(A_PKEY2, pairs2)
 
 
 def _sa_info(request: AutocorrRequest, word: Int, value: Int):
@@ -900,7 +908,13 @@ def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
         pb.n4 = r0
         pb.n5 = bsz
         ex.run(SA_PKEYS, bsz * n, pb)
-        ex.run(SA_PSORT, bsz, pb)
+        # lane devices-gaps-a: a batch of fewer than PS_FILL_REPLICATES replicates sorts across the threads
+        # (x_neighbors/spatial_psort.mojo, the same order, so the same permutation); a larger one fills the device
+        # with one replicate per thread
+        if bsz < PS_FILL_REPLICATES:
+            ps_sort_pairs(ex, pb, bsz, n, A_PKEY, A_PIDX, A_PKEY2, A_PIDX2, -1)
+        else:
+            ex.run(SA_PSORT, bsz, pb)
         ex.run(SA_SPART, bsz * m * nb, pb)
         ex.run(SA_SFIN, bsz * m, pb)
         ex.run(SA_ACC, m, pb)
