@@ -74,6 +74,9 @@ FAMILIES = (
                         "fn-chi2",
                         # lane sc-stats-1 (2026-11-28): rank_genes_groups; RECORD OWED
                         "fn-rank-genes-groups",
+                        # lane survival-1 (2026-11-29): the survival functions; RECORD OWED
+                        "fn-survival-km",
+                        "fn-survival-logrank",
                         "fn-f-classif",
                         "fn-f-regression",
                         "fn-mutual-info-classif",
@@ -216,6 +219,8 @@ TRAINING_LANE_NAMES = {
     "check-generic-prep": "estimator.check across devices for every public preprocessing class",
     "fn-chi2": "chi2 on host and device-resident inputs",
     "fn-rank-genes-groups": "rank_genes_groups: Wilcoxon (rest, tie correction, reference group) and Welch t-test marker scores, p-values, adjusted p-values, log fold changes",
+    "fn-survival-km": "KaplanMeierFitter: estimate, Greenwood bands (log-log, log, plain), medians, left truncation, weights, timeline reads",
+    "fn-survival-logrank": "logrank_test and multivariate_logrank_test: log-rank, Wilcoxon, Tarone-Ware, Peto and Fleming-Harrington weights, t_0",
     "fn-f-classif": "f_classif on host and device-resident inputs",
     "fn-f-regression": "f_regression on host and device-resident inputs",
     "fn-mutual-info-classif": "mutual_info_classif on host and device-resident inputs",
