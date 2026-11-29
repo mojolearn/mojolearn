@@ -168,6 +168,23 @@ def _scan_apply_level[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int
     host_parallelize(apply, units)
 
 
+struct HostScanScratch(Movable):
+    """The host column's scan and sum work words, sized once for the largest use of a fit (never per iteration), as
+    the device's `Scratch` is (survival/survival_device.mojo): every level's tails and start flags of a scan of at
+    most `max_chunks_cols` chunk-column words and `max_chunks` chunks, and a column sum's partials. No word needs a
+    clear between uses: each level writes every tail, flag and partial it later reads (`scan_local_body`,
+    `colsum_local_body`). Lane perf-audit-12: the Cox Newton loop allocated these per scan, 3-5 times per iteration."""
+    var tails: List[UInt64]
+    var has: List[Int8]
+    var part: List[UInt64]
+
+    def __init__(out self, max_chunks_cols: Int, max_chunks: Int):
+        var tail_cap = max(2 * max_chunks_cols, 1)
+        self.tails = List[UInt64](length=tail_cap, fill=W_ZERO)
+        self.has = List[Int8](length=max(2 * max_chunks + SCAN_TREE_MAX, 1), fill=Int8(0))
+        self.part = List[UInt64](length=tail_cap, fill=W_ZERO)
+
+
 def seg_scan_words[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, c1: Int, starts: BP8):
     """The host column of a segmented scan (module docstring): phase 1 up the tree, phase 3 down it."""
     var cols = c1 - c0
@@ -176,8 +193,26 @@ def seg_scan_words[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, c1: Int, sta
     var tree = ScanTree(n, cols)
     var tails = List[UInt64](length=tree.words(), fill=W_ZERO)
     var has = List[Int8](length=tree.flags(), fill=Int8(0))
-    var tb = Int(tails.unsafe_ptr())
-    var hb = Int(has.unsafe_ptr())
+    _seg_scan_tree[MUL](a, n, width, c0, cols, starts, tree, Int(tails.unsafe_ptr()), Int(has.unsafe_ptr()))
+    _ = len(tails)
+    _ = len(has)
+
+
+def seg_scan_words_in[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, c1: Int, starts: BP8,
+                                 mut s: HostScanScratch) raises:
+    """`seg_scan_words` in the caller's kept work words (a loop's scans: nothing allocated per scan)."""
+    var cols = c1 - c0
+    if n < 1 or cols < 1:
+        return
+    var tree = ScanTree(n, cols)
+    if tree.words() > len(s.tails) or tree.flags() > len(s.has):
+        raise Error("survival scan: the host scratch does not hold this scan's tree (internal)")
+    _seg_scan_tree[MUL](a, n, width, c0, cols, starts, tree, Int(s.tails.unsafe_ptr()), Int(s.has.unsafe_ptr()))
+
+
+def _seg_scan_tree[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, tree: ScanTree, tb: Int,
+                              hb: Int):
+    """The scan's two phases over the tree's levels, in the work words at `tb` (tails) and `hb` (flags)."""
     # up: level 0 is the data; level k > 0 is level k - 1's tails (cols columns), restarting at its start flags
     for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up
         var t = wp(tb + 8 * tree.t_off[k])
@@ -199,8 +234,6 @@ def seg_scan_words[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, c1: Int, sta
                 wp(tb + 8 * tree.t_off[k - 2]), tree.rows[k - 1], cols, 0, cols, bp(hb + tree.h_off[k - 2]), carry,
             )
         k -= 1
-    _ = len(tails)
-    _ = len(has)
 
 
 def seg_scan(a: F64P, n: Int, width: Int, c0: Int, c1: Int, starts: I8P):
@@ -242,13 +275,32 @@ def fixed_column_sums(a: F64P, n: Int, width: Int, dst: F64P):
     # chunk and writes `dst` itself
     var tree = ScanTree(n, width)
     var part = List[UInt64](length=max(tree.t_off[tree.depth - 1], 1), fill=W_ZERO)
-    var pb = Int(part.unsafe_ptr())
+    _colsum_tree(aw, width, dw, tree, Int(part.unsafe_ptr()))
+    _ = len(part)
+
+
+def fixed_column_sums_in(a: F64P, n: Int, width: Int, dst: F64P, mut s: HostScanScratch) raises:
+    """`fixed_column_sums` in the caller's kept partial words (a loop's sums: nothing allocated per sum)."""
+    if width < 1:
+        return
+    var dw = wp(Int(dst))
+    if chunk_count(n) < 1:
+        for j in range(width):  # small-loop(columns of an empty input)
+            dw[j] = W_ZERO
+        return
+    var tree = ScanTree(n, width)
+    if tree.t_off[tree.depth - 1] > len(s.part):
+        raise Error("survival sum: the host scratch does not hold this sum's tree (internal)")
+    _colsum_tree(wp(Int(a)), width, dw, tree, Int(s.part.unsafe_ptr()))
+
+
+def _colsum_tree(aw: WP64, width: Int, dw: WP64, tree: ScanTree, pb: Int):
+    """The column sum's levels: each level's chunk partials (at `pb`) are the next level's rows; the top writes dst."""
     var src = aw
     for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up
         var pp = dw if k == tree.depth - 1 else wp(pb + 8 * tree.t_off[k])
         _colsum_level(src, tree.rows[k], width, pp)
         src = pp
-    _ = len(part)
 
 
 def flag_starts(flags: I8P, n: Int) -> List[Int]:
