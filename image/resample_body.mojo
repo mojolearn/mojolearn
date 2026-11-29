@@ -912,6 +912,66 @@ def img_area_point(src: ImgF32Ptr, axis: Int, pi: ImgI32Ptr, t: Int) -> Float32:
     return img_div(acc, Float32(hi - lo))
 
 
+# ---------------------------------------------------------------------------------------------------- clip groups
+# skimage clips the output of one `resize` call to that call's input range. nnU-Net resizes each channel (and, in
+# its separate-z form, each slice) with its own call, so its clip range is per group: the axes of `mask` (bit a)
+# index the groups, the other axes run inside a group. mask 0 is one group, the whole array.
+
+
+@always_inline
+def img_group_count(mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
+    var rank = Int(pi[IW_RANK])
+    var g = 1
+    for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        if (mask >> a) & 1 == 1:
+            g *= Int(pi[dims_at + a])
+    return g
+
+
+@always_inline
+def img_group_of(t: Int, mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
+    """The group of flat element `t` of the C-ordered array with lengths pi[dims_at ...]: its indices on the
+    group axes, in C order."""
+    var rank = Int(pi[IW_RANK])
+    var rest = t
+    var g = 0
+    var gs = 1
+    var a = rank - 1
+    while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
+        var d = Int(pi[dims_at + a])
+        var q = rest % d
+        rest = rest // d
+        if (mask >> a) & 1 == 1:
+            g += q * gs
+            gs *= d
+        a -= 1
+    return g
+
+
+@always_inline
+def img_group_flat(g: Int, j: Int, mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
+    """The flat index of the j-th element (the non-group axes in C order) of group g."""
+    var rank = Int(pi[IW_RANK])
+    var rg = g
+    var rj = j
+    var off = 0
+    var stride = 1
+    var a = rank - 1
+    while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
+        var d = Int(pi[dims_at + a])
+        var q: Int
+        if (mask >> a) & 1 == 1:
+            q = rg % d
+            rg = rg // d
+        else:
+            q = rj % d
+            rj = rj // d
+        off += q * stride
+        stride *= d
+        a -= 1
+    return off
+
+
 # ---------------------------------------------------------------------------------------------------- clip
 
 

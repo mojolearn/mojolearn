@@ -17,6 +17,7 @@ from bindings.operation_names_mix import operation_names_mix
 from bindings.operation_names_mani import operation_names_mani
 from bindings.operation_names_low import operation_names_low
 from bindings.operation_names_linops import operation_names_linops
+from bindings.operation_names_image import operation_names_image
 from bindings.operation_names_classical import (
     operation_names_classical, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
 )
@@ -290,6 +291,9 @@ comptime FR_MIX = 19
 comptime FR_MANI = 20
 comptime FR_LOW = 21
 comptime FR_LINALG_OPS = 22
+# lane image-resample (2026-11-29): `family_img_*`, the image resampling functions (bindings/operation_names_image.mojo),
+# served by the linalg door and tested there after every existing owner.
+comptime FR_IMAGE = 23
 # The estimator-argument binding step that runs before the owner.
 comptime FR_PRE_NONE = 0
 # TOMBSTONE: FR_PRE_ESTIMATORS (1: the per-call `estimator_arguments(model, "_mojolearn_estimators", ...)` step of
@@ -472,7 +476,7 @@ def family_owner_door(owner: Int) -> Int:
         return FAMILY_DOOR_CLUSTER
     if owner == FR_METRIC or owner == FR_MCLS or owner == FR_MEXP:
         return FAMILY_DOOR_METRICS
-    if owner == FR_CHOL or owner == FR_LOW or owner == FR_LINALG_OPS:
+    if owner == FR_CHOL or owner == FR_LOW or owner == FR_LINALG_OPS or owner == FR_IMAGE:
         return FAMILY_DOOR_LINALG
     if owner == FR_PAR_PUBLIC or owner == FR_PAR_RUN:
         return FAMILY_DOOR_PARALLEL
@@ -546,6 +550,8 @@ def family_route(operation: String) -> Int:
     elif (operation.startswith("family_lin_") or operation.startswith("family_rs_")
             or operation.startswith("family_pg_")):
         owner = FR_LINALG_OPS
+    elif operation.startswith("family_img_"):
+        owner = FR_IMAGE
     return owner + FR_PRE_SCALE * pre + (FR_CLUSTER_FLAG if cluster else 0)
 
 
@@ -616,6 +622,9 @@ def _family_names(mut names: List[String], mut leaves: List[Int]):
     operation_names_low(names, leaves)
     _leaves_pad(names, leaves)
     operation_names_linops(names, leaves)
+    _leaves_pad(names, leaves)
+    # lane image-resample: the newest owner's names last, so every earlier family name keeps its code
+    operation_names_image(names, leaves)
     _leaves_pad(names, leaves)
 
 

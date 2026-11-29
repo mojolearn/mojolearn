@@ -26,11 +26,12 @@ from image.resample_body import (
     IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_ACT, IW_LEN,
     img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
     img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
-    img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support,
+    img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support, img_group_count,
+    img_group_of, img_group_flat,
 )
 from image.image_plan import (
     ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
-    ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_IN, ZW_MID,
+    ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_GROUPS, ZW_IN, ZW_MID,
     ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
     MW_RANK, MW_MODE, MW_ORDER, MW_PREFILTER, MW_POINTS, MW_IN, SW_RANK, SW_MODE, SW_ORDER, SW_AXES, SW_IN,
     PW_RANK, PW_FILTER, PW_IN, PW_OUT, PW_NEED, PF_BOX0, PF_BOX1, AW_RANK, AW_IN, AW_OUT,
@@ -131,23 +132,30 @@ def img_area_pass_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, axis_in: Int32, pi: Img
     dst[t] = img_area_point(src, Int(axis_in), pi, t)
 
 
-def img_minmax_kernel(src: ImgF32Ptr, b: ImgF32Ptr, at_in: Int32, n_in: Int32):
-    """One block of IMG_TPB threads: b[at] = the NaN-skipping minimum and b[at + 1] the maximum of src[0 .. n)
-    (`img_min_step` / `img_max_step`: exact in any grouping, so the host column's words). A NaN word means every
-    value was NaN."""
-    comptime assert IMG_TPB * 8 <= 32768, "img_minmax_kernel: shared pages exceed 32 KiB"
+def img_minmax_part_kernel(src: ImgF32Ptr, part: ImgF32Ptr, pi: ImgI32Ptr, dims_at_in: Int32, mask_in: Int32,
+                           per_in: Int32, nb_in: Int32):
+    """Block (g, k) of G * nb blocks of IMG_TPB threads: the NaN-skipping minimum and maximum
+    (`img_min_step` / `img_max_step`) of elements k * IMG_TPB + t, stepping nb * IMG_TPB, of group g, then the
+    block's shared-memory tree: part[2 (g nb + k)], part[2 (g nb + k) + 1]. Exact in any grouping, so the words
+    are the host column's. A NaN word means every value seen was NaN."""
+    comptime assert IMG_TPB * 8 <= 32768, "img_minmax_part_kernel: shared pages exceed 32 KiB"
     var lo = stack_allocation[IMG_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var hi = stack_allocation[IMG_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var t = Int(thread_idx.x)
-    var n = Int(n_in)
+    var nb = Int(nb_in)
+    var g = Int(block_idx.x) // nb
+    var k = Int(block_idx.x) % nb
+    var per = Int(per_in)
+    var mask = Int(mask_in)
+    var at = Int(dims_at_in)
     var mlo = img_nan()
     var mhi = img_nan()
-    var j = t
-    while j < n:
-        var v = src[j]
+    var j = k * IMG_TPB + t
+    while j < per:
+        var v = src[img_group_flat(g, j, mask, pi, at)]
         mlo = img_min_step(mlo, v)
         mhi = img_max_step(mhi, v)
-        j += IMG_TPB
+        j += nb * IMG_TPB
     lo[t] = mlo
     hi[t] = mhi
     barrier()
@@ -159,27 +167,68 @@ def img_minmax_kernel(src: ImgF32Ptr, b: ImgF32Ptr, at_in: Int32, n_in: Int32):
         barrier()
         w = w // 2
     if t == 0:
-        b[Int(at_in)] = lo[0]
-        b[Int(at_in) + 1] = hi[0]
+        part[2 * (g * nb + k)] = lo[0]
+        part[2 * (g * nb + k) + 1] = hi[0]
 
 
-def img_clip_finalize_kernel(b: ImgF32Ptr, cval: Float32, preserve_in: Int32):
-    """b[4], b[5] = skimage's clip range from the input's (b[0], b[1]) and, under 'constant', the output's
-    (b[2], b[3]). One thread."""
-    if _gid() != 0:
+def img_minmax_fold_kernel(part: ImgF32Ptr, b: ImgF32Ptr, at_in: Int32, nb_in: Int32, groups_in: Int32):
+    """One thread per group: its nb partial words folded in block order into b[at + 2 g], b[at + 2 g + 1]."""
+    var g = _gid()
+    if g >= Int(groups_in):
+        return
+    var nb = Int(nb_in)
+    var lo = img_nan()
+    var hi = img_nan()
+    for k in range(nb):  # small-loop(the group's partial blocks)
+        lo = img_min_step(lo, part[2 * (g * nb + k)])
+        hi = img_max_step(hi, part[2 * (g * nb + k) + 1])
+    b[Int(at_in) + 2 * g] = lo
+    b[Int(at_in) + 2 * g + 1] = hi
+
+
+def img_clip_finalize_kernel(b: ImgF32Ptr, cval: Float32, preserve_in: Int32, groups_in: Int32):
+    """One thread per group g of G: b[4G + 2g], b[4G + 2g + 1] = skimage's clip range from the input's
+    (b[2g], b[2g + 1]) and, under 'constant', the output's (b[2G + 2g], b[2G + 2g + 1])."""
+    var g = _gid()
+    var ng = Int(groups_in)
+    if g >= ng:
         return
     var lo = Float32(0)
     var hi = Float32(0)
-    img_clip_bounds(b[0], b[1], b[2], b[3], cval, Int(preserve_in) != 0, lo, hi)
-    b[4] = lo
-    b[5] = hi
+    img_clip_bounds(b[2 * g], b[2 * g + 1], b[2 * ng + 2 * g], b[2 * ng + 2 * g + 1], cval, Int(preserve_in) != 0,
+                    lo, hi)
+    b[4 * ng + 2 * g] = lo
+    b[4 * ng + 2 * g + 1] = hi
 
 
-def img_clip_kernel(buf: ImgF32Ptr, b: ImgF32Ptr, n_in: Int32):
+def img_clip_kernel(buf: ImgF32Ptr, b: ImgF32Ptr, pi: ImgI32Ptr, mask_in: Int32, groups_in: Int32, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    buf[t] = img_clip_value(buf[t], b[4], b[5])
+    var g = img_group_of(t, Int(mask_in), pi, IW_OUT)
+    var at = 4 * Int(groups_in) + 2 * g
+    buf[t] = img_clip_value(buf[t], b[at], b[at + 1])
+
+
+#: The most blocks one group's min / max spreads over (each block IMG_TPB threads, a fixed tree).
+comptime IMG_MM_BLOCKS = 64
+
+
+def _minmax_device(ctx: DeviceContext, src: ImgF32Ptr, b: ImgF32Ptr, pib: ImgI32Ptr, dims_at: Int, mask: Int,
+                   groups: Int, n: Int, at: Int) raises:
+    """b[at + 2g], b[at + 2g + 1] = group g's minimum and maximum over the `n`-element array at `src` (lengths
+    pi[dims_at ...]): one launch of groups * nb blocks, one fold launch. Enqueued; the caller drains."""
+    var per = n // groups
+    var nb = min(IMG_MM_BLOCKS, max(1, ceildiv(per, IMG_TPB)))
+    var part = ctx.enqueue_create_buffer[DType.float32](2 * groups * nb)
+    ctx.enqueue_function[img_minmax_part_kernel](
+        src, part.unsafe_ptr(), pib, Int32(dims_at), Int32(mask), Int32(per), Int32(nb),
+        grid_dim=(groups * nb, 1, 1), block_dim=(IMG_TPB, 1, 1))
+    ctx.enqueue_function[img_minmax_fold_kernel](
+        part.unsafe_ptr(), b, Int32(at), Int32(nb), Int32(groups), grid_dim=(_grid(groups), 1, 1),
+        block_dim=(IMG_TPB, 1, 1))
+    ctx.synchronize()
+    _ = part^  # read by the fold above; drained
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
@@ -281,12 +330,15 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     if in_scale != Float32(1) or in_offset != Float32(0):
         ctx.enqueue_function[img_affine_kernel](
             x.unsafe_ptr(), in_scale, in_offset, Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
-    var b = ctx.enqueue_create_buffer[DType.float32](6)
+    # the clip's groups (one range per group, image/resample_body.mojo `img_group_*`) and the bounds words:
+    # [input lo, hi per group][output lo, hi per group][final lo, hi per group]
+    var gmask = p[ZW_GROUPS]
+    var groups = img_group_count(gmask, ImgI32Ptr(unsafe_from_address=Int(s1.pi.unsafe_ptr())), IW_IN)
+    var b = ctx.enqueue_create_buffer[DType.float32](6 * groups)
+    var pib1 = _up_i32(ctx, s1.pi)
     if clip:
-        ctx.enqueue_function[img_minmax_kernel](
-            x.unsafe_ptr(), b.unsafe_ptr(), Int32(0), Int32(n_in), grid_dim=(1, 1, 1), block_dim=(IMG_TPB, 1, 1))
-    # the anti-aliasing Gaussian, axis by axis (ascending, scipy's order), x -> y -> x ...
-    var tmp = ctx.enqueue_create_buffer[DType.float32](n_in)
+        _minmax_device(ctx, x.unsafe_ptr(), b.unsafe_ptr(), pib1.unsafe_ptr(), IW_IN, gmask, groups, n_in, 0)
+    # the anti-aliasing Gaussian, axis by axis (ascending, scipy's order), x -> tmp -> x ...
     var in_tmp = False
     var taps = List[Float32]()
     var at = List[Int](length=IMG_MAX_RANK, fill=0)
@@ -299,6 +351,7 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             rad[ax] = img_gauss_radius(sigma)
             for k in range(len(w)):  # driver-loop: over the filter's taps (a parameter, not data)
                 taps.append(w[k])
+    var tmp = ctx.enqueue_create_buffer[DType.float32](n_in if len(taps) > 0 else 1)
     if len(taps) > 0:
         var pib = _up_i32(ctx, s1.pi)
         var wb = _up_f32(ctx, taps)
@@ -328,14 +381,14 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     if clip:
         var preserve = p[ZW_PRESERVE] != 0
         if preserve:
-            ctx.enqueue_function[img_minmax_kernel](
-                y.unsafe_ptr(), b.unsafe_ptr(), Int32(2), Int32(s1.n_out), grid_dim=(1, 1, 1),
-                block_dim=(IMG_TPB, 1, 1))
+            _minmax_device(ctx, y.unsafe_ptr(), b.unsafe_ptr(), pib1.unsafe_ptr(), IW_OUT, gmask, groups, s1.n_out,
+                           2 * groups)
         ctx.enqueue_function[img_clip_finalize_kernel](
-            b.unsafe_ptr(), cval, Int32(1 if preserve else 0), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-        ctx.enqueue_function[img_clip_kernel](
-            y.unsafe_ptr(), b.unsafe_ptr(), Int32(s1.n_out), grid_dim=(_grid(s1.n_out), 1, 1),
+            b.unsafe_ptr(), cval, Int32(1 if preserve else 0), Int32(groups), grid_dim=(_grid(groups), 1, 1),
             block_dim=(IMG_TPB, 1, 1))
+        ctx.enqueue_function[img_clip_kernel](
+            y.unsafe_ptr(), b.unsafe_ptr(), pib1.unsafe_ptr(), Int32(gmask), Int32(groups), Int32(s1.n_out),
+            grid_dim=(_grid(s1.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1))
     if stages == 2:
         var s2 = img_stage(rank, mid_d, out_d, _orders(p, ZW_ORD2, rank), p[ZW_MODE2], IMG_RULE_GRID, True, cval)
         var y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), -1)
@@ -345,6 +398,7 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         _download(ctx, y, s1.n_out, a[1])
     _ = y^
     _ = nocoords^
+    _ = pib1^
     _ = b^
     _ = tmp^
     _ = x^

@@ -21,11 +21,13 @@ from image.resample_body import (
     IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_LEN,
     img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
     img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
-    img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support,
+    img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support, img_group_count,
+    img_group_of, img_group_flat,
 )
 from image.image_plan import (
     ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
-    ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_IN, ZW_MID,
+    ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_GROUPS, ZW_IN,
+    ZW_MID,
     ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
     MW_RANK, MW_MODE, MW_ORDER, MW_PREFILTER, MW_POINTS, MW_IN, SW_RANK, SW_MODE, SW_ORDER, SW_AXES, SW_IN,
     PW_RANK, PW_FILTER, PW_IN, PW_OUT, PW_NEED, PF_BOX0, PF_BOX1, AW_RANK, AW_IN, AW_OUT,
@@ -130,42 +132,52 @@ def _correlate_host(src: Int, dst: Int, w: Int, radius: Int, axis: Int, pi: Int,
     host_parallelize(task, tasks)
 
 
-def _minmax_host(src: Int, n: Int) -> Tuple[Float32, Float32]:
-    """The NaN-skipping minimum and maximum of src[0 .. n): per-task partials folded in task order (exact in any
-    grouping: the device's words)."""
-    var tasks = _tasks(n, 2)
-    var chunk = ceildiv(max(n, 1), tasks)
-    var part = List[Float32](length=2 * tasks, fill=img_nan())
+def _minmax_host(src: Int, pi: Int, dims_at: Int, mask: Int, groups: Int, n: Int, mut b: List[Float32], at: Int):
+    """b[at + 2g], b[at + 2g + 1] = group g's NaN-skipping minimum and maximum (the device's `_minmax_device`):
+    units of (group, chunk) across the pool, each unit's partial words folded per group in unit order (exact in
+    any grouping: the device's words)."""
+    var per = n // groups
+    var nb = max(1, _tasks(n, 2) // groups)
+    var chunk = ceildiv(max(per, 1), nb)
+    var units = groups * nb
+    var part = List[Float32](length=2 * units, fill=img_nan())
     var pa = _addr_f(part)
 
-    def task(u: Int) {imm src, imm n, imm chunk, imm pa}:
+    def task(u: Int) {imm src, imm pi, imm dims_at, imm mask, imm per, imm nb, imm chunk, imm pa}:
         var s = _f(src)
+        var g = u // nb
+        var k = u % nb
         var lo = img_nan()
         var hi = img_nan()
-        for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's samples)
-            lo = img_min_step(lo, s[t])
-            hi = img_max_step(hi, s[t])
+        for j in range(k * chunk, min(per, (k + 1) * chunk)):  # native data loop (one unit's samples of one group)
+            var v = s[img_group_flat(g, j, mask, _i(pi), dims_at)]
+            lo = img_min_step(lo, v)
+            hi = img_max_step(hi, v)
         _f(pa)[2 * u] = lo
         _f(pa)[2 * u + 1] = hi
 
-    host_parallelize(task, tasks)
-    var lo = img_nan()
-    var hi = img_nan()
-    for u in range(tasks):  # driver-loop: over the host tasks' partial words (at most one per core)
-        lo = img_min_step(lo, part[2 * u])
-        hi = img_max_step(hi, part[2 * u + 1])
+    host_parallelize(task, units)
+    for g in range(groups):  # driver-loop: over the clip groups (channels, slices)
+        var lo = img_nan()
+        var hi = img_nan()
+        for k in range(nb):  # driver-loop: over the group's partial words (at most one per core)
+            lo = img_min_step(lo, part[2 * (g * nb + k)])
+            hi = img_max_step(hi, part[2 * (g * nb + k) + 1])
+        b[at + 2 * g] = lo
+        b[at + 2 * g + 1] = hi
     _ = len(part)  # written in place by the tasks above
-    return (lo, hi)
 
 
-def _clip_host(buf: Int, lo: Float32, hi: Float32, n: Int):
+def _clip_host(buf: Int, b: Int, pi: Int, mask: Int, groups: Int, n: Int):
     var tasks = _tasks(n, 2)
     var chunk = ceildiv(max(n, 1), tasks)
 
-    def task(u: Int) {imm buf, imm lo, imm hi, imm n, imm chunk}:
-        var b = _f(buf)
+    def task(u: Int) {imm buf, imm b, imm pi, imm mask, imm groups, imm n, imm chunk}:
+        var y = _f(buf)
+        var bb = _f(b)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's samples)
-            b[t] = img_clip_value(b[t], lo, hi)
+            var at = 4 * groups + 2 * img_group_of(t, mask, _i(pi), IW_OUT)
+            y[t] = img_clip_value(y[t], bb[at], bb[at + 1])
 
     host_parallelize(task, tasks)
 
@@ -228,11 +240,11 @@ def image_zoom_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var in_offset = Float32(f[ZF_IN_OFFSET])
     if in_scale != Float32(1) or in_offset != Float32(0):
         _affine_host(_addr_f(x), in_scale, in_offset, n_in)
-    var b = List[Float32](length=6, fill=Float32(0))
+    var gmask = p[ZW_GROUPS]
+    var groups = img_group_count(gmask, _i(_addr_i(s1.pi)), IW_IN)
+    var b = List[Float32](length=6 * groups, fill=img_nan())
     if clip:
-        var mm = _minmax_host(_addr_f(x), n_in)
-        b[0] = mm[0]
-        b[1] = mm[1]
+        _minmax_host(_addr_f(x), _addr_i(s1.pi), IW_IN, gmask, groups, n_in, b, 0)
     var tmp = List[Float32](unsafe_uninit_length=max(n_in, 1))
     var in_tmp = False
     for ax in range(rank):  # driver-loop: over the filtered axes (at most IMG_MAX_RANK), ascending as scipy
@@ -255,17 +267,17 @@ def image_zoom_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     else:
         _stage_host(x, s1, 0, -1, dst1)
     if clip:
-        var olo = Float32(0)
-        var ohi = Float32(0)
         var preserve = p[ZW_PRESERVE] != 0
         if preserve:
-            var mo = _minmax_host(dst1, n1)
-            olo = mo[0]
-            ohi = mo[1]
-        var lo = Float32(0)
-        var hi = Float32(0)
-        img_clip_bounds(b[0], b[1], olo, ohi, cval, preserve, lo, hi)
-        _clip_host(dst1, lo, hi, n1)
+            _minmax_host(dst1, _addr_i(s1.pi), IW_OUT, gmask, groups, n1, b, 2 * groups)
+        for g in range(groups):  # driver-loop: over the clip groups (img_clip_finalize_kernel's threads)
+            var lo = Float32(0)
+            var hi = Float32(0)
+            img_clip_bounds(b[2 * g], b[2 * g + 1], b[2 * groups + 2 * g], b[2 * groups + 2 * g + 1], cval, preserve,
+                            lo, hi)
+            b[4 * groups + 2 * g] = lo
+            b[4 * groups + 2 * g + 1] = hi
+        _clip_host(dst1, _addr_f(b), _addr_i(s1.pi), gmask, groups, n1)
     if stages == 2:
         var s2 = img_stage(rank, mid_d, out_d, _orders(p, ZW_ORD2, rank), p[ZW_MODE2], IMG_RULE_GRID, True, cval)
         _stage_host(y, s2, 0, -1, a[1])

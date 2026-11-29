@@ -12,8 +12,8 @@ unused axes length 1):
     op  operation        addresses       ints                                              floats
     0   numeric mode     -               -                                                 -
     1   zoom             x, y            rank, mode, rule, prefilter, clip, preserve,      cval, in_scale, in_offset,
-                                         fmode, stages, mode2, in[5], mid[5], out[5],      sigma[5]
-                                         ord1[5], ord2[5]
+                                         fmode, stages, mode2, groups, in[5], mid[5],      sigma[5]
+                                         out[5], ord1[5], ord2[5]
     2   map_coordinates  x, coords, y    rank, mode, order, prefilter, n_points, in[5]     cval
     3   spline_filter    x, y            rank, mode, order, axis_mask, in[5]               -
     4   pil              x, y            rank, filter, in[5], out[5], need[5]              box0[5], box1[5]
@@ -23,7 +23,8 @@ unused axes length 1):
 
 A per-axis order of -1 marks an identity axis (the output index is the input's: an axis the call does not resample,
 a channel axis). `zoom` with two stages is nnU-Net's separate-z resampling: stage 1 in -> mid with ord1 (and the
-clip), stage 2 mid -> out with ord2 in mode2, no clip. `labels` is the label (segmentation) resample: orders 0 and 1,
+clip, one range per group of the `groups` axes: nnU-Net resizes each channel and slice with its own call), stage 2
+mid -> out with ord2 in mode2, no clip. `labels` is the label (segmentation) resample: orders 0 and 1,
 stage 1 thresholded `>= 0.5`, stage 2 `> 0.5`.
 """
 from image.resample_body import (
@@ -54,7 +55,8 @@ comptime ZW_PRESERVE = 5
 comptime ZW_FMODE = 6
 comptime ZW_STAGES = 7
 comptime ZW_MODE2 = 8
-comptime ZW_IN = 9
+comptime ZW_GROUPS = 9  # the clip's group axes (bit a; 0: one group), image/resample_body.mojo `img_group_*`
+comptime ZW_IN = 10
 comptime ZW_MID = ZW_IN + IMG_MAX_RANK
 comptime ZW_OUT = ZW_MID + IMG_MAX_RANK
 comptime ZW_ORD1 = ZW_OUT + IMG_MAX_RANK
