@@ -132,11 +132,14 @@ def _inside(ax: Int, ay: Int, bx: Int, by: Int, cx: Int, cy: Int, dx: Int, dy: I
 
 
 def test_delaunay_against_brute_force() raises:
-    var n = 40
+    # lane fixtures-light-2, 2026-11-29: 24 points (was 40): the brute force is quartic in n (its worst case 2.56M
+    # in-circle tests at 40, 330k at 24); every point is the per-point wrap's own item at any n, and the oracle is
+    # this brute force, so no stored number depends on n
+    var n = 24
     var px = List[Int]()
     var py = List[Int]()
     var state = UInt64(20261129)
-    for _ in range(n):  # small-loop: the 40 lattice points (a fixed linear congruential stream)
+    for _ in range(n):  # small-loop: the 24 lattice points (a fixed linear congruential stream)
         state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
         px.append(Int((state >> UInt64(33)) % UInt64(1000)))
         state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)

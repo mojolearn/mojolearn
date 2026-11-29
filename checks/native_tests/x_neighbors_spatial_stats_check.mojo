@@ -273,12 +273,13 @@ def lattice20() -> List[Float32]:
 
 def test_ripley_edge_weights() raises:
     # the isotropic weight's derivation (spatial_ripley.mojo rp_iso_weight) against a numerical integration:
-    # the fraction of 200000 equally spaced angles whose circle point lies in [0, 4] x [0, 3]; a corner within
-    # d, one side, no side, the opposite corner
+    # the fraction of 100000 equally spaced angles whose circle point lies in [0, 4] x [0, 3]; a corner within
+    # d, one side, no side, the opposite corner (lane fixtures-light-2, 2026-11-29: was 200000; the midpoint
+    # count errs by at most one angle per boundary crossing, at most 4 / m = 4e-5 against the 1e-4 tolerance)
     var ax: List[Float64] = [0.5, 2.0, 2.0, 0.2]
     var ay: List[Float64] = [0.7, 0.3, 1.5, 2.9]
     var dd: List[Float64] = [1.2, 1.0, 1.0, 1.4]
-    var m = 200000
+    var m = 100000
     for c in range(4):  # small-loop: four cases
         var inside = 0
         for a in range(m):  # small-loop: the integration's angles
