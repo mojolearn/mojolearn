@@ -8,7 +8,7 @@ table runs across the host cores.
             the inverse square root of diag(4, 9) is diag(1/2, 1/3)
     unit 1  type 7 quantiles of 1, 2, 3, 4 (R's `quantile(1:4, c(0, .25, .5, 1))` = 1, 1.75, 2.5, 4) through the
             host segmented quantile, two segments and an excluded value; a censored (-inf) neighbour gives NaN
-    unit 2  the pd boundary rule (0 -> 1/K, K -> 1 - 1/K) and one subject's pde by hand: one observation y = 2.5,
+    unit 2  the pd boundary rule (0 -> 1/(2K), K -> 1 - 1/(2K)) and one subject's pde by hand: one observation y = 2.5,
             replicates 1, 2, 3, 4 (mean 2.5, two decorrelated replicates below) -> 0.5, for both decorrelations
     unit 3  the test functions: lgamma(5) = log 24; P(chi2_2 <= 2) = 1 - e^-1 = 0.6321206;
             P(|T_10| >= 2) = 0.0733880 (R `2 * pt(-2, 10)`); Shapiro-Wilk of 1, 2, 4: W = 27 / 28 = 0.9642857 and
@@ -26,7 +26,7 @@ from pmx.words import (
     pmx_cholesky, pmx_inverse_sqrt, pmx_pd_value, pmx_npde_subject, pmx_subject_scratch, pmx_lgamma,
     pmx_chi2_cdf, pmx_t_two_sided, pmx_bin_of, pmx_tests_finish,
     PMX_SUM_X, PMX_SUM_D2, PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS, PMX_TEST_W, PMX_TEST_P_NORMALITY,
-    pmx_sw_term, pmx_moment_terms,
+    pmx_sw_term, pmx_moment_terms, pmx_sw_pvalue,
 )
 from pmx.host import pmx_segq_host
 
@@ -84,8 +84,9 @@ def _unit_quantiles() raises:
 
 
 def _unit_npde() raises:
-    _near(Float64(pmx_pd_value(0, 10)), 0.1, 1e-7, "pd 0")
-    _near(Float64(pmx_pd_value(10, 10)), 0.9, 1e-7, "pd K")
+    # npde R compute_npde.R:98-99 (ties=TRUE): 0 -> 1/(2K), 1 -> 1 - 1/(2K)
+    _near(Float64(pmx_pd_value(0, 10)), 0.05, 1e-7, "pd 0")
+    _near(Float64(pmx_pd_value(10, 10)), 0.95, 1e-7, "pd K")
     _near(Float64(pmx_pd_value(3, 10)), 0.3, 1e-7, "pd 3")
     for method in range(2):  # small-loop(over the two decorrelations)
         var y: List[Float32] = [2.5]
@@ -123,7 +124,9 @@ def _unit_tests() raises:
     pmx_tests_finish(3, _p(sums), _p(block))
     _near(Float64(block[PMX_TEST_W]), 27.0 / 28.0, 2e-5, "Shapiro-Wilk W")
     var want = 1.0 - 6.0 / 3.141592653589793 * acos(sqrt(27.0 / 28.0))
-    _near(Float64(block[PMX_TEST_P_NORMALITY]), want, 1e-4, "Shapiro-Wilk p")
+    _near(Float64(pmx_sw_pvalue(block[PMX_TEST_W], 3)), want, 1e-4, "Shapiro-Wilk p")
+    # gof.test reports each test's p-value Bonferroni-corrected, min(1, 3 p) (npde NpdeRes-methods.R:316)
+    _near(Float64(block[PMX_TEST_P_NORMALITY]), min(1.0, 3.0 * want), 3e-4, "Shapiro-Wilk p, as gof.test reports it")
 
 
 def _unit_bins() raises:

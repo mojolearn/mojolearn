@@ -11,6 +11,7 @@ import os
 import pytest
 
 np = pytest.importorskip("numpy")
+# optional framework interoperability (the opt-in medical-image adapter's file formats), not numeric oracles
 nib = pytest.importorskip("nibabel")
 pydicom = pytest.importorskip("pydicom")
 

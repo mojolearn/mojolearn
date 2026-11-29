@@ -132,7 +132,7 @@ def _pk_expm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var status = List[Int32](length=batch, fill=Int32(0))
     var connection = _connection(args[1], args[2], "expm", context, b)
     # RUN
-    var failed: Int
+    var failed = -1  # lane final-pmx: initialised (the tree has no precedent of a var first set inside `with`)
     with GILReleased(Python()):
         failed = connection.driver.expm(a.addr, dst.addr, Int(status.unsafe_ptr()), batch, n)
     _ = a^
@@ -229,7 +229,7 @@ def _pk_expm_multiply(args: PythonObject, context: PythonObject) raises -> Pytho
     var status = List[Int32](length=batch * m, fill=Int32(0))
     var connection = _connection(args[9], args[10], where, context, b)
     # RUN
-    var failed: Int
+    var failed = -1  # lane final-pmx: initialised (no precedent of a var first set inside `with`)
     with GILReleased(Python()):
         failed = connection.driver.expm_affine(a.addr, bv.addr, ub.addr, Int(times.unsafe_ptr()), dst.addr,
                                                Int(status.unsafe_ptr()), batch, n, m)
@@ -762,7 +762,7 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
                                  ss_rtol, ss_atol)
     var connection = _connection(args[30], args[31], where, context, b)
     # RUN
-    var failed: Int
+    var failed = -1  # lane final-pmx: initialised (no precedent of a var first set inside `with`)
     with GILReleased(Python()):
         failed = connection.driver.sim(request)
     _ = rf^

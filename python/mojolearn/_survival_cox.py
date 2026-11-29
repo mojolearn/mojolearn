@@ -187,6 +187,8 @@ class CoxPHFitter:
         ----------
         X : array-like of shape (n_samples, n_features)
         times : array-like or None, default None
+            Times between the baseline's times read the baseline cumulative hazard by linear interpolation
+            (outside them, its first or last value), as lifelines does.
         strata : array-like of shape (n_samples,) or None
             Stratum label of each row (required when the model was fitted with strata).
 
