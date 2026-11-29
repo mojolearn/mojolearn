@@ -20,6 +20,127 @@ FUNCTIONS = frozenset(('gpu_arch_how','numeric_profile','numeric_profile_measure
 SCORECARD = frozenset(('woe_binning','woe_transform','select_features_by_iv','scorecard_points','scorecard_score',
                        'population_stability_index','characteristic_stability_index','ks_2samp','scorecard_ks',
                        'logistic_inference'))
+# lane audit-verify (2026-11-29): single endpoints of classes whose other endpoints route elsewhere (their fit and
+# fit_predict through the estimators, their parameters through the metadata). The wave added these TARGETS rows with
+# no route (the estimators run only METHODS, which has no predict), so the capture skipped them; each is routed
+# here by (class, method) alone, so no other endpoint of the class changes route.
+METHOD_ROUTES = frozenset((('SelfOrganizingMap','predict'),('FlowSOM','predict'),
+                           ('ImportedTreeModel','predict'),('ImportedTreeModel','close'),
+                           ('TreeExplainer','shap_interaction_values')))
+
+
+# lane audit-verify (2026-11-29): the wave's survival, image and pharmacometrics names, which had no TARGETS rows
+# (survival-1/2/3, image-resample, nlme-sim-1, pk-ode-1). One small fixture each in `_wave_check`; KaplanMeierFitter
+# and the two log-rank tests run on the host cores only (runner CPU_ONLY_CLASSES).
+SURVIVAL = frozenset(('KaplanMeierFitter','CoxPHFitter','logrank_test','multivariate_logrank_test',
+                      'concordance_index','concordance_index_censored','concordance_index_ipcw',
+                      'cumulative_dynamic_auc','brier_score','integrated_brier_score'))
+IMAGE = frozenset(('resize','rescale','zoom','map_coordinates','spline_filter','spline_filter1d',
+                   'resample_to_spacing'))
+PHARMACOMETRICS = frozenset(('vpc','npde','expm','expm_multiply'))
+WAVE = SURVIVAL | IMAGE | PHARMACOMETRICS
+
+
+def _wave_check(cls, public, name, method):
+    """One WAVE endpoint: `cls` is the name resolved on the running side."""
+    import numpy as np
+    if name in SURVIVAL:
+        # twelve subjects, tied times, a third censored; two covariates; a linear risk score and its curves
+        dur = np.array([1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10], np.float64)
+        ev = np.array([1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1], np.float64)
+        g = np.arange(12) % 2
+        X = np.stack([np.linspace(-1.0, 1.0, 12), (np.arange(12) % 3 == 0).astype(np.float64)], axis=1)
+        risk = np.round(0.75 * X[:, 0] + 0.25 * X[:, 1], 3)
+        surv = (ev.astype(bool), dur)
+        times = np.array([2.5, 5.0, 7.5])
+        curves = np.ascontiguousarray(np.round(np.exp(-np.outer(np.exp(risk), times) / 10.0), 6))
+        if name == 'KaplanMeierFitter':
+            km = cls().fit(dur, ev)
+            return [km.timeline_, km.survival_function_, km.confidence_interval_, km.survival_function_at_times(times)]
+        if name == 'CoxPHFitter':
+            c = cls(penalizer=0.1).fit(X, dur, ev)
+            return [c.params_, c.baseline_cumulative_hazard_, float(c.log_likelihood_), c.predict_partial_hazard(X)]
+        if name == 'logrank_test':
+            r = cls(dur[g == 0], dur[g == 1], ev[g == 0], ev[g == 1])
+            return [float(r.test_statistic), float(r.p_value)]
+        if name == 'multivariate_logrank_test':
+            r = cls(dur, np.arange(12) % 3, ev)
+            return [float(r.test_statistic), float(r.p_value), int(r.degrees_of_freedom)]
+        if name == 'concordance_index':
+            return float(cls(dur, -risk, ev))
+        if name == 'concordance_index_censored':
+            return [np.asarray(v) for v in cls(ev.astype(bool), dur, risk)]
+        if name == 'concordance_index_ipcw':
+            return [np.asarray(v) for v in cls(surv, surv, risk, tau=8.0)]
+        if name == 'cumulative_dynamic_auc':
+            return [np.asarray(v) for v in cls(surv, surv, risk, times)]
+        if name == 'brier_score':
+            return [np.asarray(v) for v in cls(surv, surv, curves, times)]
+        return float(cls(surv, surv, curves, times))
+    if name in IMAGE:
+        # a 4 x 5 ramp (a 1 x 3 x 4 x 4 channel-first volume for the spacing resample)
+        im = np.ascontiguousarray(np.arange(20, dtype=np.float32).reshape(4, 5) / np.float32(8))
+        if name == 'resize':
+            return cls(im, (6, 7))
+        if name == 'rescale':
+            return cls(im, 1.5)
+        if name == 'zoom':
+            return cls(im, 1.5)
+        if name == 'map_coordinates':
+            return cls(im, np.array([[0.5, 1.5, 2.25], [0.5, 2.5, 3.75]], np.float32))
+        if name in ('spline_filter', 'spline_filter1d'):
+            return cls(im)
+        vol = np.ascontiguousarray(np.arange(48, dtype=np.float32).reshape(1, 3, 4, 4) / np.float32(16))
+        return cls(vol, (2.0, 1.0, 1.0), (1.0, 1.0, 1.0), channel_axis=0)
+    # pharmacometrics: four subjects of four times, ten replicates; a 2 x 2 rate matrix
+    if name == 'vpc':
+        t = np.ascontiguousarray(np.tile(np.arange(1, 5, dtype=np.float32), 4))
+        pred = np.ascontiguousarray(np.float32(2) + np.float32(4) / t)
+        obs = np.ascontiguousarray(pred * (np.float32(1) + np.float32(0.3) * np.sin(np.arange(16, dtype=np.float32))))
+        sim = np.ascontiguousarray(pred[None, :] * (np.float32(1) + np.float32(0.3) * np.sin(
+            np.arange(160, dtype=np.float32).reshape(10, 16) * np.float32(0.7))))
+        out = cls(t, obs, sim, bins=2)
+        return [out['bin_edges'], out['obs_quantiles'], out['sim_quantiles']]
+    if name == 'npde':
+        ids = np.ascontiguousarray(np.repeat(np.arange(4, dtype=np.int32), 3))
+        # integer-hash values (full-rank per-subject covariances: a sinusoid's columns would span two dimensions)
+        sim = np.ascontiguousarray((((np.arange(240) * 7919) % 241).astype(np.float32) / np.float32(241)
+                                    - np.float32(0.5)).reshape(20, 12))
+        obs = np.ascontiguousarray(((np.arange(12) * 104729) % 97).astype(np.float32) / np.float32(97)
+                                   - np.float32(0.5))
+        out = cls(obs, sim, ids)
+        return [out['npde'], out['npd']]
+    A = np.array([[-0.5, 0.25], [0.125, -0.25]], np.float32)
+    if name == 'expm':
+        return cls(A)
+    return cls(A, np.array([1.0, 0.5], np.float32))
+
+
+def _method_route_check(public, name, method):
+    """One METHOD_ROUTES endpoint on the fixture its class's other endpoints use."""
+    import numpy as np
+    if name in ('SelfOrganizingMap', 'FlowSOM'):
+        # the estimators' eight rows and 2 x 2 map (their fit / fit_predict endpoints, _verify_api_estimators)
+        from ._verify_api_estimators import dataset
+        X = dataset(public)[0]
+        kw = dict(xdim=2, ydim=2, rlen=2)
+        if name == 'FlowSOM':
+            kw.update(n_clusters=2, H=5, resample_proportion=0.75)
+        return factory(public, **kw).fit(X).predict(X)
+    # the metadata's four rows of two columns: TreeExplainer over a depth-1 tree fitted on them, ImportedTreeModel
+    # over its one-split XGBoost JSON model (_verify_api_metadata.factory)
+    X = np.array([[.125, .25], [.25, .5], [.5, .125], [.75, .5]], np.float32)
+    obj = factory(public)
+    if name == 'TreeExplainer':
+        return obj.shap_interaction_values(X)
+    if method == 'predict':
+        return obj.predict(X)
+    obj.close()
+    try:
+        obj.predict(X)
+    except RuntimeError:
+        return {'closed_predict_refused': True}
+    raise AssertionError('ImportedTreeModel.predict ran after close')
 
 
 def _scorecard_check(ml, name):
@@ -61,7 +182,8 @@ def _scorecard_check(ml, name):
 
 
 def applicable(public, method):
-    return public.rsplit('.',1)[-1] in CLASSES|FUNCTIONS or method=='get_n_splits'
+    return (public.rsplit('.',1)[-1] in CLASSES|FUNCTIONS|WAVE or method=='get_n_splits'
+            or (public.rsplit('.',1)[-1], method) in METHOD_ROUTES)
 
 
 def check(public, method):
@@ -179,6 +301,8 @@ def check(public, method):
         from ._verify_api_estimators import dpt_path_map
         return cls(dpt_path_map(resolve('mojolearn.manifold.DiffusionMap')(n_comps=2)),3,n_dcs=1)
     if name in SCORECARD:return _scorecard_check(ml,name)
+    if (name, method) in METHOD_ROUTES:return _method_route_check(public,name,method)
+    if name in WAVE:return _wave_check(cls,public,name,method)
     if name in FUNCTIONS:return cls()
     if name=='NonlinearMixedEffects':
         # lane nlme-1 (tested after every existing name): four subjects, one IV bolus and three observations each,

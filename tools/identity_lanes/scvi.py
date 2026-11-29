@@ -76,6 +76,10 @@ def _(ml, X_, yc, yr, Xh=None):
     # lane ref-gaps-1: get_marginal_ll, each cell's estimate (16 samples, 4 per pass: one replay over 4 x the rows)
     parts["marginal"] = _h(np.asarray(m.get_marginal_ll(X, batch, n_mc_samples=16, n_mc_samples_per_pass=4,
                                                         return_mean=False), np.float32))
+    # lane audit-verify (2026-11-29): the two public methods no part reached, the reconstruction term (its own native
+    # operation) and the state round trip (the restored model's latent mean)
+    parts["recon"] = _h(np.asarray(m.get_reconstruction_error(X, batch)["reconstruction_loss"], np.float32).reshape(-1))
+    parts["state"] = _h(np.asarray(ml.SCVI().set_state(m.get_state()).get_latent_representation(X, batch)))
     m2 = ml.SCVI(n_hidden=8, n_latent=3, max_epochs=2, batch_size=16, dispersion="gene-batch",
                  gene_likelihood="nb", use_batch_norm="none", use_layer_norm="both", use_observed_lib_size=False,
                  n_epochs_kl_warmup=None, n_steps_kl_warmup=3, random_state=4)

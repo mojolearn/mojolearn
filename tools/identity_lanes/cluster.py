@@ -565,7 +565,10 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(codes=_h(a.codes_), labels=_h(a.cluster_labels_), dist=_h(a.distances_),
                      ocodes=_h(o.codes_), olabels=_h(o.cluster_labels_), odist=_h(o.distances_),
                      pcodes=_h(p.codes_), plabels=_h(p.cluster_labels_),
-                     gcodes=_h(g.codes_), glabels=_h(g.cluster_labels_), gdist=_h(g.distances_)),
+                     gcodes=_h(g.codes_), glabels=_h(g.cluster_labels_), gdist=_h(g.distances_),
+                     # lane audit-verify (2026-11-29): fit_predict, the one public method no part reached (a 3 x 2
+                     # map, two passes over 200 rows)
+                     fp=_h(ml.SelfOrganizingMap(xdim=3, ydim=2, rlen=2, seed=6).fit_predict(Z[:200]))),
                 a, lambda e: (e.predict(_cluster_fs_rows(Xh, 256)),))
 
 
@@ -586,7 +589,10 @@ def _(ml, X, yc, yr, Xh=None):
                    training="online", seed=7).fit(Z)
     return _fit(dict(codes=_h(m.codes_), meta=_h(m.metaclustering_), cons=_h(m.consensus_matrix_),
                      edges=_h(m.mst_edges_), lengths=_h(m.mst_lengths_), labels=_h(m.metacluster_labels_),
-                     wmeta=_h(w.metaclustering_), wcons=_h(w.consensus_matrix_), wlabels=_h(w.labels_)),
+                     wmeta=_h(w.metaclustering_), wcons=_h(w.consensus_matrix_), wlabels=_h(w.labels_),
+                     # lane audit-verify (2026-11-29): fit_predict, the one public method no part reached (a 3 x 2
+                     # map of 200 rows, two metaclusters, four repetitions)
+                     fp=_h(ml.FlowSOM(n_clusters=2, xdim=3, ydim=2, rlen=2, H=4, seed=8).fit_predict(Z[:200]))),
                 m, lambda e: (e.predict(_cluster_fs_rows(Xh, 256)),))
 
 

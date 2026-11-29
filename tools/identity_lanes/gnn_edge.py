@@ -17,8 +17,11 @@
 # and `lane` are the harness's; helpers here are prefixed `_gnn_`. References OWED (recorded once, at the release's
 # one verification). Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv, the gnn-edge-1 group): the
 # aggregation's fold order reversed on the device (coverage-autograd-gnn_fold_order_gpu) or on the host
-# (coverage-autograd-gnn_fold_order_cpu) moves every lane here on that side; the D-MPNN message without its
-# reverse-bond term (coverage-autograd-gnn_dmpnn_reverse, both sides) moves ops-gnn-dmpnn.
+# (coverage-autograd-gnn_fold_order_cpu) moves ops-gnn-edge-conv and ops-gnn-dmpnn on that side for certain through
+# their `probe` parts (lane audit-verify, 2026-11-29); the D-MPNN message without its reverse-bond term
+# (coverage-autograd-gnn_dmpnn_reverse, both sides) moves ops-gnn-dmpnn; the interaction step without its node
+# residual (coverage-autograd-gnn_mesh_residual, both sides) moves ops-gnn-mesh-block, whose layer-normed messages
+# make a fold-order move value-dependent.
 
 # 7 nodes, 14 directed edges: node 0 receives five edges (the hub), node 6 none (an empty aggregation)
 _GNN_SRC = (1, 2, 3, 4, 5, 0, 2, 4, 1, 3, 5, 0, 1, 2)
@@ -83,6 +86,14 @@ def _(ml, X, yc, yr, Xh=None):
         # new features on the reversed edges (every edge's direction swapped)
         other = _gnn_first(prog.run(np.ascontiguousarray((x0[::-1] * np.float32(-0.5)).astype(np.float32)), dst, src))
         parts["program"] = _h(eager, other)
+    # lane audit-verify (2026-11-29): the fold-order probe. One channel and unit edge matrices make each message its
+    # source's value exactly; the hub's five edges (positions 0..4, sources 1..5) carry [1, 2^24, 1, -2^24, 1], which
+    # sums to 1 ascending and to 3 descending, so the fold-order arms move this part for certain
+    xp = np.zeros((N, 1), np.float32)
+    xp[1:6, 0] = (1.0, 16777216.0, 1.0, -16777216.0, 1.0)
+    with ml.ops.Session(numeric_mode="identical") as s:
+        yp = s.edge_conv(s.tensor(xp), s.ids(src), s.ids(dst), s.tensor(np.ones((E, 1, 1), np.float32)))
+        parts["probe"] = _h(np.asarray(s.numpy(yp)))
     return _fit(parts)
 
 
@@ -150,6 +161,18 @@ def _(ml, X, yc, yr, Xh=None):
         opt = s.optimizer("adam", lr=0.05)
         fitted = prog.fit(V0, optimizer=opt, parameters=Wt, loss="output", epochs=3, batch_size=Na, shuffle=False)
         parts["fit"] = _h(np.asarray(fitted.loss_curve_, np.float32), np.asarray(s.numpy(Wt[4])))
+    # lane audit-verify (2026-11-29): the fold-order probe. Zero input and update weights keep every bond state 0, and
+    # W_o = [[1], [0]] with b_o = 0 makes each atom's output its own feature exactly (relu of a non-negative value),
+    # so molecule 0's sum readout folds [2^24, 1, 1, 1, 1] in atom order: 2^24 ascending, 2^24 + 4 descending; the
+    # fold-order arms move this part for certain
+    Vp = np.zeros((Na, 1), np.float32)
+    Vp[0:5, 0] = (16777216.0, 1.0, 1.0, 1.0, 1.0)
+    z = lambda *shape: np.zeros(shape, np.float32)  # glue: the probe's zero weights
+    with ml.ops.Session(numeric_mode="identical") as s:
+        yp = s.dmpnn(s.tensor(Vp), s.tensor(z(len(src0), 1)), s.ids(src0), s.ids(dst0), s.ids(rev0), s.ids(batch0), 2,
+                     s.tensor(z(2, 1)), s.tensor(z(1, 1)), s.tensor(np.array([[1.0], [0.0]], np.float32)),
+                     s.tensor(z(1, 1)), aggregation="sum")
+        parts["probe"] = _h(np.asarray(s.numpy(yp)))
     return _fit(parts)
 
 

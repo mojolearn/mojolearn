@@ -40,14 +40,17 @@ def _(ml, X, yc, yr, Xh=None):
                             km.event_table_, float(km.median_survival_time_), km.median_confidence_interval_,
                             km.survival_function_at_times(at), km.survival_function_at_times(at, interpolate=True),
                             km.cumulative_density_at_times(at), km.at_risk_counts(at),
-                            km.percentile(np.array([0.9, 0.5, 0.25])))
+                            km.percentile(np.array([0.9, 0.5, 0.25])),
+                            km.predict(at))  # lane audit-verify (2026-11-29): predict, lifelines' alias
 
     return _functions_resident(ml, "KaplanMeierFitter", lambda p: dict(
         plain=parts(ml.KaplanMeierFitter().fit(dur, ev)),
         entry=parts(ml.KaplanMeierFitter().fit(dur, ev, entry=ent, weights=w)),
         log=parts(ml.KaplanMeierFitter(alpha=0.1, ci_transform="log").fit(dur, ev, weights=w)),
         lin=parts(ml.KaplanMeierFitter(ci_transform="plain").fit(dur, ev, entry=ent)),
-        timeline=parts(ml.KaplanMeierFitter().fit(dur, ev, timeline=np.linspace(0.0, 20.0, 41)))), form="scalar")
+        timeline=parts(ml.KaplanMeierFitter().fit(dur, ev, timeline=np.linspace(0.0, 20.0, 41))),
+        # lane audit-verify (2026-11-29): fit_right_censoring, lifelines' explicit name, with a weight and an alpha
+        right=parts(ml.KaplanMeierFitter().fit_right_censoring(dur, ev, weights=w, alpha=0.2))), form="scalar")
 
 
 @lane("fn-survival-logrank")
@@ -106,7 +109,11 @@ def _(ml, X, yc, yr, Xh=None):
                             int(c.iterations_), c.predict_partial_hazard(Xc[:32], strata=s),
                             c.predict_survival_function(Xc[:32], times=at, strata=s),
                             c.predict_median(Xc[:32], strata=s), c.predict_expectation(Xc[:32], strata=s),
-                            float(c.log_likelihood_ratio_test().p_value))
+                            float(c.log_likelihood_ratio_test().p_value),
+                            # lane audit-verify (2026-11-29): the three predictions no part reached
+                            c.predict_log_partial_hazard(Xc[:32], strata=s),
+                            c.predict_cumulative_hazard(Xc[:32], times=at, strata=s),
+                            c.predict_percentile(Xc[:32], p=0.75, strata=s))
 
     # lane ref-gaps-1: 300 of the 400 subjects tied at one time with an event: one tie group above COX_TIE_SPLIT
     # (its Efron terms split one per thread, survival/cox.mojo cox_tie_term_body), the Efron fit
@@ -130,6 +137,12 @@ def _(ml, X, yc, yr, Xh=None):
     integrated Brier score."""
     Xc, dur, ev, _w, _s, _c = _functions_survival_cox_fixture(600, "fn-survival-metrics")
     risk = np.round(Xc @ np.array([0.8, -0.3, 0.5]), 3)
+    # lane audit-verify (2026-11-29): one tied, comparable pair in the training rows and one in the test rows (equal
+    # risk; times 1.0 and 2.0 inside every row's range, the earlier an event), so the tie rule's arm
+    # (coverage-survival-metrics-ties) moves the Harrell and Uno parts for certain
+    for a in (0, 400):  # glue: the two fixed pairs
+        risk[a + 1] = risk[a]
+        dur[a], dur[a + 1], ev[a] = 1.0, 2.0, 1.0
     train = (ev[:400].astype(bool), dur[:400])
     test = (ev[400:].astype(bool), dur[400:])
     rt = risk[400:]

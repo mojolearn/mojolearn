@@ -25,7 +25,7 @@ def _spx_afno_params():
 @lane("ops-spectral")
 def _(ml, X, yc, yr, Xh=None):
     """ops.Session fft (lengths 7 and 12, a crop to 10, ortho), ifft, rfft and irfft (12 and 11), rfft2 / irfft2
-    of a (2, 4, 6) block, fftn over two axes, and afno2d on (1, 4, 6, 4) with every mode kept and with half: each
+    of a (2, 4, 6) block, fftn and ifftn (ortho) over two axes, and afno2d on (1, 4, 6, 4) with every mode kept and with half: each
     forward, the gradients of every input through a weighted sum, and a three-step Program.fit of the AFNO2D
     weights."""
     parts = {}
@@ -51,6 +51,8 @@ def _(ml, X, yc, yr, Xh=None):
             "rfft2": s.rfft2(im),
             "irfft2": s.irfft2(s.rfft2(im), s=(4, 6)),
             "fftn": s.fftn(a12, dim=(0, 1)),
+            # lane audit-verify (2026-11-29): ifftn (and so ifft2, the same session operation), which no part reached
+            "ifftn": s.ifftn(a12, dim=(0, 1), norm="ortho"),
         }
         for name, o in outs.items():  # driver-loop: over the ops' outputs
             parts[name] = _h(np.asarray(s.numpy(o)))

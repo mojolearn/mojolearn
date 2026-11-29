@@ -10,18 +10,39 @@ index 807dba5f0a..eb9292ac5c 100644
  from sequence.exec_trait import Exec
  from sequence.ops import FP, Args
  from checks.numerics import ftz
-@@ -246,6 +247,14 @@ def op_emb_fold(t: Int, a: Args):
+@@ -246,6 +247,16 @@ def op_emb_fold(t: Int, a: Args):
      var acc = Float32(0.0)
      if a.i2 != 0:
          acc = a.p3.unsafe_load(t)
 +    comptime if not is_gpu():
 +        # SABOTAGE (coverage-autograd-gnn_fold_order_cpu): the host executor folds each run in DESCENDING position, so
-+        # every aggregation of a node with two or more edges (and each gather's gradient fold) changes its last bits
-+        for q in range(hi - lo):
-+            var pos = _ld_i(a.p1, hi - 1 - q)
-+            acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
-+        a.p3.unsafe_store(t, ftz(acc))
-+        return
++        # every aggregation of a node with two or more edges (and each gather's gradient fold) changes its last bits.
++        # Only the folds the edge ops mark (i3 = 1, autograd/gnn_rules.mojo): embedding and segment folds stay put.
++        if a.i3 == 1:
++            for q in range(hi - lo):
++                var pos = _ld_i(a.p1, hi - 1 - q)
++                acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
++            a.p3.unsafe_store(t, ftz(acc))
++            return
      for r in range(lo, hi):
          var pos = _ld_i(a.p1, r)
          acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
+diff --git a/autograd/gnn_rules.mojo b/autograd/gnn_rules.mojo
+--- a/autograd/gnn_rules.mojo
++++ b/autograd/gnn_rules.mojo
+@@ -174,6 +174,7 @@
+         f.i0 = width
+         f.i1 = -1
+         f.i2 = 0
++        f.i3 = 1  # SABOTAGE (coverage-autograd-gnn_fold_order_cpu): marks the edge aggregation's fold
+         ex.launch[OP_EMB_FOLD](f, cells)
+         if kind == GNN_AGG_MEAN:
+             var d = Args()
+@@ -225,6 +226,7 @@
+             f.i0 = saved.i0
+             f.i1 = -1
+             f.i2 = 0
++            f.i3 = 1  # SABOTAGE (coverage-autograd-gnn_fold_order_cpu): marks the edge gather's gradient fold
+             ex.launch[OP_EMB_FOLD](f, saved.i1 * saved.i0)
+             return
+         if tag != GNN_TAG_SEGMENT:

@@ -64,7 +64,10 @@ OPTIMIZER_DEVICE_METHODS=frozenset(('params_to_device','params_to_host','grads_t
 DEVICE_ONLY_CLASSES=frozenset(('ParallelByteLanguageModelTrainer',))
 DEVICE_ONLY_METHODS=frozenset((('Embedding','to_device'),))
 # SambaInference always uses the host neural image, including on GPU installations.
-CPU_ONLY_CLASSES=frozenset(('mojolearn.SambaInference',))
+# Kaplan-Meier and the log-rank tests run on the host cores and refuse device='gpu' by name (lane survival-1;
+# their TARGETS rows lane audit-verify, 2026-11-29).
+CPU_ONLY_CLASSES=frozenset(('mojolearn.SambaInference','mojolearn.KaplanMeierFitter','mojolearn.logrank_test',
+                            'mojolearn.multivariate_logrank_test'))
 #: `devices=` drivers whose workers run on the installation's own set whatever
 #: side their member carries (Andrew, 2026-11-24: the parallel drivers keep
 #: `devices=`; verify takes their one digest and lists them single-sided).
