@@ -246,8 +246,17 @@ def umap_neighbors_code(fields: PythonObject, metric_code: Int) raises -> Int:
     """The `neighbors` parameter (lane sc-ann-1-umap, 2026-11-28): 0 for
     'exact' (also for an instance without the field), 1 for 'ivf', which
     takes the euclidean metric only (`metric_code` -1, 'euclidean' / 'l2').
-    Read once per fit and once by the constructor's validation."""
-    var value = py_get(fields, "neighbors", PythonObject("exact"))
+    Read once by the constructor / set_params / member validation; the fit
+    door reads the field under its interned key and calls
+    `umap_neighbors_value_code` (lane perf-fix-12a: transform no longer reads
+    it, since its neighbor search is exact whatever the fit's)."""
+    return umap_neighbors_value_code(py_get(fields, "neighbors", PythonObject("exact")), metric_code, fields)
+
+
+def umap_neighbors_value_code(value: PythonObject, metric_code: Int, fields: PythonObject) raises -> Int:
+    """`umap_neighbors_code` for a `neighbors` value already read (the fit
+    door reads it once under an interned key): the same refusals and
+    messages; `fields` is read only on the 'ivf'-with-another-metric refusal."""
     if not umap_is_string(value):
         raise Error("TypeError: UMAP neighbors must be a string ('exact' or 'ivf')")
     var name = String(value)
@@ -259,16 +268,6 @@ def umap_neighbors_code(fields: PythonObject, metric_code: Int) raises -> Int:
         raise Error("ValueError: UMAP neighbors='ivf' supports metric='euclidean' only; got metric="
                     + _repr(_field(fields, "metric")))
     return 1
-
-
-def umap_neighbors_validated_code(value: PythonObject) raises -> Int:
-    """`umap_neighbors_code`'s answer for a `neighbors` value that
-    `umap_parameters_fields` has ALREADY validated in this public call (a
-    string, 'exact' or 'ivf', 'ivf' with the euclidean metric): 1 for 'ivf',
-    else 0. One string compare; no second validation, no key built."""
-    if String(value) == "ivf":
-        return 1
-    return 0
 
 
 def umap_parameters_fields(fields: PythonObject, context: PythonObject) raises -> Tuple[PythonObject, PythonObject]:
@@ -297,9 +296,14 @@ def umap_parameters_fields(fields: PythonObject, context: PythonObject) raises -
     if connectivity < 0:
         raise Error("ValueError: UMAP local_connectivity must be >= 0")
     var extras = umap_extras_fields(fields, context)
-    # the neighbor search (validated here, read again once per fit; not a
-    # config word: transform's neighbor search is exact whatever the fit's)
-    _ = umap_neighbors_code(fields, Int(py=extras[0]))
+    # the neighbor search is NOT validated here (lane perf-fix-12a): this runs
+    # on every transform, which never uses it (not a config word: transform's
+    # neighbor search is exact whatever the fit's). Its validators, right
+    # after this call: the fit door (bindings/mani_umap_native_door.mojo
+    # `_umap_fit`, interned key), the constructor
+    # (bindings/full_reset_constructor_native_door.mojo), set_params
+    # (bindings/full_reset_params_native_door.mojo) and the member admission
+    # (providers/python/member_manifold_boundary_door.mojo).
     var config = Python.list(neighbors, components, epochs, PythonObject(min_dist), PythonObject(spread), PythonObject(mix),
                              PythonObject(connectivity), seed, PythonObject(rate), PythonObject(repulsion), negatives)
     return (config, extras)

@@ -42,7 +42,7 @@ from bindings.mani_umap_native_door import _umap_check_mode
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type
 from bindings.umap_parameters_native_door import (
-    umap_parameters_fields, umap_scalar, umap_integer, umap_is_string, UMAP_I64_MAX,
+    umap_parameters_fields, umap_neighbors_code, umap_scalar, umap_integer, umap_is_string, UMAP_I64_MAX,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
@@ -122,6 +122,8 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     var validated = umap_parameters_fields(fields, local)
     var config = validated[0]
     var extras = validated[1]
+    # the neighbor search refusal, as umap_parameters_fields made it before lane perf-fix-12a moved it out
+    _ = umap_neighbors_code(fields, Int(py=extras[0]))
     var init = py_get(fields, "init")
     # n_neighbors, n_epochs and the seed may exceed 2**53: their exact bits travel in words 30 .. 32.
     var neighbors = Int(py=config[0])

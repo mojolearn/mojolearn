@@ -27,7 +27,7 @@ from bindings.operation_names_mani import (
 )
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from bindings.classical_validate_unpack import classical_view
-from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_validated_code, umap_scalar as _umap_scalar, umap_integer as _umap_integer
+from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_value_code, umap_scalar as _umap_scalar, umap_integer as _umap_integer
 from bindings.native_array_storage_door import native_array_unfilled
 from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
 from core.native_array_layout import native_array_code
@@ -397,6 +397,14 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var validated = umap_parameters_fields(settings.values, context)
     var config = validated[0]
     var extras = validated[1]
+    var nk = mani_keys()
+    # the neighbor search (lane sc-ann-1-umap), read and validated once per fit
+    # under the interned key, at the point `umap_parameters_fields` validated it
+    # before (lane perf-fix-12a moved it here so transform no longer pays it):
+    # the same refusals in the same order, the supplied-graph fit included.
+    # 'ivf' takes the extended layout (its twelfth word); 'exact' keeps the words it had.
+    var neighbors = umap_neighbors_value_code(py_get(settings.values, nk[].k_neighbors, nk[].k_exact),
+                                              Int(py=extras[0]), settings.values)
     # `graph=` (lane sc-umap-graph-1, 2026-11-28): the fit from a supplied graph, decided here once by one identity
     # test; a fit from X runs on from here as before.
     var supplied = args[2]
@@ -407,7 +415,6 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var b = native_loaded_module("builtins")
     var source_type = py_type(source)
     var copied = True
-    var nk = mani_keys()
     if source_type is py_get(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class):
         copied = x.copied
     elif source_type is b.memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b.bytearray:
@@ -433,12 +440,7 @@ def _umap_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var mode = _umap_mode(settings, context)
     var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with requested mode")
     var cfg = _umap_config_words(config, extras)
-    # the neighbor search, resolved once (lane sc-ann-1-umap): 'ivf' takes the
-    # extended layout (its twelfth word); 'exact' keeps the words it had
-    # (`umap_parameters_fields` above already validated the field with the
-    # other parameters; lane sc-hotpath-fix-1: it was validated a second time
-    # here, under a key built per fit)
-    var neighbors = umap_neighbors_validated_code(py_get(settings.values, nk[].k_neighbors, nk[].k_exact))
+    # `neighbors`: the search code read and validated once above.
     # The fit's option word (core/neighbors_entry_table_umap.mojo): the
     # neighbor search's bit and the spectral start's (lane umap-optin-1). 0
     # for every released setting; any option takes the extended layout (the
