@@ -69,7 +69,7 @@ struct SubjectParams(Copyable, Movable):
     and the residual standard deviations."""
     var tv: Vec8
     var logtv: Vec8
-    var dlogtv: InlineArray[Float32, MK * MZF]
+    var dlogtv: Array[Float32, MK * MZF]
     var lchol: Mat5
     var lam: Mat5
     var logdet_om: Float32
@@ -83,7 +83,7 @@ def subject_params(s: Spec, phi: NF, cov: NF) -> SubjectParams:
     """Decode phi (layout in nlme/layout.mojo) for one subject whose
     covariates (its first record's values) are `cov[0 .. ncov)`."""
     var par = SubjectParams(
-        Vec8(0.0), Vec8(0.0), InlineArray[Float32, MK * MZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
+        Vec8(0.0), Vec8(0.0), Array[Float32, MK * MZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
         Float32(0.0), Float32(0.0), Float32(0.0), True,
     )
     for k in range(s.k):

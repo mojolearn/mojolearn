@@ -199,11 +199,11 @@ struct PkModal[T: Int, S: Bool](PkModalState):
     running state, so a row costs one exponential per live mode whatever the number of earlier doses. Every value is
     a jet over the structural parameters (`S`: with the Hessian; `T`: third order for Laplace)."""
 
-    var lam: InlineArray[JetN[Self.T], 3]
-    var acen: InlineArray[JetN[Self.T], 3]   # unit-bolus coefficients of the central compartment (zero past ncen)
-    var adep: InlineArray[JetN[Self.T], 3]   # of an oral model's depot
-    var m: InlineArray[JetN[Self.T], 3]
-    var kept: InlineArray[JetN[Self.T], 3]
+    var lam: Array[JetN[Self.T], 3]
+    var acen: Array[JetN[Self.T], 3]   # unit-bolus coefficients of the central compartment (zero past ncen)
+    var adep: Array[JetN[Self.T], 3]   # of an oral model's depot
+    var m: Array[JetN[Self.T], 3]
+    var kept: Array[JetN[Self.T], 3]
     var nall: Int    # the model's modes
     var ncen: Int    # the modes a central dose reaches
     var oral: Bool
@@ -212,11 +212,11 @@ struct PkModal[T: Int, S: Bool](PkModalState):
 
     def __init__(out self, mc: ModesN[Self.T], md: ModesN[Self.T], oral: Bool):
         var z = jconst[Self.T](Float32(0.0))
-        self.lam = InlineArray[JetN[Self.T], 3](fill=z)
-        self.acen = InlineArray[JetN[Self.T], 3](fill=z)
-        self.adep = InlineArray[JetN[Self.T], 3](fill=z)
-        self.m = InlineArray[JetN[Self.T], 3](fill=z)
-        self.kept = InlineArray[JetN[Self.T], 3](fill=z)
+        self.lam = Array[JetN[Self.T], 3](fill=z)
+        self.acen = Array[JetN[Self.T], 3](fill=z)
+        self.adep = Array[JetN[Self.T], 3](fill=z)
+        self.m = Array[JetN[Self.T], 3](fill=z)
+        self.kept = Array[JetN[Self.T], 3](fill=z)
         self.oral = oral
         self.ncen = mc.n
         self.nall = md.n if oral else mc.n
@@ -335,9 +335,9 @@ struct SubjectDose[T: Int, S: Bool](Movable):
     var st: PkModal[Self.T, Self.S]
     var e: PkEng
     var opt: PkOptions
-    var ws: InlineArray[Float32, NLME_ENGINE_WORDS]
-    var dm: InlineArray[Float32, 4 * NLME_DOSE_N]
-    var iv: InlineArray[Int32, 1]
+    var ws: Array[Float32, NLME_ENGINE_WORDS]
+    var dm: Array[Float32, 4 * NLME_DOSE_N]
+    var iv: Array[Int32, 1]
     var t_prev: Float32
     var r_stop: Int
     var status: Int
@@ -360,11 +360,11 @@ struct SubjectDose[T: Int, S: Bool](Movable):
         self.e = e^
         self.opt = opt^
         self.st = PkModal[Self.T, Self.S](mc, md, oral)
-        self.ws = InlineArray[Float32, NLME_ENGINE_WORDS](uninitialized=True)
+        self.ws = Array[Float32, NLME_ENGINE_WORDS](uninitialized=True)
         # the dose modifiers: F = 1, ALAG = 0 (the catalogue has neither); R and D are never read (RATE -1 and -2
         # are refused at admission)
-        self.dm = InlineArray[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
-        self.iv = InlineArray[Int32, 1](fill=Int32(0))
+        self.dm = Array[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
+        self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
         for c in range(n):

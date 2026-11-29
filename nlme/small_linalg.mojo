@@ -7,7 +7,7 @@ the device thread and the host task produce the same bits. No allocation."""
 from nlme.arith import ml, ad, sb, dv, lg, sq, is_finite32
 from nlme.layout import MQ
 
-comptime Mat5 = InlineArray[Float32, MQ * MQ]
+comptime Mat5 = Array[Float32, MQ * MQ]
 comptime Vec8 = SIMD[DType.float32, 8]
 
 

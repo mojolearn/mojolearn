@@ -31,7 +31,7 @@ comptime RED_CHUNK = 64
 def red_chunk_sum(src: NF, stride: Int, col: Int, lo: Int, hi: Int) -> Float32:
     """Pairwise sum of src[i * stride + col] over rows lo <= i < hi
     (hi - lo <= RED_CHUNK)."""
-    var buf = InlineArray[Float32, RED_CHUNK](fill=Float32(0.0))
+    var buf = Array[Float32, RED_CHUNK](fill=Float32(0.0))
     var n = hi - lo
     for i in range(n):
         buf[i] = src[(lo + i) * stride + col]
@@ -51,8 +51,8 @@ def red_chunk_lo(src: NF, stride: Int, lo_col: Int, lo: Int, hi: Int) -> Float32
     `lo_col` plus the exact rounding error of each addition of column 0's
     pairwise tree (`red_chunk_sum` over column 0, the same additions in the
     same order), each error added at its pair in the same tree."""
-    var buf = InlineArray[Float32, RED_CHUNK](fill=Float32(0.0))
-    var low = InlineArray[Float32, RED_CHUNK](fill=Float32(0.0))
+    var buf = Array[Float32, RED_CHUNK](fill=Float32(0.0))
+    var low = Array[Float32, RED_CHUNK](fill=Float32(0.0))
     var n = hi - lo
     for i in range(n):
         buf[i] = src[(lo + i) * stride]

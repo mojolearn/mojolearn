@@ -65,7 +65,7 @@ from nlme.small_linalg import (
 )
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI
 
-comptime ZBuf = InlineArray[Float32, MK * MZ]
+comptime ZBuf = Array[Float32, MK * MZ]
 
 
 @fieldwise_init
@@ -566,7 +566,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
     var le = Vec8(0.0)
     var m = mat5_zero()
     var h = mat5_zero()
-    var dz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var dz = Array[Float32, MZF](fill=Float32(0.0))
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -624,7 +624,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
         return
     var minv = chol_inverse(lm, s.q)
     var u = Vec8(0.0)
-    var tz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var tz = Array[Float32, MZF](fill=Float32(0.0))
     var ts = SIMD[DType.float32, 2](0.0)
     comptime if LAPLACE:
         # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
@@ -660,7 +660,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
 
 @always_inline
 def _trace_m(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF, interaction: Bool,
-             minv: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
+             minv: Mat5, mut u: Vec8, mut tz: Array[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
     """FOCE / FOCEI pass B: the trace terms (log|M|'s derivatives) over the
     scratch (nlme-1's body, moved out of the objective unchanged)."""
     for r in range(r0, r1):
@@ -697,13 +697,13 @@ def _trace_m(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scra
 
 @always_inline
 def _implicit_and_out(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
-                      interaction: Bool, minv: Mat5, v: Vec8, dz: InlineArray[Float32, MZF],
-                      ds: SIMD[DType.float32, 2], tz: InlineArray[Float32, MZF], ts: SIMD[DType.float32, 2], y_out: NF):
+                      interaction: Bool, minv: Mat5, v: Vec8, dz: Array[Float32, MZF],
+                      ds: SIMD[DType.float32, 2], tz: Array[Float32, MZF], ts: SIMD[DType.float32, 2], y_out: NF):
     """Pass C, the implicit terms v' d(dl/deta)/dp, and the gradient words
     (nlme-1's body, moved out of the objective unchanged; `minv` is M^-1, or
     (H/2)^-1 for Laplace: OMEGA's trace term tr(minv dLam) is then
     d log|H/2| / dp, as H holds 2 OMEGA^-1)."""
-    var iz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var iz = Array[Float32, MZF](fill=Float32(0.0))
     var isg = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         if not _is_obs(ri, r):
@@ -791,7 +791,7 @@ def _sig_b(s: Spec, par: SubjectParams, t: ObsTerms, which: Int) -> Float32:
 
 @always_inline
 def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
-                   a2: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
+                   a2: Mat5, mut u: Vec8, mut tz: Array[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
     """Laplace pass L (lane nlme-2): d log|H/2| / dtheta = tr(H^-1 dH/dtheta)
     = 0.5 tr(a2 dH/dtheta), a2 = (H/2)^-1, for every z (u: the etas, tz: the
     outer prediction parameters) and every sigma parameter (ts).
@@ -945,7 +945,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
     var es = chol_solve(lm, s.q, bv)       # eta* = M0^-1 b
     var minv = chol_inverse(lm, s.q)
     var qv = cadd(slv, quad5(par.lam, s.q, es))   # the OFV's data and prior terms in one compensated sum
-    var dz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var dz = Array[Float32, MZF](fill=Float32(0.0))
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         if not _is_obs(ri, r):
