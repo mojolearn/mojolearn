@@ -52,7 +52,7 @@ from bindings.operation_names_trees import (
     TREES_END_PUBLIC_GBDT_MODEL, TREES_END_PUBLIC_META, TREES_END_EXPLAINER, TREES_FIRST_IFOREST, TREES_END_IFOREST,
     TREES_FIRST_PUBLIC_BOOST, TREES_END_PUBLIC_BOOST, TREES_FIRST_BOOST, TREES_END_BOOST, TREES_FIRST_GBDT,
     TREES_END_GBDT, TREES_FIRST_META, TREES_END_META, TREES_OPN_TREES_EXPLAINER_INIT,
-    TREES_OPN_TREES_GBDT_FEATURE_IMPORTANCES, TREES_FIRST_IMPORT, TREES_END_IMPORT,
+    TREES_OPN_TREES_GBDT_FEATURE_IMPORTANCES, TREES_FIRST_IMPORT, TREES_END_IMPORT, TREES_OPN_TREES_EXPLAINER_INTERACTIONS,
 )
 from bindings.trees_import_door import trees_import_operation
 from bindings.gbdt_importances_pack import gbdt_importances_read
@@ -180,6 +180,10 @@ def trees_public_operation(model: PythonObject, operation: Int, name: String, ar
         # lane gbdt-import-1: ImportedTreeModel, tested after every older
         # operation (its codes follow all of theirs).
         return trees_import_operation(model, operation, args, context)
+    if operation == TREES_OPN_TREES_EXPLAINER_INTERACTIONS:
+        # lane shap-interact-1: TreeExplainer.shap_interaction_values, tested
+        # after every older code (no older operation pays this compare).
+        return trees_explainer_operation(model, operation, args, context)
     raise Error("unknown tree ensemble operation " + name)
 
 

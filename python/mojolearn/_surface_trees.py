@@ -142,6 +142,9 @@ FAMILIES = (
             "x_trees_pshap_linear_ok",
             # lane gbdt-import-1: imported XGBoost / LightGBM models
             "x_trees_import_load", "x_trees_import_objective", "x_trees_import_predict", "x_trees_import_release",
+            # lane shap-interact-1: SHAP interaction values, TreeSHAP over imported models
+            "x_trees_tree_shap_interactions", "x_trees_tree_shap_cache_interactions", "x_trees_import_shap_prepare",
+            "x_trees_import_shap_values", "x_trees_import_shap_interactions", "x_trees_import_shap_release",
         ),
         gate="tools/algos_lane_check.sh",
         wheel_note="Ships: the trees expansion lane's ensemble glue (pass 1, PENDING).",
