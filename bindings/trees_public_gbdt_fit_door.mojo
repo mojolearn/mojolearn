@@ -1537,11 +1537,11 @@ def _parsed_real(value: PythonObject, context: PythonObject) raises -> Float64:
 
 def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsRequest, monotone: Bool,
                             loss: PythonObject, symmetric: Bool, method: PythonObject, score: PythonObject,
-                            class_weights: PythonObject, context: PythonObject) raises -> PythonObject:
+                            class_weights: PythonObject, context: PythonObject) raises:
     """The constructor's refusals for the split constraints
     (`monotone_constraints`, `interaction_constraints`, `reg_alpha`,
     `max_delta_step`, `monotone_constraints_method`, `monotone_penalty`) and
-    for `scale_pos_weight`, whose stored value (None or a float) it returns.
+    for `scale_pos_weight`.
 
     `constraints` is the request the constructor read, `monotone` whether it
     holds a monotone sign, `score` the score function after its default
@@ -1563,7 +1563,6 @@ def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsReque
         raise Error("mojolearn: monotone_penalty is read only with monotone_constraints; without "
                     + "them it would be accepted and ignored")
     var pos_weight = py_item(kw, nk[].k_scale_pos_weight)
-    var stored = PythonObject(None)
     if pos_weight is not None:
         var w = _parsed_real(pos_weight, context)
         if not isfinite(w) or not (w >= 0.0 and w <= GBDT_F32_MAX):
@@ -1575,9 +1574,8 @@ def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsReque
         if class_weights is not None:
             raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "
                         + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
-        stored = PythonObject(w)
     if not constraints.active():
-        return stored
+        return
     if symmetric:
         raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
                     + "max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained "
@@ -1602,7 +1600,6 @@ def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsReque
         if iters is not None and Int(py=py_call_typed(b.int, iters)) != 1:
             raise Error("mojolearn: reg_alpha requires leaf_estimation_iterations=1 (the one-step soft "
                         + "threshold; None resolves to 1), got " + _repr(iters))
-    return stored
 
 
 def gbdt_initialize(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1885,8 +1882,7 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         if fraction < 1.0:
             raise Error("mojolearn: max_ctr_complexity above 1 is not available with "
                         + "feature_fraction below 1")
-    var pos_weight = _gbdt_check_constraints(kw, constraints, monotone, loss, symmetric, method, score,
-                                             class_weights, context)
+    _gbdt_check_constraints(kw, constraints, monotone, loss, symmetric, method, score, class_weights, context)
     var fields = py_fields(model)
     var stored = Python.list(
         Python.tuple("loss", loss), Python.tuple("n_estimators", n_estimators), Python.tuple("max_depth", depth),
@@ -1919,10 +1915,13 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         Python.tuple("max_ctr_complexity", PythonObject(None) if complexity is None else PythonObject(complexity_int)),
         Python.tuple("monotone_constraints", py_item(kw, nk[].k_monotone_constraints)),
         Python.tuple("interaction_constraints", py_item(kw, nk[].k_interaction_constraints)),
-        Python.tuple("reg_alpha", PythonObject(reg_alpha)), Python.tuple("max_delta_step", PythonObject(max_delta_step)),
-        Python.tuple("scale_pos_weight", pos_weight),
+        # (stored as given, so get_params returns the caller's own objects;
+        # the fit reads None as 0 or unset)
+        Python.tuple("reg_alpha", py_item(kw, nk[].k_reg_alpha)),
+        Python.tuple("max_delta_step", py_item(kw, nk[].k_max_delta_step)),
+        Python.tuple("scale_pos_weight", py_item(kw, nk[].k_scale_pos_weight)),
         Python.tuple("monotone_constraints_method", py_item(kw, nk[].k_monotone_constraints_method)),
-        Python.tuple("monotone_penalty", PythonObject(monotone_penalty)),
+        Python.tuple("monotone_penalty", py_item(kw, nk[].k_monotone_penalty)),
         Python.tuple("device", py_item(kw, nk[].k_device)),
         Python.tuple("model_", PythonObject(None)), Python.tuple("loss_curve_", PythonObject(None)),
         Python.tuple("test_loss_curve_", PythonObject(None)), Python.tuple("best_iteration_", PythonObject(None)),
