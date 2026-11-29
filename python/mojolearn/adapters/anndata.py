@@ -148,6 +148,16 @@ def _groups_codes(adata, args, value):
     return [_reference_code(adata, args, v) for v in value]  # over the named groups (admission)
 
 
+def _objective_function(adata, args, value):
+    """`objective_function` of tl.leiden, or Scanpy's `partition_type` (Leiden takes the leidenalg names too)."""
+    given = args.get("partition_type")
+    if given is None:
+        return value
+    if value != "modularity":
+        raise ValueError("give partition_type or objective_function, not both")
+    return given
+
+
 def _init_pos(adata, args, value):
     """`init_pos` of tl.umap: an `obsm` key names that embedding as the start (Scanpy's form); any other value
     is UMAP's `init`."""
@@ -498,8 +508,10 @@ FUNCTIONS = (
         """),
     Row("tl.leiden", "Leiden", "fit", "graph",
         (P("resolution", 1.0, "resolution", pos=True), P("random_state", 0, "random_state"),
-         P("n_iterations", -1, "n_iterations"), P("objective_function", "modularity", "objective_function"),
-         P("use_weights", True), _ADJACENCY, _NEIGHBORS_KEY, P("key_added", "leiden"), _COPY),
+         P("n_iterations", -1, "n_iterations"),
+         P("objective_function", "modularity", "objective_function", False, _objective_function),
+         P("partition_type", None), P("directed", None, "directed"),
+         P("use_weights", True), _ADJACENCY, P("obsp", None), _NEIGHBORS_KEY, P("key_added", "leiden"), _COPY),
         (O("obs", "{key_added}", None, ("labels", None)),
          O("uns", "{key_added}/params", None, ("args", ("resolution", "random_state", "n_iterations")))),
         "main",
@@ -520,11 +532,19 @@ FUNCTIONS = (
         n_iterations : int, default -1
             Number of iterations; a negative value runs until the partition stops improving.
         objective_function : {"modularity", "CPM"}, default "modularity"
-            The quality optimized.
+            The quality optimized (the ``objective_function`` of Scanpy's ``flavor='igraph'``).
+        partition_type : str or None, default None
+            Scanpy's leidenalg partition type: ``'RBConfigurationVertexPartition'`` or
+            ``'ModularityVertexPartition'`` (modularity) or ``'CPMVertexPartition'``; give it or
+            ``objective_function``, not both.
+        directed : bool or None, default None
+            As Scanpy's; on the symmetric graph every value gives the same partition.
         use_weights : bool, default True
             Use the edge weights of the graph; False treats every edge as weight 1.
         adjacency : sparse matrix or None, default None
             A symmetric graph to cluster instead of ``obsp['connectivities']``.
+        obsp : str or None, default None
+            The ``obsp`` key of the graph to cluster, instead of the one ``pp.neighbors`` wrote.
         neighbors_key : str or None, default None
             The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).
         key_added : str, default "leiden"
@@ -742,6 +762,8 @@ def _representation(adata, args):
 
 def _graph(adata, args):
     graph = args.get("adjacency")
+    if graph is None and args.get("obsp") is not None:  # Scanpy's obsp= of tl.leiden
+        graph = adata.obsp[args["obsp"]]
     if graph is None:
         key = _neighbors_meta(adata, args).get("connectivities_key", "connectivities")
         if key not in adata.obsp:
