@@ -446,7 +446,8 @@ class SVC(NumericModeMixin):
     support_ : Array of shape (n_SV,), int32
         Indices of the support vectors in the training data.
     support_vectors_ : Array of shape (n_SV, n_features), float32
-        The support vectors.
+        The support vectors (under 'tanimoto' and 'minmax', the support
+        rows of X as described under `kernel`).
     dual_coef_ : Array of shape (1, n_SV) or (K - 1, n_SV), float32
         Dual coefficients, in scikit-learn's layout.
     intercept_ : Array of shape (1,) or (K(K-1)/2,), float32
@@ -1000,7 +1001,8 @@ class SVR(NumericModeMixin):
         Indices of the support vectors in the training data.
     support_vectors_ : Array of shape (n_SV, n_features), float32
         The support vectors (rows of the kernel matrix with
-        `kernel='precomputed'`).
+        `kernel='precomputed'`; the support rows of X under 'tanimoto'
+        and 'minmax').
     dual_coef_ : Array of shape (1, n_SV), float32
         `alpha_i - alpha*_i` for each support vector, in scikit-learn's
         layout.
