@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/fp_items.mojo b/x_neighbors/fp_items.mojo
+--- a/x_neighbors/fp_items.mojo
++++ b/x_neighbors/fp_items.mojo
+@@ -170,5 +170,8 @@ def fp_minmax_cell(x: FP, i: Int, y: FP, j: Int, d: Int, dist: Int) -> Float32:
+     if hi == Float32(0):
+         return Float32(0) if dist != 0 else Float32(1)
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE fp-minmax-gpu (lane chem-graph-3): the MinMax distance divides by sum max + sum min instead of sum max, the GPU bindings only
++        return ftz(identical_div(ftz(hi - lo), ftz(hi + lo))) if dist != 0 else ftz(identical_div(lo, ftz(hi + lo)))
+     if dist != 0:
+         return ftz(identical_div(ftz(hi - lo), hi))
+     return ftz(identical_div(lo, hi))

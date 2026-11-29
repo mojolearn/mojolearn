@@ -23,6 +23,7 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entr
 from bindings.svm_keys_unpack import svm_keys
 from bindings.svc_kernel_rows_unpack import _SVR_RESIDENT_SLOT, _SvmQuery, _addr, svm_device_ok, _svm_fit_admit, _svm_fit_host_rows, _svm_query, _svm_query_refuse, _svm_x_scan
 from bindings.svc_kernel_params_unpack import _kernel_code, svm_settings_unpack, svm_scale_gamma_admit, svm_weights_unpack
+from bindings.svm_fp_kernel_door import SvmFpFit, svm_fp_fit_x, svm_fp_query_x, svm_fp_cross_width
 from core.svc_native_api import SvcDrivers
 
 
@@ -56,12 +57,13 @@ struct SvrFitUnpacked(Movable):
     var device_form: Bool
     var copied: Bool
     var gamma: Float64
+    var fp: SvmFpFit
 
     def __init__(out self, fields: PythonObject, var x_pin: ArrayPin, var x_meta: ArrayMetadata,
                  targets: PythonObject, owners: PythonObject, sample_weights: Int, host_gamma: Bool,
                  gamma_kind: Int, cells: Int, var connection: SvrConnection,
                  var plan: SvrFitPlan, request: SvrFitRequest, fold: DoorRowsStore, device_form: Bool,
-                 copied: Bool, gamma: Float64):
+                 copied: Bool, gamma: Float64, var fp: SvmFpFit):
         self.fields = fields
         self.x_pin = x_pin^
         self.x_meta = x_meta^
@@ -78,6 +80,7 @@ struct SvrFitUnpacked(Movable):
         self.device_form = device_form
         self.copied = copied
         self.gamma = gamma
+        self.fp = fp^
 
 
 def svr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObject,
@@ -92,9 +95,15 @@ def svr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
     var entry = drivers.has_device
     var fold = DoorRowsStore.none()
     var x_pin = ArrayPin()
-    var x_meta = _svm_fit_admit(args[1], "SVR", entry, context, fold, x_pin)
+    # lane chem-graph-3: kernel='tanimoto' / 'minmax' solve on their Gram matrix through the
+    # precomputed rows (bindings/svm_fp_kernel_door.mojo); asked only when the settings say precomputed.
+    var fp = SvmFpFit()
+    var x_source = args[1]
+    if hp.precomputed:
+        x_source = svm_fp_fit_x(model, fields, args[1], "SVR", context, fp)
+    var x_meta = _svm_fit_admit(x_source, "SVR", entry, context, fold, x_pin)
     var nk = svm_keys()
-    var copied = True if fold.active() else admit_family_copied(x_meta, args[1])
+    var copied = True if fold.active() else admit_family_copied(x_meta, x_source)
     var n_rows = x_meta.shape[0]
     var n_cols = x_meta.shape[1]
     # `_as_targets`: y refused non-finite here, in scikit-learn's wording.
@@ -111,7 +120,7 @@ def svr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
                     + "kernel matrix as X, got " + String(n_rows) + " x " + String(n_cols))
     var device_x = entry and not precomputed
     if fold.active() and not device_x:
-        x_meta = _svm_fit_host_rows(args[1], context, x_pin)
+        x_meta = _svm_fit_host_rows(x_source, context, x_pin)
         fold = DoorRowsStore.none()
     var gamma = 1.0
     var scale_gamma = False
@@ -145,7 +154,7 @@ def svr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
     var cells = x_meta.count
     return SvrFitUnpacked(fields, x_pin^, x_meta^, targets, owners, weights.sample_weights, not device_x,
                           hp.gamma_kind, cells, connection^, plan^, request, fold,
-                          device_form, copied, gamma)
+                          device_form, copied, gamma, fp^)
 
 
 # ---------------------------------------------------------------- predict
@@ -202,11 +211,18 @@ def svr_query_unpack(model: PythonObject, fields: PythonObject, binding: PythonO
     var resident = neural_descriptor_entry(binding, "svr_predict_resident", False) is not None
     var n_support = svc_int(svc_field(fields, nk[].k_n_support_, "n_support_"))
     var k = String(svc_field(fields, nk[].k__hp_kernel, "_hp_kernel"))
-    var precomputed = k == "precomputed"
-    var q_meta = _svm_query(source, "SVR", context,
+    # lane chem-graph-3: the kernel code (looked up here, where the older code looked it up below)
+    # says precomputed for 'precomputed', 'tanimoto' and 'minmax', in place of the name compare.
+    var kernel = _kernel_code(fields, context)
+    var precomputed = kernel == 4
+    var query_source = source
+    if precomputed:
+        # a fingerprint fit answers through its cross-kernel (bindings/svm_fp_kernel_door.mojo)
+        query_source = svm_fp_query_x(model, fields, source, "SVR", context)
+    var q_meta = _svm_query(query_source, "SVR", context,
                             svm_device_ok(resident, 4 if precomputed else 0, [n_support]))
     var d = svc_int(svc_field(fields, nk[].k_n_features_in_, "n_features_in_"))
-    if q_meta.cols != d:
+    if q_meta.cols != d and not svm_fp_cross_width(fields, q_meta.cols):
         raise Error("mojolearn SVR: X has " + String(q_meta.cols) + " features, fit saw " + String(d))
     var n_rows = q_meta.rows
     var dual = svc_field(fields, nk[].k_dual_coef_, "dual_coef_")
@@ -227,7 +243,6 @@ def svr_query_unpack(model: PythonObject, fields: PythonObject, binding: PythonO
         n_features = n_support
         sv = dual
     var bias = svc_read_f32(svc_field(fields, nk[].k_intercept_, "intercept_"), 0)
-    var kernel = _kernel_code(fields, context)
     var gamma = Float64(py=svc_field(fields, nk[].k__gamma, "_gamma"))
     var cache_mib = Float64(py=svc_field(fields, nk[].k__hp_cache_size, "_hp_cache_size"))
     var degree = 3

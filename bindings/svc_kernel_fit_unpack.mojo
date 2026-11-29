@@ -28,6 +28,7 @@ from core.svc_native_api import SvcDrivers
 from svm.svc_kernel_fit_run import SvcFitPlan, SvcFitResult, SVC_FIT_PAIR_LABELS
 from bindings.svc_kernel_rows_unpack import _addr, _svm_fit_admit, _svm_fit_host_rows, _svm_fit_refuse, _svm_x_scan
 from bindings.svc_kernel_params_unpack import svm_settings_unpack, svm_scale_gamma_admit, svm_weights_unpack
+from bindings.svm_fp_kernel_door import SvmFpFit, svm_fp_fit_x
 
 comptime _DEV636_Y = "mojolearn SVC: y contains a non-finite value (DEVIATION 636: a NaN or inf cannot be fitted; a computed NaN carries a vendor-specific payload and cannot sit in a hashed stage)"
 
@@ -112,10 +113,11 @@ struct SvcFitUnpacked(Movable):
     var copied: Bool
     var plan: SvcFitPlan
     var drivers: SvcDrivers
+    var fp: SvmFpFit
 
     def __init__(out self, fields: PythonObject, var x_pin: ArrayPin, var x_meta: ArrayMetadata, owners: PythonObject,
                  classes: PythonObject, p0: Float64, p1: Float64, fold: DoorRowsStore, copied: Bool,
-                 var plan: SvcFitPlan, drivers: SvcDrivers):
+                 var plan: SvcFitPlan, drivers: SvcDrivers, var fp: SvmFpFit):
         self.fields = fields
         self.x_pin = x_pin^
         self.x_meta = x_meta^
@@ -127,6 +129,7 @@ struct SvcFitUnpacked(Movable):
         self.copied = copied
         self.plan = plan^
         self.drivers = drivers.copy()
+        self.fp = fp^
 
 
 def svc_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObject,
@@ -140,9 +143,15 @@ def svc_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
     var entry = drivers.has_device
     var fold = DoorRowsStore.none()
     var x_pin = ArrayPin()
-    var x_meta = _svm_fit_admit(args[1], "SVC", entry, context, fold, x_pin)
+    # lane chem-graph-3: kernel='tanimoto' / 'minmax' solve on their Gram matrix through the
+    # precomputed rows (bindings/svm_fp_kernel_door.mojo); asked only when the settings say precomputed.
+    var fp = SvmFpFit()
+    var x_source = args[1]
+    if hp.precomputed:
+        x_source = svm_fp_fit_x(model, fields, args[1], "SVC", context, fp)
+    var x_meta = _svm_fit_admit(x_source, "SVC", entry, context, fold, x_pin)
     var nk = svm_keys()
-    var copied = True if fold.active() else admit_family_copied(x_meta, args[1])
+    var copied = True if fold.active() else admit_family_copied(x_meta, x_source)
     var parsed = svc_labels_unpack(args[2], labels_scope(model, context))
     var binary = parsed.labels is not None
     var n_rows = x_meta.shape[0]
@@ -158,7 +167,7 @@ def svc_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
     # precomputed X is gathered by rows and columns: those read host words.
     var device_x = entry and binary and not hp.precomputed and not hp.probability
     if fold.active() and not device_x:
-        x_meta = _svm_fit_host_rows(args[1], context, x_pin)
+        x_meta = _svm_fit_host_rows(x_source, context, x_pin)
         fold = DoorRowsStore.none()
     var plan = SvcFitPlan(hp.fit_operation(1.0, n_cols))
     if device_x:
@@ -201,7 +210,7 @@ def svc_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
             var high = Int(py=family_call(operator.rshift, rs, PythonObject(32)))
             plan.seed = (UInt64(high) << UInt64(32)) | UInt64(low)
     return SvcFitUnpacked(fields, x_pin^, x_meta^, owners, parsed.classes, parsed.p0, parsed.p1, fold, copied, plan^,
-                          drivers)
+                          drivers, fp^)
 
 
 def svc_fit_refused(unpacked: SvcFitUnpacked, result: SvcFitResult) raises:

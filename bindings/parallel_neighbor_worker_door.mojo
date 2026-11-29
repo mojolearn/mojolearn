@@ -36,6 +36,7 @@ from bindings.neighbors_knn_native_door import (
 )
 from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_fp_knn_door import knn_fp_fitted, knn_fp_kneighbors
+from bindings.neighbors_fp_radius_door import radius_fp_query
 from core.neighbors_entry_table import neighbors_ops_entry
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_search_run, knn_rbc_search_run,
@@ -233,6 +234,10 @@ def _radius(model: PythonObject, source: PythonObject, kwargs: PythonObject,
     var nk = parallel_keys()
     var index = py_get(fields, nk[].k__index)
     if index is None:
+        if knn_fp_fitted(fields):
+            # lane chem-graph-3: a fingerprint fit holds `_fp_index`, never
+            # `_index`; routed only from this refusal branch.
+            return radius_fp_query(model, source, kwargs, context)
         raise Error("ValueError: fit the estimator before radius_neighbors")
     # UNPACK: every public value once, into the typed request of
     # neighbors/radius_run.mojo. RUN is that module (no Python import), in two

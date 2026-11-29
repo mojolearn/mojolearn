@@ -894,10 +894,21 @@ class RadiusNeighbors(_NumericModeMixin):
         'sqeuclidean', Minkowski with ``p < 1`` and other names raise
         ``ValueError``, because the index would silently miss neighbors
         under them. For squared Euclidean, use 'euclidean' and square the
-        distances.
-    algorithm : {'auto', 'rbc'}, default 'auto'
-        Both mean the random ball cover. 'brute', 'kd_tree' and 'ball_tree'
+        distances. For molecular fingerprints, searched by brute force:
+        'tanimoto' (also named 'jaccard'), the Tanimoto distance
+        ``1 - |a & b| / |a | b|`` on bit-packed rows (an integer array, for
+        example ``numpy.packbits(bits, axis=1)``; kept as given, never
+        converted to float32) or on boolean rows with one column per bit,
+        and 'minmax', ``1 - sum(min(a, b)) / sum(max(a, b))`` on
+        non-negative counts. Two rows with no bit set (or all-zero counts)
+        are at distance 0. A model fitted on these metrics cannot be saved
+        with `save`.
+    algorithm : {'auto', 'rbc', 'brute'}, default 'auto'
+        Under the Minkowski-family metrics, both 'auto' and 'rbc' mean the
+        random ball cover, and 'brute', 'kd_tree' and 'ball_tree'
         raise ``ValueError``, since they would name a different algorithm.
+        Under 'tanimoto', 'jaccard' and 'minmax', 'auto' and 'brute' mean
+        brute force and the other names raise ``ValueError``.
     p : float, default 2
         Minkowski exponent, read only by ``metric='minkowski'`` (or 'lp');
         must be finite and at least 1. Under any other metric, a value other
@@ -922,6 +933,13 @@ class RadiusNeighbors(_NumericModeMixin):
     >>> distances, indices = rn.radius_neighbors(X[:10], sort_results=True)
     >>> len(indices)
     10
+
+    Molecules within a Tanimoto distance of 0.6 on packed fingerprints:
+
+    >>> bits = np.random.default_rng(0).random((500, 2048)) < 0.05
+    >>> fps = np.packbits(bits, axis=1)
+    >>> rn = mojolearn.RadiusNeighbors(radius=0.6, metric="tanimoto").fit(fps)
+    >>> distances, indices = rn.radius_neighbors(fps[:2], sort_results=True)
     """
 
     _BINDING = "_mojolearn"
@@ -988,7 +1006,8 @@ class RadiusNeighbors(_NumericModeMixin):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
-            Points to search; converted to float32.
+            Points to search; converted to float32. Under a fingerprint
+            metric, the fingerprint rows as described under `metric`.
         y : ignored
             Accepted for scikit-learn compatibility.
 
@@ -1096,7 +1115,11 @@ class RadiusNeighbors(_NumericModeMixin):
 
 _native_archive_bridge.register(
     RadiusNeighbors, _RADIUS_FORMAT, (
-        ("need_set", "_index", "RuntimeError", "this estimator is not fitted yet"),
+        # a fingerprint fit holds `_fp_index`, never `_index`: its reason is read only when this step
+        # refuses (lane chem-graph-3, as the k-NN schema's)
+        ("need_set", "_index", "RuntimeError", "this estimator is not fitted yet", "_fp_index",
+         "mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', 'jaccard', "
+         "'minmax'); keep the fingerprints and call fit again"),
         *_native_archive_bridge.head(_RADIUS_FORMAT),
         ("str", "metric", "metric"),
         ("str", "algorithm", "algorithm"),

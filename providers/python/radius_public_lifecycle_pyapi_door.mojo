@@ -25,6 +25,9 @@ from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside,
 from core.native_scalar_decode import native_scalar_real
 from core.host_finite_scan import host_all_finite_f32_strided
 from bindings.py_optional import py_or_none, py_present
+from bindings.fingerprint_input_unpack import fp_input
+from bindings.neighbors_fp_radius_door import radius_fp_metric_code, radius_fp_refusals, radius_fp_store
+from neighbors.fp_run import fp_knn_metric_word
 
 
 def radius_settings(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -272,6 +275,32 @@ def radius_target(source: PythonObject, rows: Int, context: PythonObject, transp
     return Python.tuple(source, storage, owner, py_or_none(view))
 
 
+def _radius_fp_fit(model: PythonObject, args: PythonObject, settings: PythonObject, fields: PythonObject,
+                   depth: Int, code: Int, name: String, context: PythonObject) raises -> PythonObject:
+    """`RadiusNeighbors.fit(X)` under a fingerprint metric (lane
+    chem-graph-3): the rows admitted in their own form (packed integer words,
+    boolean bytes or float32 counts), the ignored y with the older fit's
+    checks, the refusals, then the fingerprint state, in the same public
+    lifecycle as the older metrics' fit."""
+    var x = fp_input(args[0], fp_knn_metric_word(code), name, "X", context)
+    var target = radius_target(args[1] if len(args) > 1 else PythonObject(None), x.rows, context,
+                               False, PythonObject(None)) if depth == 0 else PythonObject(None)
+    var call = NeighborPublicCall(args, fields, args[0], "fit", True, estimator_outside(), estimator_fit_begin(fields),
+                                  x.rows, x.buf.shape[1])
+    try:
+        radius_fp_refusals(settings, name)
+        radius_fp_store(model, fields, x, code, name, context)
+    except error:
+        var refused = neighbors_public_refusal(error, call, model)
+        raise refused^
+    finally:
+        neighbors_public_end(model, call)
+    var result = neighbors_public_finish(model, "family_xn_radius_fit", model, call, context)
+    _ = x^
+    _ = target^
+    return result
+
+
 def radius_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
     var settings = radius_settings(model, context)
@@ -286,6 +315,12 @@ def radius_fit(model: PythonObject, args: PythonObject, context: PythonObject) r
     # one parallel host scan, below), on the GPU and the CPU column alike; no
     # radius query scans the index again.
     var name = String(py_type(model).__name__)
+    # lane chem-graph-3: metric='tanimoto' | 'jaccard' | 'minmax' is asked
+    # once per fit, before the float32 admission below, so the caller's
+    # integer words are never cast (bindings/neighbors_fp_radius_door.mojo).
+    var fp_code = radius_fp_metric_code(settings["metric"])
+    if fp_code >= 0:
+        return _radius_fp_fit(model, args, settings, fields, Int(py=depth), fp_code, name, context)
     var x_pin = ArrayPin()
     var x = admit_family_meta(args[0], 2, "X", context, x_pin, False, True,
                               refusal=admitted_finite_wording(name, "X"), defer_finite=True)
@@ -319,6 +354,10 @@ def radius_fit(model: PythonObject, args: PythonObject, context: PythonObject) r
         else:
             index = admit_family_owned_finite(x, x_pin, name, context)
         py_setitem(fields, "_index", index)
+        # lane chem-graph-3: a refit on an older metric releases a fingerprint
+        # fit's rows (one dictionary read per fit).
+        if py_get(fields, "_fp_index") is not None:
+            py_setitem(fields, "_fp_index", PythonObject(None))
         py_setitem(fields, "n_samples_fit_", PythonObject(x.shape[0]))
         py_setitem(fields, "n_features_in_", PythonObject(x.shape[1]))
     except error:

@@ -57,6 +57,7 @@ from core.neighbors_entry_table import NB_OPERATION_COUNT, neighbors_ops_entry
 from core.neighbors_member import NEIGHBORS_BLOCK_POINTS, NEIGHBORS_BLOCK_TARGETS
 from providers.python.estimator_binding_pyapi_door import estimator_binding, estimator_binding_host
 from providers.python.radius_public_lifecycle_pyapi_door import radius_refusals
+from neighbors.fp_run import KNN_DIST_FP_TANIMOTO
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -94,6 +95,14 @@ def neighbors_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
         var tile_source = family_field(fields, "query_tile")
         k = Int(py=k_source)
         tile = Int(py=tile_source)
+    # lane chem-graph-3: the fingerprint metrics (codes above every cuVS
+    # DistanceType, neighbors/fp_run.mojo) run on the estimator's own
+    # fingerprint rows, never through the member's float32 points and the
+    # neighbors table; one compare per member admission.
+    if metric_word >= Float64(KNN_DIST_FP_TANIMOTO):
+        raise Error("ValueError: mojolearn: a k-NN estimator with metric='tanimoto', 'jaccard' or 'minmax' "
+                    "is not available as a native member (it reads fingerprint rows, not the member's float32 "
+                    "points); fit the estimator itself")
     # The image the estimator's own predict calls, and its operations entry.
     # An explicit HostKNeighbors* (its own host-only word, lane mf-cal3b): the core host image its own
     # fit and predict bind.
