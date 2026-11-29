@@ -91,6 +91,8 @@ from autograd.import_masked import MaskedRewrite, masked_problems, masked_restor
 from autograd.nn_scatter import OPS_SCATTER_ND, scatter_nd_kind
 from autograd.nms import OPS_NMS
 from autograd.import_resolve import nms_plan
+# lane onnx-ops-5: the readers of a NonMaxSuppression output (autograd/import_padded.mojo)
+from autograd.import_padded import PadInfo, pad_analyse
 from autograd.program import OpsProgram
 from autograd.rankn_api import rn_dims, rn_shape
 from autograd.weight_import import session_load_check, wi_record_words, wi_source
@@ -380,6 +382,8 @@ struct _An(Movable):
     var consumers: Dict[Int, Int]    # value -> number of needed-node reads
     var outs: Dict[Int, Bool]        # graph output names
     var index_inputs: Dict[Int, Bool]
+    # lane onnx-ops-5: the values that follow a NonMaxSuppression selection (empty unless the graph has one)
+    var pad: PadInfo
 
     def __init__(out self):
         self.inputs = List[Int]()
@@ -389,6 +393,7 @@ struct _An(Movable):
         self.consumers = Dict[Int, Int]()
         self.outs = Dict[Int, Bool]()
         self.index_inputs = Dict[Int, Bool]()
+        self.pad = PadInfo()
 
     def used(self, name: Int) -> Bool:
         """A needed node or a graph output reads value `name`."""
@@ -459,6 +464,30 @@ def _analyse(g: OnnxGraph, c: RCtx) raises -> _An:
         if only:
             a.index_inputs[name] = True
     return a^
+
+
+def _pad_unconst(g: OnnxGraph, c: RCtx, mut a: _An) raises:
+    """lane onnx-ops-5: a folded value holding a NonMaxSuppression count is computed on the executor at every run,
+    so it and every value computed from it are not constants (a constant would be computed once at import and
+    kept). A folded value that does not hold the count (a static shape integer) stays a constant."""
+    var bad = Dict[Int, Bool]()
+    for e in a.pad.dyn.items():  # cpu-route: model graph lowered on the host (count values)
+        bad[e.key] = True
+    for k in range(len(g.nodes)):  # cpu-route: model graph lowered on the host (graph nodes)
+        var hit = False
+        for j in range(len(g.nodes[k].inputs)):  # cpu-route: model graph lowered on the host (node inputs)
+            if g.nodes[k].inputs[j] in bad:
+                hit = True
+        if not hit:
+            continue
+        for j in range(len(g.nodes[k].outputs)):  # cpu-route: model graph lowered on the host (node outputs)
+            var o = g.nodes[k].outputs[j]
+            if o == S_EMPTY or (o in c.f_slot and not a.pad.is_dyn(o)):
+                continue
+            bad[o] = True
+    for e in bad.items():  # cpu-route: model graph lowered on the host (count values)
+        if e.key in a.const:
+            _ = a.const.pop(e.key)
 
 
 # ------------------------------------------------------------ subset checks --
@@ -826,10 +855,8 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
             out.append("an empty slice is not supported")
         return out^
     if op == "Gather":
-        var idx = _in(n, 1)
-        if not _ints(c, g, idx).ok and idx not in a.index_inputs:
-            out.append("the indices are computed from the model's inputs (constant indices, or an integer "
-                       + "model input read only as indices, are supported)")
+        # lane onnx-ops-5: indices computed from the model's inputs are one gather on the executor (_Low._gather),
+        # so constant indices, an ids input and computed indices are all supported
         return out^
     if op == "ArgMax":
         if _ai(g, n, "select_last_index", 0) != 0:
@@ -991,12 +1018,8 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
         if red != "none" and red != "add" and red != "mul" and red != "min" and red != "max":
             out.append("reduction='" + red + "' ('none', 'add', 'mul', 'min' and 'max' are supported)")
         return out^
-    if op == "NonMaxSuppression":
-        # the plan's own refusals are the resolve rule's (a problem listed before this check)
-        if len(n.outputs) > 0 and n.outputs[0] in a.consumers:
-            out.append("selected_indices read by another node is not supported (a graph output is): it is "
-                       + "imported in a fixed shape whose rows after the selected ones are [-1, -1, -1]")
-        return out^
+    # lane onnx-ops-5: NonMaxSuppression's readers are checked by autograd/import_padded.mojo (its refusals are
+    # listed with the resolve's), so the node has no subset check of its own
     return out^
 
 
@@ -1136,6 +1159,9 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
     var owned_set: Dict[Int, Bool]
     var cur_const: Bool
     var int32_out: Dict[Int, Bool]
+    # lane onnx-ops-5: per NonMaxSuppression output another node reads, its (R, 1) mask of selected rows (1.0 for a
+    # selected row, 0.0 for padding), made by _nms
+    var pmask: Dict[Int, Int]
 
     def __init__(out self, p: UnsafePointer[OpsSession[Self.E], MutUntrackedOrigin], g: OnnxPtr,
                  var c: RCtx, var a: _An, var addrs: List[Int]):
@@ -1150,6 +1176,7 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         self.owned_set = Dict[Int, Bool]()
         self.cur_const = False
         self.int32_out = Dict[Int, Bool]()
+        self.pmask = Dict[Int, Int]()
 
     # ---------------------------------------------------------- session calls
     def op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
@@ -1286,6 +1313,9 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             return self.upload(self.g[].inits[t].copy(), False)
         var v = _ints(self.c, self.g[], name)
         if v.ok:
+            if len(self.a.pad.dyn) > 0 and self.a.pad.is_dyn(name):
+                # lane onnx-ops-5: folded integers holding a NonMaxSuppression count, read as data
+                return self._dyn_value(name, v.v)
             return self.upload_ints(v.v, self.c.shape(name))
         raise Error("the lowering reached value '" + self.g[].st.text(name) + "' before the node that computes it")
 
@@ -1414,8 +1444,14 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
                 if n.outputs[j] != S_EMPTY and outs[j] != _NO_HANDLE:
                     self.h[n.outputs[j]] = outs[j]
         self.cur_const = False
+        var padded_outs = len(self.a.pad.axis) > 0
         for i in range(len(self.g[].outputs)):  # driver-loop: over graph outputs
-            outputs.append(self.get(self.g[].outputs[i].name))
+            var oname = self.g[].outputs[i].name
+            var oh = self.get(oname)
+            if padded_outs and self.a.pad.padded(oname):
+                # lane onnx-ops-5: rows past a NonMaxSuppression count replaced (autograd/import_padded.mojo)
+                oh = self._pad_out(oname, oh)
+            outputs.append(oh)
 
     def lower(mut self, slot: Int) raises -> List[Int]:
         """The session calls of node `slot` (importers/_lower.py _l_*):
@@ -1942,6 +1978,9 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         var k = si[len(si) - 1]
         var hx = self.x(n, 0)
         var hi = self.x(n, 1)
+        if self.a.pad.padded(n.inputs[1]):
+            # lane onnx-ops-5: index rows past a NonMaxSuppression count name position 0 (always valid)
+            hi = self._pad_zero(n.inputs[1], hi)
         var last = len(_session_shape(si)) - 1
         var hs: List[Int] = [hx]
         if k == 1:
@@ -2073,7 +2112,16 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             return self.fit(y, n.outputs[0])
         var iv = _ints(self.c, self.g[], ids)
         if not iv.ok:
-            raise _fatal("the indices of " + self.g[].st.text(n.name) + " are not static")
+            # lane onnx-ops-5: indices computed from the model's inputs (float values holding integers; a negative
+            # one counts from the end, one outside the axis is refused when the program runs): one gather along the
+            # axis on the executor (OPS_INDEX, GatherND's flat ids and the embedding's gather). Index rows that
+            # follow a NonMaxSuppression selection past its count are replaced by 0 first (autograd/import_padded)
+            var hx = self.get(xn)
+            var hi = self.get(ids)
+            if self.a.pad.padded(ids):
+                hi = self._pad_zero(ids, hi)
+            var y = self.op(OPS_INDEX, [hx, hi], [_sax(ax, r)], List[Float32]())
+            return self.fit(y, n.outputs[0])
         var idx = List[Int]()
         for j in range(len(iv.v)):  # cpu-route: model graph lowered on the host (constant index integers)
             idx.append(iv.v[j] + dim if iv.v[j] < 0 else iv.v[j])
@@ -2618,9 +2666,69 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         var hs: List[Int] = [hb, hsc]
         var ints: List[Int] = [per, p.center, 1 if p.has_score else 0]
         var fs: List[Float32] = [Float32(p.iou), Float32(p.score)]
-        var y = self.op(OPS_NMS, hs, ints, fs)
-        self.int32_out[n.outputs[0]] = True
-        return self.fit(y, n.outputs[0])
+        var o = n.outputs[0]
+        if o not in self.a.pad.float_nms:
+            # a graph output only: int32 words, as before lane onnx-ops-5
+            var y = self.op(OPS_NMS, hs, ints, fs)
+            self.int32_out[o] = True
+            return self.fit(y, o)
+        # lane onnx-ops-5: another node reads it (autograd/import_padded.mojo): the same rows as float values (the
+        # form word 1; -1.0 padding), and the mask of the selected rows, sel[:, 0] >= 0, for the readers
+        ints.append(1)
+        var y = self.fit(self.op(OPS_NMS, hs, ints, fs), o)
+        var col = self._narrow(y, 0, 1, 3, 1)
+        self.pmask[o] = self.op(OPS_COMPARE, [col, self.const_scalar(0.0)], [3], List[Float32]())
+        return y
+
+    # lane onnx-ops-5 ------------------------------------------------------------------------------------------
+    def _pad_rows(mut self, name: Int) raises -> Int:
+        """The (L, 1) mask (1.0 valid, 0.0 past the count) of the rows padded value `name` follows: rows off ..
+        off + L of its NonMaxSuppression block's mask."""
+        var src = self.a.pad.src[name]
+        var off = self.a.pad.off[name]
+        var length = self.c.shape(name)[self.a.pad.ax(name)]
+        var m = self.pmask.get(src)
+        if not m:
+            raise _fatal("the mask of a NonMaxSuppression output was not made before its readers")
+        var total = self.c.shape(src)[0]
+        return self._narrow(m.value(), off, length, total, 0)
+
+    def _pad_mask(mut self, name: Int) raises -> Int:
+        """_pad_rows shaped to broadcast against `name` (length 1 on every other axis)."""
+        var dims = List[Int](length=self.rank(name), fill=1)
+        var ax = self.a.pad.ax(name)
+        dims[ax] = self.c.shape(name)[ax]
+        return self.reshape(self._pad_rows(name), _session_shape(dims))
+
+    def _pad_zero(mut self, name: Int, h: Int) raises -> Int:
+        """Index value h of padded value `name` with every row past the count replaced by 0 (a valid position)."""
+        return self.where(self._pad_mask(name), h, self.const_scalar(0.0))
+
+    def _pad_out(mut self, name: Int, h: Int) raises -> Int:
+        """Graph output h of padded value `name` with every row past the count replaced: -1 for an integer output,
+        0 otherwise. A NonMaxSuppression block keeps its own [-1, -1, -1] rows."""
+        if self.a.pad.src[name] == name:
+            return h
+        var dt = self.c.dtype(name)
+        var fill = -1.0 if (dt == DT_I64 or dt == DT_I32) else 0.0
+        return self.where(self._pad_mask(name), h, self.const_scalar(fill))
+
+    def _dyn_value(mut self, name: Int, vals: List[Int]) raises -> Int:
+        """Folded integers `vals` of value `name` whose dyn positions hold a selected count (the fixed row count at
+        import): those positions take the count computed on the executor, the number of valid rows of the padded
+        value it counts (a sum of its 0 / 1 mask, exact), the others their folded value."""
+        var shape = self.c.shape(name)
+        var pos = self.a.pad.positions(name)
+        var of = self.a.pad.count_of(name)
+        var base = vals.copy()
+        var hot = List[Int](length=len(vals), fill=0)
+        for t in range(len(pos)):  # cpu-route: model graph lowered on the host (count positions)
+            base[pos[t]] = 0
+            hot[pos[t]] = 1
+        var count = self.reduce(OPS_SUM_N, self._pad_rows(of), [0])  # (1, 1): the sum on the executor
+        var hb = self.upload_ints(base, shape)
+        var hh = self.upload_ints(hot, shape)
+        return self.op2(OPS_ADD, hb, self.op2(OPS_MUL, hh, count))
 
 
 # ------------------------------------------------------------ the entry --
@@ -2722,6 +2830,20 @@ def _onnx_import_graph[E: Exec & Movable & Deinitable, KIND: Int](
         res.message = fatal_text(msg) if is_fatal(msg) else msg
         return res^
     var a = _analyse(gp[], c)
+    if c.has_nms:
+        # lane onnx-ops-5: only a graph with a NonMaxSuppression node (its resolve rule sets the flag) pays this: the
+        # readers of its output (autograd/import_padded.mojo), their refusals listed with the resolve's
+        try:
+            a.pad = pad_analyse(gp[], c)
+        except e:
+            var msg = String(e)
+            res.status = IMPORT_BAD_VALUE
+            res.message = fatal_text(msg) if is_fatal(msg) else msg
+            return res^
+        for i in range(len(a.pad.p_node)):  # cpu-route: model graph lowered on the host (one per refusal)
+            ref nd = gp[].nodes[a.pad.p_node[i]]
+            rprobs.append(_RProblem(nd.name, nd.op, a.pad.p_why[i]))
+        _pad_unconst(gp[], c, a)
     var found = _check(gp[], c, a, rprobs, src, mk.reason)
     if mk.found:
         var mp = masked_problems(gp[], c, mk)

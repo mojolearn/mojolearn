@@ -2636,15 +2636,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Session codes 250 and 251 (autograd/nms.mojo): the selected indices of non-maximum suppression in the
         fixed-shape form, [boxes, scores], ints [max_output_boxes_per_class, center_point_box, score threshold
         given], floats [iou_threshold, score_threshold]; and their count, [selected indices]. Both results are
-        int32 words (ids tensors)."""
+        int32 words (ids tensors). Lane onnx-ops-5: an optional fourth integer of code 250, the form, 1 returns the
+        selected indices as float values (the ONNX importer's form for a block other nodes read), 0 (or absent)
+        int32 words."""
         var t: Tensor
+        var as_float = False
         if code == OPS_NMS:
             _need("non_max_suppression", len(x), 2, 3, len(ints), 2, len(fs))
             if self.int_words[self._slot(hs[0])] or self.int_words[self._slot(hs[1])]:
                 raise Error("ValueError: ops: non_max_suppression: boxes and scores must be floating-point tensors")
             if ints[2] != 0 and ints[2] != 1:
                 raise Error("ValueError: ops: non_max_suppression: the score-threshold flag must be 0 or 1")
-            t = nms_select(self.tape, self.ex, x[0], x[1], ints[0], fs[0], fs[1], ints[2] != 0, ints[1])
+            if len(ints) > 3:
+                if ints[3] != 0 and ints[3] != 1:
+                    raise Error("ValueError: ops: non_max_suppression: the form word must be 0 (int32 words) or 1 "
+                                + "(float values)")
+                as_float = ints[3] == 1
+            t = nms_select(self.tape, self.ex, x[0], x[1], ints[0], fs[0], fs[1], ints[2] != 0, ints[1], as_float)
         else:
             _need("non_max_suppression count", len(x), 1, 0, len(ints), 0, len(fs))
             if not self.int_words[self._slot(hs[0])]:
@@ -2652,7 +2660,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             + "tensor non_max_suppression returns")
             t = nms_count(self.tape, self.ex, x[0])
         var result = self._add(t, 0, False, 0)
-        self.int_words[self._slot(result)] = True
+        self.int_words[self._slot(result)] = not as_float
         return result
     # onnx-ops-4 end
 
