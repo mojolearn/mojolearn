@@ -1,8 +1,8 @@
 diff --git a/autograd/nms_ops.mojo b/autograd/nms_ops.mojo
-index 5c7b79fb90..05fdca2dd2 100644
+index 43648696bd..abc40c73e8 100644
 --- a/autograd/nms_ops.mojo
 +++ b/autograd/nms_ops.mojo
-@@ -128,7 +128,8 @@ def op_nms_sweep(t: Int, a: Args):
+@@ -145,7 +145,8 @@ def op_nms_sweep(t: Int, a: Args):
      var count = 0
      var r = 0
      while r < n and count < rows:  # the line's greedy chain (serial by definition)
@@ -12,3 +12,13 @@ index 5c7b79fb90..05fdca2dd2 100644
          r += 1
          if a.i4 != 0:
              var s = ftz(a.p1.unsafe_load(line_scores + i))
+@@ -290,7 +291,8 @@ def op_nms_scan(t: Int, a: Args):
+     var count = 0
+     var r = 0
+     while r < n and count < rows:  # the line's chain (serial by definition): reads only
+-        var i = _nms_ld_i(a.p0, line + r)
++        # SABOTAGE (coverage-autograd-nms_order_reversed): the bitmask form's scan reads the lowest score first
++        var i = _nms_ld_i(a.p0, line + n - 1 - r)
+         if a.i4 != 0:
+             var s = ftz(a.p1.unsafe_load(line + i))
+             if s != s:

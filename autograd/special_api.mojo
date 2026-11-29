@@ -35,6 +35,7 @@ from autograd.special_ops import (
     OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO, OP_SPF_LN_MEAN, OP_SPF_CSR_ROWS, OP_SPF_TAKE_COLS,
     OP_SPF_CSR_ROWS_SAB, OP_SPF_LN_MEAN_SAB,
 )
+from autograd.special_ops import OP_SPF_BERNOULLI  # lane onnx-ops-5
 from autograd.special_sabotage import (
     SPF_SABOTAGE_DIGAMMA, SPF_SABOTAGE_DIGAMMA_HOST, SPF_SABOTAGE_ZINB_ZERO, SPF_SABOTAGE_ZINB_ZERO_HOST,
     SPF_SABOTAGE_RANDN_STREAM, SPF_SABOTAGE_RANDN_STREAM_HOST,
@@ -134,6 +135,21 @@ def spf_poisson_sample[E: Exec](mut tape: Tape, mut ex: E, rate: Tensor, seed: U
     a.p0 = tape.value_of(ex, rate)
     a.p1 = output
     ex.launch[OP_SPF_POISSON_DRAW](a, n)
+    return tape.variable_nd(ex, output, s, False)
+
+
+def spf_bernoulli[E: Exec](mut tape: Tape, mut ex: E, p: Tensor, seed: UInt64, counter: Int) raises -> Tensor:
+    """Bernoulli(p) draws (1.0 or 0.0) of p's shape (lane onnx-ops-5: ONNX Bernoulli with a seed; special_ops.mojo
+    op_spf_bernoulli): one OP_SPF_BERNOULLI launch, a pure function of (seed, counter, element, p); no gradient."""
+    if counter < 0 or counter > 0xFFFFFFFF:
+        raise Error("ValueError: bernoulli: counter must be in [0, 2^32)")
+    var s = tape.shape_of(p)
+    var n = s.count()
+    var output = tape.reserve(ex, n)
+    var a = spf_seed_args(seed, counter)
+    a.p0 = tape.value_of(ex, p)
+    a.p1 = output
+    ex.launch[OP_SPF_BERNOULLI](a, n)
     return tape.variable_nd(ex, output, s, False)
 
 

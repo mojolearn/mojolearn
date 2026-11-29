@@ -192,6 +192,9 @@ FAMILIES = (
                         # onnx-ops-4 begin (tools/identity_lanes/scatter_nd_nms.py)
                         "ops-scatter-nd-nms",
                         # onnx-ops-4 end
+                        # onnx-ops-5 begin (tools/identity_lanes/onnx_ops_5.py)
+                        "ops-scatter-nd-grad",
+                        # onnx-ops-5 end
                         # fft-2 begin: the spectral family and AFNO2D (tools/identity_lanes/spectral_ops.py)
                         "ops-spectral",
                         # fft-2 end
@@ -444,6 +447,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
     "ops-scatter-nd-nms": "Session: scatter_nd (none, add, mul, min, max), non_max_suppression and its count",  # onnx-ops-4
+    "ops-scatter-nd-grad": "Session: scatter_nd gradients (none, add) through backward",  # onnx-ops-5
     "ops-spectral": "Session: fft, ifft, rfft, irfft (n-d), afno2d, forward and gradients, Program.fit",  # lane fft-2
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
@@ -567,6 +571,7 @@ PUBLIC_PENDING_LANES = {
     "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1
     "ops-scatter-nd-nms": "no reference",  # onnx-ops-4
+    "ops-scatter-nd-grad": "no reference",  # onnx-ops-5
     "ops-spectral": "no reference",  # lane fft-2
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
