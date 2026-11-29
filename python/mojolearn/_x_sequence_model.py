@@ -2409,7 +2409,8 @@ class Sequential(_CheckMixin):
     def sliding_window_inference(self, X, roi_size=None, sw_batch_size=4, overlap=0.25, mode="constant",
                                  sigma_scale=0.125, padding_mode="constant", cval=0.0, roi_weight_map=None,
                                  mirror_axes=None, dtype="float32", *, progress=False, process_fn=None,
-                                 buffer_steps=None, with_coord=False, sw_device=None, device=None):
+                                 buffer_steps=None, with_coord=False, sw_device=None, device=None,
+                                 buffer_dim=-1):
         """Predict volumes larger than the model's window, as MONAI's
         ``sliding_window_inference``, optionally with nnU-Net's mirror
         test-time augmentation.
@@ -2430,7 +2431,9 @@ class Sequential(_CheckMixin):
         X : array-like of shape (n_volumes, channels, *volume)
             The volumes, one spatial axis per window axis, C-contiguous.
         roi_size : int, tuple of int or None, default None
-            The window; it must equal the model's (None takes it).
+            The window; it must equal the model's (None takes it). As in
+            MONAI, a None or non-positive component is the volume's size on
+            that axis.
         sw_batch_size : int, default 4
             The windows predicted together.
         overlap : float or tuple of float, default 0.25
@@ -2466,6 +2469,9 @@ class Sequential(_CheckMixin):
         progress, process_fn, buffer_steps, with_coord, sw_device, device
             MONAI's options that need Python inside the run or a second
             device; only their defaults are accepted.
+        buffer_dim : int, default -1
+            MONAI's buffering axis; it is read only with ``buffer_steps``,
+            which is refused, so any integer has no effect.
 
         Returns
         -------
@@ -2487,7 +2493,7 @@ class Sequential(_CheckMixin):
         >>> logits.shape
         (1, 2, 40, 24)
         """
-        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device, buffer_dim), _SEQUENTIAL_CONTEXT)
     # nn-3d-infer end
 
     def vendor_used(self):
