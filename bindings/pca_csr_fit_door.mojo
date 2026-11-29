@@ -25,7 +25,8 @@ n_components None or an int is fitted here:
     (scikit-learn's rule for its sparse 'auto'), an int at or above
     min(n_samples, n_features) densified as before;
   * every other sparse X (svd_solver 'full', whiten=True, a float or 'mle'
-    n_components, another sparse layout, or a build whose decomposition
+    n_components, another sparse layout, a CSR whose row stores a column
+    twice or out of order (audit-9), or a build whose decomposition
     image does not export the CSR routes) is densified and fitted as before
     ('arpack' stays refused by name before any input is read);
   * `transform` of a CSR X by a model fitted without whitening is the
@@ -34,6 +35,7 @@ The fitted attributes are the dense fit's names, shapes and types."""
 from std.python import Python, PythonObject
 from bindings.decomp_csr_door import decomp_csr_connection, decomp_csr_fit
 from bindings.decomp_csr_unpack import DecompCsr
+from core.decomp_csr_impl import csr_rows_ascending
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.pca_exact_run import pca_too_small
 from bindings.pca_keys_unpack import pca_keys
@@ -91,6 +93,13 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
     var nk = pca_keys()
     var b = native_loaded_module("builtins")
     var x = DecompCsr(source, "PCA", context)
+    # audit-9: a row storing a column twice (a non-canonical SciPy CSR) is densified as before, where its
+    # duplicates are summed: both sparse fits centre each stored word (the covariance's centred products,
+    # x_decomp/csr_cells.mojo `csr_gram_block_cell`, and the randomized fit's column deviations
+    # `csr_segment_css_cell`), exact only for one word per (row, column). Nothing is written before this test.
+    if not csr_rows_ascending(x.ptr, x.idx, x.rows):
+        x.keep_alive()
+        return PCACsrFitted(False, PythonObject(None))
     var rows = x.rows
     var cols = x.cols
     # the path, once, from the shape in hand (the module docstring's rule)

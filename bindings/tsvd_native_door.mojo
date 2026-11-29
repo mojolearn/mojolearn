@@ -30,6 +30,7 @@ from bindings.device_rows_door import door_rows_refuse
 from bindings.decomp_inputs_unpack import decomp_admit, decomp_input_copied
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
+from core.decomp_csr_impl import csr_rows_ascending
 from bindings.decomp_csr_door import decomp_csr_capable, decomp_csr_fit, decomp_csr_project
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
@@ -409,15 +410,23 @@ def _exact(model: PythonObject, fields: PythonObject, admitted: AdmittedX, rows:
 
 
 def _csr_fit(model: PythonObject, fields: PythonObject, source: PythonObject, route: DecompRoute,
-             context: PythonObject, project: Bool) raises -> PythonObject:
+             context: PythonObject, project: Bool, mut taken: Bool) raises -> PythonObject:
     """algorithm='randomized' on a SciPy CSR X (lane sc-sparse-pca-1): the
     uncentred randomized solver of x_decomp/csr_pca.mojo on the caller's
     CSR, never densified (bindings/decomp_csr_door.mojo), its arrays stored
     under the dense randomized fit's names, shapes and types; with `project`
-    the fitted projection X components_^T is returned (else None)."""
+    the fitted projection X components_^T is returned (else None).
+    `taken` False (audit-9): a row stores a column twice or out of order;
+    nothing was written and the caller densifies as before (the explained
+    variance's column deviations, `csr_segment_css_cell`, centre each stored
+    word, exact only for one word per (row, column))."""
     var nk = tsvd_keys()
     var b = native_loaded_module("builtins")
     var x = DecompCsr(source, _TSVD_EST, context)
+    if not csr_rows_ascending(x.ptr, x.idx, x.rows):
+        x.keep_alive()
+        taken = False
+        return PythonObject(None)
     py_setitem(fields, nk[].k_input_copied_, PythonObject(x.copied()))
     var rows = x.rows
     var cols = x.cols
@@ -536,7 +545,10 @@ def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, c
             var resolved = _route_resolve(model, routed, context)
             routed = TSVDRouted(True, resolved, routed.mode)
             if decomp_csr_capable(resolved.extra):
-                return _csr_fit(model, fields, source, resolved, context, PROJECT)
+                var taken = True
+                var projected = _csr_fit(model, fields, source, resolved, context, PROJECT, taken)
+                if taken:
+                    return projected
         admitted = decomp_admit_densified(source, format, context)
     else:
         admitted = admit_x_unrecorded(source, "TruncatedSVD", context, defer_finite=True, device_x=fold_ok)
