@@ -853,14 +853,27 @@ def xgboost_load(text: String) raises -> ImportedForest:
     var gbname = doc.string(doc.need(gb, "name", "gradient_booster"))
     var model = -1
     var drop = List[Float32]()
+    # THE TREE WEIGHTS (final-trees, settled against the XGBoost 3.5 source,
+    # src/gbm/gbtree.cc:472-487 `GBTree::LoadModel` and
+    # src/gbm/gbtree_model.cc:80-84, :128-135): since DART was folded into
+    # gbtree, a DART model is SAVED as name "gbtree" with its per-tree
+    # weights in `model.weight_drop`; an older model saved as "dart" keeps
+    # them beside the tree model (`dart.weight_drop`). LoadModel reads the
+    # model's array first and lets the booster-level array (the legacy place)
+    # replace it, so the booster level wins when both exist. No array: every
+    # weight is 1 (`TreeWeights()` is null).
     if gbname == "gbtree":
         model = doc.need(gb, "model", "gradient_booster")
     elif gbname == "dart":
         model = doc.need(doc.need(gb, "gbtree", "dart booster"), "model", "dart booster")
-        drop = doc.floats32(doc.need(gb, "weight_drop", "dart booster"))
     else:
         raise Error("NotImplementedError: XGBoost JSON model: booster '" + gbname
                     + "' is not supported (gbtree and dart are)")
+    var drop_at = doc.get(gb, "weight_drop")
+    if drop_at < 0:
+        drop_at = doc.get(model, "weight_drop")
+    if drop_at >= 0:
+        drop = doc.floats32(drop_at)
     var gparam = doc.need(model, "gbtree_model_param", "gbtree model")
     var npt = 1
     var p = doc.get(gparam, "num_parallel_tree")

@@ -31,11 +31,13 @@ THE UNITS AND THEIR FIXED ORDERS:
     result depends on the order (2^24 + 1 + 1 against 1 + 1 + 2^24).
     THE DART RULE (lane gbdt-gaps-1): output j is base[j], then for every
     tree of output j in model order the leaf times its weight_drop, rounded
-    once, added and rounded: XGBoost's CPU predictor fills a per-tree buffer
-    from zero with the leaf (exact) and adds `buffer * weight_drop` to the
-    output (`Dart::PredictBatchImpl`, `src/gbm/gbtree.cc`; read from the
-    released source as remembered; that source is not on this disk, so the
-    claim is unverified here), the same two roundings; where XGBoost's compiler
+    once, added and rounded: XGBoost's CPU predictor adds
+    `leaf * tree_weight` to the float32 output, trees in model order
+    (XGBoost 3.5 `src/predictor/cpu_predictor.cc:98-99`
+    `out_predt(predict_offset + i, gid) += PredValueByOneTree(...) *
+    tree_weight`; the weights are `GBTreeModel::TreeWeights()`, the model's
+    `weight_drop`, or 1, `cpu_predictor.cc:507-510`; checked by lane
+    final-trees against the source), the same two roundings; where XGBoost's compiler
     fuses that multiply-add (arm64 builds) its margin can differ in the last
     place. XGBoost's GPU
     predictor sums a single-output row's trees from zero before adding the
