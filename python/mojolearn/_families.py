@@ -70,6 +70,8 @@ EAGER_BEFORE = (
     "_trees_import",
     # lane fft-1 (2026-11-29): `mojolearn.fft` is lazy in `import mojolearn`; `load_all()` (verify) loads it
     "fft",
+    # lane nlme-2 (2026-11-29): `mojolearn.nlme` (NonlinearMixedEffects) is lazy too; `load_all()` loads it
+    "nlme",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's
