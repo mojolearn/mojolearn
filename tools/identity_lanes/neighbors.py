@@ -366,6 +366,35 @@ def _(ml, X, yc, yr, Xh=None):
     ))
 
 
+def _neighbors_spatial_values(pts):
+    """spatial_autocorr's light fixture: three features of the 300 points of `_neighbors_spatial_points`: the x
+    coordinate (strongly autocorrelated), seeded noise, and a constant column (its statistic is NaN, so the NaN
+    order and the NaN adjusted values are reached)."""
+    noise = np.random.default_rng(20261130).random(len(pts)).astype(np.float32)
+    return np.ascontiguousarray(np.stack([pts[:, 0], noise, np.full(len(pts), 2.5, np.float32)], axis=1))
+
+
+@lane("x-neighbors-spatial-autocorr")
+def _(ml, X, yc, yr, Xh=None):
+    """spatial_autocorr (lane spatial-2, 2026-11-29; RECORD OWED): Moran's I with permutations (the moments, the
+    permutation draws and sort, the folded count, Benjamini-Hochberg) on the 6-NN graph of the seeded points,
+    Geary's C with Bonferroni and an explicit alternative on the Delaunay graph, Moran's I unnormalised on two
+    chosen columns. Every result column is hashed."""
+    pts, _grid, _line = _neighbors_spatial_points()
+    vals = _neighbors_spatial_values(pts)
+    knn = ml.spatial_neighbors(pts, n_neighs=6)[0]
+    dt = ml.spatial_neighbors(pts, delaunay=True)[0]
+
+    def cols(res):
+        return _h(*[np.asarray(v) for v in res.values()])
+    return _fit(dict(
+        moran=cols(ml.spatial_autocorr(vals, knn, n_perms=40, seed=3)),
+        geary=cols(ml.spatial_autocorr(vals, dt, mode="geary", n_perms=20, seed=5, corr_method="bonferroni",
+                                       alternative="greater")),
+        raw=cols(ml.spatial_autocorr(vals, knn, genes=[1, 0], transformation=False, two_tailed=True)),
+    ))
+
+
 @lane("x-neighbors-fingerprint-knn")
 def _(ml, X, yc, yr, Xh=None):
     """The k-NN estimators on the fingerprint metrics (lane chem-graph-2,
@@ -668,6 +697,8 @@ _batch_decl("n/a:whole-matrix function (the fingerprint functions answer every q
             revision="expansion-batch-2026-09-28-v1")
 _batch_decl("n/a:whole-graph function (each point's spatial edges depend on every other point's coordinates; "
             "there are no input rows to split)", "x-neighbors-spatial-neighbors", revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-graph statistic (each feature's statistic sums over every cell and every edge of the graph; "
+            "there are no input rows to split)", "x-neighbors-spatial-autocorr", revision="expansion-batch-2026-09-28-v1")
 
 
 _batch_decl("n/a:fingerprint rows (the estimators take integer or boolean fingerprint rows, not the lane's float "

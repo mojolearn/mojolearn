@@ -131,6 +131,8 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     # lane spatial-1 (2026-11-29): the spatial-statistics door (bindings/neighbors_spatial_native_door.mojo);
     # integrator: bump MojolearnOperationCodesV<n> once per wave
     names.append("family_xn_spatial_neighbors")
+    # lane spatial-2 (2026-11-29): the spatial statistics (the same door, after spatial_neighbors)
+    names.append("family_xn_spatial_autocorr")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
