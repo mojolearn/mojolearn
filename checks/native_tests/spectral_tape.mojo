@@ -14,6 +14,8 @@ One test, test_spectral_tape, runs three independent units across host cores (ea
   - unit 2, AFNO2D on (1, 4, 6, 4), 2 blocks, hidden factor 1, threshold 0.01, every mode kept and then a
     fraction 0.5: the block against a float64 oracle of FourCastNet's forward (DFTs written here), and the
     gradients of x, w1, b1, w2, b2 against central differences of that oracle.
+    The Sequential layer (autograd/nn_afno.mojo code 82, lane fft-3) over a flat parameter vector returns the
+    op's words.
     Unit 0 also repeats the first fft on the same executor: its twiddles are kept there (lane fft-3) and the
     repeat reads the same buffer and returns the same words.
   - one `SPECTRAL_TAPE <unit> digest` line over each unit's words.
@@ -33,6 +35,8 @@ from autograd.spectral_api import (
     spx_transform, SPX_FFT, SPX_IFFT, SPX_RFFT, SPX_IRFFT, SPX_NORM_BACKWARD, SPX_NORM_ORTHO, SPX_KEPT_FAMILY,
 )
 from autograd.spectral_afno import afno2d_forward
+from autograd.nn_afno import LAYER_AFNO2D, nn_afno_shape, nn_afno_forward  # lane fft-3
+from sequence.ops import FP
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
@@ -491,7 +495,35 @@ def run_afno[E: Exec](mut ex: E) raises -> List[Float32]:
                          + String(g[e]) + ", want " + String(want))
             for w in range(len(g)):  # small-loop(fixture)
                 words.append(g[w])
+        if fc == 0:
+            # lane fft-3: the Sequential layer (autograd/nn_afno.mojo code 82) reads its four tensors from one flat
+            # parameter vector and records the same block: its output equals the op's word for word
+            var layer = _afno_layer(ex, x, w1, b1, w2, b2)
+            _same_words("afno2d layer (code 82) vs the session op", out, layer)
     return words^
+
+
+def _afno_layer[E: Exec](mut ex: E, x: List[Float32], w1: List[Float32], b1: List[Float32], w2: List[Float32],
+                         b2: List[Float32]) raises -> List[Float32]:
+    """The AFNO2D layer's forward (every mode kept, threshold 0.01) over the flat vector [w1, b1, w2, b2]."""
+    var flat = List[Float32]()
+    var parts: List[List[Float32]] = [w1.copy(), b1.copy(), w2.copy(), b2.copy()]
+    for k in range(4):  # small-loop(fixture: the four tensors)
+        for e in range(len(parts[k])):  # small-loop(fixture)
+            flat.append(parts[k][e])
+    var P = ex.alloc(len(flat))
+    ex.upload(P, FP(unsafe_from_address=Int(flat.unsafe_ptr())), len(flat))
+    _ = len(flat)  # copied by the upload above
+    var xargs: List[Int] = [_C, _NB, _HD // _BS, Int(bitcast[DType.int32](Float32(1.0))), 0, 0]
+    var cur = ShapeN.of([_H, _W, _C])
+    var tape = Tape()
+    var h = tape.tensor_nd(ex, x, ShapeN.of([_B, _H * _W * _C]), False)
+    _ = nn_afno_shape(LAYER_AFNO2D, xargs, 0, Float32(0.01), cur, "check")
+    var y = nn_afno_forward(tape, ex, LAYER_AFNO2D, xargs, 0, Float32(0.01), cur, P, P, 0, h, False)
+    var out = tape.values(ex, y)
+    tape.release(ex)
+    ex.free(P)
+    return out^
 
 
 def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
