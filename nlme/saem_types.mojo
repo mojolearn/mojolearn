@@ -148,7 +148,8 @@ def saem_classes(spec: List[Int32], sh: NlmeShape) -> SaemClasses:
     for e in range(sh.c):  # driver-loop: over the covariate effects
         if cls.cova[e] == 0:
             cls.bmask[sh.k + e] = Float32(1.0)
-    if Int(spec[SP_ERROR]) == ERROR_COMBINED:
+    # lane pmx-gaps-2: both combined forms (codes 2, 3) estimate their two sds numerically
+    if Int(spec[SP_ERROR]) >= ERROR_COMBINED:
         for i in range(sh.nsig):  # driver-loop: over the residual parameters
             cls.bmask[sh.k + sh.c + sh.nom + i] = Float32(1.0)
     for i in range(sh.p):  # driver-loop: over the outer parameters

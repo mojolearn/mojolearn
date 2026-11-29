@@ -70,7 +70,8 @@ class NonlinearMixedEffects:
         ``'three_compartment_oral'`` (KA, CL, V1, Q2, V2, Q3, V3; ADVAN12).
         Oral models dose into the depot (CMT 1) and may also dose the central
         compartment (CMT 2); observations are central concentrations.
-        Bioavailability is 1 and there is no lag time. At most 30 parameters
+        Bioavailability is 1 and there is no lag time unless
+        ``dose_parameters`` estimates them. At most 30 parameters
         are estimated in all (THETA, covariate effects, OMEGA and SIGMA).
     method : {'focei', 'foce', 'fo', 'laplace', 'saem'}, default='focei'
         First-order conditional estimation with interaction, without
@@ -96,8 +97,14 @@ class NonlinearMixedEffects:
         How each random effect enters its parameter: ``'exponential'``
         (P = TV exp(eta)), ``'additive'`` (P = TV + eta) or
         ``'proportional'`` (P = TV (1 + eta)).
-    error : {'proportional', 'additive', 'combined'}, default='proportional'
-        Residual error model: variance sigma_add + sigma_prop f^2.
+    error : {'proportional', 'additive', 'combined', 'combined2', 'combined1'}, default='proportional'
+        Residual error model. ``'combined'`` (or ``'combined2'``): the
+        variances add, variance sigma_add + sigma_prop f^2 (NONMEM's
+        ``Y = F + F*EPS(1) + EPS(2)``; nlmixr2's ``add + prop`` with its
+        default ``addProp='combined2'``). ``'combined1'``: the standard
+        deviations add, sd = a + b f with ``sigma = [a**2, b**2]`` (nlmixr2's
+        ``'combined1'``; NONMEM's ``W = THETA(a) + THETA(b)*F``,
+        ``Y = F + W*EPS(1)``, ``$SIGMA 1 FIX``).
     covariates : sequence of tuples or None, default=None
         Covariate effects on typical values, each
         ``(parameter, column, kind, reference, initial)``: ``column`` indexes
@@ -193,6 +200,58 @@ class NonlinearMixedEffects:
     seed : int, default=23456
         Seed of every random draw of the fit [saemix ``seed``]: the result does
         not depend on the number of cores or on the device.
+    theta_bounds : sequence of (lower, upper) or None, default=None
+        Bounds of each THETA, in ``theta``'s order, as NONMEM's ``$THETA
+        (lower, initial, upper)``: each entry None (no bound) or a pair whose
+        sides are numbers or None. A typical value's lower bound is at least 0
+        (0 is its natural bound); the initial value must lie strictly inside.
+        The optimiser moves a bounded THETA on an unconstrained scale:
+        ``lower + exp(x)``, ``upper - exp(x)``, or the scaled logistic
+        ``lower + (upper - lower) / (1 + exp(-x))`` for both bounds (the
+        transform nlmixr2 uses for a bounded THETA), so an estimate stays inside
+        its bounds. Not available with ``method='saem'``.
+    theta_fixed : sequence of bool or None, default=None
+        Which THETAs are fixed (NONMEM's ``FIX``): a fixed THETA keeps its
+        initial value, is not estimated and has no standard error (NaN); it
+        is left out of the covariance step, of the eigenvalues and of the
+        parameter count of AIC and BIC.
+    covariate_bounds : sequence of (lower, upper) or None, default=None
+        Bounds of each covariate effect's THETA, in ``covariates``' order, as
+        ``theta_bounds``.
+    covariate_fixed : sequence of bool or None, default=None
+        Which covariate effects' THETAs are fixed, as ``theta_fixed`` (for
+        example an allometric exponent fixed at 0.75:
+        ``covariates=[("CL", 0, "power", 70.0, 0.75)]``,
+        ``covariate_fixed=[True]``).
+    omega_fixed : bool, sequence of bool or None, default=None
+        True fixes the whole OMEGA (a full block is fixed whole, as
+        ``$OMEGA BLOCK(n) FIX``); for a diagonal OMEGA, one bool per random
+        effect fixes single variances.
+    sigma_fixed : bool, sequence of bool or None, default=None
+        True fixes every residual variance; or one bool per variance (two for
+        a combined error: additive, proportional).
+    parameterization : {'clearance', 'rate', 'rate_clearance'}, default='clearance'
+        The structural parameters ``theta`` (and ``eta``, ``covariates``)
+        name: ``'clearance'`` the clearances and volumes above (NONMEM's
+        TRANS2 / TRANS4); ``'rate'`` the elimination rate constant K, the
+        central volume and the transfer rate constants (NONMEM's TRANS1):
+        (K, V), (KA, K, V), (K, V1, K12, K21), (KA, K, V1, K12, K21),
+        (K, V1, K12, K21, K13, K31) and (KA, K, V1, K12, K21, K13, K31), the
+        central compartment numbered 1 also for the oral models (NONMEM's
+        ADVAN4 K23, K32 are K12, K21 here); ``'rate_clearance'`` K and CL with
+        V = CL / K, for the one-compartment models only: (K, CL) and
+        (KA, K, CL), the form of nlme's ``SSfol``. The same closed forms; only
+        which quantities carry THETAs and random effects changes.
+    dose_parameters : sequence of {'ALAG1', 'F1'} or None, default=None
+        Estimate the lag time (``'ALAG1'``) and the bioavailability
+        (``'F1'``) of doses into compartment 1 (an oral model's depot, an IV
+        model's central compartment), as NONMEM's ``ALAG1`` and ``F1``. Each
+        named one becomes a structural parameter after the model's own
+        (ALAG1 first): give its initial value in ``theta``; ``eta``,
+        ``covariates``, ``theta_bounds`` (for example ``(0, 1)`` on F1) and
+        ``theta_fixed`` name it as any other. Every dose into compartment 1
+        must then be a bolus without steady state (an infusion's duration or a
+        steady state would depend on them as well); such records are refused.
 
     Attributes
     ----------
@@ -233,7 +292,20 @@ class NonlinearMixedEffects:
         Population and individual predictions, individual weighted and
         conditional weighted residuals (NaN on non-observation records).
     eta_shrinkage_ : Array of float64
+        ETA shrinkage by standard deviation, 1 - sd(EBE) / sqrt(OMEGA) per
+        random effect (NONMEM's ETASHRINKSD, as a fraction).
     eps_shrinkage_ : float
+        EPS shrinkage by standard deviation, 1 - sd(IWRES) (EPSSHRINKSD).
+    eta_shrinkage_vr_ : Array of float64
+        ETA shrinkage by variance, 1 - var(EBE) / OMEGA (ETASHRINKVR).
+    ebv_shrinkage_, ebv_shrinkage_vr_ : Array of float64
+        EBV shrinkage (EBVSHRINKSD, EBVSHRINKVR): from each subject's
+        conditional variance V of its random effects at its EBE (the inverse
+        of the first-order approximation of half the Hessian of its
+        objective; with SAEM, at the conditional modes), EBVSHRINKVR =
+        mean(V) / OMEGA and EBVSHRINKSD = 1 - sqrt(1 - EBVSHRINKVR).
+    eps_shrinkage_vr_ : float
+        EPS shrinkage by variance, 1 - var(IWRES) (EPSSHRINKVR).
     loglik_is_, loglik_lin_ : float
         SAEM only: the log-likelihood by importance sampling and by
         linearisation (with their constants). ``ofv_`` is the importance
@@ -289,14 +361,18 @@ class NonlinearMixedEffects:
                  n_exploratory=300, n_smoothing=100, exploratory_alpha=0.0, smoothing_alpha=1.0,
                  simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=(2, 2, 2),
                  target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=1e-4,
-                 n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456):
+                 n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None,
+                 covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None,
+                 parameterization="clearance", dose_parameters=None):
         # Stored by the native owner; validated at fit.
         return _NLME(self, _OP_INITIALIZE, (model, method, theta, omega, sigma, eta, eta_model, error, covariates,
                                             max_iter, tol, max_inner_iter, covariance, covariance_matrix, device,
                                             n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha,
                                             simulated_annealing, n_annealing, annealing_factor, n_chains,
                                             n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter,
-                                            optimization_tol, n_fim_iter, n_is_samples, is_df, seed), _CONTEXT)
+                                            optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds,
+                                            theta_fixed, covariate_bounds, covariate_fixed, omega_fixed,
+                                            sigma_fixed, parameterization, dose_parameters), _CONTEXT)
 
     def fit(self, ID, TIME, DV, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
             ADDL=None, COV=None):
@@ -381,7 +457,15 @@ class NonlinearMixedEffects:
         estimate it sets. ``params`` sets any other constructor parameter
         (for example ``device`` or ``max_iter``); the parameters the control
         stream defines (``model``, ``theta``, ``omega``, ``sigma``, ``eta``,
-        ``eta_model``, ``error``, ``covariates``) cannot be given.
+        ``eta_model``, ``error``, ``covariates``, and the bounds and FIX of
+        ``$THETA``, ``$OMEGA`` and ``$SIGMA``: ``theta_bounds``,
+        ``theta_fixed``, ``covariate_bounds``, ``covariate_fixed``,
+        ``omega_fixed``, ``sigma_fixed``; and ``parameterization`` for TRANS1
+        rate constants, ``dose_parameters`` for ``ALAG1`` / ``F1`` defined in
+        ``$PK``) cannot be given. ``W = THETA(a) + THETA(b)*F`` with
+        ``$SIGMA 1 FIX`` is ``error='combined1'``. A covariate factor
+        with a numeric exponent (``(WT/70)**0.75``, or ``THETA(1)*WGT``) is a
+        power effect with that exponent fixed.
 
         The data are passed to :meth:`fit` as arrays: ``read_nmtran(...)
         ["columns"]`` gives the position of each data item in the data file,
@@ -392,8 +476,9 @@ class NonlinearMixedEffects:
         standard errors ``nm_theta_se_``, ``nm_omega_se_``, ``nm_sigma_se_``,
         their names ``nm_parameter_names_`` (THETA(1), ..., OMEGA(1,1), ...,
         SIGMA(1,1), ...), and ``nm_bounds_message_``, which names every THETA
-        outside the bounds of its ``$THETA`` record (the estimator keeps
-        typical values positive and holds no other bound).
+        outside the bounds of its ``$THETA`` record (the estimator holds the
+        bounds of typical values and covariate THETAs; the IF branch of an
+        IF / ELSE switch is a ratio of two THETAs and is only checked).
 
         Parameters
         ----------

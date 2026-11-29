@@ -12,7 +12,7 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.subject import nlme_subject_objective
-from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate
+from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
 
 #: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
@@ -200,6 +200,31 @@ struct NlmeHost[K: Int = MK](NlmeBackend):
 
         host_parallelize(subject, self.rec.n_sub)
         return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q, -1)
+
+    def ebv(mut self, phi: List[Float32], q: Int) raises -> List[Float32]:
+        """Lane pmx-gaps-2: one split over the subjects of `nlme_subject_ebv` into the stats buffer (read by `stats`
+        before), then its fixed-tree sums."""
+        self._set_phi(phi)
+        var sp = _ip(self.spec)
+        var fsp = _fp(self.fs)
+        var php = _fp(self.phi)
+        var rf = _fp(self.rec.rf)
+        var ri = _ip(self.rec.ri)
+        var off = _ip(self.rec.sub_off)
+        var cov = _fp(self.rec.sub_cov)
+        var ncov = self.rec.ncov
+        var scr = _fp(self.scratch)
+        var eta = self._acc()
+        var stp = _fp(self.st)
+
+        def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm scr,
+                                 imm eta, imm stp}:
+            var s = spec_read[Self.K](sp, fsp)
+            nlme_subject_ebv(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
+                             eta + sidx * MQ, stp + sidx * ST_STRIDE)
+
+        host_parallelize(subject, self.rec.n_sub)
+        return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, q, -1)
 
     def etas(mut self) raises -> List[Float32]:
         if self.acc_is_a:

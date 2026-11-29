@@ -1,0 +1,418 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""What published NONMEM / nlmixr2 fits need beyond the catalogue's first form (lane pmx-gaps-2, 2026-11-29), on
+the host column. The fixtures are the family's own synthetic population (checks/native_tests/nlme_cases.mojo),
+simulated by the family from a fixed seed: no published data set.
+
+    THETA bounds and fixed parameters (nlme/bounds.mojo): the map's transforms against their closed forms and their
+        inverses; dOFV/dx against central differences of the OFV through the map; an unbounded, unfixed request is
+        not mapped (the fit runs the code it ran); a fixed THETA keeps its value exactly, has a NaN standard error
+        and leaves the covariance step and the parameter count; an upper bound below the unbounded estimate holds
+        the estimate inside; the refusals (initial value outside its bounds, SAEM with bounds, a partly fixed full
+        OMEGA block, everything fixed)
+"""
+from std.math import exp, log, sqrt
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
+from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, f64s, gradient_case
+from nlme.layout import (
+    MK, MK3, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
+    MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
+    MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
+    METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
+    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED,
+)
+from nlme.pk import pk_modes
+from nlme.spec import spec_read, subject_params, NF, NI
+from nlme.subject import resid_var
+from nlme.bounds import (
+    NlmeFree, FREE_IDENTITY, FREE_FIXED, FREE_LOWER, FREE_UPPER, FREE_BOTH, nlme_free_x, nlme_free_phi,
+    nlme_free_chain,
+)
+from nlme.settings import NlmeSettings, nlme_request
+from nlme.driver import _phi32, nlme_sum_ofv
+from nlme.host_backend import NlmeHost
+from nlme.host_column import NlmeHostColumn
+
+
+def _finite(x: Float64) -> Bool:
+    return (x - x) == Float64(0.0)
+
+
+def _map4() -> NlmeFree:
+    """Four entries: a log THETA in (1, 5), a covariate THETA above -0.5, one below 2, one fixed."""
+    var fr = NlmeFree()
+    fr.mapped = True
+    fr.p = 4
+    fr.code = [FREE_BOTH, FREE_LOWER, FREE_UPPER, FREE_FIXED]
+    fr.lo = [1.0, -0.5, 0.0, 0.0]
+    fr.hi = [5.0, 0.0, 2.0, 0.0]
+    fr.log_out = [True, False, False, False]
+    fr.hold = [log(Float64(2.0)), 0.25, 1.5, 0.7]
+    fr.idx = [0, 1, 2]
+    return fr^
+
+
+def test_bounds_map_transforms() raises:
+    var fr = _map4()
+    var x = nlme_free_x(fr, fr.hold)
+    require(len(x) == 3, "three free coordinates")
+    # closed forms of the inverse: logit((2 - 1) / (5 - 1)), log(0.25 + 0.5), log(2 - 1.5)
+    require(abs(x[0] - log(Float64(1.0) / Float64(3.0))) < 1e-12, "both bounds: x " + String(x[0]))
+    require(abs(x[1] - log(Float64(0.75))) < 1e-12, "lower bound: x " + String(x[1]))
+    require(abs(x[2] - log(Float64(0.5))) < 1e-12, "upper bound: x " + String(x[2]))
+    var phi = nlme_free_phi(fr, x)
+    for i in range(4):
+        require(abs(phi[i] - fr.hold[i]) < 1e-12, "round trip of entry " + String(i))
+    require(phi[3] == 0.7, "a fixed entry is held exactly")
+    # far outside: the values stay inside their bounds
+    var big: List[Float64] = [40.0, -40.0, 40.0]
+    var pb = nlme_free_phi(fr, big)
+    require(exp(pb[0]) <= 5.0 and exp(pb[0]) > 4.99, "upper side of (1, 5)")
+    require(pb[1] > -0.5 and pb[1] < -0.49, "the lower bound holds")
+    require(pb[2] < 2.0 and pb[2] > -1e30, "the upper bound holds")
+    # the chain rule against central differences of phi(x)
+    var gphi: List[Float64] = [1.0, 1.0, 1.0, 1.0]
+    var g = List[Float64](length=3, fill=Float64(0.0))
+    nlme_free_chain(fr, x, gphi, g)
+    for j in range(3):
+        var up = x.copy()
+        var dn = x.copy()
+        up[j] = up[j] + 1e-6
+        dn[j] = dn[j] - 1e-6
+        var fd = (nlme_free_phi(fr, up)[fr.idx[j]] - nlme_free_phi(fr, dn)[fr.idx[j]]) / 2e-6
+        require(abs(fd - g[j]) < 1e-6 * max(Float64(1.0), abs(g[j])), "dphi/dx of " + String(j) + ": " + String(g[j])
+                + " vs " + String(fd))
+
+
+def test_unbounded_request_is_not_mapped() raises:
+    var st = one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL)
+    # (0, init) and (0, init, None) are a typical value's natural bound: no map
+    st.theta_has_lo[0] = True
+    st.theta_lo[0] = 0.0
+    var req = nlme_request(st)
+    require(not req.free.mapped and len(req.free.idx) == 0, "no map without a bound or a FIX")
+    st.theta_has_hi[1] = True
+    st.theta_hi[1] = 100.0
+    var b = nlme_request(st)
+    require(b.free.mapped and b.free.code[1] == FREE_BOTH and b.free.lo[1] == 0.0 and len(b.free.idx) == b.sh.p,
+            "an upper bound maps its THETA")
+
+
+def _population(n: Int) raises -> Population:
+    var truth = nlme_request(one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = Population(n, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT, False), truth.sh.q, truth.sh.p)
+    simulate_into(sim, pop, truth, UInt64(11))
+    return pop^
+
+
+def _start() -> NlmeSettings:
+    var st = one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.theta = f64s(2.6, 16.0)
+    st.omega = f64s(0.15, 0.1)
+    st.sigma = f64s(0.02)
+    st.cov_init[0] = 0.75
+    st.max_iter = 60
+    return st^
+
+
+def test_fixed_parameters_held() raises:
+    var pop = _population(24)
+    var st = _start()
+    # the weight exponent fixed at its allometric 0.75 and OMEGA_V fixed
+    st.cov_fixed[0] = True
+    st.omega_fixed[1] = True
+    var req = nlme_request(st)
+    require(req.free.mapped and req.free.n_free() == req.sh.p - 2, "two entries held")
+    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), req)
+    require(res.status <= 3 and _finite(res.ofv), "the fit ran")
+    # rep: CL, V, exponent, OMEGA_CL, OMEGA_V, SIGMA
+    require(res.rep[2] == 0.75, "the fixed exponent is held exactly: " + String(res.rep[2]))
+    require(abs(res.rep[4] - 0.1) < 1e-12, "OMEGA_V is held: " + String(res.rep[4]))
+    require(res.n_est == req.sh.p - 2, "the parameter count leaves the fixed ones out")
+    if res.cov_ok:
+        require(not _finite(res.se[2]) and not _finite(res.se[4]), "a fixed parameter has no standard error")
+        require(_finite(res.se[0]) and res.se[0] > 0.0, "a free parameter has one")
+        require(len(res.eig) == req.sh.p - 2, "eigenvalues of the free parameters only")
+    # the free parameters still descend from the start
+    var probe = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var ofv0 = nlme_sum_ofv(probe.evaluate(_phi32(req.phi), False))
+    require(res.ofv < ofv0, "the free parameters descend")
+
+
+def test_upper_bound_holds_the_estimate() raises:
+    var pop = _population(24)
+    var st = _start()
+    # V's true value is 20: an upper bound of 17 holds the estimate below it
+    st.theta_has_hi[1] = True
+    st.theta_hi[1] = 17.0
+    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), nlme_request(st))
+    require(_finite(res.ofv), "the fit ran")
+    require(res.rep[1] < 17.0 and res.rep[1] > 14.0, "V inside its bound: " + String(res.rep[1]))
+
+
+def _refused(st: NlmeSettings, needle: String) raises:
+    try:
+        _ = nlme_request(st)
+    except error:
+        require(needle in String(error), "the refusal names " + needle + ": " + String(error))
+        return
+    raise Error("not refused: " + needle)
+
+
+def test_bounds_refusals() raises:
+    var a = _start()
+    a.theta_has_lo[0] = True
+    a.theta_lo[0] = 3.0
+    _refused(a, "above its lower bound")
+    var b = _start()
+    b.cov_has_hi[0] = True
+    b.cov_hi[0] = 0.5
+    _refused(b, "below its upper bound")
+    var c = _start()
+    c.theta_fixed[0] = True
+    c.method = METHOD_SAEM
+    _refused(c, "method='saem'")
+    var d = _start()
+    d.omega_full = True
+    d.omega = f64s(0.15, 0.01, 0.01, 0.1)
+    d.omega_fixed[0] = True
+    _refused(d, "fixed whole")
+    var e = _start()
+    e.theta_fixed[0] = True
+    e.theta_fixed[1] = True
+    e.cov_fixed[0] = True
+    e.omega_block_fixed = True
+    e.sigma_fixed[0] = True
+    _refused(e, "nothing is left to estimate")
+
+
+# ---- item 2: the rate-constant parameterisations ---------------------------------------------------------------
+
+
+def _response[K: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], t: Float32) -> Float64:
+    """The unit-bolus central response sum_i A_i exp(-l_i t) of the modes (float64 sum of the float32 modes)."""
+    var m = pk_modes[False, K](model, depot, pv)
+    var c = Float64(0.0)
+    for i in range(m.n):
+        c += Float64(m.a[i].v) * exp(-Float64(m.l[i].v) * Float64(t))
+    return c
+
+
+def _same_response[K: Int](clr: Int, rate: Int, depot: Bool, pc: SIMD[DType.float32, 8],
+                           pr: SIMD[DType.float32, 8], what: String) raises:
+    var times: List[Float32] = [0.25, 1.0, 3.0, 9.0, 24.0]
+    for i in range(len(times)):
+        var a = _response[K](clr, depot, pc, times[i])
+        var b = _response[K](rate, depot, pr, times[i])
+        require(abs(a - b) <= 2e-5 * max(abs(a), Float64(1e-6)), what + " at t " + String(times[i]) + ": "
+                + String(a) + " vs " + String(b))
+
+
+def test_rate_forms_match_the_clearance_forms() raises:
+    # one compartment: CL 2, V 20 -> K 0.1; oral KA 1.3
+    var c1 = SIMD[DType.float32, 8](2.0, 20.0, 0, 0, 0, 0, 0, 0)
+    _same_response[MK](MODEL_ONE_CMT, MODEL_ONE_CMT_RATE, False, c1,
+                       SIMD[DType.float32, 8](0.1, 20.0, 0, 0, 0, 0, 0, 0), "K, V")
+    _same_response[MK](MODEL_ONE_CMT, MODEL_ONE_CMT_KCL, False, c1,
+                       SIMD[DType.float32, 8](0.1, 2.0, 0, 0, 0, 0, 0, 0), "K, CL")
+    var o1 = SIMD[DType.float32, 8](1.3, 2.0, 20.0, 0, 0, 0, 0, 0)
+    for dep in [True, False]:
+        _same_response[MK](MODEL_ONE_CMT_ORAL, MODEL_ONE_CMT_ORAL_RATE, dep, o1,
+                           SIMD[DType.float32, 8](1.3, 0.1, 20.0, 0, 0, 0, 0, 0), "KA, K, V")
+        _same_response[MK](MODEL_ONE_CMT_ORAL, MODEL_ONE_CMT_ORAL_KCL, dep, o1,
+                           SIMD[DType.float32, 8](1.3, 0.1, 2.0, 0, 0, 0, 0, 0), "KA, K, CL")
+    # two compartments: CL 2, V1 10, Q 3, V2 30 -> K 0.2, K12 0.3, K21 0.1
+    var c2 = SIMD[DType.float32, 8](2.0, 10.0, 3.0, 30.0, 0, 0, 0, 0)
+    _same_response[MK](MODEL_TWO_CMT, MODEL_TWO_CMT_RATE, False, c2,
+                       SIMD[DType.float32, 8](0.2, 10.0, 0.3, 0.1, 0, 0, 0, 0), "K, V1, K12, K21")
+    var o2 = SIMD[DType.float32, 8](1.5, 2.0, 10.0, 3.0, 30.0, 0, 0, 0)
+    for dep in [True, False]:
+        _same_response[MK](MODEL_TWO_CMT_ORAL, MODEL_TWO_CMT_ORAL_RATE, dep, o2,
+                           SIMD[DType.float32, 8](1.5, 0.2, 10.0, 0.3, 0.1, 0, 0, 0), "KA, K, V1, K12, K21")
+    # three compartments: CL 2, V1 10, Q2 3, V2 30, Q3 0.5, V3 50 -> K 0.2, K12 0.3, K21 0.1, K13 0.05, K31 0.01
+    var c3 = SIMD[DType.float32, 8](2.0, 10.0, 3.0, 30.0, 0.5, 50.0, 0, 0)
+    _same_response[MK3](MODEL_THREE_CMT, MODEL_THREE_CMT_RATE, False, c3,
+                        SIMD[DType.float32, 8](0.2, 10.0, 0.3, 0.1, 0.05, 0.01, 0, 0), "three, rate")
+    var o3 = SIMD[DType.float32, 8](1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0, 0)
+    for dep in [True, False]:
+        _same_response[MK3](MODEL_THREE_CMT_ORAL, MODEL_THREE_CMT_ORAL_RATE, dep, o3,
+                            SIMD[DType.float32, 8](1.5, 0.2, 10.0, 0.3, 0.1, 0.05, 0.01, 0), "three oral, rate")
+
+
+def _rate_settings() -> NlmeSettings:
+    """`one_cmt_settings` in the rate form (K, V): K = CL / V = 0.1, the weight effect on K."""
+    var st = one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.model = MODEL_ONE_CMT_RATE
+    st.theta = f64s(0.1, 20.0)
+    return st^
+
+
+def test_rate_form_objective_and_gradient() raises:
+    var pop = _population(12)
+    # (CL, V) with etas on both against (K, V) at K = CL / V with no eta on V: the same model when V has none
+    var a = one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL)
+    a.eta_of[1] = -1
+    a.q = 1
+    a.omega = f64s(0.09)
+    a.c = 0
+    var b = _rate_settings()
+    b.eta_of[1] = -1
+    b.q = 1
+    b.omega = f64s(0.09)
+    b.c = 0
+    var ra = nlme_request(a)
+    var rb = nlme_request(b)
+    var ha = NlmeHost(ra.spec.copy(), ra.fs.copy(), pop.records(MODEL_ONE_CMT, True), ra.sh.q, ra.sh.p)
+    var hb = NlmeHost(rb.spec.copy(), rb.fs.copy(), pop.records(MODEL_ONE_CMT_RATE, True), rb.sh.q, rb.sh.p)
+    var fa = nlme_sum_ofv(ha.evaluate(_phi32(ra.phi), False))
+    var fb = nlme_sum_ofv(hb.evaluate(_phi32(rb.phi), False))
+    require(abs(fa - fb) <= 1e-4 * max(Float64(1.0), abs(fa)), "the same OFV: " + String(fa) + " vs " + String(fb))
+    # the rate form's exact gradient against differences of its OFV
+    var g = nlme_request(_rate_settings())
+    var hg = NlmeHost(g.spec.copy(), g.fs.copy(), pop.records(MODEL_ONE_CMT_RATE, True), g.sh.q, g.sh.p)
+    gradient_case(hg, g, 1e-2, 5e-2, "FOCEI, (K, V)")
+
+
+# ---- items 4 and 5: the extended width (ALAG1, F1; the combined error whose sds add) ------------------------------
+
+
+def _oral_dose_settings(method: Int, error: Int) -> NlmeSettings:
+    """One compartment oral (KA 1.2, CL 2, V 20) with ALAG1 0.4 and F1 0.8 estimated, exponential etas on CL and
+    ALAG1 (eta order CL, ALAG1), no covariate."""
+    var st = NlmeSettings(MODEL_ONE_CMT_ORAL, method, error)
+    st.dose_alag = True
+    st.dose_f = True
+    st.theta = f64s(1.2, 2.0, 20.0, 0.4, 0.8)
+    st.eta_of[1] = 0
+    st.eta_of[3] = 1
+    st.q = 2
+    st.omega = f64s(0.09, 0.04)
+    if error == ERROR_PROPORTIONAL:
+        st.sigma = f64s(0.01)
+    else:
+        st.sigma = f64s(0.01, 0.01)
+    st.max_iter = 40
+    st.tol = 1e-7
+    return st^
+
+
+def _oral_population(n: Int) raises -> Population:
+    """Depot doses (CMT 1) of 100 at time 0, the family's observation times."""
+    return Population(n, Float32(100.0), Float32(0.0), Float32(1.0))
+
+
+def test_lag_and_bioavailability_against_the_closed_form() raises:
+    var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    require(req.spec[SP_EXT] == Int32(1) and req.spec[SP_ALAG_K] == Int32(3) and req.spec[SP_F_K] == Int32(4),
+            "the extended width's words")
+    var pop = _oral_population(2)
+    var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), req.sh.q,
+                           req.sh.p)
+    var dg = be.diagnostics(_phi32(req.phi), False, False)
+    var ka = Float64(1.2)
+    var k = Float64(2.0) / Float64(20.0)
+    var c0 = Float64(0.8) * Float64(100.0) * ka / (Float64(20.0) * (ka - k))
+    var times: List[Float64] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
+    for j in range(len(times)):
+        var tt = times[j] - Float64(0.4)
+        var want = c0 * (exp(-k * tt) - exp(-ka * tt))
+        var got = Float64(dg[(1 + j) * DG_STRIDE + DG_PRED])
+        require(abs(got - want) <= 1e-5 * want, "PRED at " + String(times[j]) + ": " + String(got) + " vs "
+                + String(want))
+    # the dose record itself and the time before the lag predict 0
+    require(dg[DG_PRED] == Float32(0.0), "nothing before the lagged dose")
+
+
+def test_lag_and_bioavailability_gradients() raises:
+    var truth = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = _oral_population(12)
+    var sim = NlmeHost[MKX](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q,
+                            truth.sh.p)
+    simulate_into(sim, pop, truth, UInt64(17))
+    for method in [METHOD_FOCEI, METHOD_LAPLACE]:
+        var req = nlme_request(_oral_dose_settings(method, ERROR_PROPORTIONAL))
+        var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q,
+                               req.sh.p)
+        gradient_case(be, req, 1e-2, 5e-2, "ALAG1 and F1, method " + String(method))
+
+
+def test_combined1_gradients() raises:
+    var pop = _population(12)
+    for method in [METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE]:
+        var st = one_cmt_settings(method, ERROR_COMBINED1)
+        st.sigma = f64s(0.04, 0.01)
+        var req = nlme_request(st)
+        require(req.spec[SP_EXT] == Int32(1), "combined1 runs at the extended width")
+        var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+        gradient_case(be, req, 1e-2, 5e-2, "combined1, method " + String(method))
+
+
+def test_combined1_variance() raises:
+    # V = (a + b f)^2 against V = a^2 + b^2 f^2: the extended width's residual variance at one prediction
+    var st = one_cmt_settings(METHOD_FOCEI, ERROR_COMBINED1)
+    st.sigma = f64s(0.04, 0.01)
+    var r1 = nlme_request(st)
+    var s1 = spec_read[MKX](NI(unsafe_from_address=Int(r1.spec.unsafe_ptr())),
+                            NF(unsafe_from_address=Int(r1.fs.unsafe_ptr())))
+    var cov: List[Float32] = [60.0]
+    var phi = _phi32(r1.phi)
+    var par = subject_params(s1, NF(unsafe_from_address=Int(phi.unsafe_ptr())),
+                             NF(unsafe_from_address=Int(cov.unsafe_ptr())))
+    var f = Float32(3.0)
+    var want = (Float64(0.2) + Float64(0.1) * Float64(3.0)) ** 2
+    require(abs(Float64(resid_var(s1, par, f)) - want) <= 1e-5 * want, "combined1 variance "
+            + String(resid_var(s1, par, f)))
+    st.error = ERROR_COMBINED
+    var r2 = nlme_request(st)
+    require(r2.spec[SP_EXT] == Int32(0), "combined2 stays at the first width")
+
+
+def test_dose_parameter_refusals() raises:
+    # an infusion into CMT 1 with F1 estimated
+    var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = Population(3, Float32(100.0), Float32(50.0), Float32(1.0))
+    try:
+        _ = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT_ORAL, True), req)
+    except error:
+        require("bolus without SS" in String(error), "the refusal names the rule: " + String(error))
+        return
+    raise Error("an infusion into CMT 1 with ALAG1 / F1 estimated was not refused")
+
+
+def test_too_many_structural_parameters() raises:
+    var st = NlmeSettings(MODEL_THREE_CMT_ORAL, METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.dose_alag = True
+    st.dose_f = True
+    st.theta = f64s(1.0, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0, 0.4, 0.8)
+    st.eta_of[1] = 0
+    st.q = 1
+    st.omega = f64s(0.09)
+    st.sigma = f64s(0.01)
+    _refused(st, "at most 8 structural parameters")
+
+
+# ---- item 6: NONMEM's shrinkage forms ---------------------------------------------------------------------------
+
+
+def test_shrinkage_forms() raises:
+    var pop = _population(24)
+    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), nlme_request(_start()))
+    require(len(res.eta_shrinkage_vr) == 2 and len(res.ebv_shrinkage) == 2 and len(res.ebv_shrinkage_vr) == 2,
+            "one value per eta")
+    for a in range(2):
+        var sd = res.eta_shrinkage[a]
+        require(abs(res.eta_shrinkage_vr[a] - (1.0 - (1.0 - sd) * (1.0 - sd))) < 1e-12, "ETASHRINKVR from SD")
+        var ev = res.ebv_shrinkage_vr[a]
+        require(_finite(ev) and ev > 0.0 and ev < 1.0, "EBVSHRINKVR in (0, 1): " + String(ev))
+        require(abs(res.ebv_shrinkage[a] - (1.0 - sqrt(1.0 - ev))) < 1e-12, "EBVSHRINKSD from VR")
+        # the law of total variance: the EBEs' spread and their conditional variances share OMEGA
+        require(abs(ev - res.eta_shrinkage_vr[a]) < 0.25, "EBV and ETA variance shrinkage agree: " + String(ev)
+                + " vs " + String(res.eta_shrinkage_vr[a]))
+    var e = res.eps_shrinkage
+    require(abs(res.eps_shrinkage_vr - (1.0 - (1.0 - e) * (1.0 - e))) < 1e-12, "EPSSHRINKVR from SD")
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

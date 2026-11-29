@@ -35,7 +35,8 @@ from nlme.layout import MK, T3, hixk, h3ixk
 @fieldwise_init
 struct JetN[K: Int, T: Int](ImplicitlyCopyable, Movable):
     #: Hessian lanes: the K (K + 1) / 2 packed entries, rounded up to a power of two.
-    comptime HW = 16 if Self.K <= 5 else 32
+    # (lane pmx-gaps-2: 64 at the extended width 8, whose 36 entries do not fit 32; 5 and 7 unchanged)
+    comptime HW = 16 if Self.K <= 5 else (32 if Self.K <= 7 else 64)
     var v: Float32
     var d: SIMD[DType.float32, 8]
     var h: SIMD[DType.float32, Self.HW]

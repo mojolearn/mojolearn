@@ -308,6 +308,37 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
     return -1
 
 
+def nlme_dose_param_check(rec: NlmeRecords) raises:
+    """Lane pmx-gaps-2, run only for a fit that estimates ALAG1 or F1 (the columns' extended width): every dose into
+    CMT 1 is a bolus without steady state, as the estimated lag and bioavailability are built for (an infusion's
+    duration and a steady state would depend on them too). One task per subject; a refusal names the input record."""
+    var n_sub = rec.n_sub
+    var first = List[Int](length=max(1, n_sub), fill=-1)
+    var fp = _WP(unsafe_from_address=Int(first.unsafe_ptr()))
+    var rf = _FP(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
+    var ri = _IP(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
+    var off = _IP(unsafe_from_address=Int(rec.sub_off.unsafe_ptr()))
+
+    def subject(s: Int) {imm fp, imm rf, imm ri, imm off}:
+        for r in range(Int(off[s]), Int(off[s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
+            var ev = Int(ri[r * RI_STRIDE + RI_EVID])
+            if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
+                continue
+            if Int(ri[r * RI_STRIDE + RI_CMT]) != 1:
+                continue
+            if rf[r * RF_STRIDE + RF_RATE] > Float32(0.0) or Int(ri[r * RI_STRIDE + RI_SS]) > 0:
+                fp[s] = r
+                return
+
+    host_parallelize(subject, n_sub)
+    for s in range(n_sub):  # driver-loop: over the subjects' first refused rows (admission, once per call)
+        if first[s] >= 0:
+            raise Error("ValueError: record " + String(rec.order[first[s]]) + " is an infusion or a steady-state "
+                        "dose into CMT 1; with ALAG1 or F1 estimated (dose_parameters) every dose into CMT 1 must be "
+                        "a bolus without SS")
+    _ = first^
+
+
 def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     """Validate, normalise, order and group the records (module note)."""
     var n = inp.n
