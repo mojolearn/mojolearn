@@ -1552,3 +1552,10 @@ mojolearn.characteristic_stability_index.call	fn-stability-index	The lane hashes
 mojolearn.ks_2samp.call	fn-ks-2samp	The lane hashes exact, asymptotic, one-sided, 2-D and NaN tests (lane scorecard-1, 2026-11-29).
 mojolearn.scorecard_ks.call	fn-ks-2samp	The lane hashes the scorecard KS of a score against a binary target (lane scorecard-1, 2026-11-29).
 mojolearn.logistic_inference.call	fn-logistic-inference	The lane hashes nonrobust, HC0, HC1, L2 and no-intercept inference (lane scorecard-1, 2026-11-29).
+mojolearn.image.resize.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED
+mojolearn.image.rescale.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED
+mojolearn.image.zoom.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED
+mojolearn.image.map_coordinates.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED
+mojolearn.image.spline_filter.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED
+mojolearn.image.spline_filter1d.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED
+mojolearn.image.resample_to_spacing.call	fn-image-resample	the image lane calls it through an alias of ml.image (lane image-resample, 2026-11-29): its parts hash the outputs of every code path once on small hashed-stream arrays; RECORD OWED

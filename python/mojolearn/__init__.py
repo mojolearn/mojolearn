@@ -343,6 +343,8 @@ _LAZY_NAMES = {
     # _expansion_metrics
     # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics, a submodule imported on touch
     "pkpd": None,
+    # lane image-resample (2026-11-29): the image and volume resampling functions (mojolearn.image)
+    "image": None,
 }
 
 __all__ = [
@@ -487,6 +489,7 @@ __all__ = [
     "nlme",
     "NonlinearMixedEffects",
     "pkpd",  # lane pk-ode-1
+    "image",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

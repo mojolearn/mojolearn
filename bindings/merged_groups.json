@@ -146,6 +146,9 @@
     ],
     "_mojolearn_native_fft": [
      "_mojolearn_x_fft"
+    ],
+    "_mojolearn_native_image": [
+     "_mojolearn_x_image"
     ]
    },
    "optional": {
@@ -237,6 +240,9 @@
     ],
     "_mojolearn_native_nlme": [
      "_mojolearn_nlme"
+    ],
+    "_mojolearn_native_image": [
+     "_mojolearn_x_image"
     ]
    },
    "optional": {
@@ -398,6 +404,9 @@
     ],
     "_mojolearn_native_nlme_host": [
      "_mojolearn_nlme_host"
+    ],
+    "_mojolearn_native_image_host": [
+     "_mojolearn_x_image_host"
     ]
    },
    "optional": {}

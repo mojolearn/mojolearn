@@ -116,6 +116,9 @@
       "x_metrics": [
         "_mojolearn_x_metrics"
       ],
+      "x_image": [
+        "_mojolearn_x_image"
+      ],
       "training": [
         "_mojolearn_training"
       ],
@@ -264,6 +267,9 @@
       ],
       "x_metrics": [
         "_mojolearn_x_metrics_host"
+      ],
+      "x_image": [
+        "_mojolearn_x_image_host"
       ],
       "byte_lm": [
         "_mojolearn_byte_lm_host"

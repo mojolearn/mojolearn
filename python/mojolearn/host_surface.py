@@ -114,7 +114,9 @@ import sys as _sys
 EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees", "cnn", "ann", "metrics",
                    "tokenizer",
                    # lane fft-1 (2026-11-29): mojolearn.fft, `_surface_fft.py`
-                   "fft")
+                   "fft",
+                   # lane image-resample (2026-11-29): mojolearn.image (_surface_image.py)
+                   "image")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join

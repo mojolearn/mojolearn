@@ -365,3 +365,6 @@ ks_2samp	not yet in a release verification
 scorecard_ks	not yet in a release verification
 logistic_inference	not yet in a release verification
 # scorecard-1 end
+# image-resample begin: the image and volume resampling functions
+image	not yet in a release verification
+# image-resample end

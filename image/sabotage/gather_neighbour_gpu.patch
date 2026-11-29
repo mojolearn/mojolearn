@@ -1,0 +1,11 @@
+diff --git a/image/resample_device.mojo b/image/resample_device.mojo
+--- a/image/resample_device.mojo
++++ b/image/resample_device.mojo
+@@ -92,4 +92,7 @@ def img_gather_kernel(src: ImgF32Ptr, coords: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,
+     if t >= Int(n_out_in):
+         return
+     dst[t] = img_gather_point(src, coords, pi, pf, t, Int(n_out_in))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE image-gather-gpu (lane image-resample): every gathered element takes its neighbour's value, the GPU binding only
++        dst[t] = img_gather_point(src, coords, pi, pf, min(t + 1, Int(n_out_in) - 1), Int(n_out_in))
+ 

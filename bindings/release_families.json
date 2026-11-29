@@ -223,6 +223,10 @@
   "pkpd": [
    "_mojolearn_pkpd",
    "_mojolearn_pkpd_host"
+  ],
+  "image": [
+   "_mojolearn_x_image",
+   "_mojolearn_x_image_host"
   ]
  },
  "lanes": {
@@ -7109,6 +7113,14 @@
    [
     "umap.py",
     "shared"
+   ],
+   [
+    "image.py",
+    "image"
+   ],
+   [
+    "_surface_image.py",
+    "image"
    ]
   ]
  },
