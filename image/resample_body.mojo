@@ -243,16 +243,14 @@ def img_fold_tap(i: Int, n: Int, mode: Int) -> Int:
         if k >= n:
             return s2 - k - 1
         return k
-    if mode == IMG_MODE_WRAP:
-        var sz = n - 1
-        if i < 0:
-            return i + sz * ((-i) // sz + 1)
-        return i - sz * (i // sz)
     if mode == IMG_MODE_GRID_WRAP:
         if i < 0:
             return i + n * ((-1 - i) // n + 1)
         return i - n * (i // n)
-    # mirror, and constant's taps
+    # mirror, and the taps of 'constant' and legacy 'wrap': scipy folds a spline tap with
+    # `_get_spline_boundary_mode`, which maps NI_EXTEND_CONSTANT and NI_EXTEND_WRAP to NI_EXTEND_MIRROR
+    # (ni_interpolation.c:246-253, :870-872). final-nn: 'wrap' taps were folded with the wrap period n - 1;
+    # bits change ('wrap' with order >= 2 near the edges)
     var s2 = 2 * n - 2
     var k = i
     if k < 0:
