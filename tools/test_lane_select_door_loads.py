@@ -13,6 +13,12 @@
 2. Scrublet's public name is read through `_expansion_prep._EXPORTS` -> `_prep_scrublet`
    (`_lazy_exports`), and that module's `_scrublet_tables` loads `_mojolearn_decomp` by `connect_bindings`
    (`door_region_loads`): read now, so the lane keeps the decomp family it really loads.
+3. That reading also read `_linalg_impl._connect_native_linalg`'s import-time
+   `connect_bindings(_MODULE_NAME, "_mojolearn_x_decomp")` (lane select-jump-2): every module that imports
+   `_linalg_impl` for the GEMM or the low-bit codecs (`lowbit.py`, `_mlp_impl.py`, `models/safetensors.py`:
+   every neural, sequence and training lane, and the function lanes whose helpers name `train_to_device`)
+   really loaded the two decomposition images and was charged the decomp family, 297 lanes. The kit is now
+   connected by `linalg.py`, the package's only path to `qr`, `eigh`, `svdvals` and `svd`.
 
 Fast: real files are parsed and one synthetic text is seeded; nothing here derives the lane map.
 
@@ -85,6 +91,33 @@ def test_a_doors_connect_bindings_literal_is_a_load():
     files = ls._region_closure([PREP_SCRUBLET], sinks, doors_entered=doors_entered)
     assert TABLES in files and TABLES in doors_entered, sorted(doors_entered)
     assert DECOMP in ls.door_region_loads(TABLES, doors_entered[TABLES])
+
+
+LOWBIT = os.path.join(ls.PKG, "lowbit.py")
+LINALG_IMPL = os.path.join(ls.PKG, "_linalg_impl.py")
+LINALG_PUBLIC = os.path.join(ls.PKG, "linalg.py")
+X_DECOMP = "_mojolearn_x_decomp"
+
+
+def test_the_gemm_and_codec_users_of_linalg_load_no_decomposition_kit():
+    sinks = _sinks()
+    assert LINALG_IMPL not in sinks and LINALG_PUBLIC not in sinks, "a registry now; this case no longer exercises doors"
+    doors_entered = {}
+    files = ls._region_closure([LOWBIT], sinks, doors_entered=doors_entered)
+    assert LINALG_IMPL in files and LINALG_IMPL in doors_entered, sorted(doors_entered)[:20]
+    # THE ARM THAT FAILS ON THE OLD CODE (efbd23e211): `_linalg_impl`'s import connected the kit, so every
+    # lane reaching it for `matmul` or the codecs loaded `_mojolearn_x_decomp`.
+    assert X_DECOMP not in ls.door_region_loads(LINALG_IMPL, doors_entered[LINALG_IMPL])
+    assert X_DECOMP not in ls.door_region_loads(LINALG_IMPL, None)
+    assert LINALG_PUBLIC not in files, "the low-bit door reaches the public linalg module; the cut does not hold"
+
+
+def test_the_public_decompositions_keep_their_kit():
+    # NEVER UNDER-SELECT: a lane calling `ml.linalg.qr` reaches `linalg.py` (`ml.linalg`, the module
+    # object), whose import connects the kit the four decompositions run on.
+    assert X_DECOMP in ls.door_region_loads(LINALG_PUBLIC, None)
+    assert X_DECOMP in ls.door_region_loads(LINALG_PUBLIC, {"qr"})
+    assert LINALG_PUBLIC in ls._python_symbols(ls._python_files())["linalg"]
 
 
 class _Seeded:

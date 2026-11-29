@@ -56,6 +56,14 @@ from ._linalg_impl import (
     svdvals,
     to_bf16,
 )
+# The decomposition kit `qr`, `eigh`, `svdvals` and `svd` run on
+# (bindings/linalg_ops_decomp_door.mojo `_lin_xd` reads this connection),
+# connected once, at this module's import, never on a call. It was connected by
+# `_linalg_impl`'s import, which every user of the GEMM and the low-bit codecs
+# runs (lane select-jump-2, 2026-11-28); this module is the package's only path
+# to the four names.
+from . import _native_family_bridge as _linalg_bridge
+_linalg_bridge.connect_bindings("_mojolearn_x_decomp")
 # `Cholesky` (workstream D, 2026-09-14) binds `_mojolearn_gp`, not
 # `_mojolearn_linalg`: the GP build already links every Cholesky kernel
 # and a second copy would be a second binary of the same arithmetic.
