@@ -192,6 +192,14 @@ class Array:
     :meth:`sum` and :meth:`argmax`, so you can inspect results without NumPy.
     ``'<f2'`` (float16) values are stored, not computed with.
 
+    Complex results (for example from :mod:`mojolearn.fft`) are Arrays of dtype
+    ``'<c8'`` (complex64). Their :meth:`tolist`, integer indexing, iteration and
+    :meth:`sum` give Python ``complex`` values; slicing, :meth:`copy`,
+    :meth:`reshape`, pickling and ``numpy.asarray`` work as for any Array;
+    :attr:`real` and :attr:`imag` give the parts as float32 Arrays. ``min``,
+    ``max``, ``argmax``, ``astype`` to a real dtype and ``memoryview(a)`` raise
+    an error naming the alternative.
+
     Parameters
     ----------
     shape : int or tuple of int
@@ -209,6 +217,8 @@ class Array:
     order : {"C", "F"}
     flags : dict
         ``C_CONTIGUOUS``, ``F_CONTIGUOUS`` and ``WRITEABLE``.
+    real, imag : Array
+        The real and imaginary parts (see above).
 
     Examples
     --------
@@ -523,6 +533,13 @@ Array.__buffer__ = _bound("buffer")
 Array.flags = property(functools.partial(_ARRAY_NATIVE, "flags", _ARRAY_CONTEXT),
                        doc='``{"C_CONTIGUOUS", "F_CONTIGUOUS", "WRITEABLE"}`` as booleans.')
 Array.__array_interface__ = property(functools.partial(_ARRAY_NATIVE, "interface", _ARRAY_CONTEXT))
+# lane fft-3: the parts of a complex64 result (bindings/array_native_door.mojo `_real`, `_imag`)
+Array.real = property(functools.partial(_ARRAY_NATIVE, "real", _ARRAY_CONTEXT),
+                      doc="The real parts: for a complex64 (``'<c8'``) Array a new C-order float32 Array of its "
+                          "shape; for a real Array a view of itself.")
+Array.imag = property(functools.partial(_ARRAY_NATIVE, "imag", _ARRAY_CONTEXT),
+                      doc="The imaginary parts: for a complex64 (``'<c8'``) Array a new C-order float32 Array of "
+                          "its shape; for a real Array zeros of its dtype and shape.")
 
 
 def connect_helpers(resolve):
