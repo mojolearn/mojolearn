@@ -161,6 +161,18 @@ def fp_knn_run(driver: XnDriver, rows: FpRows, dist: Int, idx: Int, k: Int, excl
                                            List[Float64]()))
 
 
+def fp_knn_fitted_run(driver: XnDriver, rows: FpRows, dist: Int, idx: Int, k: Int, caller: String) raises:
+    """`fp_knn_run` for a k-NN estimator's query (lane chem-graph-2): the
+    index rows are the fitted ones, whose MinMax counts the fit checked once
+    (`fp_admit_run`), so only the query rows are checked here; no row is
+    left out of its own list."""
+    if rows.metric == FP_MINMAX:
+        _fp_counts_check(driver, rows.x, rows.n * rows.width, caller, "X")
+    _ = xn_request_run(driver, XnOpRequest("fp_knn", [rows.x, rows.y, dist, idx],
+                                           [rows.n, rows.m, rows.width, rows.metric, k, 0],
+                                           List[Float64]()))
+
+
 struct FpRadiusOutcome(Movable):
     """The radius result's columns and distances (native scratch, `nnz` of
     them) for PACK to publish; the row offsets went to the caller's indptr."""
