@@ -60,7 +60,8 @@ class CoxPHFitter:
     hazard_ratios_ : Array of shape (n_features,), float64
         ``exp(params_)``.
     standard_errors_, variance_matrix_, confidence_intervals_ : Array
-        Standard errors, the (robust when asked) variance matrix, and the ``(n_features, 2)`` intervals.
+        Standard errors (robust when asked), the variance matrix (the inverse of the negative Hessian, as
+        lifelines keeps it also for robust fits), and the ``(n_features, 2)`` intervals.
     summary : dict of Array
         lifelines' summary columns: coef, exp(coef), se(coef), the coefficient and hazard-ratio bounds, cmp to, z,
         p and -log2(p).

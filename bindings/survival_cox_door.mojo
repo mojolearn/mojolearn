@@ -36,7 +36,7 @@ from survival.cox import (
 )
 from survival.run import (
     CoxFitRequest, CoxPredictRequest, COX_OUT_LOGLIK, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS,
-    COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
+    COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS, naive_variance,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -361,7 +361,17 @@ def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> Python
     py_setattr(model, "params_", _f64_out(params, shape_p, am, context))
     py_setattr(model, "hazard_ratios_", _f64_out(hr, shape_p, am, context))
     py_setattr(model, "standard_errors_", _f64_out(se, shape_p, am, context))
-    py_setattr(model, "variance_matrix_", _f64_out(out_variance, Python.tuple(p, p), am, context))
+    if robust or has_cluster:
+        # lifelines 0.30.3 coxph_fitter.py:1265, 2148-2153: the sandwich feeds only the standard errors (and from
+        # them the intervals, z and p); variance_matrix_ stays the naive -H^-1 / (std std^T). Robust fits only: the
+        # p x p inverse of the last (penalized) Hessian, once per fit.
+        var naive = naive_variance(out_hess, p)
+        for a in range(p):  # small-loop(p x p: back to the covariates' units)
+            for c in range(p):
+                naive[a * p + c] = naive[a * p + c] / mul(out_std[a], out_std[c])
+        py_setattr(model, "variance_matrix_", _f64_out(naive, Python.tuple(p, p), am, context))
+    else:
+        py_setattr(model, "variance_matrix_", _f64_out(out_variance, Python.tuple(p, p), am, context))
     py_setattr(model, "confidence_intervals_", _f64_out(ci, Python.tuple(p, 2), am, context))
     var summary = Python.dict()
     var pct = _percent(alpha)
