@@ -175,8 +175,9 @@ def _onnx_import_ops_scatter_nms(path):
     The corner scores are fixed (lane audit-verify, 2026-11-29) so both nms arms MUST move the nms part: with the
     threshold class 0 keeps boxes 0 and 5 (its second cluster's best is 0.45) and class 1 keeps boxes 3 and 1 (its
     isolated box 5 scores 0.4); without it (coverage-autograd-import_nms_threshold) each class keeps a third box
-    (class 0 box 3, class 1 box 5); walking the lowest score first (coverage-autograd-nms_order_reversed) class 0
-    keeps box 2 (0.6) in place of box 0 (0.9). No score sits on 0.5 and every in-cluster IoU is above 0.4 (0.67 and
+    (class 0 box 3, class 1 box 5); walking the lowest score first (coverage-autograd-nms_order_reversed) the sweep
+    meets a score at or below the threshold first (0.3, 0.2) and stops (autograd/nms_ops.mojo), so both classes keep
+    nothing (and nms_center, with no threshold, keeps other boxes). No score sits on 0.5 and every in-cluster IoU is above 0.4 (0.67 and
     0.68 in the first cluster, 0.75 in the second; the clusters do not touch)."""
     N = _onnx_import_ops_node
     corners = [0, 0, 1, 1, 0, 0.2, 1, 1.2, 0.1, 0.1, 1.1, 1.1, 0, 5, 2, 7, 0.2, 5.1, 2.2, 7.1, 9, 9, 10, 10]
