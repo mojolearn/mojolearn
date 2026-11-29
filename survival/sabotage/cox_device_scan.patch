@@ -2,7 +2,7 @@ diff --git a/survival/survival_device.mojo b/survival/survival_device.mojo
 index 324a9989d6..870b65f492 100644
 --- a/survival/survival_device.mojo
 +++ b/survival/survival_device.mojo
-@@ -106,7 +106,7 @@ def k_scan_carry(cols: Int32, tails: WP64, has: IP32, carry: WP64, chunks: Int32
+@@ -101,7 +101,7 @@ def k_scan_local(a: WP64, n: Int32, width: Int32, c0: Int32, cols: Int32, starts: BP8, tails: WP64, has: BP8,
  def k_scan_apply(a: WP64, n: Int32, width: Int32, c0: Int32, cols: Int32, starts: BP8, carry: WP64, mul: Int32):
      var u = _tid()
      var nc = Int(cols)
