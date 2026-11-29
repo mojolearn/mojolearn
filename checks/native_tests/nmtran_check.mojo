@@ -21,7 +21,8 @@ nlme/nmtran.mojo, the code the door bindings/nlme_nmtran_door.mojo runs for read
         switch's exp, the IF / ELSE branch's product, W's square root and MU's log; nmtran_write keeps every other
         line and writes the final estimates into $THETA, $OMEGA and $SIGMA
 """
-from std.math import exp, log, sqrt
+from std.math import sqrt
+from checks.numerics import identical_exp64, identical_log64
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from nlme.nmtran import (
@@ -217,8 +218,9 @@ def test_twocmt_iv_spec() raises:
             "age")
     require(m.cv_param[1] == "CL" and m.cv_kind[1] == "linear" and m.cv_ref[1] == 100.0 and m.cv_init[1] == 0.005,
             "crcl")
-    require(m.cv_kind[2] == "exponential" and m.cv_ref[2] == 0.0 and m.cv_init[2] == log(Float64(0.8)), "sex switch")
-    require(m.cv_param[3] == "V1" and m.cv_init[3] == log(Float64(40.0)) - log(Float64(30.0)), "IF / ELSE switch")
+    require(m.cv_kind[2] == "exponential" and m.cv_ref[2] == 0.0 and m.cv_init[2] == identical_log64(Float64(0.8)), "sex switch")
+    require(m.cv_param[3] == "V1" and m.cv_init[3] == identical_log64(Float64(40.0)) - identical_log64(Float64(30.0)),
+            "IF / ELSE switch")
     require(m.cc_label[2] == "SEX.EQ.1" and m.cc_label[3] == "WT.GT.80" and m.cc_has_eq[3] and m.cc_op[3] == "GT",
             "indicator columns")
     require(m.th_role[0] == TH_STRUCT and m.th_role[6] == TH_COV_EXP and m.th_role[7] == TH_ALT and m.th_k[7] == 1,
@@ -422,8 +424,8 @@ def test_report_transformed_thetas() raises:
     var om_se = List[Float64](length=4, fill=Float64(0.01))
     var rp = nmtran_report(m, rep, se, cov, om, om_se, p)
     require(rp.theta[0] == 4.0 and rp.theta[1] == 25.0, "typical values")
-    require(rp.theta[6] == exp(Float64(-0.2)), "IF switch: THETA(7) = exp(beta)")
-    require(rp.theta[7] == Float64(25.0) * exp(Float64(0.3)), "IF / ELSE: THETA(8) = THETA(2) exp(beta)")
+    require(rp.theta[6] == identical_exp64(Float64(-0.2)), "IF switch: THETA(7) = exp(beta)")
+    require(rp.theta[7] == Float64(25.0) * identical_exp64(Float64(0.3)), "IF / ELSE: THETA(8) = THETA(2) exp(beta)")
     require(rp.theta[8] == sqrt(Float64(0.0144)) and rp.theta[9] == sqrt(Float64(0.0225)), "W thetas")
     require(rp.omega[0] == 0.1 and rp.omega[1] == 0.01 and rp.omega[8] == 0.0, "omega with the ETA held at 0")
     require(rp.sigma[0] == 1.0, "SIGMA FIX")

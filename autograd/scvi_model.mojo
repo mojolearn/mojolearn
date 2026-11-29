@@ -62,8 +62,7 @@ from autograd.program_runtime import (
 from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.program import OpsProgram
 from autograd.session_ops_extra import sox_logsumexp
-from std.math import log
-from checks.numerics import identical_sqrt
+from checks.numerics import identical_sqrt, identical_log64
 from autograd.scvi_sabotage import SCVI_SABOTAGE_KL, SCVI_SABOTAGE_KL_HOST
 from autograd.scvi_sabotage_marginal import SCVI_SABOTAGE_MARGINAL, SCVI_SABOTAGE_MARGINAL_HOST
 from std.memory import unsafe_memcpy
@@ -1276,7 +1275,7 @@ def scvi_infer[E: Exec & Movable & Deinitable](
             outs = [g.q_m, g.z, g.px_scale, g.px_rate, g.theta, g.pi, g.reconst, g.kl]
             if marginal:
                 # output 8: each cell's log weight minus log n_mc_samples (scvi-tools subtracts log n_mc_samples)
-                outs.append(g.log_weight(s, cfg, -Float32(log(Float64(S)))))
+                outs.append(g.log_weight(s, cfg, -Float32(identical_log64(Float64(S)))))
         var pid = s.capture(ins, outs)
         var p = s.program(pid)
         var params = parameter_buffers(s, p)

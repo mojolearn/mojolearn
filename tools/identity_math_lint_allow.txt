@@ -7,6 +7,7 @@
 arima/impl/fast_arma_ls.mojo:_givens_row:sqrt  # SAFE-FAST: fast_arma_ls_kernel launched only under comptime X0_FAST_LS = NUMERIC_FAST and TARGET_HAS_APPLE_GPU (arima/impl/estimate_x0.mojo:100, :568)
 arima/impl/timeSeries/jones_transform.mojo:tanh_half:tanh  # SAFE-FAST: else arm of comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL in tanh_half (jones_transform.mojo:99); identical arm uses identical_exp
 arima/impl/timeSeries/jones_transform.mojo:two_atanh:atanh  # SAFE-FAST: else arm of comptime IDENTICAL branch in two_atanh (jones_transform.mojo:116); identical arm uses identical_log
+autograd/spectral_api.mojo:_scale:sqrt  # SAFE-EXACT: host Float64 1/sqrt(n) of the "ortho" norm, rounded once to the Float32 scale (the same word as bindings/x_fft_door.mojo _scale_bits); IEEE correctly rounded on every host, never in a kernel
 autograd/kernels/mamba1_scan_body.mojo:m1_decay:exp2  # SAFE-NOT-SHIPPED: inside comptime if SAB_S5_EXP2 (mamba1_scan_body.mojo:99); SAB_S5_EXP2 = is_defined[MOJOLEARN_MAMBA_SABOTAGE_S5_EXP2], verify sabotage arm only; else-arm is the pinned path
 bindings/forest_config_run.mojo:forest_features_fraction:sqrt  # SAFE-EXACT: host Float64 sqrt(n_features) for max_features="sqrt" (moved from trees_public_forest_door.mojo _max_features_fraction); IEEE correctly rounded
 bindings/mani_decomp_run.mojo:iso_reconstruction_error_run:sqrt  # SAFE-EXACT: host Float64 sqrt in iso_reconstruction_error_run (mani_decomp_run.mojo:512); IEEE correctly rounded on every host
@@ -15,6 +16,8 @@ bindings/mani_decomp_run.mojo:mani_lanczos_top:sqrt  # SAFE-EXACT: host Float64 
 bindings/metrics_exp_common_run.mojo:_generalized_average:sqrt  # SAFE-EXACT: host binary64 NMI/AMI epilogue _generalized_average (metrics_exp_common_run.mojo:50); IEEE sqrt correctly rounded
 bindings/normal_dist_helpers_run.mojo:normal_inv_cdf64:sqrt  # SAFE-EXACT: host Float64 sqrt in normal_inv_cdf64 (normal_dist_helpers_run.mojo:140); log already portable_log64; sqrt IEEE correctly rounded
 bindings/prep_scprep_native_door.mojo:_scrublet_fit:sqrt  # SAFE-EXACT: host Float64 sqrt(n) for Scrublet's default n_neighbors = round(0.5 * sqrt(n)) (prep_scprep_native_door.mojo:922, lane sc-scrublet-1); IEEE correctly rounded on every host, feeds only an integer neighbour count
+bindings/survival_cox_door.mojo:survival_cox_fit:sqrt  # SAFE-EXACT: host Float64 se = sqrt(variance diagonal) in the door's pack step, over p coefficients (survival_cox_door.mojo:350); survival is host Float64 with IEEE square roots (survival/common.mojo module note), correctly rounded on every host
+bindings/x_fft_door.mojo:_scale_bits:sqrt  # SAFE-EXACT: host Float64 1/sqrt(n) of the "ortho" norm, rounded once to the Float32 scale word uploaded to every vendor (x_fft_door.mojo:178); IEEE correctly rounded on every host
 bindings/rp_native_door.mojo:rp_fit:sqrt  # SAFE-EXACT: host Float64 1/sqrt(d) for density='auto' in the RP door; IEEE correctly rounded
 cluster/impl/detail/kmeans.mojo:init_scalable_kmeans_plus_plus:log  # SAFE-EXACT: host (after ctx.synchronize, kmeans.mojo:1114); only sets integer niter = min(8, ceil(log(psi))); psi is a widened Float32, and for float32 psi near e^k (k=1..7) |log(psi)-k| >= 1.7e-9, far beyond Float64 libm error, log(1)=0 exactly everywhere
 cluster/impl/detail/kmeans.mojo:kmeans_plus_plus:log  # SAFE-EXACT: host n_trials = 2 + Int(ceil(log(Float64(n_clusters)))): integer only; ln(k) is exact 0 at k=1 and for integer k in [2,2e6] is >=2.4e-7 from any integer, far beyond any libm error, so ceil cannot differ
@@ -22,6 +25,8 @@ core/array_helpers_impl.mojo:row_stds_f64:sqrt  # SAFE-EXACT: host row_stds_f64 
 core/classical_host_predict.mojo:host_whiten_scalar:sqrt  # SAFE-EXACT: host_whiten_scalar (classical_host_predict.mojo:563): Float64 sqrt of an integer on host, IEEE correctly rounded
 core/generator_draw_run.mojo:generator_sqrt:sqrt  # SAFE-EXACT: host Float64 sqrt of a Generator initializer argument; IEEE correctly rounded on every host
 core/hotpath_impl_rows.mojo:normal_init_f32:sqrt  # SAFE-EXACT: host normal_init_f32 loop (hotpath_impl_rows.mojo:245); Float64 sqrt IEEE on host; log already through portable_log64
+core/tails64.mojo:_inv_betainc:sqrt  # SAFE-EXACT: host Float64 sqrt in NR invbetai's starting value (tails64.mojo:301, :307); the float64 tail home is host code once per column (module note), logs/exps already identical_log64/identical_exp64; IEEE correctly rounded on every host
+core/tails64.mojo:student_ppf:sqrt  # SAFE-EXACT: host Float64 t = sqrt(dof (1 - x) / x) in student_ppf (tails64.mojo:354), host code once per interval; IEEE correctly rounded on every host
 core/hotpath_impl_rows.mojo:strat_group_plan_i32:sqrt  # SAFE-EXACT: host strat_group_plan_i32 (hotpath_impl_rows.mojo:409); Float64 sqrt IEEE on host; result is a sort key
 core/xdecomp_member.mojo:_fit_rp_rows:sqrt  # SAFE-EXACT: host Float64 1/sqrt(d) for density="auto" on the member route (same as rp_native_door.mojo rp_fit); IEEE correctly rounded
 decomposition/impl/linalg/detail/pca.mojo:order_truncate_spectrum:sqrt  # SAFE-EXACT: host Float64 singular value in order_truncate_spectrum (host List[Float64], pca.mojo:376); IEEE correctly rounded
@@ -78,6 +83,18 @@ metrics/impl/regression_errors.mojo:error_finalize_kernel:sqrt  # SAFE-FAST: els
 metrics/impl/stats/detail/entropy.mojo:entropy_from_counts_traced:log  # SAFE-FAST: final else after comptime IDN_METRIC_EPI / elif NUMERIC_IDENTICAL (entropy.mojo:146, :158)
 metrics/impl/stats/detail/mutual_info_score.mojo:mutual_info_from_contingency_traced:log  # SAFE-FAST: second log on the same line, same reason
 mixture/ff_fast.mojo:gf_sqrt:sqrt  # SAFE-FAST: gf_sqrt used only by fused_precision_cholesky_ff_kernel launched under GMM_FAST_FF_COV (mixture/checks/mstep.mojo:2299), which requires GMM_FUSED_CHOL = FAST and Apple (mstep.mojo:961,1093)
+nlme/driver.mojo:_chol64:sqrt  # SAFE-EXACT: host List[Float64] Cholesky of the outer covariance (driver.mojo:362); the NLME outer driver is host code over at most 30 parameters (module note), callers driver.mojo and saem_driver.mojo only; IEEE correctly rounded on every host
+nlme/driver.mojo:nlme_covariance_on:sqrt  # SAFE-EXACT: host Float64 se = sqrt(cov diagonal) (driver.mojo:704), host outer driver; IEEE correctly rounded on every host
+nlme/driver.mojo:nlme_optimize_on:sqrt  # SAFE-EXACT: host Float64 BFGS curvature test sqrt(ss yy) (driver.mojo:306), host outer driver; IEEE correctly rounded on every host
+nlme/driver.mojo:nlme_shrinkage:sqrt  # SAFE-EXACT: host Float64 shrinkage sqrt of widened sums (driver.mojo:783, :788), host epilogue; IEEE correctly rounded on every host
+nlme/driver.mojo:nlme_shrinkage_forms:sqrt  # SAFE-EXACT: host Float64 EBV shrinkage sqrt (driver.mojo:769), host epilogue; IEEE correctly rounded on every host
+nlme/driver.mojo:nlme_sym_eigenvalues:sqrt  # SAFE-EXACT: host Float64 Jacobi rotation t and c on a List[Float64] (driver.mojo:592, :595), host epilogue over at most 30 parameters; IEEE correctly rounded on every host
+nlme/nmtran.mojo:_report:sqrt  # SAFE-EXACT: host Float64 sqrt in the NONMEM-order report (nmtran.mojo _report: the IF-branch se and W's THETA and se); exp/log there go through identical_exp64/identical_log64; IEEE correctly rounded on every host
+nlme/saem_driver.mojo:_cov_from_info:sqrt  # SAFE-EXACT: host Float64 se = sqrt(cov diagonal) (saem_driver.mojo:347); the SAEM driver is host float64 with IEEE square roots (module note); correctly rounded on every host
+nlme/saem_driver.mojo:_mstep_closed:sqrt  # SAFE-EXACT: host Float64 M-step scale factors and residual sd (saem_driver.mojo:303, :311), host driver; IEEE correctly rounded on every host
+nlme/saem_driver.mojo:saem_fit_on:sqrt  # SAFE-EXACT: host Float64 random-walk scales sqrt(OMEGA_aa) (saem_driver.mojo:401), host driver; IEEE correctly rounded on every host
+nlme/saem_driver.mojo:saem_t_const:sqrt  # SAFE-EXACT: host Float64 sqrt(pi) of the Student IS constant (saem_driver.mojo:159), rounded once to Float32 before upload; IEEE correctly rounded on every host
+nlme/settings.mojo:nlme_request:sqrt  # SAFE-EXACT: host Float64 Cholesky of the starting OMEGA in nlme_request (settings.mojo:152), once per request; IEEE correctly rounded on every host
 neighbors/impl/ball_cover/ball_cover.mojo:rbc_n_landmarks:sqrt  # SAFE-EXACT: host Float64 sqrt truncated to Int then corrected by the two integer while-loops (ball_cover.mojo:204-207): result is exactly floor(sqrt(m)) regardless of sqrt rounding
 neighbors/impl/detail/fast_mma_knn.mojo:fast_mma_merge_kernel:sqrt  # SAFE-FAST: FAST_MMA_KNN_ENABLED = NUMERIC_FAST and Apple GPU (fast_mma_knn.mojo:98, :152 refuses otherwise)
 neighbors/impl/detail/fast_topk_knn.mojo:fast_topk_merge_kernel:sqrt  # SAFE-FAST: FAST_TOPK_KNN_ENABLED = NUMERIC_FAST and Apple GPU (fast_topk_knn.mojo:62, :67)
@@ -87,6 +104,10 @@ preprocessing/standard.mojo:standard_finalize_kernel:sqrt  # SAFE-FAST: else arm
 sequence/adafactor_update.mojo:adafactor_update:sqrt  # SAFE-EXACT: host scalar setup in adafactor_update (moved from ops_impl adafactor_core, 2026-11-27): sqrt(Float64(t)) of an integer step, Float64 IEEE on host
 sequence/xseq_neural_run.mojo:xseq_run_mlp_glorot:sqrt  # SAFE-EXACT: host Glorot bound, Float64 IEEE on host
 sequence/xseq_neural_run.mojo:xseq_run_rnn_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(hidden), Float64 IEEE on host
+survival/common.mojo:sqrtd:sqrt  # SAFE-EXACT: host Float64 sqrtd (callers survival/km.mojo km_band, survival/logrank.mojo totals inside host_parallelize); survival has no device implementation (common.mojo module note: IEEE square roots); correctly rounded on every host
+survival/cox.mojo:cholesky:sqrt  # SAFE-EXACT: host List[Float64] Cholesky of the p x p Newton Hessian (cox.mojo:1134); IEEE correctly rounded on every host
+survival/cox.mojo:cox_newton:sqrt  # SAFE-EXACT: host Float64 step norm sqrt(norm2) of the Newton driver (cox.mojo:1250), feeds the convergence test; IEEE correctly rounded on every host
+survival/w64.mojo:wsqrt:sqrt  # SAFE-EXACT: the host arm only, the else of `comptime if is_gpu()` in wsqrt (w64.mojo:131-134); every GPU takes sf64_sqrt (core/soft_f64.mojo, correctly rounded integer work); host Float64 sqrt is IEEE correctly rounded
 spectral/impl/sparse/solver/detail/lanczos.mojo:_host_sqrt:sqrt  # SAFE-NOT-SHIPPED: inside comptime if SAB_STD_SQRT (lanczos.mojo:520); SAB_STD_SQRT = is_defined[MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT] (lanczos.mojo:218), sabotage only
 svm/impl/distance/kernel_matrices.mojo:rbf_fused_tile_kernel:exp  # SAFE-FAST: rbf_fused_tile_kernel launched via rbf_fused_tile only under comptime if NUMERIC_FAST and TARGET_HAS_APPLE_GPU (kernel_matrices.mojo:535-537); IDENTICAL uses idn_rbf_fused_tile
 svm/impl/distance/kernel_matrices.mojo:rbf_kernel_expanded_2d_kernel:exp  # SAFE-NOT-SHIPPED: inside comptime if SAB_STD_EXP (kernel_matrices.mojo:138); SAB_STD_EXP = is_defined[MOJOLEARN_SVM_SABOTAGE_STD_EXP] (kernel_matrices.mojo:75)
@@ -126,7 +147,14 @@ x_decomp/nmf_owner.mojo:_err:sqrt  # SAFE-EXACT: host Float64 reconstruction err
 x_decomp/nmf_owner.mojo:_init:sqrt  # SAFE-EXACT: host Float64 scalar sqrt(xmean/nc), IEEE on host
 x_decomp/nmf_owner.mojo:nmf_run:sqrt  # SAFE-EXACT: host Float64 start value, IEEE on host, then cast Float32
 x_decomp/rp_owner.mojo:rp_fit_run:sqrt  # SAFE-EXACT: host Float64 scale 1/sqrt(kc), IEEE on host
+x_fft/sht_plan.mojo:node:sqrt  # SAFE-EXACT: host Float64 sqrt of integer ratios in vsht_table's per-node closure (sht_plan.mojo:259-269, inside host_parallelize); the table is made once on the host and rounded once to Float32 before upload (module note); IEEE correctly rounded on every host
+x_fft/sht_plan.mojo:sht_legpoly_node:sqrt  # SAFE-EXACT: host Float64 Legendre recurrence coefficients (sht_plan.mojo:199-218), called only from the host_parallelize closures of sht_table / vsht_table; IEEE correctly rounded on every host
+x_fft/sht_plan.mojo:sht_p00:sqrt  # SAFE-EXACT: host Float64 sqrt(4 pi) (sht_plan.mojo:183, :186), once per table; IEEE correctly rounded on every host
+x_fft/sht_plan.mojo:sht_table:sqrt  # SAFE-EXACT: host Float64 sqrt(4 pi) (sht_plan.mojo:158, :161), once per table before the host_parallelize; IEEE correctly rounded on every host
 x_neighbors/iter_device.mojo:nc_std_red_kernel:sqrt  # SAFE-FAST: else arm of comptime if XN_NC_IDN_CHUNKED (iter_device.mojo:3158) = NUMERIC_IDENTICAL (x_neighbors/items.mojo:59); IDENTICAL arm uses identical_sqrt
+x_neighbors/spatial_par.mojo:_sp_grid:sqrt  # SAFE-EXACT: host Float64 grid cell side sqrt(2 area / n) (spatial_par.mojo:1898), callers spatial_par.mojo, spatial_ripley.mojo, spatial_nhood.mojo drivers; a layout decision (cell size) only; IEEE correctly rounded on every host
+x_neighbors/spatial_ripley.mojo:rp_drive:sqrt  # SAFE-EXACT: host Float64 default max_dist = sqrt(area / 2) in the Ripley host driver (spatial_ripley.mojo:1500); IEEE correctly rounded on every host
+x_neighbors/spatial_ripley.mojo:rp_fg_grid_pays:sqrt  # SAFE-EXACT: host Float64 cost rule h sqrt(k / 2 pi) (spatial_ripley.mojo:777); feeds only the grid-or-not Bool; IEEE correctly rounded on every host
 xtrees/common/tree_math.mojo:tree_log:log  # SAFE-NOT-SHIPPED: non-float32 branch of tree_log; every product instantiation is Float32 (ensemble/mojolearn_rf_run.mojo:97 DT=float32; ET regression_deviance_gain uses Float32, extratrees/.../objectives.mojo:430-448), so the Float64 log is never compiled; Float32 goes via identical_log (tree_math.mojo:26)
 xtrees/dart_units.mojo:_exp:exp  # SAFE-FAST: else arm of comptime if DART_PIN (dart_units.mojo:100) = NUMERIC_IDENTICAL (dart_units.mojo:35)
 xtrees/dart_units.mojo:_sigmoid:exp  # SAFE-FAST: else arm of comptime if DART_PIN (dart_units.mojo:118) = NUMERIC_IDENTICAL (dart_units.mojo:35)
