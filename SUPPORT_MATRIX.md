@@ -46,9 +46,9 @@ requirements above apply to the current wheel.
 | `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. CPU coverage is documented per API. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
-On Apple GPUs, `fast` requires fast kernels for the selected operation. On Linux
-(NVIDIA, AMD or CPU only), a request for `fast` uses the identical kernels when the
-installation has no separate fast kernels.
+On Apple GPUs, `fast` requires fast kernels for the selected operation. The NVIDIA
+and AMD packages ship fast kernels beside the identical ones. On a CPU-only install,
+a request for `fast` uses the identical kernels.
 
 Select a process mode with `mojolearn.set_numeric_mode(...)` or the
 `MOJOLEARN_NUMERIC_MODE` environment variable. Estimators that accept

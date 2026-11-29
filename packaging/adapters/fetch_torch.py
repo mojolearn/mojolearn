@@ -115,17 +115,34 @@ def download(url, target, expected):
     if target.is_file() and expected and sha256_file(target) == expected:
         return expected
     part = target.with_suffix(target.suffix + ".part")
-    h = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=120) as response, open(part, "wb") as f:
-        for chunk in iter(lambda: response.read(1 << 20), b""):
-            h.update(chunk)
-            f.write(chunk)
-    digest = h.hexdigest()
-    if expected and digest != expected:
-        part.unlink()
-        raise SystemExit(f"fetch_torch: {url} has sha256 {digest}, expected {expected}")
-    part.replace(target)
-    return digest
+    # Three attempts (build round 12, 2026-11-29: the 6.2 GB ROCm wheel, unchanged upstream since July, arrived
+    # with a wrong sha256 on one runner: a connection that ended early reads as a short body, not an error). A
+    # body shorter than Content-Length, a network error or a wrong digest is retried; the third failure refuses.
+    problem = ""
+    for attempt in range(1, 4):
+        h = hashlib.sha256()
+        got = 0
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response, open(part, "wb") as f:
+                length = int(response.headers.get("Content-Length") or 0)
+                for chunk in iter(lambda: response.read(1 << 20), b""):
+                    h.update(chunk)
+                    f.write(chunk)
+                    got += len(chunk)
+        except OSError as exc:
+            problem = f"{type(exc).__name__}: {exc}"
+        else:
+            digest = h.hexdigest()
+            if length and got != length:
+                problem = f"{got} of {length} bytes"
+            elif expected and digest != expected:
+                problem = f"sha256 {digest}, expected {expected}"
+            else:
+                part.replace(target)
+                return digest
+        part.unlink(missing_ok=True)
+        print(f"fetch_torch: attempt {attempt} of 3 for {url}: {problem}", file=sys.stderr, flush=True)
+    raise SystemExit(f"fetch_torch: {url} failed 3 times; last: {problem}")
 
 
 def wanted(member, system):
