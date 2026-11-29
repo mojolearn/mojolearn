@@ -200,41 +200,41 @@ def st_tail_tasks(d: Int) -> Int:
     return (d + ST_TAIL_CHUNK - 1) // ST_TAIL_CHUNK
 
 
-def st_rank_tails(arena: Int, out: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P, z: _F64P):
+def st_rank_tails(arena: Int, base: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P, z: _F64P):
     """A rank test's float64 outputs from THE TAIL WORDS, feature c of d: stat[c] and z[c] the float32 statistic and
     z widened, pv[c] the exact count ratio (kind ST_TAIL_EXACT) or the normal tail of z by the alternative (NaN for
     a NaN z). Chunks of ST_TAIL_CHUNK features across the host cores; each feature's words are read once."""
-    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm stat, imm pv, imm z}:
+    def task(i: Int) {imm arena, imm base, imm d, imm alt, imm stat, imm pv, imm z}:
         var words = _F32P(unsafe_from_address=arena)
         var lo = i * ST_TAIL_CHUNK
         var hi = min(d, lo + ST_TAIL_CHUNK)
         for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            stat[c] = Float64(words[out + c])
-            var zc = Float64(words[out + 2 * d + c])
+            stat[c] = Float64(words[base + c])
+            var zc = Float64(words[base + 2 * d + c])
             z[c] = zc
-            if Int(_U32P(unsafe_from_address=arena)[out + d + c]) == ST_TAIL_EXACT:
-                pv[c] = ratio_p(_i64(arena, out + 3 * d + 4 * c), _i64(arena, out + 3 * d + 4 * c + 2))
+            if Int(_U32P(unsafe_from_address=arena)[base + d + c]) == ST_TAIL_EXACT:
+                pv[c] = ratio_p(_i64(arena, base + 3 * d + 4 * c), _i64(arena, base + 3 * d + 4 * c + 2))
             else:
                 pv[c] = normal_p(zc, alt)
 
     host_parallelize(task, st_tail_tasks(d))
 
 
-def st_t_tails(arena: Int, out: Int, d: Int, alt: Int, vals: _F64P):
+def st_t_tails(arena: Int, base: Int, d: Int, alt: Int, vals: _F64P):
     """A t-test's float64 outputs, five blocks of d (statistic, p-value, df, standard error, estimate): the float32
     words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores."""
-    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm vals}:
+    def task(i: Int) {imm arena, imm base, imm d, imm alt, imm vals}:
         var words = _F32P(unsafe_from_address=arena)
         var lo = i * ST_TAIL_CHUNK
         var hi = min(d, lo + ST_TAIL_CHUNK)
         for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            var t = Float64(words[out + c])
-            var df = Float64(words[out + 2 * d + c])
+            var t = Float64(words[base + c])
+            var df = Float64(words[base + 2 * d + c])
             vals[c] = t
             vals[d + c] = student_p(t, df, alt)
             vals[2 * d + c] = df
-            vals[3 * d + c] = Float64(words[out + 3 * d + c])
-            vals[4 * d + c] = Float64(words[out + 4 * d + c])
+            vals[3 * d + c] = Float64(words[base + 3 * d + c])
+            vals[4 * d + c] = Float64(words[base + 4 * d + c])
 
     host_parallelize(task, st_tail_tasks(d))
 
