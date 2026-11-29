@@ -65,8 +65,6 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_graph_louvain_fit_predict")
     names.append("family_xn_graph_paga_fit")
     names.append("family_xn_graph_pagerank_fit")
-    names.append("family_xn_graph_phenograph_fit")
-    names.append("family_xn_graph_phenograph_fit_predict")
     names.append("family_xn_graph_snn")
     names.append("family_xn_graph_svgp_fit")
     names.append("family_xn_graph_svgp_predict")
@@ -134,6 +132,10 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     # lane spatial-1 (2026-11-29): the spatial-statistics door (bindings/neighbors_spatial_native_door.mojo);
     # integrator: bump MojolearnOperationCodesV<n> once per wave
     names.append("family_xn_spatial_neighbors")
+    # lane sc-cyto-2 (2026-11-29): PhenoGraph (bindings/neighbors_graph_native_door.mojo, the graph owner matches
+    # the name); placed after every older name by merge-wave-3 so no integration code moves
+    names.append("family_xn_graph_phenograph_fit")
+    names.append("family_xn_graph_phenograph_fit_predict")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
