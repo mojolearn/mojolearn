@@ -10,9 +10,6 @@ connects those bindings at import, so they are loaded before the first fit; the 
 (`_expansion_prep._EXPORTS`), and no other prep class's import loads them.
 """
 from ._prep_stateless import Scrublet
-from . import _native_family_bridge
-
-# glue: import-time connection of the bindings whose native tables the fit reads
-_native_family_bridge.connect_bindings("_mojolearn_decomp", "_mojolearn")
+from . import _scrublet_tables  # noqa: F401 - connects the PCA and neighbors bindings the fit reads, once
 
 __all__ = ["Scrublet"]

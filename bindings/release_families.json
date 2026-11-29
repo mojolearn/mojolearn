@@ -7147,6 +7147,10 @@
     "prep"
    ],
    [
+    "_scrublet_tables.py",
+    "shared"
+   ],
+   [
     "_surface_trees.py",
     "trees"
    ],
