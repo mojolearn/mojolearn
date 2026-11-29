@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""The statistics functions' programs (lane stats-kit-1, 2026-11-29; bindings/stats_tests_run.mojo builders,
+"""The statistics functions' programs (lane stats-kit-1, 2026-11-29; bindings/stats_tests_run.mojo builders and, since
+lane stats-kit-2, its float64 tail passes `st_rank_tails` / `st_t_tails`;
 x_prep/stats_tests.mojo units) on the host program runner (x_prep/host/program.mojo `run_program_host_ptr`, the
 same units the device launches one thread each), against hand-computed values.
 
@@ -23,7 +24,7 @@ same units the device launches one thread each), against hand-computed values.
         56, 128.6, 12, 123.8, 64.34, 78, 763.3, b = 1.1, 2.9, 4.2: t = 3.4463884028073513, p = 0.01369338726499547,
         df 6. One sample {5.1, 4.9, 5.6, 5.8, 6.0} against 5: t = 0.48 / sqrt(0.217 / 5) = 2.3040755, df 4.
         Paired {5, 6, 7, 9} - {4, 6.5, 5, 7} = {1, -0.5, 2, 2}: t = 1.125 / sqrt(1.3958333 / 4) = 1.9044331, df 3.
-    Corrections of [0.01, 0.04, 0.03, 0.2]: Benjamini-Hochberg [0.04, 0.0533333, 0.0533333, 0.2]; Yekutieli
+    Corrections (float64, core/padjust64.mojo, lane stats-kit-2) of [0.01, 0.04, 0.03, 0.2]: Benjamini-Hochberg [0.04, 0.0533333, 0.0533333, 0.2]; Yekutieli
         times 25 / 12; Holm [0.04, 0.09, 0.09, 0.2]; Holm-Sidak [0.03940399, 0.087327, 0.087327, 0.2]; Sidak
         [0.03940399, 0.15065344, 0.11470719, 0.5904]; Bonferroni [0.04, 0.16, 0.12, 0.8].
 """
@@ -33,9 +34,11 @@ from checks.native_tests.testsuite_cases import require
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from core.padjust64 import padjust_set, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
+from core.tails64 import student_ppf, student_p
 from bindings.stats_tests_run import (
-    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, fdr_stage,
-    multitest_stage, MT_BONFERRONI, MT_SIDAK, MT_HOLM, MT_HOLM_SIDAK, MT_FDR_BH, MT_FDR_BY,
+    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
+    st_t_tails,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
@@ -43,10 +46,26 @@ from x_prep.stats_tests import (
 )
 
 comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 def _close(got: Float32, want: Float64, tol: Float64, what: String) raises:
     require(abs(Float64(got) - want) <= tol, what + ": " + String(got) + ", expected " + String(want))
+
+
+def _close(got: Float64, want: Float64, tol: Float64, what: String) raises:
+    require(abs(got - want) <= tol, what + ": " + String(got) + ", expected " + String(want))
+
+
+def _rank_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
+    """[statistic, p-value, z, NaN flag] of one feature: the door's float64 tail pass (`st_rank_tails`)."""
+    var vals = List[Float64](length=3, fill=0.0)
+    var base = Int(vals.unsafe_ptr())
+    st_rank_tails(Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=base),
+                  _F64P(unsafe_from_address=base + 8), _F64P(unsafe_from_address=base + 16))
+    var flag = Float64(Int(bitcast[DType.int32](arena[plan.flag])))
+    var out: List[Float64] = [vals[0], vals[1], vals[2], flag]
+    return out^
 
 
 struct _Prog(Movable):
@@ -97,15 +116,13 @@ def _females() -> List[Float32]:
     return v^
 
 
-def _mwu(var x: List[Float32], var y: List[Float32], flags: Int, kmax: Int) raises -> List[Float32]:
+def _mwu(var x: List[Float32], var y: List[Float32], flags: Int, kmax: Int) raises -> List[Float64]:
     var p = _Prog()
     var xo = _vec(p, x^)
     var yo = _vec(p, y^)
     var plan = rank_sum_stage(p.prog, xo, yo, 1, flags, (flags & ST_F_MWU) != 0, kmax)
     var arena = p.run()
-    var out: List[Float32] = [arena[plan.out], arena[plan.out + 1], arena[plan.out + 2],
-                              arena[plan.flag]]
-    return out^
+    return _rank_out(arena, plan, flags & 3)
 
 
 def test_mannwhitneyu_asymptotic() raises:
@@ -142,20 +159,19 @@ def test_rank_sum_nan_policy() raises:
     var omit = _mwu(xs^, _females(), ST_F_MWU + ST_F_CONT + ST_F_OMIT + ST_M_ASYMPTOTIC, -1)
     _close(omit[0], 17.0, 0.0, "U1 with the NaN left out")
     _close(omit[1], 0.11134688653314041, 2e-6, "p with the NaN left out")
-    require(bitcast[DType.int32](omit[3]) == 1, "the NaN flag is set")
+    require(omit[3] == 1.0, "the NaN flag is set")
     var xs2: List[Float32] = [19.0, nan, 22.0, 16.0, 29.0, 24.0]
     var prop = _mwu(xs2^, _females(), ST_F_MWU + ST_F_CONT + ST_M_ASYMPTOTIC, -1)
     require(prop[0] != prop[0] and prop[1] != prop[1], "'propagate' gives NaN")
 
 
-def _sr(var d: List[Float32], flags: Int, zmode: Int, hw: Int) raises -> List[Float32]:
+def _sr(var d: List[Float32], flags: Int, zmode: Int, hw: Int) raises -> List[Float64]:
     var p = _Prog()
     var xo = _vec(p, d^)
     var plan = signed_rank_stage(p.prog, xo, xo.copy(), False, 1, flags + (zmode << ST_Z_SHIFT), zmode,
                                  zmode == ST_Z_WILCOX, hw)
     var arena = p.run()
-    var out: List[Float32] = [arena[plan.out], arena[plan.out + 1], arena[plan.out + 2]]
-    return out^
+    return _rank_out(arena, plan, flags & 3)
 
 
 def _doc_d() -> List[Float32]:
@@ -196,17 +212,22 @@ def test_wilcoxon_zero_methods() raises:
     _close(perm[1], 0.5625, 1e-7, "sign-flip two-sided p (2 * 18 / 64)")
 
 
+def _t_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
+    """The five float64 results of one feature (statistic, p-value, df, standard error, estimate): the door's
+    float64 tail pass (`st_t_tails`)."""
+    var vals = List[Float64](length=5, fill=0.0)
+    st_t_tails(Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    return vals^
+
+
 def _t_two(var a: List[Float32], var b: List[Float32], flags: Int, kind: Int,
-           trim_g: List[Int]) raises -> List[Float32]:
+           trim_g: List[Int]) raises -> List[Float64]:
     var p = _Prog()
     var xo = _vec(p, a^)
     var yo = _vec(p, b^)
     var plan = ttest_ind_stage(p.prog, xo, yo, 1, flags, kind, trim_g)
     var arena = p.run()
-    var out = List[Float32]()
-    for k in range(5):  # small-loop: the five result blocks
-        out.append(arena[plan.out + k])
-    return out^
+    return _t_out(arena, plan, flags & 3)
 
 
 def test_ttest_ind() raises:
@@ -250,75 +271,63 @@ def test_ttest_one_and_paired() raises:
     _close(arena2[plan2.out + 4], 1.125, 1e-6, "paired estimate")
 
 
-def _ps() -> List[Float32]:
-    var v: List[Float32] = [0.01, 0.04, 0.03, 0.2]
+def test_student_quantile() raises:
+    """Lane stats-kit-2: the t quantiles confidence_interval() reads (core/tails64.mojo `student_ppf`): the table
+    values t(0.975; 4) = 2.7764451051977987, t(0.975; 7) = 2.3646242510102993, t(0.95; 1) = 6.313751514675043,
+    and the round trip through the float64 Student tail."""
+    _close(student_ppf(0.975, 4.0), 2.7764451051977987, 1e-12, "t(0.975; 4)")
+    _close(student_ppf(0.975, 7.0), 2.3646242510102993, 1e-12, "t(0.975; 7)")
+    _close(student_ppf(0.95, 1.0), 6.313751514675043, 1e-11, "t(0.95; 1)")
+    _close(student_ppf(0.025, 4.0), -2.7764451051977987, 1e-12, "t(0.025; 4)")
+    _close(student_p(student_ppf(0.9, 6.9288375), 6.9288375, ST_ALT_LESS), 0.9, 1e-13, "the round trip")
+
+
+def _ps() -> List[Float64]:
+    var v: List[Float64] = [0.01, 0.04, 0.03, 0.2]
     return v^
 
 
-def test_false_discovery_control() raises:
-    # a 4 x 2 matrix, the sets along axis 0: column 0 = [0.01, 0.04, 0.03, 0.2], column 1 reversed
-    var p = _Prog()
-    var m: List[Float32] = [0.01, 0.2, 0.04, 0.03, 0.03, 0.04, 0.2, 0.01]
-    var o = p.own(m^)
-    var plan = fdr_stage(p.prog, StOperand(o, 8, 4, 2, 1), 2, False, 0.0, True)
-    var arena = p.run()
-    var want: List[Float64] = [0.04, 0.2, 0.0533333, 0.0533333, 0.0533333, 0.0533333, 0.2, 0.04]
-    for i in range(8):  # small-loop: the eight adjusted values, in the input's layout
-        _close(arena[plan.out + i], want[i], 2e-6, "BH " + String(i))
-    require(bitcast[DType.int32](arena[plan.flag]) == 0, "no p-value is out of range")
-    var q = _Prog()
-    var po = _vec(q, _ps())
-    var by = fdr_stage(q.prog, po, 1, True, 25.0 / 12.0, False)
-    var arena2 = q.run()
-    var want_by: List[Float64] = [0.0833333, 0.1111111, 0.1111111, 0.4166667]
+def _adj(method: Int, cm: Float64, returnsorted: Bool) -> List[Float64]:
+    """The float64 correction of `_ps()` (core/padjust64.mojo `padjust_set`, the door's call)."""
+    var p = _ps()
+    var q = List[Float64](length=4, fill=0.0)
+    var s = List[Float64](length=4, fill=0.0)
+    padjust_set(_F64P(unsafe_from_address=Int(p.unsafe_ptr())), 1, 4, method, cm,
+                _F64P(unsafe_from_address=Int(q.unsafe_ptr())), 1, False, returnsorted,
+                _F64P(unsafe_from_address=Int(s.unsafe_ptr())), 1)
+    _ = p^
+    _ = s^
+    return q^
+
+
+def test_corrections() raises:
+    """Lane stats-kit-2: false_discovery_control's and multipletests' float64 forms (statsmodels' arithmetic)."""
+    var bh = _adj(ADJ_BH, 1.0, False)
+    var want_bh: List[Float64] = [0.04, 0.16 / 3.0, 0.16 / 3.0, 0.2]
     for i in range(4):  # small-loop: the four values
-        _close(arena2[by.out + i], want_by[i], 2e-6, "BY " + String(i))
-
-
-def _mt(method: Int, threshold: Float64, returnsorted: Bool) raises -> List[Float32]:
-    var p = _Prog()
-    var po = _vec(p, _ps())
-    var plan = multitest_stage(p.prog, po, method, threshold, False, returnsorted, 25.0 / 12.0)
-    var arena = p.run()
-    var out = List[Float32]()
-    var bytes = _U32P(unsafe_from_address=Int(arena.unsafe_ptr())).bitcast[UInt8]()
-    for i in range(4):  # small-loop: the four corrected values, then the four reject bytes
-        out.append(arena[plan.out + i])
-    for i in range(4):  # small-loop: the reject bytes
-        out.append(Float32(Int(bytes[plan.mask * 4 + i])))
-    return out^
-
-
-def test_multipletests() raises:
-    var holm = _mt(MT_HOLM, 0.05, False)
+        _close(bh[i], want_bh[i], 1e-15, "BH " + String(i))
+    var by = _adj(ADJ_BY, 25.0 / 12.0, False)
+    for i in range(4):  # small-loop: the four values
+        _close(by[i], min(1.0, want_bh[i] * 25.0 / 12.0), 1e-15, "BY " + String(i))
+    var holm = _adj(ADJ_HOLM, 1.0, False)
     var want_h: List[Float64] = [0.04, 0.09, 0.09, 0.2]
     for i in range(4):  # small-loop: the four values
-        _close(holm[i], want_h[i], 2e-6, "Holm " + String(i))
-    _close(holm[4], 1.0, 0.0, "Holm rejects p = 0.01")
-    _close(holm[5] + holm[6] + holm[7], 0.0, 0.0, "Holm keeps the rest")
-    var hs = _mt(MT_HOLM_SIDAK, 0.05, False)
+        _close(holm[i], want_h[i], 1e-15, "Holm " + String(i))
+    var hs = _adj(ADJ_HOLM_SIDAK, 1.0, False)
     var want_hs: List[Float64] = [0.03940399, 0.087327, 0.087327, 0.2]
     for i in range(4):  # small-loop: the four values
-        _close(hs[i], want_hs[i], 3e-6, "Holm-Sidak " + String(i))
-    var sd = _mt(MT_SIDAK, 1.0 - Float64(0.95) ** 0.25, False)
+        _close(hs[i], want_hs[i], 1e-14, "Holm-Sidak " + String(i))
+    var sd = _adj(ADJ_SIDAK, 1.0, False)
     var want_s: List[Float64] = [0.03940399, 0.15065344, 0.11470719, 0.5904]
     for i in range(4):  # small-loop: the four values
-        _close(sd[i], want_s[i], 3e-6, "Sidak " + String(i))
-    var bf = _mt(MT_BONFERRONI, 0.0125, False)
+        _close(sd[i], want_s[i], 1e-14, "Sidak " + String(i))
+    var bf = _adj(ADJ_BONFERRONI, 1.0, False)
     var want_b: List[Float64] = [0.04, 0.16, 0.12, 0.8]
     for i in range(4):  # small-loop: the four values
-        _close(bf[i], want_b[i], 2e-6, "Bonferroni " + String(i))
-    _close(bf[4], 1.0, 0.0, "Bonferroni rejects p <= alpha / 4")
-    var bh = _mt(MT_FDR_BH, 0.05, False)
-    var want_bh: List[Float64] = [0.04, 0.0533333, 0.0533333, 0.2]
-    for i in range(4):  # small-loop: the four values
-        _close(bh[i], want_bh[i], 2e-6, "fdr_bh " + String(i))
-    var by = _mt(MT_FDR_BY, 0.05, False)
-    _close(by[0], 0.0833333, 2e-6, "fdr_by 0")
-    var srt = _mt(MT_HOLM, 0.05, True)
-    var want_sorted: List[Float64] = [0.04, 0.09, 0.09, 0.2]
+        _close(bf[i], want_b[i], 1e-15, "Bonferroni " + String(i))
+    var srt = _adj(ADJ_HOLM, 1.0, True)
     for i in range(4):  # small-loop: the sorted positions
-        _close(srt[i], want_sorted[i], 2e-6, "Holm returnsorted " + String(i))
+        _close(srt[i], want_h[0] if i == 0 else (0.09 if i < 3 else 0.2), 1e-15, "Holm returnsorted " + String(i))
 
 
 def main() raises:
