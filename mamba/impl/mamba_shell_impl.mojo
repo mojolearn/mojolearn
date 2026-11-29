@@ -217,7 +217,22 @@ def _mamba1_backward_run(a: List[Int], b: Int, l: Int, dm: Int) raises:
 # ===========================================================================
 
 
-struct Mamba1DecodeSession(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29). Mojo's
+# Python type registry is one per process and keys a type by its id, the
+# struct's path plus its parameters. The identical and fast builds of
+# `_mojolearn_mamba` both register these four Python-owned types
+# (bindings/_mojolearn_mamba.mojo add_type); with one id per struct the second
+# tier's import aborted ("multiple Python type objects bound to Mojo type"),
+# so `_backend` refused a second tier of the binding by name. MODE keeps the
+# tiers apart, as SessionLifetime's (autograd/session_lifetime.mojo): each
+# tier's sessions run and free with that tier's code. MODE is never read.
+comptime Mamba1DecodeSession = Mamba1DecodeSessionTier[GLOBAL_NUMERIC_MODE]
+comptime Mamba2DecodeSession = Mamba2DecodeSessionTier[GLOBAL_NUMERIC_MODE]
+comptime Mamba3DecodeSession = Mamba3DecodeSessionTier[GLOBAL_NUMERIC_MODE]
+comptime Mamba3ForwardTape = Mamba3ForwardTapeTier[GLOBAL_NUMERIC_MODE]
+
+
+struct Mamba1DecodeSessionTier[MODE: Int](Movable, Writable):
     """The resident Mamba-1 decode session: ONE executor program
     (`MambaBlockProgram`, the weights a parameter and the state a declared
     state tensor, both uploaded once at open) whose every token is the block
@@ -318,7 +333,7 @@ def _m1_session_load_run(mut s: Mamba1DecodeSession, pw: Int, ph: Int) raises:
 # was removed 2026-11-23, lane/ab-prep-transformer).
 
 
-struct Mamba2DecodeSession(Movable, Writable):
+struct Mamba2DecodeSessionTier[MODE: Int](Movable, Writable):
     """The resident Mamba-2 decode session: one executor program; every
     token is the block step op at L = 1 (`mamba2_block_forward`, stages at
     the carried buf_len). The state fields are views of the program's state
@@ -437,7 +452,7 @@ def _m3_load_weights[wait: Bool = True](ctx: DeviceContext, a: List[Int], dims: 
 # call with `fresh=True`.
 
 
-struct Mamba3DecodeSession(Movable, Writable):
+struct Mamba3DecodeSessionTier[MODE: Int](Movable, Writable):
     """The resident Mamba-3 decode session: one executor program; every
     token is the block step op (stages at the carried buf_len, or the NI47
     window reuse arm). `pending` mirrors the carried flag for export."""
@@ -975,7 +990,7 @@ def _m3_prefill_backward_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, 
 comptime IDN_SAMBA_M3_FORWARD_TAPE = False
 
 
-struct Mamba3ForwardTape(Movable, Writable):
+struct Mamba3ForwardTapeTier[MODE: Int](Movable, Writable):
     var owner: Mamba3PrefillSession
     var consumed: Bool
 

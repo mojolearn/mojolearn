@@ -802,7 +802,17 @@ def _transformer_run[discard_cache: Bool = False](
 # ===========================================================================
 
 
-struct TransformerDecodeSession(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of `_mojolearn_transformer` both register this
+# Python-owned type (bindings/_mojolearn_transformer.mojo add_type). Mojo's
+# Python type registry is one per process and keys a type by its id (the
+# struct's path plus its parameters), so one id aborted the second tier's
+# import and `_backend` refused a second tier by name. MODE keeps the tiers
+# apart, as SessionLifetime's (autograd/session_lifetime.mojo). Never read.
+comptime TransformerDecodeSession = TransformerDecodeSessionTier[GLOBAL_NUMERIC_MODE]
+
+
+struct TransformerDecodeSessionTier[MODE: Int](Movable, Writable):
     """Python-owned device lifetime for one block's decode. No global
     handles and no retained host pointers: every caller buffer is read or
     written inside the call that names it.

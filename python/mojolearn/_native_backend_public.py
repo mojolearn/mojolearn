@@ -97,7 +97,7 @@ def _plans():
             # A deferred member is not loaded merely to inspect it: the
             # original reader stops at the first compiled vendor, so only
             # when no member of the tier is loaded yet is the first one
-            # resolved (dual-tier type registration is not supported by Mojo).
+            # resolved (a unit loads when its family is first used).
             if module is None and not vendors:
                 try:
                     module = getattr(tier, name)

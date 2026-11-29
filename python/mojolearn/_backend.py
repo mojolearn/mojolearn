@@ -2142,7 +2142,8 @@ _CANONICAL_PATHS = {}
 class _CanonicalLoader(importlib.machinery.ExtensionFileLoader):
     """One selected binding under its canonical name, with the checks
     `select()` used to run at import: the vendor read-back and, for a binding
-    that registers Mojo-owned Python types, the one-tier-per-process refusal."""
+    that registers Mojo-owned Python types, the refusal of a second binary of
+    the SAME tier (`_TYPE_REGISTERING`)."""
 
     def __init__(self, fullname, path, check):
         super().__init__(fullname, path)
@@ -2150,19 +2151,19 @@ class _CanonicalLoader(importlib.machinery.ExtensionFileLoader):
 
     def create_module(self, spec):
         # The extension initializes (and registers its types) in
-        # create_module, so the one-tier refusal runs before it.
+        # create_module, so the refusal runs before it. Only a second binary
+        # of the selected tier is refused: the other tier's binary registers
+        # its own type ids (the tier is a parameter of every registered owner,
+        # lane fast-tier-coexist), so both tiers load side by side.
         leaf = self.name.rpartition(".")[2]
-        if leaf in _TYPE_REGISTERING:
-            real = os.path.realpath(self.path)
-            for other in _MODE_CODE:  # glue: the two tier namespaces
-                loaded = sys.modules.get(f"mojolearn._sets.{other}.{leaf}")
-                path = vars(loaded).get("__file__") if loaded is not None else None
-                if path and os.path.realpath(path) != real:
-                    raise ImportError(
-                        f"mojolearn: {leaf} registers Mojo-owned Python types, so one "
-                        f"process can hold only one tier of it, and another tier is "
-                        f"already loaded ({path}). Use one numeric_mode per process "
-                        "for this binding.")
+        if leaf in _TYPE_REGISTERING and _SELECTED in _MODE_CODE:
+            loaded = sys.modules.get(f"mojolearn._sets.{_SELECTED}.{leaf}")
+            path = vars(loaded).get("__file__") if loaded is not None else None
+            if path and os.path.realpath(path) != os.path.realpath(self.path):
+                raise ImportError(
+                    f"mojolearn: {leaf} registers Mojo-owned Python types, and another "
+                    f"{_SELECTED!r} binary of it is already loaded ({path}); one process "
+                    "holds one binary of each tier of this binding.")
         return super().create_module(spec)
 
     def exec_module(self, module):
@@ -2463,14 +2464,20 @@ class _ModeSet:
         return f"<mojolearn binaries: {self.mode}>"
 
 
-#: Bindings that register Mojo-owned Python types (`add_type`). Mojo keys a
-#: registered type by its type id, which two tiers of one binding share, so
-#: a process that initializes BOTH tiers of one of these aborts inside
-#: PyInit ("Error building multiple Python type objects bound to Mojo
-#: type"). `load_set` therefore loads them only when asked for (lane neural,
-#: 2026-09-27: a FAST process's buffer helpers load the IDENTICAL set, which
-#: used to initialize IDENTICAL `_mojolearn_mamba` beside the FAST one and
-#: abort), and `_load_member` refuses a second tier by name instead.
+#: Bindings that register Mojo-owned Python types (`add_type`) and are loaded
+#: only when asked for (never by `load_everything`). Mojo keys a registered
+#: type by its type id; two binaries with the same ids in one process abort
+#: inside PyInit ("Error building multiple Python type objects bound to Mojo
+#: type"). The two TIERS of a binding no longer share ids: the tier is a
+#: parameter of every owner a GPU binding registers (lane fast-tier-coexist,
+#: 2026-11-29; e.g. transformer/transformer_binding_impl.mojo
+#: TransformerDecodeSession), so a process holds both tiers side by side, as a
+#: per-call `numeric_mode=` needs. What is still refused by name, before
+#: PyInit, is a second binary of the SAME tier (a stray file in another
+#: directory), whose ids would collide.
+#: REMOVED 2026-11-29 (lane fast-tier-coexist): the one-tier-per-process
+#: refusal ("Use one numeric_mode per process for this binding"), which the
+#: tier-distinct type ids made unnecessary.
 _TYPE_REGISTERING = frozenset({
     "_mojolearn_mamba", "_mojolearn_transformer", "_mojolearn_byte_lm",
 })
@@ -2499,15 +2506,15 @@ def _load_member(mode, name, path):
         _check_vendor(canonical, name, path)
         sys.modules[full] = canonical
         return canonical
-    if name in _TYPE_REGISTERING:
-        others = [m for m in _MODE_CODE if m != mode and f"mojolearn._sets.{m}.{name}" in sys.modules]
-        if canonical_path or others:
-            raise ImportError(
-                f"mojolearn: {name} registers Mojo-owned Python types, so one "
-                f"process can hold only one tier of it, and another tier is "
-                f"already loaded ({canonical_path or others[0]}). Use one "
-                f"numeric_mode per process for this binding."
-            )
+    if name in _TYPE_REGISTERING and canonical_path and mode == _SELECTED:
+        # Another binary of THIS tier is already initialized under the
+        # canonical name (the same file was shared above): its type ids are
+        # this one's. The other tier's binary is not refused.
+        raise ImportError(
+            f"mojolearn: {name} registers Mojo-owned Python types, and another "
+            f"{mode!r} binary of it is already loaded ({canonical_path}); one "
+            "process holds one binary of each tier of this binding."
+        )
     loader = importlib.machinery.ExtensionFileLoader(full, path)
     spec = importlib.util.spec_from_loader(full, loader, origin=path)
     module = importlib.util.module_from_spec(spec)

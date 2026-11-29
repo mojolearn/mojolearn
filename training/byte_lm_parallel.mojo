@@ -22,7 +22,7 @@ from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.host_parallel import host_parallelize
 from core.step_phase import STEP_PHASE_TIMERS
-from checks.numerics import ftz, identical_mul_add
+from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     ByteTrainer, byte_gradient_device, byte_update_device,
     byte_validate_tokens, byte_validate_optimizer, byte_rollback, _require_device_finite,
@@ -59,7 +59,12 @@ def _upload_from(
     return d^
 
 
-struct ByteParallelTrainer(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29; the note is
+# at training/byte_lm_binding_impl.mojo ByteLMSession). MODE is never read.
+comptime ByteParallelTrainer = ByteParallelTrainerTier[GLOBAL_NUMERIC_MODE]
+
+
+struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
     var contexts: List[DeviceContext]
     var trainers: List[ByteTrainer]
     var total: Optional[DeviceBuffer[DType.float32]]

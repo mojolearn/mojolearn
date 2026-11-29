@@ -60,7 +60,17 @@ from tokenizer.fast.bpe_fast_impl import fast_bpe_trained_copy_into
 from tokenizer.train.bpe_train import TrainedVocabulary
 
 
-struct GpuTrainedHandle(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of this binding both register the two handles
+# below. Mojo's Python type registry is one per process and keys a type by its
+# id (the struct's path plus its parameters): with one id the second tier's
+# import aborted. MODE keeps the tiers apart, as SessionLifetime's
+# (autograd/session_lifetime.mojo). Never read.
+comptime GpuTrainedHandle = GpuTrainedHandleTier[GLOBAL_NUMERIC_MODE]
+comptime GpuBpeHandle = GpuBpeHandleTier[GLOBAL_NUMERIC_MODE]
+
+
+struct GpuTrainedHandleTier[MODE: Int](Movable, Writable):
     """Python-owned result of one `bpe_gpu_train` call, held until `bpe_gpu_trained_copy` has
     copied it into the caller's buffers (the host binding's ABI)."""
 
@@ -76,7 +86,7 @@ struct GpuTrainedHandle(Movable, Writable):
         writer.write("_GpuTrainedHandle(trained=", Bool(self.vocab), ")")
 
 
-struct GpuBpeHandle(Movable, Writable):
+struct GpuBpeHandleTier[MODE: Int](Movable, Writable):
     """Python-owned: the parsed tokenizer (its eot id, its maximum token length) and its device
     tables, uploaded once."""
 

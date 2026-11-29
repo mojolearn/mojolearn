@@ -20,7 +20,19 @@ from training.byte_lm_logits import ByteLogitsScratch
 from core.shared_slot import SharedSlot
 
 
-struct ByteLMSession(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of `_mojolearn_byte_lm` both register this
+# Python-owned type (bindings/_mojolearn_byte_lm.mojo add_type). Mojo's Python
+# type registry is one per process and keys a type by its id (the struct's
+# path plus its parameters), so one id aborted the second tier's import and
+# `_backend` refused a second tier by name. MODE keeps the tiers apart, as
+# SessionLifetime's (autograd/session_lifetime.mojo). Never read. The byte
+# LM's other registered owners (ByteParallelTrainer, ByteOffloadedReplay,
+# ByteModelPool, ByteScheduleSession) carry the same parameter.
+comptime ByteLMSession = ByteLMSessionTier[GLOBAL_NUMERIC_MODE]
+
+
+struct ByteLMSessionTier[MODE: Int](Movable, Writable):
     """Python-owned device lifetime; no global handles or retained host pointers.
 
     Upstream LlamaModel owns its layers across calls:

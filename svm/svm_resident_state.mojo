@@ -66,7 +66,20 @@ def svm_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrig
     return SVM_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-struct SvmResidentLease(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29). Mojo's
+# Python type registry is one per process and keys a type by its id, the
+# struct's path plus its parameters. The identical and fast builds of
+# `_mojolearn_svm` both register this owner, and a process loads both
+# (`_native_family_bridge.connect_bindings`, a per-call `numeric_mode=`): with
+# one id the second `add_type` aborted the import ("multiple Python type
+# objects bound to Mojo type", L40S smoke 88995a9c04). MODE keeps the two
+# apart, as SessionLifetime's (autograd/session_lifetime.mojo), so each tier's
+# owner closes its lease in its own tier's store with its own tier's code.
+# MODE is never read: it only names the type.
+comptime SvmResidentLease = SvmResidentLeaseTier[GLOBAL_NUMERIC_MODE]
+
+
+struct SvmResidentLeaseTier[MODE: Int](Movable, Writable):
     """The native owner of one fitted state's lease: dropping it frees the
     device copies of every machine (a refit, a replaced fitted array, the
     model's death)."""

@@ -6,6 +6,7 @@ state, saved activations and gradient sums. Backward recomputes one layer's
 forward stages. This trades transfers/recomputation for device capacity.
 """
 from std.memory import unsafe_memcpy
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.device_scan import DeviceScanScratch
 from training.byte_lm import (
@@ -142,7 +143,12 @@ def _replay_update(ctx: DeviceContext, first: Int, n: Int,
     _download_range(ctx,next_v,first,chunk.v,n)
 
 
-struct ByteOffloadedReplay(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29; the note is
+# at training/byte_lm_binding_impl.mojo ByteLMSession). MODE is never read.
+comptime ByteOffloadedReplay = ByteOffloadedReplayTier[GLOBAL_NUMERIC_MODE]
+
+
+struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
     var context: Optional[DeviceContext]
     var head: Optional[BytePooledHead]
     var rope: Optional[LlamaRopeTable]

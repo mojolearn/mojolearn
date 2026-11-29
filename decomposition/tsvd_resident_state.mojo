@@ -48,7 +48,14 @@ def tsvd_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOri
     return TSVD_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-struct TsvdResidentLease(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of `_mojolearn_decomp` both register this owner in
+# one process; one type id aborted the second import (svm/svm_resident_state.mojo
+# SvmResidentLease has the whole note). MODE is never read: it only names the type.
+comptime TsvdResidentLease = TsvdResidentLeaseTier[GLOBAL_NUMERIC_MODE]
+
+
+struct TsvdResidentLeaseTier[MODE: Int](Movable, Writable):
     """The native owner of one fitted state's lease: dropping it frees the
     device copy (a refit, a replaced `components_`, the model's death)."""
 

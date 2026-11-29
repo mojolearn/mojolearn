@@ -421,9 +421,11 @@ def _connect_causal_native():
     bindings = {"cpu:identical": _causal_native_connections()}
     vendor = _backend.vendor()
     if vendor not in (None, "cpu"):
-        # Mojo-owned block types permit one tier per process. Connect the
-        # user's selected tier first; other tiers retain their normal admission
-        # refusal instead of claiming the default before a fast constructor.
+        # Connect the user's selected tier first; other tiers retain their
+        # normal admission refusal instead of claiming the default before a
+        # fast constructor. (Both tiers of the block bindings can now load in
+        # one process: their Mojo-owned types carry the tier, lane
+        # fast-tier-coexist. The fast tier is still connected on Apple only.)
         modes = (selected_mode, "identical" if selected_mode == "fast" else "fast")
         for mode in modes:  # glue: connects available compiled modes during package import
             if mode == "fast" and vendor != "metal":

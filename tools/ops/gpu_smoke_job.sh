@@ -15,7 +15,10 @@
 # `tools/ops/measure_candidate.py stage nvidia` leaves them; the lane tree must be the build's commit (the tests and
 # the harness provenance come from it): `tools/release.py candidate` prints the stage, sync and submit lines.
 # Optional: GS_GPU_MB_PER_WORKER (device MB a worker; default the smoke's GPU_MEM_PER_WORKER_MB), GS_STEPS (the
-# smoke's STEPS), GS_MEMORY_FROM (an earlier GPU smoke's results dir: plan each pool from its measured seconds and RSS).
+# smoke's STEPS), GS_MEMORY_FROM (an earlier GPU smoke's results dir: plan each pool from its measured seconds and RSS),
+# GS_NUMERIC_MODE (identical, the default, or fast: the smoke's SMOKE_NUMERIC_MODE, every unit's MOJOLEARN_NUMERIC_MODE;
+# a build with MOJOLEARN_RELEASE_MODES="identical fast" is smoked once per mode, each into its own results dir; the
+# fast run stages its evidence as part smoke-fast; lane fast-tier-coexist, 2026-11-29).
 #
 # PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU, parallel by default): one process per unit (public
 # module, lane, test file), workers = the core allocation (cgroup quota, not the 128 host CPUs) capped by the GPU's
@@ -74,6 +77,8 @@ gs_preflight() {   # PREFLIGHT lines; 0 when the job would start, 4 otherwise
     [ -n "${MOJOLEARN_RESULTS_DIR:-}" ] || pf_fail "MOJOLEARN_RESULTS_DIR is not set"
     [ "$fails" -eq 0 ] && return 0 || return 4
 }
+GS_MODE="${GS_NUMERIC_MODE:-identical}"
+case "$GS_MODE" in identical|fast) ;; *) echo "GSMOKE GS_NUMERIC_MODE is identical or fast, not $GS_MODE"; exit 4 ;; esac
 if [ "${1:-}" = --preflight ]; then gs_preflight; exit $?; fi
 
 RES="${MOJOLEARN_RESULTS_DIR:?gpu_smoke_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}"
@@ -84,6 +89,7 @@ printf '%s\n' "$pf" | sed 's/^PREFLIGHT/GSMOKE preflight/'
 . "$HERE/box_cores_lib.sh"
 echo "GSMOKE allocation: $(alloc_cores) core(s) of $(nproc) visible, $(( $(alloc_mem_kb) / 1048576 )) GiB available"
 echo "GSMOKE gpu: $(nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader 2> /dev/null | head -n 1)"
+echo "GSMOKE numeric mode: $GS_MODE"
 
 # The venv and the downloaded extras live outside the results dir (it is uploaded to R2) and go when the job ends.
 SCRATCH="$(mktemp -d "${TMPDIR:-/root}/gsmoke-XXXXXX")"
@@ -98,14 +104,14 @@ trap 'kill "$sp" "$gp" 2> /dev/null; rm -rf "$SCRATCH"' EXIT
 
 t0=$SECONDS
 [ -n "${GS_STEPS:-}" ] && export STEPS="$GS_STEPS"
-SMOKE_SIDE=gpu VENV="$SCRATCH/venv" SOURCE_COMMIT="$(tree_commit "$REPO")" \
+SMOKE_SIDE=gpu SMOKE_NUMERIC_MODE="$GS_MODE" VENV="$SCRATCH/venv" SOURCE_COMMIT="$(tree_commit "$REPO")" \
     SMOKE_GPU_MB_PER_WORKER="${GS_GPU_MB_PER_WORKER:-}" MEMORY_FROM="${GS_MEMORY_FROM:-}" TMPDIR="$SCRATCH" \
     bash "$HERE/wheel_verify_smoke.sh" "$GS_WHEEL_DIR" "$RES/smoke" > "$RES/logs/smoke.log" 2>&1
 rc=$?
 kill "$sp" "$gp" 2> /dev/null; wait "$sp" "$gp" 2> /dev/null
 
 S="$RES/smoke/SUMMARY.txt"
-grep -E '^# (gpu|parallel plan|allocation)' "$S" 2> /dev/null | sed 's/^# /GSMOKE /'
+grep -E '^# (gpu|parallel plan|allocation|numeric mode)' "$S" 2> /dev/null | sed 's/^# /GSMOKE /'
 # one line per step: its verdict and the first 200 characters of its summary line
 grep -E '^[a-z-]+ rc=' "$S" 2> /dev/null | while read -r step rest; do
     case "$rest" in rc=0\ *) v=PASS ;; *) v=FAIL ;; esac
@@ -118,7 +124,8 @@ printf 'smoke\t%s\t%s\t\t\tbusy cores %s of %s\n' "$rc" "$((SECONDS - t0))" "$(b
 # The in-repo evidence (verify-complete, Andrew 2026-11-26): SUMMARY.txt and the failed lanes and tests of every pool,
 # staged under evidence/nvidia/smoke; the Mac's fetch (`tools/box_persist.py fetch --tag <tag> --extract --evidence`)
 # writes it into verification/latest/nvidia/smoke/.
-python3 "$REPO/tools/verification_evidence.py" stage --results "$RES" --column nvidia --part smoke \
-    --out "$RES/evidence/nvidia/smoke" || echo "GSMOKE evidence not staged"
+GS_PART=smoke; [ "$GS_MODE" = fast ] && GS_PART=smoke-fast
+python3 "$REPO/tools/verification_evidence.py" stage --results "$RES" --column nvidia --part "$GS_PART" \
+    --out "$RES/evidence/nvidia/$GS_PART" || echo "GSMOKE evidence not staged"
 echo "GSMOKE done rc=$rc summary=$S"
 exit "$rc"
