@@ -635,6 +635,20 @@ def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():
     assert _same(adata.uns["group_co_occurrence"]["interval"], np.asarray(interval))
 
 
+def test_gr_ripley_writes_squidpys_long_frames():
+    # api-gaps-sc: Squidpy's uns layout (squidpy gr/_ripley.py:195, 204-210)
+    adata = _spatial()
+    mla.gr.ripley(adata, "group", mode="L", n_simulations=3, n_steps=5, seed=0)
+    res = adata.uns["group_ripley_L"]
+    assert sorted(res) == ["L_stat", "bins", "pvalues", "sims_stat"]
+    codes = adata.obs["group"].cat.codes.to_numpy()
+    direct = mojolearn.ripley(adata.obsm["spatial"], codes, mode="L", n_simulations=3, n_steps=5, seed=0)
+    frame = res["L_stat"]
+    assert list(frame.columns) == ["bins", "group", "stats"] and len(frame) == 5 * len(direct["clusters"])
+    assert _same(frame["stats"].to_numpy(), np.asarray(direct["L_stat"]).reshape(-1))
+    assert list(res["sims_stat"].columns) == ["bins", "simulations", "stats"] and len(res["sims_stat"]) == 15
+
+
 def test_gr_spatial_autocorr_frame_by_gene():
     adata = _spatial()
     mla.gr.spatial_neighbors(adata, n_neighs=6)

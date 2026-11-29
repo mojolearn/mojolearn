@@ -885,14 +885,15 @@ FUNCTIONS = (
          P("metric", "euclidean", "metric"), P("n_neigh", 2, "n_neigh"), P("n_simulations", 100, "n_simulations"),
          P("n_observations", 1000, "n_observations"), P("max_dist", None, "max_dist"), P("n_steps", 50, "n_steps"),
          P("seed", None, "seed"), _COPY),
-        (O("uns", "{cluster_key}_ripley_{mode}", None, ("dict_result", None)),),
+        (O("uns", "{cluster_key}_ripley_{mode}", None, ("ripley_frames", None)),),
         "main",
         """Ripley's statistics of the clusters, as Squidpy's ``gr.ripley``.
 
         Runs :func:`mojolearn.ripley` on ``obsm[spatial_key]`` and the categorical ``obs[cluster_key]``
-        and writes ``uns[cluster_key + '_ripley_' + mode]``: the result's arrays (``'<mode>_stat'``,
-        ``'sims_stat'``, ``'bins'``, ``'pvalues'``, ``'clusters'``, ``'area'``), its tables as arrays
-        rather than Squidpy's long data frame.
+        and writes ``uns[cluster_key + '_ripley_' + mode]`` in Squidpy's layout: ``'<mode>_stat'``, a long
+        data frame with the columns ``bins``, ``cluster_key`` and ``stats`` (every radius of each cluster,
+        the clusters in category order), ``'sims_stat'``, the same with a ``simulations`` column,
+        ``'bins'`` and ``'pvalues'``.
 
         Parameters
         ----------
@@ -1173,6 +1174,23 @@ def _pack(adata, args, model, result, value):
         return _np.asarray(result[what])
     if kind == "dict_result":  # a returned dict of arrays, each as an array view
         return {name: _np.asarray(item) for name, item in result.items()}  # over the result's keys
+    if kind == "ripley_frames":
+        # Squidpy's uns layout of gr.ripley (squidpy gr/_ripley.py:194-198, `_reshape_res` :203-210): each table
+        # as a long frame (bins, label, stats), one block of every radius per label. A layout of the kernel's
+        # arrays (the bins repeated, the labels named), no value computed here.
+        bins = _np.asarray(result["bins"])
+        names = adata.obs[args["cluster_key"]].cat.categories.take(_np.asarray(result["clusters"]))
+
+        def long(values, labels, var_name):
+            return _pandas.DataFrame({"bins": _np.tile(bins, len(labels)),
+                                      var_name: _pandas.Categorical(_np.repeat(_np.asarray(labels), len(bins))),
+                                      "stats": _np.asarray(values).reshape(-1)})
+
+        stat = _np.asarray(result[f"{args['mode']}_stat"])
+        sims = _np.asarray(result["sims_stat"])
+        return {f"{args['mode']}_stat": long(stat, names, args["cluster_key"]),
+                "sims_stat": long(sims, _np.arange(sims.shape[0]), "simulations"),
+                "bins": bins, "pvalues": _np.asarray(result["pvalues"])}
     if kind == "spatial_meta":  # Squidpy's uns[key_added + '_neighbors']
         return {"connectivities_key": args["key_added"] + "_connectivities",
                 "distances_key": args["key_added"] + "_distances",
