@@ -15,7 +15,15 @@ __all__ = ["mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "tt
 
 
 class _TestResult:
-    """Result of a statistical test. It unpacks as ``statistic, pvalue``."""
+    """Result of a statistical test. It unpacks as ``statistic, pvalue``.
+
+    Like SciPy's result objects (``scipy._lib._bunch._make_tuple_bunch``) it compares and hashes as the tuple
+    ``(statistic, pvalue)`` and has ``_fields``, ``_extra_fields`` and ``_asdict()``.
+    """
+
+    _fields = ("statistic", "pvalue")
+    _extra_fields = ()
+    _field_defaults = {}
 
     def __iter__(self):
         return iter((self.statistic, self.pvalue))
@@ -25,6 +33,16 @@ class _TestResult:
 
     def __getitem__(self, index):
         return (self.statistic, self.pvalue)[index]
+
+    def __eq__(self, other):
+        return tuple(self) == (tuple(other) if isinstance(other, (_TestResult, tuple)) else other)
+
+    def __hash__(self):
+        return hash(tuple(self))
+
+    def _asdict(self):
+        """The fields and the extra attributes as a dict, as SciPy's ``_asdict``."""
+        return {name: getattr(self, name) for name in self._fields + self._extra_fields if hasattr(self, name)}
 
     def __repr__(self):
         return f"{type(self).__name__}(statistic={self.statistic!r}, pvalue={self.pvalue!r})"
@@ -93,6 +111,17 @@ class TtestResult(_TestResult):
         ``high``.
     """
 
+    _extra_fields = ("df",)
+
+    # SciPy keeps these two private (TtestResult.__init__, scipy/stats/_stats_py.py:6058-6060)
+    @property
+    def _standard_error(self):
+        return self.standard_error
+
+    @property
+    def _estimate(self):
+        return self.estimate
+
     def __repr__(self):
         return (f"TtestResult(statistic={self.statistic!r}, pvalue={self.pvalue!r}, df={self.df!r})")
 
@@ -127,7 +156,19 @@ class TtestResult(_TestResult):
 
 
 class ConfidenceInterval:
-    """A confidence interval: ``low`` and ``high`` (floats or float64 Arrays). It unpacks as ``low, high``."""
+    """A confidence interval: ``low`` and ``high`` (floats or float64 Arrays). It unpacks as ``low, high`` and
+    compares as that tuple, like SciPy's ``ConfidenceInterval`` namedtuple."""
+
+    _fields = ("low", "high")
+
+    def __eq__(self, other):
+        return tuple(self) == (tuple(other) if isinstance(other, (ConfidenceInterval, tuple)) else other)
+
+    def __hash__(self):
+        return hash(tuple(self))
+
+    def _asdict(self):
+        return {"low": self.low, "high": self.high}
 
     def __iter__(self):
         return iter((self.low, self.high))

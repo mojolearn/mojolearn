@@ -490,6 +490,16 @@ class KstestResult(tuple):
         +1 when the first sample's distribution function is above the second's there, else -1.
     """
 
+    # SciPy's tuple bunch (scipy/stats/_stats_py.py:7456-7457): the pair's names and the two extra attributes
+    _fields = ("statistic", "pvalue")
+    _extra_fields = ("statistic_location", "statistic_sign")
+    _field_defaults = {}
+
+    def _asdict(self):
+        """The fields and the extra attributes as a dict, as SciPy's ``_asdict`` (the door sets all four in the
+        instance dictionary)."""
+        return dict(self.__dict__)
+
 
 class LogitInferenceResults:
     """The result of :func:`logistic_inference`, with statsmodels' ``Logit`` result names (see there)."""
