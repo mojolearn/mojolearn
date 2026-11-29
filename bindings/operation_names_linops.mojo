@@ -43,6 +43,10 @@ comptime LINOPS_OPN_FAMILY_RS_BOOTSTRAP = 23
 comptime LINOPS_OPN_FAMILY_RS_PERMUTATION_TEST = 24
 comptime LINOPS_OPN_FAMILY_RS_MONTE_CARLO_INTEGRATE = 25
 comptime LINOPS_OPN_FAMILY_RS_RESAMPLE_INDICES = 26
+# The pharmacometrics functions (lane nlme-sim-1, 2026-11-29; bindings/linalg_ops_pmx_door.mojo), owner word
+# FR_PMX: appended after every older leaf, so no older code moves and no older owner test sees them.
+comptime LINOPS_OPN_FAMILY_PM_VPC = 27
+comptime LINOPS_OPN_FAMILY_PM_NPDE = 28
 
 
 def operation_names_linops(mut names: List[String], mut leaves: List[Int]):
@@ -101,3 +105,13 @@ def operation_names_linops(mut names: List[String], mut leaves: List[Int]):
     leaves.append(LINOPS_OPN_FAMILY_RS_MONTE_CARLO_INTEGRATE)
     names.append("family_rs_resample_indices")
     leaves.append(LINOPS_OPN_FAMILY_RS_RESAMPLE_INDICES)
+
+
+def operation_names_pm(mut names: List[String], mut leaves: List[Int]):
+    """The `family_pm_*` names (owner FR_PMX), straight-line appends once per process. Registered by
+    bindings/native_operation_codes.mojo `_family_names` after pk-ode-1's `family_pk_*` names (merge-wave-3,
+    2026-11-29), so every older name keeps its table code; the leaves stay 27-28 of this file."""
+    names.append("family_pm_vpc")
+    leaves.append(LINOPS_OPN_FAMILY_PM_VPC)
+    names.append("family_pm_npde")
+    leaves.append(LINOPS_OPN_FAMILY_PM_NPDE)

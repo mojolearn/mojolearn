@@ -168,14 +168,18 @@ def nlme_normal(seed: UInt64, stream: UInt64, idx: UInt64) -> Float32:
 
 
 def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
-                          subject: Int, eta_out: NF, out: NF):
+                          subject: Int, replicate: Int, n_sub: Int, eta_out: NF, out: NF):
     """Simulated DV of each observation record (NaN elsewhere) under the
     model at phi, with this subject's eta drawn from N(0, OMEGA) and written
-    to eta_out."""
+    to eta_out. Replicate r of subject i draws from its own streams,
+    unit u = r n_sub + i (eta stream 2u, residual stream 2u + 1; lane
+    nlme-sim-1): replicate 0 is the single simulation's draws, and no
+    replicate depends on the launch shape or the replicate count."""
     var par = subject_params(s, phi, cov)
+    var unit = replicate * n_sub + subject
     var z = Vec8(0.0)
     for a in range(s.q):
-        z[a] = nlme_normal(seed, UInt64(2 * subject), UInt64(a))
+        z[a] = nlme_normal(seed, UInt64(2 * unit), UInt64(a))
     var et = Vec8(0.0)
     for a in range(s.q):
         var acc = Float32(0.0)
@@ -191,5 +195,5 @@ def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, co
         if not _is_obs(ri, r) or not par.ok or not ind.ok:
             continue
         var f = obs_jet[False](s, mc, md, rf, ri, r).v
-        var eps = nlme_normal(seed, UInt64(2 * subject + 1), UInt64(r - r0))
+        var eps = nlme_normal(seed, UInt64(2 * unit + 1), UInt64(r - r0))
         out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))

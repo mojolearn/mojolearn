@@ -16,7 +16,7 @@ from bindings.operation_names_cfb import operation_names_cfb
 from bindings.operation_names_mix import operation_names_mix
 from bindings.operation_names_mani import operation_names_mani
 from bindings.operation_names_low import operation_names_low
-from bindings.operation_names_linops import operation_names_linops
+from bindings.operation_names_linops import operation_names_linops, operation_names_pm
 from bindings.operation_names_classical import (
     operation_names_classical, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
 )
@@ -303,6 +303,10 @@ comptime FR_LOW = 21
 comptime FR_LINALG_OPS = 22
 # lane pk-ode-1 (2026-11-29): the pharmacometrics functions (`family_pk_*`), served by the linalg door.
 comptime FR_PKPD = 23
+# `family_pm_*` (lane nlme-sim-1, 2026-11-29; owner word renumbered 23 -> 24 by merge-wave-3, after pk-ode-1's
+# FR_PKPD): the pharmacometrics diagnostics, bindings/linalg_ops_pmx_door.mojo on the linalg door, after every older
+# owner so the linalg owners stay one block (FR_LOW .. FR_PMX).
+comptime FR_PMX = 24
 # The estimator-argument binding step that runs before the owner.
 comptime FR_PRE_NONE = 0
 # TOMBSTONE: FR_PRE_ESTIMATORS (1: the per-call `estimator_arguments(model, "_mojolearn_estimators", ...)` step of
@@ -348,7 +352,7 @@ def family_route_cluster(route: Int) -> Bool:
 #   FAMILY_DOOR_METRICS   `family_metrics_native_call`, `_mojolearn_runtime_metrics_host`:
 #                         FR_METRIC, FR_MCLS, FR_MEXP
 #   FAMILY_DOOR_LINALG    `family_linalg_native_call`, `_mojolearn_runtime_linalg_host`:
-#                         FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_PKPD
+#                         FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_PKPD, FR_PMX
 #   FAMILY_DOOR_PARALLEL  `family_parallel_native_call`, `_mojolearn_runtime_parallel_host`:
 #                         FR_PAR_PUBLIC, FR_PAR_RUN (the drivers run an owner of
 #                         any family)
@@ -397,7 +401,8 @@ comptime OP_DOOR_COUNT = 7
 #   "cluster"     OP_DOOR_CLUSTER: `family_density_*`, `family_kmeans_*`, `family_xc_*`, `family_xn_*`,
 #                 `family_hdbscan_public_*`, `family_cfa_*`, `family_cfb_*`, `family_mix_*`
 #   "metrics"     OP_DOOR_METRICS: `family_metric_*`, `family_mcls_*`, `family_mexp_*`
-#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`, `family_pk_*`
+#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`, `family_pk_*`,
+#                 `family_pm_*`
 #   "parallel"    OP_DOOR_PARALLEL: `family_par_public`, `family_par_run` (the drivers run every family's owner
 #                 statically, inside the parallel host)
 #   "family"      every door of a `family_*` operation: what python/mojolearn/_native_family_bridge.py `connect()`
@@ -485,12 +490,13 @@ def family_owner_door(owner: Int) -> Int:
         return FAMILY_DOOR_CLUSTER
     if owner == FR_METRIC or owner == FR_MCLS or owner == FR_MEXP:
         return FAMILY_DOOR_METRICS
-    if owner == FR_CHOL or owner == FR_LOW or owner == FR_LINALG_OPS:
+    comptime assert FR_LINALG_OPS == FR_LOW + 1 and FR_PKPD == FR_LOW + 2 and FR_PMX == FR_LOW + 3, "family owners: LOW, LINALG_OPS, PKPD and PMX are one block"
+    # one range test for the block (it was two equality tests for LOW and LINALG_OPS, then pk-ode-1's FR_PKPD test
+    # after the parallel one; merge-wave-3 folded FR_PKPD into the block): no owner pays more
+    if owner == FR_CHOL or (owner >= FR_LOW and owner <= FR_PMX):
         return FAMILY_DOOR_LINALG
     if owner == FR_PAR_PUBLIC or owner == FR_PAR_RUN:
         return FAMILY_DOOR_PARALLEL
-    if owner == FR_PKPD:  # lane pk-ode-1: after every older owner's test
-        return FAMILY_DOOR_LINALG
     return FAMILY_DOOR_KERNEL
 
 
@@ -563,6 +569,8 @@ def family_route(operation: String) -> Int:
         owner = FR_LINALG_OPS
     elif operation.startswith("family_pk_"):  # lane pk-ode-1: after every older prefix
         owner = FR_PKPD
+    elif operation.startswith("family_pm_"):  # lane nlme-sim-1: after every older prefix (pk-ode-1's included)
+        owner = FR_PMX
     return owner + FR_PRE_SCALE * pre + (FR_CLUSTER_FLAG if cluster else 0)
 
 
@@ -635,6 +643,8 @@ def _family_names(mut names: List[String], mut leaves: List[Int]):
     operation_names_linops(names, leaves)
     _leaves_pad(names, leaves)
     operation_names_pkpd(names, leaves)  # lane pk-ode-1: after every family owner's names (codes hold within one build)
+    _leaves_pad(names, leaves)
+    operation_names_pm(names, leaves)  # lane nlme-sim-1 (placed by merge-wave-3): after pk-ode-1's names
     _leaves_pad(names, leaves)
 
 

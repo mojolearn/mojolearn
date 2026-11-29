@@ -534,7 +534,21 @@ def _nlme_simulate[C: NlmeColumn](model: PythonObject, args: PythonObject, conte
     if seed < 0:
         raise Error("ValueError: seed must be a non-negative integer")
     req.seed = UInt64(seed)
+    # n_replicates (lane nlme-sim-1): None is one simulation, returned as one row per record (as before); an int
+    # K >= 1 is K replicates in the one launch, returned as (K, n_records). Read once per call.
+    var reps = py_item(args, PythonObject(12))
+    var stacked = not (reps is None)
+    req.n_rep = 1
+    if stacked:
+        var b = native_loaded_module("builtins")
+        if py_type(reps) is not b.int:
+            raise Error("TypeError: n_replicates must be an int or None")
+        req.n_rep = Int(py=reps)
+        if req.n_rep < 1:
+            raise Error("ValueError: n_replicates must be at least 1")
     var cols = _admit_records(args, 0, False, parsed.model, parsed.ncov_needed, context)
+    if req.n_rep * cols.input.n >= 2147483647:
+        raise Error("ValueError: n_replicates times the records exceeds 2^31")
     var sim = List[Float32]()
     var order = List[Int]()
     with GILReleased(Python()):
@@ -542,7 +556,31 @@ def _nlme_simulate[C: NlmeColumn](model: PythonObject, args: PythonObject, conte
         order = rec.order.copy()
         sim = C.simulate(rec^, req)
     _ = cols^
-    return _scatter(sim, 1, order, 0, context)
+    if not stacked:
+        return _scatter(sim, 1, order, 0, context)
+    return _scatter_replicates(sim, req.n_rep, order, context)
+
+
+def _scatter_replicates(sim: List[Float32], n_rep: Int, order: List[Int], context: PythonObject) raises -> PythonObject:
+    """A (n_rep, n) float32 array: replicate r's sorted records (sim[r n ..]) back in input order, parallel over
+    (replicate, chunk) units (lane nlme-sim-1; `_scatter` per replicate)."""
+    var n = len(order)
+    var arr = admitted_storage(Python.tuple(n_rep, n), "<f4", context)
+    var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
+    var src = _F32P(unsafe_from_address=Int(sim.unsafe_ptr()))
+    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
+    var chunks = max(1, min(64, (n + 4095) // 4096))
+    var chunk = (n + chunks - 1) // chunks
+
+    def task(t: Int) {imm dst, imm src, imm op, imm chunk, imm chunks, imm n}:
+        var r = t // chunks
+        var c = t % chunks
+        for p in range(c * chunk, min(n, c * chunk + chunk)):  # driver-loop: over one chunk's records (parallel units)
+            dst[r * n + op[p]] = src[r * n + p]
+
+    with GILReleased(Python()):
+        host_parallelize(task, n_rep * chunks)
+    return arr
 
 
 def nlme_door[C: NlmeColumn](args_ptr: PyObjectPtr) -> PyObjectPtr:

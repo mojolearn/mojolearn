@@ -320,6 +320,11 @@ diffusion_pseudotime	not yet in a release verification
 # sc-scrublet-1 begin: the doublet detector
 Scrublet	not yet in a release verification
 # sc-scrublet-1 end
+# nlme-sim-1 begin: the pharmacometric simulation diagnostics
+pharmacometrics	not yet in a release verification
+vpc	not yet in a release verification
+npde	not yet in a release verification
+# nlme-sim-1 end
 # scvi-1 begin: the special-function family of ops.Session
 Session.lgamma	not yet in a release verification
 Session.digamma	not yet in a release verification

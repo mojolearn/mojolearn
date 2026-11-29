@@ -29,7 +29,8 @@ from providers.python.lowbit_weight_pyapi_door import lowbit_weight_operation, l
 from bindings.pkpd_native_door import pkpd_operation
 from bindings.native_operation_codes import (
     operation_table, OP_ROUTE_FAMILY, family_route, family_route_owner, OP_LEAF_NONE,
-    FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_PKPD)
+    FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_PKPD, FR_PMX)
+from bindings.linalg_ops_pmx_door import pm_operation
 
 
 def family_linalg_operation_routed(model: PythonObject, route: Int, leaf: Int, operation: String,
@@ -57,6 +58,11 @@ def family_linalg_operation_routed(model: PythonObject, route: Int, leaf: Int, o
         if leaf == OP_LEAF_NONE:
             raise Error("RuntimeError: unknown pharmacometrics operation " + operation)
         return pkpd_operation(leaf, args, context)
+    if owner == FR_PMX:
+        # lane nlme-sim-1: tested after every older owner (FR_PKPD included), so no older operation pays this compare
+        if leaf == OP_LEAF_NONE:
+            raise Error("RuntimeError: unknown pharmacometrics operation " + operation)
+        return pm_operation(leaf, args, context)
     raise Error("RuntimeError: unknown family operation " + operation)
 
 

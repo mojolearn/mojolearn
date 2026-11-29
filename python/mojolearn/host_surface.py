@@ -116,7 +116,9 @@ EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence
                    # lane fft-1 (2026-11-29): mojolearn.fft, `_surface_fft.py`
                    "fft",
                    # lane image-resample (2026-11-29): mojolearn.image (_surface_image.py)
-                   "image")
+                   "image",
+                   # lane nlme-sim-1 (2026-11-29): mojolearn.pharmacometrics, `_surface_pmx.py`
+                   "pmx")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
@@ -4663,7 +4665,7 @@ FAMILIES = (
         routes="_mojolearn_nlme",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("nlme",),
+        training_lanes=("nlme", "pmx-nlme-replicates"),  # lane nlme-sim-1: simulate(n_replicates=K)
         inference_lanes=(),
         forest_kinds=(),
         classes=("NonlinearMixedEffects",),

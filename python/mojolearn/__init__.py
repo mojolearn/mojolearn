@@ -346,6 +346,8 @@ _LAZY_NAMES = {
     "pkpd": None,
     # lane image-resample (2026-11-29): the image and volume resampling functions (mojolearn.image)
     "image": None,
+    # the pharmacometrics expansion lane (lane nlme-sim-1): the module itself, loaded on first touch
+    "pharmacometrics": None,
 }
 
 __all__ = [
@@ -491,6 +493,7 @@ __all__ = [
     "NonlinearMixedEffects",
     "pkpd",  # lane pk-ode-1
     "image",
+    "pharmacometrics",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

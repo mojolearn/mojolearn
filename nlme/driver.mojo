@@ -72,8 +72,9 @@ trait NlmeBackend(Movable):
         """Replace the accepted etas (n_sub x MQ)."""
         ...
 
-    def simulate(mut self, phi: List[Float32], seed: UInt64) raises -> List[Float32]:
-        """Simulated DV of every sorted record (NaN off observations); the
+    def simulate(mut self, phi: List[Float32], seed: UInt64, n_rep: Int) raises -> List[Float32]:
+        """Simulated DV of every sorted record (NaN off observations), n_rep replicates one after another
+        (replicate r at [r n_rec, (r + 1) n_rec)); replicate 0's
         drawn etas become the accepted etas."""
         ...
 

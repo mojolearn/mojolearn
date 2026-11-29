@@ -148,6 +148,9 @@
       ],
       "x_fft": [
         "_mojolearn_x_fft"
+      ],
+      "x_pmx": [
+        "_mojolearn_x_pmx"
       ]
     },
     "host": {
@@ -366,6 +369,9 @@
       ],
       "x_fft": [
         "_mojolearn_x_fft_host"
+      ],
+      "x_pmx": [
+        "_mojolearn_x_pmx_host"
       ]
     }
   }

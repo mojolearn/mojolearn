@@ -218,7 +218,9 @@
   ],
   "nlme": [
    "_mojolearn_nlme",
-   "_mojolearn_nlme_host"
+   "_mojolearn_nlme_host",
+   "_mojolearn_x_pmx",
+   "_mojolearn_x_pmx_host"
   ],
   "pkpd": [
    "_mojolearn_pkpd",
@@ -231,6 +233,23 @@
  },
  "lanes": {
   "agglomerative": "cluster",
+  "pmx-nlme-replicates": "nlme",
+  "pmx-npde": [
+   "linalg",
+   "nlme"
+  ],
+  "pmx-npde-inverse": [
+   "linalg",
+   "nlme"
+  ],
+  "pmx-vpc": [
+   "linalg",
+   "nlme"
+  ],
+  "pmx-vpc-pc-blq": [
+   "linalg",
+   "nlme"
+  ],
   "agglomerative-fit-predict": "cluster",
   "arima": [
    "decomp",
@@ -6352,6 +6371,14 @@
    [
     "_surface_metrics.py",
     "metrics"
+   ],
+   [
+    "_surface_pmx.py",
+    "nlme"
+   ],
+   [
+    "pharmacometrics.py",
+    "nlme"
    ],
    [
     "_surface_prep.py",
