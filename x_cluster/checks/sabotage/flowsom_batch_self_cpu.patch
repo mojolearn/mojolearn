@@ -1,0 +1,15 @@
+diff --git a/x_cluster/flowsom_bodies.mojo b/x_cluster/flowsom_bodies.mojo
+index ddfff186bf..bb3421ea31 100644
+--- a/x_cluster/flowsom_bodies.mojo
++++ b/x_cluster/flowsom_bodies.mojo
+@@ -218,6 +218,10 @@ def fs_batch_cell(sums: FPtr, m: Int, d: Int, nhbr: FPtr, thr: Float32, gauss: B
+     var den = Float32(0)
+     for cc in range(m):
+         var h = fs_hood(nhbr[cc * m + j], thr, gauss)
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE flowsom-cpu (lane flowsom-1): a code leaves itself out of its batch mean
++            if cc == j:
++                h = Float32(0)
+         if h > Float32(0):
+             num = _a(num, _m(h, sums[cc * w + f]))
+             den = _a(den, _m(h, sums[cc * w + d]))

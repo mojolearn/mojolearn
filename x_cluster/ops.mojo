@@ -231,6 +231,93 @@ trait ClusterOps(Movable):
         """dst (n x d) = Z minus the mixture of experts' batch terms (`hm_correct_cell`)."""
         ...
 
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        """Lane flowsom-1 (Harmony reference_values): the ridge design codes moe (int, n x c; a reference level -1)
+        and the reference-cell flags refc (int, n) of the level codes and the reference levels reflev (int, nb)
+        (`hm_reference_cell`). Called only by a fit given reference values."""
+        ...
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        """`hm_ridge` of the design with reference values (lane flowsom-1): the same folds over `hm_ridge_a_part[True]`
+        and `hm_ridge_rhs_part[True]` on the design codes moe and the flags refc. Called only by a fit given
+        reference values."""
+        ...
+
+    # ---------------------------------------------------------------- FlowSOM (lane flowsom-1, 2026-11-29)
+    # One body each in x_cluster/flowsom_bodies.mojo; the driver is x_cluster/flowsom.mojo. Methods only the
+    # FlowSOM driver calls: no existing primitive changed.
+
+    def fs_scale(mut self, src: Int, n: Int, d: Int, w: Int, divide: Bool, dst: Int) raises:
+        """dst (n x d) = src times (divide: over) the column weights w (`fs_scale_cell`); in place allowed."""
+        ...
+
+    def fs_grid(mut self, xdim: Int, m: Int, dst: Int) raises:
+        """dst (m x m) = the chebyshev distance of the units' grid positions (`fs_grid_cell`)."""
+        ...
+
+    def fs_online(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, nhbr: Int, distf: Int, gauss: Bool, s0: Int, s1: Int,
+        niter: Int, seed: UInt64, a0: Float32, a1: Float32, r0: Float32, r1: Float32,
+    ) raises:
+        """Steps [s0, s1) of the online SOM (R FlowSOM's `som.c` order): step s draws row `fs_draw(seed, s, n)`,
+        finds its nearest code (`fs_nearest`) and moves every code by `fs_hood` of its map distance to it at the
+        radius and rate of `fs_sched(., ., s, niter)` (`fs_online_update`). Sequential in s by the algorithm;
+        each step's codes in parallel."""
+        ...
+
+    def fs_assign(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, distf: Int, labels: Int, dist: Int, report: Bool
+    ) raises:
+        """labels (int, n), dist (n) = each row's nearest code and its distance (`fs_assign_row`)."""
+        ...
+
+    def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
+        """sums (m x (d + 1)) = each code's assigned rows' feature sums and count (`fs_sums_part`, then
+        `fs_fold_cell`). `parts`: a float slot of `fs_sums_words(n, m, d)` words."""
+        ...
+
+    def fs_batch(mut self, sums: Int, m: Int, d: Int, nhbr: Int, thr: Float32, gauss: Bool, codes: Int) raises:
+        """codes (m x d) = the neighbourhood means of the code sums (`fs_batch_cell`)."""
+        ...
+
+    def fs_moments(mut self, x: Int, n: Int, d: Int, mean: Int, cov: Int, parts: Int) raises:
+        """mean (d) and the covariance cov (d x d, divisor n - 1) of x (`fs_colsum_part` / `fs_cov_part`, then
+        `fs_scaled_fold_cell`). `parts`: a float slot of `fs_moment_words(n, d)` words."""
+        ...
+
+    def fs_pca_grid(mut self, cov: Int, mean: Int, d: Int, xdim: Int, ydim: Int, work: Int, codes: Int) raises:
+        """codes (xdim ydim x d) = the PCA grid of the mean and the two leading axes of cov (FS_PCA_ITERS power
+        iterations each, the second on the deflated matrix; `fs_pca_code_cell`). `work`: d * d + 4 * d + 8 words."""
+        ...
+
+    def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
+        """Prim's minimum spanning tree of the codes from code 0 by euclidean distance: order (int, m) the nodes
+        as added (the lowest squared length, the lowest node on a tie), parent (int, m) each node's tree parent
+        (-1 at node 0), key (m) its squared edge length (`fs_prim_relax`). Sequential in its m steps by the
+        algorithm; each step's nodes in parallel. `intree`: an int slot of m words, scratch."""
+        ...
+
+    def fs_hops(mut self, parent: Int, m: Int, depth: Int, dst: Int) raises:
+        """dst (m x m) = the tree edges between every two nodes of `parent` (`fs_depth_cell`, then
+        `fs_hops_cell`); `depth`: an int slot of m words, scratch."""
+        ...
+
+    def fs_consensus(
+        mut self, codes: Int, m: Int, d: Int, reps: Int, ms: Int, k: Int, linkage: Int, seed: UInt64, cons: Int,
+        dist: Int,
+    ) raises:
+        """The consensus matrix cons (m x m) and dist = 1 - cons of `reps` repetitions, run in parallel, each an
+        agglomerative clustering into k clusters of its own seeded sample of ms codes (`fs_cc_sample_rep`,
+        `fs_cc_dist_cell`, `fs_cc_merge_rep`, then `fs_cc_consensus_cell`)."""
+        ...
+
+    def fs_gather_i(mut self, src: Int, idx: Int, n: Int, dst: Int) raises:
+        """dst (int, n) = src[idx[i]] (`fs_gather_cell`)."""
+        ...
+
     def argmax_rows(mut self, src: Int, n: Int, kc: Int, labels: Int) raises:
         """labels (int, n) = each row's `bodies.argmax_row` of src (n x kc)."""
         ...

@@ -61,6 +61,8 @@ struct HarmonyParams(Copyable, Movable):
     var epsilon_harmony: Float64
     var theta: List[Float64]
     var lamb: List[Float64]
+    var reflev: List[Int32]
+    """Lane flowsom-1 (reference_values): nb words, 1 for a reference level; empty when none is given."""
 
 
 def _gcd(a_in: Int, b_in: Int) -> Int:
@@ -117,6 +119,16 @@ def harmony_fit[O: ClusterOps](
     var offs = ops.put_i(offsets)
     var cs = ops.zeros_i(n * c)
     ops.hm_codes(raw, offs, n, c, cs)
+    # lane flowsom-1 (reference_values, R harmony's): the ridge design without the reference levels' rows and with
+    # a reference cell's intercept zeroed (moe, refc), once per fit; without reference values the design is `cs`
+    var has_ref = len(p.reflev) > 0
+    var moe = cs
+    var refc = -1
+    if has_ref:
+        var rl = ops.put_i(p.reflev)
+        moe = ops.zeros_i(n * c)
+        refc = ops.zeros_i(n)
+        ops.hm_reference(cs, rl, n, c, moe, refc)
     # one scratch slot for every split fold over the cells (x_cluster/harmony_bodies.mojo `hm_parts`)
     var parts = ops.empty(hm_parts_words(n, k, d, nb))
     # the level sizes N_b: pr = N_b / n; theta decays with tau (harmonypy: theta (1 - exp(-(N_b / (k tau))^2)))
@@ -199,9 +211,13 @@ def harmony_fit[O: ClusterOps](
                     break
         res.objective.append(obj_kmeans[len(obj_kmeans) - 1])
         # moe_correct_ridge
-        ops.hm_ridge(rs, zs, cs, lms, n, k, d, c, b1, am, rhs, parts)
+        if has_ref:
+            ops.hm_ridge_ref(rs, zs, moe, refc, lms, n, k, d, c, b1, am, rhs, parts)
+        else:
+            ops.hm_ridge(rs, zs, cs, lms, n, k, d, c, b1, am, rhs, parts)
         ops.hm_solve(am, rhs, k, b1, d, w)
-        ops.hm_correct(zs, rs, w, cs, n, k, d, c, b1, zcorr)
+        # a reference level's code is -1 in moe: its term is W_j's intercept row, which hm_solve zeroed
+        ops.hm_correct(zs, rs, w, moe, n, k, d, c, b1, zcorr)
         ops.hm_rownorm(zcorr, n, d, zc)
         res.n_iter = rnd
         var h = len(res.objective)

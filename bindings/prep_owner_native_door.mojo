@@ -34,10 +34,12 @@ from bindings.prep_keys_unpack import (
     PREP_OPN_CHI2, PREP_OPN_FIT, PREP_OPN_FIT_TRANSFORM, PREP_OPN_F_CLASSIF, PREP_OPN_F_REGRESSION,
     PREP_OPN_INVERSE_TRANSFORM, PREP_OPN_MUTUAL_INFO_CLASSIF, PREP_OPN_MUTUAL_INFO_REGRESSION,
     PREP_OPN_R_REGRESSION, PREP_OPN_TRANSFORM, PREP_OPN_RANK_GENES_GROUPS,
+    PREP_OPN_RANKDATA,
 )
 # lane scorecard-1 (2026-11-29): the scorecard and inference functions, one range test after the others
 from bindings.prep_keys_unpack import PREP_OPN_SCORECARD_FIRST, PREP_OPN_SCORECARD_LAST
 from bindings.prep_scorecard_native_door import prep_scorecard_call
+from bindings.prep_rankdata_native_door import prep_rankdata_call
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
@@ -196,6 +198,11 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # tested after every existing operation (after RANK_GENES_GROUPS); each takes device= as its last argument
             var run = _function_context(args[len(args) - 1], operation, context)
             result = prep_scorecard_call(op, args, run)
+        elif op == PREP_OPN_RANKDATA:
+            # rankdata(a, method, axis, nan_policy, device) (lane flowsom-1): after every older code, so no older
+            # call pays this test (merge-wave-6: tested after the scorecard range)
+            var run = _function_context(args[4], operation, context)
+            result = prep_rankdata_call(args, run)
         else:
             raise Error("unknown native prep operation")
         return result.steal_data()

@@ -1,0 +1,519 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""FlowSOM's per-cell bodies (lane flowsom-1, 2026-11-29), ONE spelling each: the device kernels
+(x_cluster/flowsom_kernels.mojo) and the host column (x_cluster/host/host_ops.mojo `fs_*`) both call them, so the
+CPU and GPU columns give the same words by construction.
+
+References: Van Gassen et al. 2015 (Cytometry A 87, 636), the FlowSOM R package (`SOM`, `som.c`, `BuildMST`,
+`metaClustering_consensus`), the Python `flowsom` package (`SOMEstimator`, `ConsensusCluster`), and
+ConsensusClusterPlus (Wilkerson and Hayes 2010).
+
+Layouts (row-major float32 slots, int32 labels): X n x d; codes m x d (m = xdim * ydim, unit u at grid position
+(u % xdim, u // xdim), R's `expand.grid(1:xdim, 1:ydim)` order); nhbr m x m; the code sums m x (d + 1) (the
+feature sums, then the count); a consensus repetition h owns its sample idx[h, 0..ms), its positions pos[h, 0..m)
+(-1 for a code not drawn), its dissimilarities dm[h] (ms x ms) and its labels lab[h, 0..ms).
+
+Every fold runs its index ascending; every product, quotient, root and exp goes through the IDENTICAL seams
+(checks/numerics.mojo) and every word through `ftz`. Every pick is the lowest value, the lowest index on a tie
+(`order_key`, or a strict `<` scan in index order). A sum over the rows is a part body over the fixed chunks of
+x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
+"""
+from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
+from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
+from x_cluster.post_bodies import order_key
+from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
+
+# R FlowSOM's `distf` codes
+comptime FS_MANHATTAN = 1
+comptime FS_EUCLIDEAN = 2
+comptime FS_CHEBYSHEV = 3
+comptime FS_COSINE = 4
+#: power iterations of each principal axis of the PCA initialization (a fixed count: the same words on every column)
+comptime FS_PCA_ITERS = 200
+#: the PCA grid spans this many standard deviations on each side of the mean, along each of the two axes
+comptime FS_PCA_SPREAD = 2.0
+
+
+@always_inline
+def _m(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_mul(ftz(a), ftz(b)))
+
+
+@always_inline
+def _q(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_div(ftz(a), ftz(b)))
+
+
+@always_inline
+def _a(a: Float32, b: Float32) -> Float32:
+    return ftz(ftz(a) + ftz(b))
+
+
+@always_inline
+def _s(a: Float32, b: Float32) -> Float32:
+    return ftz(ftz(a) - ftz(b))
+
+
+@always_inline
+def fs_draw(seed: UInt64, s: Int, bound: Int) -> Int:
+    """Draw s of the stream `seed`, an index in [0, bound): splitmix64's finalizer of seed + (s + 1) * golden
+    (counter based: draw s is known without the draws before it, on every column)."""
+    var z = seed + UInt64(s + 1) * UInt64(0x9E3779B97F4A7C15)
+    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+    z = z ^ (z >> 31)
+    return Int(z % UInt64(bound))
+
+
+@always_inline
+def fs_dist(x: FPtr, i: Int, c: FPtr, j: Int, d: Int, distf: Int) -> Float32:
+    """The compare value of row i of x to code j: manhattan sum |x - c|, euclidean the SQUARED distance
+    (`sq_dist_rows`, the repository's one), chebyshev max |x - c|, cosine 1 - x.c / (|x| |c|) (1 when a norm is
+    zero, clamped at 0). One ascending fold over the features."""
+    if distf == FS_EUCLIDEAN:
+        return sq_dist_rows(x, i, c, j, d)
+    if distf == FS_MANHATTAN:
+        var acc = Float32(0)
+        for f in range(d):
+            acc = _a(acc, abs(_s(x[i * d + f], c[j * d + f])))
+        return acc
+    if distf == FS_CHEBYSHEV:
+        var mx = Float32(0)
+        for f in range(d):
+            var t = abs(_s(x[i * d + f], c[j * d + f]))
+            if t > mx:
+                mx = t
+        return mx
+    var xy = Float32(0)
+    var xx = Float32(0)
+    var yy = Float32(0)
+    for f in range(d):
+        var a = x[i * d + f]
+        var b = c[j * d + f]
+        xy = _a(xy, _m(a, b))
+        xx = _a(xx, _m(a, a))
+        yy = _a(yy, _m(b, b))
+    var den = _m(ftz(identical_sqrt(xx)), ftz(identical_sqrt(yy)))
+    if not (den > Float32(0)):
+        return Float32(1)
+    var v = _s(Float32(1), _q(xy, den))
+    return v if v > Float32(0) else Float32(0)
+
+
+@always_inline
+def fs_report(v: Float32, distf: Int) -> Float32:
+    """The reported distance of a compare value: the euclidean root, the others as they are."""
+    if distf == FS_EUCLIDEAN:
+        return ftz(identical_sqrt(v))
+    return v
+
+
+@always_inline
+def fs_nearest(x: FPtr, i: Int, c: FPtr, m: Int, d: Int, distf: Int) -> UInt64:
+    """`order_key` of row i's nearest code: the lowest compare value, the lowest code on a tie."""
+    var best = order_key(fs_dist(x, i, c, 0, d, distf), 0)
+    for j in range(1, m):
+        var k = order_key(fs_dist(x, i, c, j, d, distf), j)
+        if k < best:
+            best = k
+    return best
+
+
+@always_inline
+def fs_key_index(key: UInt64) -> Int:
+    return Int(UInt32(key & UInt64(0xFFFFFFFF)))
+
+
+@always_inline
+def fs_assign_row(x: FPtr, d: Int, c: FPtr, m: Int, distf: Int, labels: IPtr, dist: FPtr, report: Bool, i: Int):
+    """labels[i] = row i's nearest code; dist[i] its distance (`fs_report` with `report`, else the compare value)."""
+    var j = fs_key_index(fs_nearest(x, i, c, m, d, distf))
+    labels[i] = Int32(j)
+    var v = fs_dist(x, i, c, j, d, distf)
+    dist[i] = fs_report(v, distf) if report else v
+
+
+@always_inline
+def fs_scale_cell(src: FPtr, d: Int, w: FPtr, divide: Bool, dst: FPtr, t: Int):
+    """dst[t] = src[t] times (divide: over) the column weight w[t % d]; in place allowed."""
+    var f = t % d
+    dst[t] = _q(src[t], w[f]) if divide else _m(src[t], w[f])
+
+
+@always_inline
+def fs_grid_cell(xdim: Int, m: Int, dst: FPtr, t: Int):
+    """t = u * m + v: the chebyshev ("maximum") distance of the grid positions of units u and v (R's
+    `dist(grid, method = "maximum")`), an exact small integer."""
+    var u = t // m
+    var v = t - u * m
+    var dx = abs(u % xdim - v % xdim)
+    var dy = abs(u // xdim - v // xdim)
+    dst[t] = Float32(dx if dx > dy else dy)
+
+
+@always_inline
+def fs_hood(nd: Float32, thr: Float32, gauss: Bool) -> Float32:
+    """The neighbourhood weight of a unit at map distance nd for the radius thr: bubble 1 when nd <= thr (R's
+    `nhbrdist > threshold` skip), else 0; gaussian exp(-nd^2 / (2 thr^2)) (thr <= 0: 1 at nd = 0, else 0)."""
+    if not gauss:
+        return Float32(1) if nd <= thr else Float32(0)
+    if not (thr > Float32(0)):
+        return Float32(1) if nd == Float32(0) else Float32(0)
+    var q = _q(_m(nd, nd), _m(Float32(2), _m(thr, thr)))
+    return ftz(identical_exp(-q))
+
+
+@always_inline
+def fs_sched(a: Float32, b: Float32, s: Int, total: Int) -> Float32:
+    """The linear schedule from a to b at step s of total (R's `alphas[0] - (alphas[0] - alphas[1]) * k / niter`)."""
+    return _s(a, _m(_s(a, b), _q(Float32(s), Float32(total))))
+
+
+@always_inline
+def fs_online_update(x: FPtr, i: Int, c: FPtr, j: Int, d: Int, h: Float32, alpha: Float32):
+    """Code j moves toward row i: c += (x - c) * alpha * h (R's `codes += tmp * alpha`; bubble h = 1)."""
+    if not (h > Float32(0)):
+        return
+    var ah = _m(alpha, h)
+    for f in range(d):
+        var cv = c[j * d + f]
+        c[j * d + f] = _a(cv, _m(_s(x[i * d + f], cv), ah))
+
+
+# ---------------------------------------------------------------- batch training: the code sums, then the update
+@always_inline
+def fs_sums_part(x: FPtr, n: Int, d: Int, labels: IPtr, m: Int, np: Int, parts: FPtr, t: Int):
+    """t = p * (d + 1) + f: parts[p, c, f] (c < m) = the sum over chunk p's rows (ascending) assigned to code c of
+    x[i, f] (f == d: of 1, the count). The thread owns its m words of the chunk."""
+    var w = d + 1
+    var p = t // w
+    var f = t - p * w
+    var outs = m * w
+    var base = p * outs
+    for c in range(m):
+        parts[base + c * w + f] = Float32(0)
+    var ln = hm_chunk(n, np)
+    var lo = p * ln
+    var hi = min(n, lo + ln)
+    for i in range(lo, hi):
+        var o = base + Int(labels[i]) * w + f
+        var v = Float32(1) if f == d else x[i * d + f]
+        parts[o] = _a(parts[o], v)
+
+
+@always_inline
+def fs_fold_cell(parts: FPtr, outs: Int, np: Int, dst: FPtr, q: Int):
+    """dst[q] = output word q's chunk words folded ascending."""
+    dst[q] = hm_fold(parts, outs, np, q)
+
+
+@always_inline
+def fs_batch_cell(sums: FPtr, m: Int, d: Int, nhbr: FPtr, thr: Float32, gauss: Bool, c: FPtr, t: Int):
+    """t = j * d + f: code j's feature f = sum_c h(c, j) S[c, f] / sum_c h(c, j) N[c] over the codes c ascending
+    (the batch SOM's neighbourhood mean); a code no row reaches keeps its value."""
+    var j = t // d
+    var f = t - j * d
+    var w = d + 1
+    var num = Float32(0)
+    var den = Float32(0)
+    for cc in range(m):
+        var h = fs_hood(nhbr[cc * m + j], thr, gauss)
+        if h > Float32(0):
+            num = _a(num, _m(h, sums[cc * w + f]))
+            den = _a(den, _m(h, sums[cc * w + d]))
+    if den > Float32(0):
+        c[t] = _q(num, den)
+
+
+# ---------------------------------------------------------------- the PCA initialization
+@always_inline
+def fs_colsum_part(x: FPtr, n: Int, d: Int, np: Int, parts: FPtr, t: Int):
+    """t = p * d + f: parts[t] = the sum of chunk p's x[i, f]."""
+    var p = t // d
+    var f = t - p * d
+    var ln = hm_chunk(n, np)
+    var lo = p * ln
+    var hi = min(n, lo + ln)
+    var s = Float32(0)
+    for i in range(lo, hi):
+        s = _a(s, x[i * d + f])
+    parts[t] = s
+
+
+@always_inline
+def fs_cov_part(x: FPtr, n: Int, d: Int, mean: FPtr, np: Int, parts: FPtr, t: Int):
+    """t = p * d * d + a * d + b: parts[t] = the sum over chunk p of (x[i, a] - mean[a]) (x[i, b] - mean[b])."""
+    var dd = d * d
+    var p = t // dd
+    var q = t - p * dd
+    var a = q // d
+    var b = q - a * d
+    var ln = hm_chunk(n, np)
+    var lo = p * ln
+    var hi = min(n, lo + ln)
+    var s = Float32(0)
+    for i in range(lo, hi):
+        s = _a(s, _m(_s(x[i * d + a], mean[a]), _s(x[i * d + b], mean[b])))
+    parts[t] = s
+
+
+@always_inline
+def fs_scaled_fold_cell(parts: FPtr, outs: Int, np: Int, div: Float32, dst: FPtr, q: Int):
+    """dst[q] = output word q's chunk words folded ascending, over `div` (the mean's n, the covariance's n - 1)."""
+    dst[q] = _q(hm_fold(parts, outs, np, q), div)
+
+
+@always_inline
+def fs_matvec_row(a: FPtr, d: Int, v: FPtr, y: FPtr, r: Int):
+    """y[r] = sum_c a[r, c] v[c], ascending."""
+    var s = Float32(0)
+    for c in range(d):
+        s = _a(s, _m(a[r * d + c], v[c]))
+    y[r] = s
+
+
+@always_inline
+def fs_dot(a: FPtr, b: FPtr, d: Int) -> Float32:
+    var s = Float32(0)
+    for f in range(d):
+        s = _a(s, _m(a[f], b[f]))
+    return s
+
+
+@always_inline
+def fs_max_diag(a: FPtr, d: Int) -> Int:
+    """The row of the largest diagonal entry, the first on a tie (the power iteration's start)."""
+    var best = 0
+    for r in range(1, d):
+        if a[r * d + r] > a[best * d + best]:
+            best = r
+    return best
+
+
+@always_inline
+def fs_sign_index(v: FPtr, d: Int) -> Int:
+    """The entry of the largest magnitude, the first on a tie (its sign is made positive)."""
+    var best = 0
+    for r in range(1, d):
+        if abs(v[r]) > abs(v[best]):
+            best = r
+    return best
+
+
+@always_inline
+def fs_pca_code_cell(mean: FPtr, v1: FPtr, v2: FPtr, s1: Float32, s2: Float32, xdim: Int, ydim: Int, d: Int,
+                     c: FPtr, t: Int):
+    """t = u * d + f: unit u at grid (ix, iy) = mean + gx * SPREAD s1 v1 + gy * SPREAD s2 v2, gx = -1 + 2 ix /
+    (xdim - 1) (0 for one column), gy likewise."""
+    var u = t // d
+    var f = t - u * d
+    var ix = u % xdim
+    var iy = u // xdim
+    var gx = Float32(0)
+    var gy = Float32(0)
+    if xdim > 1:
+        gx = _s(_q(Float32(2 * ix), Float32(xdim - 1)), Float32(1))
+    if ydim > 1:
+        gy = _s(_q(Float32(2 * iy), Float32(ydim - 1)), Float32(1))
+    var sp = Float32(FS_PCA_SPREAD)
+    var t1 = _m(_m(gx, _m(sp, s1)), v1[f])
+    var t2 = _m(_m(gy, _m(sp, s2)), v2[f])
+    c[t] = _a(_a(mean[f], t1), t2)
+
+
+# ---------------------------------------------------------------- the minimum spanning tree of the codes
+@always_inline
+def fs_code_sq(c: FPtr, u: Int, v: Int, d: Int) -> Float32:
+    """The squared euclidean distance of codes u and v (`sq_dist_rows`; R's `BuildMST` takes euclidean)."""
+    return sq_dist_rows(c, u, c, v, d)
+
+
+@always_inline
+def fs_prim_relax(c: FPtr, d: Int, u: Int, key: FPtr, parent: IPtr, intree: IPtr, v: Int):
+    """Prim's relaxation of node v against the node u just added: a strictly smaller squared length replaces its
+    key and parent (so of equal lengths the earlier tree node is kept)."""
+    if intree[v] != 0:
+        return
+    var w = fs_code_sq(c, u, v, d)
+    if w < key[v]:
+        key[v] = w
+        parent[v] = Int32(u)
+
+
+@always_inline
+def fs_depth_cell(parent: IPtr, m: Int, depth: IPtr, v: Int):
+    """depth[v] = v's edges to the root (node 0) of the tree `parent` (-1 at the root)."""
+    var k = 0
+    var u = v
+    while Int(parent[u]) >= 0 and k < m:
+        u = Int(parent[u])
+        k += 1
+    depth[v] = Int32(k)
+
+
+@always_inline
+def fs_hops_cell(parent: IPtr, depth: IPtr, m: Int, dst: FPtr, t: Int):
+    """t = u * m + v: the number of tree edges between u and v (igraph's `shortest.paths(mst, weights = NA)`)."""
+    var u = t // m
+    var v = t - u * m
+    var du = Int(depth[u])
+    var dv = Int(depth[v])
+    var k = 0
+    while du > dv:
+        u = Int(parent[u])
+        du -= 1
+        k += 1
+    while dv > du:
+        v = Int(parent[v])
+        dv -= 1
+        k += 1
+    while u != v:
+        u = Int(parent[u])
+        v = Int(parent[v])
+        k += 2
+    dst[t] = Float32(k)
+
+
+# ---------------------------------------------------------------- consensus metaclustering
+@always_inline
+def fs_cc_sample_rep(m: Int, ms: Int, seed: UInt64, idx: IPtr, pos: IPtr, perm: IPtr, h: Int):
+    """Repetition h's sample: ms of the m codes without replacement by a partial Fisher-Yates over its own stream
+    (seed + (h + 1) * golden), idx[h, q] the q-th drawn code and pos[h, code] its position (-1 when not drawn)."""
+    var pb = h * m
+    for u in range(m):
+        perm[pb + u] = Int32(u)
+        pos[pb + u] = Int32(-1)
+    var sh = seed + UInt64(h + 1) * UInt64(0xD1B54A32D192ED03)
+    for q in range(ms):
+        var r = q + fs_draw(sh, q, m - q)
+        var a = perm[pb + q]
+        perm[pb + q] = perm[pb + r]
+        perm[pb + r] = a
+        var code = Int(perm[pb + q])
+        idx[h * ms + q] = Int32(code)
+        pos[pb + code] = Int32(q)
+
+
+@always_inline
+def fs_cc_dist_cell(c: FPtr, d: Int, idx: IPtr, ms: Int, squared: Bool, dm: FPtr, t: Int):
+    """t = (h * ms + a) * ms + b: repetition h's dissimilarity of its drawn codes a and b, the squared euclidean
+    distance for ward (`squared`), its root otherwise (agglomerative clustering's own forms)."""
+    var mm = ms * ms
+    var h = t // mm
+    var r = t - h * mm
+    var a = r // ms
+    var b = r - a * ms
+    var v = sq_dist_rows(c, Int(idx[h * ms + a]), c, Int(idx[h * ms + b]), d)
+    dm[t] = v if squared else ftz(identical_sqrt(v))
+
+
+@always_inline
+def fs_cc_merge_rep(dm: FPtr, ms: Int, k: Int, linkage: Int, lab: IPtr, size: FPtr, h: Int):
+    """Repetition h's agglomerative clustering into k clusters on its ms x ms dissimilarities (overwritten): the
+    first ms - k merges of x_cluster/agglo.mojo `agglo_tree`'s order (the live pair i < j at the lowest value, the
+    lowest i then the lowest j on a tie; the merged cluster keeps slot i; its row by `lance_williams`), so lab[h, a]
+    is the surviving slot of drawn code a's cluster, scikit-learn's AgglomerativeClustering(n_clusters=k)
+    partition. `size` (ms words of h) is scratch; a dead slot has size 0."""
+    var base = h * ms * ms
+    var lb = h * ms
+    for a in range(ms):
+        lab[lb + a] = Int32(a)
+        size[lb + a] = Float32(1)
+    for _ in range(ms - k):
+        var bi = -1
+        var bj = -1
+        var bv = Float32(0)
+        for i in range(ms):
+            if size[lb + i] == Float32(0):
+                continue
+            for j in range(i + 1, ms):
+                if size[lb + j] == Float32(0):
+                    continue
+                var v = dm[base + i * ms + j]
+                if bi < 0 or v < bv:
+                    bi = i
+                    bj = j
+                    bv = v
+        if bi < 0:
+            return
+        var na = size[lb + bi]
+        var nb = size[lb + bj]
+        for q in range(ms):
+            if size[lb + q] == Float32(0) or q == bi or q == bj:
+                continue
+            var v = lance_williams(linkage, dm[base + bi * ms + q], dm[base + bj * ms + q], bv, na, nb,
+                                   size[lb + q], True, True)
+            dm[base + bi * ms + q] = v
+            dm[base + q * ms + bi] = v
+        size[lb + bi] = _a(na, nb)
+        size[lb + bj] = Float32(0)
+        for q in range(ms):
+            if Int(lab[lb + q]) == bj:
+                lab[lb + q] = Int32(bi)
+
+
+@always_inline
+def fs_cc_consensus_cell(pos: IPtr, lab: IPtr, reps: Int, ms: Int, m: Int, cons: FPtr, dist: FPtr, t: Int):
+    """t = u * m + v: the consensus of codes u and v, the repetitions that clustered them together over the
+    repetitions that drew both (0 when none did; 1 on the diagonal; ConsensusClusterPlus' consensus matrix), the
+    repetitions ascending as exact integer counts; dist = 1 - consensus (0 on the diagonal)."""
+    var u = t // m
+    var v = t - u * m
+    if u == v:
+        cons[t] = Float32(1)
+        dist[t] = Float32(0)
+        return
+    var both = 0
+    var same = 0
+    for h in range(reps):
+        var pu = Int(pos[h * m + u])
+        var pv = Int(pos[h * m + v])
+        if pu >= 0 and pv >= 0:
+            both += 1
+            if lab[h * ms + pu] == lab[h * ms + pv]:
+                same += 1
+    var c = Float32(0)
+    if both > 0:
+        c = _q(Float32(same), Float32(both))
+    cons[t] = c
+    dist[t] = _s(Float32(1), c)
+
+
+@always_inline
+def fs_gather_cell(src: IPtr, idx: IPtr, dst: IPtr, i: Int):
+    """dst[i] = src[idx[i]] (each row's metacluster through its code)."""
+    dst[i] = src[Int(idx[i])]
+
+
+# ---------------------------------------------------------------- scratch sizes (sizes only: the same on every column)
+@always_inline
+def fs_sums_chunks(n: Int, m: Int, d: Int) -> Int:
+    """The chunk count of the code sums' fold (`hm_parts` over m (d + 1) output words)."""
+    return hm_parts(n, m * (d + 1))
+
+
+@always_inline
+def fs_sums_words(n: Int, m: Int, d: Int) -> Int:
+    return fs_sums_chunks(n, m, d) * m * (d + 1)
+
+
+@always_inline
+def fs_moment_words(n: Int, d: Int) -> Int:
+    """Words of the moments' parts slot: the larger of the mean's and the covariance's."""
+    var wm = hm_parts(n, d) * d
+    var wc = hm_parts(n, d * d) * d * d
+    return wm if wm > wc else wc
+
+
+@always_inline
+def fs_normalize_cell(y: FPtr, nrm: Float32, v: FPtr, r: Int):
+    """v[r] = y[r] / nrm (one power iteration's normalization)."""
+    v[r] = _q(y[r], nrm)
+
+
+@always_inline
+def fs_deflate_cell(a: FPtr, d: Int, lam: Float32, v: FPtr, q: Int):
+    """q = r * d + c: a[r, c] -= lam v[r] v[c] (the first axis removed before the second's iterations)."""
+    var r = q // d
+    var c = q - r * d
+    a[q] = _s(a[q], _m(lam, _m(v[r], v[c])))

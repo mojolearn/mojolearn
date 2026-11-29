@@ -463,3 +463,24 @@ _batch_decl(_FUNCTIONS_BATCH_NA, "fn-chi2", "fn-rank-genes-groups", "fn-f-classi
             "fn-select-d", "fn-refine", "fn-spectral-embedding", "fn-resample-bootstrap",
             "fn-resample-permutation-test", "fn-resample-monte-carlo", "fn-resample-resample",
             "fn-resample-indices")
+
+
+@lane("fn-rankdata")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.rankdata (lane flowsom-1, 2026-11-29; RECORD OWED): 600 x 9 values rounded to tenths (so values
+    tie within rows and columns), a -0.0 beside 0.0, and a NaN in one row and one column; every method flat, by row
+    and by column, nan_policy propagate and omit; a 1-D slice of 3000 values (THE RANK's chunks above one)."""
+    A = np.round(np.asarray(_functions_mat(X, 600, 9, "fn-rankdata:x"), dtype=np.float64), 1).astype(np.float32)
+    A[3, 4] = np.float32(-0.0)
+    A[5, 4] = np.float32(0.0)
+    N = A.copy()
+    N[7, 2] = np.float32(np.nan)
+    v = np.ascontiguousarray(np.round(np.asarray(_functions_mat(X, 3000, 1, "fn-rankdata:v"),
+                                                 dtype=np.float64), 1).astype(np.float32).ravel())
+    parts = {}
+    for m in ("average", "min", "max", "dense", "ordinal"):
+        parts[m] = _functions_d(ml.rankdata(A, m), ml.rankdata(A, m, axis=1), ml.rankdata(A, m, axis=0),
+                                ml.rankdata(v, m))
+        parts[m + "_nan"] = _functions_d(ml.rankdata(N, m, axis=1), ml.rankdata(N, m, axis=0, nan_policy="omit"),
+                                         ml.rankdata(N, m, nan_policy="omit"))
+    return _functions_resident(ml, "rankdata", lambda p: parts, form="scalar")

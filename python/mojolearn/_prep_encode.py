@@ -1233,6 +1233,50 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
                                                     n_genes, rankby_abs, pts, group_subset), _ENCODE_CONTEXT)
 
 
+def rankdata(a, method="average", *, axis=None, nan_policy="propagate", device=None):
+    """Assign ranks to data, dealing with ties appropriately.
+
+    Follows ``scipy.stats.rankdata``. Ranks begin at 1. With ``axis=None`` the array is flattened (C
+    order) and one flat array of ranks is returned; with an integer axis each row (``axis=1`` or ``-1``)
+    or each column (``axis=0``) is ranked on its own and the ranks have the shape of `a`. Values compare
+    as float32 (``-0.0`` ties ``0.0``), and the ranks are float32 (exact for slices of fewer than 2**23
+    values); SciPy returns float64.
+
+    Parameters
+    ----------
+    a : array-like of shape (n,) or (n_rows, n_cols)
+        The values to rank, converted to float32. Arrays of more than two dimensions raise ValueError;
+        reshape them so the ranked axis is a row or a column.
+    method : {'average', 'min', 'max', 'dense', 'ordinal'}, default 'average'
+        How tied values are ranked: ``'average'`` the mean of the ranks they span, ``'min'`` and ``'max'``
+        the lowest and highest of those ranks, ``'dense'`` the rank among the distinct values, and
+        ``'ordinal'`` distinct ranks in order of appearance.
+    axis : int or None, default None
+        The axis along which to rank; None ranks the flattened array.
+    nan_policy : {'propagate', 'omit', 'raise'}, default 'propagate'
+        ``'propagate'``: a ranked row (or the whole array with ``axis=None``) holding a NaN gets NaN for
+        every rank. ``'omit'``: NaN values get NaN and the other values are ranked among themselves.
+        ``'raise'``: a NaN raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. Other values raise ValueError.
+
+    Returns
+    -------
+    ranks : array of float32
+        The ranks: shape ``(a.size,)`` for ``axis=None``, else the shape of `a`.
+
+    Examples
+    --------
+    >>> import mojolearn
+    >>> mojolearn.rankdata([0, 2, 3, 2])
+    array([1. , 2.5, 4. , 2.5], dtype=float32)
+    >>> mojolearn.rankdata([0, 2, 3, 2], method="dense")
+    array([1., 2., 3., 2.], dtype=float32)
+    """
+    return _ENCODE_CALL(None, "rankdata", (a, method, axis, nan_policy, device), _ENCODE_CONTEXT)
+
+
 def f_regression(X, y, *, center=True, force_finite=True, device=None):
     """Compute the F-statistic of each feature's correlation with a continuous target.
 

@@ -51,6 +51,11 @@ class Harmony(_XCluster):
         round's clustering.
     epsilon_harmony : float, default 1e-4
         Relative decrease of the objective between rounds that ends the fit.
+    reference_values : label, list of labels or None, default None
+        Batch labels (of any covariate) whose cells are not moved, as R harmony's ``reference_values``:
+        the correction leaves those levels out of its design, and a cell holding one of them keeps its
+        intercept at zero, so the other batches are corrected toward the reference. None corrects every
+        batch. A value that matches no batch label raises ValueError.
     random_state : int or None, default 0
         Seed of the k-means initialization and of the update order. None is 0.
     numeric_mode : {'identical', 'fast'} or None, default None
@@ -91,7 +96,7 @@ class Harmony(_XCluster):
 
     def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=1.0, tau=0.0, block_size=0.05,
                  max_iter_harmony=10, max_iter_kmeans=20, epsilon_cluster=1e-5, epsilon_harmony=1e-4,
-                 random_state=0, numeric_mode=None, device=None):
+                 reference_values=None, random_state=0, numeric_mode=None, device=None):
         self.n_clusters = n_clusters
         self.theta = theta
         self.sigma = sigma
@@ -102,6 +107,7 @@ class Harmony(_XCluster):
         self.max_iter_kmeans = max_iter_kmeans
         self.epsilon_cluster = epsilon_cluster
         self.epsilon_harmony = epsilon_harmony
+        self.reference_values = reference_values
         self.random_state = random_state
         self.numeric_mode = numeric_mode
         self.device = device

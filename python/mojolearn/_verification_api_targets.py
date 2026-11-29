@@ -380,3 +380,10 @@ TARGETS += [
      'op': 'shap_interaction_values',
      'reason': 'SHAP interaction values added 2026-11-29 (lane shap-interact-1)'},
 ]
+# flowsom-1 (2026-11-29): SelfOrganizingMap's and FlowSOM's public methods, rows of the payload's form (folded in
+# when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.' + _cls + '.' + _op, 'public': 'mojolearn.' + _cls, 'op': _op,
+     'reason': _cls + ' added 2026-11-29 (lane flowsom-1)'}
+    for _cls in ('SelfOrganizingMap', 'FlowSOM') for _op in ('fit', 'predict', 'fit_predict')
+]

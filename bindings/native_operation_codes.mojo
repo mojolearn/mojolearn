@@ -740,7 +740,10 @@ struct OperationTable(Defaultable, Movable):
 # and the pmx names of nlme-sim-1 (family_pm_*), one bump for both merges.
 # V11 (wave 6 integration, merge-wave-5, 2026-11-29): the four spatial-statistics names of spatial-2
 # (family_xn_spatial_autocorr, _ripley, _nhood_enrichment, _co_occurrence), appended after PhenoGraph's.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV11"]
+# V12 (wave 6 integration, merge-wave-6, 2026-11-29): the SelfOrganizingMap and FlowSOM names of flowsom-1
+# (family_cfa_som_*, family_cfa_flowsom_*, family_xc_som_predict, family_xc_flowsom_predict), appended to their
+# families' lists after every older name.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV12"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

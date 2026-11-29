@@ -32,7 +32,7 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 55
+comptime SP_N = 57
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -95,6 +95,16 @@ comptime SP_BIN_PART = SP_BASE + 52
 #: so every older kind's comptime compare comes first.
 comptime SP_ASINH = SP_BASE + 53
 comptime SP_SINH = SP_BASE + 54
+#: scipy.stats.rankdata (lane flowsom-1, 2026-11-29): the ranks of every method on THE RANK's sorted chunks, and the
+#: dense ranks from the run heads' prefix (below, THE RANKDATA). The last two kinds of the range, after every older one.
+comptime SP_RANKDATA = SP_BASE + 55
+comptime SP_RANKDATA_DENSE = SP_BASE + 56
+#: SP_RANKDATA's method words (scipy's names)
+comptime SP_RD_AVERAGE = 0
+comptime SP_RD_MIN = 1
+comptime SP_RD_MAX = 2
+comptime SP_RD_DENSE = 3
+comptime SP_RD_ORDINAL = 4
 
 #: Input layout words.
 comptime SP_DENSE = 0
@@ -1147,6 +1157,66 @@ def _rank_before(f: FP, kb: Int, grp: Int, gb: Int, pairs: Int, d: Int, cls: UIn
     return r
 
 
+# THE RANKDATA (lane flowsom-1, 2026-11-29): scipy.stats.rankdata over B slices of L values each (one batch of THE
+# RANK per slice), from the chunks SP_RANK_SORT left in PAIRS (one group; the order words of `_rank_order`, so -0.0
+# ties +0.0 and NaN sorts after every value, outside the ranked class). For value v of slice b: LESS = the pairs of
+# the slice before (v, index 0), UPTO = before (v, the largest index) = LESS plus the values equal to v, ORD =
+# before (v, its own index), each the sum of one binary search per chunk (`_rank_before`): exact counts, so the words
+# are the same on every column and at every chunk count. min = LESS + 1, max = UPTO, average = (LESS + 1 + UPTO) / 2,
+# ordinal = ORD + 1. Dense: the first value of each run of equal values (ORD == LESS) marks HEADS[b L + LESS];
+# after the int scan of HEADS, dense = its exclusive prefix at b L + LESS minus the one at b L, plus 1
+# (SP_RANKDATA_DENSE). A NaN value ranks NaN; with POLICY 0 (scipy's 'propagate') every value of a slice holding a
+# NaN ranks NaN (the slice's count of ranked values, START[2 b + 1] from SP_GROUP_START, below L). The ranks are
+# float32 words: exact while 2 L is below 2^24.
+def sp_rankdata_unit(t: Int, f: FP, q: IP):
+    """q = [KEY, L, METHOD, POLICY, PAIRS, START, OUT, LESSW, HEADS]; t = b*L + g (module note, THE RANKDATA).
+    LESSW and HEADS (int words) are read and written only for METHOD dense."""
+    var nl = p(q, 1)
+    var b = t // nl
+    var g = t - b * nl
+    var kb = p(q, 0) + b * nl
+    var o = p(q, 6) + t
+    var method = p(q, 2)
+    var v = ld(f, kb + g)
+    if is_nan(v) or (p(q, 3) == 0 and ldi(f, p(q, 5) + 2 * b + 1) < nl):
+        f.unsafe_store(o, _nan())
+        if method == SP_RD_DENSE:
+            sti(f, p(q, 7) + t, -1)
+        return
+    var pb = p(q, 4) + 2 * b * nl
+    var w = UInt64(_rank_order(v, False)) << 32
+    var less = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w)
+    if method == SP_RD_MIN:
+        f.unsafe_store(o, Float32(less + 1))
+        return
+    if method == SP_RD_ORDINAL or method == SP_RD_DENSE:
+        var own = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w | UInt64(UInt32(g)))
+        if method == SP_RD_ORDINAL:
+            f.unsafe_store(o, Float32(own + 1))
+            return
+        sti(f, p(q, 7) + t, less)
+        if own == less:
+            sti(f, p(q, 8) + b * nl + less, 1)
+        return
+    var upto = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w | UInt64(0xFFFFFFFF))
+    if method == SP_RD_MAX:
+        f.unsafe_store(o, Float32(upto))
+        return
+    f.unsafe_store(o, Float32(less + 1 + upto) * Float32(0.5))
+
+
+def sp_rankdata_dense_unit(t: Int, f: FP, q: IP):
+    """q = [L, LESSW, PFX, OUT]; t = b*L + g. The dense rank from the exclusive prefix PFX of the run heads (module
+    note, THE RANKDATA); a NaN rank (LESSW -1) stays NaN."""
+    var nl = p(q, 0)
+    var b = t // nl
+    var less = ldi(f, p(q, 1) + t)
+    if less < 0:
+        return
+    var at = p(q, 2) + b * nl
+    f.unsafe_store(p(q, 3) + t, Float32(ldi(f, at + less) - ldi(f, at) + 1))
+
+
 def sp_hv_cut_unit(t: Int, f: FP, q: IP):
     """q = [M, DN, d, NTOP, CUT, HV, PAIRS]; t = b*d + g. Scanpy's `_subset_genes` in batch b, HV an int word
     1 / 0. NTOP >= 0: the gene's nan_to_num(DN) is at least the NTOP-th largest non-NaN DN, i.e. fewer than NTOP
@@ -1707,3 +1777,8 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_asinh_unit(t, f, q)
     comptime if OP == SP_SINH:
         sp_sinh_unit(t, f, q)
+    # lane flowsom-1: rankdata, the last two kinds, after every older one
+    comptime if OP == SP_RANKDATA:
+        sp_rankdata_unit(t, f, q)
+    comptime if OP == SP_RANKDATA_DENSE:
+        sp_rankdata_dense_unit(t, f, q)

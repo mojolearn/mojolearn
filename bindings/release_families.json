@@ -1260,6 +1260,7 @@
    "tokenizer",
    "trees"
   ],
+  "fn-rankdata": "prep",
   "fn-refine": [
    "cluster",
    "decomp",
@@ -4869,6 +4870,7 @@
   "x-cluster-bisecting-kmeans-score": "cluster",
   "x-cluster-bisecting-options": "cluster",
   "x-cluster-dbscan-metrics": "cluster",
+  "x-cluster-flowsom": "cluster",
   "x-cluster-gmm-options": "cluster",
   "x-cluster-harmony": "cluster",
   "x-cluster-hdbscan-epsilon": "cluster",
@@ -4884,6 +4886,7 @@
   "x-cluster-optics": "cluster",
   "x-cluster-optics-fit-predict": "cluster",
   "x-cluster-optics-metrics": "cluster",
+  "x-cluster-som": "cluster",
   "x-cluster-spectral-affinities": [
    "cluster",
    "decomp"
@@ -15369,6 +15372,7 @@
   "fn-r-regression": "s018",
   "fn-randomized-svd": "s025",
   "fn-rank-genes-groups": "s018",
+  "fn-rankdata": "s018",
   "fn-refine": "s032",
   "fn-resample-bootstrap": "s033",
   "fn-resample-indices": "s034",
@@ -15987,6 +15991,7 @@
   "x-cluster-bisecting-kmeans-score": "s131",
   "x-cluster-bisecting-options": "s131",
   "x-cluster-dbscan-metrics": "s014",
+  "x-cluster-flowsom": "s131",
   "x-cluster-gmm-options": "s048",
   "x-cluster-harmony": "s131",
   "x-cluster-hdbscan-epsilon": "s050",
@@ -16002,6 +16007,7 @@
   "x-cluster-optics": "s131",
   "x-cluster-optics-fit-predict": "s131",
   "x-cluster-optics-metrics": "s131",
+  "x-cluster-som": "s131",
   "x-cluster-spectral-affinities": "s000",
   "x-cnn-batchnorm": "s004",
   "x-cnn-bn-options": "s004",

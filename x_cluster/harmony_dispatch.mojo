@@ -25,7 +25,7 @@ def harmony_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
         return
     if operation != HARMONY_FIT:
         raise Error("harmony ABI: unknown operation")
-    if na != 6 or np != 8 or nf != 5 or _word(aa, 5) == 0:
+    if na != 7 or np != 8 or nf != 5 or _word(aa, 6) == 0:
         raise Error("harmony ABI: invalid fit request")
 
 
@@ -55,10 +55,16 @@ def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int) raises:
     for b in range(nb):  # metadata: one theta and lamb per batch level
         theta[b] = _real(_word(aa, 3), b)
         lamb[b] = _real(_word(aa, 4), b)
+    # lane flowsom-1: the reference levels (reference_values), empty when none is given
+    var reflev = List[Int32]()
+    if _word(aa, 5) != 0:
+        reflev = List[Int32](length=nb, fill=Int32(0))
+        unsafe_memcpy(dest=reflev.unsafe_ptr(),
+                      src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_word(aa, 5)), count=nb)
     var params = HarmonyParams(n, d, k, c, nb, _word(pp, 5), _word(pp, 6), UInt64(_word(pp, 7)), _real(ff, 0),
-                               _real(ff, 1), _real(ff, 2), _real(ff, 3), _real(ff, 4), theta^, lamb^)
+                               _real(ff, 1), _real(ff, 2), _real(ff, 3), _real(ff, 4), theta^, lamb^, reflev^)
     var fitted = harmony_fit(ops, z, codes, offsets, params)
-    var dst = MutPointer[HarmonyFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 5))
+    var dst = MutPointer[HarmonyFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 6))
     dst[] = fitted^
     _ = z^
     _ = codes^

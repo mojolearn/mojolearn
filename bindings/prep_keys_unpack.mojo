@@ -52,6 +52,10 @@ comptime PREP_OPN_SCORECARD_KS = 33
 comptime PREP_OPN_LOGISTIC_INFERENCE = 34
 comptime PREP_OPN_SCORECARD_FIRST = PREP_OPN_WOE_BINNING
 comptime PREP_OPN_SCORECARD_LAST = PREP_OPN_LOGISTIC_INFERENCE
+# lane flowsom-1 (2026-11-29): scipy.stats.rankdata (bindings/prep_rankdata_native_door.mojo), after every older code:
+# the door tests it after the scorecard range. The lane took 29 (survival-1 had 25..28 on its base); merge-wave-6
+# renumbered it to 35, the next code after scorecard's 25..34.
+comptime PREP_OPN_RANKDATA = 35
 
 
 struct PrepKeys(Defaultable, Movable):
@@ -511,6 +515,7 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "ks_2samp", PREP_OPN_KS_2SAMP)
     py_op_add(ops, "scorecard_ks", PREP_OPN_SCORECARD_KS)
     py_op_add(ops, "logistic_inference", PREP_OPN_LOGISTIC_INFERENCE)
+    py_op_add(ops, "rankdata", PREP_OPN_RANKDATA)
     nk[].ops = ops
     nk[].ready = True
 

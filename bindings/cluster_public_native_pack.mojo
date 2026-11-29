@@ -22,7 +22,8 @@ from bindings.kmeans_variants_boundary_door import variants_pack_f32, variants_p
 from bindings.py_optional import py_or_none
 from bindings.operation_names_xc import (
     XC_OPN_FAMILY_XC_PREDICT, XC_OPN_FAMILY_XC_BISECT_PREDICT, XC_OPN_FAMILY_XC_AP_PREDICT,
-    XC_OPN_FAMILY_XC_AGGLO_PREDICT)
+    XC_OPN_FAMILY_XC_AGGLO_PREDICT, XC_OPN_FAMILY_XC_SOM_PREDICT, XC_OPN_FAMILY_XC_FLOWSOM_PREDICT)
+from bindings.flowsom_native_door import som_predict, flowsom_predict
 from core.kmeans_variants_api import VariantsResultSlot
 from bindings.family_common_unpack import FAMILY_I32P
 from bindings.family_common_pack import family_array
@@ -102,5 +103,10 @@ def cluster_operation(model: PythonObject, operation: Int, args: PythonObject,
             _ = labels  # keep the Python object alive through the native call above
             return labels
         return _centers_query(model, binding, stage, context)
+    # lane flowsom-1 (2026-11-29): the SelfOrganizingMap and FlowSOM predicts, after every older code
+    if operation == XC_OPN_FAMILY_XC_SOM_PREDICT:
+        return som_predict(model, binding, args[1], context)
+    if operation == XC_OPN_FAMILY_XC_FLOWSOM_PREDICT:
+        return flowsom_predict(model, binding, args[1], context)
     cluster_unknown_code(operation)
     return PythonObject(None)

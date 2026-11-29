@@ -79,6 +79,8 @@ FAMILIES = (
                         # lane scorecard-1 (2026-11-29): the scorecard and inference functions; RECORD OWED
                         "fn-woe-binning", "fn-scorecard-points", "fn-stability-index", "fn-ks-2samp",
                         "fn-logistic-inference",
+                        # lane flowsom-1 (2026-11-29): rankdata; RECORD OWED
+                        "fn-rankdata",
                         "fn-f-classif",
                         "fn-f-regression",
                         "fn-mutual-info-classif",
@@ -228,6 +230,7 @@ TRAINING_LANE_NAMES = {
     "fn-stability-index": "population_stability_index / characteristic_stability_index: quantile, uniform and given bins, the missing row, eps",
     "fn-ks-2samp": "ks_2samp / scorecard_ks: exact and asymptotic two-sided and one-sided p-values, 2-D columns, NaN propagation, the scorecard KS",
     "fn-logistic-inference": "logistic_inference: nonrobust, HC0, HC1 covariance of unpenalized, L2 and no-intercept LogisticRegression fits",
+    "fn-rankdata": "rankdata: average, min, max, dense and ordinal ranks, flat, by row and by column, nan_policy propagate, omit and raise",
     "fn-f-classif": "f_classif on host and device-resident inputs",
     "fn-f-regression": "f_regression on host and device-resident inputs",
     "fn-mutual-info-classif": "mutual_info_classif on host and device-resident inputs",

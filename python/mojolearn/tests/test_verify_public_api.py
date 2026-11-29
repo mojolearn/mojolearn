@@ -43,8 +43,10 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # regeneration); + TreeExplainer.shap_interaction_values of lane shap-interact-1 (2026-11-29, merged by
     # merge-wave-4) = 1398 (fp16-infer-2, chem-graph-3, survival-2, scvi-2, gnn-edge-1 and nlme-2, merged by
     # merge-wave-4, added no TARGETS rows); scvi-3, onnx-ops-4, spatial-2 and saem-1, merged by merge-wave-5, added
-    # no TARGETS rows either, so the count stays 1398.
-    assert len(expected)==1398
+    # no TARGETS rows either, so the count stayed 1398; + SelfOrganizingMap and FlowSOM fit, predict and fit_predict
+    # of lane flowsom-1 (2026-11-29, merged by merge-wave-6) = 1404 (chem-graph-4 and survival-3, merged by
+    # merge-wave-6, added no TARGETS rows).
+    assert len(expected)==1404
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS
     assert set(FAULTS.values())<=expected

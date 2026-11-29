@@ -9,6 +9,7 @@ from x_cluster.harmony_bodies import (
     hm_codes_cell, hm_rownorm_row, hm_count_part, hm_count_fold, hm_scale_row, hm_eo_part, hm_eo_fold,
     hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_centroid_part, hm_centroid_fold, hm_ridge_a_part,
     hm_ridge_a_fold, hm_ridge_rhs_part, hm_ridge_rhs_fold, hm_chol_block, hm_solve_cell, hm_correct_cell,
+    hm_reference_cell,
 )
 
 
@@ -101,9 +102,10 @@ def hm_centroid_fold_kernel(parts: FPtr, k: Int32, d: Int32, np: Int32, y: FPtr)
 
 
 def hm_ridge_a_part_kernel(r: FPtr, codes: IPtr, n: Int32, k: Int32, c: Int32, b1: Int32, np: Int32, parts: FPtr):
+    # the design without reference values (REF False never reads its refc argument, here `codes`)
     var t = _hm_tid()
     if t < Int(np) * Int(k) * Int(b1) * Int(b1):
-        hm_ridge_a_part(r, codes, Int(n), Int(k), Int(c), Int(b1), Int(np), parts, t)
+        hm_ridge_a_part[False](r, codes, codes, Int(n), Int(k), Int(c), Int(b1), Int(np), parts, t)
 
 
 def hm_ridge_a_fold_kernel(parts: FPtr, lamb: FPtr, k: Int32, b1: Int32, np: Int32, am: FPtr):
@@ -117,7 +119,7 @@ def hm_ridge_rhs_part_kernel(
 ):
     var t = _hm_tid()
     if t < Int(np) * Int(k) * Int(b1) * Int(d):
-        hm_ridge_rhs_part(r, z, codes, Int(n), Int(k), Int(d), Int(c), Int(b1), Int(np), parts, t)
+        hm_ridge_rhs_part[False](r, z, codes, codes, Int(n), Int(k), Int(d), Int(c), Int(b1), Int(np), parts, t)
 
 
 def hm_ridge_rhs_fold_kernel(parts: FPtr, k: Int32, d: Int32, b1: Int32, np: Int32, rhs: FPtr):
@@ -143,3 +145,29 @@ def hm_correct_kernel(z: FPtr, r: FPtr, w: FPtr, codes: IPtr, n: Int32, k: Int32
     var t = _hm_tid()
     if t < Int(n) * Int(d):
         hm_correct_cell(z, r, w, codes, Int(k), Int(d), Int(c), Int(b1), dst, t)
+
+
+def hm_reference_kernel(codes: IPtr, reflev: IPtr, n: Int32, c: Int32, moe: IPtr, refc: IPtr):
+    # lane flowsom-1 (reference_values): launched only by a fit given reference values
+    var t = _hm_tid()
+    if t < Int(n):
+        hm_reference_cell(codes, reflev, Int(n), Int(c), moe, refc, t)
+
+
+# lane flowsom-1 (reference_values): the ridge parts of the design with reference values (the same bodies with REF
+# True: a reference cell's intercept zeroed, the design codes `moe`); launched only by a fit given reference values
+def hm_ridge_a_part_ref_kernel(
+    r: FPtr, codes: IPtr, refc: IPtr, n: Int32, k: Int32, c: Int32, b1: Int32, np: Int32, parts: FPtr
+):
+    var t = _hm_tid()
+    if t < Int(np) * Int(k) * Int(b1) * Int(b1):
+        hm_ridge_a_part[True](r, codes, refc, Int(n), Int(k), Int(c), Int(b1), Int(np), parts, t)
+
+
+def hm_ridge_rhs_part_ref_kernel(
+    r: FPtr, z: FPtr, codes: IPtr, refc: IPtr, n: Int32, k: Int32, d: Int32, c: Int32, b1: Int32, np: Int32,
+    parts: FPtr,
+):
+    var t = _hm_tid()
+    if t < Int(np) * Int(k) * Int(b1) * Int(d):
+        hm_ridge_rhs_part[True](r, z, codes, refc, Int(n), Int(k), Int(d), Int(c), Int(b1), Int(np), parts, t)

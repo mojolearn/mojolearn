@@ -103,7 +103,8 @@ def _fit(z: List[Float32], codes: List[Int32], n: Int, d: Int, seed: Int) raises
     var offsets: List[Int32] = [0]
     var theta: List[Float64] = [2.0, 2.0]
     var lamb: List[Float64] = [1.0, 1.0]
-    var p = HarmonyParams(n, d, 10, 1, 2, 10, 20, UInt64(seed), 0.1, 0.0, 0.05, 1.0e-5, 1.0e-4, theta^, lamb^)
+    var p = HarmonyParams(n, d, 10, 1, 2, 10, 20, UInt64(seed), 0.1, 0.0, 0.05, 1.0e-5, 1.0e-4, theta^, lamb^,
+                          List[Int32]())
     var res = harmony_fit(ops, z, codes, offsets, p)
     _ = ops^
     return (res.z_corr.copy(), res.r.copy(), res.y.copy(), res.objective.copy())
@@ -157,6 +158,31 @@ def test_full_fit_invariants() raises:
     var again = _fit(data[0], data[1], n, d, 0)
     for i in range(n * d):  # small-loop: the same words
         require(again[0][i] == zc[i], "a second fit with the same seed differs at " + String(i))
+
+
+def test_reference_batch_stays() raises:
+    # lane flowsom-1 (reference_values, R harmony): batch 0 is the reference; its cells keep their embedding word
+    # for word (one covariate: their whole ridge design row is zero), and batch 1 still moves toward it
+    var n = 300
+    var d = 4
+    var data = _planted(n, d)
+    var ops = HostOps()
+    var offsets: List[Int32] = [0]
+    var theta: List[Float64] = [2.0, 2.0]
+    var lamb: List[Float64] = [1.0, 1.0]
+    var reflev: List[Int32] = [1, 0]
+    var p = HarmonyParams(n, d, 10, 1, 2, 10, 20, UInt64(0), 0.1, 0.0, 0.05, 1.0e-5, 1.0e-4, theta^, lamb^, reflev^)
+    var res = harmony_fit(ops, data[0], data[1], offsets, p)
+    var moved = 0.0
+    for i in range(n):  # small-loop: every cell
+        for f in range(d):
+            var a = res.z_corr[i * d + f]
+            var z0 = data[0][i * d + f]
+            if data[1][i] == 0:
+                require(a == z0, "a reference cell moved at " + String(i) + " " + String(f))
+            else:
+                moved += abs(Float64(a) - Float64(z0))
+    require(moved > 0.0, "the other batch did not move")
 
 
 def main() raises:

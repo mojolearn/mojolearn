@@ -244,6 +244,8 @@ _LAZY_NAMES = {
     "MeanShift": "._expansion_cluster", "OPTICS": "._expansion_cluster",
     "AffinityPropagation": "._expansion_cluster", "BayesianGaussianMixture": "._expansion_cluster",
     "Harmony": "._expansion_cluster",
+    # lane flowsom-1 (2026-11-29)
+    "SelfOrganizingMap": "._expansion_cluster", "FlowSOM": "._expansion_cluster",
     # _expansion_neighbors
     "LocalOutlierFactor": "._expansion_neighbors", "NearestCentroid": "._expansion_neighbors",
     "OneClassSVM": "._expansion_neighbors", "KernelPCA": "._expansion_neighbors",
@@ -278,6 +280,7 @@ _LAZY_NAMES = {
     # _expansion_prep
     "f_classif": "._expansion_prep", "f_regression": "._expansion_prep", "r_regression": "._expansion_prep",
     "chi2": "._expansion_prep", "rank_genes_groups": "._expansion_prep", "mutual_info_classif": "._expansion_prep",
+    "rankdata": "._expansion_prep",  # lane flowsom-1 (2026-11-29)
     "mutual_info_regression": "._expansion_prep", "RobustScaler": "._expansion_prep",
     "MaxAbsScaler": "._expansion_prep", "OrdinalEncoder": "._expansion_prep", "OneHotEncoder": "._expansion_prep",
     "TargetEncoder": "._expansion_prep", "SimpleImputer": "._expansion_prep",

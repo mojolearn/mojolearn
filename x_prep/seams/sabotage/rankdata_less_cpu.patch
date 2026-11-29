@@ -1,0 +1,14 @@
+diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
+index 9662a81fb2..967d38af3e 100644
+--- a/x_prep/sc_prep.mojo
++++ b/x_prep/sc_prep.mojo
+@@ -1186,6 +1186,9 @@ def sp_rankdata_unit(t: Int, f: FP, q: IP):
+     var pb = p(q, 4) + 2 * b * nl
+     var w = UInt64(_rank_order(v, False)) << 32
+     var less = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w)
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE rankdata-cpu (lane flowsom-1): every rank one too high, the host column only
++        less += 1
+     if method == SP_RD_MIN:
+         f.unsafe_store(o, Float32(less + 1))
+         return

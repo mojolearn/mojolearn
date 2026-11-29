@@ -103,6 +103,12 @@ def estimator_checks(recorder, public, methods):
                 overrides['n_comps'] = 2   # fewer than the four nodes of the graph fixture
             if name == 'PhenoGraph':
                 overrides.update(k=3, min_cluster_size=0)   # three neighbors of the eight fixture rows (lane sc-cyto-2)
+            if name in ('SelfOrganizingMap', 'FlowSOM'):
+                # a 2 x 2 map of the eight fixture rows (its codes start from four of them); FlowSOM two metaclusters
+                # of the four codes, three drawn per repetition (lane flowsom-1)
+                overrides.update(xdim=2, ydim=2, rlen=2)
+                if name == 'FlowSOM':
+                    overrides.update(n_clusters=2, H=5, resample_proportion=0.75)
             if name == 'Scrublet':
                 # two components of the four fixture genes; an explicit threshold (eight cells give no histogram
                 # with two modes). Lane sc-scrublet-1.

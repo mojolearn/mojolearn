@@ -97,3 +97,18 @@ def test_input_refusals():
     bad[0, 0] = np.nan
     with pytest.raises(ValueError):
         mojolearn.Harmony().fit(bad, batch)
+
+
+def test_reference_values_keep_the_reference_batch():
+    # lane flowsom-1: R harmony's reference_values; one covariate, batch 0 the reference
+    z, batch, _ = _embedding()
+    m = mojolearn.Harmony(reference_values=0, random_state=0).fit(z, batch)
+    emb = np.asarray(m.embedding_)
+    assert np.array_equal(emb[batch == 0], z[batch == 0])
+    assert not np.array_equal(emb[batch == 1], z[batch == 1])
+    # a label list works the same; a label no batch holds is refused
+    m2 = mojolearn.Harmony(reference_values=[0], random_state=0).fit(z, batch)
+    assert np.array_equal(np.asarray(m2.embedding_), emb)
+    with pytest.raises(ValueError, match="reference_values"):
+        mojolearn.Harmony(reference_values=7, random_state=0).fit(z, batch)
+    assert mojolearn.Harmony().get_params()["reference_values"] is None

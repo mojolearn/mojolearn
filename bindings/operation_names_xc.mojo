@@ -24,6 +24,10 @@ comptime XC_OPN_FAMILY_XC_BISECT_PREDICT = 5
 comptime XC_OPN_FAMILY_XC_AP_PREDICT = 6
 comptime XC_OPN_FAMILY_XC_AGGLO_PREDICT = 7
 comptime XC_OPN_FAMILY_XC_DBSCAN_PREDICT = 8
+# lane flowsom-1 (2026-11-29): the SelfOrganizingMap and FlowSOM predicts (bindings/flowsom_native_door.mojo),
+# tested after every older code
+comptime XC_OPN_FAMILY_XC_SOM_PREDICT = 9
+comptime XC_OPN_FAMILY_XC_FLOWSOM_PREDICT = 10
 
 def operation_names_xc(mut names: List[String], mut leaves: List[Int]):
     """Straight-line appends, once per process."""
@@ -45,3 +49,8 @@ def operation_names_xc(mut names: List[String], mut leaves: List[Int]):
     leaves.append(XC_OPN_FAMILY_XC_VARIANTS_SCORE)
     names.append("family_xc_variants_transform")
     leaves.append(XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM)
+    # lane flowsom-1 (2026-11-29)
+    names.append("family_xc_som_predict")
+    leaves.append(XC_OPN_FAMILY_XC_SOM_PREDICT)
+    names.append("family_xc_flowsom_predict")
+    leaves.append(XC_OPN_FAMILY_XC_FLOWSOM_PREDICT)

@@ -26,8 +26,8 @@ class PhenoGraph(_XNeighbors):
     of its neighbors weighted by the Jaccard index of their two neighbor
     lists, the graph made symmetric, then Louvain or Leiden community
     detection on it. Communities are numbered by size, the largest 0, and
-    the samples of a community of ``min_cluster_size`` samples or fewer are
-    labelled -1. The data is a dense array of shape (n_samples, n_features);
+    the samples of a community of fewer than ``min_cluster_size`` samples
+    are labelled -1 (phenograph's documented rule). The data is a dense array of shape (n_samples, n_features);
     a precomputed kNN graph is a sparse matrix (any object with CSR
     ``indptr``, ``indices`` and ``shape``) or an ``(indptr, indices, n)``
     tuple whose stored columns in row i are the neighbors of sample i (an
@@ -52,7 +52,7 @@ class PhenoGraph(_XNeighbors):
         edges whose two samples list each other, at the product of the two
         weights.
     min_cluster_size : int, default 10
-        Samples in a community of this many samples or fewer are labelled -1.
+        Samples in a community of fewer than this many samples are labelled -1.
     jaccard : bool, default True
         Only True: the edge weights are Jaccard indices. False (phenograph's
         Gaussian kernel weights) raises ``ValueError``.
@@ -96,7 +96,7 @@ class PhenoGraph(_XNeighbors):
     ----------
     labels_ : Array of shape (n_samples,), int32
         Community of each sample, numbered by size; -1 for a sample of a
-        community of ``min_cluster_size`` samples or fewer.
+        community of fewer than ``min_cluster_size`` samples.
     n_communities_ : int
         Number of communities kept (labelled 0 and up).
     Q_ : float
@@ -182,8 +182,8 @@ class PhenoGraph(_XNeighbors):
         Returns
         -------
         labels : Array of shape (n_samples,), int32
-            Community of each sample (-1: a community of
-            ``min_cluster_size`` samples or fewer).
+            Community of each sample (-1: a community of fewer than
+            ``min_cluster_size`` samples).
         """
         return _NATIVE(self, _OP.family_xn_graph_phenograph_fit_predict, (None, X), _NATIVE_CONTEXT)
 

@@ -5462,6 +5462,10 @@ PUBLIC_PENDING_LANES = {
     "fn-ks-2samp": "no reference",
     "fn-logistic-inference": "no reference",
     "x-cluster-harmony": "no reference",
+    "fn-rankdata": "no reference",  # lane flowsom-1 (2026-11-29); RECORD OWED
+    # lane flowsom-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "x-cluster-som": "no reference",
+    "x-cluster-flowsom": "no reference",
     "fn-connected-components": "no reference",
     "fn-f-classif": "no reference",
     "fn-f-regression": "no reference",
