@@ -63,7 +63,7 @@ from neighbors.graph_fit_run import (
     paga_group_csr, PhenographRequest, PhenographOutcome, phenograph_run,
 )
 from neighbors.neighbors_graph_run import (
-    xn_leiden_quality, xn_leiden_iterations_check, xn_snn_prune_check, xn_snn_shape_check, xn_paga_size_check,
+    xn_leiden_quality, xn_leiden_kl_check, xn_leiden_iterations_check, xn_snn_prune_check, xn_snn_shape_check, xn_paga_size_check,
     xn_label_order, XN_PH_LOUVAIN, xn_ph_algo, xn_ph_metric_check, xn_ph_nn_method_check, xn_ph_k_check,
     xn_ph_min_size_check,
 )
@@ -551,7 +551,10 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
     else:
         a = _adjacency(args[1], context)
         n = Int(py=a.shape[0])
-    var resolution = _float_of(model, "resolution")
+    # lane ref-gaps-3: resolution=None is leidenalg's "not passed" (Scanpy and phenograph pass it only when not
+    # None), whose default resolution_parameter is 1.0; Significance and Surprise take only None or 1
+    var resolution_obj = _attr(model, "resolution")
+    var resolution = 1.0 if resolution_obj is None else _float(resolution_obj)
     var by_size = xn_label_order(family_str(_attr(model, "label_order")))
     # lane sc-cyto-2 (2026-11-29): Scanpy's `directed` and `use_weights`, read once per fit. The graph is
     # symmetric (refused otherwise), where the directed and undirected qualities are one function, so `directed`
@@ -561,6 +564,8 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
     if directed is not None and py_type(directed) is not _b().bool:
         raise Error("ValueError: Leiden: directed must be None, True or False")
     var use_weights = _truth(_attr(model, "use_weights"))
+    xn_leiden_kl_check(quality, resolution_obj is not None, resolution,
+                       use_weights and (not csr.present or csr.vals is not None), "resolution", "Leiden")
     if not use_weights and not csr.present:
         var lists = _csr_of_dense(a, n, False, context)
         csr = _Csr(True, lists[0], lists[1], PythonObject(None), n)
@@ -795,12 +800,16 @@ def _phenograph_fit(model: PythonObject, args: PythonObject, context: PythonObje
     var seed = 0
     var weighted = True
     if algo != XN_PH_LOUVAIN:
-        resolution = _float_of(model, "resolution_parameter")
+        # lane ref-gaps-3: None is phenograph's "not passed" (cluster.py:123), leidenalg's default 1.0
+        var resolution_obj = _attr(model, "resolution_parameter")
+        resolution = 1.0 if resolution_obj is None else _float(resolution_obj)
         n_iterations = xn_leiden_iterations_check(Int(py=_int(_attr(model, "n_iterations"))))
         quality = xn_leiden_quality(_ph_partition_name(_attr(model, "partition_type")))
         var random_state = _attr(model, "seed")
         seed = 0 if random_state is None else Int(py=_int(random_state))
         weighted = _truth(_attr(model, "use_weights"))
+        xn_leiden_kl_check(quality, resolution_obj is not None, resolution, weighted, "resolution_parameter",
+                           "PhenoGraph")
     var csr = _csr_lists(args[1], False, context)
     var x = PythonObject(None)
     var n: Int

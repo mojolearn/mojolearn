@@ -74,10 +74,14 @@ class PhenoGraph(_XNeighbors):
         Leiden: the leidenalg partition type, by name or class:
         'RBConfigurationVertexPartition' (the default for None) and
         'ModularityVertexPartition' optimize modularity,
-        'CPMVertexPartition' the Constant Potts Model, as :class:`Leiden`'s
-        ``objective_function`` names them.
-    resolution_parameter : float, default 1
-        Leiden: the resolution of the quality function.
+        'CPMVertexPartition' the Constant Potts Model,
+        'RBERVertexPartition', 'SignificanceVertexPartition' and
+        'SurpriseVertexPartition' leidenalg's RBER, Significance and Surprise,
+        as :class:`Leiden`'s ``objective_function`` names them
+        (Significance needs ``use_weights=False``).
+    resolution_parameter : float or None, default 1
+        Leiden: the resolution of the quality function; None is 1.
+        Significance and Surprise take None or 1.
     n_iterations : int, default -1
         Leiden: iterations of the whole algorithm; a negative value runs
         until the quality stops improving. 0 raises ``ValueError``.

@@ -305,6 +305,10 @@ comptime XN_LEIDEN_CPM = 1
 #: leidenalg's RBERVertexPartition (lane ref-gaps-1; x_neighbors/graph_par.mojo LD_RBER: CPM with the resolution
 #: times the graph's density)
 comptime XN_LEIDEN_RBER = 2
+#: leidenalg's SignificanceVertexPartition and SurpriseVertexPartition (lane ref-gaps-3; x_neighbors/graph_par.mojo
+#: LD_SIG / LD_SUR: the binary Kullback-Leibler qualities, no resolution, Significance unweighted)
+comptime XN_LEIDEN_SIGNIFICANCE = 3
+comptime XN_LEIDEN_SURPRISE = 4
 
 
 def xn_leiden_quality(name: String) raises -> Int:
@@ -312,7 +316,9 @@ def xn_leiden_quality(name: String) raises -> Int:
     `tl.leiden(partition_type=...)` passes (lane sc-cyto-1): "RBConfigurationVertexPartition" (Scanpy's default:
     modularity with a resolution) and "ModularityVertexPartition" (modularity; resolution 1 is leidenalg's),
     "CPMVertexPartition" (CPM), with or without the "VertexPartition" suffix, any case. The names are tested after
-    the two older words, so a caller of those does the same compares as before."""
+    the two older words, so a caller of those does the same compares as before. "RBER" / "RBERVertexPartition"
+    (lane ref-gaps-1), "Significance" / "SignificanceVertexPartition" and "Surprise" / "SurpriseVertexPartition"
+    (lane ref-gaps-3) come after all of them."""
     var low = name.lower()
     if low == "modularity":
         return XN_LEIDEN_MODULARITY
@@ -326,13 +332,33 @@ def xn_leiden_quality(name: String) raises -> Int:
     # lane ref-gaps-1: RBERVertexPartition (the Erdos-Renyi null model), after every older name
     if low == "rbervertexpartition" or low == "rber":
         return XN_LEIDEN_RBER
-    if (low == "significancevertexpartition" or low == "significance" or low == "surprisevertexpartition"
-            or low == "surprise"):
-        raise Error("ValueError: objective_function must be 'modularity', 'CPM' or 'RBER', got '" + name + "' (the "
-                    "leidenalg partition types Significance and Surprise are not supported; 'modularity' is "
-                    "RBConfigurationVertexPartition and ModularityVertexPartition, 'CPM' is CPMVertexPartition, "
-                    "'RBER' is RBERVertexPartition)")
-    raise Error("ValueError: objective_function must be 'modularity' or 'CPM', got '" + name + "'")
+    # lane ref-gaps-3: Significance and Surprise, after every older name
+    if low == "significancevertexpartition" or low == "significance":
+        return XN_LEIDEN_SIGNIFICANCE
+    if low == "surprisevertexpartition" or low == "surprise":
+        return XN_LEIDEN_SURPRISE
+    raise Error("ValueError: objective_function must be 'modularity', 'CPM', 'RBER', 'Significance' or 'Surprise' "
+                "(or a leidenalg partition-type name), got '" + name + "'")
+
+
+def xn_leiden_kl_check(quality: Int, resolution_given: Bool, resolution: Float64, weighted: Bool,
+                       resolution_name: String, who: String) raises:
+    """Lane ref-gaps-3, once per fit: Significance and Surprise take no resolution (leidenalg's
+    SignificanceVertexPartition and SurpriseVertexPartition have no `resolution_parameter`, VertexPartition.py:502
+    and :587), so `resolution_name` must be None or 1 (the neutral value, the estimator's default);
+    Significance takes no weights (VertexPartition.py:554 "not suitable for weighted graphs";
+    python_partition_interface.cpp:211-238 builds its graph without them), so a weighted graph is refused. Every
+    other quality returns after two compares."""
+    if quality != XN_LEIDEN_SIGNIFICANCE and quality != XN_LEIDEN_SURPRISE:
+        return
+    var name = String("Significance") if quality == XN_LEIDEN_SIGNIFICANCE else String("Surprise")
+    if resolution_given and resolution != 1.0:
+        raise Error("ValueError: " + who + ": the " + name + " quality has no resolution; " + resolution_name
+                    + " must be None (or 1), got " + String(resolution))
+    if quality == XN_LEIDEN_SIGNIFICANCE and weighted:
+        raise Error("ValueError: " + who + ": the Significance quality is defined for unweighted graphs "
+                    "(leidenalg's SignificanceVertexPartition takes no weights); pass use_weights=False, or an "
+                    "(indptr, indices, n) CSR tuple, to cluster every edge at weight 1")
 
 
 def xn_leiden_iterations_check(n_iterations: Int) raises -> Int:
