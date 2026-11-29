@@ -104,16 +104,17 @@ def transform_diffmap_keep(
     _ = cols0^
     _ = vals0^
     var lap = compute_graph_laplacian_device_input(ctx, n, kept, w_rows^, w_cols^, w_vals^, True, tpb)
-    var nnz = lap.nnz
+    # final-sc: `lnnz` (the Laplacian's entries); `nnz` is the argument now (a second `var nnz` is a redefinition)
+    var lnnz = lap.nnz
     var q = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_memset(q, Float32(0.0))
-    var grid = (nnz + tpb - 1) // tpb
+    var grid = (lnnz + tpb - 1) // tpb
     ctx.enqueue_function[coo_diagonal_kernel](
-        lap.rows.unsafe_ptr(), lap.cols.unsafe_ptr(), lap.vals.unsafe_ptr(), q.unsafe_ptr(), Int32(nnz),
+        lap.rows.unsafe_ptr(), lap.cols.unsafe_ptr(), lap.vals.unsafe_ptr(), q.unsafe_ptr(), Int32(lnnz),
         grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
     )
     ctx.enqueue_function[diffmap_density_kernel](
-        lap.rows.unsafe_ptr(), lap.cols.unsafe_ptr(), lap.vals.unsafe_ptr(), q.unsafe_ptr(), Int32(nnz),
+        lap.rows.unsafe_ptr(), lap.cols.unsafe_ptr(), lap.vals.unsafe_ptr(), q.unsafe_ptr(), Int32(lnnz),
         grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
     )
     ctx.synchronize()
