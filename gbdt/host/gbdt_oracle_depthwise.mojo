@@ -1874,45 +1874,25 @@ def _ns_fit_core(
     if leaf_constrained:
         if len(split_constraints) != 1:
             raise Error("split_constraints holds the fit's one TSplitConstraints")
-        split_constraints[0].check(n_features)
-        if (
-            objective != GBDT_OBJ_RMSE
-            and objective != GBDT_OBJ_LOGLOSS
-            and objective != GBDT_OBJ_CROSSENTROPY
-        ):
-            raise Error(
-                "monotone_constraints, interaction_constraints, reg_alpha and"
-                " max_delta_step support RMSE, Logloss and CrossEntropy"
-            )
-        if params.loss.method != GBDT_LEAF_NEWTON and params.loss.method != GBDT_LEAF_GRADIENT:
-            raise Error(
-                "monotone_constraints, interaction_constraints, reg_alpha and"
-                " max_delta_step require leaf_estimation_method Newton or Gradient"
-            )
+        # the admission's ONE body (`TSplitConstraints.check_fit`), on this
+        # column's facts. This driver is the non-symmetric one with one
+        # output; both iteration counts of this column are the request's
+        # leaf_estimation_iterations and both must be 1 for reg_alpha.
+        split_constraints[0].check_fit(
+            n_features,
+            True,
+            objective == GBDT_OBJ_RMSE
+            or objective == GBDT_OBJ_LOGLOSS
+            or objective == GBDT_OBJ_CROSSENTROPY,
+            params.loss.method == GBDT_LEAF_NEWTON,
+            params.loss.method == GBDT_LEAF_GRADIENT,
+            newton,
+            base.leaf_estimation_iterations == 1
+            and params.loss.iterations == 1,
+        )
         leaf_cons_signed = split_constraints[0].has_monotone()
-        if leaf_cons_signed:
-            if not newton or params.loss.method != GBDT_LEAF_NEWTON:
-                raise Error(
-                    "monotone_constraints requires score_function NewtonL2 or"
-                    " NewtonCosine and leaf_estimation_method Newton: the value"
-                    " bounds are Newton steps"
-                )
-            for f in range(n_features):  # driver-loop: over features (admission, once per fit)
-                if split_constraints[0].monotone[f] != Int32(0) and one_hot[f]:
-                    raise Error(
-                        String("monotone_constraints: feature ") + String(f)
-                        + " is categorical (one-hot); it has no order to"
-                        " constrain"
-                    )
         leaf_cons_alpha = split_constraints[0].reg_alpha
         leaf_cons_delta = split_constraints[0].max_delta_step
-        if leaf_cons_alpha > Float32(0.0) and (
-            base.leaf_estimation_iterations != 1 or params.loss.iterations != 1
-        ):
-            raise Error(
-                "reg_alpha requires leaf_estimation_iterations=1 (the one-step"
-                " soft threshold)"
-            )
     for iteration in range(base.n_estimators):
         # ---- which permutation the STRUCTURE is searched on
         # (`doc_parallel_boosting.mojo:4585-4607`), their modulus kept ----

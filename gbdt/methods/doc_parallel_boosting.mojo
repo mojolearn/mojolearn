@@ -4136,7 +4136,7 @@ def fit_with_test(
         if len(split_constraints) != 1:
             raise Error("split_constraints holds the fit's one TSplitConstraints")
         check_split_constraints_fit(
-            split_constraints[0], len(fold_counts), one_hot, grow_policy,
+            split_constraints[0], len(fold_counts), grow_policy,
             score_function, objective, approx_dim, leaf_estimation_method,
             leaf_estimation_iterations,
         )

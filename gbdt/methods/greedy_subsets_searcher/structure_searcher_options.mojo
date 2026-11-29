@@ -340,6 +340,70 @@ struct TSplitConstraints(Copyable, Movable):
             if self.group_features[i] < 0 or self.group_features[i] >= n_features:
                 raise Error("interaction_constraints names a feature outside the data")
 
+    def check_fit(
+        self,
+        n_features: Int,
+        non_symmetric: Bool,
+        pointwise_single_output: Bool,
+        leaves_newton: Bool,
+        leaves_gradient: Bool,
+        score_newton: Bool,
+        one_leaf_iteration: Bool,
+    ) raises:
+        """Refuse, by name, a fit the constrained learner does not carry.
+        THE admission, one body for both columns (lane gbdt-constraints-5):
+        the device fit (`doc_parallel_boosting.fit_with_test`, through
+        `gbdt/options/split_constraints_admission.mojo`) and the CPU fit
+        (`gbdt/host/gbdt_oracle_depthwise.mojo::_ns_fit_core`) each state
+        the facts in their own option values and call this once per fit.
+
+        - `non_symmetric`: Depthwise or Lossguide (the symmetric learner has
+          one split per level, not one per leaf).
+        - `pointwise_single_output`: RMSE, Logloss or CrossEntropy with one
+          output. The exact (quantile) leaf estimate, the ranking losses'
+          zero-average shift and the multi-output solves have no
+          constrained form here.
+        - `leaves_newton` / `leaves_gradient`: the leaf estimation method.
+          The constrained walk is Newton's or Gradient's.
+        - `score_newton` (NewtonL2 or NewtonCosine): monotone_constraints
+          needs it together with Newton leaves, because the value bounds
+          are mid-points of score-plane values, which are Newton steps only
+          then (`leafwise_score_body.mojo`, rule 5).
+        - `one_leaf_iteration`: reg_alpha is the one-step soft threshold of
+          XGBoost and LightGBM, and the walker's line search accepts a
+          point on the loss alone, which a thresholded step can lower.
+
+        A monotone sign on a one-hot column is carried (rule 6); one on a
+        CTR-encoded categorical feature never reaches here
+        (`split_constraints_on_columns` refuses it)."""
+        self.check(n_features)
+        if not non_symmetric:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require grow_policy Depthwise or Lossguide"
+            )
+        if not pointwise_single_output:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step support RMSE, Logloss and CrossEntropy"
+            )
+        if not leaves_newton and not leaves_gradient:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require leaf_estimation_method Newton or Gradient"
+            )
+        if self.has_monotone() and (not score_newton or not leaves_newton):
+            raise Error(
+                "monotone_constraints requires score_function NewtonL2 or"
+                " NewtonCosine and leaf_estimation_method Newton: the value"
+                " bounds are Newton steps"
+            )
+        if self.reg_alpha > Float32(0.0) and not one_leaf_iteration:
+            raise Error(
+                "reg_alpha requires leaf_estimation_iterations=1 (the one-step"
+                " soft threshold)"
+            )
+
 
 struct TAllowedRows(Movable):
     """The allowed-feature sets of a tree under interaction constraints,

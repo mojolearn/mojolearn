@@ -138,7 +138,12 @@ def split_constraints_on_columns(
     A fit without CTR columns has one column per feature in feature order,
     and the result is the spec itself. With CTR columns:
     - a monotone sign on a feature that has no column of its own (a
-      CTR-encoded categorical feature) is refused: it has no order;
+      CTR-encoded categorical feature) is refused by name: its columns are
+      target statistics, on which a direction of the category has no
+      meaning. (Neither XGBoost nor LightGBM documents a refusal for
+      categorical features; XGBoost applies the sign to its categorical
+      splits, which is what a ONE-HOT column does here: its sign moves
+      with it and the score reads it, `leafwise_score_body` rule 6.)
     - the other signs move to their columns, and CTR columns are free;
     - interaction_constraints are refused: a CTR column is not one input
       feature's, so a group cannot say whether it may be used. One-hot
@@ -175,8 +180,9 @@ def split_constraints_on_columns(
         if f >= n_features or column_of[f] < 0:
             raise Error(
                 String("monotone_constraints: feature ") + String(f)
-                + " is categorical (encoded as target statistics); it has"
-                " no order to constrain"
+                + " is a categorical feature encoded as target statistics"
+                " (CTR), on which a direction has no meaning; list it in"
+                " one_hot_features to constrain it"
             )
         moved.monotone[column_of[f]] = spec.monotone[f]
     return moved^
