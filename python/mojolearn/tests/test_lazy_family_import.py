@@ -150,7 +150,12 @@ def test_one_ridge_fit_loads_only_its_family_and_the_hub():
     assert not units, f"a Ridge fit loaded units of unrelated families: {units}"
     modules = sorted(_NOT_FOR_RIDGE_MODULES & set(seen["modules"]))
     assert not modules, f"a Ridge fit imported unrelated families: {modules}"
-    assert "linear_model" in seen["modules"] and "model_selection" in seen["modules"], seen["modules"]
+    # The hub is the model-selection OWNER (`_families._estimator_hub` ->
+    # `_native_model_selection_bridge`), not the `model_selection` module: lane
+    # py-tables-1 (bd1bd41e75) loads model_selection only when it is imported or
+    # with a family that reads its tables (`_families.DEPENDS`), and Ridge reads none.
+    assert "linear_model" in seen["modules"] and "_native_model_selection_bridge" in seen["modules"], seen["modules"]
+    assert "model_selection" not in seen["modules"], "a Ridge fit imported model_selection"
     files = sorted(set(seen["units"].values()))
     print(f"after one Ridge fit: {len(seen['units'])} members in {len(files)} units: {files}")
 

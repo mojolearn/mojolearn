@@ -324,7 +324,11 @@ def test_default_restores_arrays_and_none_changes_nothing():
     x = _positive()
     model = ml.KNNImputer(n_neighbors=3).fit(x)
     expected = model.transform(x)
-    assert type(expected) is np.ndarray
+    # The default output is the estimator's documented array type (mojolearn's
+    # Array, NUMPY_FREE_CONTRACT.md), never a table; "default" must restore
+    # exactly that type.
+    plain = type(expected)
+    assert plain.__name__ != "DataFrame"
     assert "transform" not in vars(model) and "_sklearn_output_config" not in vars(model)
     model.set_output(transform="pandas")
     model.set_output()  # None: unchanged
@@ -334,7 +338,7 @@ def test_default_restores_arrays_and_none_changes_nothing():
     assert "transform" not in vars(model) and "fit_transform" not in vars(model)
     assert model._sklearn_output_config == {"transform": "default"}
     out = model.transform(x)
-    assert type(out) is np.ndarray and _bits(out) == _bits(expected)
+    assert type(out) is plain and _bits(out) == _bits(expected)
 
 
 def test_a_default_estimator_holds_nothing_new():
@@ -410,7 +414,8 @@ def test_a_shallow_copy_transforms_with_its_own_fitted_state():
     assert _bits(mine.to_numpy()) != _bits(theirs.to_numpy())
     # "default" on the copy leaves the original configured.
     twin.set_output(transform="default")
-    assert type(twin.transform(x)) is np.ndarray and type(model.transform(x)).__name__ == "DataFrame"
+    plain_type = type(ml.KernelPCA(n_components=2).fit(x).transform(x))
+    assert type(twin.transform(x)) is plain_type and type(model.transform(x)).__name__ == "DataFrame"
     # An estimator that never called set_output holds no copy state: it
     # copies with object.__getstate__, as before.
     plain = ml.KernelPCA(n_components=2).fit(x)
@@ -425,7 +430,7 @@ def test_set_params_returns_to_array_output():
     model = ml.KNNImputer(n_neighbors=3).set_output(transform="pandas")
     model.set_params(n_neighbors=2)
     assert "transform" not in vars(model)
-    assert type(model.fit(x).transform(x)) is np.ndarray
+    assert type(model.fit(x).transform(x)) is type(ml.KNNImputer(n_neighbors=2).fit(x).transform(x))
 
 
 def test_scikit_learn_pipeline_and_column_transformer_pass_the_setting_on():

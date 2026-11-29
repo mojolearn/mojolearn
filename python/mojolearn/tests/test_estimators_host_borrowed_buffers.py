@@ -56,5 +56,9 @@ def test_borrowed_regression_and_logistic_buffers_keep_contract():
     assert out.tobytes() == np.array([0.5, 2.5], dtype=np.float32).tobytes()
     binding.qn_decision_function(_addr(x), _addr(coef), _addr(out), [2, 2, 0])
     assert out.tobytes() == np.array([0, 2], dtype=np.float32).tobytes()
-    with pytest.raises(Exception, match="params must contain"):
-        binding.tsvd_transform(_addr(x), _addr(coef), _addr(out), [2, 2])
+    # lane binding-split-2: tsvd_transform (and its params refusal) is the decomp host binding's.
+    from mojolearn import _backend
+    if os.path.exists(_backend.host_module_path("_mojolearn_decomp_host")):
+        decomp = _backend.load_host_module("_mojolearn_decomp_host")
+        with pytest.raises(Exception, match="params must contain"):
+            decomp.tsvd_transform(_addr(x), _addr(coef), _addr(out), [2, 2])
