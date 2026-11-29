@@ -52,6 +52,9 @@ def test_saem_fit_attributes():
     for name in ("ofv_", "ofv_lin_", "loglik_is_", "loglik_lin_"):
         assert isinstance(getattr(m, name), float), name
     assert np.isfinite(m.ofv_) and np.isfinite(m.loglik_is_)
+    # lane pmx-e2e-1: loglik_ is the importance-sampling log-likelihood, the same formula and operations
+    assert m.loglik_ == m.loglik_is_
+    assert np.isclose(m.aic_, -2 * m.loglik_ + 2 * p, rtol=0, atol=1e-9)
     assert np.asarray(m.history_).shape == (2 + 10 + 5, p)
     assert np.asarray(m.covariance_).shape == (p, p) and np.asarray(m.covariance_lin_).shape == (p, p)
     assert np.asarray(m.se_lin_).shape == (p,)
