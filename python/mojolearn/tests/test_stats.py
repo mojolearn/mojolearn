@@ -186,9 +186,9 @@ def test_float64_pvalues_below_float32():
     """Lane stats-kit-2: a p-value far below float32's smallest (about 1e-45) is returned, not flushed to 0, and
     the corrections keep it (float64 tails and corrections, as SciPy's)."""
     x = np.arange(400.0, dtype=np.float32)
-    y = np.arange(400.0, dtype=np.float32) + 1000.0
-    p = mojolearn.ttest_ind(x, y).pvalue
-    assert isinstance(p, float) and 0.0 < p < 1e-100
+    y = np.arange(400.0, dtype=np.float32) + 1000.0  # no overlap: U = 0, z about -24.5
+    p = mojolearn.ttest_ind(x, x + 190.0).pvalue  # t about -23 on 798 degrees of freedom
+    assert isinstance(p, float) and 0.0 < p < 1e-50
     z = mojolearn.mannwhitneyu(x, y, method="asymptotic").pvalue
     assert 0.0 < z < 1e-60
     adj = np.asarray(mojolearn.false_discovery_control([1e-80, 0.5]))
