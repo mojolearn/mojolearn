@@ -150,7 +150,7 @@ def woe_transform(X, binning, *, metric="woe", metric_special=0, metric_missing=
                                                 check_input, device), _ENCODE_CONTEXT)
 
 
-def select_features_by_iv(binning, *, min_iv=0.02, max_iv=None, top=None):
+def select_features_by_iv(binning, *, min_iv=0.02, max_iv=None, top=None, device=None):
     """The features whose information value is within bounds, highest first.
 
     Follows optbinning's ``BinningProcess`` selection criteria on ``"iv"`` and scorecardpy's ``var_filter``.
@@ -165,6 +165,8 @@ def select_features_by_iv(binning, *, min_iv=0.02, max_iv=None, top=None):
         Maximum total IV (None for no maximum).
     top : int or None, default None
         Keep at most this many features.
+    device : {None, 'gpu', 'cpu'}, default None
+        Accepted like every scorecard function's; the selection reads the binning's totals.
 
     Returns
     -------
@@ -180,7 +182,7 @@ def select_features_by_iv(binning, *, min_iv=0.02, max_iv=None, top=None):
     >>> mojolearn.select_features_by_iv(mojolearn.woe_binning(X, y), min_iv=0.1)[0]
     1
     """
-    return _ENCODE_CALL(None, "select_features_by_iv", (binning, min_iv, max_iv, top, None), _ENCODE_CONTEXT)
+    return _ENCODE_CALL(None, "select_features_by_iv", (binning, min_iv, max_iv, top, device), _ENCODE_CONTEXT)
 
 
 def scorecard_points(binning, coef, intercept, *, scaling_method=None, scaling_method_params=None,
