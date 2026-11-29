@@ -644,8 +644,9 @@ def _construct_imported(fields: PythonObject, args: PythonObject, context: Pytho
 # the flat-forest, DART and imported explainers run their code unchanged.
 
 def _gbdt_kind(model: PythonObject, context: PythonObject) raises -> String:
-    """"gbdt" or "gbdt_adapter" when `model`'s class is connected under that
-    kind (python/mojolearn/_native_trees_bridge.py `register`), else ""."""
+    """The kind `gbdt` or `gbdt_adapter` when the class of `model` is
+    connected under it (python/mojolearn/_native_trees_bridge.py `register`),
+    else the empty string."""
     var cls = py_type(model)
     var table = context["trees_classes"]
     var keys = py_call(native_loaded_module("builtins").list, table)
