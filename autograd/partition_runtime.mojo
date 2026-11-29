@@ -114,7 +114,8 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
         # segment's key: PartitionPlan.random, resolved once at build) per microbatch; a program with none keys
         # nothing and tests no node (`keyed` is False, as `training` was for an inference wave).
         var keyed = training and self.plan.has_random
-        var randoms = self.plan.random.copy()
+        # the plan's flags read in place (no copy per wave); the plan outlives the wave
+        var randoms = rebind[MutPointer[Bool, MutUntrackedOrigin]](self.plan.random.unsafe_ptr())
         # Dependencies have lower DAG levels, so work in a wave has no edges
         # within that wave. Each host task owns exactly one physical executor.
         def task(rank: Int) {imm wp, imm vp, imm gp, imm fp, imm rp, imm ep, imm p, imm placement,
