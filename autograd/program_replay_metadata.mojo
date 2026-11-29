@@ -12,8 +12,9 @@ def program_node_random(c: Int) -> Bool:
     (autograd/partition_plan.mojo PartitionPlan.schedule, lane scvi-2) both resolve it once per node when they are
     built (never per step). Compares: a code below 118 takes two, 118..120 three, 121..241 four (each as before lane
     scvi-2); 242 (scvi-1's, this wave) and the codes above it one to three more (merge-wave-4: 301 is tested only
-    after 246..247 has failed, so no code up to 247 pays it)."""
-    return c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or (c >= 246 and (c <= 247 or c == 301))))))
+    after 246..247 has failed, so no code up to 247 pays it). Lane onnx-ops-5: bernoulli (248, ints [seed lo, seed
+    hi, counter]) joins 246..247's range test (the bound moves from 247 to 248: no code pays a compare more)."""
+    return c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or (c >= 246 and (c <= 248 or c == 301))))))
 
 
 struct PreparedReplayNode(Movable):

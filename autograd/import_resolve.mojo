@@ -1318,8 +1318,16 @@ def _r_bernoulli(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
             raise Error("dtype " + onnx_dtype_name(n.attrs[k].i) + " is not supported")
     var v = bernoulli_constant(c, g, n)
     if v < 0:
-        raise Error("random sampling nodes are not imported (Bernoulli is imported only when its probabilities "
-                    + "are constants of all zeros or all ones)")
+        if _has(g, n, "seed") and len(n.outputs) > 0:
+            # lane onnx-ops-5: a seeded Bernoulli samples from the counter-based stream (autograd/special_api.mojo
+            # spf_bernoulli); its probabilities are data and its values are not folded
+            c.bern_sampled[n.outputs[0]] = True
+            var sres = List[ROut]()
+            sres.append(_out(s, dt))
+            return sres^
+        raise Error("random sampling nodes are not imported (Bernoulli is imported when its probabilities are "
+                    + "constants of all zeros or all ones, or when it has a seed attribute: a draw from "
+                    + "Mojolearn's counter-based stream)")
     var folded = MaybeInts(False, List[Int]())
     if is_int_dtype(dt):
         folded.ok = True

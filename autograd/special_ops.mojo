@@ -22,7 +22,7 @@ from sequence.ops import FP, Args, ld, st, mul, add
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, identical_div
 from core.row_cells import softmax_row_from_max_f32
-from core.philox_neural import neural_normal_at
+from core.philox_neural import neural_normal_at, neural_unit_at
 from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
 from autograd.special_fn import spf_gamma_draw, spf_poisson_draw, spf_zi_zero
 
@@ -46,6 +46,8 @@ comptime OP_SPF_LN_MEAN_SAB = 7415
 comptime OP_SPF_UNARY_VJP_SAB = 7410
 comptime OP_SPF_RANDN_SAB = 7411
 comptime OP_SPF_COUNT_FWD_SAB = 7412
+# lane onnx-ops-5 (2026-11-29): the seeded Bernoulli draw (ONNX Bernoulli with a seed, session code 248)
+comptime OP_SPF_BERNOULLI = 7416
 comptime OP_SPF_FIRST = 7400
 comptime OP_SPF_LAST = 7419
 
@@ -234,6 +236,20 @@ def op_spf_take_cols(t: Int, a: Args):
 
 
 @always_inline
+def op_spf_bernoulli(t: Int, a: Args):
+    """lane onnx-ops-5: element t of a Bernoulli draw at (seed, counter): 1.0 when the neural stream's uniform word
+    of element t (core/philox_neural.mojo neural_unit_at, the dropout coin: an exact multiple of 2^-24 in [0, 1))
+    is below the probability p[t], else 0.0 (torch.bernoulli's u < p). p = 0 never draws 1, p = 1 always does, a
+    NaN p draws 0. A pure function of (seed, counter, t, p[t]) on every vendor and launch geometry. p0 the
+    probabilities, p1 the draw; i0..i5 spf_seed_args."""
+    var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
+    var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
+    var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
+    var u = neural_unit_at(seed_lo, seed_hi, stream, t)
+    st(a.p1, t, Float32(1.0) if u < ld(a.p0, t) else Float32(0.0))
+
+
+@always_inline
 def apply_special[OP: Int](t: Int, a: Args):
     comptime if OP == OP_SPF_UNARY:
         op_spf_unary(t, a)
@@ -267,3 +283,6 @@ def apply_special[OP: Int](t: Int, a: Args):
         op_spf_csr_rows[True](t, a)
     elif OP == OP_SPF_LN_MEAN_SAB:
         op_spf_ln_mean[True](t, a)
+    # lane onnx-ops-5 (after every older code)
+    elif OP == OP_SPF_BERNOULLI:
+        op_spf_bernoulli(t, a)

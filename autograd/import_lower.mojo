@@ -91,8 +91,9 @@ from autograd.import_masked import MaskedRewrite, masked_problems, masked_restor
 from autograd.nn_scatter import OPS_SCATTER_ND, scatter_nd_kind
 from autograd.nms import OPS_NMS
 from autograd.import_resolve import nms_plan
-# lane onnx-ops-5: the readers of a NonMaxSuppression output (autograd/import_padded.mojo)
+# lane onnx-ops-5: the readers of a NonMaxSuppression output (autograd/import_padded.mojo); a seeded Bernoulli
 from autograd.import_padded import PadInfo, pad_analyse
+from autograd.special_session import OPS_SPF_BERNOULLI
 from autograd.program import OpsProgram
 from autograd.rankn_api import rn_dims, rn_shape
 from autograd.weight_import import session_load_check, wi_record_words, wi_source
@@ -246,8 +247,9 @@ def _is_float(dt: Int) -> Bool:
     return dt == DT_F32 or dt == DT_F16 or dt == DT_BF16 or dt == DT_F64
 
 
-def _desc_inputs(op: String) -> List[Int]:
-    """The inputs of an op that are description (static integers folded at import), not data."""
+def _desc_inputs(op: String, c: RCtx, n: GNode) -> List[Int]:
+    """The inputs of an op that are description (static integers folded at import), not data. `c` and `n` are read
+    only by the Bernoulli branch (lane onnx-ops-5: a seeded Bernoulli's probabilities are data)."""
     var d = List[Int]()
     if (op == "Reshape" or op == "Expand" or op == "Squeeze" or op == "Unsqueeze" or op == "Split"
             or op == "ReduceSum" or op == "ReduceMean" or op == "ReduceMax" or op == "ReduceMin"
@@ -274,8 +276,10 @@ def _desc_inputs(op: String) -> List[Int]:
         # lane onnx-ops-2: the repeats and K, folded at import
         d.append(1)
     elif op == "Bernoulli":
-        # lane onnx-ops-3: the probabilities are read statically (all zeros or all ones), never computed
-        d.append(0)
+        # lane onnx-ops-3: the probabilities are read statically (all zeros or all ones), never computed; lane
+        # onnx-ops-5: unless the node samples (a seed attribute, probabilities not static), when they are data
+        if len(n.outputs) == 0 or n.outputs[0] not in c.bern_sampled:
+            d.append(0)
     elif op == "Resize":
         # lane onnx-ops-3: roi, scales and sizes, read statically
         d.append(1)
@@ -433,7 +437,7 @@ def _analyse(g: OnnxGraph, c: RCtx) raises -> _An:
                 hit = True
         if hit:
             rev.append(k)
-            var desc = _desc_inputs(g.st.text(g.nodes[k].op))
+            var desc = _desc_inputs(g.st.text(g.nodes[k].op), c, g.nodes[k])
             for j in range(len(g.nodes[k].inputs)):  # cpu-route: model graph lowered on the host (node inputs)
                 if g.nodes[k].inputs[j] != S_EMPTY and not _contains(desc, j):
                     a.want[g.nodes[k].inputs[j]] = True
@@ -1916,6 +1920,10 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             # probabilities statically all zeros or all ones (the resolve refuses any other): that constant
             var bv = bernoulli_constant(self.c, self.g[], n)
             if bv < 0:
+                if n.outputs[0] in self.c.bern_sampled:
+                    # lane onnx-ops-5: a seeded Bernoulli, a draw from the counter-based stream
+                    res.append(self._bernoulli_sampled(n))
+                    return res^
                 raise _fatal("the probabilities of " + self.g[].st.text(n.name) + " are not constant")
             res.append(self.full(_session_shape(self.c.shape(n.outputs[0])), Float64(bv)))
             return res^
@@ -2774,6 +2782,21 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         var mag = self.op1(OPS_FLOOR, self.op1(OPS_ABS, hx))
         var t = self.op2(OPS_MUL, self.op1(OPS_SIGN, hx), mag)
         return self.op2(OPS_ADD, t, self.const_scalar(0.0))
+
+    def _bernoulli_sampled(mut self, n: GNode) raises -> Int:
+        """ONNX Bernoulli with a `seed` attribute: one draw from Mojolearn's counter-based stream (session code 248,
+        autograd/special_api.mojo spf_bernoulli: 1 where the element's uniform word is below its probability), at
+        counter 0. An integral seed in [0, 2^53) is the stream's 64-bit seed as written; any other seed value uses
+        the bits of its float64 value. Not ONNX Runtime's stream: the same draw on every device and every run."""
+        var sv = _af(self.g[], n, "seed", 0.0)
+        var seed: UInt64
+        if sv >= 0.0 and sv < 9007199254740992.0 and Float64(Int(sv)) == sv:
+            seed = UInt64(Int(sv))
+        else:
+            seed = bitcast[DType.uint64](sv)
+        var ints: List[Int] = [Int(seed & UInt64(0xFFFFFFFF)), Int(seed >> UInt64(32)), 0]
+        var y = self.op(OPS_SPF_BERNOULLI, [self.x(n, 0)], ints, List[Float32]())
+        return self.fit(y, n.outputs[0])
 
     def _pad_rows(mut self, name: Int) raises -> Int:
         """The (L, 1) mask (1.0 valid, 0.0 past the count) of the rows padded value `name` follows: rows off ..
