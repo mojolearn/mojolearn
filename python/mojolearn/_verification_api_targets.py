@@ -331,3 +331,10 @@ TARGETS += [
      'reason': 'cytometry arcsinh added 2026-11-29 (lane sc-cyto-1)'}
     for _op in ('fit', 'transform', 'fit_transform', 'inverse_transform')
 ]
+# sc-cyto-2 (2026-11-29): PhenoGraph's public methods, rows of the payload's form (folded in when the endpoint audit
+# next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.PhenoGraph.' + _op, 'public': 'mojolearn.PhenoGraph', 'op': _op,
+     'reason': 'PhenoGraph added 2026-11-29 (lane sc-cyto-2)'}
+    for _op in ('fit', 'fit_predict')
+]
