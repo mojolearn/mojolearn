@@ -133,39 +133,47 @@ struct NlmeDevice(NlmeBackend):
         self.p = p
         var n_sub = rec.n_sub
         var n_rec = rec.n_rec
-        self.d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
-        self.d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
-        self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
-        self.d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
-        self.d_ri = ctx.enqueue_create_buffer[DType.int32](n_rec * RI_STRIDE)
-        self.d_off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
-        self.d_cov = ctx.enqueue_create_buffer[DType.float32](len(rec.sub_cov))
-        self.d_scratch = ctx.enqueue_create_buffer[DType.float32](n_rec * WS_STRIDE)
-        self.d_eta_a = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
-        self.d_eta_b = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
-        self.acc_is_a = True
-        self.d_out = ctx.enqueue_create_buffer[DType.float32](n_sub * OUT_STRIDE)
-        self.d_dg = ctx.enqueue_create_buffer[DType.float32](n_rec * DG_STRIDE)
-        self.d_st = ctx.enqueue_create_buffer[DType.float32](n_sub * ST_STRIDE)
-        var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
-        self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
-        self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
-        self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
+        var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
+        var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
+        var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
+        var d_ri = ctx.enqueue_create_buffer[DType.int32](n_rec * RI_STRIDE)
+        var d_off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
+        var d_cov = ctx.enqueue_create_buffer[DType.float32](len(rec.sub_cov))
+        var d_eta_a = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
+        var d_eta_b = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
         var zeros = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
-        ctx.enqueue_copy(dst_buf=self.d_spec, src_ptr=spec.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_fs, src_ptr=fs.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_rf, src_ptr=rec.rf.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_ri, src_ptr=rec.ri.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_off, src_ptr=rec.sub_off.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_cov, src_ptr=rec.sub_cov.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_eta_a, src_ptr=zeros.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_eta_b, src_ptr=zeros.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_spec, src_ptr=spec.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_fs, src_ptr=fs.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rec.rf.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_ri, src_ptr=rec.ri.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_off, src_ptr=rec.sub_off.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_cov, src_ptr=rec.sub_cov.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_eta_a, src_ptr=zeros.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_eta_b, src_ptr=zeros.unsafe_ptr())
         ctx.synchronize()
         # keep the host words alive past the copies they feed
         _ = zeros^
         _ = spec^
         _ = fs^
         _ = rec^
+        var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
+        self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
+        self.d_scratch = ctx.enqueue_create_buffer[DType.float32](n_rec * WS_STRIDE)
+        self.d_out = ctx.enqueue_create_buffer[DType.float32](n_sub * OUT_STRIDE)
+        self.d_dg = ctx.enqueue_create_buffer[DType.float32](n_rec * DG_STRIDE)
+        self.d_st = ctx.enqueue_create_buffer[DType.float32](n_sub * ST_STRIDE)
+        self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
+        self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
+        self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
+        self.d_spec = d_spec^
+        self.d_fs = d_fs^
+        self.d_rf = d_rf^
+        self.d_ri = d_ri^
+        self.d_off = d_off^
+        self.d_cov = d_cov^
+        self.d_eta_a = d_eta_a^
+        self.d_eta_b = d_eta_b^
+        self.acc_is_a = True
         self.ctx = ctx^
 
     def __deinit__(deinit self):
@@ -241,14 +249,17 @@ struct NlmeDevice(NlmeBackend):
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
+        var ein = self._acc()
+        var eout = self._trial()
         self.ctx.enqueue_function[nlme_objective_kernel](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-            self.d_scratch.unsafe_ptr(), self._acc(), self._trial(), self.d_out.unsafe_ptr(), Int32(self.n_sub),
+            self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
             Int32(1) if want_grad else Int32(0),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        return self._column_sums(self.d_out.unsafe_ptr(), self.n_sub, OUT_STRIDE, OUT_STRIDE)
+        var src = self.d_out.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE)
 
     def accept(mut self) raises:
         self.acc_is_a = not self.acc_is_a
@@ -258,14 +269,16 @@ struct NlmeDevice(NlmeBackend):
             self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(p), self.d_cross.unsafe_ptr(),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        return self._column_sums(self.d_cross.unsafe_ptr(), self.n_sub, p * p, p * p)
+        var src = self.d_cross.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, p * p, p * p)
 
     def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
+        var eta = self._acc()
         self.ctx.enqueue_function[nlme_diagnostics_kernel](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-            self.d_scratch.unsafe_ptr(), self._acc(), Int32(1) if posthoc else Int32(0),
+            self.d_scratch.unsafe_ptr(), eta, Int32(1) if posthoc else Int32(0),
             Int32(1) if residuals else Int32(0), self.d_dg.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
@@ -275,12 +288,14 @@ struct NlmeDevice(NlmeBackend):
         return dg^
 
     def stats(mut self, q: Int) raises -> List[Float32]:
+        var eta = self._acc()
         self.ctx.enqueue_function[nlme_stats_kernel](
-            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_dg.unsafe_ptr(), self._acc(), Int32(q),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_dg.unsafe_ptr(), eta, Int32(q),
             self.d_st.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        return self._column_sums(self.d_st.unsafe_ptr(), self.n_sub, ST_STRIDE, 3 + 2 * q)
+        var src = self.d_st.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, ST_STRIDE, 3 + 2 * q)
 
     def etas(mut self) raises -> List[Float32]:
         var eta = List[Float32](length=self.n_sub * MQ, fill=Float32(0.0))
@@ -301,10 +316,11 @@ struct NlmeDevice(NlmeBackend):
     def simulate(mut self, phi: List[Float32], seed: UInt64) raises -> List[Float32]:
         self._upload_phi(phi)
         var sim = self.ctx.enqueue_create_buffer[DType.float32](self.n_rec)
+        var eta = self._acc()
         self.ctx.enqueue_function[nlme_simulate_kernel](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-            UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), self._acc(), sim.unsafe_ptr(), Int32(self.n_sub),
+            UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var out = List[Float32](length=self.n_rec, fill=Float32(0.0))
