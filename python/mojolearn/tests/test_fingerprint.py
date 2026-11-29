@@ -306,3 +306,58 @@ def test_radius_neighbors_minmax_and_refusals():
     fitted.fit(counts)
     assert fitted.__dict__.get("_fp_index") is None
     assert len(fitted.radius_neighbors(counts[:3], radius=2.0, return_distance=False)) == 3
+
+
+# ---- lane chem-graph-3 (2026-11-29): SVC / SVR kernel='tanimoto' | 'minmax'
+
+
+def test_svc_tanimoto_kernel_is_the_precomputed_gram():
+    bits = _bits(80, seed=41)
+    packed = np.packbits(bits, axis=1)
+    y = (bits[:, :40].sum(1) > np.median(bits[:, :40].sum(1))).astype(np.int64)
+    clf = mojolearn.SVC(kernel="tanimoto", C=2.0).fit(packed, y)
+    assert clf.n_features_in_ == packed.shape[1]
+    # the same Gram matrix through kernel='precomputed' solves the same problem bit for bit
+    K = mojolearn.tanimoto_similarity(packed)
+    ref = mojolearn.SVC(kernel="precomputed", C=2.0).fit(K, y)
+    q = packed[:17]
+    Kq = mojolearn.tanimoto_similarity(q, packed)
+    assert np.array_equal(np.asarray(clf.support_), np.asarray(ref.support_))
+    got, want = np.asarray(clf.decision_function(q)), np.asarray(ref.decision_function(Kq))
+    assert np.array_equal(got.view(np.uint32), want.view(np.uint32))
+    assert np.array_equal(np.asarray(clf.predict(q)), np.asarray(ref.predict(Kq)))
+    # three classes (one-vs-one) and boolean rows
+    y3 = (bits[:, :30].sum(1) % 3).astype(np.int64)
+    multi = mojolearn.SVC(kernel="tanimoto").fit(bits, y3)
+    assert np.asarray(multi.predict(bits[:9])).shape == (9,)
+
+
+def test_svr_minmax_kernel_is_the_precomputed_gram():
+    counts = np.random.default_rng(42).poisson(0.7, size=(70, 16)).astype(np.float32)
+    target = counts[:, :3].sum(1).astype(np.float32)
+    reg = mojolearn.SVR(kernel="minmax", C=3.0).fit(counts, target)
+    assert reg.n_features_in_ == 16
+    ref = mojolearn.SVR(kernel="precomputed", C=3.0).fit(mojolearn.minmax_similarity(counts), target)
+    got = np.asarray(reg.predict(counts[:11]))
+    want = np.asarray(ref.predict(mojolearn.minmax_similarity(counts[:11], counts)))
+    assert np.array_equal(got.view(np.uint32), want.view(np.uint32))
+
+
+def test_svm_fingerprint_kernel_refusals():
+    packed = np.packbits(_bits(40, seed=43), axis=1)
+    y = (np.arange(40) % 2).astype(np.int64)
+    clf = mojolearn.SVC(kernel="tanimoto").fit(packed, y)
+    with pytest.raises(TypeError, match="packbits"):
+        mojolearn.SVC(kernel="tanimoto").fit(packed.astype(np.float32), y)
+    with pytest.raises(ValueError, match="packed bytes"):
+        clf.predict(packed[:, :8])
+    with pytest.raises(RuntimeError, match="tanimoto"):
+        clf.save("never-written.npz")
+    with pytest.raises(ValueError, match="finite non-negative counts"):
+        mojolearn.SVR(kernel="minmax").fit(-np.ones((6, 3), np.float32), np.zeros(6, np.float32))
+    with pytest.raises(NotImplementedError, match="degree"):
+        mojolearn.SVC(kernel="tanimoto", degree=2).fit(packed, y)
+    # a refit on another kernel releases the fingerprint rows
+    clf.kernel = "rbf"
+    clf.fit(packed.astype(np.float32), y)
+    assert clf.__dict__.get("_fp_kernel_rows") is None
