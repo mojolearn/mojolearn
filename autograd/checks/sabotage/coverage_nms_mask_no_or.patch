@@ -1,0 +1,14 @@
+diff --git a/autograd/nms_ops.mojo b/autograd/nms_ops.mojo
+index 43648696bd..b0eefb746c 100644
+--- a/autograd/nms_ops.mojo
++++ b/autograd/nms_ops.mojo
+@@ -304,7 +304,8 @@ def op_nms_scan(t: Int, a: Args):
+             count += 1
+             var mrow = (line + r) * words
+             for w in range(r // NMS_MASK_BITS, words):
+-                _nms_st_u(a.p5, rm + w, _nms_ld_u(a.p5, rm + w) | _nms_ld_u(a.p2, mrow + w))
++                # SABOTAGE (coverage-autograd-nms_mask_no_or): a kept box's mask row is never OR-ed in, both columns
++                _nms_st_u(a.p5, rm + w, _nms_ld_u(a.p5, rm + w))
+         r += 1
+     a.p4.unsafe_store(t, Float32(count))
+ 

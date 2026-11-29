@@ -74,6 +74,11 @@ struct RCtx(Movable):
     var f_slot: Dict[Int, Int]
     var f_name: List[Int]
     var f_vals: List[List[Int]]
+    # lane onnx-ops-5: a NonMaxSuppression node was resolved (its readers are analysed by the lowering)
+    var has_nms: Bool
+    # lane onnx-ops-5: the outputs of Bernoulli nodes that sample (a `seed` attribute and probabilities that are
+    # not statically 0 or 1): their probabilities are data, not description
+    var bern_sampled: Dict[Int, Bool]
 
     def __init__(out self):
         self.s_slot = Dict[Int, Int]()
@@ -83,6 +88,8 @@ struct RCtx(Movable):
         self.f_slot = Dict[Int, Int]()
         self.f_name = List[Int]()
         self.f_vals = List[List[Int]]()
+        self.has_nms = False
+        self.bern_sampled = Dict[Int, Bool]()
 
     def has(self, name: Int) -> Bool:
         return name in self.s_slot
@@ -1311,8 +1318,16 @@ def _r_bernoulli(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
             raise Error("dtype " + onnx_dtype_name(n.attrs[k].i) + " is not supported")
     var v = bernoulli_constant(c, g, n)
     if v < 0:
-        raise Error("random sampling nodes are not imported (Bernoulli is imported only when its probabilities "
-                    + "are constants of all zeros or all ones)")
+        if _has(g, n, "seed") and len(n.outputs) > 0:
+            # lane onnx-ops-5: a seeded Bernoulli samples from the counter-based stream (autograd/special_api.mojo
+            # spf_bernoulli); its probabilities are data and its values are not folded
+            c.bern_sampled[n.outputs[0]] = True
+            var sres = List[ROut]()
+            sres.append(_out(s, dt))
+            return sres^
+        raise Error("random sampling nodes are not imported (Bernoulli is imported when its probabilities are "
+                    + "constants of all zeros or all ones, or when it has a seed attribute: a draw from "
+                    + "Mojolearn's counter-based stream)")
     var folded = MaybeInts(False, List[Int]())
     if is_int_dtype(dt):
         folded.ok = True
@@ -1763,6 +1778,8 @@ def nms_plan(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> NmsPlan:
 
 def _r_nms(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     """ONNX NonMaxSuppression in our fixed-shape form: selected_indices (rows, 3) int64 (autograd/nms.mojo)."""
+    # lane onnx-ops-5: the lowering analyses this node's readers (autograd/import_padded.mojo) only when it is set
+    c.has_nms = True
     var p = nms_plan(c, g, n)
     if p.why.byte_length() > 0:
         raise Error(p.why)

@@ -7,7 +7,7 @@ nlme/reduce.mojo (nlme/host_backend.mojo host_column_sums). No device
 context. The records are copied from the caller's (the FOCEI backend of the
 same fit takes the caller's own)."""
 from core.host_parallel import host_parallelize
-from nlme.layout import MQ, OUT_STRIDE, OUT_LO, SP_Q
+from nlme.layout import MK, MQ, OUT_STRIDE, OUT_LO, SP_Q
 from nlme.reduce import cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
@@ -20,7 +20,8 @@ from nlme.saem import (
 from nlme.saem_driver import SaemBackend, saem_objective_words
 
 
-struct SaemHost(SaemBackend):
+struct SaemHost[K: Int = MK](SaemBackend):
+    """SAEM's host backend at the model's derivative width K (lane pmx-gaps-1; chosen once per fit)."""
     var spec: List[Int32]
     var fs: List[Float32]
     var sw: List[Int32]
@@ -94,7 +95,7 @@ struct SaemHost(SaemBackend):
         var dsp = _fp(dsr)
 
         def subject(sidx: Int) {imm sp, imm fsp, imm swp, imm par, imm cov, imm ncov, imm dsp}:
-            saem_subject_design(spec_read(sp, fsp), saem_spec_read(swp), par, cov + sidx * ncov,
+            saem_subject_design(spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, cov + sidx * ncov,
                                 dsp + sidx * DS_STRIDE)
 
         host_parallelize(subject, self.n_sub)
@@ -114,7 +115,7 @@ struct SaemHost(SaemBackend):
         var n_sub = self.n_sub
 
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm cov, imm ncov, imm zp, imm n_sub}:
-            saem_subject_init(spec_read(sp, fsp), saem_spec_read(swp), par, cov + (u % n_sub) * ncov, zp + u * MQ)
+            saem_subject_init(spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, cov + (u % n_sub) * ncov, zp + u * MQ)
 
         host_parallelize(unit, self.n_units)
 
@@ -138,7 +139,7 @@ struct SaemHost(SaemBackend):
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm rf, imm ri, imm off, imm cov, imm ncov, imm zp,
                           imm uep, imm stp, imm n_sub, imm seed, imm it}:
             var sidx = u % n_sub
-            saem_subject_mcmc(spec_read(sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
+            saem_subject_mcmc(spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                               cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE)
 
         # one task per (chain, subject): independent units across every core
@@ -167,7 +168,7 @@ struct SaemHost(SaemBackend):
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm rf, imm ri, imm off, imm cov, imm ncov, imm zp,
                           imm rp, imm n_sub, imm p}:
             var sidx = u % n_sub
-            saem_subject_derivs[False](spec_read(sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
+            saem_subject_derivs[False](spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
                                        Int(off[sidx + 1]), cov + sidx * ncov, zp + u * MQ, rp + u * OUT_STRIDE, rp, p)
 
         host_parallelize(unit, self.n_units)
@@ -201,7 +202,7 @@ struct SaemHost(SaemBackend):
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm rf, imm ri, imm off, imm cov, imm ncov, imm zp,
                           imm rp, imm hp, imm n_sub, imm p, imm pp}:
             var sidx = u % n_sub
-            saem_subject_derivs[True](spec_read(sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
+            saem_subject_derivs[True](spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
                                       Int(off[sidx + 1]), cov + sidx * ncov, zp + u * MQ, rp + u * OUT_STRIDE,
                                       hp + u * pp, p)
 
@@ -268,7 +269,7 @@ struct SaemHost(SaemBackend):
                           imm bp, imm seed, imm n_blocks, imm n_is, imm nu, imm ct}:
             var sidx = u // n_blocks
             var b = u % n_blocks
-            saem_subject_is(spec_read(sp, fsp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov,
+            saem_subject_is(spec_read[Self.K](sp, fsp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov,
                             cmp + sidx * MQ, cvp + sidx * MQ, seed, sidx, b, n_is, nu, ct, bp + u * IS_STRIDE)
 
         # one task per (subject, block of samples)

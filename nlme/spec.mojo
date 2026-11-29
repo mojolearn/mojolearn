@@ -19,7 +19,9 @@ comptime IVec8 = SIMD[DType.int32, 8]
 
 
 @fieldwise_init
-struct Spec(ImplicitlyCopyable, Movable):
+struct Spec[K: Int](ImplicitlyCopyable, Movable):
+    """The decoded spec words at derivative width K (nlme/layout.mojo `model_width`; lane pmx-gaps-1): the
+    width types every body that reads this spec (`SubjectParams[K]`, nlme/subject.mojo `Indiv[K]`, the jets)."""
     var model: Int
     var method: Int
     var error: Int
@@ -43,14 +45,14 @@ struct Spec(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def spec_read(sp: NI, fs: NF) -> Spec:
-    var s = Spec(
+def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
+    var s = Spec[K](
         Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
         Int(sp[SP_C]), sp[SP_OMFULL] != Int32(0), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
         Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]),
         IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0), fs[FS_INNER_TOL],
     )
-    for k in range(MK):
+    for k in range(K):
         s.eta_of[k] = sp[SP_ETA_OF + k]
         s.eta_kind[k] = sp[SP_ETA_KIND + k]
     for c in range(MC):
@@ -62,14 +64,15 @@ def spec_read(sp: NI, fs: NF) -> Spec:
 
 
 @fieldwise_init
-struct SubjectParams(Copyable, Movable):
+struct SubjectParams[K: Int](Copyable, Movable):
     """What one subject's bodies share at a given phi: the typical values
     (log and linear), d log TV_k / dz over the outer prediction parameters z
-    (row k, MZF columns), OMEGA's Cholesky factor L, OMEGA^-1, log|OMEGA|,
-    and the residual standard deviations."""
+    (row k, K + MC columns: MZF at width MK), OMEGA's Cholesky factor L,
+    OMEGA^-1, log|OMEGA|, and the residual standard deviations."""
+    comptime ZF = Self.K + MC
     var tv: Vec8
     var logtv: Vec8
-    var dlogtv: InlineArray[Float32, MK * MZF]
+    var dlogtv: InlineArray[Float32, Self.K * Self.ZF]
     var lchol: Mat5
     var lam: Mat5
     var logdet_om: Float32
@@ -79,16 +82,17 @@ struct SubjectParams(Copyable, Movable):
 
 
 @always_inline
-def subject_params(s: Spec, phi: NF, cov: NF) -> SubjectParams:
+def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]:
     """Decode phi (layout in nlme/layout.mojo) for one subject whose
     covariates (its first record's values) are `cov[0 .. ncov)`."""
-    var par = SubjectParams(
-        Vec8(0.0), Vec8(0.0), InlineArray[Float32, MK * MZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
+    comptime ZF = K + MC
+    var par = SubjectParams[K](
+        Vec8(0.0), Vec8(0.0), InlineArray[Float32, K * ZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
         Float32(0.0), Float32(0.0), Float32(0.0), True,
     )
     for k in range(s.k):
         par.logtv[k] = phi[k]
-        par.dlogtv[k * MZF + k] = Float32(1.0)
+        par.dlogtv[k * ZF + k] = Float32(1.0)
     for c in range(s.c):
         var k = Int(s.cov_param[c])
         var th = phi[s.k + c]
@@ -115,7 +119,7 @@ def subject_params(s: Spec, phi: NF, cov: NF) -> SubjectParams:
             term = lg(one)
             dterm = dv(dx, one)
         par.logtv[k] = ad(par.logtv[k], term)
-        par.dlogtv[k * MZF + s.k + c] = dterm
+        par.dlogtv[k * ZF + s.k + c] = dterm
     for k in range(s.k):
         par.tv[k] = ex(par.logtv[k])
         if not is_finite32(par.tv[k]) or not (par.tv[k] > Float32(0.0)):

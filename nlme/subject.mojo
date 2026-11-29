@@ -54,10 +54,10 @@ from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum
 from nlme.jet import Jet, JetN, jconst, jadd
 from nlme.pk import Modes, ModesN, pk_modes, SubjectDose
 from nlme.layout import (
-    MK, MQ, MZ, MZF, MT, T3, hix, h3ix, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
+    MK, MQ, MC, T3, T3K3, hixk, h3ixk, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
     RF_TIME, RF_DV, RF_STRIDE, RI_EVID, RI_STRIDE,
-    EVID_OBS, WS_STRIDE, W_F, W_F0, W_FZ, W_FEZ, W_F0Z,
+    EVID_OBS, WS_STRIDE, WS_STRIDE3, W_F, W_F0, W_FZ,
     OUT_STRIDE, OUT_LO, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
 )
 from nlme.small_linalg import (
@@ -65,23 +65,30 @@ from nlme.small_linalg import (
 )
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI
 
-comptime ZBuf = InlineArray[Float32, MK * MZ]
+# THE WIDTH K (lane pmx-gaps-1): every body below is generic over the derivative width of its model's spec
+# (`Spec[K]`, inferred from the argument), with these sizes and per-record scratch offsets at width K; at width MK
+# they are nlme/layout.mojo's MZ, MZF, WS_STRIDE, W_FEZ and W_F0Z, so a one- or two-compartment fit runs exactly the
+# code it ran before the width existed. Each body declares them as comptime locals (`ZW`, `ZF`, `WS`, `FEZ`, `F0Z`).
 
 
 @fieldwise_init
-struct Indiv(Copyable, Movable):
+struct Indiv[K: Int](Copyable, Movable):
     """Individual structural parameters at an eta: values, dP_k/dz (row k,
-    MZ columns: the outer prediction parameters then the etas) and the
-    mixed second derivative d2P_k / d eta_{e_k} dz (row k)."""
+    ZW = K + MC + MQ columns: the outer prediction parameters then the etas) and
+    the mixed second derivative d2P_k / d eta_{e_k} dz (row k)."""
+    comptime ZW = Self.K + MC + MQ
     var pv: Vec8
-    var dp: ZBuf
-    var d2p: ZBuf
+    var dp: InlineArray[Float32, Self.K * Self.ZW]
+    var d2p: InlineArray[Float32, Self.K * Self.ZW]
     var ok: Bool
 
 
 @always_inline
-def individual(s: Spec, par: SubjectParams, eta: Vec8) -> Indiv:
-    var ind = Indiv(Vec8(0.0), ZBuf(fill=Float32(0.0)), ZBuf(fill=Float32(0.0)), par.ok)
+def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8) -> Indiv[K]:
+    comptime ZW = K + MC + MQ
+    comptime ZF = K + MC
+    var ind = Indiv[K](Vec8(0.0), InlineArray[Float32, K * ZW](fill=Float32(0.0)),
+                       InlineArray[Float32, K * ZW](fill=Float32(0.0)), par.ok)
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         var kind = Int(s.eta_kind[k])
@@ -90,25 +97,25 @@ def individual(s: Spec, par: SubjectParams, eta: Vec8) -> Indiv:
         if e >= 0 and kind == ETA_EXPONENTIAL:
             p = ex(ad(par.logtv[k], eta[e]))
             for z in range(s.zf):
-                var dl = par.dlogtv[k * MZF + z]
-                ind.dp[k * MZ + z] = ml(p, dl)
-                ind.d2p[k * MZ + z] = ml(p, dl)
-            ind.dp[k * MZ + s.zf + e] = p
-            ind.d2p[k * MZ + s.zf + e] = p
+                var dl = par.dlogtv[k * ZF + z]
+                ind.dp[k * ZW + z] = ml(p, dl)
+                ind.d2p[k * ZW + z] = ml(p, dl)
+            ind.dp[k * ZW + s.zf + e] = p
+            ind.d2p[k * ZW + s.zf + e] = p
         elif e >= 0 and kind == ETA_PROPORTIONAL:
             p = ml(tv, ad(Float32(1.0), eta[e]))
             for z in range(s.zf):
-                var dl = par.dlogtv[k * MZF + z]
-                ind.dp[k * MZ + z] = ml(p, dl)
-                ind.d2p[k * MZ + z] = ml(tv, dl)
-            ind.dp[k * MZ + s.zf + e] = tv
+                var dl = par.dlogtv[k * ZF + z]
+                ind.dp[k * ZW + z] = ml(p, dl)
+                ind.d2p[k * ZW + z] = ml(tv, dl)
+            ind.dp[k * ZW + s.zf + e] = tv
         else:
             # no eta, or an additive eta (P = TV + eta: d2P / deta dz = 0)
             if e >= 0:
                 p = ad(tv, eta[e])
-                ind.dp[k * MZ + s.zf + e] = Float32(1.0)
+                ind.dp[k * ZW + s.zf + e] = Float32(1.0)
             for z in range(s.zf):
-                ind.dp[k * MZ + z] = ml(tv, par.dlogtv[k * MZF + z])
+                ind.dp[k * ZW + z] = ml(tv, par.dlogtv[k * ZF + z])
         if not (p > Float32(0.0)) or not is_finite32(p):
             ind.ok = False
         ind.pv[k] = p
@@ -127,54 +134,56 @@ def _is_obs(ri: NI, r: Int) -> Bool:
 
 
 @always_inline
-def _modes_c[S: Bool, T: Int = 1](s: Spec, ind: Indiv) -> ModesN[T]:
-    return pk_modes[S, T](s.model, False, ind.pv)
+def _modes_c[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K]) -> ModesN[K, T]:
+    return pk_modes[S, K, T](s.model, False, ind.pv)
 
 
 @always_inline
-def _modes_d[S: Bool, T: Int = 1](s: Spec, ind: Indiv) -> ModesN[T]:
+def _modes_d[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K]) -> ModesN[K, T]:
     # an IV model has no depot: its depot modes are never read (CMT is admitted central)
     if model_is_oral(s.model):
-        return pk_modes[S, T](s.model, True, ind.pv)
-    return pk_modes[S, T](s.model, False, ind.pv)
+        return pk_modes[S, K, T](s.model, True, ind.pv)
+    return pk_modes[S, K, T](s.model, False, ind.pv)
 
 
 @always_inline
-def subject_dose[S: Bool, T: Int = 1](s: Spec, ind: Indiv, rf: NF, ri: NI, r0: Int, r1: Int,
-                                      every_row: Bool = False) -> SubjectDose[T, S]:
+def subject_dose[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K], rf: NF, ri: NI, r0: Int, r1: Int,
+                                                  every_row: Bool = False) -> SubjectDose[K, T, S]:
     """The subject's records [r0, r1) ready to run through the dosing-event engine at the individual parameters
-    `ind` (jets of order 1 + `S`, or third order for T = T3): `record(r)` in row order gives each observation's
-    concentration (nlme/pk.mojo `SubjectDose`); `every_row` runs the rows after the last observation too (PRED and
-    IPRED of every record)."""
-    return SubjectDose[T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1, every_row)
+    `ind` (jets of width K and order 1 + `S`, or third order for a third-order T): `record(r)` in row order gives
+    each observation's concentration (nlme/pk.mojo `SubjectDose`); `every_row` runs the rows after the last
+    observation too (PRED and IPRED of every record)."""
+    return SubjectDose[K, T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1,
+                                every_row)
 
 
 @always_inline
-def eta_grad(s: Spec, ind: Indiv, f: Jet) -> Vec8:
+def eta_grad[K: Int, //](s: Spec[K], ind: Indiv[K], f: JetN[K, 1]) -> Vec8:
     """g = df/deta from the jet's structural gradient."""
+    comptime ZW = K + MC + MQ
     var g = Vec8(0.0)
     for a in range(s.q):
         var acc = Float32(0.0)
         for k in range(s.k):
-            acc = ad(acc, ml(f.d[k], ind.dp[k * MZ + s.zf + a]))
+            acc = ad(acc, ml(f.d[k], ind.dp[k * ZW + s.zf + a]))
         g[a] = acc
     return g
 
 
 @always_inline
-def resid_var(s: Spec, par: SubjectParams, f: Float32) -> Float32:
+def resid_var[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32) -> Float32:
     """V(f) = sd_add^2 + sd_prop^2 f^2 (a term is zero when its model has none)."""
     return ad(sqr(par.sd_add), ml(sqr(par.sd_prop), sqr(f)))
 
 
 @always_inline
-def _vf(par: SubjectParams, f: Float32) -> Float32:
+def _vf[K: Int, //](par: SubjectParams[K], f: Float32) -> Float32:
     """dV/df = 2 sd_prop^2 f."""
     return ml(Float32(2.0), ml(sqr(par.sd_prop), f))
 
 
 @always_inline
-def _sig_vs(s: Spec, par: SubjectParams, f: Float32, which: Int) -> Float32:
+def _sig_vs[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, which: Int) -> Float32:
     """dV / d log sd for the sigma parameter `which` (phi order)."""
     var prop = (s.error == ERROR_PROPORTIONAL) or (s.error != ERROR_ADDITIVE and which == 1)
     if prop:
@@ -183,7 +192,7 @@ def _sig_vs(s: Spec, par: SubjectParams, f: Float32, which: Int) -> Float32:
 
 
 @always_inline
-def _sig_vfs(s: Spec, par: SubjectParams, f: Float32, which: Int) -> Float32:
+def _sig_vfs[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, which: Int) -> Float32:
     """d(dV/df) / d log sd: 4 sd_prop^2 f for the proportional sd, 0 otherwise."""
     var prop = (s.error == ERROR_PROPORTIONAL) or (s.error != ERROR_ADDITIVE and which == 1)
     if prop:
@@ -200,10 +209,11 @@ struct Inner(Copyable, Movable):
 
 
 @always_inline
-def inner_eval(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-               scratch: NF, interaction: Bool) -> Inner:
+def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                           scratch: NF, interaction: Bool) -> Inner:
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
     V at f(eta) (FOCEI); else V at the stored f(0) (FOCE)."""
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var res = Inner(Float32(0.0), Vec8(0.0), mat5_zero(), True)
     var ind = individual(s, par, eta)
     if not ind.ok:
@@ -232,7 +242,7 @@ def inner_eval(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, 
             a = ad(ml(Float32(-2.0), ml(rr, iv)), ml(sb(iv, ml(r2iv, iv)), vf))
             w = ad(iv, ml(Float32(0.5), ml(sqr(vf), sqr(iv))))
         else:
-            var v0 = scratch[r * WS_STRIDE + W_F0]
+            var v0 = scratch[r * WS + W_F0]
             var iv = dv(Float32(1.0), resid_var(s, par, v0))
             lj = ad(ml(sqr(rr), iv), lg(resid_var(s, par, v0)))
             a = ml(Float32(-2.0), ml(rr, iv))
@@ -254,8 +264,8 @@ def inner_eval(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, 
 
 
 @always_inline
-def inner_search(s: Spec, par: SubjectParams, eta0: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                 scratch: NF, interaction: Bool) -> Vec8:
+def inner_search[K: Int, //](s: Spec[K], par: SubjectParams[K], eta0: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                             scratch: NF, interaction: Bool) -> Vec8:
     """eta-hat: Newton steps on l with the Hessian 2 M, each backtracked
     (Armijo, c = 1e-4) until l decreases; at most `maxinner` steps, stopping
     when the largest step component is below `inner_tol`. A start that is
@@ -300,9 +310,12 @@ def inner_search(s: Spec, par: SubjectParams, eta0: Vec8, rf: NF, ri: NI, r0: In
 
 
 @always_inline
-def _f0_pass(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF) -> Bool:
+def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF) -> Bool:
     """FOCE: the population prediction f(0) and df(0)/dz of every observation
     into the scratch (W_F0, W_F0Z): the residual variance's argument."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime F0Z = W_FZ + ZW + MQ * ZW
     var ind = individual(s, par, Vec8(0.0))
     if not ind.ok:
         return False
@@ -312,27 +325,30 @@ def _f0_pass(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scra
         var fj = dose.record(rf, ri, r, obs)
         if not obs:
             continue
-        scratch[r * WS_STRIDE + W_F0] = fj.v
+        scratch[r * WS + W_F0] = fj.v
         for z in range(s.zf):
             var acc = Float32(0.0)
             for k in range(s.k):
-                acc = ad(acc, ml(fj.d[k], ind.dp[k * MZ + z]))
-            scratch[r * WS_STRIDE + W_F0Z + z] = acc
+                acc = ad(acc, ml(fj.d[k], ind.dp[k * ZW + z]))
+            scratch[r * WS + F0Z + z] = acc
     return True
 
 
 @always_inline
-def _store_projection(s: Spec, ind: Indiv, fj: Jet, scratch: NF, r: Int):
-    """df/dz (all MZ columns) and d2f / deta_a dz (rows a < q) of one
+def _store_projection[K: Int, //](s: Spec[K], ind: Indiv[K], fj: JetN[K, 1], scratch: NF, r: Int):
+    """df/dz (all ZW columns) and d2f / deta_a dz (rows a < q) of one
     observation into its scratch: the jet's structural derivatives chained
     through dP/dz and d2P/deta dz."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
     var nz = s.zf + s.q
-    var base = r * WS_STRIDE
+    var base = r * WS
     scratch[base + W_F] = fj.v
     for z in range(nz):
         var acc = Float32(0.0)
         for k in range(s.k):
-            acc = ad(acc, ml(fj.d[k], ind.dp[k * MZ + z]))
+            acc = ad(acc, ml(fj.d[k], ind.dp[k * ZW + z]))
         scratch[base + W_FZ + z] = acc
     for a in range(s.q):
         # c_l = sum_k f_kl dP_k/deta_a
@@ -340,16 +356,16 @@ def _store_projection(s: Spec, ind: Indiv, fj: Jet, scratch: NF, r: Int):
         for l in range(s.k):
             var acc = Float32(0.0)
             for k in range(s.k):
-                acc = ad(acc, ml(fj.h[hix(k, l)], ind.dp[k * MZ + s.zf + a]))
+                acc = ad(acc, ml(fj.h[hixk[K](k, l)], ind.dp[k * ZW + s.zf + a]))
             cvec[l] = acc
         for z in range(nz):
             var acc = Float32(0.0)
             for l in range(s.k):
-                acc = ad(acc, ml(cvec[l], ind.dp[l * MZ + z]))
+                acc = ad(acc, ml(cvec[l], ind.dp[l * ZW + z]))
             for k in range(s.k):
                 if Int(s.eta_of[k]) == a:
-                    acc = ad(acc, ml(fj.d[k], ind.d2p[k * MZ + z]))
-            scratch[base + W_FEZ + a * MZ + z] = acc
+                    acc = ad(acc, ml(fj.d[k], ind.d2p[k * ZW + z]))
+            scratch[base + FEZ + a * ZW + z] = acc
 
 
 @fieldwise_init
@@ -372,7 +388,7 @@ struct ObsTerms(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def obs_terms(s: Spec, par: SubjectParams, f: Float32, f0: Float32, y: Float32, interaction: Bool) -> ObsTerms:
+def obs_terms[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, f0: Float32, y: Float32, interaction: Bool) -> ObsTerms:
     var rr = sb(y, f)
     if interaction:
         var v = resid_var(s, par, f)
@@ -406,7 +422,7 @@ def obs_terms(s: Spec, par: SubjectParams, f: Float32, f0: Float32, y: Float32, 
 
 
 @always_inline
-def _sig_terms(s: Spec, par: SubjectParams, t: ObsTerms, which: Int, interaction: Bool) -> SIMD[DType.float32, 4]:
+def _sig_terms[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, which: Int, interaction: Bool) -> SIMD[DType.float32, 4]:
     """(dl_j/ds, da/ds, dw/ds) for sigma parameter `which`; V at t.fv (f under
     interaction, f0 otherwise)."""
     var vs = _sig_vs(s, par, t.fv, which)
@@ -436,7 +452,7 @@ def _sig_terms(s: Spec, par: SubjectParams, t: ObsTerms, which: Int, interaction
 
 
 @always_inline
-def _omega_entry(s: Spec, par: SubjectParams, p: Int) -> SIMD[DType.int32, 4]:
+def _omega_entry[K: Int, //](s: Spec[K], par: SubjectParams[K], p: Int) -> SIMD[DType.int32, 4]:
     """(row, column) of OMEGA parameter p in L, and 1 when it is a diagonal
     (log) entry."""
     var out = SIMD[DType.int32, 4](0)
@@ -457,7 +473,7 @@ def _omega_entry(s: Spec, par: SubjectParams, p: Int) -> SIMD[DType.int32, 4]:
 
 
 @always_inline
-def _omega_grads(s: Spec, par: SubjectParams, eta: Vec8, minv: Mat5, v: Vec8, implicit: Bool,
+def _omega_grads[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, minv: Mat5, v: Vec8, implicit: Bool,
                  out: NF):
     """dOFV/dp for every OMEGA parameter p, with E = dL/dp (one entry e at
     (i, j)) and Lam = OMEGA^-1, w = Lam eta, N = Lam M^-1 Lam:
@@ -515,8 +531,10 @@ def _omega_grads(s: Spec, par: SubjectParams, eta: Vec8, minv: Mat5, v: Vec8, im
         out[base + p] = g
 
 
-def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF,
-                                                  scratch: NF, eta_in: NF, eta_out: NF, out: NF, want_grad: Bool):
+def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
+    s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF, eta_in: NF, eta_out: NF, out: NF,
+    want_grad: Bool,
+):
     """OFV_i into out[0] (its compensated low part into out[OUT_LO]) and
     dOFV_i/dphi into out[1 .. 1 + P) (when `want_grad`), eta-hat into
     eta_out[0 .. q). A subject whose parameters or objective are not finite
@@ -530,6 +548,10 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
     predictions) and the implicit term through eta-hat, as FOCEI does with M.
     A subject whose H is not positive definite at eta-hat has no Laplace
     objective there: it writes NaN (the line search rejects the point)."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
+    comptime F0Z = FEZ + MQ * ZW
     var par = subject_params(s, phi, cov)
     for p in range(OUT_STRIDE):
         out[p] = Float32(0.0)
@@ -566,7 +588,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
     var le = Vec8(0.0)
     var m = mat5_zero()
     var h = mat5_zero()
-    var dz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var dz = InlineArray[Float32, K + MC](fill=Float32(0.0))
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -574,7 +596,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
         if not obs:
             continue
         _store_projection(s, ind, fj, scratch, r)
-        var base = r * WS_STRIDE
+        var base = r * WS
         var f0 = scratch[base + W_F0] if not interaction else fj.v
         var t = obs_terms(s, par, fj.v, f0, rf[r * RF_STRIDE + RF_DV], interaction)
         l = cadd(l, t.lj)
@@ -585,13 +607,13 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
                 var gj = scratch[base + W_FZ + s.zf + j]
                 comptime if not LAPLACE:
                     m[i * MQ + j] = ad(m[i * MQ + j], ml(t.w, ml(gi, gj)))
-                var hij = ad(ml(t.b, ml(gi, gj)), ml(t.a, scratch[base + W_FEZ + i * MZ + s.zf + j]))
+                var hij = ad(ml(t.b, ml(gi, gj)), ml(t.a, scratch[base + FEZ + i * ZW + s.zf + j]))
                 h[i * MQ + j] = ad(h[i * MQ + j], hij)
         if want_grad:
             for z in range(s.zf):
                 var lz = ml(t.a, scratch[base + W_FZ + z])
                 if not interaction:
-                    var v0z = ml(t.vf, scratch[base + W_F0Z + z])
+                    var v0z = ml(t.vf, scratch[base + F0Z + z])
                     lz = ad(lz, ml(t.cl, v0z))
                 dz[z] = ad(dz[z], lz)
             for sgi in range(s.nsig):
@@ -624,7 +646,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
         return
     var minv = chol_inverse(lm, s.q)
     var u = Vec8(0.0)
-    var tz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var tz = InlineArray[Float32, K + MC](fill=Float32(0.0))
     var ts = SIMD[DType.float32, 2](0.0)
     comptime if LAPLACE:
         # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
@@ -659,14 +681,19 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
 
 
 @always_inline
-def _trace_m(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF, interaction: Bool,
-             minv: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
+def _trace_m[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
+                         interaction: Bool, minv: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, K + MC],
+                         mut ts: SIMD[DType.float32, 2]):
     """FOCE / FOCEI pass B: the trace terms (log|M|'s derivatives) over the
     scratch (nlme-1's body, moved out of the objective unchanged)."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
+    comptime F0Z = FEZ + MQ * ZW
     for r in range(r0, r1):
         if not _is_obs(ri, r):
             continue
-        var base = r * WS_STRIDE
+        var base = r * WS
         var f = scratch[base + W_F]
         var f0 = scratch[base + W_F0] if not interaction else f
         var t = obs_terms(s, par, f, f0, rf[r * RF_STRIDE + RF_DV], interaction)
@@ -679,16 +706,16 @@ def _trace_m(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scra
             var acc = ml(t.wf, ml(g[c], gmg))
             var cross = Float32(0.0)
             for a in range(s.q):
-                cross = ad(cross, ml(mg[a], scratch[base + W_FEZ + a * MZ + s.zf + c]))
+                cross = ad(cross, ml(mg[a], scratch[base + FEZ + a * ZW + s.zf + c]))
             acc = ad(acc, ml(Float32(2.0), ml(t.w, cross)))
             u[c] = ad(u[c], acc)
         for z in range(s.zf):
             var wz = ml(t.wf, scratch[base + W_FZ + z])
             if not interaction:
-                wz = ad(wz, ml(t.cw, ml(t.vf, scratch[base + W_F0Z + z])))
+                wz = ad(wz, ml(t.cw, ml(t.vf, scratch[base + F0Z + z])))
             var cross = Float32(0.0)
             for a in range(s.q):
-                cross = ad(cross, ml(mg[a], scratch[base + W_FEZ + a * MZ + z]))
+                cross = ad(cross, ml(mg[a], scratch[base + FEZ + a * ZW + z]))
             tz[z] = ad(tz[z], ad(ml(wz, gmg), ml(Float32(2.0), ml(t.w, cross))))
         for sgi in range(s.nsig):
             var st = _sig_terms(s, par, t, sgi, interaction)
@@ -696,19 +723,24 @@ def _trace_m(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scra
 
 
 @always_inline
-def _implicit_and_out(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
-                      interaction: Bool, minv: Mat5, v: Vec8, dz: InlineArray[Float32, MZF],
-                      ds: SIMD[DType.float32, 2], tz: InlineArray[Float32, MZF], ts: SIMD[DType.float32, 2], out: NF):
+def _implicit_and_out[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                                  scratch: NF, interaction: Bool, minv: Mat5, v: Vec8,
+                                  dz: InlineArray[Float32, K + MC], ds: SIMD[DType.float32, 2],
+                                  tz: InlineArray[Float32, K + MC], ts: SIMD[DType.float32, 2], out: NF):
     """Pass C, the implicit terms v' d(dl/deta)/dp, and the gradient words
     (nlme-1's body, moved out of the objective unchanged; `minv` is M^-1, or
     (H/2)^-1 for Laplace: OMEGA's trace term tr(minv dLam) is then
     d log|H/2| / dp, as H holds 2 OMEGA^-1)."""
-    var iz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
+    comptime F0Z = FEZ + MQ * ZW
+    var iz = InlineArray[Float32, K + MC](fill=Float32(0.0))
     var isg = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         if not _is_obs(ri, r):
             continue
-        var base = r * WS_STRIDE
+        var base = r * WS
         var f = scratch[base + W_F]
         var f0 = scratch[base + W_F0] if not interaction else f
         var t = obs_terms(s, par, f, f0, rf[r * RF_STRIDE + RF_DV], interaction)
@@ -718,10 +750,10 @@ def _implicit_and_out(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0
         for z in range(s.zf):
             var az = ml(t.b, scratch[base + W_FZ + z])
             if not interaction:
-                az = ad(az, ml(t.ca, ml(t.vf, scratch[base + W_F0Z + z])))
+                az = ad(az, ml(t.ca, ml(t.vf, scratch[base + F0Z + z])))
             var cross = Float32(0.0)
             for a in range(s.q):
-                cross = ad(cross, ml(v[a], scratch[base + W_FEZ + a * MZ + z]))
+                cross = ad(cross, ml(v[a], scratch[base + FEZ + a * ZW + z]))
             iz[z] = ad(iz[z], ad(ml(az, vg), ml(t.a, cross)))
         for sgi in range(s.nsig):
             var st = _sig_terms(s, par, t, sgi, interaction)
@@ -735,7 +767,7 @@ def _implicit_and_out(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0
 
 
 @always_inline
-def _third_l(par: SubjectParams, t: ObsTerms) -> Float32:
+def _third_l[K: Int, //](par: SubjectParams[K], t: ObsTerms) -> Float32:
     """c = d3 l_j / df3 with V at f (V = sd_add^2 + sd_prop^2 f^2, V''' = 0):
     -6 Vf/V^2 - 12 r Vf^2/V^3 + 6 r Vff/V^2 + 6 r^2 Vf Vff/V^3 - 6 r^2 Vf^3/V^4
     - 3 Vf Vff/V^2 + 2 Vf^3/V^3 (the derivative of `obs_terms`' b)."""
@@ -758,7 +790,7 @@ def _third_l(par: SubjectParams, t: ObsTerms) -> Float32:
 
 
 @always_inline
-def _sig_b(s: Spec, par: SubjectParams, t: ObsTerms, which: Int) -> Float32:
+def _sig_b[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, which: Int) -> Float32:
     """db/ds for sigma parameter `which` (b = d2 l_j / df2, V at f), with
     Vs = dV/ds, Vfs = dVf/ds, Vffs = dVff/ds:
     -2 Vs/V^2 + 4 r Vfs/V^2 - 8 r Vf Vs/V^3 - r^2 Vffs/V^2 + 2 r^2 Vff Vs/V^3
@@ -790,8 +822,9 @@ def _sig_b(s: Spec, par: SubjectParams, t: ObsTerms, which: Int) -> Float32:
 
 
 @always_inline
-def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
-                   a2: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
+def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K], rf: NF, ri: NI, r0: Int, r1: Int,
+                               scratch: NF, a2: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, K + MC],
+                               mut ts: SIMD[DType.float32, 2]):
     """Laplace pass L (lane nlme-2): d log|H/2| / dtheta = tr(H^-1 dH/dtheta)
     = 0.5 tr(a2 dH/dtheta), a2 = (H/2)^-1, for every z (u: the etas, tz: the
     outer prediction parameters) and every sigma parameter (ts).
@@ -812,41 +845,47 @@ def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: 
     with f_k, f_kl, f_klm the third-order jet's structural derivatives, recomputed
     here at eta-hat (one pass over the doses, as the final pass). Every per-subject
     coefficient is formed once, before the observation loop."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
+    # the third-order jet's lanes at this width (T3 at MK; lane pmx-gaps-1)
+    comptime TW = T3 if K <= MK else T3K3
     var nz = s.zf + s.q
-    var sa = mat5_zero()
-    var qm = mat5_zero()
-    var ym = mat5_zero()
+    # S a2 (K x q, row stride MQ), Q and Y (K x K, row stride K: at width MK the 5 x 5 layout of Mat5)
+    var sa = InlineArray[Float32, K * MQ](fill=Float32(0.0))
+    var qm = InlineArray[Float32, K * K](fill=Float32(0.0))
+    var ym = InlineArray[Float32, K * K](fill=Float32(0.0))
     var dk = Vec8(0.0)
     var ec = Vec8(0.0)
     for k in range(s.k):
         for b in range(s.q):
             var acc = Float32(0.0)
             for a in range(s.q):
-                acc = ad(acc, ml(ind.dp[k * MZ + s.zf + a], a2[a * MQ + b]))
+                acc = ad(acc, ml(ind.dp[k * ZW + s.zf + a], a2[a * MQ + b]))
             sa[k * MQ + b] = acc
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         for l in range(s.k):
             var acc = Float32(0.0)
             for b in range(s.q):
-                acc = ad(acc, ml(sa[k * MQ + b], ind.dp[l * MZ + s.zf + b]))
-            qm[k * MQ + l] = acc
+                acc = ad(acc, ml(sa[k * MQ + b], ind.dp[l * ZW + s.zf + b]))
+            qm[k * K + l] = acc
             if e >= 0:
                 var y = Float32(0.0)
                 for b in range(s.q):
-                    y = ad(y, ml(a2[e * MQ + b], ind.dp[l * MZ + s.zf + b]))
-                ym[k * MQ + l] = y
+                    y = ad(y, ml(a2[e * MQ + b], ind.dp[l * ZW + s.zf + b]))
+                ym[k * K + l] = y
         if e >= 0:
-            dk[k] = ml(a2[e * MQ + e], ind.d2p[k * MZ + s.zf + e])
+            dk[k] = ml(a2[e * MQ + e], ind.d2p[k * ZW + s.zf + e])
             if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
                 ec[k] = a2[e * MQ + e]
-    var dose = subject_dose[True, T3](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[True, TW](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
         var fj = dose.record(rf, ri, r, obs)
         if not obs:
             continue
-        var base = r * WS_STRIDE
+        var base = r * WS
         var f = scratch[base + W_F]
         var t = obs_terms(s, par, f, f, rf[r * RF_STRIDE + RF_DV], True)
         var c3 = _third_l(par, t)
@@ -858,34 +897,34 @@ def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: 
         var traf = Float32(0.0)
         for a in range(s.q):
             for b in range(s.q):
-                traf = ad(traf, ml(a2[a * MQ + b], scratch[base + W_FEZ + a * MZ + s.zf + b]))
+                traf = ad(traf, ml(a2[a * MQ + b], scratch[base + FEZ + a * ZW + s.zf + b]))
         var rho = Vec8(0.0)
-        comptime for mm in range(MK):
+        comptime for mm in range(K):
             var acc = Float32(0.0)
-            comptime for kk in range(MK):
-                comptime for ll in range(MK):
-                    acc = ad(acc, ml(qm[kk * MQ + ll], fj.t[h3ix(kk, ll, mm)]))
+            comptime for kk in range(K):
+                comptime for ll in range(K):
+                    acc = ad(acc, ml(qm[kk * K + ll], fj.t[h3ixk[K](kk, ll, mm)]))
             rho[mm] = acc
         for m in range(s.k):
             var acc = rho[m]
             for k in range(s.k):
-                acc = ad(acc, ml(fj.h[hix(k, m)], dk[k]))
+                acc = ad(acc, ml(fj.h[hixk[K](k, m)], dk[k]))
             rho[m] = ad(acc, ml(ec[m], fj.d[m]))
         var sg = Vec8(0.0)
         for k in range(s.k):
             var acc = Float32(0.0)
             for l in range(s.k):
-                acc = ad(acc, ml(fj.h[hix(k, l)], ym[k * MQ + l]))
+                acc = ad(acc, ml(fj.h[hixk[K](k, l)], ym[k * K + l]))
             sg[k] = ml(Float32(2.0), acc)
         for th in range(nz):
             var tth = Float32(0.0)
             for m in range(s.k):
-                tth = ad(tth, ml(rho[m], ind.dp[m * MZ + th]))
-                tth = ad(tth, ml(sg[m], ind.d2p[m * MZ + th]))
+                tth = ad(tth, ml(rho[m], ind.dp[m * ZW + th]))
+                tth = ad(tth, ml(sg[m], ind.d2p[m * ZW + th]))
             var fth = scratch[base + W_FZ + th]
             var cross = Float32(0.0)
             for a in range(s.q):
-                cross = ad(cross, ml(mg[a], scratch[base + W_FEZ + a * MZ + th]))
+                cross = ad(cross, ml(mg[a], scratch[base + FEZ + a * ZW + th]))
             var val = ml(c3, ml(fth, gag))
             val = ad(val, ml(Float32(2.0), ml(t.b, cross)))
             val = ad(val, ml(t.b, ml(fth, traf)))
@@ -906,9 +945,12 @@ def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: 
         ts[sgi] = ml(Float32(0.5), ts[sgi])
 
 
-def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
-                eta_out: NF, out: NF, want_grad: Bool):
+def _subject_fo[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
+                            eta_out: NF, out: NF, want_grad: Bool):
     """FO: the model linearised at eta = 0 (module note)."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
     for a in range(s.q):
         eta_out[a] = Float32(0.0)
     var ind = individual(s, par, Vec8(0.0))
@@ -925,7 +967,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
         if not obs:
             continue
         _store_projection(s, ind, fj, scratch, r)
-        var base = r * WS_STRIDE
+        var base = r * WS
         var v0 = resid_var(s, par, fj.v)
         var iv = dv(Float32(1.0), v0)
         var rr = sb(rf[r * RF_STRIDE + RF_DV], fj.v)
@@ -945,12 +987,12 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
     var es = chol_solve(lm, s.q, bv)       # eta* = M0^-1 b
     var minv = chol_inverse(lm, s.q)
     var qv = cadd(slv, quad5(par.lam, s.q, es))   # the OFV's data and prior terms in one compensated sum
-    var dz = InlineArray[Float32, MZF](fill=Float32(0.0))
+    var dz = InlineArray[Float32, K + MC](fill=Float32(0.0))
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         if not _is_obs(ri, r):
             continue
-        var base = r * WS_STRIDE
+        var base = r * WS
         var f = scratch[base + W_F]
         var v0 = resid_var(s, par, f)
         var iv = dv(Float32(1.0), v0)
@@ -971,7 +1013,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
             var gz = Float32(0.0)
             var cross = Float32(0.0)
             for a in range(s.q):
-                var feza = scratch[base + W_FEZ + a * MZ + z]
+                var feza = scratch[base + FEZ + a * ZW + z]
                 gz = ad(gz, ml(es[a], feza))
                 cross = ad(cross, ml(mg[a], feza))
             var dfz = ad(fz, gz)

@@ -104,6 +104,36 @@ def test_expm_multiply_refusals():
 _P3 = [2.0, 10.0, 3.0, 20.0, 1.0, 40.0, 0.0]
 
 
+def test_estimator_model_names():
+    # lane pmx-gaps-1: simulate takes NonlinearMixedEffects' model names and theta order (one model set)
+    t = np.array([0.0, 0.5, 2.0, 8.0], dtype=np.float32)
+    amt = [100.0, 0, 0, 0]
+    one = np.asarray(pmx.simulate(t, amt=amt, model="one_compartment", params=[2.0, 20.0]).amounts)
+    assert one.shape == (4, 1)
+    np.testing.assert_allclose(one[1:, 0], 100.0 * np.exp(-0.1 * t[1:]), rtol=1e-5)
+    # two_compartment_oral is the linear model of its rate matrix (depot, central, peripheral)
+    ka, cl, v1, q, v2 = 1.2, 2.0, 10.0, 3.0, 30.0
+    k = np.array([[-ka, 0, 0], [ka, -(cl / v1 + q / v1), q / v2], [0, q / v1, -q / v2]], np.float32)
+    named = np.asarray(pmx.simulate(t, amt=amt, model="two_compartment_oral", params=[ka, cl, v1, q, v2]).amounts)
+    lin = np.asarray(pmx.simulate(t, amt=amt, rate_matrix=k).amounts)
+    assert named.shape == (4, 3)
+    np.testing.assert_allclose(named, lin, rtol=1e-5, atol=1e-6)  # the rates are rounded once each way
+    # three_compartment_oral (KA first) == three_compartment, route='oral' (KA last); six IV values accepted
+    p7 = [2.0, 10.0, 3.0, 20.0, 1.0, 40.0, 1.1]
+    a = np.asarray(pmx.simulate(t, amt=amt, model="three_compartment_oral", params=[p7[6]] + p7[:6]).amounts)
+    b = np.asarray(pmx.simulate(t, amt=amt, model="three_compartment", route="oral", params=p7).amounts)
+    assert a.tobytes() == b.tobytes()
+    c = np.asarray(pmx.simulate(t, amt=amt, model="three_compartment", params=p7[:6]).amounts)
+    d = np.asarray(pmx.simulate(t, amt=amt, model="three_compartment", params=p7[:6] + [0.0]).amounts)
+    assert c.tobytes() == d.tobytes()
+    with pytest.raises(ValueError, match="takes params"):
+        pmx.simulate(t, amt=amt, model="one_compartment", rate_matrix=np.eye(1, dtype=np.float32))
+    with pytest.raises(ValueError, match="finite and positive"):
+        pmx.simulate(t, amt=amt, model="two_compartment", params=[2.0, 10.0, 0.0, 30.0])
+    with pytest.raises(ValueError, match="two_compartment_oral"):
+        pmx.simulate(t, amt=amt, model="four_compartment", params=[1.0])
+
+
 def test_three_compartment_bolus_oracle():
     t = np.array([0.0, 0.5, 2.0, 8.0, 24.0], dtype=np.float32)
     r = pmx.simulate(t, amt=[100.0, 0, 0, 0, 0], model="three_compartment", params=_P3)

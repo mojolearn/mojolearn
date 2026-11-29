@@ -1,10 +1,10 @@
 diff --git a/nlme/pk.mojo b/nlme/pk.mojo
-index 3bf652e822..9c1d1664b5 100644
+index ea957f4124..e52fc173af 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -275,7 +275,7 @@ struct PkModal[T: Int, S: Bool](PkModalState):
+@@ -404,7 +404,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
                  k = reach
-         var one = jconst[Self.T](Float32(1.0))
+         var one = jconst[Self.K, Self.T](Float32(1.0))
          for i in range(k):
 -            var e = jexp[Self.S](jscale[Self.S](self.lam[i], -d))
 +            var e = jexp[Self.S](jscale[Self.S](self.lam[i], -ml(d, Float32(1.0001))))  # SABOTAGE: each decay 1e-4 too long

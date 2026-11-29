@@ -28,6 +28,9 @@ comptime OP_SCT_MEAN_VJP = 6804
 # lane onnx-ops-4 (2026-11-29): ScatterND's fold for reduction none / mul / min / max (autograd/nn_scatter.mojo
 # nn_scatter_nd; reduction add is scatter_add's carried sum fold, OP_EMB_FOLD)
 comptime OP_SCT_ND_FOLD = 6805
+# lane onnx-ops-5 (2026-11-29): ScatterND's VJP for reduction none (add's is a copy and the embedding gather)
+comptime OP_SCT_ND_NONE_VJP_DATA = 6806
+comptime OP_SCT_ND_NONE_VJP_UPD = 6807
 comptime OP_SCT_FIRST = 6800
 comptime OP_SCT_LAST = 6819
 
@@ -175,6 +178,35 @@ def op_sct_nd_fold(t: Int, a: Args):
 
 
 @always_inline
+def op_sct_nd_none_vjp_data(t: Int, a: Args):
+    """lane onnx-ops-5: d data of ScatterND reduction none at cell t = (v, j) of the (R, S) view: the upstream word
+    when no update row names row v (data's word passed through), else +0.0 (an update replaced it). p0 upstream
+    (R, S), p1 run_begin (R + 1), p2 d data; i0 S."""
+    var v = t // a.i0
+    if _sct_ld_i(a.p1, v) >= _sct_ld_i(a.p1, v + 1):
+        a.p2.unsafe_store(t, ftz(a.p0.unsafe_load(t)))
+    else:
+        a.p2.unsafe_store(t, Float32(0.0))
+
+
+@always_inline
+def op_sct_nd_none_vjp_upd(t: Int, a: Args):
+    """lane onnx-ops-5: d updates of ScatterND reduction none at (u, j): the upstream word of the cell update row u
+    wrote when u is the LAST update row naming its data row in ascending order (the row the forward kept), else
+    +0.0 (a later row overwrote it). p0 upstream (R, S), p1 ids (U int32 row ids), p2 run_begin (R + 1), p3 perm,
+    p4 d updates (U, S); i0 S."""
+    var width = a.i0
+    var u = t // width
+    var j = t - u * width
+    var v = _sct_ld_i(a.p1, u)
+    var last = _sct_ld_i(a.p3, _sct_ld_i(a.p2, v + 1) - 1)
+    if last == u:
+        a.p4.unsafe_store(t, ftz(a.p0.unsafe_load(v * width + j)))
+    else:
+        a.p4.unsafe_store(t, Float32(0.0))
+
+
+@always_inline
 def apply_nn_scatter[OP: Int](t: Int, a: Args):
     comptime if OP == OP_SCT_KEYS:
         op_sct_keys(t, a)
@@ -188,3 +220,8 @@ def apply_nn_scatter[OP: Int](t: Int, a: Args):
         op_sct_mean_vjp(t, a)
     elif OP == OP_SCT_ND_FOLD:
         op_sct_nd_fold(t, a)
+    # lane onnx-ops-5 (after the older codes)
+    elif OP == OP_SCT_ND_NONE_VJP_DATA:
+        op_sct_nd_none_vjp_data(t, a)
+    elif OP == OP_SCT_ND_NONE_VJP_UPD:
+        op_sct_nd_none_vjp_upd(t, a)

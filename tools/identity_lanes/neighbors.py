@@ -356,7 +356,8 @@ def _(ml, X, yc, yr, Xh=None):
     square grid (cocircular) and of collinear points; the kNN graph with the spectral transform; the radius
     graph with the diagonal and a percentile; the Delaunay graph pruned to a radius interval. Lane spatial-3:
     Squidpy's grid coordinates (a hexagonal array with one and three rings, the square one with two), the
-    cosine transform, the kNN and radius graphs of 3-D points. Both CSR graphs of each are hashed."""
+    cosine transform, the kNN and radius graphs of 3-D points. Lane spatial-4: the 3-D Delaunay graph (a seeded
+    cloud, a cospherical lattice, its grid rings). Both CSR graphs of each are hashed."""
     pts, grid, line = _neighbors_spatial_points()
 
     def both(pair):
@@ -368,6 +369,8 @@ def _(ml, X, yc, yr, Xh=None):
     hexa = np.ascontiguousarray(np.stack([(hx + np.float32(0.5) * (hy % 2)).ravel(),
                                           (hy * np.float32(np.sqrt(3.0) / 2.0)).ravel()], axis=1).astype(np.float32))
     cube = (np.random.default_rng(20261130).random((300, 3)) * 10.0).astype(np.float32)
+    lat3 = np.ascontiguousarray(np.stack(np.meshgrid(*[np.arange(4, dtype=np.float32)] * 3, indexing="ij"),
+                                         axis=-1).reshape(-1, 3))
     return _fit(dict(
         dt=both(ml.spatial_neighbors(pts, delaunay=True)),
         grid=both(ml.spatial_neighbors(grid, delaunay=True)),
@@ -381,6 +384,12 @@ def _(ml, X, yc, yr, Xh=None):
         cos=both(ml.spatial_neighbors(pts, n_neighs=6, transform="cosine")),
         knn3=both(ml.spatial_neighbors(cube, n_neighs=8)),
         rad3=both(ml.spatial_neighbors(cube, radius=1.5, percentile=80.0)),
+        # lane spatial-4 (2026-11-29; RECORD OWED): the 3-D Delaunay graph of the seeded cloud (general position:
+        # the star's pivots), of a 4 x 4 x 4 lattice (every cube cospherical: the polygon faces) with the
+        # diagonal and the spectral transform, and the lattice's grid rings on the 3-D Delaunay base
+        dt3=both(ml.spatial_neighbors(cube, delaunay=True)),
+        dt3l=both(ml.spatial_neighbors(lat3, delaunay=True, set_diag=True, transform="spectral")),
+        dt3r=both(ml.spatial_neighbors(lat3, coord_type="grid", delaunay=True, n_rings=2)),
     ))
 
 
@@ -424,10 +433,13 @@ def _(ml, X, yc, yr, Xh=None):
     """ripley (lane spatial-2, 2026-11-29; RECORD OWED): Squidpy's F (the hull, its rejection sampling, the
     k-NN histogram), G, and L on the convex hull; spatstat's K with the border correction on the hull and the
     isotropic and translation corrections on the bounding box. Small simulation counts: each code path once.
-    Lane spatial-3: L and translation-corrected K of one cluster at short radii (the cell-grid pairs)."""
+    Lane spatial-3: L and translation-corrected K of one cluster at short radii (the cell-grid pairs). Lane
+    spatial-4: G and F from the clusters' and the simulations' grids, the hull of three blocks."""
     pts, _grid, _line = _neighbors_spatial_points()
     cl = _neighbors_spatial_clusters(pts)
     one = np.zeros(len(pts), np.int32)
+    half = (pts[:, 0] >= np.float32(5.0)).astype(np.int32)
+    many = (np.random.default_rng(20261201).random((2100, 2)) * 10.0).astype(np.float32)
 
     def res(r):
         return _h(*[np.asarray(v) for k, v in r.items() if k not in ("clusters", "area")])
@@ -446,6 +458,13 @@ def _(ml, X, yc, yr, Xh=None):
         lg=res(ml.ripley(pts, one, mode="L", n_simulations=2, n_observations=200, max_dist=0.6, n_steps=6, seed=13)),
         ktg=res(ml.ripley(pts, one, mode="K", edge_correction="translation", window="bbox", n_simulations=2,
                           n_observations=200, support=np.linspace(0, 0.6, 4, dtype=np.float32), seed=14)),
+        # lane spatial-4 (RECORD OWED): G of two halves (about 150 points each) and F of one cluster with 200
+        # observations, so the clusters' and the simulations' grids pay (the capped grid k-NN); the hull of 2100
+        # seeded points (three blocks of sorted points, then the chain over their chains)
+        gg=res(ml.ripley(pts, half, mode="G", n_neigh=1, n_simulations=2, n_observations=200, n_steps=10, seed=15)),
+        fg=res(ml.ripley(pts, one, mode="F", n_simulations=2, n_observations=200, n_steps=10, seed=16)),
+        hb=res(ml.ripley(many, np.zeros(len(many), np.int32), mode="F", n_simulations=1, n_observations=50,
+                         n_steps=6, seed=17)),
     ))
 
 

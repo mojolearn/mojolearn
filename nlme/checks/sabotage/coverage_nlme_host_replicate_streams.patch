@@ -1,9 +1,9 @@
 diff --git a/nlme/host_backend.mojo b/nlme/host_backend.mojo
-index 2228a1e71d..3f3a3714a5 100644
+index de1a3b599e..a65131ee32 100644
 --- a/nlme/host_backend.mojo
 +++ b/nlme/host_backend.mojo
-@@ -224,7 +224,7 @@ struct NlmeHost(NlmeBackend):
-             var s = spec_read(sp, fsp)
+@@ -239,7 +239,7 @@ struct NlmeHost[K: Int = MK](NlmeBackend):
+             var s = spec_read[Self.K](sp, fsp)
              var ep = eta + sidx * MQ if r == 0 else morep + (u - n_sub) * MQ
              nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
 -                                  sidx, r, n_sub, ep, simp + r * n_rec)

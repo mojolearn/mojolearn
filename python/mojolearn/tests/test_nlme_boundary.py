@@ -178,3 +178,35 @@ def test_device_parameter():
     else:
         g = _model(device="gpu").fit(ids, t, dv, AMT=amt)
         assert np.asarray(g.theta_).tobytes() == np.asarray(a.theta_).tobytes()
+
+
+def test_three_compartment_models():
+    # lane pmx-gaps-1: the three-compartment models (NONMEM ADVAN11 / ADVAN12 names), the theta count by model,
+    # parameter names in eta=, the 30-parameter refusal, and the same bits on the CPU and the installation's device
+    ids, t, amt = _design()
+    th3 = [2.0, 10.0, 3.0, 30.0, 0.5, 50.0]
+    m = _model(model="three_compartment", theta=th3, eta=["CL", "V1"])
+    dv = m.simulate(ids, t, AMT=amt, seed=3)
+    assert m.fit(ids, t, dv, AMT=amt) is m
+    assert np.asarray(m.theta_).shape == (6,) and np.asarray(m.eta_).shape == (5, 2)
+    c = _model(model="three_compartment", theta=th3, eta=["CL", "V1"], device="cpu").fit(ids, t, dv, AMT=amt)
+    assert np.asarray(c.theta_).tobytes() == np.asarray(m.theta_).tobytes()
+    cmt = np.where(t == 0, 1, 0).astype(np.float32)
+    o = _model(model="three_compartment_oral", theta=[1.5] + th3, eta=["KA", "Q3"], method="laplace", covariance=False)
+    dvo = o.simulate(ids, t, AMT=amt, CMT=cmt, seed=4)
+    assert np.asarray(o.fit(ids, t, dvo, AMT=amt, CMT=cmt).theta_).shape == (7,)
+    s = _model(model="three_compartment", theta=th3, eta=["CL", "V1"], method="saem", n_burn=2, n_exploratory=10,
+               n_smoothing=5, n_fim_iter=10, n_is_samples=200).fit(ids, t, dv, AMT=amt)
+    assert np.asarray(s.theta_).shape == (6,) and np.isfinite(np.asarray(s.theta_)).all()
+    with pytest.raises(ValueError, match="theta must have 6 values"):
+        _model(model="three_compartment", theta=[2.0, 20.0]).fit(ids, t, dv, AMT=amt)
+    with pytest.raises(ValueError, match="not a parameter of this model"):
+        _model(model="three_compartment", theta=th3, eta=["Q"]).fit(ids, t, dv, AMT=amt)
+    with pytest.raises(ValueError, match="three_compartment_oral"):
+        _model(model="four_compartment").fit(ids, t, dv, AMT=amt)
+    full = np.eye(5) * 0.1
+    covs = [(p, 0, "exponential", 60.0, 0.0) for p in ("KA", "CL", "V1", "Q2", "V2", "Q3", "V3", "CL")]
+    with pytest.raises(ValueError, match="at most 30"):
+        _model(model="three_compartment_oral", theta=[1.5] + th3, eta=["KA", "CL", "V1", "Q2", "V2"], omega=full,
+               sigma=[0.01, 0.01], error="combined", covariates=covs).fit(ids, t, dv, AMT=amt,
+                                                                           COV=np.full((ids.size, 1), 60.0, np.float32))

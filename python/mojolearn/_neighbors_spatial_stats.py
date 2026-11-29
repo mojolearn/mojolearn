@@ -317,8 +317,15 @@ def co_occurrence(coords, clusters, *, interval=50, n_splits=None, n_jobs=None, 
         distance of the cells of smallest and largest ``x + y``), or the
         thresholds themselves (sorted first).
     n_splits : int or None, default None
-        None or 1; the pairs are counted without an n x n matrix, so the
-        data are never split.
+        None or 1: the score over all pairs. The pairs are counted without
+        an n x n matrix, so the data are never split. Squidpy splits the
+        cells into ``n_splits`` blocks of rows to bound the memory of that
+        matrix and returns the average of the scores of the block pairs,
+        which is a different statistic from the score over all pairs (each
+        block pair's ratio of fractions is computed from its own counts),
+        so other values are refused. Squidpy's None picks one block up to
+        about 23,000 cells and more above that; here None is always the
+        score over all pairs.
     n_jobs, backend, show_progress_bar
         Accepted for compatibility with Squidpy and have no effect.
     numeric_mode : {'identical', 'fast'} or None, default None

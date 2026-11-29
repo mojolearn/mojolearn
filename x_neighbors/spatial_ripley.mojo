@@ -14,10 +14,14 @@ count an integer atomic (order-free), every float operation the project's own fo
 columns agree bit for bit by construction.
 
   the window     Squidpy's convex hull of all points (default): the points sorted by (x, y) with two unique-key
-                 sorts (`gp_sort`, the y rank breaking x ties), then ONE item runs Andrew's monotone chain over
-                 them and the shoelace area (RP_HULL: the chain is serial by nature, one O(n) pass over sorted
-                 points). Or the bounding box of the points, or a given rectangle. The area of the intensity is
-                 the window's unless `area` is given; `max_dist` defaults to sqrt(area / 2) (Squidpy).
+                 sorts (`gp_sort`, the y rank breaking x ties), then ONE item runs Andrew's monotone chain and the
+                 shoelace area (RP_HULL: the chain is serial by nature, each step pops what the next point shows
+                 is not convex). Lane spatial-4: above one block of 1024 sorted points, every block runs the
+                 chain as its own item (RF_HBLK) and flags its chain's points (a vertex of the whole hull is a
+                 vertex of its block's hull), a scan keeps them in order, and the one chain walks only those
+                 (RF_HULL: about 2 % of the points). Or the bounding box of the points, or a given rectangle.
+                 The area of the intensity is the window's unless `area` is given; `max_dist` defaults to
+                 sqrt(area / 2) (Squidpy).
   the clusters   unique (code, point) keys sorted: the points in cluster order with each cluster's start.
   random points  point j of replicate r: uniform in the window's bounding box from its own Philox stream
                  (`resample_key(seed, RP_KIND)`, subsequence (r, j), core/philox.mojo), redrawn until it lies in
@@ -40,11 +44,13 @@ columns agree bit for bit by construction.
   the K / L grid lane spatial-3: with a given support or max_dist, when the last radius's rings hold fewer
                  cells than half a set's points (`rp_grid_pays`), the pairs come from spatial_par's cell grid
                  (one per set: the observed points, each simulation) instead of every pair; the same counts.
-  F, G kept      brute force over the cluster's (or the simulation's) points (lane spatial-3's note): a
-                 nearest distance beyond the last radius falls in no bin, so a grid k-NN bounded by that
-                 radius (spatial_par's `_grid_knn` with the radius as a second stop) would serve them; it is
-                 NOT DONE in this lane (its RESULT). Squidpy's default support reaches past the window, where
-                 no grid pays.
+  F, G grid      lane spatial-4: a nearest distance beyond the last radius falls in no bin, so the queries
+                 take spatial_par's grid k-NN (`grid_knn_of`, the graph's search and its `sqdist_diff_cell`
+                 values) stopped at the k-th distance or at the last radius, whichever comes first: every point
+                 within that radius is visited, so the counts are the brute force's. Each cluster has its own
+                 grid over the window's box (its cell side from its own count) and the simulations the batch
+                 grids of K / L; a set whose grid does not pay (`rp_fg_grid_pays`, about 120 points for one
+                 neighbour) keeps the brute force (`knn_sq_item`) in the same stage.
   p-values       per (cluster, radius): (1 + the simulations at least the observed value) / (n_sims + 1), then
                  min(p, 1 - p) (Squidpy).
 """
@@ -53,10 +59,12 @@ from std.math import sqrt
 from std.memory import bitcast
 from x_neighbors.items import FP, IP, knn_sq_item
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, FPU, gp_sort
+from x_neighbors.graph_par import gp_scan, gp_scan_blocks
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_par import (
     SG_END, SP_RING_MARGIN, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
 )
+from x_neighbors.spatial_par import SD_END, grid_knn_of
 from core.row_cells import sqdist_diff_cell
 from core.philox import PhiloxState
 from checks.numerics import identical_sqrt
@@ -123,7 +131,14 @@ comptime R_SKEY2 = 33
 comptime R_SPERM = 34    # i: a batch's points (their R_RXY index) in that order (B n_obs)
 comptime R_SCS = 35      # i: a batch's cell starts (B cells + 1)
 comptime R_GPAR = 36     # f: the observed and the simulated grids' cell sides
-comptime R_NSLOT = 37
+# lane spatial-4 (2026-11-29): F and G on the cell grid (module note "F, G"), the hull in blocks ("the window")
+comptime R_FGI = 37      # i: per cluster its F / G grid's columns, rows, first cell, whether it pays (4 K + 1)
+comptime R_FGF = 38      # f: per cluster its F / G grid's cell side (K)
+comptime R_HSTK = 39     # i: the hull blocks' chains (2 n + 2 blocks + 2)
+comptime R_HFLAG = 40    # i: per sorted place 1 when on its block's chain, scanned in place (n + 1)
+comptime R_HFLAGP = 41   # i: the scan's parts
+comptime R_HSUB = 42     # i: the kept sorted places in order (n)
+comptime R_NSLOT = 43
 
 # R_PAR words
 comptime W_N = 0
@@ -184,6 +199,21 @@ comptime RG_SCSTART = RG_BASE + 7
 comptime RG_LPAIR_SIM = RG_BASE + 8
 comptime RG_KROW_SIM = RG_BASE + 9
 comptime RG_END = RG_BASE + 10
+
+# lane spatial-4 (2026-11-29): F and G on the grids and the hull's blocks, a range after spatial_par's 3-D
+# Delaunay stages (the executors' sixth chain, x_neighbors/spatial_stats.mojo SS_LATE_FIRST), so no older stage
+# pays their compares
+comptime RF_BASE = SD_END
+comptime RF_KEYS = RF_BASE + 0
+comptime RF_FG = RF_BASE + 1
+comptime RF_FG_SIM = RF_BASE + 2
+comptime RF_HBLK = RF_BASE + 3
+comptime RF_HKEEP = RF_BASE + 4
+comptime RF_HULL = RF_BASE + 5
+comptime RF_END = RF_BASE + 6
+
+comptime RF_HULL_BLOCK = 1024
+"""Sorted points per hull block (module note "the window"): a block's chain is one item."""
 
 
 @always_inline
@@ -320,15 +350,85 @@ def _rp_pt(g: GA, sorted_slot: Int, pos: Int) -> Int:
 
 
 @always_inline
-def _rp_hull(t: Int, g: GA):
-    """ONE item (serial by nature: Andrew's monotone chain, one pass over the n points in (x, y) order, n4 the
-    sorted keys): the hull's vertices counterclockwise into R_HV, their count into W_HULLN's word of R_HIDX
-    (R_HIDX[2 n + 1]), the shoelace area about the first vertex into M_AREA_W (hull window)."""
+def _rp_hblk(t: Int, g: GA):
+    """Hull block t (lane spatial-4; RF_HULL_BLOCK sorted places, n4 the sorted keys): Andrew's monotone chain
+    over the block's points (`_rp_hull`'s statements; its stack holds (point, place) pairs in the block's own
+    words of R_HSTK), every place on the block's lower or upper chain flagged 1 in R_HFLAG, the others 0. A
+    vertex of the hull of every point is a vertex of the hull of its block, so the flagged places hold the
+    whole hull; the blocks are independent items."""
+    var n = _w(g, W_N)
+    var lo = t * RF_HULL_BLOCK
+    var hi = min(lo + RF_HULL_BLOCK, n)
+    var xy = _f(g, R_XY)
+    var fl = _i(g, R_HFLAG)
+    var h = _i(g, R_HSTK).unsafe_offset(4 * (lo + t)).unsafe_origin_cast[MutAnyOrigin]()
+    for pos in range(lo, hi):
+        fl.unsafe_store(pos, Int32(0))
+    var k = 0
+    for pos in range(lo, hi):
+        var p = _rp_pt(g, g.n4, pos)
+        while k >= 2:
+            var a = Int(h.unsafe_load(2 * (k - 2)))
+            var b = Int(h.unsafe_load(2 * (k - 1)))
+            if _cross(xy.unsafe_load(2 * a), xy.unsafe_load(2 * a + 1), xy.unsafe_load(2 * b),
+                      xy.unsafe_load(2 * b + 1), xy.unsafe_load(2 * p), xy.unsafe_load(2 * p + 1)) > Float32(0):
+                break
+            k -= 1
+        h.unsafe_store(2 * k, Int32(p))
+        h.unsafe_store(2 * k + 1, Int32(pos))
+        k += 1
+    var lower = k + 1
+    var w = hi - 2
+    while w >= lo:
+        var p = _rp_pt(g, g.n4, w)
+        while k >= lower:
+            var a = Int(h.unsafe_load(2 * (k - 2)))
+            var b = Int(h.unsafe_load(2 * (k - 1)))
+            if _cross(xy.unsafe_load(2 * a), xy.unsafe_load(2 * a + 1), xy.unsafe_load(2 * b),
+                      xy.unsafe_load(2 * b + 1), xy.unsafe_load(2 * p), xy.unsafe_load(2 * p + 1)) > Float32(0):
+                break
+            k -= 1
+        h.unsafe_store(2 * k, Int32(p))
+        h.unsafe_store(2 * k + 1, Int32(w))
+        k += 1
+        w -= 1
+    for e in range(k):
+        fl.unsafe_store(Int(h.unsafe_load(2 * e + 1)), Int32(1))
+
+
+@always_inline
+def _rp_hkeep(t: Int, g: GA):
+    """Sorted place t (R_HFLAG scanned): a flagged place into its rank of R_HSUB (ascending: the kept places in
+    (x, y) order)."""
+    var fl = _i(g, R_HFLAG)
+    var at = Int(fl.unsafe_load(t))
+    if Int(fl.unsafe_load(t + 1)) > at:
+        _i(g, R_HSUB).unsafe_store(at, Int32(t))
+
+
+@always_inline
+def _rp_hull[LISTED: Bool = False](t: Int, g: GA):
+    """ONE item (n4 the sorted keys): Andrew's monotone chain over the n points in (x, y) order (RP_HULL), or,
+    LISTED (lane spatial-4, RF_HULL), over the sorted places the hull blocks kept (R_HSUB, their count
+    R_HFLAG[n]): the hull's vertices counterclockwise into R_HV, their count into W_HULLN's word of R_HIDX
+    (R_HIDX[2 n + 1]), the shoelace area about the first vertex into M_AREA_W (hull window). The chain is serial
+    by nature (each step pops what the next point shows is not convex), so above one block the driver runs it
+    over the blocks' chains (`_rp_hblk`, parallel over blocks: a block of 1024 points keeps about the twenty of
+    its own hull) instead of over all n points; the hull is the same, every vertex of the whole hull being on
+    its block's chain. One block (n <= 1024) runs the chain over the points as before."""
     var n = _w(g, W_N)
     var xy = _f(g, R_XY)
     var h = _i(g, R_HIDX)
+    var m = n
+    var sub = h
+    comptime if LISTED:
+        m = Int(_i(g, R_HFLAG).unsafe_load(n))
+        sub = _i(g, R_HSUB)
     var k = 0
-    for pos in range(n):
+    for i in range(m):
+        var pos = i
+        comptime if LISTED:
+            pos = Int(sub.unsafe_load(i))
         var p = _rp_pt(g, g.n4, pos)
         while k >= 2:
             var a = Int(h.unsafe_load(k - 2))
@@ -340,8 +440,11 @@ def _rp_hull(t: Int, g: GA):
         h.unsafe_store(k, Int32(p))
         k += 1
     var lower = k + 1
-    var pos = n - 2
-    while pos >= 0:
+    var j = m - 2
+    while j >= 0:
+        var pos = j
+        comptime if LISTED:
+            pos = Int(sub.unsafe_load(j))
         var p = _rp_pt(g, g.n4, pos)
         while k >= lower:
             var a = Int(h.unsafe_load(k - 2))
@@ -352,7 +455,7 @@ def _rp_hull(t: Int, g: GA):
             k -= 1
         h.unsafe_store(k, Int32(p))
         k += 1
-        pos -= 1
+        j -= 1
     var count = k - 1 if k > 1 else k
     var hv = _f(g, R_HV)
     for v in range(count):
@@ -575,6 +678,102 @@ def _rp_fg_sim(t: Int, g: GA):
     var b = _rp_hist_bin(g, identical_sqrt(kd.unsafe_load(q)))
     if b >= 0:
         _rp_count(_i(g, R_SHIST), rl * _w(g, W_S) + b)
+
+
+# ------------------------------------------------------------------ F and G on the grids (lane spatial-4)
+# A query's histogram takes only its nearest distances up to the support's last radius, so the search is
+# x_neighbors/spatial_par.mojo `grid_knn_of` (the graph's grid k-NN, the same `sqdist_diff_cell` values)
+# CAPPED at that radius: every point within it is visited, so the k nearest among them, the only ones that
+# reach a bin, are the brute force's. Each cluster has its own grid over the window's box (its cells from its
+# own count, `_rp_grid_dims`), the simulations the K / L batch grids; a cluster whose grid does not pay
+# (`rp_fg_grid_pays`) keeps the brute force inside the same stage.
+@always_inline
+def _rp_fkeys(t: Int, g: GA):
+    """Cluster-ordered point t's unique (cell, point) key in its cluster's F / G grid (cells after the earlier
+    clusters')."""
+    var n = _w(g, W_N)
+    var c = Int(_i(g, R_CC).unsafe_load(t))
+    var fgi = _i(g, R_FGI)
+    var cxy = _f(g, R_CXY)
+    var gx = Int(fgi.unsafe_load(4 * c))
+    var cell = _rp_gcell(cxy.unsafe_load(2 * t), cxy.unsafe_load(2 * t + 1), _m(g, M_X0), _m(g, M_Y0),
+                         _f(g, R_FGF).unsafe_load(c), gx, Int(fgi.unsafe_load(4 * c + 1)))
+    _l(g, R_GKEY).unsafe_store(t, Int64(Int(fgi.unsafe_load(4 * c + 2)) + cell) * Int64(n) + Int64(t))
+
+
+@always_inline
+def _rp_fg_grid(t: Int, g: GA):
+    """`_rp_fg` (the same items, the same counts) from cluster c's grid when it pays, else `_rp_fg` itself."""
+    var n = _w(g, W_N)
+    var kk = _w(g, W_NN)
+    var qn = _w(g, W_NOBS) if _w(g, W_MODE) == RP_MODE_F else n
+    var c = t // qn
+    var q = t - c * qn
+    var fgi = _i(g, R_FGI)
+    if Int(fgi.unsafe_load(4 * c + 3)) == 0:
+        _rp_fg(t, g)
+        return
+    var cst = _i(g, R_CST)
+    var lo = Int(cst.unsafe_load(c))
+    var hi = Int(cst.unsafe_load(c + 1))
+    var cxy = _f(g, R_CXY)
+    var xq: FP
+    var row: Int
+    if _w(g, W_MODE) == RP_MODE_F:
+        xq = _f(g, R_RXY0)
+        row = q
+    else:
+        if q >= n - (hi - lo):
+            return  # G: the cluster's own points are not queries
+        xq = cxy
+        row = q if q < lo else q + (hi - lo)
+    var gx = Int(fgi.unsafe_load(4 * c))
+    var gy = Int(fgi.unsafe_load(4 * c + 1))
+    var h = _f(g, R_FGF).unsafe_load(c)
+    var s = _w(g, W_S)
+    var kd = _f(g, R_KD)
+    grid_knn_of[2, True](xq, row, cxy, -1, kk, kd, _i(g, R_KI), t, _i(g, R_GCS), Int(fgi.unsafe_load(4 * c + 2)),
+                         _i(g, R_GPERM), _cell_axis(xq.unsafe_load(2 * row), _m(g, M_X0), h, gx),
+                         _cell_axis(xq.unsafe_load(2 * row + 1), _m(g, M_Y0), h, gy), 0, gx, gy, 1, h,
+                         _f(g, R_SUP).unsafe_load(s - 1))
+    var hist = _i(g, R_HIST)
+    for j in range(kk):
+        var b = _rp_hist_bin(g, identical_sqrt(kd.unsafe_load(t * kk + j)))
+        if b >= 0:
+            _rp_count(hist, c * s + b)
+
+
+@always_inline
+def _rp_fg_sim_grid(t: Int, g: GA):
+    """`_rp_fg_sim` from simulation rl's grid (the K / L batch grid: R_SCS, R_SPERM, R_GPAR[1])."""
+    var n = _w(g, W_N)
+    var nobs = _w(g, W_NOBS)
+    var qn = nobs if _w(g, W_MODE) == RP_MODE_F else n
+    var rl = t // qn
+    var q = t - rl * qn
+    var xq = _f(g, R_RXY0) if _w(g, W_MODE) == RP_MODE_F else _f(g, R_XY)
+    var gx = _w(g, W_SGX)
+    var gy = _w(g, W_SGY)
+    var h = _f(g, R_GPAR).unsafe_load(1)
+    var s = _w(g, W_S)
+    var kd = _f(g, R_KD)
+    grid_knn_of[2, True](xq, q, _f(g, R_RXY), -1, 1, kd, _i(g, R_KI), t, _i(g, R_SCS), rl * gx * gy,
+                         _i(g, R_SPERM), _cell_axis(xq.unsafe_load(2 * q), _m(g, M_X0), h, gx),
+                         _cell_axis(xq.unsafe_load(2 * q + 1), _m(g, M_Y0), h, gy), 0, gx, gy, 1, h,
+                         _f(g, R_SUP).unsafe_load(s - 1))
+    var b = _rp_hist_bin(g, identical_sqrt(kd.unsafe_load(t)))
+    if b >= 0:
+        _rp_count(_i(g, R_SHIST), rl * s + b)
+
+
+def rp_fg_grid_pays(rmax: Float64, h: Float64, k: Int, points: Int) -> Bool:
+    """A set of `points` points serves its F / G queries from its grid when `rp_grid_pays` holds for the reach
+    a query's k-th nearest needs at two points per cell (h sqrt(k / (2 pi))), capped by the last radius: a
+    cost rule from k, the cell side, the radius and the count (about 120 points for k = 1)."""
+    if not (h > 0.0):
+        return False
+    var reach = min(rmax, h * sqrt(Float64(k) / 6.283185307179586))
+    return rp_grid_pays(reach, h, points)
 
 
 # ------------------------------------------------------------------ K and L
@@ -1014,7 +1213,8 @@ def _rp_pval(t: Int, g: GA):
 
 @always_inline
 def rp_item[S: Int](t: Int, g: GA):
-    """Stage S's item t (stages RP_BASE .. RP_END - 1, and lane spatial-3's RG_BASE .. RG_END - 1)."""
+    """Stage S's item t (stages RP_BASE .. RP_END - 1, lane spatial-3's RG_BASE .. RG_END - 1 and lane
+    spatial-4's RF_BASE .. RF_END - 1)."""
     comptime if S == RP_BOX_PART:
         _rp_box_part(t, g)
     elif S == RP_BOX_FIN:
@@ -1076,6 +1276,19 @@ def rp_item[S: Int](t: Int, g: GA):
         _rp_lpair_sim_grid(t, g)
     elif S == RG_KROW_SIM:
         _rp_krow_sim_grid(t, g)
+    # lane spatial-4: F and G on the grids, the hull's blocks (RF_BASE .. RF_END - 1)
+    elif S == RF_KEYS:
+        _rp_fkeys(t, g)
+    elif S == RF_FG:
+        _rp_fg_grid(t, g)
+    elif S == RF_FG_SIM:
+        _rp_fg_sim_grid(t, g)
+    elif S == RF_HBLK:
+        _rp_hblk(t, g)
+    elif S == RF_HKEEP:
+        _rp_hkeep(t, g)
+    elif S == RF_HULL:
+        _rp_hull[True](t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -1121,10 +1334,15 @@ def rp_batch(request: RipleyRequest) -> Int:
     var per = 2 * request.n_obs + 2 * max(request.n_obs, request.n) + s
     if request.corr != RP_CORR_SQUIDPY:
         per += request.n_obs * (s + 1)
-    if rp_grid_slots(request):
+    if rp_grid_slots(request) or _rp_is_fg(request):
         per += 8 * request.n_obs + 2  # lane spatial-3: a simulation's grid (two key words, its order, its cells)
     var b = RP_BATCH_WORDS // max(per, 1)
     return max(1, min(b, max(request.n_sims, 1)))
+
+
+def _rp_is_fg(request: RipleyRequest) -> Bool:
+    """F or G: their grids are laid out (lane spatial-4; the driver decides per set whether one pays)."""
+    return request.mode == RP_MODE_F or request.mode == RP_MODE_G
 
 
 def rp_grid_slots(request: RipleyRequest) -> Bool:
@@ -1173,16 +1391,26 @@ def _rp_layout(mut lb: Lay, request: RipleyRequest, batch: Int):
     lb.i(R_YP, n)
     lb.l(R_KEY, n)
     lb.l(R_KEY2, n)
-    var gs = rp_grid_slots(request)
+    var gs = rp_grid_slots(request) or fg
     lb.l(R_GKEY, n if gs else 1)
     lb.l(R_GKEY2, n if gs else 1)
     lb.i(R_GPERM, n if gs else 1)
-    lb.i(R_GCS, _sp_cells_max(n) + 1 if gs else 1)
+    # (F / G: every cluster's own grid, at most 3 n_c + 2 cells each: 3 n + 2 K in all)
+    lb.i(R_GCS, _sp_cells_max(n) + 1 + (2 * request.k if fg else 0) if gs else 1)
     lb.l(R_SKEY, batch * nobs if gs else 1)
     lb.l(R_SKEY2, batch * nobs if gs else 1)
     lb.i(R_SPERM, batch * nobs if gs else 1)
     lb.i(R_SCS, batch * _sp_cells_max(nobs) + 1 if gs else 1)
     lb.f(R_GPAR, 2)
+    # lane spatial-4: the clusters' F / G grids and the hull's blocks
+    lb.i(R_FGI, 4 * request.k + 1 if fg else 1)
+    lb.f(R_FGF, request.k if fg else 1)
+    var hb = (n + RF_HULL_BLOCK - 1) // RF_HULL_BLOCK
+    var hull = request.window == RP_WINDOW_HULL and hb > 1
+    lb.i(R_HSTK, 4 * (n + hb) + 4 if hull else 1)
+    lb.i(R_HFLAG, n + 1 if hull else 1)
+    lb.i(R_HFLAGP, gp_scan_blocks(n) + 1 if hull else 1)
+    lb.i(R_HSUB, n if hull else 1)
 
 
 def _rp_grid_dims(n: Int, w: Float64, h: Float64) -> Tuple[Float32, Int, Int]:
@@ -1251,7 +1479,16 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         var xk = gp_sort(ex, g, R_KEY, R_KEY2, n)
         var hq = q
         hq.n4 = xk
-        ex.run(RP_HULL, 1, hq)
+        # lane spatial-4: above one block, each block's chain (parallel), the kept places in order, then the one
+        # chain over them; one block runs the chain over the points as before
+        var hb = (n + RF_HULL_BLOCK - 1) // RF_HULL_BLOCK
+        if hb > 1:
+            ex.run(RF_HBLK, hb, hq)
+            gp_scan(ex, g, R_HFLAG, R_HFLAGP, n)
+            ex.run(RF_HKEEP, n, hq)
+            ex.run(RF_HULL, 1, hq)
+        else:
+            ex.run(RP_HULL, 1, hq)
     var got = ex.get_fs(R_META, M_WORDS)
     var area_w = Float64(got[M_AREA_W])
     if not (area_w > 0.0):
@@ -1292,13 +1529,53 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     cq.n4 = ck
     ex.run(RP_CGATHER, n, cq)
     ex.run(RP_CSTART, kc + 1, cq)
+    # lane spatial-4: F and G from each cluster's own grid and from the simulations' grids where they pay
+    # (module note "F, G"; decided once per call from the counts)
+    var fgrid = False
+    var sgrid_fg = False
     if fg:
         var cst = ex.get_is(R_CST, kc + 1)
-        for c in range(kc):  # driver-loop: over the clusters' sizes (a refusal before any search)
-            if Int(cst[c + 1]) - Int(cst[c]) < request.n_neigh:
+        var fbw = Float64(got[M_X1]) - Float64(got[M_X0])
+        var fbh = Float64(got[M_Y1]) - Float64(got[M_Y0])
+        var frmax = Float64(sup[s - 1])
+        var fgi = List[Int32](length=4 * kc + 1, fill=Int32(0))
+        var fgf = List[Float32](length=max(kc, 1), fill=Float32(1))
+        var fcells = 0
+        # driver-loop: over the clusters' sizes (a refusal before any search, then each one's grid size)
+        for c in range(kc):
+            var nc = Int(cst[c + 1]) - Int(cst[c])
+            if nc < request.n_neigh:
                 _rp_info(request, 0, RP_REFUSE_NEIGH)
                 _rp_info(request, 1, c)
                 return
+            var fd = _rp_grid_dims(nc, fbw, fbh)
+            var use = fbw > 0.0 and fbh > 0.0 and rp_fg_grid_pays(frmax, Float64(fd[0]), request.n_neigh, nc)
+            fgi[4 * c] = Int32(fd[1])
+            fgi[4 * c + 1] = Int32(fd[2])
+            fgi[4 * c + 2] = Int32(fcells)
+            fgi[4 * c + 3] = Int32(1 if use else 0)
+            fgf[c] = fd[0]
+            fcells += fd[1] * fd[2]
+            fgrid = fgrid or use
+        fgi[4 * kc] = Int32(fcells)
+        var fsd = _rp_grid_dims(nobs, fbw, fbh)
+        sgrid_fg = request.n_sims > 0 and fbw > 0.0 and fbh > 0.0 and rp_fg_grid_pays(frmax, Float64(fsd[0]), 1,
+                                                                                       nobs)
+        if fgrid:
+            ex.up_i(R_FGI, Int(fgi.unsafe_ptr()), 4 * kc + 1)
+            ex.up_f(R_FGF, Int(fgf.unsafe_ptr()), kc)
+            ex.run(RF_KEYS, n, q)
+            var fk = gp_sort(ex, g, R_GKEY, R_GKEY2, n)
+            var fq = q
+            fq.n4 = fk
+            ex.run(RG_PERM, n, fq)
+            ex.run(RG_CSTART, fcells + 1, fq)
+        if sgrid_fg:
+            par[W_SGX] = Int32(fsd[1])
+            par[W_SGY] = Int32(fsd[2])
+            ex.up_i(R_PAR, Int(par.unsafe_ptr()), W_WORDS)
+            var fpar: List[Float32] = [Float32(0), fsd[0]]
+            ex.up_f(R_GPAR, Int(fpar.unsafe_ptr()), 2)
     # lane spatial-3: the K / L grids where they pay (module note "grid"; decided once per call)
     var ogrid = False
     var sgrid = False
@@ -1334,9 +1611,9 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         rq.n4 = 0
         rq.n5 = 0
         ex.run(RP_RAND, nobs, rq)
-        ex.run(RP_FG, kc * nobs, q)
+        ex.run(RF_FG if fgrid else RP_FG, kc * nobs, q)
     elif request.mode == RP_MODE_G:
-        ex.run(RP_FG, kc * n, q)
+        ex.run(RF_FG if fgrid else RP_FG, kc * n, q)
     elif request.corr == RP_CORR_SQUIDPY:
         ex.run(RG_LPAIR if ogrid else RP_LPAIR, n, q)
     else:
@@ -1353,7 +1630,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         var hz = q
         hz.n4 = R_SHIST
         ex.run(RP_ZERO, bsz * s, hz)
-        if sgrid:
+        if sgrid or sgrid_fg:
             # the batch's grids: (simulation, cell, point) keys sorted, the points in that order, the cells
             ex.run(RG_SKEYS, bsz * nobs, q)
             var sk = gp_sort(ex, g, R_SKEY, R_SKEY2, bsz * nobs)
@@ -1363,7 +1640,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
             ex.run(RG_SPERM, bsz * nobs, sq2)
             ex.run(RG_SCSTART, bsz * Int(par[W_SGX]) * Int(par[W_SGY]) + 1, sq2)
         if fg:
-            ex.run(RP_FG_SIM, bsz * (nobs if request.mode == RP_MODE_F else n), q)
+            ex.run(RF_FG_SIM if sgrid_fg else RP_FG_SIM, bsz * (nobs if request.mode == RP_MODE_F else n), q)
         elif request.corr == RP_CORR_SQUIDPY:
             ex.run(RG_LPAIR_SIM if sgrid else RP_LPAIR_SIM, bsz * nobs, q)
         else:

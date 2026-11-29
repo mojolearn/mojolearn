@@ -125,14 +125,22 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """pharmacometrics.simulate, model='linear', method='expm': a depot, a transit chain of two written into the rate matrix,
     a central and a peripheral compartment (five states), the three subjects' records (the steady states by
-    repeated intervals), one rate matrix per subject."""
+    repeated intervals), one rate matrix per subject; and model='two_compartment_oral' (the estimator's name and
+    parameters, its rate matrix built from them) on the same records."""
     rec = _functions_pkpd_records()
     ks = np.ascontiguousarray(np.stack([_functions_pkpd_rate(5, "fn-pkpd-simulate-expm:k%d" % i)
                                         for i in range(3)]))  # glue: the fixture's three subjects
     return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         linear=_functions_pkpd_sim(ml, p, rec, rate_matrix=p(ks), method="expm",
                                    modeled_rate=p(np.full(5, 10.0, dtype=np.float32)),
-                                   modeled_duration=p(np.full(5, 3.0, dtype=np.float32)))), form="scalar")
+                                   modeled_duration=p(np.full(5, 3.0, dtype=np.float32))),
+        # lane pmx-gaps-1: the estimator's model names (one model set for both entry points): the two-compartment
+        # oral model from its parameters (KA, CL, V1, Q, V2), one row per subject
+        two_oral=_functions_pkpd_sim(ml, p, rec, model="two_compartment_oral",
+                                     params=p(np.array([[1.2, 2.0, 10.0, 3.0, 30.0], [0.9, 1.5, 12.0, 2.0, 25.0],
+                                                        [1.5, 3.0, 8.0, 4.0, 35.0]], dtype=np.float32)),
+                                     modeled_rate=p(np.full(3, 10.0, dtype=np.float32)),
+                                     modeled_duration=p(np.full(3, 3.0, dtype=np.float32)))), form="scalar")
 
 
 def _functions_pkpd_mm_idr():

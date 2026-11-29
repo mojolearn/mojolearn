@@ -454,6 +454,11 @@ def saem_fit_on[S: SaemBackend, B: NlmeBackend](mut sb: S, mut be: B, req: NlmeR
         var se_s = List[Float64]()
         var cov_s = List[Float64]()
         res.base.cov_ok = _cov_from_info(sh, phi, info, rep_s, se_s, cov_s)
+        if not res.base.cov_ok:
+            # lane pmx-gaps-1: the failure is named, in the family's NONMEM-style words (nlme/driver.mojo
+            # `_cov_fail`); the standard errors stay NaN, never replaced
+            res.base.cov_message = String("FISHER INFORMATION MATRIX (STOCHASTIC APPROXIMATION) NOT POSITIVE "
+                                          + "DEFINITE. COVARIANCE STEP ABORTED")
         res.base.rep = rep_s^
         res.base.se = se_s^
         res.base.cov_rep = cov_s^
@@ -463,7 +468,7 @@ def saem_fit_on[S: SaemBackend, B: NlmeBackend](mut sb: S, mut be: B, req: NlmeR
         res.base.cov_rep = List[Float64](length=p * p, fill=nan)
     # merge-wave-5: lane nlme-2's covariance outputs (correlation, its eigenvalues and condition number) for the
     # SA Fisher-information covariance, as nlme_covariance makes them; NaN when it was not asked or failed
-    # (cond stays NaN and cov_message "" from NlmeFitResult())
+    # (cond stays NaN; cov_message "" from NlmeFitResult() unless the information failed, lane pmx-gaps-1)
     if fim and res.base.cov_ok:
         res.base.corr = List[Float64](length=p * p, fill=Float64(0.0))
         nlme_correlation(res.base, p)
