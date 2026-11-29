@@ -595,11 +595,11 @@ def _m2g_dst() -> List[Int]:
     return v^
 
 
-def _mlp64(h: List[Float64], r: Int, k: Int, p: List[List[Float64]], at: Int, out: Int, norm: Bool) -> List[Float64]:
+def _mlp64(h: List[Float64], r: Int, k: Int, p: List[List[Float64]], at: Int, width: Int, norm: Bool) -> List[Float64]:
     var z = _act_all(_dense(h, r, k, p[at], _MH, p[at + 1], True), GNN_ACT_SILU)
-    z = _dense(z, r, _MH, p[at + 2], out, p[at + 3], True)
+    z = _dense(z, r, _MH, p[at + 2], width, p[at + 3], True)
     if norm:
-        z = _ln(z, r, out, p[at + 4], p[at + 5], 1.0e-5)
+        z = _ln(z, r, width, p[at + 4], p[at + 5], 1.0e-5)
     return z^
 
 
