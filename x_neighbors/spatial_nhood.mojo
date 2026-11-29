@@ -1,0 +1,717 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Neighbourhood enrichment and co-occurrence of cluster labels, as parallel items in a fixed order (lane
+spatial-2, 2026-11-29).
+
+References: Squidpy `gr.nhood_enrichment` (squidpy/gr/_nhood.py: `_create_function`'s edge counts,
+`_nhood_enrichment_helper`'s label shuffles, the z-score with the permutations' ddof-0 deviation) and
+`gr.co_occurrence` (squidpy/gr/_ppatterns.py: `_find_min_max`, `_occur_count`: the score
+p(j | i) / p(j) of the pairs within each distance).
+
+The stages are items of launches in the form of x_neighbors/spatial_par.mojo, run by the same executors on both
+columns from ONE driver per statistic (`nh_drive`, `co_drive`). Every count is an integer (exact; atomics only
+add integers, so their order cannot show), every fold of floats an ascending loop in one item, every float
+operation the project's own form (x_prep/prims.mojo): the columns agree bit for bit by construction.
+
+  enrichment     the observed counts: one item per cell adds its edges (cluster of the cell, cluster of the
+                 neighbour, every stored entry counting 1, as Squidpy's `indices` walk). A replicate shuffles the
+                 labels within each library (one library without `libraries`): the cells are listed by
+                 (library, cell) once; replicate r's cells are heap-sorted by (library, its key
+                 `draw_permutation_key(key, r, cell)`, cell) under the package's permutation order, and the k-th
+                 listed cell takes the label of the k-th sorted one. A replicate is a pure function of (seed, r).
+                 Its counts as for the observed labels; then one item per cluster pair folds the batch's counts
+                 in ascending replicate order (Welford), and z = (count - mean) / std (ddof 0).
+  co-occurrence  the thresholds: Squidpy's `_find_min_max` (the two cells of smallest x + y and the cell of
+                 largest x + y by unique-key sorts, a tie to the lower cell) and numpy's linspace, or the given
+                 sorted interval; one item per cell counts every cell (itself included) by its label and the
+                 first threshold its distance is within, into its own row (cells in chunks, a memory bound); one
+                 item per (label, threshold) folds a chunk's rows; then the cumulative counts, the totals, the
+                 label probabilities and the score p(i, j) / p(i) / p(j).
+"""
+from std.atomic import Atomic
+from std.math import sqrt
+from std.memory import bitcast
+from x_neighbors.items import FP, IP
+from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
+from x_neighbors.spatial_par import _f, _i, _l
+from x_neighbors.spatial_ripley import RP_END
+from core.row_cells import sqdist_diff_cell
+from checks.numerics import identical_sqrt
+from x_prep.common import key
+from x_prep.prims import add, sub, mul, div, sqrtf
+from x_prep.markers import _f32
+from resample.checks.index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
+
+comptime NH_INFO_WORDS = 2
+"""info words: [0] the first row whose indptr span is outside [0, nnz] or decreasing (n: none), [1] the first
+row with a column outside [0, n) (n: none)."""
+comptime NH_BATCH_WORDS = 1 << 24
+"""Arena words a batch of replicates (or a chunk of co-occurrence rows) may take: a memory bound."""
+comptime NH_KIND = UInt64(0x4E484F4F44454E52)
+"""The `resample_key` kind of these permutations ("NHOODENR")."""
+
+# ------------------------------------------------------------------ slots
+comptime H_IP = 0        # i: indptr (n + 1)
+comptime H_IX = 1        # i: indices (nnz)
+comptime H_LAB = 2       # i: the cluster codes (n)
+comptime H_LIB = 3       # i: the library codes (n)
+comptime H_SL = 4        # i: the cells listed by (library, cell) (n)
+comptime H_PIDX = 5      # i: a batch's sorted cells (B n)
+comptime H_PL = 6        # i: a batch's shuffled labels (B n)
+comptime H_CNT = 7       # i: the observed counts (K K)
+comptime H_PC = 8        # i: a batch's counts (B K K)
+comptime H_PAR = 9       # i: parameter words
+comptime H_INFO = 10     # i: info words
+comptime H_ACC = 11      # f: per pair Welford mean, M2 (2 K K)
+comptime H_Z = 12        # f: the z-scores (K K)
+comptime H_PKEY = 13     # l: a batch's permutation keys (B n)
+comptime H_SKEY = 14     # l: (library, cell) keys (n)
+comptime H_SKEY2 = 15
+comptime H_NSLOT = 16
+
+comptime C_XY = 0        # f: the coordinates (2 n)
+comptime C_THR = 1       # f: the interval (L)
+comptime C_OCC = 2       # f: the scores (K K (L - 1))
+comptime C_TOT = 3       # f: the totals per threshold (L - 1)
+comptime C_PROW = 4      # f: the label probabilities per threshold (K (L - 1))
+comptime C_MM = 5        # f: thresh_min, thresh_max
+comptime C_LAB = 6       # i: the cluster codes (n)
+comptime C_ROW = 7       # i: a chunk's rows (C K (L - 1))
+comptime C_CO = 8        # i: the counts (K K (L - 1)), then their cumulative sums
+comptime C_PICK = 9      # i: the cells of the two smallest and of the largest x + y
+comptime C_PAR = 10      # i: parameter words
+comptime C_KEY = 11      # l: sort keys (n)
+comptime C_KEY2 = 12
+comptime C_NSLOT = 13
+
+# parameter words (both statistics)
+comptime W_N = 0
+comptime W_NNZ = 1
+comptime W_K = 2
+comptime W_P = 3
+comptime W_KLO = 4
+comptime W_KHI = 5
+comptime W_L = 6
+comptime W_X0 = 7
+comptime W_WORDS = 8
+
+# ------------------------------------------------------------------ stage ids (spatial_stats chain)
+comptime NH_BASE = RP_END
+"""Right after spatial_ripley's range."""
+comptime NH_CHECK = NH_BASE + 0
+comptime NH_SKEYS = NH_BASE + 1
+comptime NH_SLIST = NH_BASE + 2
+comptime NH_COUNT = NH_BASE + 3
+comptime NH_ZERO = NH_BASE + 4
+comptime NH_PKEYS = NH_BASE + 5
+comptime NH_PSORT = NH_BASE + 6
+comptime NH_PLAB = NH_BASE + 7
+comptime NH_ACC = NH_BASE + 8
+comptime NH_Z = NH_BASE + 9
+comptime CO_SUMKEYS = NH_BASE + 10
+comptime CO_PICK = NH_BASE + 11
+comptime CO_MINMAX = NH_BASE + 12
+comptime CO_ROWS = NH_BASE + 13
+comptime CO_FOLD = NH_BASE + 14
+comptime CO_CUM = NH_BASE + 15
+comptime CO_TOT = NH_BASE + 16
+comptime CO_PROW = NH_BASE + 17
+comptime CO_SCORE = NH_BASE + 18
+comptime NH_END = NH_BASE + 19
+
+
+@always_inline
+def _hw(g: GA, word: Int) -> Int:
+    return Int(_i(g, H_PAR).unsafe_load(word))
+
+
+@always_inline
+def _cw(g: GA, word: Int) -> Int:
+    return Int(_i(g, C_PAR).unsafe_load(word))
+
+
+# ------------------------------------------------------------------ neighbourhood enrichment
+@always_inline
+def _nh_check(t: Int, g: GA):
+    """Row t's span within [0, nnz] and its columns within [0, n) (info words)."""
+    var n = _hw(g, W_N)
+    var ip = _i(g, H_IP)
+    var lo = Int(ip.unsafe_load(t))
+    var hi = Int(ip.unsafe_load(t + 1))
+    if lo < 0 or hi < lo or hi > _hw(g, W_NNZ):
+        _ = Atomic[Int32].min(_i(g, H_INFO), Int32(t))
+        return
+    for e in range(lo, hi):
+        var c = Int(_i(g, H_IX).unsafe_load(e))
+        if c < 0 or c >= n:
+            _ = Atomic[Int32].min(_i(g, H_INFO) + 1, Int32(t))
+            return
+
+
+@always_inline
+def _nh_skeys(t: Int, g: GA):
+    var n = Int64(_hw(g, W_N))
+    _l(g, H_SKEY).unsafe_store(t, Int64(Int(_i(g, H_LIB).unsafe_load(t))) * n + Int64(t))
+
+
+@always_inline
+def _nh_slist(t: Int, g: GA):
+    """Listed place t (n4 the sorted (library, cell) keys): its cell."""
+    var n = Int64(_hw(g, W_N))
+    _i(g, H_SL).unsafe_store(t, Int32(Int(_l(g, g.n4).unsafe_load(t) % n)))
+
+
+@always_inline
+def _nh_count(t: Int, g: GA):
+    """Cell i's edges counted by (its label, the neighbour's label): t = rl n + i with the batch's shuffled
+    labels (n4 >= 0) into H_PC[rl], or the observed labels (n4 < 0, rl = 0) into H_CNT."""
+    var n = _hw(g, W_N)
+    var k = _hw(g, W_K)
+    var rl = t // n
+    var i = t - rl * n
+    var labs = _i(g, H_LAB)
+    var cnt = _i(g, H_CNT)
+    if g.n4 >= 0:
+        labs = _i(g, H_PL).unsafe_offset(rl * n).unsafe_origin_cast[MutAnyOrigin]()
+        cnt = _i(g, H_PC).unsafe_offset(rl * k * k).unsafe_origin_cast[MutAnyOrigin]()
+    var a = Int(labs.unsafe_load(i))
+    var ip = _i(g, H_IP)
+    var ix = _i(g, H_IX)
+    for e in range(Int(ip.unsafe_load(i)), Int(ip.unsafe_load(i + 1))):
+        var b = Int(labs.unsafe_load(Int(ix.unsafe_load(e))))
+        _ = Atomic[Int32].fetch_add(cnt + (a * k + b), Int32(1))
+
+
+@always_inline
+def _nh_pkeys(t: Int, g: GA):
+    """(replicate, cell) t = rl n + j of the batch starting at replicate n4: the cell's permutation key."""
+    var n = _hw(g, W_N)
+    var rl = t // n
+    var j = t - rl * n
+    var kk = key_join(Int32(_hw(g, W_KLO)), Int32(_hw(g, W_KHI)))
+    _l(g, H_PKEY).unsafe_store(t, bitcast[DType.int64](draw_permutation_key(kk, g.n4 + rl, j)))
+    _i(g, H_PIDX).unsafe_store(t, Int32(j))
+
+
+@always_inline
+def _nh_lt(g: GA, keys: LP, idx: IP, a: Int, b: Int) -> Bool:
+    """(library, key, cell) ascending: the permutation order within each library."""
+    var ja = Int(idx.unsafe_load(a))
+    var jb = Int(idx.unsafe_load(b))
+    var la = Int(_i(g, H_LIB).unsafe_load(ja))
+    var lb = Int(_i(g, H_LIB).unsafe_load(jb))
+    if la != lb:
+        return la < lb
+    return permutation_key_lt(bitcast[DType.uint64](keys.unsafe_load(a)), ja,
+                              bitcast[DType.uint64](keys.unsafe_load(b)), jb)
+
+
+@always_inline
+def _nh_swap(keys: LP, idx: IP, a: Int, b: Int):
+    var kv = keys.unsafe_load(a)
+    keys.unsafe_store(a, keys.unsafe_load(b))
+    keys.unsafe_store(b, kv)
+    var j = idx.unsafe_load(a)
+    idx.unsafe_store(a, idx.unsafe_load(b))
+    idx.unsafe_store(b, j)
+
+
+@always_inline
+def _nh_sift(g: GA, keys: LP, idx: IP, start: Int, count: Int):
+    var root = start
+    while True:
+        var child = 2 * root + 1
+        if child >= count:
+            return
+        if child + 1 < count and _nh_lt(g, keys, idx, child, child + 1):
+            child += 1
+        if _nh_lt(g, keys, idx, root, child):
+            _nh_swap(keys, idx, root, child)
+            root = child
+        else:
+            return
+
+
+@always_inline
+def _nh_psort(t: Int, g: GA):
+    """Replicate t of the batch: its cells heap-sorted by (library, key, cell)."""
+    var n = _hw(g, W_N)
+    var keys = _l(g, H_PKEY).unsafe_offset(t * n).unsafe_origin_cast[MutAnyOrigin]()
+    var idx = _i(g, H_PIDX).unsafe_offset(t * n).unsafe_origin_cast[MutAnyOrigin]()
+    var start = n // 2 - 1
+    while start >= 0:
+        _nh_sift(g, keys, idx, start, n)
+        start -= 1
+    var end = n - 1
+    while end > 0:
+        _nh_swap(keys, idx, 0, end)
+        _nh_sift(g, keys, idx, 0, end)
+        end -= 1
+
+
+@always_inline
+def _nh_plab(t: Int, g: GA):
+    """(replicate, place) t = rl n + k: the k-th listed cell takes the label of the k-th sorted cell (both
+    orders list the libraries ascending, each library's block the same size)."""
+    var n = _hw(g, W_N)
+    var rl = t // n
+    var k = t - rl * n
+    var cell = Int(_i(g, H_SL).unsafe_load(k))
+    var src = Int(_i(g, H_PIDX).unsafe_load(t))
+    _i(g, H_PL).unsafe_store(rl * n + cell, _i(g, H_LAB).unsafe_load(src))
+
+
+@always_inline
+def _nh_acc(t: Int, g: GA):
+    """Cluster pair t: the batch's n5 counts folded in ascending replicate order (Welford), replicates n4 .."""
+    var kk = _hw(g, W_K) * _hw(g, W_K)
+    var acc = _f(g, H_ACC)
+    var mean = acc.unsafe_load(2 * t)
+    var m2 = acc.unsafe_load(2 * t + 1)
+    for rl in range(g.n5):
+        var v = _f32(Int(_i(g, H_PC).unsafe_load(rl * kk + t)))
+        var d = sub(v, mean)
+        mean = add(mean, div(d, _f32(g.n4 + rl + 1)))
+        m2 = add(m2, mul(d, sub(v, mean)))
+    acc.unsafe_store(2 * t, mean)
+    acc.unsafe_store(2 * t + 1, m2)
+
+
+@always_inline
+def _nh_z(t: Int, g: GA):
+    """Cluster pair t: (count - mean) / std, the std of the replicates with ddof 0 (Squidpy)."""
+    var mean = _f(g, H_ACC).unsafe_load(2 * t)
+    var sd = sqrtf(div(_f(g, H_ACC).unsafe_load(2 * t + 1), _f32(_hw(g, W_P))))
+    _f(g, H_Z).unsafe_store(t, div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd))
+
+
+# ------------------------------------------------------------------ co-occurrence
+@always_inline
+def _co_sumkeys(t: Int, g: GA):
+    """Cell t's x + y as a unique key: ascending (n5 = 0) or descending (n5 = 1), a tie to the lower cell."""
+    var s = add(_f(g, C_XY).unsafe_load(2 * t), _f(g, C_XY).unsafe_load(2 * t + 1))
+    var kv = key(s)
+    if g.n5 != 0:
+        kv = ~kv
+    _l(g, C_KEY).unsafe_store(t, (Int64(Int(kv)) << Int64(31)) | Int64(t))
+
+
+@always_inline
+def _co_pick(t: Int, g: GA):
+    """ONE item (n4 the sorted keys): n5 = 0 the two smallest cells into C_PICK[0], [1]; n5 = 1 the largest into
+    C_PICK[2]."""
+    var keys = _l(g, g.n4)
+    var mask = Int64(0x7FFFFFFF)
+    if g.n5 == 0:
+        _i(g, C_PICK).unsafe_store(0, Int32(Int(keys.unsafe_load(0) & mask)))
+        _i(g, C_PICK).unsafe_store(1, Int32(Int(keys.unsafe_load(1) & mask)))
+    else:
+        _i(g, C_PICK).unsafe_store(2, Int32(Int(keys.unsafe_load(0) & mask)))
+
+
+@always_inline
+def _co_dist(g: GA, a: Int, b: Int) -> Float32:
+    var xy = _f(g, C_XY)
+    return identical_sqrt(sqdist_diff_cell(xy, xy, a, b, 2))
+
+
+@always_inline
+def _co_minmax(t: Int, g: GA):
+    """ONE item: Squidpy's thresh_min (the distance of the two smallest cells) and thresh_max (half the distance
+    of the smallest and the largest)."""
+    var p = _i(g, C_PICK)
+    var a = Int(p.unsafe_load(0))
+    _f(g, C_MM).unsafe_store(0, _co_dist(g, a, Int(p.unsafe_load(1))))
+    _f(g, C_MM).unsafe_store(1, mul(_co_dist(g, a, Int(p.unsafe_load(2))), Float32(0.5)))
+
+
+@always_inline
+def _co_rows(t: Int, g: GA):
+    """Cell x = W_X0 + t of the chunk: every cell y (itself included) counted by (y's label, the first threshold
+    interval[1 + k] its distance is within) into the cell's own row."""
+    var n = _cw(g, W_N)
+    var kc = _cw(g, W_K)
+    var nl = _cw(g, W_L) - 1
+    var x = _cw(g, W_X0) + t
+    var row = _i(g, C_ROW).unsafe_offset(t * kc * nl).unsafe_origin_cast[MutAnyOrigin]()
+    for w in range(kc * nl):
+        row.unsafe_store(w, Int32(0))
+    var thr = _f(g, C_THR)
+    var labs = _i(g, C_LAB)
+    for y in range(n):
+        var d = _co_dist(g, x, y)
+        var a = 0
+        var b = nl
+        while a < b:  # the first threshold at least d
+            var mid = (a + b) // 2
+            if thr.unsafe_load(1 + mid) < d:
+                a = mid + 1
+            else:
+                b = mid
+        if a < nl:
+            var at = Int(labs.unsafe_load(y)) * nl + a
+            row.unsafe_store(at, row.unsafe_load(at) + Int32(1))
+
+
+@always_inline
+def _co_fold(t: Int, g: GA):
+    """(label b, threshold k) t = b (L - 1) + k: the chunk's rows added, cells ascending, into the counts of
+    (the cell's label, b, k) (n5 the chunk's cell count)."""
+    var kc = _cw(g, W_K)
+    var nl = _cw(g, W_L) - 1
+    var x0 = _cw(g, W_X0)
+    var co = _i(g, C_CO)
+    for c in range(g.n5):
+        var a = Int(_i(g, C_LAB).unsafe_load(x0 + c))
+        var at = a * kc * nl + t
+        co.unsafe_store(at, co.unsafe_load(at) + _i(g, C_ROW).unsafe_load(c * kc * nl + t))
+
+
+@always_inline
+def _co_cum(t: Int, g: GA):
+    """Label pair t: its counts made cumulative over the thresholds (pairs within each distance)."""
+    var nl = _cw(g, W_L) - 1
+    var co = _i(g, C_CO)
+    var s = Int32(0)
+    for k in range(nl):
+        s += co.unsafe_load(t * nl + k)
+        co.unsafe_store(t * nl + k, s)
+
+
+@always_inline
+def _co_tot(t: Int, g: GA):
+    """Threshold t's total over every label pair (an exact integer), as a float32."""
+    var kc = _cw(g, W_K)
+    var nl = _cw(g, W_L) - 1
+    var s = 0
+    for p in range(kc * kc):
+        s += Int(_i(g, C_CO).unsafe_load(p * nl + t))
+    _f(g, C_TOT).unsafe_store(t, _f32(s))
+
+
+@always_inline
+def _co_prow(t: Int, g: GA):
+    """(label a, threshold k) t = a (L - 1) + k: p(a) = sum over b of p(a, b), b ascending."""
+    var kc = _cw(g, W_K)
+    var nl = _cw(g, W_L) - 1
+    var a = t // nl
+    var k = t - a * nl
+    var tot = _f(g, C_TOT).unsafe_load(k)
+    var s = Float32(0)
+    for b in range(kc):
+        s = add(s, div(_f32(Int(_i(g, C_CO).unsafe_load((a * kc + b) * nl + k))), tot))
+    _f(g, C_PROW).unsafe_store(t, s)
+
+
+@always_inline
+def _co_score(t: Int, g: GA):
+    """(a, b, k) t = (a K + b) (L - 1) + k: p(a, b) / p(a) / p(b) (Squidpy's `probs_matrix / probs[:, None] /
+    probs`)."""
+    var kc = _cw(g, W_K)
+    var nl = _cw(g, W_L) - 1
+    var k = t % nl
+    var ab = t // nl
+    var a = ab // kc
+    var b = ab - a * kc
+    var pab = div(_f32(Int(_i(g, C_CO).unsafe_load(t))), _f(g, C_TOT).unsafe_load(k))
+    var prow = _f(g, C_PROW)
+    _f(g, C_OCC).unsafe_store(t, div(div(pab, prow.unsafe_load(a * nl + k)), prow.unsafe_load(b * nl + k)))
+
+
+@always_inline
+def nh_item[S: Int](t: Int, g: GA):
+    """Stage S's item t (stages NH_BASE .. NH_END - 1)."""
+    comptime if S == NH_CHECK:
+        _nh_check(t, g)
+    elif S == NH_SKEYS:
+        _nh_skeys(t, g)
+    elif S == NH_SLIST:
+        _nh_slist(t, g)
+    elif S == NH_COUNT:
+        _nh_count(t, g)
+    elif S == NH_ZERO:
+        # slot n4 zeroed (the device arenas are not zeroed by their alloc): int words (n5 = 0) or floats (n5 = 1)
+        if g.n5 == 0:
+            _i(g, g.n4).unsafe_store(t, Int32(0))
+        else:
+            _f(g, g.n4).unsafe_store(t, Float32(0))
+    elif S == NH_PKEYS:
+        _nh_pkeys(t, g)
+    elif S == NH_PSORT:
+        _nh_psort(t, g)
+    elif S == NH_PLAB:
+        _nh_plab(t, g)
+    elif S == NH_ACC:
+        _nh_acc(t, g)
+    elif S == NH_Z:
+        _nh_z(t, g)
+    elif S == CO_SUMKEYS:
+        _co_sumkeys(t, g)
+    elif S == CO_PICK:
+        _co_pick(t, g)
+    elif S == CO_MINMAX:
+        _co_minmax(t, g)
+    elif S == CO_ROWS:
+        _co_rows(t, g)
+    elif S == CO_FOLD:
+        _co_fold(t, g)
+    elif S == CO_CUM:
+        _co_cum(t, g)
+    elif S == CO_TOT:
+        _co_tot(t, g)
+    elif S == CO_PROW:
+        _co_prow(t, g)
+    elif S == CO_SCORE:
+        _co_score(t, g)
+
+
+# ------------------------------------------------------------------ the drivers (both columns)
+@fieldwise_init
+struct NhoodRequest(Copyable, Movable):
+    """One `nhood_enrichment` call (`nh_request_of`): the graph (indptr n + 1, indices nnz int32), the cluster
+    codes (n int32 in [0, K)), the library codes (n int32; 0 everywhere without libraries), the permutations and
+    their seed, and the caller's outputs (z-scores K x K float32, counts K x K int32, info NH_INFO_WORDS)."""
+    var indptr: Int
+    var indices: Int
+    var labels: Int
+    var libraries: Int
+    var out_z: Int
+    var out_count: Int
+    var info: Int
+    var n: Int
+    var nnz: Int
+    var k: Int
+    var n_perms: Int
+    var seed: Int
+    var has_libraries: Bool
+
+
+def nh_batch(n: Int, k: Int, n_perms: Int) -> Int:
+    """Replicates per batch: keys, sorted cells, labels and counts per replicate within NH_BATCH_WORDS, at least
+    one, at most n_perms (a memory bound)."""
+    var per = 4 * n + k * k
+    return max(1, min(NH_BATCH_WORDS // max(per, 1), max(n_perms, 1)))
+
+
+def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
+    """The whole statistic on one column (module note)."""
+    var n = request.n
+    var kc = request.k
+    var kk = kc * kc
+    var nnz = request.nnz
+    var batch = nh_batch(n, kc, request.n_perms)
+    var lb = Lay(H_NSLOT)
+    lb.i(H_IP, n + 1)
+    lb.i(H_IX, nnz)
+    lb.i(H_LAB, n)
+    lb.i(H_LIB, n)
+    lb.i(H_SL, n)
+    lb.i(H_PIDX, batch * n)
+    lb.i(H_PL, batch * n)
+    lb.i(H_CNT, kk)
+    lb.i(H_PC, batch * kk)
+    lb.i(H_PAR, W_WORDS)
+    lb.i(H_INFO, NH_INFO_WORDS)
+    lb.f(H_ACC, 2 * kk)
+    lb.f(H_Z, kk)
+    lb.l(H_PKEY, batch * n)
+    lb.l(H_SKEY, n)
+    lb.l(H_SKEY2, n)
+    var g = ex.alloc(lb)
+    var key = resample_key(UInt64(request.seed), NH_KIND)
+    var par = List[Int32](length=W_WORDS, fill=Int32(0))
+    par[W_N] = Int32(n)
+    par[W_NNZ] = Int32(nnz)
+    par[W_K] = Int32(kc)
+    par[W_P] = Int32(request.n_perms)
+    par[W_KLO] = key_lo(key)
+    par[W_KHI] = key_hi(key)
+    ex.up_i(H_PAR, Int(par.unsafe_ptr()), W_WORDS)
+    var info0: List[Int32] = [Int32(n), Int32(n)]
+    ex.up_i(H_INFO, Int(info0.unsafe_ptr()), NH_INFO_WORDS)
+    ex.up_i(H_IP, request.indptr, n + 1)
+    ex.up_i(H_IX, request.indices, nnz)
+    ex.up_i(H_LAB, request.labels, n)
+    var q = g
+    if request.has_libraries:
+        ex.up_i(H_LIB, request.libraries, n)
+    else:
+        var zl = q
+        zl.n4 = H_LIB
+        ex.run(NH_ZERO, n, zl)
+    ex.run(NH_CHECK, n, q)
+    var info = ex.get_is(H_INFO, NH_INFO_WORDS)
+    IPU(unsafe_from_address=request.info).unsafe_store(0, info[0])
+    IPU(unsafe_from_address=request.info).unsafe_store(1, info[1])
+    if Int(info[0]) < n or Int(info[1]) < n:
+        return
+    # the observed counts
+    var zc = q
+    zc.n4 = H_CNT
+    ex.run(NH_ZERO, kk, zc)
+    var oc = q
+    oc.n4 = -1
+    ex.run(NH_COUNT, n, oc)
+    # the cells listed by (library, cell)
+    ex.run(NH_SKEYS, n, q)
+    var sk = gp_sort(ex, g, H_SKEY, H_SKEY2, n)
+    var sl = q
+    sl.n4 = sk
+    ex.run(NH_SLIST, n, sl)
+    var za = q
+    za.n4 = H_ACC
+    za.n5 = 1
+    ex.run(NH_ZERO, 2 * kk, za)
+    # the replicates, in batches (a memory bound)
+    var r0 = 0
+    while r0 < request.n_perms:  # driver-loop: over batches of replicates (nh_batch, a memory bound)
+        var bsz = min(batch, request.n_perms - r0)
+        var pb = q
+        pb.n4 = r0
+        pb.n5 = bsz
+        ex.run(NH_PKEYS, bsz * n, pb)
+        ex.run(NH_PSORT, bsz, pb)
+        ex.run(NH_PLAB, bsz * n, pb)
+        var zp = q
+        zp.n4 = H_PC
+        ex.run(NH_ZERO, bsz * kk, zp)
+        ex.run(NH_COUNT, bsz * n, pb)
+        ex.run(NH_ACC, kk, pb)
+        r0 += bsz
+    ex.run(NH_Z, kk, q)
+    ex.down_f(H_Z, request.out_z, kk)
+    ex.down_i(H_CNT, request.out_count, kk)
+
+
+def nh_request_of(a: List[Int], p: List[Int]) raises -> NhoodRequest:
+    """The descriptor operation `spatial_nhood`'s words (aux 27): addresses (indptr, indices, labels, libraries,
+    out z, out count, info), ints (n, nnz, K, n_perms, seed, has_libraries). Without libraries their address is
+    any valid address (never read)."""
+    for w in range(7):  # driver-loop: over the operation's fixed address words
+        if a[w] == 0:
+            raise Error("x_neighbors: null buffer address")
+    for w in range(6):  # driver-loop: over the operation's size words
+        if p[w] < 0:
+            raise Error("x_neighbors: a negative size was passed")
+    if p[0] < 1 or p[2] < 1 or p[3] < 1:
+        raise Error("x_neighbors: spatial_nhood: an invalid word was passed")
+    return NhoodRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4], p[5] != 0)
+
+
+@fieldwise_init
+struct CooccurRequest(Copyable, Movable):
+    """One `co_occurrence` call (`co_request_of`): the points (n x 2 float32), the cluster codes (n int32 in
+    [0, K)), the interval (L float32 given, sorted, or `steps` from Squidpy's thresholds), and the caller's
+    outputs (scores K x K x (L - 1) float32, the interval L float32)."""
+    var coords: Int
+    var labels: Int
+    var interval_in: Int
+    var out_occ: Int
+    var out_interval: Int
+    var n: Int
+    var k: Int
+    var steps: Int
+    var has_interval: Bool
+
+
+def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
+    """The whole score on one column (module note)."""
+    var n = request.n
+    var kc = request.k
+    var nl = request.steps - 1
+    var per = kc * nl
+    var chunk = max(1, min(n, NH_BATCH_WORDS // max(per, 1)))
+    var lb = Lay(C_NSLOT)
+    lb.f(C_XY, 2 * n)
+    lb.f(C_THR, request.steps)
+    lb.f(C_OCC, kc * kc * nl)
+    lb.f(C_TOT, nl)
+    lb.f(C_PROW, kc * nl)
+    lb.f(C_MM, 2)
+    lb.i(C_LAB, n)
+    lb.i(C_ROW, chunk * per)
+    lb.i(C_CO, kc * kc * nl)
+    lb.i(C_PICK, 4)
+    lb.i(C_PAR, W_WORDS)
+    lb.l(C_KEY, n)
+    lb.l(C_KEY2, n)
+    var g = ex.alloc(lb)
+    var par = List[Int32](length=W_WORDS, fill=Int32(0))
+    par[W_N] = Int32(n)
+    par[W_K] = Int32(kc)
+    par[W_L] = Int32(request.steps)
+    ex.up_i(C_PAR, Int(par.unsafe_ptr()), W_WORDS)
+    ex.up_f(C_XY, request.coords, 2 * n)
+    ex.up_i(C_LAB, request.labels, n)
+    var q = g
+    if request.has_interval:
+        # Squidpy sorts a given interval: an insertion sort of its L words (a parameter, read once)
+        ex.up_f(C_THR, request.interval_in, request.steps)
+        var given = ex.get_fs(C_THR, request.steps)
+        for k in range(1, request.steps):  # driver-loop: over the given interval (a parameter)
+            var v = given[k]
+            var j = k - 1
+            while j >= 0 and given[j] > v:
+                given[j + 1] = given[j]
+                j -= 1
+            given[j + 1] = v
+        ex.up_f(C_THR, Int(given.unsafe_ptr()), request.steps)
+    else:
+        # Squidpy's `_find_min_max`, then numpy's linspace in float64 rounded once to float32
+        var a = q
+        a.n5 = 0
+        ex.run(CO_SUMKEYS, n, a)
+        var s0 = gp_sort(ex, g, C_KEY, C_KEY2, n)
+        var p0 = q
+        p0.n4 = s0
+        p0.n5 = 0
+        ex.run(CO_PICK, 1, p0)
+        var d = q
+        d.n5 = 1
+        ex.run(CO_SUMKEYS, n, d)
+        var s1 = gp_sort(ex, g, C_KEY, C_KEY2, n)
+        var p1 = q
+        p1.n4 = s1
+        p1.n5 = 1
+        ex.run(CO_PICK, 1, p1)
+        ex.run(CO_MINMAX, 1, q)
+        var mm = ex.get_fs(C_MM, 2)
+        var lo = Float64(mm[0])
+        var hi = Float64(mm[1])
+        var thr = List[Float32](length=request.steps, fill=Float32(0))
+        var step = (hi - lo) / Float64(request.steps - 1)
+        for k in range(request.steps):  # driver-loop: over the interval grid (a parameter)
+            thr[k] = Float32(lo + Float64(k) * step)
+        thr[request.steps - 1] = Float32(hi)
+        ex.up_f(C_THR, Int(thr.unsafe_ptr()), request.steps)
+    var zc = q
+    zc.n4 = C_CO
+    ex.run(NH_ZERO, kc * kc * nl, zc)
+    var x0 = 0
+    while x0 < n:  # driver-loop: over chunks of cells (a memory bound)
+        var c = min(chunk, n - x0)
+        par[W_X0] = Int32(x0)
+        ex.up_i(C_PAR, Int(par.unsafe_ptr()), W_WORDS)
+        ex.run(CO_ROWS, c, q)
+        var fq = q
+        fq.n5 = c
+        ex.run(CO_FOLD, per, fq)
+        x0 += c
+    ex.run(CO_CUM, kc * kc, q)
+    ex.run(CO_TOT, nl, q)
+    ex.run(CO_PROW, kc * nl, q)
+    ex.run(CO_SCORE, kc * kc * nl, q)
+    ex.down_f(C_OCC, request.out_occ, kc * kc * nl)
+    ex.down_f(C_THR, request.out_interval, request.steps)
+
+
+def co_request_of(a: List[Int], p: List[Int]) raises -> CooccurRequest:
+    """The descriptor operation `spatial_cooccur`'s words (aux 28): addresses (coords, labels, interval in, out
+    scores, out interval), ints (n, K, L, has_interval). Without a given interval its address is any valid
+    address (never read)."""
+    for w in range(5):  # driver-loop: over the operation's fixed address words
+        if a[w] == 0:
+            raise Error("x_neighbors: null buffer address")
+    if p[0] < 2 or p[1] < 1 or p[2] < 2 or p[3] < 0:
+        raise Error("x_neighbors: spatial_cooccur: an invalid word was passed")
+    return CooccurRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] != 0)

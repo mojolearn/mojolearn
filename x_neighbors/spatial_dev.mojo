@@ -12,6 +12,7 @@ from x_neighbors.graph_par import GA, GExec, Lay, LP
 from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
+from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
 
 
 def sp_kernel[S: Int](
@@ -195,4 +196,11 @@ def op_spatial_autocorr(request: AutocorrRequest) raises:
     """`spatial_autocorr` on the device (lane spatial-2; spatial_autocorr.sa_drive)."""
     var ex = SpatialDev()
     sa_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_ripley(request: RipleyRequest) raises:
+    """`ripley` on the device (lane spatial-2; spatial_ripley.rp_drive)."""
+    var ex = SpatialDev()
+    rp_drive(ex, request)
     _ = ex^

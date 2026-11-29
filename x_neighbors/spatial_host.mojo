@@ -11,6 +11,7 @@ from x_neighbors.graph_host import GP_HOST_GRAIN
 from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
+from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
 from core.host_parallel import host_parallelize
 
 
@@ -142,4 +143,11 @@ def op_spatial_autocorr(request: AutocorrRequest) raises:
     """`spatial_autocorr` on the host column (lane spatial-2; spatial_autocorr.sa_drive)."""
     var ex = SpatialCpu()
     sa_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_ripley(request: RipleyRequest) raises:
+    """`ripley` on the host column (lane spatial-2; spatial_ripley.rp_drive)."""
+    var ex = SpatialCpu()
+    rp_drive(ex, request)
     _ = ex^
