@@ -20,6 +20,8 @@ from autograd.rankn import ShapeN
 from providers.python.autograd_program_arrays_pyapi_door import output_array, output_array_dims, is_ndarray, is_integer_input, uint64_input, program_native_input, program_admit_value, program_numeric_scalar, program_builtin_types
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_entries import program_execute_prepare, program_execute_run, program_fit_parameters, program_fit_native, program_fit_source
+from autograd.program_entries import program_fit_extras  # scvi-2
+from autograd.program_runtime import FitExtras  # scvi-2
 from providers.python.batch_source_pyapi_door import batch_source_spec, batch_source_position_out, batch_source_held
 from providers.python.autograd_program_arrays_pyapi_door import host_arrays_py, output_array_unfilled
 from autograd.ops_api import ops_session
@@ -550,6 +552,97 @@ def ops_program_fit_native_py[E: Exec & Movable & Deinitable, KIND: Int](
         py_setitem(counts, "true", branches[0])
         py_setitem(counts, "false", branches[1])
         _ = py_call(out.append, counts)
+    return out
+
+
+def ops_program_fit_extras_py[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: PythonObject, pid: PythonObject, arrays: PythonObject, targets: PythonObject,
+    optimizer: PythonObject, parameters: PythonObject, loss: PythonObject,
+    epochs: PythonObject, batch_size: PythonObject, shuffle: PythonObject,
+    seed: PythonObject, delta: PythonObject, tol: Float32, n_iter_no_change: Int,
+    extra: PythonObject, val_pid: Int,
+) raises -> PythonObject:
+    """Program.fit with schedule= and / or validation= (lane scvi-2): UNPACK `extra` = (schedule, validation,
+    validation_targets, validation_program, check_val_every_n_epoch) (python/mojolearn/ops.py Program.fit) into a
+    FitExtras, RUN `program_fit_extras`, PACK [curve, epochs run, validation curve or None]. `schedule` is
+    (parameter, start, end, warmup, 'epoch' | 'step'); `validation` one held-out array per program input."""
+    var s = ops_session[E, KIND](Int(py=sid))
+    var p = s[].program(Int(py=pid))
+    var kind = program_fit_loss_kind(String(py=loss))
+    var b = native_loaded_module("builtins")
+    if (kind == 0) != (targets is None):
+        raise Error("ValueError: omit targets only when loss='output'")
+    var count = _integer(epochs, "epochs", 1)
+    var batch = _integer(batch_size, "batch_size", 1)
+    var opt = _integer(optimizer, "optimizer", 1)
+    var seed_word = uint64_input(seed, "seed")
+    var explicit = parameters is not None
+    var selected = List[Int]()
+    if explicit:
+        if is_integer_input(parameters):
+            selected.append(_integer(parameters, "parameter", 1))
+        else:
+            var selected_values = program_native_input(parameters)
+            for k in range(len(selected_values)):  # small-loop(selected_values: selected parameter handles): argument parsing, no data
+                selected.append(_integer(selected_values[k], "parameter", 1))
+    var params = program_fit_parameters[E, KIND](Int(py=sid), Int(py=pid), 0, explicit, selected)
+    var extras = FitExtras()
+    var schedule = extra[0]
+    if schedule is not None:
+        if len(schedule) != 5:
+            raise Error("ValueError: Program.fit schedule must be (parameter, start, end, warmup, 'epoch' or 'step')")
+        extras.schedule_param = _integer(schedule[0], "schedule parameter", 1)
+        extras.schedule_start = Float64(py=schedule[1])
+        extras.schedule_end = Float64(py=schedule[2])
+        extras.schedule_warmup = _integer(schedule[3], "schedule warmup", 0)
+        var unit = String(py=schedule[4])
+        if unit != "epoch" and unit != "step":
+            raise Error("ValueError: Program.fit schedule unit must be 'epoch' or 'step'")
+        extras.schedule_steps = unit == "step"
+        # a scheduled tensor is never trained: drop it from the default parameter list (an explicit list that
+        # names it is refused by the loop)
+        if not explicit:
+            var kept = List[Int]()
+            for k in range(len(params)):  # small-loop(params: the program's parameter handles): admission, no data
+                if params[k] != extras.schedule_param:
+                    kept.append(params[k])
+            params = kept^
+    var owners = program_inputs(p, arrays, True)
+    var target_owners = List[ProgramInput]()
+    if kind != 0:
+        target_owners.append(program_input(targets, False))
+    var val_owners = List[ProgramInput]()
+    var val_target_owners = List[ProgramInput]()
+    var validation = extra[1]
+    var curve = output_array(ShapeN.of([count]))
+    var val_curve = PythonObject(None)
+    if validation is not None:
+        val_owners = program_inputs(p, validation, True)
+        if kind != 0:
+            if extra[2] is None:
+                raise Error("ValueError: Program.fit validation with a named loss needs validation_targets")
+            val_target_owners.append(program_input(extra[2], False))
+        extras.val_program = val_pid
+        extras.val_every = _integer(extra[4], "check_val_every_n_epoch", 1)
+        val_curve = output_array(ShapeN.of([count]))
+        extras.val_curve = Int(py=val_curve.__array_interface__["data"][0])
+    var ran = program_fit_extras[E, KIND](
+        Int(py=sid), Int(py=pid), owners^, target_owners^, val_owners^, val_target_owners^, kind, Float32(py=delta),
+        opt, params, count, batch, Bool(py=shuffle), seed_word,
+        FP(unsafe_from_address=Int(py=curve.__array_interface__["data"][0])), tol, n_iter_no_change, extras,
+    )
+    _ = arrays  # descriptors borrow external inputs through the whole native fit
+    _ = targets
+    _ = extra
+    var done = ran[2]
+    var sl = py_call(b.slice, PythonObject(0), PythonObject(done))
+    var out = Python.list()
+    _ = py_call(out.append, curve[sl] if done < count else curve)
+    _ = py_call(out.append, PythonObject(done))
+    if val_curve is None:
+        _ = py_call(out.append, PythonObject(None))
+    else:
+        _ = py_call(out.append, val_curve[sl] if done < count else val_curve)
     return out
 
 

@@ -178,6 +178,9 @@ FAMILIES = (
                         # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
                         "ops-flip",
                         # nn-3d-infer end
+                        # scvi-2 begin: the count samplers and SCVI (tools/identity_lanes/scvi.py)
+                        "ops-count-samplers", "neural-scvi",
+                        # scvi-2 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -419,6 +422,8 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-select-reduce": "Session: topk, gather, logsumexp, sequence_mask, checkpoint (recompute equals plain)",  # lane w3i11-endpoints
     "ops-special-count": "Session: lgamma, digamma, randn_like, nb / zinb / poisson log-likelihoods, Program.fit",  # lane scvi-1
     "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
+    "ops-count-samplers": "Session: gamma_sample, poisson_sample",  # lane scvi-2
+    "neural-scvi": "SCVI: fit (KL warm-up, validation, early stopping), latent, normalized expression, predictive sample, ELBO",  # lane scvi-2
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -533,6 +538,8 @@ PUBLIC_PENDING_LANES = {
     "ops-select-reduce": "no reference",  # lane w3i11-endpoints
     "ops-special-count": "no reference",  # lane scvi-1
     "ops-flip": "no reference",  # nn-3d-infer
+    "ops-count-samplers": "no reference",  # lane scvi-2
+    "neural-scvi": "no reference",  # lane scvi-2
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",

@@ -27,6 +27,7 @@ from autograd.session_lifetime import SessionLifetime
 from providers.python.autograd_session_lifetime_pyapi_pack import ops_session_create_py
 from providers.python.small_mlp_program_pyapi_pack import small_mlp_program_open_py, small_mlp_program_run_py, small_mlp_sessions_py
 from autograd.small_mlp_program import SMALL_MLP_PROGRAM_OPEN, SMALL_MLP_PROGRAM_SESSIONS
+from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, SCVI_FIT_TRANSFORM  # scvi-2
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from sequence.opt_entry_device import publish_seq_opt_entries
@@ -322,6 +323,16 @@ def small_mlp_program_binding(op: PythonObject, addresses: PythonObject, ints: P
     if code == SMALL_MLP_PROGRAM_SESSIONS:
         return small_mlp_sessions_py[DeviceExec, OPS_DEVICE](DeviceExec(), addresses, ints)
     return small_mlp_program_run_py[DeviceExec, OPS_DEVICE](code, addresses, ints)
+
+
+# scvi-2 begin: SCVI's one binding call (providers/python/scvi_pyapi_door.mojo, autograd/scvi_model.mojo)
+def scvi_binding(op: PythonObject, model: PythonObject, args: PythonObject) raises -> PythonObject:
+    """SCVI fit and inference on the device executor (op 6: fit then the mean latent representation)."""
+    if Int(py=op) == SCVI_FIT_TRANSFORM:
+        var fitted = scvi_call_py[DeviceExec](DeviceExec(), PythonObject(0), model, args)
+        return scvi_call_py[DeviceExec](DeviceExec(), PythonObject(1), fitted, scvi_latent_args(args))
+    return scvi_call_py[DeviceExec](DeviceExec(), op, model, args)
+# scvi-2 end
 
 
 def ops_session_create_binding(record: PythonObject) raises -> PythonObject:
@@ -797,6 +808,7 @@ def build__mojolearn_x_sequence() -> PythonObject:
         _ = m.add_type[BatchSourceOwner[True]]("_BatchSourceOwner")
         m.def_function[ops_session_create_binding]("ops_session_create")
         m.def_function[small_mlp_program_binding]("small_mlp_program")
+        m.def_function[scvi_binding]("scvi_call")  # scvi-2
         # TOMBSTONE: ops_* per-op session entries + lamb_step (dead native entries: no live caller; ops.Session runs ops_session_call) deleted 2026-10-26 by e4236afa3; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_sequence.patch
         m.def_function[ops_shape_binding]("ops_shape")

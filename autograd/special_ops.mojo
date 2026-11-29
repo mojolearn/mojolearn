@@ -19,12 +19,17 @@
 from sequence.ops import FP, Args, ld, st, mul
 from core.philox_neural import neural_normal_at
 from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
+from autograd.special_fn import spf_gamma_draw, spf_poisson_draw, spf_zi_zero
 
 comptime OP_SPF_UNARY = 7400
 comptime OP_SPF_UNARY_VJP = 7401
 comptime OP_SPF_RANDN = 7402
 comptime OP_SPF_COUNT_FWD = 7403
 comptime OP_SPF_COUNT_VJP = 7404
+# lane scvi-2: the count samplers (autograd/special_fn.mojo spf_gamma_draw, spf_poisson_draw, spf_zi_zero)
+comptime OP_SPF_GAMMA_DRAW = 7405
+comptime OP_SPF_POISSON_DRAW = 7406
+comptime OP_SPF_ZI_ZERO = 7407
 comptime OP_SPF_UNARY_VJP_SAB = 7410
 comptime OP_SPF_RANDN_SAB = 7411
 comptime OP_SPF_COUNT_FWD_SAB = 7412
@@ -110,6 +115,38 @@ def op_spf_count_vjp(t: Int, a: Args):
 
 
 @always_inline
+def _spf_stream_words(a: Args) -> SIMD[DType.uint32, 4]:
+    """(seed lo, seed hi, stream) of spf_seed_args' slots, in words 0..2."""
+    var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
+    var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
+    var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
+    return SIMD[DType.uint32, 4](seed_lo, seed_hi, stream, UInt32(0))
+
+
+@always_inline
+def op_spf_gamma_draw(t: Int, a: Args):
+    """p0 concentration (alpha), p1 rate, p2 the draw. i0..i5 spf_seed_args. Thread t = element t."""
+    var w = _spf_stream_words(a)
+    st(a.p2, t, spf_gamma_draw(w[0], w[1], w[2], t, ld(a.p0, t), ld(a.p1, t)))
+
+
+@always_inline
+def op_spf_poisson_draw(t: Int, a: Args):
+    """p0 rate, p1 the count. i0..i5 spf_seed_args. Thread t = element t."""
+    var w = _spf_stream_words(a)
+    st(a.p1, t, spf_poisson_draw(w[0], w[1], w[2], t, ld(a.p0, t)))
+
+
+@always_inline
+def op_spf_zi_zero(t: Int, a: Args):
+    """p0 counts (written in place: a structural zero is +0.0), p1 zero-inflation logits. i0..i5 spf_seed_args.
+    Thread t = element t."""
+    var w = _spf_stream_words(a)
+    if spf_zi_zero(w[0], w[1], w[2], t, ld(a.p1, t)):
+        st(a.p0, t, Float32(0))
+
+
+@always_inline
 def apply_special[OP: Int](t: Int, a: Args):
     comptime if OP == OP_SPF_UNARY:
         op_spf_unary(t, a)
@@ -121,6 +158,12 @@ def apply_special[OP: Int](t: Int, a: Args):
         op_spf_count_fwd[False](t, a)
     elif OP == OP_SPF_COUNT_VJP:
         op_spf_count_vjp(t, a)
+    elif OP == OP_SPF_GAMMA_DRAW:
+        op_spf_gamma_draw(t, a)
+    elif OP == OP_SPF_POISSON_DRAW:
+        op_spf_poisson_draw(t, a)
+    elif OP == OP_SPF_ZI_ZERO:
+        op_spf_zi_zero(t, a)
     elif OP == OP_SPF_UNARY_VJP_SAB:
         op_spf_unary_vjp[True](t, a)
     elif OP == OP_SPF_RANDN_SAB:

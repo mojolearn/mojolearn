@@ -315,6 +315,7 @@ _LAZY_NAMES = {
     "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence", "UNet": "._expansion_sequence",
     "Conv3d": "._expansion_sequence", "ConvTranspose2d": "._expansion_sequence",  # nn-layers-3d
     "ConvTranspose3d": "._expansion_sequence", "Upsample": "._expansion_sequence",  # nn-layers-3d
+    "SCVI": "._expansion_sequence",  # lane scvi-2
     # _expansion_trees
     "DecisionTreeClassifier": "._expansion_trees", "DecisionTreeRegressor": "._expansion_trees",
     "BaggingClassifier": "._expansion_trees", "BaggingRegressor": "._expansion_trees",

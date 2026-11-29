@@ -98,6 +98,9 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'ops-special-count',
                           # scvi-1 end
                           'ops-flip',  # nn-3d-infer
+                          # scvi-2 begin: seeded draws, and SCVI's seeded fits
+                          'ops-count-samplers', 'neural-scvi',
+                          # scvi-2 end
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',

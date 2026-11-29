@@ -115,6 +115,9 @@ _OP = {
     "lgamma": 240, "digamma": 241, "randn_like": 242, "nb_log_prob": 243, "zinb_log_prob": 244,
     "poisson_log_prob": 245,
     # scvi-1 end
+    # scvi-2 begin
+    "gamma_sample": 246, "poisson_sample": 247,
+    # scvi-2 end
 }
 _GELU = {"none": 0, "tanh": 1}
 # the state buffers autograd/ops_api.mojo optimizer_state returns, by kind
@@ -3005,6 +3008,44 @@ class Session:
         """
         return _SESSION_CALL(self, "poisson_log_prob", (x, rate))
     # scvi-1 end
+    # scvi-2 begin ----------------------------------------------------------------------------- count samplers
+    def gamma_sample(self, concentration, rate, seed=0, counter=0):
+        """Gamma draws, as ``torch.distributions.Gamma(concentration, rate).sample()``.
+
+        ``concentration`` and ``rate`` are positive tensors of one shape; the result has that shape and
+        takes no gradient. Each value depends only on ``seed``, ``counter``, its position and its
+        operands, so the same call gives the same values on every device. Use a new ``counter`` for each
+        independent draw.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     a = s.tensor(np.full((2, 3), 2.0, dtype=np.float32))
+        ...     b = s.tensor(np.ones((2, 3), dtype=np.float32))
+        ...     s.shape(s.gamma_sample(a, b, seed=3, counter=0))
+        (2, 3)
+        """
+        return _SESSION_CALL(self, "gamma_sample", (concentration, rate, seed, counter))
+
+    def poisson_sample(self, rate, seed=0, counter=0):
+        """Poisson counts (as float32 integers), as ``torch.distributions.Poisson(rate).sample()``.
+
+        ``rate`` is a nonnegative tensor; the result has its shape and takes no gradient. Each value
+        depends only on ``seed``, ``counter``, its position and its rate.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     rate = s.tensor(np.array([0.5, 4.0, 40.0], dtype=np.float32))
+        ...     s.shape(s.poisson_sample(rate, seed=1, counter=0))
+        (3,)
+        """
+        return _SESSION_CALL(self, "poisson_sample", (rate, seed, counter))
+    # scvi-2 end
     # session-ops-rest begin ---------------------------------------- norms, attention, losses, state-space scans
     def batch_norm(self, input, running_mean, running_var, weight=None, bias=None, training=False, momentum=0.1,
                    eps=1e-5):
@@ -3418,7 +3459,8 @@ class Program:
 
     def fit(self, *arrays, targets=None, optimizer, parameters=None, loss="mse",
             epochs=10, batch_size=32, shuffle=True, seed=0, huber_delta=1.0,
-            tol=None, n_iter_no_change=5, source=None, steps=None):
+            tol=None, n_iter_no_change=5, source=None, steps=None, schedule=None, validation=None,
+            validation_targets=None, validation_program=None, check_val_every_n_epoch=1):
         """Train this captured graph in one native call.
 
         Parameters
@@ -3466,13 +3508,34 @@ class Program:
         steps : int or None
             With ``source``, the most batches this call trains (it may stop
             within a pass); None trains ``epochs`` passes.
+        schedule : tuple or None
+            ``(parameter, start, end, warmup, unit)``: before each epoch
+            (``unit='epoch'``) or each step (``unit='step'``) the one-value
+            ``parameter`` is set to ``start + (end - start) * u / warmup``
+            while ``u < warmup`` and to ``end`` after, ``u`` the optimizer's
+            epochs or steps so far (a KL warm-up weight, for example). The
+            parameter is not trained.
+        validation : sequence of ndarray or None
+            Held-out arrays, one per program input. Every
+            ``check_val_every_n_epoch`` epochs the mean loss over them is
+            recorded in ``validation_curve_``; with ``tol`` the stopping
+            rule watches this loss instead of the training loss.
+        validation_targets : ndarray or None
+            Targets of the held-out rows for a named loss.
+        validation_program : Program or None
+            A program of the same session and inputs evaluated on the
+            held-out rows instead of this one (an evaluation form without
+            dropout, for example).
+        check_val_every_n_epoch : int
+            Epochs between validation passes (1 with ``tol``).
 
         Returns
         -------
         Program
             This model, with ``loss_curve_`` holding this call's epoch
-            losses and ``n_iter_`` the epochs run. Parameters and optimizer
-            state stay in the session.
+            losses and ``n_iter_`` the epochs run (and ``validation_curve_``
+            with ``validation``). Parameters and optimizer state stay in
+            the session.
 
         Examples
         --------
@@ -3481,7 +3544,8 @@ class Program:
         """
         return _PROGRAM_CALL(self, "fit", (None, None, arrays, targets,
             (optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta, tol, n_iter_no_change),
-            (source, steps)))
+            (source, steps),
+            (schedule, validation, validation_targets, validation_program, check_val_every_n_epoch)))
 
     def fit_if(self, condition, otherwise, *arrays, targets=None, optimizer,
                parameters=None, loss="mse", epochs=10, batch_size=32,

@@ -326,6 +326,11 @@ def program_op_name(code: Int) -> String:
     # lane conv3d-direct-1: session-ops-conv's conv_transpose3d, after every older code
     if code == 135:
         return "conv_transpose3d"
+    # scvi-2: the count samplers (autograd/special_session.mojo)
+    if code == 246:
+        return "gamma_sample"
+    if code == 247:
+        return "poisson_sample"
     return "op_" + String(code)
 
 

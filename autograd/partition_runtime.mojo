@@ -110,11 +110,17 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
         var step = self.step
         var logical_micros = self.microbatches
         var devices = self.devices.copy()
+        # lane scvi-2: a training wave keys its random nodes (dropout, randn_like, a scan's or a checkpointed
+        # segment's key: PartitionPlan.random, resolved once at build) per microbatch; a program with none keys
+        # nothing and tests no node (`keyed` is False, as `training` was for an inference wave).
+        var keyed = training and self.plan.has_random
+        # the plan's flags read in place (no copy per wave); the plan outlives the wave
+        var randoms = rebind[MutPointer[Bool, MutUntrackedOrigin]](self.plan.random.unsafe_ptr())
         # Dependencies have lower DAG levels, so work in a wave has no edges
         # within that wave. Each host task owns exactly one physical executor.
         def task(rank: Int) {imm wp, imm vp, imm gp, imm fp, imm rp, imm ep, imm p, imm placement,
                              imm levels, imm parameters, imm width, imm nv, imm micros,
-                             imm wave, imm backward, imm training, imm step, imm logical_micros, imm devices}:
+                             imm wave, imm backward, imm keyed, imm randoms, imm step, imm logical_micros, imm devices}:
             try:
                 for micro in range(micros):  # driver-loop: pipeline microbatches
                     var level = wave - micro
@@ -130,7 +136,7 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                             var rf = p.args[j]
                             args.append(parameters[-rf - 1].copy() if rf < 0 else vp[micro * nv + rf].copy())
                         var seed = gp[micro * nv + result_ref].copy() if backward else GraphBytes()
-                        var stream = step * logical_micros + micro if training else -1
+                        var stream = step * logical_micros + micro if keyed and randoms[node] else -1
                         var begin = Int64(perf_counter_ns())
                         wp[rank].evaluate(p, node, args, seed, backward, stream)
                         wp[rank].executor.session.ex.sync()

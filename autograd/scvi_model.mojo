@@ -1,0 +1,1085 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""scVI (Lopez et al. 2018; scvi-tools `scvi.model.SCVI` / `scvi.module.VAE`) as captured programs trained by
+Program.fit (lane scvi-2, 2026-11-29). RUN only: typed values in, typed values out; the Python boundary is
+providers/python/scvi_pyapi_door.mojo.
+
+THE MODEL (scvi-tools VAE with its defaults' meaning; every layer an existing tape operation):
+  encoder (FCLayers, n_layers): per layer [concat(h, batch one-hot) when the layer takes covariates] -> Linear ->
+    BatchNorm1d(momentum 0.01, eps 0.001) when batch norm is on for the encoder -> LayerNorm(no affine) when layer
+    norm is on -> ReLU -> Dropout(dropout_rate) in training. Input log1p(counts) (log_variational). The encoder
+    takes the batch only with encode_covariates (into layer 0, and every layer with deeply_inject_covariates).
+  q_m = Linear(h), q_v = exp(Linear(h)) + 1e-4; z = q_m + sqrt(q_v) * eps (eps: randn_like, the counter stream;
+    Program.fit draws new noise every step); latent_distribution "ln": z = softmax(z).
+  library: use_observed_lib_size: log(sum counts); otherwise a one-layer encoder's sample, with the KL against
+    N(per-batch mean, per-batch variance) of the training data's log library sizes (scvi-tools `_init_library_size`,
+    population variance).
+  decoder (FCLayers, n_layers, no dropout): input z with the batch one-hot (layer 0, and every layer with
+    deeply_inject_covariates) -> px; px_scale = softmax(Linear(px)); px_rate = exp(library) px_scale;
+    px_r: 'gene' a (1, G) parameter, 'gene-batch' one-hot(batch) @ (B, G), 'gene-label' one-hot(labels) @ (L, G),
+    'gene-cell' Linear(px); theta = exp(px_r); px_dropout = Linear(px) (zinb).
+  loss (the training program's output) = mean over the minibatch of
+    reconst + kl_weight * KL(q(z) || N(0, I)) + KL_library, reconst = -sum_g log p(x | ...) (zinb_log_prob,
+    nb_log_prob or poisson_log_prob of lane scvi-1). kl_weight is a (1, 1) parameter Program.fit's schedule writes
+    (FitExtras: scvi-tools' KL warm-up). The validation program is the evaluation capture (batch norm on running
+    statistics, no dropout) and outputs the mean of reconst + KL (kl weight 1): scvi-tools' elbo_validation.
+  A batch covariate enters only when there are at least two batches (FCLayers' n_cat > 1 rule).
+
+PARAMETERS: one flat float32 vector in the order of `ScviLayout` (each Linear's (in, out) weight then its (1, out)
+bias; batch norm's weight, bias, running mean, running variance; the px_r parameter; the library statistics). Its
+host copy is the fitted state (`params_`); every call uploads it once and a fit writes it back once.
+
+BITS: every operation is a tape op or one of its kernels (one fixed order on every vendor and the host column);
+the initialisation is the Sequential initializer's kernel (OP_AGM_INIT_UNIFORM, U(-1/sqrt(fan_in), 1/sqrt(fan_in)),
+torch.nn.Linear's bounds) and randn_like's stream for px_r (torch.randn); the split is Program.fit's permutation.
+"""
+from sequence.exec_trait import Exec
+from sequence.ops import FP, Args, OP_COPY, OP_FILL, OP_ONE_HOT, OP_SCALE, OP_SEQ_IOTA, OPT_ADAM, dummy_ptr
+from std.memory import bitcast
+from core.cast_in import CastIn
+from autograd.rankn import ShapeN
+from autograd.ops_api import (
+    OpsSession, OPS_LINEAR, OPS_RELU, OPS_DROPOUT, OPS_CONCAT, OPS_LAYER_NORM, OPS_EXP, OPS_LOG, OPS_SQRT,
+    OPS_ADD, OPS_SUB, OPS_MUL, OPS_DIV, OPS_SUM, OPS_MEAN, OPS_SOFTMAX, OPS_SCALE, OPS_MATMUL, OPS_MAX,
+    OPS_TRANSPOSE,
+)
+from autograd.session_ops_rest import SOR_BATCH_NORM
+from autograd.special_session import (
+    OPS_SPF_RANDN_LIKE, OPS_SPF_NB_LOG_PROB, OPS_SPF_ZINB_LOG_PROB, OPS_SPF_POISSON_LOG_PROB,
+)
+from autograd.special_api import spf_gamma_sample, spf_poisson_sample, spf_zi_zero_into
+from autograd.special_ops import OP_SPF_RANDN, spf_seed_args
+from autograd.model import SCHED_CONSTANT
+from autograd.model_ops import OP_AGM_INIT_UNIFORM
+from autograd.ops import OP_AG_ACCUMULATE
+from autograd.data import permutation, gather_rows
+from autograd.cast_ops import upload_cast, upload_cast_i32
+from autograd.tape import Tape
+from autograd.program_runtime import (
+    train_program_extras, FitExtras, parameter_buffers, replay_values_prepared,
+)
+from autograd.program_replay_metadata import PreparedProgramReplay
+from checks.numerics import identical_sqrt
+from autograd.scvi_sabotage import SCVI_SABOTAGE_KL, SCVI_SABOTAGE_KL_HOST
+from std.memory import unsafe_memcpy
+
+# ---------------------------------------------------------------- the configuration words (the door's ints)
+# cfg ints: [genes, batches, labels, hidden, latent, layers, dispersion, likelihood, latent_kind, observed_lib,
+#            encode_covariates, deeply_inject, bn_encoder, bn_decoder, ln_encoder, ln_decoder]; floats [dropout]
+comptime SCVI_CFG_INTS = 16
+comptime SCVI_DISP_GENE = 0
+comptime SCVI_DISP_GENE_BATCH = 1
+comptime SCVI_DISP_GENE_LABEL = 2
+comptime SCVI_DISP_GENE_CELL = 3
+comptime SCVI_LIK_ZINB = 0
+comptime SCVI_LIK_NB = 1
+comptime SCVI_LIK_POISSON = 2
+comptime SCVI_LATENT_NORMAL = 0
+comptime SCVI_LATENT_LN = 1
+#: scvi-tools Encoder var_eps
+comptime SCVI_VAR_EPS = Float32(1.0e-4)
+#: scvi-tools FCLayers BatchNorm1d(momentum=0.01, eps=0.001), LayerNorm eps (torch default)
+comptime SCVI_BN_MOMENTUM = Float32(0.01)
+comptime SCVI_BN_EPS = Float32(0.001)
+comptime SCVI_LN_EPS = Float32(1.0e-5)
+#: the count likelihoods' guard (scvi-tools eps=1e-8)
+comptime SCVI_COUNT_EPS = Float32(1.0e-8)
+
+# slot kinds of the flat vector (their initialisation)
+comptime _K_UNIFORM = 0  # U(-1/sqrt(fan_in), 1/sqrt(fan_in)), trained
+comptime _K_ONES = 1     # batch norm weight, trained
+comptime _K_ZEROS = 2    # batch norm bias, trained
+comptime _K_NORMAL = 3   # px_r (torch.randn), trained
+comptime _K_STATE0 = 4   # running mean (state, zeros)
+comptime _K_STATE1 = 5   # running variance (state, ones)
+comptime _K_LIB = 6      # library statistics (constants of the fit)
+
+# inference operations (the door's op word)
+comptime SCVI_LATENT = 1
+comptime SCVI_NORMALIZED = 2
+comptime SCVI_PREDICTIVE = 3
+comptime SCVI_ELBO = 4
+comptime SCVI_RECONSTRUCTION = 5
+
+
+struct ScviConfig(Copyable, Movable):
+    var genes: Int
+    var batches: Int
+    var labels: Int
+    var hidden: Int
+    var latent: Int
+    var layers: Int
+    var dispersion: Int
+    var likelihood: Int
+    var latent_kind: Int
+    var observed_lib: Bool
+    var encode_cov: Bool
+    var deep_inject: Bool
+    var bn_enc: Bool
+    var bn_dec: Bool
+    var ln_enc: Bool
+    var ln_dec: Bool
+    var dropout: Float32
+
+    def __init__(out self, ints: List[Int], floats: List[Float64]) raises:
+        if len(ints) != SCVI_CFG_INTS or len(floats) != 1:
+            raise Error("native SCVI: invalid model descriptor")
+        self.genes = ints[0]
+        self.batches = ints[1]
+        self.labels = ints[2]
+        self.hidden = ints[3]
+        self.latent = ints[4]
+        self.layers = ints[5]
+        self.dispersion = ints[6]
+        self.likelihood = ints[7]
+        self.latent_kind = ints[8]
+        self.observed_lib = ints[9] != 0
+        self.encode_cov = ints[10] != 0
+        self.deep_inject = ints[11] != 0
+        self.bn_enc = ints[12] != 0
+        self.bn_dec = ints[13] != 0
+        self.ln_enc = ints[14] != 0
+        self.ln_dec = ints[15] != 0
+        self.dropout = Float32(floats[0])
+        if self.genes < 1 or self.batches < 1 or self.labels < 1:
+            raise Error("ValueError: SCVI needs at least one gene, one batch and one label")
+        if self.hidden < 1 or self.latent < 1 or self.layers < 1:
+            raise Error("ValueError: SCVI: n_hidden, n_latent and n_layers must be positive integers")
+        if self.dispersion < 0 or self.dispersion > 3 or self.likelihood < 0 or self.likelihood > 2:
+            raise Error("native SCVI: invalid dispersion or likelihood word")
+        if not (self.dropout >= Float32(0)) or not (self.dropout < Float32(1)):
+            raise Error("ValueError: SCVI: dropout_rate must be in [0, 1)")
+
+    def cov(self) -> Int:
+        """The batch covariate's width: the one-hot of two or more batches, else none (FCLayers' n_cat > 1)."""
+        return self.batches if self.batches > 1 else 0
+
+
+@fieldwise_init
+struct ScviSlot(ImplicitlyCopyable, Movable):
+    var offset: Int
+    var rows: Int
+    var cols: Int
+    var kind: Int
+    var fan_in: Int
+
+    def count(self) -> Int:
+        return self.rows * self.cols
+
+    def trained(self) -> Bool:
+        return self.kind <= _K_NORMAL
+
+
+struct ScviLayout(Movable):
+    """The flat vector's slots, in the order `_ScviGraph` reads them (module docstring)."""
+    var slots: List[ScviSlot]
+    var total: Int
+
+    def __init__(out self, cfg: ScviConfig):
+        self.slots = List[ScviSlot]()
+        self.total = 0
+        var c = cfg.cov()
+        for i in range(cfg.layers):  # driver-loop: over encoder layers (model structure)
+            var fin = (cfg.genes if i == 0 else cfg.hidden) + (c if cfg.encode_cov and (i == 0 or cfg.deep_inject) else 0)
+            self._layer(fin, cfg.hidden, cfg.bn_enc)
+        self._linear(cfg.hidden, cfg.latent)
+        self._linear(cfg.hidden, cfg.latent)
+        if not cfg.observed_lib:
+            self._layer(cfg.genes + (c if cfg.encode_cov else 0), cfg.hidden, cfg.bn_enc)
+            self._linear(cfg.hidden, 1)
+            self._linear(cfg.hidden, 1)
+        for i in range(cfg.layers):  # driver-loop: over decoder layers (model structure)
+            var fin = (cfg.latent if i == 0 else cfg.hidden) + (c if (i == 0 or cfg.deep_inject) else 0)
+            self._layer(fin, cfg.hidden, cfg.bn_dec)
+        self._linear(cfg.hidden, cfg.genes)  # px_scale
+        if cfg.dispersion == SCVI_DISP_GENE_CELL:
+            self._linear(cfg.hidden, cfg.genes)
+        elif cfg.dispersion == SCVI_DISP_GENE:
+            self._slot(1, cfg.genes, _K_NORMAL, 1)
+        elif cfg.dispersion == SCVI_DISP_GENE_BATCH:
+            self._slot(cfg.batches, cfg.genes, _K_NORMAL, 1)
+        else:
+            self._slot(cfg.labels, cfg.genes, _K_NORMAL, 1)
+        if cfg.likelihood == SCVI_LIK_ZINB:
+            self._linear(cfg.hidden, cfg.genes)  # px_dropout
+        if not cfg.observed_lib:
+            self._slot(cfg.batches, 1, _K_LIB, 1)  # log library mean per batch
+            self._slot(cfg.batches, 1, _K_LIB, 1)  # log library variance per batch
+
+    def _slot(mut self, rows: Int, cols: Int, kind: Int, fan_in: Int):
+        self.slots.append(ScviSlot(self.total, rows, cols, kind, fan_in))
+        self.total += rows * cols
+
+    def _linear(mut self, fin: Int, fout: Int):
+        self._slot(fin, fout, _K_UNIFORM, fin)
+        self._slot(1, fout, _K_UNIFORM, fin)
+
+    def _layer(mut self, fin: Int, fout: Int, bn: Bool):
+        self._linear(fin, fout)
+        if bn:
+            self._slot(1, fout, _K_ONES, 1)
+            self._slot(1, fout, _K_ZEROS, 1)
+            self._slot(1, fout, _K_STATE0, 1)
+            self._slot(1, fout, _K_STATE1, 1)
+
+
+def scvi_param_count(cfg: ScviConfig) -> Int:
+    """The flat vector's length for `cfg` (the door allocates the fitted state with it)."""
+    return ScviLayout(cfg).total
+
+
+# ---------------------------------------------------------------- session helpers
+def _dev_tensor[E: Exec & Movable & Deinitable](mut s: OpsSession[E], src: FP, rows: Int, cols: Int) raises -> Int:
+    """A session tensor holding a copy of `rows * cols` executor words at `src` (the session owns the copy)."""
+    var n = rows * cols
+    var buf = s.ex.alloc(n)
+    var a = Args()
+    a.p0 = src
+    a.p1 = buf
+    s.ex.launch[OP_COPY](a, n)
+    var t = s.tape.variable_nd(s.ex, buf, ShapeN.matrix(rows, cols), False)
+    return s._add(t, Int(buf), False, 0)
+
+
+def _const[E: Exec & Movable & Deinitable](mut s: OpsSession[E], rows: Int, cols: Int, value: Float32) raises -> Int:
+    """A (rows, cols) tensor of `value` (a program parameter, read in place: never recomputed per step)."""
+    var buf = s.ex.alloc(rows * cols)
+    var a = Args()
+    a.p0 = buf
+    a.f0 = value
+    s.ex.launch[OP_FILL](a, rows * cols)
+    var t = s.tape.variable_nd(s.ex, buf, ShapeN.matrix(rows, cols), False)
+    return s._add(t, Int(buf), False, 0)
+
+
+def _upload_params[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], lay: ScviLayout, params_addr: Int,
+) raises -> List[Int]:
+    """Every slot of the host flat vector at `params_addr` as a session tensor, running statistics as state."""
+    var out = List[Int](capacity=len(lay.slots))
+    for j in range(len(lay.slots)):  # driver-loop: over parameter slots (model structure)
+        var sl = lay.slots[j]
+        var h = s.upload_nd(CastIn.f32_c(params_addr + 4 * sl.offset, sl.rows, sl.cols),
+                            ShapeN.matrix(sl.rows, sl.cols), False)
+        if sl.kind == _K_STATE0 or sl.kind == _K_STATE1:
+            s.declare_state(h)
+        out.append(h)
+    return out^
+
+
+def _init_params[E: Exec & Movable & Deinitable](mut s: OpsSession[E], lay: ScviLayout, seed: UInt64,
+                                                 params_addr: Int) raises:
+    """Initialise the flat vector on the executor (module docstring, BITS) and write it to the host copy."""
+    var P = s.ex.alloc(max(1, lay.total))
+    try:
+        for j in range(len(lay.slots)):  # driver-loop: over parameter slots (model structure), one launch each
+            var sl = lay.slots[j]
+            var n = sl.count()
+            if sl.kind == _K_UNIFORM:
+                var a = Args()
+                a.p0 = P + sl.offset
+                a.i2 = sl.offset
+                a.i3 = Int(seed & UInt64(0xFFFF))
+                a.i4 = Int((seed >> 16) & UInt64(0xFFFF))
+                a.i5 = Int((seed >> 32) & UInt64(0xFFFF))
+                a.i6 = Int((seed >> 48) & UInt64(0xFFFF))
+                a.f0 = Float32(1.0) / identical_sqrt(Float32(sl.fan_in))
+                s.ex.launch[OP_AGM_INIT_UNIFORM](a, n)
+            elif sl.kind == _K_NORMAL:
+                var r = spf_seed_args(seed, j)
+                r.p0 = P + sl.offset
+                s.ex.launch[OP_SPF_RANDN](r, n)
+            else:
+                var f = Args()
+                f.p0 = P + sl.offset
+                f.f0 = Float32(1) if (sl.kind == _K_ONES or sl.kind == _K_STATE1) else Float32(0)
+                s.ex.launch[OP_FILL](f, n)
+        s.ex.download(FP(unsafe_from_address=params_addr), P, lay.total)
+    finally:
+        s.ex.free(P)
+
+
+def _download_params[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], lay: ScviLayout, hs: List[Int], params_addr: Int,
+) raises:
+    for j in range(len(lay.slots)):  # driver-loop: over parameter slots (model structure)
+        s.download(hs[j], FP(unsafe_from_address=params_addr + 4 * lay.slots[j].offset))
+
+
+def _op1[E: Exec & Movable & Deinitable](mut s: OpsSession[E], code: Int, a: Int) raises -> Int:
+    var hs: List[Int] = [a]
+    return s.op(code, hs, List[Int](), List[Float32]())
+
+
+def _op2[E: Exec & Movable & Deinitable](mut s: OpsSession[E], code: Int, a: Int, b: Int) raises -> Int:
+    var hs: List[Int] = [a, b]
+    return s.op(code, hs, List[Int](), List[Float32]())
+
+
+def _scale[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, f: Float32) raises -> Int:
+    var hs: List[Int] = [a]
+    var fs: List[Float32] = [f]
+    return s.op(OPS_SCALE, hs, List[Int](), fs)
+
+
+def _row_sum[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int) raises -> Int:
+    var hs: List[Int] = [a]
+    var ints: List[Int] = [1]
+    return s.op(OPS_SUM, hs, ints, List[Float32]())
+
+
+def _linear[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, w: Int, b: Int) raises -> Int:
+    var hs: List[Int] = [x, w, b]
+    var ints: List[Int] = [0]
+    return s.op(OPS_LINEAR, hs, ints, List[Float32]())
+
+
+# ---------------------------------------------------------------- the graph
+struct _ScviGraph(Movable):
+    """One forward of the model as session operations (logged for capture), reading the parameter handles in
+    ScviLayout's order. `training`: batch norm on the minibatch's statistics (updating the running ones) and
+    dropout; otherwise the evaluation form."""
+    var hs: List[Int]
+    var at: Int
+    var one: Int
+    var var_eps: Int
+    var kl_weight: Int
+    var ln_ones: Int
+    var ln_zeros: Int
+    var seed_lo: Int
+    var seed_hi: Int
+    var counter: Int
+    # outputs of the last forward
+    var q_m: Int
+    var q_v: Int
+    var z: Int
+    var px_scale: Int
+    var px_rate: Int
+    var theta: Int
+    var pi: Int
+    var reconst: Int
+    var kl: Int
+    var kl_z: Int
+
+    def __init__[E: Exec & Movable & Deinitable](out self, mut s: OpsSession[E], cfg: ScviConfig,
+                                                 var hs: List[Int], seed: UInt64) raises:
+        self.hs = hs^
+        self.at = 0
+        self.one = _const(s, 1, 1, Float32(1))
+        self.var_eps = _const(s, 1, 1, SCVI_VAR_EPS)
+        self.kl_weight = _const(s, 1, 1, Float32(1))
+        self.ln_ones = _const(s, 1, cfg.hidden, Float32(1))
+        self.ln_zeros = _const(s, 1, cfg.hidden, Float32(0))
+        self.seed_lo = Int(seed & UInt64(0xFFFFFFFF))
+        self.seed_hi = Int(seed >> 32)
+        self.counter = 0
+        self.q_m = 0
+        self.q_v = 0
+        self.z = 0
+        self.px_scale = 0
+        self.px_rate = 0
+        self.theta = 0
+        self.pi = 0
+        self.reconst = 0
+        self.kl = 0
+        self.kl_z = 0
+
+    def next(mut self) -> Int:
+        var h = self.hs[self.at]
+        self.at += 1
+        return h
+
+    def _head[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], h: Int) raises -> Int:
+        """Linear(h) with the next weight and bias, read in that order."""
+        var w = self.next()
+        var b = self.next()
+        return _linear(s, h, w, b)
+
+    def _fc[E: Exec & Movable & Deinitable](
+        mut self, mut s: OpsSession[E], h: Int, cov: Int, bn: Bool, ln: Bool, p_drop: Float32, training: Bool,
+    ) raises -> Int:
+        var x = h
+        if cov != 0:
+            var cs: List[Int] = [h, cov]
+            var axis: List[Int] = [1]
+            x = s.op(OPS_CONCAT, cs, axis, List[Float32]())
+        var w = self.next()
+        var b = self.next()
+        var y = _linear(s, x, w, b)
+        if bn:
+            var g = self.next()
+            var be = self.next()
+            var rm = self.next()
+            var rv = self.next()
+            var bs: List[Int] = [y, rm, rv, g, be]
+            var bi: List[Int] = [1 if training else 0, 1, 1]
+            var bf: List[Float32] = [SCVI_BN_MOMENTUM, SCVI_BN_EPS]
+            y = s.op(SOR_BATCH_NORM, bs, bi, bf)
+        if ln:
+            var ls: List[Int] = [y, self.ln_ones, self.ln_zeros]
+            var lf: List[Float32] = [SCVI_LN_EPS]
+            y = s.op(OPS_LAYER_NORM, ls, List[Int](), lf)
+        y = _op1(s, OPS_RELU, y)
+        if training and p_drop > Float32(0):
+            self.counter += 1
+            var ds: List[Int] = [y]
+            var di: List[Int] = [self.seed_lo, self.seed_hi, self.counter]
+            var df: List[Float32] = [p_drop]
+            y = s.op(OPS_DROPOUT, ds, di, df)
+        return y
+
+    def _sample[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], m: Int, v: Int) raises -> Int:
+        """m + sqrt(v) * eps, eps = randn_like(m) on this graph's next counter."""
+        self.counter += 1
+        var rs: List[Int] = [m]
+        var ri: List[Int] = [self.seed_lo, self.seed_hi, self.counter]
+        var eps = s.op(OPS_SPF_RANDN_LIKE, rs, ri, List[Float32]())
+        return _op2(s, OPS_ADD, m, _op2(s, OPS_MUL, _op1(s, OPS_SQRT, v), eps))
+
+    def forward[E: Exec & Movable & Deinitable](
+        mut self, mut s: OpsSession[E], cfg: ScviConfig, x: Int, b_enc: Int, b_dec: Int, lab: Int, training: Bool,
+    ) raises:
+        """The whole forward and its loss terms (module docstring); fills the output handles."""
+        self.at = 0
+        var c = cfg.cov()
+        var drop = cfg.dropout if training else Float32(0)
+        var x_log = _op1(s, OPS_LOG, _op2(s, OPS_ADD, x, self.one))  # log1p of the counts (log_variational)
+        var h = x_log
+        for i in range(cfg.layers):  # driver-loop: over encoder layers (model structure)
+            var cov = b_enc if c > 0 and cfg.encode_cov and (i == 0 or cfg.deep_inject) else 0
+            h = self._fc(s, h, cov, cfg.bn_enc, cfg.ln_enc, drop, training)
+        self.q_m = self._head(s, h)
+        self.q_v = _op2(s, OPS_ADD, _op1(s, OPS_EXP, self._head(s, h)), self.var_eps)
+        var untran = self._sample(s, self.q_m, self.q_v)
+        self.z = untran
+        if cfg.latent_kind == SCVI_LATENT_LN:
+            self.z = _op1(s, OPS_SOFTMAX, untran)
+        # KL(q(z) || N(0, I)) per cell: 0.5 sum(q_v + q_m^2 - log q_v) - latent / 2
+        var kt = _op2(s, OPS_SUB, _op2(s, OPS_ADD, self.q_v, _op2(s, OPS_MUL, self.q_m, self.q_m)),
+                      _op1(s, OPS_LOG, self.q_v))
+        var kl_const = Float32(-0.5) * Float32(cfg.latent)
+        comptime if (SCVI_SABOTAGE_KL and E.IS_DEVICE) or (SCVI_SABOTAGE_KL_HOST and not E.IS_DEVICE):
+            kl_const = Float32(0)  # SABOTAGE: the KL's -n_latent / 2 dropped
+        self.kl_z = _op2(s, OPS_ADD, _scale(s, _row_sum(s, kt), Float32(0.5)), _const(s, 1, 1, kl_const))
+        var library: Int
+        var kl_l = 0
+        if cfg.observed_lib:
+            library = _op1(s, OPS_LOG, _row_sum(s, x))
+        else:
+            var cov = b_enc if c > 0 and cfg.encode_cov else 0
+            var hl = self._fc(s, x_log, cov, cfg.bn_enc, cfg.ln_enc, drop, training)
+            var ql_m = self._head(s, hl)
+            var ql_v = _op2(s, OPS_ADD, _op1(s, OPS_EXP, self._head(s, hl)), self.var_eps)
+            library = self._sample(s, ql_m, ql_v)
+            # the library statistics are the layout's last two slots; read them out of order
+            var lib_mean = self.hs[len(self.hs) - 2]
+            var lib_var = self.hs[len(self.hs) - 1]
+            var lm = _op2(s, OPS_MATMUL, b_enc, lib_mean)
+            var lv = _op2(s, OPS_MATMUL, b_enc, lib_var)
+            # KL(N(ql_m, ql_v) || N(lm, lv)) = 0.5 (log lv - log ql_v + (ql_v + (ql_m - lm)^2) / lv - 1)
+            var d = _op2(s, OPS_SUB, ql_m, lm)
+            var r = _op2(s, OPS_DIV, _op2(s, OPS_ADD, ql_v, _op2(s, OPS_MUL, d, d)), lv)
+            var t = _op2(s, OPS_SUB, _op2(s, OPS_ADD, _op2(s, OPS_SUB, _op1(s, OPS_LOG, lv), _op1(s, OPS_LOG, ql_v)), r),
+                         self.one)
+            kl_l = _scale(s, t, Float32(0.5))
+        var px = self.z
+        for i in range(cfg.layers):  # driver-loop: over decoder layers (model structure)
+            var cov = b_dec if c > 0 and (i == 0 or cfg.deep_inject) else 0
+            px = self._fc(s, px, cov, cfg.bn_dec, cfg.ln_dec, Float32(0), training)
+        self.px_scale = _op1(s, OPS_SOFTMAX, self._head(s, px))
+        self.px_rate = _op2(s, OPS_MUL, _op1(s, OPS_EXP, library), self.px_scale)
+        var px_r: Int
+        if cfg.dispersion == SCVI_DISP_GENE_CELL:
+            px_r = self._head(s, px)
+        elif cfg.dispersion == SCVI_DISP_GENE:
+            # a (1, G) row broadcast to the minibatch's (n, G) by 0 * counts + px_r (no captured row count)
+            px_r = _op2(s, OPS_ADD, _scale(s, x, Float32(0)), self.next())
+        elif cfg.dispersion == SCVI_DISP_GENE_BATCH:
+            px_r = _op2(s, OPS_MATMUL, b_dec, self.next())
+        else:
+            px_r = _op2(s, OPS_MATMUL, lab, self.next())
+        self.theta = _op1(s, OPS_EXP, px_r)
+        var eps: List[Float32] = [SCVI_COUNT_EPS]
+        var logp: Int
+        if cfg.likelihood == SCVI_LIK_ZINB:
+            self.pi = self._head(s, px)
+            var zs: List[Int] = [x, self.px_rate, self.theta, self.pi]
+            logp = s.op(OPS_SPF_ZINB_LOG_PROB, zs, List[Int](), eps)
+        elif cfg.likelihood == SCVI_LIK_NB:
+            self.pi = self.px_scale
+            var ns: List[Int] = [x, self.px_rate, self.theta]
+            logp = s.op(OPS_SPF_NB_LOG_PROB, ns, List[Int](), eps)
+        else:
+            self.pi = self.px_scale
+            var ps: List[Int] = [x, self.px_rate]
+            logp = s.op(OPS_SPF_POISSON_LOG_PROB, ps, List[Int](), List[Float32]())
+        self.reconst = _scale(s, _row_sum(s, logp), Float32(-1))
+        self.kl = self.kl_z if cfg.observed_lib else _op2(s, OPS_ADD, self.kl_z, kl_l)
+        if not cfg.observed_lib:
+            self.kl_z = _op2(s, OPS_ADD, _op2(s, OPS_MUL, self.kl_weight, self.kl_z), kl_l)
+        else:
+            self.kl_z = _op2(s, OPS_MUL, self.kl_weight, self.kl_z)
+
+    def loss[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], weighted: Bool) raises -> Int:
+        """The minibatch mean of reconst + kl_weight KL_z + KL_l (weighted) or reconst + KL (the ELBO)."""
+        var per_cell = _op2(s, OPS_ADD, self.reconst, self.kl_z if weighted else self.kl)
+        var hs: List[Int] = [per_cell]
+        var all: List[Int] = [-1]
+        return s.op(OPS_MEAN, hs, all, List[Float32]())
+
+
+# ---------------------------------------------------------------- codes
+def _code_count[E: Exec & Movable & Deinitable](mut s: OpsSession[E], codes: CastIn, n: Int, what: String) raises -> Int:
+    """max + 1 of n integer category codes (refused unless all >= 0) on the executor: two reductions and two
+    one-word reads, once per call. Codes of no rows (not given) count one category."""
+    if codes.addr == 0 or codes.count() == 0:
+        return 1
+    if codes.count() != n:
+        raise Error("ValueError: SCVI: " + what + " must hold one code per cell")
+    var buf = s.ex.alloc(n)
+    upload_cast(s.ex, buf, codes)
+    var t = s.tape.variable_nd(s.ex, buf, ShapeN.matrix(n, 1), False)
+    var h = s._add(t, Int(buf), False, 0)
+    var all: List[Int] = [-1]
+    var hs: List[Int] = [h]
+    var top = s.scalar(s.op(OPS_MAX, hs, all, List[Float32]()))
+    var neg: List[Int] = [_scale(s, h, Float32(-1))]
+    var low = -s.scalar(s.op(OPS_MAX, neg, all, List[Float32]()))
+    s.reset()
+    s.free(h)
+    if low < Float32(0):
+        raise Error("ValueError: SCVI: " + what + " codes must be nonnegative integers")
+    return Int(top) + 1
+
+
+def _one_hot[E: Exec & Movable & Deinitable](mut s: OpsSession[E], codes: CastIn, n: Int, k: Int, fill_code: Int) raises -> FP:
+    """(n, k) one-hot rows on the executor: of `codes` (n integer codes), or, with codes of no rows, of
+    `fill_code` for every row (a transform batch); k == 1 is a column of ones."""
+    var dst = s.ex.alloc(n * k)
+    var words = s.ex.alloc(n)
+    try:
+        if codes.rows * codes.cols == n and n > 0 and codes.addr != 0:
+            upload_cast_i32(s.ex, words, codes, "SCVI category codes")
+        else:
+            var f = Args()
+            f.p0 = words
+            f.f0 = bitcast[DType.float32](Int32(max(fill_code, 0)))
+            s.ex.launch[OP_FILL](f, n)
+        var a = Args()
+        a.p0 = words
+        a.p1 = dst
+        a.i0 = k
+        a.i1 = 0
+        s.ex.launch[OP_ONE_HOT](a, n * k)
+    finally:
+        s.ex.free(words)
+    return dst
+
+
+# ---------------------------------------------------------------- fit
+struct ScviFitOptions(Copyable, Movable):
+    var epochs: Int
+    var batch: Int
+    var seed: UInt64
+    var n_train: Int
+    var n_val: Int
+    var n_val_run: Int  # the held-out cells validated (0: no validation pass)
+    var shuffle_split: Bool
+    var warmup: Int
+    var warmup_steps: Bool
+    var patience: Int
+    var val_every: Int
+    var warm_start: Bool
+    var lr: Float32
+    var weight_decay: Float32
+    var eps: Float32
+    var min_kl: Float64
+    var max_kl: Float64
+    var min_delta: Float32
+
+    def __init__(out self, ints: List[Int], floats: List[Float64], n: Int) raises:
+        """The train settings of n cells. ints [max_epochs (0: None), batch_size, seed lo, seed hi,
+        shuffle_set_split, n_epochs_kl_warmup (-1: None), n_steps_kl_warmup (-1: None), early_stopping,
+        early_stopping_patience, check_val_every_n_epoch (0: None), warm_start]; floats [lr, weight_decay, eps,
+        min_kl_weight, max_kl_weight, early_stopping_min_delta, train_size (-1: None), validation_size (-1: None)].
+        scvi-tools' rules: max_epochs None is min(round(20000 / n * 400), 400) (at least 1); train_size None is
+        0.9; n_train = ceil(train_size n), n_val = n - n_train or floor(validation_size n); the KL warm-up counts
+        epochs when n_epochs_kl_warmup is given, else steps when n_steps_kl_warmup is, else none (max weight);
+        early stopping validates every epoch; without it, validation runs every check_val_every_n_epoch epochs
+        when that is given, never otherwise."""
+        self.n_train = 0
+        self.n_val = 0
+        self.n_val_run = 0
+        if len(ints) != 11 or len(floats) != 8:
+            raise Error("native SCVI: invalid fit descriptor")
+        self.epochs = ints[0]
+        if self.epochs == 0:
+            self.epochs = max(1, min(Int(Float64(20000) / Float64(n) * 400.0 + 0.5), 400))
+        self.batch = ints[1]
+        self.seed = (UInt64(ints[3]) << 32) | UInt64(ints[2] & 0xFFFFFFFF)
+        self.shuffle_split = ints[4] != 0
+        self.warmup = 0
+        self.warmup_steps = False
+        if ints[5] >= 0:
+            self.warmup = ints[5]
+        elif ints[6] >= 0:
+            self.warmup = ints[6]
+            self.warmup_steps = True
+        var early = ints[7] != 0
+        self.patience = ints[8] if early else 0
+        self.val_every = 1 if early else ints[9]
+        self.warm_start = ints[10] != 0
+        self.lr = Float32(floats[0])
+        self.weight_decay = Float32(floats[1])
+        self.eps = Float32(floats[2])
+        self.min_kl = floats[3]
+        self.max_kl = floats[4]
+        self.min_delta = Float32(floats[5])
+        var train_size = floats[6] if floats[6] >= 0.0 else 0.9
+        if not (train_size > 0.0) or train_size > 1.0:
+            raise Error("ValueError: SCVI.train: train_size must be in (0, 1]")
+        var nt_f = train_size * Float64(n)
+        self.n_train = Int(nt_f)
+        if Float64(self.n_train) < nt_f:
+            self.n_train += 1  # ceil
+        if floats[7] >= 0.0:
+            if floats[7] >= 1.0 or train_size + floats[7] > 1.0:
+                raise Error("ValueError: SCVI.train: train_size + validation_size must be at most 1")
+            self.n_val = Int(floats[7] * Float64(n))
+        else:
+            self.n_val = n - self.n_train
+        if self.n_train > n:
+            self.n_train = n
+        if self.n_train + self.n_val > n:
+            self.n_val = n - self.n_train
+        if self.batch < 1 or self.n_train < 1 or ints[0] < 0:
+            raise Error("ValueError: SCVI.train needs max_epochs >= 1 (or None), batch_size >= 1 and cells")
+        if early and self.patience < 1:
+            raise Error("ValueError: SCVI.train: early_stopping_patience must be a positive integer")
+        if early and self.n_val < 1:
+            raise Error("ValueError: SCVI.train: early_stopping monitors the validation ELBO; leave cells for "
+                        + "validation (train_size < 1)")
+        if self.val_every < 0:
+            raise Error("ValueError: SCVI.train: check_val_every_n_epoch must be a positive integer or None")
+        if self.val_every == 0:
+            self.n_val_run = 0
+        else:
+            self.n_val_run = self.n_val
+
+
+def _library_stats[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], cfg: ScviConfig, lay: ScviLayout, xb: FP, bb: FP, n: Int, params_addr: Int,
+) raises:
+    """scvi-tools `_init_library_size`: per batch, the mean and the population variance of log(total counts) of
+    the training cells, on the executor (eager tape operations, one (B, 1) read each), into the flat vector's
+    last two slots."""
+    var G = cfg.genes
+    var B = cfg.batches
+    var xt = _dev_tensor(s, xb, n, G)
+    var bt = _dev_tensor(s, bb, n, B)
+    var loglib = _op1(s, OPS_LOG, _row_sum(s, xt))                         # (n, 1)
+    var btT = _op1(s, OPS_TRANSPOSE, bt)                                   # (B, n)
+    var counts = _op2(s, OPS_MATMUL, btT, _const(s, n, 1, Float32(1)))     # (B, 1)
+    var mean = _op2(s, OPS_DIV, _op2(s, OPS_MATMUL, btT, loglib), counts)  # (B, 1)
+    var cen = _op2(s, OPS_SUB, loglib, _op2(s, OPS_MATMUL, bt, mean))      # (n, 1)
+    var var_ = _op2(s, OPS_DIV, _op2(s, OPS_MATMUL, btT, _op2(s, OPS_MUL, cen, cen)), counts)
+    var k = len(lay.slots)
+    s.download(mean, FP(unsafe_from_address=params_addr + 4 * lay.slots[k - 2].offset))
+    s.download(var_, FP(unsafe_from_address=params_addr + 4 * lay.slots[k - 1].offset))
+    s.reset()
+    s.free(xt)
+    s.free(bt)
+
+
+struct ScviFitResult(Movable):
+    """scvi_fit's answer: the trained flat vector, the category counts it was built for, the epochs run."""
+    var params: List[Float32]
+    var batches: Int
+    var labels: Int
+    var epochs: Int
+
+    def __init__(out self):
+        self.params = List[Float32]()
+        self.batches = 1
+        self.labels = 1
+        self.epochs = 0
+
+
+def scvi_fit[E: Exec & Movable & Deinitable](
+    var ex: E, cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOptions, x: CastIn, batch: CastIn,
+    labels: CastIn, warm_addr: Int, warm_count: Int, curve: Int, val_curve: Int,
+) raises -> ScviFitResult:
+    """SCVI.train: count the categories (a new model) or check them against the fitted counts (warm_start),
+    initialise (unless warm-started from the `warm_count` words at `warm_addr`), split, capture the training and
+    validation programs and run Program.fit's EXTRAS instance (the KL warm-up schedule, the validation ELBO and
+    its early stopping). Returns the trained flat vector, the counts and the epochs run."""
+    var n = x.rows
+    var s = OpsSession[E](ex^, False)
+    var owned = List[FP]()
+    var result = ScviFitResult()
+    try:
+        var ints = cfg_ints.copy()
+        var nb = _code_count(s, batch, n, "batch")
+        var nl = _code_count(s, labels, n, "labels") if ints[6] == SCVI_DISP_GENE_LABEL else 1
+        if opt.warm_start:
+            if nb > ints[1] or nl > ints[2]:
+                raise Error("ValueError: SCVI: a warm start sees a batch or label code the model was not fitted on")
+        else:
+            ints[1] = nb
+            ints[2] = nl
+        var cfg = ScviConfig(ints, cfg_floats)
+        var lay = ScviLayout(cfg)
+        var G = cfg.genes
+        var B = cfg.batches
+        var L = cfg.labels
+        if x.cols != G or opt.n_train + opt.n_val > n:
+            raise Error("ValueError: SCVI: the counts must have one column per gene (n_genes " + String(G) + ")")
+        var labelled = cfg.dispersion == SCVI_DISP_GENE_LABEL
+        result.params = List[Float32](length=max(1, lay.total), fill=Float32(0))
+        result.batches = B
+        result.labels = L
+        var params_addr = Int(result.params.unsafe_ptr())
+        if opt.warm_start:
+            if warm_count != lay.total or warm_addr == 0:
+                raise Error("ValueError: SCVI: the fitted parameters do not match the model's settings")
+            unsafe_memcpy(dest=result.params.unsafe_ptr(),
+                          src=UnsafePointer[Float32, MutUntrackedOrigin](unsafe_from_address=warm_addr),
+                          count=lay.total)
+        var xb = s.ex.alloc(n * G)
+        owned.append(xb)
+        upload_cast(s.ex, xb, x)
+        var bb = _one_hot(s, batch, n, B, 0)
+        owned.append(bb)
+        var lb = _one_hot(s, labels, n, L, 0) if labelled else dummy_ptr()
+        if labelled:
+            owned.append(lb)
+        if not opt.warm_start:
+            _init_params(s, lay, opt.seed, params_addr)
+        # the split: Program.fit's permutation under the seed (shuffle_set_split) or the rows in order
+        var idx = s.ex.alloc(n)
+        owned.append(idx)
+        if opt.shuffle_split:
+            permutation(s.ex, opt.seed, 0, n, idx)
+        else:
+            var io = Args()
+            io.p0 = idx
+            s.ex.launch[OP_SEQ_IOTA](io, n)
+        var ntr = opt.n_train
+        var nv = opt.n_val_run  # held-out cells validated (none without a validation pass)
+        var xtr = s.ex.alloc(ntr * G)
+        owned.append(xtr)
+        var btr = s.ex.alloc(ntr * B)
+        owned.append(btr)
+        gather_rows(s.ex, xb, idx, 0, ntr, G, xtr)
+        gather_rows(s.ex, bb, idx, 0, ntr, B, btr)
+        var ltr = dummy_ptr()
+        if labelled:
+            ltr = s.ex.alloc(ntr * L)
+            owned.append(ltr)
+            gather_rows(s.ex, lb, idx, 0, ntr, L, ltr)
+        var xva = dummy_ptr()
+        var bva = dummy_ptr()
+        var lva = dummy_ptr()
+        if nv > 0:
+            xva = s.ex.alloc(nv * G)
+            owned.append(xva)
+            bva = s.ex.alloc(nv * B)
+            owned.append(bva)
+            gather_rows(s.ex, xb, idx, ntr, nv, G, xva)
+            gather_rows(s.ex, bb, idx, ntr, nv, B, bva)
+            if labelled:
+                lva = s.ex.alloc(nv * L)
+                owned.append(lva)
+                gather_rows(s.ex, lb, idx, ntr, nv, L, lva)
+        if not opt.warm_start and not cfg.observed_lib:
+            _library_stats(s, cfg, lay, xtr, btr, ntr, params_addr)
+        var hs = _upload_params(s, lay, params_addr)
+        var trained = List[Int]()
+        for j in range(len(lay.slots)):  # driver-loop: over parameter slots (model structure)
+            if lay.slots[j].trained():
+                trained.append(hs[j])
+        # the capture: one eager forward over the first minibatch's rows, in training and in evaluation form
+        var bs = min(opt.batch, ntr)
+        var x0 = _dev_tensor(s, xtr, bs, G)
+        var b0 = _dev_tensor(s, btr, bs, B)
+        var l0 = _dev_tensor(s, ltr, bs, L) if labelled else b0
+        var g = _ScviGraph(s, cfg, hs^, opt.seed)
+        g.forward(s, cfg, x0, b0, b0, l0, True)
+        var train_loss = g.loss(s, True)
+        var ins: List[Int] = [x0, b0]
+        if labelled:
+            ins.append(l0)
+        var train_outs: List[Int] = [train_loss]
+        var pid = s.capture(ins, train_outs)
+        var vpid = 0
+        if nv > 0:
+            g.forward(s, cfg, x0, b0, b0, l0, False)
+            var val_outs: List[Int] = [g.loss(s, False)]
+            vpid = s.capture(ins, val_outs)
+        # Adam (torch.optim.Adam: L2 weight decay, eps), constant rate: scvi-tools' TrainingPlan defaults
+        var opt_ints: List[Int] = [OPT_ADAM, 0, SCHED_CONSTANT, 1]
+        var opt_fs: List[Float32] = [opt.lr, Float32(0), Float32(0.9), Float32(0.999), opt.eps, opt.weight_decay,
+                                     Float32(0), Float32(0)]
+        var oid = s.optimizer(opt_ints, opt_fs)
+        var srcs: List[CastIn] = [CastIn.f32_c(Int(xtr), ntr, G), CastIn.f32_c(Int(btr), ntr, B)]
+        var shapes: List[ShapeN] = [ShapeN.matrix(ntr, G), ShapeN.matrix(ntr, B)]
+        if labelled:
+            srcs.append(CastIn.f32_c(Int(ltr), ntr, L))
+            shapes.append(ShapeN.matrix(ntr, L))
+        var extras = FitExtras()
+        extras.schedule_param = g.kl_weight
+        extras.schedule_start = opt.min_kl
+        extras.schedule_end = opt.max_kl
+        extras.schedule_warmup = opt.warmup
+        extras.schedule_steps = opt.warmup_steps
+        if nv > 0:
+            extras.val_srcs = [CastIn.f32_c(Int(xva), nv, G), CastIn.f32_c(Int(bva), nv, B)]
+            extras.val_shapes = [ShapeN.matrix(nv, G), ShapeN.matrix(nv, B)]
+            if labelled:
+                extras.val_srcs.append(CastIn.f32_c(Int(lva), nv, L))
+                extras.val_shapes.append(ShapeN.matrix(nv, L))
+            extras.val_program = vpid
+            extras.val_every = opt.val_every
+            extras.val_curve = val_curve
+            extras.val_device = True
+        var ran = train_program_extras(
+            s, pid, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), oid, trained, opt.epochs, opt.batch, True,
+            opt.seed, FP(unsafe_from_address=curve), opt.min_delta, opt.patience, extras, device_srcs=True,
+        )
+        _download_params(s, lay, g.hs, params_addr)
+        s.ex.sync()
+        result.epochs = ran[2]
+        for k in range(len(owned)):  # driver-loop: over this fit's executor buffers
+            s.ex.free(owned[k])
+        owned.clear()
+        s.close()
+        return result^
+    except err:
+        for k in range(len(owned)):  # driver-loop: over this fit's executor buffers
+            s.ex.free(owned[k])
+        s.close()
+        raise err^
+
+
+# ---------------------------------------------------------------- inference
+struct ScviInferOptions(Copyable, Movable):
+    var op: Int
+    var chunk: Int
+    var n_samples: Int
+    var give_mean: Bool
+    var return_mean: Bool
+    var transform_batch: Int   # -1: each cell's own batch
+    var latent_library: Bool   # library_size="latent": px_rate
+    var library_size: Float32
+    var seed: UInt64
+
+    def __init__(out self, ints: List[Int], floats: List[Float64]) raises:
+        """ints [op, chunk, n_samples, give_mean, return_mean, transform_batch, latent_library, seed lo,
+        seed hi]; floats [library_size]."""
+        if len(ints) != 9 or len(floats) != 1:
+            raise Error("native SCVI: invalid inference descriptor")
+        self.op = ints[0]
+        self.chunk = ints[1]
+        self.n_samples = ints[2]
+        self.give_mean = ints[3] != 0
+        self.return_mean = ints[4] != 0
+        self.transform_batch = ints[5]
+        self.latent_library = ints[6] != 0
+        self.library_size = Float32(floats[0])
+        self.seed = (UInt64(ints[8]) << 32) | UInt64(ints[7] & 0xFFFFFFFF)
+        if self.chunk < 1 or self.n_samples < 1:
+            raise Error("ValueError: SCVI: batch_size and n_samples must be positive integers")
+
+
+def scvi_infer[E: Exec & Movable & Deinitable](
+    var ex: E, cfg: ScviConfig, io: ScviInferOptions, x: CastIn, batch: CastIn, labels: CastIn,
+    params_addr: Int, dst: Int,
+) raises -> Int:
+    """One inference method over the cells of `x` in chunks of `io.chunk` rows: the evaluation program (captured
+    once per call over the first chunk) replayed per chunk and per Monte Carlo sample (`step` = the sample: new
+    noise each), results written on the executor and read once per chunk into `dst`:
+      SCVI_LATENT        (n, K): q_m (give_mean, normal), the mean of n_samples softmax(z) draws (give_mean, ln),
+                         or one z draw
+      SCVI_NORMALIZED    (n, G) (return_mean or n_samples 1) or (n_samples, n, G): px_scale * library_size, or
+                         px_rate (library_size "latent")
+      SCVI_PREDICTIVE    (n, G) or (n_samples, n, G): counts drawn from the likelihood (gamma_sample of
+                         (theta, theta / px_rate), poisson_sample, ZINB zeros)
+      SCVI_ELBO          one word: the mean over cells of reconst + KL (scvi-tools get_elbo)
+      SCVI_RECONSTRUCTION one word: the mean over cells of reconst (scvi-tools get_reconstruction_error)
+    Returns the number of float32 words written."""
+    var lay = ScviLayout(cfg)
+    var n = x.rows
+    var G = cfg.genes
+    var B = cfg.batches
+    var L = cfg.labels
+    var K = cfg.latent
+    if x.cols != G or n < 1:
+        raise Error("ValueError: SCVI: the counts must have one column per gene (n_genes " + String(G) + ")")
+    var labelled = cfg.dispersion == SCVI_DISP_GENE_LABEL
+    var S = io.n_samples
+    var s = OpsSession[E](ex^, False)
+    var owned = List[FP]()
+    try:
+        if _code_count(s, batch, n, "batch") > B:
+            raise Error("ValueError: SCVI: a batch code the model was not fitted on")
+        if labelled and _code_count(s, labels, n, "labels") > L:
+            raise Error("ValueError: SCVI: a label code the model was not fitted on")
+        var xb = s.ex.alloc(n * G)
+        owned.append(xb)
+        upload_cast(s.ex, xb, x)
+        var bb = _one_hot(s, batch, n, B, 0)
+        owned.append(bb)
+        var bd = bb
+        if io.transform_batch >= 0:
+            if io.transform_batch >= B:
+                raise Error("ValueError: SCVI: transform_batch is not a batch of the training data")
+            bd = _one_hot(s, CastIn.f32_c(0, 0, 0), n, B, io.transform_batch)
+            owned.append(bd)
+        var lb = _one_hot(s, labels, n, L, 0) if labelled else bb
+        if labelled:
+            owned.append(lb)
+        var hs = _upload_params(s, lay, params_addr)
+        var m0 = min(io.chunk, n)
+        var x0 = _dev_tensor(s, xb, m0, G)
+        var b0 = _dev_tensor(s, bb, m0, B)
+        var d0 = _dev_tensor(s, bd, m0, B)
+        var l0 = _dev_tensor(s, lb, m0, L) if labelled else b0
+        var g = _ScviGraph(s, cfg, hs^, io.seed)
+        g.forward(s, cfg, x0, b0, d0, l0, False)
+        var ins: List[Int] = [x0, b0, d0]
+        if labelled:
+            ins.append(l0)
+        var outs: List[Int] = [g.q_m, g.z, g.px_scale, g.px_rate, g.theta, g.pi, g.reconst, g.kl]
+        var pid = s.capture(ins, outs)
+        var p = s.program(pid)
+        var params = parameter_buffers(s, p)
+        var trainable = List[Bool](length=len(p.params), fill=False)
+        var replay = PreparedProgramReplay(p)
+        var temps = List[Int]()
+        var phs = List[Int]()
+        var width = K if io.op == SCVI_LATENT else G
+        var per_sample = (io.op == SCVI_NORMALIZED and not io.return_mean) or io.op == SCVI_PREDICTIVE
+        # draws per chunk: n_samples for the normalized expression and the predictive sample, and for the ln
+        # latent mean (scvi-tools averages mc_samples softmax draws); one otherwise
+        var draws = 1
+        if io.op == SCVI_PREDICTIVE or io.op == SCVI_NORMALIZED:
+            draws = S
+        elif io.op == SCVI_LATENT and io.give_mean and cfg.latent_kind == SCVI_LATENT_LN:
+            draws = S
+        var acc = s.ex.alloc(max(1, m0 * width))  # one chunk's sum over draws
+        owned.append(acc)
+        var total = s.ex.alloc(1)  # ELBO / reconstruction: the sum over cells
+        owned.append(total)
+        var zf = Args()
+        zf.p0 = total
+        zf.f0 = Float32(0)
+        s.ex.launch[OP_FILL](zf, 1)
+        var held = Tape()
+        swap(held, s.prog_tape)
+        swap(held, s.tape)
+        var written = 0
+        try:
+            var start = 0
+            var chunk_index = 0
+            while start < n:  # driver-loop: over row chunks (rows in device-sized batches)
+                var m = min(io.chunk, n - start)
+                var cin: List[FP] = [xb + start * G, bb + start * B, bd + start * B]
+                var cshape: List[ShapeN] = [ShapeN.matrix(m, G), ShapeN.matrix(m, B), ShapeN.matrix(m, B)]
+                if labelled:
+                    cin.append(lb + start * L)
+                    cshape.append(ShapeN.matrix(m, L))
+                var af = Args()
+                af.p0 = acc
+                af.f0 = Float32(0)
+                s.ex.launch[OP_FILL](af, m * width)
+                for q in range(draws):  # driver-loop: over Monte Carlo draws (each replay is one launch per op over every row of the chunk)
+                    s._drop_temps(temps)
+                    temps.clear()
+                    phs.clear()
+                    s.tape.reset()
+                    var o = replay_values_prepared(s, p, replay, cin, cshape, params, trainable, temps, phs,
+                                                   chunk_index * draws + q)
+                    if io.op == SCVI_LATENT:
+                        var src = o[0] if io.give_mean and cfg.latent_kind == SCVI_LATENT_NORMAL else o[1]
+                        var a = Args()
+                        a.p0 = s.tape.value_of(s.ex, s.tensor(src))
+                        a.p1 = acc
+                        s.ex.launch[OP_AG_ACCUMULATE](a, m * K)
+                    elif io.op == SCVI_NORMALIZED:
+                        var src = s.tape.value_of(s.ex, s.tensor(o[3] if io.latent_library else o[2]))
+                        if per_sample:
+                            var c = Args()
+                            c.p0 = src
+                            c.p1 = acc
+                            s.ex.launch[OP_COPY](c, m * G)
+                            if not io.latent_library:
+                                var sc = Args()
+                                sc.p0 = acc
+                                sc.f0 = io.library_size
+                                s.ex.launch[OP_SCALE](sc, m * G)
+                            s.ex.download(FP(unsafe_from_address=dst + 4 * ((q * n + start) * G)), acc, m * G)
+                        else:
+                            var a = Args()
+                            a.p0 = src
+                            a.p1 = acc
+                            s.ex.launch[OP_AG_ACCUMULATE](a, m * G)
+                    elif io.op == SCVI_PREDICTIVE:
+                        var counter = (chunk_index * S + q) * 3
+                        var rate = s.tensor(o[3])
+                        var drawn: FP
+                        if cfg.likelihood == SCVI_LIK_POISSON:
+                            drawn = s.tape.value_of(s.ex, spf_poisson_sample(s.tape, s.ex, rate, io.seed, counter))
+                        else:
+                            var theta = s.tensor(o[4])
+                            var ratio = s.tape.divide(s.ex, theta, rate)
+                            var gam = spf_gamma_sample(s.tape, s.ex, theta, ratio, io.seed, counter)
+                            drawn = s.tape.value_of(s.ex, spf_poisson_sample(s.tape, s.ex, gam, io.seed, counter + 1))
+                            if cfg.likelihood == SCVI_LIK_ZINB:
+                                spf_zi_zero_into(s.ex, drawn, s.tape.value_of(s.ex, s.tensor(o[5])), m * G,
+                                                 io.seed, counter + 2)
+                        s.ex.download(FP(unsafe_from_address=dst + 4 * ((q * n + start) * G)), drawn, m * G)
+                    else:
+                        var per_cell = s.tensor(o[6])
+                        if io.op == SCVI_ELBO:
+                            per_cell = s.tape.add(s.ex, per_cell, s.tensor(o[7]))
+                        var a = Args()
+                        a.p0 = s.tape.value_of(s.ex, s.tape.sum(s.ex, per_cell))
+                        a.p1 = total
+                        s.ex.launch[OP_AG_ACCUMULATE](a, 1)
+                if io.op == SCVI_LATENT or (io.op == SCVI_NORMALIZED and not per_sample):
+                    var sc = Args()
+                    sc.p0 = acc
+                    sc.f0 = Float32(1) / Float32(draws)
+                    if io.op == SCVI_NORMALIZED and not io.latent_library:
+                        sc.f0 = io.library_size / Float32(draws)
+                    s.ex.launch[OP_SCALE](sc, m * width)
+                    s.ex.download(FP(unsafe_from_address=dst + 4 * (start * width)), acc, m * width)
+                start += m
+                chunk_index += 1
+            if io.op == SCVI_ELBO or io.op == SCVI_RECONSTRUCTION:
+                var sc = Args()
+                sc.p0 = total
+                sc.f0 = Float32(1) / Float32(n)
+                s.ex.launch[OP_SCALE](sc, 1)
+                s.ex.download(FP(unsafe_from_address=dst), total, 1)
+                written = 1
+            elif per_sample:
+                written = S * n * G
+            else:
+                written = n * width
+            s.ex.sync()
+        finally:
+            s._drop_temps(temps)
+            s.tape.reset()
+            swap(held, s.tape)
+            swap(held, s.prog_tape)
+        for k in range(len(owned)):  # driver-loop: over this call's executor buffers
+            s.ex.free(owned[k])
+        owned.clear()
+        s.close()
+        return written
+    except err:
+        for k in range(len(owned)):  # driver-loop: over this call's executor buffers
+            s.ex.free(owned[k])
+        s.close()
+        raise err^

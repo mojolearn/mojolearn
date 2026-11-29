@@ -142,6 +142,16 @@ def neural_normal_at(
     else:
         x0 = words[0]
         x1 = words[1]
+    var z = neural_normal_words(x0, x1)
+    return ftz(identical_mul_add(ftz(sd), z, ftz(mean)))
+
+
+@always_inline
+def neural_normal_words(x0: UInt32, x1: UInt32) -> Float32:
+    """The standard normal of two stream words (header: Box-Muller, u1 = unit_open(x0), u2 = unit(x1)): the ONE
+    body of the stream's normal, read by `neural_normal_at` and by the count samplers' rejection attempts
+    (autograd/special_fn.mojo, lane scvi-2: moved out of neural_normal_at, the same operations in the same
+    order)."""
     var u1 = neural_unit_open(x0)
     var u2 = neural_unit(x1)
     var l = identical_log(u1)
@@ -149,8 +159,7 @@ def neural_normal_at(
     var r = ftz(identical_sqrt(t))
     var two_pi = bitcast[DType.float32](NRNG_TWO_PI_BITS)
     var c = ftz(identical_cos(ftz(identical_mul(two_pi, u2))))
-    var z = ftz(identical_mul(r, c))
-    return ftz(identical_mul_add(ftz(sd), z, ftz(mean)))
+    return ftz(identical_mul(r, c))
 
 
 def neural_rng_kernel(
