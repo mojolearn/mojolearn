@@ -2,6 +2,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Pharmacometrics numerics: matrix exponentials, compartment models and ODE solvers.
 
+The public homes are :mod:`mojolearn.pharmacometrics` (``simulate``, ``expm``, ``expm_multiply``) and
+:mod:`mojolearn.linalg` (``expm``, ``expm_multiply``); this private module holds the functions so that importing
+either home loads this family's binding only when one of them is first touched.
+
 `expm` is the matrix exponential of one matrix or a stack of matrices, computed by scaling
 and squaring with a Pade approximant chosen as in ``scipy.linalg.expm``. `expm_multiply`
 applies ``exp(t A)`` to a vector for one or many times, optionally with a constant input
@@ -17,9 +21,9 @@ supported device.
 Examples
 --------
 >>> import numpy as np
->>> from mojolearn import pkpd
->>> pkpd.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32))
->>> r = pkpd.simulate([0.0, 1.0, 4.0, 12.0], amt=[100.0, 0, 0, 0], model="three_compartment",
+>>> from mojolearn import pharmacometrics as pmx
+>>> pmx.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32))
+>>> r = pmx.simulate([0.0, 1.0, 4.0, 12.0], amt=[100.0, 0, 0, 0], model="three_compartment",
 ...                   params=[2.0, 10.0, 3.0, 20.0, 1.0, 40.0, 0.0])
 >>> concentration = np.asarray(r.amounts)[:, 0] / 10.0
 """
@@ -57,8 +61,8 @@ def expm(A, *, numeric_mode=None, device=None):
     Examples
     --------
     >>> import numpy as np
-    >>> from mojolearn import pkpd
-    >>> E = pkpd.expm(np.array([[-0.5, 0.0], [0.5, -0.1]], dtype=np.float32))
+    >>> from mojolearn import linalg
+    >>> E = linalg.expm(np.array([[-0.5, 0.0], [0.5, -0.1]], dtype=np.float32))
     """
     return _NATIVE(None, "family_pk_expm", (A, numeric_mode, device), _NATIVE_CONTEXT)
 
@@ -114,9 +118,9 @@ def expm_multiply(A, B, start=None, stop=None, num=None, endpoint=None, traceA=N
     Examples
     --------
     >>> import numpy as np
-    >>> from mojolearn import pkpd
+    >>> from mojolearn import linalg
     >>> K = np.array([[-1.0, 0.0], [1.0, -0.2]], dtype=np.float32)
-    >>> x = pkpd.expm_multiply(K, np.array([100.0, 0.0], dtype=np.float32), 0.0, 24.0, 25)
+    >>> x = linalg.expm_multiply(K, np.array([100.0, 0.0], dtype=np.float32), 0.0, 24.0, 25)
     """
     return _NATIVE(None, "family_pk_expm_multiply",
                    (A, B, start, stop, num, endpoint, traceA, t, u, numeric_mode, device), _NATIVE_CONTEXT)
@@ -247,10 +251,10 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
     Examples
     --------
     >>> import numpy as np
-    >>> from mojolearn import pkpd
+    >>> from mojolearn import pharmacometrics as pmx
     >>> t = np.array([0.0, 0.0, 1.0, 2.0, 4.0, 8.0], dtype=np.float32)
     >>> K = np.array([[-1.2, 0.0], [1.2, -0.15]], dtype=np.float32)
-    >>> r = pkpd.simulate(t, amt=[100.0, 0, 0, 0, 0, 0], evid=[1, 0, 0, 0, 0, 0],
+    >>> r = pmx.simulate(t, amt=[100.0, 0, 0, 0, 0, 0], evid=[1, 0, 0, 0, 0, 0],
     ...                   rate_matrix=K, terms=[("michaelis_menten", (1,), (5.0, 2.0, 10.0))],
     ...                   method="BDF")
     >>> amounts = np.asarray(r.amounts)
@@ -265,7 +269,7 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
 # The compiled owner of this module's public functions (bindings/pkpd_native_door.mojo, served by the linalg door),
 # connected once at import: each public function is one native call; the native owner selects the binding.
 from . import _native_family_bridge  # noqa: E402
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_pk_* (lane pk-ode-1)
+_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_pk_* (lane pk-ode-1; was pkpd.py)
 _native_family_bridge.connect_bindings("_mojolearn_pkpd")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)

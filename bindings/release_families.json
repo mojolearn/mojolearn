@@ -7142,11 +7142,11 @@
     "shared"
    ],
    [
-    "nlme.py",
+    "_pmx_estimator.py",
     "nlme"
    ],
    [
-    "pkpd.py",
+    "_pmx_numerics.py",
     "pkpd"
    ],
    [

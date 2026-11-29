@@ -202,8 +202,9 @@ _LAZY_NAMES = {
     "fft": None,
     "lm_corpus": None,
     "Cholesky": "._cholesky_impl",
-    # lane nlme-1 (2026-11-29): population nonlinear mixed-effects models, the family's own module
-    "nlme": None, "NonlinearMixedEffects": ".nlme",
+    # lane nlme-1 (2026-11-29): population nonlinear mixed-effects models; lane pkpd-unify-1: its one public
+    # home is mojolearn.pharmacometrics (the module name `mojolearn.nlme` is gone, unreleased)
+    "NonlinearMixedEffects": ".pharmacometrics",
     "kernel_methods": None, "KernelRidge": ".kernel_methods", "Nystroem": ".kernel_methods",
     "RBFSampler": ".kernel_methods",
     "mixture": None, "GaussianMixture": ".mixture",
@@ -343,11 +344,10 @@ _LAZY_NAMES = {
     "IVFSQIndex": "._expansion_ann", "IVFRaBitQIndex": "._expansion_ann", "refine": "._expansion_ann",
     "knn_graph": "._expansion_ann", "neighbors_graph": "._expansion_ann",
     # _expansion_metrics
-    # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics, a submodule imported on touch
-    "pkpd": None,
     # lane image-resample (2026-11-29): the image and volume resampling functions (mojolearn.image)
     "image": None,
-    # the pharmacometrics expansion lane (lane nlme-sim-1): the module itself, loaded on first touch
+    # the pharmacometrics module (lane nlme-sim-1; lane pkpd-unify-1: the one home of NonlinearMixedEffects,
+    # simulate, vpc, npde, expm, expm_multiply; `mojolearn.pkpd` is gone, unreleased), loaded on first touch
     "pharmacometrics": None,
     # _expansion_survival (lane survival-2: the survival family, moved from the prep door)
     "KaplanMeierFitter": "._expansion_survival", "logrank_test": "._expansion_survival",
@@ -496,9 +496,7 @@ __all__ = [
     "check",
     "recipe",
     "fft",
-    "nlme",
     "NonlinearMixedEffects",
-    "pkpd",  # lane pk-ode-1
     "image",
     "pharmacometrics",
 ]

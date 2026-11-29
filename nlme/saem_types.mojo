@@ -13,7 +13,7 @@ from nlme.saem import SW_NCHAIN, SW_NSUB, SW_N1, SW_N2, SW_N3, SW_PSI, SW_ETAP, 
 
 
 struct SaemSettings(Copyable, Movable):
-    """The SAEM settings (python/mojolearn/nlme.py documents each; the saemix
+    """The SAEM settings (python/mojolearn/_pmx_estimator.py documents each; the saemix
     and Monolix names beside them)."""
     var n_burn: Int            # saemix nbiter.burn
     var n_exploratory: Int     # K1: saemix nbiter.saemix[1], Monolix nbExploratoryIterations

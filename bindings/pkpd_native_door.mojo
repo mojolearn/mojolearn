@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The door of `mojolearn.pkpd.expm`, `expm_multiply` and `simulate` (lane pk-ode-1, 2026-11-29), reached from
+"""The door of `mojolearn.pharmacometrics.expm` (also `mojolearn.linalg.expm`), `expm_multiply` and `simulate`
+(lane pk-ode-1, 2026-11-29; lane pkpd-unify-1: was `mojolearn.pkpd`), reached from
 bindings/classical_linalg_door.mojo for the owner FR_PKPD (codes bindings/operation_names_pkpd.mojo).
 
 UNPACK: every argument admitted and refused by name here (shapes, names, ranges), the binding chosen once from

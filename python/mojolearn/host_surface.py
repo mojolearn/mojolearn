@@ -1440,12 +1440,13 @@ TRAINING_LANE_NAMES = {
     # lane nlme-1 (2026-11-29): RECORD OWED, the release's one verification records it
     "nlme": "population nonlinear mixed-effects models (FOCEI, FOCE, FO)",
     # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics (RECORD OWED: the next release record)
-    "fn-pkpd-expm": "pkpd.expm: Pade degrees 3 to 13 with scaling, a stack, the 17 x 17 limit",
-    "fn-pkpd-expm-multiply": "pkpd.expm_multiply: a time grid and a time list, with and without an infusion input",
-    "fn-pkpd-simulate-analytic": "pkpd.simulate, closed-form three-compartment model: IV and oral, infusions, ADDL, SS, lag, F",
-    "fn-pkpd-simulate-expm": "pkpd.simulate, linear model by expm: transit chain, resets, modelled rate and duration, SS",
-    "fn-pkpd-simulate-rk45": "pkpd.simulate, RK45: Michaelis-Menten and indirect response, dense output on and off",
-    "fn-pkpd-simulate-bdf": "pkpd.simulate, BDF: target-mediated binding (stiff), iterated steady state",
+    # (lane pkpd-unify-1: the lane ids keep the native family's name; the functions are pharmacometrics.*)
+    "fn-pkpd-expm": "pharmacometrics.expm: Pade degrees 3 to 13 with scaling, a stack, the 17 x 17 limit",
+    "fn-pkpd-expm-multiply": "pharmacometrics.expm_multiply: a time grid and a time list, with and without an infusion input",
+    "fn-pkpd-simulate-analytic": "pharmacometrics.simulate, closed-form three-compartment model: IV and oral, infusions, ADDL, SS, lag, F",
+    "fn-pkpd-simulate-expm": "pharmacometrics.simulate, linear model by expm: transit chain, resets, modelled rate and duration, SS",
+    "fn-pkpd-simulate-rk45": "pharmacometrics.simulate, RK45: Michaelis-Menten and indirect response, dense output on and off",
+    "fn-pkpd-simulate-bdf": "pharmacometrics.simulate, BDF: target-mediated binding (stiff), iterated steady state",
     # lane saem-1 (2026-11-29): RECORD OWED, the release's one verification records it
     "nlme-saem": "population nonlinear mixed-effects models by SAEM (importance sampling, SA Fisher information)",
 }
@@ -4700,7 +4701,7 @@ FAMILIES = (
                         "fn-pkpd-simulate-expm", "fn-pkpd-simulate-rk45", "fn-pkpd-simulate-bdf"),
         inference_lanes=(),
         forest_kinds=(),
-        classes=("pkpd.expm", "pkpd.expm_multiply", "pkpd.simulate"),
+        classes=("pharmacometrics.expm", "pharmacometrics.expm_multiply", "pharmacometrics.simulate"),  # also linalg.expm*
         display="the matrix exponential, compartment models and the ODE solvers",
         host_modules=("pkpd/pkpd_host.mojo", "pkpd/pkpd_host_run.mojo"),
         exports=("pkpd_host_numeric_mode", "pkpd_host_vendor", "pkpd_host_column", "pkpd_host_sabotage",

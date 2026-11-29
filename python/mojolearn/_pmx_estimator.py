@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Population nonlinear mixed-effects models (NONMEM-style estimation)."""
+"""Population nonlinear mixed-effects models (NONMEM-style estimation).
 
+The public home is :mod:`mojolearn.pharmacometrics` (``NonlinearMixedEffects``); this private module holds the
+class so that importing the diagnostics or the simulator does not load the estimator's binding.
+"""
+
+# lane pkpd-unify-1 (2026-11-29): was python/mojolearn/nlme.py (`mojolearn.nlme`, removed: unreleased); the class is
+# reached as `mojolearn.pharmacometrics.NonlinearMixedEffects` (and `mojolearn.NonlinearMixedEffects`).
 # lane nlme-1 (2026-11-29): the family's own module, door and binding
 # (bindings/_mojolearn_nlme.mojo, bindings/_mojolearn_nlme_host.mojo,
 # bindings/nlme_native_door.mojo, the Mojo tree nlme/). Every public method is
@@ -251,15 +257,16 @@ class NonlinearMixedEffects:
 
     Examples
     --------
-    >>> import numpy as np, mojolearn
+    >>> import numpy as np
+    >>> from mojolearn.pharmacometrics import NonlinearMixedEffects
     >>> ids = np.repeat(np.arange(1, 9), 5).astype(np.float32)
     >>> time = np.tile([0, 1, 2, 4, 8], 8).astype(np.float32)
     >>> amt = np.where(time == 0, 100, 0).astype(np.float32)
-    >>> m = mojolearn.NonlinearMixedEffects(theta=[2.0, 20.0], omega=[0.1, 0.1], sigma=[0.01])
+    >>> m = NonlinearMixedEffects(theta=[2.0, 20.0], omega=[0.1, 0.1], sigma=[0.01])
     >>> dv = m.simulate(ids, time, AMT=amt, seed=1)
     >>> theta = m.fit(ids, time, dv, AMT=amt).theta_
-    >>> s = mojolearn.NonlinearMixedEffects(method="saem", theta=[2.0, 20.0], omega=[0.1, 0.1], sigma=[0.01],
-    ...                                     n_exploratory=100, n_smoothing=50, n_is_samples=500)
+    >>> s = NonlinearMixedEffects(method="saem", theta=[2.0, 20.0], omega=[0.1, 0.1], sigma=[0.01],
+    ...                           n_exploratory=100, n_smoothing=50, n_is_samples=500)
     >>> ll = s.fit(ids, time, dv, AMT=amt).loglik_is_
     """
 

@@ -267,10 +267,10 @@ shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
 sys.path.insert(0, tmp)
 import numpy as np
 
-from mojolearn import pkpd
-e = np.asarray(pkpd.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)))
+from mojolearn import pharmacometrics as pmx
+e = np.asarray(pmx.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)))
 assert e.shape == (2, 2) and abs(float(e[0, 0]) - 0.5403023) < 1e-5, e
-r = pkpd.simulate([0.0, 1.0, 2.0], amt=[100.0, 0.0, 0.0], evid=[1, 0, 0], model="three_compartment",
+r = pmx.simulate([0.0, 1.0, 2.0], amt=[100.0, 0.0, 0.0], evid=[1, 0, 0], model="three_compartment",
                   params=[1.0, 10.0, 2.0, 20.0, 0.5, 50.0, 0.0])
 assert np.asarray(r.amounts).shape == (3, 3)
 print("  smoke: expm and the three-compartment simulate ran")
