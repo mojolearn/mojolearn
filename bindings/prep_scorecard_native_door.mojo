@@ -424,6 +424,30 @@ def _woe_binning(args: PythonObject, context: PythonObject, b: PythonObject) rai
             st_word = String("INFEASIBLE")
         _ = status.append(PythonObject(st_word))
         _ = trends.append(PythonObject(_trend_name(Int(hi[SCO_TREND]))))
+    # perf-audit-12: the fitted category tables are kept at the widest feature's category count, not the fit's row
+    # count: every transform / score uploads d x stride words of each (x_prep/scorecard_device.mojo
+    # `sc_bin_apply_device`) and reads only the first NCAT of a feature's (x_prep/scorecard.mojo `sc_bin_row`).
+    var cstride_kept = 0
+    if has_cat != 0:
+        var cmax = 1
+        for j in range(d):  # small-loop(features: their category counts, model-sized)
+            if Int(kp[j]) == SC_KIND_CATEGORICAL:
+                cmax = max(cmax, Int(oi[j * sc_oi_stride(bmax) + SCO_NCAT]))
+        cstride_kept = cmax
+        var cv_kept = _f32_out(Python.tuple(d * cmax), context)
+        var cb_kept = _i32_out(Python.tuple(d * cmax), context)
+        var kvp = _F32P(unsafe_from_address=_addr(cv_kept))
+        var kbp = _I32P(unsafe_from_address=_addr(cb_kept))
+        for j in range(d):  # small-loop(features: one row copy each, model-sized)
+            var nc = Int(oi[j * sc_oi_stride(bmax) + SCO_NCAT]) if Int(kp[j]) == SC_KIND_CATEGORICAL else 0
+            if nc > 0:
+                unsafe_memcpy(dest=kvp + j * cmax, src=cvp + j * n, count=nc)
+                unsafe_memcpy(dest=kbp + j * cmax, src=cbp + j * n, count=nc)
+            for c in range(nc, cmax):  # small-loop(the row's unused words: written, never read)
+                kvp[j * cmax + c] = Float32(0.0)
+                kbp[j * cmax + c] = Int32(0)
+        cv = cv_kept
+        cb = cb_kept
     var result = Python.dict()
     py_setitem(result, "n_features", PythonObject(d))
     py_setitem(result, "max_n_bins", PythonObject(bmax))
@@ -452,7 +476,7 @@ def _woe_binning(args: PythonObject, context: PythonObject, b: PythonObject) rai
     py_setitem(result, "_n_special", PythonObject(s))
     py_setitem(result, "_categories", cv)
     py_setitem(result, "_category_bins", cb)
-    py_setitem(result, "_cstride", PythonObject(n if has_cat != 0 else 0))
+    py_setitem(result, "_cstride", PythonObject(cstride_kept))
     return result
 
 
