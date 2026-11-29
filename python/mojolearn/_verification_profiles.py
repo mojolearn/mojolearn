@@ -89,6 +89,11 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # scvi-1 begin: the special-function family, one seeded backward and a three-step fit
                           'ops-special-count',
                           # scvi-1 end
+                          # gnn-edge-1 begin: message passing with edge features, one seeded backward each and a fit
+                          'ops-gnn-edge-conv',
+                          'ops-gnn-dmpnn',
+                          'ops-gnn-mesh-block',
+                          # gnn-edge-1 end
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',

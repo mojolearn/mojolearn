@@ -164,6 +164,11 @@ FAMILIES = (
                         # scvi-1 begin: lgamma, digamma, randn_like, NB / ZINB / Poisson log-likelihoods (tools/identity_lanes/special_ops.py)
                         "ops-special-count",
                         # scvi-1 end
+                        # gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (tools/identity_lanes/gnn_edge.py)
+                        "ops-gnn-edge-conv",
+                        "ops-gnn-dmpnn",
+                        "ops-gnn-mesh-block",
+                        # gnn-edge-1 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -387,6 +392,9 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-layer-norms": "Session: batch_norm, group_norm, instance_norm (running statistics), Program",
     "ops-select-reduce": "Session: topk, gather, logsumexp, sequence_mask, checkpoint (recompute equals plain)",  # lane w3i11-endpoints
     "ops-special-count": "Session: lgamma, digamma, randn_like, nb / zinb / poisson log-likelihoods, Program.fit",  # lane scvi-1
+    "ops-gnn-edge-conv": "Session: edge_conv (NNConv), aggr add / mean / max, Program",  # lane gnn-edge-1
+    "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
+    "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -487,6 +495,9 @@ PUBLIC_PENDING_LANES = {
     "ops-layer-norms": "no reference",
     "ops-select-reduce": "no reference",  # lane w3i11-endpoints
     "ops-special-count": "no reference",  # lane scvi-1
+    "ops-gnn-edge-conv": "no reference",  # lane gnn-edge-1
+    "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
+    "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",
