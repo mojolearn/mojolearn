@@ -32,6 +32,18 @@ from checks.numerics import (
     ftz,
     identical_mul_add,
 )
+from core.soft_f64 import (
+    SF64_ZERO,
+    sf64_add,
+    sf64_div,
+    sf64_fma,
+    sf64_from_f32,
+    sf64_gt,
+    sf64_lt,
+    sf64_neg,
+    sf64_sub,
+    sf64_to_f32,
+)
 from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_normal_f
 from gbdt.methods.score_calcer_body import FLOAT32_MAX, cosine_gain
 from gbdt.options.catboost_options import (
@@ -306,6 +318,29 @@ def clamp_leaf_value(
     if clamped > upper:
         clamped = upper
     return clamped
+
+
+@always_inline
+def walk_l1_direction(g: UInt64, h: UInt64, c: UInt64, alpha: UInt64) -> Float32:
+    """The proximal Newton direction at point `c` (double bits throughout):
+    `T(h * c + g, alpha) / (h + 1e-20f) - c`, with one fused multiply-add,
+    then the threshold, the divide and the subtraction, each rounded once
+    (core/soft_f64.mojo: the same words on every vendor and the host).
+    ONE body (lane audit-devices, 2026-11-29; was written twice, here in
+    soft float64 and on the host in hardware doubles): the leaf walker's
+    `walker_l1_direction_kernel` on the device
+    (`leaves_estimation/constrained_walk.mojo`) and `_l1_direction` on the
+    host (`gbdt/host/gbdt_oracle_constrained.mojo`)."""
+    var z = sf64_fma(h, c, g)
+    var thresholded = SF64_ZERO
+    if sf64_gt(z, alpha):
+        thresholded = sf64_sub(z, alpha)
+    elif sf64_lt(z, sf64_neg(alpha)):
+        thresholded = sf64_add(z, alpha)
+    var eps = sf64_from_f32(Float32(1e-20))
+    return sf64_to_f32(
+        sf64_sub(sf64_div(thresholded, sf64_add(h, eps)), c)
+    )
 
 
 @always_inline

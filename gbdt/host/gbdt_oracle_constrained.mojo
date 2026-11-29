@@ -17,19 +17,21 @@ points the device walk launches its two kernels:
              searcher's clamp, one body with the device kernel), before
              `_oracle_move_to`;
   L1         after every accepted evaluation, when reg_alpha > 0:
-             `_l1_direction`, `T(h * c + g, alpha) / (h + 1e-20f) - c` in
-             hardware doubles, the statements of the device's
-             `walk_l1_direction` (soft-float64 there, correctly rounded, so
-             the same bits).
+             `_l1_direction`, `T(h * c + g, alpha) / (h + 1e-20f) - c`: the
+             device's own body `walk_l1_direction` (leafwise_score_body.mojo,
+             soft float64), called on the double bits (lane audit-devices:
+             one body, was a second copy in hardware doubles).
 
 This module imports nothing of the host oracles, so both walkers import it.
 Per-leaf scalar work over one tree's leaves, inside a walk whose
 evaluations already split across the cores.
 """
 from std.math import fma
+from std.memory import bitcast
 
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     clamp_leaf_value,
+    walk_l1_direction,
 )
 from gbdt.methods.score_calcer_body import FLOAT32_MAX
 
@@ -43,20 +45,20 @@ def _l1_direction(
     """The device's `walker_l1_direction_kernel`: per leaf, 0 when the
     second derivative is not positive, else the proximal Newton direction
     at the leaf's point (`walk_l1_direction`'s statements)."""
-    comptime EPS_1E20F = Float64(Float32(1e-20))
-    var alpha = Float64(reg_alpha)
+    # lane audit-devices (2026-11-29): the device's body itself
+    # (`walk_l1_direction`, leafwise_score_body.mojo), on the double bits;
+    # was a second copy of its statements in hardware doubles
+    var alpha = bitcast[DType.uint64](Float64(reg_alpha))
     var direction = List[Float32]()
     for i in range(len(gradient)):  # driver-loop: over the leaves
         if hessian[i] > 0:
-            var c = Float64(point[i])
-            var z = fma(hessian[i], c, gradient[i])
-            var thresholded = Float64(0.0)
-            if z > alpha:
-                thresholded = z - alpha
-            elif z < -alpha:
-                thresholded = z + alpha
             direction.append(
-                Float32(thresholded / (hessian[i] + EPS_1E20F) - c)
+                walk_l1_direction(
+                    bitcast[DType.uint64](gradient[i]),
+                    bitcast[DType.uint64](hessian[i]),
+                    bitcast[DType.uint64](Float64(point[i])),
+                    alpha,
+                )
             )
         else:
             direction.append(Float32(0.0))
