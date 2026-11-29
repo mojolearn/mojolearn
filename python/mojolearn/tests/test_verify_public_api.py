@@ -48,8 +48,16 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # merge-wave-6, added no TARGETS rows); + Sequential.afno2d and AFNO2D.__init__ of lane fft-3 (2026-11-29, merged
     # by merge-wave-7; fft-2's Session spectral methods added no TARGETS rows) = 1406 (stats-kit-1 / stats-kit-2,
     # merged by merge-wave-7, added no TARGETS rows; radius-est-1 and spatial-3, merged by merge-wave-8, added none
-    # either, so the count stays 1406).
-    assert len(expected)==1406
+    # either, so the count stays 1406). Lane audit-verify (2026-11-29), every added row listed: KaplanMeierFitter.fit,
+    # CoxPHFitter.fit (2); logrank_test, multivariate_logrank_test, concordance_index, concordance_index_censored,
+    # concordance_index_ipcw, cumulative_dynamic_auc, brier_score, integrated_brier_score .call (8);
+    # TanimotoKernel and MinMaxKernel __add__, __mul__, bounds:get, n_dims:get (8); Sequential.flip (1);
+    # RadiusNeighborsClassifier fit, predict_proba, score, classes_:get and RadiusNeighborsRegressor fit, score (6);
+    # image.resize, rescale, zoom, map_coordinates, spline_filter, spline_filter1d, resample_to_spacing .call (7);
+    # pharmacometrics.vpc, npde, expm, expm_multiply .call (4): + 36 = 1442 (and the five wave rows that had no
+    # route, SelfOrganizingMap.predict, FlowSOM.predict, ImportedTreeModel.predict / close and
+    # TreeExplainer.shap_interaction_values, are routed now, so routes == expected holds).
+    assert len(expected)==1442
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS
     assert set(FAULTS.values())<=expected

@@ -394,3 +394,40 @@ TARGETS += [
      'reason': _cls + ' added 2026-11-29 (lane flowsom-1)'}
     for _cls in ('SelfOrganizingMap', 'FlowSOM') for _op in ('fit', 'predict', 'fit_predict')
 ]
+# audit-verify (2026-11-29): the wave's public names that had no TARGETS rows, rows of the payload's form (folded in
+# when the endpoint audit next writes it). Survival (lanes survival-1/2/3), the GP fingerprint kernels as their
+# siblings RBF / Matern (chem-graph-4), Sequential.flip (nn-3d-infer), the radius estimators as their siblings
+# KNeighbors* (radius-est-1), the image functions (image-resample) and the pharmacometrics functions (nlme-sim-1,
+# pk-ode-1). Their fixtures: _verify_api_utilities (WAVE, the kernel branch), _verify_api_neural (flip),
+# _verify_api_estimators (the radius estimators).
+TARGETS += [
+    {'endpoint': 'mojolearn.' + _cls + '.fit', 'public': 'mojolearn.' + _cls, 'op': 'fit',
+     'reason': _cls + ' added 2026-11-29 (lanes survival-1, survival-2)'}
+    for _cls in ('KaplanMeierFitter', 'CoxPHFitter')
+] + [
+    {'endpoint': 'mojolearn.' + _name + '.call', 'public': 'mojolearn.' + _name, 'op': 'call',
+     'reason': 'survival function added 2026-11-29 (lanes survival-1, survival-2)'}
+    for _name in ('logrank_test', 'multivariate_logrank_test', 'concordance_index', 'concordance_index_censored',
+                  'concordance_index_ipcw', 'cumulative_dynamic_auc', 'brier_score', 'integrated_brier_score')
+] + [
+    {'endpoint': 'mojolearn.' + _cls + '.' + _op, 'public': 'mojolearn.' + _cls, 'op': _op,
+     'reason': 'fingerprint kernel added 2026-11-29 (lane chem-graph-4)'}
+    for _cls in ('TanimotoKernel', 'MinMaxKernel') for _op in ('__add__', '__mul__', 'bounds:get', 'n_dims:get')
+] + [
+    {'endpoint': 'mojolearn.Sequential.flip', 'public': 'mojolearn.Sequential', 'op': 'flip',
+     'reason': 'Sequential layer added 2026-11-29 (lane nn-3d-infer)'},
+] + [
+    {'endpoint': 'mojolearn.' + _cls + '.' + _op, 'public': 'mojolearn.' + _cls, 'op': _op,
+     'reason': _cls + ' added 2026-11-29 (lane radius-est-1)'}
+    for _cls, _ops in (('RadiusNeighborsClassifier', ('fit', 'predict_proba', 'score', 'classes_:get')),
+                       ('RadiusNeighborsRegressor', ('fit', 'score'))) for _op in _ops
+] + [
+    {'endpoint': 'mojolearn.image.' + _name + '.call', 'public': 'mojolearn.image.' + _name, 'op': 'call',
+     'reason': 'image resampling function added 2026-11-29 (lane image-resample)'}
+    for _name in ('resize', 'rescale', 'zoom', 'map_coordinates', 'spline_filter', 'spline_filter1d',
+                  'resample_to_spacing')
+] + [
+    {'endpoint': 'mojolearn.pharmacometrics.' + _name + '.call', 'public': 'mojolearn.pharmacometrics.' + _name,
+     'op': 'call', 'reason': 'pharmacometrics function added 2026-11-29 (lanes nlme-sim-1, pk-ode-1)'}
+    for _name in ('vpc', 'npde', 'expm', 'expm_multiply')
+]
