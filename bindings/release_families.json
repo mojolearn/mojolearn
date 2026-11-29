@@ -211,6 +211,9 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "survival": [
+   "_mojolearn_x_survival_host"
   ]
  },
  "lanes": {
@@ -6344,8 +6347,16 @@
     "prep"
    ],
    [
-    "_survival.py",
-    "prep"
+    "_survival*.py",
+    "survival"
+   ],
+   [
+    "_surface_survival.py",
+    "survival"
+   ],
+   [
+    "_expansion_survival.py",
+    "survival"
    ],
    [
     "_scrublet_tables.py",

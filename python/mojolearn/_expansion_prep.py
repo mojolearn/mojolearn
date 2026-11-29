@@ -43,9 +43,7 @@ __all__ = ["f_classif", "rank_genes_groups", "f_regression", "r_regression", "ch
            # lane sc-scrublet-1: the doublet detector
            "Scrublet",
            # lane sc-cyto-1: the cytometry arcsinh
-           "ArcsinhTransformer",
-           # lane survival-1: the survival functions
-           "KaplanMeierFitter", "logrank_test", "multivariate_logrank_test"]
+           "ArcsinhTransformer"]
 
 # ONE MODULE PER NATIVE OWNER (lane py-algo-b, 2026-11-28). This door held every
 # prep estimator, so an edit to one estimator's glue was an edit to the file
@@ -91,9 +89,6 @@ _EXPORTS = {
     # lane sc-scrublet-1: defined in `_prep_stateless` (its native kind), read through `_prep_scrublet`, which
     # connects the PCA and k-NN bindings its fit calls when the name is first read (no other prep import pays it)
     "Scrublet": "_prep_scrublet",
-    # lane survival-1: the survival functions (one native call each, the prep door's survival codes)
-    **dict.fromkeys(("KaplanMeierFitter", "StatisticalResult", "logrank_test", "multivariate_logrank_test"),
-                    "_survival"),
 }
 #: what `dir()` of this module listed before the split
 _DIR = frozenset(_EXPORTS) | {"__all__", "__builtins__", "__cached__", "__doc__", "__file__", "__loader__",

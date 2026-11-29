@@ -33,7 +33,8 @@ EXPANSION_LANES = ('linear',
  'cnn',
  'ann',
  'metrics',
- 'tokenizer')
+ 'tokenizer',
+ 'survival')
 
 EXPANSION_GPU_BINDINGS = {'all': ('_mojolearn_x_linear',
          '_mojolearn_x_cluster',

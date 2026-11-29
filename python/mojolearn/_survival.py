@@ -2,12 +2,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Survival analysis: the Kaplan-Meier estimator and the log-rank tests (lane survival-1, 2026-11-29).
 
-Every public method is one native call into the preprocessing family's door
-(bindings/prep_owner_native_door.mojo, then bindings/survival_native_door.mojo), which reads the inputs, runs
-survival/km.mojo or survival/logrank.mojo on the host cores and publishes the results. The public names are read
-through `_expansion_prep._EXPORTS`.
+Every public method is one native call of the survival family's entry (python/mojolearn/_survival_door.py,
+bindings/survival_family_door.mojo, then bindings/survival_native_door.mojo), which reads the inputs, runs
+survival/km.mojo or survival/logrank.mojo on the host cores and publishes the results. The family has its own
+host binding since lane survival-2; the public names are read through `mojolearn.__init__._LAZY_NAMES`.
 """
-from ._prep_encode import _ENCODE_CALL, _ENCODE_CONTEXT
+from ._survival_door import CALL as _CALL, CONTEXT as _CONTEXT, KM_FIT, KM_AT, LOGRANK, LOGRANK_TWO
 
 __all__ = ["KaplanMeierFitter", "StatisticalResult", "logrank_test", "multivariate_logrank_test"]
 
@@ -116,16 +116,16 @@ class KaplanMeierFitter:
             If an input is not finite or has the wrong length, a weight is not positive, or an entry time is
             after its duration.
         """
-        return _ENCODE_CALL(None, "survival_km_fit",
+        return _CALL(KM_FIT,
                             (self, durations, event_observed, timeline, entry, label, alpha, ci_labels, weights),
-                            _ENCODE_CONTEXT)
+                            _CONTEXT)
 
     def fit_right_censoring(self, durations, event_observed=None, timeline=None, entry=None, label=None,
                             alpha=None, ci_labels=None, weights=None):
         """Estimate the survival function from right-censored durations (the same as `fit`)."""
-        return _ENCODE_CALL(None, "survival_km_fit",
+        return _CALL(KM_FIT,
                             (self, durations, event_observed, timeline, entry, label, alpha, ci_labels, weights),
-                            _ENCODE_CONTEXT)
+                            _CONTEXT)
 
     def survival_function_at_times(self, times, interpolate=False):
         """Survival probability at the given times.
@@ -141,11 +141,11 @@ class KaplanMeierFitter:
         -------
         survival : float or Array of shape (n_times,), float64
         """
-        return _ENCODE_CALL(None, "survival_km_at", (self, times, _AT_SURVIVAL, interpolate), _ENCODE_CONTEXT)
+        return _CALL(KM_AT, (self, times, _AT_SURVIVAL, interpolate), _CONTEXT)
 
     def predict(self, times, interpolate=False):
         """Survival probability at the given times (the same as `survival_function_at_times`)."""
-        return _ENCODE_CALL(None, "survival_km_at", (self, times, _AT_SURVIVAL, interpolate), _ENCODE_CONTEXT)
+        return _CALL(KM_AT, (self, times, _AT_SURVIVAL, interpolate), _CONTEXT)
 
     def cumulative_density_at_times(self, times, interpolate=False):
         """One minus the survival probability at the given times.
@@ -161,7 +161,7 @@ class KaplanMeierFitter:
         -------
         density : float or Array of shape (n_times,), float64
         """
-        return _ENCODE_CALL(None, "survival_km_at", (self, times, _AT_CDF, interpolate), _ENCODE_CONTEXT)
+        return _CALL(KM_AT, (self, times, _AT_CDF, interpolate), _CONTEXT)
 
     def percentile(self, p):
         """Time at which the survival function first falls to `p` or below.
@@ -176,7 +176,7 @@ class KaplanMeierFitter:
         time : float or Array, float64
             ``inf`` where the estimate never reaches the probability.
         """
-        return _ENCODE_CALL(None, "survival_km_at", (self, p, _AT_PERCENTILE, False), _ENCODE_CONTEXT)
+        return _CALL(KM_AT, (self, p, _AT_PERCENTILE, False), _CONTEXT)
 
     def at_risk_counts(self, times):
         """Subjects at risk, censored and observed at the given times (the table printed under a survival plot).
@@ -192,7 +192,7 @@ class KaplanMeierFitter:
             Per time: the subjects still at risk just after it, and the censored and observed subjects up to it
             (weighted).
         """
-        return _ENCODE_CALL(None, "survival_km_at", (self, times, _AT_RISK_COUNTS, False), _ENCODE_CONTEXT)
+        return _CALL(KM_AT, (self, times, _AT_RISK_COUNTS, False), _CONTEXT)
 
 
 class StatisticalResult:
@@ -256,9 +256,9 @@ def logrank_test(durations_A, durations_B, event_observed_A=None, event_observed
     >>> r.degrees_of_freedom
     1
     """
-    return _ENCODE_CALL(None, "survival_logrank_two",
+    return _CALL(LOGRANK_TWO,
                         (StatisticalResult(), durations_A, durations_B, event_observed_A, event_observed_B, t_0,
-                         weights_A, weights_B, weightings, p, q, device), _ENCODE_CONTEXT)
+                         weights_A, weights_B, weightings, p, q, device), _CONTEXT)
 
 
 def multivariate_logrank_test(event_durations, groups, event_observed=None, weights=None, t_0=-1, weightings=None,
@@ -298,6 +298,6 @@ def multivariate_logrank_test(event_durations, groups, event_observed=None, weig
     >>> r.degrees_of_freedom
     2
     """
-    return _ENCODE_CALL(None, "survival_logrank",
+    return _CALL(LOGRANK,
                         (StatisticalResult(), event_durations, groups, event_observed, weights, t_0, weightings, p, q,
-                         device), _ENCODE_CONTEXT)
+                         device), _CONTEXT)

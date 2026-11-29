@@ -63,6 +63,9 @@
   "dirs.<dir>.optional: member -> {group, platforms}: it joins that group on those platforms when MOJOLEARN_PACKAGE_BYTE_LM=1.",
   "darwin_metal1: members whose per-binding script passes --target-accelerator metal:1 on macOS;",
   "on macOS they compile into <stem>_m1 so every member keeps its own compile flags.",
+  "2026-11-29 (lane survival-2): _mojolearn_native_x_survival_host holds the one binding _mojolearn_x_survival_host (release",
+  "family survival: Kaplan-Meier, the log-rank tests, the Cox model and the survival metrics), whose sources left",
+  "_mojolearn_native_classical_prep_host (_mojolearn_runtime_prep_host) whole; no build has recorded its peak. Host 35 -> 36.",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -372,6 +375,9 @@
     ],
     "_mojolearn_native_x_prep_host": [
      "_mojolearn_x_prep_host"
+    ],
+    "_mojolearn_native_x_survival_host": [
+     "_mojolearn_x_survival_host"
     ]
    },
    "optional": {}

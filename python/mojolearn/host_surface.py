@@ -112,7 +112,9 @@ import sys as _sys
 #: existing family. With every fragment empty the manifest is byte for byte
 #: what it was.
 EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees", "cnn", "ann", "metrics",
-                   "tokenizer")
+                   "tokenizer",
+                   # lane survival-2 (2026-11-29): the survival family (python/mojolearn/_surface_survival.py)
+                   "survival")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
@@ -5384,9 +5386,6 @@ PUBLIC_PENDING_LANES = {
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
     "x-cluster-harmony": "no reference",
-    # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
-    "fn-survival-km": "no reference",
-    "fn-survival-logrank": "no reference",
     "fn-connected-components": "no reference",
     "fn-f-classif": "no reference",
     "fn-f-regression": "no reference",

@@ -322,6 +322,9 @@
       "runtime_prep": [
         "_mojolearn_runtime_prep_host"
       ],
+      "x_survival": [
+        "_mojolearn_x_survival_host"
+      ],
       "runtime_decomp": [
         "_mojolearn_runtime_decomp_host"
       ],

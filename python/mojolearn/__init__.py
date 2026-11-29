@@ -279,9 +279,6 @@ _LAZY_NAMES = {
     "ClippedStandardScaler": "._expansion_prep", "HighlyVariableGenes": "._expansion_prep", "RegressOut": "._expansion_prep",
     "Scrublet": "._expansion_prep",
     "ArcsinhTransformer": "._expansion_prep",  # lane sc-cyto-1
-    # lane survival-1: the survival functions
-    "KaplanMeierFitter": "._expansion_prep", "logrank_test": "._expansion_prep",
-    "multivariate_logrank_test": "._expansion_prep",
     "PolynomialFeatures": "._expansion_prep", "SplineTransformer": "._expansion_prep",
     "Binarizer": "._expansion_prep", "LabelEncoder": "._expansion_prep", "LabelBinarizer": "._expansion_prep",
     "MultiLabelBinarizer": "._expansion_prep", "IterativeImputer": "._expansion_prep",
@@ -328,6 +325,12 @@ _LAZY_NAMES = {
     "IVFSQIndex": "._expansion_ann", "IVFRaBitQIndex": "._expansion_ann", "refine": "._expansion_ann",
     "knn_graph": "._expansion_ann", "neighbors_graph": "._expansion_ann",
     # _expansion_metrics
+    # _expansion_survival (lane survival-2: the survival family, moved from the prep door)
+    "KaplanMeierFitter": "._expansion_survival", "logrank_test": "._expansion_survival",
+    "multivariate_logrank_test": "._expansion_survival", "CoxPHFitter": "._expansion_survival",
+    "concordance_index": "._expansion_survival", "concordance_index_censored": "._expansion_survival",
+    "concordance_index_ipcw": "._expansion_survival", "cumulative_dynamic_auc": "._expansion_survival",
+    "brier_score": "._expansion_survival", "integrated_brier_score": "._expansion_survival",
 }
 
 __all__ = [
