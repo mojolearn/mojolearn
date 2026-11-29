@@ -24,7 +24,9 @@ What differs from the references (each a determinism or parallel form, stated in
 draws are counter-based splitmix64 streams of the seed (`fs_draw`); float32 throughout with pinned fold orders; the
 rows sampled for the initial codes are Floyd's sample, then shuffled; the consensus repetitions draw their samples
 from per-repetition streams and run in parallel; the final cut clusters the consensus distances (ConsensusClusterPlus),
-where the Python package clusters the rows of 1 - consensus as points.
+where the Python package's `ConsensusCluster.fit_predict` clusters the codes themselves with average linkage
+(flowsom models/consensus_cluster.py:105-109, models/base_flowsom_estimator.py:62-66; api-gaps-sc corrected this
+note, which said it clusters the rows of 1 - consensus).
 
 Host control (the runs, the epochs, the schedules, the size-only quantile) is this file, compiled into both
 bindings; every pass over rows or codes is one primitive of the ops.

@@ -54,8 +54,9 @@ def test_parameters():
     assert _rows(dist) == [[1], [0], [1], [2]]
     conn, _ = mojolearn.spatial_neighbors(_LINE, radius=(1.5, 2.0))
     assert _rows(conn) == [[], [2], [1], []]
+    # api-gaps-sc: the percentile of the edges' distances 1, 1, 2, 4 (no diagonal, as Squidpy's) is 2.5
     conn, dist = mojolearn.spatial_neighbors(_LINE, n_neighs=1, percentile=75.0)
-    assert _rows(conn) == [[1], [0], [], []]
+    assert _rows(conn) == [[1], [0], [1], []]
     conn, _ = mojolearn.spatial_neighbors(_LINE, n_neighs=1, set_diag=True, transform="spectral")
     w = np.asarray(conn.data)
     assert abs(float(w[0]) - 0.5) < 1e-6 and w[7] == np.float32(1.0)
@@ -116,9 +117,11 @@ def test_grid_coordinates():
     conn, dist = mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4, n_rings=2)
     assert _rows(conn)[0] == [1, 2, 5, 6, 10]
     assert np.asarray(dist.data)[np.asarray(dist.indptr)[0]:np.asarray(dist.indptr)[1]].tolist() == [1, 2, 1, 2, 2]
-    # radius and percentile have no effect for the grid, as in Squidpy
-    same, _ = mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4, n_rings=2, radius=0.5, percentile=10.0)
+    # a radius has no effect for the grid and a percentile is refused, as in Squidpy (gr/_build.py:98-102)
+    same, _ = mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4, n_rings=2, radius=0.5)
     assert _rows(same) == _rows(conn)
+    with pytest.raises(ValueError, match="percentile"):
+        mojolearn.spatial_neighbors(sq, coord_type="grid", n_neighs=4, percentile=10.0)
 
 
 def test_cosine_and_three_dimensions():

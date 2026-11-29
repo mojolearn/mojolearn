@@ -1153,7 +1153,7 @@ def chi2(X, y, *, device=None):
     return _ENCODE_CALL(None, "chi2", (X, y, device), _ENCODE_CONTEXT)
 
 
-def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_correct=False,
+def rank_genes_groups(X, groupby, *, method="t-test", reference="rest", tie_correct=False,
                       corr_method="benjamini-hochberg", device=None, n_genes=None, rankby_abs=False, pts=False,
                       groups="all", **kwds):
     """Rank genes for characterizing groups (marker genes).
@@ -1177,15 +1177,15 @@ def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_co
     groupby : array-like of shape (n_cells,)
         Group label of each cell, such as cluster labels (the values of Scanpy's ``obs[groupby]``
         column; :mod:`mojolearn.adapters.anndata` takes the column name). Groups are ordered
-        by sorted label. Every group needs at least two cells.
-    method : {'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'}, default 'wilcoxon'
-        Statistical test. Scanpy's own default is ``'t-test'``; pass it explicitly for Scanpy's
-        result. ``'logreg'`` is Scanpy's: one multinomial :class:`LogisticRegression`
-        fitted on the cells of the tested groups, each group scored by its row of ``coef_``. With
-        two tested groups the fit is binary and the result has one row, the first group's, scored
-        by ``coef_[0]``, as Scanpy reports it. A ``'logreg'`` result has ``"groups"``, ``"names"``
-        and ``"scores"`` only (no p-values, fold changes or ``pts``), takes ``reference='rest'``
-        only, and ``tie_correct`` and ``corr_method`` change nothing for it.
+        by sorted label. Every tested group, and the reference group, needs at least two cells.
+    method : {'t-test', 'wilcoxon', 't-test_overestim_var', 'logreg'}, default 't-test'
+        Statistical test, Scanpy's default ``'t-test'`` unless another is named. ``'logreg'`` is
+        Scanpy's: one multinomial :class:`LogisticRegression` fitted on the cells of the tested
+        groups, each group scored by its row of ``coef_``. With two tested groups the fit is binary
+        and the result has one row, the first group's, scored by ``coef_[0]``, as Scanpy reports it.
+        A ``'logreg'`` result has ``"groups"``, ``"names"`` and ``"scores"`` only (no p-values,
+        fold changes or ``pts``), takes ``reference='rest'`` only, and ``tie_correct`` and
+        ``corr_method`` change nothing for it.
     reference : 'rest' or a group label, default 'rest'
         Compare each group with all other cells (``'rest'``), or with the cells of this group.
         With a reference group, that group has no row in the result.
@@ -1203,13 +1203,17 @@ def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_co
         Order each row by the absolute value of the score; the returned scores keep their sign (Scanpy's
         ``rankby_abs``).
     pts : bool, default False
-        Also return the fraction of each result group's cells with a nonzero value of every gene
-        (``"pts"``) and, against the rest, the same fraction over the rest of the cells (``"pts_rest"``),
-        float32 arrays of shape (n_result_groups, n_columns of X) in gene (column) order (Scanpy's ``pts``).
+        Also return the fraction of each group's cells with a nonzero value of every gene (``"pts"``)
+        and, against the rest, the same fraction over the rest of the cells (``"pts_rest"``), float32
+        arrays of shape (n_pts_groups, n_columns of X) in gene (column) order, with their group labels
+        as ``"pts_groups"`` (Scanpy's ``pts``). The groups are the result's groups and, with a reference
+        group, that group too (Scanpy's ``groups_order``: every group for ``groups='all'``, else the
+        listed groups with the reference last unless listed); ``"pts_rest"`` is returned against
+        ``'rest'`` only, as Scanpy's.
     groups : 'all' or list, default 'all'
-        The group labels to test, as Scanpy's ``groups``: the result has their rows only, in label
-        order; the rest of a group is still every other cell. With ``method='logreg'`` the fit uses
-        only the cells of these groups, as Scanpy's.
+        The group labels to test, as Scanpy's ``groups``: the result has their rows only, in the order
+        given (each label once); the rest of a group is still every other cell. With
+        ``method='logreg'`` the fit uses only the cells of these groups, as Scanpy's.
     **kwds
         Passed to :class:`LogisticRegression` with ``method='logreg'`` (Scanpy's pass-through), for
         example ``C=0.5`` or ``penalty='l1'``; its own defaults apply otherwise (``max_iter=1000``,
@@ -1228,8 +1232,8 @@ def rank_genes_groups(X, groupby, *, method="wilcoxon", reference="rest", tie_co
     Raises
     ------
     ValueError
-        If ``groupby`` has a different length than ``X`` has rows, fewer than two labels, a group
-        with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``, or
+        If ``groupby`` has a different length than ``X`` has rows, fewer than two labels, a tested
+        or reference group with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``, or
         ``groups`` names a label that is not a group.
     TypeError
         If keyword arguments are given with a method other than ``'logreg'``.

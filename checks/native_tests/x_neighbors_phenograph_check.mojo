@@ -9,7 +9,7 @@ x_neighbors/graph_par.mojo `ph_drive`, `sr_cut_drive`) on the host x_neighbors i
     mutual edges at (1/3)^2; the same lists as a CSR with each node's self entry give the same graph bit for bit;
     a node listed twice and an index out of range are refused by name
     the size cut: labels by first occurrence [0 0 1 1 1 2] become [1 1 0 0 0 2] by size, then -1 for the
-    communities of fewer than min_cluster_size members (phenograph's documented rule), the kept count returned
+    communities of min_cluster_size members or fewer (phenograph's code, cluster.py:79-80), the kept count returned
     the whole fit on a data matrix: two far blobs of ten rows, k = 3: every kNN edge stays inside its blob, so no
     community spans the two
 
@@ -136,23 +136,22 @@ def test_size_cut() raises:
     require(kept == 3, "min 0: kept " + String(kept))
     for i in range(6):  # small-loop: the six labels
         require(out[i] == all3[i], "min 0: node " + String(i) + " has " + String(out[i]))
-    # lane flowsom-1: phenograph's documented rule, a community of fewer than min_cluster_size members is cut
+    # api-gaps-sc: phenograph's code (cluster.py:79-80) keeps a community of MORE than min_cluster_size members
+    # and labels one of min_cluster_size members or fewer -1
     kept = cut(labels, 3, 1, out)
-    require(kept == 3, "min 1: kept " + String(kept))
-    kept = cut(labels, 3, 2, out)
     var two: List[Int32] = [1, 1, 0, 0, 0, -1]
-    require(kept == 2, "min 2: kept " + String(kept))
+    require(kept == 2, "min 1: kept " + String(kept))
     for i in range(6):  # small-loop: the six labels
-        require(out[i] == two[i], "min 2: node " + String(i) + " has " + String(out[i]))
-    kept = cut(labels, 3, 3, out)
+        require(out[i] == two[i], "min 1: node " + String(i) + " has " + String(out[i]))
+    kept = cut(labels, 3, 2, out)
     var one: List[Int32] = [-1, -1, 0, 0, 0, -1]
-    require(kept == 1, "min 3: kept " + String(kept))
+    require(kept == 1, "min 2: kept " + String(kept))
     for i in range(6):  # small-loop: the six labels
-        require(out[i] == one[i], "min 3: node " + String(i) + " has " + String(out[i]))
-    kept = cut(labels, 3, 4, out)
-    require(kept == 0, "min 4: kept " + String(kept))
+        require(out[i] == one[i], "min 2: node " + String(i) + " has " + String(out[i]))
+    kept = cut(labels, 3, 3, out)
+    require(kept == 0, "min 3: kept " + String(kept))
     for i in range(6):  # small-loop: the six labels
-        require(out[i] == -1, "min 4: node " + String(i) + " has " + String(out[i]))
+        require(out[i] == -1, "min 3: node " + String(i) + " has " + String(out[i]))
 
 
 def test_fit_two_blobs() raises:

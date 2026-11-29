@@ -768,13 +768,22 @@ struct ScviFitOptions(Copyable, Movable):
         self.shuffle_split = ints[4] != 0
         self.warmup = 0
         self.warmup_steps = False
-        if ints[5] >= 0:
+        # api-gaps-sc (2026-11-29): scvi-tools tests `if n_epochs_kl_warmup:` then `elif n_steps_kl_warmup:`
+        # (scvi train/_trainingplans.py:86-91), so a 0 falls through like None (was: an epoch warm-up of 0)
+        if ints[5] > 0:
             self.warmup = ints[5]
-        elif ints[6] >= 0:
+        elif ints[6] > 0:
             self.warmup = ints[6]
             self.warmup_steps = True
         var early = ints[7] != 0
         self.patience = ints[8] if early else 0
+        # early stopping validates every epoch when check_val_every_n_epoch is None, as scvi-tools
+        # (train/_trainer.py:151-154); a larger given value scvi-tools keeps, which this runtime's early stopping
+        # (validated every epoch) cannot honour, so it is refused by name, never overridden (api-gaps-sc)
+        if early and ints[9] > 1:
+            raise Error("ValueError: SCVI.train: check_val_every_n_epoch=" + String(ints[9]) + " with "
+                        + "early_stopping is not supported (early stopping here validates every epoch); pass None "
+                        + "or 1")
         self.val_every = 1 if early else ints[9]
         self.warm_start = ints[10] != 0
         self.lr = Float32(floats[0])
@@ -1173,7 +1182,8 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                          (gamma_sample of (theta, theta / px_rate), poisson_sample, ZINB zeros)
       SCVI_ELBO          one word, the mean over cells of -(reconst + KL) (scvi-tools get_elbo: higher is better),
                          or n words, each cell's (return_mean False)
-      SCVI_RECONSTRUCTION the same of -reconst (scvi-tools get_reconstruction_error)
+      SCVI_RECONSTRUCTION the same of reconst, the positive reconstruction loss (scvi-tools get_reconstruction_error's
+                         code; api-gaps-sc, was -reconst)
     CSR counts are densified on the executor a chunk at a time. Returns the number of float32 words written."""
     var lay = ScviLayout(cfg)
     var n = x.rows
@@ -1445,10 +1455,13 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                             c.p0 = s.tape.value_of(s.ex, per_cell)
                             c.p1 = acc
                             s.ex.launch[OP_COPY](c, m)
-                            var sc = Args()
-                            sc.p0 = acc
-                            sc.f0 = Float32(-1)
-                            s.ex.launch[OP_SCALE](sc, m)
+                            if io.op == SCVI_ELBO:
+                                # get_elbo negates the loss; get_reconstruction_error returns the positive
+                                # reconstruction loss as scvi-tools' code does (api-gaps-sc, see below)
+                                var sc = Args()
+                                sc.p0 = acc
+                                sc.f0 = Float32(-1)
+                                s.ex.launch[OP_SCALE](sc, m)
                             s.ex.download(FP(unsafe_from_address=dst + 4 * start), acc, m)
                 if io.op == SCVI_NORMALIZED and not per_sample:
                     var sc = Args()
@@ -1473,9 +1486,14 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                 start += m
                 chunk_index += 1
             if scored and io.return_mean:
+                # api-gaps-sc (2026-11-29): get_elbo is minus the mean loss (scvi model/base/_vaemixin.py:101
+                # `return -compute_elbo(...)`); get_reconstruction_error is the mean reconstruction loss itself,
+                # -log p(x | z) >= 0, lower is better: scvi-tools returns `loss_output.reconstruction_loss`
+                # unnegated (model/base/_log_likelihood.py:121-122, module/_vae.py:574), whatever its
+                # docstring says (was the negated value)
                 var sc = Args()
                 sc.p0 = total
-                sc.f0 = Float32(-1) / Float32(n)
+                sc.f0 = (Float32(-1) if io.op == SCVI_ELBO else Float32(1)) / Float32(n)
                 s.ex.launch[OP_SCALE](sc, 1)
                 s.ex.download(FP(unsafe_from_address=dst), total, 1)
                 written = 1

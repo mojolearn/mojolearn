@@ -62,7 +62,7 @@ class SCVI:
         Whether the inverse dispersion is constant per gene, per gene and batch, per gene and label,
         or decoded per gene and cell.
     gene_likelihood : {'zinb', 'nb', 'poisson'}, default 'zinb'
-        The count distribution.
+        The count distribution (scvi-tools' ``'normal'`` raises ValueError).
     latent_distribution : {'normal', 'ln'}, default 'normal'
         A normal latent space, or a logistic normal one (the softmax of a normal sample).
     use_observed_lib_size : bool, default True
@@ -92,8 +92,8 @@ class SCVI:
     early_stopping_patience : int, default 45
     early_stopping_min_delta : float, default 0.0
     check_val_every_n_epoch : int or None, default None
-        Evaluate the validation ELBO every this many epochs (every epoch with early stopping; never
-        when None and early stopping is off).
+        Evaluate the validation ELBO every this many epochs (every epoch with early stopping, where a
+        value above 1 raises ValueError; never when None and early stopping is off).
     lr : float, default 1e-3
         Adam's learning rate.
     weight_decay : float, default 1e-6
@@ -103,7 +103,8 @@ class SCVI:
     n_epochs_kl_warmup : int or None, default 400
         Epochs over which the KL weight rises linearly from ``min_kl_weight`` to ``max_kl_weight``.
     n_steps_kl_warmup : int or None, default None
-        Minibatch steps of the warm-up, used when ``n_epochs_kl_warmup`` is None.
+        Minibatch steps of the warm-up, used when ``n_epochs_kl_warmup`` is None or 0 (both 0 or None:
+        no warm-up, the weight is ``max_kl_weight``).
     max_kl_weight : float, default 1.0
     min_kl_weight : float, default 0.0
     warm_start : bool, default False
@@ -270,9 +271,9 @@ class SCVI:
 
     def get_reconstruction_error(self, X, batch=None, labels=None, indices=None, batch_size=None,
                                  return_mean=True, dataloader=None):
-        """The log-likelihood term of the ELBO, as scvi-tools' ``get_reconstruction_error``: a dict
-        ``{'reconstruction_loss': value}``, the mean over cells (or each cell's) of the counts' log-likelihood
-        given one posterior sample; higher is better."""
+        """The reconstruction loss, as scvi-tools' ``get_reconstruction_error`` returns it: a dict
+        ``{'reconstruction_loss': value}``, the mean over cells (or each cell's) of the counts' negative
+        log-likelihood given one posterior sample; lower is better."""
         return _CALL(5, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None, False,
                                (("indices", indices), ("dataloader", dataloader))), _HOST)
 

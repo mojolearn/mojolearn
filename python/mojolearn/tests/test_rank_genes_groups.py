@@ -102,6 +102,16 @@ def test_result_layout_and_groups():
     assert np.asarray(ref["scores"]).shape == (2, 7)
 
 
+def test_default_method_is_scanpys_t_test():
+    # api-gaps-sc (2026-11-29): Scanpy's default `method=None` runs 't-test'
+    # (scanpy 1.12.6 tools/_rank_genes_groups.py:792-793)
+    x, g = _data()
+    default = mojolearn.rank_genes_groups(x, g)
+    tt = mojolearn.rank_genes_groups(x, g, method="t-test")
+    for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
+        assert np.asarray(default[key]).tobytes() == np.asarray(tt[key]).tobytes()
+
+
 def test_string_labels_are_sorted_groups():
     x, g = _data()
     names = np.array(["b", "c", "a"])[g]
@@ -112,7 +122,7 @@ def test_string_labels_are_sorted_groups():
 @pytest.mark.parametrize("tie", [False, True])
 def test_wilcoxon_rest_matches_oracle(tie):
     x, g = _data()
-    res = mojolearn.rank_genes_groups(x, g, tie_correct=tie)
+    res = mojolearn.rank_genes_groups(x, g, method="wilcoxon", tie_correct=tie)
     for j in range(3):
         z, p = _oracle_wilcoxon(x, g, j, tie=tie)
         np.testing.assert_allclose(_a(res, "scores")[j], z, rtol=2e-5, atol=2e-5)
@@ -123,7 +133,7 @@ def test_wilcoxon_rest_matches_oracle(tie):
 
 def test_wilcoxon_reference_matches_oracle():
     x, g = _data()
-    res = mojolearn.rank_genes_groups(x, g, reference=2)
+    res = mojolearn.rank_genes_groups(x, g, method="wilcoxon", reference=2)
     for row, group in enumerate((0, 1)):
         z, _ = _oracle_wilcoxon(x, g, group, ref=2)
         np.testing.assert_allclose(_a(res, "scores")[row], z, rtol=2e-5, atol=2e-5)
@@ -225,6 +235,11 @@ def test_refusals():
     lone[0] = 9
     with pytest.raises(ValueError, match="fewer than two cells"):
         mojolearn.rank_genes_groups(x, lone)
+    # api-gaps-sc: as Scanpy's, a one-cell group outside the tested groups only joins the rest
+    part = mojolearn.rank_genes_groups(x, lone, groups=[0, 1])
+    assert list(part["groups"]) == [0, 1]
+    with pytest.raises(ValueError, match="fewer than two cells"):
+        mojolearn.rank_genes_groups(x, lone, groups=[0], reference=9)
 
 
 
@@ -300,6 +315,22 @@ def test_logreg_subset_fits_the_tested_cells_and_csr_equals_dense():
         np.testing.assert_array_equal(np.asarray(dense[key]), np.asarray(sparse[key]))
 
 
+def test_logreg_rows_follow_the_groups_order_and_a_tested_singleton_is_refused():
+    # merge-wave-10: api-gaps-sc's rules on the logreg path: the rows in the caller's order of `groups` (the fit
+    # is the same, its classes in label order), and a one-cell group refused only when it is tested
+    x, g = _data(k=4)
+    ordered = mojolearn.rank_genes_groups(x, g, method="logreg", groups=[0, 1, 3])
+    given = mojolearn.rank_genes_groups(x, g, method="logreg", groups=[3, 0, 1, 3])
+    assert list(given["groups"]) == [3, 0, 1]
+    for key in ("names", "scores"):
+        np.testing.assert_array_equal(np.asarray(given[key]), np.asarray(ordered[key])[[2, 0, 1]])
+    g1 = g.copy()
+    g1[0] = 5  # group 5 holds one cell
+    mojolearn.rank_genes_groups(x, g1, method="logreg", groups=[1, 2])
+    with pytest.raises(ValueError, match="fewer than two cells"):
+        mojolearn.rank_genes_groups(x, g1, method="logreg", groups=[1, 5])
+
+
 @pytest.mark.parametrize("kwargs, error, match", [
     (dict(method="logreg", reference=0), ValueError, "reference"),
     (dict(method="logreg", pts=True), ValueError, "pts"),
@@ -323,9 +354,14 @@ def test_n_genes_and_subset_select_rows_of_the_full_result(method):
     X, g = _data(d=9, k=4)
     full = mojolearn.rank_genes_groups(X, g, method=method)
     part = mojolearn.rank_genes_groups(X, g, method=method, n_genes=3, groups=[3, 1])
-    assert list(part["groups"]) == [1, 3]
+    # api-gaps-sc: the rows in the order given, as Scanpy's select_groups (scanpy _utils/__init__.py:852-875)
+    assert list(part["groups"]) == [3, 1]
     for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
-        assert np.array_equal(np.asarray(part[key]), np.asarray(full[key])[[1, 3], :3]), key
+        assert np.array_equal(np.asarray(part[key]), np.asarray(full[key])[[3, 1], :3]), key
+    same = mojolearn.rank_genes_groups(X, g, method=method, groups=[3, 2, 1, 0, 3])
+    assert list(same["groups"]) == [3, 2, 1, 0]
+    for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
+        assert np.array_equal(np.asarray(same[key]), np.asarray(full[key])[[3, 2, 1, 0]]), key
     every = mojolearn.rank_genes_groups(X, g, method=method, n_genes=100)
     assert np.array_equal(np.asarray(every["scores"]), np.asarray(full["scores"]))
     ref = mojolearn.rank_genes_groups(X, g, method=method, reference=0, groups=[0, 2])
@@ -348,9 +384,16 @@ def test_pts_against_numpy():
     rest = np.stack([(X[g != c] != 0).mean(0) for c in range(3)])
     np.testing.assert_allclose(np.asarray(res["pts"]), want, rtol=1e-6)
     np.testing.assert_allclose(np.asarray(res["pts_rest"]), rest, rtol=1e-6)
+    assert list(res["pts_groups"]) == [0, 1, 2]
+    # api-gaps-sc: with a reference, Scanpy's pts frame holds every group of groups_order, the reference too
+    # (scanpy tools/_rank_genes_groups.py:338-343, 876-881), and no pts_rest
     ref = mojolearn.rank_genes_groups(X, g, pts=True, reference=1)
-    np.testing.assert_allclose(np.asarray(ref["pts"]), want[[0, 2]], rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(ref["pts"]), want, rtol=1e-6)
+    assert list(ref["pts_groups"]) == [0, 1, 2]
     assert "pts_rest" not in ref
+    sub = mojolearn.rank_genes_groups(X, g, pts=True, reference=1, groups=[2])
+    assert list(sub["groups"]) == [2] and list(sub["pts_groups"]) == [2, 1]
+    np.testing.assert_allclose(np.asarray(sub["pts"]), want[[2, 1]], rtol=1e-6)
 
 
 @pytest.mark.parametrize("kwargs, match", [

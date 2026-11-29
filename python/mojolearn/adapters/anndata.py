@@ -156,7 +156,19 @@ def _library_codes(adata, args, value):
 
 
 def _objective_function(adata, args, value):
-    """`objective_function` of tl.leiden, or Scanpy's `partition_type` (Leiden takes the leidenalg names too)."""
+    """`objective_function` of tl.leiden, or Scanpy's `partition_type` (Leiden takes the leidenalg names too).
+    api-gaps-sc: Scanpy's `flavor` ('leidenalg' or None, the default, or 'igraph', which refuses a partition_type
+    and a directed graph as Scanpy does: scanpy tools/_leiden.py:218-228) and `restrict_to` (refused by name)."""
+    flavor = args.get("flavor")
+    if flavor not in (None, "leidenalg", "igraph"):
+        raise ValueError(f"flavor must be None, 'leidenalg' or 'igraph', got {flavor!r}")
+    if flavor == "igraph" and args.get("partition_type") is not None:
+        raise ValueError("Do not pass in partition_type argument when using igraph.")
+    if flavor == "igraph" and args.get("directed"):
+        raise ValueError("Cannot use igraph's leiden implementation with a directed graph.")
+    if args.get("restrict_to") is not None:
+        raise ValueError("restrict_to (clustering a subset of the categories) is not offered; subset the cells "
+                         "and run tl.leiden on them")
     given = args.get("partition_type")
     if given is None:
         return value
@@ -250,7 +262,8 @@ FUNCTIONS = (
         flavor : {"seurat", "cell_ranger", "seurat_v3"}, default "seurat"
             ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data, ``'seurat_v3'`` raw counts.
         n_top_genes : int or None, default None
-            Select this many genes; required for ``'seurat_v3'``. None selects by the cutoffs.
+            Select this many genes; for ``'seurat_v3'`` None selects 2000. Otherwise None selects by the
+            cutoffs.
         min_mean, max_mean, min_disp, max_disp : float, default 0.0125, 3, 0.5, inf
             The cutoffs on the mean and the normalized dispersion when ``n_top_genes`` is None.
         span : float, default 0.3
@@ -516,8 +529,9 @@ FUNCTIONS = (
     Row("tl.leiden", "Leiden", "fit", "graph",
         (P("resolution", 1.0, "resolution", pos=True), P("random_state", 0, "random_state"),
          P("n_iterations", -1, "n_iterations"),
+         P("flavor", None), P("restrict_to", None), P("partition_type", None),
          P("objective_function", "modularity", "objective_function", False, _objective_function),
-         P("partition_type", None), P("directed", None, "directed"),
+         P("directed", None, "directed"),
          P("use_weights", True), _ADJACENCY, P("obsp", None), _NEIGHBORS_KEY, P("key_added", "leiden"), _COPY),
         (O("obs", "{key_added}", None, ("labels", None)),
          O("uns", "{key_added}/params", None, ("args", ("resolution", "random_state", "n_iterations")))),
@@ -544,6 +558,11 @@ FUNCTIONS = (
             Scanpy's leidenalg partition type: ``'RBConfigurationVertexPartition'`` or
             ``'ModularityVertexPartition'`` (modularity) or ``'CPMVertexPartition'``; give it or
             ``objective_function``, not both.
+        flavor : {None, "leidenalg", "igraph"}, default None
+            Scanpy's backend name; both run this package's Leiden on the same graph. ``'igraph'``
+            refuses a ``partition_type`` and ``directed=True``, as Scanpy's.
+        restrict_to : None
+            Only None; Scanpy's clustering of a subset of the categories raises ValueError.
         directed : bool or None, default None
             As Scanpy's; on the symmetric graph every value gives the same partition.
         use_weights : bool, default True
@@ -661,7 +680,8 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """),
     Row("tl.paga", "PAGA", "fit", "knn+groups",
-        (P("groups", None, pos=True), P("model", "v1.2", "model"), _NEIGHBORS_KEY, _COPY),
+        (P("groups", None, pos=True), P("use_rna_velocity", False), P("model", "v1.2", "model"), _NEIGHBORS_KEY,
+         _COPY),
         (O("uns", "paga/connectivities", None, ("csr_attr", "connectivities_")),
          O("uns", "paga/connectivities_tree", None, ("csr_attr", "connectivities_tree_")),
          O("uns", "paga/groups", None, ("args1", "groups")),
@@ -680,6 +700,8 @@ FUNCTIONS = (
         groups : str or None, default None
             The categorical ``obs`` column of the groups; None uses ``'leiden'`` when present, else
             ``'louvain'``.
+        use_rna_velocity : bool, default False
+            Only False; Scanpy's PAGA on an RNA velocity graph raises ValueError.
         model : {"v1.2"}, default "v1.2"
             The PAGA connectivity model.
         neighbors_key : str or None, default None
@@ -740,16 +762,17 @@ FUNCTIONS = (
          P("partition_type", None, "partition_type"), P("resolution_parameter", 1, "resolution_parameter"),
          P("n_iterations", -1, "n_iterations"), P("use_weights", True, "use_weights"), P("seed", None, "seed"),
          P("use_rep", None), _COPY),
-        (O("obs", "pheno_{clustering_algo}", None, ("labels", None)),
-         O("obsp", "pheno_jaccard_graph", None, ("csr_attr", "graph_")),
+        (O("obs", "pheno_{clustering_algo}", None, ("label_values", None)),
+         O("obsp", "pheno_jaccard_ig", None, ("csr_attr", "graph_")),
          O("uns", "pheno_jaccard_q", None, ("attr", "Q_"))),
         "main",
         """PhenoGraph clustering, as Scanpy's ``external.tl.phenograph``.
 
         Runs :class:`mojolearn.PhenoGraph` on ``obsm['X_pca']`` (or ``obsm[use_rep]``; ``X`` when there is
-        no PCA) and writes the clusters to ``obs['pheno_louvain']`` (or ``obs['pheno_leiden']``) as a
-        categorical (communities below ``min_cluster_size`` are missing), the Jaccard graph to
-        ``obsp['pheno_jaccard_graph']`` and the partition's quality to ``uns['pheno_jaccard_q']``.
+        no PCA) and writes the clusters to ``obs['pheno_louvain']`` (or ``obs['pheno_leiden']``) as
+        Scanpy's categorical of the integer labels (-1, a community of ``min_cluster_size`` cells or fewer,
+        is a category), the Jaccard graph to ``obsp['pheno_jaccard_ig']`` (both triangles; Scanpy stores
+        phenograph's lower triangle) and the partition's quality to ``uns['pheno_jaccard_q']``.
 
         Parameters
         ----------
@@ -831,7 +854,8 @@ FUNCTIONS = (
         (P("cluster_key", None, pos=True), P("library_key", None, "libraries", False, _library_codes),
          P("connectivity_key", None), P("n_perms", 1000, "n_perms"), P("numba_parallel", False, "numba_parallel"),
          P("seed", None, "seed"), _COPY, P("n_jobs", None, "n_jobs"), P("backend", "loky", "backend"),
-         P("show_progress_bar", True, "show_progress_bar")),
+         P("show_progress_bar", True, "show_progress_bar"), P("normalization", "none", "normalization"),
+         P("min_cell_count", 0, "min_cell_count"), P("handle_nan", "keep", "handle_nan")),
         (O("uns", "{cluster_key}_nhood_enrichment/zscore", None, ("result_item", 0)),
          O("uns", "{cluster_key}_nhood_enrichment/count", None, ("result_item", 1))),
         "main",
@@ -850,7 +874,7 @@ FUNCTIONS = (
             The categorical ``obs`` column of the libraries; permutations stay within a library.
         connectivity_key : str or None, default None
             The ``obsp`` graph; None is ``'spatial_connectivities'``.
-        n_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar
+        n_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar, normalization, min_cell_count, handle_nan
             As :func:`mojolearn.nhood_enrichment`.
         copy : bool, default False
             Return a modified copy instead of modifying ``adata``.
@@ -885,14 +909,15 @@ FUNCTIONS = (
          P("metric", "euclidean", "metric"), P("n_neigh", 2, "n_neigh"), P("n_simulations", 100, "n_simulations"),
          P("n_observations", 1000, "n_observations"), P("max_dist", None, "max_dist"), P("n_steps", 50, "n_steps"),
          P("seed", None, "seed"), _COPY),
-        (O("uns", "{cluster_key}_ripley_{mode}", None, ("dict_result", None)),),
+        (O("uns", "{cluster_key}_ripley_{mode}", None, ("ripley_frames", None)),),
         "main",
         """Ripley's statistics of the clusters, as Squidpy's ``gr.ripley``.
 
         Runs :func:`mojolearn.ripley` on ``obsm[spatial_key]`` and the categorical ``obs[cluster_key]``
-        and writes ``uns[cluster_key + '_ripley_' + mode]``: the result's arrays (``'<mode>_stat'``,
-        ``'sims_stat'``, ``'bins'``, ``'pvalues'``, ``'clusters'``, ``'area'``), its tables as arrays
-        rather than Squidpy's long data frame.
+        and writes ``uns[cluster_key + '_ripley_' + mode]`` in Squidpy's layout: ``'<mode>_stat'``, a long
+        data frame with the columns ``bins``, ``cluster_key`` and ``stats`` (every radius of each cluster,
+        the clusters in category order), ``'sims_stat'``, the same with a ``simulations`` column,
+        ``'bins'`` and ``'pvalues'``.
 
         Parameters
         ----------
@@ -1010,6 +1035,10 @@ def _covariates(adata, keys):
 
 
 def _paga_groups(adata, args):
+    # api-gaps-sc: Scanpy's use_rna_velocity (scanpy tools/_paga.py:27), accepted and refused by name
+    if args.get("use_rna_velocity"):
+        raise ValueError("use_rna_velocity=True (PAGA on an RNA velocity graph) is not offered; the connectivity "
+                         "model of the neighbor graph is computed")
     if args.get("groups") is None:
         args["groups"] = "leiden" if "leiden" in adata.obs else "louvain"
     return _codes(adata, args["groups"])
@@ -1117,9 +1146,13 @@ def _rank_genes(adata, args, result, names):
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
         if stat in result:  # method='logreg' returns scores only, as Scanpy's (lane ref-gaps-1)
             value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
-    for stat in ("pts", "pts_rest"):  # pts=True: Scanpy's genes x groups data frames (a transposed view)
-        if stat in result:
-            value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names, columns=groups)
+    if "pts" in result:  # pts=True: Scanpy's genes x groups data frames (a transposed view), its groups_order
+        pts_groups = list(_pandas.Categorical.from_codes(_np.asarray(result["pts_groups"]),
+                                                         categories=categories).astype(str))
+        for stat in ("pts", "pts_rest"):  # over the two frames
+            if stat in result:
+                value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names,
+                                                columns=pts_groups)
     return value
 
 
@@ -1138,6 +1171,8 @@ def _pack(adata, args, model, result, value):
         # The estimator's 0/1 int32 vector as the bool column Scanpy stores (a dtype conversion; an int column
         # would index positions, not select).
         return _np.asarray(getattr(model, what)).astype(bool)
+    if kind == "label_values":  # Scanpy's external phenograph: `pd.Categorical(communities)` of the int labels
+        return _pandas.Categorical(_np.asarray(model.labels_))  # (scanpy external/tl/_phenograph.py:283-287)
     if kind == "labels":
         return _pandas.Categorical.from_codes(_np.asarray(model.labels_),
                                               categories=_pandas.RangeIndex(model.n_communities_).astype(str))
@@ -1170,15 +1205,48 @@ def _pack(adata, args, model, result, value):
         return _np.asarray(result[what])
     if kind == "dict_result":  # a returned dict of arrays, each as an array view
         return {name: _np.asarray(item) for name, item in result.items()}  # over the result's keys
+    if kind == "ripley_frames":
+        # Squidpy's uns layout of gr.ripley (squidpy gr/_ripley.py:194-198, `_reshape_res` :203-210): each table
+        # as a long frame (bins, label, stats), one block of every radius per label. A layout of the kernel's
+        # arrays (the bins repeated, the labels named), no value computed here.
+        bins = _np.asarray(result["bins"])
+        names = adata.obs[args["cluster_key"]].cat.categories.take(_np.asarray(result["clusters"]))
+
+        def long(values, labels, var_name):
+            return _pandas.DataFrame({"bins": _np.tile(bins, len(labels)),
+                                      var_name: _pandas.Categorical(_np.repeat(_np.asarray(labels), len(bins))),
+                                      "stats": _np.asarray(values).reshape(-1)})
+
+        stat = _np.asarray(result[f"{args['mode']}_stat"])
+        sims = _np.asarray(result["sims_stat"])
+        return {f"{args['mode']}_stat": long(stat, names, args["cluster_key"]),
+                "sims_stat": long(sims, _np.arange(sims.shape[0]), "simulations"),
+                "bins": bins, "pvalues": _np.asarray(result["pvalues"])}
     if kind == "spatial_meta":  # Squidpy's uns[key_added + '_neighbors']
+        # the params of the builder that ran (api-gaps-sc; squidpy gr/neighbors.py:195-200 kNN, :253-258 radius,
+        # :323-328 Delaunay, :373-380 grid): an interval radius as a list, a lone radius with Delaunay as None
+        radius = args["radius"]
+        if isinstance(radius, (tuple, list)):
+            radius = list(radius)
+        if args["coord_type"] == "grid":
+            params = {"coord_type": "grid", "n_neighbors": args["n_neighs"], "n_rings": args["n_rings"],
+                      "delaunay": args["delaunay"], "transform": args["transform"]}
+        elif args["delaunay"]:
+            params = {"coord_type": "generic", "radius": radius if isinstance(radius, list) else None,
+                      "transform": args["transform"]}
+        elif radius is not None:
+            params = {"coord_type": "generic", "radius": radius, "transform": args["transform"]}
+        else:
+            params = {"coord_type": "generic", "n_neighbors": args["n_neighs"], "transform": args["transform"]}
         return {"connectivities_key": args["key_added"] + "_connectivities",
-                "distances_key": args["key_added"] + "_distances",
-                "params": {"n_neighbors": args["n_neighs"], "coord_type": args["coord_type"],
-                           "radius": args["radius"], "transform": args["transform"]}}
+                "distances_key": args["key_added"] + "_distances", "params": params}
     if kind == "autocorr_frame":  # Squidpy's data frame: one row per tested gene, named by var_names
+        # Squidpy's columns only (squidpy gr/_ppatterns.py:496,519-521,264-266): the function's extra esda
+        # randomisation columns (pval_rand, var_rand and their corrections) are left out of the frame
         index = adata.var_names.take(_np.asarray(result["genes"]))
         return _pandas.DataFrame({name: _np.asarray(item) for name, item in result.items()  # over the columns
-                                  if name != "genes"}, index=index)
+                                  if name != "genes" and not name.startswith(("pval_rand", "var_rand"))},
+                                 index=index)
     raise AssertionError(kind)
 
 

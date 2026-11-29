@@ -604,7 +604,9 @@ def _rp_hist_bin(g: GA, d: Float32) -> Int:
 
 @always_inline
 def _rp_first_above(g: GA, d: Float32, strict: Bool) -> Int:
-    """The first radius r_k with d < r_k (strict, Squidpy's L) or d <= r_k (spatstat), S when none."""
+    """The first radius r_k with d < r_k (strict) or d <= r_k (not strict: spatstat, and Squidpy's L, whose
+    KDTree.two_point_correlation counts the pairs with distance at most r; api-gaps-sc 2026-11-29, squidpy
+    gr/_ripley.py:230, sklearn neighbors/_binary_tree.pxi.tp:1558-1560 and :2335; was strict), S when none."""
     var s = _w(g, W_S)
     var sup = _f(g, R_SUP)
     var a = 0
@@ -780,14 +782,14 @@ def rp_fg_grid_pays(rmax: Float64, h: Float64, k: Int, points: Int) -> Bool:
 @always_inline
 def _rp_lpair(t: Int, g: GA):
     """Squidpy's pairs: cluster-ordered point t against the later points of its cluster, each pair's first
-    radius above its distance (strict) counted for the cluster."""
+    radius at or above its distance (d <= r, as two_point_correlation) counted for the cluster."""
     var c = Int(_i(g, R_CC).unsafe_load(t))
     var hi = Int(_i(g, R_CST).unsafe_load(c + 1))
     var cxy = _f(g, R_CXY)
     var s = _w(g, W_S)
     var hist = _i(g, R_HIST)
     for j in range(t + 1, hi):
-        var b = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(cxy, cxy, t, j, 2)), True)
+        var b = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(cxy, cxy, t, j, 2)), False)
         if b < s:
             _rp_count(hist, c * s + b)
 
@@ -802,7 +804,7 @@ def _rp_lpair_sim(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_SHIST)
     for j in range(i + 1, nobs):
-        var b = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, i, j, 2)), True)
+        var b = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, i, j, 2)), False)
         if b < s:
             _rp_count(hist, rl * s + b)
 
@@ -1009,7 +1011,7 @@ def _rp_from(perm: IP, a: Int, b: Int, v: Int) -> Int:
 def _rp_lpair_cells(g: GA, xy: FP, t: Int, jhi: Int, cs: IP, cb: Int, perm: IP, h: Float32, gx: Int, gy: Int,
                     hist: IP, hrow: Int):
     """Squidpy's pairs of point t of `xy` with its later points j in (t, jhi), from the grid (cells cb ..):
-    each pair's first radius above its distance (strict) counted into hist[hrow S ..]."""
+    each pair's first radius above its distance (d <= r) counted into hist[hrow S ..]."""
     var s = _w(g, W_S)
     var rmax = _f(g, R_SUP).unsafe_load(s - 1)
     var cx = _cell_axis(xy.unsafe_load(2 * t), _m(g, M_X0), h, gx)
@@ -1028,7 +1030,7 @@ def _rp_lpair_cells(g: GA, xy: FP, t: Int, jhi: Int, cs: IP, cb: Int, perm: IP, 
                 var j = Int(perm.unsafe_load(p))
                 if j >= jhi:
                     break
-                var bb = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, t, j, 2)), True)
+                var bb = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, t, j, 2)), False)
                 if bb < s:
                     _rp_count(hist, hrow * s + bb)
                 p += 1

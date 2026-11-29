@@ -174,10 +174,13 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
     elif has_radius and not grid:
         source = SP_SOURCE_RADIUS
     if grid:
-        # Squidpy's grid builds the kNN (or Delaunay) rings; its radius and percentile prune generic
-        # coordinates only, so for the grid they are accepted and have no effect (documented)
+        # Squidpy's grid builds the kNN (or Delaunay) rings; its radius prunes generic coordinates only, so for
+        # the grid it is accepted and has no effect (documented). A percentile with grid coordinates Squidpy
+        # refuses (api-gaps-sc 2026-11-29; squidpy gr/_build.py:98-102), and so do we.
+        if percentile >= 0.0:
+            raise Error("ValueError: " + _WHO + ": percentile is not supported for grid coordinates; it only "
+                        "applies to generic (non-grid) graphs")
         interval = False
-        percentile = -1.0
     var x_pin = ArrayPin()
     var x = admit_family_meta(args[1], 2, "coords", context, x_pin, False, True,
                               refusal=admitted_finite_wording(_WHO, "coords"))
@@ -589,11 +592,29 @@ def _ripley(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 def _nhood_enrichment(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (numeric_mode, clusters, connectivities, libraries, n_perms, numba_parallel, seed, n_jobs, backend,
-    show_progress_bar, device). Squidpy's `gr.nhood_enrichment` with the labels and the graph as arguments."""
+    show_progress_bar, device, normalization, min_cell_count, handle_nan). Squidpy's `gr.nhood_enrichment` with
+    the labels and the graph as arguments."""
     comptime who = "nhood_enrichment"
     # UNPACK
     var b = native_loaded_module("builtins")
     classical_connect_numpy(context)
+    # api-gaps-sc (2026-11-29): Squidpy 1.8.4's normalization, min_cell_count and handle_nan (squidpy
+    # gr/_nhood.py:321-323), each read once per call. 'total' divides every count by its index cluster's size,
+    # which the permutations keep, so Squidpy's z-score and its returned raw count are those of 'none'
+    # (gr/_nhood.py:348-350, 535-539); 'conditional' and a positive min_cell_count are not built.
+    var normalization = _sp_text(b, "normalization", args[11], "'none', 'total'")
+    if normalization == "conditional":
+        raise Error("ValueError: " + who + ": normalization='conditional' (Squidpy's COZI ratio) is not "
+                    "supported; use 'none' or 'total'")
+    if normalization != "none" and normalization != "total":
+        raise Error("ValueError: " + who + ": normalization must be 'none' or 'total', got '" + normalization + "'")
+    var min_cell_count = _sp_opt_int(b, who, "min_cell_count", args[12], 0)
+    if min_cell_count > 0:
+        raise Error("ValueError: " + who + ": min_cell_count=" + String(min_cell_count) + " (dropping the "
+                    "clusters of fewer cells) is not supported; pass 0, or drop those cells' labels first")
+    var handle_nan = _sp_text(b, "handle_nan", args[13], "'keep', 'zero'")
+    if handle_nan != "keep" and handle_nan != "zero":
+        raise Error("ValueError: " + who + ": handle_nan must be 'keep' or 'zero', got '" + handle_nan + "'")
     var n_perms = _sp_opt_int(b, who, "n_perms", args[4], 1)
     if py_type(args[5]) is not b.bool:
         raise Error("TypeError: " + who + ": numba_parallel must be a bool, got " + _type_name(args[5]))
@@ -637,6 +658,11 @@ def _nhood_enrichment(args: PythonObject, context: PythonObject) raises -> Pytho
     _ = csr^  # keep the admitted inputs alive through the native call above
     _ = libs
     # PACK: Squidpy's (zscore, count)
+    if handle_nan == "zero":
+        # Squidpy's `np.nan_to_num(zscore, nan=0.0)` (gr/_nhood.py:519-520), only for callers who ask
+        for t in range(k * k):  # small-loop(the K x K result cells)
+            if outcome.zscore[t] != outcome.zscore[t]:
+                outcome.zscore[t] = Float32(0)
     var z = _sp_f32_2d(outcome.zscore, k, k, context)
     var c = family_array(Python.tuple(k, k), "<i4", context)
     unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(c))),

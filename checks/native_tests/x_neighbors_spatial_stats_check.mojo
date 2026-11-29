@@ -169,10 +169,13 @@ def test_ripley_k_corrections_hand_checked() raises:
     var xy: List[Float32] = [0, 0, 1, 0, 0, 1, 1, 1]
     var codes: List[Int32] = [0, 0, 0, 0]
     var sup: List[Float32] = [0, 0.5, 1.0, 1.5]
-    # Squidpy's L on the hull (area 1): pairs below 1.5 = 6, K = 2 * 6 / 4 / (4 / 1) = 0.75
+    # Squidpy's L on the hull (area 1), pairs at distance at most r (KDTree.two_point_correlation, squidpy
+    # gr/_ripley.py:230; api-gaps-sc, was below r): at 1 the 4 sides, K = 2 * 4 / 4 / (4 / 1) = 0.5; at 1.5 all
+    # 6, K = 2 * 6 / 4 / (4 / 1) = 0.75
     var l = ripley_run(xy, codes, 1, RP_MODE_L, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
-    require(l.obs[2] == Float32(0) and near(l.obs[3], 0.48860251, 1.0e-6),
-            "Squidpy L: " + String(l.obs[2]) + ", " + String(l.obs[3]) + ", expected 0 and sqrt(0.75 / pi)")
+    require(near(l.obs[2], 0.39894228, 1.0e-6) and near(l.obs[3], 0.48860251, 1.0e-6),
+            "Squidpy L: " + String(l.obs[2]) + ", " + String(l.obs[3]) + ", expected sqrt(0.5 / pi) and "
+            + "sqrt(0.75 / pi)")
     require(near(l.meta[M_AREA_W], 1.0, 1.0e-6), "the hull of the unit square has area 1")
     # spatstat's K in the window [-1, 2]^2 (area 9), ordered pairs: 8 at 1, 12 at sqrt 2
     var kn = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_NONE, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)
@@ -250,11 +253,12 @@ def test_co_occurrence_hand_checked() raises:
         Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 3, 2, 3))
     require(r.interval[0] == Float32(0) and r.interval[1] == Float32(1.5) and r.interval[2] == Float32(2.5),
             "co_occurrence: the given interval sorted")
-    # occ[(a K + b) (L - 1) + k]: within 1.5, p = [[0.8, 0], [0, 0.2]]: 1.25 and 5; within 2.5:
-    # p = [[4, 1], [1, 1]] / 7: 1.12, 0.7, 1.75
-    require(near(r.occ[0], 1.25, 1.0e-6) and near(r.occ[6], 5.0, 1.0e-6) and r.occ[2] == Float32(0),
+    # occ[(a K + b) (L - 1) + k], no cell paired with itself (api-gaps-sc; squidpy gr/_ppatterns.py:315-316) and
+    # 0 where a label has no pair (gr/_ppatterns.py:377): within 1.5 the pairs (0, 1), (1, 0), p = [[1, 0],
+    # [0, 0]]: 1, and 0 for label 1; within 2.5 also (1, 2), (2, 1), p = [[2, 1], [1, 0]] / 4: 8/9, 4/3, 0
+    require(near(r.occ[0], 1.0, 1.0e-6) and r.occ[6] == Float32(0) and r.occ[2] == Float32(0),
             "co_occurrence within 1.5: " + String(r.occ[0]) + ", " + String(r.occ[6]))
-    require(near(r.occ[1], 1.12, 1.0e-6) and near(r.occ[3], 0.7, 1.0e-6) and near(r.occ[7], 1.75, 1.0e-6),
+    require(near(r.occ[1], 8.0 / 9.0, 1.0e-6) and near(r.occ[3], 4.0 / 3.0, 1.0e-6) and r.occ[7] == Float32(0),
             "co_occurrence within 2.5: " + String(r.occ[1]) + ", " + String(r.occ[3]) + ", " + String(r.occ[7]))
     # Squidpy's thresholds: the two smallest x + y (0 and 1) at distance 1, half the distance of 0 and 3
     var d = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
@@ -335,7 +339,8 @@ def test_ripley_grid_pairs() raises:
 
 def test_co_occurrence_grid() raises:
     # the 20 x 20 lattice, labels by x < 10, the interval [0, 1, 1.5]: the rings of 1.5 pay, so the counts come
-    # from the grid; the scores against the brute force over every ordered pair (each cell itself included)
+    # from the grid; the scores against the brute force over every ordered pair of two cells (api-gaps-sc: a
+    # cell is not paired with itself, as Squidpy)
     var xy = lattice20()
     var lab = List[Int32]()
     for p in range(400):  # small-loop: the labels
@@ -346,6 +351,8 @@ def test_co_occurrence_grid() raises:
     var co = List[Float64](length=8, fill=0.0)  # (a K + b) 2 + k, cumulative
     for x in range(400):  # small-loop: the brute force
         for y in range(400):  # small-loop: the brute force
+            if y == x:
+                continue
             var dx = Float64(xy[2 * y]) - Float64(xy[2 * x])
             var dy = Float64(xy[2 * y + 1]) - Float64(xy[2 * x + 1])
             var d2 = dx * dx + dy * dy

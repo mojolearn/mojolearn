@@ -597,7 +597,9 @@ def _sa_result(t: Int, g: GA):
         var mean = _f(g, A_ACC).unsafe_load(2 * t)
         var dev = _f(g, A_ACC).unsafe_load(2 * t + 1)
         vs = div(dev, _f32(np_))
-        var se = sqrtf(div(dev, _f32(np_ - 1))) if np_ > 1 else _nan()
+        # api-gaps-sc (2026-11-29): the permutations' standard deviation with ddof 0, as Squidpy's
+        # `sims.std(axis=0)` (squidpy gr/_ppatterns.py:509) and esda's `np.array(sim).std()` (was ddof 1)
+        var se = sqrtf(vs)
         pz = _sa_tail(div(sub(stat, mean), se), alt, False)
         var cnt = _i(g, A_CNT)
         if alt == SA_ALT_SQUIDPY:

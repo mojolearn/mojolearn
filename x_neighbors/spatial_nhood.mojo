@@ -23,7 +23,7 @@ operation the project's own form (x_prep/prims.mojo): the columns agree bit for 
                  in ascending replicate order (Welford), and z = (count - mean) / std (ddof 0).
   co-occurrence  the thresholds: Squidpy's `_find_min_max` (the two cells of smallest x + y and the cell of
                  largest x + y by unique-key sorts, a tie to the lower cell) and numpy's linspace, or the given
-                 sorted interval; one item per cell counts every cell (itself included) by its label and the
+                 sorted interval; one item per cell counts every other cell (api-gaps-sc: not itself) by its label and the
                  first threshold its distance is within, into its own row (cells in chunks, a memory bound); one
                  item per (label, threshold) folds a chunk's rows; then the cumulative counts, the totals, the
                  label probabilities and the score p(i, j) / p(i) / p(j).
@@ -301,10 +301,15 @@ def _nh_acc(t: Int, g: GA):
 
 @always_inline
 def _nh_z(t: Int, g: GA):
-    """Cluster pair t: (count - mean) / std, the std of the replicates with ddof 0 (Squidpy)."""
+    """Cluster pair t: (count - mean) / std, the std of the replicates with ddof 0 (Squidpy). api-gaps-sc
+    (2026-11-29): a zero std gives NaN, as Squidpy's `std[std == 0] = np.nan` (squidpy gr/_nhood.py:516; was
+    the signed infinity or NaN of the division)."""
     var mean = _f(g, H_ACC).unsafe_load(2 * t)
     var sd = sqrtf(div(_f(g, H_ACC).unsafe_load(2 * t + 1), _f32(_hw(g, W_P))))
-    _f(g, H_Z).unsafe_store(t, div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd))
+    var z = bitcast[DType.float32](UInt32(0x7FC00000))
+    if sd != Float32(0):
+        z = div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd)
+    _f(g, H_Z).unsafe_store(t, z)
 
 
 # ------------------------------------------------------------------ co-occurrence
@@ -349,8 +354,9 @@ def _co_minmax(t: Int, g: GA):
 
 @always_inline
 def _co_rows(t: Int, g: GA):
-    """Cell x = W_X0 + t of the chunk: every cell y (itself included) counted by (y's label, the first threshold
-    interval[1 + k] its distance is within) into the cell's own row."""
+    """Cell x = W_X0 + t of the chunk: every other cell y counted by (y's label, the first threshold
+    interval[1 + k] its distance is within) into the cell's own row. api-gaps-sc (2026-11-29): a cell is not
+    paired with itself, as Squidpy's `_occur_count` (`if i == j: continue`, squidpy gr/_ppatterns.py:315-316)."""
     var n = _cw(g, W_N)
     var kc = _cw(g, W_K)
     var nl = _cw(g, W_L) - 1
@@ -361,6 +367,8 @@ def _co_rows(t: Int, g: GA):
     var thr = _f(g, C_THR)
     var labs = _i(g, C_LAB)
     for y in range(n):
+        if y == x:
+            continue
         var d = _co_dist(g, x, y)
         var a = 0
         var b = nl
@@ -435,9 +443,17 @@ def _co_score(t: Int, g: GA):
     var ab = t // nl
     var a = ab // kc
     var b = ab - a * kc
-    var pab = div(_f32(Int(_i(g, C_CO).unsafe_load(t))), _f(g, C_TOT).unsafe_load(k))
+    var tot = _f(g, C_TOT).unsafe_load(k)
     var prow = _f(g, C_PROW)
-    _f(g, C_OCC).unsafe_store(t, div(div(pab, prow.unsafe_load(a * nl + k)), prow.unsafe_load(b * nl + k)))
+    var pa = prow.unsafe_load(a * nl + k)
+    var pb = prow.unsafe_load(b * nl + k)
+    # api-gaps-sc (2026-11-29): Squidpy leaves the score 0 where a label's count at this threshold is 0
+    # (`if probs[i] != 0.0 and row_sums[c, r] != 0.0`, squidpy gr/_ppatterns.py:377; was a NaN of 0 / 0)
+    var score = Float32(0)
+    if tot > Float32(0) and pa > Float32(0) and pb > Float32(0):
+        var pab = div(_f32(Int(_i(g, C_CO).unsafe_load(t))), tot)
+        score = div(div(pab, pa), pb)
+    _f(g, C_OCC).unsafe_store(t, score)
 
 
 # ------------------------------------------------------------------ the co-occurrence grid (lane spatial-3)
@@ -501,8 +517,9 @@ def _cg_cstart(t: Int, g: GA):
 
 @always_inline
 def _cg_rows(t: Int, g: GA):
-    """`_co_rows` from the grid: cell x = W_X0 + t against the cells within the largest threshold (itself
-    included), each counted by (its label, the first threshold its distance is within); the same integers."""
+    """`_co_rows` from the grid: cell x = W_X0 + t against the other cells within the largest threshold (itself
+    skipped, as `_co_rows`), each counted by (its label, the first threshold its distance is within); the same
+    integers."""
     var kc = _cw(g, W_K)
     var nl = _cw(g, W_L) - 1
     var x = _cw(g, W_X0) + t
@@ -531,6 +548,8 @@ def _cg_rows(t: Int, g: GA):
                 continue
             for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
                 var y = Int(perm.unsafe_load(pos))
+                if y == x:
+                    continue
                 var d = _co_dist(g, x, y)
                 var a = 0
                 var b = nl

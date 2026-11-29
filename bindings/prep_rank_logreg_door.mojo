@@ -52,6 +52,7 @@ from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.admitted_rows_gather import admitted_gather_rows_f32
 from core.rank_logreg_rows import rank_tested_rows, rank_csr_dense, rank_rows_sorted
+from core.code_counts import codes_first_small_group_of
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -108,23 +109,35 @@ def prep_rank_logreg_call(args: PythonObject, context: PythonObject) raises -> P
     var tested = Python.list()
     var subset = args[10]
     var all_groups = py_type(subset) is b.str and String(subset) == "all"
+    # merge-wave-10 (api-gaps-sc's rule, 2026-11-29): Scanpy's result rows follow its `groups_order`, the
+    # caller's order of `groups` (scanpy _utils/__init__.py:852-875 `select_groups`), each label once; the fit's
+    # classes stay in label order (Scanpy fits the categorical codes) and each row takes its group's coef_ row.
+    var order = List[Int]()  # the tested groups' label indices in the result's row order
+    var wanted = List[Bool]()  # the tested groups (a subset only; empty for 'all')
     if not all_groups:
         if py_type(subset) is not b.list and py_type(subset) is not b.tuple:
             raise Error("ValueError: rank_genes_groups: groups must be 'all' or a list of group labels")
-        for i in range(len(subset)):  # small-loop(the subset's labels: each must be a group)
-            var found = False
+        wanted = List[Bool](length=k, fill=False)
+        for i in range(len(subset)):  # small-loop(the subset's labels, in the caller's order: each must be a group)
+            var found = -1
             for g in range(k):  # small-loop(classes)
                 if py_contains(Python.tuple(classes[g]), subset[i]):
-                    found = True
+                    found = g
                     break
-            if not found:
+            if found < 0:
                 raise Error("ValueError: rank_genes_groups: groups names a label that is not a group")
+            if not wanted[found]:
+                wanted[found] = True
+                order.append(found)
     var kc = 0
     for g in range(k):  # small-loop(classes: the tested groups in label order)
-        if all_groups or py_contains(subset, classes[g]):
+        if all_groups or wanted[g]:
             remap[g] = Int32(kc)
             kc += 1
-            _ = tested.append(classes[g])
+            if all_groups:
+                order.append(g)
+    for i in range(len(order)):  # small-loop(the tested groups, in the result's row order)
+        _ = tested.append(classes[order[i]])
     if kc < 2:
         raise Error("ValueError: rank_genes_groups: cannot perform logistic regression on a single cluster; "
                     "groups must name at least two groups")
@@ -182,6 +195,13 @@ def prep_rank_logreg_call(args: PythonObject, context: PythonObject) raises -> P
             n_genes = d
     # the fit's cells: every cell, or the tested groups' (gathered once)
     var codes_address = Int(py=classical_address(labels.codes))
+    # merge-wave-10: Scanpy's refusal of a tested group with fewer than two cells (scanpy
+    # tools/_rank_genes_groups.py:217-227, every method, logreg included), among the tested groups only
+    # (api-gaps-sc's rule, the same call the other methods make: one counting pass over the codes, before the fit)
+    var small = codes_first_small_group_of(codes_address, n, k, 2, wanted)
+    if small >= 0:
+        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
+                    + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var rows = List[Int32]()
     var sub_codes = List[Int32]()
     var m = n
@@ -274,6 +294,19 @@ def prep_rank_logreg_call(args: PythonObject, context: PythonObject) raises -> P
     member_fit_notices_raise(notices, member_context)
     # PACK: Scanpy's rows (two groups: ONE row, the first group's, scored by coef_[0])
     var out_rows = targets
+    # merge-wave-10: rows in the caller's group order (module note); a subset given out of label order takes each
+    # group's coef_ row once, copied into place (once per call; label order, the common case, copies nothing)
+    if targets > 1:
+        var moved = False
+        for i in range(out_rows):  # small-loop(rows: is the row order the label order)
+            if Int(remap[order[i]]) != i:
+                moved = True
+        if moved:
+            var placed = List[Float32](length=targets * d, fill=Float32(0))
+            for i in range(out_rows):  # small-loop(rows: one memcpy of d words each)
+                unsafe_memcpy(dest=placed.unsafe_ptr() + i * d, src=coef.unsafe_ptr() + Int(remap[order[i]]) * d,
+                              count=d)
+            coef = placed^
     var names_words = List[Int32](length=out_rows * n_genes, fill=Int32(0))
     var score_words = List[Float32](length=out_rows * n_genes, fill=Float32(0))
     rank_rows_sorted(Int(coef.unsafe_ptr()), out_rows, d, rankby_abs, n_genes, Int(names_words.unsafe_ptr()),

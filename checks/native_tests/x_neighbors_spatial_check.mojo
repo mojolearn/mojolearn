@@ -207,10 +207,14 @@ def test_knn_radius_and_pruning() raises:
     var iv = graph(xy, SP_SOURCE_RADIUS, radius=2.0, interval=True, lo=1.5, hi=2.0)
     require(iv.conn_nnz == 2, "interval [1.5, 2]: the two entries of the edge 1 - 3")
     expect_row(iv, 1, [2], "interval")
-    # Squidpy's Dst.data of the kNN graph: 1, 1, 2, 4 and four diagonal zeros; numpy's 75th percentile of the
-    # eight is 1 + (2 - 1) * 0.25 = 1.25, so the distances 2 and 4 go
+    # Squidpy's off-diagonal Dst.data of the kNN graph (squidpy gr/neighbors.py:459-463; api-gaps-sc: the
+    # diagonal zeros are not counted): 1, 1, 2, 4; numpy's 75th percentile is 2 + (4 - 2) * 0.25 = 2.5, so only
+    # the distance 4 goes
     var pc = graph(xy, SP_SOURCE_KNN, k=1, percentile=75.0)
-    require(pc.conn_nnz == 2 and pc.dist_nnz == 2, "percentile 75: the edges 0 - 1 kept, 2 and 4 pruned")
+    require(pc.conn_nnz == 3 and pc.dist_nnz == 3, "percentile 75: the edges of 1 and 2 kept, 4 pruned")
+    # with set_diag the four diagonal entries are stored and still not counted: the same threshold
+    var pd = graph(xy, SP_SOURCE_KNN, k=1, percentile=75.0, set_diag=True)
+    require(pd.conn_nnz == 7 and pd.dist_nnz == 3, "percentile 75 + set_diag: 3 edges and the 4 diagonal ones")
     # set_diag + spectral: column sums 2, 3, 2, 1
     var sp = graph(xy, SP_SOURCE_KNN, k=1, set_diag=True, transform=SP_TRANSFORM_SPECTRAL)
     expect_row(sp, 0, [0, 1], "spectral")

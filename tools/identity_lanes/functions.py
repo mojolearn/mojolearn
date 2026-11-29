@@ -437,17 +437,18 @@ def _(ml, X, yc, yr, Xh=None):
         return _functions_d(r["names"], r["scores"], r["pvals"], r["pvals_adj"], r["logfoldchanges"])
 
     return _functions_resident(ml, "rank_genes_groups", lambda p: dict(
-        wil=parts(ml.rank_genes_groups(Xg, g)),
-        tie=parts(ml.rank_genes_groups(Xg, g, tie_correct=True)),
-        ref=parts(ml.rank_genes_groups(Xg, g, reference=2)),
+        # api-gaps-sc: the default method became Scanpy's 't-test'; these arms name the Wilcoxon test they cover
+        wil=parts(ml.rank_genes_groups(Xg, g, method="wilcoxon")),
+        tie=parts(ml.rank_genes_groups(Xg, g, method="wilcoxon", tie_correct=True)),
+        ref=parts(ml.rank_genes_groups(Xg, g, method="wilcoxon", reference=2)),
         tt=parts(ml.rank_genes_groups(Xg, g, method="t-test", corr_method="bonferroni")),
         # lane sc-cyto-1: Scanpy's t-test_overestim_var (the rest's count taken as the group's), Benjamini-Hochberg
         ov=parts(ml.rank_genes_groups(Xg, g, method="t-test_overestim_var")),
         # lane sc-cyto-2: Scanpy's rankby_abs, n_genes, groups and pts on the t-test
         ab=parts(ml.rank_genes_groups(Xg, g, method="t-test", rankby_abs=True, n_genes=6, groups=[1, 3])),
-        pts=_h(np.asarray(ml.rank_genes_groups(Xg, g, pts=True)["pts"]),
-               np.asarray(ml.rank_genes_groups(Xg, g, pts=True)["pts_rest"])),
-        csr=parts(ml.rank_genes_groups(_functions_csr(Xg), g))), form="scalar")
+        pts=_h(np.asarray(ml.rank_genes_groups(Xg, g, method="wilcoxon", pts=True)["pts"]),
+               np.asarray(ml.rank_genes_groups(Xg, g, method="wilcoxon", pts=True)["pts_rest"])),
+        csr=parts(ml.rank_genes_groups(_functions_csr(Xg), g, method="wilcoxon"))), form="scalar")
 
 
 @lane("fn-rank-genes-logreg")

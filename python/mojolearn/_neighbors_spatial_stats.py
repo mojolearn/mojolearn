@@ -95,9 +95,12 @@ def spatial_autocorr(X, connectivities, *, genes=None, mode="moran", transformat
     Notes
     -----
     Computations are in float32. ``var_norm`` of Geary's C is Geary's own
-    normality variance (Cliff and Ord, as esda); Squidpy reports Moran's
-    there. The permutations are the package's own counter-based draws, so
-    their p-values do not match Squidpy's draws, only their distribution.
+    normality variance (Cliff and Ord, as esda and Squidpy compute it).
+    ``pval_z_sim`` divides by the permutations' standard deviation and
+    ``var_sim`` is their variance, both over ``n_perms`` (as NumPy's
+    ``std`` and ``var``). The permutations are the package's own
+    counter-based draws, so their p-values do not match Squidpy's draws,
+    only their distribution.
 
     Raises
     ------
@@ -137,11 +140,13 @@ def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simul
 
     - ``'F'``, the empty-space function: the fraction of the distances from
       ``n_observations`` random points of the window to their ``n_neigh``
-      nearest cluster points that are at most ``r``;
+      nearest cluster points that are below ``r`` (Squidpy's cumulative
+      ``np.histogram`` over the radii, whose last bin also takes ``r``
+      itself), 0 at the first radius;
     - ``'G'``, the nearest-neighbour function: the same for the distances from
       the cells outside the cluster to their ``n_neigh`` nearest cluster points;
     - ``'K'`` and ``'L'``: Ripley's K function and ``L = sqrt(K / pi)``. With
-      ``edge_correction=None`` it is Squidpy's estimator, ``2 * pairs(d < r) / N
+      ``edge_correction=None`` it is Squidpy's estimator, ``2 * pairs(d <= r) / N
       / (N / area)`` with ``N`` the number of cells; with a correction it is
       spatstat's ``Kest``, ``area / (n (n - 1)) * sum of the pair weights with
       d <= r`` over the cluster's ``n`` points.
@@ -174,8 +179,10 @@ def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simul
     n_steps : int, default 50
         Number of radii from 0 to ``max_dist``.
     seed : int or None, default None
-        Seed of the random points. None is seed 0. Each simulation has its
-        own draw (Squidpy repeats one draw when a seed is given).
+        Seed of the random points (Squidpy's ``rng``). None is seed 0. Each
+        simulation has its own draw, as Squidpy's spawned generators; one
+        sample of random points serves ``'F'`` for every cluster and its
+        simulations (Squidpy draws one per cluster).
     support : array-like or None, default None
         The radii, non-negative and non-decreasing; replaces ``max_dist``
         and ``n_steps``.
@@ -230,12 +237,16 @@ def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simul
 # Reference: Squidpy `gr.nhood_enrichment` (squidpy/gr/_nhood.py). One native
 # call (x_neighbors/spatial_nhood.mojo `nh_drive`).
 def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, numba_parallel=False, seed=None,
-                     n_jobs=None, backend="loky", show_progress_bar=True, numeric_mode=None, device=None):
+                     n_jobs=None, backend="loky", show_progress_bar=True, normalization="none", min_cell_count=0,
+                     handle_nan="keep", numeric_mode=None, device=None):
     """Neighbourhood enrichment of cluster pairs on a spatial graph.
 
     Follows Squidpy's ``gr.nhood_enrichment``: ``count[i, j]`` is the number
     of graph edges from a cell of cluster ``i`` to a cell of cluster ``j``
-    (every stored entry counts once), and the z-score compares it with the
+    (every stored entry counts once, so a stored zero or a repeated entry
+    counts too: Squidpy first merges repeats and drops zeros, so pass a
+    canonical graph, ``g.sum_duplicates(); g.eliminate_zeros()``, for its
+    counts), and the z-score compares it with the
     counts after ``n_perms`` random permutations of the labels:
     ``(count - mean) / std``. In `identical` mode both results are the same
     bits on every device.
@@ -257,6 +268,17 @@ def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, 
         computation always uses the whole device.
     seed : int or None, default None
         Seed of the permutations. None is seed 0.
+    normalization : {'none', 'total'}, default 'none'
+        Squidpy's normalization of the counts. ``'total'`` divides each
+        count by its index cluster's size, which the permutations keep, so
+        the z-scores (and the returned raw counts) are those of ``'none'``.
+        Squidpy's ``'conditional'`` raises ValueError.
+    min_cell_count : int, default 0
+        Only 0, every cluster kept; Squidpy's dropping of small clusters
+        raises ValueError for a larger value.
+    handle_nan : {'keep', 'zero'}, default 'keep'
+        A z-score the permutations leave undefined (their standard
+        deviation is 0) is NaN; ``'zero'`` returns 0 there, as Squidpy.
     numeric_mode : {'identical', 'fast'} or None, default None
         Numeric mode for the call. None uses the process default.
     device : {None, 'gpu', 'cpu'}, default None
@@ -266,7 +288,8 @@ def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, 
     Returns
     -------
     zscore : ndarray of shape (n_clusters, n_clusters)
-        float32 z-scores, rows and columns in the order of the sorted labels.
+        float32 z-scores, rows and columns in the order of the sorted labels;
+        NaN where the permutations' standard deviation is 0 (Squidpy's).
     count : ndarray of shape (n_clusters, n_clusters)
         int32 edge counts (Squidpy stores them as uint32).
 
@@ -288,7 +311,7 @@ def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, 
     """
     return _NATIVE(None, _OP.family_xn_spatial_nhood_enrichment,
                    (numeric_mode, clusters, connectivities, libraries, n_perms, numba_parallel, seed, n_jobs,
-                    backend, show_progress_bar, device), _NATIVE_CONTEXT)
+                    backend, show_progress_bar, device, normalization, min_cell_count, handle_nan), _NATIVE_CONTEXT)
 
 
 # ====================================================================== co-occurrence
@@ -299,10 +322,11 @@ def co_occurrence(coords, clusters, *, interval=50, n_splits=None, n_jobs=None, 
     """Co-occurrence score of cluster pairs as a function of distance.
 
     Follows Squidpy's ``gr.co_occurrence``: for each threshold ``d`` of the
-    interval after the first, over every ordered pair of cells (each cell with
-    itself included) at distance at most ``d``, the score of clusters ``i``
-    and ``j`` is ``p(i, j) / (p(i) p(j))`` with ``p(i, j)`` the fraction of
-    those pairs joining ``i`` and ``j`` and ``p(i)`` its row sum. In
+    interval after the first, over every ordered pair of two cells (a cell
+    is not paired with itself) at distance at most ``d``, the score of
+    clusters ``i`` and ``j`` is ``p(i, j) / (p(i) p(j))`` with ``p(i, j)``
+    the fraction of those pairs joining ``i`` and ``j`` and ``p(i)`` its row
+    sum, and 0 where ``p(i)`` or ``p(j)`` is 0, as Squidpy's. In
     `identical` mode both results are the same bits on every device.
 
     Parameters
@@ -343,8 +367,10 @@ def co_occurrence(coords, clusters, *, interval=50, n_splits=None, n_jobs=None, 
 
     Notes
     -----
-    Distances and coordinate sums are float32 (Squidpy computes them in
-    float64), so a threshold drawn from them can differ in its last digits.
+    Coordinates, distances and thresholds are float32, as Squidpy's; a pair
+    is within a threshold by its rounded distance (Squidpy compares squared
+    distances), so a pair on a threshold can count differently. The scores
+    are float32 (Squidpy's float64).
 
     Examples
     --------

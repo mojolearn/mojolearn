@@ -142,8 +142,14 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     var n_clusters = _attr(model, "n_clusters")
     var k: Int
     if n_clusters is None:
-        # harmonypy: min(round(N / 30), 100), at least one
-        k = max(1, min(Int(Float64(n) / 30.0 + 0.5), 100))
+        # harmonypy: min(round(N / 30), 100) (harmonypy harmony.py:279-280), at least one. api-gaps-sc
+        # (2026-11-29): Python's round takes a half to the even integer (N = 45 gives 2, was 2; N = 75 gives 2,
+        # was 3), here in exact integers
+        var whole = n // 30
+        var twice_rest = 2 * (n - whole * 30)
+        if twice_rest > 30 or (twice_rest == 30 and whole % 2 == 1):
+            whole += 1
+        k = max(1, min(whole, 100))
     else:
         k = Int(py=py_call(b.int, n_clusters))
     if k < 1 or k > n:

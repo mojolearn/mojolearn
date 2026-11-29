@@ -581,6 +581,11 @@ def _flavor(fields: PythonObject, b: PythonObject) raises -> Int:
         return SP_CELL_RANGER
     if name == "seurat_v3":
         return SP_SEURAT_V3
+    if name == "seurat_v3_paper":
+        # api-gaps-sc: Scanpy's fourth flavor (preprocessing/_highly_variable_genes.py:266-268, the batch count
+        # sorted before the median rank), refused by name
+        raise Error("ValueError: flavor='seurat_v3_paper' is not supported; use 'seurat_v3' (the median rank "
+                    "sorted before the batch count)")
     raise Error("ValueError: flavor must be 'seurat', 'cell_ranger' or 'seurat_v3', got '" + name + "'")
 
 
@@ -661,7 +666,9 @@ def _hvg_fit(model: PythonObject, args: PythonObject, keep_x: Bool, mut scope: P
         if n_top < 1:
             raise Error("ValueError: n_top_genes must be a positive integer or None")
     if flavor == SP_SEURAT_V3 and n_top < 0:
-        raise Error("ValueError: flavor='seurat_v3' requires n_top_genes")
+        # api-gaps-sc (2026-11-29): Scanpy's seurat_v3 takes n_top_genes None as its default 2000 (scanpy
+        # preprocessing/_highly_variable_genes.py:796-799, :122; was a refusal)
+        n_top = 2000
     var n_bins = _int(fields["n_bins"], "n_bins", b)
     if n_bins < 1:
         raise Error("ValueError: n_bins must be a positive integer")

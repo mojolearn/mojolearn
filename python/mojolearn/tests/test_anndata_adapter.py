@@ -483,6 +483,13 @@ def test_leiden_weighted_by_default_numbered_by_size():
     assert isinstance(column.dtype, pd.CategoricalDtype)
     assert _same(column.cat.codes.to_numpy().astype(np.int32), labels)
     assert adata.uns["leiden"]["params"] == {"resolution": 0.5, "random_state": 0, "n_iterations": -1}
+    # api-gaps-sc: Scanpy's flavor and restrict_to (scanpy tools/_leiden.py:218-228)
+    mla.tl.leiden(adata, resolution=0.5, flavor="igraph", key_added="leiden_ig")
+    assert _same(adata.obs["leiden_ig"].cat.codes.to_numpy().astype(np.int32), labels)
+    with pytest.raises(ValueError, match="partition_type"):
+        mla.tl.leiden(adata, flavor="igraph", partition_type="CPMVertexPartition")
+    with pytest.raises(ValueError, match="restrict_to"):
+        mla.tl.leiden(adata, restrict_to=("leiden", ["0"]))
 
 
 # ------------------------------------------------------------------------------------------------- tl.rank_genes_groups
@@ -517,10 +524,11 @@ def test_rank_genes_groups_scanpys_groups_n_genes_and_pts():
     adata = _adata()
     mla.tl.rank_genes_groups(adata, "group", groups=["2", "0"], n_genes=5, pts=True)
     result = adata.uns["rank_genes_groups"]
-    assert list(result["names"].dtype.names) == ["0", "2"] and len(result["names"]) == 5
+    # api-gaps-sc: the groups in the order given, as Scanpy's select_groups
+    assert list(result["names"].dtype.names) == ["2", "0"] and len(result["names"]) == 5
     codes = adata.obs["group"].cat.codes.to_numpy()
-    direct = mojolearn.rank_genes_groups(adata.X, codes, method="t-test", groups=[0, 2], n_genes=5, pts=True)
-    assert list(result["pts"].columns) == ["0", "2"] and list(result["pts"].index) == list(adata.var_names)
+    direct = mojolearn.rank_genes_groups(adata.X, codes, method="t-test", groups=[2, 0], n_genes=5, pts=True)
+    assert list(result["pts"].columns) == ["2", "0"] and list(result["pts"].index) == list(adata.var_names)
     assert _same(result["pts"].to_numpy().T.copy(), np.asarray(direct["pts"]))
     with pytest.raises(ValueError, match="not a category"):
         mla.tl.rank_genes_groups(adata, "group", groups=["9"])
@@ -608,7 +616,11 @@ def test_gr_spatial_neighbors_writes_squidpys_slots():
     assert _same(adata.obsp["spatial_distances"].data, np.asarray(dist.data))
     meta = adata.uns["spatial_neighbors"]
     assert meta["connectivities_key"] == "spatial_connectivities" and meta["distances_key"] == "spatial_distances"
-    assert meta["params"]["coord_type"] == "generic" and meta["params"]["n_neighbors"] == 6
+    # api-gaps-sc: the params of the builder that ran (squidpy gr/neighbors.py:195-200, 253-258, 373-380)
+    assert meta["params"] == {"coord_type": "generic", "n_neighbors": 6, "transform": None}
+    mla.gr.spatial_neighbors(adata, radius=(0.5, 1.5))
+    assert adata.uns["spatial_neighbors"]["params"] == {"coord_type": "generic", "radius": [0.5, 1.5],
+                                                        "transform": None}
     with pytest.raises(ValueError, match="library_key"):
         mla.gr.spatial_neighbors(adata, library_key="batch")
 
@@ -617,7 +629,8 @@ def test_gr_spatial_neighbors_reads_a_visium_grid_from_uns_spatial():
     adata = _spatial()
     adata.uns["spatial"] = {"library": {}}
     mla.gr.spatial_neighbors(adata, n_neighs=4)
-    assert adata.uns["spatial_neighbors"]["params"]["coord_type"] == "grid"
+    assert adata.uns["spatial_neighbors"]["params"] == {"coord_type": "grid", "n_neighbors": 4, "n_rings": 1,
+                                                        "delaunay": False, "transform": None}
 
 
 def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():
@@ -634,12 +647,40 @@ def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():
     assert _same(adata.uns["group_co_occurrence"]["interval"], np.asarray(interval))
 
 
+def test_tl_phenograph_writes_scanpys_external_keys():
+    # api-gaps-sc: scanpy external/tl/_phenograph.py:252-255, 283-287
+    adata = _adata()
+    mla.pp.pca(adata, n_comps=6)
+    mla.tl.phenograph(adata, k=10, min_cluster_size=5)
+    direct = mojolearn.PhenoGraph(k=10, min_cluster_size=5).fit(adata.obsm["X_pca"])
+    column = adata.obs["pheno_louvain"]
+    assert isinstance(column.dtype, pd.CategoricalDtype)
+    assert _same(column.to_numpy().astype(np.int32), np.asarray(direct.labels_))
+    assert "pheno_jaccard_ig" in adata.obsp and "pheno_jaccard_q" in adata.uns
+
+
+def test_gr_ripley_writes_squidpys_long_frames():
+    # api-gaps-sc: Squidpy's uns layout (squidpy gr/_ripley.py:195, 204-210)
+    adata = _spatial()
+    mla.gr.ripley(adata, "group", mode="L", n_simulations=3, n_steps=5, seed=0)
+    res = adata.uns["group_ripley_L"]
+    assert sorted(res) == ["L_stat", "bins", "pvalues", "sims_stat"]
+    codes = adata.obs["group"].cat.codes.to_numpy()
+    direct = mojolearn.ripley(adata.obsm["spatial"], codes, mode="L", n_simulations=3, n_steps=5, seed=0)
+    frame = res["L_stat"]
+    assert list(frame.columns) == ["bins", "group", "stats"] and len(frame) == 5 * len(direct["clusters"])
+    assert _same(frame["stats"].to_numpy(), np.asarray(direct["L_stat"]).reshape(-1))
+    assert list(res["sims_stat"].columns) == ["bins", "simulations", "stats"] and len(res["sims_stat"]) == 15
+
+
 def test_gr_spatial_autocorr_frame_by_gene():
     adata = _spatial()
     mla.gr.spatial_neighbors(adata, n_neighs=6)
     mla.gr.spatial_autocorr(adata, genes=["g3", "g1"])
     frame = adata.uns["moranI"]
     assert set(frame.index) == {"g1", "g3"} and "I" in frame.columns and "pval_norm" in frame.columns
+    # api-gaps-sc: Squidpy's columns only, in its order
+    assert list(frame.columns) == ["I", "pval_norm", "var_norm", "pval_norm_fdr_bh"]
     with pytest.raises(ValueError, match="var_names"):
         mla.gr.spatial_autocorr(adata, genes=["nope"])
     with pytest.raises(ValueError, match="attr"):
