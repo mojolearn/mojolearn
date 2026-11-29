@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE ONNX IMPORTER'S OPERATORS (lanes onnx-ops-2 and onnx-ops-3, 2026-11-29): `mojolearn.import_model` on three
-# small ONNX files the lane writes itself (no onnx package): the wider windows and new operators of lane onnx-ops-2
+# THE ONNX IMPORTER'S OPERATORS (lanes onnx-ops-2, onnx-ops-3 and onnx-ops-4, 2026-11-29): `mojolearn.import_model` on
+# four small ONNX files the lane writes itself (no onnx package): the wider windows and new operators of lane onnx-ops-2
 # (rectangular, dilated and ceil_mode pools, dilated Conv, ConvTranspose, stepped Slice, Tile, TopK) and of lane
 # onnx-ops-3 (Resize 1-D to 3-D, ConvTranspose 3-D, a float Range, IsNaN, Bernoulli of zero probabilities and the
-# boolean-mask idiom NonZero -> GatherND -> ScatterND imported as a select).
+# boolean-mask idiom NonZero -> GatherND -> ScatterND imported as a select) and of lane onnx-ops-4 (the general
+# ScatterND, every reduction, and NonMaxSuppression in its fixed shape).
 #
 # Verify through `device=` (docs/plans/VERIFY_THROUGH_DEVICE.md): the lane is device-agnostic, `import_model` takes
 # the harness's side. Loaded by tools/identity_break.py `_load_lane_fragments` in the harness namespace: np, _h,
 # _fit, _hw, _batch_decl, `lane`, os, tempfile and coverage.py's _coverage_field / _coverage_varint are the
 # harness's or an earlier fragment's; helpers here are prefixed `_onnx_import_ops_`. Inputs come from the hashed
 # stream (`_hw`), nothing shared with another lane. Reference OWED (recorded at the release's one verification).
-# Light: three imports and one run each of a few thousand values.
+# Light: four imports and one run each of a few thousand values.
 
 
 def _onnx_import_ops_tensor(name, dtype, shape, values):
@@ -165,22 +166,60 @@ def _onnx_import_ops_volume(path):
     return _onnx_import_ops_model(path, nodes, [("x", (2, 2, 3, 4, 4))], outs, inits, 19), ["convt3d", "trilinear"]
 
 
+def _onnx_import_ops_scatter_nms(path):
+    """x (6, 4) (lane onnx-ops-4): ScatterND none with a repeated row (the last update wins), add with k = 2 (a
+    repeated cell and a negative position), mul, min and max (a repeated row); NonMaxSuppression of x's first two
+    columns as two classes' scores over six corner boxes in three overlapping clusters (score_threshold 0.5,
+    iou_threshold 0.4, max 4: the fixed-shape (8, 3) result), and of the same scores over center-point boxes with
+    no score threshold (max 2: (4, 3))."""
+    N = _onnx_import_ops_node
+    corners = [0, 0, 1, 1, 0, 0.2, 1, 1.2, 0.1, 0.1, 1.1, 1.1, 0, 5, 2, 7, 0.2, 5.1, 2.2, 7.1, 9, 9, 10, 10]
+    centers = [0.5, 0.5, 1, 1, 0.7, 0.5, 1, 1, 0.6, 0.6, 1, 1, 6, 1, 2, 2, 6.1, 1.2, 2, 2, 9.5, 9.5, 1, 1]
+    inits = [("ixn", 7, (3, 1), [1, 4, 1]), ("ixa", 7, (4, 2), [0, 1, 5, 3, 0, 1, 2, -1]),
+             ("ua", 1, (4,), _hw((4,), "onnx-ops:ua", -2.0, 2.0)), ("ixm", 7, (3, 1), [2, 2, 0]),
+             ("z0", 7, (1,), [0]), ("z3", 7, (1,), [3]), ("z6", 7, (1,), [6]), ("z2", 7, (1,), [2]),
+             ("z1", 7, (1,), [1]), ("bx", 1, (1, 6, 4), corners), ("bc", 1, (1, 6, 4), centers),
+             ("mo4", 7, (1,), [4]), ("mo2", 7, (1,), [2]), ("iou", 1, (1,), [0.4]), ("st", 1, (1,), [0.5])]
+    nodes = [N("Slice", ["x", "z0", "z3", "z0"], ["top"], "top_rows"), N("Neg", ["top"], ["un"], "neg_top"),
+             N("ScatterND", ["x", "ixn", "un"], ["sn_none"], "scatter_none"),
+             N("ScatterND", ["x", "ixa", "ua"], ["sn_add"], "scatter_add", reduction="add"),
+             N("Slice", ["x", "z3", "z6", "z0"], ["low"], "low_rows"),
+             N("ScatterND", ["x", "ixm", "low"], ["sn_mul"], "scatter_mul", reduction="mul"),
+             N("ScatterND", ["x", "ixm", "low"], ["sn_min"], "scatter_min", reduction="min"),
+             N("ScatterND", ["x", "ixm", "low"], ["sn_max"], "scatter_max", reduction="max"),
+             N("Slice", ["x", "z0", "z2", "z1"], ["two"], "two_cols"),
+             N("Transpose", ["two"], ["tt"], "classes_first", perm=(1, 0)),
+             N("Unsqueeze", ["tt", "z0"], ["sc"], "batch_axis"),
+             N("NonMaxSuppression", ["bx", "sc", "mo4", "iou", "st"], ["nms"], "nms_corners"),
+             N("NonMaxSuppression", ["bc", "sc", "mo2", "iou"], ["nms_c"], "nms_center", center_point_box=1)]
+    shapes = (("sn_none", (6, 4), 1), ("sn_add", (6, 4), 1), ("sn_mul", (6, 4), 1), ("sn_min", (6, 4), 1),
+              ("sn_max", (6, 4), 1), ("nms", (8, 3), 7), ("nms_c", (4, 3), 7))
+    names = ["sn_none", "sn_add", "sn_mul", "sn_min", "sn_max", "nms", "nms_center"]
+    return _onnx_import_ops_model(path, nodes, [("x", (6, 4))], list(shapes), inits, 19), names
+
+
 @lane("sequence-onnx-import-ops")
 def _(ml, X, yc, yr, Xh=None):
-    """mojolearn.import_model on three ONNX files written by the lane (this file's header), each run once on
+    """mojolearn.import_model on four ONNX files written by the lane (this file's header), each run once on
     hashed-stream inputs. Parts, one per output, so a fault names its operator: m, a0, a1 (pools), c (dilated
     Conv), t (ConvTranspose), s (stepped Slice), r (Tile), v and i (TopK values and int32 indices), rn and rl
     (Resize nearest and linear), e1, e2 and e3 (Einsum), masked (the boolean-mask tail as a select), range (a float Range), bernoulli
-    (zero probabilities), convt3d and trilinear (the 3-D ConvTranspose and Resize). Sabotage arms
+    (zero probabilities), convt3d and trilinear (the 3-D ConvTranspose and Resize), sn_none, sn_add, sn_mul, sn_min
+    and sn_max (ScatterND), nms and nms_center (NonMaxSuppression's fixed-shape result). Sabotage arms
     coverage-autograd-import_masked_select (the select's value and base swapped: masked moves),
     coverage-autograd-import_topk_smallest (TopK's largest flag flipped: v and i move) and
-    coverage-autograd-import_resize_align (Resize's align_corners dropped: rl moves), each on both columns."""
+    coverage-autograd-import_resize_align (Resize's align_corners dropped: rl moves),
+    coverage-autograd-scatter_nd_first_wins (ScatterND none keeps the first update: sn_none moves),
+    coverage-autograd-import_scatter_nd_none (every reduction imported as none: sn_add .. sn_max move),
+    coverage-autograd-nms_order_reversed (the sweep walks the lowest score first: nms and nms_center move) and
+    coverage-autograd-import_nms_threshold (the imported score_threshold dropped: nms moves), each on both columns."""
     parts = {}
     with tempfile.TemporaryDirectory(prefix="ib-onnx-import-ops-") as tmp:
         jobs = ((_onnx_import_ops_windows, "windows.onnx", (2, 2, 7, 8)),
                 (_onnx_import_ops_masked, "masked.onnx", (4, 6)),
-                (_onnx_import_ops_volume, "volume.onnx", (2, 2, 3, 4, 4)))
-        for build, fname, shape in jobs:  # driver-loop: over the lane's three model files
+                (_onnx_import_ops_volume, "volume.onnx", (2, 2, 3, 4, 4)),
+                (_onnx_import_ops_scatter_nms, "scatter_nms.onnx", (6, 4)))
+        for build, fname, shape in jobs:  # driver-loop: over the lane's four model files
             path, names = build(os.path.join(tmp, fname))
             x = _hw(shape, "onnx-ops:x:" + fname, -1.0, 1.0)
             prog = ml.import_model(path, shapes={"x": shape}, numeric_mode="identical")
