@@ -51,7 +51,7 @@ from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitte
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
-from x_neighbors.fp_items import FP_TANIMOTO, FP_MINMAX
+from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 
 
 def svm_fp_kernel_metric(name: String) -> Int:

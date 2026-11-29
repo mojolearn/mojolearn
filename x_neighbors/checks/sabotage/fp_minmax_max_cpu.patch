@@ -1,7 +1,7 @@
-diff --git a/x_neighbors/fp_items.mojo b/x_neighbors/fp_items.mojo
---- a/x_neighbors/fp_items.mojo
-+++ b/x_neighbors/fp_items.mojo
-@@ -170,5 +170,8 @@ def fp_minmax_cell(x: FP, i: Int, y: FP, j: Int, d: Int, dist: Int) -> Float32:
+diff --git a/x_neighbors/fp_cells.mojo b/x_neighbors/fp_cells.mojo
+--- a/x_neighbors/fp_cells.mojo
++++ b/x_neighbors/fp_cells.mojo
+@@ -145,5 +145,8 @@ def fp_minmax_cell(x: FP, i: Int, y: FP, j: Int, d: Int, dist: Int) -> Float32:
      if hi == Float32(0):
          return Float32(0) if dist != 0 else Float32(1)
 +    from std.sys import is_defined

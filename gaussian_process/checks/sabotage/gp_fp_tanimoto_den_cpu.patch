@@ -1,7 +1,7 @@
-diff --git a/x_neighbors/fp_items.mojo b/x_neighbors/fp_items.mojo
---- a/x_neighbors/fp_items.mojo
-+++ b/x_neighbors/fp_items.mojo
-@@ -195,4 +195,7 @@ def fp_tanimoto_dense_cell(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
+diff --git a/x_neighbors/fp_cells.mojo b/x_neighbors/fp_cells.mojo
+--- a/x_neighbors/fp_cells.mojo
++++ b/x_neighbors/fp_cells.mojo
+@@ -170,4 +170,7 @@ def fp_tanimoto_dense_cell(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
      var den = ftz(ftz(xx + yy) - xy)
      if den == Float32(0):
          return Float32(1)

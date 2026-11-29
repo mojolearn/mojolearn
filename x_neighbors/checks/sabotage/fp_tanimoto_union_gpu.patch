@@ -1,7 +1,7 @@
-diff --git a/x_neighbors/fp_items.mojo b/x_neighbors/fp_items.mojo
---- a/x_neighbors/fp_items.mojo
-+++ b/x_neighbors/fp_items.mojo
-@@ -148,5 +148,8 @@ def fp_tanimoto_cell(inter: Int, uni: Int, dist: Int) -> Float32:
+diff --git a/x_neighbors/fp_cells.mojo b/x_neighbors/fp_cells.mojo
+--- a/x_neighbors/fp_cells.mojo
++++ b/x_neighbors/fp_cells.mojo
+@@ -123,5 +123,8 @@ def fp_tanimoto_cell(inter: Int, uni: Int, dist: Int) -> Float32:
      if uni == 0:
          return Float32(0) if dist != 0 else Float32(1)
      var num = uni - inter if dist != 0 else inter

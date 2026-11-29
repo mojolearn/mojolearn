@@ -15,7 +15,7 @@ alive through the call. The operations are x_neighbors/fp_items.mojo's
 from core.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_i32
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
-from x_neighbors.fp_items import FP_TANIMOTO, FP_MINMAX, fp_chunks
+from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX, fp_chunks
 
 #: The public metric names, in the order of the metric words.
 comptime FP_METRIC_NAMES: StaticString = "'tanimoto', 'minmax'"
