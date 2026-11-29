@@ -77,7 +77,7 @@ def _svc_fit(model: PythonObject, args: PythonObject, context: PythonObject, dri
         with GILReleased(Python()):
             svc_fit_finish_run(unpacked.drivers, unpacked.plan, vectors_address, result)
     svc_fit_pack(unpacked, result, vectors, context)
-    svm_fp_publish(unpacked.fields, unpacked.fp)  # lane chem-graph-3: one compare, one dictionary read per fit
+    svm_fp_publish(unpacked.fields, unpacked.fp, context)  # lane chem-graph-3: one compare, one dictionary read per fit
     # The owners of X, the labels, the codes and the weights outlive RUN and PACK.
     _ = unpacked
 
@@ -124,7 +124,7 @@ def _svr_fit(model: PythonObject, args: PythonObject, context: PythonObject, con
     unpacked.plan.count = count
     unpacked.gamma = unpacked.request.gamma
     svr_fit_pack(unpacked, context)
-    svm_fp_publish(unpacked.fields, unpacked.fp)  # lane chem-graph-3: one compare, one dictionary read per fit
+    svm_fp_publish(unpacked.fields, unpacked.fp, context)  # lane chem-graph-3: one compare, one dictionary read per fit
     # The owners of X, the targets, the weights and the provider outlive RUN and PACK.
     _ = unpacked
 

@@ -323,6 +323,11 @@ def test_svc_tanimoto_kernel_is_the_precomputed_gram():
     q = packed[:17]
     Kq = mojolearn.tanimoto_similarity(q, packed)
     assert np.array_equal(np.asarray(clf.support_), np.asarray(ref.support_))
+    # lane chem-graph-4: support_vectors_ are the support rows of X (dual_coef_ and n_support_ as the Gram fit)
+    sv = np.asarray(clf.support_vectors_)
+    assert sv.dtype == np.uint8 and np.array_equal(sv, packed[np.asarray(clf.support_)])
+    assert np.array_equal(np.asarray(clf.dual_coef_), np.asarray(ref.dual_coef_))
+    assert np.array_equal(np.asarray(clf.n_support_), np.asarray(ref.n_support_))
     got, want = np.asarray(clf.decision_function(q)), np.asarray(ref.decision_function(Kq))
     assert np.array_equal(got.view(np.uint32), want.view(np.uint32))
     assert np.array_equal(np.asarray(clf.predict(q)), np.asarray(ref.predict(Kq)))
@@ -330,6 +335,10 @@ def test_svc_tanimoto_kernel_is_the_precomputed_gram():
     y3 = (bits[:, :30].sum(1) % 3).astype(np.int64)
     multi = mojolearn.SVC(kernel="tanimoto").fit(bits, y3)
     assert np.asarray(multi.predict(bits[:9])).shape == (9,)
+    assert np.array_equal(np.asarray(multi.support_vectors_), bits[np.asarray(multi.support_)].astype(np.uint8))
+    words = np.ascontiguousarray(packed[:, :32]).view(np.uint32)
+    w32 = mojolearn.SVC(kernel="tanimoto").fit(words, y)
+    assert np.array_equal(np.asarray(w32.support_vectors_), words[np.asarray(w32.support_)])
 
 
 def test_svr_minmax_kernel_is_the_precomputed_gram():
@@ -337,6 +346,8 @@ def test_svr_minmax_kernel_is_the_precomputed_gram():
     target = counts[:, :3].sum(1).astype(np.float32)
     reg = mojolearn.SVR(kernel="minmax", C=3.0).fit(counts, target)
     assert reg.n_features_in_ == 16
+    sv = np.asarray(reg.support_vectors_)
+    assert sv.dtype == np.float32 and np.array_equal(sv, counts[np.asarray(reg.support_)])
     ref = mojolearn.SVR(kernel="precomputed", C=3.0).fit(mojolearn.minmax_similarity(counts), target)
     got = np.asarray(reg.predict(counts[:11]))
     want = np.asarray(ref.predict(mojolearn.minmax_similarity(counts[:11], counts)))

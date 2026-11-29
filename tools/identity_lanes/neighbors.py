@@ -414,9 +414,9 @@ def _(ml, X, yc, yr, Xh=None):
                      rad=_h(np.cumsum([len(r) for r in ri]), flat(ri), flat(rd)),
                      rad_own=_h(np.cumsum([len(r) for r in own]), flat(own)),
                      rad_mm=_h(np.cumsum([len(r) for r in rmm_i]), flat(rmm_i), flat(rmm_d)),
-                     svc=_h(svc.dual_coef_, svc.support_, svc.decision_function(packed[128:192])),
+                     svc=_h(svc.dual_coef_, svc.support_, svc.support_vectors_, svc.decision_function(packed[128:192])),
                      svo=_h(svo.dual_coef_, svo.predict(packed[128:192])),
-                     svr=_h(svr.dual_coef_, svr.predict(cnt[128:192]))),
+                     svr=_h(svr.dual_coef_, svr.support_vectors_, svr.predict(cnt[128:192]))),
                 clf, lambda e: (e.predict_proba(e._identity_batch_rows), e.kneighbors(e._identity_batch_rows)[1]),
                 model_na="n/a:no-save (save refuses a fingerprint fit by name; the fingerprints are refitted)")
 
