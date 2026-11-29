@@ -3,8 +3,8 @@
 # LANE saem-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects(method='saem') (python/mojolearn/_pmx_estimator.py over
 # nlme/saem*.mojo and bindings/nlme_saem_unpack.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): two short SAEM fits of six subjects each (2 burn-in, 20
-# exploratory, 10 smoothing iterations, 5 post-estimation steps, 200 importance samples per subject):
+# LIGHT (AGENTS.md "Verification has light fixtures"): two short SAEM fits of six subjects each (2 burn-in, 8
+# exploratory, 4 smoothing iterations, 5 post-estimation steps, 100 importance samples per subject):
 #   nlme_saem_mu_   one compartment, IV bolus, exponential etas on CL and V, a power covariate on CL, proportional
 #                   error: every parameter has a closed-form M-step; the SA and linearised covariances
 #   nlme_saem_num_  V without a random effect and a combined error (the numerical M-step), two chains
@@ -27,8 +27,11 @@ def _nlme_saem_design(n_sub):
 
 
 def _nlme_saem_case(ml, prefix, parts, seed, **kw):
-    light = dict(method="saem", n_burn=2, n_exploratory=20, n_smoothing=10, n_annealing=10, n_fim_iter=5,
-                 n_is_samples=200, optimization_iter=5)
+    # lane fixtures-light-1, 2026-11-29: 8 exploratory (4 annealed) and 4 smoothing iterations (were 20, 10, 10)
+    # and 100 importance samples (were 200): both step phases, the annealing and the phase switch are reached;
+    # the step_phase arm moves smoothing iterations 2 onward, the chain-seed arms every iteration
+    light = dict(method="saem", n_burn=2, n_exploratory=8, n_smoothing=4, n_annealing=4, n_fim_iter=5,
+                 n_is_samples=100, optimization_iter=5)
     light.update(kw)
     m = ml.NonlinearMixedEffects(**light)
     design = _nlme_saem_design(6)
