@@ -66,7 +66,11 @@ def test_predictions():
     assert s.shape == (len(set(T)), 8)
     np.testing.assert_allclose(s, np.exp(-np.asarray(c.predict_cumulative_hazard(X))), rtol=1e-14)
     s2 = np.asarray(c.predict_survival_function(X, times=[0.5, 4.5]))
-    assert s2.shape == (2, 8) and np.all(s2[0] == 1.0)
+    assert s2.shape == (2, 8)
+    # lifelines reads the baseline by np.interp: clamped to the first time (1.0) below it, linear between 4 and 5
+    ch = np.asarray(c.predict_cumulative_hazard(X))
+    np.testing.assert_allclose(s2[0], s[0], rtol=1e-14)
+    np.testing.assert_allclose(s2[1], np.exp(-(ch[3] + 0.5 * (ch[4] - ch[3]))), rtol=1e-12)
     assert np.asarray(c.predict_median(X)).shape == (8,)
     assert np.asarray(c.predict_percentile(X, p=0.9)).shape == (8,)
     assert np.asarray(c.predict_expectation(X)).shape == (8,)

@@ -525,8 +525,24 @@ def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: 
     var prev_t = W_ZERO
     var prev_s = W_ONE
     for c in range(nt):  # the evaluation times, ascending for the timeline reads
-        var at = w_last_at_or_before(base_t, nb, times[c])
-        var h = W_ZERO if at < 0 else wmul(cum[at * k + s], ph)
+        # final-tab (lifelines 0.30.3 coxph_fitter.py:2378-2384, utils/__init__.py:1638-1640): the baseline
+        # cumulative hazard is read at each time by np.interp (linear between the baseline times, clamped to the
+        # first and last values outside them; numpy's slope * (x - x_j) + y_j), then times the partial hazard. On
+        # the baseline grid (the default timeline_, the median, percentile and expectation reads) this is the
+        # grid value itself; it was a right-continuous step read (0 before the first time) at other times.
+        var tc = times[c]
+        var at = w_last_at_or_before(base_t, nb, tc)
+        var c0 = W_ZERO
+        if nb > 0:
+            if at < 0:
+                c0 = cum[s]
+            elif at >= nb - 1 or weq(tc, base_t[at]):
+                c0 = cum[at * k + s]
+            else:
+                var y0 = cum[at * k + s]
+                var slope = wdiv(wsub(cum[(at + 1) * k + s], y0), wsub(base_t[at + 1], base_t[at]))
+                c0 = wadd(wmul(slope, wsub(tc, base_t[at])), y0)
+        var h = wmul(c0, ph)
         var surv = wexp(wneg(h))
         if kind == COX_CUMULATIVE_HAZARD:
             dst[c * m + i] = h  # lifelines' layout: one row per time, one column per subject
