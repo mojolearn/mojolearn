@@ -172,7 +172,9 @@ _connect_cluster_owner_context(_NATIVE_CONTEXT)
 # `theta` and `lamb` take one number per batch covariate.
 _native_family_bridge.tables(
     cluster_public_array_parameters=frozenset(("init", "seeds", "preference", "mean_prior", "covariance_prior",
-                                               "metric_params", "theta", "lamb")),
+                                               "metric_params", "theta", "lamb",
+                                               # FlowSOM and SelfOrganizingMap (lane flowsom-1): pairs and arrays
+                                               "alpha", "radius", "codes", "importance")),
 )
 
 

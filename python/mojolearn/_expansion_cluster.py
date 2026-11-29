@@ -32,7 +32,8 @@ from ._cluster_common import (  # noqa: F401 - the shared names this door always
     _connect_cluster_owner_context,
 )
 
-__all__ = ["MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony"]
+__all__ = ["MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony",
+           "SelfOrganizingMap", "FlowSOM"]
 
 # THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
 # algorithm module that defines it, a literal, in the order the names were
@@ -45,5 +46,6 @@ _hub_parts.load(__name__, {
     "MiniBatchKMeans": "_cluster_minibatch_kmeans", "BisectingKMeans": "_cluster_bisecting_kmeans",
     "MeanShift": "_cluster_mean_shift", "OPTICS": "_cluster_optics", "AffinityPropagation": "_cluster_affinity",
     "BayesianGaussianMixture": "_cluster_bayesian_mixture", "Harmony": "_cluster_harmony",
+    "SelfOrganizingMap": "_cluster_flowsom", "FlowSOM": "_cluster_flowsom",
 })
 del _hub_parts

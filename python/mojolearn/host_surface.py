@@ -5415,6 +5415,9 @@ PUBLIC_PENDING_LANES = {
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
     "x-cluster-harmony": "no reference",
+    # lane flowsom-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "x-cluster-som": "no reference",
+    "x-cluster-flowsom": "no reference",
     # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
     "fn-survival-km": "no reference",
     "fn-survival-logrank": "no reference",

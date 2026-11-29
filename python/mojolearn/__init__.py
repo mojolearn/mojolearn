@@ -243,6 +243,8 @@ _LAZY_NAMES = {
     "MeanShift": "._expansion_cluster", "OPTICS": "._expansion_cluster",
     "AffinityPropagation": "._expansion_cluster", "BayesianGaussianMixture": "._expansion_cluster",
     "Harmony": "._expansion_cluster",
+    # lane flowsom-1 (2026-11-29)
+    "SelfOrganizingMap": "._expansion_cluster", "FlowSOM": "._expansion_cluster",
     # _expansion_neighbors
     "LocalOutlierFactor": "._expansion_neighbors", "NearestCentroid": "._expansion_neighbors",
     "OneClassSVM": "._expansion_neighbors", "KernelPCA": "._expansion_neighbors",
