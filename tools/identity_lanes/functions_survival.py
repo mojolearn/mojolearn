@@ -132,6 +132,12 @@ def _(ml, X, yc, yr, Xh=None):
     integrated Brier score."""
     Xc, dur, ev, _w, _s, _c = _functions_survival_cox_fixture(600, "fn-survival-metrics")
     risk = np.round(Xc @ np.array([0.8, -0.3, 0.5]), 3)
+    # lane audit-verify (2026-11-29): one tied, comparable pair in the training rows and one in the test rows (equal
+    # risk; times 1.0 and 2.0 inside every row's range, the earlier an event), so the tie rule's arm
+    # (coverage-survival-metrics-ties) moves the Harrell and Uno parts for certain
+    for a in (0, 400):  # glue: the two fixed pairs
+        risk[a + 1] = risk[a]
+        dur[a], dur[a + 1], ev[a] = 1.0, 2.0, 1.0
     train = (ev[:400].astype(bool), dur[:400])
     test = (ev[400:].astype(bool), dur[400:])
     rt = risk[400:]
