@@ -2350,16 +2350,16 @@ class Sequential(_CheckMixin):
     def _forward(self, X, transform, width=None):
         return _SEQUENTIAL_ENTRY(self, "forward", (X, transform, width), _SEQUENTIAL_CONTEXT)
 
-    def _predict_labels(self, X):
+    def _predict_labels(self, X, dtype="float32"):
         # medimage.predict_labels: a segmentation model's (n_samples, *spatial) int32 label map, the argmax over
         # the class channels on the model's executor (bindings/sequential_execution_pack.mojo
-        # sequential_predict_seg_labels); one binding call
-        return _SEQUENTIAL_ENTRY(self, "predict_seg_labels", (X,), _SEQUENTIAL_CONTEXT)
+        # sequential_predict_seg_labels_dtype; dtype as predict's); one binding call
+        return _SEQUENTIAL_ENTRY(self, "predict_seg_labels", (X, dtype), _SEQUENTIAL_CONTEXT)
 
     # nn-3d-infer begin
     def sliding_window_inference(self, X, roi_size=None, sw_batch_size=4, overlap=0.25, mode="constant",
                                  sigma_scale=0.125, padding_mode="constant", cval=0.0, roi_weight_map=None,
-                                 mirror_axes=None, precision="float32", *, progress=False, process_fn=None,
+                                 mirror_axes=None, dtype="float32", *, progress=False, process_fn=None,
                                  buffer_steps=None, with_coord=False, sw_device=None, device=None):
         """Predict volumes larger than the model's window, as MONAI's
         ``sliding_window_inference``, optionally with nnU-Net's mirror
@@ -2374,8 +2374,7 @@ class Sequential(_CheckMixin):
         ends on the volume's end), each window predicted, weighted by an
         importance map, summed into one volume and divided by the summed
         weights. The sum adds the windows covering a voxel in one fixed
-        order, so the result has the same bits on every device. The run
-        is float32.
+        order, so the result has the same bits on every device.
 
         Parameters
         ----------
@@ -2405,8 +2404,12 @@ class Sequential(_CheckMixin):
             augmentation: each window is also predicted flipped along
             every non-empty subset of these axes, each prediction flipped
             back, and the predictions averaged before blending.
-        precision : {'float32'}, default 'float32'
-            The arithmetic of the run.
+        dtype : {'float32', 'float16'}, default 'float32'
+            The precision of the run. With ``'float16'`` (or ``'half'``)
+            every window is predicted as :meth:`predict` does with
+            ``dtype='float16'`` (the float16 weights made once and kept);
+            the importance map, the mirror sum, the blend and the division
+            stay float32, and the blended result is rounded to float16 once.
         progress, process_fn, buffer_steps, with_coord, sw_device, device
             MONAI's options that need Python inside the run or a second
             device; only their defaults are accepted.
@@ -2414,7 +2417,8 @@ class Sequential(_CheckMixin):
         Returns
         -------
         ndarray of float32, shape (n_volumes, out_channels, *volume)
-            The blended model outputs (logits for a segmentation model).
+            The blended model outputs (logits for a segmentation model);
+            float16 values with ``dtype='float16'``.
 
         Examples
         --------
@@ -2430,7 +2434,7 @@ class Sequential(_CheckMixin):
         >>> logits.shape
         (1, 2, 40, 24)
         """
-        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, precision, progress, process_fn, buffer_steps, with_coord, sw_device, device), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "sliding_window", (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device), _SEQUENTIAL_CONTEXT)
     # nn-3d-infer end
 
     def vendor_used(self):
@@ -2477,7 +2481,7 @@ class Sequential(_CheckMixin):
             if name not in ("numeric_mode", "device", "input_shape", "_layers", "_options"):
                 target[name] = value
 
-    def predict(self, X, lengths=None):
+    def predict(self, X, lengths=None, dtype="float32"):
         """Predict with the fitted model.
 
         Parameters
@@ -2489,6 +2493,26 @@ class Sequential(_CheckMixin):
             For models with recurrent layers (:meth:`lstm`, :meth:`gru`,
             :meth:`rnn`): each sample's number of valid steps, as in
             :meth:`fit`. None treats every step as valid.
+        dtype : {'float32', 'float16'}, default 'float32'
+            The precision of the run. ``'float16'`` (or ``'half'``) predicts
+            as under ``torch.autocast(dtype=torch.float16)``: convolutions,
+            transposed convolutions, linear layers and PReLU take float16
+            inputs and weights, sum their products in float32 and round
+            each output to float16 once; softmax, log-softmax, layer norm,
+            group norm and softplus compute and return float32; every
+            other layer (batch and instance norm, the activations, pools,
+            padding, upsampling, flip) works in its input's precision;
+            residual additions, multiplications and concatenations are
+            float16 only when all their inputs are. Norm statistics and
+            parameters stay float32, and values beyond the float16 range
+            (65504) become infinite. The float16 weights are made once and
+            kept with the model on its device; from the first float16
+            predict on, ``params_`` is read-only, so the kept weights
+            cannot go stale: :meth:`fit`, :meth:`load_state_dict` or a new
+            ``params_`` array change them. In ``identical`` mode the result
+            has the same bits on Apple, NVIDIA and AMD GPUs and on the CPU.
+            Embedding, attention, recurrent and state-space layers have no
+            float16 form here.
 
         Returns
         -------
@@ -2496,11 +2520,25 @@ class Sequential(_CheckMixin):
             The model outputs, (n_samples,) or (n_samples, n_outputs) in the
             shape ``y`` had at fit; for ``cross_entropy``, ``nll`` and
             ``bce_with_logits`` models, the predicted class labels
-            (n_samples,).
-        """
-        return _SEQUENTIAL_ENTRY(self, "predict", (X, lengths), _SEQUENTIAL_CONTEXT)
+            (n_samples,). With ``dtype='float16'`` the outputs are float32
+            arrays holding float16 values exactly, so
+            ``.astype(numpy.float16)`` loses nothing.
 
-    def predict_proba(self, X, lengths=None):
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((64, 1, 8, 8), dtype=np.float32)
+        >>> masks = (X > 0.5).astype(np.float32)
+        >>> net = mojolearn.UNet(1, 1, 8, depth=1, base_channels=4)
+        >>> net = net.compile(loss="dice_ce", optimizer="adam", lr=0.01)
+        >>> net = net.fit(X.reshape(64, -1), masks.reshape(64, -1), epochs=2, batch_size=16, seed=0)
+        >>> logits = net.predict(X.reshape(64, -1), dtype="float16")
+        """
+        return _SEQUENTIAL_ENTRY(self, "predict", (X, lengths, dtype), _SEQUENTIAL_CONTEXT)
+
+    def predict_proba(self, X, lengths=None, dtype="float32"):
         """Class probabilities of a ``cross_entropy``, ``nll`` or ``bce_with_logits`` model.
 
         Parameters
@@ -2516,73 +2554,19 @@ class Sequential(_CheckMixin):
             recurrent state, and the recurrent layers' outputs there repeat
             the state at the sample's last valid step, so the last step holds
             each sample's final state. None treats every step as valid.
+        dtype : {'float32', 'float16'}, default 'float32'
+            The precision of the run, as for :meth:`predict`. With
+            ``'float16'`` the softmax of a ``cross_entropy`` model is float32
+            (autocast's float32 list); the sigmoid of a ``bce_with_logits``
+            model whose last layer gives float16 and its complement
+            ``1 - p`` are float16 values.
 
         Returns
         -------
         ndarray of float32, shape (n_samples, n_classes)
             Each row sums to one; columns follow ``classes_``.
         """
-        return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths), _SEQUENTIAL_CONTEXT)
-
-    def predict_autocast(self, X, dtype="float16", method="predict", lengths=None):
-        """Predict in half precision, as under ``torch.autocast(dtype=torch.float16)``.
-
-        Convolutions, transposed convolutions, linear layers and PReLU take
-        float16 inputs and weights, sum their products in float32 and round
-        each output to float16 once. Softmax, log-softmax, layer norm, group
-        norm and softplus compute and return float32. Every other layer
-        (batch and instance norm, the activations, pools, padding,
-        upsampling) works in its input's precision: a float16 input gives a
-        float16 output, rounded once. Residual additions, multiplications and
-        concatenations are float16 only when all their inputs are. Norm
-        statistics and parameters stay float32. Values beyond the float16
-        range (65504) become infinite, as in float16.
-
-        In ``identical`` mode the result has the same bits on Apple, NVIDIA
-        and AMD GPUs and on the CPU.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Inputs, as for :meth:`predict`.
-        dtype : {'float16'}, default 'float16'
-            The half-precision type. ``'half'`` is the same.
-        method : {'predict', 'predict_proba', 'predict_labels'}, default 'predict'
-            ``'predict'`` and ``'predict_proba'`` return what :meth:`predict`
-            and :meth:`predict_proba` return; ``'predict_labels'`` returns the
-            per-pixel label map of a segmentation model, as
-            :func:`mojolearn.adapters.medimage.predict_labels` does.
-        lengths : array-like of int of shape (n_samples,) or None, default None
-            As for :meth:`predict`.
-
-        Returns
-        -------
-        ndarray
-            As the chosen method returns. Float outputs are float32 arrays
-            holding float16 values exactly, so ``.astype(numpy.float16)``
-            loses nothing.
-
-        Raises
-        ------
-        ValueError
-            The model has a layer without a float16 form here (embedding,
-            attention, recurrent and state-space layers), or ``dtype`` or
-            ``method`` is not one of the values above.
-
-        Examples
-        --------
-        >>> import numpy as np
-        >>> import mojolearn
-        >>> rng = np.random.default_rng(0)
-        >>> X = rng.random((64, 1, 8, 8), dtype=np.float32)
-        >>> masks = (X > 0.5).astype(np.float32)
-        >>> net = mojolearn.UNet(1, 1, 8, depth=1, base_channels=4)
-        >>> net = net.compile(loss="dice_ce", optimizer="adam", lr=0.01)
-        >>> net = net.fit(X.reshape(64, -1), masks.reshape(64, -1), epochs=2, batch_size=16, seed=0)
-        >>> logits = net.predict_autocast(X.reshape(64, -1))
-        >>> labels = net.predict_autocast(X.reshape(64, -1), method="predict_labels")
-        """
-        return _SEQUENTIAL_ENTRY(self, "predict_autocast", (X, dtype, method, lengths), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths, dtype), _SEQUENTIAL_CONTEXT)
 
 
 # Package-import ABI connection. No model operation calls this setup again.

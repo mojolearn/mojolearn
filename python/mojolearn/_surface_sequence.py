@@ -80,6 +80,7 @@ FAMILIES = (
                         # nn-unet-2 end
                         # fp16-infer-1 begin (tools/identity_lanes/nn_autocast.py): fp16 autocast inference
                         "sequence-autocast-unet", "sequence-autocast-dense", "sequence-autocast-conv1d", "sequence-autocast-conv3d",
+                        "sequence-autocast-sliding-window",  # fp16-infer-2
                         # fp16-infer-1 end
                         # nn-layers-3d begin (tools/identity_lanes/nn_layers3d.py)
                         "sequence-composed-conv-transpose3d", "sequence-composed-upsample3d",
@@ -324,10 +325,11 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-conv3d end
                        "sequence-composed-unet": "UNet under the dice and dice_ce losses",  # nn-unet-2
                        # fp16-infer-1 begin
-                       "sequence-autocast-unet": "UNet predict_autocast: conv2d, the norms, transposed and bilinear upsampling",
-                       "sequence-autocast-dense": "Sequential predict_autocast: linear, the activations, layer_norm, residual",
-                       "sequence-autocast-conv1d": "Sequential predict_autocast: conv1d on the float32 input, avg_pool1d",
-                       "sequence-autocast-conv3d": "Sequential predict_autocast: conv3d and the 3-D pools",
+                       "sequence-autocast-unet": "UNet predict(dtype=float16): conv2d, the norms, transposed and bilinear upsampling",
+                       "sequence-autocast-dense": "Sequential predict(dtype=float16): linear, the activations, layer_norm, residual",
+                       "sequence-autocast-conv1d": "Sequential predict(dtype=float16): conv1d on the float32 input, avg_pool1d",
+                       "sequence-autocast-conv3d": "Sequential predict(dtype=float16): conv3d and the 3-D pools",
+                       "sequence-autocast-sliding-window": "sliding_window_inference(dtype=float16), 2-D and 3-D, flip",  # fp16-infer-2
                        # fp16-infer-1 end
                        # nn-layers-3d begin
                        "sequence-composed-conv-transpose3d": "Sequential composed: ConvTranspose3d, conv_transpose3d",
@@ -485,6 +487,7 @@ PUBLIC_PENDING_LANES = {
     # fp16-infer-1 begin
     "sequence-autocast-unet": "no reference", "sequence-autocast-dense": "no reference",
     "sequence-autocast-conv1d": "no reference", "sequence-autocast-conv3d": "no reference",
+    "sequence-autocast-sliding-window": "no reference",  # fp16-infer-2
     # fp16-infer-1 end
     # nn-layers-3d begin
     "sequence-composed-conv-transpose3d": "no reference",
