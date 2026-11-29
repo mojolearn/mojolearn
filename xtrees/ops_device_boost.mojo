@@ -10,7 +10,7 @@ serial host loops of `xtrees/ops.mojo` on every GPU build. A GPU install now
 runs them here; the CPU column (`-D MOJOLEARN_COLUMN_CPU`) keeps ops.mojo's
 loops, which were rewritten to the SAME order.
 
-BITS. Every binary64 operation is `checks/soft_f64.mojo`'s integer spelling
+BITS. Every binary64 operation is `core/soft_f64.mojo`'s integer spelling
 (the Apple GPU has no float64; every float64 buffer travels as UInt64
 words): sf64 add / sub / mul / div are the correctly rounded IEEE operations
 the host's hardware double performs (the host's `identical_mul64` is an
@@ -40,7 +40,7 @@ from std.memory import bitcast
 from std.sys import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import identical_exp64, identical_log64, identical_mul64
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_from_int, sf64_is_nan, sf64_log, sf64_lt,
     sf64_mul, sf64_neg, sf64_sub, sf64_to_f32,
 )

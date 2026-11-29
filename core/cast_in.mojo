@@ -20,7 +20,7 @@ column) gives the same bits:
     included); float16 by its exact bit expansion (`f16_to_f32_bits`, NaN ->
     the quiet NaN 0x7FC00000); bfloat16 (weight import's CAST_KIND_BFLOAT)
     by the exact 16-bit shift (`bf16_to_f32_bits`); float64 by round-to-nearest-even narrowing
-    (`checks/soft_f64.mojo::sf64_to_f32`'s statements, the native
+    (`core/soft_f64.mojo::sf64_to_f32`'s statements, the native
     `cast_f64_to_f32` the estimators' input path takes, NaN -> the quiet
     NaN 0x7FC00000); integers by round-to-nearest-even from their exact
     value (`numpy.astype(float32)`'s result); bool to 0.0 or 1.0.
@@ -272,7 +272,7 @@ def int_to_f32_bits(neg: Bool, mag: UInt64) -> UInt32:
 
 @always_inline
 def _jam(a: UInt64, dist: Int) -> UInt64:
-    """`softfloat_shiftRightJam64` (checks/soft_f64.mojo `_jam`)."""
+    """`softfloat_shiftRightJam64` (core/soft_f64.mojo `_jam`)."""
     if dist <= 0:
         return a
     if dist < 63:
@@ -283,7 +283,7 @@ def _jam(a: UInt64, dist: Int) -> UInt64:
 
 @always_inline
 def f64_to_f32_bits(a: UInt64) -> UInt32:
-    """Round-to-nearest-even narrowing: checks/soft_f64.mojo `sf64_to_f32`'s
+    """Round-to-nearest-even narrowing: core/soft_f64.mojo `sf64_to_f32`'s
     statements, inlined for kernel bodies."""
     var s = a >> 63
     var e = Int((a >> 52) & UInt64(0x7FF))
@@ -314,7 +314,7 @@ def f64_to_f32_bits(a: UInt64) -> UInt32:
 
 @always_inline
 def f32_to_f64_bits(b32: UInt64) -> UInt64:
-    """The exact widening (checks/soft_f64.mojo `sf64_from_f32`'s statements;
+    """The exact widening (core/soft_f64.mojo `sf64_from_f32`'s statements;
     a NaN becomes the quiet NaN 0x7FF8000000000000)."""
     var s = b32 >> 31
     var e = Int((b32 >> 23) & UInt64(0xFF))

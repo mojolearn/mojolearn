@@ -132,7 +132,7 @@ from kernel_methods.impl.kernel_ridge.kernel_ridge import (
     kernel_ridge_workspace_floats,
 )
 from checks.numerics import ftz, identical_div, identical_sqrt
-from checks.soft_f64 import sf64_sqrt, sf64_to_f32
+from core.soft_f64 import sf64_sqrt, sf64_to_f32
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.input_device import device_buffer_any_negative
@@ -522,7 +522,7 @@ def krr_sqrt_weights_kernel(
 ):
     """cpu2-l6-bindings: the per-row factor `sqrt(sample_weight)`, the
     binary64 square root of each weight rounded once to float32, on the
-    device (`checks/soft_f64.mojo`: `sf64_sqrt` is correctly rounded and
+    device (`core/soft_f64.mojo`: `sf64_sqrt` is correctly rounded and
     `sf64_to_f32` is round-to-nearest-even, the host loop's
     `Float32(sqrt(w))` word for word; the Apple GPU has no float64). A
     negative weight gives NaN and the caller's device scan refuses it."""

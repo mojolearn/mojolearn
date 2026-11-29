@@ -6,7 +6,7 @@
 `gbdt/host/gbdt_oracle.mojo::apply_scaled_leaves_host`): `cursor + round(leaf * rate)`, the rescaled
 leaf formed once per leaf. Host-safe: no GPU imports."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.soft_f64 import sf64_from_f32, sf64_mul, sf64_to_f32
+from core.soft_f64 import sf64_from_f32, sf64_mul, sf64_to_f32
 
 
 @always_inline

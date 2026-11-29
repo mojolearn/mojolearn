@@ -39,7 +39,7 @@ from std.atomic import Atomic
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
-from checks.soft_f64 import SF64_ONE, sf64_sub
+from core.soft_f64 import SF64_ONE, sf64_sub
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.fold_x_device import fold_x_fill

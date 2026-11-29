@@ -9,7 +9,7 @@ class_likelihood_ratios and classification_report's support total read the
 per-label sums (or the k x k cells) back and finished them over Python lists
 (python/mojolearn/_expansion_metrics.py). Here the same binary64 operations
 run in the program that made the sums, as integer arithmetic on the binary64
-encoding (checks/soft_f64.mojo: correctly rounded add, sub, mul, div, sqrt),
+encoding (core/soft_f64.mojo: correctly rounded add, sub, mul, div, sqrt),
 so the Apple GPU (no float64), NVIDIA, AMD and the host column compute the
 same word. Inputs are a `group_sort` OFF table (unweighted: exact integer
 group sizes, below 2^31) or Float32 PairSums at a group_sum OUT (weighted),
@@ -22,7 +22,7 @@ words, two Float32 words each, low first, as Python's array('q')).
 
 ON in both numeric modes, the only route (the Python tails left the GPU route).
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt, sf64_lt, sf64_is_nan,
     sf64_from_int, sf64_from_f32,
 )

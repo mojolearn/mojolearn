@@ -378,7 +378,7 @@ which already priced the width for the reduction this scratch feeds.
 =================================================================
 """
 
-from checks.soft_f64 import sf64_from_f32
+from core.soft_f64 import sf64_from_f32
 from max.gpu import (
     WARP_SIZE,
     block_dim,

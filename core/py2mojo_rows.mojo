@@ -5,7 +5,7 @@
 One door, `py2mojo_rows(mode, src, dst, params)`, on the GPU bindings (a grid
 kernel, one thread per row, grid-stride) and on the CPU bindings (the same
 per-row function in a host loop). Every value is a binary64 word of
-`checks/soft_f64.mojo` (the Apple GPU has no float64; the words are IEEE's,
+`core/soft_f64.mojo` (the Apple GPU has no float64; the words are IEEE's,
 so NVIDIA, AMD, Apple and the host agree), each operation the one the
 Python line did, in its order, so the outputs keep their bits:
 
@@ -36,7 +36,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.rows_log_word import log_or_inf
 
 from checks.numerics import portable_sqrtf
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN,
     SF64_ONE,
     SF64_SIGN,

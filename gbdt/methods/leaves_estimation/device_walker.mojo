@@ -23,7 +23,7 @@ gbdt-host-loops-12); no GPU fit runs `descent_helpers`' host walker.
 
 THE STATEMENTS, each the host walker's (`descent_helpers.mojo`,
 `pointwise_oracle.mojo`, `step_estimator.mojo`), with every double a
-`checks/soft_f64.mojo` bit pattern (correctly rounded, so the bits of a
+`core/soft_f64.mojo` bit pattern (correctly rounded, so the bits of a
 hardware double unit, on every vendor):
 
   move       next = float(fma(step, double(dir), double(cur)))   (`_move`)
@@ -58,7 +58,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,
@@ -952,7 +952,7 @@ def enqueue_scale_in_place(
 # column (`gbdt/host/gbdt_oracle_multiclass.mojo::_estimate_multi`, one
 # Newton iteration) restates the same statements.
 #
-# THE STATEMENTS, each the host walker's (doubles are `checks/soft_f64.mojo`
+# THE STATEMENTS, each the host walker's (doubles are `core/soft_f64.mojo`
 # bit patterns, correctly rounded, so a hardware double unit's bits):
 #
 #   move       next[i] = float(fma(step, double(dir[i]), double(cur[i])))

@@ -29,7 +29,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceContext, DeviceBuffer
 
-from checks.soft_f64 import sf64_from_f32
+from core.soft_f64 import sf64_from_f32
 from decomposition.estimator import (
     pca_fit_full_host,
     pca_fit_host,

@@ -8,7 +8,7 @@ python/mojolearn/_expansion_metrics.py finished these in Python binary64
 after the device folds (`_row_mean`'s division, the d2 scores' class
 frequency denominators, the DCG discount table, ndcg's per-row ratios and
 mean). Here they run in the program that made the folds, in binary64 as
-integer arithmetic (checks/soft_f64.mojo: correctly rounded + - * / and
+integer arithmetic (core/soft_f64.mojo: correctly rounded + - * / and
 `sf64_log` = `_portable_math.log`), so the Apple GPU, NVIDIA, AMD and the
 host column write the same words. Folds over k classes run in ascending
 class order in ONE unit (k is the class count, a handful); maps over rows or
@@ -72,7 +72,7 @@ ascending order):
   ascending sum over i of max_j (intra_i + intra_j) / dist_ij (inf for a
   zero dist), / k.
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, SF64_INF, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_log,
     sf64_neg, sf64_lt, sf64_gt, sf64_from_int, sf64_from_f32, sf64_to_f32, sf64_sqrt,
 )

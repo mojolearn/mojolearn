@@ -10,7 +10,7 @@ log-likelihood (every vendor, Apple included, which has no float64 unit),
 and the host column (`bindings/_mojolearn_arima_host.mojo`) calls the same
 `arima_ic_bits` per series.
 
-THE ARITHMETIC. `checks/soft_f64.mojo` (integer binary64, correctly
+THE ARITHMETIC. `core/soft_f64.mojo` (integer binary64, correctly
 rounded, the IEEE result): the float32 log-likelihood widened exactly, times
 -2 (exact: a power of two), plus the penalty, ONE rounding. That is the
 float64 `-2.0 * Float64(ll) + pen` the host helper computed, bit for bit,
@@ -26,7 +26,7 @@ differencing), handed over as binary64 bit patterns.
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import inf
 
-from checks.soft_f64 import sf64_add, sf64_from_f32, sf64_mul
+from core.soft_f64 import sf64_add, sf64_from_f32, sf64_mul
 
 #: -2.0 as binary64
 comptime ARIMA_IC_NEG_TWO = UInt64(0xC000000000000000)

@@ -17,7 +17,7 @@ init and the optimizer take.
 THE SAME WORDS ON EVERY COLUMN. The per-row arithmetic is shared with the
 CPU column's builder (`umap/host/sparse_graph_host.mojo`): `ug_row_rho_kern`,
 `ug_row_sigma`, `ug_member` and `ug_merge_weight` below. Their binary64
-steps are `checks/soft_f64.mojo` (integer instructions, correctly rounded,
+steps are `core/soft_f64.mojo` (integer instructions, correctly rounded,
 `sf64_exp` is `portable_exp64` statement for statement), since the Apple GPU
 has no float64; their float32 products go through the pinned `identical_*`
 seams. FAST and IDENTICAL differ only in the sigma search's early exit
@@ -42,7 +42,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_pow64,
 )
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN,
     SF64_ONE,
     SF64_ZERO,

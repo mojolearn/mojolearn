@@ -38,11 +38,11 @@ program, so the host column (x_metrics/host/program.mojo) runs the same code:
 Bits: the host epilogue's correctly rounded fsums become these float-float
 folds (two-sum, then hi + lo), on every vendor and in the host column
 together; every term is the same correctly rounded binary64 operations
-(checks/soft_f64.mojo; `sf64_log` is `_portable_math.log`), Python's int ->
+(core/soft_f64.mojo; `sf64_log` is `_portable_math.log`), Python's int ->
 float conversions correctly rounded (`i2f`). ON in both numeric modes: the
 only route (the Python call of the host epilogue left the GPU route).
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_log, sf64_lt, sf64_neg,
     sf64_from_int,
 )

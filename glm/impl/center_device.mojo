@@ -18,7 +18,7 @@ from core.fold_x_device import fold_x_fill, fold_x_store_into
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
-from checks.soft_f64 import sf64_div, sf64_from_int, sf64_to_f32
+from core.soft_f64 import sf64_div, sf64_from_int, sf64_to_f32
 from glm.impl.center_items import (
     CS_LIMBS, CS_WORDS, exact_add, exact_finish, center_cell, scale_cell,
 )
@@ -246,7 +246,7 @@ def center_buf(
 # The resident Ridge / OLS routes used to download the n_features + 1 exact
 # sums, divide them by rows on the host and upload the float32 means again.
 # One thread per column now does that division on the device in software
-# binary64 (checks/soft_f64.mojo: the correctly rounded IEEE quotient and
+# binary64 (core/soft_f64.mojo: the correctly rounded IEEE quotient and
 # the round-to-nearest-even narrowing, the same words the host's float64
 # `/` and `.cast[float32]` produce on every vendor). The means are still
 # downloaded once, because they are the fit's outputs (mu_, the y mean).

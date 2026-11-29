@@ -10,7 +10,7 @@ tree-score accumulator. A GPU install now runs them here: the caller's
 arrays go up once, grid-wide kernels do the work, the result comes back
 once. The CPU column (`-D MOJOLEARN_COLUMN_CPU`) keeps the serial loops.
 
-BITS. Every binary64 operation is `checks/soft_f64.mojo`'s integer spelling
+BITS. Every binary64 operation is `core/soft_f64.mojo`'s integer spelling
 (the Apple GPU has no float64; every float64 buffer travels as UInt64
 words): `sf64_add/sub/mul/div` are correctly rounded IEEE, the host's
 hardware double ops (the host's `identical_mul64` is an unfused product);
@@ -43,7 +43,7 @@ from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_from_int, sf64_is_nan, sf64_log,
     sf64_lt, sf64_mul, sf64_neg, sf64_sub, sf64_to_f32,
 )

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
-"""Gate for `checks/soft_f64.mojo` (lane hr2-gbdt-host).
+"""Gate for `core/soft_f64.mojo` (lane hr2-gbdt-host).
 
 HOST: every soft operation against the host's hardware double over random
 bit patterns (all exponents, subnormals, zeros, infinities) plus
@@ -22,7 +22,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
 from checks.numerics import portable_exp64, portable_log64
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_exp,

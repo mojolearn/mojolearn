@@ -24,7 +24,7 @@ host ops of `xtrees/ops.mojo` in the same order."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.soft_f64 import SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int, sf64_mul, sf64_to_f32
+from core.soft_f64 import SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int, sf64_mul, sf64_to_f32
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
 from xtrees.ops_device_elem import (
     accumulate_cols_kernel, accumulate_kernel, argmax_rows_kernel, complement_pairs_kernel, normalize_rows_kernel,

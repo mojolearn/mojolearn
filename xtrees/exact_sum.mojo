@@ -23,7 +23,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from checks.soft_f64 import sf64_div
+from core.soft_f64 import sf64_div
 from xtrees.glue_device import widen_f32_word
 from xtrees.ops_device import _ctx
 

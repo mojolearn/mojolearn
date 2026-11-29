@@ -8,7 +8,7 @@ The transform used to run entirely on the host in Float64 after the device
 k-NN. Every query row is independent (training coordinates never move), so
 each stage is one thread per row on the device. The binary64 steps (the
 sigma bisection, the memberships' exp, the edge schedule's ratio and
-products, the attraction term's pow) are `checks/soft_f64.mojo` (integer
+products, the attraction term's pow) are `core/soft_f64.mojo` (integer
 instructions, correctly rounded; `sf64_exp` and `sf64_pow` are
 `portable_exp64` and `portable_pow64` statement for statement), since the
 Apple GPU has no float64. Float32 steps go through the pinned seams
@@ -29,7 +29,7 @@ code raised; `tr_raise` turns a code into that message.
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE,
     SF64_SIGN,
     SF64_ZERO,

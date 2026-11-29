@@ -168,7 +168,7 @@ from gbdt.methods.leaves_estimation.device_walker import (
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from gbdt.methods.cursor_rescale import rescaled_leaf
-from checks.soft_f64 import sf64_div, sf64_from_f32, sf64_from_int, sf64_neg, sf64_to_f32
+from core.soft_f64 import sf64_div, sf64_from_f32, sf64_from_int, sf64_neg, sf64_to_f32
 from gbdt.targets.heldout_loss_bits import heldout_loss_bits
 from gbdt.methods.kernel.two_level_leaves import (
     TL_BLOCK,

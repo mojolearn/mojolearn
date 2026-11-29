@@ -209,7 +209,7 @@ index 8a0a5aa57f..4414eedcd9 100644
  from std.memory import bitcast
 +from std.sys import is_defined
  
- from checks.soft_f64 import (
+ from core.soft_f64 import (
      SF64_INF, SF64_NAN, SF64_SIGN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_log,
 @@ -300,6 +301,8 @@ def pca_mle_rank_host(sp: F32Ptr, d: Int, n: Int, s: F32Ptr) -> Int:
              mle_part_at(sp, d, n, r, t, s)

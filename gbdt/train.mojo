@@ -137,7 +137,7 @@ from checks.numerics import (
 from checks.numerics import ftz as _hr2_ftz
 from gbdt.grid_creator.gls_borders_device import device_float_borders
 from core.device_scan import device_first_nonfinite
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,

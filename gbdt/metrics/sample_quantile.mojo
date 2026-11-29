@@ -145,7 +145,7 @@ def bfa_tree_sum(vals: List[Float64]) -> Float64:
     `BFA_FOLD_TPB / 2` .. 1); the chunk sums are the next level's input and
     the levels repeat until one value remains. The order is a function of
     `len(vals)` alone: the device folds of `optimal_const_device.mojo` add the
-    same pairs in the same order through `checks/soft_f64.mojo` (IEEE binary64,
+    same pairs in the same order through `core/soft_f64.mojo` (IEEE binary64,
     round to nearest even), so the host column and every vendor agree."""
     if len(vals) == 0:
         return Float64(0.0)

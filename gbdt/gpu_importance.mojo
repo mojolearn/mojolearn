@@ -32,7 +32,7 @@ copy) go through the resident predict's kernels
 `gbdt/models/kernel/combination_code.mojo` for the tree CTRs), which write
 the model columns, column-major, straight into the buffer launch 2 reads.
 Those kernels compute the host statements' words (every float32 operation
-correctly rounded once, `checks/soft_f64.mojo`), so the host column's
+correctly rounded once, `core/soft_f64.mojo`), so the host column's
 `gbdt_importance_model_x` and every vendor give the same model columns. The
 refusal words come home with the results. No row visits the host.
 """

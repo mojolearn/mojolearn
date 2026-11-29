@@ -6,7 +6,7 @@
 `OverfittingDetector.add_error` + `is_need_stop`
 (gbdt/overfitting_detector/overfitting_detector.mojo) as the boosting loop's
 criterion. The state is binary64 bit patterns (the Apple GPU has no float64;
-checks/soft_f64 is correctly rounded, so the words are the host detector's).
+core/soft_f64 is correctly rounded, so the words are the host detector's).
 The host twin is `OverfittingDetector` itself: the same operations in the same
 order (its `exp` is `sf64_exp`).
 """
@@ -16,7 +16,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_div, sf64_exp, sf64_is_nan, sf64_lt, sf64_mul, sf64_neg, sf64_sub,
 )
 from core.step_gate import STEP_DONE, STEP_ITER, STEP_STOP_ITER, StepI32

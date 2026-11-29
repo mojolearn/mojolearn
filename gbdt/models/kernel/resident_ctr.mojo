@@ -28,7 +28,7 @@ staging kernel reads as before:
 THE SAME BITS AS THE HOST. Every float32 operation of the host statements
 (`(count + prior_num) / (total + prior_denom)`, `(ctr + shift) * scale`, the
 int-to-float conversions) is computed as the correctly rounded soft-float64
-result narrowed once (`checks/soft_f64.mojo`), which is the correctly rounded
+result narrowed once (`core/soft_f64.mojo`), which is the correctly rounded
 float32 result of that one operation on every vendor: no contraction, no
 approximate division, subnormals honored. The comparisons and the integer
 key arithmetic are exact. The host column (`gbdt/train.mojo::predict_floats`)
@@ -51,7 +51,7 @@ from core.device_zero import enqueue_fill
 from core.transfer import transfer_upload_list, transfer_upload_ptr
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_from_f32,

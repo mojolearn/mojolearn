@@ -130,7 +130,7 @@ from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from core.pinned_reduce import halving_block_sum
 from checks.fixed_point import choose_scale
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_from_f32,
@@ -298,7 +298,7 @@ comptime IDN_ORD_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: tree's score-noise std dev and fixed-point scale are formed ON THE DEVICE
 #: (`_ord_std_scale_kernel`, one thread of control plane) from the noise sum
 #: and the two magnitudes, which never come to the host: the std through
-#: the correctly rounded `sf64_sqrt` (checks/soft_f64.mojo), the scale by
+#: the correctly rounded `sf64_sqrt` (core/soft_f64.mojo), the scale by
 #: `choose_scale_kernel`'s exact integer search; the host does not read the
 #: two floats back (see below) and does no arithmetic on the
 #: data. The statements are the host's, `Float32(mult * sqrt(s2 / (count +

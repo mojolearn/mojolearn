@@ -67,7 +67,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from gbdt.methods.leaves_estimation.searcher_leaf_body import searcher_leaf_value
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,
@@ -91,7 +91,7 @@ from checks.soft_f64 import (
 #: walker's one step on the host (`descent_helpers.mojo`: Float64 divide,
 #: regularize), upload the leaf values and drain again. Now
 #: `newton_one_step_kernel` takes that step from the device sums in
-#: soft-float64 (`checks/soft_f64.mojo`, IEEE double in integer arithmetic,
+#: soft-float64 (`core/soft_f64.mojo`, IEEE double in integer arithmetic,
 #: the same on every vendor), the cursor add reads its output, and the task
 #: drains ONCE. The values are the host walker's bit for bit (correctly
 #: rounded double add, divide and narrowing), so the host column is
@@ -120,7 +120,7 @@ comptime IDN_EST_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: reconstruction, the lambda diagonal, the Cholesky factor and the two
 #: triangular solves, the not-PD fallback (gradient untouched, DEVIATION
 #: 74), the narrowing, the walker's fused move, Regularize and the gauge
-#: projection, in soft-float64 (`checks/soft_f64.mojo`: correctly rounded
+#: projection, in soft-float64 (`core/soft_f64.mojo`: correctly rounded
 #: add/sub/fma/div/sqrt, the same integer code on every vendor). Each step
 #: is the host walker's operation for operation (the host `fma` is the
 #: soft `fma`, the host `sqrt` the soft correctly rounded `sqrt`), so the

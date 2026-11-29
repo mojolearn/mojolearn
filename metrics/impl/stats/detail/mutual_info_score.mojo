@@ -49,7 +49,7 @@ from metrics.impl.stats.detail.sf_epilogue_core import (
     sf_to_f64,
     sf64_from_i64,
 )
-from checks.soft_f64 import sf64_div
+from core.soft_f64 import sf64_div
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,

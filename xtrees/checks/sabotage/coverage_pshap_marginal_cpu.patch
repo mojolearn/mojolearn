@@ -2,7 +2,7 @@ diff --git a/xtrees/agnostic.mojo b/xtrees/agnostic.mojo
 index 057020e558..ba51f4ea51 100644
 --- a/xtrees/agnostic.mojo
 +++ b/xtrees/agnostic.mojo
-@@ -33,6 +33,7 @@ from checks.soft_f64 import (
+@@ -33,6 +33,7 @@ from core.soft_f64 import (
      sf64_from_f32, sf64_to_int, sf64_log,
  )
  from std.memory import bitcast

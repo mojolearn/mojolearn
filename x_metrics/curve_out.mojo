@@ -30,7 +30,7 @@ same code and every vendor writes the same words:
 Arithmetic: every Float32 word widens exactly from its bits (no flush, as
 the host epilogue's Float64() widening); the divisions, the DET subtraction
 and the precision denominator are correctly rounded binary64 operations in
-checks/soft_f64.mojo, the same IEEE results the host epilogue's hardware
+core/soft_f64.mojo, the same IEEE results the host epilogue's hardware
 operations gave for finite operands, on every vendor including the Apple
 GPU (no Float64). A NaN result is the canonical quiet NaN everywhere.
 Comparisons of Float32 curve words are on their bits (+0 == -0, a NaN
@@ -39,7 +39,7 @@ ON in both numeric modes: this is the only route (no `_OFF` arm; the Python
 call of the host epilogue left the GPU route).
 """
 from std.memory import bitcast
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN, SF64_INF, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt,
     sf64_is_nan, sf64_neg, sf64_from_f32,
 )

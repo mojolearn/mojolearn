@@ -17,7 +17,7 @@ from std.memory import bitcast
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from checks.numerics import ftz, identical_sigmoid
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
     sf64_add,
@@ -92,7 +92,7 @@ def _entry_softmax_range(
     soft binary64 (integers): one device thread a row."""
     for r in range(lo, hi):
         # lane hr2-gbdt-host: `resident_link_kernel`'s softmax row,
-        # in soft binary64 (checks/soft_f64.mojo), so this column
+        # in soft binary64 (core/soft_f64.mojo), so this column
         # and every GPU column compute the same words
         var mx = SF64_ZERO
         for k in range(eff):

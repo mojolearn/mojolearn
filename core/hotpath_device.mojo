@@ -7,7 +7,7 @@ Each function here takes the SAME host addresses its host helper takes,
 uploads them, does the per-row work in kernels (one thread per row, or a
 radix sort plus a scan where the host loop was order-dependent), and downloads
 the result. Integers, comparisons and bit moves only (float64 through
-`checks/soft_f64.mojo` words, because the Apple GPU has no float64), so the
+`core/soft_f64.mojo` words, because the Apple GPU has no float64), so the
 bytes are the host helper's on NVIDIA, AMD and Apple; the host helper stays
 the host column and the refusal path (a device twin that sees an input its
 host helper would refuse reports it, and the binding reruns the host helper,
@@ -28,7 +28,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz, portable_cosf
 from metrics.checks.pinned_sum import canonicalize_nan
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_floor,

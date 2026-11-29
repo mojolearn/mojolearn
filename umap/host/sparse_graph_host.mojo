@@ -7,7 +7,7 @@ A GPU fit builds the graph on the device
 (`umap/sparse_graph.mojo::sparse_fuzzy_simplicial_graph_device`). Both call
 the same per-row statements (`ug_row_rho_kern`, `ug_row_sigma`, `ug_member`,
 `ug_merge_weight` in `umap/sparse_graph.mojo`): binary64 arithmetic through
-`checks/soft_f64.mojo` (integer instructions, correctly rounded), float32
+`core/soft_f64.mojo` (integer instructions, correctly rounded), float32
 through the pinned `identical_*` seams. So the two columns return the same
 words by construction. Rows are independent, so the host threads split rows
 and change no statement or order within a row.
@@ -19,7 +19,7 @@ existing weight policy.
 """
 
 from checks.numerics import ftz
-from checks.soft_f64 import sf64_is_nan, sf64_to_f32
+from core.soft_f64 import sf64_is_nan, sf64_to_f32
 from core.host_predict_threads import (
     host_list_ptr,
     host_predict_chunk,

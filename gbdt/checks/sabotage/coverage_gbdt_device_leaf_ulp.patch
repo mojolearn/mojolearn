@@ -5,7 +5,7 @@ index 4fa1da9ca1..2c07b7dbf8 100644
 @@ -7,6 +7,7 @@
  leaf formed once per leaf. Host-safe: no GPU imports."""
  from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
- from checks.soft_f64 import sf64_from_f32, sf64_mul, sf64_to_f32
+ from core.soft_f64 import sf64_from_f32, sf64_mul, sf64_to_f32
 +from std.memory import bitcast as _sab_bitcast
  
  

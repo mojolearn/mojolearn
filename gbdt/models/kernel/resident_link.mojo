@@ -16,7 +16,7 @@ so both are one GPU thread per element / row here:
   * `resident_link_kernel`: one thread per row, the mode's transform over
     the plane-major cursor, written in the caller's row-major layout.
 
-The double-precision links are `checks/soft_f64.mojo` (integer arithmetic
+The double-precision links are `core/soft_f64.mojo` (integer arithmetic
 on the binary64 encoding: the Apple GPU has no float64), so every vendor and
 the host column (`bindings/_mojolearn_gbdt_host.mojo`) compute the same
 words. A float32 output is flushed to its signed zero when subnormal and the
@@ -27,7 +27,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
     sf64_add,

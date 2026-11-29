@@ -150,7 +150,7 @@ from gbdt.data.permutation import TRandom
 from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, unsafe_memcpy
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_from_f32,
     sf64_from_int,

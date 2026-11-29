@@ -47,7 +47,7 @@ from max.gpu.sync import barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul, identical_mul64
 from x_cluster.bodies import FPtr, IPtr, SPLITMIX_GAMMA, SplitMix64, splitmix_at
-from checks.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
+from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
 
 # Default in FAST on Apple since the M3 A/B (lane/apple-fast-cluster aaef7b261,
 # n=1, Istella): minibatch-kmeans 388 -> 352 ms, silhouette .1167 -> .1182.
@@ -468,7 +468,7 @@ def _mbf_wdraw_kernel(idx: IPtr, m: Int32, cum: UPtr, n: Int32, state: UInt64):
     thread a draw), on the device (lane cpu4-misc). `cum` holds the host's
     ascending Float64 cumulative weights as their bit patterns; the draw
     `unit() * cum[n - 1]` and the side-left search run in soft binary64
-    (`checks/soft_f64`: integer instructions, correctly rounded), so every
+    (`core/soft_f64`: integer instructions, correctly rounded), so every
     vendor, Apple included, writes the host loop's indices exactly."""
     var t = Int(block_idx.x) * MBF_TPB + Int(thread_idx.x)
     if t < Int(m):

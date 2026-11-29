@@ -13,7 +13,7 @@ operations below:
     sequences, the host's SSE2 / NEON double unit); every product is `pinned_mul_f64` (never fused into a
     neighbour, checks/numerics.mojo); exp and log are `portable_exp64` / `portable_log64`, one arithmetic of
     explicit fused multiply-adds, IEEE divisions and bit work (the host's `identical_exp64` / `identical_log64`).
-  * Apple GPU: checks/soft_f64.mojo, Berkeley SoftFloat's correctly rounded add, sub, mul, div and sqrt on the
+  * Apple GPU: core/soft_f64.mojo, Berkeley SoftFloat's correctly rounded add, sub, mul, div and sqrt on the
     integer encoding, and `sf64_exp` / `sf64_log`, which are `portable_exp64` / `portable_log64` statement for
     statement over those operations.
 Every result is the IEEE round-to-nearest-even word, so the host, NVIDIA, AMD and Apple columns hold the same words.
@@ -28,7 +28,7 @@ from std.math import sqrt
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu, is_gpu
 from checks.numerics import pinned_mul_f64, portable_exp64, portable_log64
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_exp, sf64_log, sf64_lt, sf64_neg, sf64_sqrt, sf64_from_int,
 )
 

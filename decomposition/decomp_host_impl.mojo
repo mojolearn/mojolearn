@@ -22,7 +22,7 @@ from core.classical_host_predict import (
 from core.host_predict_threads import HostF32Ptr, host_predict_task_count
 from decomposition.host.pca_full_oracle import host_pca_fit_full, host_pca_full_validate
 from decomposition.impl.pca_rank import pca_rank_finish
-from checks.soft_f64 import sf64_from_f32
+from core.soft_f64 import sf64_from_f32
 from std.memory import bitcast
 from x_decomp.pca_mle import mle_scratch_words, pca_mle_rank_host
 from x_decomp.cells import F32Ptr

@@ -24,7 +24,7 @@ of words at three points, and raised with the old messages.
 Numerical contract: the per-row statements are `umap/transform_rows.mojo`,
 shared with the host column (`umap/host/umap_oracle.mojo::host_umap_transform`),
 so every column computes the same words: binary64 steps in the portable soft
-arithmetic (`checks/soft_f64.mojo`; the Apple GPU has no float64), float32
+arithmetic (`core/soft_f64.mojo`; the Apple GPU has no float64), float32
 steps through the pinned seams under the flush model. Refinement uses this
 repository's SplitMix64 counter and floor-difference schedule, not umap-learn's
 RNG and epochs-per-sample. Query batching does NOT change results: the sigma

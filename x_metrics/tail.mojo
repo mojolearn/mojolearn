@@ -11,7 +11,7 @@ binary64 finalizations. This file holds the shared pieces:
 - binary64 words in the float32 arena (two words, low first, as Python's
   array('d') lays them out), read and written as integers so the Apple GPU,
   which has no float64, computes the same word as NVIDIA, AMD and the host
-  column (checks/soft_f64.mojo: correctly rounded + - * / sqrt);
+  column (core/soft_f64.mojo: correctly rounded + - * / sqrt);
 - `off_diff` (op 56): a `group_sort` OFF table's group sizes, one unit per group;
 - `flag_scan` (op 57): one unit per value; a value that fails the test stores
   1 in the flag word. Every writer stores the same word, so the result is
@@ -26,7 +26,7 @@ only route (the Python and host-binding forms left the GPU route).
 """
 from std.memory import bitcast
 from std.math import isfinite
-from checks.soft_f64 import SF64_NAN, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_gt, sf64_from_int, sf64_from_f32
+from core.soft_f64 import SF64_NAN, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_gt, sf64_from_int, sf64_from_f32
 from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu
 
 comptime OP_OFF_DIFF = 56

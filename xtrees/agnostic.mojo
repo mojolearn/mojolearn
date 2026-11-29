@@ -12,7 +12,7 @@ synthetic budget), xtrees/agnostic_host.mojo (the CPU column) runs the same
 units in ascending `t`. Only the model call stays in Python, once per chunk:
 the model is the caller's function.
 
-Every float64 step is `checks/soft_f64.mojo` (correctly rounded binary64 on
+Every float64 step is `core/soft_f64.mojo` (correctly rounded binary64 on
 integer words, the Apple GPU having no float64), so the device writes the
 words the host's IEEE double unit writes: the background means are the
 row-order sums of `block_mean`, the logit link is `identical_log64`'s
@@ -28,7 +28,7 @@ schedule): sample pairs (a draw, then its complement), no de-duplication,
 each sample weighted weight_left / samples_left; the full-subset part is
 shap's enumeration, unranked per sample.
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt, sf64_gt, sf64_from_int,
     sf64_from_f32, sf64_to_int, sf64_log,
 )

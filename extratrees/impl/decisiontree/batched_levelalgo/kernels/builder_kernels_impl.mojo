@@ -9,7 +9,7 @@ RandomSplitter, instead of cuML's quantile histogram (DEVIATION 137).
 
 # TOMBSTONE: MOJOLEARN_TREES_T14_EXACT (DELETE-ARM, opt-in, no A/B recorded, rule a; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at c3a84428df.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T14_EXACT.expdel2-41-trees.patch; record in docs/TOMBSTONES.md.
-from checks.soft_f64 import sf64_from_f32
+from core.soft_f64 import sf64_from_f32
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 

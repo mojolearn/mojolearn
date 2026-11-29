@@ -5,7 +5,7 @@
 (lane cpu2-l4-modelsel, 2026-10-04).
 
 Integers, shifts and bit moves only: float64 is handled as its 64-bit word
-(the Apple GPU has no float64), through `checks/soft_f64.mojo` for the
+(the Apple GPU has no float64), through `core/soft_f64.mojo` for the
 float32 widening and narrowing and through `msel_i64_to_f64_bits` for an
 integer, so the device and the host column write the same bytes on NVIDIA,
 AMD, Apple and the CPU. Every function is `@always_inline` (a pointer must
@@ -16,7 +16,7 @@ The dtype codes are those of `bindings/hotpath_helpers.mojo` (HP_F32 ...).
 
 from std.memory import bitcast
 
-from checks.soft_f64 import sf64_from_f32, sf64_to_f32
+from core.soft_f64 import sf64_from_f32, sf64_to_f32
 
 comptime MSEL_F32 = 0
 comptime MSEL_F64 = 1

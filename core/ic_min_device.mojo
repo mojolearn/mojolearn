@@ -8,7 +8,7 @@ the series on the host. One thread per series here, the host column's
 statements (`bindings/hotpath_helpers.mojo`): ic = -2 llf + penalty, then
 `np.argmin`'s running rule (the first minimum; a NaN taken as the minimum,
 the first NaN wins). The float64 form is soft binary64
-(`checks/soft_f64.mojo`: correctly rounded, integer instructions, so Apple
+(`core/soft_f64.mojo`: correctly rounded, integer instructions, so Apple
 too); -2 llf is exact, so the one rounding is the add, the host's. A NaN
 criterion is the canonical quiet NaN on both columns (the host column
 canonicalizes it the same way since this lane).
@@ -18,7 +18,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceContext
 
 from checks.numerics import ftz
-from checks.soft_f64 import SF64_NAN, sf64_add, sf64_from_f32, sf64_is_nan, sf64_lt, sf64_mul
+from core.soft_f64 import SF64_NAN, sf64_add, sf64_from_f32, sf64_is_nan, sf64_lt, sf64_mul
 
 comptime _TPB = 256
 comptime _F32 = MutPointer[Float32, MutAnyOrigin]

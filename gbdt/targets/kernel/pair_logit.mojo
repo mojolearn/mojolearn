@@ -75,7 +75,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz
 from gbdt.apple_fast_tree_experiments import AFT_N07, AFT_N08
-from checks.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier

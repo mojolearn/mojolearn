@@ -55,7 +55,7 @@ from gbdt.methods.greedy_subsets_searcher.kernel.split_resolve import (
     leaf_winner_fold_kernel,
 )
 from std.memory import bitcast, unsafe_memcpy
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_from_f32,
@@ -1742,7 +1742,7 @@ def dw_leaf_values_kernel(
     out_values: MutPointer[Float32, MutAnyOrigin],
 ):
     """The non-symmetric searcher's own leaf values (lane cpu3-gbdt-a), the
-    host tail's statements in soft-float64 (`checks/soft_f64.mojo`, IEEE
+    host tail's statements in soft-float64 (`core/soft_f64.mojo`, IEEE
     double in integer arithmetic, the same bits on every vendor), one
     thread per final leaf:
 
@@ -1798,7 +1798,7 @@ def dw_lg_final_sums_kernel(
     sums64: MutPointer[UInt64, MutAnyOrigin],
 ):
     """The lossguide exact replay's per-final-leaf double sums, one thread
-    per (final leaf, stat), in soft-float64 (`checks/soft_f64.mojo`, the
+    per (final leaf, stat), in soft-float64 (`core/soft_f64.mojo`, the
     same bits on every vendor and as the host double add it replaces):
 
         kept (folded back):  s = double(node_stats[node][stat])

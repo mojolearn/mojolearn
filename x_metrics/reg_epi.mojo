@@ -10,7 +10,7 @@ NaN flags, the Float32 broadcast means the next program uploaded, the
 r2 / explained variance / d2 assembly and the multioutput averages; the
 Tweedie domain took an O(n) host min. Here the same binary64 operations, in
 the same order, run in the program that made the sums, as integer arithmetic
-on the binary64 encoding (checks/soft_f64.mojo: correctly rounded + - * /
+on the binary64 encoding (core/soft_f64.mojo: correctly rounded + - * /
 sqrt, what a hardware double returns), so the Apple GPU (no float64), NVIDIA,
 AMD and the host column write the word Python wrote. Binary64 values are two
 arena words, low first (x_metrics/tail.mojo st64 / ld64 = array('d')).
@@ -37,7 +37,7 @@ output t < D), AVG is one unit (t = 0) folding D values in ascending order:
 
 ON in both numeric modes, the only route (the Python tails left the GPU route).
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, SF64_INF, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt,
     sf64_is_nan, sf64_from_int, sf64_from_f32, sf64_to_f32,
 )

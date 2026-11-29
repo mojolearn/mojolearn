@@ -18,7 +18,7 @@ A NaN p gives the quieted NaN operand (x86 and ARM `1.0 - nan`).
 """
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from checks.soft_f64 import SF64_ONE, sf64_sub
+from core.soft_f64 import SF64_ONE, sf64_sub
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
 
 

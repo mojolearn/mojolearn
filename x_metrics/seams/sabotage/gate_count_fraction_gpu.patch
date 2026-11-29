@@ -2,7 +2,7 @@ diff --git a/x_metrics/cm_epi.mojo b/x_metrics/cm_epi.mojo
 index 1ec744ad8b..479c005f2c 100644
 --- a/x_metrics/cm_epi.mojo
 +++ b/x_metrics/cm_epi.mojo
-@@ -28,6 +28,7 @@ from checks.soft_f64 import (
+@@ -28,6 +28,7 @@ from core.soft_f64 import (
  )
  from x_metrics.common import FP, IP, p, ld, ldi, sti
  from x_metrics.tail import st64, ld64, is0, cnt_at, sum_at

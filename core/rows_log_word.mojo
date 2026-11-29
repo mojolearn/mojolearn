@@ -6,7 +6,7 @@ the host column (`core/classical_host_predict.mojo`) share one statement
 list: log(p) for p > 0 (`sf64_log`), -inf at +-0, NaN otherwise."""
 # ne2-g-linear (N361): moved here unchanged from core/py2mojo_rows.mojo so the
 # host qn_proba log runs the same words on host tasks.
-from checks.soft_f64 import SF64_NAN, SF64_SIGN, SF64_ZERO, sf64_gt, sf64_is_nan, sf64_log
+from core.soft_f64 import SF64_NAN, SF64_SIGN, SF64_ZERO, sf64_gt, sf64_is_nan, sf64_log
 
 comptime _NEG_INF_WORD = UInt64(0xFFF0000000000000)
 

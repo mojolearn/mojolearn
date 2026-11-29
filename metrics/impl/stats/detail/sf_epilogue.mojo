@@ -7,7 +7,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.soft_f64 import SF64_ZERO, sf64_add, sf64_div
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_div
 from metrics.impl.stats.detail.sf_epilogue_core import (
     IDN_METRIC_EPI, EPI_CH, sf64_from_i64, entropy_term, mi_term, n_c_two_i, ari_value, sf_to_f64,
 )

@@ -11,7 +11,7 @@ in the binding (lane thin-core, 2026-10-21: a pure move, no bit change).
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.py2mojo_rows import rows_log_device_buffers
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_gt, sf64_neg,
     sf64_sub, sf64_mul, sf64_to_f32,
 )
@@ -50,7 +50,7 @@ def ridge_multi_icpt_kernel(
 ):
     """cpu2-l6-bindings: `icpt[j] = ymean[j] - xmean . coef[j, :]`, one
     thread per target, the host loop's statements over
-    `checks/soft_f64.mojo`'s binary64 (the Apple GPU has no float64): each
+    `core/soft_f64.mojo`'s binary64 (the Apple GPU has no float64): each
     product of two widened floats is exact, the sum is serial ascending in
     features, the difference and the narrowing are round-to-nearest-even,
     which are the words the host loop wrote."""
@@ -84,7 +84,7 @@ def qn_sigmoid_kernel(
     """The binary `predict_proba` link on the device, one thread per row,
     grid-stride (cpu-gpu-cleanup w2-core-scope; was `qn_sigmoid_host` on
     the host, DEVIATION 549): `p1 = 1 / (1 + exp(-z))`, `p0 = 1 - p1` over
-    `checks/soft_f64.mojo`'s binary64 (the Apple GPU has no float64;
+    `core/soft_f64.mojo`'s binary64 (the Apple GPU has no float64;
     `sf64_exp` is `portable_exp64` statement for statement). Under
     IDENTICAL these are the host column's words
     (`core/classical_host_predict.mojo::host_qn_sigmoid`). `dst` receives
@@ -109,7 +109,7 @@ def qn_softmax_kernel(
     """The multinomial `predict_proba` link on the device, one thread per
     row, grid-stride (cpu-gpu-cleanup t-gbdt). `qn_softmax_host`'s
     statements (`glm/estimator.mojo`, lane/logistic-multiclass) over
-    `checks/soft_f64.mojo`'s binary64 (the Apple GPU has no float64; the
+    `core/soft_f64.mojo`'s binary64 (the Apple GPU has no float64; the
     soft ops are IEEE round-to-nearest, `sf64_exp` is `portable_exp64`
     statement for statement): `m` the first maximum under a strict `>` from
     the first entry, `s` the serial ascending sum of `exp(z_c - m)`,

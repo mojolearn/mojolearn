@@ -10,7 +10,7 @@ integer histogram (k ints) or contingency matrix (k^2 ints) back. DEVIATION
 `identical_log`, about seven digits against the Float64 reference.
 
 Under IDN_METRIC_EPI (IDENTICAL) the epilogue is integer arithmetic on the binary64
-encoding (checks/soft_f64.mojo: correctly rounded add, mul, div, fma and
+encoding (core/soft_f64.mojo: correctly rounded add, mul, div, fma and
 the portable log), run in device kernels next to the counts, and one
 binary64 word comes back instead of k or k^2 ints:
 
@@ -40,7 +40,7 @@ binding import it); the kernels and device entries are sf_epilogue.mojo.
 from std.memory import bitcast
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, _norm_round_pack, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_fma, sf64_neg, sf64_log,
 )
 
@@ -59,7 +59,7 @@ comptime _SF_TWO = UInt64(0x4000000000000000)
 @always_inline
 def sf64_from_i64(i: Int) -> UInt64:
     """SoftFloat's `i64_to_f64`: the correctly rounded binary64 of any
-    |i| < 2^63 (checks/soft_f64.mojo `sf64_from_int` is exact only below
+    |i| < 2^63 (core/soft_f64.mojo `sf64_from_int` is exact only below
     2^53; a_i * b_j and the pair-count sums reach 2^62)."""
     if i == 0:
         return SF64_ZERO

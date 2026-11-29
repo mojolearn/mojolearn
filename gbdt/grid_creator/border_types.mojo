@@ -21,7 +21,7 @@ of a chunk, on the sorted keys:
     `TGreedyBinarizer<MaxSumLog>` with the other penalty, the same heap);
   * MaxLogSum / MinEntropy: `exact_column`, `_exact_best_split`'s E_RLM2
     dynamic program statement for statement, every double operation in soft
-    binary64 (`checks/soft_f64.mojo`; the Apple GPU has no float64) and the
+    binary64 (`core/soft_f64.mojo`; the Apple GPU has no float64) and the
     penalty read from a table (`border_table_entry`): the DP's penalty
     arguments are differences of integer count sums, so `Penalty(w)` for
     `w` in `[0, sample]` is every value it can ask for.
@@ -40,7 +40,7 @@ add/mul/div are what soft binary64 returns).
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from checks.numerics import ftz, pinned_mul_f32, portable_divf
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_from_int,
     sf64_gt,

@@ -15,7 +15,7 @@ to run on every fit, transform and predict entry:
 Each takes the SAME host addresses its host helper takes, uploads them, does
 the per-element work in kernels and downloads the result (one status word for
 the predicates). Bit moves, integer compares and the float64 narrowing by
-`checks/soft_f64.mojo` words only, so the bytes are the host helper's on
+`core/soft_f64.mojo` words only, so the bytes are the host helper's on
 NVIDIA, AMD and Apple. The host helpers stay: they are the host column (core
 host binding, CPU inference bindings) and the refusal path (an input a twin
 does not cover, or would read out of bounds, reruns the host helper, which

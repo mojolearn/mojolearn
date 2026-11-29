@@ -19,7 +19,7 @@ and total) folds field by field with the same tree, p[j * W + q].
 
 The device spelling is `fold_tree_pass_kernel` (one launch per pass, one
 thread per (pair, field), float64 as binary64 words through
-checks/soft_f64.mojo, the Apple GPU having no float64); the host spelling is
+core/soft_f64.mojo, the Apple GPU having no float64); the host spelling is
 `fold_tree_host`. soft_f64's add is the correctly rounded IEEE add, so both
 columns produce the same words. Old (sequential) bits are gone on every
 column at once: only same bits across hardware matter.
@@ -29,7 +29,7 @@ files may both import it."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.soft_f64 import sf64_add
+from core.soft_f64 import sf64_add
 
 #: rows per chunk partial (the same constant on every column).
 comptime FOLD_CHUNK = 256

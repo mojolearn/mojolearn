@@ -29,7 +29,7 @@ from std.sys.compile import is_defined
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul, identical_div, identical_exp, identical_sigmoid,
 )
-from checks.soft_f64 import sf64_add, sf64_mul, sf64_from_f32
+from core.soft_f64 import sf64_add, sf64_mul, sf64_from_f32
 from xtrees.ops import draw
 
 comptime DART_PIN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -324,7 +324,7 @@ def dart_predict_unit(
     a leaf where left is -1). A walk that leaves its tree sets bad[0] and
     the tree adds nothing; the caller raises.
 
-    BITS. float64 words (UInt64), every operation `checks/soft_f64.mojo`'s
+    BITS. float64 words (UInt64), every operation `core/soft_f64.mojo`'s
     correctly rounded binary64: the product sf64_mul(coef, widen(value)),
     then one sf64_add onto the running score, per tree in ascending order.
     That is main's per-tree `tree_score_add` (`acc + identical_mul64(w,

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """DEVIATION 2832's float64 class probability as software binary64
-(`checks/soft_f64.mojo`), so the device computes it on EVERY vendor, the
+(`core/soft_f64.mojo`), so the device computes it on EVERY vendor, the
 Apple GPU (no float64) included (cpu-gpu-cleanup c-gp-kernel, 2026-10-02:
 the GPU binding downloaded the latent mean and variance and ran
 `gpc_proba` on host threads).
@@ -35,7 +35,7 @@ the same source.
 from std.memory import bitcast
 
 from checks.numerics import ftz
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_FRAC,
     SF64_HIDDEN,
     SF64_INF,

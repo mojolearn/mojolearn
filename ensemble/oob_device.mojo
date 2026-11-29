@@ -10,7 +10,7 @@ masks and walked every (tree, row) on the host with
 Now one thread per row walks, in increasing tree order, every tree whose
 mask says the row is OUT of bag, adds the leaf's outputs into a binary64
 accumulator and divides by the row's count. Metal has no Float64, so the
-accumulator is the soft binary64 of `checks/soft_f64.mojo` (correctly
+accumulator is the soft binary64 of `core/soft_f64.mojo` (correctly
 rounded add and divide on UInt64 words): the SAME IEEE results the host's
 hardware Float64 chain produces, in the same order, so the
 `oob_decision_function_` / `oob_prediction_` words do not move and every
@@ -40,7 +40,7 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN,
     SF64_ONE,
     SF64_SIGN,

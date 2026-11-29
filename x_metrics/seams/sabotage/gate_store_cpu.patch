@@ -119,7 +119,7 @@ diff --git a/x_metrics/contingency.mojo b/x_metrics/contingency.mojo
 index c071bf6506..b6de1e9339 100644
 --- a/x_metrics/contingency.mojo
 +++ b/x_metrics/contingency.mojo
-@@ -48,6 +48,7 @@ from checks.soft_f64 import (
+@@ -48,6 +48,7 @@ from core.soft_f64 import (
  )
  from x_metrics.common import FP, IP, p, ldi
  from x_metrics.tail import st64, ld64, is0
@@ -146,7 +146,7 @@ index 37d54f7c61..f2100d96f1 100644
  from std.memory import bitcast
  from std.math import isfinite
 +from std.sys.compile import is_defined
- from checks.soft_f64 import SF64_NAN, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_gt, sf64_from_int, sf64_from_f32
+ from core.soft_f64 import SF64_NAN, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_gt, sf64_from_int, sf64_from_f32
  from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu
  
 @@ -46,8 +47,13 @@ comptime PROBA_SUM_TOL = UInt64(0x3F36A09E60000000)

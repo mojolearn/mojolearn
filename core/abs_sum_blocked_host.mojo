@@ -6,7 +6,7 @@ bindings can use it. The order is documented in `core/abs_sum_blocked.mojo`.
 """
 from std.memory import bitcast
 
-from checks.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32
 
 #: rows per chunk (the serial leg of the order); part of the contract.
 comptime ABS_SUM_CHUNK = 256

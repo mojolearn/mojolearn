@@ -17,7 +17,7 @@ THE ORDER IS THE HOST TWIN'S (`gbdt/metrics/sample_quantile.mojo`,
   * every row sum is `bfa_tree_sum`: level 0 folds consecutive chunks of
     `BFA_FOLD_TPB` rows (padded with +0.0) by a halving tree in shared
     memory, the chunk sums are the next level, until one value remains;
-  * the arithmetic is `checks/soft_f64.mojo` (IEEE binary64, round to
+  * the arithmetic is `core/soft_f64.mojo` (IEEE binary64, round to
     nearest even; the Apple GPU has no float64), so each add is the host's
     native double add;
   * the quantile's binary search keeps its range by value, (has_lower, l_q,
@@ -39,7 +39,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import portable_log64
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
     sf64_add,

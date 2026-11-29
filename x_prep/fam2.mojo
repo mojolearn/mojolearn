@@ -50,7 +50,7 @@ An op whose switch is off compiles to nothing; the Python layer never stages
 it then (`x_prep_idn_fam2`, bindings/_mojolearn_x_prep*.mojo).
 """
 from x_prep.common import FP, IP, p, raw, ldi, sti, ld, st
-from checks.soft_f64 import sf64_from_f32
+from core.soft_f64 import sf64_from_f32
 from x_prep.prims import add, mul
 from x_prep.py2mojo import splitmix_at
 from x_prep.blocked import XB
