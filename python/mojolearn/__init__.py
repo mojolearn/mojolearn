@@ -318,6 +318,8 @@ _LAZY_NAMES = {
     "IVFSQIndex": "._expansion_ann", "IVFRaBitQIndex": "._expansion_ann", "refine": "._expansion_ann",
     "knn_graph": "._expansion_ann", "neighbors_graph": "._expansion_ann",
     # _expansion_metrics
+    # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics, a submodule imported on touch
+    "pkpd": None,
 }
 
 __all__ = [
@@ -457,6 +459,7 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "pkpd",  # lane pk-ode-1
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

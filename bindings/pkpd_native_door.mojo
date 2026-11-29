@@ -552,7 +552,8 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         sp[i] = offsets[i]
     _ = offsets^
     _ = stats^
-    return py_call(args[29], out.keep, starts.keep, counts[0], counts[1], counts[2], counts[3])
+    return py_call(args[29], amounts=out.keep, subject_starts=starts.keep, nfev=counts[0], njev=counts[1],
+                   nlu=counts[2], nsteps=counts[3])
 
 
 def pkpd_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:

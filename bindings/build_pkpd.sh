@@ -270,10 +270,10 @@ import numpy as np
 from mojolearn import pkpd
 e = np.asarray(pkpd.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)))
 assert e.shape == (2, 2) and abs(float(e[0, 0]) - 0.5403023) < 1e-5, e
-r = pkpd.pk_three_compartment(time=[0.0, 1.0, 2.0], amt=[100.0, 0.0, 0.0], evid=[1, 0, 0],
-                              cl=1.0, v1=10.0, q2=2.0, v2=20.0, q3=0.5, v3=50.0)
+r = pkpd.simulate([0.0, 1.0, 2.0], amt=[100.0, 0.0, 0.0], evid=[1, 0, 0], model="three_compartment",
+                  params=[1.0, 10.0, 2.0, 20.0, 0.5, 50.0, 0.0])
 assert np.asarray(r.amounts).shape == (3, 3)
-print("  smoke: expm and pk_three_compartment ran")
+print("  smoke: expm and the three-compartment simulate ran")
 shutil.rmtree(tmp, ignore_errors=True)
 PY
 
