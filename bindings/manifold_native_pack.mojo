@@ -59,34 +59,40 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
     if operation == MANI_OPN_FAMILY_MANI_VENDOR_USED:
         # Metadata, no input and no lifecycle step (as PLS / the decomp kit).
         return mani_decomp_vendor_used(model, settings, context)
-    if operation == MANI_OPN_FAMILY_MANI_UMAP_GRAPH:
-        # `UMAP.graph_`: a fitted attribute read, no input and no lifecycle step
-        # (the record is absent before a fit: AttributeError).
-        return umap_graph_attribute(model, settings, context)
-    if operation >= MANI_OPN_FAMILY_MANI_UMAP_FIT and operation <= MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM:
-        # UMAP's whole public lifecycle (the former `_mode` wrappers): the
-        # fitted check (NotFittedError), X refusals, width and feature-name
-        # checks, fit depth, then manifold_finish's fit bookkeeping and NumPy
-        # results for callers outside the package.
-        var umap_method = manifold_method(operation)
-        manifold_require_fitted(model, settings, umap_method, context)
-        var umap_source = args[0]
-        var umap_names = _feature_names(umap_source, context)
-        var depth = 0
-        try:
-            depth = lifecycle_begin(model, umap_method, umap_source, True, False, True, context)
-        except error:
-            # Refusal path only: a model fitted from a supplied graph without X is refused by name, not by the
-            # width check its n_features_in_ (the graph's n) fails first.
-            if operation == MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM:
-                umap_transform_refused_without_x(settings)
-            raise error^
-        var umap_result: PythonObject
-        try:
-            umap_result = umap_operation(model, settings, operation, args, context)
-        finally:
-            lifecycle_end(model, umap_method, depth)
-        return manifold_finish(settings, umap_result, umap_method, umap_names, context)
+    # Operation codes (bindings/operation_names_mani.mojo): Isomap/LLE/MDS/TSNE/CMDS 0 .. 12, UMAP_FIT 13 ..
+    # UMAP_TRANSFORM 15, VENDOR_USED 16, UMAP_GRAPH 17. The graph attribute (lane sc-umap-graph-1) is tested
+    # inside the `>= UMAP_FIT` range after the UMAP lifecycle range (lane perf-fix-12a, perf-audit-11 A5): 17 is
+    # above UMAP_TRANSFORM = 15, so the UMAP range never takes it, and the codes 0 .. 12 fail the first test as
+    # they did before; every existing operation makes the compares it made at 0f0842675b.
+    if operation >= MANI_OPN_FAMILY_MANI_UMAP_FIT:
+        if operation <= MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM:
+            # UMAP's whole public lifecycle (the former `_mode` wrappers): the
+            # fitted check (NotFittedError), X refusals, width and feature-name
+            # checks, fit depth, then manifold_finish's fit bookkeeping and NumPy
+            # results for callers outside the package.
+            var umap_method = manifold_method(operation)
+            manifold_require_fitted(model, settings, umap_method, context)
+            var umap_source = args[0]
+            var umap_names = _feature_names(umap_source, context)
+            var depth = 0
+            try:
+                depth = lifecycle_begin(model, umap_method, umap_source, True, False, True, context)
+            except error:
+                # Refusal path only: a model fitted from a supplied graph without X is refused by name, not by the
+                # width check its n_features_in_ (the graph's n) fails first.
+                if operation == MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM:
+                    umap_transform_refused_without_x(settings)
+                raise error^
+            var umap_result: PythonObject
+            try:
+                umap_result = umap_operation(model, settings, operation, args, context)
+            finally:
+                lifecycle_end(model, umap_method, depth)
+            return manifold_finish(settings, umap_result, umap_method, umap_names, context)
+        if operation == MANI_OPN_FAMILY_MANI_UMAP_GRAPH:
+            # `UMAP.graph_`: a fitted attribute read, no input and no lifecycle step
+            # (the record is absent before a fit: AttributeError).
+            return umap_graph_attribute(model, settings, context)
     var method = manifold_method(operation)
     if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
         return mani_decomp_operation(model, settings, operation, args, Optional[ArrayMetadata](), context)
