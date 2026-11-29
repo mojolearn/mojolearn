@@ -3,7 +3,7 @@
 # LANE saem-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects(method='saem') (python/mojolearn/_pmx_estimator.py over
 # nlme/saem*.mojo and bindings/nlme_saem_unpack.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): two short SAEM fits of six subjects each (2 burn-in, 20
+# LIGHT (AGENTS.md "Verification has light fixtures"): three short SAEM fits of six subjects each (2 burn-in, 20
 # exploratory, 10 smoothing iterations, 5 post-estimation steps, 200 importance samples per subject):
 #   nlme_saem_mu_   one compartment, IV bolus, exponential etas on CL and V, a power covariate on CL, proportional
 #                   error: every parameter has a closed-form M-step; the SA and linearised covariances
@@ -54,8 +54,8 @@ def _nlme_saem_case(ml, prefix, parts, seed, **kw):
 
 @lane("nlme-saem")
 def _(ml, X, yc, yr, Xh=None):
-    """Two short SAEM fits of NonlinearMixedEffects (closed-form M-step with the SA and linearised covariances;
-    numerical M-step with two chains), observations simulated by the estimator from fixed seeds; estimates, OFVs,
+    """Three short SAEM fits of NonlinearMixedEffects (closed-form M-step with the SA and linearised covariances;
+    numerical M-step with two chains; the closed-form fit again with device='cpu'), observations simulated by the estimator from fixed seeds; estimates, OFVs,
     log-likelihoods, conditional modes / means / variances, the iteration history and standard errors digested."""
     parts = {}
     _nlme_saem_case(ml, "nlme_saem_mu_", parts, 201, model="one_compartment", theta=[2.0, 20.0],
@@ -70,5 +70,5 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts)
 
 
-_batch_decl("n/a:population-fit (two short SAEM fits; their predictions, residuals and history are train parts, "
+_batch_decl("n/a:population-fit (three short SAEM fits; their predictions, residuals and history are train parts, "
             "digested whole)", "nlme-saem")
