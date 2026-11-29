@@ -5,7 +5,9 @@ the Kaplan-Meier / log-rank door, the Cox door and the metrics door read one cop
 when not one-dimensional or not finite, the event and weight vectors, float64 Array results, the `device` rule and
 the band level. No module state."""
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call
+from std.python._cpython import GILReleased
+from bindings.py_balanced import py_call, py_get, py_type
+from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.family_common_array_pack import _xc_array
@@ -14,6 +16,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f64
 from survival.common import F64P, any_not_positive
+from survival.run import Words, run_host
 
 #: Kaplan-Meier and the log-rank tests have a CPU implementation only (a sort and one pass, float64)
 comptime _SURV_HAS_GPU = False
@@ -109,3 +112,45 @@ def surv_device(word: PythonObject, who: String, has_gpu: Bool, context: PythonO
     """The `device` of a Cox or metric call (lane survival-2): admitted once, before any work, in the shared words
     (providers/python/function_device_boundary_door.mojo); `has_gpu` is the operation's constant."""
     return function_device_admit(word, who, has_gpu, True, context, b)
+
+
+def _f64_out_n(address: Int, count: Int, shape: PythonObject, module: PythonObject,
+               context: PythonObject) raises -> PythonObject:
+    """A float64 Array of `shape` holding the first `count` words at `address` (one memcpy; lane survival-3)."""
+    var flat = _py_array(module, "d", F64P(unsafe_from_address=address).bitcast[UInt8](), count * 8)
+    return _xc_array(flat, shape, "<f8", "d", context)
+
+
+def surv_image(device: FunctionDevice, context: PythonObject, who: String, b: PythonObject) raises -> PythonObject:
+    """The image that runs a Cox or metric call (lane survival-3), decided once per call from the admitted device:
+    None for the host column (an explicit device="cpu" beside a GPU set, or a CPU-only installation, whose context
+    holds no GPU image), else the GPU image `_mojolearn_x_survival` connected at import
+    (python/mojolearn/_survival_door.py). A GPU installation whose survival GPU image did not load refuses in words;
+    the call never runs the host column in its place."""
+    if device.host_beside:
+        return PythonObject(None)
+    var image = py_get(context, PythonObject("survival_gpu_image"), PythonObject(None))
+    if image is None:
+        return image
+    if py_type(image) is b.str:
+        raise Error("ImportError: " + who + " needs the compiled GPU binding _mojolearn_x_survival: " + String(image))
+    return image
+
+
+def surv_run(image: PythonObject, words: Words) raises:
+    """RUN of a request (survival/run.mojo): on the host cores with the GIL released, or the GPU image's
+    `x_survival_run` (it releases the GIL itself and returns None or the error's text)."""
+    if image is None:
+        var failure = String("")
+        with GILReleased(Python()):
+            try:
+                run_host(words.address(), words.count())
+            except error:
+                failure = String(error)
+        if failure != "":
+            raise Error(failure)
+        return
+    var got = py_call(py_attr(image, "x_survival_run"), PythonObject(words.address()), PythonObject(words.count()))
+    _ = words.count()  # the words were read in place by the entry above
+    if got is not None:
+        raise Error(String(got))
