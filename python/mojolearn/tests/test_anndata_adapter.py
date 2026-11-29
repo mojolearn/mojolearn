@@ -609,7 +609,11 @@ def test_gr_spatial_neighbors_writes_squidpys_slots():
     assert _same(adata.obsp["spatial_distances"].data, np.asarray(dist.data))
     meta = adata.uns["spatial_neighbors"]
     assert meta["connectivities_key"] == "spatial_connectivities" and meta["distances_key"] == "spatial_distances"
-    assert meta["params"]["coord_type"] == "generic" and meta["params"]["n_neighbors"] == 6
+    # api-gaps-sc: the params of the builder that ran (squidpy gr/neighbors.py:195-200, 253-258, 373-380)
+    assert meta["params"] == {"coord_type": "generic", "n_neighbors": 6, "transform": None}
+    mla.gr.spatial_neighbors(adata, radius=(0.5, 1.5))
+    assert adata.uns["spatial_neighbors"]["params"] == {"coord_type": "generic", "radius": [0.5, 1.5],
+                                                        "transform": None}
     with pytest.raises(ValueError, match="library_key"):
         mla.gr.spatial_neighbors(adata, library_key="batch")
 
@@ -618,7 +622,8 @@ def test_gr_spatial_neighbors_reads_a_visium_grid_from_uns_spatial():
     adata = _spatial()
     adata.uns["spatial"] = {"library": {}}
     mla.gr.spatial_neighbors(adata, n_neighs=4)
-    assert adata.uns["spatial_neighbors"]["params"]["coord_type"] == "grid"
+    assert adata.uns["spatial_neighbors"]["params"] == {"coord_type": "grid", "n_neighbors": 4, "n_rings": 1,
+                                                        "delaunay": False, "transform": None}
 
 
 def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():

@@ -1192,10 +1192,23 @@ def _pack(adata, args, model, result, value):
                 "sims_stat": long(sims, _np.arange(sims.shape[0]), "simulations"),
                 "bins": bins, "pvalues": _np.asarray(result["pvalues"])}
     if kind == "spatial_meta":  # Squidpy's uns[key_added + '_neighbors']
+        # the params of the builder that ran (api-gaps-sc; squidpy gr/neighbors.py:195-200 kNN, :253-258 radius,
+        # :323-328 Delaunay, :373-380 grid): an interval radius as a list, a lone radius with Delaunay as None
+        radius = args["radius"]
+        if isinstance(radius, (tuple, list)):
+            radius = list(radius)
+        if args["coord_type"] == "grid":
+            params = {"coord_type": "grid", "n_neighbors": args["n_neighs"], "n_rings": args["n_rings"],
+                      "delaunay": args["delaunay"], "transform": args["transform"]}
+        elif args["delaunay"]:
+            params = {"coord_type": "generic", "radius": radius if isinstance(radius, list) else None,
+                      "transform": args["transform"]}
+        elif radius is not None:
+            params = {"coord_type": "generic", "radius": radius, "transform": args["transform"]}
+        else:
+            params = {"coord_type": "generic", "n_neighbors": args["n_neighs"], "transform": args["transform"]}
         return {"connectivities_key": args["key_added"] + "_connectivities",
-                "distances_key": args["key_added"] + "_distances",
-                "params": {"n_neighbors": args["n_neighs"], "coord_type": args["coord_type"],
-                           "radius": args["radius"], "transform": args["transform"]}}
+                "distances_key": args["key_added"] + "_distances", "params": params}
     if kind == "autocorr_frame":  # Squidpy's data frame: one row per tested gene, named by var_names
         # Squidpy's columns only (squidpy gr/_ppatterns.py:496,519-521,264-266): the function's extra esda
         # randomisation columns (pval_rand, var_rand and their corrections) are left out of the frame
