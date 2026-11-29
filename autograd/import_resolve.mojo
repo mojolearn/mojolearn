@@ -1666,6 +1666,111 @@ def _r_tile(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     return res^
 
 
+# ------------------------------------------------- lane onnx-ops-4: ScatterND and NonMaxSuppression --
+
+def _r_scatter_nd(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """ONNX ScatterND: data's shape and dtype. indices (..., k) with 1 <= k <= rank(data); updates of shape
+    indices.shape[:-1] + data.shape[k:]."""
+    var ds = c.shape(_in(n, 0))
+    var qs = c.shape(_in(n, 1))
+    var us = c.shape(_in(n, 2))
+    if len(qs) < 1:
+        raise Error("indices of rank 0 (ScatterND's indices hold the positions on their last axis)")
+    var k = qs[len(qs) - 1]
+    if k < 1 or k > len(ds):
+        raise Error("the last axis of indices " + fmt_tuple(qs) + " must be between 1 and the rank of data "
+                    + fmt_tuple(ds))
+    var want = _cat(_slice(qs, 0, len(qs) - 1), _slice(ds, k, len(ds)))
+    var same = len(want) == len(us)
+    if same:
+        for i in range(len(us)):  # cpu-route: model file parsing (one per axis)
+            if us[i] != want[i]:
+                same = False
+    if not same:
+        raise Error("updates " + fmt_tuple(us) + " do not have the shape indices.shape[:-1] + data.shape[k:] = "
+                    + fmt_tuple(want))
+    var res = List[ROut]()
+    res.append(_out(ds, c.dtype(_in(n, 0))))
+    return res^
+
+
+struct NmsPlan(Copyable, Movable):
+    """NonMaxSuppression's static description (lane onnx-ops-4): max_output_boxes_per_class (0 when absent),
+    iou_threshold (0 when absent), score_threshold (when given), center_point_box, and the rows of our fixed-shape
+    result. `why` is empty when the node can be imported, else the reason."""
+    var why: String
+    var max_output: Int
+    var iou: Float64
+    var score: Float64
+    var has_score: Bool
+    var center: Int
+    var rows: Int
+
+    def __init__(out self):
+        self.why = String("")
+        self.max_output = 0
+        self.iou = 0.0
+        self.score = 0.0
+        self.has_score = False
+        self.center = 0
+        self.rows = 1
+
+
+def nms_plan(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> NmsPlan:
+    """The plan of NonMaxSuppression node n from the static scalars of its inputs 2..4 and its attribute; boxes
+    (B, N, 4) and scores (B, C, N). rows = B C min(max_output, N), or 1 when that is 0 (one padding row: ONNX
+    selects nothing)."""
+    var p = NmsPlan()
+    var bs = c.shape(_in(n, 0))
+    var ss = c.shape(_in(n, 1))
+    if len(bs) != 3 or bs[2] != 4:
+        p.why = "boxes " + fmt_tuple(bs) + " (num_batches, num_boxes, 4) is supported"
+        return p^
+    if len(ss) != 3 or ss[0] != bs[0] or ss[2] != bs[1]:
+        p.why = ("scores " + fmt_tuple(ss) + " must be (num_batches, num_classes, num_boxes) with the boxes' "
+                 + fmt_tuple(bs) + " num_batches and num_boxes")
+        return p^
+    p.center = _ai(g, n, "center_point_box", 0)
+    if p.center != 0 and p.center != 1:
+        p.why = "center_point_box=" + String(p.center) + " (0 or 1 is supported)"
+        return p^
+    var v = Float64(0)
+    if _has_in(n, 2):
+        if not _static_scalar(c, g, n.inputs[2], v):
+            p.why = "max_output_boxes_per_class is computed from the model's inputs (a static value is supported)"
+            return p^
+        p.max_output = Int(v) if v > 0 else 0
+    if _has_in(n, 3):
+        if not _static_scalar(c, g, n.inputs[3], v):
+            p.why = "iou_threshold is computed from the model's inputs (a static value is supported)"
+            return p^
+        p.iou = v
+    if _has_in(n, 4):
+        if not _static_scalar(c, g, n.inputs[4], v):
+            p.why = "score_threshold is computed from the model's inputs (a static value is supported)"
+            return p^
+        p.score = v
+        p.has_score = True
+    var per = p.max_output if p.max_output < bs[1] else bs[1]
+    var lines = bs[0] * ss[1]
+    if lines >= (1 << 24) or lines * per >= (1 << 24):
+        p.why = "num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) must be below 2^24"
+        return p^
+    p.rows = lines * per if per > 0 else 1
+    return p^
+
+
+def _r_nms(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """ONNX NonMaxSuppression in our fixed-shape form: selected_indices (rows, 3) int64 (autograd/nms.mojo)."""
+    var p = nms_plan(c, g, n)
+    if p.why.byte_length() > 0:
+        raise Error(p.why)
+    var dims: List[Int] = [p.rows, 3]
+    var res = List[ROut]()
+    res.append(_out(dims, DT_I64))
+    return res^
+
+
 def _is_unary(op: String) -> Bool:
     return (op == "Relu" or op == "Sigmoid" or op == "Tanh" or op == "Exp" or op == "Log" or op == "Sqrt"
             or op == "Neg" or op == "Reciprocal" or op == "Erf" or op == "Gelu" or op == "Softplus"
@@ -1768,6 +1873,11 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_resize(c, g, n)
     if op == "Einsum":
         return _r_einsum(c, g, n)
+    # lane onnx-ops-4 (after every older rule)
+    if op == "ScatterND":
+        return _r_scatter_nd(c, g, n)
+    if op == "NonMaxSuppression":
+        return _r_nms(c, g, n)
     found = False
     return List[ROut]()
 

@@ -114,6 +114,9 @@ _OP = {
     "lgamma": 240, "digamma": 241, "randn_like": 242, "nb_log_prob": 243, "zinb_log_prob": 244,
     "poisson_log_prob": 245,
     # scvi-1 end
+    # onnx-ops-4 begin
+    "scatter_nd": 117, "non_max_suppression": 250, "non_max_suppression_count": 251,
+    # onnx-ops-4 end
 }
 _GELU = {"none": 0, "tanh": 1}
 # the state buffers autograd/ops_api.mojo optimizer_state returns, by kind
@@ -2831,6 +2834,79 @@ class Session:
         """
         return _SESSION_CALL(self, "flip", (x, dims))
     # nn-3d-infer end
+    # onnx-ops-4 begin
+    def scatter_nd(self, data, indices, updates, reduction="none"):
+        """A copy of ``data`` with the slices ``indices`` names written from
+        ``updates``, as ONNX ``ScatterND``.
+
+        ``indices`` has the shape ``(..., k)`` with ``k`` at most ``data``'s
+        rank; each of its rows holds integer positions (stored as float
+        values, a negative one counting from the end of its axis) along
+        ``data``'s first ``k`` axes and names one slice of shape
+        ``data.shape[k:]``. ``updates`` has the shape
+        ``indices.shape[:-1] + data.shape[k:]``. ``reduction`` is ``'none'``
+        (the slice is replaced), ``'add'``, ``'mul'``, ``'min'`` or ``'max'``
+        (the slice is combined with the update). When several rows name the
+        same slice they are applied in row order, so with ``'none'`` the last
+        one wins, as in ONNX's reference; the result is the same on every
+        device. A position outside its axis raises an error. There is no
+        gradient through ``scatter_nd``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     data = s.tensor(np.arange(1, 9, dtype=np.float32))
+        ...     indices = s.tensor(np.array([[4], [3], [1], [7]], dtype=np.float32))
+        ...     updates = s.tensor(np.array([9, 10, 11, 12], dtype=np.float32))
+        ...     s.numpy(s.scatter_nd(data, indices, updates))
+        array([ 1., 11.,  3., 10.,  9.,  6.,  7., 12.], dtype=float32)
+        """
+        return _SESSION_CALL(self, "scatter_nd", (data, indices, updates, reduction))
+
+    def non_max_suppression(self, boxes, scores, max_output_boxes_per_class=0, iou_threshold=0.0,
+                            score_threshold=None, center_point_box=0):
+        """The boxes non-maximum suppression keeps, as ONNX
+        ``NonMaxSuppression``, in a fixed-shape form: a pair
+        ``(selected_indices, count)``.
+
+        ``boxes`` is ``(num_batches, num_boxes, 4)``: ``[y1, x1, y2, x2]``
+        corners (either diagonal) with ``center_point_box=0``, or
+        ``[x_center, y_center, width, height]`` with ``center_point_box=1``.
+        ``scores`` is ``(num_batches, num_classes, num_boxes)``. For every
+        batch and class the boxes are taken in descending score (among equal
+        scores the lower box index first); a box is kept unless its
+        intersection over union with a box kept before it is above
+        ``iou_threshold``, until ``max_output_boxes_per_class`` are kept. With
+        ``score_threshold`` a box whose score is not above it is never kept.
+
+        ONNX returns a ``(num_selected, 3)`` tensor whose length depends on
+        the data. Here ``selected_indices`` always has
+        ``num_batches * num_classes * min(max_output_boxes_per_class,
+        num_boxes)`` rows (one when that is zero): its leading ``count`` rows
+        are the ``[batch, class, box]`` rows ONNX returns, in the same order
+        (batch, then class, then score), and every row after them is
+        ``[-1, -1, -1]``. Both are integer tensors (as made by :meth:`ids`);
+        read them with ``s.numpy(t).view(np.int32)``. The arithmetic is in
+        float32, the same on every device.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> with ops.Session() as s:
+        ...     boxes = s.tensor(np.array([[[0, 0, 1, 1], [0, 0.1, 1, 1.1], [0, 10, 1, 11]]], dtype=np.float32))
+        ...     scores = s.tensor(np.array([[[0.9, 0.75, 0.6]]], dtype=np.float32))
+        ...     selected, count = s.non_max_suppression(boxes, scores, 3, iou_threshold=0.5)
+        ...     s.numpy(selected).view(np.int32), s.numpy(count).view(np.int32)
+        (array([[ 0,  0,  0],
+               [ 0,  0,  2],
+               [-1, -1, -1]], dtype=int32), array([2], dtype=int32))
+        """
+        return _SESSION_CALL(self, "non_max_suppression", (boxes, scores, max_output_boxes_per_class,
+                                                           iou_threshold, score_threshold, center_point_box))
+    # onnx-ops-4 end
     # session-ops-extra end
     # scvi-1 begin ------------------------------------------------ special functions and count likelihoods
     def lgamma(self, x):
