@@ -158,6 +158,10 @@ from gbdt.methods.doc_parallel_boosting import (
     model_approx_dim,
     predict,
 )
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TSplitConstraints,
+)
+from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, fit_ordered
 from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
@@ -1275,6 +1279,14 @@ def train(
     device_plan: DevicePlan = plan_for_single(),
     eval_group_sizes: List[UInt32] = List[UInt32](),
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    # THE SPLIT CONSTRAINTS (lane gbdt-constraints-4, 2026-11-29): empty, or
+    # the fit's one `TSplitConstraints` (monotone_constraints,
+    # interaction_constraints, reg_alpha, max_delta_step, monotone_penalty)
+    # over the caller's INPUT features. Depthwise and Lossguide only; handed
+    # to `fit_with_test`, whose admission refuses what the constrained
+    # learner does not carry. An empty list is the unconstrained fit: it
+    # costs two length tests per fit here and nothing below.
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1472,6 +1484,15 @@ def train(
         raise Error("min_split_gain must be -1 (disabled) or finite and nonnegative")
     if policy == GROW_SYMMETRIC and min_split_gain >= 0:
         raise Error("min_split_gain requires Depthwise or Lossguide")
+    # The split constraints run in the non-symmetric learner only. Refused
+    # here, before the Ordered and the symmetric arms (which never reach
+    # `fit_with_test`'s admission), in that admission's words
+    # (`gbdt/options/split_constraints_admission.mojo`). One length test per fit.
+    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC:
+        raise Error(
+            "monotone_constraints, interaction_constraints, reg_alpha and"
+            " max_delta_step require grow_policy Depthwise or Lossguide"
+        )
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
             "min_data_in_leaf=" + String(min_data_in_leaf) + " does nothing"
@@ -3435,6 +3456,16 @@ def train(
 
     host_times.stop_host("train_pre_fit", t_phase)
     t_phase = host_times.start()
+    # The split constraints over the learner's columns (the caller names
+    # input features; a categorical fit's columns are not its features one
+    # for one). Built only by a fit that carries constraints.
+    var fit_constraints = List[TSplitConstraints]()
+    if len(split_constraints) > 0:
+        fit_constraints.append(
+            split_constraints_on_columns(
+                split_constraints[0], column_src_feature, n_features
+            )
+        )
     var model = TAdditiveModel()
     var fit_result = fit_with_test(
         model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
@@ -3490,6 +3521,7 @@ def train(
         pair_weights=pair_list.weights.copy(),
         device_plan=device_plan,
         tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
     )
     host_times.stop_host("train_fit_with_test", t_phase)
     t_phase = host_times.start()

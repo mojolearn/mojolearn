@@ -182,6 +182,11 @@ struct GbdtOpts(Copyable, Movable):
     #: above 1 the request carries the +4 tail and `y` holds that many
     #: dim-major planes, as the public fit builds it for a 2-D target
     var target_dim: Int
+    #: the split constraints' request string (lane gbdt-constraints-4,
+    #: 2026-11-29; `gbdt/options/split_constraints_request.mojo`): empty is
+    #: none, else the ninth option string after the eight in full, as
+    #: `gbdt_fit_options` builds them
+    var constraints: String
 
     def __init__(out self, loss: String, n_estimators: Int, max_depth: Int = 6):
         self.loss = loss
@@ -223,6 +228,7 @@ struct GbdtOpts(Copyable, Movable):
         self.border_type = ""
         self.max_ctr_complexity = 1
         self.target_dim = 1
+        self.constraints = ""
 
     def deterministic(mut self):
         """The tests' pinned configuration: `bootstrap_type='No'`, `random_strength=0`."""
@@ -539,6 +545,15 @@ def fit[I: GbdtImage](o: GbdtOpts, inp: GbdtInputs) raises -> GbdtFitOutcome:
         strs.append(String("Ordered"))
         strs.append(String(bitcast[DType.uint64](Float64(2.0))))
         strs.append(String(0))
+    if o.constraints.byte_length() > 0:
+        # `gbdt_fit_options`' split-constraints tail (bindings/gbdt_config_run.mojo)
+        if len(strs) == 4:
+            strs.append(String("GreedyLogSum"))
+        if len(strs) == 5:
+            strs.append(String("Plain"))
+            strs.append(String(bitcast[DType.uint64](Float64(2.0))))
+            strs.append(String(0))
+        strs.append(o.constraints)
     var args = s^.request(x_addr, y_addr, w_addr, Int(flags.unsafe_ptr()), ex_addr, ey_addr, strs^)
     var outcome = I.fit(False, args)
     _ = args^
