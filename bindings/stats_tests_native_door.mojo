@@ -47,7 +47,7 @@ from core.multitest64 import (
 from std.builtin.sort import sort
 from std.memory import bitcast
 from std.math import nan
-from checks.numerics import identical_mul64
+from checks.numerics import identical_mul64, identical_pow64
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails, st_t_tails,
     st_tail_tasks, ST_TAIL_CHUNK, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
@@ -910,7 +910,9 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
     if m > 0 and not _check_sets(src, m, 1, 1, 0):
         raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
     # statsmodels :194-202: no p-values give empty results and NaN corrected alphas
-    var sidak_level = 1.0 - (1.0 - alpha) ** (1.0 / Float64(m)) if m > 0 else nan[DType.float64]()
+    # final-tab: the portable pow (checks/numerics.mojo `identical_pow64`), not the platform libm's `**`, so the
+    # returned alphacSidak is the same word on every host
+    var sidak_level = 1.0 - identical_pow64(1.0 - alpha, 1.0 / Float64(m)) if m > 0 else nan[DType.float64]()
     var bonf_level = alpha / Float64(m) if m > 0 else nan[DType.float64]()
     # the sorted p-values (statsmodels' argsort; is_sorted takes the input's order as sorted), -0.0 read as +0.0.
     # merge-wave-11: api-gaps-tab's sorted-space rules (core/multitest64.mojo) with devices-gaps-a's parallel host
