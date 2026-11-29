@@ -415,9 +415,16 @@ def _fast_defines(numeric_mode=None):
     except ValueError:
         return 0
     except ImportError:
-        # The tier's set is cached by the load that just failed (or raises
-        # its own ImportError again: an install with no such set at all).
-        if "_mojolearn_resample" in getattr(_backend.load_set(numeric_mode), "missing", ()):
+        # The tier's set is cached by the load that just failed, or load_set
+        # raises its own ImportError: an install with no binary of the tier at
+        # all (the GPU wheels ship no `fast` tier), so the resample binary is
+        # not built either: mask 0. GPU smoke of 681314a2cc (nvc1-0001,
+        # 2026-11-29): letting that error out failed every import on the L40S.
+        try:
+            tier = _backend.load_set(numeric_mode)
+        except ImportError:
+            return 0
+        if "_mojolearn_resample" in getattr(tier, "missing", ()):
             return 0
         raise
     fn = getattr(mod, "resample_fast_defines", None)
