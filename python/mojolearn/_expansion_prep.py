@@ -41,7 +41,9 @@ __all__ = ["f_classif", "rank_genes_groups", "f_regression", "r_regression", "ch
            # lane sc-prep-1: the count-data transformers
            "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler", "HighlyVariableGenes", "RegressOut",
            # lane sc-scrublet-1: the doublet detector
-           "Scrublet"]
+           "Scrublet",
+           # lane sc-cyto-1: the cytometry arcsinh
+           "ArcsinhTransformer"]
 
 # ONE MODULE PER NATIVE OWNER (lane py-algo-b, 2026-11-28). This door held every
 # prep estimator, so an edit to one estimator's glue was an edit to the file
@@ -73,7 +75,7 @@ _EXPORTS = {
         "_StatelessFitTransform", "QuantileTransformer", "PowerTransformer", "Normalizer", "PolynomialFeatures",
         "Binarizer", "_SelectorMixin", "VarianceThreshold", "_CountTransformer", "TotalCountNormalizer",
         "Log1pTransformer", "ClippedStandardScaler", "HighlyVariableGenes", "RegressOut", "_connect_stateless",
-        "_STATELESS_CALL", "_STATELESS_CONTEXT"), "_prep_stateless"),
+        "_STATELESS_CALL", "_STATELESS_CONTEXT", "ArcsinhTransformer")), "_prep_stateless"),
     **dict.fromkeys((
         "_Classifier", "GaussianNB", "_DiscreteNB", "MultinomialNB", "BernoulliNB", "LinearDiscriminantAnalysis",
         "QuadraticDiscriminantAnalysis", "ComplementNB", "CategoricalNB", "_connect_arena_prog", "_PROG_CALL",

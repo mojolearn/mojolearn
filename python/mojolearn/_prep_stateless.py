@@ -13,7 +13,7 @@ from ._feature_names import names_rule, ONE_TO_ONE, MASKED, POLYNOMIAL
 
 __all__ = ["QuantileTransformer", "PowerTransformer", "Normalizer", "PolynomialFeatures", "Binarizer",
            "VarianceThreshold", "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler",
-           "HighlyVariableGenes", "RegressOut"]
+           "HighlyVariableGenes", "RegressOut", "ArcsinhTransformer"]
 
 
 class _StatelessFitTransform:
@@ -673,6 +673,63 @@ class Log1pTransformer(_CountTransformer):
         self.device = device
 
 
+class ArcsinhTransformer(_CountTransformer):
+    """Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform.
+
+    Mass cytometry (CyTOF) intensities are usually transformed with cofactor 5 and flow cytometry
+    intensities with cofactor 150 (flowCore's ``arcsinhTransform`` with ``b = 1 / cofactor``, as
+    CATALYST and FlowSOM use it). The transform is linear near zero and logarithmic for large values,
+    and accepts negative values. Zeros stay zeros, so a sparse (CSR) input gives a sparse result with
+    the same structure. ``inverse_transform`` returns ``cofactor * sinh(y)``. The transformer is
+    stateless: fit only records the number of columns. Computation is float32.
+
+    Parameters
+    ----------
+    cofactor : float, default 5.0
+        Every value is divided by ``cofactor`` before the arcsinh. Must be a finite number above zero.
+    device : str or None, default None
+        Where the transformer runs: ``'cpu'``, a GPU, or None for the default device.
+
+    Attributes
+    ----------
+    ``n_features_in_`` : int
+        Number of columns seen in fit.
+    numeric_mode_ : str
+        Numeric mode at fit time; transform runs in the same mode.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> X = np.array([[0, 5, -5], [50, 500, 5000]], dtype=np.float32)
+    >>> t = mojolearn.ArcsinhTransformer(cofactor=5.0).fit(X)
+    >>> Y = t.transform(X)
+    >>> X_back = t.inverse_transform(Y)
+    """
+    _parameters = ("cofactor", "device")
+
+    #: Output names: the input names (bindings/feature_names_pack.mojo); with it the class has `set_output`.
+    get_feature_names_out = names_rule(ONE_TO_ONE)
+
+    def __init__(self, cofactor=5.0, *, device=None):
+        self.cofactor = cofactor
+        self.device = device
+
+    def inverse_transform(self, X):
+        """Undo the transform: ``cofactor * sinh(X)``.
+
+        Parameters
+        ----------
+        X : array-like or CSR matrix of shape (n_samples, n_features)
+            Transformed values.
+
+        Returns
+        -------
+        array or CSR matrix of shape (n_samples, n_features)
+            The values before the transform, sparse when ``X`` is sparse.
+        """
+        return _STATELESS_CALL(self, "inverse_transform", (X,), _STATELESS_CONTEXT)
+
+
 class ClippedStandardScaler(_CountTransformer):
     """Standardize each column with its sample standard deviation and clip large values.
 
@@ -999,4 +1056,6 @@ _STATELESS_CALL, _STATELESS_CONTEXT = _connect_stateless(
      TotalCountNormalizer: "sc_rowtotal", Log1pTransformer: "sc_log", ClippedStandardScaler: "sc_scale",
      HighlyVariableGenes: "sc_hvg", RegressOut: "sc_regress",
      # lane sc-scrublet-1 (the same door; its PCA and k-NN tables are connected by `_prep_scrublet`)
-     Scrublet: "sc_scrublet"})
+     Scrublet: "sc_scrublet",
+     # lane sc-cyto-1 (the same door; kind tested after every older one)
+     ArcsinhTransformer: "sc_asinh"})

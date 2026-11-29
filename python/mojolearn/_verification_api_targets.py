@@ -294,7 +294,7 @@ TARGETS += [
 # and so set_output, rows of the payload's form (the payload is regenerated with them folded in when the endpoint
 # audit next writes it)
 _NAMED_TRANSFORMERS = (
-    'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
+    'ArcsinhTransformer', 'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
     'GaussianRandomProjection', 'HighlyVariableGenes', 'IncrementalPCA', 'IsotonicRegression', 'Isomap',
     'IterativeImputer', 'KBinsDiscretizer', 'KMeans', 'LatentDirichletAllocation', 'LinearDiscriminantAnalysis',
     'LocallyLinearEmbedding', 'Log1pTransformer', 'MaxAbsScaler', 'MiniBatchDictionaryLearning', 'MiniBatchKMeans',

@@ -35,6 +35,8 @@ FAMILIES = (
             "x-prep-highly-variable-genes", "x-prep-regress-out",
             # lane sc-scrublet-1 (2026-11-28): the doublet detector; RECORD OWED
             "x-prep-scrublet",
+            # lane sc-cyto-1 (2026-11-29): the cytometry arcsinh; RECORD OWED
+            "x-prep-arcsinh-transformer",
             "x-prep-polynomial-features",
             "x-prep-spline-transformer",
             "x-prep-binarizer",
@@ -119,6 +121,7 @@ FAMILIES = (
             "Normalizer",
             "TotalCountNormalizer", "Log1pTransformer", "ClippedStandardScaler", "HighlyVariableGenes", "RegressOut",
             "Scrublet",
+            "ArcsinhTransformer",
             "PolynomialFeatures",
             "SplineTransformer",
             "Binarizer",
@@ -175,6 +178,7 @@ TRAINING_LANE_NAMES = {
     "x-prep-normalizer": "Normalizer",
     "x-prep-total-count-normalizer": "TotalCountNormalizer",
     "x-prep-log1p-transformer": "Log1pTransformer",
+    "x-prep-arcsinh-transformer": "ArcsinhTransformer",  # lane sc-cyto-1
     "x-prep-clipped-standard-scaler": "ClippedStandardScaler",
     "x-prep-highly-variable-genes": "HighlyVariableGenes",
     "x-prep-regress-out": "RegressOut",
