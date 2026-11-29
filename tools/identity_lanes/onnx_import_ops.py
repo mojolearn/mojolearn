@@ -70,7 +70,8 @@ def _onnx_import_ops_windows(path):
     (2, 1) pads (1, 1, 1, 0) count_include_pad 0; AveragePool 3 strides 2 pads 1 ceil_mode count_include_pad 1;
     Conv (3, 2) strides (2, 1) dilations (1, 2); ConvTranspose 3 strides 2 pads 1 output_padding (1, 0) with a bias;
     Slice steps -2; Tile (1, 2, 1, 1); TopK 3 (values and int32 indices); Resize nearest asymmetric floor to
-    (2, 2, 14, 12) and linear align_corners by scales (1, 1, 1.5, 2)."""
+    (2, 2, 14, 12) and linear align_corners by scales (1, 1, 1.5, 2); Einsum "...ij,...kj->...ik" (x x^T per
+    plane, an ellipsis), "bchw->hc" (sums and a permutation) and "bcii->bci" (a diagonal)."""
     N = _onnx_import_ops_node
     inits = [("cw", 1, (3, 2, 3, 2), _hw((3, 2, 3, 2), "onnx-ops:cw", -0.5, 0.5)),
              ("ct", 1, (2, 3, 3, 3), _hw((2, 3, 3, 3), "onnx-ops:ct", -0.5, 0.5)),
@@ -93,10 +94,14 @@ def _onnx_import_ops_windows(path):
              N("Resize", ["x", "", "", "sz"], ["rn"], "nearest", mode="nearest",
                coordinate_transformation_mode="asymmetric", nearest_mode="floor"),
              N("Resize", ["x", "", "sc"], ["rl"], "bilinear", mode="linear",
-               coordinate_transformation_mode="align_corners")]
+               coordinate_transformation_mode="align_corners"),
+             N("Einsum", ["x", "x"], ["e1"], "batched_gram", equation="...ij,...kj->...ik"),
+             N("Einsum", ["x"], ["e2"], "sum_permute", equation="bchw->hc"),
+             N("Einsum", ["e1"], ["e3"], "diagonal", equation="bcii->bci")]
     shapes = (("m", (2, 2, 6, 4)), ("a0", (2, 2, 4, 8)), ("a1", (2, 2, 4, 5)), ("c", (2, 3, 4, 7)),
               ("t", (2, 3, 14, 15)), ("s", (2, 2, 7, 4)), ("r", (2, 4, 7, 8)), ("v", (2, 2, 7, 3)),
-              ("i", (2, 2, 7, 3)), ("rn", (2, 2, 14, 12)), ("rl", (2, 2, 10, 16)))
+              ("i", (2, 2, 7, 3)), ("rn", (2, 2, 14, 12)), ("rl", (2, 2, 10, 16)), ("e1", (2, 2, 7, 7)),
+              ("e2", (7, 2)), ("e3", (2, 2, 7)))
     outs = [(o, d, 7 if o == "i" else 1) for o, d in shapes]  # glue: output value infos
     return _onnx_import_ops_model(path, nodes, [("x", (2, 2, 7, 8))], outs, inits, 19), [o for o, _ in shapes]
 
@@ -165,7 +170,7 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.import_model on three ONNX files written by the lane (this file's header), each run once on
     hashed-stream inputs. Parts, one per output, so a fault names its operator: m, a0, a1 (pools), c (dilated
     Conv), t (ConvTranspose), s (stepped Slice), r (Tile), v and i (TopK values and int32 indices), rn and rl
-    (Resize nearest and linear), masked (the boolean-mask tail as a select), range (a float Range), bernoulli
+    (Resize nearest and linear), e1, e2 and e3 (Einsum), masked (the boolean-mask tail as a select), range (a float Range), bernoulli
     (zero probabilities), convt3d and trilinear (the 3-D ConvTranspose and Resize). Sabotage arms
     coverage-autograd-import_masked_select (the select's value and base swapped: masked moves),
     coverage-autograd-import_topk_smallest (TopK's largest flag flipped: v and i move) and
