@@ -416,6 +416,11 @@ def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: 
                 for ph in range(nph):
                     var ix = ((g * mm + a) * mm + b) * 2 + ph
                     back[ix] = Int32(-2)
+                    # perf-audit-12: the cells that write nothing but the -2 above (one group: only a == 0, ph == 0;
+                    # more groups: a > 0) skip the group test and its three-log statistics, which they computed
+                    # and dropped (g_hi x m^2 x nph of them per trend try)
+                    if (g == 0 and (a != 0 or ph != 0)) or (g > 0 and a == 0):
+                        continue
                     if not _group_ok(a, b, ct, ce, plan):
                         continue
                     var t = Int(ct[b + 1]) - Int(ct[a])
