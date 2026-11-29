@@ -9,6 +9,8 @@ from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, FPU, IPU, LPU
 from x_neighbors.graph_host import GP_HOST_GRAIN
 from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
+from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
+from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 from core.host_parallel import host_parallelize
 
 
@@ -25,6 +27,24 @@ def sp_host_run[S: Int](count: Int, g: GA):
         var hi = min(lo + GP_HOST_GRAIN, count)
         for t in range(lo, hi):  # the chunk's items in ascending order
             sp_item[S](t, g)
+
+    host_parallelize(chunk, tasks)
+
+
+def ss_host_run[S: Int](count: Int, g: GA):
+    """The spatial statistics' stage S (lane spatial-2; x_neighbors/spatial_stats.mojo `ss_item`) on the host, in
+    sp_host_run's form."""
+    var tasks = (count + GP_HOST_GRAIN - 1) // GP_HOST_GRAIN
+    if tasks <= 1:
+        for t in range(count):  # one chunk: the items in ascending order on this thread
+            ss_item[S](t, g)
+        return
+
+    def chunk(k: Int) {imm g, imm count}:
+        var lo = k * GP_HOST_GRAIN
+        var hi = min(lo + GP_HOST_GRAIN, count)
+        for t in range(lo, hi):  # the chunk's items in ascending order
+            ss_item[S](t, g)
 
     host_parallelize(chunk, tasks)
 
@@ -61,6 +81,11 @@ struct SpatialCpu(GExec):
         comptime for s in range(SP_NST):
             if stage == s:
                 sp_host_run[s](count, g)
+                return
+        # lane spatial-2 (2026-11-29): the spatial statistics' stages, after every graph stage
+        comptime for s in range(SS_FIRST, SS_END):
+            if stage == s:
+                ss_host_run[s](count, g)
                 return
 
     def get_i(mut self, slot: Int, idx: Int) raises -> Int:
@@ -110,4 +135,11 @@ def op_spatial_graph(request: SpatialRequest) raises:
     """`spatial_neighbors`' graph on the host column (spatial_par.sp_drive)."""
     var ex = SpatialCpu()
     sp_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_autocorr(request: AutocorrRequest) raises:
+    """`spatial_autocorr` on the host column (lane spatial-2; spatial_autocorr.sa_drive)."""
+    var ex = SpatialCpu()
+    sa_drive(ex, request)
     _ = ex^

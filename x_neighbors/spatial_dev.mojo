@@ -10,6 +10,8 @@ from x_neighbors.items import FP, IP
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.graph_par import GA, GExec, Lay, LP
 from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
+from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
+from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 
 
 def sp_kernel[S: Int](
@@ -20,6 +22,21 @@ def sp_kernel[S: Int](
     var t = _tid()
     if t < Int(cnt):
         sp_item[S](t, GA(f.unsafe_origin_cast[MutUntrackedOrigin](), i.unsafe_origin_cast[MutUntrackedOrigin](),
+                         l.unsafe_origin_cast[MutUntrackedOrigin](), lay.unsafe_origin_cast[MutUntrackedOrigin](),
+                         a.unsafe_origin_cast[MutUntrackedOrigin](), Int(n0), Int(n1), Int(n2), Int(n3), Int(n4),
+                         Int(n5), Int(n6), Int(n7), x0, x1))
+
+
+def ss_kernel[S: Int](
+    f: FP, i: IP, l: LP, lay: LP, a: FP,
+    n0: Int64, n1: Int64, n2: Int64, n3: Int64, n4: Int64, n5: Int64, n6: Int64, n7: Int64,
+    x0: Float32, x1: Float32, cnt: Int64,
+):
+    """The spatial statistics' stage S (lane spatial-2; x_neighbors/spatial_stats.mojo `ss_item`), one item per
+    thread, in sp_kernel's form."""
+    var t = _tid()
+    if t < Int(cnt):
+        ss_item[S](t, GA(f.unsafe_origin_cast[MutUntrackedOrigin](), i.unsafe_origin_cast[MutUntrackedOrigin](),
                          l.unsafe_origin_cast[MutUntrackedOrigin](), lay.unsafe_origin_cast[MutUntrackedOrigin](),
                          a.unsafe_origin_cast[MutUntrackedOrigin](), Int(n0), Int(n1), Int(n2), Int(n3), Int(n4),
                          Int(n5), Int(n6), Int(n7), x0, x1))
@@ -78,6 +95,19 @@ struct SpatialDev(GExec):
         comptime for s in range(SP_NST):
             if stage == s:
                 self.ctx.enqueue_function[sp_kernel[s]](
+                    g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),
+                    g.l.unsafe_origin_cast[MutAnyOrigin](), g.lay.unsafe_origin_cast[MutAnyOrigin](),
+                    g.a.unsafe_origin_cast[MutAnyOrigin](),
+                    Int64(g.n0), Int64(g.n1), Int64(g.n2), Int64(g.n3), Int64(g.n4), Int64(g.n5), Int64(g.n6),
+                    Int64(g.n7), g.x0, g.x1, Int64(count),
+                    grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
+                )
+                return
+        # lane spatial-2 (2026-11-29): the spatial statistics' stages, tested after every graph stage (the
+        # graph's stages leave the chain above at their match and never reach these compares)
+        comptime for s in range(SS_FIRST, SS_END):
+            if stage == s:
+                self.ctx.enqueue_function[ss_kernel[s]](
                     g.f.unsafe_origin_cast[MutAnyOrigin](), g.i.unsafe_origin_cast[MutAnyOrigin](),
                     g.l.unsafe_origin_cast[MutAnyOrigin](), g.lay.unsafe_origin_cast[MutAnyOrigin](),
                     g.a.unsafe_origin_cast[MutAnyOrigin](),
@@ -158,4 +188,11 @@ def op_spatial_graph(request: SpatialRequest) raises:
     """`spatial_neighbors`' graph on the device (spatial_par.sp_drive)."""
     var ex = SpatialDev()
     sp_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_autocorr(request: AutocorrRequest) raises:
+    """`spatial_autocorr` on the device (lane spatial-2; spatial_autocorr.sa_drive)."""
+    var ex = SpatialDev()
+    sa_drive(ex, request)
     _ = ex^

@@ -82,8 +82,9 @@ comptime SA_R_ADJ = 8       # the four adjusted columns: pnorm, prand, pzsim, ps
 comptime SA_R_COLS = 12
 
 #: info words: [0] the first row whose columns are not strictly ascending or out of range (n: none), [1] the
-#: first row whose indptr span is not within [0, nnz] or decreasing (n: none)
-comptime SA_INFO_WORDS = 2
+#: first row whose indptr span is not within [0, nnz] or decreasing (n: none), [2] the first feature whose column
+#: is outside [0, mf) (m: none)
+comptime SA_INFO_WORDS = 3
 
 comptime SA_BLOCK = 256
 """Rows per item of the blocked folds (a fixed constant: the fold order does not depend on the device)."""
@@ -167,7 +168,9 @@ comptime SA_ADJUST = SA_BASE + 18
 comptime SA_ADJ_NAN = SA_BASE + 19
 comptime SA_OKEYS = SA_BASE + 20
 comptime SA_OGATHER = SA_BASE + 21
-comptime SA_END = SA_BASE + 22
+comptime SA_ONES = SA_BASE + 22
+comptime SA_COLS = SA_BASE + 23
+comptime SA_END = SA_BASE + 24
 
 
 @always_inline
@@ -688,6 +691,23 @@ def _sa_ogather(t: Int, g: GA):
 
 
 @always_inline
+def _sa_cols(t: Int, g: GA):
+    """Feature t: its column checked in [0, mf) (n5 = 1, the caller's columns; info word 2 the first outside)
+    or set to t (n5 = 0, every column); its running counts and Welford words zeroed (the device arena is not
+    zeroed by its alloc)."""
+    if g.n5 == 0:
+        _i(g, A_COLS).unsafe_store(t, Int32(t))
+    else:
+        var c = Int(_i(g, A_COLS).unsafe_load(t))
+        if c < 0 or c >= _w(g, W_MF):
+            _ = Atomic[Int32].min(_i(g, A_INFO) + 2, Int32(t))
+    _f(g, A_ACC).unsafe_store(2 * t, Float32(0))
+    _f(g, A_ACC).unsafe_store(2 * t + 1, Float32(0))
+    for k in range(3):
+        _i(g, A_CNT).unsafe_store(3 * t + k, Int32(0))
+
+
+@always_inline
 def sa_item[S: Int](t: Int, g: GA):
     """Stage S's item t (stages SA_BASE .. SA_END - 1)."""
     comptime if S == SA_CHECK:
@@ -735,6 +755,10 @@ def sa_item[S: Int](t: Int, g: GA):
         _sa_okeys(t, g)
     elif S == SA_OGATHER:
         _sa_ogather(t, g)
+    elif S == SA_ONES:
+        _f(g, A_W).unsafe_store(t, Float32(1))
+    elif S == SA_COLS:
+        _sa_cols(t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -765,6 +789,7 @@ struct AutocorrRequest(Copyable, Movable):
     var alternative: Int
     var corr: Int
     var has_data: Bool
+    var has_cols: Bool
 
 
 def sa_batch(n: Int, m: Int, n_perms: Int) -> Int:
@@ -844,28 +869,29 @@ def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
     par[W_ALT] = Int32(request.alternative)
     par[W_TRANSFORM] = Int32(1 if request.transform else 0)
     ex.up_i(A_PAR, Int(par.unsafe_ptr()), W_WORDS)
-    var info0: List[Int32] = [Int32(n), Int32(n)]
+    var info0: List[Int32] = [Int32(n), Int32(n), Int32(m)]
     ex.up_i(A_INFO, Int(info0.unsafe_ptr()), SA_INFO_WORDS)
     ex.up_i(A_IP, request.indptr, n + 1)
     ex.up_i(A_IX, request.indices, nnz)
+    var q = g
     if request.has_data:
         ex.up_f(A_W, request.data, nnz)
     else:
-        var ones = List[Float32](length=max(nnz, 1), fill=Float32(1))
-        ex.up_f(A_W, Int(ones.unsafe_ptr()), nnz)
+        ex.run(SA_ONES, nnz, q)
     ex.up_f(A_X, request.x, n * request.mf)
-    ex.up_i(A_COLS, request.cols, m)
-    var zeros_f = List[Float32](length=2 * m, fill=Float32(0))
-    ex.up_f(A_ACC, Int(zeros_f.unsafe_ptr()), 2 * m)
-    var zeros_i = List[Int32](length=3 * m, fill=Int32(0))
-    ex.up_i(A_CNT, Int(zeros_i.unsafe_ptr()), 3 * m)
+    # the feature columns: the caller's (checked in range) or every column in order
+    var cq = q
+    cq.n5 = 1 if request.has_cols else 0
+    if request.has_cols:
+        ex.up_i(A_COLS, request.cols, m)
+    ex.run(SA_COLS, m, cq)
     # the graph: the rows checked and normalised, the column sums, the moments
-    var q = g
     ex.run(SA_CHECK, n, q)
     var info = ex.get_is(A_INFO, SA_INFO_WORDS)
     _sa_info(request, 0, Int(info[0]))
     _sa_info(request, 1, Int(info[1]))
-    if Int(info[0]) < n or Int(info[1]) < n:
+    _sa_info(request, 2, Int(info[2]))
+    if Int(info[0]) < n or Int(info[1]) < n or Int(info[2]) < m:
         return
     if nnz > 0:
         ex.run(SA_CKEYS, nnz, q)
@@ -961,7 +987,8 @@ def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
 def sa_request_of(a: List[Int], p: List[Int]) raises -> AutocorrRequest:
     """The descriptor operation `spatial_autocorr`'s words (x_neighbors/native_descriptor_aux_*.mojo, aux 25):
     addresses (indptr, indices, data, x, cols, out values, out order, info), ints (n, nnz, mf, m, mode,
-    transformation, n_perms, seed, two_tailed, alternative, corr, has_data)."""
+    transformation, n_perms, seed, two_tailed, alternative, corr, has_data, has_cols). Without data or cols
+    their addresses are any valid address (never read)."""
     for w in range(8):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
             raise Error("x_neighbors: null buffer address")
@@ -973,4 +1000,4 @@ def sa_request_of(a: List[Int], p: List[Int]) raises -> AutocorrRequest:
             p[10] < SA_CORR_NONE or p[10] > SA_CORR_BONFERRONI:
         raise Error("x_neighbors: spatial_autocorr: an invalid word was passed")
     return AutocorrRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[0], p[1], p[2], p[3], p[4], p[5] != 0,
-                           p[6], p[7], p[8] != 0, p[9], p[10], p[11] != 0)
+                           p[6], p[7], p[8] != 0, p[9], p[10], p[11] != 0, p[12] != 0)

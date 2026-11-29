@@ -5,6 +5,8 @@ from x_neighbors.graph_dev import op_leiden, op_leiden_csr, op_snn, op_paga, op_
 from x_neighbors.fp_dev import op_fp_check, op_fp_pairs, op_fp_knn, op_fp_radius_count, op_fp_radius_emit
 from x_neighbors.spatial_dev import op_spatial_graph
 from x_neighbors.spatial_par import sp_request_of
+from x_neighbors.spatial_dev import op_spatial_autocorr
+from x_neighbors.spatial_autocorr import sa_request_of
 from x_neighbors.ocsvm_init import XN_OCSVM_DEV_INIT, XN_UNIT_DEV, oci_nu_hi, oci_nu_lo
 from x_neighbors.ocsvm_dev import op_ocsvm_alpha_init, op_unit_ff, op_ocsvm_x, OCSVM_IDN_RES
 from x_neighbors.kfeat_rng import XN_IDN_SKETCH_CTR
@@ -262,5 +264,10 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
         # spatial_graph (lane spatial-1, 2026-11-29): x_neighbors/spatial_par.mojo sp_drive on this column; the
         # words and their refusals are spatial_par.sp_request_of's.
         op_spatial_graph(sp_request_of(a, p, f))
+        return 0
+    if op == 25:
+        # spatial_autocorr (lane spatial-2, 2026-11-29): x_neighbors/spatial_autocorr.mojo sa_drive on this column;
+        # the words and their refusals are spatial_autocorr.sa_request_of's.
+        op_spatial_autocorr(sa_request_of(a, p))
         return 0
     raise Error("x_neighbors auxiliary native ABI: unknown operation")
