@@ -36,6 +36,7 @@ admit the monotone sequences as their limiting case; "auto" is the best of ascen
 optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
 """
 from std.memory import bitcast
+from std.math import nan
 from checks.numerics import ftz, portable_log1pf
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
@@ -1549,15 +1550,19 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         llnull = add(llnull, mul(_f32(n1), logf(div(_f32(n1), fn))))
     if n0 > 0:
         llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), fn))))
-    var df_model = k - icpt
+    # statsmodels 0.15.0 discrete/discrete_model.py:216: df_model = rank(exog) - 1 whether or not exog holds a
+    # constant (api-gaps-tab: it was k - icpt, one more without an intercept); chi2.sf with 0 degrees of freedom and
+    # 1 - llf / llnull at llnull = 0 are the IEEE results (NaN, an infinity), as statsmodels gives them
+    _ = icpt
+    var df_model = k - 1
     var llr = mul(Float32(2), sub(llf, llnull))
-    var llr_p = Float32(1)
+    var llr_p = nan[DType.float32]()
     if df_model > 0:
         llr_p = gammaincc(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
     sc[1] = llnull
     sc[2] = llr
     sc[3] = llr_p
-    sc[4] = sub(Float32(1), div(llf, llnull)) if llnull != Float32(0) else Float32(0)
+    sc[4] = sub(Float32(1), div(llf, llnull))
     sc[5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
     sc[6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(fn)))
     sc[7] = _f32(df_model)

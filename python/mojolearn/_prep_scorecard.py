@@ -504,13 +504,14 @@ class KstestResult(tuple):
 class LogitInferenceResults:
     """The result of :func:`logistic_inference`, with statsmodels' ``Logit`` result names (see there)."""
 
-    def conf_int(self, alpha=None):
+    def conf_int(self, alpha=0.05):
         """The confidence intervals of the parameters, shape (n_params, 2).
 
         Parameters
         ----------
-        alpha : float or None, default None
-            The intervals' level is ``1 - alpha``; None uses the ``alpha`` given to :func:`logistic_inference`.
+        alpha : float or None, default 0.05
+            The intervals' level is ``1 - alpha`` (statsmodels' ``conf_int(alpha=0.05)``); None uses the
+            ``alpha`` given to :func:`logistic_inference`.
 
         Examples
         --------
