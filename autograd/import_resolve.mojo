@@ -27,6 +27,7 @@ with no shape rule named, for the lowering to report with its own refusals."""
 
 from std.memory import bitcast
 
+from autograd.import_einsum import einsum_out_shape, einsum_spec
 from autograd.import_reader import (
     AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I64,
     FATAL_PREFIX, TRec,
@@ -1491,6 +1492,17 @@ def _r_resize(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     return res^
 
 
+def _r_einsum(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX Einsum, its output shape from the equation (autograd/import_einsum.mojo)."""
+    var shapes = List[List[Int]]()
+    for i in range(len(n.inputs)):  # cpu-route: model file parsing (the operands)
+        shapes.append(c.shape(n.inputs[i]))
+    var spec = einsum_spec(_as(g, n, "equation", ""), shapes)
+    var res = List[ROut]()
+    res.append(_out(einsum_out_shape(spec), c.dtype(_in(n, 0))))
+    return res^
+
+
 def _r_isnan(mut c: RCtx, n: GNode) raises -> List[ROut]:
     """lane onnx-ops-3: ONNX IsNaN, a bool of the input's shape."""
     var res = List[ROut]()
@@ -1754,6 +1766,8 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_bernoulli(c, g, n)
     if op == "Resize" or op == "Upsample":
         return _r_resize(c, g, n)
+    if op == "Einsum":
+        return _r_einsum(c, g, n)
     found = False
     return List[ROut]()
 

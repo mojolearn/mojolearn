@@ -83,6 +83,8 @@ from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS
 # lane onnx-ops-3: Resize / Upsample (code 150, and 154 for 3-D) with the upsampling's source scales
 from autograd.session_ops_resize import OPS_INTERPOLATE, OPS_INTERPOLATE3D
 from autograd.nn_conv import up_scale
+# lane onnx-ops-3: Einsum's grammar and shapes
+from autograd.import_einsum import EinsumSpec, einsum_spec
 # lane onnx-ops-3: the boolean-mask idiom (NonZero -> GatherND -> ScatterND as a select)
 from autograd.import_masked import MaskedRewrite, masked_problems, masked_restore, masked_rewrite
 from autograd.program import OpsProgram
@@ -346,7 +348,8 @@ def _in_table(op: String) -> Bool:
         or op == "ConvTranspose" or op == "Tile" or op == "TopK"
         # lane onnx-ops-3 (after lane onnx-ops-2's): a float Range (an integer Range is folded and never reaches
         # the table) and IsNaN
-        or op == "Range" or op == "IsNaN" or op == "Bernoulli" or op == "Resize" or op == "Upsample")
+        or op == "Range" or op == "IsNaN" or op == "Bernoulli" or op == "Resize" or op == "Upsample"
+        or op == "Einsum")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -1832,6 +1835,9 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if op == "Resize" or op == "Upsample":
             res.append(self._resize(n))
             return res^
+        if op == "Einsum":
+            res.append(self._einsum(n))
+            return res^
         if op == "Bernoulli":
             # probabilities statically all zeros or all ones (the resolve refuses any other): that constant
             var bv = bernoulli_constant(self.c, self.g[], n)
@@ -2238,6 +2244,209 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if not self.cur_const:
             count = self.persist(count)
         return self.op2(OPS_DIV, total, count)
+
+    # ------------------------------------------------ lane onnx-ops-3: Einsum on existing session operations
+    def _ein_to(mut self, h: Int, dims: List[Int]) raises -> Int:
+        """h viewed as a value of model shape `dims` (a view; nothing when it already is)."""
+        var want = _session_shape(dims)
+        if _same(self.shape_h(h), want):
+            return h
+        return self.reshape(h, want)
+
+    def _ein_permute(mut self, h: Int, mut labs: List[Int], mut dims: List[Int], order: List[Int]) raises -> Int:
+        """Axes reordered to the labels `order` (a permutation of labs)."""
+        var perm = List[Int]()
+        for j in range(len(order)):  # cpu-route: model graph lowered on the host (one per axis)
+            for q in range(len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+                if labs[q] == order[j]:
+                    perm.append(q)
+                    break
+        if len(perm) != len(labs):
+            raise _fatal("Einsum: the labels do not permute")
+        var nd = List[Int]()
+        for j in range(len(perm)):  # cpu-route: model graph lowered on the host (one per axis)
+            nd.append(dims[perm[j]])
+        labs = order.copy()
+        dims = nd^
+        if len(perm) < 2 or _same(perm, _range(0, len(perm))):
+            return h
+        return self.opk(OPS_PERMUTE, h, _cat1(0, perm))
+
+    def _ein_diag(mut self, h0: Int, mut labs: List[Int], mut dims: List[Int]) raises -> Int:
+        """Each label repeated within the operand (a diagonal): the two axes moved last, merged, and positions
+        k * (d + 1) gathered on the executor (a description of positions), until every label is single."""
+        var h = h0
+        while True:  # cpu-route: model graph lowered on the host (one pass per repeated label)
+            var p = -1
+            var q = -1
+            for j in range(len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+                for k in range(j + 1, len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+                    if p < 0 and labs[j] == labs[k]:
+                        p = j
+                        q = k
+            if p < 0:
+                return h
+            var lab = labs[p]
+            var d = dims[p]
+            var order = List[Int]()
+            var keep = List[Int]()
+            for j in range(len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+                if j != p and j != q:
+                    order.append(j)
+                    keep.append(labs[j])
+            order.append(p)
+            order.append(q)
+            var nd = List[Int]()
+            for j in range(len(order)):  # cpu-route: model graph lowered on the host (one per axis)
+                nd.append(dims[order[j]])
+            if not _same(order, _range(0, len(order))):
+                h = self.opk(OPS_PERMUTE, h, _cat1(0, order))
+            var merged = _slice(nd, 0, len(nd) - 2)
+            merged.append(d * d)
+            h = self._ein_to(h, merged)
+            var pos = List[Int](capacity=d)
+            for k in range(d):  # cpu-route: model graph lowered on the host (the positions of one diagonal)
+                pos.append(k * (d + 1))
+            var hi = self.upload_ints(pos, [d])
+            h = self.op(OPS_INDEX, [h, hi], [_sax(len(merged) - 1, len(merged))], List[Float32]())
+            var out = _slice(nd, 0, len(nd) - 2)
+            out.append(d)
+            keep.append(lab)
+            h = self._ein_to(h, out)
+            labs = keep^
+            dims = out^
+        return h
+
+    def _ein_sum(mut self, h: Int, mut labs: List[Int], mut dims: List[Int], keep: List[Int]) raises -> Int:
+        """The axes whose labels are not in `keep` summed on the executor (OPS_SUM_N), the rest kept in order."""
+        var axes = List[Int]()
+        var nl = List[Int]()
+        var nd = List[Int]()
+        var r = len(labs)
+        for j in range(r):  # cpu-route: model graph lowered on the host (one per axis)
+            if _contains(keep, labs[j]):
+                nl.append(labs[j])
+                nd.append(dims[j])
+            else:
+                axes.append(_sax(j, r))
+        if len(axes) == 0:
+            return h
+        var y = self.reduce(OPS_SUM_N, h, axes)  # a sum on the executor through the session
+        labs = nl^
+        dims = nd^
+        return self._ein_to(y, dims)
+
+    def _einsum(mut self, n: GNode) raises -> Int:
+        """ONNX Einsum (autograd/import_einsum.mojo's grammar) on existing session operations: each operand's
+        diagonals gathered, its broadcast axes expanded and the labels nothing later reads summed; then the
+        operands contracted left to right, one (batched) matmul per pair over [shared labels kept, own labels,
+        contracted labels]; the result's other labels summed and its axes put in the output's order. One fixed
+        order of contractions and sums, the same on every executor."""
+        var shapes = List[List[Int]]()
+        for i in range(len(n.inputs)):  # cpu-route: model graph lowered on the host (the operands)
+            shapes.append(self.c.shape(n.inputs[i]))
+        var spec = einsum_spec(_as(self.g[], n, "equation", ""), shapes)
+        var m = len(spec.terms)
+        # later[i]: the labels the output and operands after i read
+        var later = List[List[Int]]()
+        for i in range(m):  # cpu-route: model graph lowered on the host (the operands)
+            var l = spec.out.copy()
+            for t in range(i + 1, m):  # cpu-route: model graph lowered on the host (the operands)
+                for j in range(len(spec.terms[t])):  # cpu-route: model graph lowered on the host (a term's labels)
+                    l.append(spec.terms[t][j])
+            later.append(l^)
+        var labs = List[Int]()
+        var dims = List[Int]()
+        var h = self._ein_load(n, 0, spec, labs, dims)
+        for i in range(1, m):  # driver-loop: over the operands of one node, left to right
+            var bl = List[Int]()
+            var bd = List[Int]()
+            var hb = self._ein_load(n, i, spec, bl, bd)
+            # labels only one side holds and nothing later reads are summed first
+            var keep_a = later[i].copy()
+            for j in range(len(bl)):  # cpu-route: model graph lowered on the host (one per axis)
+                keep_a.append(bl[j])
+            h = self._ein_sum(h, labs, dims, keep_a)
+            var keep_b = later[i].copy()
+            for j in range(len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+                keep_b.append(labs[j])
+            hb = self._ein_sum(hb, bl, bd, keep_b)
+            var batch = List[Int]()
+            var con = List[Int]()
+            var a_only = List[Int]()
+            var b_only = List[Int]()
+            for j in range(len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+                if _contains(bl, labs[j]):
+                    if _contains(later[i], labs[j]):
+                        batch.append(labs[j])
+                    else:
+                        con.append(labs[j])
+                else:
+                    a_only.append(labs[j])
+            for j in range(len(bl)):  # cpu-route: model graph lowered on the host (one per axis)
+                if not _contains(labs, bl[j]):
+                    b_only.append(bl[j])
+            var oa = batch.copy()
+            for j in range(len(a_only)):  # cpu-route: model graph lowered on the host (one per axis)
+                oa.append(a_only[j])
+            for j in range(len(con)):  # cpu-route: model graph lowered on the host (one per axis)
+                oa.append(con[j])
+            var ob = batch.copy()
+            for j in range(len(con)):  # cpu-route: model graph lowered on the host (one per axis)
+                ob.append(con[j])
+            for j in range(len(b_only)):  # cpu-route: model graph lowered on the host (one per axis)
+                ob.append(b_only[j])
+            h = self._ein_permute(h, labs, dims, oa)
+            hb = self._ein_permute(hb, bl, bd, ob)
+            var bt = 1
+            var ma = 1
+            var kk = 1
+            var nb = 1
+            var rd = List[Int]()
+            for j in range(len(batch)):  # cpu-route: model graph lowered on the host (one per axis)
+                bt *= dims[j]
+                rd.append(dims[j])
+            for j in range(len(a_only)):  # cpu-route: model graph lowered on the host (one per axis)
+                ma *= dims[len(batch) + j]
+                rd.append(dims[len(batch) + j])
+            for j in range(len(con)):  # cpu-route: model graph lowered on the host (one per axis)
+                kk *= dims[len(batch) + len(a_only) + j]
+            for j in range(len(b_only)):  # cpu-route: model graph lowered on the host (one per axis)
+                nb *= bd[len(batch) + len(con) + j]
+                rd.append(bd[len(batch) + len(con) + j])
+            var y: Int
+            if bt == 1:
+                y = self.op2(OPS_MATMUL, self._ein_to(h, [ma, kk]), self._ein_to(hb, [kk, nb]))
+            else:
+                y = self.op2(OPS_MATMUL, self._ein_to(h, [bt, ma, kk]), self._ein_to(hb, [bt, kk, nb]))
+            var rl = batch.copy()
+            for j in range(len(a_only)):  # cpu-route: model graph lowered on the host (one per axis)
+                rl.append(a_only[j])
+            for j in range(len(b_only)):  # cpu-route: model graph lowered on the host (one per axis)
+                rl.append(b_only[j])
+            labs = rl^
+            dims = rd^
+            h = self._ein_to(y, dims)
+        h = self._ein_sum(h, labs, dims, spec.out)
+        h = self._ein_permute(h, labs, dims, spec.out)
+        return self.fit(h, n.outputs[0])
+
+    def _ein_load(mut self, n: GNode, i: Int, spec: EinsumSpec, mut labs: List[Int], mut dims: List[Int]) raises -> Int:
+        """Operand i with its diagonals taken and its size-1 axes expanded to the labels' broadcast sizes."""
+        labs = spec.terms[i].copy()
+        dims = self.c.shape(n.inputs[i])
+        var h = self._ein_diag(self.get(n.inputs[i]), labs, dims)
+        var target = List[Int]()
+        var differ = False
+        for j in range(len(labs)):  # cpu-route: model graph lowered on the host (one per axis)
+            var s = spec.size_of(labs[j])
+            target.append(s)
+            if s != dims[j]:
+                differ = True
+        if differ:
+            h = self.opk(OPS_EXPAND, h, _session_shape(target))
+            dims = target^
+        return h
 
     def _resize(mut self, n: GNode) raises -> Int:
         """lane onnx-ops-3: Resize / Upsample (import_resolve.mojo resize_plan's subset) as the native upsampling:

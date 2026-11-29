@@ -129,7 +129,9 @@ def _masked_tail(fx, directory):
         ScatterND(that, Transpose(NonZero(Expand(A1, Shape(that)))), Slice(Reshape(1 - (1 - S[A1]) /
         ((1 - thr[A1]) * 2), [-1]), 0, the index count)), every GatherND over Transpose(NonZero(mask))  [batch, 6]
     y2  x[:, 0:4] * Range(0.5 (a Constant node), 3.0, 0.75) (a float Range: 0.5, 1.25, 2.0, 2.75)           [batch, 4]
-    y3  x + Bernoulli(kept * 0.0) (probabilities statically zero)                                            [batch, 6]"""
+    y3  x + Bernoulli(kept * 0.0) (probabilities statically zero)                                            [batch, 6]
+    y4  Einsum("bi,bj->ij", x, x) (x's Gram matrix: one matmul over the batch)                               [6, 6]
+    y5  Einsum("ii->i", y4) (its diagonal: one gather)                                                         [6]"""
     nan = float("nan")
     inits = [fx.tensor("thr", "f32", (6,), (0.3, nan, 0.6, 0.45, 0.7, 0.55)),
              fx.tensor("base", "f32", (1, 6), (0.25,) * 6),
@@ -179,12 +181,14 @@ def _masked_tail(fx, directory):
              fx.node("Mul", ["xs", "rg"], ["y2"], name="scaled"),
              fx.node("Mul", ["kept", "zero_f"], ["p0"], name="prob"),
              fx.node("Bernoulli", ["p0"], ["bm"], name="sample"),
-             fx.node("Add", ["x", "bm"], ["y3"], name="plus_sample")]
-    shapes = {"y": (6,), "y2": (4,), "y3": (6,)}
-    order = ("y", "y2", "y3")
-    outs = [(o, "f32", ("batch",) + shapes[o]) for o in order]
+             fx.node("Add", ["x", "bm"], ["y3"], name="plus_sample"),
+             fx.node("Einsum", ["x", "x"], ["y4"], name="gram", equation="bi,bj->ij"),
+             fx.node("Einsum", ["y4"], ["y5"], name="diagonal", equation="ii->i")]
+    shapes = {"y": ("batch", 6), "y2": ("batch", 4), "y3": ("batch", 6), "y4": (6, 6), "y5": (6,)}
+    order = ("y", "y2", "y3", "y4", "y5")
+    outs = [(o, "f32", shapes[o]) for o in order]
     return fx._write(directory, "masked_tail.onnx", nodes, [("x", "f32", ("batch", 6))], outs, inits,
-                     lambda b: {o: (b,) + shapes[o] for o in order}, opset=17)
+                     lambda b: {o: tuple(b if d == "batch" else d for d in shapes[o]) for o in order}, opset=17)
 
 
 def _resize_ct3(fx, directory):

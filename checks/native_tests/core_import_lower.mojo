@@ -657,15 +657,15 @@ def _wide_windows[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, m
 def _masked_tail[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mut r: OpsSession[E]) raises:
     var shape = dims2(_BATCH, 6)
     var res = _import[E, KIND](sid, h, 7, "x", shape)
-    var counts: List[Int] = [_BATCH * 6, _BATCH * 4, _BATCH * 6]
+    var counts: List[Int] = [_BATCH * 6, _BATCH * 4, _BATCH * 6, 36, 6]
     require(_same_dims(res.out_dims[0], shape), "masked tail: y keeps x's shape")
     require(_same_dims(res.out_dims[1], dims2(_BATCH, 4)), "masked tail: the float Range is 4 long")
-    for k in range(3):
+    for k in range(5):
         require(res.out_int32[k] == 0, "masked tail: float outputs")
     var x = normal(_count(shape), 29)
     var got = _run_x[E, KIND](sid, res.pid, x, shape, counts)
     var again = _run_x[E, KIND](sid, res.pid, x, shape, counts)
-    for k in range(3):
+    for k in range(5):
         _same(got[k], again[k], "masked tail " + String(k) + ": a second run")
     # sigmoid from the eager session (the same op), the rest of op_norm on the host in float32 (IEEE + - * /)
     var s = values(r, op1(r, 7, tensor(r, x, shape)), shape)
@@ -693,6 +693,21 @@ def _masked_tail[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mu
     allclose(got[0], want, 1e-6, 1e-7, "the boolean-mask tail as a select (masked fill, then masked scatter)")
     exact(got[1], want_r, "x * Range(0.5, 3.0, 0.75)")
     exact(got[2], want_b, "x + Bernoulli of zero probabilities")
+    # Einsum: the Gram matrix x^T x (a matmul over the batch) and its diagonal, against float64 sums
+    var want_g = List[Float64]()
+    var want_d = List[Float64]()
+    for i in range(6):
+        for j in range(6):
+            var acc = Float64(0)
+            for b in range(_BATCH):
+                acc += Float64(x[b * 6 + i]) * Float64(x[b * 6 + j])
+            want_g.append(acc)
+            if i == j:
+                want_d.append(acc)
+    allclose(got[3], want_g, 1e-5, 1e-6, "Einsum bi,bj->ij")
+    allclose(got[4], want_d, 1e-5, 1e-6, "Einsum ii->i of the Gram matrix")
+    for i in range(6):
+        require(bitcast[DType.uint32](got[4][i]) == bitcast[DType.uint32](got[3][i * 7]), "Einsum ii->i: the diagonal's own words")
 
 
 def _resize_ct3[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mut r: OpsSession[E]) raises:
