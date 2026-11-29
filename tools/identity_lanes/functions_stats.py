@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE STATISTICS FUNCTIONS' LANES (lane stats-kit-1, 2026-11-29; RECORD OWED: the next release record).
+# THE STATISTICS FAMILY'S LANES (release family `stats`; lanes stats-kit-1 and stats-kit-2, 2026-11-29; RECORD OWED).
 #
 # mojolearn.mannwhitneyu / ranksums / wilcoxon (fn-stats-rank), ttest_ind / ttest_rel / ttest_1samp
 # (fn-stats-ttest), false_discovery_control / multipletests (fn-stats-fdr): one x_prep program each
-# (x_prep/stats_tests.mojo on rank_genes_groups' kernels). tools/identity_break.py executes this file in its own
+# (x_prep/stats_tests.mojo on rank_genes_groups' kernels) through the statistics host binding `_mojolearn_x_stats_host`,
+# which evaluates the float64 p-values (core/tails64.mojo) and the corrections (core/padjust64.mojo, no program;
+# fn-stats-fdr is one-sided). tools/identity_break.py executes this file in its own
 # namespace after functions.py, whose `_functions_*` helpers it calls at run time. Fixtures are generated from
 # the hashed stream (`_hw`), rounded in float64 before the one float32 cast where ties are wanted, so every box
 # gets the same input words; each lane runs in well under a second per cell.
@@ -100,19 +102,23 @@ def _(ml, X, yc, yr, Xh=None):
         rel_less=_functions_stats_test(ml.ttest_rel(a[:300], b[:300], alternative="less"), *tp),
         one=_functions_stats_test(ml.ttest_1samp(a, 0.25), *tp),
         one_vec=_functions_stats_test(ml.ttest_1samp(a, pops, alternative="greater"), *tp),
-        one_omit=_functions_stats_test(ml.ttest_1samp(an, 0.0, nan_policy="omit"), *tp)), form="scalar")
+        one_omit=_functions_stats_test(ml.ttest_1samp(an, 0.0, nan_policy="omit"), *tp),
+        # lane stats-kit-2: the confidence intervals (Student's quantile), two-sided and one-sided
+        ci=_functions_d(*ml.ttest_ind(a, b).confidence_interval()),
+        ci_less=_functions_d(*ml.ttest_rel(a[:300], b[:300], alternative="less").confidence_interval(0.9))),
+        form="scalar")
 
 
 @lane("fn-stats-fdr")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.false_discovery_control and multipletests (lane stats-kit-1, 2026-11-29; RECORD OWED): 2500 x 4
-    p-values (cubes of the hashed stream, so many are small, a fifth rounded to three decimals, so values tie;
+    float64 p-values (cubes of the hashed stream, so many are small, a fifth rounded to three decimals, so values tie;
     more than one block of the blocked running minimum and maximum); Benjamini-Hochberg along axis 0,
     Benjamini-Yekutieli along axis 1 and over all values; every multipletests method at alpha 0.1, the sorted
     input and the sorted output forms."""
     u = np.asarray(_hw((2500, 4), "fn-stats-fdr:p", 0.0, 1.0), dtype=np.float64) ** 3
     u[::5] = np.round(u[::5], 3)
-    ps = np.ascontiguousarray(u.astype(np.float32))
+    ps = np.ascontiguousarray(u)  # lane stats-kit-2: float64 p-values, as the corrections admit them
     col = np.ascontiguousarray(ps[:, 0])
     srt = np.ascontiguousarray(np.sort(ps[:, 1]))
     parts = {}
@@ -127,4 +133,6 @@ def _(ml, X, yc, yr, Xh=None):
         **{k: f() for k, f in parts.items()}), form="scalar")  # glue: the per-method parts
 
 
+_one_sided("fn-stats-fdr", missing="gpu",
+           reason="false_discovery_control and multipletests correct float64 p-values on the host cores (a sort and one pass per set), with no program")
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-stats-rank", "fn-stats-ttest", "fn-stats-fdr")
