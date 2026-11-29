@@ -192,3 +192,26 @@ def test_import_refuses_a_reader_of_nms(tmp_path):
     names = [p[0] for p in e.value.problems]
     assert "nms" in names, str(e.value)
     assert "selected_indices read by another node is not supported" in str(e.value)
+
+
+@needs_binding
+def test_masked_fill_of_a_scalar_follows_pytorch_with_several_true_positions(tmp_path):
+    # lane onnx-ops-4 (Andrew, 2026-11-29: kept recognised): Where(Cast(m), Reshape(f(x[m]), []), base) with more
+    # than one true position, which ONNX leaves undefined (its Reshape of several values to a scalar fails), is
+    # imported as PyTorch's masked fill: every true position gets its own f(x), here -x
+    inits = [fx.tensor("zero", "f32", (), (0.0,)), fx.tensor("scalar", "i64", (0,), ()),
+             fx.tensor("base", "f32", (2, 3), (7.0,) * 6)]
+    nodes = [fx.node("Greater", ["x", "zero"], ["m"], name="positive"),
+             fx.node("NonZero", ["m"], ["nz"], name="nz"),
+             fx.node("Transpose", ["nz"], ["t"], name="t", perm=(1, 0)),
+             fx.node("GatherND", ["x", "t"], ["g"], name="g"),
+             fx.node("Neg", ["g"], ["v"], name="neg"),
+             fx.node("Reshape", ["v", "scalar"], ["r"], name="to_scalar"),
+             fx.node("Cast", ["m"], ["cm"], name="cast_m", to=9),
+             fx.node("Where", ["cm", "r", "base"], ["y"], name="masked_fill")]
+    path = fx.make_model(str(tmp_path / "masked_fill.onnx"), nodes, [("x", "f32", (2, 3))],
+                         [("y", "f32", (2, 3))], inits)
+    prog = importers.import_model(path)
+    x = np.array([[1.5, -2.0, 0.25], [3.0, 0.0, 4.0]], dtype=F)  # four true positions
+    want = np.where(x > 0, -x, F(7.0)).astype(F)
+    np.testing.assert_array_equal(np.asarray(prog.run(x)), want)
