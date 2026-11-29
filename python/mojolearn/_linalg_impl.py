@@ -805,8 +805,16 @@ _native_family_bridge.tables(
 def _connect_native_linalg():
     # glue: connect selected-mode images once; all public admission and binding
     # replacement checks happen in the shared native provider boundary.
+    # The decomposition kit `_mojolearn_x_decomp` (and its CPU image) that `qr`,
+    # `eigh`, `svdvals` and `svd` run on (bindings/linalg_ops_decomp_door.mojo
+    # `_lin_xd`) is connected by the public module's import, `linalg.py`, the
+    # only package path to those four names (lane select-jump-2, 2026-11-28).
+    # Connected here, every importer of this module for the GEMM and the
+    # low-bit codecs alone (lowbit.py, _mlp_impl.py, models/safetensors.py,
+    # linalg_fast.py: every neural and sequence model) loaded the two
+    # decomposition images at import and was charged the decomp family.
     _backend.default_mode()
-    _native_family_bridge.connect_bindings(_MODULE_NAME, "_mojolearn_x_decomp")
+    _native_family_bridge.connect_bindings(_MODULE_NAME)
     records = _native_family_bridge.shared_context()['family_binding_connections'][_MODULE_NAME]
     return {mode: record[0] for mode, record in records.items()}  # glue: fixed import-time mode records
 
