@@ -112,6 +112,10 @@ class NearestNeighbors(_NumericModeMixin):
         Number of neighbors returned by `kneighbors`, scikit-learn's default.
         Must be between 1 and the number of fitted samples; a larger value
         raises ``ValueError``.
+    radius : float, default 1.0
+        Default radius of `radius_neighbors` and `radius_neighbors_graph`,
+        scikit-learn's default. Must be positive and finite when a radius
+        query runs.
     query_tile : int, default 0
         Queries processed per pass. It changes memory use only, never the
         answer. ``0`` lets the library choose, within its workspace limit and
@@ -207,12 +211,14 @@ class NearestNeighbors(_NumericModeMixin):
     # get_params reads these defaults (as `device` does).
     leaf_size = 30
     n_jobs = None
+    radius = 1.0
 
     def __init__(
         self,
         n_neighbors=5,
         query_tile=_DEFAULT_QUERY_TILE,
         *,
+        radius=1.0,
         metric="euclidean",
         algorithm="brute",
         p=2,
@@ -221,6 +227,7 @@ class NearestNeighbors(_NumericModeMixin):
         device=None,
     ):
         self.n_neighbors = n_neighbors
+        self.radius = radius
         self.query_tile = query_tile
         self.metric = metric
         self.algorithm = algorithm
@@ -399,6 +406,86 @@ class NearestNeighbors(_NumericModeMixin):
             or `n_neighbors` is out of range.
         """
         return _NATIVE_QUERY(self, "kneighbors", (X, n_neighbors, return_distance), _QUERY_CONTEXT)
+
+    @_native_query_method
+    def radius_neighbors(self, X=None, radius=None, return_distance=True, sort_results=False):
+        """Find the fitted points within `radius` of each query.
+
+        The set is exact. It is searched over a random ball cover, whose
+        pruning rests on the triangle inequality, so this method takes the
+        true metrics: 'euclidean'/'l2', 'manhattan'/'l1'/'cityblock'/
+        'taxicab', 'chebyshev'/'linf' and 'minkowski'/'lp' with ``p >= 1``;
+        a model fitted on 'tanimoto', 'jaccard' or 'minmax' is searched by
+        brute force. Other metrics raise ``ValueError``. The same neighbors
+        are returned whatever `algorithm` the model was built with.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features), optional
+            Query points. ``None`` queries the fitted points, and each point
+            is then left out of its own neighbors, as in scikit-learn.
+        radius : float, optional
+            Search radius; defaults to the constructor's `radius`. Must be
+            positive and finite.
+        return_distance : bool, default True
+            Return the distances as well as the indices.
+        sort_results : bool, default False
+            Sort each row by increasing distance (ties by the lower index).
+            Requires ``return_distance=True``.
+
+        Returns
+        -------
+        neigh_dist : ndarray of shape (n_queries,) of object
+            One float32 array of distances per query. Returned only when
+            `return_distance` is True.
+        neigh_ind : ndarray of shape (n_queries,) of object
+            One int64 array of row indices into the fitted data per query.
+            Without NumPy installed, both are lists of arrays.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> X = np.random.default_rng(0).random((200, 3), dtype=np.float32)
+        >>> nn = mojolearn.NearestNeighbors(radius=0.3).fit(X)
+        >>> dist, ind = nn.radius_neighbors(X[:2], sort_results=True)
+        """
+        return _NATIVE_QUERY(self, "rn_neighbors", (X, radius, return_distance, sort_results), _QUERY_CONTEXT)
+
+    @_native_query_method
+    def radius_neighbors_graph(self, X=None, radius=None, mode="connectivity", sort_results=False):
+        """The neighbors within `radius` of each query as a sparse graph.
+
+        Row ``i`` holds the fitted points within `radius` of query ``i``
+        (the same set as `radius_neighbors`; with ``X=None`` each point is
+        left out of its own row).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features), optional
+            Query points; ``None`` uses the fitted points.
+        radius : float, optional
+            Search radius; defaults to the constructor's `radius`.
+        mode : {'connectivity', 'distance'}, default 'connectivity'
+            'connectivity' stores 1.0 for every neighbor, 'distance' its
+            distance.
+        sort_results : bool, default False
+            Store each row's entries by increasing distance.
+
+        Returns
+        -------
+        graph : CSR graph of shape (n_queries, n_samples_fit_)
+            A record with the CSR arrays ``indptr`` and ``indices`` (int32)
+            and ``data`` (float32), ``shape`` and ``format == "csr"``;
+            ``scipy.sparse.csr_matrix((g.data, g.indices, g.indptr),
+            shape=g.shape)`` builds a SciPy matrix from it.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> X = np.random.default_rng(0).random((200, 3), dtype=np.float32)
+        >>> g = mojolearn.NearestNeighbors(radius=0.3).fit(X).radius_neighbors_graph(mode="distance")
+        """
+        return _NATIVE_QUERY(self, "rn_graph", (X, radius, mode, sort_results), _QUERY_CONTEXT)
 
 
 # Maintainer notes (moved from the docstring):
@@ -1131,6 +1218,388 @@ _native_archive_bridge.register(
 )
 
 
+# Maintainer notes (lane radius-est-1, 2026-11-29): scikit-learn's
+# RadiusNeighborsClassifier / RadiusNeighborsRegressor on the EXISTING
+# radius search (RadiusNeighbors' fit and `_radius`, bindings/
+# radius_estimators_door.mojo); the vote / average is
+# neighbors/radius_vote.mojo, one launch over every query row. They hold the
+# k-NN classes' labels (`_y_cols`, `_classes_list`, `_label_names`) plus the
+# fit-time class codes the vote reads. No `save`: scikit-learn's classes have
+# none, and pickling keeps the fitted state.
+class _RadiusEstimatorBase(_NumericModeMixin):
+    _BINDING = "_mojolearn"
+    _mojolearn_device = True
+
+    def __init__(self, radius=1.0, *, weights="uniform", algorithm="auto", leaf_size=30, p=2,
+                 metric="minkowski", metric_params=None, n_jobs=None, device=None):
+        self.radius = radius
+        self.weights = weights
+        self.algorithm = algorithm
+        self.leaf_size = leaf_size
+        self.p = p
+        self.metric = metric
+        self.metric_params = metric_params
+        self.n_jobs = n_jobs
+        self._index = None
+        self._metric_value = None
+        self._metric_arg = None
+        self.device = device
+
+    @_native_query_method
+    def radius_neighbors(self, X=None, radius=None, return_distance=True, sort_results=False):
+        """Find the training points within `radius` of each query.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features), optional
+            Query points. ``None`` queries the training points, each left out
+            of its own neighbors.
+        radius : float, optional
+            Search radius; defaults to the constructor's `radius`.
+        return_distance : bool, default True
+            Return the distances as well as the indices.
+        sort_results : bool, default False
+            Sort each row by increasing distance (ties by the lower index).
+            Requires ``return_distance=True``.
+
+        Returns
+        -------
+        neigh_dist : ndarray of shape (n_queries,) of object
+            One float32 array of distances per query (only when
+            `return_distance` is True).
+        neigh_ind : ndarray of shape (n_queries,) of object
+            One int64 array of training row indices per query.
+        """
+        return _NATIVE_QUERY(self, "rn_neighbors", (X, radius, return_distance, sort_results), _QUERY_CONTEXT)
+
+    @_native_query_method
+    def radius_neighbors_graph(self, X=None, radius=None, mode="connectivity", sort_results=False):
+        """The neighbors within `radius` of each query as a CSR graph, as
+        `NearestNeighbors.radius_neighbors_graph`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features), optional
+            Query points; ``None`` uses the training points.
+        radius : float, optional
+            Search radius; defaults to the constructor's `radius`.
+        mode : {'connectivity', 'distance'}, default 'connectivity'
+            1.0 or the distance for every neighbor.
+        sort_results : bool, default False
+            Store each row's entries by increasing distance.
+
+        Returns
+        -------
+        graph : CSR graph of shape (n_queries, n_samples_fit_)
+            ``indptr``, ``indices`` (int32), ``data`` (float32), ``shape``
+            and ``format == "csr"``.
+        """
+        return _NATIVE_QUERY(self, "rn_graph", (X, radius, mode, sort_results), _QUERY_CONTEXT)
+
+
+
+
+class RadiusNeighborsClassifier(_RadiusEstimatorBase):
+    """Classifier that votes among the training points within a radius.
+
+    Each query's class is decided by the training points within `radius` of
+    it, as scikit-learn's ``RadiusNeighborsClassifier``: the class with the
+    largest (weighted) share wins, a tie going to the lowest class in sorted
+    order. The search is exact. Probabilities are float32.
+
+    Parameters
+    ----------
+    radius : float, default 1.0
+        Range of the neighbor search; must be positive and finite.
+    weights : {'uniform', 'distance'} or None, default 'uniform'
+        'uniform' (or ``None``) weights every neighbor equally. 'distance'
+        weights a neighbor by ``1 / d``; when a query has neighbors at
+        distance exactly zero, those get weight 1 and the rest of that row 0,
+        as in scikit-learn. A callable raises ``ValueError``: a Python
+        function cannot run inside the compiled vote.
+    algorithm : {'auto', 'ball_tree', 'kd_tree', 'brute'}, default 'auto'
+        Accepted for scikit-learn compatibility. Every value runs the same
+        exact search (a random ball cover; brute force under the fingerprint
+        metrics) and returns the same neighbors.
+    leaf_size : int, default 30
+        Accepted for scikit-learn compatibility; no tree is built, so it is
+        not read.
+    p : float, default 2
+        Minkowski exponent, read by ``metric='minkowski'`` (or 'lp'); must
+        be finite and at least 1. Under any other metric a value other than
+        2 raises ``ValueError``.
+    metric : str, default 'minkowski'
+        A true metric: 'minkowski'/'lp', 'euclidean'/'l2',
+        'manhattan'/'l1'/'cityblock'/'taxicab', 'chebyshev'/'linf'; or a
+        molecular fingerprint metric, 'tanimoto' (also 'jaccard') on
+        bit-packed integer rows or boolean rows, 'minmax' on non-negative
+        counts. Other names and callables raise ``ValueError``. Unlike
+        scikit-learn, 'minkowski' with ``p=2`` runs the Minkowski
+        computation rather than switching to Euclidean; the two agree to a
+        few units in the last place.
+    metric_params : dict or None, default None
+        Accepted for scikit-learn compatibility. No metric here takes extra
+        keywords, so a non-empty dict raises ``ValueError`` (pass the
+        Minkowski exponent as `p`).
+    n_jobs : int or None, default None
+        Accepted for scikit-learn compatibility; not read. The work runs on
+        the device, or across every CPU core on the CPU.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the estimator runs. None uses this installation's device.
+    outlier_label : int, str, 'most_frequent', list or None, default None
+        The label of a query with no training point within `radius`. None
+        raises ``ValueError`` naming such queries; 'most_frequent' takes the
+        most frequent training label of each output; a list gives one label
+        per output. A label that is not a training class is returned by
+        `predict` with all-zero probabilities and a ``UserWarning``, as in
+        scikit-learn.
+
+    Attributes
+    ----------
+    classes_ : list
+        Sorted unique labels per output (a list of lists for a 2-D `y`).
+    outlier_label_ : list or None
+        The outlier label of each output.
+    outputs_2d_ : bool
+        Whether `y` had more than one output column.
+    effective_metric_ : str
+        The metric used: 'euclidean' for 'minkowski' with ``p=2``,
+        'manhattan' with ``p=1``.
+    effective_metric_params_ : dict
+        ``{'p': p}`` for 'minkowski' at any other `p`, else empty.
+    n_samples_fit_ : int
+        Number of training samples.
+    n_features_in_ : int
+        Number of features seen at `fit`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
+    >>> y = np.array([0, 0, 1, 1])
+    >>> clf = mojolearn.RadiusNeighborsClassifier(radius=1.0).fit(X, y)
+    >>> labels = clf.predict(np.array([[1.5]], dtype=np.float32))  # [0]
+    >>> proba = clf.predict_proba(np.array([[1.0]], dtype=np.float32))  # [[0.667, 0.333]]
+    """
+
+    _estimator_type = "classifier"
+
+    def __init__(self, radius=1.0, *, weights="uniform", algorithm="auto", leaf_size=30, p=2,
+                 metric="minkowski", outlier_label=None, metric_params=None, n_jobs=None, device=None):
+        super().__init__(radius, weights=weights, algorithm=algorithm, leaf_size=leaf_size, p=p, metric=metric,
+                         metric_params=metric_params, n_jobs=n_jobs, device=device)
+        self.outlier_label = outlier_label
+
+    @_native_query_method
+    def fit(self, X, y):
+        """Store the training points and their labels.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training points; converted to float32 (fingerprints under
+            'tanimoto', 'jaccard' or 'minmax' are read as `metric` says).
+        y : array-like of shape (n_samples,) or (n_samples, n_outputs)
+            Integer or str class labels (str labels for a 1-D `y` only).
+
+        Returns
+        -------
+        self
+        """
+        return _NATIVE(self, "family_xn_rn_clf_fit", (None, X, y), _NATIVE_CONTEXT)
+
+    @property
+    def classes_(self):
+        """Sorted unique labels seen at `fit`."""
+        return _NATIVE(self, "family_xn_knn_clf_classes", (), _NATIVE_CONTEXT)
+
+    @_native_query_method
+    def predict(self, X):
+        """Predict the class of each query from its neighbors within `radius`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features) or None
+            Query points. ``None`` predicts the training points, each left
+            out of its own neighbors.
+
+        Returns
+        -------
+        Array of shape (n_queries,) or (n_queries, n_outputs)
+            The voted labels (int64, or the str labels of `y`).
+
+        Raises
+        ------
+        ValueError
+            If a query has no neighbor within `radius` and `outlier_label`
+            is None.
+        """
+        return _NATIVE_QUERY(self, "rn_predict", (X, True), _QUERY_CONTEXT)
+
+    @_native_query_method
+    def predict_proba(self, X):
+        """Each query's class shares among its neighbors within `radius`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features) or None
+            Query points; ``None`` uses the training points, each left out
+            of its own neighbors.
+
+        Returns
+        -------
+        Array of float32, shape (n_queries, n_classes), or a list of them
+            Columns follow `classes_`; one array per output for a 2-D `y`.
+        """
+        return _NATIVE_QUERY(self, "rn_predict_proba", (X, True), _QUERY_CONTEXT)
+
+    @_native_query_method
+    def score(self, X, y, sample_weight=None):
+        """Mean accuracy of ``predict(X)`` against ``y``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Test samples.
+        y : array-like of shape (n_samples,)
+            True labels.
+        sample_weight : array-like of shape (n_samples,), default None
+            Sample weights.
+
+        Returns
+        -------
+        float
+        """
+        return _NATIVE_QUERY(self, "rn_score", (X, y, sample_weight, True), _QUERY_CONTEXT)
+
+
+class RadiusNeighborsRegressor(_RadiusEstimatorBase):
+    """Regressor that averages the targets of the training points within a radius.
+
+    Each prediction is the mean target of the training points within
+    `radius` of the query, or with ``weights='distance'`` the weighted mean
+    ``sum(w * y) / sum(w)``, ``w = 1 / d``, as scikit-learn's
+    ``RadiusNeighborsRegressor``. A query with no neighbor is predicted as
+    NaN, with a ``UserWarning``. Targets and predictions are float32.
+
+    Parameters
+    ----------
+    radius : float, default 1.0
+        Range of the neighbor search; must be positive and finite.
+    weights : {'uniform', 'distance'} or None, default 'uniform'
+        'uniform' (or ``None``) weights every neighbor equally. 'distance'
+        weights a neighbor by ``1 / d``; when a query has neighbors at
+        distance exactly zero, those get weight 1 and the rest of that row 0,
+        as in scikit-learn. A callable raises ``ValueError``: a Python
+        function cannot run inside the compiled vote.
+    algorithm : {'auto', 'ball_tree', 'kd_tree', 'brute'}, default 'auto'
+        Accepted for scikit-learn compatibility. Every value runs the same
+        exact search (a random ball cover; brute force under the fingerprint
+        metrics) and returns the same neighbors.
+    leaf_size : int, default 30
+        Accepted for scikit-learn compatibility; no tree is built, so it is
+        not read.
+    p : float, default 2
+        Minkowski exponent, read by ``metric='minkowski'`` (or 'lp'); must
+        be finite and at least 1. Under any other metric a value other than
+        2 raises ``ValueError``.
+    metric : str, default 'minkowski'
+        A true metric: 'minkowski'/'lp', 'euclidean'/'l2',
+        'manhattan'/'l1'/'cityblock'/'taxicab', 'chebyshev'/'linf'; or a
+        molecular fingerprint metric, 'tanimoto' (also 'jaccard') on
+        bit-packed integer rows or boolean rows, 'minmax' on non-negative
+        counts. Other names and callables raise ``ValueError``. Unlike
+        scikit-learn, 'minkowski' with ``p=2`` runs the Minkowski
+        computation rather than switching to Euclidean; the two agree to a
+        few units in the last place.
+    metric_params : dict or None, default None
+        Accepted for scikit-learn compatibility. No metric here takes extra
+        keywords, so a non-empty dict raises ``ValueError`` (pass the
+        Minkowski exponent as `p`).
+    n_jobs : int or None, default None
+        Accepted for scikit-learn compatibility; not read. The work runs on
+        the device, or across every CPU core on the CPU.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the estimator runs. None uses this installation's device.
+
+    Attributes
+    ----------
+    outputs_2d_ : bool
+        Whether `y` had more than one output column.
+    effective_metric_ : str
+        The metric used ('euclidean' for 'minkowski' with ``p=2``).
+    effective_metric_params_ : dict
+        ``{'p': p}`` for 'minkowski' at any other `p`, else empty.
+    n_samples_fit_ : int
+        Number of training samples.
+    n_features_in_ : int
+        Number of features seen at `fit`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
+    >>> y = np.array([0.0, 0.0, 1.0, 1.0])
+    >>> reg = mojolearn.RadiusNeighborsRegressor(radius=1.0).fit(X, y)
+    >>> pred = reg.predict(np.array([[1.5]], dtype=np.float32))  # [0.5]
+    """
+
+    _estimator_type = "regressor"
+
+    @_native_query_method
+    def fit(self, X, y):
+        """Store the training points and their targets.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training points (fingerprints as `metric` says).
+        y : array-like of shape (n_samples,) or (n_samples, n_outputs)
+            Numeric targets; converted to float32.
+
+        Returns
+        -------
+        self
+        """
+        return _NATIVE(self, "family_xn_rn_reg_fit", (None, X, y), _NATIVE_CONTEXT)
+
+    @_native_query_method
+    def predict(self, X):
+        """Predict each query's target from its neighbors within `radius`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_queries, n_features) or None
+            Query points; ``None`` predicts the training points, each left
+            out of its own neighbors.
+
+        Returns
+        -------
+        Array of float32, shape (n_queries,) or (n_queries, n_outputs)
+            NaN for a query with no neighbor within `radius`.
+        """
+        return _NATIVE_QUERY(self, "rn_predict", (X, False), _QUERY_CONTEXT)
+
+    @_native_query_method
+    def score(self, X, y, sample_weight=None):
+        """Coefficient of determination R^2 of ``predict(X)`` against ``y``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Test samples.
+        y : array-like of shape (n_samples,) or (n_samples, n_outputs)
+            True targets.
+        sample_weight : array-like of shape (n_samples,), default None
+            Sample weights.
+
+        Returns
+        -------
+        float
+        """
+        return _NATIVE_QUERY(self, "rn_score", (X, y, sample_weight, False), _QUERY_CONTEXT)
+
+
 # The k-NN classes the native refusals tell apart from NearestNeighbors
 # (`isinstance(self, (KNeighborsClassifier, KNeighborsRegressor))`).
 _native_family_bridge.tables(family_xn_knn_classes=(KNeighborsClassifier, KNeighborsRegressor))
@@ -1187,7 +1656,9 @@ _native_family_bridge.connect_bindings("_mojolearn", "_mojolearn_x_neighbors", "
 
 from ._native_neighbor_queries import connect as _connect_queries
 _NATIVE_QUERY, _QUERY_CONTEXT = _connect_queries(
-    {NearestNeighbors: "knn", KNeighborsClassifier: "knn", KNeighborsRegressor: "knn", RadiusNeighbors: "radius"},
+    {NearestNeighbors: "knn", KNeighborsClassifier: "knn", KNeighborsRegressor: "knn", RadiusNeighbors: "radius",
+     # lane radius-est-1: the radius estimators query and fit as RadiusNeighbors does
+     RadiusNeighborsClassifier: "radius", RadiusNeighborsRegressor: "radius"},
     _NATIVE_CONTEXT, _ARCHIVE_CONTEXT, ("base", "sort"))
 _QUERY_CONTEXT["neighbor_query_classifier_classes"] = {KNeighborsClassifier: True}
 # Radius fit and query read settings through the same connected native owner.

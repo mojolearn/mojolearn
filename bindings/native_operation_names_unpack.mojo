@@ -53,8 +53,9 @@ struct OperationNames(Defaultable, Movable):
 # merge-pk-ode-1). V6 with `MojolearnOperationCodesV10` (the PhenoGraph names of sc-cyto-2 and the pmx names of
 # nlme-sim-1, merged by merge-wave-3). V7 with `MojolearnOperationCodesV11` (the four spatial-statistics names of
 # spatial-2, merged by merge-wave-5). V8 with `MojolearnOperationCodesV12` (the six SOM and FlowSOM
-# names of flowsom-1, merged by merge-wave-6).
-comptime _OPERATION_NAMES = SharedSlot[OperationNames, "MojolearnOperationNamesV8"]
+# names of flowsom-1, merged by merge-wave-6). V9 with `MojolearnOperationCodesV13` (the two radius-estimator
+# names of radius-est-1, merged by merge-wave-8).
+comptime _OPERATION_NAMES = SharedSlot[OperationNames, "MojolearnOperationNamesV9"]
 
 
 def _operation_names_fill(names: UnsafePointer[OperationNames, MutUntrackedOrigin]) raises:

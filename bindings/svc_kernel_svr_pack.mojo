@@ -27,8 +27,11 @@ def svr_fit_pack(unpacked: SvrFitUnpacked, context: PythonObject) raises:
         gamma = unpacked.plan.info[5]
     var intercept = svc_scalar_array(svc_round_f32(unpacked.plan.info[0]), "<f4", context)
     var support = svc_prefix(unpacked.request.support, n_support, Python.tuple(PythonObject(n_support)), "<i4", context)
-    var vectors = svc_prefix(unpacked.request.vectors, n_support * n_cols,
-                             Python.tuple(PythonObject(n_support), PythonObject(n_cols)), "<f4", context)
+    # lane radius-est-1: a fingerprint-kernel fit's support_vectors_ is written by `svm_fp_publish`; the Gram-row
+    # copy is not made for it (one compare per fit).
+    var vectors = PythonObject(None) if unpacked.fp.metric >= 0 else svc_prefix(
+        unpacked.request.vectors, n_support * n_cols, Python.tuple(PythonObject(n_support), PythonObject(n_cols)),
+        "<f4", context)
     var dual = svc_prefix(unpacked.request.dual, n_support, Python.tuple(PythonObject(1), PythonObject(n_support)), "<f4", context)
     var fields = unpacked.fields
     var nk = svm_keys()

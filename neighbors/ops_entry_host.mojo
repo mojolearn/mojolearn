@@ -24,6 +24,9 @@ from core.core_host_impl import (
     knn_classify_host, knn_regress_host, radius_neighbors_count_host, radius_neighbors_fill_host,
     knn_search_host, rbc_knn_search_host, knn_classify_neighbors_host, knn_regress_neighbors_host,
 )
+# lane radius-est-1
+from core.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS
+from neighbors.radius_vote import rn_request_from_words, radius_vote_host
 
 #: The query tile the host entries report: the value of
 #: bindings/_mojolearn_core_host.mojo `KNN_HOST_QUERY_TILE` (one query at a time).
@@ -79,6 +82,11 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
     if operation == NB_OP_REGRESS_NEIGHBORS:
         # The export's body (knn_regress_neighbors_binding).
         knn_regress_neighbors_host(a[0], a[1], a[2], f32_ptr(a[3]), p[0], p[1], p[2], p[3], p[4])
+        return 0
+    if operation == NB_OP_RADIUS_CLASSIFY or operation == NB_OP_RADIUS_REGRESS:
+        # lane radius-est-1: the radius vote / average, the device's row bodies across every core
+        var classify = operation == NB_OP_RADIUS_CLASSIFY
+        radius_vote_host(rn_request_from_words(classify, a, p, np), classify)
         return 0
     raise Error("neighbors ops: operation " + String(operation)
                 + " needs a resident index, which the CPU column does not keep")

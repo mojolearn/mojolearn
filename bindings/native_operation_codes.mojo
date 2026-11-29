@@ -141,6 +141,10 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_spatial_ripley")
     names.append("family_xn_spatial_nhood_enrichment")
     names.append("family_xn_spatial_co_occurrence")
+    # lane radius-est-1 (2026-11-29): the radius estimators' fits (bindings/radius_estimators_door.mojo), after every
+    # older name; neighbors_operation tests their prefix last
+    names.append("family_xn_rn_clf_fit")
+    names.append("family_xn_rn_reg_fit")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
@@ -743,7 +747,9 @@ struct OperationTable(Defaultable, Movable):
 # V12 (wave 6 integration, merge-wave-6, 2026-11-29): the SelfOrganizingMap and FlowSOM names of flowsom-1
 # (family_cfa_som_*, family_cfa_flowsom_*, family_xc_som_predict, family_xc_flowsom_predict), appended to their
 # families' lists after every older name.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV12"]
+# V13 (wave 6 integration, merge-wave-8, 2026-11-29): the radius estimators' names of radius-est-1
+# (family_xn_rn_clf_fit, family_xn_rn_reg_fit), appended after the spatial-statistics names.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV13"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

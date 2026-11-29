@@ -881,8 +881,16 @@ def _knn_xn(model: PythonObject, args: PythonObject, context: PythonObject) rais
 def _clf_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
     """`KNeighborsClassifier.fit(X, y)`: the index, then int32 label columns
     (POLICY 6: `n_outputs` contiguous columns) and the classes per column."""
-    var b = _b()
     _nn_fit(model, args[1], context)
+    knn_clf_targets(model, args, context)
+
+
+def knn_clf_targets(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`_clf_fit`'s label step after the index is held (lane radius-est-1 split
+    it out, unchanged, so RadiusNeighborsClassifier's fit takes the same
+    labels): `_y_cols`, `_classes_list`, `_label_names`, `outputs_2d_`; reads
+    `n_samples_fit_` of the fit that ran first. args = (binding, X, y)."""
+    var b = _b()
     var fields = py_fields(model)
     var y = args[2]
     var shape = _y_shape(y, fields, context)
@@ -990,8 +998,15 @@ def _clf_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
 def _reg_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
     """`KNeighborsRegressor.fit(X, y)`: the index, then float32 target
     columns (POLICY 6)."""
-    var b = _b()
     _nn_fit(model, args[1], context)
+    knn_reg_targets(model, args, context)
+
+
+def knn_reg_targets(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`_reg_fit`'s target step after the index is held (lane radius-est-1 split
+    it out, unchanged, for RadiusNeighborsRegressor): `_y_cols` (float32
+    columns) and `outputs_2d_`. args = (binding, X, y)."""
+    var b = _b()
     var fields = py_fields(model)
     var target_pin = ArrayPin()
     var target = admit_family_meta(args[2], -1, "y", context, target_pin)

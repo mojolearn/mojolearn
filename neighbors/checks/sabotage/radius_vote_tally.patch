@@ -1,0 +1,21 @@
+diff --git a/neighbors/radius_vote.mojo b/neighbors/radius_vote.mojo
+index b7c29ea659..59405b703a 100644
+--- a/neighbors/radius_vote.mojo
++++ b/neighbors/radius_vote.mojo
+@@ -147,6 +147,7 @@ def rn_tally_row_i32(row: Int, starts: _I32P, ids: _I64P, codes: _I32P, codes_of
+         var nbr = Int(ids.unsafe_load(e))
+         var c = Int(codes.unsafe_load(codes_offset + nbr))
+         var add = ftz(w.unsafe_load(e)) if weighted != 0 else Float32(1.0)
++        add = ftz(add + Float32(0.25)) if c == 0 else add  # SABOTAGE radius-vote (lane radius-est-1): class 0 gains a quarter vote per neighbour, both columns
+         out.unsafe_store(base + c, ftz(out.unsafe_load(base + c) + add))
+         kept += 1
+     if kept == 0:
+@@ -214,7 +215,7 @@ def rn_regress_row(row: Int, starts: _I32P, ids: _I64P, targets: _F32P, targets_
+     elif weighted != 0:
+         value = ftz(identical_div(num, den))
+     else:
+-        value = ftz(identical_div(num, Float32(kept)))
++        value = ftz(identical_div(num, Float32(kept + 1)))  # SABOTAGE radius-vote (lane radius-est-1): the mean divides by count + 1, both columns
+     out.unsafe_store(row * n_outputs + output, value)
+     return kept
+ 

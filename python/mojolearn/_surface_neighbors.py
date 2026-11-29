@@ -54,6 +54,8 @@ FAMILIES = (
                         "x-neighbors-spatial-autocorr",
                         "x-neighbors-spatial-ripley",
                         "x-neighbors-spatial-nhood",
+                        # lane radius-est-1 (2026-11-29): the radius estimators; RECORD OWED
+                        "x-neighbors-radius-estimators",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -183,6 +185,7 @@ TRAINING_LANE_NAMES = {
     "x-neighbors-svgp": "SVGP",
     "x-neighbors-fingerprint": "tanimoto_similarity, minmax_similarity, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph",
     "x-neighbors-spatial-neighbors": "spatial_neighbors",
+    "x-neighbors-radius-estimators": "NearestNeighbors.radius_neighbors / radius_neighbors_graph, RadiusNeighborsClassifier, RadiusNeighborsRegressor",
     "x-neighbors-fingerprint-knn": "NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor / RadiusNeighbors metric='tanimoto' / 'jaccard' / 'minmax'; SVC / SVR kernel='tanimoto' / 'minmax'",
     # lane spatial-2 (2026-11-29)
     "x-neighbors-spatial-autocorr": "spatial_autocorr",
