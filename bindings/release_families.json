@@ -261,12 +261,10 @@
   "bpe-vocabulary": "tokenizer",
   "byte-lm": "neural",
   "byte-lm-host-infer": [
-   "decomp",
    "linalg",
    "neural"
   ],
   "byte-lm-host-infer-threaded": [
-   "decomp",
    "linalg",
    "neural"
   ],
@@ -396,7 +394,6 @@
    "trees"
   ],
   "cross-entropy-arms": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -412,7 +409,6 @@
    "trees"
   ],
   "cross-vendor-fold": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -468,7 +464,6 @@
   "et-reg-weighted": "trees",
   "fn-catboost-auto-learning-rate": "trees",
   "fn-chi2": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -487,7 +482,6 @@
    "tokenizer"
   ],
   "fn-f-classif": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -496,7 +490,6 @@
    "trees"
   ],
   "fn-f-regression": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -524,14 +517,12 @@
    "trees"
   ],
   "fn-layer-norm-backward": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-layer-norm-forward": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -682,490 +673,420 @@
    "tokenizer"
   ],
   "fn-metrics-accuracy-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-adjusted-mutual-info-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-adjusted-rand-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-auc": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-average-precision-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-balanced-accuracy-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-brier-score-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-calinski-harabasz-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-class-likelihood-ratios": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-classification-report": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-cohen-kappa-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-completeness-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-confusion-matrix": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-contingency-matrix": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-coverage-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-d2-absolute-error-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-d2-brier-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-d2-log-loss-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-d2-pinball-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-d2-tweedie-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-davies-bouldin-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-dcg-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-det-curve": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-entropy": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-explained-variance-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-f1-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-fbeta-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-fowlkes-mallows-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-hamming-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-hinge-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-homogeneity-completeness-v-measure": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-homogeneity-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-jaccard-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-kl-divergence": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-label-ranking-average-precision-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-label-ranking-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-log-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-matthews-corrcoef": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-max-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-absolute-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-absolute-percentage-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-gamma-deviance": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-pinball-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-poisson-deviance": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-squared-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-squared-log-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mean-tweedie-deviance": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-median-absolute-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-multilabel-confusion-matrix": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-mutual-info-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-ndcg-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-normalized-mutual-info-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-pair-confusion-matrix": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-precision-recall-curve": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-precision-recall-fscore-support": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-precision-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-r2-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-rand-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-recall-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-roc-auc-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-roc-curve": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-root-mean-squared-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-root-mean-squared-log-error": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-silhouette-samples": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-silhouette-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-top-k-accuracy-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-trustworthiness": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-v-measure-score": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-metrics-zero-one-loss": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "fn-msel-check-cv": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1200,7 +1121,6 @@
    "trees"
   ],
   "fn-msel-default-folds": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1241,7 +1161,6 @@
    "trees"
   ],
   "fn-msel-train-test-split": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1258,7 +1177,6 @@
    "trees"
   ],
   "fn-mutual-info-classif": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1267,7 +1185,6 @@
    "trees"
   ],
   "fn-mutual-info-regression": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1276,7 +1193,6 @@
    "trees"
   ],
   "fn-r-regression": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1291,7 +1207,6 @@
    "tokenizer"
   ],
   "fn-rank-genes-groups": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -1320,7 +1235,6 @@
    "trees"
   ],
   "fn-resample-indices": [
-   "decomp",
    "linalg",
    "neural",
    "series",
@@ -1353,7 +1267,6 @@
    "trees"
   ],
   "fn-resample-resample": [
-   "decomp",
    "linalg",
    "neural",
    "series",
@@ -1390,79 +1303,66 @@
    "trees"
   ],
   "fn-training-accumulate-grads": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-chunked-lm-head-loss": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-clip-grad-norm": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-cross-entropy": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-embedding-backward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-embedding-forward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-linear-backward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-linear-forward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-mlp-inference-sessions": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-residual-dropout": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-residual-dropout-backward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-rms-norm-backward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "fn-training-rms-norm-forward": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -1485,7 +1385,6 @@
   "gbdt-border-types": "trees",
   "gbdt-cat-bootstrap": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1495,7 +1394,6 @@
   ],
   "gbdt-cat-noise": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1505,7 +1403,6 @@
   ],
   "gbdt-cat-nonsym": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1515,7 +1412,6 @@
   ],
   "gbdt-cat-ordered": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1525,7 +1421,6 @@
   ],
   "gbdt-cat-rest": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1535,7 +1430,6 @@
   ],
   "gbdt-cat-rmse": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1557,7 +1451,6 @@
   "gbdt-feature-freq": "trees",
   "gbdt-lambdarank": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1569,7 +1462,6 @@
   "gbdt-lossguide-newtoncosine": "trees",
   "gbdt-multi-walk": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1583,7 +1475,6 @@
   "gbdt-nan-modes": "trees",
   "gbdt-nonsym-rest": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1597,7 +1488,6 @@
   "gbdt-ordered-rmse": "trees",
   "gbdt-ordered-weights": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1609,7 +1499,6 @@
   "gbdt-pair-logit-pointwise": "trees",
   "gbdt-parametric-losses": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1619,7 +1508,6 @@
   ],
   "gbdt-pointwise-arms": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1630,7 +1518,6 @@
   "gbdt-pointwise-l2-bayesian-eval": "trees",
   "gbdt-pointwise-multiclass": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1640,7 +1527,6 @@
   ],
   "gbdt-pointwise-rest": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1653,7 +1539,6 @@
   "gbdt-query-softmax": "trees",
   "gbdt-rank-bootstrap": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1665,7 +1550,6 @@
   "gbdt-rank-grouped-ctr": "trees",
   "gbdt-rank-leaves": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1675,7 +1559,6 @@
   ],
   "gbdt-rank-pairs": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1685,7 +1568,6 @@
   ],
   "gbdt-rank-pointwise-arms": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1695,7 +1577,6 @@
   ],
   "gbdt-rank-xendcg": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1706,7 +1587,6 @@
   "gbdt-ranking-defaults": "trees",
   "gbdt-rest-gaps": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1717,7 +1597,6 @@
   "gbdt-rmse": "trees",
   "gbdt-shape-gaps": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1727,7 +1606,6 @@
   ],
   "gbdt-simple-leaves": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1740,7 +1618,6 @@
   "gbdt-symmetric-eval": "trees",
   "gbdt-symmetric-rest": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1751,7 +1628,6 @@
   "gbdt-tensor-ctr-tables": "trees",
   "gbdt-weighted-nonsym": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1765,7 +1641,6 @@
   ],
   "gbdt-weighted-rest": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1775,7 +1650,6 @@
   ],
   "gbdt-weighted-special": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -1785,7 +1659,6 @@
   ],
   "gbdt-weighted-symmetric": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2291,7 +2164,6 @@
    "trees"
   ],
   "grad-accumulation": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -2301,7 +2173,6 @@
   "hdbscan-leaf": "cluster",
   "hf-causal-lm": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2310,13 +2181,11 @@
    "trees"
   ],
   "hf-causal-lm-stream": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "hf-causal-lm-text": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -2334,13 +2203,11 @@
    "trees"
   ],
   "hf-model-surface": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "hf-tokenizer": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -2508,7 +2375,6 @@
    "trees"
   ],
   "language-model-config": [
-   "decomp",
    "linalg",
    "neural"
   ],
@@ -2676,7 +2542,6 @@
    "trees"
   ],
   "m-prophet-add-seasonality": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -2710,7 +2575,6 @@
   ],
   "mamba1": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2720,7 +2584,6 @@
   ],
   "mamba1-bf16w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2730,7 +2593,6 @@
   ],
   "mamba1-decode-session": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2740,7 +2602,6 @@
   ],
   "mamba1-int8w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2750,7 +2611,6 @@
   ],
   "mamba2": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2760,7 +2620,6 @@
   ],
   "mamba2-bf16w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2770,7 +2629,6 @@
   ],
   "mamba2-decode-session": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2780,7 +2638,6 @@
   ],
   "mamba2-dtlimit": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2790,7 +2647,6 @@
   ],
   "mamba2-int8w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2800,7 +2656,6 @@
   ],
   "mamba3": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2810,7 +2665,6 @@
   ],
   "mamba3-bf16w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2820,7 +2674,6 @@
   ],
   "mamba3-decode-session": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2830,7 +2683,6 @@
   ],
   "mamba3-int8w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2861,19 +2713,16 @@
    "trees"
   ],
   "mlp": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "mlp-bf16w": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "mlp-int8w": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -2899,7 +2748,6 @@
    "trees"
   ],
   "native-schedule-series": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -2911,14 +2759,12 @@
    "neural"
   ],
   "neural-trainer-unfused": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-cbw-custom-vjp": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2949,7 +2795,6 @@
    "trees"
   ],
   "nn-ep-layernorm": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -2957,7 +2802,6 @@
   ],
   "nn-ep-mamba-blocks": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -2966,40 +2810,34 @@
    "trees"
   ],
   "nn-ep-moe": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "nn-ep-rnn-state": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "nn-ep-samba-inference": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-ep-samba-stack": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-ep-sequential-conv": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "nn-ep-sequential-dense": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -3007,7 +2845,6 @@
   ],
   "nn-ep-sequential-lm": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3017,7 +2854,6 @@
   ],
   "nn-ep-transformer-block": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3028,14 +2864,12 @@
   "nn-pg-array": "shared",
   "nn-pg-bpe-decode": "tokenizer",
   "nn-pg-causal-lm": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-pg-imported-program": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3046,7 +2880,6 @@
   "nn-pg-program-decode": "neural",
   "nn-pg-session-blocks": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3055,51 +2888,43 @@
    "trees"
   ],
   "nn-tr-byte-lm": [
-   "decomp",
    "linalg",
    "neural"
   ],
   "nn-tr-generator": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-tr-optim-resident": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-tr-optim-state": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "nn-tr-schedules": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "nn-tr-seqopt-state": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "nn-tr-small-mlp": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "numeric-profile-parallel-default": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3109,7 +2934,6 @@
   ],
   "numeric-profile-parts": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3150,7 +2974,6 @@
   ],
   "ops-attention-qkv": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3208,7 +3031,6 @@
   ],
   "ops-resize": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3230,43 +3052,36 @@
   "ops-scatter-segment": "neural",
   "ops-select-reduce": "neural",
   "optim-adam-clip": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "optim-io-capability": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "optim-maximize": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "optim-owner-lifecycle": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "optim-resident-io": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "optim-sgd": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "ordered-gradient-sum": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -3337,38 +3152,32 @@
    "trees"
   ],
   "psd-byte-lm": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "psd-byte-lm-corpus": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "psd-byte-lm-model-pool": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "psd-byte-lm-offload": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "psd-byte-lm-worker": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "psd-causal-lm": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3378,7 +3187,6 @@
   ],
   "psd-causal-lm-text": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -3579,7 +3387,6 @@
    "trees"
   ],
   "psd-neural-trainer-ckpt": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -3683,7 +3490,6 @@
    "trees"
   ],
   "public-residual-dropout": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -3708,14 +3514,12 @@
   ],
   "public-sparse-encode": "decomp",
   "public-theta-variants": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "public-theta-variants-forecast": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -3870,43 +3674,36 @@
    "trees"
   ],
   "safetensors-widen-f16": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "samba": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "samba-bf16w": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "samba-decode-session": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "samba-int8w": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "samba-optimizer-state": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "samba-untied-dropout-accum": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
@@ -3942,49 +3739,42 @@
    "trees"
   ],
   "sequence-adafactor": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-adafactor-device": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-adafactor-maximize": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-adagrad": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-adamax": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-attention-cross": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-attention-encoder": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -4001,56 +3791,48 @@
    "trees"
   ],
   "sequence-blocks-bigru-lengths": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-bilstm": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-cnn1d": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-gru-lengths": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-inceptiontime": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-lstm-lengths": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-projected-lstm": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-blocks-resnet1d": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -4058,7 +3840,6 @@
   ],
   "sequence-composed-activations": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4067,321 +3848,275 @@
    "trees"
   ],
   "sequence-composed-conv1d": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-conv3d": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-log-softmax-ctc": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-losses": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-mamba1": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-mamba2": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-mamba3": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-pool3d": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-recurrent": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-transformer": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-composed-unet": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-croston": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-croston-forecast": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-device-release": [
-   "decomp",
    "linalg",
    "linear",
    "neural",
    "tokenizer"
   ],
   "sequence-device-tensor": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-ets": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-ets-forecast": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-export-roundtrip": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-garch": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-gru": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-lamb": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-lamb-device": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-layernorm": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-layernorm-backward": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-lion": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-lr-schedulers": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-lstm": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-mlp": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-mlp-classifier-partial": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-mlp-regressor-partial": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-moe": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-moe-backward": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-nadam": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-nnconv-pads": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-nnconv-pools": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-nnconv-shuffle": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-nnconv-transpose": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-nnconv-upsample": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-norms-instance": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-norms-resnet1d-gn": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-onnx-import": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "sequence-optim-adafactor": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-optim-adagrad": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-optim-lamb": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-optim-rmsprop": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-optimizer-state": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -4402,63 +4137,54 @@
    "trees"
   ],
   "sequence-prophet": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rmsprop": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rnn": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rnn-bidi-options": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rnn-padding-labels": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rnn-partial-step": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rnn-step-widths": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-rnn-weighted-steps": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-stl": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -4466,35 +4192,30 @@
   ],
   "sequence-tape-program": "neural",
   "sequence-tape-sequential": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-theta": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-theta-forecast": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequence-var": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
    "tokenizer"
   ],
   "sequential-param-groups": [
-   "decomp",
    "linalg",
    "metrics",
    "neural",
@@ -4568,7 +4289,6 @@
   "tokenizer": "tokenizer",
   "training-chunked-lm-head": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4577,32 +4297,27 @@
    "trees"
   ],
   "training-device-cross-entropy": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "training-mlp-sessions": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "training-param-groups": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "training-param-groups-device": [
-   "decomp",
    "linalg",
    "neural",
    "tokenizer"
   ],
   "training-primitives": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4612,7 +4327,6 @@
   ],
   "transformer": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4622,7 +4336,6 @@
   ],
   "transformer-bf16w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4632,7 +4345,6 @@
   ],
   "transformer-decode-load-state": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4642,7 +4354,6 @@
   ],
   "transformer-decode-session": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4652,7 +4363,6 @@
   ],
   "transformer-int8w": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -4662,7 +4372,6 @@
   ],
   "transformer-window": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -5086,7 +4795,6 @@
   "x-cluster-affinity-propagation-fit-predict": "cluster",
   "x-cluster-agglo-connectivity": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
@@ -5099,7 +4807,6 @@
   "x-cluster-bgmm": "cluster",
   "x-cluster-bgmm-covtypes": [
    "cluster",
-   "decomp",
    "linalg",
    "linear",
    "metrics",
