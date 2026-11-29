@@ -1058,8 +1058,14 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     var model_classes = py_get(fields, PythonObject("classes_"))
     if model_classes is None:
         raise Error("RuntimeError: logistic_inference: this LogisticRegression instance has no classes_")
-    var same = py_call(py_call(b.list, labels.classes).__eq__, py_call(b.list, model_classes))
-    if not Bool(py=same):
+    # Equality through the C API (the bound `__eq__` of a std PythonObject is an overload set, not a value).
+    var left = py_call(b.list, labels.classes)
+    var right = py_call(b.list, model_classes)
+    ref cpy = Python().cpython()
+    var same = cpy.lib.get_function[Int32]("PyObject_RichCompareBool")(left._obj_ptr, right._obj_ptr, Int32(2))
+    if same < 0:
+        raise cpy.unsafe_get_error()
+    if same == 0:
         raise Error("ValueError: logistic_inference: y must hold the estimator's two classes")
     var ct = _word(args[3], fn_name, "cov_type", "'nonrobust', 'HC0', 'HC1'", b)
     var cov_type = SC_COV_NONROBUST
