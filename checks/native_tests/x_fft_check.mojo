@@ -26,7 +26,7 @@ from x_fft.fft_plan import (
 )
 from x_fft.host.fft_host import fft_run_host
 from x_fft.sht_plan import sht_nodes, sht_table, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_EQUIANGULAR, SHT_NORM_ORTHO
-from x_fft.device.fft_device import fft_run_device
+from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, XFftShtLease
 
 comptime _PI = 3.14159265358979323846
 
@@ -168,8 +168,11 @@ def test_roundtrip_and_ortho() raises:
 
 
 def test_real_forms() raises:
-    var ns: List[Int] = [12, 11]
-    for which in range(2):  # small-loop: an even and an odd length
+    # lane fft-2: the even lengths run at half size (12; 14 through Bluestein at h = 7; 2), the odd ones at full
+    # size (11); each against the float64 DFT of the real words as complex, and the real-input fft (all n terms,
+    # the upper half by symmetry) too
+    var ns: List[Int] = [12, 11, 14, 2]
+    for which in range(len(ns)):  # small-loop: the lengths
         var n = ns[which]
         var h = n // 2 + 1
         var x = _signal(2, n, False)
@@ -177,11 +180,20 @@ def test_real_forms() raises:
         var xc = List[Float32](length=4 * n, fill=Float32(0))
         for i in range(2 * n):  # small-loop: the real words as complex
             xc[2 * i] = x[i]
-        var full = _transform(xc, [2, n], False, False, 1, n, n, False, False, FFT_SCALE_ONE, 4 * n)
+        var want = _dft(xc, 2, n, False)
+        var want_half = List[Float64](length=4 * h, fill=0.0)
         for r in range(2):  # small-loop: the rows
             for k in range(h):  # small-loop: the kept terms
-                require(half[2 * (r * h + k)] == full[2 * (r * n + k)]
-                        and half[2 * (r * h + k) + 1] == full[2 * (r * n + k) + 1], "rfft keeps the first terms")
+                want_half[2 * (r * h + k)] = want[2 * (r * n + k)]
+                want_half[2 * (r * h + k) + 1] = want[2 * (r * n + k) + 1]
+        var err = _rel_rms(half, want_half)
+        require(err < 5e-6, "rfft length " + String(n) + ": relative RMS error " + String(err))
+        var full = _transform(x, [2, n], True, False, 1, n, n, False, False, FFT_SCALE_ONE, 4 * n)
+        var ferr = _rel_rms(full, want)
+        require(ferr < 5e-6, "fft of a real input, length " + String(n) + ": relative RMS error " + String(ferr))
+        var inv = _transform(x, [2, n], True, False, 1, n, n, True, False, FFT_SCALE_ONE, 4 * n)
+        var ierr = _rel_rms(inv, _dft(xc, 2, n, True))
+        require(ierr < 5e-6, "ifft of a real input, length " + String(n) + ": relative RMS error " + String(ierr))
         var back = _transform(half, [2, h], False, True, 1, n, n, True, True, _bits(Float32(1.0 / Float64(n))),
                               2 * n)
         assert_close[DType.float32](back, x, 1e-5, 1e-5, "irfft(rfft(x)) n " + String(n))
@@ -243,7 +255,7 @@ def _sht(op: Int, x: List[Float32], table: List[Float32], batch: Int, nlat: Int,
     var out = List[Float32](length=out_count, fill=Float32(-7))
     var words: List[Int64] = [Int64(op), Int64(Int(x.unsafe_ptr())), Int64(Int(out.unsafe_ptr())),
                               Int64(Int(table.unsafe_ptr())), Int64(batch), Int64(nlat), Int64(nlon), Int64(lmax),
-                              Int64(mmax), Int64(_bits(scale))]
+                              Int64(mmax), Int64(_bits(scale)), 0]
     _run_words(words)
     comptime if not CPU_COLUMN_BUILD:
         var host = List[Float32](length=out_count, fill=Float32(-7))
@@ -303,6 +315,46 @@ def test_sht_constant_and_roundtrip() raises:
     var y = _sht(FFT_OP_SHT_INVERSE, c, inv, 1, nlat, nlon, lmax, mmax, Float32(1), nlat * nlon)
     var back = _sht(FFT_OP_SHT_FORWARD, y, fwd, 1, nlat, nlon, lmax, mmax, scale, 2 * lmax * mmax)
     assert_close[DType.float32](back, c, 1e-4, 1e-4, "RealSHT(InverseRealSHT(c))")
+
+
+def test_tables_kept() raises:
+    """Lane fft-2: a second call of the same lengths reads the kept twiddle, chirp, real-twiddle and filter tables
+    and returns the first call's words (a complex Bluestein length, an even real length through Bluestein at half
+    size, and its inverse)."""
+    var z = _signal(2, 13, True)
+    var a = _transform(z, [2, 13], False, False, 1, 13, 13, False, False, FFT_SCALE_ONE, 52)
+    var b = _transform(z, [2, 13], False, False, 1, 13, 13, False, False, FFT_SCALE_ONE, 52)
+    assert_same_words[DType.float32](a, b, "fft 13 twice")
+    var x = _signal(3, 26, False)
+    var r1 = _transform(x, [3, 26], True, False, 1, 26, 14, False, False, FFT_SCALE_ONE, 84)
+    var r2 = _transform(x, [3, 26], True, False, 1, 26, 14, False, False, FFT_SCALE_ONE, 84)
+    assert_same_words[DType.float32](r1, r2, "rfft 26 twice")
+    var i1 = _transform(r1, [3, 14], False, True, 1, 26, 26, True, True, FFT_SCALE_ONE, 78)
+    var i2 = _transform(r1, [3, 14], False, True, 1, 26, 26, True, True, FFT_SCALE_ONE, 78)
+    assert_same_words[DType.float32](i1, i2, "irfft 26 twice")
+
+
+def test_sht_resident_table() raises:
+    """Lane fft-2: on the GPU build, a leased spherical transform reads its kept device table (uploaded at the
+    first call) and returns the words of the per-call upload, at every call."""
+    comptime if not CPU_COLUMN_BUILD:
+        var nlat = 6
+        var nlon = 12
+        var fwd = sht_table(nlat, 6, 7, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, True, False)
+        var scale = Float32(2.0 * _PI / Float64(nlon))
+        var field = _signal(2, nlat * nlon // 2, True)  # 2 x 72 real words
+        var plain = _sht(FFT_OP_SHT_FORWARD, field, fwd, 2, nlat, nlon, 6, 7, scale, 2 * 2 * 6 * 7)
+        var lease = x_fft_sht_lease_open()
+        for _ in range(2):  # small-loop: the first call uploads, the second reads the kept copy
+            var out = List[Float32](length=2 * 2 * 6 * 7, fill=Float32(-7))
+            var words: List[Int64] = [Int64(FFT_OP_SHT_FORWARD), Int64(Int(field.unsafe_ptr())),
+                                      Int64(Int(out.unsafe_ptr())), Int64(Int(fwd.unsafe_ptr())), 2, Int64(nlat),
+                                      Int64(nlon), 6, 7, Int64(_bits(scale)), Int64(lease)]
+            _run_words(words)
+            assert_same_words[DType.float32](out, plain, "leased SHT vs the per-call upload")
+        _ = XFftShtLease(lease)  # closes the lease
+        _ = len(field)
+        _ = len(fwd)
 
 
 def main() raises:
