@@ -120,7 +120,9 @@ EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence
                    # lane nlme-sim-1 (2026-11-29): mojolearn.pharmacometrics, `_surface_pmx.py`
                    "pmx",
                    # lane survival-2 (2026-11-29): the survival family (python/mojolearn/_surface_survival.py)
-                   "survival")
+                   "survival",
+                   # lane stats-kit-2 (2026-11-29): the statistics family (python/mojolearn/_surface_stats.py)
+                   "stats")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
