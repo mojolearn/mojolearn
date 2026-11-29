@@ -231,3 +231,164 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
                 String("min_data_in_leaf must be non-negative, got ")
                 + String(self.min_leaf_size)
             )
+
+
+struct TSplitConstraints(Copyable, Movable):
+    """What a fit asks of the non-symmetric learner beyond
+    `TTreeStructureSearcherOptions`: monotone constraints, interaction
+    constraints, the L1 leaf penalty and the leaf step limit. Built once per
+    fit and handed to every tree by reference; a fit that sets none of them
+    has no instance.
+
+    Features are the searcher's feature indices (the index
+    `feature_weights` uses)."""
+
+    var monotone: List[Int32]
+    """Per feature: +1 the prediction never decreases in the feature, -1
+    never increases, 0 free. Empty: no monotone constraint."""
+
+    var group_offsets: List[Int]
+    """Interaction groups in CSR form: group `g` is
+    `group_features[group_offsets[g]:group_offsets[g + 1]]`. Empty: every
+    feature may interact with every other."""
+
+    var group_features: List[Int]
+
+    var reg_alpha: Float32
+    """L1 penalty on leaf values (soft threshold on the leaf's sum). 0 off."""
+
+    var max_delta_step: Float32
+    """Largest absolute leaf value. 0 off."""
+
+    var monotone_penalty: Float32
+    """LightGBM's `monotone_penalty`: splits on a constrained feature are
+    forbidden above this depth and discounted just below it. 0 off."""
+
+    def __init__(out self):
+        self.monotone = List[Int32]()
+        self.group_offsets = List[Int]()
+        self.group_features = List[Int]()
+        self.reg_alpha = Float32(0.0)
+        self.max_delta_step = Float32(0.0)
+        self.monotone_penalty = Float32(0.0)
+
+    def has_monotone(self) -> Bool:
+        return len(self.monotone) > 0
+
+    def group_count(self) -> Int:
+        return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
+
+    def shapes_tree(self) -> Bool:
+        """Whether per-leaf state (value bounds, allowed-feature sets)
+        propagates down the tree."""
+        return self.has_monotone() or self.group_count() > 0
+
+    def check(self, n_features: Int) raises:
+        """Refuse a spec the searcher cannot honor, by name."""
+        if not isfinite(self.reg_alpha) or self.reg_alpha < Float32(0.0):
+            raise Error("reg_alpha must be finite and nonnegative")
+        if not isfinite(self.max_delta_step) or self.max_delta_step < Float32(0.0):
+            raise Error("max_delta_step must be finite and nonnegative (0 disables it)")
+        if not isfinite(self.monotone_penalty) or self.monotone_penalty < Float32(0.0):
+            raise Error("monotone_penalty must be finite and nonnegative")
+        if len(self.monotone) > 0 and len(self.monotone) != n_features:
+            raise Error(
+                String("monotone_constraints holds ")
+                + String(len(self.monotone))
+                + " entries for "
+                + String(n_features)
+                + " features"
+            )
+        for i in range(len(self.monotone)):  # driver-loop: over features (spec validation, once per fit)
+            if self.monotone[i] < Int32(-1) or self.monotone[i] > Int32(1):
+                raise Error("monotone_constraints entries must be -1, 0 or 1")
+        var groups = self.group_count()
+        if groups > 0 and self.group_offsets[groups] != len(self.group_features):
+            raise Error("interaction_constraints: group offsets do not cover the feature list")
+        for i in range(len(self.group_features)):  # driver-loop: over listed features (spec validation, once per fit)
+            if self.group_features[i] < 0 or self.group_features[i] >= n_features:
+                raise Error("interaction_constraints names a feature outside the data")
+
+
+struct TAllowedRows(Movable):
+    """The allowed-feature sets of a tree under interaction constraints,
+    one row per split (its two children share it) plus row 0, the root's
+    (every feature). One body for the device driver (which stages the rows
+    for its score kernel) and the CPU driver (which reads them).
+
+    XGBoost's rule (`FeatureInteractionConstraintHost::SplitImpl`): a node
+    may split on the features already on its path and on every feature of
+    each group that holds all of them. Without groups there is only row 0.
+    Built once per fit; `begin_tree` resets it without allocating."""
+
+    var n_features: Int
+    var n_groups: Int
+    var rows_used: Int
+    var leaf_row: List[Int]
+    """Row of each leaf id (kept only with groups)."""
+    var allowed: List[UInt8]
+    """`rows x n_features`: 1 where the row's nodes may split on the feature."""
+    var row_path: List[UInt8]
+    """`rows x n_features`: 1 where the feature is on the row's path."""
+    var row_compat: List[UInt8]
+    """`rows x n_groups`: 1 where the group holds every path feature."""
+
+    def __init__(out self, n_features: Int, rows: Int, n_groups: Int):
+        self.n_features = n_features
+        self.n_groups = n_groups
+        self.rows_used = 1
+        self.leaf_row = List[Int]()
+        self.leaf_row.append(0)
+        var cells = rows if n_groups > 0 else 1
+        self.allowed = List[UInt8](length=cells * n_features, fill=UInt8(1))
+        self.row_path = List[UInt8](length=cells * n_features, fill=UInt8(0))
+        self.row_compat = List[UInt8](
+            length=cells * (n_groups if n_groups > 0 else 1), fill=UInt8(1)
+        )
+
+    def begin_tree(mut self):
+        self.rows_used = 1
+        self.leaf_row.clear()
+        self.leaf_row.append(0)
+
+    def row_of(self, leaf: Int) -> Int:
+        if self.n_groups == 0:
+            return 0
+        return self.leaf_row[leaf]
+
+    def child_row(
+        mut self, parent_leaf: Int, feature: Int, spec: TSplitConstraints
+    ) -> Int:
+        """The row the two children of `parent_leaf` share after a split on
+        `feature`; 0 without groups. With groups it records the row for both
+        children: the right child's id is the next one, as both drivers
+        append leaves in id order, one per split."""
+        if self.n_groups == 0:
+            return 0
+        var nf = self.n_features
+        var ng = self.n_groups
+        var prow = self.leaf_row[parent_leaf]
+        var row = self.rows_used
+        self.rows_used += 1
+        for ft in range(nf):  # driver-loop: over features (the path set of one new node)
+            var on_path = self.row_path[prow * nf + ft]
+            if ft == feature:
+                on_path = UInt8(1)
+            self.row_path[row * nf + ft] = on_path
+            self.allowed[row * nf + ft] = on_path
+        for g in range(ng):  # driver-loop: over interaction groups (one new node)
+            var keep = self.row_compat[prow * ng + g]
+            if keep != UInt8(0):
+                var holds = False
+                for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+                    if spec.group_features[k] == feature:
+                        holds = True
+                if not holds:
+                    keep = UInt8(0)
+            self.row_compat[row * ng + g] = keep
+            if keep != UInt8(0):
+                for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+                    self.allowed[row * nf + spec.group_features[k]] = UInt8(1)
+        self.leaf_row[parent_leaf] = row
+        self.leaf_row.append(row)
+        return row

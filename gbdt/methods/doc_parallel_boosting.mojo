@@ -103,9 +103,10 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
     IDN_NS_SCALE_DEVICE,
     NS_INHERIT_PARTITION,
     TDepthwiseWorkspace,
-    fit_non_symmetric_tree,
+    fit_non_symmetric_tree_selected,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
@@ -3923,6 +3924,11 @@ def fit_with_test(
     # every tree searcher (`gbdt_hist_dispatch` / the scores calcer own the
     # one-vs-many choice; one device runs the unchanged launches).
     device_plan: DevicePlan = plan_for_single(),
+    # SPLIT CONSTRAINTS (lane gbdt-constraints-2): monotone and interaction
+    # constraints, the L1 leaf penalty and the leaf step limit of the
+    # non-symmetric learner. Empty for every fit without them; one entry
+    # sends each tree through the constrained instantiation of the searcher.
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     # TREE CTRS (feature combinations). Empty for every fit without them,
     # which then runs the code it ran before, launch for launch. One entry
     # (`gbdt/train.mojo::train` builds it over a layout that carries the
@@ -4086,6 +4092,18 @@ def fit_with_test(
         raise Error("min_split_gain requires Depthwise or Lossguide")
     # ---- the non-symmetric policies' own refusals (DEVIATION 259) ----
     var non_symmetric = grow_policy != GROW_SYMMETRIC
+    # resolved ONCE per fit: which instantiation of the non-symmetric
+    # searcher grows this fit's trees (`fit_non_symmetric_tree_selected`)
+    var ns_constrained = (
+        min_child_hessian >= Float64(0) or len(split_constraints) > 0
+    )
+    if len(split_constraints) > 0:
+        if not non_symmetric:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require grow_policy Depthwise or Lossguide"
+            )
+        split_constraints[0].check(len(fold_counts))
     if non_symmetric:
         if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
             raise Error(
@@ -5172,7 +5190,8 @@ def fit_with_test(
             # have been a vendor/arm fork hiding a race.
             # ============================================================
             var t_search = loop_times.start()
-            var tree = fit_non_symmetric_tree[HIST2_SMEM_MODE](
+            var tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
+                ns_constrained,
                 ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
                 tree_cindex, stats, row_index,
                 wmag, gmag,
@@ -5184,6 +5203,7 @@ def fit_with_test(
                 tag_prefix=_tree_tag(iteration) + ".",
                 mags_dev=ns_mags_opt^,
                 device_plan=device_plan,
+                cons_spec=split_constraints,
             )
             loop_times.stop_host("iter_tree_search", t_search)
             var n_bins = tree.bin_count()

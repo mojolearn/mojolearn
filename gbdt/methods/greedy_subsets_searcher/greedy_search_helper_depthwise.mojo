@@ -37,9 +37,16 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     resolve_split,
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.compute_scores import (
+    CONS_UNIT_BLOCK,
     LEAFWISE_SCORE_BLOCK_SIZE,
+    PAIR_CONS_WORDS,
+    PART_CONS_WORDS,
+    compute_optimal_split_constrained_kernel,
     compute_optimal_split_kernel,
+    compute_optimal_splits_region_constrained_kernel,
     compute_optimal_splits_region_kernel,
+    constraint_install_kernel,
+    constraint_prospect_kernel,
 )
 from gbdt.methods.greedy_subsets_searcher.quantized_hist_launcher import (
     QUANTIZED_HIST_LIVE,
@@ -139,6 +146,8 @@ from gbdt.methods.greedy_subsets_searcher.split_properties_helper import (
     non_zero_leaves,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TAllowedRows,
+    TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
 from gbdt.methods.helpers import (
@@ -147,6 +156,10 @@ from gbdt.methods.helpers import (
     best_split_properties_less,
 )
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
+from gbdt.methods.score_calcer_body import FLOAT32_MAX
+from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
+    monotone_gain_factor,
+)
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
@@ -900,6 +913,9 @@ struct TDepthwiseWorkspace(Movable):
     #: `checks/gbdt_step_cost_check.mojo`. Plain Ints, written once per tree.
     var last_tree_drains: Int
     var last_tree_rounds: Int
+    # lane gbdt-constraints-2: the constrained fit's device state, built by
+    # the constrained instantiation only; empty (no allocation) otherwise
+    var cons: List[TConstraintWorkspace]
 
     def __init__(
         out self,
@@ -1111,6 +1127,142 @@ struct TDepthwiseWorkspace(Movable):
         )
         self.last_tree_drains = 0
         self.last_tree_rounds = 0
+        self.cons = List[TConstraintWorkspace]()
+
+
+struct TConstraintWorkspace(Movable):
+    """The constrained score's device state and its host staging (lane
+    gbdt-constraints-2). Built by the `constrained` instantiation of
+    `fit_non_symmetric_tree` the first time a fit with split constraints
+    grows a tree, and held in `TDepthwiseWorkspace.cons` (so it is re-keyed
+    with that pool). No other fit has one.
+
+    Record layouts: `kernel/compute_scores.mojo` (`PART_CONS_WORDS`,
+    `PAIR_CONS_WORDS`). The allowed-feature rows are `TAllowedRows`' (the
+    host column's own), staged here for the device."""
+
+    var n_features: Int
+    var d_part_cons: DeviceBuffer[DType.uint32]
+    var h_part_cons: HostBuffer[DType.uint32]
+    var d_pairs: DeviceBuffer[DType.uint32]
+    var h_pairs: HostBuffer[DType.uint32]
+    var d_sign: DeviceBuffer[DType.int32]
+    var h_sign: HostBuffer[DType.int32]
+    var d_allowed: DeviceBuffer[DType.uint8]
+    var h_allowed: HostBuffer[DType.uint8]
+    var allowed_rows: TAllowedRows
+    var rows_uploaded: Int
+
+    def __init__(
+        out self,
+        ctx: DeviceContext,
+        max_leaves: Int,
+        n_features: Int,
+        spec: List[TSplitConstraints],
+    ) raises:
+        var groups = 0
+        var signed = False
+        var penalty = Float32(0.0)
+        if len(spec) > 0:
+            groups = spec[0].group_count()
+            signed = spec[0].has_monotone()
+            penalty = spec[0].monotone_penalty
+        var feats = n_features if n_features > 0 else 1
+        var rows = max_leaves if groups > 0 else 1
+
+        var d_part = ctx.enqueue_create_buffer[DType.uint32](
+            max_leaves * PART_CONS_WORDS
+        )
+        var h_part = ctx.enqueue_create_host_buffer[DType.uint32](
+            max_leaves * PART_CONS_WORDS
+        )
+        var lo = bitcast[DType.uint32](-FLOAT32_MAX)
+        var hi = bitcast[DType.uint32](FLOAT32_MAX)
+        var one = bitcast[DType.uint32](Float32(1.0))
+        var hp = h_part.unsafe_ptr()
+        for leaf in range(max_leaves):  # driver-loop: over leaf slots (default records, once per fit)
+            var r = leaf * PART_CONS_WORDS
+            hp.unsafe_store(r, lo)
+            hp.unsafe_store(r + 1, hi)
+            hp.unsafe_store(r + 2, one)
+            hp.unsafe_store(r + 3, UInt32(0))
+            hp.unsafe_store(r + 4, lo)
+            hp.unsafe_store(r + 5, hi)
+            hp.unsafe_store(r + 6, lo)
+            hp.unsafe_store(r + 7, hi)
+        # the root's record: its gain factor is the depth-0 one
+        hp.unsafe_store(
+            2, bitcast[DType.uint32](monotone_gain_factor(penalty, 0))
+        )
+        ctx.enqueue_copy(dst_buf=d_part, src_ptr=h_part.unsafe_ptr())
+
+        var d_sign = ctx.enqueue_create_buffer[DType.int32](feats)
+        var h_sign = ctx.enqueue_create_host_buffer[DType.int32](feats)
+        var d_allowed = ctx.enqueue_create_buffer[DType.uint8](rows * feats)
+        var h_allowed = ctx.enqueue_create_host_buffer[DType.uint8](
+            rows * feats
+        )
+        for f in range(feats):  # driver-loop: over features (signs and the root's allowed set, once per fit)
+            var s = Int32(0)
+            if signed and f < len(spec[0].monotone):
+                s = spec[0].monotone[f]
+            h_sign.unsafe_ptr().unsafe_store(f, s)
+            h_allowed.unsafe_ptr().unsafe_store(f, UInt8(1))
+        ctx.enqueue_copy(dst_buf=d_sign, src_ptr=h_sign.unsafe_ptr())
+        ctx.enqueue_copy(
+            dst_buf=d_allowed.create_sub_buffer[DType.uint8](0, feats),
+            src_ptr=h_allowed.unsafe_ptr(),
+        )
+
+        self.n_features = feats
+        self.d_part_cons = d_part^
+        self.h_part_cons = h_part^
+        self.d_pairs = ctx.enqueue_create_buffer[DType.uint32](
+            max_leaves * PAIR_CONS_WORDS
+        )
+        self.h_pairs = ctx.enqueue_create_host_buffer[DType.uint32](
+            max_leaves * PAIR_CONS_WORDS
+        )
+        self.d_sign = d_sign^
+        self.h_sign = h_sign^
+        self.d_allowed = d_allowed^
+        self.h_allowed = h_allowed^
+        self.allowed_rows = TAllowedRows(feats, rows, groups)
+        self.rows_uploaded = 1
+
+    def begin_tree(mut self, ctx: DeviceContext) raises:
+        """Reset the per-tree state: the root's record on the device (its
+        bounds were overwritten by the last tree's first split) and the
+        host's row bookkeeping. Rows 1.. are rewritten before use."""
+        ctx.enqueue_copy(
+            dst_buf=self.d_part_cons.create_sub_buffer[DType.uint32](
+                0, PART_CONS_WORDS
+            ),
+            src_ptr=self.h_part_cons.unsafe_ptr(),
+        )
+        self.allowed_rows.begin_tree()
+        self.rows_uploaded = 1
+
+    def stage_new_rows(mut self, ctx: DeviceContext) raises:
+        """Copy the allowed-set rows made since the last call to the
+        device (one contiguous run; nothing without interaction groups)."""
+        var used = self.allowed_rows.rows_used
+        if used <= self.rows_uploaded:
+            return
+        var first = self.rows_uploaded * self.n_features
+        var count = (used - self.rows_uploaded) * self.n_features
+        var ha = self.h_allowed.unsafe_ptr()
+        for k in range(first, first + count):  # driver-loop: over the new nodes' allowed-feature flags (features x splits of this round)
+            ha.unsafe_store(k, self.allowed_rows.allowed[k])
+        ctx.enqueue_copy(
+            dst_buf=self.d_allowed.create_sub_buffer[DType.uint8](
+                first, count
+            ),
+            src_ptr=self.h_allowed.unsafe_ptr().unsafe_origin_cast[
+                MutUntrackedOrigin
+            ]().unsafe_offset(first),
+        )
+        self.rows_uploaded = used
 
 
 def is_terminal_leaf(
@@ -1850,7 +2002,8 @@ def _stats_through_index_kernel(
 
 
 def fit_non_symmetric_tree[
-    hist2_smem_mode: Int = 0
+    hist2_smem_mode: Int = 0,
+    constrained: Bool = False,
 ](
     ctx: DeviceContext,
     n_rows: Int,
@@ -1993,7 +2146,53 @@ def fit_non_symmetric_tree[
             or options.score_function == SCORE_FUNCTION_NEWTON_L2
         )
 
-    var min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
+    # lane gbdt-constraints-2 (2026-11-29): THE CONSTRAINED VARIANT IS AN
+    # INSTANTIATION, picked once per fit by `fit_non_symmetric_tree_selected`.
+    # `constrained=False` (every fit that sets none of min_child_hessian,
+    # monotone_constraints, interaction_constraints, reg_alpha,
+    # max_delta_step) compiles none of it: the score kernels carry no
+    # child-Hessian test, the per-level terminal-flag loop is gone, and the
+    # per-tree threshold derivation below is one compare. The scalars are
+    # constants there.
+    var min_child_hessian = Float32(-1.0)
+    var cons_full = False  # the constrained score kernels run
+    var cons_shaping = False  # value bounds or allowed sets go down the tree
+    var cons_alpha = Float32(0.0)
+    var cons_delta = Float32(0.0)
+    var cons_penalty = Float32(0.0)
+    var cons_groups = 0
+    comptime if constrained:
+        comptime assert (
+            WINNER_STATUS_DEFINED == UInt32(1) and WINNER_RECORD_WORDS == 5
+        ), "constraint_prospect_kernel reads the fold's record layout"
+        min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
+        if len(cons_spec) > 0:
+            cons_alpha = cons_spec[0].reg_alpha
+            cons_delta = cons_spec[0].max_delta_step
+            cons_penalty = cons_spec[0].monotone_penalty
+            cons_groups = cons_spec[0].group_count()
+            cons_shaping = cons_spec[0].shapes_tree()
+            cons_full = (
+                cons_shaping
+                or cons_alpha > Float32(0.0)
+                or cons_delta > Float32(0.0)
+            )
+        if cons_full and (approx_dim != 1 or multiclass_optimization):
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step need a single-output loss"
+            )
+        if cons_shaping:
+            # per-leaf state is installed at each split from the host's
+            # split list: the synchronous selection, one round at a time
+            lg_exact = False
+    else:
+        if options.min_child_hessian >= Float64(0) or len(cons_spec) > 0:
+            raise Error(
+                "fit_non_symmetric_tree: min_child_hessian and split"
+                " constraints run in the constrained instantiation; call"
+                " fit_non_symmetric_tree_selected"
+            )
     var stat_count = 1 + approx_dim
     var max_leaves = options.max_leaves
     var max_depth = options.max_depth
@@ -2135,6 +2334,16 @@ def fit_non_symmetric_tree[
         )
 
     dws[0].final_ready = False
+    comptime if constrained:
+        if cons_full:
+            if len(dws[0].cons) == 0:
+                dws[0].cons.append(
+                    TConstraintWorkspace(
+                        ctx, max_leaves, len(fold_counts), cons_spec
+                    )
+                )
+            if cons_shaping:
+                dws[0].cons[0].begin_tree(ctx)
 
     ref hist = ws[0].hist
     ref acc_i32 = ws[0].acc_i32
@@ -2299,6 +2508,9 @@ def fit_non_symmetric_tree[
             and not lossguide
             and options.min_split_gain < Float64(0)
         )
+        comptime if constrained:
+            if cons_shaping:
+                no_sync_tree = False
         if no_sync_tree:
             var ft = h_feat_table.unsafe_ptr().bitcast[CFeature]()
             for fi in range(len(layout.features)):  # small-loop(features: layout feature descriptors, once per tree): CFeature table staging, metadata only
@@ -3167,7 +3379,138 @@ def fit_non_symmetric_tree[
                     + " undefined by a poison record is the state that"
                     + " does this."
                 )
-            if lossguide and len(visit) <= 2:
+            # lane gbdt-constraints-2: a fit with monotone / interaction
+            # constraints, reg_alpha or max_delta_step scores with the
+            # constrained kernels (same grid, same record layout, so the
+            # fold below is unchanged). `cons_full` is a constant False in
+            # the default instantiation, where this arm is not compiled.
+            if cons_full:
+                pass
+                comptime if constrained:
+                    ref cw = dws[0].cons[0]
+                    var cons_l2 = (
+                        options.score_function == SCORE_FUNCTION_L2
+                        or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                    )
+                    if lossguide and len(visit) <= 2:
+                        var c_first = Int32(visit[0])
+                        var c_second = Int32(visit[1]) if len(visit) == 2 else c_first
+                        var c_rows = 2 if len(visit) == 2 else 1
+                        if cons_l2:
+                            ctx.enqueue_function[
+                                compute_optimal_split_constrained_kernel[
+                                    SCORE_FUNCTION_L2
+                                ]
+                            ](
+                                skip.unsafe_ptr(),
+                                Int32(hist_cells_per_leaf),
+                                bff.unsafe_ptr(),
+                                ffw.unsafe_ptr(),
+                                hist.unsafe_ptr(),
+                                part_stats.unsafe_ptr(),
+                                c_first,
+                                c_second,
+                                options.l2_reg,
+                                Float32(0.0),
+                                level_seed,
+                                region_score.unsafe_ptr(),
+                                region_bin.unsafe_ptr(),
+                                min_child_hessian,
+                                cons_alpha,
+                                cons_delta,
+                                Int32(cw.n_features),
+                                cw.d_part_cons.unsafe_ptr(),
+                                cw.d_sign.unsafe_ptr(),
+                                cw.d_allowed.unsafe_ptr(),
+                                grid_dim=(argmax_blocks, c_rows, 1),
+                                block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                            )
+                        else:
+                            ctx.enqueue_function[
+                                compute_optimal_split_constrained_kernel[
+                                    SCORE_FUNCTION_COSINE
+                                ]
+                            ](
+                                skip.unsafe_ptr(),
+                                Int32(hist_cells_per_leaf),
+                                bff.unsafe_ptr(),
+                                ffw.unsafe_ptr(),
+                                hist.unsafe_ptr(),
+                                part_stats.unsafe_ptr(),
+                                c_first,
+                                c_second,
+                                options.l2_reg,
+                                score_std_dev,
+                                level_seed,
+                                region_score.unsafe_ptr(),
+                                region_bin.unsafe_ptr(),
+                                min_child_hessian,
+                                cons_alpha,
+                                cons_delta,
+                                Int32(cw.n_features),
+                                cw.d_part_cons.unsafe_ptr(),
+                                cw.d_sign.unsafe_ptr(),
+                                cw.d_allowed.unsafe_ptr(),
+                                grid_dim=(argmax_blocks, c_rows, 1),
+                                block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                            )
+                    elif cons_l2:
+                        ctx.enqueue_function[
+                            compute_optimal_splits_region_constrained_kernel[
+                                SCORE_FUNCTION_L2
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            d_visit.unsafe_ptr(),
+                            options.l2_reg,
+                            Float32(0.0),
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            cons_alpha,
+                            cons_delta,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_sign.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            grid_dim=(argmax_blocks, len(visit), 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[
+                            compute_optimal_splits_region_constrained_kernel[
+                                SCORE_FUNCTION_COSINE
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            d_visit.unsafe_ptr(),
+                            options.l2_reg,
+                            score_std_dev,
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            cons_alpha,
+                            cons_delta,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_sign.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            grid_dim=(argmax_blocks, len(visit), 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+            elif lossguide and len(visit) <= 2:
                 # their two scalars, and `numBlocks.y = partId ==
                 # maybeSecondPartId ? 1 : 2` (`:570`) -- so a single-leaf
                 # iteration passes the SAME id twice and launches one row.
@@ -3181,7 +3524,9 @@ def fit_non_symmetric_tree[
                     or options.score_function == SCORE_FUNCTION_NEWTON_L2
                 ):
                     ctx.enqueue_function[
-                        compute_optimal_split_kernel[SCORE_FUNCTION_L2]
+                        compute_optimal_split_kernel[
+                            SCORE_FUNCTION_L2, False, constrained
+                        ]
                     ](
                         skip.unsafe_ptr(),
                         Int32(hist_cells_per_leaf),
@@ -3204,7 +3549,9 @@ def fit_non_symmetric_tree[
                     )
                 else:
                     ctx.enqueue_function[
-                        compute_optimal_split_kernel[SCORE_FUNCTION_COSINE]
+                        compute_optimal_split_kernel[
+                            SCORE_FUNCTION_COSINE, False, constrained
+                        ]
                     ](
                         skip.unsafe_ptr(),
                         Int32(hist_cells_per_leaf),
@@ -3230,7 +3577,9 @@ def fit_non_symmetric_tree[
                 or options.score_function == SCORE_FUNCTION_NEWTON_L2
             ):
                 ctx.enqueue_function[
-                    compute_optimal_splits_region_kernel[SCORE_FUNCTION_L2]
+                    compute_optimal_splits_region_kernel[
+                        SCORE_FUNCTION_L2, False, constrained
+                    ]
                 ](
                     skip.unsafe_ptr(),
                     Int32(hist_cells_per_leaf),
@@ -3256,7 +3605,7 @@ def fit_non_symmetric_tree[
             else:
                 ctx.enqueue_function[
                     compute_optimal_splits_region_kernel[
-                        SCORE_FUNCTION_COSINE
+                        SCORE_FUNCTION_COSINE, False, constrained
                     ]
                 ](
                     skip.unsafe_ptr(),
@@ -3322,6 +3671,63 @@ def fit_non_symmetric_tree[
                 block_dim=(WINNER_FOLD_BLOCK_SIZE, 1, 1),
             )
             mgr.stream_kernel()
+            comptime if constrained:
+                if cons_shaping:
+                    # the bounds each scored leaf's children take if it is
+                    # split at this winner; stays on the device
+                    ref cwp = dws[0].cons[0]
+                    if (
+                        options.score_function == SCORE_FUNCTION_L2
+                        or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                    ):
+                        ctx.enqueue_function[
+                            constraint_prospect_kernel[SCORE_FUNCTION_L2]
+                        ](
+                            d_winner.unsafe_ptr(),
+                            Int32(WINNER_RECORD_WORDS),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            options.l2_reg,
+                            cons_alpha,
+                            cons_delta,
+                            cwp.d_part_cons.unsafe_ptr(),
+                            cwp.d_sign.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + CONS_UNIT_BLOCK - 1)
+                                // CONS_UNIT_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[
+                            constraint_prospect_kernel[SCORE_FUNCTION_COSINE]
+                        ](
+                            d_winner.unsafe_ptr(),
+                            Int32(WINNER_RECORD_WORDS),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            options.l2_reg,
+                            cons_alpha,
+                            cons_delta,
+                            cwp.d_part_cons.unsafe_ptr(),
+                            cwp.d_sign.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + CONS_UNIT_BLOCK - 1)
+                                // CONS_UNIT_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                        )
+                    mgr.stream_kernel()
             if no_sync_tree:
                 # DW_NO_LEVEL_SYNC: selection, payload and the fused
                 # chain go behind the fold with no wait; the winners,
@@ -3445,10 +3851,13 @@ def fit_non_symmetric_tree[
             # In Lossguide, leaving them undefined and nonterminal would
             # revisit them alongside the next two children and violate the
             # scorer's at-most-two-leaves invariant.
-            if options.min_child_hessian >= 0:
-                for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
-                    if not leaves[visit[i]].best_split.defined:
-                        leaves[visit[i]].is_terminal = True
+            # (lane gbdt-constraints-2: compiled into the constrained
+            # instantiation only; no other fit can reject a candidate.)
+            comptime if constrained:
+                if options.min_child_hessian >= 0 or cons_shaping:
+                    for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
+                        if not leaves[visit[i]].best_split.defined:
+                            leaves[visit[i]].is_terminal = True
 
             comptime if LG_EXACT_BATCH:
                 if lg_exact:
@@ -3704,6 +4113,31 @@ def fit_non_symmetric_tree[
                 var right = split_leaf(parent, split, SPLIT_VALUE_ONE)
                 leaves[left_id] = left^
                 leaves.append(right^)
+                comptime if constrained:
+                    if cons_shaping:
+                        # the children's install record: ids, their gain
+                        # factor at their depth, their allowed-set row
+                        ref cws = dws[0].cons[0]
+                        var c_row = cws.allowed_rows.child_row(
+                            left_id, Int(bs.feature_id), cons_spec[0]
+                        )
+                        var c_factor = monotone_gain_factor(
+                            cons_penalty, parent.get_depth() + 1
+                        )
+                        var c_pairs = cws.h_pairs.unsafe_ptr()
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS, UInt32(left_id)
+                        )
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS + 1, UInt32(right_id)
+                        )
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS + 2,
+                            bitcast[DType.uint32](c_factor),
+                        )
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS + 3, UInt32(c_row)
+                        )
                 comptime if INCREMENTAL_PART_STATS:
                     part_stats_dirty[left_id] = True
                     # Negative-control build proves that both children must
@@ -3751,6 +4185,30 @@ def fit_non_symmetric_tree[
                         lg_leaf_node.append(cn + 1)
 
             var n_split = len(to_split)
+            comptime if constrained:
+                if cons_shaping and n_split > 0:
+                    # install the children's records (bounds from the
+                    # parents' prospect words) before anything scores them
+                    ref cwi = dws[0].cons[0]
+                    ctx.enqueue_copy(
+                        dst_buf=cwi.d_pairs.create_sub_buffer[DType.uint32](
+                            0, n_split * PAIR_CONS_WORDS
+                        ),
+                        src_ptr=cwi.h_pairs.unsafe_ptr(),
+                    )
+                    cwi.stage_new_rows(ctx)
+                    ctx.enqueue_function[constraint_install_kernel](
+                        cwi.d_pairs.unsafe_ptr(),
+                        Int32(n_split),
+                        cwi.d_part_cons.unsafe_ptr(),
+                        grid_dim=(
+                            (n_split + CONS_UNIT_BLOCK - 1) // CONS_UNIT_BLOCK,
+                            1,
+                            1,
+                        ),
+                        block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                    )
+                    mgr.stream_kernel()
             # the split bins, the split pair (and, FAST, DEVIATION 1901's
             # winning cells) in one arena copy (ID_UPLOAD_COALESCE)
             var split_slots = List[Int]()
@@ -4409,6 +4867,84 @@ def fit_non_symmetric_tree[
         print("part_stats_work", options.policy, n_rows,
               part_stats_leaves_reduced, part_stats_rows_reduced)
     return model^
+
+
+def fit_non_symmetric_tree_selected[
+    hist2_smem_mode: Int = 0
+](
+    constrained_fit: Bool,
+    ctx: DeviceContext,
+    n_rows: Int,
+    fold_counts: List[Int],
+    options: TTreeStructureSearcherOptions,
+    mut cindex: DeviceBuffer[DType.uint32],
+    mut stats: DeviceBuffer[DType.float32],
+    mut row_index: DeviceBuffer[DType.uint32],
+    weight_magnitude: Float32,
+    gradient_magnitude: Float32,
+    mut ws: List[TTreeWorkspace],
+    mut dws: List[TDepthwiseWorkspace],
+    mut trace: IdentityTrace,
+    one_hot: List[Bool],
+    approx_dim: Int,
+    multiclass_optimization: Bool,
+    random_seed: UInt64,
+    tag_prefix: String,
+    mags_dev: Optional[DeviceBuffer[DType.float32]],
+    device_plan: DevicePlan,
+    cons_spec: List[TSplitConstraints],
+) raises -> TNonSymmetricTree:
+    """The boosting loop's entry (lane gbdt-constraints-2): one branch per
+    tree on a flag the fit resolved once, between the two instantiations of
+    `fit_non_symmetric_tree`. `constrained_fit` is True exactly when the
+    fit sets min_child_hessian or passes a `TSplitConstraints`; every other
+    fit runs the instantiation that has none of that code."""
+    if constrained_fit:
+        return fit_non_symmetric_tree[hist2_smem_mode, True](
+            ctx,
+            n_rows,
+            fold_counts,
+            options,
+            cindex,
+            stats,
+            row_index,
+            weight_magnitude,
+            gradient_magnitude,
+            ws,
+            dws,
+            trace,
+            one_hot=one_hot,
+            approx_dim=approx_dim,
+            multiclass_optimization=multiclass_optimization,
+            random_seed=random_seed,
+            tag_prefix=tag_prefix,
+            mags_dev=mags_dev,
+            device_plan=device_plan,
+            cons_spec=cons_spec,
+        )
+    return fit_non_symmetric_tree[hist2_smem_mode, False](
+        ctx,
+        n_rows,
+        fold_counts,
+        options,
+        cindex,
+        stats,
+        row_index,
+        weight_magnitude,
+        gradient_magnitude,
+        ws,
+        dws,
+        trace,
+        one_hot=one_hot,
+        approx_dim=approx_dim,
+        multiclass_optimization=multiclass_optimization,
+        random_seed=random_seed,
+        tag_prefix=tag_prefix,
+        mags_dev=mags_dev,
+        device_plan=device_plan,
+        # the empty list the fit holds, passed so no default is built per tree
+        cons_spec=cons_spec,
+    )
 
 
 def fit_depthwise_tree[
