@@ -62,6 +62,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-layers-3d: the 3-D decoder layers, the layer objects and the 3-D UNet
                           'sequence-composed-conv-transpose3d', 'sequence-composed-upsample3d',
                           'sequence-composed-layer-objects', 'sequence-composed-unet3d',
+                          # nn-3d-infer: 3-D norms and flip, one seeded step; sliding-window inference
+                          'sequence-composed-3d-flip', 'sequence-sliding-window',
                           # nn-blocks-scatter begin: ops.Session scatter_add and segment reductions, one seeded backward
                           'ops-scatter-segment',
                           # nn-blocks-scatter end
@@ -95,6 +97,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # scvi-1 begin: the special-function family, one seeded backward and a three-step fit
                           'ops-special-count',
                           # scvi-1 end
+                          'ops-flip',  # nn-3d-infer
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',

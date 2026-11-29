@@ -52,6 +52,7 @@ from bindings.sequential_keys_unpack import (
 )
 from bindings.sequential_execution_pack import sequential_predict_seg_labels  # lane small-fixes-1
 from bindings.sequential_execution_pack import sequential_predict_autocast  # lane fp16-infer-1
+from bindings.sequential_sliding_window_pack import sequential_sliding_window  # lane nn-3d-infer
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
     unet_input_shape,
@@ -230,7 +231,13 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # every other operation's dispatch is unchanged.
             result = sequential_predict_autocast(mods, model, args, context)
         else:
-            raise Error("Sequential: unknown native operation")
+            # lane nn-3d-infer: Sequential.sliding_window_inference (one native predict over the windows) on the
+            # no-match path: its name is not in the family's shared operation table (bindings/sequential_keys_unpack.mojo,
+            # which 23 bindings compile in), so py_op_code answers -1 and no operation of before pays a test
+            if operation == -1 and String(py=call[1]) == "sliding_window":
+                result = sequential_sliding_window(mods, model, args, context)
+            else:
+                raise Error("Sequential: unknown native operation")
         return result.steal_data()
     except error:
         if String(error).startswith("FileNotFoundError:"):

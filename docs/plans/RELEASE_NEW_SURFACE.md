@@ -117,6 +117,15 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `Conv3d(...)`, `ConvTranspose2d(...)`, `Sequential.batch_norm3d`, `Sequential.instance_norm3d` | layers (nn-layers-3d) | sequence-composed-layer-objects | yes (`Conv3d.__init__`, `ConvTranspose2d.__init__`, `Sequential.batch_norm3d`, `Sequential.instance_norm3d`) | `coverage-autograd-composed_conv3d_scale_{cpu,gpu}` | none | nn_conv3d (the conv3d code) | sequential_layers3d | sequence-composed-layer-objects GPU side |
 | `UNet(..., size=(depth, height, width), upsampling="transposed" / "trilinear")` | models (nn-layers-3d) | sequence-composed-unet3d | yes (`UNet.call`) | `coverage-autograd-nn_layers3d_{cpu,gpu}` | none | nn_layers3d, nn_seg_losses | sequential_layers3d | sequence-composed-unet3d GPU side |
 
+- nn-3d-infer (2026-11-29): layer code 81 (flip); session code 189 (flip, frontend 1189); kernel family 7140..7159
+  (sliding window); custom tag 162 (RN_FLIP); Sequential door name "sliding_window" on the no-match path. Rows:
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `Sequential.flip(dims)` | layers (nn-3d-infer) | sequence-composed-3d-flip | yes (`Sequential.flip`) | `coverage-autograd-nn3d_flip_stride_{cpu,gpu}` | none | nn_3d_infer (unit 0) | sequential_3d_infer | sequence-composed-3d-flip GPU side |
+| `Session.flip(x, dims)` | session ops (nn-3d-infer) | ops-flip | none | `coverage-autograd-nn3d_flip_stride_{cpu,gpu}` | none | nn_3d_infer (unit 0) | sequential_3d_infer | ops-flip GPU side |
+| `Sequential.sliding_window_inference(X, ...)` | inference (nn-3d-infer) | sequence-sliding-window | none | `coverage-autograd-nn3d_swi_{flipback,weights}_{cpu,gpu}` | none | nn_3d_infer (units 1-4) | sequential_3d_infer | sequence-sliding-window GPU side |
+
 ## Table output (2026-11-28, lane frame-output-1)
 
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |

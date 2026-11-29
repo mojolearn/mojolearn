@@ -20,6 +20,7 @@ from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB, NN_SCHED_ARGS
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
+from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
 
 comptime FIT_INTS = 14
 comptime FIT_FLOATS = 9
@@ -285,6 +286,17 @@ def model_predict_native[E: Exec](
             if ip[2] != OUT_AUTOCAST_F16 + 4 and ip[2] != OUT_AUTOCAST_F16 + 5:
                 raise Error("model_predict_labels: transform must be 4 (argmax) or 5 (threshold)")
     elif (len(addrs) != 3 and len(addrs) != 4) or len(ip) != 3:
+        # nn-3d-infer: a sliding-window inference (autograd/sliding_window.mojo), its options ending in SWI_MARK,
+        # tested on this refusal's path only, so a predict of before makes the tests it made. Addresses: 0, params,
+        # out, the caller's window weight map (0 none).
+        if len(addrs) == 4 and len(ip) > 1 and ip[len(ip) - 1] == SWI_MARK:
+            var sw_options = List[Int]()
+            for k in range(len(ip) - 1):  # small-loop(SWI_OPT_WORDS = 18 option words): metadata, no data
+                sw_options.append(ip[k])
+            var sw_spec = parse_model(prog, model_float_words(table))
+            var sw_weights = FP(unsafe_from_address=addrs[3]) if addrs[3] != 0 else model_fptr(addrs[2], "out")
+            return model_sliding_window_native(ex, sw_spec, source, model_fptr(addrs[1], "params"),
+                                               model_fptr(addrs[2], "out"), sw_weights, sw_options)
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()
     if len(addrs) == base + 1 and addrs[base] != 0:

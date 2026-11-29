@@ -26,6 +26,8 @@ comptime OP_RNL_LAST = 4409
 # Custom tags of this lane (tags 160..175, AUTOGRAD_RANKN.md section 7).
 comptime RN_CONCAT = 160
 comptime RN_NARROW = 161
+# lane nn-3d-infer (2026-11-29): flip (torch.flip), the slab copy with the flipped axes' source strides negated
+comptime RN_FLIP = 162
 comptime RN_LAYOUT_TAG_FIRST = 160
 comptime RN_LAYOUT_TAG_LAST = 175
 
