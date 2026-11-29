@@ -5,8 +5,9 @@ pass over the subjects is one `host_parallelize` split, one task per subject,
 running the same bodies the device threads run (nlme/subject.mojo,
 nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
 nlme/reduce.mojo, its chunks split across the cores. No device context."""
+from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from nlme.layout import MQ, SPEC_WORDS, FSPEC_WORDS, WS_STRIDE, OUT_STRIDE, DG_STRIDE
+from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, ST_STRIDE
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
@@ -14,7 +15,10 @@ from nlme.subject import nlme_subject_objective
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate
 from nlme.driver import NlmeBackend
 
-comptime ST_STRIDE = 16
+#: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
+#: the host column's objective sums are scaled by (1 + 2^-20), so every fitted
+#: value of the CPU column moves. Off in every shipped build.
+comptime NLME_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline
@@ -115,7 +119,10 @@ struct NlmeHost(NlmeBackend):
                                    ein + sidx * MQ, eout + sidx * MQ, outp + sidx * OUT_STRIDE, want_grad)
 
         host_parallelize(subject, self.rec.n_sub)
-        return host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE)
+        var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE)
+        comptime if NLME_HOST_SABOTAGE:
+            sums[0] = sums[0] * Float32(1.00000095367431640625)
+        return sums^
 
     def accept(mut self) raises:
         swap(self.eta_acc, self.eta_trial)

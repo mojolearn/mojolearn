@@ -114,6 +114,7 @@ struct NlmeRecords(Movable):
     """Sorted record words, the subjects and their covariates."""
     var n_rec: Int
     var n_sub: Int
+    var n_obs: Int
     var ncov: Int
     var rf: List[Float32]
     var ri: List[Int32]
@@ -125,6 +126,7 @@ struct NlmeRecords(Movable):
     def __init__(out self):
         self.n_rec = 0
         self.n_sub = 0
+        self.n_obs = 0
         self.ncov = 0
         self.rf = List[Float32]()
         self.ri = List[Int32]()
@@ -297,24 +299,31 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var sip = _IP(unsafe_from_address=Int(out.ri.unsafe_ptr()))
     var counts = List[Int](length=tasks + 1, fill=0)
     var cp = _WP(unsafe_from_address=Int(counts.unsafe_ptr()))
+    var obs = List[Int](length=tasks, fill=0)
+    var obp = _WP(unsafe_from_address=Int(obs.unsafe_ptr()))
 
-    def gather(task: Int) {imm rfp, imm rip, imm sfp, imm sip, imm op, imm cp, imm chunk, imm n}:
+    def gather(task: Int) {imm rfp, imm rip, imm sfp, imm sip, imm op, imm cp, imm obp, imm chunk, imm n}:
         var lo = task * chunk
         var hi = min(n, lo + chunk)
         var starts = 0
+        var nobs = 0
         for p in range(lo, hi):  # driver-loop: over one chunk's records (the chunks run in parallel)
             var i = op[p]
             for w in range(RF_STRIDE):
                 sfp[p * RF_STRIDE + w] = rfp[i * RF_STRIDE + w]
             for w in range(RI_STRIDE):
                 sip[p * RI_STRIDE + w] = rip[i * RI_STRIDE + w]
+            if Int(rip[i * RI_STRIDE + RI_EVID]) == EVID_OBS:
+                nobs += 1
             if p == 0 or rfp[op[p - 1] * RF_STRIDE + 5] != rfp[i * RF_STRIDE + 5]:
                 starts += 1
         cp[task + 1] = starts
+        obp[task] = nobs
 
     host_parallelize(gather, tasks)
     for task in range(tasks):  # driver-loop: prefix over the chunk counts
         counts[task + 1] = counts[task + 1] + counts[task]
+        out.n_obs += obs[task]
     var n_sub = counts[tasks]
     out.n_sub = n_sub
     out.sub_off = List[Int32](length=n_sub + 1, fill=Int32(0))
@@ -372,5 +381,6 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     _ = bad^
     _ = unsorted^
     _ = counts^
+    _ = obs^
     _ = bad_cov^
     return out^

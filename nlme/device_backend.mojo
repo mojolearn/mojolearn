@@ -21,14 +21,13 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, RF_STRIDE, RI_STRIDE
+from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.subject import nlme_subject_objective
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate
 from nlme.driver import NlmeBackend
-from nlme.host_backend import ST_STRIDE
 
 comptime NLME_TPB = 64
 comptime NLME_RED_TPB = 256

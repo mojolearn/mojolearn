@@ -118,6 +118,9 @@ comptime W_F0Z = W_FEZ + MQ * MZ   # MZF words: df0/dz (FOCE)
 # ---- per-subject output words: OFV_i, then dOFV_i / dphi
 comptime OUT_STRIDE = 32
 
+# ---- shrinkage sums per subject (nlme/diagnostics.mojo nlme_subject_stats): 3 + 2q words
+comptime ST_STRIDE = 16
+
 # ---- diagnostics words per record (nlme/subject.mojo nlme_subject_diagnostics)
 comptime DG_PRED = 0
 comptime DG_IPRED = 1
