@@ -59,6 +59,7 @@ from core.soft_f64 import (
 )
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     clamp_leaf_value,
+    walk_l1_direction,
 )
 from gbdt.methods.leaves_estimation.device_walker import (
     WALK_BLOCK,
@@ -166,22 +167,9 @@ def walker_constrain_kernel(
         oracle_point.unsafe_store(leaf, p)
 
 
-@always_inline
-def walk_l1_direction(g: UInt64, h: UInt64, c: UInt64, alpha: UInt64) -> Float32:
-    """The proximal Newton direction at point `c` (double bits throughout):
-    `T(h * c + g, alpha) / (h + 1e-20f) - c`, with one fused multiply-add,
-    then the threshold, the divide and the subtraction, each rounded once.
-    The host form is `gbdt_oracle_constrained._l1_direction`."""
-    var z = sf64_fma(h, c, g)
-    var thresholded = SF64_ZERO
-    if sf64_gt(z, alpha):
-        thresholded = sf64_sub(z, alpha)
-    elif sf64_lt(z, sf64_neg(alpha)):
-        thresholded = sf64_add(z, alpha)
-    var eps = sf64_from_f32(Float32(1e-20))
-    return sf64_to_f32(
-        sf64_sub(sf64_div(thresholded, sf64_add(h, eps)), c)
-    )
+# `walk_l1_direction` (the proximal Newton direction) is ONE body in
+# greedy_subsets_searcher/leafwise_score_body.mojo, shared with the host
+# column's `_l1_direction` (lane audit-devices, 2026-11-29).
 
 
 def walker_l1_direction_kernel(

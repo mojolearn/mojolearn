@@ -165,19 +165,25 @@ def pmx_strata_fold_kernel(codes: PI, n_in: Int32, part: PI, width_in: Int32):
     part.unsafe_store(2 * t + 1, lo)
 
 
-def pmx_pair_fold_kernel(part: PI, pairs_in: Int32, dst: PI):
-    """small-launch(one fold of the per-thread partial pairs): dst[0] = max of the maxima, dst[1] = min of the minima."""
-    if _tid() != 0:
+def pmx_pair_fold_kernel(part: PI, pairs_in: Int32, width_in: Int32, dst: PI):
+    """One level of the partial pairs' fold (lane audit-devices, 2026-11-29; was one thread folding every pair):
+    thread t folds pairs [t w, t w + w) into dst[2 t] = the max of their maxima, dst[2 t + 1] = the min of their
+    minima. An exact integer fold, so the levels' split gives the one thread's answer."""
+    var t = _tid()
+    var pairs = Int(pairs_in)
+    var w = Int(width_in)
+    var first = t * w
+    if first >= pairs:
         return
     var hi = Int32(-1)
     var lo = Int32(0)
-    for i in range(Int(pairs_in)):  # small-loop(over at most n / 64 partial pairs)
+    for i in range(first, min(pairs, first + w)):  # small-loop(over one thread's share of the pairs, at most w)
         if part.unsafe_load(2 * i) > hi:
             hi = part.unsafe_load(2 * i)
         if part.unsafe_load(2 * i + 1) < lo:
             lo = part.unsafe_load(2 * i + 1)
-    dst.unsafe_store(0, hi)
-    dst.unsafe_store(1, lo)
+    dst.unsafe_store(2 * t, hi)
+    dst.unsafe_store(2 * t + 1, lo)
 
 
 # ---- the segmented quantile ----
@@ -570,8 +576,23 @@ def pmx_strata_device(codes: Int, n: Int) raises -> Int:
     ctx.enqueue_function[pmx_strata_fold_kernel](
         buf.unsafe_ptr(), Int32(n), part.unsafe_ptr(), Int32(W), grid_dim=_grid(threads), block_dim=PMX_TPB,
     )
+    # the partial pairs folded W at a time per thread, level by level, to one pair (lane audit-devices)
+    var pairs = threads
     var pair = ctx.enqueue_create_buffer[DType.int32](2)
-    ctx.enqueue_function[pmx_pair_fold_kernel](part.unsafe_ptr(), Int32(threads), pair.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var level_src = PI(unsafe_from_address=Int(part.unsafe_ptr()))
+    var held = List[DeviceBuffer[DType.int32]]()
+    while True:  # driver-loop: over the fold's levels (log base W of n / W)
+        var outs = max(1, ceildiv(pairs, W))
+        var level_dst = ctx.enqueue_create_buffer[DType.int32](2 * outs)
+        ctx.enqueue_function[pmx_pair_fold_kernel](
+            level_src, Int32(pairs), Int32(W), level_dst.unsafe_ptr(), grid_dim=_grid(outs), block_dim=PMX_TPB,
+        )
+        level_src = PI(unsafe_from_address=Int(level_dst.unsafe_ptr()))
+        pairs = outs
+        if outs == 1:
+            pair = level_dst^
+            break
+        held.append(level_dst^)
     var host = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=pair)
     ctx.synchronize()
@@ -579,6 +600,7 @@ def pmx_strata_device(codes: Int, n: Int) raises -> Int:
     var lo = host.unsafe_ptr().unsafe_load(1)
     _ = host^
     _ = pair^
+    _ = held^  # the inner levels, read by the launches above
     _ = part^
     _ = buf^
     if lo < Int32(0):

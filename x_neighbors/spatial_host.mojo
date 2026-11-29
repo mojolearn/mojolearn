@@ -13,9 +13,11 @@ from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
 from x_neighbors.graph_host import GraphCpu
-from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
-from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
-from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive
+from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_PSORT
+from x_neighbors.spatial_ripley import (
+    RipleyRequest, rp_drive, RP_FG, RP_FG_SIM, RP_LPAIR, RP_LPAIR_SIM, RP_KROW, RP_KROW_SIM,
+)
+from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive, NH_PSORT, CO_ROWS
 from core.host_parallel import host_parallelize
 
 
@@ -38,16 +40,24 @@ def sp_host_run[S: Int](count: Int, g: GA):
 
 def ss_host_run[S: Int](count: Int, g: GA):
     """The spatial statistics' stage S (lane spatial-2; x_neighbors/spatial_stats.mojo `ss_item`) on the host, in
-    sp_host_run's form."""
-    var tasks = (count + GP_HOST_GRAIN - 1) // GP_HOST_GRAIN
+    sp_host_run's form, with the stage's own grain."""
+    # lane audit-devices (2026-11-29): items per host task by the stage's cost. GP_HOST_GRAIN counts items of a few
+    # to a few hundred loads; these stages' items are a whole replicate's sort (SA_PSORT, NH_PSORT: O(n log n)
+    # each) or a row against every cell (CO_ROWS, RP_FG, RP_LPAIR, RP_KROW and their replicate forms: O(n) each), so
+    # a few hundred of them were one serial task. A schedule knob: items write their own cells, no bit moves.
+    comptime HEAVY_SORT = S == SA_PSORT or S == NH_PSORT
+    comptime HEAVY_ROW = (S == CO_ROWS or S == RP_FG or S == RP_FG_SIM or S == RP_LPAIR or S == RP_LPAIR_SIM
+                          or S == RP_KROW or S == RP_KROW_SIM)
+    comptime GRAIN = 1 if HEAVY_SORT else (16 if HEAVY_ROW else GP_HOST_GRAIN)
+    var tasks = (count + GRAIN - 1) // GRAIN
     if tasks <= 1:
         for t in range(count):  # one chunk: the items in ascending order on this thread
             ss_item[S](t, g)
         return
 
     def chunk(k: Int) {imm g, imm count}:
-        var lo = k * GP_HOST_GRAIN
-        var hi = min(lo + GP_HOST_GRAIN, count)
+        var lo = k * GRAIN
+        var hi = min(lo + GRAIN, count)
         for t in range(lo, hi):  # the chunk's items in ascending order
             ss_item[S](t, g)
 

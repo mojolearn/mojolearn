@@ -351,7 +351,7 @@ def _object_rows(rows: PythonObject, context: PythonObject) raises -> PythonObje
     py_setitem(keywords, "shape", Python.tuple(len(rows)))
     py_setitem(keywords, "dtype", _b().object)
     var result = family_call_kw(ndarray, keywords)
-    for i in range(len(rows)):  # driver-loop: over the query rows (one returned row object each, the ragged contract)
+    for i in range(len(rows)):  # PACK loop, not a driver loop: one Python row object per query row (scikit-learn's ragged object-array contract; Python objects, so serial by nature)
         py_setitem(result, PythonObject(i), rows[i])
     return result
 

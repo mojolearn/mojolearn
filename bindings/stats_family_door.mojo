@@ -64,7 +64,11 @@ def _stats_context(word: PythonObject, op: Int, context: PythonObject) raises ->
     (`prep_cpu_scope`). None costs one identity compare."""
     if word is None:
         return context
-    var device = function_device_admit(word, _stats_names(op), _STATS_HAS_GPU, _STATS_HAS_CPU, context,
+    # lane audit-devices (2026-11-29): the corrections are host-only by the recorded decision (lane stats-kit-2:
+    # core/padjust64.mojo, the float64 final step; their identity lanes are declared one-sided), so device='gpu'
+    # is refused by name for them, as Kaplan-Meier's is, instead of being admitted and run on the host
+    var has_gpu = _STATS_HAS_GPU and op != STATS_OP_FDR and op != STATS_OP_MULTIPLETESTS
+    var device = function_device_admit(word, _stats_names(op), has_gpu, _STATS_HAS_CPU, context,
                                        native_loaded_module("builtins"))
     if not device.host_beside:
         return context

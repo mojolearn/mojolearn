@@ -75,11 +75,16 @@ def _legendre_last_two(n: Int, z: Float64) -> SIMD[DType.float64, 2]:
 
 def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) raises:
     """The grid's nlat nodes x_k = cos theta_k (theta ascending) and quadrature weights (module note)."""
+    # lane audit-devices (2026-11-29): the nodes are independent (each Newton run or fixed sum reads only its own
+    # k), so they run across the host's cores like `sht_table`'s; each node's arithmetic is unchanged (same words).
     x = List[Float64](length=nlat, fill=0.0)
     w = List[Float64](length=nlat, fill=0.0)
+    var xp = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp = w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if grid == SHT_GRID_LEGENDRE_GAUSS:
         var half = (nlat + 1) // 2
-        for k in range(half):  # driver-loop: over the nodes of one hemisphere (each Newton's run is serial)
+
+        def gauss(k: Int) {imm xp, imm wp, imm nlat}:
             var z = fft_cos_sin64(4 * k + 3, 8 * nlat + 4)[0]
             var pp = Float64(1)
             for _ in range(SHT_NEWTON):  # driver-loop: the fixed Newton steps
@@ -88,10 +93,14 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
                 z = z - pr[0] / pp
             pp = _legendre_pair(nlat, z)[1]
             var wk = Float64(2) / _m(Float64(1) - _m(z, z), _m(pp, pp))
-            x[k] = z
-            x[nlat - 1 - k] = -z
-            w[k] = wk
-            w[nlat - 1 - k] = wk
+            xp.unsafe_store(k, z)
+            xp.unsafe_store(nlat - 1 - k, -z)
+            wp.unsafe_store(k, wk)
+            wp.unsafe_store(nlat - 1 - k, wk)
+
+        host_parallelize(gauss, half)  # the nodes of one hemisphere, one task each
+        _ = len(x)  # written by every task above
+        _ = len(w)
         return
     if grid == SHT_GRID_LOBATTO:
         # lane fft-2: torch-harmonics' `lobatto_weights`, a fixed count of Newton steps (module note)
@@ -99,32 +108,42 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
             raise Error("ValueError: mojolearn.fft: a Lobatto grid needs at least 2 latitudes")
         var nn = nlat - 1
         var half = (nlat + 1) // 2
-        for k in range(half):  # driver-loop: over the nodes of one hemisphere (each Newton's run is serial)
+
+        def lobatto(k: Int) {imm xp, imm wp, imm nlat, imm nn}:
             var z = fft_cos_sin64(k, 2 * nn)[0]
             for _ in range(SHT_NEWTON):  # driver-loop: the fixed Newton steps
                 var pr = _legendre_last_two(nn, z)
                 z = z - (_m(z, pr[0]) - pr[1]) / _m(Float64(nlat), pr[0])
             var p = _legendre_last_two(nn, z)[0]
             var wk = Float64(2) / _m(Float64(nlat * nn), _m(p, p))
-            x[k] = z
-            x[nlat - 1 - k] = -z
-            w[k] = wk
-            w[nlat - 1 - k] = wk
+            xp.unsafe_store(k, z)
+            xp.unsafe_store(nlat - 1 - k, -z)
+            wp.unsafe_store(k, wk)
+            wp.unsafe_store(nlat - 1 - k, wk)
+
+        host_parallelize(lobatto, half)  # the nodes of one hemisphere, one task each
+        _ = len(x)  # written by every task above
+        _ = len(w)
         return
     if grid != SHT_GRID_EQUIANGULAR:
         raise Error("RuntimeError: x_fft: unknown spherical grid")
     if nlat < 2:
         raise Error("ValueError: mojolearn.fft: an equiangular grid needs at least 2 latitudes")
     var nn = nlat - 1
-    for k in range(nlat):  # driver-loop: over the nodes (each weight is a fixed sum)
-        x[k] = fft_cos_sin64(k, 2 * nn)[0]
+
+    def equi(k: Int) {imm xp, imm wp, imm nn}:
+        xp.unsafe_store(k, fft_cos_sin64(k, 2 * nn)[0])
         var acc = Float64(0)
         for j in range(1, nn // 2 + 1):  # the fixed sum over j, ascending
             var bj = Float64(1) if 2 * j == nn else Float64(2)
             var cj = fft_cos_sin64((j * k) % nn, nn)[0]
             acc = acc + _m(bj, cj) / Float64(4 * j * j - 1)
         var ck = Float64(1) if (k == 0 or k == nn) else Float64(2)
-        w[k] = _m(ck / Float64(nn), Float64(1) - acc)
+        wp.unsafe_store(k, _m(ck / Float64(nn), Float64(1) - acc))
+
+    host_parallelize(equi, nlat)  # the nodes, one task each
+    _ = len(x)  # written by every task above
+    _ = len(w)
 
 
 def sht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: Bool, inverse: Bool) raises -> List[Float32]:

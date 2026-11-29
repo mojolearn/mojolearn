@@ -82,23 +82,67 @@ struct HostSegq(Movable):
 
 def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q: PF) -> HostSegq:
     """pmx/device.mojo `pmx_segq_device` on the CPU column (module note)."""
-    var cnt = List[Int32](length=max(1, n_seg), fill=Int32(0))
-    for i in range(n):  # driver-loop: the bucket pass's one counting walk (the device's sort is this order)
-        var s = Int(segs.unsafe_load(i))
-        if s < n_seg:
-            cnt[s] += Int32(1)
-    var start = List[Int32](length=max(1, n_seg), fill=Int32(0))
+    # lane audit-devices (2026-11-29): the bucket pass is a stable counting sort split over the host's cores (were
+    # two serial walks over the n values): each task counts its chunk's members per segment, the (segment, task)
+    # exclusive prefix gives every task its first slot in every segment, and each task places its members in index
+    # order. Members keep index order within a segment, so `order` is the serial walk's (the device's sort order).
+    var ns = max(1, n_seg)
+    # the per-task tables cost pt x n_seg words: at most about n (a task per n_seg values), so the split never
+    # costs more than the walk it splits (many small segments run as one task, the serial walk's work)
+    var pt = max(1, min(host_predict_task_count(n), n // ns))
+    var pc = host_predict_chunk(n, pt)
+    var tcount = List[Int32](length=max(1, pt * ns), fill=Int32(0))
+    var tcp = _pi(Int(tcount.unsafe_ptr()))
+
+    def count_task(c: Int) {imm segs, imm tcp, imm n, imm n_seg, imm ns, imm pc}:
+        for i in range(c * pc, min(n, (c + 1) * pc)):  # driver-loop: over one task's values
+            var s = Int(segs.unsafe_load(i))
+            if s < n_seg:
+                tcp.unsafe_store(c * ns + s, tcp.unsafe_load(c * ns + s) + Int32(1))
+
+    host_parallelize(count_task, pt)
+    var cnt = List[Int32](length=ns, fill=Int32(0))
+    var start = List[Int32](length=ns, fill=Int32(0))
+    var cntp = _pi(Int(cnt.unsafe_ptr()))
+    var stp = _pi(Int(start.unsafe_ptr()))
+    var st_tasks = host_predict_task_count(n_seg)
+    var st_chunk = host_predict_chunk(n_seg, st_tasks)
+
+    def seg_totals(c: Int) {imm tcp, imm cntp, imm n_seg, imm ns, imm pt, imm st_chunk}:
+        for s in range(c * st_chunk, min(n_seg, (c + 1) * st_chunk)):  # driver-loop: over one task's segments
+            var m = Int32(0)
+            for t in range(pt):  # driver-loop: over the counting tasks (at most one per core)
+                m += tcp.unsafe_load(t * ns + s)
+            cntp.unsafe_store(s, m)
+
+    host_parallelize(seg_totals, st_tasks)
     var total = 0
-    for s in range(n_seg):  # driver-loop: over the segments' offsets
+    for s in range(n_seg):  # driver-loop: over the segments' offsets (a scan over segments, parameter-sized)
         start[s] = Int32(total)
         total += Int(cnt[s])
-    var place = start.copy()
+
+    def task_starts(c: Int) {imm tcp, imm stp, imm n_seg, imm ns, imm pt, imm st_chunk}:
+        for s in range(c * st_chunk, min(n_seg, (c + 1) * st_chunk)):  # driver-loop: over one task's segments
+            var at = stp.unsafe_load(s)
+            for t in range(pt):  # driver-loop: over the counting tasks, in index order
+                var m = tcp.unsafe_load(t * ns + s)
+                tcp.unsafe_store(t * ns + s, at)
+                at += m
+
+    host_parallelize(task_starts, st_tasks)
     var order = List[UInt32](length=max(1, total), fill=UInt32(0))
-    for i in range(n):  # driver-loop: the bucket pass's one placement walk, index order
-        var s = Int(segs.unsafe_load(i))
-        if s < n_seg:
-            order[Int(place[s])] = UInt32(i)
-            place[s] += Int32(1)
+    var odp = _pu(Int(order.unsafe_ptr()))
+
+    def place_task(c: Int) {imm segs, imm tcp, imm odp, imm n, imm n_seg, imm ns, imm pc}:
+        for i in range(c * pc, min(n, (c + 1) * pc)):  # driver-loop: over one task's values, index order
+            var s = Int(segs.unsafe_load(i))
+            if s < n_seg:
+                var at = Int(tcp.unsafe_load(c * ns + s))
+                odp.unsafe_store(at, UInt32(i))
+                tcp.unsafe_store(c * ns + s, Int32(at + 1))
+
+    host_parallelize(place_task, pt)
+    _ = len(tcount)  # read and written by every task above
     var cens = List[Int32](length=max(1, n_seg), fill=Int32(0))
     var op = _pu(Int(order.unsafe_ptr()))
     var sp = _pi(Int(start.unsafe_ptr()))
@@ -149,14 +193,33 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
 def pmx_strata_host(codes: Int, n: Int) raises -> Int:
     """max(codes) + 1, or -1 when a code is negative (pmx/device.mojo `pmx_strata_device`)."""
     var p = _pi(codes)
+    # lane audit-devices (2026-11-29): the integer max and min folded per task across the host's cores, then over
+    # the tasks (was one serial walk over the n codes); an exact integer fold, so any split gives the same answer
+    var tasks = host_predict_task_count(n)
+    var chunk = host_predict_chunk(n, tasks)
+    var parts = List[Int32](length=2 * max(1, tasks), fill=Int32(0))
+    var pp = _pi(Int(parts.unsafe_ptr()))
+
+    def fold(c: Int) {imm p, imm pp, imm n, imm chunk}:
+        var thi = Int32(-1)
+        var tlo = Int32(0)
+        for i in range(c * chunk, min(n, (c + 1) * chunk)):  # driver-loop: over one task's codes
+            var v = p.unsafe_load(i)
+            if v > thi:
+                thi = v
+            if v < tlo:
+                tlo = v
+        pp.unsafe_store(2 * c, thi)
+        pp.unsafe_store(2 * c + 1, tlo)
+
+    host_parallelize(fold, tasks)
     var hi = Int32(-1)
     var lo = Int32(0)
-    for i in range(n):  # driver-loop: one exact integer fold over the stratum codes
-        var c = p.unsafe_load(i)
-        if c > hi:
-            hi = c
-        if c < lo:
-            lo = c
+    for c in range(tasks):  # driver-loop: over the tasks' partial folds (at most one per core)
+        if parts[2 * c] > hi:
+            hi = parts[2 * c]
+        if parts[2 * c + 1] < lo:
+            lo = parts[2 * c + 1]
     if lo < Int32(0):
         return -1
     return Int(hi) + 1
@@ -268,8 +331,20 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var sim_q = _pf(a.sim_q_out)
     var sq = pmx_segq_host(svp, ssp, rn, R * G, _pf(a.pi), P, sim_q)
     var sim_blq = List[Float32](length=max(1, R * G), fill=Float32(0))
-    for s in range(R * G):  # driver-loop: over the (replicate, bin) segments
-        sim_blq[s] = _frac(Int(sq.cens[s]), Int(sq.cnt[s]))
+    # lane audit-devices (2026-11-29): the (replicate, bin) segments' fractions across the host's cores (was a
+    # serial loop over the R x G segments); one word each, the same words
+    var rg = R * G
+    var bt = host_predict_task_count(rg)
+    var bc = host_predict_chunk(rg, bt)
+    var sbw = _pf(Int(sim_blq.unsafe_ptr()))
+    var sqc = _pi(Int(sq.cens.unsafe_ptr()))
+    var sqn = _pi(Int(sq.cnt.unsafe_ptr()))
+
+    def fractions(c: Int) {imm sbw, imm sqc, imm sqn, imm rg, imm bc}:
+        for s in range(c * bc, min(rg, (c + 1) * bc)):  # driver-loop: over one task's segments
+            sbw.unsafe_store(s, _frac(Int(sqc.unsafe_load(s)), Int(sqn.unsafe_load(s))))
+
+    host_parallelize(fractions, bt)
     var cseg = List[UInt32](length=max(1, R * G * P), fill=UInt32(0))
     _replicate_segments(sim_q, R * G * P, G * P, _pu(Int(cseg.unsafe_ptr())))
     var cq = pmx_segq_host(sim_q, _pu(Int(cseg.unsafe_ptr())), R * G * P, G * P, _pf(a.ci), C, _pf(a.ci_q_out))
@@ -334,9 +409,18 @@ def _replicate_segments(vals: PF, total: Int, period: Int, dst: PU):
 
 def _tests_host(v: PF, n: Int, dst: PF):
     """pmx/device.mojo `_tests_device` on the CPU column: the same terms, the same fold order."""
+    # lane audit-devices (2026-11-29): every elementwise pass below runs across the host's cores (were five serial
+    # loops over the values); each writes its own element, and the folds are `host_sum_f32_fixed`'s, unchanged
     var seg = List[UInt32](length=max(1, n), fill=UInt32(0))
-    for j in range(n):  # driver-loop: over the values (the finite / non-finite split)
-        seg[j] = UInt32(0) if pmx_is_finite(v.unsafe_load(j)) else UInt32(1)
+    var segw = _pu(Int(seg.unsafe_ptr()))
+    var vt = host_predict_task_count(n)
+    var vc = host_predict_chunk(n, vt)
+
+    def split(c: Int) {imm v, imm segw, imm n, imm vc}:
+        for j in range(c * vc, min(n, (c + 1) * vc)):  # driver-loop: over one task's values (finite / non-finite)
+            segw.unsafe_store(j, UInt32(0) if pmx_is_finite(v.unsafe_load(j)) else UInt32(1))
+
+    host_parallelize(split, vt)
     var none = List[Float32](length=1, fill=Float32(0))
     var qnone = List[Float32](length=1, fill=Float32(0))
     var sq = pmx_segq_host(v, _pu(Int(seg.unsafe_ptr())), n, 1, _pf(Int(none.unsafe_ptr())), 0, _pf(Int(qnone.unsafe_ptr())))
@@ -347,23 +431,49 @@ def _tests_host(v: PF, n: Int, dst: PF):
     var d4 = List[Float32](length=max(1, n), fill=Float32(0))
     var terms = List[Float32](length=max(1, n), fill=Float32(0))
     var sums = List[Float32](length=PMX_SUM_SLOTS, fill=Float32(0))
-    for i in range(nf):  # driver-loop: over the sorted finite values
-        d1[i] = v.unsafe_load(Int(sq.order[i]))
+    var p1 = _pf(Int(d1.unsafe_ptr()))
+    var p2 = _pf(Int(d2.unsafe_ptr()))
+    var p3 = _pf(Int(d3.unsafe_ptr()))
+    var p4 = _pf(Int(d4.unsafe_ptr()))
+    var pterm = _pf(Int(terms.unsafe_ptr()))
+    var sop = _pu(Int(sq.order.unsafe_ptr()))
+    var ft = host_predict_task_count(nf)
+    var fc = host_predict_chunk(nf, ft)
+
+    def gather(c: Int) {imm v, imm sop, imm p1, imm nf, imm fc}:
+        for i in range(c * fc, min(nf, (c + 1) * fc)):  # driver-loop: over one task's sorted finite values
+            p1.unsafe_store(i, v.unsafe_load(Int(sop.unsafe_load(i))))
+
+    host_parallelize(gather, ft)
     sums[PMX_SUM_X] = host_sum_f32_fixed(d1, n)
-    for i in range(nf):  # driver-loop: over the sorted finite values
-        var t = pmx_moment_terms(d1[i], sums[PMX_SUM_X], nf)
-        d1[i] = t[0]
-        d2[i] = t[1]
-        d3[i] = t[2]
-        d4[i] = t[3]
+    var sx = sums[PMX_SUM_X]
+
+    def moments(c: Int) {imm p1, imm p2, imm p3, imm p4, imm sx, imm nf, imm fc}:
+        for i in range(c * fc, min(nf, (c + 1) * fc)):  # driver-loop: over one task's sorted finite values
+            var t = pmx_moment_terms(p1.unsafe_load(i), sx, nf)
+            p1.unsafe_store(i, t[0])
+            p2.unsafe_store(i, t[1])
+            p3.unsafe_store(i, t[2])
+            p4.unsafe_store(i, t[3])
+
+    host_parallelize(moments, ft)
     sums[PMX_SUM_D2] = host_sum_f32_fixed(d2, n)
     sums[PMX_SUM_D3] = host_sum_f32_fixed(d3, n)
     sums[PMX_SUM_D4] = host_sum_f32_fixed(d4, n)
-    for i in range(nf):  # driver-loop: over the sorted finite values
-        terms[i] = pmx_sw_term(i, nf, 0, Float32(0), d1[i])
+
+    def sw_terms0(c: Int) {imm p1, imm pterm, imm nf, imm fc}:
+        for i in range(c * fc, min(nf, (c + 1) * fc)):  # driver-loop: over one task's sorted finite values
+            pterm.unsafe_store(i, pmx_sw_term(i, nf, 0, Float32(0), p1.unsafe_load(i)))
+
+    host_parallelize(sw_terms0, ft)
     sums[PMX_SUM_MTM] = host_sum_f32_fixed(terms, n)
-    for i in range(nf):  # driver-loop: over the sorted finite values
-        terms[i] = pmx_sw_term(i, nf, 1, sums[PMX_SUM_MTM], d1[i])
+    var mtm = sums[PMX_SUM_MTM]
+
+    def sw_terms1(c: Int) {imm p1, imm pterm, imm mtm, imm nf, imm fc}:
+        for i in range(c * fc, min(nf, (c + 1) * fc)):  # driver-loop: over one task's sorted finite values
+            pterm.unsafe_store(i, pmx_sw_term(i, nf, 1, mtm, p1.unsafe_load(i)))
+
+    host_parallelize(sw_terms1, ft)
     sums[PMX_SUM_AY] = host_sum_f32_fixed(terms, n)
     pmx_tests_finish(nf, _pf(Int(sums.unsafe_ptr())), dst)
     _ = sums^
