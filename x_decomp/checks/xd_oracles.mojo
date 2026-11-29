@@ -79,15 +79,19 @@ def o_exp(a: Float32) -> Float32:
 
 
 def o_digamma(a: Float32, alt: Int = 0) -> Float32:
-    """psi(x): recurrence to 6 then the asymptotic series; alt 1 skips the
-    recurrence (the series alone, which is wrong below 6)."""
+    """psi(x), restated apart from core/special_scalar.mojo special_digamma_pos (lane scvi-3, 2026-11-29: the
+    decomposition cell calls that one body since lane scvi-2): the shift to 6 as the product P of the factors
+    and its derivative D (D = D z + P before P = P z), the series to 1/(252 z^6), then minus D / P (one
+    division); alt 1 skips the shift (the series alone, which is wrong below 6)."""
     var x = ftz(a)
     if not (x > Float32(0)):
         return Float32(0)
-    var r = Float32(0)
+    var prod = Float32(1)
+    var dprod = Float32(0)
     if alt == 0:
         while x < Float32(6):
-            r = o_sub(r, o_div0(Float32(1), x))
+            dprod = o_add(o_mul(dprod, x), prod)
+            prod = o_mul(prod, x)
             x = o_add(x, Float32(1))
     var inv = o_div0(Float32(1), x)
     var inv2 = o_mul(inv, inv)
@@ -96,19 +100,25 @@ def o_digamma(a: Float32, alt: Int = 0) -> Float32:
     t = o_mul(inv2, t)
     t = o_sub(Float32(0.08333333333333333), t)
     t = o_mul(inv2, t)
-    r = o_add(r, o_logf(x, Float32(0)))
+    var r = o_logf(x, Float32(0))
     r = o_sub(r, o_mul(Float32(0.5), inv))
-    return o_sub(r, t)
+    r = o_sub(r, t)
+    if dprod == Float32(0):
+        return r
+    return o_sub(r, o_div0(dprod, prod))
 
 
 def o_lgamma(a: Float32, alt: Int = 0) -> Float32:
+    """log Gamma(x), restated apart from core/special_scalar.mojo special_lgamma_pos (lane scvi-3): the shift
+    to 6 as ONE product P of the factors, Stirling's series to 1/(1260 z^5), then minus log P (one log); alt 1
+    skips the shift."""
     var x = ftz(a)
     if not (x > Float32(0)):
         return Float32(0)
-    var shift = Float32(0)
+    var prod = Float32(1)
     if alt == 0:
         while x < Float32(6):
-            shift = o_add(shift, o_logf(x, Float32(0)))
+            prod = o_mul(prod, x)
             x = o_add(x, Float32(1))
     var inv = o_div0(Float32(1), x)
     var inv2 = o_mul(inv, inv)
@@ -121,7 +131,9 @@ def o_lgamma(a: Float32, alt: Int = 0) -> Float32:
     r = o_sub(r, x)
     r = o_add(r, Float32(0.9189385332046727))
     r = o_add(r, t)
-    return o_sub(r, shift)
+    if prod == Float32(1):
+        return r
+    return o_sub(r, o_logf(prod, Float32(0)))
 
 
 # ------------------------------------------------------------ folds (5300-5302)

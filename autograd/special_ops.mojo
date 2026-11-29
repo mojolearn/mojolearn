@@ -6,7 +6,9 @@
 # Codes OP_SPF_FIRST..OP_SPF_LAST (7400..7419), a range no other family uses; sequence/dispatch.mojo routes them
 # at the end of its compile-time chain, so no existing opcode's dispatch changes. Every body is one thread per
 # element with no order to declare (a word is a function of the words it reads), through ld / st (ftz) and the
-# bodies of autograd/special_fn.mojo, so HostExec and DeviceExec write the same words.
+# bodies of autograd/special_fn.mojo, so HostExec and DeviceExec write the same words. The exceptions (lane scvi-3)
+# are one thread per ROW: OP_SPF_LN_MEAN (its draws summed in ascending order) and OP_SPF_CSR_ROWS (a row's stored
+# values in stored order), each a fixed order inside its own thread, the same on every executor.
 #
 # THE DRAW (OP_SPF_RANDN). Element t of randn_like at (seed, counter) is core/philox_neural.mojo neural_normal_at
 # (seed lo, seed hi, stream = counter, t, mean 0, sd 1): the neural stream's Box-Muller layout (element t reads
@@ -16,7 +18,10 @@
 #
 # The _SAB codes are the sabotage arms' kernels (autograd/special_sabotage.mojo): a recorder launches them only
 # under a sabotage switch, chosen at compile time, so the product's kernels are the plain codes' bodies.
-from sequence.ops import FP, Args, ld, st, mul
+from sequence.ops import FP, Args, ld, st, mul, add
+from std.memory import bitcast
+from checks.numerics import ftz, identical_sqrt, identical_div
+from core.row_cells import softmax_row_from_max_f32
 from core.philox_neural import neural_normal_at
 from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
 from autograd.special_fn import spf_gamma_draw, spf_poisson_draw, spf_zi_zero
@@ -30,6 +35,14 @@ comptime OP_SPF_COUNT_VJP = 7404
 comptime OP_SPF_GAMMA_DRAW = 7405
 comptime OP_SPF_POISSON_DRAW = 7406
 comptime OP_SPF_ZI_ZERO = 7407
+# lane scvi-3: the scVI inference and sparse-input kernels (autograd/scvi_model.mojo, autograd/program_runtime.mojo
+# FitExtras): the logistic-normal latent mean, a CSR row block densified, a column subset
+comptime OP_SPF_LN_MEAN = 7408
+comptime OP_SPF_CSR_ROWS = 7409
+comptime OP_SPF_TAKE_COLS = 7413
+# their sabotage arms' kernels (autograd/scvi_sabotage.mojo CSR_ROWS, LN_MEAN), launched only under a switch
+comptime OP_SPF_CSR_ROWS_SAB = 7414
+comptime OP_SPF_LN_MEAN_SAB = 7415
 comptime OP_SPF_UNARY_VJP_SAB = 7410
 comptime OP_SPF_RANDN_SAB = 7411
 comptime OP_SPF_COUNT_FWD_SAB = 7412
@@ -147,6 +160,80 @@ def op_spf_zi_zero(t: Int, a: Args):
 
 
 @always_inline
+def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
+    """THE LOGISTIC-NORMAL LATENT MEAN (lane scvi-3; scvi-tools `get_latent_representation(give_mean=True)` of a
+    `latent_distribution="ln"` model: the mean over `mc_samples` draws of softmax(q_m + sqrt(q_v) eps)).
+    p0 q_m (rows, K), p1 q_v (rows, K), p2 the mean (rows, K), p3 this row's draw (rows, K scratch), p4 this
+    row's sqrt(q_v) (rows, K scratch). i0..i5 spf_seed_args, i6 K, i7 S (the draws), i8 the cell index of row 0.
+    Thread t = row t: sqrt(q_v) once, then for each draw d ascending the K words z_k = q_m + sd eps (eps the
+    neural normal at index ((i8 + t) S + d) K + k of the stream: a pure function of the cell, the draw and the
+    coordinate, never of the chunking or the launch), the softmax of the row (core/row_cells.mojo
+    softmax_row_from_max_f32, the tape's softmax body), added to the sum; then the sum times 1 / S. Every draw of
+    every cell in ONE launch, the encoder's outputs read in place: no replay per draw."""
+    var k_dim = a.i6
+    var draws = a.i7
+    var base = t * k_dim
+    var w = _spf_stream_words(a)
+    var top = Float32(0)
+    for k in range(k_dim):  # this row's K words: the mean zeroed, the scale once
+        st(a.p2, base + k, Float32(0))
+        st(a.p4, base + k, ftz(identical_sqrt(ld(a.p1, base + k))))
+    var cell = a.i8 + t
+    for d in range(draws):  # this row's draws, ascending (the sum's one order)
+        var first = (cell * draws + d) * k_dim
+        comptime if SAB:
+            first = cell * draws * k_dim  # SABOTAGE: every draw reads draw 0's noise
+        for k in range(k_dim):  # the draw's K words and their maximum
+            var e = neural_normal_at(w[0], w[1], w[2], first + k, Float32(0), Float32(1))
+            var z = add(ld(a.p0, base + k), mul(ld(a.p4, base + k), e))
+            st(a.p3, base + k, z)
+            top = z if k == 0 else max(top, z)
+        softmax_row_from_max_f32(a.p3, a.p3, base, k_dim, top)
+        for k in range(k_dim):  # the draw added to the row's sum
+            st(a.p2, base + k, add(ld(a.p2, base + k), ld(a.p3, base + k)))
+    var inv = ftz(identical_div(Float32(1), Float32(draws)))
+    for k in range(k_dim):  # the sum to the mean
+        st(a.p2, base + k, mul(ld(a.p2, base + k), inv))
+
+
+@always_inline
+def op_spf_csr_rows[SAB: Bool](t: Int, a: Args):
+    """A BLOCK OF CSR ROWS AS DENSE ROWS (lane scvi-3: scVI's sparse counts, densified per minibatch on the device).
+    p0 indptr (int32 words), p1 indices (int32 words), p2 data (float32), p3 the destination (count, i0), zeroed by
+    the caller (one OP_FILL); p4 the row table (float32 row numbers; read when i2 != 0), p5 the order (float32
+    positions; read when i3 != 0). i0 the width, i1 the first position, i4 the table's offset. Thread t =
+    destination row t: position i1 + t, through the order when given, through the table (at i4 + that) when given,
+    names CSR row r; every stored value of row r is added to its column in stored order (a duplicate column sums,
+    as scipy's toarray). The structure was checked once at admission (core/csr_structure_check.mojo): no index is
+    tested here. The operands a call does not take may be unbound: a branch, never a pointer select."""
+    var j = a.i1 + t
+    if a.i3 != 0:
+        j = Int(a.p5.unsafe_load(j))
+    var row = j
+    if a.i2 != 0:
+        row = Int(a.p4.unsafe_load(a.i4 + j))
+    var lo = Int(bitcast[DType.int32](a.p0.unsafe_load(row)))
+    var hi = Int(bitcast[DType.int32](a.p0.unsafe_load(row + 1)))
+    comptime if SAB:
+        hi = max(lo, hi - 1)  # SABOTAGE: the row's last stored value dropped
+    var base = t * a.i0
+    for e in range(lo, hi):  # this row's stored values, in stored order
+        var c = Int(bitcast[DType.int32](a.p1.unsafe_load(e)))
+        st(a.p3, base + c, add(ld(a.p3, base + c), ld(a.p2, e)))
+
+
+@always_inline
+def op_spf_take_cols(t: Int, a: Args):
+    """A column subset (lane scvi-3: scVI's `gene_list`). p0 the source rows (i0 columns), p1 the kept columns
+    (float32 column numbers, i1 of them), p2 the destination (rows, i1). Thread t = destination element t: a word
+    copy (no arithmetic, the source word as it is)."""
+    var r = t // a.i1
+    var j = t - r * a.i1
+    var c = Int(a.p1.unsafe_load(j))
+    a.p2.unsafe_store(t, a.p0.unsafe_load(r * a.i0 + c))
+
+
+@always_inline
 def apply_special[OP: Int](t: Int, a: Args):
     comptime if OP == OP_SPF_UNARY:
         op_spf_unary(t, a)
@@ -164,9 +251,19 @@ def apply_special[OP: Int](t: Int, a: Args):
         op_spf_poisson_draw(t, a)
     elif OP == OP_SPF_ZI_ZERO:
         op_spf_zi_zero(t, a)
+    elif OP == OP_SPF_LN_MEAN:
+        op_spf_ln_mean[False](t, a)
+    elif OP == OP_SPF_CSR_ROWS:
+        op_spf_csr_rows[False](t, a)
+    elif OP == OP_SPF_TAKE_COLS:
+        op_spf_take_cols(t, a)
     elif OP == OP_SPF_UNARY_VJP_SAB:
         op_spf_unary_vjp[True](t, a)
     elif OP == OP_SPF_RANDN_SAB:
         op_spf_randn[True](t, a)
     elif OP == OP_SPF_COUNT_FWD_SAB:
         op_spf_count_fwd[True](t, a)
+    elif OP == OP_SPF_CSR_ROWS_SAB:
+        op_spf_csr_rows[True](t, a)
+    elif OP == OP_SPF_LN_MEAN_SAB:
+        op_spf_ln_mean[True](t, a)

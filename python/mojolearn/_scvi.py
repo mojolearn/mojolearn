@@ -150,37 +150,160 @@ class SCVI:
         self.random_state, self.device = random_state, device
 
     def fit(self, X, batch=None, labels=None):
-        """Train on counts X (n_cells, n_genes), with optional integer batch codes and label codes
-        (0, 1, ...; labels are read by ``dispersion='gene-label'``); returns self."""
+        """Train on the counts X (n_cells, n_genes), dense or a CSR sparse matrix, with optional integer batch
+        codes and label codes (0, 1, ...; labels are read by ``dispersion='gene-label'``); returns self. A CSR X
+        stays sparse: each minibatch is made dense on the device."""
         return _entry(self.device)(0, self, (X, batch, labels))
 
     def fit_transform(self, X, batch=None, labels=None):
-        """``fit``, then the mean latent representation of X, shape (n_cells, n_latent)."""
+        """``fit``, then ``get_latent_representation(X, batch)``: the posterior mean, shape (n_cells, n_latent)."""
         return _entry(self.device)(6, self, (X, batch, labels))
 
-    def get_latent_representation(self, X, batch=None, give_mean=True, mc_samples=5000, batch_size=None):
-        """The latent position of each cell: the posterior mean (``give_mean``; for ``'ln'`` the mean of
-        ``mc_samples`` draws) or one sample; shape (n_cells, n_latent)."""
+    def get_latent_representation(self, X, batch=None, indices=None, give_mean=True, mc_samples=5000,
+                                  batch_size=None, return_dist=False, dataloader=None):
+        """Each cell's position in the latent space, as scvi-tools' ``get_latent_representation``.
+
+        Parameters
+        ----------
+        X : array-like or CSR sparse matrix of shape (n_cells, n_genes)
+            The counts.
+        batch : array-like of int, optional
+            Each cell's batch code.
+        give_mean : bool, default True
+            The posterior mean (for ``latent_distribution='ln'``, the mean of ``mc_samples`` logistic-normal
+            draws); otherwise one sample.
+        mc_samples : int, default 5000
+            Draws averaged for the mean of a logistic-normal latent space.
+        batch_size : int or None, default None
+            Cells per pass (None: 1024).
+        return_dist : bool, default False
+            Return the posterior's mean and variance instead.
+        indices, dataloader
+            Not offered: pass the cells' rows as X.
+
+        Returns
+        -------
+        ndarray of shape (n_cells, n_latent), or a pair of them (mean, variance) with ``return_dist``.
+        """
         return _entry(self.device)(1, self, (X, batch, None, give_mean, mc_samples if give_mean else 1, 1.0, None,
-                                             True, batch_size))
+                                             True, batch_size, None, return_dist,
+                                             (("indices", indices), ("dataloader", dataloader))))
 
-    def get_normalized_expression(self, X, batch=None, labels=None, transform_batch=None, library_size=1,
-                                  n_samples=1, return_mean=True, batch_size=None):
-        """The decoded expression frequencies times ``library_size`` (or the decoded rates for
-        ``library_size='latent'``), decoding every cell as batch ``transform_batch`` when given; the mean
-        over ``n_samples`` latent samples, or every sample (n_samples, n_cells, n_genes)."""
+    def get_normalized_expression(self, X, batch=None, labels=None, indices=None, transform_batch=None,
+                                  gene_list=None, library_size=1, n_samples=1, n_samples_overall=None,
+                                  weights=None, batch_size=None, return_mean=True, return_numpy=None,
+                                  silent=True, dataloader=None):
+        """The decoded expression of each cell, as scvi-tools' ``get_normalized_expression``.
+
+        Parameters
+        ----------
+        X, batch, labels
+            The counts (dense or CSR) and each cell's batch and label codes.
+        transform_batch : int, sequence of int or None, default None
+            Decode every cell as this batch, or average over these batches; None decodes each cell as its own.
+        gene_list : sequence of int, boolean mask or None, default None
+            The genes returned (positions, or a mask of n_genes), in the model's gene order.
+        library_size : float or 'latent', default 1
+            Scale the frequencies to this library size, or return the rates at the cell's own library size.
+        n_samples : int, default 1
+            Posterior samples.
+        return_mean : bool, default True
+            Average the samples; otherwise every sample.
+        batch_size : int or None, default None
+            Cells per pass (None: 1024).
+        silent : bool, default True
+            There is no progress bar.
+        indices, n_samples_overall, weights, dataloader
+            Not offered (``return_numpy=False`` neither: the result is an array).
+
+        Returns
+        -------
+        ndarray of shape (n_cells, n_genes_kept), or (n_samples, n_cells, n_genes_kept) for several samples
+        without ``return_mean``.
+        """
         return _entry(self.device)(2, self, (X, batch, labels, True, n_samples, library_size, transform_batch,
-                                             return_mean, batch_size))
+                                             return_mean, batch_size, gene_list, False,
+                                             (("indices", indices), ("n_samples_overall", n_samples_overall),
+                                              ("weights", weights), ("return_numpy", return_numpy),
+                                              ("dataloader", dataloader))))
 
-    def posterior_predictive_sample(self, X, batch=None, labels=None, n_samples=1, batch_size=None):
-        """Counts drawn from the fitted model for each cell: (n_cells, n_genes), or
-        (n_samples, n_cells, n_genes) for several samples."""
-        return _entry(self.device)(3, self, (X, batch, labels, True, n_samples, 1.0, None, True, batch_size))
+    def posterior_predictive_sample(self, X, batch=None, labels=None, indices=None, n_samples=1, gene_list=None,
+                                    batch_size=None, dataloader=None):
+        """Counts drawn from the fitted model for each cell, as scvi-tools' ``posterior_predictive_sample``.
 
-    def get_elbo(self, X, batch=None, labels=None, batch_size=None):
-        """The mean over cells of the reconstruction loss plus the KL divergence (the negative ELBO)."""
-        return _entry(self.device)(4, self, (X, batch, labels, True, 1, 1.0, None, True, batch_size))
+        Parameters
+        ----------
+        X, batch, labels
+            The counts (dense or CSR) and each cell's batch and label codes.
+        n_samples : int, default 1
+            Samples per cell.
+        gene_list : sequence of int, boolean mask or None, default None
+            The genes returned (positions, or a mask of n_genes), in the model's gene order.
+        batch_size : int or None, default None
+            Cells per pass (None: 1024).
+        indices, dataloader
+            Not offered: pass the cells' rows as X.
 
-    def get_reconstruction_error(self, X, batch=None, labels=None, batch_size=None):
-        """The mean over cells of the reconstruction loss (the negative log-likelihood of the counts)."""
-        return _entry(self.device)(5, self, (X, batch, labels, True, 1, 1.0, None, True, batch_size))
+        Returns
+        -------
+        ndarray of shape (n_cells, n_genes_kept), or (n_cells, n_genes_kept, n_samples) for several samples
+        (scvi-tools' layout; a dense array where scvi-tools returns a sparse one).
+        """
+        return _entry(self.device)(3, self, (X, batch, labels, True, n_samples, 1.0, None, True, batch_size,
+                                             gene_list, False,
+                                             (("indices", indices), ("dataloader", dataloader))))
+
+    def get_elbo(self, X, batch=None, labels=None, indices=None, batch_size=None, return_mean=True,
+                 dataloader=None):
+        """The evidence lower bound, as scvi-tools' ``get_elbo``: the mean over cells (or each cell's, without
+        ``return_mean``) of minus the reconstruction loss and the KL divergence; higher is better."""
+        return _entry(self.device)(4, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None,
+                                             False, (("indices", indices), ("dataloader", dataloader))))
+
+    def get_reconstruction_error(self, X, batch=None, labels=None, indices=None, batch_size=None,
+                                 return_mean=True, dataloader=None):
+        """The log-likelihood term of the ELBO, as scvi-tools' ``get_reconstruction_error``: a dict
+        ``{'reconstruction_loss': value}``, the mean over cells (or each cell's) of the counts' log-likelihood
+        given one posterior sample; higher is better."""
+        return _entry(self.device)(5, self, (X, batch, labels, True, 1, 1.0, None, return_mean, batch_size, None,
+                                             False, (("indices", indices), ("dataloader", dataloader))))
+
+    def get_marginal_ll(self, X, batch=None, labels=None, indices=None, n_mc_samples=1000, batch_size=None,
+                        return_mean=True, dataloader=None):
+        """Not offered: raises NotImplementedError naming ``get_elbo`` and ``get_reconstruction_error``."""
+        return _entry(self.device)(7, self, ())
+
+    def get_state(self):
+        """The fitted model as a dict of plain values and arrays.
+
+        Returns
+        -------
+        dict
+            ``init_params`` (the constructor's parameters), ``params`` (every fitted parameter, a copy),
+            ``n_genes``, ``n_batch``, ``n_labels``, ``n_epochs``, ``loss_curve`` and ``validation_curve``.
+            :meth:`set_state` restores it; the estimator also pickles.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from mojolearn import SCVI
+        >>> X = np.random.default_rng(0).poisson(2.0, size=(100, 20)).astype(np.float32)
+        >>> state = SCVI(n_latent=4, max_epochs=2).fit(X).get_state()
+        >>> SCVI().set_state(state).get_latent_representation(X).shape
+        (100, 4)
+        """
+        return _entry(self.device)(8, self, ())
+
+    def set_state(self, state):
+        """Restore a model from the dict :meth:`get_state` returned; returns self. The parameters' count is
+        checked against the settings before anything changes."""
+        return _entry(self.device)(9, self, (state,))
+
+    def save(self, dir_path, prefix=None, overwrite=False, save_anndata=False, **kwargs):
+        """Not offered (scvi-tools writes a PyTorch file): pickle the estimator, or keep :meth:`get_state`."""
+        return _entry(self.device)(10, self, ())
+
+    @classmethod
+    def load(cls, dir_path, adata=None, **kwargs):
+        """Not offered: unpickle a saved estimator, or call :meth:`set_state` with a :meth:`get_state` dict."""
+        return _entry(None)(11, cls, ())

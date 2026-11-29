@@ -25,20 +25,24 @@
 #
 # Nothing here is launched per row or per element; one launch a forward and one a backward, any shape.
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args
+from sequence.ops import FP, Args, OP_FILL, dummy_ptr
 from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.rankn import ShapeN
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
 from autograd.special_ops import (
     OP_SPF_UNARY, OP_SPF_UNARY_VJP, OP_SPF_RANDN, OP_SPF_COUNT_FWD, OP_SPF_COUNT_VJP,
     OP_SPF_UNARY_VJP_SAB, OP_SPF_RANDN_SAB, OP_SPF_COUNT_FWD_SAB, spf_seed_args,
-    OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO,
+    OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO, OP_SPF_LN_MEAN, OP_SPF_CSR_ROWS, OP_SPF_TAKE_COLS,
+    OP_SPF_CSR_ROWS_SAB, OP_SPF_LN_MEAN_SAB,
 )
 from autograd.special_sabotage import (
     SPF_SABOTAGE_DIGAMMA, SPF_SABOTAGE_DIGAMMA_HOST, SPF_SABOTAGE_ZINB_ZERO, SPF_SABOTAGE_ZINB_ZERO_HOST,
     SPF_SABOTAGE_RANDN_STREAM, SPF_SABOTAGE_RANDN_STREAM_HOST,
 )
 from autograd.scvi_sabotage import SCVI_SABOTAGE_SAMPLE_COUNTER, SCVI_SABOTAGE_SAMPLE_COUNTER_HOST
+from autograd.scvi_sabotage import (
+    SCVI_SABOTAGE_CSR_ROWS, SCVI_SABOTAGE_CSR_ROWS_HOST, SCVI_SABOTAGE_LN_MEAN, SCVI_SABOTAGE_LN_MEAN_HOST,
+)
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
@@ -142,6 +146,94 @@ def spf_zi_zero_into[E: Exec](mut ex: E, counts: FP, logits: FP, n: Int, seed: U
     a.p0 = counts
     a.p1 = logits
     ex.launch[OP_SPF_ZI_ZERO](a, n)
+
+
+# ---------------------------------------------------------------- lane scvi-3: sparse rows, columns, the ln mean
+@fieldwise_init
+struct SpfCsr(ImplicitlyCopyable, Movable):
+    """A CSR matrix on the executor (lane scvi-3): `indptr` (rows + 1 int32 words), `indices` (nnz int32 words),
+    `data` (nnz float32), `cols` columns. Its structure was checked at admission (core/csr_structure_check.mojo);
+    the owner of the three buffers frees them. `rows` 0 is no matrix (a dense input)."""
+    var indptr: FP
+    var indices: FP
+    var data: FP
+    var rows: Int
+    var cols: Int
+    var nnz: Int
+
+
+def spf_no_csr() -> SpfCsr:
+    return SpfCsr(dummy_ptr(), dummy_ptr(), dummy_ptr(), 0, 0, 0)
+
+
+def spf_csr_rows_into[E: Exec](
+    mut ex: E, csr: SpfCsr, table: FP, table_offset: Int, has_table: Bool, order: FP, has_order: Bool,
+    start: Int, count: Int, dst: FP,
+) raises:
+    """`count` rows of `csr` as dense float32 rows at `dst` (count, csr.cols): destination row b is CSR row
+    table[table_offset + order[start + b]] (each index only when given; float32 row numbers, as permutation and
+    gather_rows hold them). Two launches whatever the count: one OP_FILL of the block, one OP_SPF_CSR_ROWS (a
+    thread a row)."""
+    if count < 1:
+        return
+    var f = Args()
+    f.p0 = dst
+    f.f0 = Float32(0)
+    ex.launch[OP_FILL](f, count * csr.cols)
+    var a = Args()
+    a.p0 = csr.indptr
+    a.p1 = csr.indices
+    a.p2 = csr.data
+    a.p3 = dst
+    if has_table:
+        a.p4 = table
+    if has_order:
+        a.p5 = order
+    a.i0 = csr.cols
+    a.i1 = start
+    a.i2 = 1 if has_table else 0
+    a.i3 = 1 if has_order else 0
+    a.i4 = table_offset
+    comptime if (SCVI_SABOTAGE_CSR_ROWS and E.IS_DEVICE) or (SCVI_SABOTAGE_CSR_ROWS_HOST and not E.IS_DEVICE):
+        ex.launch[OP_SPF_CSR_ROWS_SAB](a, count)
+    else:
+        ex.launch[OP_SPF_CSR_ROWS](a, count)
+
+
+def spf_take_cols_into[E: Exec](mut ex: E, src: FP, width: Int, cols: FP, kept: Int, rows: Int, dst: FP) raises:
+    """dst (rows, kept) = the columns `cols` (float32 column numbers) of src (rows, width): one launch."""
+    var a = Args()
+    a.p0 = src
+    a.p1 = cols
+    a.p2 = dst
+    a.i0 = width
+    a.i1 = kept
+    ex.launch[OP_SPF_TAKE_COLS](a, rows * kept)
+
+
+def spf_ln_mean_into[E: Exec](
+    mut ex: E, q_m: FP, q_v: FP, rows: Int, k_dim: Int, draws: Int, first_cell: Int, seed: UInt64, counter: Int,
+    dst: FP, scratch: FP, scale: FP,
+) raises:
+    """The mean over `draws` logistic-normal draws of each row (special_ops.op_spf_ln_mean): ONE launch for every
+    draw of every row; `scratch` and `scale` hold rows * k_dim words each."""
+    if counter < 0 or counter > 0xFFFFFFFF:
+        raise Error("ValueError: logistic-normal mean: counter must be in [0, 2^32)")
+    if draws < 1:
+        raise Error("ValueError: mc_samples must be a positive integer")
+    var a = spf_seed_args(seed, counter)
+    a.p0 = q_m
+    a.p1 = q_v
+    a.p2 = dst
+    a.p3 = scratch
+    a.p4 = scale
+    a.i6 = k_dim
+    a.i7 = draws
+    a.i8 = first_cell
+    comptime if (SCVI_SABOTAGE_LN_MEAN and E.IS_DEVICE) or (SCVI_SABOTAGE_LN_MEAN_HOST and not E.IS_DEVICE):
+        ex.launch[OP_SPF_LN_MEAN_SAB](a, rows)
+    else:
+        ex.launch[OP_SPF_LN_MEAN](a, rows)
 
 
 def spf_count_name(kind: Int) -> String:
