@@ -13,7 +13,7 @@ pivoting, the repo's one batched small LU) and one product.
 
 Workspace: `pk_expm_ws_words(n)` float32 words and n int32 pivot words per matrix.
 """
-from arima.impl.linalg.batched.matrix import lu_inverse
+from core.lu_inverse import lu_inverse
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_abs, pk_log2, pk_pow, pk_ceil, pk_mm, pk_copy, pk_identity,
     pk_onenorm, pk_finite, pk_max, pk_min, pk_fill, pk_exp,
