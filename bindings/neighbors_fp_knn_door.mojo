@@ -40,7 +40,8 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.family_common_pack import family_call, family_array
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_is_array
+from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_labels_door import labels_reshape
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.lof_provider_unpack import LofConnection
@@ -122,6 +123,11 @@ def _fp_query(model: PythonObject, fields: PythonObject, source: PythonObject, c
     against the fitted one."""
     var metric = Int(py=py_get(fields, "_fp_metric"))
     var index = py_get(fields, "_fp_index")
+    # the fitted rows are this fit's own Array (`knn_fp_fit`); a replaced attribute is refused before its
+    # address is read (the older metrics admit `_index` in `_admit_knn_state`)
+    classical_admit_value(index, context)
+    if not classical_is_array(index, context):
+        raise Error("TypeError: fitted fingerprint rows require native array storage; call fit again")
     var q = fp_input(source, metric, cls_name, "X", context)
     fp_fitted_width_check(cls_name, q.width, Int(py=py_get(fields, "_fp_width")), metric)
     var rows = FpRows(q.buf.addr, Int(py=classical_address(index)), q.rows,
