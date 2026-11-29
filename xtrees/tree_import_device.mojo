@@ -171,6 +171,9 @@ struct _DeviceForest(Movable):
     var lin_hi: DeviceBuffer[DType.float32]
     var lin_lo: DeviceBuffer[DType.float32]
     var feature_names: List[String]
+    #: lane shap-gbdt-1: a GradientBoosting forest's NaN-refused features, kept on the host (empty for every
+    #: imported model); TreeExplainer's prepare uploads them once per explainer
+    var nan_refuse: List[Int32]
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -209,6 +212,7 @@ struct _DeviceForest(Movable):
         self.lin_hi = _up_f32(ctx, f.lin_hi)
         self.lin_lo = _up_f32(ctx, f.lin_lo)
         self.feature_names = f.feature_names.copy()
+        self.nan_refuse = f.nan_refuse.copy()
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
