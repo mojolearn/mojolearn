@@ -139,6 +139,9 @@
      "_mojolearn_decomp",
      "_mojolearn_umap"
     ],
+    "_mojolearn_native_fft": [
+     "_mojolearn_x_fft"
+    ],
     "_mojolearn_native_x_pmx": [
      "_mojolearn_x_pmx"
     ]
@@ -223,6 +226,9 @@
      "_mojolearn_x_decomp",
      "_mojolearn_decomp",
      "_mojolearn_umap"
+    ],
+    "_mojolearn_native_fft": [
+     "_mojolearn_x_fft"
     ],
     "_mojolearn_native_nlme": [
      "_mojolearn_nlme"
@@ -382,6 +388,9 @@
     "_mojolearn_native_x_prep_host": [
      "_mojolearn_x_prep_host"
     ],
+    "_mojolearn_native_x_fft_host": [
+     "_mojolearn_x_fft_host"
+    ],
     "_mojolearn_native_nlme_host": [
      "_mojolearn_nlme_host"
     ],
@@ -413,6 +422,7 @@
   "_mojolearn_x_cnn",
   "_mojolearn_x_ann",
   "_mojolearn_x_metrics",
+  "_mojolearn_x_fft",
   "_mojolearn_nlme",
   "_mojolearn_x_pmx"
  ],

@@ -112,7 +112,11 @@ import sys as _sys
 #: existing family. With every fragment empty the manifest is byte for byte
 #: what it was.
 EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees", "cnn", "ann", "metrics",
-                   "tokenizer", "pmx")
+                   "tokenizer",
+                   # lane fft-1 (2026-11-29): mojolearn.fft, `_surface_fft.py`
+                   "fft",
+                   # lane nlme-sim-1 (2026-11-29): mojolearn.pharmacometrics, `_surface_pmx.py`
+                   "pmx")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
@@ -5742,6 +5746,10 @@ PUBLIC_PENDING_LANES = {
     "x-neighbors-paga": "no reference",
     # lane chem-graph-1 (2026-11-29): RECORD OWED (the next release record)
     "x-neighbors-fingerprint": "no reference",
+    # lane spatial-1 (2026-11-29): spatial_neighbors; RECORD OWED (the next release record)
+    "x-neighbors-spatial-neighbors": "no reference",
+    # lane chem-graph-2 (2026-11-29): RECORD OWED (the next release record)
+    "x-neighbors-fingerprint-knn": "no reference",
     "x-neighbors-nearest-centroid-score": "no reference",
     "x-neighbors-ocsvm-fit-predict": "no reference",
     "x-neighbors-ocsvm-score-samples": "no reference",

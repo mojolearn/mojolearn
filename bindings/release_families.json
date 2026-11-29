@@ -150,9 +150,7 @@
    "_mojolearn_arima_host",
    "_mojolearn_resample",
    "_mojolearn_resample_host",
-   "_mojolearn_forecast_host",
-   "_mojolearn_x_pmx",
-   "_mojolearn_x_pmx_host"
+   "_mojolearn_forecast_host"
   ],
   "cluster": [
    "_mojolearn_mixture",
@@ -214,32 +212,38 @@
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
   ],
+  "fft": [
+   "_mojolearn_x_fft",
+   "_mojolearn_x_fft_host"
+  ],
   "nlme": [
    "_mojolearn_nlme",
-   "_mojolearn_nlme_host"
+   "_mojolearn_nlme_host",
+   "_mojolearn_x_pmx",
+   "_mojolearn_x_pmx_host"
   ]
  },
  "lanes": {
   "agglomerative": "cluster",
   "pmx-draws": [
    "linalg",
-   "series"
+   "nlme"
   ],
   "pmx-npde": [
    "linalg",
-   "series"
+   "nlme"
   ],
   "pmx-npde-inverse": [
    "linalg",
-   "series"
+   "nlme"
   ],
   "pmx-vpc": [
    "linalg",
-   "series"
+   "nlme"
   ],
   "pmx-vpc-pc-blq": [
    "linalg",
-   "series"
+   "nlme"
   ],
   "agglomerative-fit-predict": "cluster",
   "arima": [
@@ -5457,6 +5461,13 @@
    "linear",
    "metrics"
   ],
+  "x-neighbors-spatial-neighbors": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
   "x-neighbors-svc-multiclass": "kernel",
   "x-neighbors-svc-multiclass-score": "kernel",
   "x-neighbors-svc-probability": "kernel",
@@ -5940,7 +5951,12 @@
    "linear",
    "metrics",
    "trees"
-  ]
+  ],
+  "fn-fft-c2c": "fft",
+  "fn-fft-real": "fft",
+  "fn-fft-nd": "fft",
+  "fn-fft-helpers": "fft",
+  "fn-fft-sht": "fft"
  },
  "lane_rules": [],
  "python": {
@@ -6340,11 +6356,11 @@
    ],
    [
     "_surface_pmx.py",
-    "series"
+    "nlme"
    ],
    [
     "pharmacometrics.py",
-    "series"
+    "nlme"
    ],
    [
     "_surface_prep.py",
@@ -6397,6 +6413,18 @@
    [
     "_surface_tokenizer.py",
     "tokenizer"
+   ],
+   [
+    "_expansion_fft.py",
+    "fft"
+   ],
+   [
+    "_surface_fft.py",
+    "fft"
+   ],
+   [
+    "fft.py",
+    "fft"
    ],
    [
     "_hub_parts.py",
@@ -6584,6 +6612,10 @@
    ],
    [
     "_neighbors_fingerprint.py",
+    "shared"
+   ],
+   [
+    "_neighbors_spatial.py",
     "shared"
    ],
    [
@@ -16020,6 +16052,7 @@
   "x-neighbors-skewed-chi2": "s135",
   "x-neighbors-skewed-chi2-fit-transform": "s135",
   "x-neighbors-snn": "s135",
+  "x-neighbors-spatial-neighbors": "s135",
   "x-neighbors-svc-multiclass": "s000",
   "x-neighbors-svc-multiclass-score": "s000",
   "x-neighbors-svc-probability": "s000",

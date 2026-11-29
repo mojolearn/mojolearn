@@ -333,6 +333,69 @@ def _(ml, X, yc, yr, Xh=None):
                      rad=_h(g.indptr, g.indices, g.data), rad_q=_h(q.indptr, q.indices, q.data)))
 
 
+def _neighbors_spatial_points():
+    """spatial_neighbors' light fixture: 300 seeded points in [0, 10)^2 (float32), a 7 x 7 unit square grid
+    (every cell cocircular: the Delaunay graph's tie rule decides it) and 9 collinear points."""
+    rng = np.random.default_rng(20261129)
+    pts = (rng.random((300, 2)) * 10.0).astype(np.float32)
+    gx, gy = np.meshgrid(np.arange(7, dtype=np.float32), np.arange(7, dtype=np.float32))
+    grid = np.ascontiguousarray(np.stack([gx.ravel(), gy.ravel()], axis=1))
+    line = np.ascontiguousarray(np.stack([np.arange(9, dtype=np.float32) * np.float32(0.5),
+                                          np.arange(9, dtype=np.float32) * np.float32(0.25)], axis=1))
+    return pts, grid, line
+
+
+@lane("x-neighbors-spatial-neighbors")
+def _(ml, X, yc, yr, Xh=None):
+    """spatial_neighbors (lane spatial-1, 2026-11-29; RECORD OWED): the Delaunay graph of seeded points, of a
+    square grid (cocircular) and of collinear points; the kNN graph with the spectral transform; the radius
+    graph with the diagonal and a percentile; the Delaunay graph pruned to a radius interval. Both CSR graphs
+    of each are hashed."""
+    pts, grid, line = _neighbors_spatial_points()
+
+    def both(pair):
+        c, d = pair
+        return _h(c.indptr, c.indices, c.data, d.indptr, d.indices, d.data)
+    return _fit(dict(
+        dt=both(ml.spatial_neighbors(pts, delaunay=True)),
+        grid=both(ml.spatial_neighbors(grid, delaunay=True)),
+        line=both(ml.spatial_neighbors(line, delaunay=True)),
+        knn=both(ml.spatial_neighbors(pts, n_neighs=6, transform="spectral")),
+        rad=both(ml.spatial_neighbors(pts, radius=1.2, set_diag=True, percentile=90.0)),
+        ival=both(ml.spatial_neighbors(pts, delaunay=True, radius=(0.2, 0.9))),
+    ))
+
+
+@lane("x-neighbors-fingerprint-knn")
+def _(ml, X, yc, yr, Xh=None):
+    """The k-NN estimators on the fingerprint metrics (lane chem-graph-2,
+    2026-11-29; RECORD OWED): NearestNeighbors(metric='tanimoto') on packed
+    bits (fit 256 rows, kneighbors of 32 queries) and metric='jaccard' on the
+    same rows as booleans (the same bits), KNeighborsClassifier with uniform
+    and distance weights (predict, predict_proba), KNeighborsRegressor with
+    metric='minmax' on seeded counts. The fingerprint search and the neighbors
+    table's vote, each reached once."""
+    bits = np.random.default_rng(53).random((256, 320)) < 0.08
+    bits[5] = False
+    bits[6] = False
+    bits[9] = bits[3]
+    packed = np.ascontiguousarray(np.packbits(bits, axis=1))
+    flags = np.ascontiguousarray(bits)
+    y = (bits[:, :40].sum(1) % 3).astype(np.int32)
+    cnt = np.random.default_rng(59).poisson(0.4, size=(256, 48)).astype(np.float32)
+    cnt[7] = 0
+    yt = cnt[:, :8].sum(1).astype(np.float32)
+    nn = ml.NearestNeighbors(n_neighbors=6, metric="tanimoto").fit(packed)
+    nd, ni = nn.kneighbors(packed[:32])
+    jd, ji = ml.NearestNeighbors(n_neighbors=6, metric="jaccard").fit(flags).kneighbors(flags[:32])
+    clf = ml.KNeighborsClassifier(n_neighbors=7, metric="tanimoto").fit(packed, y)
+    clw = ml.KNeighborsClassifier(n_neighbors=7, metric="tanimoto", weights="distance").fit(packed, y)
+    reg = ml.KNeighborsRegressor(n_neighbors=5, metric="minmax", weights="distance").fit(cnt, yt)
+    return _fit(dict(nn=_h(nd, ni), jac=_h(jd, ji), clf=_h(clf.predict(packed[:64])),
+                     proba=_h(clf.predict_proba(packed[:64])), clw=_h(clw.predict_proba(packed[:64])),
+                     reg=_h(reg.predict(cnt[:64]))))
+
+
 @lane("x-neighbors-svgp")
 def _(ml, X, yc, yr, Xh=None):
     m = ml.SVGP(n_inducing=24, kernel_variance=2.0, lengthscale=3.0, noise_variance=0.5).fit(X[:512], yr[:512])
@@ -603,6 +666,13 @@ _batch_decl("n/a:whole-graph summary (the group connectivities count edges acros
 _batch_decl("n/a:whole-matrix function (the fingerprint functions answer every query row against a whole "
             "library in one call; there is no fitted model whose rows could be split)", "x-neighbors-fingerprint",
             revision="expansion-batch-2026-09-28-v1")
+_batch_decl("n/a:whole-graph function (each point's spatial edges depend on every other point's coordinates; "
+            "there are no input rows to split)", "x-neighbors-spatial-neighbors", revision="expansion-batch-2026-09-28-v1")
+
+
+_batch_decl("n/a:fingerprint rows (the estimators take integer or boolean fingerprint rows, not the lane's float "
+            "X; each query row is answered by its own (row, chunk) items of the fingerprint search, which "
+            "x-neighbors-fingerprint hashes)", "x-neighbors-fingerprint-knn", revision="expansion-batch-2026-09-28-v1")
 
 
 def _neighbors_batch_gp_cov(ml, e, Xh):

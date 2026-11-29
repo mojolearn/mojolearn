@@ -198,6 +198,8 @@ _LAZY_NAMES = {
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
+    # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
+    "fft": None,
     "lm_corpus": None,
     "Cholesky": "._cholesky_impl",
     # lane nlme-1 (2026-11-29): population nonlinear mixed-effects models, the family's own module
@@ -254,6 +256,7 @@ _LAZY_NAMES = {
     "tanimoto_similarity": "._expansion_neighbors", "minmax_similarity": "._expansion_neighbors",
     "fingerprint_distances": "._expansion_neighbors", "fingerprint_kneighbors": "._expansion_neighbors",
     "fingerprint_radius_neighbors_graph": "._expansion_neighbors",
+    "spatial_neighbors": "._expansion_neighbors",
     # _expansion_decomp
     "IncrementalPCA": "._expansion_decomp", "GaussianRandomProjection": "._expansion_decomp",
     "SparseRandomProjection": "._expansion_decomp", "johnson_lindenstrauss_min_dim": "._expansion_decomp",
@@ -474,6 +477,7 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "fft",
     "nlme",
     "NonlinearMixedEffects",
     "pharmacometrics",

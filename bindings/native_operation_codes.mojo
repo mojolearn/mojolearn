@@ -128,6 +128,9 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_fp_pairs")
     names.append("family_xn_fp_kneighbors")
     names.append("family_xn_fp_radius")
+    # lane spatial-1 (2026-11-29): the spatial-statistics door (bindings/neighbors_spatial_native_door.mojo);
+    # integrator: bump MojolearnOperationCodesV<n> once per wave
+    names.append("family_xn_spatial_neighbors")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
@@ -708,7 +711,9 @@ struct OperationTable(Defaultable, Movable):
 # V6 (lane sc-hotpath-fix-1): the `sent` column.
 # V7 (lane family-door-1): bumped for the classical name "door_sets"; wave5-audit (2026-11-28) took that name out
 # of the table again (it is routed as an unlisted name in bindings/classical_native_pack.mojo), the bump is kept.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV7"]
+# V8 (wave 6 integration, merge-spatial-1, 2026-11-29): the x_neighbors names of chem-graph-1 (family_xn_fp_*) and
+# spatial-1 (family_xn_spatial_neighbors), one bump for the wave.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV8"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

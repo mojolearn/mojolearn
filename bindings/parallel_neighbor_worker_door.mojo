@@ -35,6 +35,7 @@ from bindings.neighbors_knn_native_door import (
     knn_admit_x, knn_x_tested, knn_host_finite, knn_ops_key,
 )
 from bindings.lof_provider_unpack import LofConnection
+from bindings.neighbors_fp_knn_door import knn_fp_fitted, knn_fp_kneighbors
 from core.neighbors_entry_table import neighbors_ops_entry
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_search_run, knn_rbc_search_run,
@@ -136,6 +137,10 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
     var nk = parallel_keys()
     var index = py_get(fields, nk[].k__index)
     if index is None:
+        if knn_fp_fitted(fields):
+            # lane chem-graph-2: a fingerprint fit holds `_fp_index`, never
+            # `_index`; routed only from this refusal branch.
+            return knn_fp_kneighbors(model, source, k_arg, distance_arg, context)
         raise Error("ValueError: mojolearn: call fit before kneighbors")
     var k_obj = py_item(fields, nk[].k_n_neighbors) if k_arg is None else k_arg
     var integral = py_type(k_obj) is b.bool

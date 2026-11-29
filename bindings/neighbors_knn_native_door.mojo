@@ -88,6 +88,8 @@ from bindings.device_rows_door_run import DoorRowsStore
 from bindings.mcls_common_unpack import mc_is_integer_labels, mc_dtype_name
 from bindings.mcls_cluster_door import mcls_cluster_operation
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
+from bindings.neighbors_fp_knn_door import knn_fp_fitted, knn_fp_fit, knn_fp_classify, knn_fp_regress
+from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, fp_knn_metric_code
 from core.shared_slot import SharedSlot
 # RUN (typed, no Python): the checks, refusal wording, host scans and copies.
 from neighbors.neighbors_knn_run import (
@@ -575,7 +577,11 @@ def knn_resolve_metric(cls_name: String, metric: PythonObject, p: PythonObject) 
     var key = String(py=family_call(py_call(b.getattr, metric, PythonObject("lower"))))
     var value = knn_metric_code(key)
     if value < 0:
-        value = knn_metric_resolve(cls_name, key, family_repr(metric))
+        # lane chem-graph-2: the fingerprint metrics, asked only where every
+        # older name missed (the refusal path), so no older metric pays a test.
+        value = fp_knn_metric_code(key)
+        if value < 0:
+            value = knn_metric_resolve(cls_name, key, family_repr(metric))
     if value != KNN_DIST_LP:
         _refuse_inert_p(cls_name, metric, p)
     var arg = Float64(2.0)
@@ -733,6 +739,13 @@ def _nn_fit(model: PythonObject, x_source: PythonObject, context: PythonObject) 
     # next call: the copy is keyed on the array's address and shape.
     knn_release(model)
     knn_door_clock_mark("fit_refusals_release")
+    if metric_value >= KNN_DIST_FP_TANIMOTO:
+        # lane chem-graph-2: a fingerprint metric (codes above every cuVS
+        # DistanceType; rbc is -1). Its rows are admitted in their own form
+        # (packed integer words, bool bytes or float32 counts), never cast to
+        # this float32 index; `_index` stays None (bindings/neighbors_fp_knn_door.mojo).
+        knn_fp_fit(model, x_source, metric_value, context)
+        return
     # Held on the instance so the memory outlives this call: the search
     # borrows the address at query time (an owned float32 Array: the cast
     # result itself, or the caller's float32 C-order block by reference,
@@ -1011,15 +1024,21 @@ def _reg_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
 # ------------------------------------------------------------------ predict
 
 
-def _queries(model: PythonObject, x_source: PythonObject, mut dist: KnnDistWords,
+def _fp_predict_due(fields: PythonObject) raises -> Bool:
+    """Lane chem-graph-2, read only inside the prediction preamble's "call
+    fit before predict" branch: True for a fingerprint fit (`_index` None,
+    `_fp_index` and the labels held)."""
+    return py_get(fields, PythonObject("_y_cols"), PythonObject(None)) is not None and knn_fp_fitted(fields)
+
+
+def _queries(model: PythonObject, fields: PythonObject, x_source: PythonObject, mut dist: KnnDistWords,
              context: PythonObject, mut pin: ArrayPin) raises -> ArrayMetadata:
-    """The prediction preamble: fitted check, float32 queries, the metric
-    input check (with `_dist_params`' refusals), width and k checks. `dist`
-    receives the resolved `_dist_params`, read once per call."""
-    var fields = py_fields(model)
-    if (py_get(fields, PythonObject("_index"), PythonObject(None)) is None
-            or py_get(fields, PythonObject("_y_cols"), PythonObject(None)) is None):
-        raise Error("mojolearn: call fit before predict")
+    """The prediction preamble after the fitted check (moved to its two
+    callers, `_classify` and `_reg_predict`, lane chem-graph-2, so a
+    fingerprint fit is routed from inside that check's refusal branch; the
+    same reads and test as before): float32 queries, the metric input check
+    (with `_dist_params`' refusals), width and k checks. `dist` receives the
+    resolved `_dist_params`, read once per call."""
     var q = knn_admit_x(x_source, model, context, pin)
     dist = knn_dist_words(model, context)
     _check_metric_input(_class_name(model), dist.metric, q)
@@ -1062,6 +1081,10 @@ def _knn_fold(model: PythonObject, binding: PythonObject, x_source: PythonObject
     var fields = py_fields(model)
     if (py_get(fields, PythonObject("_index"), PythonObject(None)) is None
             or py_get(fields, PythonObject("_y_cols"), PythonObject(None)) is None):
+        if _fp_predict_due(fields):
+            # lane chem-graph-2: a fingerprint fit gathers the fold on the host
+            # (`_classify` / `_reg_predict` route it); no resident gather.
+            return DoorRowsStore.none()
         raise Error("mojolearn: call fit before predict")
     var resolved = knn_dist_words(model, context)
     var store = door_rows_store(x_source, context)
@@ -1134,8 +1157,16 @@ def _classify(model: PythonObject, binding: PythonObject, x_source: PythonObject
     knn_door_clock_mark("predict_fold_check")
     if fold.active():
         return _classify_on(model, binding, 0, fold.rows, True, fold, want_proba, dist, context)
+    var fields = py_fields(model)
+    if (py_get(fields, PythonObject("_index"), PythonObject(None)) is None
+            or py_get(fields, PythonObject("_y_cols"), PythonObject(None)) is None):
+        if _fp_predict_due(fields):
+            return knn_fp_classify(model, fields, neighbors_ops_entry(knn_ops_key(binding)),
+                                   knn_resolve_weights(_class_name(model), family_field(fields, "weights")),
+                                   x_source, want_proba, context)
+        raise Error("mojolearn: call fit before predict")
     var query_pin = ArrayPin()
-    var query = _queries(model, x_source, dist, context, query_pin)
+    var query = _queries(model, fields, x_source, dist, context, query_pin)
     knn_door_clock_mark("predict_queries")
     var result = _classify_on(model, binding, query.source.addr, query.shape[0],
                               knn_x_tested(query, x_source, context), DoorRowsStore.none(), want_proba, dist,
@@ -1353,8 +1384,16 @@ def _reg_predict(model: PythonObject, binding: PythonObject, x_source: PythonObj
     knn_door_clock_mark("predict_fold_check")
     if fold.active():
         return _reg_predict_on(model, binding, 0, fold.rows, True, fold, dist, context)
+    var fields = py_fields(model)
+    if (py_get(fields, PythonObject("_index"), PythonObject(None)) is None
+            or py_get(fields, PythonObject("_y_cols"), PythonObject(None)) is None):
+        if _fp_predict_due(fields):
+            return knn_fp_regress(model, fields, neighbors_ops_entry(knn_ops_key(binding)),
+                                  knn_resolve_weights(_class_name(model), family_field(fields, "weights")),
+                                  x_source, context)
+        raise Error("mojolearn: call fit before predict")
     var query_pin = ArrayPin()
-    var query = _queries(model, x_source, dist, context, query_pin)
+    var query = _queries(model, fields, x_source, dist, context, query_pin)
     knn_door_clock_mark("predict_queries")
     var result = _reg_predict_on(model, binding, query.source.addr, query.shape[0],
                                  knn_x_tested(query, x_source, context), DoorRowsStore.none(), dist, context)

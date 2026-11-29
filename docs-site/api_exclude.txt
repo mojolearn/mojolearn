@@ -356,3 +356,6 @@ Session.flip	not yet in a release verification
 NonlinearMixedEffects	not yet in a release verification
 nlme	not yet in a release verification
 # nlme-1 end
+# fft-1 begin: mojolearn.fft (lane fft-1, 2026-11-29)
+fft	not yet in a release verification
+# fft-1 end
