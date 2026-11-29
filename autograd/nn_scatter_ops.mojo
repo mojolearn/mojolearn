@@ -18,13 +18,16 @@
 # ld (ftz would zero a small id's subnormal pattern), as autograd/embedding_ops.mojo does.
 from std.memory import bitcast
 from sequence.ops import FP, Args
-from checks.numerics import ftz, identical_div
+from checks.numerics import ftz, identical_div, identical_mul
 
 comptime OP_SCT_KEYS = 6800
 comptime OP_SCT_MEAN = 6801
 comptime OP_SCT_MAX = 6802
 comptime OP_SCT_MAX_VJP = 6803
 comptime OP_SCT_MEAN_VJP = 6804
+# lane onnx-ops-4 (2026-11-29): ScatterND's fold for reduction none / mul / min / max (autograd/nn_scatter.mojo
+# nn_scatter_nd; reduction add is scatter_add's carried sum fold, OP_EMB_FOLD)
+comptime OP_SCT_ND_FOLD = 6805
 comptime OP_SCT_FIRST = 6800
 comptime OP_SCT_LAST = 6819
 
@@ -123,6 +126,54 @@ def op_sct_mean_vjp(t: Int, a: Args):
     a.p3.unsafe_store(t, ftz(identical_div(ftz(a.p2.unsafe_load(v * width + j)), Float32(count))))
 
 
+#: ScatterND reduction kinds (Args.i1 of OP_SCT_ND_FOLD; the session code's one integer, autograd/nn_scatter.mojo).
+comptime SCT_ND_NONE = 0
+comptime SCT_ND_ADD = 1
+comptime SCT_ND_MUL = 2
+comptime SCT_ND_MIN = 3
+comptime SCT_ND_MAX = 4
+
+
+@always_inline
+def op_sct_nd_fold(t: Int, a: Args):
+    """ScatterND's output cell t = (v, j) of the (R, S) view of data: data's word when no update row names row v,
+    else the fold of the updates naming it in ASCENDING update-row order (the runs), started from data's value:
+      none  the LAST of them (ONNX's reference iterates the indices in order, so a later write wins)
+      mul   acc = ftz(ftz(acc) * ftz(u)) (the product pinned against contraction)
+      min   u replaces acc when u < acc, or u is a NaN and acc is not (np.minimum propagates a NaN; the first one
+            stays)
+      max   the same with u > acc (np.maximum)
+    The kind is one compare per cell, outside the row's loop. p0 updates (U, S), p1 perm, p2 run_begin (R + 1),
+    p3 out (R, S), p4 data (R, S); i0 S, i1 the kind (SCT_ND_NONE, _MUL, _MIN or _MAX)."""
+    var width = a.i0
+    var v = t // width
+    var j = t - v * width
+    var lo = _sct_ld_i(a.p2, v)
+    var hi = _sct_ld_i(a.p2, v + 1)
+    if lo >= hi:
+        a.p3.unsafe_store(t, a.p4.unsafe_load(t))
+        return
+    var kind = a.i1
+    if kind == SCT_ND_NONE:
+        a.p3.unsafe_store(t, ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, hi - 1) * width + j)))
+        return
+    var acc = ftz(a.p4.unsafe_load(t))
+    if kind == SCT_ND_MUL:
+        for r in range(lo, hi):
+            acc = ftz(identical_mul(acc, ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, r) * width + j))))
+    elif kind == SCT_ND_MIN:
+        for r in range(lo, hi):
+            var w = ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, r) * width + j))
+            if w < acc or (w != w and acc == acc):
+                acc = w
+    else:
+        for r in range(lo, hi):
+            var w = ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, r) * width + j))
+            if w > acc or (w != w and acc == acc):
+                acc = w
+    a.p3.unsafe_store(t, acc)
+
+
 @always_inline
 def apply_nn_scatter[OP: Int](t: Int, a: Args):
     comptime if OP == OP_SCT_KEYS:
@@ -135,3 +186,5 @@ def apply_nn_scatter[OP: Int](t: Int, a: Args):
         op_sct_max_vjp(t, a)
     elif OP == OP_SCT_MEAN_VJP:
         op_sct_mean_vjp(t, a)
+    elif OP == OP_SCT_ND_FOLD:
+        op_sct_nd_fold(t, a)

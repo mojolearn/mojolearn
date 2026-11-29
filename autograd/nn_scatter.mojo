@@ -4,7 +4,7 @@
 # Session codes 113..116 (autograd/ops_api.mojo, the `# nn-blocks-scatter` group), kernel codes 6800..6819
 # (autograd/nn_scatter_ops.mojo), custom tags 198..201 (NnScatterRules below, reached through ImportRules, so every
 # backward that differentiates a session or a captured program, Program.fit and Sequential's ModelRules included,
-# knows them). 117 is reserved for this family and unused.
+# knows them). 117 is ONNX ScatterND (lane onnx-ops-4, nn_scatter_nd below: forward only, no tag).
 #
 #   scatter_add(x, dim, index, src)                 torch.Tensor.scatter_add: out = x, then for every element of
 #                                                   src, out[..., index[e], ...] += src[e] along dim
@@ -55,13 +55,20 @@ from autograd.embedding_ops import (
     embedding_refuse_ids, embedding_backward_into, embedding_runs_into,
 )
 from autograd.nn_scatter_ops import OP_SCT_KEYS, OP_SCT_MEAN, OP_SCT_MAX, OP_SCT_MAX_VJP, OP_SCT_MEAN_VJP
+# lane onnx-ops-4: ScatterND (session code 117, the family's reserved code)
+from autograd.nn_scatter_ops import OP_SCT_ND_FOLD, SCT_ND_NONE, SCT_ND_ADD, SCT_ND_MUL, SCT_ND_MIN, SCT_ND_MAX
+from autograd.embedding_ops import embedding_first_bad
+from autograd.import_ops import OP_IMP_FLAT_IDS
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 
-#: Session codes (autograd/ops_api.mojo, python/mojolearn/ops.py); 117 is reserved for this family.
+#: Session codes (autograd/ops_api.mojo, python/mojolearn/ops.py).
 comptime OPS_SCATTER_ADD = 113
 comptime OPS_SEGMENT_SUM = 114
 comptime OPS_SEGMENT_MEAN = 115
 comptime OPS_SEGMENT_MAX = 116
+# lane onnx-ops-4 (2026-11-29): ONNX ScatterND [data, indices, updates], ints [reduction kind]; tested in
+# autograd/ops_api.mojo after every older code (the dispatch chain's no-match tail)
+comptime OPS_SCATTER_ND = 117
 
 #: The segment reduction kinds (the session code minus OPS_SEGMENT_SUM).
 comptime SEGMENT_SUM = 0
@@ -249,6 +256,137 @@ def nn_segment[E: Exec](
     elif kind == SEGMENT_MAX:
         tag = NN_SEGMENT_MAX_TAG
     return tape.custom_nd(ex, inputs, out, shape, tag, saved)
+
+
+def scatter_nd_kind(reduction: String) raises -> Int:
+    """The kind word of ONNX ScatterND's `reduction` attribute ('none', 'add', 'mul', 'min' or 'max')."""
+    if reduction == "none":
+        return SCT_ND_NONE
+    if reduction == "add":
+        return SCT_ND_ADD
+    if reduction == "mul":
+        return SCT_ND_MUL
+    if reduction == "min":
+        return SCT_ND_MIN
+    if reduction == "max":
+        return SCT_ND_MAX
+    raise Error("ValueError: ScatterND: reduction must be 'none', 'add', 'mul', 'min' or 'max', got '" + reduction + "'")
+
+
+def nn_scatter_nd[E: Exec](
+    mut tape: Tape, mut ex: E, data: Tensor, indices: Tensor, updates: Tensor, kind: Int,
+) raises -> Tensor:
+    """ONNX ScatterND (lane onnx-ops-4, 2026-11-29): a copy of data with the slices that `indices` names replaced
+    by (kind SCT_ND_NONE) or combined with (add, mul, min, max) `updates`. indices (..., k) holds integer positions
+    as float values (a negative one counts from the end of its axis, as NumPy reads it); row u of indices names
+    data[indices[u, 0], ..., indices[u, k - 1]], a slice of data.shape[k:], and updates has the shape
+    indices.shape[:-1] + data.shape[k:].
+
+    THE ORDER (one on every executor; no atomics): data is seen as (R, S) with R = prod(data.shape[:k]); each
+    update row u has the flat row id of its k positions (OP_IMP_FLAT_IDS, GatherND's id body, one launch per index
+    component over the U update rows), refused by position when not an integer inside its axis. The runs of the
+    embedding backward put the update rows of each data row in ASCENDING u (exact integer work). Then one thread
+    per output cell: none keeps the LAST update in that order (the ONNX reference iterates the indices in order, so
+    a later write wins), add is scatter_add's carried sum fold (OP_EMB_FOLD from data's words), mul / min / max
+    fold from data's value in the same order (OP_SCT_ND_FOLD). A cell no row names keeps data's word.
+
+    LAUNCHES: k id launches + the id check + the runs (scan 2, sort 1 + log2(P)(log2(P) + 1) / 2 + 1) + one fold
+    (add: one copy + one fold). Nothing per row or per index. Forward only: a gradient through ScatterND is refused
+    when data or updates require one."""
+    var what = String("ScatterND")
+    var ds = tape.shape_of(data)
+    var qs = tape.shape_of(indices)
+    var us = tape.shape_of(updates)
+    if kind < SCT_ND_NONE or kind > SCT_ND_MAX:
+        raise Error("ValueError: ScatterND: the reduction kind must be 0 (none), 1 (add), 2 (mul), 3 (min) or 4 (max)")
+    var q = qs.ndim
+    if q < 1:
+        raise Error("ValueError: ScatterND: indices must have at least one dimension (its last holds the positions)")
+    var k = qs.d[q - 1]
+    var r = ds.ndim
+    if k < 1 or k > r:
+        raise Error("ValueError: ScatterND: the last dimension of indices (" + String(k) + ") must be between 1 and "
+                    + "data's rank (" + String(r) + ")")
+    var U = 1
+    for d in range(q - 1):  # small-loop(q <= 8: tensor rank, shape metadata)
+        U *= qs.d[d]
+    var R = 1
+    var S = 1
+    for d in range(r):  # small-loop(r <= 8: tensor rank, shape metadata)
+        if d < k:
+            R *= ds.d[d]
+        else:
+            S *= ds.d[d]
+    # updates: indices.shape[:-1] + data.shape[k:] (a rank-0 updates tensor when both are empty)
+    var want_rank = (q - 1) + (r - k)
+    var same = us.ndim == want_rank
+    if same:
+        for d in range(want_rank):  # small-loop(<= 8: tensor rank, shape metadata)
+            var w = qs.d[d] if d < q - 1 else ds.d[k + d - (q - 1)]
+            if us.d[d] != w:
+                same = False
+    if not same:
+        raise Error("ValueError: ScatterND: updates must have the shape indices.shape[:-1] + data.shape[k:]")
+    var C = R * S
+    if U > EMB_MAX_POSITIONS or C > EMB_MAX_POSITIONS or U * S > EMB_MAX_POSITIONS:
+        raise Error("ValueError: ScatterND: data and updates must each hold fewer than 2^30 values")
+    if tape.is_recording() and (tape.requires_grad(data) or tape.requires_grad(updates)):
+        raise Error("ValueError: ScatterND: no gradient is defined through ScatterND (it is forward only); detach "
+                    + "data and updates first")
+    # the flat row id of every update row: GatherND's id body over each index component, the last first
+    var ids = tape.reserve(ex, U)
+    var io = tape.operand_nd(ex, indices)
+    var istr = io[3].copy()
+    var mult = 1
+    var j = k - 1
+    while j >= 0:  # driver-loop: over index components (at most data's rank; each multiplier the later axes' product)
+        var w = List[Int]()
+        w.append(q - 1)
+        w.append(io[1] + j * istr[q - 1])
+        for d in range(q - 1):  # small-loop(q <= 8: tensor rank, shape metadata)
+            w.append(qs.d[d])
+            w.append(istr[d])
+        var desc = tape.descriptor(ex, w)
+        var a = Args()
+        a.p0 = io[0]
+        a.p1 = ids
+        a.p11 = desc
+        a.i1 = ds.d[j]
+        a.i2 = mult
+        a.i3 = 1 if j == k - 1 else 0
+        ex.launch[OP_IMP_FLAT_IDS](a, U)
+        mult *= ds.d[j]
+        j -= 1
+    var cw = embedding_check_words(U)
+    var scratch_a = tape.reserve(ex, cw)
+    var scratch_b = tape.reserve(ex, cw)
+    var bad = embedding_first_bad(ex, ids, U, R, scratch_a, scratch_b, ids)
+    if bad[0] >= 0:
+        raise Error("ValueError: ScatterND: index row " + String(bad[0]) + " names a position outside data's first "
+                    + String(k) + " axes (or one that is not an integer)")
+    var dp = tape.value_of(ex, data)
+    var up = tape.value_of(ex, updates)
+    var out = tape.reserve(ex, C)
+    var runs = _sct_runs_scratch(tape, ex, U, R)
+    if kind == SCT_ND_ADD:
+        # scatter_add's form: out = data, then the sum fold continued from it
+        var ca = Args()
+        ca.p0 = dp
+        ca.p1 = out
+        ex.launch[OP_COPY](ca, C)
+        embedding_backward_into(ex, ids, up, out, U, R, S, -1, True, runs[0], runs[1], runs[2], runs[3])
+    else:
+        embedding_runs_into(ex, ids, U, R, -1, runs[0], runs[1], runs[2], runs[3])
+        var f = Args()
+        f.p0 = up
+        f.p1 = runs[2]
+        f.p2 = runs[1]
+        f.p3 = out
+        f.p4 = dp
+        f.i0 = S
+        f.i1 = kind
+        ex.launch[OP_SCT_ND_FOLD](f, C)
+    return tape.variable_nd(ex, out, ds, False)
 
 
 @fieldwise_init
