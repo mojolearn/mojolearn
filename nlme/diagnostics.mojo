@@ -168,7 +168,7 @@ def nlme_normal(seed: UInt64, stream: UInt64, idx: UInt64) -> Float32:
 
 
 def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
-                          subject: Int, replicate: Int, n_sub: Int, eta_out: NF, out: NF):
+                          subject: Int, replicate: Int, n_sub: Int, eta_out: NF, y_out: NF):
     """Simulated DV of each observation record (NaN elsewhere) under the
     model at phi, with this subject's eta drawn from N(0, OMEGA) and written
     to eta_out. Replicate r of subject i draws from its own streams,
@@ -191,7 +191,7 @@ def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, co
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
     var ok = par.ok and ind.ok
     for r in range(r0, r1):
-        out[r] = nan32()
+        y_out[r] = nan32()
         if not ok:
             continue   # the whole subject is NaN: its rows are not run
         var obs = _is_obs(ri, r)
@@ -200,4 +200,4 @@ def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, co
             continue
         var f = fj.v
         var eps = nlme_normal(seed, UInt64(2 * unit + 1), UInt64(r - r0))
-        out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))
+        y_out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))

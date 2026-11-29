@@ -91,9 +91,9 @@ def red_pass_cell(src: NF, stride: Int, n: Int, cols: Int, dst: NF, cell: Int, l
 
 
 @always_inline
-def cross_row(out: NF, s: Int, p: Int, out_stride: Int, dst: NF):
-    """Subject s's g g' (p x p) into dst row s: g = out[s][1 .. 1 + p)."""
+def cross_row(words: NF, s: Int, p: Int, out_stride: Int, dst: NF):
+    """Subject s's g g' (p x p) into dst row s: g = words[s][1 .. 1 + p)."""
     for i in range(p):
-        var gi = out[s * out_stride + 1 + i]
+        var gi = words[s * out_stride + 1 + i]
         for j in range(p):
-            dst[s * p * p + i * p + j] = ml(gi, out[s * out_stride + 1 + j])
+            dst[s * p * p + i * p + j] = ml(gi, words[s * out_stride + 1 + j])

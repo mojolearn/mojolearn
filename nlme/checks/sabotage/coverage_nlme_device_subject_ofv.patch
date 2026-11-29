@@ -5,18 +5,18 @@ index c3cf0a199c..cb133ade33 100644
 @@ -48,6 +48,8 @@ def nlme_objective_kernel(
      var s = spec_read(sp, fs)
      nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                            eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
+                            eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0))
 +    # SABOTAGE (coverage-nlme-device_subject_ofv): each subject OFV of the device column one part in 1e7 high
-+    out[t * OUT_STRIDE] = out[t * OUT_STRIDE] * Float32(1.0000001)
++    y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
  
  
  def nlme_objective_laplace_kernel(
 @@ -62,6 +64,8 @@ def nlme_objective_laplace_kernel(
      var s = spec_read(sp, fs)
      nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                                  eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
+                                  eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0))
 +    # SABOTAGE (coverage-nlme-device_subject_ofv): the Laplace kernel's subject OFVs, the same way
-+    out[t * OUT_STRIDE] = out[t * OUT_STRIDE] * Float32(1.0000001)
++    y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
  
  
  def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32, lo_col: Int32):
