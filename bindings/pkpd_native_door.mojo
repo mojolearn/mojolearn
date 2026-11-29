@@ -24,6 +24,7 @@ from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
+from core.host_parallel import host_parallelize
 # Only the leaf of codes: the solvers stay out of the linalg and parallel host bindings' closures.
 from pkpd.codes import (
     PK_NMAX, PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F,
@@ -74,6 +75,22 @@ def _fword(buf: AdmittedBuf, i: Int) -> Float32:
 
 def _iword(buf: AdmittedBuf, i: Int) -> Int32:
     return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=buf.addr)[i]
+
+
+@always_inline
+def _faddr(addr: Int, i: Int) -> Float32:
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)[i]
+
+
+@always_inline
+def _iaddr(addr: Int, i: Int) -> Int32:
+    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[i]
+
+
+#: Records per host task of simulate's record packing (lane audit-devices): a record is nine word moves.
+comptime _PK_PACK_CHUNK = 16384
+#: Subjects per host task of simulate's per-subject rows (lane audit-devices): a row is a few to PK_NMAX^2 words.
+comptime _PK_SUBJECTS_PER_TASK = 512
 
 
 def _float(v: PythonObject, b: PythonObject) raises -> Float64:
@@ -267,14 +284,38 @@ def _irows(source: PythonObject, rows: Int, name: String, context: PythonObject)
     return buf^
 
 
+def _rows_opt(source: PythonObject, rows: Int, name: String, context: PythonObject) raises -> AdmittedBuf:
+    """`_rows`, or an empty buffer (address 0) when the column is None."""
+    if source is None:
+        return AdmittedBuf(PythonObject(None), 0, List[Int]())
+    return _rows(source, rows, name, context)
+
+
+def _irows_opt(source: PythonObject, rows: Int, name: String, context: PythonObject) raises -> AdmittedBuf:
+    """`_irows`, or an empty buffer (address 0) when the column is None."""
+    if source is None:
+        return AdmittedBuf(PythonObject(None), 0, List[Int]())
+    return _irows(source, rows, name, context)
+
+
 def _per_subject(source: PythonObject, s: Int, width: Int, name: String, fill: Float32, mut dst: List[Float32],
                  dst_stride: Int, dst_off: Int, context: PythonObject) raises:
     """A per-subject row of `width` words: None (every word `fill`), shape (width,) (every subject), or
     (subjects, width). Written into dst[subject * dst_stride + dst_off ..]."""
+    # lane audit-devices (2026-11-29): the subjects' rows are written across the host's cores (were serial passes
+    # over the subjects); the same words
+    var dp = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var per = _PK_SUBJECTS_PER_TASK
+    var tasks = (s + per - 1) // per
     if source is None:
-        for i in range(s):  # small-loop(subjects: one parameter row per subject)
-            for k in range(width):
-                dst[i * dst_stride + dst_off + k] = fill
+
+        def fill_rows(task: Int) {imm dp, imm s, imm per, imm width, imm dst_stride, imm dst_off, imm fill}:
+            for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+                for k in range(width):  # small-loop(the row's words: a model-sized width)
+                    dp[i * dst_stride + dst_off + k] = fill
+
+        host_parallelize(fill_rows, tasks)
+        _ = len(dst)  # written by every task above
         return
     var buf = _f32(source, name, context)
     var shared = len(buf.shape) == 1 and buf.shape[0] == width
@@ -285,10 +326,16 @@ def _per_subject(source: PythonObject, s: Int, width: Int, name: String, fill: F
     if not shared and not each:
         raise Error("ValueError: simulate: " + name + " must have shape (" + String(width) + ",) or ("
                     + String(s) + ", " + String(width) + ")")
-    for i in range(s):  # small-loop(subjects: one parameter row per subject)
-        for k in range(width):
-            dst[i * dst_stride + dst_off + k] = _fword(buf, k if shared else i * width + k)
-    _ = buf^
+    var src = buf.addr
+
+    def copy_rows(task: Int) {imm dp, imm src, imm s, imm per, imm width, imm dst_stride, imm dst_off, imm shared}:
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            for k in range(width):  # small-loop(the row's words: a model-sized width)
+                dp[i * dst_stride + dst_off + k] = _faddr(src, k if shared else i * width + k)
+
+    host_parallelize(copy_rows, tasks)
+    _ = len(dst)  # written by every task above
+    _ = buf^  # read by every task above
 
 
 def _term_code(kind: String) raises -> Int:
@@ -366,47 +413,63 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
     # the records
     var rf = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
     var ri = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
-    for r in range(rows):  # driver-loop: UNPACK packing of the caller's record columns into the engine's row words
-        rf[r * PK_REC_F] = _fword(time, r)
-    if args[1] is not None:
-        var amt = _rows(args[1], rows, "amt", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            rf[r * PK_REC_F + 1] = _fword(amt, r)
-        _ = amt^
-    if args[5] is not None:
-        var rate = _rows(args[5], rows, "rate", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            rf[r * PK_REC_F + 2] = _fword(rate, r)
-        _ = rate^
-    if args[6] is not None:
-        var ii = _rows(args[6], rows, "ii", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            rf[r * PK_REC_F + 3] = _fword(ii, r)
-        _ = ii^
-    if args[3] is not None:
-        var evid = _irows(args[3], rows, "evid", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            ri[r * PK_REC_I] = _iword(evid, r)
-        _ = evid^
-    else:
-        # NONMEM's convention without an EVID column: a record with an amount is a dose
-        for r in range(rows):  # driver-loop: UNPACK default of the EVID column
-            ri[r * PK_REC_I] = Int32(1) if rf[r * PK_REC_F + 1] != Float32(0) else Int32(0)
-    if args[4] is not None:
-        var cmt = _irows(args[4], rows, "cmt", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            ri[r * PK_REC_I + 1] = _iword(cmt, r)
-        _ = cmt^
-    if args[7] is not None:
-        var ss = _irows(args[7], rows, "ss", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            ri[r * PK_REC_I + 2] = _iword(ss, r)
-        _ = ss^
-    if args[8] is not None:
-        var addl = _irows(args[8], rows, "addl", context)
-        for r in range(rows):  # driver-loop: UNPACK packing of the record columns
-            ri[r * PK_REC_I + 3] = _iword(addl, r)
-        _ = addl^
+    # lane audit-devices (2026-11-29): every column is admitted first, in the order (and with the refusals) the
+    # column-by-column packing had; then ONE pass over the records, split over the host's cores, writes each record's
+    # engine words (were nine serial passes over the rows). An absent column keeps its word's zero fill (0 for amt,
+    # rate, ii, cmt, ss, addl), and an absent EVID is NONMEM's convention: a record with an amount is a dose.
+    var amt = _rows_opt(args[1], rows, "amt", context)
+    var rate = _rows_opt(args[5], rows, "rate", context)
+    var ii = _rows_opt(args[6], rows, "ii", context)
+    var evid = _irows_opt(args[3], rows, "evid", context)
+    var cmt = _irows_opt(args[4], rows, "cmt", context)
+    var ss = _irows_opt(args[7], rows, "ss", context)
+    var addl = _irows_opt(args[8], rows, "addl", context)
+    var rfp = rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rip = ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var a_time = time.addr
+    var a_amt = amt.addr
+    var a_rate = rate.addr
+    var a_ii = ii.addr
+    var a_evid = evid.addr
+    var a_cmt = cmt.addr
+    var a_ss = ss.addr
+    var a_addl = addl.addr
+    var chunk = _PK_PACK_CHUNK
+    var tasks = (rows + chunk - 1) // chunk
+
+    def pack(task: Int) {imm rfp, imm rip, imm a_time, imm a_amt, imm a_rate, imm a_ii, imm a_evid, imm a_cmt,
+                         imm a_ss, imm a_addl, imm rows, imm chunk}:
+        for r in range(task * chunk, min(rows, (task + 1) * chunk)):  # the task's records
+            rfp[r * PK_REC_F] = _faddr(a_time, r)
+            var dose = Float32(0)
+            if a_amt != 0:
+                dose = _faddr(a_amt, r)
+                rfp[r * PK_REC_F + 1] = dose
+            if a_rate != 0:
+                rfp[r * PK_REC_F + 2] = _faddr(a_rate, r)
+            if a_ii != 0:
+                rfp[r * PK_REC_F + 3] = _faddr(a_ii, r)
+            if a_evid != 0:
+                rip[r * PK_REC_I] = _iaddr(a_evid, r)
+            else:
+                rip[r * PK_REC_I] = Int32(1) if dose != Float32(0) else Int32(0)
+            if a_cmt != 0:
+                rip[r * PK_REC_I + 1] = _iaddr(a_cmt, r)
+            if a_ss != 0:
+                rip[r * PK_REC_I + 2] = _iaddr(a_ss, r)
+            if a_addl != 0:
+                rip[r * PK_REC_I + 3] = _iaddr(a_addl, r)
+
+    host_parallelize(pack, tasks)
+    _ = len(rf)  # written by every task above
+    _ = len(ri)
+    _ = amt^  # read by every task above
+    _ = rate^
+    _ = ii^
+    _ = evid^
+    _ = cmt^
+    _ = ss^
+    _ = addl^
     _ = time^
     # the subjects: a new one wherever ID changes (NONMEM)
     var offsets = List[Int32]()
@@ -418,10 +481,44 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
             raise Error("ValueError: simulate: id must have one value per record (" + String(rows) + ")")
         var idp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ids.addr)
         id_values.append(idp[0])
-        for r in range(1, rows):  # driver-loop: UNPACK grouping, one pass over the ID column
-            if idp[r] != idp[r - 1]:
-                offsets.append(Int32(r))
-                id_values.append(idp[r])
+        # lane audit-devices (2026-11-29): the ID-change records found in parallel (count per task, the tasks'
+        # exclusive prefix, then each task places its records in record order), not one serial pass over the rows;
+        # the same offsets and IDs in the same order.
+        var chunk = _PK_PACK_CHUNK
+        var tasks = (rows - 1 + chunk - 1) // chunk if rows > 1 else 0
+        var task_counts = List[Int](length=max(tasks, 1), fill=0)
+        var tcp = task_counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def count_changes(task: Int) {imm idp, imm tcp, imm rows, imm chunk}:
+            var c = 0
+            for r in range(1 + task * chunk, min(rows, 1 + (task + 1) * chunk)):  # the task's records
+                if idp[r] != idp[r - 1]:
+                    c += 1
+            tcp[task] = c
+
+        host_parallelize(count_changes, tasks)
+        var total = 0
+        for t in range(tasks):  # driver-loop: over the tasks' counts (one per chunk of records), exclusive prefix
+            var c = task_counts[t]
+            task_counts[t] = total
+            total += c
+        offsets.resize(1 + total, Int32(0))
+        id_values.resize(1 + total, Int64(0))
+        var op = offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ip = id_values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def place_changes(task: Int) {imm idp, imm tcp, imm op, imm ip, imm rows, imm chunk}:
+            var at = 1 + tcp[task]
+            for r in range(1 + task * chunk, min(rows, 1 + (task + 1) * chunk)):  # the task's records
+                if idp[r] != idp[r - 1]:
+                    op[at] = Int32(r)
+                    ip[at] = idp[r]
+                    at += 1
+
+        host_parallelize(place_changes, tasks)
+        _ = len(task_counts)  # read by every task above
+        _ = len(offsets)  # written by every task above
+        _ = len(id_values)
         _ = ids^
     else:
         id_values.append(Int64(1))
@@ -471,13 +568,22 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
             poff += pk_term_params(code)
         nparams = n * n + poff
         prm = List[Float32](length=s * nparams, fill=Float32(0))
-        # K row-major (K[i, j] = d x_i / d x_j) into column-major words
-        for i in range(s):  # small-loop(subjects: one rate matrix per subject)
-            var base = 0 if kshared else i * n * n
-            for r in range(n):
-                for c in range(n):
-                    prm[i * nparams + r + c * n] = _fword(kbuf, base + r * n + c)
-        _ = kbuf^
+        # K row-major (K[i, j] = d x_i / d x_j) into column-major words; lane audit-devices (2026-11-29): the
+        # subjects split over the host's cores (was one serial pass over the subjects), the same words
+        var pp = prm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ka = kbuf.addr
+        var per = _PK_SUBJECTS_PER_TASK
+
+        def kcopy(task: Int) {imm pp, imm ka, imm kshared, imm n, imm nparams, imm s, imm per}:
+            for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+                var base = 0 if kshared else i * n * n
+                for r in range(n):  # small-loop(states: the rate matrix's rows, at most PK_NMAX)
+                    for c in range(n):  # small-loop(states: the rate matrix's columns, at most PK_NMAX)
+                        pp[i * nparams + r + c * n] = _faddr(ka, base + r * n + c)
+
+        host_parallelize(kcopy, (s + per - 1) // per)
+        _ = len(prm)  # written by every task above
+        _ = kbuf^  # read by every task above
         for t in range(nterms):  # small-loop(terms: their parameter rows)
             var at = 1 + t * PK_TERM_WORDS
             var code = Int(spec[at])
@@ -535,17 +641,30 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         var row = Int(stats[failed * PK_STAT_WORDS + 1])
         raise Error("ValueError: simulate: subject " + String(failed) + " (ID " + String(id_values[failed])
                     + "), record " + String(row) + ": " + _status_text(code))
+    # lane audit-devices (2026-11-29): the four statistics arrays and the subjects' first records are written in one
+    # pass over the subjects, split over the host's cores (were five serial passes); the same words
     var counts = List[PythonObject]()
-    for w in range(2, PK_STAT_WORDS):  # small-loop(statistics: nfev, njev, nlu, nsteps)
+    var count_addr = List[Int]()
+    for _ in range(2, PK_STAT_WORDS):  # small-loop(statistics: nfev, njev, nlu, nsteps)
         var arr = admitted_zeros([s], "<i4", context)
-        var dstp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arr.addr)
-        for i in range(s):  # driver-loop: PACK of the per-subject statistics words
-            dstp[i] = stats[i * PK_STAT_WORDS + w]
+        count_addr.append(arr.addr)
         counts.append(arr.keep)
     var starts = admitted_zeros([s], "<i4", context)
-    var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=starts.addr)
-    for i in range(s):  # driver-loop: PACK of the subjects' first records
-        sp[i] = offsets[i]
+    var sta = starts.addr
+    var stp = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ofp = offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var cap = count_addr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var per = _PK_SUBJECTS_PER_TASK
+
+    def pack_subjects(task: Int) {imm stp, imm ofp, imm cap, imm sta, imm s, imm per}:
+        var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sta)
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            for w in range(2, PK_STAT_WORDS):  # small-loop(statistics: nfev, njev, nlu, nsteps)
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cap[w - 2])[i] = stp[i * PK_STAT_WORDS + w]
+            sp[i] = ofp[i]
+
+    host_parallelize(pack_subjects, (s + per - 1) // per)
+    _ = len(count_addr)  # read by every task above
     _ = offsets^
     _ = stats^
     return py_call(args[29], amounts=out.keep, subject_starts=starts.keep, nfev=counts[0], njev=counts[1],
