@@ -21,10 +21,15 @@ open, a data-dependent shape, inconsistent shapes) are listed and the nodes
 with no shape rule named, for the lowering to report with its own refusals."""
 # cpu-route: model file parsing. Resolving shapes is part of the explicit
 # input step before the runtime: it walks nodes, dims and integer shape
-# constants on the host, never tensor element values of floating type.
+# constants on the host, never tensor element values of floating type (one
+# exception, lane onnx-ops-3: the three one-element bounds of a float Range,
+# read for its length, which is a shape).
+
+from std.memory import bitcast
 
 from autograd.import_reader import (
-    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, DT_BOOL, DT_F32, DT_I64, FATAL_PREFIX,
+    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I64,
+    FATAL_PREFIX, TRec,
     GNode, GValue, ONNX_BAD_VALUE, ONNX_READ_MAGIC, ONNX_READ_VERSION, OnnxGraph, S_EMPTY, StrTab,
     _last_attr, dtype_name, fatal_text, fmt_list, fmt_tuple, ir_dtype, is_fatal, is_int_dtype,
     onnx_dtype_name, onnx_graph, py_repr,
@@ -1074,7 +1079,17 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var b = c.maybe_ints(g, _in(n, 1))
     var d = c.maybe_ints(g, _in(n, 2))
     if not a.ok or not b.ok or not d.ok:
-        raise Error("Range bounds are not integer constants or folded shape values")
+        # lane onnx-ops-3: float bounds (reached only when a bound is not a folded integer, so an integer Range
+        # pays nothing): the count is description, the values are computed by the lowering on the executor
+        var fb = range_float_bounds(c, g, n)
+        if not fb.ok:
+            raise Error("Range bounds are not integer constants or folded shape values (float bounds are "
+                        + "supported as constants: initializers, Constant nodes or casts of folded integers)")
+        var fdims = List[Int]()
+        fdims.append(fb.count)
+        var fres = List[ROut]()
+        fres.append(_out(fdims, c.dtype(_in(n, 0))))
+        return fres^
     if len(a.v) == 0 or len(b.v) == 0 or len(d.v) == 0:
         raise _fatal("Range bound without a value")
     var a0 = a.v[0]
@@ -1090,6 +1105,132 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     dims.append(count)
     var res = List[ROut]()
     res.append(_outf(dims, c.dtype(_in(n, 0)), MaybeInts(True, vals^)))
+    return res^
+
+
+@fieldwise_init
+struct RangeBounds(Copyable, Movable):
+    """lane onnx-ops-3: the static bounds of a float Range (each the stored value, widened to Float64) and its
+    count max(ceil((limit - start) / delta), 0); ok False when a bound is not a readable constant scalar."""
+    var ok: Bool
+    var start: Float64
+    var limit: Float64
+    var delta: Float64
+    var count: Int
+
+
+def _graph_addr(g: OnnxGraph, buf: Int) -> Int:
+    """The address of buffer `buf`'s bytes held by graph g (autograd/import_reader.mojo onnx_buffers' rule), 0 when
+    the graph holds none."""
+    if buf < 0 or buf >= len(g.buf_kind) or buf >= len(g.buf_size) or g.buf_size[buf] == 0:
+        return 0
+    if g.buf_kind[buf] == BUF_BLOB:
+        return Int(g.blob.unsafe_ptr())
+    if buf < len(g.data) and len(g.data[buf]) == g.buf_size[buf]:
+        return Int(g.data[buf].unsafe_ptr())
+    return 0
+
+
+def _trec_scalar(g: OnnxGraph, t: TRec, mut v: Float64) -> Bool:
+    """The one value of a one-element tensor t (float32, float64, float16 or an integer type) as a Float64."""
+    if t.numel() != 1:
+        return False
+    if is_int_dtype(t.dtype):
+        if len(t.ints) != 1:
+            return False
+        v = Float64(t.ints[0])
+        return True
+    var w = 4 if t.dtype == DT_F32 else (8 if t.dtype == DT_F64 else (2 if t.dtype == DT_F16 else 0))
+    if w == 0 or t.nbytes < w:
+        return False
+    var base = _graph_addr(g, t.buf)
+    if base == 0:
+        return False
+    var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + t.off)
+    var u = UInt64(0)
+    for k in range(w):  # cpu-route: model file parsing (bytes of one scalar bound)
+        u |= UInt64(p[k]) << UInt64(8 * k)
+    if w == 4:
+        v = Float64(bitcast[DType.float32](u.cast[DType.uint32]()))
+    elif w == 8:
+        v = bitcast[DType.float64](u)
+    else:
+        v = Float64(bitcast[DType.float16](u.cast[DType.uint16]()))
+    return True
+
+
+def _static_scalar(mut c: RCtx, g: OnnxGraph, name: Int, mut v: Float64) -> Bool:
+    """The value of a static one-element value: a folded integer, an initializer, a Constant node's tensor, or a
+    Cast / Identity of one (followed up to four producers back; a loop, no recursion)."""
+    var cur = name
+    for _ in range(5):  # cpu-route: model file parsing (a short producer chain of one bound)
+        var mi = c.maybe_ints(g, cur)
+        if mi.ok:
+            if len(mi.v) != 1:
+                return False
+            v = Float64(mi.v[0])
+            return True
+        var k = g.init_of(cur)
+        if k >= 0:
+            return _trec_scalar(g, g.inits[k], v)
+        var nxt = S_EMPTY
+        var hit = False
+        for i in range(len(g.nodes)):  # cpu-route: model file parsing (the producer of one bound)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == cur:
+                hit = True
+                var op = g.st.text(g.nodes[i].op)
+                if op == "Constant":
+                    var kv = _last_attr(g.st, g.nodes[i].attrs, "value")
+                    if kv < 0 or g.nodes[i].attrs[kv].kind != AK_TENSOR or len(g.nodes[i].attrs[kv].tensors) == 0:
+                        return False
+                    return _trec_scalar(g, g.nodes[i].attrs[kv].tensors[0], v)
+                if (op == "Cast" or op == "Identity") and len(g.nodes[i].inputs) > 0:
+                    nxt = g.nodes[i].inputs[0]
+                break
+        if not hit or nxt == S_EMPTY:
+            return False
+        cur = nxt
+    return False
+
+
+def range_float_bounds(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> RangeBounds:
+    """lane onnx-ops-3: the bounds and count of a Range whose bounds are static scalars, at least one of them not a
+    folded integer (ONNX: count = max(ceil((limit - start) / delta), 0), output[i] = start + i * delta). A float32
+    Range rounds each bound to float32 first (a Cast from float64 or an integer). Read by the resolve rule and by
+    the lowering (autograd/import_lower.mojo), which computes the values on the executor."""
+    var out = RangeBounds(False, 0.0, 0.0, 0.0, 0)
+    var s: Float64 = 0.0
+    var l: Float64 = 0.0
+    var d: Float64 = 0.0
+    if not (_static_scalar(c, g, _in(n, 0), s) and _static_scalar(c, g, _in(n, 1), l)
+            and _static_scalar(c, g, _in(n, 2), d)):
+        return out^
+    if c.has(_in(n, 0)) and c.dtype(_in(n, 0)) == DT_F32:
+        s = Float64(Float32(s))
+        l = Float64(Float32(l))
+        d = Float64(Float32(d))
+    if d == 0.0 or d != d or s != s or l != l:
+        raise Error("Range delta 0 or a NaN bound")
+    var q = (l - s) / d
+    if q > 1.0e9:
+        raise Error("Range of " + String(q) + " values is too long")
+    var cnt = Int(q)
+    if Float64(cnt) < q:
+        cnt += 1  # ceil
+    if cnt < 0:
+        cnt = 0
+    out.ok = True
+    out.start = s
+    out.limit = l
+    out.delta = d
+    out.count = cnt
+    return out^
+
+
+def _r_isnan(mut c: RCtx, n: GNode) raises -> List[ROut]:
+    """lane onnx-ops-3: ONNX IsNaN, a bool of the input's shape."""
+    var res = List[ROut]()
+    res.append(_out(c.shape(_in(n, 0)), DT_BOOL))
     return res^
 
 
@@ -1342,6 +1483,9 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_topk(c, g, n)
     if op == "Tile":
         return _r_tile(c, g, n)
+    # lane onnx-ops-3 (after every older rule)
+    if op == "IsNaN":
+        return _r_isnan(c, n)
     found = False
     return List[ROut]()
 
