@@ -156,6 +156,7 @@ from gbdt.host.gbdt_oracle import (
     _gbdt_units,
     _split_leaves,
     GbdtIntPtr,
+    GbdtI32Ptr,
     _subtract_histograms,
     _partition_stats_level,
     GBDT_PARTITION_CHUNKS,
@@ -725,29 +726,34 @@ def _score_leaves_constrained(
     var n_features = cons.rows.n_features
     var blk_gain = List[Float32](length=items, fill=-GBDT_FLOAT32_MAX)
     var blk_bin = List[Int](length=items, fill=-1)
-    # each visited leaf's allowed row, resolved before the tasks start
-    var visit_row = List[Int](length=n_visit, fill=0)
-    for v in range(n_visit):  # driver-loop: over the visited leaves (their allowed rows)
-        visit_row[v] = cons.rows.row_of(visit[v])
+    # each visited leaf's allowed-feature flags, laid out per visit before
+    # the tasks start (the tasks read plain Int words)
+    var visit_allowed = List[Int](length=n_visit * n_features, fill=1)
+    if cons.rows.n_groups > 0:
+        for v in range(n_visit):  # driver-loop: over the visited leaves (their allowed rows)
+            var row_base = cons.rows.row_of(visit[v]) * n_features
+            for ft in range(n_features):  # driver-loop: over features (one visited leaf's allowed set)
+                visit_allowed[v * n_features + ft] = Int(
+                    cons.rows.allowed[row_base + ft]
+                )
     var units = _gbdt_units(items, 16 * n_visit * hist_cells)
     var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
     var part_p = rebind[HostF32Ptr](part_stats.unsafe_ptr())
     var visit_p = rebind[GbdtIntPtr](visit.unsafe_ptr())
-    var row_p = rebind[GbdtIntPtr](visit_row.unsafe_ptr())
+    var allowed_p = rebind[GbdtIntPtr](visit_allowed.unsafe_ptr())
     var feat_p = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
     var gain_p = rebind[HostF32Ptr](blk_gain.unsafe_ptr())
     var bin_p = rebind[GbdtIntPtr](blk_bin.unsafe_ptr())
     var lower_p = rebind[HostF32Ptr](cons.lower.unsafe_ptr())
     var upper_p = rebind[HostF32Ptr](cons.upper.unsafe_ptr())
     var factor_p = rebind[HostF32Ptr](cons.factor.unsafe_ptr())
-    var sign_p = cons.sign.unsafe_ptr()
-    var allowed_p = cons.rows.allowed.unsafe_ptr()
+    var sign_p = rebind[GbdtI32Ptr](cons.sign.unsafe_ptr())
 
-    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm row_p, imm feat_p, imm gain_p, imm bin_p, imm lower_p, imm upper_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step}:
+    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p, imm lower_p, imm upper_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step}:
         var item = unit
         while item < items:
             var leaf = visit_p[item // argmax_blocks]
-            var allowed_base = row_p[item // argmax_blocks] * n_features
+            var allowed_base = (item // argmax_blocks) * n_features
             var bx = item % argmax_blocks
             var best_gain = -GBDT_FLOAT32_MAX
             var best_bin = -1
@@ -755,7 +761,7 @@ def _score_leaves_constrained(
             while run < hist_cells:
                 for bf in range(run, min(hist_cells, run + GBDT_LEAFWISE_BLOCK)):
                     var feature = feat_p[bf]
-                    if allowed_p[allowed_base + feature] == UInt8(0):
+                    if allowed_p[allowed_base + feature] == 0:
                         continue
                     var rejected = False
                     var gain = _leafwise_gain_constrained(
@@ -775,6 +781,9 @@ def _score_leaves_constrained(
             item += units
 
     host_parallelize(score_blocks, units)
+    # past the join: the tasks read it by pointer (a local is freed at its
+    # last named use)
+    _ = visit_allowed^
     for v in range(n_visit):  # driver-loop: over the visited leaves (the host reduce, then the prospect)
         var leaf = visit[v]
         var cell = _reduce_leaf_blocks_core[True](
