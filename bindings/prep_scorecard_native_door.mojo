@@ -185,7 +185,8 @@ def _woe_binning(args: PythonObject, context: PythonObject, b: PythonObject) rai
     """args = (X, y, dtype, prebinning_method, max_n_prebins, min_prebin_size, min_n_bins, max_n_bins, min_bin_size,
     max_bin_size, min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event, max_bin_n_event, monotonic_trend,
     min_event_rate_diff, special_codes, cat_cutoff, divergence, solver, max_pvalue, gamma, user_splits, cat_unknown,
-    class_weight, outlier_detector, split_digits, device)."""
+    class_weight, outlier_detector, split_digits, outlier_params, user_splits_fixed, max_pvalue_policy, mip_solver,
+    time_limit, verbose, device)."""
     var fn_name = String("woe_binning")
     _refuse_set(args[20], fn_name, "max_pvalue", "the bin p-value constraint needs a statistical test between bins")
     _refuse_set(args[22], fn_name, "user_splits", "the prebins come from prebinning_method")
@@ -199,10 +200,21 @@ def _woe_binning(args: PythonObject, context: PythonObject, b: PythonObject) rai
     var divergence = _word(args[18], fn_name, "divergence", "'iv'", b)
     if divergence != "iv":
         raise Error("NotImplementedError: woe_binning: divergence must be 'iv' (the objective of the exact merge)")
-    var solver = _word(args[19], fn_name, "solver", "'dp'", b)
-    if solver != "dp":
-        raise Error("NotImplementedError: woe_binning: solver must be 'dp' (the exact dynamic programme; no MIP or CP "
-                    "solver is used)")
+    var solver = _word(args[19], fn_name, "solver", "'cp', 'mip', 'dp'", b)
+    if solver == "ls":
+        raise Error("NotImplementedError: woe_binning: solver 'ls' (a local-search heuristic) is not supported; the "
+                    "exact solvers 'cp', 'mip' and 'dp' all run the exact dynamic programme")
+    if solver != "cp" and solver != "mip" and solver != "dp":
+        raise Error("ValueError: woe_binning: solver must be 'cp', 'mip' or 'dp'")
+    _refuse_set(args[27], fn_name, "outlier_params", "no outlier filtering")
+    _refuse_set(args[28], fn_name, "user_splits_fixed", "the prebins come from prebinning_method")
+    var policy = _word(args[29], fn_name, "max_pvalue_policy", "'consecutive', 'all'", b)
+    if policy != "consecutive" and policy != "all":
+        raise Error("ValueError: woe_binning: max_pvalue_policy must be 'consecutive' or 'all'")
+    _ = _word(args[30], fn_name, "mip_solver", "a solver name", b)
+    if not (_real(args[31], fn_name, "time_limit", b) > 0.0):
+        raise Error("ValueError: woe_binning: time_limit must be positive")
+    _ = Bool(py=py_call(b.bool, args[32]))
     var x = _matrix(args[0], fn_name, "X", False, context)
     var n = x.rows
     var d = x.cols

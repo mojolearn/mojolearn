@@ -17,9 +17,10 @@ __all__ = ["woe_binning", "woe_transform", "select_features_by_iv", "scorecard_p
 def woe_binning(X, y, *, dtype="numerical", prebinning_method="cart", max_n_prebins=20, min_prebin_size=0.05,
                 min_n_bins=None, max_n_bins=None, min_bin_size=None, max_bin_size=None, min_bin_n_nonevent=None,
                 max_bin_n_nonevent=None, min_bin_n_event=None, max_bin_n_event=None, monotonic_trend="auto",
-                min_event_rate_diff=0, special_codes=None, cat_cutoff=None, divergence="iv", solver="dp",
+                min_event_rate_diff=0, special_codes=None, cat_cutoff=None, divergence="iv", solver="cp",
                 max_pvalue=None, gamma=0, user_splits=None, cat_unknown=None, class_weight=None,
-                outlier_detector=None, split_digits=None, device=None):
+                outlier_detector=None, split_digits=None, outlier_params=None, user_splits_fixed=None,
+                max_pvalue_policy="consecutive", mip_solver="bop", time_limit=100, verbose=False, device=None):
     """Optimal weight-of-evidence binning of every feature against a binary target.
 
     Follows optbinning's ``OptimalBinning`` for each column of ``X``: the non-missing, non-special values are
@@ -67,9 +68,16 @@ def woe_binning(X, y, *, dtype="numerical", prebinning_method="cart", max_n_preb
         Categories with a smaller fraction of records go to the others bin.
     divergence : {'iv'}, default 'iv'
         The merge's objective.
-    solver : {'dp'}, default 'dp'
-        The exact dynamic programme.
-    max_pvalue, user_splits, cat_unknown, class_weight, outlier_detector, split_digits : None
+    solver : {'cp', 'mip', 'dp'}, default 'cp'
+        Every exact solver name runs the exact dynamic programme (the same optimum optbinning's CP and MIP solvers
+        reach); optbinning's heuristic 'ls' raises NotImplementedError.
+    mip_solver : str, default 'bop'; time_limit : float, default 100; verbose : bool, default False
+        Accepted; the dynamic programme has no backend choice and no time limit, and prints nothing.
+    max_pvalue_policy : {'consecutive', 'all'}, default 'consecutive'
+        Only used with max_pvalue, which is not supported.
+    max_pvalue, user_splits, user_splits_fixed, cat_unknown, class_weight : None
+        Not supported; any other value raises NotImplementedError.
+    outlier_detector, outlier_params, split_digits : None
         Not supported; any other value raises NotImplementedError.
     gamma : float, default 0
         Must be 0 (no IV regularization).
@@ -104,7 +112,8 @@ def woe_binning(X, y, *, dtype="numerical", prebinning_method="cart", max_n_preb
         X, y, dtype, prebinning_method, max_n_prebins, min_prebin_size, min_n_bins, max_n_bins, min_bin_size,
         max_bin_size, min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event, max_bin_n_event, monotonic_trend,
         min_event_rate_diff, special_codes, cat_cutoff, divergence, solver, max_pvalue, gamma, user_splits,
-        cat_unknown, class_weight, outlier_detector, split_digits, device), _ENCODE_CONTEXT)
+        cat_unknown, class_weight, outlier_detector, split_digits, outlier_params, user_splits_fixed, max_pvalue_policy,
+        mip_solver, time_limit, verbose, device), _ENCODE_CONTEXT)
 
 
 def woe_transform(X, binning, *, metric="woe", metric_special=0, metric_missing=0, show_digits=2, check_input=False,

@@ -85,7 +85,8 @@ def test_woe_transform_forms():
 
 
 @pytest.mark.parametrize("kwargs,error,words", [
-    (dict(solver="cp"), NotImplementedError, "solver"),
+    (dict(solver="ls"), NotImplementedError, "solver"),
+    (dict(outlier_params={"k": 1}), NotImplementedError, "outlier_params"),
     (dict(divergence="js"), NotImplementedError, "divergence"),
     (dict(prebinning_method="mdlp"), NotImplementedError, "mdlp"),
     (dict(monotonic_trend="concave"), NotImplementedError, "concave"),
