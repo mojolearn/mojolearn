@@ -813,6 +813,9 @@ comptime LD_CPM = 1
 so Louvain is LD_MOD): modularity with resolution (leidenalg's
 RBConfigurationVertexPartition, networkx's modularity) or the Constant
 Potts Model (igraph `community_leiden(objective_function="CPM")`)."""
+#: leidenalg's RBERVertexPartition (lane ref-gaps-1): never a stage's word;
+#: `_ld_run` runs it as LD_CPM with the density-scaled resolution.
+comptime LD_RBER = 2
 comptime LD_MAX_ITER = 100
 """Leiden iterations at most when n_iterations is negative ("until
 stable": each accepted iteration must raise the quality)."""
@@ -3054,7 +3057,7 @@ def _ld_pass[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: In
 
 
 def _ld_run[E: GExec](
-    mut ex: E, g_in: GA, n: Int, nnz: Int, n_iterations: Int, quality: Int, seed: Int, res: Float32,
+    mut ex: E, g_in: GA, n: Int, nnz: Int, n_iterations: Int, quality: Int, seed: Int, res_in: Float32,
     labels: Int, info: Int,
 ) raises:
     """Leiden's iterations over graph slot G0 (filled by either entry): m,
@@ -3062,13 +3065,27 @@ def _ld_run[E: GExec](
     iterations of `_ld_pass` from the accepted labels while the quality of
     the original graph rises (n_iterations < 0: until it does not, at most
     LD_MAX_ITER; else at most n_iterations). An iteration that does not
-    raise it is dropped and ends the run."""
+    raise it is dropped and ends the run.
+
+    LD_RBER (lane ref-gaps-1): leidenalg's RBERVertexPartition,
+    sum_c (e_c - res * p * C(N_c, 2)) with p = m / C(n, 2) the graph's
+    density, is CPM with the resolution res * p (C(N_c, 2) and CPM's
+    N_c^2 / 2 differ by N_c / 2, whose sum over the communities is the
+    constant n / 2): the stages run as LD_CPM with that resolution, set
+    once here from the m this function already reads. Every other quality
+    word does the same work as before (one more compare, once per fit)."""
     var g = g_in
-    g.n7 = quality
-    var shift = _lv_shift(_lv_m_shift(ex, g, n))
-    if quality == LD_CPM:
+    var cpm_like = quality == LD_CPM or quality == LD_RBER
+    g.n7 = LD_CPM if cpm_like else quality
+    var mtot = _lv_m_shift(ex, g, n)
+    var shift = _lv_shift(mtot)
+    if cpm_like:
         shift = min(shift, _lv_shift(Float32(n) * Float32(0.5)))
     g.n6 = shift
+    var res = res_in
+    if quality == LD_RBER and n > 1:
+        # the density in float64 on the host (IEEE: the same word on every column), rounded once
+        res = Float32(Float64(res_in) * Float64(mtot) / (Float64(n) * Float64(n - 1) * 0.5))
     var mix = ld_seed_word(seed)
     var q = g
     q.n0 = n

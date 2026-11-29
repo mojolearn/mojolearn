@@ -1,0 +1,11 @@
+--- a/x_neighbors/graph_par.mojo	2026-11-29 12:00:00
++++ b/x_neighbors/graph_par.mojo	2026-11-29 12:00:00
+@@ -3085,6 +3085,7 @@
+     var res = res_in
+     if quality == LD_RBER and n > 1:
+         # the density in float64 on the host (IEEE: the same word on every column), rounded once
+-        res = Float32(Float64(res_in) * Float64(mtot) / (Float64(n) * Float64(n - 1) * 0.5))
++        # SABOTAGE (coverage-x_neighbors-leiden-rber): the density over n^2 / 2, as if every self pair were possible
++        res = Float32(Float64(res_in) * Float64(mtot) / (Float64(n) * Float64(n) * 0.5))
+     var mix = ld_seed_word(seed)
+     var q = g
