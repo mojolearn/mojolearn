@@ -91,6 +91,14 @@ def seg_dice_loss[E: Exec](
     else:
         p = rankn_softmax(tape, ex, rn_as_shape(tape, ex, logits, s3), 1)
     var y = rn_as_shape(tape, ex, target, s3)
+    return _seg_dice_terms(tape, ex, p, y, B, C, reduction)
+
+
+def _seg_dice_terms[E: Exec](
+    mut tape: Tape, mut ex: E, p: Tensor, y: Tensor, B: Int, C: Int, reduction: Int,
+) raises -> Tensor:
+    """The Dice terms of the probabilities p (B, C, S) against the masks y (B, C, S), reduced (`seg_dice_loss`'s
+    body after p; lane perf-leftovers-1: shared with `seg_dice_ce_loss`)."""
     var pixels: List[Int] = [2]
     var rows = ShapeN.matrix(B * C, 1)
     var inter = rn_as_shape(tape, ex, rankn_sum(tape, ex, rankn_binary(tape, ex, p, y, MULTIPLY), pixels), rows)
@@ -127,6 +135,14 @@ def seg_channel_cross_entropy[E: Exec](
     var s3 = _shape3(B, C, S)
     var lp = rankn_softmax(tape, ex, rn_as_shape(tape, ex, logits, s3), 1, True)
     var y = rn_as_shape(tape, ex, target, s3)
+    return _seg_ce_words(tape, ex, lp, y, B, S, reduction)
+
+
+def _seg_ce_words[E: Exec](
+    mut tape: Tape, mut ex: E, lp: Tensor, y: Tensor, B: Int, S: Int, reduction: Int,
+) raises -> Tensor:
+    """- sum y * lp over the B * S pixels, averaged ('mean') or summed, of the log-probabilities lp (B, C, S)
+    (`seg_channel_cross_entropy`'s body after lp, C >= 2; lane perf-leftovers-1: shared with `seg_dice_ce_loss`)."""
     var every = List[Int]()
     var total = rankn_sum(tape, ex, rankn_binary(tape, ex, lp, y, MULTIPLY), every)
     var factor = Float32(-1)
@@ -138,7 +154,24 @@ def seg_channel_cross_entropy[E: Exec](
 def seg_dice_ce_loss[E: Exec](
     mut tape: Tape, mut ex: E, logits: Tensor, target: Tensor, C: Int, S: Int, reduction: Int = REDUCTION_MEAN,
 ) raises -> Tensor:
-    """dice + cross-entropy (MONAI's DiceCELoss with both lambdas 1): the dice word plus the cross-entropy word."""
-    var dice = seg_dice_loss(tape, ex, logits, target, C, S, reduction)
-    var ce = seg_channel_cross_entropy(tape, ex, logits, target, C, S, reduction)
+    """dice + cross-entropy (MONAI's DiceCELoss with both lambdas 1): the dice word plus the cross-entropy word.
+
+    lane perf-leftovers-1 (regress-audit-5): with C >= 2 the channel log-softmax runs ONCE and the Dice
+    probabilities are its exponential, p = exp(log_softmax(x)) (one elementwise op and its elementwise backward),
+    where the loss ran a softmax and a separate log-softmax over the same logits. bits change: p's last bits
+    (exp of the log-softmax word, not the softmax word), the same on every column. One channel is unchanged
+    (sigmoid for Dice, the binary cross-entropy with logits)."""
+    if C == 1:
+        var dice1 = seg_dice_loss(tape, ex, logits, target, C, S, reduction)
+        var ce1 = seg_channel_cross_entropy(tape, ex, logits, target, C, S, reduction)
+        return tape.add(ex, rn_as_shape(tape, ex, dice1, ShapeN.matrix(1, 1)), ce1)
+    if reduction != REDUCTION_MEAN and reduction != REDUCTION_SUM:
+        raise Error("dice: reduction must be 'mean' or 'sum'")
+    var B = _seg_batch(tape, logits, target, C, S, "dice")
+    var s3 = _shape3(B, C, S)
+    var lp = rankn_softmax(tape, ex, rn_as_shape(tape, ex, logits, s3), 1, True)
+    var p = rn_as_shape(tape, ex, tape.exp(ex, lp), s3)
+    var y = rn_as_shape(tape, ex, target, s3)
+    var dice = _seg_dice_terms(tape, ex, p, y, B, C, reduction)
+    var ce = _seg_ce_words(tape, ex, lp, y, B, S, reduction)
     return tape.add(ex, rn_as_shape(tape, ex, dice, ShapeN.matrix(1, 1)), ce)

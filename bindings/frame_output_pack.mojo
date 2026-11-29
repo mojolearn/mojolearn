@@ -111,7 +111,12 @@ def _bound_package_method(model: PythonObject, name: PythonObject) raises -> Pyt
     """The class's own package method `name` bound to `model` (no instance
     lookup, no attribute hook), or a TypeError when the class's member is
     missing or not the package's."""
-    var function = _class_function(model, name)
+    return _bind_package(model, _class_function(model, name), name)
+
+
+def _bind_package(model: PythonObject, function: PythonObject, name: PythonObject) raises -> PythonObject:
+    """`function`, the class's member `name` (None: missing), bound to `model`; `_bound_package_method`'s
+    refusal when it is missing or not the package's."""
     if function is None or not _package_function(function):
         raise Error("TypeError: set_output: " + String(name) + " of this class is not the package's plain method; "
                     + "set_output tables are made only from mojolearn's own transformers' methods")
@@ -221,11 +226,22 @@ def _input_x(args: PythonObject, kwargs: PythonObject) raises -> PythonObject:
 
 
 def _table(model: PythonObject, data: PythonObject, x: PythonObject, kind: String,
-           library: PythonObject) raises -> PythonObject:
+           library: PythonObject, mro: PythonObject, at: Int, found: PythonObject) raises -> PythonObject:
     """The table around the finished 2-D array `data`; the array is not
-    copied for pandas (`copy=False`, as scikit-learn builds it)."""
+    copied for pandas (`copy=False`, as scikit-learn builds it). `found` is
+    `get_feature_names_out` when `_frame_call`'s ancestry walk met it in
+    `mro[0:at]`, else None and the walk goes on from `at` (lane
+    perf-leftovers-1: one walk of the ancestry per table call, was two)."""
     var b = native_loaded_module("builtins")
-    var names_method = _bound_package_method(model, PythonObject("get_feature_names_out"))
+    var names_key = PythonObject("get_feature_names_out")
+    var names_function = found
+    var k = at
+    while names_function is None and k < len(mro):  # driver-loop: over the rest of the class ancestry
+        var fields = py_fields(mro[k])
+        if py_contains(fields, names_key):
+            names_function = py_item(fields, names_key)
+        k += 1
+    var names_method = _bind_package(model, names_function, names_key)
     var names = py_call(b.list, _call_kept(names_method, py_call(b.tuple), PythonObject(None)))
     var keywords = Python.dict()
     if kind == "pandas":
@@ -260,7 +276,24 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     var kind = String(method[2])
     # wave5-audit (2026-11-28): only the package's own method is called (an application subclass's override is
     # refused, "No calls back into Python").
-    var bound = _bound_package_method(model, name)
+    # lane perf-leftovers-1 (regress-audit-5): ONE walk of the class ancestry finds the method (the first class
+    # holding it, as `_class_function`) and, in the classes it passes, `get_feature_names_out`, which `_table`
+    # reads; before, `_table` fetched the ancestry and walked it again from the start.
+    var b0 = native_loaded_module("builtins")
+    var mro = py_call(py_item(b0.type.__dict__, PythonObject("__mro__")).__get__, py_type(model))
+    var names_key = PythonObject("get_feature_names_out")
+    var function = PythonObject(None)
+    var names_function = PythonObject(None)
+    var at = 0
+    while at < len(mro):  # driver-loop: over the class ancestry (model structure), not data
+        var fields = py_fields(mro[at])
+        if names_function is None and py_contains(fields, names_key):
+            names_function = py_item(fields, names_key)
+        at += 1
+        if py_contains(fields, name):
+            function = py_item(fields, name)
+            break
+    var bound = _bind_package(model, function, name)
     var result = _call_kept(bound, args, kwargs)
     _ = bound
     var library = _library(kind, context)
@@ -276,7 +309,7 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     # method gave it.
     if py_type(first) is not library[0] or Int(py=first.ndim) != 2:
         return result
-    var table = _table(model, first, _input_x(args, kwargs), kind, library)
+    var table = _table(model, first, _input_x(args, kwargs), kind, library, mro, at, names_function)
     if not wrapped:
         return table
     var parts = py_call(b.list, result)

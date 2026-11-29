@@ -14,7 +14,9 @@ THE SEQUENCE, EVERY PIECE THE SPECTRAL EMBEDDING'S OWN
                        -> negate, compute_eigenpairs_keep_device (keep: the
                           Ritz values and the UNDIVIDED Ritz vectors, the
                           eigenvectors of T = I - L_sym(K) Scanpy returns)
-No host step between the upload of W and the one download of the pairs."""
+No host step between the upload of W and the one download of the pairs: W's
+diagonal is dropped on the device (`diffmap_drop_diagonal_device`, lane
+perf-leftovers-1), one scalar read sizing the Laplacian."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
@@ -22,19 +24,19 @@ from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
 from core.identity_trace import IdentityTrace
+from core.device_fold import device_exclusive_scan_total
 from core.hostptr import f32_ptr
 from core.transfer import transfer_upload_ptr
-from spectral.checks.device_io import download_f32
+from spectral.checks.device_io import download_f32, download_i32
 from spectral.diffmap_words import (
     diffmap_density_value, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DptPtr,
     DPT_NO_SCALE,
 )
-from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.spectral_predict_common import SpectralPredictionState
 from spectral.impl.sparse.matrix.detail.diagonal import coo_diagonal_kernel
 from spectral.impl.sparse.linalg.detail.laplacian import (
     LAPLACIAN_TPB,
-    compute_graph_laplacian,
+    compute_graph_laplacian_device_input,
     laplacian_normalize_device,
     laplacian_of_device_coo,
 )
@@ -72,24 +74,36 @@ def transform_diffmap_keep(
     n_components: Int,
     seed: UInt64,
     tolerance: Float32,
-    graph: CooGraph,
+    n: Int,
+    nnz: Int,
+    var rows0: DeviceBuffer[DType.int32],
+    var cols0: DeviceBuffer[DType.int32],
+    var vals0: DeviceBuffer[DType.float32],
     mut state: SpectralPredictionState,
     mut trace: IdentityTrace,
     tpb: Int = LAPLACIAN_TPB,
     lanczos_tpb: Int = LANCZOS_TPB,
 ) raises -> Int:
-    """The module sequence on `graph` (W, its diagonal already dropped):
+    """The module sequence on W, the `nnz` COO triples already on the device
+    (lane perf-leftovers-1: uploaded once by the caller; the diagonal is
+    dropped HERE, `diffmap_drop_diagonal_device`, where it was a host walk):
     `state.eigenvalues` receives the k Ritz values of -L_sym(K) in
     decreasing order and `state.eigenvectors` the n x k row-major
     eigenvectors in the same column order. Returns k."""
-    var n = graph.n
     if n <= 0:
         raise Error("diffusion map: the graph must have n > 0")
     var params = SpectralEmbeddingParams(
         n_components=n_components, n_neighbors=0, norm_laplacian=True, drop_first=False,
         tolerance=tolerance, has_seed=True, seed=seed,
     )
-    var lap = compute_graph_laplacian(ctx, graph, tpb, True)
+    var w_rows = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
+    var w_cols = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
+    var w_vals = ctx.enqueue_create_buffer[DType.float32](max(nnz, 1))
+    var kept = diffmap_drop_diagonal_device(ctx, nnz, rows0, cols0, vals0, w_rows, w_cols, w_vals, tpb)
+    _ = rows0^  # read by the compaction above (it waits inside)
+    _ = cols0^
+    _ = vals0^
+    var lap = compute_graph_laplacian_device_input(ctx, n, kept, w_rows^, w_cols^, w_vals^, True, tpb)
     var nnz = lap.nnz
     var q = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_memset(q, Float32(0.0))
@@ -121,6 +135,87 @@ def transform_diffmap_keep(
     _ = diagonal^
     _ = lap_k^
     return n_out
+
+
+# ---------------------------------------------------------------- W's diagonal dropped on the device
+# (lane perf-leftovers-1, 2026-11-29). `coo_remove_diagonal` (spectral/impl/sparse/op/coo_ops.mojo) was a serial
+# host walk over every entry of the copied arrays; here a flag launch, the device exclusive scan
+# (`device_exclusive_scan_total`: integer, exact) and a scatter keep every entry with row != col at its rank among
+# the kept, so the kept entries and their order are the walk's (entries out of range are kept, as the walk kept
+# them, for the Laplacian's refusal). One scalar read (the kept count) sizes the Laplacian and refuses an empty
+# graph with the walk's message. No bit moves.
+
+
+def diffmap_offdiag_flag_kernel(
+    rows: MutPointer[Int32, MutAnyOrigin],
+    cols: MutPointer[Int32, MutAnyOrigin],
+    keep: MutPointer[Int32, MutAnyOrigin],
+    nnz_in: Int32,
+):
+    """`keep[i]` = 1 when entry i is off the diagonal, else 0 (the scan's input). Writes only its own word."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(nnz_in):
+        return
+    keep.unsafe_store(i, Int32(1) if rows.unsafe_load(i) != cols.unsafe_load(i) else Int32(0))
+
+
+def diffmap_offdiag_scatter_kernel(
+    rows: MutPointer[Int32, MutAnyOrigin],
+    cols: MutPointer[Int32, MutAnyOrigin],
+    vals: MutPointer[Float32, MutAnyOrigin],
+    rank: MutPointer[Int32, MutAnyOrigin],
+    o_rows: MutPointer[Int32, MutAnyOrigin],
+    o_cols: MutPointer[Int32, MutAnyOrigin],
+    o_vals: MutPointer[Float32, MutAnyOrigin],
+    nnz_in: Int32,
+):
+    """An off-diagonal entry i goes to slot `rank[i]` (the exclusive scan of the flags): distinct slots, the
+    input's order."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(nnz_in):
+        return
+    var r = rows.unsafe_load(i)
+    var c = cols.unsafe_load(i)
+    if r != c:
+        var j = Int(rank.unsafe_load(i))
+        o_rows.unsafe_store(j, r)
+        o_cols.unsafe_store(j, c)
+        o_vals.unsafe_store(j, vals.unsafe_load(i))
+
+
+def diffmap_drop_diagonal_device(
+    ctx: DeviceContext,
+    nnz: Int,
+    mut rows: DeviceBuffer[DType.int32],
+    mut cols: DeviceBuffer[DType.int32],
+    mut vals: DeviceBuffer[DType.float32],
+    mut o_rows: DeviceBuffer[DType.int32],
+    mut o_cols: DeviceBuffer[DType.int32],
+    mut o_vals: DeviceBuffer[DType.float32],
+    tpb: Int = LAPLACIAN_TPB,
+) raises -> Int:
+    """The off-diagonal entries of the `nnz` COO triples, in order, into o_* (each at least nnz slots); returns
+    how many. Refuses a graph with none, by `coo_remove_diagonal`'s message."""
+    if nnz <= 0:
+        raise Error("spectral embedding: the connectivity graph has no off-diagonal entries")
+    var rank = ctx.enqueue_create_buffer[DType.int32](nnz + 1)
+    var grid = (nnz + tpb - 1) // tpb
+    ctx.enqueue_function[diffmap_offdiag_flag_kernel](
+        rows.unsafe_ptr(), cols.unsafe_ptr(), rank.unsafe_ptr(), Int32(nnz),
+        grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
+    )
+    device_exclusive_scan_total(ctx, rank, nnz)
+    ctx.enqueue_function[diffmap_offdiag_scatter_kernel](
+        rows.unsafe_ptr(), cols.unsafe_ptr(), vals.unsafe_ptr(), rank.unsafe_ptr(),
+        o_rows.unsafe_ptr(), o_cols.unsafe_ptr(), o_vals.unsafe_ptr(), Int32(nnz),
+        grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
+    )
+    # the one scalar read: the kept count (it waits for the launches above)
+    var kept = Int(download_i32(ctx, rank.create_sub_buffer[DType.int32](nnz, 1), 1)[0])
+    _ = rank^
+    if kept == 0:
+        raise Error("spectral embedding: the connectivity graph has no off-diagonal entries")
+    return kept
 
 
 # ---------------------------------------------------------------- diffusion pseudotime (lane sc-dpt-1, 2026-11-28)

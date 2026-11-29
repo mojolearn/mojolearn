@@ -91,6 +91,11 @@ def _connect_devices(groups, routes):
         name, symbols = _SYMBOLS[group]
         if name not in connections:
             raise TypeError(f"neighbor queries: connect_bindings({name!r}) must run before the query connection")
+        # lane perf-leftovers-1: the alias rows below are captured per tier and for the CPU image, which
+        # `connect_bindings` no longer loads at import: connected now for this binding name
+        from ._native_family_bridge import connect_all
+        connect_all(name)
+        cpu = shared.get("family_binding_connections_cpu", {})
         for mode, record in connections[name].items():  # glue: the two fixed numeric-mode records of one binding name
             module, route = record[0], routes[group].get(mode)
             if type(module) is ModuleType and type(route) is ModuleType and id(module) not in _BINDING_ALIASES:

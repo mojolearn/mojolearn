@@ -251,9 +251,15 @@ def _first(table, cls):
 #: Every class `declare` saw (weakly: an application class made at run time
 #: is not kept alive): `rows` declares again the ones a family's rows name (by
 #: its own name or an ancestor's), so a family may enter its rows before or
-#: after its classes are defined.
+#: after its classes are defined. lane perf-leftovers-1 (A14): the classes are
+#: indexed by every name in their ancestry, each class once per process (by
+#: the first `rows` call after its definition, from `_UNINDEXED`), so a
+#: family's `rows` looks up only the names it enters, where it walked every
+#: class declared so far and its ancestry.
 import weakref  # noqa: E402
-_DECLARED = weakref.WeakSet()
+_UNINDEXED = weakref.WeakSet()
+#: ancestor class name -> the declared classes whose ancestry holds it (weakly)
+_BY_NAME = {}
 
 
 def rows(**tables):
@@ -276,9 +282,16 @@ def rows(**tables):
                 raise ImportError(f"mojolearn: the digest row {key}[{name!r}] is entered twice")
         target.update(table)
         names.update(table)
-    for cls in tuple(_DECLARED):  # glue: once per family, over the classes defined so far
-        if names.intersection(klass.__name__ for klass in cls.__mro__):  # glue: the class's ancestry
-            declare(cls, again=True)
+    for cls in tuple(_UNINDEXED):  # glue: each declared class once per process, at the first rows after it
+        for klass in cls.__mro__:  # glue: the class's ancestry
+            _BY_NAME.setdefault(klass.__name__, weakref.WeakSet()).add(cls)
+    _UNINDEXED.clear()
+    again = {}
+    for name in names:  # glue: the family's fixed rows
+        for cls in tuple(_BY_NAME.get(name, ())):  # glue: the declared classes whose ancestry names the row
+            again[cls] = None
+    for cls in again:  # glue: each such class once
+        declare(cls, again=True)
 
 
 def declare(cls, again=False):
@@ -286,7 +299,7 @@ def declare(cls, again=False):
     (called once per class, at its definition, by the shared estimator
     base)."""
     if not again:
-        _DECLARED.add(cls)
+        _UNINDEXED.add(cls)
     name = cls.__name__
     if name in EXTRA_BY_NAME or name in PARAMS_BY_NAME:
         EXTRA[cls] = _first(EXTRA_BY_NAME, cls) + _first(PARAMS_BY_NAME, cls)

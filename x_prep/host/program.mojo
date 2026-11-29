@@ -225,12 +225,13 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
     host_parallelize(body, tasks)
 
 
-# THE STAGE TABLE (lane stats-kit-2, 2026-11-29), the host twin of x_prep/device.mojo's: before, a stage paid up to
-# five range tests and its family's unrolled `if op == k` chain (no early exit: one compare per kind of the
-# family); now each run resolves the op words once into a table indexed by the word, and a stage is one load and
-# one indirect call. The validity test reads the table's kind flags.
+# THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29), the host twin of x_prep/device.mojo's:
+# before, a stage paid up to five range tests and its family's unrolled `if op == k` chain (no early exit: one
+# compare per kind of the family); stats-kit-2 then built a table of HOST_STAGE_KINDS stage functions and kind
+# flags on every run (2 allocations, 834 stores). Now a stage is a compile-time binary dispatch over the op word
+# (`_host_split`: 9 compares, then one call) and nothing is built per run. The validity test is the families'
+# range tests.
 comptime HOST_STAGE_KINDS = ST_BASE + ST_N
-comptime _HostStage = def(Int, FP, IP) raises -> None
 
 
 @always_inline
@@ -246,11 +247,17 @@ def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
-def _host_stage_table(mut run: List[_HostStage], mut valid: List[Bool]):
-    comptime for k in range(HOST_STAGE_KINDS):
-        run.append(_host_kind[k])
-        comptime is_kind = _host_kind_valid(k)
-        valid.append(is_kind)
+@always_inline
+def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
+    """Binary dispatch of op over the kinds [LO, HI): one compare a level, then kind op's stage (not inlined)."""
+    comptime if HI - LO == 1:
+        _host_kind[LO](total, f, q)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _host_split[LO, MID](op, total, f, q)
+        else:
+            _host_split[MID, HI](op, total, f, q)
 
 
 def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
@@ -259,14 +266,10 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
     comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
     comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
     comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-    # THE STAGE TABLE, once per run
-    var run = List[_HostStage](capacity=HOST_STAGE_KINDS)
-    var valid = List[Bool](capacity=HOST_STAGE_KINDS)
-    if stages > 0:
-        _host_stage_table(run, valid)
+    # THE STAGE DISPATCH (above): nothing is built per run
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
-        if op < 0 or op >= HOST_STAGE_KINDS or not valid[op]:
+        if op < 0 or not _host_kind_valid(op):
             raise Error(String("x_prep: unknown op ", op))
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
@@ -274,4 +277,4 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
         var q = qbase + (s * STAGE_INTS + 2)
-        run[op](total, f, q)
+        _host_split[0, HOST_STAGE_KINDS](op, total, f, q)

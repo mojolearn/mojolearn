@@ -128,6 +128,71 @@ def test_import_connection_unwraps_host_proxy_without_attribute_callback(monkeyp
     assert context['family_binding_offerings']['_mojolearn_x_neighbors']=={'identical':True,'fast':False}
 
 
+def test_gpu_connection_loads_one_tier_and_no_cpu_image_until_asked(monkeypatch):
+    # lane perf-leftovers-1 (perf-audit-11 A15): on a GPU installation `connect_bindings` loads the default tier
+    # only and no CPU image; `connect_tier` and the CPU pending fill load the rest once, when asked.
+    import importlib.util
+    import types
+    package = types.ModuleType('_lazy_fixture'); package.__path__=[]
+    backend = types.ModuleType('_lazy_fixture._backend')
+    class ModeSet:
+        pass
+    class HostBinding(types.ModuleType):
+        pass
+    class NoGpuBinding(types.ModuleType):
+        pass
+    backend._ModeSet=ModeSet;backend._HostBinding=HostBinding;backend._NoGpuBinding=NoGpuBinding
+    backend._CPU_ONLY=None
+    backend._TIER_HOOKS=[]
+    backend.default_mode=lambda:'identical'
+    backend._offers=lambda name,mode: name!='_mojolearn_only_identical' or mode=='identical'
+    backend._vendor_fn=lambda name:'x_vendor'
+    backend._host_prefix=lambda basename:'x_host'
+    loaded=[]
+    def binding(name,mode):
+        if not backend._offers(name,mode):raise ValueError('no '+mode+' tier')
+        loaded.append((name,mode));return types.ModuleType(name+'.'+mode)
+    backend.binding=binding
+    host_loads=[]
+    def load_host(basename):
+        host_loads.append(basename);return types.ModuleType(basename)
+    backend.load_host_module=load_host
+    surface=types.ModuleType('_lazy_fixture._host_routes')
+    surface.routed_modules=lambda:{'_mojolearn_a':'_mojolearn_a_host'}
+    monkeypatch.setitem(sys.modules,package.__name__,package)
+    monkeypatch.setitem(sys.modules,backend.__name__,backend)
+    monkeypatch.setitem(sys.modules,surface.__name__,surface)
+    spec=importlib.util.spec_from_file_location('_lazy_fixture.bridge',ROOT/'python/mojolearn/_native_family_bridge.py')
+    bridge=importlib.util.module_from_spec(spec);spec.loader.exec_module(bridge)
+    context={};bridge.shared_context=lambda:context;bridge._CONTEXT=context
+    bridge.connect_bindings('_mojolearn_a','_mojolearn_only_identical')
+    modes=context['family_binding_connections']
+    assert loaded==[('_mojolearn_a','identical'),('_mojolearn_only_identical','identical')]
+    assert 'fast' not in modes['_mojolearn_a']
+    # a tier the name does not offer records its refusal at once, with no load
+    assert modes['_mojolearn_only_identical']['fast'][0].startswith('ValueError:')
+    assert context['family_binding_offerings']['_mojolearn_a']=={'identical':True,'fast':True}
+    assert host_loads==[] and context['family_binding_connections_cpu']=={}
+    # the first selection of the other tier connects it for every name, once
+    bridge.connect_tier('fast')
+    assert modes['_mojolearn_a']['fast'][0].__name__=='_mojolearn_a.fast'
+    bridge.connect_tier('fast')
+    assert loaded.count(('_mojolearn_a','fast'))==1
+    # a name connected after that loads both tiers at once
+    bridge.connect_bindings('_mojolearn_b')
+    assert ('_mojolearn_b','fast') in loaded and ('_mojolearn_b','identical') in loaded
+    # the first device="cpu" selection loads the CPU images of the names connected so far
+    bridge._connect_cpu_pending()
+    assert host_loads==['_mojolearn_a_host']
+    assert context['family_binding_connections_cpu']['_mojolearn_a'][0].__name__=='_mojolearn_a_host'
+    assert "device='cpu' is not available" in context['family_binding_connections_cpu']['_mojolearn_b'][0]
+    assert bridge._CPU_PENDING==[]
+    # FAULT ARM: the native resolver reaches the tier hook only on a record miss (an unloaded tier)
+    source=(ROOT/'providers/python/estimator_binding_pyapi_door.mojo').read_text()
+    assert 'record = _estimator_tier_connect(modes, selected_mode, name, context)' in source
+    assert 'if record is None and device_cpu_connect_late(context):' in source
+
+
 def test_native_admission_preserves_mode_check_and_live_host_replacement():
     source=(ROOT/'providers/python/estimator_binding_pyapi_door.mojo').read_text()
     assert 'context["family_binding_offerings"][name][selected_mode]' in source

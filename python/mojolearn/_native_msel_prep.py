@@ -428,9 +428,9 @@ def connect(context, register, registry):
     connections = _native_family_bridge.shared_context().setdefault('family_binding_connections', {})
     modules = context.setdefault('family_msel_bindings', {})
     missing = sorted(wanted - set(modules))
-    fresh = tuple(name for name in missing if name not in connections)  # glue: fixed binding names
-    if fresh:
-        _native_family_bridge.connect_bindings(*fresh)
+    # lane perf-leftovers-1: this table snapshots both tiers and the CPU image, which `connect_bindings` no longer
+    # loads at import (one tier, the CPU image at the first device selection): `connect_all` connects them now
+    _native_family_bridge.connect_all(*sorted(wanted))
     for basename in missing:  # glue: fixed ABI metadata connected once per binding
         # (module, name, reader) or (refusal text,): the door raises the text.
         modules[basename] = {mode: connections[basename][mode][0] for mode in ('identical', 'fast')}  # glue: two fixed modes
@@ -440,9 +440,6 @@ def connect(context, register, registry):
     # installation (bindings/msel_estimator_native_door.mojo). A name some
     # other owner connected before the CPU table existed is connected here.
     cpu_connections = _native_family_bridge.shared_context().setdefault('family_binding_connections_cpu', {})
-    late = tuple(name for name in sorted(wanted) if name not in cpu_connections)  # glue: fixed binding names
-    if late:
-        _native_family_bridge.connect_bindings(*late)
     cpu_modules = context.setdefault('family_msel_bindings_cpu', {})
     for basename in sorted(wanted):  # glue: fixed ABI metadata connected once per binding
         cpu_modules.setdefault(basename, cpu_connections[basename][0])
