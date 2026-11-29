@@ -40,6 +40,7 @@ from survival.cox import (
     CoxStep, CoxSteps, CoxNewton, CoxOptions, cox_newton, cox_step_from_sums, cox_m, cox_width, tri_count,
     cox_square_body, cox_mean_body, cox_std_body, cox_gather_body, cox_flags_body, cox_inverse_body,
     cox_entry_place_body, cox_entry_bound_body, cox_terms_body, cox_entry_copy_body, cox_group_body,
+    cox_group_count_body,
     cox_risk_terms_body, cox_risk_take_body, cox_resid_fill_body, cox_entry_c_body, cox_resid_body,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
     cox_eta_back_body, cox_predict_body,
@@ -489,16 +490,22 @@ def k_cox_entry_copy(epos: IP32, a: WP64, width: Int32, ea: WP64, ecols: Int32, 
         cox_entry_copy_body(q, epos, a, Int(width), ea, Int(ecols))
 
 
-def k_cox_group(groups: IP32, es: WP64, a: WP64, ea: WP64, bq: IP32, qp: WP64, p: Int32, ties: Int32,
+def k_cox_group_count(groups: IP32, es: WP64, gcount: IP32, g_count: Int32):
+    var g = _tid()
+    if g < Int(g_count):
+        cox_group_count_body(g, groups, es, gcount)
+
+
+def k_cox_group(groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, qp: WP64, p: Int32, ties: Int32,
                 g_count: Int32, entry: Int32):
     var g = _tid()
     if g >= Int(g_count):
         return
     var pp = Int(p)
     if entry != 0:
-        cox_group_body[True](g, groups, es, a, ea, bq, qp, cox_width(pp), cox_m(pp), pp, Int(ties))
+        cox_group_body[True](g, groups, gcount, a, ea, bq, qp, cox_width(pp), cox_m(pp), pp, Int(ties))
     else:
-        cox_group_body[False](g, groups, es, a, ea, bq, qp, cox_width(pp), cox_m(pp), pp, Int(ties))
+        cox_group_body[False](g, groups, gcount, a, ea, bq, qp, cox_width(pp), cox_m(pp), pp, Int(ties))
 
 
 def k_cox_risk_terms(xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int32, n: Int32):
@@ -729,6 +736,7 @@ struct DeviceCoxSteps(CoxSteps, Movable):
     var gstart: DeviceBuffer[DType.int8]
     var sstart: DeviceBuffer[DType.int8]
     var groups: DeviceBuffer[DType.int32]
+    var gcount: DeviceBuffer[DType.int32]
     var group_of: DeviceBuffer[DType.int32]
     var sb: DeviceBuffer[DType.int32]
     var epos: DeviceBuffer[DType.int32]
@@ -783,7 +791,13 @@ struct DeviceCoxSteps(CoxSteps, Movable):
         var dummy = _new_i(ctx, 1)
         var g_count = _segments_of_i8(ctx, gstart.unsafe_ptr(), n, sorter.bsum, groups.unsafe_ptr(),
                                       group_of.unsafe_ptr(), True)
-        _ = _segments_of_i8(ctx, sstart.unsafe_ptr(), n, sorter.bsum, sb.unsafe_ptr(), dummy.unsafe_ptr(), False)
+        var gcount = _new_i(ctx, g_count)
+        ctx.enqueue_function[k_cox_group_count](
+            groups.unsafe_ptr(), es.unsafe_ptr(), gcount.unsafe_ptr(), Int32(g_count),
+            grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        if r.has_entry:  # the stratum bounds: read only by the left-truncation steps
+            _ = _segments_of_i8(ctx, sstart.unsafe_ptr(), n, sorter.bsum, sb.unsafe_ptr(), dummy.unsafe_ptr(), False)
         var epos = _new_i(ctx, n if r.has_entry else 1)
         var bq = _new_i(ctx, g_count if r.has_entry else 1)
         if r.has_entry:
@@ -834,6 +848,7 @@ struct DeviceCoxSteps(CoxSteps, Movable):
         self.gstart = gstart^
         self.sstart = sstart^
         self.groups = groups^
+        self.gcount = gcount^
         self.group_of = group_of^
         self.sb = sb^
         self.epos = epos^
@@ -868,7 +883,7 @@ struct DeviceCoxSteps(CoxSteps, Movable):
         dev_seg_scan(ctx, self.rows.unsafe_ptr(), n, width, 0, m, self.sstart.unsafe_ptr(), self.scratch, False)
         dev_seg_scan(ctx, self.rows.unsafe_ptr(), n, width, m, width, self.gstart.unsafe_ptr(), self.scratch, False)
         ctx.enqueue_function[k_cox_group](
-            self.groups.unsafe_ptr(), self.es.unsafe_ptr(), self.rows.unsafe_ptr(), self.erows.unsafe_ptr(),
+            self.groups.unsafe_ptr(), self.gcount.unsafe_ptr(), self.rows.unsafe_ptr(), self.erows.unsafe_ptr(),
             self.bq.unsafe_ptr(), self.per_group.unsafe_ptr(), Int32(p), Int32(ties), Int32(self.g_count),
             Int32(1) if self.has_entry else Int32(0),
             grid_dim=(_grid(self.g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),

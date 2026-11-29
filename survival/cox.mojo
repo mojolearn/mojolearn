@@ -224,18 +224,25 @@ def _risk[ENTRY: Bool](row: WP64, erow: WP64, has: Bool, c: Int) -> UInt64:
 
 
 @always_inline
-def cox_group_body[ENTRY: Bool](g: Int, groups: IP32, es: WP64, a: WP64, ea: WP64, bq: IP32, qp: WP64, width: Int,
-                                m: Int, p: Int, ties: Int):
+@always_inline
+def cox_group_count_body(g: Int, groups: IP32, es: WP64, gcount: IP32):
+    """Tie group g's event count (exact; once per fit: it does not change across the iterations)."""
+    var count = 0
+    for r in range(Int(groups[g]), Int(groups[g + 1])):  # the group's rows
+        if not weq(es[r], W_ZERO):
+            count += 1
+    gcount[g] = Int32(count)
+
+
+@always_inline
+def cox_group_body[ENTRY: Bool](g: Int, groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, qp: WP64,
+                                width: Int, m: Int, p: Int, ties: Int):
     """Tie group g's m output words (loglik, grad, packed Hessian) from its last row's scanned sums."""
     var q = qp + g * m
     for c in range(m):  # the group's output words
         q[c] = W_ZERO
-    var first = Int(groups[g])
     var last = Int(groups[g + 1]) - 1
-    var count = 0
-    for r in range(first, last + 1):  # the group's rows: its event count (exact)
-        if not weq(es[r], W_ZERO):
-            count += 1
+    var count = Int(gcount[g])
     if count == 0:
         return
     var row = a + last * width
@@ -492,6 +499,7 @@ struct CoxData(Movable):
     var gstart: List[Int8]
     var sstart: List[Int8]
     var groups: List[Int32]
+    var gcount: List[Int32]
     var group_of: List[Int32]
     var sb: List[Int32]
     var epos: List[Int32]
@@ -515,6 +523,7 @@ struct CoxData(Movable):
         self.gstart = List[Int8]()
         self.sstart = List[Int8]()
         self.groups = List[Int32]()
+        self.gcount = List[Int32]()
         self.group_of = List[Int32]()
         self.sb = List[Int32]()
         self.epos = List[Int32]()
@@ -696,7 +705,9 @@ def cox_prepare(x: F64P, t: F64P, e: F64P, w: F64P, codes: I32P, has_strata: Boo
 
     host_parallelize(flags, units)
     d.groups = flag_starts32(I8P(unsafe_from_address=Int(d.gstart.unsafe_ptr())), n)
-    d.sb = flag_starts32(I8P(unsafe_from_address=Int(d.sstart.unsafe_ptr())), n)
+    # the stratum bounds: read only by the left-truncation steps
+    d.sb = flag_starts32(I8P(unsafe_from_address=Int(d.sstart.unsafe_ptr())), n) if has_entry else List[Int32](
+        length=1, fill=Int32(0))
     d.group_of = List[Int32](length=n, fill=Int32(0))
     var gop = _wi(d.group_of)
     var grp = _wi(d.groups)
@@ -710,6 +721,14 @@ def cox_prepare(x: F64P, t: F64P, e: F64P, w: F64P, codes: I32P, has_strata: Boo
                 gop[r] = Int32(g)
 
     host_parallelize(owners, g_units)
+    d.gcount = List[Int32](length=n_groups, fill=Int32(0))
+    var gcp = _wi(d.gcount)
+
+    def counts(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm es, imm gcp}:
+        for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
+            cox_group_count_body(g, grp, es, gcp)
+
+    host_parallelize(counts, g_units)
     if has_entry:
         var eorder = descending_order(ent, codes, has_strata, n, k)
         var inv = List[Int32](length=n, fill=Int32(0))
@@ -844,23 +863,24 @@ struct HostCoxSteps(CoxSteps, Movable):
         var n_groups = self.d.n_groups()
         var qp = _wf(self.per_group)
         var grp = _wi(self.d.groups)
+        var gcp = _wi(self.d.gcount)
         var bqp = _wi(self.d.bq)
         var g_units = tasks_for(n_groups, n * m)
         var g_chunk = host_predict_chunk(n_groups, g_units)
         if has_entry:
 
-            def groups_e(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm es, imm ap, imm eap, imm bqp, imm qp,
+            def groups_e(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm qp,
                                      imm width, imm m, imm p, imm ties}:
                 for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
-                    cox_group_body[True](g, grp, es, ap, eap, bqp, qp, width, m, p, ties)
+                    cox_group_body[True](g, grp, gcp, ap, eap, bqp, qp, width, m, p, ties)
 
             host_parallelize(groups_e, g_units)
         else:
 
-            def groups(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm es, imm ap, imm eap, imm bqp, imm qp,
+            def groups(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gcp, imm ap, imm eap, imm bqp, imm qp,
                                    imm width, imm m, imm p, imm ties}:
                 for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
-                    cox_group_body[False](g, grp, es, ap, eap, bqp, qp, width, m, p, ties)
+                    cox_group_body[False](g, grp, gcp, ap, eap, bqp, qp, width, m, p, ties)
 
             host_parallelize(groups, g_units)
         fixed_column_sums(F64P(unsafe_from_address=Int(self.per_group.unsafe_ptr())), n_groups, m,
