@@ -166,10 +166,13 @@ def test_ripley_k_corrections_hand_checked() raises:
     var xy: List[Float32] = [0, 0, 1, 0, 0, 1, 1, 1]
     var codes: List[Int32] = [0, 0, 0, 0]
     var sup: List[Float32] = [0, 0.5, 1.0, 1.5]
-    # Squidpy's L on the hull (area 1): pairs below 1.5 = 6, K = 2 * 6 / 4 / (4 / 1) = 0.75
+    # Squidpy's L on the hull (area 1), pairs at distance at most r (KDTree.two_point_correlation, squidpy
+    # gr/_ripley.py:230; api-gaps-sc, was below r): at 1 the 4 sides, K = 2 * 4 / 4 / (4 / 1) = 0.5; at 1.5 all
+    # 6, K = 2 * 6 / 4 / (4 / 1) = 0.75
     var l = ripley_run(xy, codes, 1, RP_MODE_L, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
-    require(l.obs[2] == Float32(0) and near(l.obs[3], 0.48860251, 1.0e-6),
-            "Squidpy L: " + String(l.obs[2]) + ", " + String(l.obs[3]) + ", expected 0 and sqrt(0.75 / pi)")
+    require(near(l.obs[2], 0.39894228, 1.0e-6) and near(l.obs[3], 0.48860251, 1.0e-6),
+            "Squidpy L: " + String(l.obs[2]) + ", " + String(l.obs[3]) + ", expected sqrt(0.5 / pi) and "
+            + "sqrt(0.75 / pi)")
     require(near(l.meta[M_AREA_W], 1.0, 1.0e-6), "the hull of the unit square has area 1")
     # spatstat's K in the window [-1, 2]^2 (area 9), ordered pairs: 8 at 1, 12 at sqrt 2
     var kn = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_NONE, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)

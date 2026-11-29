@@ -140,11 +140,13 @@ def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simul
 
     - ``'F'``, the empty-space function: the fraction of the distances from
       ``n_observations`` random points of the window to their ``n_neigh``
-      nearest cluster points that are at most ``r``;
+      nearest cluster points that are below ``r`` (Squidpy's cumulative
+      ``np.histogram`` over the radii, whose last bin also takes ``r``
+      itself), 0 at the first radius;
     - ``'G'``, the nearest-neighbour function: the same for the distances from
       the cells outside the cluster to their ``n_neigh`` nearest cluster points;
     - ``'K'`` and ``'L'``: Ripley's K function and ``L = sqrt(K / pi)``. With
-      ``edge_correction=None`` it is Squidpy's estimator, ``2 * pairs(d < r) / N
+      ``edge_correction=None`` it is Squidpy's estimator, ``2 * pairs(d <= r) / N
       / (N / area)`` with ``N`` the number of cells; with a correction it is
       spatstat's ``Kest``, ``area / (n (n - 1)) * sum of the pair weights with
       d <= r`` over the cluster's ``n`` points.
@@ -177,8 +179,10 @@ def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simul
     n_steps : int, default 50
         Number of radii from 0 to ``max_dist``.
     seed : int or None, default None
-        Seed of the random points. None is seed 0. Each simulation has its
-        own draw (Squidpy repeats one draw when a seed is given).
+        Seed of the random points (Squidpy's ``rng``). None is seed 0. Each
+        simulation has its own draw, as Squidpy's spawned generators; one
+        sample of random points serves ``'F'`` for every cluster and its
+        simulations (Squidpy draws one per cluster).
     support : array-like or None, default None
         The radii, non-negative and non-decreasing; replaces ``max_dist``
         and ``n_steps``.
