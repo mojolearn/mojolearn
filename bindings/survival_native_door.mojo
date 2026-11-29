@@ -239,14 +239,27 @@ def _t0(word: PythonObject, b: PythonObject) raises -> Float64:
     return t0
 
 
-def _publish_test(result: PythonObject, out: LogrankResult, name: String, t0: Float64, weighting: PythonObject,
-                  n_groups: Int) raises:
+def _publish_test(result: PythonObject, out: LogrankResult, name: String, t0_word: PythonObject,
+                  weighting: PythonObject, code: Int, pq: Tuple[Float64, Float64], n_groups: Int) raises:
     py_setattr(result, "test_statistic", PythonObject(out.statistic))
     py_setattr(result, "p_value", PythonObject(out.p_value))
     py_setattr(result, "degrees_of_freedom", PythonObject(out.dof))
-    py_setattr(result, "test_name", PythonObject(name))
+    # lifelines 0.30.3 statistics.py:796-820: the weighting's name replaces "logrank" in test_name (its spelling
+    # "Flemington-Harrington" kept), and p, q ride on the result as keyword attributes
+    var title = String("logrank")
+    if code == LR_WILCOXON:
+        title = "Wilcoxon"
+    elif code == LR_TARONE_WARE:
+        title = "Tarone-Ware"
+    elif code == LR_PETO:
+        title = "Peto"
+    elif code == LR_FLEMING_HARRINGTON:
+        title = "Flemington-Harrington"
+        py_setattr(result, "p", PythonObject(pq[0]))
+        py_setattr(result, "q", PythonObject(pq[1]))
+    py_setattr(result, "test_name", PythonObject(name.replace("logrank", title)))
     py_setattr(result, "null_distribution", PythonObject("chi squared"))
-    py_setattr(result, "t_0", PythonObject(t0))
+    py_setattr(result, "t_0", t0_word)  # as given (lifelines keeps the caller's value, default -1)
     py_setattr(result, "weightings", weighting)
     py_setattr(result, "n_groups", PythonObject(n_groups))
 
@@ -287,7 +300,7 @@ def survival_logrank(args: PythonObject, context: PythonObject) raises -> Python
     _ = labels^
     mods.released()
     var result = args[0]  # a local, never a returned subscript (AGENTS.md part 6)
-    _publish_test(result, out, "multivariate_logrank_test", t0, args[6], k)
+    _publish_test(result, out, "multivariate_logrank_test", args[5], args[6], weighting, pq, k)
     return result
 
 
@@ -347,6 +360,6 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     _ = wb^
     mods.released()
     var result = args[0]  # a local, never a returned subscript (AGENTS.md part 6)
-    _publish_test(result, out, "logrank_test", t0, args[8], 2)
+    _publish_test(result, out, "logrank_test", args[5], args[8], weighting, pq, 2)
     return result
 

@@ -222,13 +222,17 @@ class StatisticalResult:
     degrees_of_freedom : int
         Number of groups minus one.
     test_name : str
-        Name of the test.
+        Name of the test, as lifelines: ``"logrank_test"`` or ``"multivariate_logrank_test"`` with "logrank"
+        replaced by the weighting's name (``"Wilcoxon"``, ``"Tarone-Ware"``, ``"Peto"``,
+        ``"Flemington-Harrington"``).
     null_distribution : str
         ``"chi squared"``.
-    t_0 : float
-        Truncation time used (-1 for none).
+    t_0 : float or int
+        Truncation time as given (-1 for none).
     weightings : str or None
         Weighting of the test.
+    p, q : float
+        The Fleming-Harrington exponents (present for that weighting only).
     n_groups : int
         Number of groups compared.
     """
