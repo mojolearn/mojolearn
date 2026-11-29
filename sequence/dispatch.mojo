@@ -231,6 +231,9 @@ from autograd.special_ops import OP_SPF_FIRST, OP_SPF_LAST, apply_special
 # lane nn-3d-infer: the sliding-window inference kernels (autograd/sliding_window_ops.mojo), 7140..7159
 from autograd.sliding_window_ops import OP_SWI_FIRST, OP_SWI_LAST, apply_sliding_window
 # nn-3d-infer end
+# fft-2 begin: the spectral family's FFT steps and AFNO2D's MLP kernels (autograd/spectral_ops.mojo), 7420..7439
+from autograd.spectral_ops import OP_SPX_FIRST, OP_SPX_LAST, apply_spectral
+# fft-2 end
 
 
 @always_inline
@@ -833,3 +836,8 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_SWI_FIRST > OP_SOX_LAST and OP_SWI_FIRST > OP_SCT_LAST and OP_SWI_FIRST > OP_QKV_LAST and OP_SWI_FIRST > OP_RNO_LAST and OP_SWI_FIRST > OP_NN_LAST and (OP_SWI_LAST < OP_SPF_FIRST or OP_SWI_FIRST > OP_SPF_LAST), "nn-3d-infer opcode range overlaps another family"
         apply_sliding_window[OP](t, a)
     # nn-3d-infer end
+    # fft-2 begin: the spectral family on the tape (autograd/spectral_ops.mojo), 7420..7439, after every other range
+    elif OP >= OP_SPX_FIRST and OP <= OP_SPX_LAST:
+        comptime assert OP_SPX_FIRST > OP_SPF_LAST and OP_SPX_FIRST > OP_SWI_LAST and OP_SPX_FIRST > OP_SOX_LAST and OP_SPX_FIRST > OP_IMP_LAST, "spectral opcode range overlaps another family"
+        apply_spectral[OP](t, a)
+    # fft-2 end

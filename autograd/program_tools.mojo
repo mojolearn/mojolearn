@@ -323,6 +323,17 @@ def program_op_name(code: Int) -> String:
     if code == 245:
         return "poisson_log_prob"
     # scvi-1 end
+    # fft-2: the spectral family (autograd/spectral_session.mojo)
+    if code == 260:
+        return "fft"
+    if code == 261:
+        return "ifft"
+    if code == 262:
+        return "rfft"
+    if code == 263:
+        return "irfft"
+    if code == 264:
+        return "afno2d"
     return "op_" + String(code)
 
 

@@ -194,6 +194,9 @@ def higher_family(op: Int) -> String:
     if tag == 205:
         return "nb_log_prob / zinb_log_prob / poisson_log_prob"
     # scvi-1 end
+    # fft-2: autograd/spectral_api.mojo SPX_TAG (the tape transforms and AFNO2D's spectral MLP)
+    if tag == 206:
+        return "fft / ifft / rfft / irfft / afno2d"
     return "custom"
 
 

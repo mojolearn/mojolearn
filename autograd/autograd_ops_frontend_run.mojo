@@ -244,6 +244,20 @@ comptime _SOP_SPF_POISSON = 1245
 comptime _SOP_SPF_FIRST = 1240
 comptime _SOP_SPF_LAST = 1249
 # scvi-1 end
+# fft-2 begin: the spectral family (autograd/spectral_session.mojo, session codes 260..264). 1260..1263 the one-axis
+# forms (x, n, dim, norm), 1265..1268 the n-axis forms (x, s, dim, norm) of the same session codes, 1264 afno2d
+comptime _SOP_SPX_FFT = 1260
+comptime _SOP_SPX_IFFT = 1261
+comptime _SOP_SPX_RFFT = 1262
+comptime _SOP_SPX_IRFFT = 1263
+comptime _SOP_SPX_AFNO2D = 1264
+comptime _SOP_SPX_FFTN = 1265
+comptime _SOP_SPX_IFFTN = 1266
+comptime _SOP_SPX_RFFTN = 1267
+comptime _SOP_SPX_IRFFTN = 1268
+comptime _SOP_SPX_FIRST = 1260
+comptime _SOP_SPX_LAST = 1269
+# fft-2 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -500,6 +514,17 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["zinb_log_prob"] = _SOP_SPF_ZINB
         self.codes["poisson_log_prob"] = _SOP_SPF_POISSON
         # scvi-1 end
+        # fft-2 begin
+        self.codes["fft"] = _SOP_SPX_FFT
+        self.codes["ifft"] = _SOP_SPX_IFFT
+        self.codes["rfft"] = _SOP_SPX_RFFT
+        self.codes["irfft"] = _SOP_SPX_IRFFT
+        self.codes["afno2d"] = _SOP_SPX_AFNO2D
+        self.codes["fftn"] = _SOP_SPX_FFTN
+        self.codes["ifftn"] = _SOP_SPX_IFFTN
+        self.codes["rfftn"] = _SOP_SPX_RFFTN
+        self.codes["irfftn"] = _SOP_SPX_IRFFTN
+        # fft-2 end
 
 
 # One table per process (identical contents in every extension that links this file).

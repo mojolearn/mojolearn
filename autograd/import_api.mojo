@@ -60,6 +60,9 @@ from autograd.nn_qkv_rules import QkvRules
 # scvi-1 begin: lgamma / digamma and the count log-likelihoods' tags (204, 205), known to every backward
 from autograd.special_api import SpecialRules
 # scvi-1 end
+# fft-2 begin: the spectral family's tag (206, autograd/spectral_api.mojo SpectralRules), placed after SpecialRules
+from autograd.spectral_api import SpectralRules
+# fft-2 end
 from autograd.import_ops import (
     OP_IMP_UNARY_FWD, OP_IMP_UNARY_VJP, OP_IMP_BIN_FWD, OP_IMP_BIN_VJP, OP_IMP_ARGMAX,
     OP_IMP_PAD, OP_IMP_PAD_VJP, OP_IMP_SCAN_TOTALS, OP_IMP_SCAN_FINAL, OP_IMP_FLAT_IDS,
@@ -680,7 +683,8 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             return (tag == IMP_TAG_UNARY or tag == IMP_TAG_BINARY or tag == IMP_TAG_EXPAND
                     or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM
                     or NnScatterRules.owns(tag) or QkvRules.owns(tag)
-                    or SpecialRules.owns(tag))  # scvi-1: after every older tag's test
+                    or SpecialRules.owns(tag)  # scvi-1: after every older tag's test
+                    or SpectralRules.owns(tag))  # fft-2: the spectral family (206), after every older tag
         return RankNRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -755,6 +759,11 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 SpecialRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
                 return
             # scvi-1 end
+            # fft-2 begin: the tape transforms and AFNO2D's spectral MLP (tag 206)
+            if SpectralRules.owns(tag):
+                SpectralRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
+            # fft-2 end
             raise Error("import rules: unknown tag")
         else:
             RankNRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
