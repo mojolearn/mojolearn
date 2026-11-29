@@ -94,7 +94,10 @@ def _(ml, X, yc, yr, Xh=None):
     the std of held-out rows; ConstantKernel * MinMaxKernel + WhiteKernel on seeded counts
     fitted by the optimizer: its theta, predictions, and the likelihood with its gradient at
     the fitted theta; GaussianProcessClassifier(TanimotoKernel(2.0)): predict_proba. 64
-    training rows each (the fixture is the lane's own, not X)."""
+    training rows each (the fixture is the lane's own, not X). Three fixed-kernel fits on 32
+    count rows build the remaining compositions (MinMaxKernel + WhiteKernel, MinMaxKernel *
+    ConstantKernel, TanimotoKernel * MinMaxKernel): their means; and the leaf kernels' bounds
+    and n_dims."""
     d = _coverage_digester(ml)
     rng = np.random.default_rng(20261129)
     bits = (rng.random((96, 128)) < 0.1).astype(np.float32)
@@ -111,9 +114,22 @@ def _(ml, X, yc, yr, Xh=None):
     theta = np.asarray(o.kernel_.theta, dtype=np.float64)
     lml, grad = o.log_marginal_likelihood(theta.tolist(), eval_gradient=True)
     c = ml.GaussianProcessClassifier(ml.TanimotoKernel(2.0)).fit(bits[:64], (yb[:64] > 1).astype(np.int64))
+    # lane fault-links-1 (2026-11-29): the compositions the parts above do not build (MinMaxKernel + and *,
+    # TanimotoKernel *), each the kernel of a fixed-kernel fit (optimizer None) on 32 count rows whose mean moves
+    # when the composed kernel's value does; and the leaf kernels' bounds and n_dims (the native log of the bounds)
+    s = ml.GaussianProcessRegressor(ml.MinMaxKernel(2.0) + ml.WhiteKernel(0.2)).fit(cnt[:32], ym[:32])
+    p = ml.GaussianProcessRegressor(ml.MinMaxKernel(1.5) * ml.ConstantKernel(2.0) + ml.WhiteKernel(0.1)).fit(
+        cnt[:32], ym[:32])
+    q = ml.GaussianProcessRegressor(ml.TanimotoKernel(1.5) * ml.MinMaxKernel(1.0) + ml.WhiteKernel(0.1)).fit(
+        cnt[:32], ym[:32])
+    tk, mk = ml.TanimotoKernel(1.5), ml.MinMaxKernel(2.0, variance_bounds=(1e-3, 1e2))
+    hyper = np.asarray([v for k in (tk, mk) for pair in k.bounds for v in pair] + [tk.n_dims, mk.n_dims],
+                       dtype=np.float64)
     return _fit(dict(t_factor=d(t.L_), t_mean=d(mean), t_std=d(std), o_theta=d(theta),
                      o_mean=d(o.predict(cnt[64:])), o_lml=d(np.asarray([lml], dtype=np.float64)),
-                     o_grad=d(np.asarray(grad, dtype=np.float64)), c_proba=d(c.predict_proba(bits[64:]))),
+                     o_grad=d(np.asarray(grad, dtype=np.float64)), c_proba=d(c.predict_proba(bits[64:])),
+                     mm_sum_mean=d(s.predict(cnt[64:80])), mm_prod_mean=d(p.predict(cnt[64:80])),
+                     tm_prod_mean=d(q.predict(cnt[64:80])), leaf_hyper=d(hyper)),
                 t, lambda e: (e.predict(np.ascontiguousarray(e.X_train_[:16]), return_std=True)[1],
                               e.predict(np.ascontiguousarray(e.X_train_[:16]))))
 

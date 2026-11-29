@@ -102,3 +102,9 @@ mojolearn.parallel_ensemble.fit_ordered_rmse.call	gpu	This public interface take
 mojolearn.parallel_ensemble.score_isolation_forest.call	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.parallel_graph.fit_graph.call	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.parallel_graph.transform_umap.call	gpu	This public interface takes GPU device ordinals to distribute or own work.
+mojolearn.KaplanMeierFitter.at_risk_counts	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
+mojolearn.KaplanMeierFitter.cumulative_density_at_times	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
+mojolearn.KaplanMeierFitter.fit_right_censoring	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
+mojolearn.KaplanMeierFitter.percentile	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
+mojolearn.KaplanMeierFitter.predict	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
+mojolearn.KaplanMeierFitter.survival_function_at_times	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
