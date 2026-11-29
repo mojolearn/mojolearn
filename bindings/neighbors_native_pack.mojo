@@ -25,6 +25,7 @@ from providers.python.neighbors_feature_names_pyapi_door import neighbors_featur
 from bindings.neighbors_graph_native_door import neighbors_graph_operation
 from bindings.neighbors_ann_native_door import neighbors_ann_operation
 from bindings.fingerprint_native_door import fingerprint_operation
+from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
 
 
 from bindings.neighbors_native_unpack import (
@@ -128,4 +129,7 @@ def neighbors_operation(model: PythonObject, operation: String, args: PythonObje
     # lane chem-graph-1 (2026-11-29): the fingerprint functions, after every older prefix
     if operation.startswith("family_xn_fp_"):
         return fingerprint_operation(model, operation, args, context)
+    # lane spatial-1 (2026-11-29): the spatial-statistics door, tested after every older prefix
+    if operation.startswith("family_xn_spatial_"):
+        return neighbors_spatial_operation(model, operation, args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)

@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The host column of x_neighbors/spatial_par.mojo (lane spatial-1, 2026-11-29): every stage's items across the
+host's cores in GP_HOST_GRAIN chunks (x_neighbors/graph_host.mojo's rule: spatial_par's no-cross-read contract
+makes the bits the ascending loop's), the same driver, so its bits are the device's by construction. The arena
+plumbing is graph_host.mojo's `GraphCpu` (the same lists and copies); its stage chain is this module's."""
+from std.memory import unsafe_memcpy
+from x_neighbors.items import FP, IP
+from x_neighbors.graph_par import GA, GExec, Lay, LP, FPU, IPU, LPU
+from x_neighbors.graph_host import GP_HOST_GRAIN
+from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
+from core.host_parallel import host_parallelize
+
+
+def sp_host_run[S: Int](count: Int, g: GA):
+    """Stage S's items 0 .. count - 1 on the host, across the cores (graph_host.gp_host_run's form)."""
+    var tasks = (count + GP_HOST_GRAIN - 1) // GP_HOST_GRAIN
+    if tasks <= 1:
+        for t in range(count):  # one chunk: the items in ascending order on this thread
+            sp_item[S](t, g)
+        return
+
+    def chunk(k: Int) {imm g, imm count}:
+        var lo = k * GP_HOST_GRAIN
+        var hi = min(lo + GP_HOST_GRAIN, count)
+        for t in range(lo, hi):  # the chunk's items in ascending order
+            sp_item[S](t, g)
+
+    host_parallelize(chunk, tasks)
+
+
+struct SpatialCpu(GExec):
+    """The arenas as host lists."""
+    var lf: List[Float32]
+    var li: List[Int32]
+    var ll: List[Int64]
+    var llay: List[Int64]
+
+    def __init__(out self):
+        self.lf = List[Float32](length=1, fill=Float32(0))
+        self.li = List[Int32](length=1, fill=Int32(0))
+        self.ll = List[Int64](length=1, fill=Int64(0))
+        self.llay = List[Int64](length=1, fill=Int64(0))
+
+    def alloc(mut self, lay: Lay) raises -> GA:
+        self.lf = List[Float32](length=max(lay.nf, 1), fill=Float32(0))
+        self.li = List[Int32](length=max(lay.ni, 1), fill=Int32(0))
+        self.ll = List[Int64](length=max(lay.nl, 1), fill=Int64(0))
+        self.llay = lay.off.copy()
+        return GA(
+            FPU(unsafe_from_address=Int(self.lf.unsafe_ptr())),
+            IPU(unsafe_from_address=Int(self.li.unsafe_ptr())),
+            LPU(unsafe_from_address=Int(self.ll.unsafe_ptr())),
+            LPU(unsafe_from_address=Int(self.llay.unsafe_ptr())),
+            FPU(unsafe_from_address=Int(self.lf.unsafe_ptr())),
+            0, 0, 0, 0, 0, 0, 0, 0, Float32(0), Float32(0),
+        )
+
+    def run(mut self, stage: Int, count: Int, g: GA) raises:
+        # the chain leaves at its match (graph_host.mojo `run`)
+        comptime for s in range(SP_NST):
+            if stage == s:
+                sp_host_run[s](count, g)
+                return
+
+    def get_i(mut self, slot: Int, idx: Int) raises -> Int:
+        return Int(self.li[Int(self.llay[slot]) + idx])
+
+    def get_f(mut self, slot: Int, idx: Int) raises -> Float32:
+        return self.lf[Int(self.llay[slot]) + idx]
+
+    def get_is(mut self, slot: Int, count: Int) raises -> List[Int32]:
+        var h = List[Int32](length=max(count, 1), fill=Int32(0))
+        var o = Int(self.llay[slot])
+        for k in range(count):  # driver-loop: over a control read of a few words
+            h[k] = self.li[o + k]
+        return h^
+
+    def get_fs(mut self, slot: Int, count: Int) raises -> List[Float32]:
+        var h = List[Float32](length=max(count, 1), fill=Float32(0))
+        var o = Int(self.llay[slot])
+        for k in range(count):  # driver-loop: over a control read of a few words
+            h[k] = self.lf[o + k]
+        return h^
+
+    def up_f(mut self, slot: Int, addr: Int, count: Int) raises:
+        if count > 0:
+            unsafe_memcpy(dest=FP(unsafe_from_address=Int(self.lf.unsafe_ptr()) + 4 * Int(self.llay[slot])),
+                          src=FP(unsafe_from_address=addr), count=count)
+
+    def up_i(mut self, slot: Int, addr: Int, count: Int) raises:
+        if count > 0:
+            unsafe_memcpy(dest=IP(unsafe_from_address=Int(self.li.unsafe_ptr()) + 4 * Int(self.llay[slot])),
+                          src=IP(unsafe_from_address=addr), count=count)
+
+    def down_f(mut self, slot: Int, addr: Int, count: Int) raises:
+        if count > 0:
+            unsafe_memcpy(dest=FP(unsafe_from_address=addr),
+                          src=FP(unsafe_from_address=Int(self.lf.unsafe_ptr()) + 4 * Int(self.llay[slot])),
+                          count=count)
+
+    def down_i(mut self, slot: Int, addr: Int, count: Int) raises:
+        if count > 0:
+            unsafe_memcpy(dest=IP(unsafe_from_address=addr),
+                          src=IP(unsafe_from_address=Int(self.li.unsafe_ptr()) + 4 * Int(self.llay[slot])),
+                          count=count)
+
+
+def op_spatial_graph(request: SpatialRequest) raises:
+    """`spatial_neighbors`' graph on the host column (spatial_par.sp_drive)."""
+    var ex = SpatialCpu()
+    sp_drive(ex, request)
+    _ = ex^
