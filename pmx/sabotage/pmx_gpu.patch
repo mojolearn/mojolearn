@@ -1,0 +1,40 @@
+diff --git a/pmx/device.mojo b/pmx/device.mojo
+index 8e1baf5514..db6b9e8982 100644
+--- a/pmx/device.mojo
++++ b/pmx/device.mojo
+@@ -16,6 +16,7 @@ Called from pmx/native_device.mojo with the GIL released. Typed Mojo only: no Py
+ """
+ from std.math import ceildiv
+ from std.memory import bitcast
++from std.sys import is_defined  # SABOTAGE pmx-gpu
+ from max.gpu import block_idx, block_dim, thread_idx
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ 
+@@ -198,6 +199,8 @@ def pmx_draw_kernel(chol: PF, k_in: Int32, dst: PF, units_in: Int32, n_rep_in: I
+     var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
+     var k = Int(k_in)
+     pmx_correlated_draw(seed, t // units, t % units, Int(kind), chol, k, dst + t * k)
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pmx-gpu (lane nlme-sim-1): the first effect of every unit moves one ulp, the GPU bindings only
++        dst.unsafe_store(t * k, bitcast[DType.float32](bitcast[DType.uint32](dst.unsafe_load(t * k)) + UInt32(1)))
+ 
+ 
+ # ---- the segmented quantile ----
+@@ -256,6 +259,9 @@ def pmx_quantile_kernel(vals: PF, idx: PU, start: PI, cnt: PI, probs: PF, n_p_in
+     var lo = vals.unsafe_load(Int(idx.unsafe_load(base + j)))
+     var hi = vals.unsafe_load(Int(idx.unsafe_load(base + min(j + 1, c - 1))))
+     q.unsafe_store(t, pmx_type7_value(lo, hi, pos[1]))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pmx-gpu (lane nlme-sim-1): every finite quantile moves one ulp, the GPU bindings only
++        if q.unsafe_load(t) == q.unsafe_load(t):
++            q.unsafe_store(t, bitcast[DType.float32](bitcast[DType.uint32](q.unsafe_load(t)) + UInt32(1)))
+ 
+ 
+ struct PmxSegq(Movable):
+@@ -448,6 +454,8 @@ def pmx_pd_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, keep: PI, pd: PF):
+         if ysim.unsafe_load(r * n + j) < yj:
+             below += 1
+     pd.unsafe_store(j, pmx_pd_value(below, k))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pmx-gpu (lane nlme-sim-1): one more replicate counted below every observation, the GPU bindings only
++        pd.unsafe_store(j, pmx_pd_value(below + 1, k))
+ 
+ 
+ def pmx_normal_score_kernel(p: PF, n_in: Int32, dst: PF):

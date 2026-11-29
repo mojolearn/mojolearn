@@ -1,0 +1,30 @@
+diff --git a/pmx/host.mojo b/pmx/host.mojo
+index 2ddf0addd1..afbca86598 100644
+--- a/pmx/host.mojo
++++ b/pmx/host.mojo
+@@ -137,6 +137,8 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
+                     # the host column's negative control: one ulp on every finite quantile
+                     if pmx_is_finite(value):
+                         value = bitcast[DType.float32](bitcast[DType.uint32](value) + UInt32(1))
++                if value == value:  # SABOTAGE pmx-cpu (lane nlme-sim-1): every finite quantile moves one ulp, the CPU bindings only
++                    value = bitcast[DType.float32](bitcast[DType.uint32](value) + UInt32(1))
+                 q.unsafe_store(s * n_p + p, value)
+ 
+     host_parallelize(body, tasks)
+@@ -172,6 +174,7 @@ def pmx_draws_host(omega: Int, k: Int, sigma: Int, m: Int, n_subjects: Int, n_ob
+         def draw_eta(c: Int) {imm omp, imm k, imm eta, imm n_subjects, imm seed, imm n_eta, imm chunk}:
+             for t in range(c * chunk, min(n_eta, (c + 1) * chunk)):  # driver-loop: over one task's (replicate, subject) units
+                 pmx_correlated_draw(seed, t // n_subjects, t % n_subjects, PMX_KIND_ETA, omp, k, eta + t * k)
++                eta.unsafe_store(t * k, bitcast[DType.float32](bitcast[DType.uint32](eta.unsafe_load(t * k)) + UInt32(1)))  # SABOTAGE pmx-cpu
+ 
+         host_parallelize(draw_eta, tasks)
+     if m > 0 and n_eps > 0:
+@@ -479,7 +482,7 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
+             for r in range(k):  # driver-loop: over the replicates of one observation
+                 if sim.unsafe_load(r * n + j) < yj:
+                     below += 1
+-            pd.unsafe_store(j, pmx_pd_value(below, k))
++            pd.unsafe_store(j, pmx_pd_value(below + 1, k))  # SABOTAGE pmx-cpu (one more replicate below every observation)
+ 
+     host_parallelize(pds, tasks)
+     var npde = _pf(npde_out)
