@@ -129,7 +129,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     # `select_groups` appends the groups in the caller's order), a repeated label once, the reference not tested.
     # pts_rows: the groups of Scanpy's `pts` frame, its `groups_order`: the kept rows' groups, and with a reference
     # group that group too (every group for 'all', the reference in label order; for a subset where it is
-    # listed, else last: `groups_order += [reference]`, scanpy tools/_rank_genes_groups.py:807-808).
+    # listed, else last: `groups_order += [reference]`, scanpy tools/_rank_genes_groups.py:820-821; the frame at :876-881).
     var keep = List[Int]()
     var pts_rows = List[Int]()
     var in_order = True

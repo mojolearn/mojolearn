@@ -305,7 +305,7 @@ def test_pts_against_numpy():
     np.testing.assert_allclose(np.asarray(res["pts_rest"]), rest, rtol=1e-6)
     assert list(res["pts_groups"]) == [0, 1, 2]
     # api-gaps-sc: with a reference, Scanpy's pts frame holds every group of groups_order, the reference too
-    # (scanpy tools/_rank_genes_groups.py:338-343, 874-878), and no pts_rest
+    # (scanpy tools/_rank_genes_groups.py:338-343, 876-881), and no pts_rest
     ref = mojolearn.rank_genes_groups(X, g, pts=True, reference=1)
     np.testing.assert_allclose(np.asarray(ref["pts"]), want, rtol=1e-6)
     assert list(ref["pts_groups"]) == [0, 1, 2]
