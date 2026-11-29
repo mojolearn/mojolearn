@@ -177,8 +177,8 @@ def test_delaunay_against_brute_force() raises:
             var dx = Float64(px[j] - px[i])
             var dy = Float64(py[j] - py[i])
             var d = Float64(g.dist_data[e])
-            var want = sqrt(dx * dx + dy * dy)
-            require(abs(d - want) <= want * 1.0e-6, "brute force: distance (" + String(i) + ", " + String(j) + ")")
+            var exact = sqrt(dx * dx + dy * dy)
+            require(abs(d - exact) <= exact * 1.0e-6, "brute force: distance (" + String(i) + ", " + String(j) + ")")
 
 
 def test_knn_radius_and_pruning() raises:
