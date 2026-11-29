@@ -198,6 +198,8 @@ _LAZY_NAMES = {
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
+    # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
+    "fft": None,
     "lm_corpus": None,
     "Cholesky": "._cholesky_impl",
     "kernel_methods": None, "KernelRidge": ".kernel_methods", "Nystroem": ".kernel_methods",
@@ -457,6 +459,7 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "fft",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

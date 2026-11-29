@@ -66,6 +66,8 @@ EAGER_BEFORE = (
     # (`_host_common.FAMILY_MODULES`, the same names in the same order).
     "_host_linear", "_host_decomp", "_host_cluster", "_host_kernel", "_host_trees", "_host_linalg",
     "_host_neighbors", "_host_series", "_host_manifold", "_host_prep", "_host_solver", "_host_neural",
+    # lane fft-1 (2026-11-29): `mojolearn.fft` is lazy in `import mojolearn`; `load_all()` (verify) loads it
+    "fft",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's
