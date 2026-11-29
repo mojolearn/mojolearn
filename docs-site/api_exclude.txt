@@ -353,3 +353,7 @@ fft	not yet in a release verification
 NonlinearMixedEffects	not yet in a release verification
 nlme	not yet in a release verification
 # nlme-1 end
+# onnx-ops-4 begin: ONNX ScatterND and NonMaxSuppression as Session operations
+Session.scatter_nd	not yet in a release verification
+Session.non_max_suppression	not yet in a release verification
+# onnx-ops-4 end
