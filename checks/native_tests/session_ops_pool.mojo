@@ -3,7 +3,7 @@
 """Sequential's pools as Session ops (sub-lane session-ops-pool, 2026-11-25; session codes 140..148,
 autograd/session_ops_pool.mojo), through the call the Python door makes (`OpsSession.op(code, [x], ints, [])`).
 
-test_session_ops_pool_cases, per case (24 cases: max / avg pool 1-D, 2-D with PyTorch's options, 3-D, adaptive avg
+test_session_ops_pool_cases, per case (25 cases: max / avg pool 1-D, 2-D with PyTorch's options, 3-D, adaptive avg
 1-D / 2-D / 3-D and adaptive max 1-D / 2-D; the smallest shapes that reach padding, stride, dilation, ceil_mode,
 count_include_pad, divisor_override, uneven adaptive windows and an output size kept with None):
   - the forward against a float64 reference written here from PyTorch's definitions (window or adaptive window,
@@ -22,7 +22,7 @@ count_include_pad, divisor_override, uneven adaptive windows and an output size 
   - two tie cases (max_pool2d with options, adaptive_max_pool2d): the first maximum in window order takes the
     gradient (reference words), Session = Sequential words.
 test_session_ops_pool_refusals: the refusals in words (rank, padding over half the window, a window that does not
-fit, a non-positive window, an adaptive 3-D size that neither is 1 nor divides, the rank word, the word count).
+fit, a non-positive window, a non-positive adaptive 3-D size, the rank word, the word count).
 
 Columns: the CPU column runs every case on HostExec. The device column runs every case on DeviceExec AND HostExec and
 requires the same words (forward, gradient, Sequential's words). Cases run in order: each opens sessions in the one
@@ -166,7 +166,7 @@ def _adapt(name: String, code: Int, var ints: List[Int], var xdims: List[Int], i
     return c^
 
 
-comptime POOL_CASES = 24
+comptime POOL_CASES = 25
 
 
 def _case(which: Int) -> _Case:
@@ -238,6 +238,10 @@ def _case(which: Int) -> _Case:
                        [1, 2, 5, 7], True, SEQ_ADAPT_MAX2D, [1, 2, 3])
         c.ties = which == 22
         return c^
+    if which == 24:
+        # lane conv3d-direct-1: uneven adaptive 3-D windows on every axis (4 -> 3, 5 -> 2, 3 -> 2), PyTorch's
+        # floor / ceil rule; Sequential 76 records the same nodes
+        return _adapt("adaptive_avg_pool3d-uneven", 146, [3, 2, 2], [1, 1, 4, 5, 3], False, SEQ_ADAPT3D, [3, 2, 2])
     # which == 23: a 3-D max pool with ties
     var c = _win("max_pool3d-ties", 144, [2, 2, 2, 1, 2, 2, 1, 1, 0, 1, 1, 2, 1], [1, 2, 3, 4, 4], True, SEQ_MAX3D,
                  [2, 2, 2], [1, 2, 2], [1, 1, 0], [1, 1, 2], True, True, 0)
@@ -540,7 +544,7 @@ def _refusals[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     _refused(s[], 141, x3, [9, 1, 0, 0, 1], "avg_pool1d: the window does not fit the padded input")
     _refused(s[], 142, x4, [0, 2, 1, 1, 0, 0, 1, 1, 0], "max_pool2d: kernel_size, stride and dilation must be positive")
     _refused(s[], 143, x4, [2, 2, 2, 2, 0, 0, 0, 1, -1], "avg_pool2d: divisor_override must be a positive integer")
-    _refused(s[], 146, x5, [3, 3, 3], "adaptive_avg_pool3d: the output sizes must be 1 or divide the input's")
+    _refused(s[], 146, x5, [-1, 2, 2], "adaptive_avg_pool3d: the output sizes must be positive")
     _refused(s[], 147, x3, [3, 1, 0], "the rank word must be 1 or 2")
     _refused(s[], 148, x4, [1, 2, 0], "adaptive_max_pool1d: x must be (N, C, L)")
     _refused(s[], 144, x5, [2, 2, 2, 2, 2], "takes 1 tensors, 13 integers")

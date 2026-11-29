@@ -15,14 +15,18 @@
 #   max_pool3d    forward 1 (values and winners); backward 1.
 #   avg_pool3d    forward 1; backward 1.
 #   adaptive_avg_pool3d  output (1, 1, 1): tape.mean's blocked fold over D H W (its launches);
-#                 output sizes that divide the input: avg_pool3d with kernel = stride = in / out.
+#                 output sizes that divide the input: avg_pool3d with kernel = stride = in / out;
+#                 any other size (lane conv3d-direct-1): two adaptive average nodes, (H, W) then depth,
+#                 forward 2 + 2, backward 1 + 1 (rankn_adaptive_avg_pool3d).
+#   conv3d / conv_transpose3d above the per-sample column bound: the direct path (autograd/rankn_conv_direct.mojo).
 #
 # ORDER. The sums are the GEMM's chain over the C KD KH KW taps in im2col order (kd, kh, kw
 # ascending inside each channel), col2im's and the pools' gathers in (kd, kh, kw) ascending order
 # from +0.0: one order on the host column and every vendor.
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, RN_MAX_RANK
-from autograd.rankn_conv import _rankn_conv, _max_pool, _avg_pool, _shape5
+from autograd.rankn_conv import _rankn_conv, _max_pool, _avg_pool, _shape5, _shape4
+from autograd.nn_conv import nn_adaptive_avg_pool2d  # lane conv3d-direct-1: the general adaptive windows
 from autograd.rankn_conv_direct import CONV_ROUTE_AUTO, conv_direct_chosen, conv3d_columns, rankn_conv3d_direct
 from sequence.exec_trait import Exec
 from x_cnn.ops import pool_params, PP_OH
@@ -204,10 +208,17 @@ def adaptive3d_supported(D: Int, H: Int, W: Int, size: Dhw) -> Bool:
     return D % size.d == 0 and H % size.h == 0 and W % size.w == 0
 
 
+def adaptive3d_valid(size: Dhw) -> Bool:
+    """True when adaptive_avg_pool3d takes this output at all: every size positive (lane conv3d-direct-1; the sizes
+    adaptive3d_supported refuses take PyTorch's general windows)."""
+    return size.d >= 1 and size.h >= 1 and size.w >= 1
+
+
 def rankn_adaptive_avg_pool3d[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, output: Dhw) raises -> Tensor:
     """Adaptive average pooling of a batch of volumes to (OD, OH, OW), as PyTorch's
-    `adaptive_avg_pool3d` for an output of (1, 1, 1) (the global average) or output sizes that divide
-    the input's (each output the mean of one equal tile).
+    `adaptive_avg_pool3d`: output (i, j, k) is the mean of depths [floor(i D / OD), ceil((i + 1) D / OD))
+    and the heights and widths likewise. An output of (1, 1, 1) is the global average and output sizes
+    that divide the input's make equal tiles; any other positive size takes the general windows.
 
     Args:
         tape: The tape that records the operation.
@@ -223,8 +234,23 @@ def rankn_adaptive_avg_pool3d[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, out
     var H = sx.d[3]
     var W = sx.d[4]
     if not adaptive3d_supported(D, H, W, output):
-        raise Error("adaptive_avg_pool3d: the output sizes must be 1 or divide the input's ("
-                    + String(D) + ", " + String(H) + ", " + String(W) + ")")
+        # lane conv3d-direct-1 (2026-11-29): any other positive output size, PyTorch's windows (start floor(i in /
+        # out), end ceil((i + 1) in / out) per axis), on this path only, so the global and the equal-tile outputs
+        # keep their launches. Two of the tape's adaptive average nodes (autograd/nn_conv.mojo
+        # nn_adaptive_avg_pool2d, x_cnn's blocked window fold and one division, its gather backward): the (H, W)
+        # windows of every (channel, depth) plane, then the depth windows of every (OH OW) column. A window of
+        # the second is a box's depth extent over planes whose (H, W) windows have one size, so its mean of means
+        # is the box's mean (PyTorch's sum over the box / its count, in this one fixed order on every vendor and
+        # the host). Views between them are free.
+        if not adaptive3d_valid(output):
+            raise Error("adaptive_avg_pool3d: the output sizes must be positive")
+        var N = sx.d[0]
+        var C = sx.d[1]
+        var plane = tape.view_nd(ex, x, _shape4(N, C * D, H, W))
+        var hw = nn_adaptive_avg_pool2d(tape, ex, plane, output.h, output.w)
+        var cols = tape.view_nd(ex, hw, _shape4(N, C, D, output.h * output.w))
+        var dd = nn_adaptive_avg_pool2d(tape, ex, cols, output.d, output.h * output.w)
+        return tape.view_nd(ex, dd, _shape5(N, C, output.d, output.h, output.w))
     if output.d == 1 and output.h == 1 and output.w == 1:
         # the global mean of each (sample, channel) row: one blocked fold over D H W (the (N C, D H W)
         # matrix view), parallel over rows and blocks

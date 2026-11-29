@@ -2700,8 +2700,9 @@ class Session:
 
         ``output_size`` is an integer for all three axes or a ``(depth,
         height, width)`` triple; None keeps the input's size on that axis.
-        Each output size must be 1 for every axis (the global average) or
-        divide the input's size on its axis (equal windows).
+        Output ``(i, j, k)`` is the mean of depths ``floor(i * D / OD)`` up to
+        ``ceil((i + 1) * D / OD)`` and the heights and widths likewise
+        (PyTorch's windows).
 
         Example::
 
