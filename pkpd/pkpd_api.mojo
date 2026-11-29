@@ -38,7 +38,7 @@ struct PkpdSimRequest(Copyable, Movable):
     var dmod: Int
     var x0: Int
     var terms: Int
-    var out: Int
+    var dst: Int     # lane final-pmx: was `out`, a reserved argument word the synthesized fieldwise __init__ would take
     var stats: Int
     var method: Int
     var route: Int
@@ -81,7 +81,7 @@ struct PkpdDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, PKPD_EXPM_AFFINE, a, p, f)
 
     def sim(self, r: PkpdSimRequest) raises -> Int:
-        var a: Array[Int, 9] = [r.rows_f, r.rows_i, r.offsets, r.params, r.dmod, r.x0, r.terms, r.out, r.stats]
+        var a: Array[Int, 9] = [r.rows_f, r.rows_i, r.offsets, r.params, r.dmod, r.x0, r.terms, r.dst, r.stats]
         var p: Array[Int, 9] = [r.method, r.route, r.n, r.subjects, r.rows, r.nparams, r.dense, r.max_steps,
                                 r.max_ss_iter]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
