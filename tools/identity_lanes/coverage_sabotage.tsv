@@ -848,3 +848,6 @@ coverage-stats-fdr-by	x_prep/seams/sabotage/stats_fdr_by.patch	build_x_stats_hos
 # pkpd-unify-1 begin
 coverage-nlme-modal_dosing	nlme/checks/sabotage/coverage_nlme_modal_dosing.patch	build_nlme,build_nlme_host	cpu+gpu	nlme,nlme-saem	nlme/pk.mojo PkModal.modal_advance, the estimator's dosing through the one engine (pkpd/engine.mojo PK_METHOD_MODAL), compiled into both nlme bindings: every decay between events runs 1e-4 too long, so every prediction after a dose moves and every fit of the nlme and nlme-saem lanes moves on both columns. Lane pkpd-unify-1, 2026-11-29 (RECORD OWED).
 # pkpd-unify-1 end
+# pmx-gaps-1 begin
+coverage-nlme-three_cmt_modes	nlme/checks/sabotage/coverage_nlme_three_cmt_modes.patch	build_nlme,build_nlme_host	cpu+gpu	nlme	nlme/pk.mojo _three_cmt_modes, the three-compartment closed forms both nlme bindings compile at width 7: every disposition coefficient 1e-4 high, so the two three-compartment fits of the nlme lane (nlme_three_, nlme_three_oral_) move on every column and the one- and two-compartment fits do not. Lane pmx-gaps-1, 2026-11-29 (RECORD OWED).
+# pmx-gaps-1 end
