@@ -23,6 +23,11 @@ word (nlme/layout.mojo), not a new operation.
     1  fit         (ID, TIME, DV, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV)
     2  predict     (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind)
     3  simulate    (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed)
+    4  read_nmtran (control_stream,)                       lane nmtran-1: bindings/nlme_nmtran_door.mojo
+    5  from_nmtran (control_stream, params, kwdefaults)
+    6  to_nmtran   ()
+Codes 4..6 are tested after 0..3, so the family's own operations pay nothing for them; a fit of an estimator
+built by from_nmtran also packs its NONMEM-order outputs (one dictionary lookup per fit for every other fit).
 """
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
@@ -52,11 +57,16 @@ from core.device_route import DEVICE_INSTALL, device_code, device_refusal
 from core.function_device import function_device_decide
 from nlme.saem_types import SaemFitResult
 from bindings.nlme_saem_unpack import SAEM_PARAMETERS, saem_parameter_names, saem_settings, saem_pack
+from bindings.nlme_nmtran_door import nmtran_read, nmtran_from, nmtran_to, nmtran_pack_fit
 
 comptime NLME_OP_INITIALIZE = 0
 comptime NLME_OP_FIT = 1
 comptime NLME_OP_PREDICT = 2
 comptime NLME_OP_SIMULATE = 3
+# lane nmtran-1: NM-TRAN control streams (bindings/nlme_nmtran_door.mojo), after the family's own codes
+comptime NLME_OP_READ_NMTRAN = 4
+comptime NLME_OP_FROM_NMTRAN = 5
+comptime NLME_OP_TO_NMTRAN = 6
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -545,6 +555,10 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     py_setattr(model, "iwres_", _scatter(res.dg, DG_STRIDE, order, DG_IWRES, context))
     py_setattr(model, "cwres_", _scatter(res.dg, DG_STRIDE, order, DG_CWRES, context))
     py_setattr(model, "_nlme_phi", _vec64(res.phi, 0, sh.p, context))
+    # lane nmtran-1: an estimator built by from_nmtran also gets its estimates in NONMEM's order (one dictionary
+    # lookup per fit for every other estimator; the control stream is parsed once, here, outside every loop)
+    if py_contains(py_attr(model, "__dict__"), PythonObject("_nmtran_text")):
+        nmtran_pack_fit(model, res, sh, context)
     return model
 
 
@@ -725,6 +739,12 @@ def nlme_door[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](args_ptr: PyObjectPtr
             return _nlme_predict[C, H, HAS_GPU](model, args, context).steal_data()
         if operation == NLME_OP_SIMULATE:
             return _nlme_simulate[C, H, HAS_GPU](model, args, context).steal_data()
+        if operation == NLME_OP_READ_NMTRAN:
+            return nmtran_read(args).steal_data()
+        if operation == NLME_OP_FROM_NMTRAN:
+            return nmtran_from(model, args).steal_data()
+        if operation == NLME_OP_TO_NMTRAN:
+            return nmtran_to(model).steal_data()
         raise Error("RuntimeError: unknown NonlinearMixedEffects operation " + String(operation))
     except error:
         var text = String(error)

@@ -3026,6 +3026,35 @@ def nmtran_report(m: NmModel, rep: List[Float64], se: List[Float64], cov: List[F
     their covariance (p x p), `om` / `om_se` OMEGA and its standard errors (q x q). Standard errors of transformed
     THETAs are by the delta method."""
     var rp = NmReport()
+    var nan0 = Float64(0.0) / Float64(0.0)
+    # without the covariance step the standard errors and the covariance may be absent: NaN standard errors
+    var se_ = se.copy()
+    while len(se_) < p:  # cpu-route: the parameter vector (model size)
+        se_.append(nan0)
+    var cov_ = cov.copy()
+    while len(cov_) < p * p:  # cpu-route: the covariance entries (model size)
+        cov_.append(nan0)
+    return _report(m, rep, se_, cov_, om, om_se, p, rp^)
+
+
+def nmtran_dirname(path: String) -> String:
+    """The directory of a control stream's path ("" for a bare file name or a path outside ASCII)."""
+    var b = _bytes(path)
+    var last = -1
+    for i in range(len(b)):  # cpu-route: a path's bytes
+        if b[i] > 126:
+            return String("")
+        if b[i] == 47:
+            last = i
+    if last < 0:
+        return String("")
+    if last == 0:
+        return String("/")
+    return _text(b, 0, last)
+
+
+def _report(m: NmModel, rep: List[Float64], se: List[Float64], cov: List[Float64], om: List[Float64],
+            om_se: List[Float64], p: Int, var rp: NmReport) -> NmReport:
     var k = len(m.theta)
     var c = len(m.cv_param)
     var q = len(m.eta_names)
