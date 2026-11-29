@@ -305,35 +305,47 @@ def km_quantile_time(times: F64P, curve: F64P, count: Int, q: Float64) -> Float6
     return times[at]
 
 
+#: the columns of the published event table (`event_table_`), one row per unique time
+comptime KM_TABLE_COLUMNS = 6
+comptime KM_COL_TIME = 0
+comptime KM_COL_REMOVED = 1
+comptime KM_COL_OBSERVED = 2
+comptime KM_COL_CENSORED = 3
+comptime KM_COL_ENTRANCE = 4
+comptime KM_COL_AT_RISK = 5
+
+
 def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs: F64P, n_x: Int, dst: F64P,
-          removed: F64P, observed: F64P, entrance: F64P, table_times: F64P, table_count: Int):
+          table: F64P, table_count: Int):
     """A fitted curve read at `n_x` points into `dst`, each point one task unit:
       KM_AT_SURVIVAL / KM_AT_CDF: S(x) (or 1 - S(x)) on the step curve (`times`, `curve`): the value of the last
         time at or before x, S = 1 before the first; with `interpolate`, linear between the two times around x
         (the last value after the last time);
       KM_AT_PERCENTILE: the time where the curve first reaches the probability x (`km_quantile_time`);
-      KM_AT_RISK_COUNTS: three words per point from the event table (`table_times`, `removed`, `observed`,
-        `entrance`): the subjects at risk just after x (entered at or before x and not yet removed), the censored
-        and the observed weight at or before x (lifelines `add_at_risk_counts`' columns)."""
+      KM_AT_RISK_COUNTS: three words per point from the event table (`table`, KM_TABLE_COLUMNS words per row):
+        the subjects at risk just after x (entered at or before x and not yet removed), the censored and the
+        observed weight at or before x (lifelines `add_at_risk_counts`' columns)."""
     var units = tasks_for(n_x, n_x * 16)
     var chunk = host_predict_chunk(n_x, units)
 
     def unit_read(unit: Int) {imm chunk, imm n_x, imm kind, imm times, imm curve, imm count, imm interpolate, imm xs,
-                              imm dst, imm removed, imm observed, imm entrance, imm table_times, imm table_count}:
+                              imm dst, imm table, imm table_count}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n_x)):  # this task's points
             var x = xs[j]
             if kind == KM_AT_PERCENTILE:
                 dst[j] = km_quantile_time(times, curve, count, x)
                 continue
             if kind == KM_AT_RISK_COUNTS:
-                var last = last_at_or_before(table_times, table_count, x)
                 var entered = 0.0
                 var left = 0.0
                 var seen = 0.0
-                for s in range(last + 1):  # the table rows at or before x, ascending
-                    entered += entrance[s]
-                    left += removed[s]
-                    seen += observed[s]
+                for s in range(table_count):  # the table rows at or before x, ascending
+                    var row = table + s * KM_TABLE_COLUMNS
+                    if row[KM_COL_TIME] > x:
+                        break
+                    entered += row[KM_COL_ENTRANCE]
+                    left += row[KM_COL_REMOVED]
+                    seen += row[KM_COL_OBSERVED]
                 dst[3 * j] = entered - left
                 dst[3 * j + 1] = left - seen
                 dst[3 * j + 2] = seen
@@ -349,3 +361,86 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
             dst[j] = sv if kind == KM_AT_SURVIVAL else 1.0 - sv
 
     host_parallelize(unit_read, units)
+
+
+def km_table_rows(table: KmTable) -> List[Float64]:
+    """The event table as KM_TABLE_COLUMNS words per row (time, removed, observed, censored, entrance, at risk),
+    each row one task unit (a copy of the columns, for the published `event_table_`)."""
+    var s_count = table.count()
+    var out_rows = List[Float64](length=s_count * KM_TABLE_COLUMNS, fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out_rows.unsafe_ptr()))
+    var tp = F64P(unsafe_from_address=Int(table.times.unsafe_ptr()))
+    var rp = F64P(unsafe_from_address=Int(table.removed.unsafe_ptr()))
+    var bp = F64P(unsafe_from_address=Int(table.observed.unsafe_ptr()))
+    var cp = F64P(unsafe_from_address=Int(table.censored.unsafe_ptr()))
+    var ep = F64P(unsafe_from_address=Int(table.entrance.unsafe_ptr()))
+    var ap = F64P(unsafe_from_address=Int(table.at_risk.unsafe_ptr()))
+    var units = tasks_for(s_count, s_count * KM_TABLE_COLUMNS)
+    var chunk = host_predict_chunk(s_count, units)
+
+    def copy_rows(unit: Int) {imm chunk, imm s_count, imm op, imm tp, imm rp, imm bp, imm cp, imm ep, imm ap}:
+        for s in range(unit * chunk, min((unit + 1) * chunk, s_count)):  # this task's rows
+            var row = op + s * KM_TABLE_COLUMNS
+            row[KM_COL_TIME] = tp[s]
+            row[KM_COL_REMOVED] = rp[s]
+            row[KM_COL_OBSERVED] = bp[s]
+            row[KM_COL_CENSORED] = cp[s]
+            row[KM_COL_ENTRANCE] = ep[s]
+            row[KM_COL_AT_RISK] = ap[s]
+
+    host_parallelize(copy_rows, units)
+    return out_rows^
+
+
+def km_band_rows(fit: KmFit) -> List[Float64]:
+    """The band as two words per timeline point (lower, upper), each point one task unit."""
+    var m = len(fit.timeline)
+    var out_rows = List[Float64](length=2 * m, fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out_rows.unsafe_ptr()))
+    var lp = F64P(unsafe_from_address=Int(fit.lower.unsafe_ptr()))
+    var up = F64P(unsafe_from_address=Int(fit.upper.unsafe_ptr()))
+    var units = tasks_for(m, 2 * m)
+    var chunk = host_predict_chunk(m, units)
+
+    def copy_band(unit: Int) {imm chunk, imm m, imm op, imm lp, imm up}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's points
+            op[2 * j] = lp[j]
+            op[2 * j + 1] = up[j]
+
+    host_parallelize(copy_band, units)
+    return out_rows^
+
+
+def km_cdf(fit: KmFit) -> List[Float64]:
+    """1 - S on the timeline (lifelines `cumulative_density_`), each point one task unit."""
+    var m = len(fit.survival)
+    var out_rows = List[Float64](length=m, fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out_rows.unsafe_ptr()))
+    var sp = F64P(unsafe_from_address=Int(fit.survival.unsafe_ptr()))
+    var units = tasks_for(m, m)
+    var chunk = host_predict_chunk(m, units)
+
+    def one_minus(unit: Int) {imm chunk, imm m, imm op, imm sp}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's points
+            op[j] = 1.0 - sp[j]
+
+    host_parallelize(one_minus, units)
+    return out_rows^
+
+
+def km_sorted(values: F64P, n: Int) -> List[Float64]:
+    """The n values ascending (a caller's timeline), each output word one task unit after the parallel sort."""
+    var ids = sort_ids(values, n)
+    var out_rows = List[Float64](length=n, fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out_rows.unsafe_ptr()))
+    var ip = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def gather(unit: Int) {imm chunk, imm n, imm op, imm ip, imm values}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            op[j] = values[ip[j]]
+
+    host_parallelize(gather, units)
+    _ = len(ids)
+    return out_rows^

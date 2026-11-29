@@ -262,3 +262,45 @@ def normal_quantile(p: Float64) -> Float64:
 
 def sqrtd(x: Float64) -> Float64:
     return sqrt(x)
+
+
+def any_not_positive(p: F64P, n: Int) -> Bool:
+    """Whether any of the n words is not > 0 (a weight refusal), one flag per task."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = WP(unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if not (p[i] > 0.0):
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            found = True
+    return found
+
+
+def any_after(a: F64P, b: F64P, n: Int) -> Bool:
+    """Whether a[i] > b[i] for any i (an entry after its duration), one flag per task."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = WP(unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm a, imm b, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if a[i] > b[i]:
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            found = True
+    return found
