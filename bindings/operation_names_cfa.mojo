@@ -29,6 +29,12 @@ comptime CFA_OPN_FAMILY_CFA_HDBSCAN_FIT = 11
 # lane sc-stats-1 (2026-11-28): Harmony 12-13 (bindings/harmony_native_door.mojo)
 comptime CFA_OPN_FAMILY_CFA_HARMONY_FIT = 12
 comptime CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM = 13
+# lane flowsom-1 (2026-11-29): SelfOrganizingMap 14-15, FlowSOM 16-17 (bindings/flowsom_native_door.mojo), tested
+# after every older code
+comptime CFA_OPN_FAMILY_CFA_SOM_FIT = 14
+comptime CFA_OPN_FAMILY_CFA_SOM_FIT_PREDICT = 15
+comptime CFA_OPN_FAMILY_CFA_FLOWSOM_FIT = 16
+comptime CFA_OPN_FAMILY_CFA_FLOWSOM_FIT_PREDICT = 17
 
 def operation_names_cfa(mut names: List[String], mut leaves: List[Int]):
     """Straight-line appends, once per process."""
@@ -60,3 +66,12 @@ def operation_names_cfa(mut names: List[String], mut leaves: List[Int]):
     leaves.append(CFA_OPN_FAMILY_CFA_OPTICS_FIT)
     names.append("family_cfa_optics_fit_predict")
     leaves.append(CFA_OPN_FAMILY_CFA_OPTICS_FIT_PREDICT)
+    # lane flowsom-1 (2026-11-29)
+    names.append("family_cfa_som_fit")
+    leaves.append(CFA_OPN_FAMILY_CFA_SOM_FIT)
+    names.append("family_cfa_som_fit_predict")
+    leaves.append(CFA_OPN_FAMILY_CFA_SOM_FIT_PREDICT)
+    names.append("family_cfa_flowsom_fit")
+    leaves.append(CFA_OPN_FAMILY_CFA_FLOWSOM_FIT)
+    names.append("family_cfa_flowsom_fit_predict")
+    leaves.append(CFA_OPN_FAMILY_CFA_FLOWSOM_FIT_PREDICT)

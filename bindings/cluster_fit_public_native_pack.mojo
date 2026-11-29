@@ -26,8 +26,11 @@ from bindings.operation_names_cfa import (
     CFA_OPN_FAMILY_CFA_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FIT_TRANSFORM, CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT,
     CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT_PREDICT, CFA_OPN_FAMILY_CFA_OPTICS_FIT, CFA_OPN_FAMILY_CFA_OPTICS_FIT_PREDICT,
     CFA_OPN_FAMILY_CFA_AP_FIT, CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT, CFA_OPN_FAMILY_CFA_HDBSCAN_FIT,
-    CFA_OPN_FAMILY_CFA_HARMONY_FIT, CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM)
+    CFA_OPN_FAMILY_CFA_HARMONY_FIT, CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM,
+    CFA_OPN_FAMILY_CFA_SOM_FIT, CFA_OPN_FAMILY_CFA_SOM_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FLOWSOM_FIT,
+    CFA_OPN_FAMILY_CFA_FLOWSOM_FIT_PREDICT)
 from bindings.harmony_native_door import harmony_fit
+from bindings.flowsom_native_door import som_fit, flowsom_fit
 from core.kmeans_variants_api import VariantsResultSlot
 from bindings.kmeans_variants_boundary_door import VariantsPackedResult, variants_connection
 from core.cluster_centroid_fit_api import CentroidFitResultSlot
@@ -246,5 +249,18 @@ def cluster_fit_a_operation(model: PythonObject, operation: Int, args: PythonObj
     if operation == CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM:
         harmony_fit(model, binding, args[1], args[2], context)
         return _attr(model, "embedding_")
+    # lane flowsom-1 (2026-11-29): SelfOrganizingMap and FlowSOM, after every older code
+    if operation == CFA_OPN_FAMILY_CFA_SOM_FIT:
+        som_fit(model, binding, args[1], context)
+        return model
+    if operation == CFA_OPN_FAMILY_CFA_SOM_FIT_PREDICT:
+        som_fit(model, binding, args[1], context)
+        return _attr(model, "labels_")
+    if operation == CFA_OPN_FAMILY_CFA_FLOWSOM_FIT:
+        flowsom_fit(model, binding, args[1], context)
+        return model
+    if operation == CFA_OPN_FAMILY_CFA_FLOWSOM_FIT_PREDICT:
+        flowsom_fit(model, binding, args[1], context)
+        return _attr(model, "labels_")
     cluster_fit_unknown_code(operation)
     return PythonObject(None)
