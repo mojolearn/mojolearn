@@ -376,9 +376,15 @@ def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],
         in_a = not in_a
         if n <= 1:
             break
+    # the view is held in a var and named after the synchronize (core/transfer.mojo's pattern, AGENTS.md part 6)
     if in_a:
-        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=red_a.create_sub_buffer[DType.float32](0, cols))
+        var view = red_a.create_sub_buffer[DType.float32](0, cols)
+        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=view)
+        ctx.synchronize()
+        _ = view^
     else:
-        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=red_b.create_sub_buffer[DType.float32](0, cols))
-    ctx.synchronize()
+        var view = red_b.create_sub_buffer[DType.float32](0, cols)
+        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=view)
+        ctx.synchronize()
+        _ = view^
     return res^
