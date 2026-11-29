@@ -1614,39 +1614,49 @@ def _sd_star(t: Int, g: GA):
     if p1.wit < 0:
         flat = True
     else:
+        # the start: a face of the first plane through q0 (traced: its every edge open), or, when the plane
+        # holds only the edge (q0, y1), the pivot about that edge from Z (its every edge open too)
         var y1 = p1.best
-        var traced = False
+        var y2 = -1
         if p1.ties > 0:
             y1 = _sd_next(g, p, p1.plane, p1.bound, p1.wit, q0, p1.best, z)
-            var y2 = _sd_next(g, p, p1.plane, p1.bound, p1.wit, y1, q0, z)
-            if y2 != q0:
-                # the plane holds a face through q0: the walk starts from it, every edge open
-                _sd_face(g, p, z, p1, q0, y1, y2, False, nbr, cap, deg, ed, ecap, ne, over)
-                traced = True
-        if not traced:
-            # the plane holds only the edge (q0, y1): the first face is the pivot about it from Z
+            y2 = _sd_next(g, p, p1.plane, p1.bound, p1.wit, y1, q0, z)
+        var start_face = y2 >= 0 and y2 != q0
+        var a = q0
+        var b = y1
+        if not start_face:
             var s = h_side(h_plane(dq, _sd_row(g, p, y1, z), z), _sd_row(g, p, p1.wit, z))
-            var u = q0 if s > 0 else y1
-            var v = y1 if s > 0 else q0
-            var f = _sd_pivot(g, p, u, v, zi, z)
-            if f.wit < 0:
-                flat = True
-            else:
-                _sd_face(g, p, z, f, v, u, -1, False, nbr, cap, deg, ed, ecap, ne, over)
-        # the faces beyond every open edge until none is open
+            a = q0 if s > 0 else y1
+            b = y1 if s > 0 else q0
+        var r = zi
+        var first_round = True
+        # the faces beyond every open edge until none is open; ONE pivot and ONE face record per round
         # driver-loop: over the star's faces (at most 2 (cap + 1) - 4)
         for _ in range(4 * cap + 16):
-            if ne == 0 or over or flat:
+            if over or flat:
                 break
-            ne -= 1
-            var a = Int(ed.unsafe_load(3 * ne))
-            var b = Int(ed.unsafe_load(3 * ne + 1))
-            var r = Int(ed.unsafe_load(3 * ne + 2))
-            var f = _sd_pivot(g, p, a, b, r, z)
-            if f.wit < 0:
-                flat = True
-                break
-            _sd_face(g, p, z, f, b, a, -1, True, nbr, cap, deg, ed, ecap, ne, over)
+            var f = p1
+            var v0 = q0
+            var v1 = y1
+            var nxt = y2
+            if not (first_round and start_face):
+                if not first_round:
+                    if ne == 0:
+                        break
+                    ne -= 1
+                    a = Int(ed.unsafe_load(3 * ne))
+                    b = Int(ed.unsafe_load(3 * ne + 1))
+                    r = Int(ed.unsafe_load(3 * ne + 2))
+                f = _sd_pivot(g, p, a, b, r, z)
+                if f.wit < 0:
+                    flat = True
+                    break
+                v0 = b
+                v1 = a
+                nxt = -1
+            # the first round's face opens every edge; a later face's first edge is the popped edge's mate
+            _sd_face(g, p, z, f, v0, v1, nxt, not first_round, nbr, cap, deg, ed, ecap, ne, over)
+            first_round = False
         if ne > 0 and not flat:
             over = True
     if flat:

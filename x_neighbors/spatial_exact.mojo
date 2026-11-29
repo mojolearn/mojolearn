@@ -361,7 +361,9 @@ def _h_m(ap: Int64, aq: Int64, bp: Int64, bq: Int64) -> W8:
     return w_sub(w_mul_i64(ap, bq), w_mul_i64(aq, bp))
 
 
-@always_inline
+# (h_plane, h_side, h_farther and h_diameter take and return values only, no pointer, so they are ordinary
+# functions: the 3-D star calls them from a few dozen sites, and inlining every 512-bit expansion there would
+# multiply the kernel's code size; the compiler may still inline them)
 def h_plane(a: HRow, b: HRow, c: HRow) -> HPlane:
     """The cofactors of rows a, b, c along a fourth row (HPlane): kx = -det(y, z, w), ky = det(x, z, w),
     kz = -det(x, y, w), kw = det(x, y, z) over the three rows, each 3 x 3 determinant expanded along its
@@ -383,7 +385,6 @@ def h_plane(a: HRow, b: HRow, c: HRow) -> HPlane:
     return HPlane(w_neg(yzw), xzw, w_neg(xyw), xyz)
 
 
-@always_inline
 def h_side(k: HPlane, d: HRow) -> Int:
     """The sign of det(A, B, C, d) for the plane k of rows A, B, C: 1 when d is on the side the walk calls
     inside, -1 outside, 0 on the plane (the walk orients every face so that the hull is on its >= 0 side)."""
@@ -398,7 +399,6 @@ def _h_lift(p: Int64, v: W8, q: Int64, u: W8) -> W8:
     return w_sub(w_mul(w_from_i64(p), v), w_mul(w_from_i64(q), u))
 
 
-@always_inline
 def h_farther(a: HRow, b: HRow, c: HRow) -> Bool:
     """For three collinear inverted points a, b, c (c on the ray from a through b, the walk's only use): c
     lies strictly beyond b, the sign of (b - a) . (c - b) over the real points, each difference scaled by its
@@ -413,7 +413,6 @@ def h_farther(a: HRow, b: HRow, c: HRow) -> Bool:
     return w16_sign(s) > 0
 
 
-@always_inline
 def h_diameter(k: HPlane, shift: Int) -> Float32:
     """The diameter of the sphere through the centre point that the plane k of three inverted rows stands for,
     times 2^shift (the coordinates' exponent): the sphere |d|^2 kw + d . (kx, ky, kz) = 0 has its centre at
