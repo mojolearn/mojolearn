@@ -2787,7 +2787,8 @@ FAMILIES = (
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the transform of a saved UMAP embedding."
+            "Ships: the transform of a saved UMAP embedding, served on a CPU-only install from the "
+            "UMAP host binding."
         ),
         ships_in_wheel=True,
     ),
@@ -3045,7 +3046,8 @@ FAMILIES = (
             "dart_numeric_mode", "dart_vendor",
         ),
         gate="tools/algos_lane_check.sh",
-        wheel_note="Ships: the DART boosting round and predict on a CPU.",
+        wheel_note=("Ships: the DART boosting round and predict on a CPU, so the DART lanes can be checked "
+                    "on an installed CPU."),
         ships_in_wheel=True,
     ),
     dict(
