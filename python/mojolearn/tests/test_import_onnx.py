@@ -185,8 +185,9 @@ def test_data_dependent_reshape_is_refused_by_node(tmp_path):
 
 
 def test_op_without_a_shape_rule_is_left_to_the_lowering(tmp_path):
-    nodes = [fx.node("Resize", ["x"], ["y"], name="up"), fx.node("Relu", ["y"], ["z"], name="after")]
-    path = fx.make_model(str(tmp_path / "resize.onnx"), nodes, [("x", "f32", (1, 1, 2, 2))],
+    # lane onnx-ops-3: Resize has a shape rule now; Det has none
+    nodes = [fx.node("Det", ["x"], ["y"], name="up"), fx.node("Relu", ["y"], ["z"], name="after")]
+    path = fx.make_model(str(tmp_path / "det.onnx"), nodes, [("x", "f32", (1, 1, 2, 2))],
                          [("z", "f32", (1, 1, 4, 4))])
     r = resolve(onnx_reader.read(path))
     assert r.no_rule == ("up",) and not r.problems and "z" not in r.shapes
