@@ -124,3 +124,59 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
     if at != count:
         raise Error("gbdt_fit: the split-constraints string has trailing values")
     return spec^
+
+
+def split_constraints_on_columns(
+    spec: TSplitConstraints, column_feature: List[Int], n_features: Int
+) raises -> TSplitConstraints:
+    """`spec`, given over the caller's `n_features` input features, over the
+    learner's columns: `column_feature[c]` is the input feature column `c`
+    bins (a numeric or a one-hot column), or -1 for a column that is a
+    target statistic of categorical features (a CTR column). Called once per
+    constrained fit by both columns (`gbdt/train.mojo`, the host fit).
+
+    A fit without CTR columns has one column per feature in feature order,
+    and the result is the spec itself. With CTR columns:
+    - a monotone sign on a feature that has no column of its own (a
+      CTR-encoded categorical feature) is refused: it has no order;
+    - the other signs move to their columns, and CTR columns are free;
+    - interaction_constraints are refused: a CTR column is not one input
+      feature's, so a group cannot say whether it may be used. One-hot
+      encode the categorical columns (`one_hot_features`) to constrain them.
+    reg_alpha, max_delta_step and monotone_penalty do not name features."""
+    var n_columns = len(column_feature)
+    if not spec.shapes_tree():
+        return spec.copy()
+    var column_of = List[Int](length=n_features, fill=-1)
+    var plain = n_columns == n_features
+    for c in range(n_columns):  # driver-loop: over the learner's columns (once per constrained fit)
+        var f = column_feature[c]
+        if f != c:
+            plain = False
+        if f >= 0 and f < n_features:
+            column_of[f] = c
+    if plain:
+        return spec.copy()
+    if spec.group_count() > 0:
+        raise Error(
+            "interaction_constraints with categorical features encoded as"
+            " target statistics (CTR) are not supported: a CTR column is not"
+            " one input feature's; list the categorical columns in"
+            " one_hot_features"
+        )
+    var moved = TSplitConstraints()
+    moved.reg_alpha = spec.reg_alpha
+    moved.max_delta_step = spec.max_delta_step
+    moved.monotone_penalty = spec.monotone_penalty
+    moved.monotone = List[Int32](length=n_columns, fill=Int32(0))
+    for f in range(len(spec.monotone)):  # driver-loop: over the input features (once per constrained fit)
+        if spec.monotone[f] == Int32(0):
+            continue
+        if f >= n_features or column_of[f] < 0:
+            raise Error(
+                String("monotone_constraints: feature ") + String(f)
+                + " is categorical (encoded as target statistics); it has"
+                " no order to constrain"
+            )
+        moved.monotone[column_of[f]] = spec.monotone[f]
+    return moved^

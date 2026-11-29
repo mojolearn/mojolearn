@@ -18,6 +18,8 @@ from core.shared_slot import SharedSlot
 from std.atomic import Atomic, Ordering
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.split_constraints_text import split_constraints_of_text
 from gbdt.estimator import (
     GbdtFitParams,
     GbdtFitResult,
@@ -282,12 +284,13 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
-            " fold_permutation_block, got " + String(len(params.strs))
+            " fold_permutation_block, optionally then the split"
+            " constraints, got " + String(len(params.strs))
         )
     # the optional fifth string, their `feature_border_type` (empty or
     # absent is GreedyLogSum); an older wrapper sends four
@@ -303,7 +306,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     var boosting_type_name = String("Plain")
     var fold_len_multiplier = Float64(2.0)
     var fold_permutation_block = 0
-    if len(params.strs) == 8:
+    if len(params.strs) >= 8:
         boosting_type_name = params.strs[5]
         fold_len_multiplier = bitcast[DType.float64](
             UInt64(Int(params.strs[6]))
@@ -453,6 +456,14 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     )
     var n_eval_rows = params.i(20)
 
+    # The split constraints, the optional ninth string (monotone_constraints,
+    # interaction_constraints, reg_alpha, max_delta_step, monotone_penalty;
+    # `gbdt/options/split_constraints_text.mojo`): read once per fit, and only
+    # by a fit that sends it. The list is empty for every other fit.
+    var split_constraints = List[TSplitConstraints]()
+    if len(params.strs) == 9:
+        split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
+
     var result: GbdtFitResult
     var device_plan = _gbdt_device_plan()
     var ctx = process_ctx[_DEVCTX_SLOT]()
@@ -469,6 +480,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         # address names an x_prep store slot (core/fold_x_device.mojo)
         x_word=params.x if params.x < 0 else 0,
         device_plan=device_plan,
+        split_constraints=split_constraints,
     )
     ctx.synchronize()
 
