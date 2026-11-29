@@ -12,7 +12,7 @@ Log-rank, A = [1, 3], B = [2, 4], all events: Z_A = 1/2 - 1/3 + 1/2 = 2/3, V = 1
 8/13; Wilcoxon (w = N): Z = 2, V = 7, statistic 4/7; Peto (w = 4/5, 3/5, 2/5, 1/5): Z = 2/5, V = 7/25, statistic 4/7;
 Fleming-Harrington p = 1, q = 0 (w = S(t-) = 1, 3/4, 1/2, 1/4): Z = 1/2, V = 7/16, statistic 4/7.
 Three groups [1], [2], [3], all events: Z' = (2/3, 1/6), V' = [[2/9, -1/9], [-1/9, 17/36]], statistic 13/5, two
-degrees of freedom, p = exp(-13/10).
+degrees of freedom, p = exp(-13/10). The tails are float64 since lane survival-2 (survival/tails.mojo): the p-values hold to 1e-12.
 """
 from std.math import exp, log, sqrt
 from std.testing import TestSuite
@@ -111,7 +111,7 @@ def _two(weighting: Int, p: Float64, q: Float64) raises -> Float64:
                     weighting, p, q)
     require(r.dof == 1, "one degree of freedom")
     var tail = 2.0 * (1.0 - normal_cdf64(sqrt(r.statistic)))
-    require(_near(r.p_value, tail, 2e-6), "the chi-square tail of one degree is the normal two-sided tail")
+    require(_near(r.p_value, tail, 1e-12), "the chi-square tail of one degree is the normal two-sided tail")
     return r.statistic
 
 
@@ -131,7 +131,7 @@ def test_logrank_three_groups() raises:
                     LR_LOGRANK, 0.0, 0.0)
     require(r.dof == 2, "two degrees of freedom")
     require(_near(r.statistic, 2.6, 1e-14), "statistic 13/5, got " + String(r.statistic))
-    require(_near(r.p_value, exp(-1.3), 2e-6), "p = exp(-13/10)")
+    require(_near(r.p_value, exp(-1.3), 1e-12), "p = exp(-13/10)")
     require(chi2_sf(0.0, 3) == 1.0, "the tail at 0 is 1")
 
 
