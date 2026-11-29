@@ -1153,6 +1153,102 @@ def _r_constant(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     return res^
 
 
+# ------------------------------------------------- lane onnx-ops-2 rules --
+
+def _r_conv_transpose(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """ONNX ConvTranspose: output_shape when given, else stride * (in - 1) + output_padding + (k - 1) * dilation
+    + 1 - pads (auto_pad SAME_*: in * stride; VALID: no pads)."""
+    var s = c.shape(_in(n, 0))
+    var w = c.shape(_in(n, 1))
+    if len(s) < 3 or len(w) != len(s):
+        raise Error("input " + fmt_tuple(s) + " and weight " + fmt_tuple(w) + " ranks do not match")
+    var sp = len(s) - 2
+    var group = _ai(g, n, "group", 1)
+    if group < 1 or s[1] != w[0]:
+        raise Error("input channels " + String(s[1]) + " do not match weight " + fmt_tuple(w))
+    var kernel = List[Int]()
+    if not _ail(g, n, "kernel_shape", kernel):
+        kernel = _slice(w, 2, len(w))
+    var strides = List[Int]()
+    if not _ail(g, n, "strides", strides):
+        strides = List[Int](length=sp, fill=1)
+    var dil = List[Int]()
+    if not _ail(g, n, "dilations", dil):
+        dil = List[Int](length=sp, fill=1)
+    var pads = List[Int]()
+    if not _ail(g, n, "pads", pads):
+        pads = List[Int](length=2 * sp, fill=0)
+    var opad = List[Int]()
+    if not _ail(g, n, "output_padding", opad):
+        opad = List[Int](length=sp, fill=0)
+    if len(kernel) != sp or len(strides) != sp or len(dil) != sp or len(pads) != 2 * sp or len(opad) != sp:
+        raise Error("kernel " + fmt_tuple(kernel) + ", strides, dilations, pads or output_padding do not match "
+                    + String(sp) + " spatial axes")
+    if _has_in(n, 2):
+        var bs = c.shape(n.inputs[2])
+        if len(bs) != 1 or bs[0] != w[1] * group:
+            raise Error("bias " + fmt_tuple(bs) + " does not match " + String(w[1] * group) + " output channels")
+    var auto = _as(g, n, "auto_pad", "NOTSET")
+    var osh = List[Int]()
+    var has_os = _ail(g, n, "output_shape", osh)
+    if has_os and len(osh) == sp + 2:
+        osh = _slice(osh, 2, len(osh))
+    if has_os and len(osh) != sp:
+        raise Error("output_shape " + fmt_tuple(osh) + " does not match " + String(sp) + " spatial axes")
+    var out = List[Int]()
+    out.append(s[0])
+    out.append(w[1] * group)
+    for i in range(sp):  # cpu-route: model file parsing (one per spatial axis)
+        var o: Int
+        if has_os:
+            o = osh[i]
+        elif auto == "SAME_UPPER" or auto == "SAME_LOWER":
+            o = s[2 + i] * strides[i]
+        else:
+            var p = 0 if auto == "VALID" else pads[i] + pads[sp + i]
+            o = strides[i] * (s[2 + i] - 1) + opad[i] + (kernel[i] - 1) * dil[i] + 1 - p
+        if o <= 0:
+            raise Error("the transposed window leaves no output along spatial axis " + String(i) + " of "
+                        + fmt_tuple(s))
+        out.append(o)
+    var res = List[ROut]()
+    res.append(_out(out, c.dtype(_in(n, 0))))
+    return res^
+
+
+def _r_topk(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """ONNX TopK: Values and Indices of x's shape with the axis K long (Indices int64)."""
+    var s = c.shape(_in(n, 0))
+    var kv = c.ints(g, _in(n, 1), "K")
+    if len(kv) != 1:
+        raise Error("K holds " + String(len(kv)) + " values")
+    var ax = _norm_axis(_ai(g, n, "axis", -1), len(s))
+    if ax >= len(s):
+        raise _fatal("TopK of a scalar")
+    var out = s.copy()
+    out[ax] = kv[0]
+    var res = List[ROut]()
+    res.append(_out(out, c.dtype(_in(n, 0))))
+    res.append(_out(out, DT_I64))
+    return res^
+
+
+def _r_tile(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """ONNX Tile: each axis times its repeat."""
+    var s = c.shape(_in(n, 0))
+    var reps = c.ints(g, _in(n, 1), "the repeats")
+    if len(reps) != len(s):
+        raise Error("repeats " + fmt_tuple(reps) + " do not match the rank of " + fmt_tuple(s))
+    var out = List[Int]()
+    for i in range(len(s)):  # cpu-route: model file parsing (one per axis)
+        if reps[i] < 0:
+            raise Error("negative repeat in " + fmt_tuple(reps))
+        out.append(s[i] * reps[i])
+    var res = List[ROut]()
+    res.append(_out(out, c.dtype(_in(n, 0))))
+    return res^
+
+
 def _is_unary(op: String) -> Bool:
     return (op == "Relu" or op == "Sigmoid" or op == "Tanh" or op == "Exp" or op == "Log" or op == "Sqrt"
             or op == "Neg" or op == "Reciprocal" or op == "Erf" or op == "Gelu" or op == "Softplus"
@@ -1239,6 +1335,13 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_pad(c, g, n)
     if op == "Constant":
         return _r_constant(c, g, n)
+    # lane onnx-ops-2 (after every older rule)
+    if op == "ConvTranspose":
+        return _r_conv_transpose(c, g, n)
+    if op == "TopK":
+        return _r_topk(c, g, n)
+    if op == "Tile":
+        return _r_tile(c, g, n)
     found = False
     return List[ROut]()
 

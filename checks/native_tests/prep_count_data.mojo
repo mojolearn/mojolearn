@@ -17,6 +17,7 @@ the requests the door (bindings/prep_scprep_native_door.mojo) makes. NOT RUN by 
   loess        LY an exact quadratic of LX: the local quadratic fit returns LY itself.
   regress      x = 2 c + 1 (one covariate): residuals 0; dense and CSR X alike.
   select       keep columns 0 and 2 of a CSR block: the kept entries renumbered, row order kept.
+  asinh        asinh(x / 5) and its inverse on hand values; -0.0, NaN and +-inf words both ways (lane sc-cyto-1).
 """
 from std.math import isnan, log, sqrt
 from std.memory import bitcast
@@ -25,7 +26,7 @@ from bindings.prep_scprep_run import (
     SpInput, RowTotalFit, RowTotalApply, ScaleApply, RegressFit, rowtotal_fit_stage, rowtotal_apply_stage,
     log1p_stage, gene_blocks_begin, col_moments_stage, scale_apply_stage, regress_fit_stage, keep_stage,
     select_csr_stage,
-    sp_rank_stages,
+    sp_rank_stages, asinh_stage,
 )
 from core.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_PERCENTILES, SP_LOESS, SP_PRE_NONE
@@ -148,6 +149,49 @@ def log1p_unit(unit: Int) raises:
 
 def test_log1p() raises:
     check_cases("log1p", 2, log1p_unit)
+
+
+def asinh_unit(unit: Int) raises:
+    """Lane sc-cyto-1 (ArcsinhTransformer). Case 0: asinh(x / 5) of [0, 5, -5, 50, 5e5, -1e-3] is [0, asinh 1,
+    -asinh 1, asinh 10, asinh 1e5 (the log(2|v|) branch: 1e5 > 2**12), -2e-4 (to 1e-12)], the float64 values of
+    asinh written out. Case 1: the inverse, sinh(y) * 5, of those float64 values rounded to float32 gives the
+    inputs back (sinh multiplies the input's relative rounding by about y, 12 at the largest: rtol 1e-5).
+    Case 2: the words of -0.0 (kept, sign and all), NaN (the one quiet NaN word) and +-inf (kept), both ways."""
+    var owners = List[List[Float32]]()
+    var prog = EncProgram(True)
+    if unit == 0:
+        var x: List[Float32] = [0.0, 5.0, -5.0, 50.0, 500000.0, -0.001]
+        owners.append(x^)
+        var o = asinh_stage(prog, _dense(1, 6), 5.0, False, False)
+        var arena = enc_host_run(prog, owners)
+        _close(arena, o, [0.0, 0.881373587019543, -0.881373587019543, 2.998222950297976, 12.206072645555174,
+                          -0.000199999998666667], 1e-6, "asinh")
+    elif unit == 1:
+        var y: List[Float32] = [0.0, 0.881373587019543, -0.881373587019543, 2.998222950297976, 12.206072645555174]
+        owners.append(y^)
+        var o = asinh_stage(prog, _dense(1, 5), 5.0, True, False)
+        var arena = enc_host_run(prog, owners)
+        _close(arena, o, [0.0, 5.0, -5.0, 50.0, 500000.0], 1e-5, "sinh")
+    else:
+        var inf = Float32.MAX * Float32(2.0)
+        var nan = inf - inf
+        var x: List[Float32] = [-0.0, nan, inf, -inf]
+        owners.append(x.copy())
+        var fwd = asinh_stage(prog, _dense(1, 4), 5.0, False, False)
+        var a = enc_host_run(prog, owners)
+        var owners2 = List[List[Float32]]()
+        owners2.append(x^)
+        var prog2 = EncProgram(True)
+        var inv = asinh_stage(prog2, _dense(1, 4), 5.0, True, False)
+        var b = enc_host_run(prog2, owners2)
+        var expected: List[UInt32] = [0x80000000, 0x7FC00000, 0x7F800000, 0xFF800000]
+        for i in range(4):  # small-loop(fixture: the four special words, both directions)
+            require(bitcast[DType.uint32](a[fwd + i]) == expected[i], "asinh special word " + String(i))
+            require(bitcast[DType.uint32](b[inv + i]) == expected[i], "sinh special word " + String(i))
+
+
+def test_asinh() raises:
+    check_cases("asinh", 3, asinh_unit)
 
 
 def scale_unit(unit: Int) raises:

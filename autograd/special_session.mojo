@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# THE SPECIAL-FUNCTION FAMILY AS SESSION OPERATIONS (lane scvi-1, 2026-11-29).
+#
+# Session codes 240..249 (python/mojolearn/ops.py, the ops door; 246..249 reserved for this family), tested by
+# OpsSession._op_run_tensors (autograd/ops_api.mojo) on its no-match path, after every other operation's test, so
+# no existing operation pays a compare. Frontend codes are 1000 + the session code
+# (autograd/autograd_ops_frontend_run.mojo), unpacked by providers/python/autograd_ops_frontend_pyapi_door.mojo
+# only where every older name has failed. A Program captures and replays them like every operation
+# (autograd/program.mojo PROGRAM_MAX_CODE); randn_like's last integer is its counter, which a training replay
+# advances from the captured one each step (autograd/program_replay_metadata.mojo, resolved once per fit).
+#
+#   240 lgamma(x)                      no integers, no floats
+#   241 digamma(x)                     no integers, no floats
+#   242 randn_like(x)                  ints [seed low 32, seed high 32, counter]
+#   243 nb_log_prob(x, mu, theta)      floats [eps]
+#   244 zinb_log_prob(x, mu, theta, pi_logits)  floats [eps]
+#   245 poisson_log_prob(x, rate)      no integers, no floats
+from sequence.exec_trait import Exec
+from autograd.tape import Tape, Tensor
+from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
+from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob
+
+comptime OPS_SPF_LGAMMA = 240
+comptime OPS_SPF_DIGAMMA = 241
+comptime OPS_SPF_RANDN_LIKE = 242
+comptime OPS_SPF_NB_LOG_PROB = 243
+comptime OPS_SPF_ZINB_LOG_PROB = 244
+comptime OPS_SPF_POISSON_LOG_PROB = 245
+comptime OPS_SPF_FIRST = 240
+comptime OPS_SPF_LAST = 249
+
+
+def spf_session_name(code: Int) -> String:
+    """The public name of session code `code` (240..245), for the program tools and refusals."""
+    if code == OPS_SPF_LGAMMA:
+        return "lgamma"
+    if code == OPS_SPF_DIGAMMA:
+        return "digamma"
+    if code == OPS_SPF_RANDN_LIKE:
+        return "randn_like"
+    if code == OPS_SPF_NB_LOG_PROB:
+        return "nb_log_prob"
+    if code == OPS_SPF_ZINB_LOG_PROB:
+        return "zinb_log_prob"
+    if code == OPS_SPF_POISSON_LOG_PROB:
+        return "poisson_log_prob"
+    return "op_" + String(code)
+
+
+def _spf_need(name: String, n: Int, want: Int, ni: Int, want_i: Int, nf: Int, want_f: Int) raises:
+    if n != want or ni != want_i or nf != want_f:
+        raise Error("ValueError: ops: " + name + " takes " + String(want) + " tensors, " + String(want_i)
+                    + " integers and " + String(want_f) + " floats; got " + String(n) + ", " + String(ni)
+                    + " and " + String(nf))
+
+
+def spf_session_op[E: Exec](
+    mut tape: Tape, mut ex: E, code: Int, x: List[Tensor], ints: List[Int], fs: List[Float32],
+) raises -> Tensor:
+    """Record session operation `code` (240..245) on the tape. The caller has refused integer (ids) tensors."""
+    var name = spf_session_name(code)
+    var n = len(x)
+    if code == OPS_SPF_LGAMMA or code == OPS_SPF_DIGAMMA:
+        _spf_need(name, n, 1, len(ints), 0, len(fs), 0)
+        return spf_unary(tape, ex, x[0], SPF_LGAMMA if code == OPS_SPF_LGAMMA else SPF_DIGAMMA)
+    if code == OPS_SPF_RANDN_LIKE:
+        _spf_need(name, n, 1, len(ints), 3, len(fs), 0)
+        var lo = ints[0]
+        var hi = ints[1]
+        if lo < 0 or hi < 0 or lo > 0xFFFFFFFF or hi > 0xFFFFFFFF:
+            raise Error("ValueError: ops: randn_like: the seed words must be 32-bit non-negative values")
+        return spf_randn_like(tape, ex, x[0], (UInt64(hi) << 32) | UInt64(lo), ints[2])
+    if code == OPS_SPF_NB_LOG_PROB:
+        _spf_need(name, n, 3, len(ints), 0, len(fs), 1)
+        return spf_count_log_prob(tape, ex, SPF_NB, x, fs[0])
+    if code == OPS_SPF_ZINB_LOG_PROB:
+        _spf_need(name, n, 4, len(ints), 0, len(fs), 1)
+        return spf_count_log_prob(tape, ex, SPF_ZINB, x, fs[0])
+    if code == OPS_SPF_POISSON_LOG_PROB:
+        _spf_need(name, n, 2, len(ints), 0, len(fs), 0)
+        return spf_count_log_prob(tape, ex, SPF_POISSON, x, Float32(0))
+    raise Error("ops: unknown operation code " + String(code))

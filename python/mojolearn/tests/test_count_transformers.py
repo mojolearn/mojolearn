@@ -140,3 +140,51 @@ def test_pipeline_and_params():
     if pipe is not None:
         assert np.asarray(pipe.fit_transform(X)).shape == X.shape
     assert ml.HighlyVariableGenes(n_top_genes=5).get_params()["n_top_genes"] == 5
+
+
+# ---------------------------------------------------------------- ArcsinhTransformer (lane sc-cyto-1, 2026-11-29)
+# asinh(1) = 0.881373587019543 and asinh(10) = 2.998222950297976, written out (no NumPy reference math).
+_ASINH_1 = 0.881373587019543
+_ASINH_10 = 2.998222950297976
+
+
+def test_arcsinh_dense_values_and_inverse():
+    v = np.array([[0, 5, -5], [50, -50, 0]], dtype=np.float32)
+    t = ml.ArcsinhTransformer(cofactor=5.0).fit(v)
+    assert t.n_features_in_ == 3
+    y = np.asarray(t.transform(v))
+    assert y.dtype == np.float32 and y.shape == v.shape
+    np.testing.assert_allclose(y, [[0, _ASINH_1, -_ASINH_1], [_ASINH_10, -_ASINH_10, 0]], rtol=1e-6, atol=0)
+    np.testing.assert_allclose(np.asarray(t.inverse_transform(y)), v, rtol=1e-5, atol=0)
+    np.testing.assert_array_equal(np.asarray(ml.ArcsinhTransformer(cofactor=5.0).fit_transform(v)), y)
+
+
+def test_arcsinh_default_cofactor_and_sparse_keeps_structure():
+    assert ml.ArcsinhTransformer().get_params()["cofactor"] == 5.0
+    v = np.array([[0, 150, 0], [1500, 0, -150]], dtype=np.float32)
+    r = ml.ArcsinhTransformer(cofactor=150.0).fit_transform(_Csr(v))
+    assert isinstance(r, _Csr)
+    np.testing.assert_array_equal(r.indptr, [0, 1, 3])
+    np.testing.assert_array_equal(r.indices, [1, 0, 2])
+    np.testing.assert_allclose(r.dense(), [[0, _ASINH_1, 0], [_ASINH_10, 0, -_ASINH_1]], rtol=1e-6, atol=0)
+    back = ml.ArcsinhTransformer(cofactor=150.0).fit(_Csr(v)).inverse_transform(r)
+    assert isinstance(back, _Csr)
+    np.testing.assert_allclose(back.dense(), v, rtol=1e-5, atol=0)
+
+
+@pytest.mark.parametrize("cofactor", [0.0, -1.0, float("nan"), float("inf"), 1e39])
+def test_arcsinh_refuses_bad_cofactor(cofactor):
+    with pytest.raises(ValueError, match="cofactor"):
+        ml.ArcsinhTransformer(cofactor=cofactor).fit(X)
+
+
+def test_arcsinh_refusals_before_fit_and_width():
+    with pytest.raises(TypeError, match="cofactor"):
+        ml.ArcsinhTransformer(cofactor="5").fit(X)
+    with pytest.raises(Exception, match="not fitted"):
+        ml.ArcsinhTransformer().inverse_transform(X)
+    t = ml.ArcsinhTransformer().fit(X)
+    with pytest.raises(ValueError):
+        t.transform(np.ones((2, 4), np.float32))
+    with pytest.raises(ValueError):
+        t.inverse_transform(np.ones((2, 4), np.float32))

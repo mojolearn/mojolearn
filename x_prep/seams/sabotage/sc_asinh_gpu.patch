@@ -1,0 +1,16 @@
+diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
+--- a/x_prep/sc_prep.mojo
++++ b/x_prep/sc_prep.mojo
+@@ -351,7 +351,11 @@
+ def sp_asinh_unit(t: Int, f: FP, q: IP):
+     """q = [X, COF, OUT]; t = value (dense: every value; CSR: the stored values, asinh(0) = 0 keeps the
+     structure). OUT = asinh(x / cofactor), the cofactor the one float word COF (bindings/prep_scprep_run.mojo
+     `asinh_stage`)."""
+-    st(f, p(q, 2) + t, asinh_f32(div(ld(f, p(q, 0) + t), ld(f, p(q, 1)))))
++    var y = asinh_f32(div(ld(f, p(q, 0) + t), ld(f, p(q, 1))))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sc_asinh-gpu (lane sc-cyto-1): every arcsinh value gains 0.001, the GPU bindings only
++        y = add(y, Float32(0.001))
++    st(f, p(q, 2) + t, y)
+ 
+ 

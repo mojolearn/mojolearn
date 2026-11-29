@@ -139,6 +139,9 @@ from autograd.rules_recurrent import OPS_RNN_SCAN, rnn_scan_op
 from autograd.projected_lstm import (
     OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
 )
+# scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
+from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
+# scvi-1 end
 # Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
 # recurrent layer's padded-step zeroing (autograd/per_step_ops.mojo).
 from autograd.per_step_ops import OPS_WEIGHTED_LOSS, weighted_loss, rnn_zero_padded
@@ -189,6 +192,8 @@ from autograd.session_ops_extra import (
     OPS_SOFT_CROSS_ENTROPY_WEIGHTED, session_ops_extra_int_result, sox_sequence_mask, sox_topk_indices, sox_gather,
     sox_logsumexp, sox_soft_cross_entropy,
 )
+from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
+from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
 # session-ops-extra end
 # session-ops end
 # session-ops-resize begin: interpolate, pixel_shuffle / unshuffle, pad with a mode (codes 150..153)
@@ -2202,6 +2207,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ValueError: invalid projected LSTM direction")
                 var view = projected_lstm_output(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1] != 0)
                 return self._add(view, 0, self.tape.requires_grad(view), 0)
+            # scvi-1 begin: the special-function family (autograd/special_session.mojo), after every other test
+            if code >= OPS_SPF_FIRST and code <= OPS_SPF_LAST:
+                return self._special_op(code, hs, ints, fs, x)
+            # scvi-1 end
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -2565,6 +2574,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rx.append(x[2])
         var rt = self.tape.custom(self.ex, rx, dst, n, d_out, CNN_LINEAR_TAG, saved)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
+
+    # scvi-1 begin
+    def _special_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 240..249 (autograd/special_session.mojo): lgamma, digamma, randn_like and the NB / ZINB /
+        Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats."""
+        for j in range(len(hs)):  # small-loop(hs: one to four operand handles): handle metadata, no data
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+        var t = spf_session_op(self.tape, self.ex, code, x, ints, fs)
+        return self._add(t, 0, False, 0)
+    # scvi-1 end
 
     def _projected_lstm(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         if len(ints) != 5:
@@ -2989,6 +3009,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if weighted:
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
+        # nn-3d-infer: flip after every code of before; [x], ints the axes (torch.flip's dims, any count)
+        if code == OPS_FLIP:
+            if n != 1 or nf != 0:
+                raise Error("ops: flip takes one tensor and its axes")
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: flip: x must be a floating-point tensor")
+            return rankn_flip(self.tape, self.ex, x[0], rn_flip_mask(ints, self.tape.shape_of(x[0]).ndim, "flip"))
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-extra end
     # session-ops end

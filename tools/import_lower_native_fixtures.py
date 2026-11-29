@@ -86,6 +86,41 @@ def _padded_pools(fx, directory):
                      lambda b: {o: (b, 3, 4, 4) for o in ("m", "a0", "a1")})
 
 
+def _wide_windows(fx, directory):
+    """lane onnx-ops-2: x [batch, 2, 7, 8] ->
+    m   MaxPool kernel (2, 3), strides (1, 2), dilations (2, 1), pads (1, 0, 0, 1)    [batch, 2, 6, 4]
+    a0  AveragePool kernel (3, 2), strides (2, 1), pads (1, 1, 1, 0), count_include_pad 0 [batch, 2, 4, 8]
+    a1  AveragePool kernel 3, strides 2, pads 1, ceil_mode 1, count_include_pad 1    [batch, 2, 4, 5]
+    c   Conv weight [3, 2, 3, 2], strides (2, 1), dilations (1, 2), pads (1, 0, 1, 1)   [batch, 3, 4, 7]
+    t   ConvTranspose weight [2, 3, 3, 3], bias, strides 2, pads 1, output_padding (1, 0) [batch, 3, 14, 15]
+    s   Slice axis 3, starts -1, ends -9, steps -2 (positions 7, 5, 3, 1)               [batch, 2, 7, 4]
+    r   Tile repeats (1, 2, 1, 1)                                                       [batch, 4, 7, 8]
+    v, i  TopK K 3 on the last axis, largest                                           [batch, 2, 7, 3]"""
+    inits = [fx.weight("cw", (3, 2, 3, 2), 71), fx.weight("ct", (2, 3, 3, 3), 72), fx.weight("ctb", (3,), 73),
+             fx.tensor("st", "i64", (1,), (-1,)), fx.tensor("en", "i64", (1,), (-9,)),
+             fx.tensor("ax", "i64", (1,), (3,)), fx.tensor("sp", "i64", (1,), (-2,)),
+             fx.tensor("reps", "i64", (4,), (1, 2, 1, 1)), fx.tensor("k", "i64", (1,), (3,))]
+    nodes = [fx.node("MaxPool", ["x"], ["m"], name="max_rect", kernel_shape=(2, 3), strides=(1, 2),
+                     dilations=(2, 1), pads=(1, 0, 0, 1)),
+             fx.node("AveragePool", ["x"], ["a0"], name="avg_rect", kernel_shape=(3, 2), strides=(2, 1),
+                     pads=(1, 1, 1, 0)),
+             fx.node("AveragePool", ["x"], ["a1"], name="avg_ceil", kernel_shape=(3, 3), strides=(2, 2),
+                     pads=(1, 1, 1, 1), ceil_mode=1, count_include_pad=1),
+             fx.node("Conv", ["x", "cw"], ["c"], name="conv_dil", kernel_shape=(3, 2), strides=(2, 1),
+                     dilations=(1, 2), pads=(1, 0, 1, 1)),
+             fx.node("ConvTranspose", ["x", "ct", "ctb"], ["t"], name="convt", kernel_shape=(3, 3),
+                     strides=(2, 2), pads=(1, 1, 1, 1), output_padding=(1, 0)),
+             fx.node("Slice", ["x", "st", "en", "ax", "sp"], ["s"], name="slice_rev"),
+             fx.node("Tile", ["x", "reps"], ["r"], name="tile"),
+             fx.node("TopK", ["x", "k"], ["v", "i"], name="topk", axis=-1, largest=1, sorted=1)]
+    shapes = {"m": (2, 6, 4), "a0": (2, 4, 8), "a1": (2, 4, 5), "c": (3, 4, 7), "t": (3, 14, 15),
+              "s": (2, 7, 4), "r": (4, 7, 8), "v": (2, 7, 3), "i": (2, 7, 3)}
+    order = ("m", "a0", "a1", "c", "t", "s", "r", "v", "i")
+    outs = [(o, "i64" if o == "i" else "f32", ("batch",) + shapes[o]) for o in order]
+    return fx._write(directory, "wide_windows.onnx", nodes, [("x", "f32", ("batch", 2, 7, 8))], outs, inits,
+                     lambda b: {o: (b,) + shapes[o] for o in order}, opset=19)
+
+
 # model name -> (builder, initializers the eager reference reads)
 MODELS = {
     "mixed": (lambda fx, d: _mixed(fx, d), ("bias",)),
@@ -95,6 +130,7 @@ MODELS = {
     "batchnorm_relu": (lambda fx, d: fx.write_fixture("batchnorm_relu", d),
                        ("bn_scale", "bn_bias", "bn_mean", "bn_var")),
     "linear_ln_linear": (lambda fx, d: fx.write_fixture("linear_layernorm_linear", d), ("w1",)),
+    "wide_windows": (lambda fx, d: _wide_windows(fx, d), ("cw", "ct", "ctb")),
 }
 
 

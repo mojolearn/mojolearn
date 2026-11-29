@@ -139,3 +139,22 @@ def test_graph_refusals():
     with pytest.raises(ValueError):
         mojolearn.Leiden().fit(np.zeros((3, 4), np.float32))
 
+
+
+@pytest.mark.parametrize("name, word", [
+    ("RBConfigurationVertexPartition", "modularity"), ("rbconfiguration", "modularity"),
+    ("ModularityVertexPartition", "modularity"), ("CPMVertexPartition", "CPM"),
+])
+def test_partition_type_names(name, word):
+    # lane sc-cyto-1: Scanpy's `partition_type` names select the same quality as the word they stand for
+    a = _blocks()
+    named = mojolearn.Leiden(resolution=0.5, objective_function=name).fit(a)
+    plain = mojolearn.Leiden(resolution=0.5, objective_function=word).fit(a)
+    assert np.array_equal(np.asarray(named.labels_), np.asarray(plain.labels_))
+    assert named.quality_ == plain.quality_
+
+
+@pytest.mark.parametrize("name", ["RBERVertexPartition", "SignificanceVertexPartition", "SurpriseVertexPartition"])
+def test_unsupported_partition_types_refused(name):
+    with pytest.raises(ValueError, match="not supported"):
+        mojolearn.Leiden(objective_function=name).fit(_two_triangles())

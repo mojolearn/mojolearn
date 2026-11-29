@@ -54,15 +54,17 @@ SUPPORTED_OPS = (
     ("Add", "inputs that broadcast"),
     ("And", "inputs that broadcast; nonzero is true"),
     ("ArgMax", "select_last_index=0; the positions come back as int32"),
-    ("AveragePool", "2-D, square kernel_shape, equal strides, dilations 1; any pads or auto_pad, "
-                    "count_include_pad 0 or 1"),
+    ("AveragePool", "1-D, 2-D and 3-D; any kernel_shape and strides, pads smaller than the kernel or auto_pad, "
+                    "dilations 1, ceil_mode, count_include_pad 0 or 1"),
     ("BatchNormalization", "inference (training_mode=0) with constant scale, bias, mean and variance"),
     ("Cast", "to any float type; between integer and bool types; not from float to integer or bool"),
     ("Ceil", "any input"),
     ("Clip", "constant or computed min and max"),
     ("Concat", "any axis"),
     ("ConstantOfShape", "a static shape"),
-    ("Conv", "1-D and 2-D, any group, dilations 1, equal strides; any pads or auto_pad"),
+    ("Conv", "1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad"),
+    ("ConvTranspose", "1-D and 2-D; any group, strides and dilations; the same pad at both ends of an axis, "
+                      "output_padding below the stride, output_shape or auto_pad"),
     ("Cos", "any input"),
     ("CumSum", "a static axis; exclusive and reverse"),
     ("Div", "inputs that broadcast; floating-point values"),
@@ -95,9 +97,8 @@ SUPPORTED_OPS = (
     ("LogSoftmax", "any axis"),
     ("MatMul", "any ranks that broadcast as NumPy's matmul"),
     ("Max", "inputs that broadcast"),
-    ("MaxPool", "2-D, square kernel_shape, equal strides, dilations 1; any pads or auto_pad; "
-                "the Indices output unused"),
-    ("MaxPool", "2-D, square kernel_shape, equal strides, pads smaller than the kernel, dilations 1; the Indices output unused"),
+    ("MaxPool", "1-D, 2-D and 3-D; any kernel_shape, strides and dilations, pads smaller than the kernel or "
+                "auto_pad, ceil_mode; the Indices output unused"),
     ("Min", "inputs that broadcast"),
     ("Mul", "inputs that broadcast"),
     ("Neg", "any input"),
@@ -120,7 +121,7 @@ SUPPORTED_OPS = (
     ("Sign", "any input"),
     ("Sin", "any input"),
     ("Size", "folded at import"),
-    ("Slice", "static starts, ends and axes; steps 1"),
+    ("Slice", "static starts, ends, axes and steps (negative steps included)"),
     ("Softmax", "any axis"),
     ("Softplus", "any input"),
     ("Split", "static sizes; no empty piece"),
@@ -128,6 +129,9 @@ SUPPORTED_OPS = (
     ("Squeeze", "static axes"),
     ("Sub", "inputs that broadcast"),
     ("Tanh", "any input"),
+    ("Tile", "static repeats"),
+    ("TopK", "a static K; any axis, largest and sorted (the values come back sorted, ties to the lower index); "
+             "the Indices output as a graph output (int32)"),
     ("Transpose", "any permutation"),
     ("Trilu", "rank 2 or more; a static k"),
     ("Unsqueeze", "static axes"),
@@ -372,8 +376,8 @@ def _c_split(G, n):
 def _c_slice(G, n):
     steps = G.ints(n.inputs[4]) if len(n.inputs) > 4 and n.inputs[4] else None
     out = []
-    if steps is not None and any(st != 1 for st in steps):  # cpu-route: model graph lowered on the host (one per sliced axis)
-        out.append(f"steps {tuple(steps)} (only steps of 1 are supported)")
+    if len(n.inputs) > 4 and n.inputs[4] and steps is None:  # lane onnx-ops-2: any static steps
+        out.append("the steps are computed from the model's inputs (static steps are supported)")
     if 0 in G.shape(n.outputs[0]):
         out.append("an empty slice is not supported")
     return out
@@ -444,46 +448,65 @@ def _pad_counts(pads):
 
 
 def _c_conv(G, n):
+    # lane onnx-ops-2: autograd/import_lower.mojo _subset's Conv check, text for text (1-D, 2-D and 3-D, any group,
+    # dilations and per-axis strides)
     s = G.shape(n.inputs[0])
     out = []
-    if len(s) not in (3, 4):
-        return [f"input {tuple(s)}: only 1-D and 2-D convolutions are supported"]
+    if len(s) not in (3, 4, 5):
+        return [f"input {tuple(s)}: only 1-D, 2-D and 3-D convolutions are supported"]
     _, st, pads, dil = _window(G, n)
     group = n.attrs.get("group", 1)
     oc = G.shape(n.inputs[1])[0]
     if group < 1 or s[1] % group or oc % group:
         out.append(f"group={group} does not divide {s[1]} input and {oc} output channels")
-    if any(d != 1 for d in dil):  # cpu-route: model graph lowered on the host (one per spatial axis)
-        out.append(f"dilations={dil} (only 1 is supported)")
-    if len(set(st)) != 1:
-        out.append(f"strides={st} (only equal strides are supported)")
+    if any(d < 1 for d in dil):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        out.append(f"dilations={dil} (each must be at least 1)")
+    if any(t < 1 for t in st):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        out.append(f"strides={st} (each must be at least 1)")
     if any(p < 0 for p in pads):  # cpu-route: model graph lowered on the host (one per side)
         out.append(f"pads={pads} (negative pads are not supported)")
     return out
 
 
+def _pool_native_out(k, st, pads, dil, s, ceil):
+    """lane onnx-ops-2: import_lower.mojo _pool_native_out (shape arithmetic only)."""
+    sp = len(s) - 2
+    sym = all(pads[i] == pads[sp + i] and 2 * pads[i] <= k[i] for i in range(sp))  # cpu-route: model graph lowered on the host (one per spatial axis)
+    out = []
+    for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        size, p = s[2 + i], pads[i]
+        if not sym:
+            size, p = size + pads[i] + pads[sp + i], 0
+        span = size + 2 * p - (k[i] - 1) * dil[i] - 1
+        o = (-(-span // st[i]) if ceil else span // st[i]) + 1
+        if ceil and (o - 1) * st[i] >= size + p:
+            o -= 1
+        out.append(o)
+    return tuple(out)
+
+
 def _c_pool(G, n):
+    # lane onnx-ops-2: import_lower.mojo _subset's pool check, text for text
     out = _c_extra_outputs(G, n, "Indices")
     s = G.shape(n.inputs[0])
-    if len(s) != 4:
-        return out + [f"input {tuple(s)}: only 2-D pooling is supported"]
+    if len(s) not in (3, 4, 5):
+        return out + [f"input {tuple(s)}: only 1-D, 2-D and 3-D pooling is supported"]
+    sp = len(s) - 2
     k, st, pads, dil = _window(G, n)
-    if len(set(k)) != 1:
-        out.append(f"kernel_shape={k} (only a square kernel is supported)")
-    if len(set(st)) != 1:
-        out.append(f"strides={st} (only equal strides are supported)")
-    if k and any(p < 0 or p >= k[0] for p in pads):  # cpu-route: model graph lowered on the host (one per side)
+    if k and any(p < 0 or p >= k[j % len(k)] for j, p in enumerate(pads)):  # cpu-route: model graph lowered on the host (one per side)
         # a pad of the kernel's size or more makes windows of padding only
         out.append(f"pads={pads} (each pad must be between 0 and kernel_shape - 1)")
-    if any(d != 1 for d in dil):  # cpu-route: model graph lowered on the host (one per spatial axis)
-        out.append(f"dilations={dil} (only 1 is supported)")
+    if any(d < 1 or (n.op == "AveragePool" and d != 1) for d in dil):  # cpu-route: model graph lowered on the host (one per spatial axis)
+        if n.op == "AveragePool":
+            out.append(f"dilations={dil} (an average pool takes dilations of 1)")
+        else:
+            out.append(f"dilations={dil} (each must be at least 1)")
     if n.attrs.get("storage_order", 0):
         out.append("storage_order=1 is not supported")
-    if n.attrs.get("ceil_mode", 0) and k and st:
-        # ceil_mode changes nothing when every window fits exactly
-        floor = tuple((s[2 + i] + pads[i] + pads[2 + i] - k[i]) // st[i] + 1 for i in range(2))  # cpu-route: model graph lowered on the host (two spatial axes)
-        if tuple(G.shape(n.outputs[0])[2:]) != floor:
-            out.append("ceil_mode=1 with a partial last window is not supported")
+    if len(k) == sp and len(st) == sp and len(pads) == 2 * sp and len(dil) == sp:
+        native = _pool_native_out(k, st, pads, dil, s, bool(n.attrs.get("ceil_mode", 0)))
+        if tuple(G.shape(n.outputs[0])[2:]) != native:
+            out.append("ceil_mode=1 with a last window that starts in the end padding is not supported")
     return out
 
 

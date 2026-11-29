@@ -24,7 +24,10 @@ struct PreparedReplayNode(Movable):
         # retain its ordinary selected-node failure position during replay.
         self.original_last_int = self.ints[len(self.ints) - 1] if len(self.ints) != 0 else 0
         # 120: a scan with checkpoint_every (autograd/nn_scan.mojo OPS_SCAN_CKPT), keyed as the scan is
-        self.random = p.code[node] == 21 or p.code[node] == 118 or p.code[node] == 119 or p.code[node] == 120
+        # scvi-1: 242, randn_like (autograd/special_session.mojo), keyed as a dropout is. The test is regrouped so no
+        # older code takes more compares than before (a code below 118 now takes two instead of four).
+        var c = p.code[node]
+        self.random = c == 21 or (c >= 118 and (c <= 120 or c == 242))
 
 
 struct PreparedProgramReplay(Movable):
