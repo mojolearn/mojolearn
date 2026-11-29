@@ -23,6 +23,7 @@
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.rankn_conv import _rankn_conv, _max_pool, _avg_pool, _shape5
+from autograd.rankn_conv_direct import CONV_ROUTE_AUTO, conv_direct_chosen, conv3d_columns, rankn_conv3d_direct
 from sequence.exec_trait import Exec
 from x_cnn.ops import pool_params, PP_OH
 
@@ -69,7 +70,7 @@ def _dims5(tape: Tape, x: Tensor, what: String) raises -> ShapeN:
 
 def rankn_conv3d[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor], stride: Dhw, padding: Dhw,
-    dilation: Dhw, groups: Int = 1,
+    dilation: Dhw, groups: Int = 1, route: Int = CONV_ROUTE_AUTO,
 ) raises -> Tensor:
     """Three-dimensional convolution (cross-correlation) of a batch of volumes, as PyTorch's
     `conv3d` with zero padding.
@@ -84,12 +85,20 @@ def rankn_conv3d[E: Exec](
         padding: Zeros added at both ends of each axis.
         dilation: The spacing between kernel taps along each axis.
         groups: The number of channel groups; it divides C and out_channels.
+        route: The path: the rule of autograd/rankn_conv_direct.mojo by default; checks force one.
 
     Returns:
         The output, shape (N, out_channels, OD, OH, OW), OD = (D + 2 pd - dd (kd - 1) - 1) // sd + 1
         and the others likewise.
     """
-    _ = _dims5(tape, x, "conv3d")
+    var sx = _dims5(tape, x, "conv3d")
+    # lane conv3d-direct-1: the column-free path when one sample's columns exceed the rule's bound (the same
+    # words; autograd/rankn_conv_direct.mojo). The rule reads the layer's per-sample shape, so every batch of a
+    # layer takes one path.
+    if conv_direct_chosen(route, conv3d_columns(sx, tape.shape_of(weight), stride.d, stride.h, stride.w, padding.d,
+                                                padding.h, padding.w, dilation.d, dilation.h, dilation.w)):
+        return rankn_conv3d_direct(tape, ex, x, weight, bias, stride.d, stride.h, stride.w, padding.d, padding.h,
+                                   padding.w, dilation.d, dilation.h, dilation.w, groups)
     return _rankn_conv(tape, ex, x, weight, bias, stride.h, stride.w, padding.h, padding.w, groups,
                        dilation.h, dilation.w, stride.d, padding.d, dilation.d)
 
