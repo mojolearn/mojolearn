@@ -1,6 +1,7 @@
 # PyPI file-size limit request for `mojolearn-core` (draft, 2026-11-28)
 
-Status: DRAFT, not filed. `packaging/pypi_limits.json` keeps `mojolearn-core` at PyPI's 100 MiB default until PyPI
+Status: FILED 2026-11-29 as pypi/support#13350 (text: the issue; core 42.5 MiB at 0.8.66, 82.5 MiB at the
+681314a2cc build). `packaging/pypi_limits.json` keeps `mojolearn-core` at PyPI's 100 MiB default until PyPI
 closes the request with a grant; only then is its `file_bytes` set to 262144000 with the grant date and the issue
 number (the file's own `_doc`). Until then a measurement build (`tools/release.py candidate`) packs an over-limit
 core with a WARNING and records it in its `candidate.json` (`over_pypi_limit`); a release refuses it at pack time.
