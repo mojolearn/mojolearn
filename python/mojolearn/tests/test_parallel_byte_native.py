@@ -185,3 +185,6 @@ def test_package_imports_in_every_mode_with_or_without_a_byte_lm(mode):
                               capture_output=True, text=True, env=env, timeout=600)
         assert done.returncode == 0, done.stderr[-2000:]
         assert "REFUSED" in done.stdout, done.stdout[-2000:]
+        # The by-name refusal of a family the build packed no fast kernels for
+        # (python/mojolearn/_backend.py `no_fast_kernels`), never a file to build.
+        assert mode != "fast" or "this build has no fast kernels for the byte language model" in done.stdout, done.stdout[-2000:]

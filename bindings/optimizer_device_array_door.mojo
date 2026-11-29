@@ -39,6 +39,11 @@ def device_entries(binding: PythonObject, context: PythonObject) raises -> Pytho
         if py_type(entries) is py_item(context, nk[].k_container_types)[2] and binding is py_item(entries, nk[].k_module):
             var provider = optimizer_provider_entries(entries)
             if not optimizer_device_available(provider):
+                if String(mode) == "fast":
+                    # The fast binary: the family's by-name sentence
+                    # (python/mojolearn/_backend.py `no_fast_kernels`; lane fast-tier-fix-1).
+                    raise Error("RuntimeError: this build has no fast kernels for training device arrays; "
+                                + "use numeric_mode='identical'")
                 raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")
             return entries
     raise Error("TypeError: training device arrays require their connected native binding owner")

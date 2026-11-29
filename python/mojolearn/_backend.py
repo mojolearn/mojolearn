@@ -415,6 +415,65 @@ def _identical_only_reason(name):
     return _IDENTICAL_ONLY_REASON
 
 
+# ===================================================================
+# WHICH FAMILIES HAVE FAST KERNELS (lane fast-tier-fix-1, 2026-11-29). THE ONE
+# PLACE the product reads it; the build decides it and the installed wheel is
+# the record.
+# ===================================================================
+#
+# A tier binary set is what the build packed: packaging/linux/build_sets.sh
+# `tier_names` / `tier_scripts` (and packaging/linux/pack_wheel.py
+# `tier_names`) put every binding of `_FAST_TIERED` in a Linux GPU wheel's
+# fast tier when MOJOLEARN_RELEASE_MODES names `fast`, EXCEPT the byte LM,
+# which a Linux build packs in the identical tier only (Apple packs it in
+# both). `load_set("fast")` lists a binding `_offers` names but this
+# install's fast directory does not hold (own file or merged member) in
+# `_ModeSet.missing`, and that refusal is the sentence below, recorded at
+# import by every connection (`_native_family_bridge.connect_bindings`) and
+# raised by the native door at admission. Two fast ROUTES are decided in
+# code, not by a file, and read this section too:
+#   * CausalLM: its fast route is connected where `FAST_ROUTE_VENDORS` names
+#     the vendor (python/mojolearn/models/causal_lm.py); elsewhere its `gpu:fast`
+#     entries hold the sentence below.
+#   * training device arrays (`mojolearn.training` device tensors): compiled
+#     only into identical GPU binaries (training/dev_tensors.mojo
+#     `IDN_TRAIN_DEV_TENSORS`); the fast binary refuses them with the same
+#     sentence (training/optimizer_native_api.mojo,
+#     bindings/optimizer_device_array_door.mojo).
+# What a Linux GPU wheel built with MOJOLEARN_RELEASE_MODES="identical fast"
+# therefore ships in fast: trees (GBDT, random forests, extra trees),
+# classical ML (every `_CLASSICAL_FAST` binding and the expansion bindings)
+# and the neural blocks (transformer, Mamba, embedding, training primitives);
+# NOT the byte LM, CausalLM or training device arrays. README.md and
+# SUPPORT_MATRIX.md say the same.
+
+#: binding -> the family a refusal names (a binding not listed is named by
+#: `fast_family`'s derived word).
+FAST_FAMILY_NAMES = {
+    "_mojolearn_byte_lm": "the byte language model (ByteLanguageModelTrainer, ParallelByteLanguageModelTrainer)",
+}
+
+#: route -> the vendors whose installed fast tier connects it (see above).
+FAST_ROUTE_VENDORS = {
+    "CausalLM": ("metal",),
+}
+
+
+def fast_family(name):
+    """The family word of binding `name` in the no-fast-kernels sentence."""
+    return FAST_FAMILY_NAMES.get(name) or name.removeprefix("_mojolearn").strip("_").replace("_", " ") or "core"
+
+
+def no_fast_kernels(family):
+    """The one sentence for a family this build has no fast kernels for."""
+    return f"this build has no fast kernels for {family}; use numeric_mode='identical'"
+
+
+def fast_route_connected(route, gpu_vendor):
+    """Whether the fast route `route` is connected on `gpu_vendor` (FAST_ROUTE_VENDORS)."""
+    return gpu_vendor in FAST_ROUTE_VENDORS.get(route, ())
+
+
 #: Tier name -> the code `<ext>_numeric_mode()` reports, which is the
 #: `NUMERIC_*` constant in `checks/numerics.mojo`. Keep the two in step:
 #: this dict is how a binary in the wrong directory is caught.
@@ -2450,6 +2509,11 @@ class _ModeSet:
                 f"mojolearn: {name} has no {self.mode!r} tier. "
                 f"{_identical_only_reason(name)} See _IDENTICAL_ONLY."
             )
+        if name in self.missing and self.mode == "fast":
+            # The installed fast tier does not carry this binding: the build
+            # packed no fast kernels for its family ("WHICH FAMILIES HAVE
+            # FAST KERNELS" above). Nothing to build here; name the family.
+            raise ImportError(f"mojolearn: {no_fast_kernels(fast_family(name))}")
         if name in self.missing:
             raise ImportError(
                 f"mojolearn: numeric_mode={self.mode!r} needs "

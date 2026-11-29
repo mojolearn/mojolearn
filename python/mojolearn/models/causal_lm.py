@@ -425,16 +425,22 @@ def _connect_causal_native():
         # normal admission refusal instead of claiming the default before a
         # fast constructor. (Both tiers of the block bindings can now load in
         # one process: their Mojo-owned types carry the tier, lane
-        # fast-tier-coexist. The fast tier is still connected on Apple only.)
+        # fast-tier-coexist. The fast route is connected where
+        # `_backend.FAST_ROUTE_VENDORS` names the vendor; elsewhere every
+        # `gpu:fast` entry holds the by-name refusal the construct door raises
+        # at admission, bindings/causal_lm_construct_door.mojo `_model_bindings`;
+        # lane fast-tier-fix-1.)
         modes = (selected_mode, "identical" if selected_mode == "fast" else "fast")
+        targets = (("transformer", "_mojolearn_transformer"),
+                   ("mamba1", "_mojolearn_mamba"), ("mamba2", "_mojolearn_mamba"),
+                   ("mamba3", "_mojolearn_mamba"),
+                   ("primitives", "_mojolearn_training"), ("linalg", "_mojolearn_linalg"))
         for mode in modes:  # glue: connects available compiled modes during package import
-            if mode == "fast" and vendor != "metal":
+            if mode == "fast" and not _backend.fast_route_connected("CausalLM", vendor):
+                refusal = _backend.no_fast_kernels("CausalLM")
+                bindings["gpu:fast"] = {name: refusal for name, _ in targets}  # glue: fixed block kinds at import
                 continue
             entries = {}
-            targets = (("transformer", "_mojolearn_transformer"),
-                       ("mamba1", "_mojolearn_mamba"), ("mamba2", "_mojolearn_mamba"),
-                       ("mamba3", "_mojolearn_mamba"),
-                       ("primitives", "_mojolearn_training"), ("linalg", "_mojolearn_linalg"))
             for name, target in targets:  # glue: connects compiled sibling modules at package import
                 try:
                     entries[name] = _backend.binding(target, mode)
