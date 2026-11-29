@@ -7,8 +7,16 @@
 # References: the vpc R package (Keizer) and PsN `vpc` for the visual predictive check, the npde R
 # package (Comets, Brendel, Mentre) for NPDE/NPD and `gof.test`, Royston (1995) / SciPy for Shapiro-Wilk.
 # The simulated replicates these functions read come from `NonlinearMixedEffects.simulate(...,
-# n_replicates=K)` (nlme.py) or from any other simulator.
-"""Simulation diagnostics for population (nonlinear mixed-effects) models.
+# n_replicates=K)` (_pmx_estimator.py) or from any other simulator.
+"""Pharmacometrics: population models, dosing simulation and their diagnostics.
+
+:class:`NonlinearMixedEffects` estimates a population model from NONMEM-style records (FO, FOCE, FOCEI,
+Laplace, SAEM). :func:`simulate` runs NONMEM-style dosing records through a structural model: the closed-form
+one-, two- and three-compartment models, any linear compartment system (matrix exponential), or an ODE model
+of the right-hand-side catalogue (Michaelis-Menten, indirect response, target-mediated binding, transit
+chains, zero-order input) integrated by Dormand-Prince 5(4) (``'RK45'``) or variable-order BDF (``'BDF'``).
+:func:`expm` and :func:`expm_multiply` are the matrix exponentials those models use (also in
+:mod:`mojolearn.linalg`).
 
 :func:`vpc` computes a visual predictive check and :func:`npde` the normalised prediction distribution
 errors with their summary tests. Both take arrays: the observations in NONMEM's long layout (one row per
@@ -176,4 +184,28 @@ _native_family_bridge.connect_bindings("_mojolearn_x_pmx")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)
 
-__all__ = ["vpc", "npde"]
+# lane pkpd-unify-1 (2026-11-29): the one public home of the pharmacometrics work. The estimator
+# (`_pmx_estimator`, its own `_mojolearn_nlme` binding) and the simulator with the matrix exponentials
+# (`_pmx_numerics`, the `_mojolearn_pkpd` binding) stay in their own private modules, so each native family
+# keeps its own files (bindings/release_families.json) and a module is imported, and its binding connected,
+# when one of its names is first touched: once per process, never on a call.
+_LAZY = {
+    "NonlinearMixedEffects": "._pmx_estimator",
+    "simulate": "._pmx_numerics",
+    "expm": "._pmx_numerics",
+    "expm_multiply": "._pmx_numerics",
+}
+
+
+def __getattr__(name):
+    # glue: import-time resolution of a lazy public name, once (the value is bound in this module)
+    where = _LAZY.get(name)
+    if where is None:
+        raise AttributeError(f"module 'mojolearn.pharmacometrics' has no attribute {name!r}")
+    from importlib import import_module
+    value = getattr(import_module(where, __package__), name)
+    globals()[name] = value
+    return value
+
+
+__all__ = ["NonlinearMixedEffects", "simulate", "vpc", "npde", "expm", "expm_multiply"]

@@ -52,12 +52,12 @@ nlme/reduce.mojo. The inner search stops on a step below `inner_tol`.
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
 from nlme.jet import Jet, JetN, jconst, jadd
-from nlme.pk import Modes, ModesN, pk_modes, pk_dose
+from nlme.pk import Modes, ModesN, pk_modes, SubjectDose
 from nlme.layout import (
     MK, MQ, MZ, MZF, MT, T3, hix, h3ix, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
-    RF_TIME, RF_DV, RF_AMT, RF_RATE, RF_II, RF_STRIDE, RI_EVID, RI_CMT, RI_SS, RI_ADDL, RI_RESET, RI_STRIDE,
-    EVID_OBS, EVID_DOSE, EVID_RESET_DOSE, WS_STRIDE, W_F, W_F0, W_FZ, W_FEZ, W_F0Z,
+    RF_TIME, RF_DV, RF_STRIDE, RI_EVID, RI_STRIDE,
+    EVID_OBS, WS_STRIDE, W_F, W_F0, W_FZ, W_FEZ, W_F0Z,
     OUT_STRIDE, OUT_LO, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
 )
 from nlme.small_linalg import (
@@ -115,38 +115,10 @@ def individual(s: Spec, par: SubjectParams, eta: Vec8) -> Indiv:
     return ind^
 
 
-@always_inline
-def obs_jet[T: Int, //, S: Bool](s: Spec, mc: ModesN[T], md: ModesN[T], rf: NF, ri: NI, r: Int) -> JetN[T]:
-    """The central concentration at record r (sorted index): every dose
-    record from the last reset up to r, in record order, with its additional
-    doses (ADDL, every II) that fall at or before r's time."""
-    var t = rf[r * RF_STRIDE + RF_TIME]
-    var f = jconst[T](Float32(0.0))
-    var start = Int(ri[r * RI_STRIDE + RI_RESET])
-    for d in range(start, r):
-        var ev = Int(ri[d * RI_STRIDE + RI_EVID])
-        if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
-            continue
-        var td = rf[d * RF_STRIDE + RF_TIME]
-        var amt = rf[d * RF_STRIDE + RF_AMT]
-        var rate = rf[d * RF_STRIDE + RF_RATE]
-        var ii = rf[d * RF_STRIDE + RF_II]
-        var ss = ri[d * RI_STRIDE + RI_SS] != Int32(0)
-        var addl = Int(ri[d * RI_STRIDE + RI_ADDL])
-        var depot = ri[d * RI_STRIDE + RI_CMT] != Int32(0)
-        if depot:
-            f = jadd[S](f, pk_dose[S](md, amt, rate, sb(t, td), ss, ii))
-        else:
-            f = jadd[S](f, pk_dose[S](mc, amt, rate, sb(t, td), ss, ii))
-        for a in range(1, addl + 1):
-            var ta = ad(td, ml(Float32(a), ii))
-            if ta > t:
-                break
-            if depot:
-                f = jadd[S](f, pk_dose[S](md, amt, rate, sb(t, ta), False, ii))
-            else:
-                f = jadd[S](f, pk_dose[S](mc, amt, rate, sb(t, ta), False, ii))
-    return f
+# TOMBSTONE: `obs_jet` (nlme-1's superposition of every dose since the last reset at each observation) deleted
+# 2026-11-29 by lane pkpd-unify-1: every pass runs the subject's records through the one dosing-event engine
+# (pkpd/engine.mojo) with the catalogue's modal state (`subject_dose`, nlme/pk.mojo `SubjectDose`). Recoverable at
+# dd1866cf39.
 
 
 @always_inline
@@ -165,6 +137,16 @@ def _modes_d[S: Bool, T: Int = 1](s: Spec, ind: Indiv) -> ModesN[T]:
     if model_is_oral(s.model):
         return pk_modes[S, T](s.model, True, ind.pv)
     return pk_modes[S, T](s.model, False, ind.pv)
+
+
+@always_inline
+def subject_dose[S: Bool, T: Int = 1](s: Spec, ind: Indiv, rf: NF, ri: NI, r0: Int, r1: Int,
+                                      every_row: Bool = False) -> SubjectDose[T, S]:
+    """The subject's records [r0, r1) ready to run through the dosing-event engine at the individual parameters
+    `ind` (jets of order 1 + `S`, or third order for T = T3): `record(r)` in row order gives each observation's
+    concentration (nlme/pk.mojo `SubjectDose`); `every_row` runs the rows after the last observation too (PRED and
+    IPRED of every record)."""
+    return SubjectDose[T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1, every_row)
 
 
 @always_inline
@@ -228,12 +210,12 @@ def inner_eval(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, 
         res.ok = False
         res.l = nan32()
         return res^
-    var mc = _modes_c[False](s, ind)
-    var md = _modes_d[False](s, ind)
+    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var fj = obs_jet[False](s, mc, md, rf, ri, r)
         var f = fj.v
         var g = eta_grad(s, ind, fj)
         var y = rf[r * RF_STRIDE + RF_DV]
@@ -324,12 +306,12 @@ def _f0_pass(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scra
     var ind = individual(s, par, Vec8(0.0))
     if not ind.ok:
         return False
-    var mc = _modes_c[False](s, ind)
-    var md = _modes_d[False](s, ind)
+    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var fj = obs_jet[False](s, mc, md, rf, ri, r)
         scratch[r * WS_STRIDE + W_F0] = fj.v
         for z in range(s.zf):
             var acc = Float32(0.0)
@@ -578,8 +560,7 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
     if not ind.ok:
         out[0] = nan32()
         return
-    var mc = _modes_c[True](s, ind)
-    var md = _modes_d[True](s, ind)
+    var dose = subject_dose[True](s, ind, rf, ri, r0, r1)
     # l in a compensated sum (lane nlme-2): the subject's OFV to float32^2
     var l = CSum(Float32(0.0), Float32(0.0))
     var le = Vec8(0.0)
@@ -588,9 +569,10 @@ def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: 
     var dz = InlineArray[Float32, MZF](fill=Float32(0.0))
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var fj = obs_jet[True](s, mc, md, rf, ri, r)
         _store_projection(s, ind, fj, scratch, r)
         var base = r * WS_STRIDE
         var f0 = scratch[base + W_F0] if not interaction else fj.v
@@ -858,12 +840,12 @@ def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: 
             dk[k] = ml(a2[e * MQ + e], ind.d2p[k * MZ + s.zf + e])
             if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
                 ec[k] = a2[e * MQ + e]
-    var mc = _modes_c[True, T3](s, ind)
-    var md = _modes_d[True, T3](s, ind)
+    var dose = subject_dose[True, T3](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var fj = obs_jet[True](s, mc, md, rf, ri, r)
         var base = r * WS_STRIDE
         var f = scratch[base + W_F]
         var t = obs_terms(s, par, f, f, rf[r * RF_STRIDE + RF_DV], True)
@@ -933,15 +915,15 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
     if not ind.ok:
         out[0] = nan32()
         return
-    var mc = _modes_c[True](s, ind)
-    var md = _modes_d[True](s, ind)
+    var dose = subject_dose[True](s, ind, rf, ri, r0, r1)
     var m0 = mat5_zero()
     var bv = Vec8(0.0)
     var slv = CSum(Float32(0.0), Float32(0.0))   # compensated (lane nlme-2)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var fj = obs_jet[True](s, mc, md, rf, ri, r)
         _store_projection(s, ind, fj, scratch, r)
         var base = r * WS_STRIDE
         var v0 = resid_var(s, par, fj.v)

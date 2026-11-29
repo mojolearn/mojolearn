@@ -28,9 +28,9 @@ def _model(**kw):
 
 def test_one_native_call_per_method():
     import inspect
-    from mojolearn import nlme
+    from mojolearn import pharmacometrics  # lane pkpd-unify-1: the one home (was mojolearn.nlme)
     for name in ("__init__", "fit", "predict", "simulate"):
-        src = inspect.getsource(getattr(nlme.NonlinearMixedEffects, name))
+        src = inspect.getsource(getattr(pharmacometrics.NonlinearMixedEffects, name))
         body = [ln for ln in src.splitlines() if ln.strip().startswith("return ")]
         assert len(body) == 1 and "_NLME(" in body[0], name
 

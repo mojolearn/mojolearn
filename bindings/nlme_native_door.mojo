@@ -60,7 +60,7 @@ comptime NLME_OP_SIMULATE = 3
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: The constructor's parameters, in its order (python/mojolearn/nlme.py): the
+#: The constructor's parameters, in its order (python/mojolearn/_pmx_estimator.py): the
 #: family's 15 (lane nlme-2's covariance_matrix and device included), then
 #: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5).
 comptime NLME_PARAMETERS = 15 + SAEM_PARAMETERS

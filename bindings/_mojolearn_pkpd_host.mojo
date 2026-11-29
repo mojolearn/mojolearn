@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU binding of the pharmacometrics numerics (lane pk-ode-1, 2026-11-29). HOST ONLY: no DeviceContext, no launch.
 The same table `pkpd_native_api_v1` as the GPU image (bindings/_mojolearn_pkpd.mojo), on pkpd/pkpd_host.mojo: the
-same unit bodies (pkpd/units.mojo) over contiguous unit ranges across the host cores, so `python/mojolearn/pkpd.py`
+same unit bodies (pkpd/units.mojo) over contiguous unit ranges across the host cores, so `python/mojolearn/_pmx_numerics.py`
 runs unchanged on a CPU-only install through `_backend._HOST_MODULES` (`"_mojolearn_pkpd": "_mojolearn_pkpd_host"`)
 and `device="cpu"` reaches it beside a GPU set."""
 from std.os import abort

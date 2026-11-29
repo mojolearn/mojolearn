@@ -3,11 +3,14 @@
 """The nonlinear mixed-effects family on the host column (lane nlme-1, 2026-11-29; nlme/, the same bodies the
 device kernels run one thread per subject).
 
-    the catalogue: the one-compartment bolus jet against its float64 closed form, first and second derivatives;
-        steady state (bolus and infusion) against the explicit sum of 200 past doses; the two-compartment and
-        oral unit responses at time 0
+    the catalogue through the one dosing engine (lane pkpd-unify-1: pkpd/engine.mojo with the modal state of
+        nlme/pk.mojo): the one-compartment bolus jet against its float64 closed form, first and second derivatives;
+        steady state (bolus, an infusion shorter and one longer than II) against the explicit sum of 200 past
+        doses; the two-compartment and oral unit responses at time 0, the oral model's central dose; the engine
+        workspace size
     the records: an unsorted two-subject file is sorted by (ID, TIME) with ties in input order and grouped; a
-        reset (EVID 3) starts the dose sum; a modelled rate is refused by name
+        dose's CMT is the engine's compartment; a reset (EVID 3) clears the earlier dose; a modelled rate is
+        refused by name
     the gradients: FO (additive), FOCE (combined), FOCEI (proportional) and FOCEI with a full OMEGA block, the
         exact dOFV/dphi against central differences of the OFV (the test's oracle; no runtime path differences)
     the theory: FOCE and FOCEI are the same objective under additive error; FO tends to FOCE as OMEGA vanishes
@@ -27,11 +30,14 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from nlme.layout import (
     MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
-    ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, RI_RESET, T3, h3ix, hix,
-    COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE,
+    ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
+    COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
+    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS,
 )
-from nlme.jet import Jet
-from nlme.pk import pk_modes, pk_dose
+from nlme.jet import Jet, JetN
+from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS
+from pkpd.codes import PK_METHOD_MODAL, PK_ROUTE_IV
+from pkpd.engine import pk_engine_words
 from nlme.records import NlmeRecordInput, nlme_records
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.driver import _phi32, nlme_sum_ofv, nlme_covariance, nlme_sym_eigenvalues, NlmeFitResult
@@ -46,12 +52,43 @@ def _close(a: Float64, b: Float64, rel: Float64) -> Bool:
     return abs(a - b) <= rel * max(abs(b), Float64(1e-30))
 
 
+def _one_dose[S: Bool, T: Int = 1](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32, rate: Float32,
+                                   ss: Int, ii: Float32, t: Float32) -> JetN[T]:
+    """lane pkpd-unify-1: the concentration jet t after one dose record (at time 0; SS / II as given), through the
+    estimator's dosing path: the records run through the one dosing-event engine with the catalogue's modal state."""
+    var rf = List[Float32](length=2 * RF_STRIDE, fill=Float32(0.0))
+    var ri = List[Int32](length=2 * RI_STRIDE, fill=Int32(0))
+    rf[RF_AMT] = amt
+    rf[RF_RATE] = rate
+    rf[RF_II] = ii
+    ri[RI_EVID] = Int32(EVID_DOSE)
+    ri[RI_CMT] = Int32(1 if (depot or not model_is_oral(model)) else 2)
+    ri[RI_SS] = Int32(ss)
+    rf[RF_STRIDE + RF_TIME] = t
+    ri[RI_STRIDE + RI_EVID] = Int32(EVID_OBS)
+    var rfp = NF(unsafe_from_address=Int(rf.unsafe_ptr()))
+    var rip = NI(unsafe_from_address=Int(ri.unsafe_ptr()))
+    var mc = pk_modes[S, T](model, False, pv)
+    var md = pk_modes[S, T](model, model_is_oral(model), pv)
+    var dose = SubjectDose[T, S](model, mc, md, rfp, rip, 0, 2, False)
+    _ = dose.record(rfp, rip, 0, False)
+    var f = dose.record(rfp, rip, 1, True)
+    _ = rf^
+    _ = ri^
+    return f
+
+
+def test_engine_workspace_words() raises:
+    # lane pkpd-unify-1: the estimator's engine workspace is the engine's own count for two compartments
+    require(pk_engine_words(PK_METHOD_MODAL, PK_ROUTE_IV, NLME_DOSE_N) == NLME_ENGINE_WORDS,
+            "NLME_ENGINE_WORDS matches pk_engine_words(PK_METHOD_MODAL, ., 2)")
+
+
 def test_one_compartment_bolus_jet() raises:
     var pv = SIMD[DType.float32, 8](0.0)
     pv[0] = 2.0
     pv[1] = 20.0
-    var m = pk_modes[True](MODEL_ONE_CMT, False, pv)
-    var f = pk_dose[True](m, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    var f = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
     var cl = Float64(2.0)
     var v = Float64(20.0)
     var t = Float64(3.0)
@@ -66,30 +103,38 @@ def _single_bolus(t: Float64) -> Float64:
     return Float64(100.0) / 20.0 * exp(-0.1 * t)
 
 
-def _single_infusion(t: Float64) -> Float64:
-    # rate 50 for 2 time units, k = 0.1, V = 20
+def _single_infusion(t: Float64, rate: Float64) -> Float64:
+    # AMT 100 at `rate` (duration 100 / rate), k = 0.1, V = 20
     var k = Float64(0.1)
-    if t <= 2.0:
-        return 50.0 / (k * 20.0) * (1.0 - exp(-k * t))
-    return 50.0 / (k * 20.0) * (1.0 - exp(-k * 2.0)) * exp(-k * (t - 2.0))
+    var dur = 100.0 / rate
+    if t <= 0.0:
+        return 0.0
+    if t <= dur:
+        return rate / (k * 20.0) * (1.0 - exp(-k * t))
+    return rate / (k * 20.0) * (1.0 - exp(-k * dur)) * exp(-k * (t - dur))
 
 
 def test_steady_state_is_the_sum_of_past_doses() raises:
     var pv = SIMD[DType.float32, 8](0.0)
     pv[0] = 2.0
     pv[1] = 20.0
-    var m = pk_modes[False](MODEL_ONE_CMT, False, pv)
     for tau in [1.0, 3.0, 11.0]:
-        var b = pk_dose[False](m, Float32(100.0), Float32(0.0), Float32(tau), True, Float32(12.0)).v
+        var b = _one_dose[False](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 1, Float32(12.0),
+                                 Float32(tau)).v
         var s = Float64(0.0)
         for n in range(200):
             s += _single_bolus(Float64(tau) + 12.0 * Float64(n))
         require(_close(Float64(b), s, 1e-5), "steady-state bolus at " + String(tau))
-        var i = pk_dose[False](m, Float32(100.0), Float32(50.0), Float32(tau), True, Float32(12.0)).v
-        var si = Float64(0.0)
-        for n in range(200):
-            si += _single_infusion(Float64(tau) + 12.0 * Float64(n))
-        require(_close(Float64(i), si, 1e-5), "steady-state infusion at " + String(tau))
+        # rate 50: 2 time units; rate 5: 20 time units, longer than II (lane pkpd-unify-1: the engine keeps the
+        # earlier infusions still running; nlme-1 refused it)
+        for rate in [50.0, 5.0]:
+            var i = _one_dose[False](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(rate), 1, Float32(12.0),
+                                     Float32(tau)).v
+            var si = Float64(0.0)
+            for n in range(200):
+                si += _single_infusion(Float64(tau) + 12.0 * Float64(n), Float64(rate))
+            require(_close(Float64(i), si, 1e-5), "steady-state infusion at " + String(tau) + ", rate "
+                    + String(rate))
 
 
 def test_unit_responses_at_time_zero() raises:
@@ -98,16 +143,20 @@ def test_unit_responses_at_time_zero() raises:
     pv[1] = 10.0
     pv[2] = 3.0
     pv[3] = 30.0
-    var m = pk_modes[False](MODEL_TWO_CMT, False, pv)
-    var c0 = pk_dose[False](m, Float32(100.0), Float32(0.0), Float32(0.0), False, Float32(0.0)).v
+    var c0 = _one_dose[False](MODEL_TWO_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                              Float32(0.0)).v
     require(_close(Float64(c0), 10.0, 1e-5), "two compartments: C(0) = D / V1, got " + String(c0))
     var po = SIMD[DType.float32, 8](0.0)
     po[0] = 1.5
     po[1] = 2.0
     po[2] = 20.0
-    var mo = pk_modes[False](MODEL_ONE_CMT_ORAL, True, po)
-    var o0 = pk_dose[False](mo, Float32(100.0), Float32(0.0), Float32(0.0), False, Float32(0.0)).v
+    var o0 = _one_dose[False](MODEL_ONE_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                              Float32(0.0)).v
     require(abs(Float64(o0)) < 1e-5, "oral: C(0) = 0, got " + String(o0))
+    # a central dose of the oral model reaches the central modes only: C(0) = D / V
+    var oc = _one_dose[False](MODEL_ONE_CMT_ORAL, False, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                              Float32(0.0)).v
+    require(_close(Float64(oc), 5.0, 1e-5), "oral model, central dose: C(0) = D / V, got " + String(oc))
 
 
 def test_records_sorted_grouped_reset() raises:
@@ -124,7 +173,21 @@ def test_records_sorted_grouped_reset() raises:
     require(rec.order[0] == 1 and rec.order[1] == 3 and rec.order[2] == 4, "subject 1 in time order")
     require(rec.order[3] == 2 and rec.order[4] == 0, "subject 2 in time order")
     require(Int(rec.sub_off[1]) == 3, "subject 2 starts at sorted record 3")
-    require(Int(rec.ri[2 * RI_STRIDE + RI_RESET]) == 1, "the observation after the reset sums from the reset")
+    # lane pkpd-unify-1: a dose's CMT is the engine's 1-based compartment; the reset is the engine's: subject 1's
+    # observation after its reset (sorted rows 0..2: dose, reset, observation) sees nothing of the earlier dose
+    require(Int(rec.ri[0 * RI_STRIDE + RI_CMT]) == 1, "an IV dose goes to compartment 1")
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = 2.0
+    pv[1] = 20.0
+    var rfp = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
+    var rip = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
+    var mc = pk_modes[False](MODEL_ONE_CMT, False, pv)
+    var dose = SubjectDose[1, False](MODEL_ONE_CMT, mc, mc, rfp, rip, 0, 3, False)
+    _ = dose.record(rfp, rip, 0, False)
+    var at_reset = dose.record(rfp, rip, 1, True)
+    var after = dose.record(rfp, rip, 2, True)
+    require(at_reset.v > Float32(0.0), "the dose is in the state up to the reset row")
+    require(after.v == Float32(0.0), "the reset clears the earlier dose")
     var rate: List[Float32] = [0.0, -1.0, 0.0, 0.0, 0.0]
     var bad = NlmeRecordInput(5, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
                               Int(dvv.unsafe_ptr()), Int(amt.unsafe_ptr()), Int(ev.unsafe_ptr()), 0,
@@ -256,22 +319,21 @@ def test_focei_recovers_known_parameters() raises:
 
 
 def _hess_entry(model: Int, pv: SIMD[DType.float32, 8], depot: Bool, k: Int) -> Float64:
-    var m = pk_modes[True](model, depot, pv)
-    return Float64(pk_dose[True](m, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0)).h[k])
+    return Float64(_one_dose[True](model, depot, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                   Float32(3.0)).h[k])
 
 
 def test_third_order_jet() raises:
     var pv = SIMD[DType.float32, 8](0.0)
     pv[0] = 2.0
     pv[1] = 20.0
-    var m3 = pk_modes[True, T3](MODEL_ONE_CMT, False, pv)
-    var f = pk_dose[True](m3, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    var f = _one_dose[True, T3](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                Float32(3.0))
     var a = Float64(3.0) / 20.0
     var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
     require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
     # the third-order pass carries the same value, gradient and Hessian as the second-order one
-    var m2 = pk_modes[True](MODEL_ONE_CMT, False, pv)
-    var f2 = pk_dose[True](m2, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    var f2 = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
     require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
     # d3C/dCL2 dV against differences of the exact Hessian in V
     var up = pv
@@ -287,8 +349,8 @@ def test_third_order_jet() raises:
     po[2] = 10.0
     po[3] = 3.0
     po[4] = 30.0
-    var mo = pk_modes[True, T3](MODEL_TWO_CMT_ORAL, True, po)
-    var fo = pk_dose[True](mo, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    var fo = _one_dose[True, T3](MODEL_TWO_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                 Float32(3.0))
     var pu = po
     var pd = po
     pu[2] = po[2] + Float32(0.05)

@@ -19,16 +19,15 @@ sorted record words every body reads (nlme/layout.mojo RF_*, RI_*).
     subjects                 the runs of equal ID, by a parallel compaction
                              (each chunk counts its starts, a prefix over the
                              chunk counts, each chunk writes its starts)
-    per subject (parallel)   the reset index of each record (EVID 3 and 4 and
-                             an SS=1 dose reset the system: earlier doses no
-                             longer count) and the covariates (each subject's
-                             first record)
+    per subject (parallel)   the covariates (each subject's first record); the
+                             resets (EVID 3 and 4, an SS=1 dose) are the dosing
+                             engine's (pkpd/engine.mojo, lane pkpd-unify-1)
 
 Normalisation: EVID 0 with MDV 1 is an "other" record (EVID 2); EVID absent is
-1 where AMT > 0, else 0; CMT is the depot (word 1) for an oral model's
-compartment 1 (or 0), the central compartment (word 0) otherwise. Refused:
-modelled rates (RATE -1, -2), a negative AMT or RATE, SS outside {0, 1, 2},
-SS or ADDL without a positive II, a steady-state infusion longer than II, a
+1 where AMT > 0, else 0; a dose's CMT becomes the engine's 1-based compartment:
+an oral model's depot 1 (CMT 0 or 1) and central 2, an IV model's central 1
+(CMT 0 or 1). Refused: modelled rates (RATE -1, -2), a negative AMT or RATE,
+SS outside {0, 1, 2}, SS or ADDL without a positive II, a
 compartment the model does not have, non-finite ID or TIME, an observation
 without a finite DV (when DV is required), a non-finite covariate on a
 subject's first record.
@@ -39,7 +38,7 @@ from core.host_parallel import host_parallelize
 from nlme.arith import is_finite32, nan32
 from nlme.layout import (
     model_is_oral, RF_TIME, RF_DV, RF_AMT, RF_RATE, RF_II, RF_STRIDE, RI_EVID, RI_CMT, RI_SS, RI_ADDL,
-    RI_RESET, RI_STRIDE, EVID_OBS, EVID_DOSE, EVID_OTHER, EVID_RESET, EVID_RESET_DOSE,
+    RI_STRIDE, EVID_OBS, EVID_DOSE, EVID_OTHER, EVID_RESET, EVID_RESET_DOSE,
 )
 
 comptime _FP = MutPointer[Float32, MutAnyOrigin]
@@ -57,7 +56,6 @@ comptime _BAD_RATE_MODELLED = 6
 comptime _BAD_RATE = 7
 comptime _BAD_SS = 8
 comptime _BAD_II = 9
-comptime _BAD_SS_INFUSION = 10
 comptime _BAD_CMT = 11
 comptime _BAD_ADDL = 12
 
@@ -82,8 +80,6 @@ def _refusal(code: Int, record: Int) -> String:
         return "ValueError: SS must be 0, 1 or 2" + at
     if code == _BAD_II:
         return "ValueError: SS and ADDL need a finite II > 0" + at
-    if code == _BAD_SS_INFUSION:
-        return "ValueError: a steady-state infusion must not last longer than II (AMT / RATE <= II)" + at
     if code == _BAD_CMT:
         return "ValueError: CMT names a compartment this model cannot dose or observe" + at
     return "ValueError: ADDL must be a whole number >= 0" + at
@@ -173,7 +169,7 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     var addl_f = _col(inp.addl, i, Float32(0.0))
     var cmt_f = _col(inp.cmt, i, Float32(0.0))
     var oral = model_is_oral(inp.model)
-    var depot = 0
+    var cmt_word = 0   # the engine's 1-based dose compartment (nlme/layout.mojo RI_CMT)
     var ss = 0
     var addl = 0
     var dose = ev == EVID_DOSE or ev == EVID_RESET_DOSE
@@ -192,17 +188,21 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
         addl = Int(addl_f)
         if (ss > 0 or addl > 0) and not (is_finite32(ii) and ii > Float32(0.0)):
             return _BAD_II
-        if ss > 0 and rate > Float32(0.0) and amt / rate > ii:
-            return _BAD_SS_INFUSION
+        # TOMBSTONE: the refusal of a steady-state infusion longer than II (_BAD_SS_INFUSION) deleted 2026-11-29 by
+        # lane pkpd-unify-1: the engine's closed-form steady state keeps the earlier infusions still running.
         if not _whole(cmt_f):
             return _BAD_CMT
         var c = Int(cmt_f)
         if oral:
             if c == 0 or c == 1:
-                depot = 1
-            elif c != 2:
+                cmt_word = 1
+            elif c == 2:
+                cmt_word = 2
+            else:
                 return _BAD_CMT
-        elif c != 0 and c != 1:
+        elif c == 0 or c == 1:
+            cmt_word = 1
+        else:
             return _BAD_CMT
     elif ev == EVID_OBS:
         # an observation is the central concentration
@@ -219,10 +219,9 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     rf[i * RF_STRIDE + RF_II] = ii if dose else Float32(0.0)
     rf[i * RF_STRIDE + 5] = idv
     ri[i * RI_STRIDE + RI_EVID] = Int32(ev)
-    ri[i * RI_STRIDE + RI_CMT] = Int32(depot)
+    ri[i * RI_STRIDE + RI_CMT] = Int32(cmt_word)
     ri[i * RI_STRIDE + RI_SS] = Int32(ss)
     ri[i * RI_STRIDE + RI_ADDL] = Int32(addl)
-    ri[i * RI_STRIDE + RI_RESET] = Int32(0)
     return _OK
 
 
@@ -343,7 +342,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
 
     host_parallelize(place, tasks)
     out.sub_off[n_sub] = Int32(n)
-    # per subject: reset indices and covariates
+    # per subject: the covariates
     var ncov = inp.ncov
     out.sub_cov = List[Float32](length=max(1, n_sub * ncov), fill=Float32(0.0))
     var scp = _FP(unsafe_from_address=Int(out.sub_cov.unsafe_ptr()))
@@ -351,16 +350,9 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var bad_cov = List[Int](length=n_sub, fill=0)
     var bcp = _WP(unsafe_from_address=Int(bad_cov.unsafe_ptr()))
 
-    def subject(sidx: Int) {imm sip, imm offp, imm scp, imm op, imm covaddr, imm ncov, imm bcp}:
+    def subject(sidx: Int) {imm offp, imm scp, imm op, imm covaddr, imm ncov, imm bcp}:
         var r0 = Int(offp[sidx])
-        var r1 = Int(offp[sidx + 1])
-        var start = r0
-        for r in range(r0, r1):  # driver-loop: over one subject's records (the subjects run in parallel)
-            var ev = Int(sip[r * RI_STRIDE + RI_EVID])
-            var ss = Int(sip[r * RI_STRIDE + RI_SS])
-            if ev == EVID_RESET or ev == EVID_RESET_DOSE or (ev == EVID_DOSE and ss == 1):
-                start = r
-            sip[r * RI_STRIDE + RI_RESET] = Int32(start)
+        # (lane pkpd-unify-1: the per-record reset index pass is gone; the dosing engine resets its own state)
         if ncov > 0:
             var first = op[r0]
             var cv = _FP(unsafe_from_address=covaddr)
@@ -370,7 +362,8 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
                     bcp[sidx] = 1
                 scp[sidx * ncov + c] = x
 
-    host_parallelize(subject, n_sub)
+    if ncov > 0:
+        host_parallelize(subject, n_sub)
     for sidx in range(n_sub):  # driver-loop: over the subjects' refusal words, in order
         if bad_cov[sidx] != 0:
             raise Error("ValueError: the covariates of each subject's first record must be finite (record "

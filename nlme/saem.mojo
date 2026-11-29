@@ -36,8 +36,7 @@ from nlme.layout import (
 from nlme.small_linalg import Mat5, Vec8, matvec5, dot5, quad5, lower_inverse
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI, IVec8
 from nlme.subject import (
-    individual, obs_jet, resid_var, obs_terms, ObsTerms, _sig_terms, _sig_vs, _omega_entry, _modes_c, _modes_d,
-    _is_obs,
+    individual, subject_dose, resid_var, obs_terms, ObsTerms, _sig_terms, _sig_vs, _omega_entry, _is_obs,
 )
 from nlme.diagnostics import nlme_normal, _uniform
 
@@ -132,13 +131,13 @@ def saem_data(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r
     var ind = individual(s, par, eta)
     if not ind.ok:
         return nan32()
-    var mc = _modes_c[False](s, ind)
-    var md = _modes_d[False](s, ind)
+    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
     var l = Float32(0.0)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var f = dose.record(rf, ri, r, obs).v
+        if not obs:
             continue
-        var f = obs_jet[False](s, mc, md, rf, ri, r).v
         var v = resid_var(s, par, f)
         var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
         l = ad(l, ad(dv(sqr(rr), v), lg(v)))
@@ -157,12 +156,12 @@ def saem_resid(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, 
         res[0] = nan32()
         res[1] = nan32()
         return res
-    var mc = _modes_c[False](s, ind)
-    var md = _modes_d[False](s, ind)
+    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var f = dose.record(rf, ri, r, obs).v
+        if not obs:
             continue
-        var f = obs_jet[False](s, mc, md, rf, ri, r).v
         var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
         res[0] = ad(res[0], sqr(rr))
         res[1] = ad(res[1], sqr(dv(rr, f)))
@@ -445,12 +444,12 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
             l2[e] = -sqr(par.dlogtv[Int(s.cov_param[e]) * MZF + s.k + e])
     var g = InlineArray[Float32, MP](fill=Float32(0.0))
     var lsum = Float32(0.0)
-    var mc = _modes_c[H](s, ind)
-    var md = _modes_d[H](s, ind)
+    var dose = subject_dose[H](s, ind, rf, ri, r0, r1)
     for r in range(r0, r1):
-        if not _is_obs(ri, r):
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var fj = obs_jet[H](s, mc, md, rf, ri, r)
         var t = obs_terms(s, par, fj.v, fj.v, rf[r * RF_STRIDE + RF_DV], True)
         lsum = ad(lsum, t.lj)
         var fz = InlineArray[Float32, MZF](fill=Float32(0.0))

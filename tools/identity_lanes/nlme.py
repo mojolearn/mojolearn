@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/nlme.py over nlme/ and
+# LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/_pmx_estimator.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
 # LIGHT (AGENTS.md "Verification has light fixtures"): five small fits, each path once, six subjects each, the

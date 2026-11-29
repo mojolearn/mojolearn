@@ -21,7 +21,7 @@ from nlme.saem_types import SaemSettings, SaemFitResult
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: SAEM's constructor parameters, after the family's 15 (python/mojolearn/nlme.py, in this order; lane nlme-2's
+#: SAEM's constructor parameters, after the family's 15 (python/mojolearn/_pmx_estimator.py, in this order; lane nlme-2's
 #: covariance_matrix and device come before them, merge-wave-5).
 comptime SAEM_PARAMETERS = 19
 
@@ -133,7 +133,7 @@ def _r32(src: List[Float32], rows: Int, width: Int, context: PythonObject) raise
 
 
 def saem_pack(model: PythonObject, res: SaemFitResult, sh: NlmeShape, n_sub: Int, context: PythonObject) raises:
-    """SAEM's own fitted attributes (python/mojolearn/nlme.py documents them)."""
+    """SAEM's own fitted attributes (python/mojolearn/_pmx_estimator.py documents them)."""
     py_setattr(model, "loglik_is_", PythonObject(res.loglik_is))
     py_setattr(model, "loglik_lin_", PythonObject(res.loglik_lin))
     py_setattr(model, "ofv_lin_", PythonObject(res.ofv_lin))

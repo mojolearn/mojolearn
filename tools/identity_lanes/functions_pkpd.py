@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE PHARMACOMETRICS NUMERICS' LANES (lane pk-ode-1, 2026-11-29; RECORD OWED: the next release record):
-# mojolearn.pkpd.expm, expm_multiply and simulate. tools/identity_break.py executes this file in its own namespace
+# mojolearn.pharmacometrics.expm, expm_multiply and simulate (lane pkpd-unify-1: was mojolearn.pkpd; the lane ids
+# keep the native family's name `pkpd`). tools/identity_break.py executes this file in its own namespace
 # after functions.py (fragments load in id order), so the `_functions_*` helpers and `_hw` are defined.
 #
 # LIGHT, DEDICATED FIXTURES (AGENTS.md "Verification has light fixtures"): every input is generated here from the
@@ -32,20 +33,20 @@ def _functions_pkpd_rate(n, seed):
 
 @lane("fn-pkpd-expm")
 def _(ml, X, yc, yr, Xh=None):
-    """pkpd.expm: one stack of six 4 x 4 matrices whose norms reach the Pade degrees 3, 5, 7, 9 and 13 and the
+    """pharmacometrics.expm: one stack of six 4 x 4 matrices whose norms reach the Pade degrees 3, 5, 7, 9 and 13 and the
     scaled branch; a 17 x 17 matrix (the largest order) and a 1 x 1 matrix."""
     stack = _functions_pkpd_stack(4, 6, (0.002, 0.04, 0.2, 0.5, 1.2, 9.0), "fn-pkpd-expm:stack")
     big = _functions_pkpd_stack(17, 1, (0.3,), "fn-pkpd-expm:big")[0]
     one = np.array([[0.75]], dtype=np.float32)
-    return _functions_resident(ml, "pkpd.expm", lambda p: dict(
-        stack=_functions_d(ml.pkpd.expm(p(stack))),
-        big=_functions_d(ml.pkpd.expm(p(big))),
-        one=_functions_d(ml.pkpd.expm(p(one)))), form="scalar")
+    return _functions_resident(ml, "pharmacometrics.expm", lambda p: dict(
+        stack=_functions_d(ml.pharmacometrics.expm(p(stack))),
+        big=_functions_d(ml.pharmacometrics.expm(p(big))),
+        one=_functions_d(ml.pharmacometrics.expm(p(one)))), form="scalar")
 
 
 @lane("fn-pkpd-expm-multiply")
 def _(ml, X, yc, yr, Xh=None):
-    """pkpd.expm_multiply: a 5-state rate matrix on SciPy's grid (start, stop, num) without input, with an
+    """pharmacometrics.expm_multiply: a 5-state rate matrix on SciPy's grid (start, stop, num) without input, with an
     infusion input u, and a stack of two systems at a list of times."""
     k = _functions_pkpd_rate(5, "fn-pkpd-expm-multiply:k")
     x0 = _hw((5,), "fn-pkpd-expm-multiply:x0", 0.0, 10.0)
@@ -53,10 +54,10 @@ def _(ml, X, yc, yr, Xh=None):
     ks = np.ascontiguousarray(np.stack([k, _functions_pkpd_rate(5, "fn-pkpd-expm-multiply:k2")]))
     xs = np.ascontiguousarray(np.stack([x0, x0[::-1]]))
     t = np.array([0.0, 0.5, 3.0, 24.0], dtype=np.float32)
-    return _functions_resident(ml, "pkpd.expm_multiply", lambda p: dict(
-        grid=_functions_d(ml.pkpd.expm_multiply(p(k), p(x0), 0.0, 12.0, 7)),
-        infusion=_functions_d(ml.pkpd.expm_multiply(p(k), p(x0), 0.0, 12.0, 7, u=p(u))),
-        stack=_functions_d(ml.pkpd.expm_multiply(p(ks), p(xs), t=p(t)))), form="scalar")
+    return _functions_resident(ml, "pharmacometrics.expm_multiply", lambda p: dict(
+        grid=_functions_d(ml.pharmacometrics.expm_multiply(p(k), p(x0), 0.0, 12.0, 7)),
+        infusion=_functions_d(ml.pharmacometrics.expm_multiply(p(k), p(x0), 0.0, 12.0, 7, u=p(u))),
+        stack=_functions_d(ml.pharmacometrics.expm_multiply(p(ks), p(xs), t=p(t)))), form="scalar")
 
 
 def _functions_pkpd_records():
@@ -92,14 +93,14 @@ def _functions_pkpd_records():
 
 
 def _functions_pkpd_sim(ml, p, rec, **kw):
-    r = ml.pkpd.simulate(p(rec["time"]), p(rec["amt"]), id=p(rec["id"]), evid=p(rec["evid"]), cmt=p(rec["cmt"]),
+    r = ml.pharmacometrics.simulate(p(rec["time"]), p(rec["amt"]), id=p(rec["id"]), evid=p(rec["evid"]), cmt=p(rec["cmt"]),
                          rate=p(rec["rate"]), ii=p(rec["ii"]), ss=p(rec["ss"]), addl=p(rec["addl"]), **kw)
     return _functions_d(r.amounts, r.subject_starts, r.nfev, r.njev, r.nlu, r.nsteps)
 
 
 @lane("fn-pkpd-simulate-analytic")
 def _(ml, X, yc, yr, Xh=None):
-    """pkpd.simulate, model='three_compartment': the three subjects' records on the IV route (bolus, ADDL,
+    """pharmacometrics.simulate, model='three_compartment': the three subjects' records on the IV route (bolus, ADDL,
     infusion, reset and dose, SS 1 bolus, SS 2 infusion longer than II, modelled duration and rate) with one
     parameter row per subject, and on the oral route with bioavailability and a lag time on the depot."""
     rec = _functions_pkpd_records()
@@ -110,7 +111,7 @@ def _(ml, X, yc, yr, Xh=None):
     md = np.array([3.0, 0.0, 0.0], dtype=np.float32)
     oral = dict(rec)
     oral["ss"] = np.where(rec["ss"] == 2, 1, rec["ss"]).astype(np.int32)  # SS 2 with a lag is refused by name
-    return _functions_resident(ml, "pkpd.simulate", lambda p: dict(
+    return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         iv=_functions_pkpd_sim(ml, p, rec, model="three_compartment", params=p(prm), modeled_rate=p(mr),
                                modeled_duration=p(md)),
         oral=_functions_pkpd_sim(ml, p, oral, model="three_compartment", route="oral", params=p(prm),
@@ -122,13 +123,13 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("fn-pkpd-simulate-expm")
 def _(ml, X, yc, yr, Xh=None):
-    """pkpd.simulate, model='linear', method='expm': a depot, a transit chain of two written into the rate matrix,
+    """pharmacometrics.simulate, model='linear', method='expm': a depot, a transit chain of two written into the rate matrix,
     a central and a peripheral compartment (five states), the three subjects' records (the steady states by
     repeated intervals), one rate matrix per subject."""
     rec = _functions_pkpd_records()
     ks = np.ascontiguousarray(np.stack([_functions_pkpd_rate(5, "fn-pkpd-simulate-expm:k%d" % i)
                                         for i in range(3)]))  # glue: the fixture's three subjects
-    return _functions_resident(ml, "pkpd.simulate", lambda p: dict(
+    return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         linear=_functions_pkpd_sim(ml, p, rec, rate_matrix=p(ks), method="expm",
                                    modeled_rate=p(np.full(5, 10.0, dtype=np.float32)),
                                    modeled_duration=p(np.full(5, 3.0, dtype=np.float32)))), form="scalar")
@@ -148,7 +149,7 @@ def _functions_pkpd_mm_idr():
 
 @lane("fn-pkpd-simulate-rk45")
 def _(ml, X, yc, yr, Xh=None):
-    """pkpd.simulate, method='RK45': a transit compartment, Michaelis-Menten elimination and an indirect
+    """pharmacometrics.simulate, method='RK45': a transit compartment, Michaelis-Menten elimination and an indirect
     response (type 1), the three subjects' records, the response starting at its baseline kin / kout; with dense
     output and with every observation a breakpoint."""
     rec = _functions_pkpd_records()
@@ -156,14 +157,14 @@ def _(ml, X, yc, yr, Xh=None):
     x0 = np.array([0.0, 0.0, 10.0, 0.0], dtype=np.float32)
     kw = dict(rate_matrix=k, terms=terms, initial=x0, rtol=1e-4, atol=1e-6,
               modeled_rate=np.full(4, 10.0, dtype=np.float32), modeled_duration=np.full(4, 3.0, dtype=np.float32))
-    return _functions_resident(ml, "pkpd.simulate", lambda p: dict(
+    return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         dense=_functions_pkpd_sim(ml, p, rec, method="RK45", **kw),
         stops=_functions_pkpd_sim(ml, p, rec, method="RK45", dense_output=False, **kw)), form="scalar")
 
 
 @lane("fn-pkpd-simulate-bdf")
 def _(ml, X, yc, yr, Xh=None):
-    """pkpd.simulate, method='BDF': target-mediated drug disposition (free drug, target, complex; fast binding,
+    """pharmacometrics.simulate, method='BDF': target-mediated drug disposition (free drug, target, complex; fast binding,
     a stiff system) with target synthesis, the three subjects' records (steady states iterated)."""
     rec = _functions_pkpd_records()
     k = np.zeros((3, 3), dtype=np.float32)
@@ -172,7 +173,7 @@ def _(ml, X, yc, yr, Xh=None):
     k[2, 2] = -0.05         # complex internalisation
     terms = [("tmdd", (0, 1, 2), (50.0, 1.0)), ("zero_order", (1,), (2.0,))]
     x0 = np.array([0.0, 10.0, 0.0], dtype=np.float32)
-    return _functions_resident(ml, "pkpd.simulate", lambda p: dict(
+    return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         tmdd=_functions_pkpd_sim(ml, p, rec, rate_matrix=p(k), terms=terms, initial=p(x0), method="BDF",
                                  rtol=1e-4, atol=1e-7, modeled_rate=p(np.full(3, 10.0, dtype=np.float32)),
                                  modeled_duration=p(np.full(3, 3.0, dtype=np.float32)), ss_rtol=1e-5,

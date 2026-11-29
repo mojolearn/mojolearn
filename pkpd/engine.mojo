@@ -1,13 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The dosing-event engine of one subject (lane pk-ode-1): NONMEM-style records in, the amount in every compartment at
-every record out. One engine, four propagators chosen at compile time (`METHOD`):
+every record out. One engine, five propagators chosen at compile time (`METHOD`):
 
     PK_METHOD_ANALYTIC3 (0)  closed-form three-compartment model (pkpd/linear3_bodies.mojo), IV or oral route
     PK_METHOD_EXPM      (1)  any linear system dx/dt = K x + r, exact through the matrix exponential
                              (pkpd/expm_bodies.mojo `pk_expm_affine`, one exponential per interval)
     PK_METHOD_RK45      (2)  K plus the term catalogue (pkpd/rhs_bodies.mojo), Dormand-Prince 5(4)
     PK_METHOD_BDF       (3)  the same right-hand side, variable-order BDF with the analytic Jacobian
+    PK_METHOD_MODAL     (4)  a closed-form linear model whose state is held by the caller in modal form, through the
+                             `PkModalState` trait (lane pkpd-unify-1: the population estimator's catalogue, nlme/pk.mojo
+                             `PkModal`, carries jets over the structural parameters; the events are this engine's)
+
+ONE ENGINE (lane pkpd-unify-1). The population estimator (nlme/) had its own superposition of every earlier dose at
+every observation; it now runs this engine: `pk_engine_begin`, then `pk_record_read` / `pk_record_before` /
+`pk_record_after` per row, the same three steps `pk_subject_run` takes for every row. The record words are read at
+the caller's strides (`RFS`, `RIS`: comptime, the first four words of each row are this engine's), and `VALIDATE`
+(comptime) skips the row checks for a caller whose rows were admitted once per fit (nlme/records.mojo). The four
+workspace propagators instantiate with `PkNoModal`, whose methods are never called (every call sits under
+`comptime if METHOD == PK_METHOD_MODAL`), so their code is what it was.
 
 RECORDS (one subject's rows contiguous, times non-decreasing, as NONMEM requires): float32 words per row TIME, AMT,
 RATE, II; int32 words per row EVID, CMT, SS, ADDL.
@@ -26,9 +37,10 @@ after that observation (the trough convention). Observation and event times are 
 breakpoint of every integrator, and an observation is either a breakpoint too (`dense` off) or read from the
 step's dense output at exactly its time (`dense` on).
 
-Steady state: closed form for the analytic model (pkpd/linear3_bodies.mojo `pk3_ss_state`); for the expm and ODE
-propagators, repeated dosing intervals from zero until two successive pre-dose states agree to ss_atol + ss_rtol |x|
-in every compartment (at most max_ss_iter intervals, else `PK_ERR_SS`), infusions longer than II included.
+Steady state: closed form for the analytic and modal models (pkpd/linear3_bodies.mojo `pk3_ss_state`, the modal
+state's `modal_ss`); for the expm and ODE propagators, repeated dosing intervals from zero until two successive
+pre-dose states agree to ss_atol + ss_rtol |x| in every compartment (at most max_ss_iter intervals, else `PK_ERR_SS`),
+infusions longer than II included.
 
 Status words (per subject): 0 ok, then the first failure: PK_ERR_RECORD (a malformed row), PK_ERR_RATE (a modelled
 rate or duration not positive), PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
@@ -37,10 +49,10 @@ PK_ERR_SS2_LAG, PK_ERR_PARAMS; with the row index where it occurred. The door ra
 """
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_abs, pk_finite, pk_inf, pk_min
 from pkpd.codes import (
-    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_OK, PK_ERR_RECORD, PK_ERR_RATE,
-    PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE, PK_ERR_SINGULAR,
-    PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL, PK_EXPM_OK,
-    PK_EXPM_SINGULAR,
+    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_METHOD_MODAL, PK_OK, PK_ERR_RECORD,
+    PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE,
+    PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL,
+    PK_EXPM_OK, PK_EXPM_SINGULAR,
 )
 from pkpd.linear3_bodies import (
     PK3_OK, pk3_states, pk3_ws_words, pk3_setup, pk3_advance, pk3_ss_state, pk3_overlap,
@@ -75,6 +87,61 @@ struct PkOptions(Copyable, Movable):
     var max_ss_iter: Int
 
 
+trait PkModalState(Movable):
+    """The state of the modal propagator (PK_METHOD_MODAL), held by the caller: the engine decides WHEN (every
+    event, row, infusion start and end, pending dose, reset and steady state) and calls these to say WHAT happens to
+    the state. Compartments are 0-based; `famt` is the bioavailable amount; the running infusion rates per
+    compartment are ws[rb .. rb + n) during an `modal_advance`."""
+
+    def modal_bolus(mut self, c: Int, famt: Float32):
+        """A bolus of famt into compartment c."""
+        ...
+
+    def modal_advance(mut self, d: Float32, ws: FPtr, rb: Int, n: Int):
+        """The state d (> 0) later, under the constant infusion rates ws[rb + c]."""
+        ...
+
+    def modal_reset(mut self):
+        """Every amount zero."""
+        ...
+
+    def modal_ss(mut self, c: Int, u: Float32, ii: Float32, dur: Float32, bolus: Bool):
+        """The state becomes the pre-dose steady state of the regimen repeated every ii into compartment c: bolus
+        amount u, or rate u lasting dur (the running earlier infusions are the engine's streams)."""
+        ...
+
+    def modal_save(mut self):
+        """Keep the current state (SS=2: the steady state is added to it)."""
+        ...
+
+    def modal_add_saved(mut self):
+        """state += the kept state."""
+        ...
+
+
+@fieldwise_init
+struct PkNoModal(PkModalState):
+    """The four workspace propagators keep their state in the workspace: nothing here is ever called."""
+
+    def modal_bolus(mut self, c: Int, famt: Float32):
+        pass
+
+    def modal_advance(mut self, d: Float32, ws: FPtr, rb: Int, n: Int):
+        pass
+
+    def modal_reset(mut self):
+        pass
+
+    def modal_ss(mut self, c: Int, u: Float32, ii: Float32, dur: Float32, bolus: Bool):
+        pass
+
+    def modal_save(mut self):
+        pass
+
+    def modal_add_saved(mut self):
+        pass
+
+
 def pk_engine_words(method: Int, route: Int, n: Int) -> Int:
     """Float32 workspace words of one subject."""
     var base = 4 * n + 2 * PK_MMAX + PK_STREAMS_MAX * _SW * 2 + PK_PENDING_MAX * _PW
@@ -82,6 +149,8 @@ def pk_engine_words(method: Int, route: Int, n: Int) -> Int:
         return base + pk3_ws_words(route)
     if method == PK_METHOD_EXPM:
         return base + pk_expm_ws_words(n + 1) + (n + 1) * (n + 1)
+    if method == PK_METHOD_MODAL:
+        return base  # the modal state is the caller's
     return base + pk_ode_ws_words(method, n)
 
 
@@ -233,11 +302,14 @@ def _infusion(n: Int, dmod: FPtr, db: Int, amt: Float32, rate: Float32, c: Int, 
     return PK_ERR_RATE
 
 
-def _start_dose(mut e: PkEng, ws: FPtr, dmod: FPtr, db: Int, t: Float32, amt: Float32, rate: Float32,
-                c: Int) -> Int:
+def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, dmod: FPtr, db: Int, t: Float32,
+                                               amt: Float32, rate: Float32, c: Int) -> Int:
     """A dose arriving now: a bolus into x, or a new infusion stream."""
     if rate == Float32(0):
-        ws[e.x + c] = pk_fma(dmod[db + c], amt, ws[e.x + c])
+        comptime if METHOD == PK_METHOD_MODAL:
+            st.modal_bolus(c, pk_m(dmod[db + c], amt))
+        else:
+            ws[e.x + c] = pk_fma(dmod[db + c], amt, ws[e.x + c])
         return PK_OK
     var rr = Float32(0)
     var dd = Float32(0)
@@ -250,7 +322,7 @@ def _start_dose(mut e: PkEng, ws: FPtr, dmod: FPtr, db: Int, t: Float32, amt: Fl
 
 
 # ---------------------------------------------------------------- the propagator
-def _horizon(e: PkEng, ws: FPtr, rf: FPtr, ri: IPtr) -> Float32:
+def _horizon[RFS: Int, RIS: Int](e: PkEng, ws: FPtr, rf: FPtr, ri: IPtr) -> Float32:
     """The next discontinuity after t_cur: an infusion end, a pending dose, the next stopping row (every row when
     dense output is off, every non-observation row when it is on), else the subject's last row time; inside a
     steady-state iteration the next infusion end or the interval's end."""
@@ -268,8 +340,8 @@ def _horizon(e: PkEng, ws: FPtr, rf: FPtr, ri: IPtr) -> Float32:
             h = pk_min(h, te)
     var stop = e.next_stop
     while stop < e.r_end:  # driver-loop: over the rows at t_cur (the cursor only moves forward over one subject's rows)
-        var ts = rf[stop * PK_REC_F]
-        var ev = Int(ri[stop * PK_REC_I])
+        var ts = rf[stop * RFS]
+        var ev = Int(ri[stop * RIS])
         if ts > e.t_cur and (not e.dense or (ev != 0 and ev != 2)):
             h = pk_min(h, ts)
             break
@@ -279,32 +351,40 @@ def _horizon(e: PkEng, ws: FPtr, rf: FPtr, ri: IPtr) -> Float32:
     return h if h > e.t_cur else e.t_cur
 
 
-def _restart[METHOD: Int](mut e: PkEng, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, rf: FPtr, ri: IPtr):
+def _restart[METHOD: Int, RFS: Int, RIS: Int](mut e: PkEng, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, rf: FPtr,
+                                              ri: IPtr):
     """The input changed or the state jumped at t_cur: an ODE solver starts a new piece."""
     comptime if METHOD == PK_METHOD_RK45 or METHOD == PK_METHOD_BDF:
-        var bound = _horizon(e, ws, rf, ri)
+        var bound = _horizon[RFS, RIS](e, ws, rf, ri)
         pk_ode_begin(e.ode, ws, prm, pb, spec, e.r, e.t_cur, bound)
 
 
-def _prop_to[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, route: Int,
-                          tt: Float32, bound: Float32, dst: FPtr, db: Int, want: Bool) -> Int:
-    """Bring the subject to time tt (never stepping past `bound`); with `want`, write the state at tt to dst[db..]."""
+def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
+                                            spec: IPtr, route: Int, tt: Float32, bound: Float32, dst: FPtr, db: Int,
+                                            want: Bool) -> Int:
+    """Bring the subject to time tt (never stepping past `bound`); with `want`, write the state at tt to dst[db..]
+    (the modal state is the caller's: it is read there, nothing is written)."""
     var n = e.n
-    comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_EXPM:
+    comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_EXPM or METHOD == PK_METHOD_MODAL:
         var d = pk_s(tt, e.t_cur)
         if d > Float32(0):
             comptime if METHOD == PK_METHOD_ANALYTIC3:
                 pk3_advance(route, ws, e.prop, ws, e.x, ws, e.r, d, ws, e.v0)
             else:
-                var status = pk_expm_affine(ws, e.prop, piv, e.ode.piv, n, prm, pb, ws, e.r, d, ws, e.x, ws, e.v1, ws, e.mat)
-                if status != PK_EXPM_OK:
-                    return PK_ERR_SINGULAR if status == PK_EXPM_SINGULAR else PK_ERR_NONFINITE
-                for i in range(n):
-                    ws[e.x + i] = ws[e.v1 + i]
+                comptime if METHOD == PK_METHOD_MODAL:
+                    st.modal_advance(d, ws, e.r, n)
+                else:
+                    var status = pk_expm_affine(ws, e.prop, piv, e.ode.piv, n, prm, pb, ws, e.r, d, ws, e.x, ws, e.v1,
+                                                ws, e.mat)
+                    if status != PK_EXPM_OK:
+                        return PK_ERR_SINGULAR if status == PK_EXPM_SINGULAR else PK_ERR_NONFINITE
+                    for i in range(n):
+                        ws[e.x + i] = ws[e.v1 + i]
             e.t_cur = tt
-        if want:
-            for i in range(n):
-                dst[db + i] = ws[e.x + i]
+        comptime if METHOD != PK_METHOD_MODAL:
+            if want:
+                for i in range(n):
+                    dst[db + i] = ws[e.x + i]
         return PK_OK
     else:
         while e.ode.t < tt:  # driver-loop: over the accepted steps of one subject (capped by max_steps)
@@ -317,7 +397,8 @@ def _prop_to[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
         return PK_OK
 
 
-def _apply_pending(mut e: PkEng, ws: FPtr, dmod: FPtr, db: Int, te: Float32) -> Int:
+def _apply_pending[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, dmod: FPtr, db: Int,
+                                                  te: Float32) -> Int:
     """Every pending dose due at or before te, in (time, sequence) order."""
     while True:  # driver-loop: over the doses due now (each removes or advances one pending series)
         var best = -1
@@ -333,7 +414,7 @@ def _apply_pending(mut e: PkEng, ws: FPtr, dmod: FPtr, db: Int, te: Float32) -> 
         if best < 0:
             return PK_OK
         var at = e.pq + best * _PW
-        var status = _start_dose(e, ws, dmod, db, te, ws[at + 2], ws[at + 3], Int(ws[at + 4]))
+        var status = _start_dose[METHOD, St](e, st, ws, dmod, db, te, ws[at + 2], ws[at + 3], Int(ws[at + 4]))
         if status != PK_OK:
             return status
         var k = Int(ws[at + 5]) + 1
@@ -349,8 +430,10 @@ def _apply_pending(mut e: PkEng, ws: FPtr, dmod: FPtr, db: Int, te: Float32) -> 
     return PK_OK  # not reached: the loop returns
 
 
-def _advance[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int,
-                          rf: FPtr, ri: IPtr, route: Int, tt: Float32, inclusive: Bool) -> Int:
+def _advance[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
+    mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int, rf: FPtr,
+    ri: IPtr, route: Int, tt: Float32, inclusive: Bool
+) -> Int:
     """Process every infusion end and pending dose before tt (also at tt when `inclusive`), integrating to each."""
     var use_pending = not e.ss_mode
     while True:  # driver-loop: over the events of one subject before tt
@@ -359,32 +442,40 @@ def _advance[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
             return PK_OK
         if te < e.t_cur:
             te = e.t_cur
-        var status = _prop_to[METHOD](e, ws, piv, prm, pb, spec, route, te, te, ws, 0, False)
+        var status = _prop_to[METHOD, St](e, st, ws, piv, prm, pb, spec, route, te, te, ws, 0, False)
         if status != PK_OK:
             return status
         _drop_streams_ended(e, ws, te)
         if use_pending:
-            status = _apply_pending(e, ws, dmod, db, te)
+            status = _apply_pending[METHOD, St](e, st, ws, dmod, db, te)
             if status != PK_OK:
                 return status
         _rates(e, ws)
-        _restart[METHOD](e, ws, prm, pb, spec, rf, ri)
+        _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
     return PK_OK  # not reached: the loop returns
 
 
-def _reset(mut e: PkEng, ws: FPtr):
-    for i in range(e.n):
-        ws[e.x + i] = Float32(0)
-        ws[e.r + i] = Float32(0)
+def _reset[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr):
+    comptime if METHOD == PK_METHOD_MODAL:
+        st.modal_reset()
+        for i in range(e.n):
+            ws[e.r + i] = Float32(0)
+    else:
+        for i in range(e.n):
+            ws[e.x + i] = Float32(0)
+            ws[e.r + i] = Float32(0)
     e.ns = 0
     e.npq = 0
 
 
 # ---------------------------------------------------------------- steady state
-def _ss_numeric[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int,
-                             rf: FPtr, ri: IPtr, opt: PkOptions, amt: Float32, rate: Float32, ii: Float32, c: Int) -> Int:
+def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
+    mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int, rf: FPtr,
+    ri: IPtr, opt: PkOptions, amt: Float32, rate: Float32, ii: Float32, c: Int
+) -> Int:
     """The pre-dose periodic state by repeated intervals from zero, in local time (arrival at 0). On return x holds
-    it and the streams hold the earlier infusions still running, with local end times."""
+    it and the streams hold the earlier infusions still running, with local end times. (Workspace propagators only:
+    the closed-form ones have their steady state in closed form.)"""
     var n = e.n
     for i in range(n):
         ws[e.x + i] = Float32(0)
@@ -397,15 +488,15 @@ def _ss_numeric[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
             ws[e.v1 + i] = ws[e.x + i]
         e.t_cur = Float32(0)
         _drop_streams_ended(e, ws, Float32(0))
-        var status = _start_dose(e, ws, dmod, db, Float32(0), amt, rate, c)
+        var status = _start_dose[METHOD, St](e, st, ws, dmod, db, Float32(0), amt, rate, c)
         if status != PK_OK:
             e.ss_mode = False
             return status
         _rates(e, ws)
-        _restart[METHOD](e, ws, prm, pb, spec, rf, ri)
-        status = _advance[METHOD](e, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, ii, False)
+        _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
+        status = _advance[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, ii, False)
         if status == PK_OK:
-            status = _prop_to[METHOD](e, ws, piv, prm, pb, spec, opt.route, ii, ii, ws, 0, False)
+            status = _prop_to[METHOD, St](e, st, ws, piv, prm, pb, spec, opt.route, ii, ii, ws, 0, False)
         if status != PK_OK:
             e.ss_mode = False
             return status
@@ -423,24 +514,28 @@ def _ss_numeric[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
     return PK_OK if converged else PK_ERR_SS
 
 
-def _ss_dose[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int,
-                          rf: FPtr, ri: IPtr, opt: PkOptions, t: Float32, amt: Float32, rate: Float32, ii: Float32, c: Int,
-                          ss: Int, addl: Int) -> Int:
+def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
+    mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int, rf: FPtr,
+    ri: IPtr, opt: PkOptions, t: Float32, amt: Float32, rate: Float32, ii: Float32, c: Int, ss: Int, addl: Int
+) -> Int:
     var n = e.n
     var alag = dmod[db + n + c]
     if ss == 2 and alag > Float32(0):
         return PK_ERR_SS2_LAG
     if ss == 1:
-        _reset(e, ws)
+        _reset[METHOD, St](e, st, ws)
     else:
-        for i in range(n):
-            ws[e.xs + i] = ws[e.x + i]
+        comptime if METHOD == PK_METHOD_MODAL:
+            st.modal_save()
+        else:
+            for i in range(n):
+                ws[e.xs + i] = ws[e.x + i]
         for w in range(e.ns * _SW):
             ws[e.sv + w] = ws[e.st + w]
         e.nsv = e.ns
         e.ns = 0
     var status = PK_OK
-    comptime if METHOD == PK_METHOD_ANALYTIC3:
+    comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_MODAL:
         var bolus = rate == Float32(0)
         var rr = Float32(0)
         var dd = Float32(0)
@@ -448,10 +543,13 @@ def _ss_dose[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
             status = _infusion(n, dmod, db, amt, rate, c, rr, dd)
             if status != PK_OK:
                 return status
-        for i in range(n):
-            ws[e.v1 + i] = Float32(0)
-        ws[e.v1 + c] = pk_m(dmod[db + c], amt) if bolus else rr
-        pk3_ss_state(opt.route, ws, e.prop, ws, e.v1, ii, dd, bolus, ws, e.x, ws, e.v0)
+        comptime if METHOD == PK_METHOD_MODAL:
+            st.modal_ss(c, pk_m(dmod[db + c], amt) if bolus else rr, ii, dd, bolus)
+        else:
+            for i in range(n):
+                ws[e.v1 + i] = Float32(0)
+            ws[e.v1 + c] = pk_m(dmod[db + c], amt) if bolus else rr
+            pk3_ss_state(opt.route, ws, e.prop, ws, e.v1, ii, dd, bolus, ws, e.x, ws, e.v0)
         e.ns = 0
         if not bolus:
             var m = pk3_overlap(ii, dd)
@@ -460,7 +558,8 @@ def _ss_dose[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
                 if status != PK_OK:
                     return status
     else:
-        status = _ss_numeric[METHOD](e, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, amt, rate, ii, c)
+        status = _ss_numeric[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, amt, rate,
+                                                    ii, c)
         if status != PK_OK:
             return status
     # place the periodic regime: the first dose of the placed cycle at t0 = TIME + ALAG - J II <= TIME
@@ -471,18 +570,128 @@ def _ss_dose[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
     for s in range(e.ns):
         ws[e.st + s * _SW + 1] = pk_a(ws[e.st + s * _SW + 1], t0)
     if ss == 2:
-        for i in range(n):
-            ws[e.x + i] = pk_a(ws[e.xs + i], ws[e.x + i])
+        comptime if METHOD == PK_METHOD_MODAL:
+            st.modal_add_saved()
+        else:
+            for i in range(n):
+                ws[e.x + i] = pk_a(ws[e.xs + i], ws[e.x + i])
         for s in range(e.nsv):
             var at = e.sv + s * _SW
             status = _push_stream(e, ws, ws[at], ws[at + 1], Int(ws[at + 2]))
             if status != PK_OK:
                 return status
     e.t_cur = t0
-    status = _start_dose(e, ws, dmod, db, t0, amt, rate, c)
+    status = _start_dose[METHOD, St](e, st, ws, dmod, db, t0, amt, rate, c)
     if status != PK_OK:
         return status
     return _push_pending(e, ws, t0, ii, amt, rate, c, 1, jj + addl)
+
+
+# ---------------------------------------------------------------- one row
+@fieldwise_init
+struct PkRec(ImplicitlyCopyable, Movable):
+    """One row's words, read once (`pk_record_read`) and used by both steps of the row."""
+    var t: Float32
+    var amt: Float32
+    var rate: Float32
+    var ii: Float32
+    var evid: Int
+    var cmt: Int
+    var ss: Int
+    var addl: Int
+    var c: Int          # the 0-based compartment (CMT 0 is compartment 1)
+    var is_obs: Bool    # EVID 0 or 2
+    var is_dose: Bool   # EVID 1 or 4
+
+
+@always_inline
+def pk_record_read[RFS: Int, RIS: Int](rf: FPtr, ri: IPtr, rec: Int) -> PkRec:
+    """Row rec's words at the caller's strides (the first four words of each row are TIME, AMT, RATE, II and EVID,
+    CMT, SS, ADDL)."""
+    var evid = Int(ri[rec * RIS])
+    var cmt = Int(ri[rec * RIS + 1])
+    return PkRec(rf[rec * RFS], rf[rec * RFS + 1], rf[rec * RFS + 2], rf[rec * RFS + 3], evid, cmt,
+                 Int(ri[rec * RIS + 2]), Int(ri[rec * RIS + 3]), cmt - 1 if cmt > 0 else 0, evid == 0 or evid == 2,
+                 evid == 1 or evid == 4)
+
+
+def pk_engine_begin[METHOD: Int, RFS: Int](opt: PkOptions, wb: Int, pivb: Int, rf: FPtr, r0: Int, r1: Int) -> PkEng:
+    """The engine of one subject's rows [r0, r1) (r1 > r0) laid out at workspace offset wb, at the first row's time."""
+    var e = _layout[METHOD](opt, wb, pivb)
+    e.r_end = r1
+    e.next_stop = r0
+    e.t_cur = rf[r0 * RFS]
+    e.t_last = rf[(r1 - 1) * RFS]
+    return e^
+
+
+@always_inline
+def pk_record_before[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int, VALIDATE: Bool](
+    mut e: PkEng, mut st: St, opt: PkOptions, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr,
+    db: Int, rf: FPtr, ri: IPtr, r1: Int, rec: Int, d: PkRec, mut t_prev: Float32, dst: FPtr, ob: Int, want: Bool
+) -> Int:
+    """Row rec, first step: (with VALIDATE) the row's checks, then every event before its time and the state at its
+    time, before its own action (written to dst[ob..] with `want`)."""
+    var n = opt.n
+    comptime if VALIDATE:
+        if (not pk_finite(d.t) or d.t < t_prev or d.evid < 0 or d.evid > 4 or d.cmt < 0 or d.cmt > n or d.ss < 0
+                or d.ss > 2 or d.addl < 0):
+            return PK_ERR_RECORD
+        if d.is_dose and (not pk_finite(d.amt) or not pk_finite(d.rate)
+                          or ((d.ss > 0 or d.addl > 0) and not (d.ii > Float32(0)))):
+            return PK_ERR_RECORD
+    t_prev = d.t
+    if e.next_stop <= rec:
+        e.next_stop = rec + 1
+    if opt.dense:
+        while e.next_stop < r1:  # driver-loop: the stopping-row cursor, forward only over one subject's rows
+            var ev = Int(ri[e.next_stop * RIS])
+            if ev != 0 and ev != 2:
+                break
+            e.next_stop += 1
+    var status = _advance[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, d.t,
+                                                False)
+    if status == PK_OK:
+        var bound = d.t
+        if opt.dense and d.is_obs:
+            bound = _horizon[RFS, RIS](e, ws, rf, ri)
+            if bound < d.t:
+                bound = d.t
+        status = _prop_to[METHOD, St](e, st, ws, piv, prm, pb, spec, opt.route, d.t, bound, dst, ob, want)
+    return status
+
+
+@always_inline
+def pk_record_after[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
+    mut e: PkEng, mut st: St, opt: PkOptions, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr,
+    db: Int, rf: FPtr, ri: IPtr, d: PkRec
+) -> Int:
+    """Row rec, second step: its own action (the events due at its time, a reset, a dose, steady state, ADDL)."""
+    var n = opt.n
+    if d.is_obs:
+        return PK_OK
+    var c = d.c
+    var status = _advance[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, d.t,
+                                                True)
+    if status == PK_OK and (d.evid == 3 or d.evid == 4):
+        _reset[METHOD, St](e, st, ws)
+    if status == PK_OK and d.is_dose:
+        if d.ss > 0:
+            status = _ss_dose[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, d.t, d.amt,
+                                                    d.rate, d.ii, c, d.ss, d.addl)
+        else:
+            var alag = dmod[db + n + c]
+            var k0 = 1
+            if alag > Float32(0):
+                k0 = 0
+            else:
+                status = _start_dose[METHOD, St](e, st, ws, dmod, db, d.t, d.amt, d.rate, c)
+            if status == PK_OK:
+                status = _push_pending(e, ws, pk_a(d.t, alag), d.ii, d.amt, d.rate, c, k0, d.addl)
+    if status == PK_OK:
+        _rates(e, ws)
+        _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
+    return status
 
 
 # ---------------------------------------------------------------- one subject
@@ -492,13 +701,14 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
     """Simulate one subject's rows [r0, r1): the state at every row into out[row * n ..], the statistics row into
     stat[sb .. sb + PK_STAT_WORDS)."""
     var n = opt.n
-    var e = _layout[METHOD](opt, wb, pivb)
-    var status = PK_OK
-    var fail = -1
     stat[sb + 1] = Int32(-1)
     if r1 <= r0:
         stat[sb] = Int32(PK_OK)
         return
+    var e = pk_engine_begin[METHOD, PK_REC_F](opt, wb, pivb, rf, r0, r1)
+    var nm = PkNoModal()
+    var status = PK_OK
+    var fail = -1
     comptime if METHOD == PK_METHOD_ANALYTIC3:
         var s3 = pk3_setup(prm, pb, opt.route, ws, e.prop)
         if s3 != PK3_OK:
@@ -506,10 +716,6 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
             fail = r0
     comptime if METHOD == PK_METHOD_BDF:
         e.ode.jac_const = pk_jac_constant(spec)
-    e.r_end = r1
-    e.next_stop = r0
-    e.t_cur = rf[r0 * PK_REC_F]
-    e.t_last = rf[(r1 - 1) * PK_REC_F]
     for i in range(n):
         # F >= 0, ALAG >= 0, finite initial amounts and dose modifiers (R and D are checked where a row uses them)
         if (not pk_finite(x0[xb + i]) or not (dmod[db + i] >= Float32(0)) or not pk_finite(dmod[db + i])
@@ -522,66 +728,16 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
             ws[e.x + i] = x0[xb + i]
             ws[e.r + i] = Float32(0)
         e.next_stop = r0 + 1
-        _restart[METHOD](e, ws, prm, pb, spec, rf, ri)
+        _restart[METHOD, PK_REC_F, PK_REC_I](e, ws, prm, pb, spec, rf, ri)
     var t_prev = e.t_cur
     var rec = r0
     while status == PK_OK and rec < r1:  # driver-loop: over one subject's rows, in time order
-        var t = rf[rec * PK_REC_F]
-        var amt = rf[rec * PK_REC_F + 1]
-        var rate = rf[rec * PK_REC_F + 2]
-        var ii = rf[rec * PK_REC_F + 3]
-        var evid = Int(ri[rec * PK_REC_I])
-        var cmt = Int(ri[rec * PK_REC_I + 1])
-        var ss = Int(ri[rec * PK_REC_I + 2])
-        var addl = Int(ri[rec * PK_REC_I + 3])
-        var c = cmt - 1 if cmt > 0 else 0
-        var is_obs = evid == 0 or evid == 2
-        var is_dose = evid == 1 or evid == 4
-        if (not pk_finite(t) or t < t_prev or evid < 0 or evid > 4 or cmt < 0 or cmt > n or ss < 0 or ss > 2
-                or addl < 0):
-            status = PK_ERR_RECORD
-        elif is_dose and (not pk_finite(amt) or not pk_finite(rate) or ((ss > 0 or addl > 0) and not (ii > Float32(0)))):
-            status = PK_ERR_RECORD
-        if status != PK_OK:
-            fail = rec
-            break
-        t_prev = t
-        if e.next_stop <= rec:
-            e.next_stop = rec + 1
-        if opt.dense:
-            while e.next_stop < r1:  # driver-loop: the stopping-row cursor, forward only over one subject's rows
-                var ev = Int(ri[e.next_stop * PK_REC_I])
-                if ev != 0 and ev != 2:
-                    break
-                e.next_stop += 1
-        status = _advance[METHOD](e, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, t, False)
+        var d = pk_record_read[PK_REC_F, PK_REC_I](rf, ri, rec)
+        status = pk_record_before[METHOD, PkNoModal, PK_REC_F, PK_REC_I, True](
+            e, nm, opt, ws, piv, prm, pb, spec, dmod, db, rf, ri, r1, rec, d, t_prev, out, rec * n, True)
         if status == PK_OK:
-            var bound = t
-            if opt.dense and is_obs:
-                bound = _horizon(e, ws, rf, ri)
-                if bound < t:
-                    bound = t
-            status = _prop_to[METHOD](e, ws, piv, prm, pb, spec, opt.route, t, bound, out, rec * n, True)
-        if status == PK_OK and not is_obs:
-            status = _advance[METHOD](e, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, t, True)
-            if status == PK_OK and (evid == 3 or evid == 4):
-                _reset(e, ws)
-            if status == PK_OK and is_dose:
-                if ss > 0:
-                    status = _ss_dose[METHOD](e, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, t, amt, rate, ii, c, ss,
-                                              addl)
-                else:
-                    var alag = dmod[db + n + c]
-                    var k0 = 1
-                    if alag > Float32(0):
-                        k0 = 0
-                    else:
-                        status = _start_dose(e, ws, dmod, db, t, amt, rate, c)
-                    if status == PK_OK:
-                        status = _push_pending(e, ws, pk_a(t, alag), ii, amt, rate, c, k0, addl)
-            if status == PK_OK:
-                _rates(e, ws)
-                _restart[METHOD](e, ws, prm, pb, spec, rf, ri)
+            status = pk_record_after[METHOD, PkNoModal, PK_REC_F, PK_REC_I](
+                e, nm, opt, ws, piv, prm, pb, spec, dmod, db, rf, ri, d)
         if status != PK_OK:
             fail = rec
         rec += 1

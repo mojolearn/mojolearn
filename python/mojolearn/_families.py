@@ -76,8 +76,9 @@ EAGER_BEFORE = (
     "_trees_import",
     # lane fft-1 (2026-11-29): `mojolearn.fft` is lazy in `import mojolearn`; `load_all()` (verify) loads it
     "fft",
-    # lane nlme-2 (2026-11-29): `mojolearn.nlme` (NonlinearMixedEffects) is lazy too; `load_all()` loads it
-    "nlme",
+    # lane nlme-2 (2026-11-29): NonlinearMixedEffects is lazy too; `load_all()` loads it (lane pkpd-unify-1:
+    # its module is `_pmx_estimator`, reached as mojolearn.pharmacometrics.NonlinearMixedEffects)
+    "_pmx_estimator",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's

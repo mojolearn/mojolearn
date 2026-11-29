@@ -357,8 +357,12 @@ fft	not yet in a release verification
 # fft-1 end
 # nlme-1 begin: population nonlinear mixed-effects models
 NonlinearMixedEffects	not yet in a release verification
-nlme	not yet in a release verification
 # nlme-1 end
+# pkpd-unify-1 begin: the simulator and the matrix exponentials (pharmacometrics and linalg; pk-ode-1's functions)
+simulate	not yet in a release verification
+expm	not yet in a release verification
+expm_multiply	not yet in a release verification
+# pkpd-unify-1 end
 # scorecard-1 begin: the scorecard and inference functions
 woe_binning	not yet in a release verification
 woe_transform	not yet in a release verification

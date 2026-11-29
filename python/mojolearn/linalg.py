@@ -18,7 +18,9 @@ check what this process loaded.
 they support (note that `qr` defaults to ``mode='r'``); unsupported modes are refused
 by name rather than approximated. They run on the device on a GPU install and on the
 host binding on a CPU-only install, with the same bits. `Cholesky` factors a
-symmetric positive-definite matrix and solves with the factor.
+symmetric positive-definite matrix and solves with the factor. `expm` and
+`expm_multiply` are the matrix exponential and its action on a vector, with
+SciPy's names and meanings (also in :mod:`mojolearn.pharmacometrics`).
 
 Importing this module does not run numerical computation.
 
@@ -97,6 +99,19 @@ if _bf16_native is not None:
     from_bf16 = _bf16_native.public_fast_from_bf16
     matmul_bf16 = _bf16_native.fast_matmul_bf16
 
+# lane pkpd-unify-1 (2026-11-29): the matrix exponentials (`expm` as scipy.linalg.expm, `expm_multiply` as
+# scipy.sparse.linalg.expm_multiply) live with the pharmacometrics simulator (`_pmx_numerics`, the
+# `_mojolearn_pkpd` binding) and are reached here too; imported on first touch, so importing linalg loads nothing
+# more than before.
+def __getattr__(name):
+    if name == "expm" or name == "expm_multiply":
+        from importlib import import_module
+        value = getattr(import_module("._pmx_numerics", __package__), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module 'mojolearn.linalg' has no attribute {name!r}")
+
+
 __all__ = ['matmul', 'numeric_mode', 'profile', 'require_identical',
            # the three decompositions under their own names
            # (lane/linalg-public, 2026-09-19). numpy's names, numpy's
@@ -109,4 +124,6 @@ __all__ = ['matmul', 'numeric_mode', 'profile', 'require_identical',
            'quantize_int8', 'dequantize_int8', 'PROFILE_BF16', 'PROFILE_INT8',
            # the fifteen-bit profile (contract section 6, lane/lowbit-int15)
            'matmul_int15', 'quantize_int15', 'dequantize_int15', 'PROFILE_INT15',
-           'INT15_MAX_K']
+           'INT15_MAX_K',
+           # lane pkpd-unify-1: the matrix exponentials (lazy, above)
+           'expm', 'expm_multiply']

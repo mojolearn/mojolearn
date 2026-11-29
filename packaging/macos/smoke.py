@@ -381,7 +381,7 @@ def _resample():                                          # _mojolearn_resample
 
 
 def _pkpd():                                             # _mojolearn_pkpd
-    pe = np.asarray(mojolearn.pkpd.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)))
+    pe = np.asarray(mojolearn.pharmacometrics.expm(np.array([[0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)))
     assert pe.shape == (2, 2) and abs(float(pe[0, 0]) - 0.5403023) < 1e-5, pe
 
 
