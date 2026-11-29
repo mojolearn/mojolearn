@@ -90,6 +90,39 @@ def _omega_object(m: NmModel) raises -> PythonObject:
     return rows
 
 
+def _flags_object(flags: List[Bool]) raises -> PythonObject:
+    """None when no flag is set, else the list of bools (lane pmx-gaps-2)."""
+    var seen = False
+    for i in range(len(flags)):  # driver-loop: over a model-size vector
+        if flags[i]:
+            seen = True
+    if not seen:
+        return PythonObject(None)
+    var l = Python.list()
+    for i in range(len(flags)):  # driver-loop: over a model-size vector
+        l.append(PythonObject(flags[i]))
+    return l
+
+
+def _bounds_object(has_lo: List[Bool], lo: List[Float64], has_hi: List[Bool], hi: List[Float64]) raises -> PythonObject:
+    """None when no bound is set, else one entry per parameter: None or (lower or None, upper or None)."""
+    var seen = False
+    for i in range(len(has_lo)):  # driver-loop: over a model-size vector
+        if has_lo[i] or has_hi[i]:
+            seen = True
+    if not seen:
+        return PythonObject(None)
+    var l = Python.list()
+    for i in range(len(has_lo)):  # driver-loop: over a model-size vector
+        if not has_lo[i] and not has_hi[i]:
+            l.append(PythonObject(None))
+        else:
+            var a = PythonObject(lo[i]) if has_lo[i] else PythonObject(None)
+            var b = PythonObject(hi[i]) if has_hi[i] else PythonObject(None)
+            l.append(Python.tuple(a, b))
+    return l
+
+
 def _estimator_kwargs(m: NmModel) raises -> PythonObject:
     """The NonlinearMixedEffects constructor values the control stream sets (python/mojolearn/_pmx_estimator.py)."""
     var d = Python.dict()
@@ -106,6 +139,16 @@ def _estimator_kwargs(m: NmModel) raises -> PythonObject:
         cv.append(Python.tuple(PythonObject(m.cv_param[e]), PythonObject(m.cv_col[e]), PythonObject(m.cv_kind[e]),
                                PythonObject(m.cv_ref[e]), PythonObject(m.cv_init[e])))
     _set(d, "covariates", cv if len(m.cv_param) > 0 else PythonObject(None))
+    # lane pmx-gaps-2: $THETA bounds and FIX, $OMEGA / $SIGMA FIX (None where the stream has none)
+    _set(d, "theta_bounds", _bounds_object(m.t_has_lo, m.t_lo, m.t_has_hi, m.t_hi))
+    _set(d, "theta_fixed", _flags_object(m.t_fixed))
+    _set(d, "covariate_bounds", _bounds_object(m.c_has_lo, m.c_lo, m.c_has_hi, m.c_hi))
+    _set(d, "covariate_fixed", _flags_object(m.c_fixed))
+    if m.om_block_fixed:
+        _set(d, "omega_fixed", PythonObject(True))
+    else:
+        _set(d, "omega_fixed", _flags_object(m.om_fixed))
+    _set(d, "sigma_fixed", _flags_object(m.sg_fixed))
     _set(d, "covariance", PythonObject(m.covariance))
     _set(d, "covariance_matrix", PythonObject(m.matrix_word))
     if m.has_max_iter:
@@ -229,7 +272,10 @@ def nmtran_from(model: PythonObject, args: PythonObject) raises -> PythonObject:
     var b = native_loaded_module("builtins")
     if py_type(params) is not b.dict or py_type(defaults) is not b.dict:
         raise Error("TypeError: from_nmtran takes keyword parameters")
-    var defined: List[String] = ["model", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates"]
+    # lane pmx-gaps-2: $THETA bounds / FIX and $OMEGA / $SIGMA FIX are the stream's too
+    var defined: List[String] = ["model", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates",
+                                 "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
+                                 "sigma_fixed"]
     var pkeys = py_call(b.list, params)
     for i in range(_nm_len(pkeys)):  # driver-loop: over the keyword parameters (once per call)
         var key = py_item(pkeys, PythonObject(i))

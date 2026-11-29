@@ -27,17 +27,20 @@ comment; `&` at the end of an abbreviated-code line continues it):
     $ERROR        IPRED = F; Y = F+EPS(1) | F*(1+EPS(1)) | F+F*EPS(1) | F*EXP(EPS(1)) | F+F*EPS(1)+EPS(2) |
                   F+W*EPS(1) with W = THETA(a), THETA(b)*F or SQRT(THETA(a)**2+THETA(b)**2*F**2) and $SIGMA 1 FIX;
                   IRES = DV-IPRED, IWRES = IRES/W; IF (W.EQ.0) W = 1 (a guard, noted)
-    $THETA        init, (lo, init), (lo, init, hi), -INF / INF, FIX
-    $OMEGA $SIGMA diagonal values, DIAGONAL(n), BLOCK(n), FIX, VARIANCE / COVARIANCE
+    $THETA        init, (lo, init), (lo, init, hi), -INF / INF, FIX: the bounds and FIX are the estimator's
+                  theta_bounds / covariate_bounds and theta_fixed / covariate_fixed / sigma_fixed (lane pmx-gaps-2)
+    $OMEGA $SIGMA diagonal values, DIAGONAL(n), BLOCK(n), FIX (omega_fixed / sigma_fixed), VARIANCE / COVARIANCE
     $ESTIMATION   METHOD=0|ZERO|1|COND|SAEM, INTERACTION, LAPLACIAN, MAXEVAL, SIGDIGITS, NBURN, NITER, ISAMPLE, SEED,
                   POSTHOC, NOABORT and PRINT (noted); a second record METHOD=IMP EONLY=1 after SAEM
     $COVARIANCE   MATRIX=R | S (default: the sandwich), PRINT=E, UNCONDITIONAL
     $TABLE        items mapped to the estimator's outputs (PRED pred_, IPRED ipred_, CWRES cwres_, IWRES iwres_, ETAn
                   eta_ column) or to the caller's input columns; FILE= and the format options noted
     $SIZES        noted (NONMEM's array sizes)
-Everything else is refused with its record, line number and text. What the estimator cannot hold (a FIX parameter,
-an OMEGA block over some of the ETAs, a fixed covariate exponent, a lag time, bioavailability other than 1, the
-log-transformed-both-sides error, ODE models) is refused BY NAME, never approximated.
+A covariate factor with a numeric exponent ((COV/ref)**v, COV/ref, COV alone as in THETA(1)*WGT) is a power effect
+with its exponent fixed (lane pmx-gaps-2). Everything else is refused with its record, line number and text. What the
+estimator cannot hold (an OMEGA block over some of the ETAs, an IF branch's THETA fixed alone, a lag time,
+bioavailability other than 1, the log-transformed-both-sides error, ODE models) is refused BY NAME, never
+approximated.
 
 COST: none for any existing estimator call. This module runs only inside the three NM-TRAN operations of the door
 and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse and one report). No loop over data.
@@ -145,6 +148,7 @@ comptime E_THETAPOW = 4
 comptime E_IND = 5
 comptime E_ALT = 6
 comptime E_INDLIN = 7        # IF (c) TV = TV*(1+THETA(n)): a linear effect of the indicator (c)
+comptime E_FIXEDPOW = 8      # lane pmx-gaps-2: (COV/ref)**v or COV with no THETA: a power effect, exponent v fixed
 
 comptime ETA_KIND_EXP = 0
 comptime ETA_KIND_ADD = 1
@@ -181,6 +185,21 @@ struct NmModel(Copyable, Movable):
     var cv_kind: List[String]
     var cv_ref: List[Float64]
     var cv_init: List[Float64]
+    # lane pmx-gaps-2: the estimator's bounds and fixed parameters (theta_bounds, theta_fixed, covariate_bounds,
+    # covariate_fixed, omega_fixed, sigma_fixed), catalogue / covariate-effect / OMEGA / SIGMA order
+    var t_has_lo: List[Bool]
+    var t_lo: List[Float64]
+    var t_has_hi: List[Bool]
+    var t_hi: List[Float64]
+    var t_fixed: List[Bool]
+    var c_has_lo: List[Bool]
+    var c_lo: List[Float64]
+    var c_has_hi: List[Bool]
+    var c_hi: List[Float64]
+    var c_fixed: List[Bool]
+    var om_fixed: List[Bool]         # per estimated ETA (a diagonal OMEGA)
+    var om_block_fixed: Bool         # the whole OMEGA (a fixed full block)
+    var sg_fixed: List[Bool]         # per estimator sigma
     var cc_label: List[String]       # the COV columns, in order: label, $INPUT column, indicator value
     var cc_source: List[String]
     var cc_has_eq: List[Bool]
@@ -283,6 +302,19 @@ struct NmModel(Copyable, Movable):
         self.cv_kind = List[String]()
         self.cv_ref = List[Float64]()
         self.cv_init = List[Float64]()
+        self.t_has_lo = List[Bool]()
+        self.t_lo = List[Float64]()
+        self.t_has_hi = List[Bool]()
+        self.t_hi = List[Float64]()
+        self.t_fixed = List[Bool]()
+        self.c_has_lo = List[Bool]()
+        self.c_lo = List[Float64]()
+        self.c_has_hi = List[Bool]()
+        self.c_hi = List[Float64]()
+        self.c_fixed = List[Bool]()
+        self.om_fixed = List[Bool]()
+        self.om_block_fixed = False
+        self.sg_fixed = List[Bool]()
         self.cc_label = List[String]()
         self.cc_source = List[String]()
         self.cc_has_eq = List[Bool]()
@@ -1298,10 +1330,11 @@ struct _Fac(Copyable, Movable):
     var eta: Int
     var name: String
     var refv: Float64
+    var expo: Float64                # lane pmx-gaps-2: F_FIXEDCOV's fixed exponent
 
 
 def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
-    var f = _Fac(F_NONE, 0, 0, String(""), Float64(0.0))
+    var f = _Fac(F_NONE, 0, 0, String(""), Float64(0.0), Float64(0.0))
     var k = a.kind[n]
     if k == N_THETA:
         f.kind = F_THETA
@@ -1311,6 +1344,10 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
         f.kind = F_VAR
         f.name = a.name[n]
         return f^
+    if (k == N_DIV and a.kind[a.l[n]] == N_VAR and a.kind[a.r[n]] == N_NUM and _is_input(m, a.name[a.l[n]])
+            and a.val[a.r[n]] > Float64(0.0)):
+        # lane pmx-gaps-2: (COV/ref) alone is the power effect with the exponent fixed at 1
+        return _Fac(F_FIXEDCOV, 0, 0, a.name[a.l[n]], a.val[a.r[n]], Float64(1.0))
     var col = String("")
     var rv = Float64(0.0)
     if k == N_EXP:
@@ -1323,9 +1360,9 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
             var p = a.l[x]
             var q = a.r[x]
             if a.kind[p] == N_THETA and _cov_arg(m, a, q, col, rv):
-                return _Fac(F_EXPCOV, a.idx[p], 0, col, rv)
+                return _Fac(F_EXPCOV, a.idx[p], 0, col, rv, Float64(0.0))
             if a.kind[q] == N_THETA and _cov_arg(m, a, p, col, rv):
-                return _Fac(F_EXPCOV, a.idx[q], 0, col, rv)
+                return _Fac(F_EXPCOV, a.idx[q], 0, col, rv, Float64(0.0))
         return f^
     if k == N_POW:
         var bs = a.l[n]
@@ -1341,11 +1378,11 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
             rv = a.val[a.r[bs]]
             is_base = True
         if is_base and a.kind[ex] == N_THETA:
-            return _Fac(F_POWER, a.idx[ex], 0, col, rv)
+            return _Fac(F_POWER, a.idx[ex], 0, col, rv, Float64(0.0))
         if is_base and a.kind[ex] == N_NUM:
-            return _Fac(F_FIXEDCOV, 0, 0, col, rv)
+            return _Fac(F_FIXEDCOV, 0, 0, col, rv, a.val[ex])
         if a.kind[bs] == N_THETA and a.kind[ex] == N_VAR and _is_input(m, a.name[ex]):
-            return _Fac(F_THETAPOW, a.idx[bs], 0, a.name[ex], Float64(0.0))
+            return _Fac(F_THETAPOW, a.idx[bs], 0, a.name[ex], Float64(0.0), Float64(0.0))
         return f^
     if k == N_ADD:
         var p = a.l[n]
@@ -1365,9 +1402,9 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
             var u = a.l[x]
             var v = a.r[x]
             if a.kind[u] == N_THETA and _cov_arg(m, a, v, col, rv):
-                return _Fac(F_LINEAR, a.idx[u], 0, col, rv)
+                return _Fac(F_LINEAR, a.idx[u], 0, col, rv, Float64(0.0))
             if a.kind[v] == N_THETA and _cov_arg(m, a, u, col, rv):
-                return _Fac(F_LINEAR, a.idx[v], 0, col, rv)
+                return _Fac(F_LINEAR, a.idx[v], 0, col, rv, Float64(0.0))
         return f^
     return f^
 
@@ -1402,9 +1439,8 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
         if f.kind == F_NONE:
             _refuse(m, line, "a factor of " + lhs + " that is not a recognised form (THETA, a covariate effect, "
                     "EXP(ETA), (1+ETA) or a typical value)")
-        if f.kind == F_FIXEDCOV:
-            _refuse(m, line, "a covariate effect of " + f.name + " with a fixed exponent: fixed parameters are not "
-                    "built in the estimator (estimate the exponent with a THETA)")
+        # lane pmx-gaps-2: a covariate factor with a fixed exponent ((WT/70)**0.75, WT/70) is a power effect whose
+        # exponent the estimator holds fixed (covariate_fixed); it falls through to the covariate factors below
         if f.kind == F_THETA:
             if base_theta != 0 or base_sym >= 0:
                 _refuse(m, line, lhs + " has two typical values (each parameter takes one THETA)")
@@ -1420,8 +1456,9 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
                         "estimator)")
             if s < 0:
                 if _is_input(m, f.name):
-                    _refuse(m, line, "the covariate " + f.name + " multiplies " + lhs + " with a fixed exponent (1, no "
-                            "estimated THETA): fixed parameters are not built in the estimator")
+                    # lane pmx-gaps-2: THETA(1)*WGT, the covariate's power effect with the exponent fixed at 1
+                    facs.append(_Fac(F_FIXEDCOV, 0, 0, f.name, Float64(1.0), Float64(1.0)))
+                    continue
                 _refuse(m, line, f.name + " is not defined before " + lhs)
             if pk.kind[s] != SY_TV:
                 _refuse(m, line, f.name + " is not a typical value (it carries a random effect or is not a "
@@ -1459,7 +1496,10 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
             kind = E_LINEAR
         elif facs[i].kind == F_THETAPOW:
             kind = E_THETAPOW
-        _effect(pk, tv, kind, facs[i].theta, facs[i].name, facs[i].refv, False, Float64(0.0), String(""))
+        elif facs[i].kind == F_FIXEDCOV:
+            kind = E_FIXEDPOW
+        # E_FIXEDPOW carries its fixed exponent in the effect's eq word (it has no THETA and no condition)
+        _effect(pk, tv, kind, facs[i].theta, facs[i].name, facs[i].refv, False, facs[i].expo, String(""))
 
 
 def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: Int) raises:
@@ -2572,8 +2612,8 @@ def _use_theta(mut m: NmModel, th: Int, line: Int, role: Int, k: Int, e: Int, de
         _refuse(m, line, "THETA(" + String(th) + ") has no $THETA entry")
     if m.th_role[th - 1] != 0:
         _refuse(m, line, "THETA(" + String(th) + ") is used twice")
-    if m.th_fix[th - 1]:
-        _refuse(m, line, "THETA(" + String(th) + ") FIX: fixed parameters are not built in the estimator")
+    # lane pmx-gaps-2: a FIX THETA is held by the estimator (theta_fixed / covariate_fixed / sigma_fixed, mapped in
+    # `_resolve`); the one form that cannot hold it is refused there (an IF branch fixed without its ELSE branch)
     m.th_role[th - 1] = role
     m.th_k[th - 1] = k
     m.th_e[th - 1] = e
@@ -2667,6 +2707,11 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
         if pk.scale[tv] == 1:
             _use_theta(m, th, line, TH_STRUCT_LOG, k, -1, "log typical value of " + theirs[k] + " (MU)")
             m.theta.append(exp(v0))
+            # lane pmx-gaps-2: the bounds of a log typical value are the typical value's bounds exp(lo), exp(hi)
+            m.t_has_lo.append(m.th_has_lo[th - 1])
+            m.t_lo.append(exp(m.th_lo[th - 1]) if m.th_has_lo[th - 1] else Float64(0.0))
+            m.t_has_hi.append(m.th_has_hi[th - 1])
+            m.t_hi.append(exp(m.th_hi[th - 1]) if m.th_has_hi[th - 1] else Float64(0.0))
         else:
             _use_theta(m, th, line, TH_STRUCT, k, -1, "typical value of " + theirs[k] + (
                 String(" (ELSE branch)") if alt >= 0 else String("")))
@@ -2674,9 +2719,13 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 _refuse(m, line, "THETA(" + String(th) + ") is the typical value of " + theirs[k] + ": its initial "
                         "value must be positive")
             m.theta.append(v0)
-            if m.th_has_lo[th - 1] and m.th_lo[th - 1] > Float64(0.0) or m.th_has_hi[th - 1]:
-                m.notes.append("THETA(" + String(th) + ")'s bounds are not held by the estimator (it keeps a "
-                               "typical value positive); the fitted value is checked against them")
+            # lane pmx-gaps-2: the bounds are held; a lower bound at or below 0 is the typical value's own (positive)
+            var lo_pos = m.th_has_lo[th - 1] and m.th_lo[th - 1] > Float64(0.0)
+            m.t_has_lo.append(lo_pos)
+            m.t_lo.append(m.th_lo[th - 1] if lo_pos else Float64(0.0))
+            m.t_has_hi.append(m.th_has_hi[th - 1])
+            m.t_hi.append(m.th_hi[th - 1] if m.th_has_hi[th - 1] else Float64(0.0))
+        m.t_fixed.append(m.th_fix[th - 1])
         # covariate effects of this typical value, in the order written
         for e in range(len(pk.e_sym)):  # cpu-route: control-stream symbols (the covariate effects)
             if pk.e_sym[e] != tv:
@@ -2727,9 +2776,22 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 m.cv_ref.append(Float64(0.0))
                 m.cv_init.append(log(ei))
                 what = String("exp")
+            elif kind == E_FIXEDPOW:
+                # lane pmx-gaps-2: (COV/ref)**v with v a number, or COV alone (v = 1): no THETA, the exponent held
+                if pk.e_ref[e] <= Float64(0.0):
+                    _refuse(m, line, "the fixed covariate factor of " + pk.e_col[e] + " on " + theirs[k] + " needs a "
+                            "positive reference")
+                m.cv_kind.append(String("power"))
+                m.cv_ref.append(pk.e_ref[e])
+                m.cv_init.append(pk.e_eq[e])
+                what = String("fixed")
             else:
                 _use_theta(m, et, line, TH_ALT, k, ec, "typical value of " + theirs[k] + " when " + cond
                            + " (IF branch)")
+                if m.th_fix[et - 1] and not m.th_fix[th - 1]:
+                    _refuse(m, line, "THETA(" + String(et) + ") FIX as the IF branch's typical value of " + theirs[k]
+                            + " while its ELSE branch THETA(" + String(th) + ") is estimated: the estimator holds the "
+                            "branches' ratio (fix both or neither)")
                 if not (ei > Float64(0.0)):
                     _refuse(m, line, "THETA(" + String(et) + ") is a typical value of " + theirs[k] + ": its initial "
                             "value must be positive")
@@ -2739,12 +2801,38 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 what = String("exp")
             m.cv_param.append(ours[k])
             m.cv_col.append(col)
-            if what == "exp" and (m.th_has_lo[et - 1] and m.th_lo[et - 1] > Float64(0.0) or m.th_has_hi[et - 1]):
-                m.notes.append("THETA(" + String(et) + ")'s bounds are not held by the estimator; the fitted value is "
-                               "checked against them")
-            elif what == "cov" and (m.th_has_lo[et - 1] or m.th_has_hi[et - 1]):
-                m.notes.append("THETA(" + String(et) + ")'s bounds are not held by the estimator (a covariate effect "
-                               "is unconstrained); the fitted value is checked against them")
+            # lane pmx-gaps-2: the effect's bounds and FIX, on the estimator's scale: a covariate THETA as is; the
+            # log of a multiplying THETA (THETA**COV, IF (c) TV*THETA) by the logs of its bounds; the IF branch of an
+            # IF / ELSE switch (a log-ratio of two THETAs) carries no bound of its own (noted, checked after the fit)
+            var c_lo_on = False
+            var c_lo = Float64(0.0)
+            var c_hi_on = False
+            var c_hi = Float64(0.0)
+            var c_fix = False
+            if what == "fixed":
+                c_fix = True
+            elif what == "cov":
+                c_lo_on = m.th_has_lo[et - 1]
+                c_lo = m.th_lo[et - 1] if c_lo_on else Float64(0.0)
+                c_hi_on = m.th_has_hi[et - 1]
+                c_hi = m.th_hi[et - 1] if c_hi_on else Float64(0.0)
+                c_fix = m.th_fix[et - 1]
+            elif kind == E_THETAPOW or kind == E_IND:
+                c_lo_on = m.th_has_lo[et - 1] and m.th_lo[et - 1] > Float64(0.0)
+                c_lo = log(m.th_lo[et - 1]) if c_lo_on else Float64(0.0)
+                c_hi_on = m.th_has_hi[et - 1] and m.th_hi[et - 1] > Float64(0.0)
+                c_hi = log(m.th_hi[et - 1]) if c_hi_on else Float64(0.0)
+                c_fix = m.th_fix[et - 1]
+            else:
+                c_fix = m.th_fix[et - 1]
+                if m.th_has_lo[et - 1] and m.th_lo[et - 1] > Float64(0.0) or m.th_has_hi[et - 1]:
+                    m.notes.append("THETA(" + String(et) + ")'s bounds are not held by the estimator (an IF branch is "
+                                   "the ratio of two THETAs); the fitted value is checked against them")
+            m.c_has_lo.append(c_lo_on)
+            m.c_lo.append(c_lo)
+            m.c_has_hi.append(c_hi_on)
+            m.c_hi.append(c_hi)
+            m.c_fixed.append(c_fix)
     # every $PK symbol is used
     for s in range(len(pk.name)):  # cpu-route: control-stream symbols
         var kd = pk.kind[s]
@@ -2778,9 +2866,9 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             m.notes.append("OMEGA(" + String(j + 1) + "," + String(j + 1) + ") = 0 FIX: " + theirs[eta_param[j]]
                            + " has no random effect")
             continue
-        if m.ob_fix[fb]:
-            _refuse(m, m.rec_first[m.ob_rec[fb]], "OMEGA(" + String(j + 1) + "," + String(j + 1) + ") FIX: fixed "
-                    "parameters are not built in the estimator (only 0 FIX, no random effect)")
+        # lane pmx-gaps-2: OMEGA FIX is held by the estimator (omega_fixed: per variance of a diagonal OMEGA, or the
+        # whole full block, set after the block shape is known below)
+        m.om_fixed.append(m.ob_fix[fb])
         if not (d > Float64(0.0)):
             _refuse(m, m.rec_first[m.ob_rec[fb]], "OMEGA(" + String(j + 1) + "," + String(j + 1) + ") must be "
                     "positive")
@@ -2807,6 +2895,9 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 "diagonal OMEGA or one full block of every estimated ETA")
     m.omega_full = n_block == 1
     if m.omega_full:
+        # lane pmx-gaps-2: a full block is fixed whole ($OMEGA BLOCK(n) FIX); its per-ETA flags all say so
+        m.om_block_fixed = m.ob_fix[big]
+        m.om_fixed = List[Bool]()
         var start = 0
         var off = 0
         for b in range(big):  # cpu-route: control-stream values (the earlier blocks)
@@ -2843,9 +2934,6 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
         if m.n_eps != used:
             _refuse(m, sg_line, "$SIGMA has " + String(m.n_eps) + " entries; Y uses " + String(used) + " EPS")
         for e in range(m.n_eps):  # cpu-route: control-stream values (the EPS)
-            if m.sb_fix[e]:
-                _refuse(m, sg_line, "SIGMA(" + String(e + 1) + "," + String(e + 1) + ") FIX: fixed parameters are not "
-                        "built in the estimator (a fixed SIGMA is read only with a W form of THETAs)")
             if not (m.sb_vals[e] > Float64(0.0)):
                 _refuse(m, sg_line, "SIGMA(" + String(e + 1) + "," + String(e + 1) + ") must be positive")
         if pk.y_add != 0 and pk.y_prop != 0:
@@ -2862,6 +2950,11 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             m.error_word = String("proportional")
             m.sigma.append(m.sb_vals[pk.y_prop - 1])
             m.eps_sig[pk.y_prop - 1] = 0
+        # lane pmx-gaps-2: SIGMA FIX is held by the estimator (sigma_fixed, the estimator's sigma order)
+        m.sg_fixed = List[Bool](length=len(m.sigma), fill=False)
+        for e in range(m.n_eps):  # cpu-route: control-stream values (the EPS)
+            if m.sb_fix[e]:
+                m.sg_fixed[m.eps_sig[e]] = True
     else:
         m.err_w = True
         var w = pk.y_w
@@ -2890,6 +2983,12 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             m.sigma.append(v * v * m.w_s)
         m.error_word = String("combined") if (add != 0 and prop != 0) else (
             String("additive") if add != 0 else String("proportional"))
+        # lane pmx-gaps-2: a W THETA FIX holds its residual variance (sigma_fixed)
+        m.sg_fixed = List[Bool]()
+        if add != 0:
+            m.sg_fixed.append(m.th_fix[add - 1])
+        if prop != 0:
+            m.sg_fixed.append(m.th_fix[prop - 1])
         m.notes.append("W with $SIGMA " + _fmt(m.w_s) + " FIX: the estimator estimates the residual variance "
                        "THETA**2 * SIGMA; the THETA is reported as its square root (positive)")
     for s in range(len(pk.name)):  # cpu-route: control-stream symbols ($ERROR's W)

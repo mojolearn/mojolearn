@@ -13,8 +13,10 @@ nlme/nmtran.mojo, the code the door bindings/nlme_nmtran_door.mojo runs for read
     two more control streams written for this check (lane pmx-gaps-2) in the forms tutorial streams use, parsed
     whole: a two-compartment IV base model (FOCEI, a comment preamble, IGNORE=C, a long $TABLE) and a
     one-compartment IV model by FO with the W = F error form
-    refusals by name, each naming its line: an ODE ADVAN, $PRED, the log-transformed-both-sides error, a FIX THETA, a
-        fixed covariate exponent, a scale other than the central volume, an unknown record, a THETA used twice
+    refusals by name, each naming its line: an ODE ADVAN, $PRED, the log-transformed-both-sides error, a scale other
+        than the central volume, an unknown record, a THETA used twice
+    lane pmx-gaps-2: $THETA bounds, THETA FIX, a numeric covariate exponent ((WT/70)**0.75, THETA(1)*WT), $OMEGA and
+        $SIGMA FIX mapped to the estimator's bounds and fixed parameters
     the fitted values back in NONMEM's order and scale (nmtran_report) for both written streams, including the IF
         switch's exp, the IF / ELSE branch's product, W's square root and MU's log; nmtran_write keeps every other
         line and writes the final estimates into $THETA, $OMEGA and $SIGMA
@@ -201,7 +203,8 @@ def test_theophylline_oral_spec() raises:
             and m.dc_val[0] == 13.0, "data")
     require(len(m.tb_item) == 8 and m.tb_src[3] == "pred_" and m.tb_src[4] == "ipred_" and m.tb_src[5] == "cwres_"
             and m.tb_src[6] == "eta_[:, 0]" and m.tb_src[7] == "eta_[:, 1]" and m.tbl_file[0] == "sdtab1", "table")
-    require(_has(m.notes, "NOABORT") and _has(m.notes, "PRINT=5") and _has(m.notes, "THETA(3)'s bounds"), "notes")
+    # lane pmx-gaps-2: THETA(3)'s bounds are held now (test_bounds_and_fix_mapped), not noted
+    require(_has(m.notes, "NOABORT") and _has(m.notes, "PRINT=5") and not _has(m.notes, "THETA(3)'s bounds"), "notes")
 
 
 def test_twocmt_iv_spec() raises:
@@ -287,14 +290,38 @@ def test_refusals_by_name() raises:
     _refused(_replace_line(t, "$SUBROUTINES ADVAN2 TRANS2", "$SUBROUTINES ADVAN13 TOL=9"), "ADVAN13", 4)
     _refused(_replace_line(t, "  Y = IPRED + IPRED*EPS(1) + EPS(2)", "  Y = LOG(IPRED) + EPS(1)"),
              "log-transformed-both-sides", 16)
-    _refused(_replace_line(t, " 0.75            ; WT on CL", " 0.75 FIX ; WT on CL"), "THETA(4) FIX", 9)
-    _refused(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)", "  TVCL = THETA(1)*(WT/70)**0.75"),
-             "fixed exponent", 6)
     _refused(_replace_line(t, "  S2 = V", "  S2 = V/1000"), "scale", 12)
     _refused(_replace_line(t, "$COVARIANCE MATRIX=R", "$FOO MATRIX=R"), "$FOO", 25)
     _refused(_replace_line(t, "$PK", "$PRED"), "$PRED", 5)
     _refused(_replace_line(t, "  TVKA = THETA(3)", "  TVKA = THETA(1)"), "THETA(1) is used twice", 0)
-    _refused(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)", "  TVCL = THETA(1)*WT"), "fixed exponent", 6)
+
+
+def test_bounds_and_fix_mapped() raises:
+    # lane pmx-gaps-2: what the reader refused before fixed parameters existed is now the estimator's
+    var t = _theo()
+    # the $THETA bounds (catalogue order KA, CL, V: KA's (0, 1.5, 10))
+    var m = nmtran_parse(t, String(""))
+    require(m.t_has_hi[0] and m.t_hi[0] == 10.0 and not m.t_has_lo[0] and not m.t_has_hi[1], "theta bounds")
+    require(not m.t_fixed[0] and not m.c_fixed[0], "nothing fixed")
+    # THETA FIX on the covariate exponent
+    var f = nmtran_parse(_replace_line(t, " 0.75            ; WT on CL", " 0.75 FIX ; WT on CL"), String(""))
+    require(f.c_fixed[0] and f.cv_init[0] == 0.75, "THETA(4) FIX -> covariate_fixed")
+    # a numeric exponent: the power effect with the exponent held (THETA(4) then has no role: dropped)
+    var e = nmtran_parse(_replace_line(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)",
+                                                     "  TVCL = THETA(1)*(WT/70)**0.75"),
+                                       " 0.75            ; WT on CL", ""), String(""))
+    require(len(e.cv_param) == 1 and e.cv_kind[0] == "power" and e.cv_ref[0] == 70.0 and e.cv_init[0] == 0.75
+            and e.c_fixed[0], "(WT/70)**0.75 -> a fixed power effect")
+    # THETA(1)*WT: the exponent fixed at 1, reference 1 (the phenobarbital streams' TVCL = THETA(1)*WGT)
+    var w = nmtran_parse(_replace_line(_replace_line(t, "  TVCL = THETA(1)*(WT/70)**THETA(4)", "  TVCL = THETA(1)*WT"),
+                                       " 0.75            ; WT on CL", ""), String(""))
+    require(len(w.cv_param) == 1 and w.cv_ref[0] == 1.0 and w.cv_init[0] == 1.0 and w.c_fixed[0], "THETA(1)*WT")
+    # $OMEGA and $SIGMA FIX
+    var o = nmtran_parse(_replace_line(_replace_line(t, "$OMEGA 0.1 0.1 0.5", "$OMEGA 0.1 (0.1 FIX) 0.5"),
+                                       "$SIGMA 0.01 ; proportional", "$SIGMA 0.01 FIX ; proportional"), String(""))
+    require(len(o.om_fixed) == 3 and o.om_fixed[1] and not o.om_fixed[0] and not o.om_block_fixed, "OMEGA FIX")
+    # sigma order: additive (EPS(2)) then proportional (EPS(1), fixed)
+    require(len(o.sg_fixed) == 2 and o.sg_fixed[1] and not o.sg_fixed[0], "SIGMA FIX")
 
 
 def test_report_in_nonmem_order() raises:

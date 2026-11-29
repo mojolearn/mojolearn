@@ -73,7 +73,6 @@ def test_read_from_a_file(tmp_path):
 @pytest.mark.parametrize("old, new, words", [
     ("$SUBROUTINES ADVAN1 TRANS2", "$SUBROUTINES ADVAN13 TOL=9", "ADVAN13"),
     ("  Y = F*(1+EPS(1))", "  Y = LOG(F) + EPS(1)", "log-transformed"),
-    ("$THETA (0, 2) (0, 20) 0.75", "$THETA (0, 2) (0, 20) 0.75 FIX", "FIX"),
     ("  S1 = V", "  S1 = V/1000", "scale"),
     ("  S1 = V", "  S1 = V\n  ALAG1 = THETA(4)", "lag time"),
     ("$PK", "$PRED", "PRED"),
@@ -83,6 +82,26 @@ def test_refusals_name_the_record_and_line(old, new, words):
     with pytest.raises(ValueError, match="NM-TRAN") as info:
         pmx.read_nmtran(STREAM.replace(old, new))
     assert words in str(info.value) and "line" in str(info.value)
+
+
+def test_bounds_and_fix_become_estimator_values():
+    # lane pmx-gaps-2: $THETA bounds and FIX, a numeric covariate exponent, $OMEGA / $SIGMA FIX
+    est = pmx.read_nmtran(STREAM)["estimator"]
+    assert est["theta_bounds"] is None and est["theta_fixed"] is None and est["covariate_fixed"] is None
+    fixed = pmx.read_nmtran(STREAM.replace("$THETA (0, 2) (0, 20) 0.75", "$THETA (0, 2) (1, 20, 50) 0.75 FIX"))
+    est = fixed["estimator"]
+    assert est["covariate_fixed"] == [True] and est["theta_bounds"] == [None, (1.0, 50.0)]
+    numeric = pmx.read_nmtran(STREAM.replace("(WT/70)**THETA(3)", "(WT/70)**0.75")
+                              .replace("$THETA (0, 2) (0, 20) 0.75", "$THETA (0, 2) (0, 20)"))["estimator"]
+    assert numeric["covariates"] == [("CL", 0, "power", 70.0, 0.75)] and numeric["covariate_fixed"] == [True]
+    om = pmx.read_nmtran(STREAM.replace("$OMEGA 0.09 0.04", "$OMEGA 0.09 0.04 FIX")
+                         .replace("$SIGMA 0.01", "$SIGMA 0.01 FIX"))["estimator"]
+    assert om["omega_fixed"] == [False, True] and om["sigma_fixed"] == [True]
+    m = pmx.NonlinearMixedEffects.from_nmtran(STREAM.replace("$THETA (0, 2) (0, 20) 0.75",
+                                                             "$THETA (0, 2) (0, 20) 0.75 FIX"))
+    assert m.covariate_fixed == [True]
+    with pytest.raises(TypeError, match="set by the control stream"):
+        pmx.NonlinearMixedEffects.from_nmtran(STREAM, theta_fixed=[True, False])
 
 
 def test_from_nmtran_sets_the_constructor_values():

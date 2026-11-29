@@ -414,7 +414,12 @@ class NonlinearMixedEffects:
         estimate it sets. ``params`` sets any other constructor parameter
         (for example ``device`` or ``max_iter``); the parameters the control
         stream defines (``model``, ``theta``, ``omega``, ``sigma``, ``eta``,
-        ``eta_model``, ``error``, ``covariates``) cannot be given.
+        ``eta_model``, ``error``, ``covariates``, and the bounds and FIX of
+        ``$THETA``, ``$OMEGA`` and ``$SIGMA``: ``theta_bounds``,
+        ``theta_fixed``, ``covariate_bounds``, ``covariate_fixed``,
+        ``omega_fixed``, ``sigma_fixed``) cannot be given. A covariate factor
+        with a numeric exponent (``(WT/70)**0.75``, or ``THETA(1)*WGT``) is a
+        power effect with that exponent fixed.
 
         The data are passed to :meth:`fit` as arrays: ``read_nmtran(...)
         ["columns"]`` gives the position of each data item in the data file,
@@ -425,8 +430,9 @@ class NonlinearMixedEffects:
         standard errors ``nm_theta_se_``, ``nm_omega_se_``, ``nm_sigma_se_``,
         their names ``nm_parameter_names_`` (THETA(1), ..., OMEGA(1,1), ...,
         SIGMA(1,1), ...), and ``nm_bounds_message_``, which names every THETA
-        outside the bounds of its ``$THETA`` record (the estimator keeps
-        typical values positive and holds no other bound).
+        outside the bounds of its ``$THETA`` record (the estimator holds the
+        bounds of typical values and covariate THETAs; the IF branch of an
+        IF / ELSE switch is a ratio of two THETAs and is only checked).
 
         Parameters
         ----------
