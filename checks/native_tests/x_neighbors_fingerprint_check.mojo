@@ -117,6 +117,11 @@ def test_minmax() raises:
     except error:
         refused = String(error).find("finite non-negative counts") >= 0
     require(refused, "a negative count was not refused")
+    # FpRows and the outputs carry addresses: each buffer stays alive past the calls that read it
+    _ = x^
+    _ = y^
+    _ = bad^
+    _ = res^
 
 
 def _brute_knn(dm: List[Float32], n: Int, m: Int, k: Int, exclude: Bool,
@@ -184,6 +189,7 @@ def test_radius() raises:
                     "radius entry " + String(at) + " of row " + String(r))
             at += 1
     require(Int(indptr[50]) == at and got.nnz == at, "radius total " + String(got.nnz) + " expected " + String(at))
+    _ = x^
 
 
 def test_refusals() raises:
@@ -270,6 +276,11 @@ def test_estimator_route() raises:
     except error:
         size_refused = String(error).find("radius") >= 0
     require(size_refused, "a negative radius was not refused")
+    # rows (FpRows) holds the addresses of q and lib through the last call above
+    _ = q^
+    _ = lib^
+    _ = counts^
+    _ = good^
 
 
 def main() raises:

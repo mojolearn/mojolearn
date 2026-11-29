@@ -242,6 +242,10 @@ def test_nhood_enrichment() raises:
         Int(g[0].unsafe_ptr()), Int(g[1].unsafe_ptr()), Int(lab.unsafe_ptr()), Int(libs.unsafe_ptr()), 4, 6, 2,
         10, 3))
     require(r3.zscore[0] != r3.zscore[0], "nhood: shuffles within libraries that hold one cluster change nothing")
+    # the requests carry addresses: each buffer stays alive past the runs that read it
+    _ = g^
+    _ = lab^
+    _ = libs^
 
 
 def test_co_occurrence_hand_checked() raises:
@@ -265,6 +269,10 @@ def test_co_occurrence_hand_checked() raises:
         Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 3, 2, 3))
     require(d.interval[0] == Float32(1) and d.interval[1] == Float32(1.25) and d.interval[2] == Float32(1.5),
             "co_occurrence thresholds: " + String(d.interval[0]) + ", " + String(d.interval[2]))
+    # the requests carry addresses: each buffer stays alive past the runs that read it
+    _ = xy^
+    _ = lab^
+    _ = iv^
 
 
 # ------------------------------------------------------------------ lane spatial-3
@@ -371,6 +379,7 @@ def test_co_occurrence_grid() raises:
                 require(near(r.occ[(a * 2 + b) * 2 + k], want, 1.0e-5), "grid co_occurrence (" + String(a) + ", "
                         + String(b) + ", " + String(k) + "): " + String(r.occ[(a * 2 + b) * 2 + k]) + ", expected "
                         + String(want))
+    _ = iv^  # the request carried its address
 
 
 # ------------------------------------------------------------------ lane spatial-4

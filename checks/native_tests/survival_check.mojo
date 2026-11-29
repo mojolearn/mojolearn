@@ -80,6 +80,15 @@ def test_km_estimate_and_band() raises:
     km_at(KM_AT_RISK_COUNTS, _p(fit.timeline), _p(fit.survival), 5, False, _p(at), 1, _p(counts), _p(rows), 5)
     require(counts[0] == 2.0 and counts[1] == 1.0 and counts[2] == 2.0, "at risk 2, censored 1, observed 2 at t = 2")
     _ = fit^
+    # _p carries an address: each input stays alive past the calls that read it
+    _ = dur^
+    _ = ev^
+    _ = wt^
+    _ = none^
+    _ = xs^
+    _ = ps^
+    _ = at^
+    _ = rows^
 
 
 def test_km_left_truncation() raises:
@@ -102,6 +111,11 @@ def test_km_left_truncation() raises:
     require(fit.lower[4] == 0.0 and fit.upper[4] == 0.0, "the band is [0, 0] where S = 0")
     # (no median assertion here: S(3) = exp(log 1 - log 2) is 1/2 within an ulp, on either side of the threshold)
     _ = fit^
+    _ = dur^
+    _ = ev^
+    _ = wt^
+    _ = entry^
+    _ = none^
 
 
 def _two(weighting: Int, p: Float64, q: Float64) raises -> Float64:
@@ -114,6 +128,10 @@ def _two(weighting: Int, p: Float64, q: Float64) raises -> Float64:
     require(r.dof == 1, "one degree of freedom")
     var tail = 2.0 * (1.0 - normal_cdf64(sqrt(r.statistic)))
     require(_near(r.p_value, tail, 1e-12), "the chi-square tail of one degree is the normal two-sided tail")
+    _ = dur^
+    _ = ev^
+    _ = wt^
+    _ = codes^
     return r.statistic
 
 
@@ -135,6 +153,10 @@ def test_logrank_three_groups() raises:
     require(_near(r.statistic, 2.6, 1e-14), "statistic 13/5, got " + String(r.statistic))
     require(_near(r.p_value, exp(-1.3), 1e-12), "p = exp(-13/10)")
     require(chi2_sf(0.0, 3) == 1.0, "the tail at 0 is 1")
+    _ = dur^
+    _ = ev^
+    _ = wt^
+    _ = codes^
 
 
 def test_blocked_scans_many_times() raises:
@@ -196,6 +218,7 @@ def test_blocked_scans_many_times() raises:
         var want = z * z / v
         require(abs(r.statistic - want) <= 1e-10 * want, "log-rank weighting " + String(w) + ": " + String(r.statistic)
                 + " vs " + String(want))
+    _ = none^
 
 
 def main() raises:

@@ -232,6 +232,10 @@ def test_psi_by_hand() raises:
     require(Int(outi[2]) == 5 and Int(outi[3]) == 5 and Int(outi[2 + 3]) == 8 and Int(outi[2 + 3 + 1]) == 2,
             "the counts")
     require(_near(outf[0], 0.3 * log(1.6) + 0.3 * log(2.5), 1e-5), "PSI 0.3 ln 1.6 + 0.3 ln 2.5")
+    # addrs holds addresses: each buffer stays alive past the call that reads it
+    _ = e^
+    _ = a^
+    _ = edges^
 
 
 def test_intercept_only_logit() raises:
@@ -252,6 +256,10 @@ def test_intercept_only_logit() raises:
     var llf = 3.0 * log(0.3) + 7.0 * log(0.7)
     require(_near(sc[0], llf, 1e-4) and _near(sc[1], llf, 1e-4), "llf = llnull = 3 ln 0.3 + 7 ln 0.7")
     require(_near(sc[5], -2.0 * llf + 2.0, 1e-3), "AIC")
+    _ = x^
+    _ = y^
+    _ = beta^
+    _ = cov^
 
 
 def test_scales_and_tails() raises:
@@ -267,6 +275,8 @@ def test_scales_and_tails() raises:
     require(_near(sc_ndtri(Float32(0.975)), 1.959963985, 2e-5), "the normal quantile at 0.975")
     require(_near(sc_kolmogorov_sf(Float32(1.0)), 0.2699996, 2e-5), "Kolmogorov Q(1)")
     require(_near(sc_kolmogorov_sf(Float32(0.5)), 0.9639452, 2e-5), "Kolmogorov Q(0.5)")
+    _ = dummy_f^
+    _ = dummy_i^
 
 
 def test_logit_conf_int_level() raises:
@@ -281,6 +291,8 @@ def test_logit_conf_int_level() raises:
     require(_near(ci[0], 0.5 - z, 2e-5) and _near(ci[1], 0.5 + z, 2e-5), "the first parameter's 90% interval")
     require(_near(ci[2], -1.0 - 0.25 * z, 2e-5) and _near(ci[3], -1.0 + 0.25 * z, 2e-5),
             "the second parameter's 90% interval")
+    _ = beta^
+    _ = bse^
 
 
 def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
