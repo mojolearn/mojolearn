@@ -694,6 +694,11 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     py_setattr(model, "n_observations_", PythonObject(n_obs))
     py_setattr(model, "eta_shrinkage_", _vec64(res.eta_shrinkage, 0, q, context))
     py_setattr(model, "eps_shrinkage_", PythonObject(res.eps_shrinkage))
+    # lane pmx-gaps-2: NONMEM's other shrinkage forms (ETASHRINKVR, EBVSHRINKSD / VR, EPSSHRINKVR), fractions
+    py_setattr(model, "eta_shrinkage_vr_", _vec64(res.eta_shrinkage_vr, 0, q, context))
+    py_setattr(model, "ebv_shrinkage_", _vec64(res.ebv_shrinkage, 0, q, context))
+    py_setattr(model, "ebv_shrinkage_vr_", _vec64(res.ebv_shrinkage_vr, 0, q, context))
+    py_setattr(model, "eps_shrinkage_vr_", PythonObject(res.eps_shrinkage_vr))
     # EBEs and subjects
     py_setattr(model, "eta_", _rows32(res.eta, MQ, n_sub, q, context))
     py_setattr(model, "subject_ids_", _rows32(sub_id, 1, n_sub, 0, context))

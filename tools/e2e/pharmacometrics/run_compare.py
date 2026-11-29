@@ -355,13 +355,18 @@ def ex_nonmem_pheno(r):
     if sse is not None:
         q["se:SIGMA11"] = sse[0]
     sh = _a(r, "eta_shrinkage_")
+    shv = _a(r, "eta_shrinkage_vr_")   # lane pmx-gaps-2: the estimator's own VR and EBV forms
+    ebv = _a(r, "ebv_shrinkage_")
     if sh is not None:
         for i in range(2):
             q[f"ETASHRINKSD{i + 1}"] = 100.0 * sh[i]
-            q[f"ETASHRINKVR{i + 1}"] = 100.0 * (1.0 - (1.0 - sh[i]) ** 2)
+            q[f"ETASHRINKVR{i + 1}"] = 100.0 * (shv[i] if shv is not None else 1.0 - (1.0 - sh[i]) ** 2)
+            if ebv is not None:
+                q[f"EBVSHRINKSD{i + 1}"] = 100.0 * ebv[i]
     eps = _f(r, "eps_shrinkage_")
+    epsv = r.get("eps_shrinkage_vr_")
     q["EPSSHRINKSD"] = 100.0 * eps
-    q["EPSSHRINKVR"] = 100.0 * (1.0 - (1.0 - eps) ** 2)
+    q["EPSSHRINKVR"] = 100.0 * (_f(r, "eps_shrinkage_vr_") if epsv is not None else 1.0 - (1.0 - eps) ** 2)
     return q
 
 
@@ -478,7 +483,9 @@ def compare(key, pub_text, scale, ours, klass, mc_sd, se_known):
 _ATTRS = ("theta_", "covariate_theta_", "sigma_", "omega_", "theta_se_", "covariate_theta_se_", "omega_se_",
           "sigma_se_", "covariance_", "ofv_", "converged_", "n_iter_", "n_evaluations_", "eta_shrinkage_",
           "eps_shrinkage_", "covariance_ok_", "covariance_message_", "n_observations_", "n_subjects_", "eta_",
-          "loglik_is_", "loglik_lin_", "ofv_lin_", "se_lin_", "covariance_lin_ok_", "loglik_", "aic_", "bic_")
+          "loglik_is_", "loglik_lin_", "ofv_lin_", "se_lin_", "covariance_lin_ok_", "loglik_", "aic_", "bic_",
+          # lane pmx-gaps-2: NONMEM's other shrinkage forms
+          "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eps_shrinkage_vr_")
 #: the attributes whose bytes the CPU and GPU columns must share
 BIT_ATTRS = ("theta_", "covariate_theta_", "omega_", "sigma_", "eta_", "ofv_", "ofv_lin_", "loglik_is_")
 

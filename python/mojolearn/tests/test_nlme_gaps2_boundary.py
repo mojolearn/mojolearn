@@ -84,6 +84,17 @@ def test_parameterization_names_and_fit():
     assert np.asarray(k.simulate(ids, t, AMT=amt, seed=1)).shape == ids.shape
 
 
+def test_shrinkage_forms():
+    ids, t, amt, wt, dv = _data()
+    m = _model().fit(ids, t, dv, AMT=amt)
+    for name in ("eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_"):
+        v = np.asarray(getattr(m, name))
+        assert v.shape == (2,) and v.dtype == np.float64, name
+    assert isinstance(m.eps_shrinkage_vr_, float)
+    assert np.allclose(m.eta_shrinkage_vr_, 1 - (1 - np.asarray(m.eta_shrinkage_)) ** 2, rtol=0, atol=1e-12)
+    assert np.allclose(m.ebv_shrinkage_, 1 - np.sqrt(1 - np.asarray(m.ebv_shrinkage_vr_)), rtol=0, atol=1e-12)
+
+
 def test_combined_error_forms():
     ids, t, amt, wt, dv = _data()
     a = _model(error="combined", sigma=[0.04, 0.01]).fit(ids, t, dv, AMT=amt)

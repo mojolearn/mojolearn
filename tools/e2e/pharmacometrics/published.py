@@ -177,6 +177,8 @@ FITS = {
             "ETASHRINKSD1": ("4.7580E+01", "%"), "ETASHRINKSD2": ("1.3581E+01", "%"),
             "ETASHRINKVR1": ("7.2522E+01", "%"), "ETASHRINKVR2": ("2.5317E+01", "%"),
             "EPSSHRINKSD": ("2.1198E+01", "%"), "EPSSHRINKVR": ("3.7903E+01", "%"),
+            # lane pmx-gaps-2: the EBV form is an output now
+            "EBVSHRINKSD1": ("4.7738E+01", "%"), "EBVSHRINKSD2": ("1.3692E+01", "%"),
         }),
     # ---- 3b. nlmixr2 PHENO (no weight scaling, additive error, correlated etas)
     "nlmixr2-pheno-saem": dict(
@@ -226,14 +228,12 @@ NOT_EXPRESSIBLE = [
     ("1d NONMEM 7.3.0 theo FO", "the NONMEM data file theo.csv is not on disk: R's Theoph (the same 12 subjects) is "
      "used, DATA ASSUMED"),
     ("2a warfarin PK only", "no published fit found"),
-    ("2a NONMEM 7.2.0 DDMoRe warfarin SAEM", "ODE model ($DES, ADVAN13); absorption lag time with a random effect "
-     "(TLAG); allometric weight effects with FIXED exponents (THETA 0.75 FIX, 1.0 FIX); a combined error whose "
-     "standard deviations add (W = RUV_ADD + RUV_PROP * IPRED, nlmixr2 'combined1'; ours adds variances, "
-     "'combined2'); SIGMA 1 FIX; NONMEM SAEM's -462.892 objective convention; and its data file warfarin_conc.csv "
-     "is not public"),
+    # lane pmx-gaps-2: the lag time with an eta (dose_parameters ALAG1), the fixed exponents (covariate_fixed), the
+    # sds-add error (error='combined1') and SIGMA FIX are built now; what remains:
+    ("2a NONMEM 7.2.0 DDMoRe warfarin SAEM", "ODE model ($DES, ADVAN13: ODE models are not in the estimator); "
+     "NONMEM SAEM's -462.892 objective convention; and its data file warfarin_conc.csv is not public"),
     ("2b nlmixr2 / NONMEM warfarin PK/PD (pk.turnover.emax3)", "a transit compartment (depot -> gut -> center with "
      "ktr), a PD turnover (indirect response) model with Emax and a logit-normal parameter, a second endpoint "
      "(multiple DVID, its own additive error), a combined PK error; the nlmixr2data warfarin file is not on disk as "
      "CSV"),
-    ("3a NONMEM PHENO EBVSHRINKSD", "EBV shrinkage (the EBE-variance form) is not an output"),
 ]

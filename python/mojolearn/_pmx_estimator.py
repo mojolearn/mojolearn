@@ -292,7 +292,20 @@ class NonlinearMixedEffects:
         Population and individual predictions, individual weighted and
         conditional weighted residuals (NaN on non-observation records).
     eta_shrinkage_ : Array of float64
+        ETA shrinkage by standard deviation, 1 - sd(EBE) / sqrt(OMEGA) per
+        random effect (NONMEM's ETASHRINKSD, as a fraction).
     eps_shrinkage_ : float
+        EPS shrinkage by standard deviation, 1 - sd(IWRES) (EPSSHRINKSD).
+    eta_shrinkage_vr_ : Array of float64
+        ETA shrinkage by variance, 1 - var(EBE) / OMEGA (ETASHRINKVR).
+    ebv_shrinkage_, ebv_shrinkage_vr_ : Array of float64
+        EBV shrinkage (EBVSHRINKSD, EBVSHRINKVR): from each subject's
+        conditional variance V of its random effects at its EBE (the inverse
+        of the first-order approximation of half the Hessian of its
+        objective; with SAEM, at the conditional modes), EBVSHRINKVR =
+        mean(V) / OMEGA and EBVSHRINKSD = 1 - sqrt(1 - EBVSHRINKVR).
+    eps_shrinkage_vr_ : float
+        EPS shrinkage by variance, 1 - var(IWRES) (EPSSHRINKVR).
     loglik_is_, loglik_lin_ : float
         SAEM only: the log-likelihood by importance sampling and by
         linearisation (with their constants). ``ofv_`` is the importance

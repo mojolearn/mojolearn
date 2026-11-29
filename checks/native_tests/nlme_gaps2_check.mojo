@@ -11,7 +11,7 @@ simulated by the family from a fixed seed: no published data set.
         the estimate inside; the refusals (initial value outside its bounds, SAEM with bounds, a partly fixed full
         OMEGA block, everything fixed)
 """
-from std.math import exp, log
+from std.math import exp, log, sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, f64s, gradient_case
@@ -391,6 +391,27 @@ def test_too_many_structural_parameters() raises:
     st.omega = f64s(0.09)
     st.sigma = f64s(0.01)
     _refused(st, "at most 8 structural parameters")
+
+
+# ---- item 6: NONMEM's shrinkage forms ---------------------------------------------------------------------------
+
+
+def test_shrinkage_forms() raises:
+    var pop = _population(24)
+    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), nlme_request(_start()))
+    require(len(res.eta_shrinkage_vr) == 2 and len(res.ebv_shrinkage) == 2 and len(res.ebv_shrinkage_vr) == 2,
+            "one value per eta")
+    for a in range(2):
+        var sd = res.eta_shrinkage[a]
+        require(abs(res.eta_shrinkage_vr[a] - (1.0 - (1.0 - sd) * (1.0 - sd))) < 1e-12, "ETASHRINKVR from SD")
+        var ev = res.ebv_shrinkage_vr[a]
+        require(_finite(ev) and ev > 0.0 and ev < 1.0, "EBVSHRINKVR in (0, 1): " + String(ev))
+        require(abs(res.ebv_shrinkage[a] - (1.0 - sqrt(1.0 - ev))) < 1e-12, "EBVSHRINKSD from VR")
+        # the law of total variance: the EBEs' spread and their conditional variances share OMEGA
+        require(abs(ev - res.eta_shrinkage_vr[a]) < 0.25, "EBV and ETA variance shrinkage agree: " + String(ev)
+                + " vs " + String(res.eta_shrinkage_vr[a]))
+    var e = res.eps_shrinkage
+    require(abs(res.eps_shrinkage_vr - (1.0 - (1.0 - e) * (1.0 - e))) < 1e-12, "EPSSHRINKVR from SD")
 
 
 def main() raises:

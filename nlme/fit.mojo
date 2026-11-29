@@ -10,7 +10,7 @@ from nlme.layout import MQ, METHOD_FO, DG_STRIDE
 from nlme.records import NlmeRecords
 from nlme.driver import (
     NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
-    nlme_omega, nlme_shrinkage, _phi32, nlme_optimize_on, nlme_covariance_on,
+    nlme_omega, nlme_shrinkage, _phi32, nlme_optimize_on, nlme_covariance_on, nlme_shrinkage_forms,
 )
 from nlme.bounds import NlmeFree, nlme_free_x
 from nlme.saem_types import SaemSettings, SaemFitResult
@@ -77,7 +77,11 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     res.dg = be.diagnostics(_phi32(res.phi), req.method == METHOD_FO, True)
     res.eta = be.etas()
     var st = be.stats(req.sh.q)
-    nlme_shrinkage(st, req.sh.q, n_sub, nlme_omega(req.sh, res.phi), res)
+    var omega = nlme_omega(req.sh, res.phi)
+    nlme_shrinkage(st, req.sh.q, n_sub, omega, res)
+    # lane pmx-gaps-2: NONMEM's VR and EBV shrinkage forms (one more pass over the subjects, once per fit)
+    var eb = be.ebv(_phi32(res.phi), req.sh.q)
+    nlme_shrinkage_forms(eb, req.sh.q, n_sub, omega, res)
     return res^
 
 

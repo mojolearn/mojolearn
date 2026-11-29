@@ -51,7 +51,7 @@ from nlme.layout import MQ, MC, OUT_LO, COVMAT_SANDWICH, ERROR_ADDITIVE, ERROR_P
 from nlme.driver import (
     NlmeObjective, NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_reported, nlme_omega,
     nlme_shrinkage, _phi32, _chol64, _chol64_inverse, _finite64, nlme_sum_ofv,
-    nlme_correlation,
+    nlme_correlation, nlme_shrinkage_forms,
 )
 from nlme.fit import NlmeRequest
 from nlme.saem import (
@@ -511,7 +511,10 @@ def saem_fit_on[S: SaemBackend, B: NlmeBackend](mut sb: S, mut be: B, req: NlmeR
     res.base.dg = be.diagnostics(phi32, False, True)
     res.base.eta = be.etas()
     var stt = be.stats(q)
-    nlme_shrinkage(stt, q, n_sub, nlme_omega(sh, phi), res.base)
+    var omega = nlme_omega(sh, phi)
+    nlme_shrinkage(stt, q, n_sub, omega, res.base)
+    # lane pmx-gaps-2: NONMEM's VR and EBV forms (the EBV form from the FOCEI conditional variances at the modes)
+    nlme_shrinkage_forms(be.ebv(phi32, q), q, n_sub, omega, res.base)
     res.base.n_iter = total
     res.base.n_eval = n_eval + 1
     res.base.status = 0

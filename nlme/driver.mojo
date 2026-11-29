@@ -85,6 +85,11 @@ trait NlmeBackend(NlmeObjective):
         """The accepted etas (n_sub x MQ)."""
         ...
 
+    def ebv(mut self, phi: List[Float32], q: Int) raises -> List[Float32]:
+        """Lane pmx-gaps-2, once per fit after `stats`: subject sums of the conditional variances of the q random
+        effects at the accepted etas (nlme/diagnostics.mojo `nlme_subject_ebv`), for NONMEM's EBV shrinkage."""
+        ...
+
     def set_etas(mut self, eta: List[Float32]) raises:
         """Replace the accepted etas (n_sub x MQ)."""
         ...
@@ -136,9 +141,18 @@ struct NlmeFitResult(Movable):
     var cond: Float64            # largest / smallest eigenvalue
     var cov_message: String      # "" when the step succeeded or was not run
     var n_est: Int               # lane pmx-gaps-2: estimated parameters (the free ones); -1: all p of the shape
+    # lane pmx-gaps-2: NONMEM's shrinkage forms beside eta_shrinkage (ETASHRINKSD) and eps_shrinkage (EPSSHRINKSD)
+    var eta_shrinkage_vr: List[Float64]   # ETASHRINKVR
+    var ebv_shrinkage: List[Float64]      # EBVSHRINKSD
+    var ebv_shrinkage_vr: List[Float64]   # EBVSHRINKVR
+    var eps_shrinkage_vr: Float64         # EPSSHRINKVR
 
     def __init__(out self):
         self.n_est = -1
+        self.eta_shrinkage_vr = List[Float64]()
+        self.ebv_shrinkage = List[Float64]()
+        self.ebv_shrinkage_vr = List[Float64]()
+        self.eps_shrinkage_vr = Float64(0.0)
         self.phi = List[Float64]()
         self.ofv = Float64(0.0)
         self.grad = List[Float64]()
@@ -734,6 +748,27 @@ def nlme_correlation(mut res: NlmeFitResult, p: Int):
             res.corr[i * p + j] = res.cov_rep[i * p + j] / _m(res.se[i], res.se[j])
     res.eig = nlme_sym_eigenvalues(res.corr, p)
     res.cond = res.eig[p - 1] / res.eig[0] if res.eig[0] > Float64(0.0) else nan
+
+
+def nlme_shrinkage_forms(ebv: List[Float32], q: Int, n_sub: Int, omega: List[Float64], mut res: NlmeFitResult):
+    """Lane pmx-gaps-2: the shrinkage forms NONMEM reports beside the SD forms of `nlme_shrinkage` (run first):
+    ETASHRINKVR = 1 - var(eta-hat_a) / OMEGA_aa = 1 - (1 - ETASHRINKSD)^2; EPSSHRINKVR = 1 - var(IWRES)
+    = 1 - (1 - EPSSHRINKSD)^2; EBVSHRINKVR = mean_i V_ia / OMEGA_aa and EBVSHRINKSD = 1 - sqrt(1 - EBVSHRINKVR),
+    with V_ia subject i's conditional variance of eta_a at its EBE (`ebv`: their subject sums). By the law of total
+    variance OMEGA = var(E[eta | y]) + E[var(eta | y)], so the EBV form is the eta form with the EBEs' spread
+    replaced by their conditional variances (NONMEM's own defining text is not public; DEFINITIONS.md)."""
+    res.eta_shrinkage_vr = List[Float64](length=q, fill=Float64(0.0))
+    res.ebv_shrinkage = List[Float64](length=q, fill=Float64(0.0))
+    res.ebv_shrinkage_vr = List[Float64](length=q, fill=Float64(0.0))
+    var n = Float64(n_sub)
+    for a in range(q):  # driver-loop: over the etas
+        var r = Float64(1.0) - res.eta_shrinkage[a]
+        res.eta_shrinkage_vr[a] = Float64(1.0) - _m(r, r)
+        var vr = Float64(ebv[a]) / n / omega[a * q + a]
+        res.ebv_shrinkage_vr[a] = vr
+        res.ebv_shrinkage[a] = Float64(1.0) - sqrt(max(Float64(0.0), Float64(1.0) - vr))
+    var re = Float64(1.0) - res.eps_shrinkage
+    res.eps_shrinkage_vr = Float64(1.0) - _m(re, re)
 
 
 def nlme_shrinkage(sums: List[Float32], q: Int, n_sub: Int, omega: List[Float64], mut res: NlmeFitResult):

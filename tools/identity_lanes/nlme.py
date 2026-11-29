@@ -66,6 +66,10 @@ def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
     parts[prefix + "ipred"] = d(m.ipred_)
     parts[prefix + "cwres"] = d(m.cwres_)
     parts[prefix + "shrinkage"] = d(m.eta_shrinkage_)
+    # lane pmx-gaps-2: NONMEM's VR and EBV shrinkage forms
+    parts[prefix + "shrinkage_forms"] = d(np.concatenate([np.asarray(m.eta_shrinkage_vr_), np.asarray(m.ebv_shrinkage_),
+                                                          np.asarray(m.ebv_shrinkage_vr_),
+                                                          np.array([m.eps_shrinkage_vr_], np.float64)]))
     if kw.get("covariance", True):
         parts[prefix + "se"] = d(np.concatenate([np.asarray(m.theta_se_), np.asarray(m.sigma_se_)]))
         parts[prefix + "corr"] = d(m.correlation_)
