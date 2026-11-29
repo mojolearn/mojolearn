@@ -87,6 +87,10 @@ from autograd.nn_conv import up_scale
 from autograd.import_einsum import EinsumSpec, einsum_spec
 # lane onnx-ops-3: the boolean-mask idiom (NonZero -> GatherND -> ScatterND as a select)
 from autograd.import_masked import MaskedRewrite, masked_problems, masked_restore, masked_rewrite
+# lane onnx-ops-4: the general ScatterND (session code 117) and NonMaxSuppression in our fixed-shape form (250)
+from autograd.nn_scatter import OPS_SCATTER_ND, scatter_nd_kind
+from autograd.nms import OPS_NMS
+from autograd.import_resolve import nms_plan
 from autograd.program import OpsProgram
 from autograd.rankn_api import rn_dims, rn_shape
 from autograd.weight_import import session_load_check, wi_record_words, wi_source
@@ -110,6 +114,11 @@ comptime _WI_STRIDE_C = 0
 comptime _NPY_INT64 = 7
 
 comptime _NO_HANDLE = -1
+
+# lane onnx-ops-4 (Andrew, 2026-11-29: imported): True imports NonMaxSuppression as autograd/nms.mojo's fixed-shape
+# result (the selected rows first, then [-1, -1, -1] rows); False refuses the node by name, pointing at
+# Session.non_max_suppression (_check's not-in-table branch). The one line that switches the decision.
+comptime IMPORT_NMS_PADDED = True
 
 
 # ------------------------------------------------------------ small helpers --
@@ -272,6 +281,11 @@ def _desc_inputs(op: String) -> List[Int]:
         d.append(3)
     elif op == "Upsample":
         d.append(1)
+    elif op == "NonMaxSuppression":
+        # lane onnx-ops-4: max_output_boxes_per_class, iou_threshold and score_threshold, read statically
+        d.append(2)
+        d.append(3)
+        d.append(4)
     return d^
 
 
@@ -349,7 +363,9 @@ def _in_table(op: String) -> Bool:
         # lane onnx-ops-3 (after lane onnx-ops-2's): a float Range (an integer Range is folded and never reaches
         # the table) and IsNaN
         or op == "Range" or op == "IsNaN" or op == "Bernoulli" or op == "Resize" or op == "Upsample"
-        or op == "Einsum")
+        or op == "Einsum"
+        # lane onnx-ops-4 (after lane onnx-ops-3's): the general ScatterND; NonMaxSuppression behind its switch
+        or op == "ScatterND" or (IMPORT_NMS_PADDED and op == "NonMaxSuppression"))
 
 
 # ------------------------------------------------------------ the analysis --
@@ -969,6 +985,18 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
             out.append("repeats " + fmt_tuple(rv.v) + " on a rank-" + String(len(s)) + " input need rank "
                        + String(wide) + " (at most " + String(MAX_RANK) + " is supported)")
         return out^
+    # lane onnx-ops-4 (tested after every older op's check)
+    if op == "ScatterND":
+        var red = _as(g, n, "reduction", "none")
+        if red != "none" and red != "add" and red != "mul" and red != "min" and red != "max":
+            out.append("reduction='" + red + "' ('none', 'add', 'mul', 'min' and 'max' are supported)")
+        return out^
+    if op == "NonMaxSuppression":
+        # the plan's own refusals are the resolve rule's (a problem listed before this check)
+        if len(n.outputs) > 0 and n.outputs[0] in a.consumers:
+            out.append("selected_indices read by another node is not supported (a graph output is): it is "
+                       + "imported in a fixed shape whose rows after the selected ones are [-1, -1, -1]")
+        return out^
     return out^
 
 
@@ -1029,14 +1057,18 @@ def _check(g: OnnxGraph, c: RCtx, a: _An, rprobs: List[_RProblem], source: Strin
             found.append(_Found(k, nm, True, op, "operations of domain '" + dom + "' are not supported"))
             continue
         if not _in_table(op):
-            if op == "NonZero" or op == "ScatterND":
-                # lane onnx-ops-3 (only a node outside the table pays these compares)
+            if op == "NonZero":
+                # lane onnx-ops-3 (only a node outside the table pays these compares); lane onnx-ops-4: ScatterND
+                # is in the table now (the general op), so only NonZero is refused here
                 var nz_why = String("a data-dependent output length (a captured program holds static shapes)")
-                if op == "ScatterND":
-                    nz_why = String("ScatterND is imported as the write of the boolean-mask idiom (see NonZero)")
                 if masked_reason.byte_length() > 0:
                     nz_why += ": " + masked_reason
                 found.append(_Found(k, nm, True, op, nz_why))
+                continue
+            if op == "NonMaxSuppression":
+                # lane onnx-ops-4: reached only when IMPORT_NMS_PADDED is False
+                found.append(_Found(k, nm, True, op, String("a data-dependent output length (a captured program "
+                    + "holds static shapes); Session.non_max_suppression computes it in a fixed-shape form")))
                 continue
             found.append(_Found(k, nm, True, op, String("no kernel; see mojolearn.importers.supported_ops()")))
             continue
@@ -1845,6 +1877,13 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
                 raise _fatal("the probabilities of " + self.g[].st.text(n.name) + " are not constant")
             res.append(self.full(_session_shape(self.c.shape(n.outputs[0])), Float64(bv)))
             return res^
+        # lane onnx-ops-4: the ops below are tested after every older op's branch
+        if op == "ScatterND":
+            res.append(self._scatter_nd(n))
+            return res^
+        if op == "NonMaxSuppression":
+            res.append(self._nms(n))
+            return res^
         raise Error("no lowering for " + op)
 
     # ---------------------------------------------------------- op helpers
@@ -2546,6 +2585,42 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         var zero = self.const_scalar(0.0)
         var hx = self.x(n, 0)
         return self.where(mask, hx, zero)
+
+    # lane onnx-ops-4 ------------------------------------------------------------------------------------------
+    def _scatter_nd(mut self, n: GNode) raises -> Int:
+        """ONNX ScatterND (any indices; the boolean-mask idiom's ScatterND was rewritten to a select before this
+        pass): one session scatter_nd (code 117, autograd/nn_scatter.mojo) on data at its graph rank (a rank-1
+        data is held as (1, d) by the session), the indices' positions as float values, the updates."""
+        var dn = _in(n, 0)
+        var ds = self.c.shape(dn)
+        var hd = self.x(n, 0)
+        if len(ds) < 2:
+            hd = self.reshape(hd, ds)
+        var hi = self.x(n, 1)
+        var hu = self.x(n, 2)
+        var kind = scatter_nd_kind(_as(self.g[], n, "reduction", "none"))
+        var hs: List[Int] = [hd, hi, hu]
+        var ints: List[Int] = [kind]
+        var y = self.op(OPS_SCATTER_ND, hs, ints, List[Float32]())
+        return self.fit(y, n.outputs[0])
+
+    def _nms(mut self, n: GNode) raises -> Int:
+        """ONNX NonMaxSuppression in our fixed-shape form (autograd/nms.mojo, code 250): selected_indices with
+        rows = B C min(max_output_boxes_per_class, N) (one when that is 0), the selected rows first in ONNX's
+        order, then [-1, -1, -1]; a returned output, int32 words (the subset check refuses another reader)."""
+        var p = nms_plan(self.c, self.g[], n)
+        if p.why.byte_length() > 0:
+            raise _fatal(p.why)
+        var bs = self.c.shape(_in(n, 0))
+        var per = p.max_output if p.max_output < bs[1] else bs[1]
+        var hb = self.x(n, 0)
+        var hsc = self.x(n, 1)
+        var hs: List[Int] = [hb, hsc]
+        var ints: List[Int] = [per, p.center, 1 if p.has_score else 0]
+        var fs: List[Float32] = [Float32(p.iou), Float32(p.score)]
+        var y = self.op(OPS_NMS, hs, ints, fs)
+        self.int32_out[n.outputs[0]] = True
+        return self.fit(y, n.outputs[0])
 
 
 # ------------------------------------------------------------ the entry --

@@ -255,6 +255,10 @@ comptime _SOP_GNN_MESH_BLOCK = 1302
 comptime _SOP_GNN_FIRST = 1300
 comptime _SOP_GNN_LAST = 1309
 # gnn-edge-1 end
+# onnx-ops-4 begin: ONNX ScatterND and NonMaxSuppression, 1000 + the session codes 117 and 250
+comptime _SOP_SCATTER_ND = 1117
+comptime _SOP_NMS = 1250
+# onnx-ops-4 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -521,12 +525,17 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["dmpnn"] = _SOP_GNN_DMPNN
         self.codes["mesh_block"] = _SOP_GNN_MESH_BLOCK
         # gnn-edge-1 end
+        # onnx-ops-4 begin
+        self.codes["scatter_nd"] = _SOP_SCATTER_ND
+        self.codes["non_max_suppression"] = _SOP_NMS
+        # onnx-ops-4 end
 
 
 # One table per process (identical contents in every extension that links this file).
 # V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's edge_conv,
 # dmpnn and mesh_block, so an extension built before them keeps its own table.
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV7"]
+# V8 (merge-wave-5, 2026-11-29): onnx-ops-4's scatter_nd (1117) and non_max_suppression (1250).
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV8"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo

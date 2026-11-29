@@ -88,7 +88,8 @@ comptime PROGRAM_MAX_CODE_V2 = 80
 comptime PROGRAM_MAX_CODE = 309  # Session layers through 189, projected LSTM and its output selector at 190..191, the
 # special-function family at 240..249 (lane scvi-1, autograd/special_session.mojo; 192..239 no operation takes, refused by
 # name at replay as 89 and 92 are), message passing with edge features at 300..309 (lane gnn-edge-1,
-# autograd/gnn_edge.mojo; 250..299 no operation of this lane takes, refused by name at replay)
+# autograd/gnn_edge.mojo; 250..299 no operation of this lane takes, refused by name at replay); onnx-ops-4's
+# non_max_suppression and its count take 250 / 251 (autograd/nms.mojo; merge-wave-5), 252..299 stay unused
 # nn-blocks-qkv end
 # nn-blocks-scan begin: the scan over a captured cell (autograd/nn_scan.mojo), version 3 records only; its
 # node's integer words hold the nested cell's own program words, checked when the scan runs.
