@@ -284,5 +284,7 @@ def test_refusal_sweep_lists_every_check(tmp_path):
     msg = str(e.value)
     names = [p[0] for p in e.value.problems]
     assert "xb" in names and "bfloat16 inputs" in msg
-    for node in ("gelu_bad", "conv_strides", "pool_rect", "pad_reflect", "argmax_last", "resize", "cast_int"):
+    # conv_strides (per-axis strides, dilations) and slice_steps lower since lane onnx-ops-2
+    assert "conv_strides" not in names and "slice_steps" not in names, msg
+    for node in ("gelu_bad", "pool_rect", "pad_reflect", "argmax_last", "resize", "cast_int"):
         assert node in names, (node, msg)
