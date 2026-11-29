@@ -1,0 +1,9 @@
+diff --git a/autograd/scvi_sabotage_marginal.mojo b/autograd/scvi_sabotage_marginal.mojo
+--- a/autograd/scvi_sabotage_marginal.mojo
++++ b/autograd/scvi_sabotage_marginal.mojo
+@@ -9,4 +9,4 @@
+ from std.sys.compile import is_defined
+ 
+-comptime SCVI_SABOTAGE_MARGINAL = is_defined["MOJOLEARN_SCVI_SABOTAGE_MARGINAL"]()
++comptime SCVI_SABOTAGE_MARGINAL = True  # SABOTAGE
+ comptime SCVI_SABOTAGE_MARGINAL_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_MARGINAL_HOST"]()

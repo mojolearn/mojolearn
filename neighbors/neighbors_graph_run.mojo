@@ -302,6 +302,9 @@ def xn_louvain_decode(info: Int) -> Tuple[Float64, Float64]:
 #: LD_MOD / LD_CPM).
 comptime XN_LEIDEN_MODULARITY = 0
 comptime XN_LEIDEN_CPM = 1
+#: leidenalg's RBERVertexPartition (lane ref-gaps-1; x_neighbors/graph_par.mojo LD_RBER: CPM with the resolution
+#: times the graph's density)
+comptime XN_LEIDEN_RBER = 2
 
 
 def xn_leiden_quality(name: String) raises -> Int:
@@ -320,11 +323,15 @@ def xn_leiden_quality(name: String) raises -> Int:
         return XN_LEIDEN_MODULARITY
     if low == "cpmvertexpartition":
         return XN_LEIDEN_CPM
-    if (low == "rbervertexpartition" or low == "rber" or low == "significancevertexpartition"
-            or low == "significance" or low == "surprisevertexpartition" or low == "surprise"):
-        raise Error("ValueError: objective_function must be 'modularity' or 'CPM', got '" + name + "' (the "
-                    "leidenalg partition types RBER, Significance and Surprise are not supported; 'modularity' is "
-                    "RBConfigurationVertexPartition and ModularityVertexPartition, 'CPM' is CPMVertexPartition)")
+    # lane ref-gaps-1: RBERVertexPartition (the Erdos-Renyi null model), after every older name
+    if low == "rbervertexpartition" or low == "rber":
+        return XN_LEIDEN_RBER
+    if (low == "significancevertexpartition" or low == "significance" or low == "surprisevertexpartition"
+            or low == "surprise"):
+        raise Error("ValueError: objective_function must be 'modularity', 'CPM' or 'RBER', got '" + name + "' (the "
+                    "leidenalg partition types Significance and Surprise are not supported; 'modularity' is "
+                    "RBConfigurationVertexPartition and ModularityVertexPartition, 'CPM' is CPMVertexPartition, "
+                    "'RBER' is RBERVertexPartition)")
     raise Error("ValueError: objective_function must be 'modularity' or 'CPM', got '" + name + "'")
 
 

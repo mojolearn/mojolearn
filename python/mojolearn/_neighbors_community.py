@@ -164,15 +164,20 @@ class Leiden(_XNeighbors):
     resolution : float, default 1.0
         Resolution of the quality function; larger values favor smaller
         communities.
-    objective_function : {'modularity', 'CPM'}, default 'modularity'
-        Quality to optimize: modularity with resolution, or the Constant
+    objective_function : {'modularity', 'CPM', 'RBER'}, default 'modularity'
+        Quality to optimize: modularity with resolution, the Constant
         Potts Model, in which ``resolution`` is the edge density a community
-        must exceed. The leidenalg partition-type names Scanpy's
+        must exceed, or leidenalg's RBER (the Erdos-Renyi null model), in
+        which a community must exceed ``resolution`` times the density of
+        the whole graph (the total edge weight over ``n (n - 1) / 2``); RBER
+        is CPM at that scaled resolution and ``quality_`` is that CPM
+        quality. The leidenalg partition-type names Scanpy's
         ``partition_type`` takes are accepted too, in any case:
         ``'RBConfigurationVertexPartition'`` (Scanpy's default) and
         ``'ModularityVertexPartition'`` are ``'modularity'`` (the latter is
         leidenalg's with ``resolution=1``), ``'CPMVertexPartition'`` is
-        ``'CPM'``.
+        ``'CPM'``, ``'RBERVertexPartition'`` is ``'RBER'``. Significance and
+        Surprise raise ``ValueError``.
     n_iterations : int, default -1
         Number of iterations of the whole algorithm, each starting from the
         previous partition; a negative value runs until the quality stops
@@ -249,7 +254,7 @@ class Leiden(_XNeighbors):
         Raises
         ------
         ValueError
-            If ``objective_function`` is not 'modularity' or 'CPM',
+            If ``objective_function`` is not 'modularity', 'CPM' or 'RBER',
             ``n_iterations`` is 0, the matrix is not symmetric, or the graph
             has no edges.
         """

@@ -146,13 +146,18 @@ SPLIT_DOORS = frozenset((
 #:   families whose estimators take `cv=` or `scoring=`. Every other family reads
 #:   only the estimator hub's keys, which the connection pass writes without
 #:   importing model selection.
+#: - `linear_model` -> `_prep_encode` (merge-wave-9, 2026-11-29): the default
+#:   LogisticRegression member of rank_genes_groups(method='logreg')
+#:   (`_prep_encode._connect_rank_logreg`, read by
+#:   bindings/prep_rank_logreg_door.mojo `_template`), built by the hub's pass
+#:   after its constructor is connected, as the trees' default members are.
 #: The classifier label keys and the CV fast masks are written where their
 #: context is created (`_native_family_bridge.shared_context`,
 #: `_native_msel_dispatch.connect`), so they need no entry here.
 DEPENDS = {
     "_expansion_trees": ("_expansion_linear", "linear_model", "svm", "model_selection"),
     "_expansion_linear": ("model_selection",),
-    "_prep_encode": ("model_selection",),
+    "_prep_encode": ("model_selection", "linear_model"),
     "neural_inference": ("models",),
     "_transformer_impl": ("models",),
     "_mamba_impl": ("models",),

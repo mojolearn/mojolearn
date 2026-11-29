@@ -10,7 +10,8 @@
 #
 # op 0 fit(X, batch, labels) -> the model; op 1..5 the inference methods (autograd/scvi_model.mojo SCVI_LATENT
 # ..), args (X, batch, labels, give_mean, n_samples, library_size, transform_batch, return_mean, batch_size,
-# gene_list, return_dist, refused); op 7 get_marginal_ll (refused by name); op 8 get_state(), op 9
+# gene_list, return_dist, refused); op 7 get_marginal_ll (lane ref-gaps-1: the same args plus
+# n_mc_samples_per_pass at 12); op 8 get_state(), op 9
 # set_state(state); op 10 save(dir_path, prefix, overwrite, save_anndata), op 11 load (audit-api: one npz file).
 #
 # SPARSE X (lane scvi-3): a CSR matrix (scipy's csr_matrix / csr_array, or any object with `indptr`, `indices`,
@@ -382,10 +383,8 @@ def _set_state(model: PythonObject, state: PythonObject, b: PythonObject, np: Py
     return model
 
 
-def _refused_method(code: Int) raises:
-    if code == SCVI_MARGINAL_LL:
-        raise Error("NotImplementedError: SCVI.get_marginal_ll is not offered; get_elbo gives the evidence lower "
-                    + "bound and get_reconstruction_error the likelihood term")
+# (merge-wave-9, 2026-11-29) `_refused_method` is gone: its last refusal, get_marginal_ll, is served (lane
+# ref-gaps-1, autograd/scvi_model.mojo SCVI_MARGINAL_LL) and save / load are served below (audit-api).
 
 
 # save(dir_path, prefix, overwrite, save_anndata) / load(dir_path, adata, prefix, device) (audit-api, 2026-11-29):
@@ -510,7 +509,7 @@ def scvi_runs_on_host(op: PythonObject, model: PythonObject, host: PythonObject)
     device word). The model's `device` is None, 'gpu' or 'cpu' (else ValueError). True when it asks for the CPU and
     `host` is the host image's `scvi_call`, which the Python module connected at import beside the device image's
     on a GPU installation: the caller then hands the call to it. In a CPU-only process, and on the host image itself,
-    `host` is None and the call runs where it is. `load` (a classmethod, refused) reads no device."""
+    `host` is None and the call runs where it is. `load` (a classmethod: `model` is the class) reads no device."""
     if Int(py=op) == SCVI_LOAD:
         return False
     var b = Python.import_module("builtins")
@@ -535,13 +534,11 @@ def scvi_runs_on_host(op: PythonObject, model: PythonObject, host: PythonObject)
 def scvi_call_py[E: Exec & Movable & Deinitable](
     var ex: E, op: PythonObject, model: PythonObject, args: PythonObject,
 ) raises -> PythonObject:
-    """SCVI's one binding call: op 0 fit, 1..5 the inference methods, 7..11 the state and refused methods
-    (header)."""
+    """SCVI's one binding call: op 0 fit, 1..5 the inference methods, 6 fit_transform, 7 get_marginal_ll, 8..11
+    the state, save and load methods (header)."""
     var code = Int(py=op)
     var b = Python.import_module("builtins")
     var np = Python.import_module("numpy")
-    if code == SCVI_MARGINAL_LL:
-        _refused_method(code)
     if code == SCVI_SAVE:
         return _save(model, args, b, np)
     if code == SCVI_LOAD:
@@ -624,6 +621,8 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
         method = "get_elbo"
     elif code == SCVI_RECONSTRUCTION:
         method = "get_reconstruction_error"
+    elif code == SCVI_MARGINAL_LL:
+        method = "get_marginal_ll"
     _refuse_given(py_item(args, PythonObject(11)), method, b)
     if _is_none(py_call(b.getattr, model, PythonObject("params_"), PythonObject(None))):
         raise Error("NotFittedError: this SCVI instance is not fitted yet; call fit first")
@@ -638,7 +637,8 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
     # the mean); lane audit-python: this choice was made in Python, it is UNPACK's
     var n_samples = 1
     if code != SCVI_LATENT or Bool(py=args[3]):
-        n_samples = _int(args[4], "mc_samples" if code == SCVI_LATENT else "n_samples", 1)
+        n_samples = _int(args[4], "mc_samples" if code == SCVI_LATENT else (
+            "n_mc_samples" if code == SCVI_MARGINAL_LL else "n_samples"), 1)
     var lib = args[5]
     var latent_library = False
     var library_size = 1.0
@@ -655,11 +655,14 @@ def scvi_call_py[E: Exec & Movable & Deinitable](
     var return_dist = Bool(py=py_item(args, PythonObject(10)))
     var infer_ints: List[Int] = [code, chunk, n_samples, 1 if Bool(py=args[3]) else 0, 1 if return_mean else 0,
                                  1 if latent_library else 0, seed[0], seed[1], 1 if return_dist else 0]
+    if code == SCVI_MARGINAL_LL:
+        # lane ref-gaps-1: the tenth word, n_mc_samples_per_pass (args[12]); above n_mc_samples it is n_mc_samples
+        infer_ints.append(_int(py_item(args, PythonObject(12)), "n_mc_samples_per_pass", 1))
     var infer_floats: List[Float64] = [library_size]
     var io = ScviInferOptions(infer_ints, infer_floats, transform, genes)
     var dims = PythonObject(None)
     var Gk = scvi_infer_width(cfg, io)
-    var scored = code == SCVI_ELBO or code == SCVI_RECONSTRUCTION
+    var scored = code == SCVI_ELBO or code == SCVI_RECONSTRUCTION or code == SCVI_MARGINAL_LL
     if code == SCVI_LATENT:
         dims = Python.tuple(2, n, cfg.latent) if return_dist else Python.tuple(n, cfg.latent)
     elif scored:

@@ -154,10 +154,23 @@ def test_partition_type_names(name, word):
     assert named.quality_ == plain.quality_
 
 
-@pytest.mark.parametrize("name", ["RBERVertexPartition", "SignificanceVertexPartition", "SurpriseVertexPartition"])
+@pytest.mark.parametrize("name", ["SignificanceVertexPartition", "SurpriseVertexPartition"])
 def test_unsupported_partition_types_refused(name):
     with pytest.raises(ValueError, match="not supported"):
         mojolearn.Leiden(objective_function=name).fit(_two_triangles())
+
+
+def test_rber_is_cpm_at_the_density_scaled_resolution():
+    """Lane ref-gaps-1: leidenalg's RBERVertexPartition is CPM with resolution * density, density = the total
+    edge weight over n (n - 1) / 2 (C(N_c, 2) and N_c^2 / 2 differ by a constant over the partition)."""
+    a = _blocks()
+    n = a.shape[0]
+    density = np.float64(np.triu(np.asarray(a, np.float64)).sum()) / (n * (n - 1) / 2.0)
+    for name in ("RBER", "RBERVertexPartition", "rber"):
+        rber = mojolearn.Leiden(resolution=0.5, objective_function=name).fit(a)
+        cpm = mojolearn.Leiden(resolution=float(np.float32(0.5 * density)), objective_function="CPM").fit(a)
+        assert np.array_equal(np.asarray(rber.labels_), np.asarray(cpm.labels_))
+        assert rber.quality_ == cpm.quality_
 
 
 def test_use_weights_and_directed():

@@ -17,7 +17,7 @@ oracles' rows and communities run across the host cores.
 from core.host_parallel import host_parallelize
 from core.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import LouvainRequest, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run
-from neighbors.neighbors_graph_run import XN_LEIDEN_MODULARITY, XN_LEIDEN_CPM
+from neighbors.neighbors_graph_run import XN_LEIDEN_MODULARITY, XN_LEIDEN_CPM, XN_LEIDEN_RBER
 from x_neighbors.native_descriptor_host import xn_native_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, fixture_f32
@@ -196,6 +196,31 @@ def test_leiden_cpm_and_csr() raises:
     _ = indices^
     _ = vals^
     _ = csr_labels^
+
+
+def test_leiden_rber_is_density_scaled_cpm() raises:
+    """Lane ref-gaps-1: RBER (leidenalg's RBERVertexPartition) gives CPM's labels and quality at the resolution
+    times the density m / C(n, 2), m the edge weight counted once (x_neighbors/graph_par.mojo `_ld_run`)."""
+    var n = 80
+    var a = fixture_f32(XN_LOUVAIN_DIR + "adjacency-80.f32", n * n)
+    var m = 0.0
+    for i in range(n):  # small-loop: the fixture's upper triangle with the diagonal (m as `_lv_m_shift` folds it)
+        for j in range(i, n):
+            m += Float64(a[i * n + j])
+    var res = 0.5
+    var scaled = Float64(Float32(res * Float64(Float32(m)) / (Float64(n) * Float64(n - 1) * 0.5)))
+    var rber_labels = List[Int32](length=n, fill=-1)
+    var cpm_labels = List[Int32](length=n, fill=-1)
+    var rber = leiden_dense(a, rber_labels, n, -1, XN_LEIDEN_RBER, 0, res)
+    var cpm = leiden_dense(a, cpm_labels, n, -1, XN_LEIDEN_CPM, 0, scaled)
+    # the kernel's m is a blocked float32 fold: the scaled resolution can sit one rounding from this one
+    require(abs(rber.quality - cpm.quality) < 1e-5, "RBER quality_ " + String(rber.quality) + " is not CPM's "
+            + String(cpm.quality) + " at the scaled resolution")
+    for i in range(n):  # small-loop: the same labels
+        require(rber_labels[i] == cpm_labels[i], "RBER label " + String(i) + " differs from CPM's")
+    _ = a^
+    _ = rber_labels^
+    _ = cpm_labels^
 
 
 def main() raises:
