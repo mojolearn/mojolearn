@@ -24,6 +24,7 @@ from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op, run_p2m_unit
 from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
 from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
+from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
@@ -74,6 +75,9 @@ def _host_unit[K: Int](t: Int, f: FP, q: IP):
     elif K == OP_EIGH and IDN_RR_EIGH:
         # lane fam-prep-metrics: the round-robin eigh's words (x_prep/host/rr_eigh_host.mojo)
         eigh_rr_host_unit(t, f, q)
+    elif K >= ST_BASE:
+        # lane stats-kit-1 (x_prep/stats_tests.mojo); above every other range
+        run_st_unit[K](t, f, q)
     elif K >= SP_BASE:
         # lane sc-prep-1 (x_prep/sc_prep.mojo); above every other range
         run_sp_unit[K](t, f, q)
@@ -224,7 +228,7 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
 def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
-        if (op < 0 or op >= N_OPS) and not is_p2m_op(op) and not is_f2_op(op) and not is_sc_op(op) and not is_sp_op(op):
+        if (op < 0 or op >= N_OPS) and not is_p2m_op(op) and not is_f2_op(op) and not is_sc_op(op) and not is_sp_op(op) and not is_st_op(op):
             raise Error(String("x_prep: unknown op ", op))
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
@@ -239,6 +243,7 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
         comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
         comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
         comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+        comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
         if op < P2M_BASE:
             comptime for k in range(N_OPS):
                 if op == k:
@@ -255,7 +260,12 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
             comptime for k in range(SC_BASE, SC_BASE + SC_N):
                 if op == k:
                     _run_stage[k](total, f, q)
-        else:
+        elif op < ST_BASE:
             comptime for k in range(SP_BASE, SP_BASE + SP_N):
+                if op == k:
+                    _run_stage[k](total, f, q)
+        else:
+            # lane stats-kit-1: the last range (an SP stage pays the one range test above)
+            comptime for k in range(ST_BASE, ST_BASE + ST_N):
                 if op == k:
                     _run_stage[k](total, f, q)
