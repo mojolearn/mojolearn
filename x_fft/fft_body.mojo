@@ -243,15 +243,24 @@ def fft_gather_point(src: FftPtr, src_real: Bool, src_len: Int, inner: Int, line
 
 
 @always_inline
+def fft_line_value(line_ptr: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len: Int, bluestein: Bool,
+                   inv_m: Float32) -> C32:
+    """Transformed element i of work line `line`: the stages' value; for a Bluestein pass times 1/m (a power of
+    two) and then chirp_i."""
+    var v = c_load(line_ptr, line * line_len + i)
+    if bluestein:
+        v = c_mul(c_scale(v, inv_m), c_load(chirp, i))
+    return v
+
+
+@always_inline
 def fft_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len: Int,
                       keep: Int, inner: Int, bluestein: Bool, inv_m: Float32, scale: Float32, scaled: Bool,
                       conj_post: Bool, dst_real: Bool):
     """Writes output element i (0 <= i < keep) of line `line` into `dst` (an array whose transformed axis has
-    `keep` elements): the transformed value; for a Bluestein pass times 1/m (a power of two) and then chirp_i;
-    times `scale` when `scaled`; conjugated when `conj_post` (ihfft); its real part only when `dst_real`."""
-    var v = c_load(line_ptr, line * line_len + i)
-    if bluestein:
-        v = c_mul(c_scale(v, inv_m), c_load(chirp, i))
+    `keep` elements): the transformed value (`fft_line_value`); times `scale` when `scaled`; conjugated when
+    `conj_post` (ihfft); its real part only when `dst_real`."""
+    var v = fft_line_value(line_ptr, chirp, line, i, line_len, bluestein, inv_m)
     if scaled:
         v = c_scale(v, scale)
     if conj_post:
@@ -263,6 +272,105 @@ def fft_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, line: Int, i
         dst.unsafe_store(at, v[0])
     else:
         c_store(dst, at, v)
+
+
+# ---------------------------------------------------------------- the real transforms at half size (lane fft-2)
+# A pass of EVEN length n = 2 h whose input is real (rfft, the real-input forms of fft / ifft, the first pass of
+# rfftn, the spherical transform's longitude rfft) or whose output is real (irfft, hfft, the last pass of irfftn,
+# the inverse spherical transform's longitude irfft) runs ONE complex transform of length h, not n:
+#   forward: z_j = x_{2j} + i x_{2j+1} (j < h); Z = DFT_h(z); for 0 <= k <= h, with A = Z_{k mod h} and
+#            B = conj(Z_{(h - k) mod h}): E = (A + B) / 2, O = -i (A - B) / 2, X_k = E + W_n^k O; above h,
+#            X_k = conj(X_{n - k}).
+#   inverse: for k < h, with P = X_k and Q = conj(X_{h - k}) (the Hermitian line, x_0's and x_h's imaginary parts
+#            ignored as for the full-length form): Z_k = (P + Q) + i (P - Q) conj(W_n^k); z = IDFT_h(Z) unscaled;
+#            x_{2j} = re z_j, x_{2j+1} = im z_j.
+# W_n^k (0 <= k <= h) is the pass's real-twiddle table, made by the one twiddle rule (`fft_real_twiddle_table`).
+# Every operation is written out below in one order; the halving is an exact power-of-two product. Odd lengths
+# keep the full-length complex form.
+
+
+@always_inline
+def _real_word(src: FftPtr, at: Int, ok: Bool) -> Float32:
+    if ok:
+        return ftz(src.unsafe_load(at))
+    return Float32(0)
+
+
+@always_inline
+def fft_real_gather_point(src: FftPtr, src_len: Int, inner: Int, line_ptr: FftPtr, chirp: FftPtr, line: Int, j: Int,
+                          h: Int, line_len: Int, bluestein: Bool):
+    """Element j (0 <= j < line_len) of packed work line `line` of a forward real pass of length 2 h: the real
+    source (cropped or zero-padded to 2 h) as z_j = x_{2j} + i x_{2j+1}; for a Bluestein pass (line_len = m) times
+    chirp_j below h and zero from h to m."""
+    var v = c_zero()
+    if j < h:
+        var o = line // inner
+        var q = line - o * inner
+        var base = o * src_len * inner + q
+        var e = 2 * j
+        v = C32(_real_word(src, base + e * inner, e < src_len), _real_word(src, base + (e + 1) * inner,
+                                                                           e + 1 < src_len))
+        if bluestein:
+            v = c_mul(v, c_load(chirp, j))
+    c_store(line_ptr, line * line_len + j, v)
+
+
+@always_inline
+def fft_real_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, rtw: FftPtr, line: Int, k: Int, h: Int,
+                           line_len: Int, keep: Int, inner: Int, bluestein: Bool, inv_m: Float32, scale: Float32,
+                           scaled: Bool, conj_out: Bool):
+    """Output element k (0 <= k < keep <= 2 h) of line `line` of a forward real pass (module note above): X_k from
+    the packed line, conjugated above h (the Hermitian half) and again when `conj_out` (the inverse direction of a
+    real input, ihfft), times `scale` when `scaled`, into the complex `dst`."""
+    var n = 2 * h
+    var mirror = k > h
+    var kk = n - k if mirror else k
+    var ia = kk if kk < h else 0
+    var ib = h - kk if kk > 0 else 0
+    var za = fft_line_value(line_ptr, chirp, line, ia, line_len, bluestein, inv_m)
+    var zb = c_conj(fft_line_value(line_ptr, chirp, line, ib, line_len, bluestein, inv_m))
+    var e = c_scale(c_add(za, zb), Float32(0.5))
+    var od = c_mul_neg_i(c_scale(c_sub(za, zb), Float32(0.5)))
+    var v = c_add(e, c_mul(od, c_load(rtw, kk)))
+    if scaled:
+        v = c_scale(v, scale)
+    if mirror != conj_out:
+        v = c_conj(v)
+    var o = line // inner
+    var q = line - o * inner
+    c_store(dst, (o * keep + k) * inner + q, v)
+
+
+@always_inline
+def fft_herm_gather_point(src: FftPtr, src_real: Bool, src_len: Int, inner: Int, line_ptr: FftPtr, chirp: FftPtr,
+                          rtw: FftPtr, line: Int, k: Int, h: Int, line_len: Int, conj_pre: Bool, bluestein: Bool):
+    """Element k (0 <= k < line_len) of packed work line `line` of an inverse real-output pass of length 2 h
+    (module note above): Z_k from the Hermitian source line (`fft_gather_value`); for a Bluestein pass times
+    chirp_k below h and zero from h to m."""
+    var v = c_zero()
+    if k < h:
+        var n = 2 * h
+        var p = fft_gather_value(src, src_real, src_len, inner, line, k, n, True, conj_pre)
+        var q = c_conj(fft_gather_value(src, src_real, src_len, inner, line, h - k, n, True, conj_pre))
+        var odd = c_mul(c_sub(p, q), c_conj(c_load(rtw, k)))
+        v = c_add(c_add(p, q), c_mul_pos_i(odd))
+        if bluestein:
+            v = c_mul(v, c_load(chirp, k))
+    c_store(line_ptr, line * line_len + k, v)
+
+
+@always_inline
+def fft_herm_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len: Int,
+                           keep: Int, inner: Int, bluestein: Bool, inv_m: Float32, scale: Float32, scaled: Bool):
+    """Real output element i (0 <= i < keep = 2 h) of line `line` of an inverse real-output pass: the real part of
+    z_{i/2} for even i, its imaginary part for odd i, times `scale` when `scaled`."""
+    var z = fft_line_value(line_ptr, chirp, line, i // 2, line_len, bluestein, inv_m)
+    var v = z[1] if (i & 1) == 1 else z[0]
+    if scaled:
+        v = ftz(identical_mul(v, scale))
+    var o = line // inner
+    var q = line - o * inner
+    dst.unsafe_store((o * keep + i) * inner + q, v)
 
 
 @always_inline
