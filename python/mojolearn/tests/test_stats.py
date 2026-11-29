@@ -2,8 +2,8 @@
 """mojolearn.mannwhitneyu, ranksums, wilcoxon, ttest_ind, ttest_rel, ttest_1samp, false_discovery_control and
 multipletests at the Python API boundary (lane stats-kit-1, 2026-11-29): admission and refusals, axis, keepdims and
 nan_policy, the result objects returned. The expected values are SciPy's documented examples and hand-computed
-cases (the same as checks/native_tests/x_prep_stats_tests_check.mojo, which checks the kernels); the computation is
-float32, so the tolerances are float32's."""
+cases (the same as checks/native_tests/x_prep_stats_tests_check.mojo, which checks the kernels); the statistics are
+float32 and the p-values float64 (lane stats-kit-2), so the tolerances of the statistics are float32's."""
 import math
 
 import numpy as np
@@ -56,7 +56,9 @@ def test_batched_axis_keepdims():
     x = rng.normal(size=(30, 4)).astype(np.float32)
     y = rng.normal(size=(25, 4)).astype(np.float32)
     res = mojolearn.mannwhitneyu(x, y)
-    assert np.asarray(res.statistic).shape == (4,) and np.asarray(res.pvalue).dtype == np.float32
+    # lane stats-kit-2: float64 results, as SciPy's
+    assert np.asarray(res.statistic).shape == (4,) and np.asarray(res.pvalue).dtype == np.float64
+    assert np.asarray(res.statistic).dtype == np.float64
     by_rows = mojolearn.mannwhitneyu(np.ascontiguousarray(x.T), np.ascontiguousarray(y.T), axis=1)
     np.testing.assert_array_equal(np.asarray(by_rows.statistic), np.asarray(res.statistic))
     np.testing.assert_array_equal(np.asarray(by_rows.pvalue), np.asarray(res.pvalue))
@@ -178,3 +180,35 @@ def test_multipletests():
 def test_device_word():
     with pytest.raises(ValueError):
         mojolearn.ttest_ind(FEMALES, MALES, device="tpu")
+
+
+def test_float64_pvalues_below_float32():
+    """Lane stats-kit-2: a p-value far below float32's smallest (about 1e-45) is returned, not flushed to 0, and
+    the corrections keep it (float64 tails and corrections, as SciPy's)."""
+    x = np.arange(400.0, dtype=np.float32)
+    y = np.arange(400.0, dtype=np.float32) + 1000.0
+    p = mojolearn.ttest_ind(x, y).pvalue
+    assert isinstance(p, float) and 0.0 < p < 1e-100
+    z = mojolearn.mannwhitneyu(x, y, method="asymptotic").pvalue
+    assert 0.0 < z < 1e-60
+    adj = np.asarray(mojolearn.false_discovery_control([1e-80, 0.5]))
+    assert adj.dtype == np.float64 and 0.0 < adj[0] <= 2e-80
+
+
+def test_confidence_interval():
+    """Lane stats-kit-2: TtestResult.confidence_interval (SciPy's): estimate -/+ t(0.975; df) * standard error,
+    one-sided bounds for one-sided tests, refusal outside [0, 1]."""
+    res = mojolearn.ttest_1samp([5.1, 4.9, 5.6, 5.8, 6.0], 5.0)
+    ci = res.confidence_interval()
+    assert type(ci).__name__ == "ConfidenceInterval"
+    low, high = ci
+    half = 2.7764451051977987 * res.standard_error
+    assert math.isclose(low, res.estimate - half, rel_tol=1e-12)
+    assert math.isclose(high, res.estimate + half, rel_tol=1e-12)
+    less = mojolearn.ttest_1samp([5.1, 4.9, 5.6, 5.8, 6.0], 5.0, alternative="less").confidence_interval(0.9)
+    assert less.low == -math.inf and less.high > res.estimate
+    many = mojolearn.ttest_ind(np.ones((6, 3)) + np.arange(6.0)[:, None], np.zeros((5, 3)) + np.arange(5.0)[:, None])
+    band = many.confidence_interval(confidence_level=0.99)
+    assert np.asarray(band.low).shape == (3,) and np.asarray(band.low).dtype == np.float64
+    with pytest.raises(ValueError, match="confidence_level"):
+        res.confidence_interval(confidence_level=1.5)
