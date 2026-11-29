@@ -1826,7 +1826,7 @@ LANE_REVISIONS = {
     "mamba1-int8w": "verify-light-20261128-2",
     "mamba2-bf16w": "verify-light-20261128-2",
     "transformer-bf16w": "verify-light-20261128-2",
-    "x-ann-tsne-pca": "verify-light-20261128-2",
+    "x-ann-tsne-pca": "fixtures-light-20261129-2",
     "cross-val": "verify-light-20261128-2",
     "numeric-profile-parts": "verify-light-20261128-2",
     "x-metrics-search": "verify-light-20261128-2",
@@ -2365,6 +2365,8 @@ NON_SIZE_REVISIONS = {
     "transformer-bf16w": (
         "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged"),
     "x-ann-tsne-pca": (
+        "2026-11-29, lane/fixtures-light-2: 200 rows (was 400) in the fit and the held-out refit (the product fixes "
+        "the step count, so the rows the O(n^2) repulsion runs over are the lever); steps and perplexity unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: 252 steps (was 300) in the fit and the held-out refit: the 250 exaggerated steps the binding requires and two after; rows and perplexity unchanged"),
     "cross-val": (
         "2026-11-28, lane/verify-light-1: 2 trees a fold (was 8) in the lane and its batch part; folds, rows and depth unchanged"),
