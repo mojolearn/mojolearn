@@ -92,17 +92,53 @@ def _gbdt_constraints_tree_nodes(m):
     return trees
 
 
-def _gbdt_constraints_groups(said, name, m, groups):
+def _gbdt_constraints_split_order(said, name, m, feature, sign):
+    """Append to `said` every split on `feature` whose high side (the right child: `bin > border`, or the category of
+    a one-hot node) holds a leaf below (sign 1) or above (sign -1) a leaf of its low side, in any tree (lane
+    gbdt-gaps-1). This is the per-split rule both references state (XGBoost `CalcSplitGain`, LightGBM 'basic'): the
+    mid-point bound reaches every leaf below the split. On a one-hot column it is the whole property: the sum over
+    trees has no order over the categories, since each tree ranks the category it splits off. Leaves are read from
+    the model text's `leaf <tree> <bin> <decimal>/<hex bits>` records, numbered left to right."""
+    leaves = {}
+    for line in str(m.model_).split("\n"):
+        words = line.split(" ")
+        if len(words) == 4 and words[0] == "leaf":
+            bits = np.array([int(words[3].split("/")[1], 16)], dtype=np.uint32)
+            leaves.setdefault(int(words[1]), []).append(float(bits.view(np.float32)[0]))
+    for tree, nodes in sorted(_gbdt_constraints_tree_nodes(m).items()):
+        offset = [0] * len(nodes)
+        for i, (_, left, right) in enumerate(nodes):
+            if left > 1:
+                offset[i + 1] = offset[i]
+            if right > 1:
+                offset[i + left] = offset[i] + left
+        values = leaves.get(tree, [])
+        for i, (split_feature, left, right) in enumerate(nodes):
+            if split_feature != feature:
+                continue
+            low = values[offset[i]:offset[i] + left]
+            high = values[offset[i] + left:offset[i] + left + right]
+            if (sign > 0 and min(high) < max(low)) or (sign < 0 and max(high) > min(low)):
+                said.append(f"{name}: tree {tree} node {i} splits on feature {feature} and its high side leaves "
+                            f"{high} break sign {sign} against the low side {low}")
+                return
+
+
+def _gbdt_constraints_groups(said, name, m, groups, column_feature=None):
     """Append to `said` every node that splits on a feature its path does not allow, by XGBoost's documented rule
     (lane gbdt-constraints-5; the tutorial's union over the path): a root may split on any feature; below a split
     on feature f a node may split on the features already on its path and on every feature of every group that
-    holds a feature of the path. A feature in no group adds nothing, so below it only the path's features remain."""
+    holds a feature of the path. A feature in no group adds nothing, so below it only the path's features remain.
+    `column_feature` maps a model column to its input feature (a CTR-encoded feature's target-statistic columns stand
+    for it, lane gbdt-gaps-1); None: columns are features."""
     sets = [set(g) for g in groups]
     for tree, nodes in sorted(_gbdt_constraints_tree_nodes(m).items()):
         stack = [(0, None)]
         while stack:
             index, allowed = stack.pop()
             feature, left, right = nodes[index]
+            if column_feature is not None:
+                feature = column_feature(feature)
             if allowed is not None and feature not in allowed:
                 said.append(f"{name}: tree {tree} node {index} splits on feature {feature}, but its path allows only "
                             f"{sorted(allowed)}")
@@ -174,6 +210,12 @@ def _(ml, X, yc, yr, Xh=None):
             **extra)).fit(C, y)
         _gbdt_constraints_parts(parts, "one_hot_" + policy.lower(), hot, C)
         _gbdt_constraints_direction(said, "one_hot_" + policy.lower(), hot, C, 0, 1)
+        # the property end to end on both constrained columns, numeric 0 and one-hot 3 (lane gbdt-gaps-1)
+        _gbdt_constraints_split_order(said, "one_hot_" + policy.lower(), hot, 0, 1)
+        _gbdt_constraints_split_order(said, "one_hot_" + policy.lower(), hot, 3, 1)
+    _gbdt_constraints_split_order(said, "depthwise_rmse", dw, 0, 1)
+    _gbdt_constraints_split_order(said, "lossguide_logloss", lg, 0, 1)
+    _gbdt_constraints_split_order(said, "lossguide_logloss", lg, 1, -1)
     return _gbdt_constraints_done(parts, said, dw, Xh)
 
 
@@ -205,6 +247,18 @@ def _(ml, X, yc, yr, Xh=None):
             leaf_estimation_iterations=1, interaction_constraints=chained, **extra)).fit(F, y)
         _gbdt_constraints_parts(parts, "overlapping_" + policy.lower(), ov, F)
         _gbdt_constraints_groups(said, "overlapping_" + policy.lower(), ov, chained)
+    # a CTR-encoded categorical feature in a group (lane gbdt-gaps-1): feature 3 in four categories under
+    # cat_features; its target-statistic columns (model columns 3 and up) stand for feature 3
+    C = F.copy()
+    ordered = np.sort(F[:, 3])
+    cuts = [ordered[(k * F.shape[0]) // 4] for k in (1, 2, 3)]
+    C[:, 3] = sum((F[:, 3] > c).astype(np.float32) for c in cuts).astype(np.float32)
+    C = np.ascontiguousarray(C)
+    ctr = ml.GradientBoosting(**_gbdt_constraints_kw(
+        loss="RMSE", grow_policy="Depthwise", score_function="NewtonL2", leaf_estimation_method="Newton",
+        leaf_estimation_iterations=1, cat_features=[3], interaction_constraints=groups)).fit(C, y)
+    _gbdt_constraints_parts(parts, "ctr_depthwise", ctr, C)
+    _gbdt_constraints_groups(said, "ctr_depthwise", ctr, groups, column_feature=lambda c: min(c, 3))
     return _gbdt_constraints_done(parts, said, dw, Xh)
 
 
