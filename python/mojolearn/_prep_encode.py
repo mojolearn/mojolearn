@@ -1177,7 +1177,7 @@ def rank_genes_groups(X, groupby, *, method="t-test", reference="rest", tie_corr
     groupby : array-like of shape (n_cells,)
         Group label of each cell, such as cluster labels (the values of Scanpy's ``obs[groupby]``
         column; :mod:`mojolearn.adapters.anndata` takes the column name). Groups are ordered
-        by sorted label. Every group needs at least two cells.
+        by sorted label. Every tested group, and the reference group, needs at least two cells.
     method : {'t-test', 'wilcoxon', 't-test_overestim_var'}, default 't-test'
         Statistical test, Scanpy's default ``'t-test'`` unless another is named. Scanpy's ``'logreg'`` is
         not offered (it raises ValueError); fit ``LogisticRegression`` on the cells for it.
@@ -1221,8 +1221,8 @@ def rank_genes_groups(X, groupby, *, method="t-test", reference="rest", tie_corr
     Raises
     ------
     ValueError
-        If ``groupby`` has a different length than ``X`` has rows, fewer than two labels, a group
-        with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``, or
+        If ``groupby`` has a different length than ``X`` has rows, fewer than two labels, a tested
+        or reference group with fewer than two cells, an unknown ``reference``, ``method`` or ``corr_method``, or
         ``groups`` names a label that is not a group.
 
     Examples

@@ -19,7 +19,7 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem
 from bindings.classical_arrays_door import classical_typed, classical_address
-from core.code_counts import codes_first_small_group
+from core.code_counts import codes_first_small_group_of
 from bindings.scaler_native_door import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.classical_labels_door import classical_encode_labels
@@ -102,12 +102,6 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
                     + String(labels.n) + " labels")
     if d < 1:
         raise Error("ValueError: rank_genes_groups: X must have at least one gene (column)")
-    # the group sizes, counted from the codes before any program is built or run (core/code_counts.mojo, one
-    # pass split across the host cores): the refusal comes before the work
-    var small = codes_first_small_group(Int(py=classical_address(labels.codes)), n, k, 2)
-    if small >= 0:
-        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
-                    + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var ko = marker_rows_out(k, reference)
     # lane sc-cyto-2 (2026-11-29): Scanpy's n_genes, rankby_abs, pts and groups (args[10]), each read once
     # per call, outside every loop (Amendment 2). The program computes every group; the subset and n_genes are a
@@ -133,6 +127,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     var keep = List[Int]()
     var pts_rows = List[Int]()
     var in_order = True
+    var seen = List[Bool]()  # the listed groups (a subset only; empty for 'all')
     var subset = args[10]
     if py_type(subset) is b.str and String(subset) == "all":
         for j in range(ko):  # small-loop(rows: the result rows, admission of the subset)
@@ -144,7 +139,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
         if py_type(subset) is not b.list and py_type(subset) is not b.tuple:
             raise Error("ValueError: rank_genes_groups: groups must be 'all' or a list of group labels")
         var chosen = subset
-        var seen = List[Bool](length=k, fill=False)
+        seen = List[Bool](length=k, fill=False)
         for i in range(len(chosen)):  # small-loop(the subset's labels, in the caller's order: each must be a group)
             var found = -1
             for g in range(k):  # small-loop(classes)
@@ -167,6 +162,16 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
         if len(keep) == 0:
             raise Error("ValueError: rank_genes_groups: groups leaves no group to test (the reference is "
                         "not tested)")
+        if reference >= 0:
+            seen[reference] = True
+    # the group sizes, counted from the codes before any program is built or run (core/code_counts.mojo, one
+    # pass split across the host cores): the refusal comes before the work. As Scanpy's, only the groups the
+    # result uses are refused (the selected ones and the reference; scanpy tools/_rank_genes_groups.py:217-227):
+    # a one-cell group outside a subset only joins the rest (its own statistics, computed, are never read).
+    var small = codes_first_small_group_of(Int(py=classical_address(labels.codes)), n, k, 2, seen)
+    if small >= 0:
+        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
+                    + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var kept = len(keep)
     # RUN: ONE program (bindings/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
     # the gene blocks (a memory bound, `sp_chunk_width`) are its stages over one reused device block and their

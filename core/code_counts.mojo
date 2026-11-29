@@ -33,8 +33,16 @@ def _tasks(n: Int, groups: Int) -> Int:
 def codes_first_small_group(codes_address: Int, n: Int, groups: Int, least: Int) -> Int:
     """The lowest group g in [0, groups) that fewer than `least` of the `n` int32 codes at `codes_address` name,
     or -1 when every group holds at least `least`. A code outside [0, groups) is counted nowhere."""
+    return codes_first_small_group_of(codes_address, n, groups, least, List[Bool]())
+
+
+def codes_first_small_group_of(codes_address: Int, n: Int, groups: Int, least: Int, wanted: List[Bool]) -> Int:
+    """`codes_first_small_group` over the groups g with wanted[g] only (api-gaps-sc 2026-11-29: Scanpy refuses a
+    singleton among the SELECTED groups only, scanpy tools/_rank_genes_groups.py:217-227); an empty `wanted`
+    asks every group. The same one counting pass either way."""
     if groups <= 0:
         return -1
+    var every = len(wanted) == 0
     var cp = _I32P(unsafe_from_address=codes_address)
     var tasks = _tasks(n, groups)
     var chunk = (n + tasks - 1) // tasks if n > 0 else 1
@@ -52,6 +60,8 @@ def codes_first_small_group(codes_address: Int, n: Int, groups: Int, least: Int)
     host_parallelize(count, tasks)
     var answer = -1
     for g in range(groups):  # small-loop(groups: the label groups, one sum over the tasks' rows each)
+        if not every and not wanted[g]:
+            continue
         var size = 0
         for t in range(tasks):  # small-loop(one word per task, at most the core count)
             size += counts[t * groups + g]

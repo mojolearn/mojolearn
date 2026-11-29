@@ -235,6 +235,11 @@ def test_refusals():
     lone[0] = 9
     with pytest.raises(ValueError, match="fewer than two cells"):
         mojolearn.rank_genes_groups(x, lone)
+    # api-gaps-sc: as Scanpy's, a one-cell group outside the tested groups only joins the rest
+    part = mojolearn.rank_genes_groups(x, lone, groups=[0, 1])
+    assert list(part["groups"]) == [0, 1]
+    with pytest.raises(ValueError, match="fewer than two cells"):
+        mojolearn.rank_genes_groups(x, lone, groups=[0], reference=9)
 
 
 
