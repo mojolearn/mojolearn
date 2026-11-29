@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""CPython boundary of the image expansion lane (lane image-resample, 2026-11-29): `mojolearn.image` (resize,
+rescale, zoom, map_coordinates, spline_filter, spline_filter1d, resample_to_spacing) on the device.
+
+Its own binding, so an edit of the family touches no other family's image. It publishes one typed operations
+table, `image_native_api_v1` ("mojolearn.image.v1", image/image_native.mojo), which the public door
+(bindings/linalg_ops_image_door.mojo) calls with the GIL released, plus the read-back probes the loader asks every
+binding for. No Python entry computes anything. Module state: the table slot (`IMAGE_NATIVE_TABLE`, one per
+numeric tier, never written after creation) and the process DeviceContext slot (image/resample_device.mojo
+`IMG_CTX_SLOT`), both SharedSlots by name, so a second load of this image in one process reuses them.
+"""
+from core.experiment_guards_base import BASE_GUARDS_OK
+from std.os import abort
+from std.python import PythonObject
+from std.python.bindings import PythonModuleBuilder
+from checks.vendor import COMPILED_VENDOR
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from image.image_native import IMAGE_NATIVE_TABLE
+
+
+def x_image_numeric_mode_binding() raises -> PythonObject:
+    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
+    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
+
+
+def x_image_vendor_binding() raises -> PythonObject:
+    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
+    return PythonObject(String(COMPILED_VENDOR))
+
+
+def x_image_native_api_v1_binding() raises -> PythonObject:
+    var table = IMAGE_NATIVE_TABLE.get_or_create_ptr()
+    return neural_descriptor_capsule(table[].name, table[].entries)
+
+
+# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_image.mojo
+# (the per-binding build) and in the merged roots tools/merged_bindings.py
+# writes from bindings/merged_groups.json (one shared file per directory set).
+def build__mojolearn_x_image() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    try:
+        var m = PythonModuleBuilder("_mojolearn_x_image")
+        m.def_function[x_image_vendor_binding]("x_image_vendor")
+        m.def_function[x_image_numeric_mode_binding]("x_image_numeric_mode")
+        m.def_function[x_image_native_api_v1_binding]("image_native_api_v1")
+        return m.finalize()
+    except e:
+        abort(String("failed to create _mojolearn_x_image: ", e))
