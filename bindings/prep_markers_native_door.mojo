@@ -243,11 +243,14 @@ def _marker_pvalues(arena: Int, scores_at: Int, dof_at: Int, ko: Int, d: Int, wi
         var hi = min(total, lo + _TAIL_CHUNK)
         for t in range(lo, hi):  # driver-loop: over one chunk of (row, gene) results (the tested units)
             var s = Float64(words[scores_at + t])
+            var pt: Float64
             if wilcoxon:
-                pv[t] = normal_p(s, TAIL_TWO_SIDED)
+                pt = normal_p(s, TAIL_TWO_SIDED)
             else:
                 var df = Float64(words[dof_at + t])
-                pv[t] = student_p(s, df, TAIL_TWO_SIDED) if df > 0.0 else 1.0
+                pt = student_p(s, df, TAIL_TWO_SIDED) if df > 0.0 else 1.0
+            # Scanpy sets a NaN p-value (a NaN score) to 1 before the correction
+            pv[t] = pt if pt == pt else 1.0
 
     host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK)
     var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
