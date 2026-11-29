@@ -34,6 +34,18 @@ def _pmx_npde_data(tag):
     return obs, sim, ids
 
 
+def _pmx_npde_large(tag):
+    """3 subjects of 40 observations (at or above pmx/device.mojo PMX_BLOCK_MIN_OBS: the device's block form, lane
+    devices-gaps-a); 120 replicates (more than a subject's observations, so its covariance is positive definite)."""
+    ids = np.ascontiguousarray(np.repeat(np.arange(3, dtype=np.int32), 40))
+    shared = _hw((120, 3), tag + ":shared", -1.0, 1.0)
+    sim = np.ascontiguousarray(_hw((120, 120), tag + ":sim", -1.0, 1.0)
+                               + np.float32(0.6) * np.repeat(shared, 40, axis=1))
+    obs = np.ascontiguousarray(_hw((120,), tag + ":obs", -1.0, 1.0)
+                               + np.float32(0.6) * np.repeat(_hw((3,), tag + ":obs-shared", -1.0, 1.0), 40))
+    return obs, sim, ids
+
+
 def _pmx_tests_d(block):
     return _functions_d(np.asarray([block[k] for k in sorted(block)], dtype=np.float64))
 
@@ -65,8 +77,11 @@ def _(ml, X, yc, yr, Xh=None):
     """npde: Cholesky decorrelation per subject, pd / pde / npd / npde and both gof test blocks."""
     obs, sim, ids = _pmx_npde_data("pmx-npde")
     out = ml.pharmacometrics.npde(obs, sim, ids)
+    lobs, lsim, lids = _pmx_npde_large("pmx-npde-large")
+    big = ml.pharmacometrics.npde(lobs, lsim, lids)
     return _fit(dict(npde=_functions_d(out["npde"]), npd=_functions_d(out["npd"]), pde=_functions_d(out["pde"]),
-                     npde_tests=_pmx_tests_d(out["npde_tests"]), npd_tests=_pmx_tests_d(out["npd_tests"])))
+                     npde_tests=_pmx_tests_d(out["npde_tests"]), npd_tests=_pmx_tests_d(out["npd_tests"]),
+                     large_pde=_functions_d(big["pde"]), large_npde_tests=_pmx_tests_d(big["npde_tests"])))
 
 
 @lane("pmx-npde-inverse")
@@ -74,8 +89,10 @@ def _(ml, X, yc, yr, Xh=None):
     """npde: the inverse square-root decorrelation (Jacobi) with an LLOQ that omits part of the observations."""
     obs, sim, ids = _pmx_npde_data("pmx-npde-inverse")
     out = ml.pharmacometrics.npde(obs, sim, ids, decorr_method="inverse", lloq=-0.9)
+    lobs, lsim, lids = _pmx_npde_large("pmx-npde-inverse-large")
+    big = ml.pharmacometrics.npde(lobs, lsim, lids, decorr_method="inverse", lloq=-0.9)
     return _fit(dict(npde=_functions_d(out["npde"]), npd=_functions_d(out["npd"]),
-                     npde_tests=_pmx_tests_d(out["npde_tests"])))
+                     npde_tests=_pmx_tests_d(out["npde_tests"]), large_pde=_functions_d(big["pde"])))
 
 
 @lane("pmx-nlme-replicates")

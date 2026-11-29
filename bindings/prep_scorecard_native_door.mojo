@@ -39,6 +39,7 @@ from bindings.prep_keys_unpack import (
 )
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.neighbors_entry_table import NeighborsEntryKey
+from providers.python.function_device_boundary_door import function_device_admit
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, sc_ops_entry, sc_call,
 )
@@ -555,8 +556,15 @@ def _woe_transform(args: PythonObject, context: PythonObject, b: PythonObject) r
 
 def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
     """args = (binning, min_iv, max_iv, top, device): the feature indices, highest IV first (a tie by the lower
-    index), a model-sized selection over the binning's d totals."""
+    index), a model-sized selection over the binning's d totals.
+
+    HOST-ONLY BY DECISION (orchestrator, lane devices-gaps-a 2026-11-29): the selection is a read of a fitted binning
+    (d IV totals, no data), so it has no device route; an explicit device='gpu' is refused by name
+    (`function_device_admit` with no GPU implementation), 'cpu' and None run this host step; its identity lane is
+    declared one-sided (tools/identity_lanes/functions_scorecard.py)."""
     var fn_name = String("select_features_by_iv")
+    if args[4] is not None:
+        _ = function_device_admit(args[4], fn_name, False, True, context, b)
     var bn = _binning(args[0], fn_name, context, b)
     var lo = _real(args[1], fn_name, "min_iv", b)
     var has_hi = args[2] is not None

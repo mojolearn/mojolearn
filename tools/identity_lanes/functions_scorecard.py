@@ -45,10 +45,22 @@ def _(ml, X, yc, yr, Xh=None):
                     woe=_functions_d(ml.woe_transform(p(F), auto)),
                     indices=_functions_d(ml.woe_transform(p(F), auto, metric="indices")),
                     event_rate=_functions_d(ml.woe_transform(p(F), auto, metric="event_rate",
-                                                             metric_missing="empirical")),
-                    select=_functions_d(ml.select_features_by_iv(auto, min_iv=0.0)))
+                                                             metric_missing="empirical")))
 
     return _functions_resident(ml, "woe_binning", run, form="scalar")
+
+
+@lane("fn-select-features-by-iv")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.select_features_by_iv (lane devices-gaps-a, 2026-11-29: moved out of fn-woe-binning when the
+    selection became host-only by decision): the IV selection of a 600 x 4 binning with no bounds, with a minimum
+    and a maximum IV, and the top two. One-sided: the selection reads a fitted binning's totals on the host."""
+    F = _scorecard_x(X, 600, 4, "fn-select-iv:x")
+    y = _functions_classes(X, 600, 2, "fn-select-iv:y")
+    b = ml.woe_binning(F, y)
+    return dict(all=_functions_d(ml.select_features_by_iv(b, min_iv=0.0)),
+                bounded=_functions_d(ml.select_features_by_iv(b, min_iv=0.01, max_iv=5.0)),
+                top=_functions_d(ml.select_features_by_iv(b, min_iv=0.0, top=2)))
 
 
 @lane("fn-scorecard-points")
@@ -168,3 +180,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-woe-binning", "fn-scorecard-points", "fn-stability-index", "fn-ks-2samp",
             "fn-logistic-inference")
+# lane devices-gaps-a (2026-11-29): host-only by decision (bindings/prep_scorecard_native_door.mojo `_select_by_iv`)
+_one_sided("fn-select-features-by-iv", missing="gpu",
+           reason="select_features_by_iv reads a fitted binning's d IV totals on the host (no data, no program); device='gpu' is refused by name")
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-select-features-by-iv")

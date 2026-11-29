@@ -33,8 +33,9 @@ from providers.python.x_cluster_out_pyapi_pack import _py_array
 from core.host_parallel import host_parallelize
 from core.tails64 import student_ppf, inf64
 from core.padjust64 import (
-    padjust_set, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
+    padjust_set, padjust_set_wide, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
 )
+from core.host_sort64 import host_sort_ids64
 from core.multitest64 import (
     multitest_sorted, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS,
 )
@@ -618,6 +619,13 @@ def _check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
     return True
 
 
+#: lane devices-gaps-a: below this many sets false_discovery_control runs each set across the cores (ONE WIDE SET,
+#: core/padjust64.mojo), from it one serial set per task (the sets fill the cores); the same words either way
+comptime _FDR_SPLIT_SETS = 8
+#: hypotheses per task of multipletests' reject mask
+comptime _MT_CHUNK = 16384
+
+
 def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """false_discovery_control: args = (None, device, ps, axis, method). Each set of p-values along `axis` is one
     `padjust_set` (fdr_bh / fdr_by), the sets split across the host cores."""
@@ -656,11 +664,18 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var si = lay.si
     var sc = lay.sc
 
-    def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
-        # the set's values in the input's layout (axis None: the flattened order, si = 1)
-        padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+    if lay.d < _FDR_SPLIT_SETS:
+        # lane devices-gaps-a: a few sets (one vector, axis None) each run across the cores (core/padjust64.mojo
+        # ONE WIDE SET: the same words as the serial set); many sets split across the cores, one serial set each
+        for c in range(lay.d):  # driver-loop: over a few sets (below _FDR_SPLIT_SETS)
+            padjust_set_wide(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+    else:
 
-    host_parallelize(task, lay.d)
+        def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
+            # the set's values in the input's layout (axis None: the flattened order, si = 1)
+            padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+
+        host_parallelize(task, lay.d)
     var shape: PythonObject
     if ax.flat or lay.nd < 2:
         shape = Python.tuple(m * lay.d)
@@ -674,7 +689,8 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 def stats_multipletests(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """multipletests: args = (None, device, pvals, alpha, method, maxiter, is_sorted, returnsorted). Returns
-    (reject, pvals_corrected, alphacSidak, alphacBonf), statsmodels' tuple: one `padjust_set`."""
+    (reject, pvals_corrected, alphacSidak, alphacBonf), statsmodels' tuple: one sorted set (core/multitest64.mojo
+    `multitest_sorted`), gathered, sorted and scattered across the host cores."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("multipletests")
@@ -730,41 +746,66 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
     # statsmodels :194-202: no p-values give empty results and NaN corrected alphas
     var sidak_level = 1.0 - (1.0 - alpha) ** (1.0 / Float64(m)) if m > 0 else nan[DType.float64]()
     var bonf_level = alpha / Float64(m) if m > 0 else nan[DType.float64]()
-    # the sorted p-values (statsmodels' argsort; is_sorted takes the input's order as sorted), -0.0 read as +0.0
-    var vals = List[Float64](capacity=m)
-    for i in range(m):  # small-loop(the set's p-values: the gather)
-        vals.append(src[i] + 0.0)
-    var keys = List[Int](capacity=m)
-    var srt = List[Float64](capacity=m)
+    # the sorted p-values (statsmodels' argsort; is_sorted takes the input's order as sorted), -0.0 read as +0.0.
+    # merge-wave-11: api-gaps-tab's sorted-space rules (core/multitest64.mojo) with devices-gaps-a's parallel host
+    # form: the gather, the sort (core/host_sort64.mojo, the one parallel stable sort; p-values in [0, 1] with no NaN
+    # order by value as by their bits) and the scatter run in chunks of _MT_CHUNK hypotheses across the cores
+    var chunks = (m + _MT_CHUNK - 1) // _MT_CHUNK
+    var vals = List[Float64](length=m, fill=0.0)
+    var vlp = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+
+    def gather(c: Int) {imm m, imm src, imm vlp}:
+        for i in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's p-values
+            vlp[i] = src[i] + 0.0
+
+    host_parallelize(gather, chunks)
+    var srt: List[Float64]
     if is_sorted:
         srt = vals.copy()
     else:
-        for i in range(m):  # small-loop(the set's p-values: the sort keys, their bits)
-            keys.append(Int(bitcast[DType.int64](vals[i])))
-        sort(keys)
-        for i in range(m):  # small-loop(the set's sorted p-values)
-            srt.append(bitcast[DType.float64](Int64(keys[i])))
+        srt = List[Float64](length=m, fill=0.0)
+        var ids = host_sort_ids64(vlp, m)
+        var idp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+        var sop = _F64P(unsafe_from_address=Int(srt.unsafe_ptr()))
+
+        def order(c: Int) {imm m, imm vlp, imm sop, imm idp}:
+            for l in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's sorted positions
+                sop[l] = vlp[idp[l]]
+
+        host_parallelize(order, chunks)
+        _ = len(ids)
+    var stp = _F64P(unsafe_from_address=Int(srt.unsafe_ptr()))
     var cm = harmonic(m) if method == ADJ_BY else 1.0
     var res = multitest_sorted(srt, method, alpha, maxiter, cm, sidak_level, bonf_level)
     var corrected_words = List[Float64](length=m, fill=0.0)
     var mask = List[UInt8](length=m, fill=0)
-    if is_sorted or returnsorted:
-        for i in range(m):  # small-loop(the set's sorted positions)
-            corrected_words[i] = res.corrected[i]
-            mask[i] = res.reject[i]
-    else:
-        for i in range(m):  # small-loop(the set's p-values: each value's last sorted position, a binary search)
-            var k = Int(bitcast[DType.int64](vals[i]))
-            var lo = 0
-            var hi = m
-            while lo < hi:
-                var mid = (lo + hi) // 2
-                if keys[mid] <= k:
-                    lo = mid + 1
-                else:
-                    hi = mid
-            corrected_words[i] = res.corrected[lo - 1]
-            mask[i] = res.reject[lo - 1]
+    var cwp = _F64P(unsafe_from_address=Int(corrected_words.unsafe_ptr()))
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(mask.unsafe_ptr()))
+    var rcp = _F64P(unsafe_from_address=Int(res.corrected.unsafe_ptr()))
+    var rjp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(res.reject.unsafe_ptr()))
+    var in_sorted = is_sorted or returnsorted
+
+    def scatter(c: Int) {imm m, imm in_sorted, imm vlp, imm stp, imm rcp, imm rjp, imm cwp, imm mp}:
+        for i in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's hypotheses
+            var at = i
+            if not in_sorted:
+                # each value's last sorted position (a binary search over the sorted values; ties share it)
+                var v = vlp[i]
+                var lo = 0
+                var hi = m
+                while lo < hi:  # small-loop(log2 m: the binary search)
+                    var mid = (lo + hi) // 2
+                    if stp[mid] <= v:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                at = lo - 1
+            cwp[i] = rcp[at]
+            mp[i] = rjp[at]
+
+    host_parallelize(scatter, chunks)
+    _ = len(vals)
+    _ = len(srt)
     mods.released()
     var shape = Python.tuple(m)
     var corrected = _f64_block(corrected_words, 0, m, shape, mods, context)

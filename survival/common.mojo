@@ -23,6 +23,7 @@ from std.builtin.sort import sort
 from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from core.tails64 import chi2_sf as _chi2_sf64, normal_sf2
 from bindings.normal_dist_helpers_run import normal_inv_cdf64
@@ -68,100 +69,26 @@ def tasks_for(n: Int, work: Int) -> Int:
     return t if t > 1 else 1
 
 
+#: THE BLOCKED SCANS (lane devices-gaps-a, 2026-11-29). A running sum or product over the unique times (the
+#: Kaplan-Meier at-risk counts, log sum and Greenwood sum; the log-rank at-risk scans, Z, V and the Peto and
+#: Fleming-Harrington products) runs in chunks of SURV_SCAN_CHUNK times: each chunk folds its own terms ascending
+#: (one task each, across the cores), one short pass over the chunk totals forms each chunk's offset in chunk order,
+#: then each chunk scans from its offset. The chunk is a constant, never the core count, so the rounding is one
+#: order on every machine; a table of at most one chunk folds exactly as the one ascending pass did.
+comptime SURV_SCAN_CHUNK = 2048
+
+
 @always_inline
-def _less(keys: F64P, a: Int, b: Int) -> Bool:
-    var ka = keys[a]
-    var kb = keys[b]
-    return ka < kb or (ka == kb and a < b)
-
-
-def _merge_cut(keys: F64P, data: WP, left: Int, middle: Int, end: Int, diagonal: Int) -> Int:
-    # Stable merge path (core/labels_score_keys.mojo `_merge_cut`, the same search on this key): a partition starts
-    # where its diagonal meets the merge of the two sorted runs; each task writes a disjoint output span.
-    var lo = max(0, diagonal - (end - middle))
-    var hi = min(diagonal, middle - left)
-    while lo < hi:
-        var x = (lo + hi) // 2
-        var y = diagonal - x
-        if y > 0 and x < middle - left and not _less(keys, data[middle + y - 1], data[left + x]):
-            lo = x + 1
-        else:
-            hi = x
-    return lo
+def scan_chunks(n: Int) -> Int:
+    """The chunks of a blocked scan over n times (at least one)."""
+    return max(1, (n + SURV_SCAN_CHUNK - 1) // SURV_SCAN_CHUNK)
 
 
 def sort_ids(keys: F64P, n: Int) -> List[Int]:
-    """The indices 0 .. n-1 ordered by (keys[i], i) ascending. `keys` holds no NaN (the doors refuse one)."""
-    var rows = List[Int](length=n, fill=0)
-    if n < 1:
-        return rows^
-    var levels = 0
-    var remaining = n
-    while remaining > 1:  # small-loop(log2 n: the merge depth, a work estimate)
-        levels += 1
-        remaining = (remaining + 1) // 2
-    var units = tasks_for(n, n * (levels + 1))
-    var chunk = host_predict_chunk(n, units)
-    var rp = WP(unsafe_from_address=Int(rows.unsafe_ptr()))
-
-    def initial(unit: Int) {imm chunk, imm n, imm rp, imm keys}:
-        var lo = unit * chunk
-        var hi = min(lo + chunk, n)
-        if lo >= hi:
-            return
-        for i in range(lo, hi):  # this task's run: its own indices
-            rp[i] = i
-        var part = Span(unsafe_ptr=rp + lo, length=hi - lo)
-
-        def less(a: Int, b: Int) {imm keys} -> Bool:
-            return _less(keys, a, b)
-
-        sort(part, less)
-
-    host_parallelize(initial, units)
-    var scratch = List[Int](length=n, fill=0)
-    var sp = WP(unsafe_from_address=Int(scratch.unsafe_ptr()))
-    var width = chunk
-    while width < n:  # small-loop(log2 of the run count: the merge rounds)
-        var source = rp
-        var target = sp
-        var run_width = width
-
-        def merge(unit: Int) {imm chunk, imm n, imm run_width, imm keys, imm source, imm target}:
-            var lo = unit * chunk
-            var hi = min(lo + chunk, n)
-            while lo < hi:
-                var left = (lo // (2 * run_width)) * (2 * run_width)
-                var middle = min(left + run_width, n)
-                var end = min(left + 2 * run_width, n)
-                var stop = min(hi, end)
-                var x = left + _merge_cut(keys, source, left, middle, end, lo - left)
-                var y = middle + (lo - left) - (x - left)
-                for position in range(lo, stop):  # this task's output span of one merge
-                    if x < middle and (y >= end or not _less(keys, source[y], source[x])):
-                        target[position] = source[x]
-                        x += 1
-                    else:
-                        target[position] = source[y]
-                        y += 1
-                lo = stop
-
-        host_parallelize(merge, units)
-        var swap = rp
-        rp = sp
-        sp = swap
-        width *= 2
-    if Int(rp) != Int(rows.unsafe_ptr()):
-        var final = WP(unsafe_from_address=Int(rows.unsafe_ptr()))
-        var src = rp
-
-        def copy(unit: Int) {imm chunk, imm n, imm final, imm src}:
-            for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's span
-                final[i] = src[i]
-
-        host_parallelize(copy, units)
-    _ = len(scratch)
-    return rows^
+    """The indices 0 .. n-1 ordered by (keys[i], i) ascending. `keys` holds no NaN (the doors refuse one). The one
+    parallel stable sort, core/host_sort64.mojo (lane devices-gaps-a moved its body there unchanged, so the float64
+    multiple-testing correction shares it)."""
+    return host_sort_ids64(keys, n)
 
 
 def segments(keys: F64P, ids: List[Int]) -> List[Int]:

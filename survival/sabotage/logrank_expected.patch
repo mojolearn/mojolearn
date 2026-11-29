@@ -1,12 +1,12 @@
 diff --git a/survival/logrank.mojo b/survival/logrank.mojo
 --- a/survival/logrank.mojo
 +++ b/survival/logrank.mojo
-@@ -167,7 +167,7 @@ def logrank(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Float64, weighting: Int,
-             for s in range(s_count):  # ascending time
-                 var nn = np_[s]
-                 if nn > 0.0 and dd[s] > 0.0:
--                    acc += mul(wp[s], dp[s * k + g] - mul(ap[s * k + g], dd[s] / nn))
-+                    acc += mul(wp[s], dp[s * k + g] - mul(ap[s * k + g], dd[s] / (nn + 1.0)))  # SABOTAGE survival-logrank (lane survival-1): the expected events use N + 1
-             zp[g] = acc
+@@ -317,7 +317,7 @@ def logrank(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Float64, weighting: Int,
+         for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
+             var nn = np_[s]
+             if nn > 0.0 and dd[s] > 0.0:
+-                acc += mul(wp[s], dp[s * k + g] - mul(ap[s * k + g], dd[s] / nn))
++                acc += mul(wp[s], dp[s * k + g] - mul(ap[s * k + g], dd[s] / (nn + 1.0)))  # SABOTAGE survival-logrank (lane survival-1): the expected events use N + 1
+         zpp[unit] = acc
  
-     host_parallelize(zsum, g_units)
+     host_parallelize(zsum, k * nc)

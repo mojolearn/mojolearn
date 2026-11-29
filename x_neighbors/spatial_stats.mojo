@@ -22,6 +22,7 @@ from x_neighbors.spatial_ripley import RG_BASE, RG_END
 from x_neighbors.spatial_nhood import CG_BASE, CG_END
 from x_neighbors.spatial_par import SD_BASE, SD_END
 from x_neighbors.spatial_ripley import RF_BASE, RF_END
+from x_neighbors.spatial_psort import PS_BASE, PS_END, ps_item
 
 comptime SS_FIRST = SA_BASE
 comptime SS_END = NH_END
@@ -33,6 +34,10 @@ comptime SS_GRID_END = CG_END
 # range (SD_BASE .. SD_END - 1, which starts after SS_GRID_END): the executors' sixth chain
 comptime SS_LATE_FIRST = RF_BASE
 comptime SS_LATE_END = RF_END
+# lane devices-gaps-a (2026-11-29): the permutation sort's stages (ids PS_BASE = CG_END .. PS_END - 1, in the gap
+# below spatial-4's SD_BASE), the executors' last chain (merge-wave-11: tested after spatial-4's chains)
+comptime SS_PSORT_FIRST = PS_BASE
+comptime SS_PSORT_END = PS_END
 
 
 @always_inline
@@ -52,3 +57,8 @@ def ss_item[S: Int](t: Int, g: GA):
         nh_item[S](t, g)
     elif S >= RF_BASE and S < RF_END:
         rp_item[S](t, g)
+    elif S >= PS_BASE and S < PS_END:
+        # lane devices-gaps-a: the replicates' permutation sort across the threads (x_neighbors/spatial_psort.mojo)
+        comptime assert PS_BASE == CG_END, "the permutation sort's range starts after the co-occurrence grid's"
+        comptime assert PS_END <= SD_BASE, "the permutation sort's range overlaps spatial-4's 3-D Delaunay range"
+        ps_item[S](t, g)

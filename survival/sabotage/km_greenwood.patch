@@ -1,12 +1,12 @@
 diff --git a/survival/km.mojo b/survival/km.mojo
 --- a/survival/km.mojo
 +++ b/survival/km.mojo
-@@ -233,7 +233,7 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, timeline: F64P, n_timeline: Int,
-             # kaplan_meier_fitter.py:537-540: d / (n (n - d)) on the integer part of n, an infinite term read as 0
-             # and an undefined one skipped (NaN skipped by the cumulative sum, then forward-filled)
-             var whole = Float64(Int(at)) if at >= 0.0 else at
--            var term = d / mul(whole, whole - d)
-+            var term = d / mul(whole, whole)  # SABOTAGE survival-km (lane survival-1): Greenwood's n - d replaced by n
-             if term == term and abs(term) < inf[DType.float64]():
-                 green += term
-         row_s[s] = 0.0 if dead else expd(log_s)
+@@ -291,7 +291,7 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, timeline: F64P, n_timeline: Int,
+                 # kaplan_meier_fitter.py:537-540: d / (n (n - d)) on the integer part of n, an infinite term read
+                 # as 0 and an undefined one skipped (NaN skipped by the cumulative sum, then forward-filled)
+                 var whole = Float64(Int(at)) if at >= 0.0 else at
+-                var term = d / mul(whole, whole - d)
++                var term = d / mul(whole, whole)  # SABOTAGE survival-km (lane survival-1): Greenwood's n - d replaced by n
+                 if term == term and abs(term) < inf[DType.float64]():
+                     gtp[s] = term
+                     gsum += term

@@ -31,7 +31,7 @@ feature's non-NaN values first (x's, then y's), with its own group starts START[
 KS = 2: [0, m]).
 """
 from std.memory import bitcast
-from x_prep.common import FP, IP, p, ld, st, ldi, sti, is_nan, canon, canonical_nan
+from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.sc_prep import seg_sum, seg_ss
 from x_prep.markers import _rg_seg_sort, _rg_stats, _rg_ranksum, _ld64, _f32, rg_wilcoxon_var, rg_welch_den
@@ -40,7 +40,7 @@ from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 355),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
 comptime ST_BASE = 400
-comptime ST_N = 11
+comptime ST_N = 24
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -53,6 +53,20 @@ comptime ST_SIGNED_RANK = ST_BASE + 7
 comptime ST_SR_SCORE = ST_BASE + 8
 comptime ST_TRIM_STATS = ST_BASE + 9
 comptime ST_T_SCORE = ST_BASE + 10
+#: THE SAMPLE ROUTE (lane devices-gaps-a, 2026-11-29), after every older kind: see "the sample route" below.
+comptime ST_P_COPY = ST_BASE + 11
+comptime ST_P_DIFF = ST_BASE + 12
+comptime ST_P_RANK = ST_BASE + 13
+comptime ST_P_FOLD = ST_BASE + 14
+comptime ST_P_RS_FIN = ST_BASE + 15
+comptime ST_P_SRANK = ST_BASE + 16
+comptime ST_P_SR_FIN = ST_BASE + 17
+comptime ST_P_TSUM = ST_BASE + 18
+comptime ST_P_TSS = ST_BASE + 19
+comptime ST_P_T_FIN = ST_BASE + 20
+comptime ST_P_TRIM1 = ST_BASE + 21
+comptime ST_P_TRIM2 = ST_BASE + 22
+comptime ST_P_TRIM_FIN = ST_BASE + 23
 # REMOVED (lane stats-kit-2, 2026-11-29; not an experiment): the float32 correction units ST_FDR_GATHER, ST_SCALE_CLIP, ST_STEP_PART,
 # ST_STEP_SCAN, ST_SIDAK, ST_REJECT (lane stats-kit-1, never merged) left for the float64 host correction,
 # core/padjust64.mojo; recoverable at 2936088ccc.
@@ -563,17 +577,19 @@ def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int, dst: Int, d: Int, 
     _put_exact(f, dst, d, c, num, total)
 
 
-def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int, dst: Int, d: Int, c: Int):
+def _sr_perm(f: FP, base: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int, dst: Int, d: Int, c: Int):
     """SciPy's exact permutation test of the signed-rank statistic (wilcoxon 'auto' with ties or zeros and at most
     13 samples, `permutation_test(permutation_type='samples')` enumerating every sign flip): the doubled ranks of
     the nonzero d (zeros flip to themselves and add nothing, or zsplit's constant zs) at base[k], then every
     subset's 4 r+; p 'less' = #(null <= r+) / 2^k, 'greater' = #(null >= r+) / 2^k, 'two-sided' twice the
-    smaller (the count and 2^k to the tail words). Exact integer comparisons, so SciPy's relative tolerance has nothing to absorb."""
+    smaller (the count and 2^k to the tail words). Exact integer comparisons, so SciPy's relative tolerance has nothing to absorb.
+    The ranks are read off the sorted |d| (acol[0 .. m)), not the d in sample order (lane devices-gaps-a): the
+    counts over every sign flip do not depend on the order of the ranks, so the words are the same, and the
+    sample route (which keeps no compacted d) shares this body."""
     var k = 0
     for j in range(m):
-        var v = ld(f, dcol + j)
-        if v != Float32(0):
-            var av = abs(v)
+        var av = ld(f, acol + j)
+        if av != Float32(0):
             sti(f, base + k, _lower(f, acol, m, av) + _upper(f, acol, m, av) + 1)
             k += 1
     var masks = 1 << k
@@ -665,7 +681,7 @@ def st_sr_score_unit(t: Int, f: FP, q: IP):
         return
     if which == ST_M_PERM:
         var n = p(q, 11)
-        _sr_perm(f, scr, p(q, 13) + c * n, p(q, 10) + c * n, m, rp4, zs, alt, out, d, c)
+        _sr_perm(f, scr, p(q, 10) + c * n, m, rp4, zs, alt, out, d, c)
         st(f, out + 2 * d + c, canonical_nan())
         return
     var mn4 = m * (m + 1)
@@ -812,6 +828,506 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
     st(f, out + 4 * d + c, est)
 
 
+# ---------------------------------------------------------------- the sample route (lane devices-gaps-a)
+#
+# THE SAMPLE ROUTE (lane devices-gaps-a, 2026-11-29). The units above run one thread per FEATURE, each walking
+# its feature's n samples (the gather, a heap sort per segment, the rank walk, the moment folds): right when the
+# features fill the machine, but the 1-D API (d = 1) ran on ONE GPU thread. The builders
+# (bindings/stats_tests_run.mojo `st_par_chunk`) take this route instead when the shape says the features cannot
+# fill the device (d below ST_PAR_FEATURES) and a feature is long (n at least ST_PAR_MIN_SAMPLES); the rule reads
+# the shape only, so every column (each GPU and the host) runs the same stages and holds the same words. Here the
+# units are (feature, chunk of ST_PAR_CHUNK samples):
+#   sort        each sample's values through the lane's parallel column sort (`sort_cols`, op 0: the device's
+#               bitonic / radix sort, the host's split column sort), canonical words, NaN last, so the first m
+#               words of a sorted column are the feature's sorted non-NaN values (the per-feature route's sorted
+#               segments, word for word) and m is found by one binary search (`_nonnan`);
+#   partials    each chunk forms its part of the exact integer sums (doubled ranks by binary searches in the
+#               sorted samples, counts) and of the float folds (tie terms, sums, squared deviations), its samples
+#               ascending, into one ST_PREC-word record;
+#   fold        `st_p_fold_unit` folds the records in groups of W, groups ascending, level after level until one
+#               record per feature is left: a fixed tree set by the shape alone;
+#   finish      one thread per feature writes the per-feature route's words (START, NANS, R2T, SR, STATS, H), so
+#               the score units, the flags and the float64 tails are the same functions on both routes.
+# The integers are the per-feature route's exactly; a float fold's order is the tree's, so the two ROUTES can
+# differ in the last bit of a tie sum or a moment (one route per shape: every column agrees).
+
+#: words of one partial record: six 64-bit integers (two int words each) at 0, 2, .. 10, four float words at 12 .. 15
+comptime ST_PREC = 16
+comptime _RF = 12
+
+
+@always_inline
+def _rec_put(f: FP, at: Int, i0: Int, i1: Int, i2: Int, i3: Int, i4: Int, i5: Int, f0: Float32, f1: Float32,
+             f2: Float32, f3: Float32):
+    _sti64(f, at, i0)
+    _sti64(f, at + 2, i1)
+    _sti64(f, at + 4, i2)
+    _sti64(f, at + 6, i3)
+    _sti64(f, at + 8, i4)
+    _sti64(f, at + 10, i5)
+    st(f, at + _RF, f0)
+    st(f, at + _RF + 1, f1)
+    st(f, at + _RF + 2, f2)
+    st(f, at + _RF + 3, f3)
+
+
+@always_inline
+def _nonnan(f: FP, base: Int, n: Int) -> Int:
+    """The non-NaN words of a column sorted by `key` (NaN last): the first NaN's position (a binary search)."""
+    var lo = 0
+    var hi = n
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if is_nan(raw(f, base + mid)):
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+@always_inline
+def _tie_term(run: Int) -> Float32:
+    """(t - 1) t (t + 1) of a run of t tied values, in float32 (the per-feature route's term, operation for operation)."""
+    var ft = _f32(run)
+    return mul(mul(sub(ft, Float32(1)), ft), add(ft, Float32(1)))
+
+
+def st_p_copy_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, si, sc, T, d]; t = i*d + c. T[i*d + c] = X[i*si + c*sc] (the raw word): an operand whose samples
+    are not rows of a d-wide matrix laid out for `sort_cols`."""
+    var d = p(q, 5)
+    var i = t // d
+    var c = t - i * d
+    f.unsafe_store(p(q, 4) + t, raw(f, p(q, 0) + i * p(q, 2) + c * p(q, 3)))
+
+
+def st_p_diff_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, xsi, xsc, Y, ysi, ysc, A, D, d, ZDROP]; t = i*d + c. `st_gather1_unit`'s value of sample i (x, or
+    the paired difference x - y, `canon`) without the compaction: D[c*n + i] = the value (NaN kept), A[i*d + c] =
+    its |d|, or NaN when it is left out (a NaN, or a zero under ZDROP), the layout `sort_cols` reads."""
+    var n = p(q, 1)
+    var d = p(q, 9)
+    var i = t // d
+    var c = t - i * d
+    var v = canon(ld(f, p(q, 0) + i * p(q, 2) + c * p(q, 3)))
+    var y = p(q, 4)
+    if y >= 0:
+        v = canon(sub(v, ld(f, y + i * p(q, 5) + c * p(q, 6))))
+    st(f, p(q, 8) + c * n + i, v)
+    if is_nan(v) or (v == Float32(0) and p(q, 10) != 0):
+        st(f, p(q, 7) + t, canonical_nan())
+    else:
+        st(f, p(q, 7) + t, abs(v))
+
+
+def st_p_rank_unit(t: Int, f: FP, q: IP):
+    """q = [SX, nx, SY, ny, REC, CH, nch, TIE]; t = c*nch + k. SX[c*nx ..], SY[c*ny ..]: the two samples of feature
+    c sorted (`sort_cols`, NaN last). Chunk k of the pooled positions (x's sorted positions, then, with TIE, y's):
+    an x value v of the m0 non-NaN adds twice its average rank, 2 (lx + ly) + t + 1 (lx, ly the words below v in
+    each sample, t its tied count over both: four binary searches), to I0; the first word of each run of tied
+    pooled values (an x run start, or a y run start whose value x lacks) adds its tie term to F0, positions
+    ascending. REC[(c*nch + k)*ST_PREC ..] = the record."""
+    var nx = p(q, 1)
+    var ny = p(q, 3)
+    var ch = p(q, 5)
+    var nch = p(q, 6)
+    var tie = p(q, 7) != 0
+    var c = t // nch
+    var k = t - c * nch
+    var sx = p(q, 0) + c * nx
+    var sy = p(q, 2) + c * ny
+    var m0 = _nonnan(f, sx, nx)
+    var m1 = _nonnan(f, sy, ny)
+    var pooled = nx + (ny if tie else 0)
+    var lo = k * ch
+    var hi = min(pooled, lo + ch)
+    var own = 0
+    var ties = Float32(0)
+    for pos in range(lo, hi):
+        if pos < nx:
+            if pos >= m0:
+                continue
+            var v = ld(f, sx + pos)
+            var lx = _lower(f, sx, m0, v)
+            var ux = _upper(f, sx, m0, v)
+            var ly = _lower(f, sy, m1, v)
+            var uy = _upper(f, sy, m1, v)
+            var run = (ux - lx) + (uy - ly)
+            own += 2 * (lx + ly) + run + 1
+            if tie and pos == lx and run > 1:
+                ties = add(ties, _tie_term(run))
+        else:
+            var j = pos - nx
+            if j >= m1:
+                continue
+            var v = ld(f, sy + j)
+            var ly = _lower(f, sy, m1, v)
+            if j != ly:
+                continue
+            if _upper(f, sx, m0, v) != _lower(f, sx, m0, v):
+                continue
+            var run = _upper(f, sy, m1, v) - ly
+            if run > 1:
+                ties = add(ties, _tie_term(run))
+    _rec_put(f, p(q, 4) + t * ST_PREC, own, 0, 0, 0, 0, 0, ties, Float32(0), Float32(0), Float32(0))
+
+
+def st_p_fold_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, cnt, DST, W, ng]; t = c*ng + g. DST record c*ng + g = the fold of SRC records c*cnt + [g*W,
+    min(cnt, g*W + W)), ascending: the six integers added exactly, the four floats folded in that order."""
+    var cnt = p(q, 1)
+    var w = p(q, 3)
+    var ng = p(q, 4)
+    var c = t // ng
+    var g = t - c * ng
+    var src = p(q, 0) + c * cnt * ST_PREC
+    var lo = g * w
+    var hi = min(cnt, lo + w)
+    var i0 = 0
+    var i1 = 0
+    var i2 = 0
+    var i3 = 0
+    var i4 = 0
+    var i5 = 0
+    var f0 = Float32(0)
+    var f1 = Float32(0)
+    var f2 = Float32(0)
+    var f3 = Float32(0)
+    for r in range(lo, hi):
+        var at = src + r * ST_PREC
+        i0 += _ldi64(f, at)
+        i1 += _ldi64(f, at + 2)
+        i2 += _ldi64(f, at + 4)
+        i3 += _ldi64(f, at + 6)
+        i4 += _ldi64(f, at + 8)
+        i5 += _ldi64(f, at + 10)
+        f0 = add(f0, ld(f, at + _RF))
+        f1 = add(f1, ld(f, at + _RF + 1))
+        f2 = add(f2, ld(f, at + _RF + 2))
+        f3 = add(f3, ld(f, at + _RF + 3))
+    _rec_put(f, p(q, 2) + t * ST_PREC, i0, i1, i2, i3, i4, i5, f0, f1, f2, f3)
+
+
+def st_p_rs_fin_unit(t: Int, f: FP, q: IP):
+    """q = [REC, SX, nx, SY, ny, START, NANS, R2T, TIE]; t = c. The rank sums' words of the per-feature route from
+    feature c's folded record: START[3c ..] = [0, m0, m0 + m1], NANS[c], twice x's rank sum at R2T + 4c (a 64-bit
+    integer) and, with TIE, the tie sum at R2T + 4c + 2."""
+    var nx = p(q, 2)
+    var ny = p(q, 4)
+    var m0 = _nonnan(f, p(q, 1) + t * nx, nx)
+    var m1 = _nonnan(f, p(q, 3) + t * ny, ny)
+    var sb = p(q, 5) + 3 * t
+    sti(f, sb, 0)
+    sti(f, sb + 1, m0)
+    sti(f, sb + 2, m0 + m1)
+    sti(f, p(q, 6) + t, (nx - m0) + (ny - m1))
+    var rec = p(q, 0) + t * ST_PREC
+    var at = p(q, 7) + 4 * t
+    _sti64(f, at, _ldi64(f, rec))
+    if p(q, 8) != 0:
+        st(f, at + 2, ld(f, rec + _RF))
+
+
+def st_p_srank_unit(t: Int, f: FP, q: IP):
+    """q = [D, SA, n, REC, CH, nch, ZDROP, ZMODE]; t = c*nch + k, after SA's column c (the kept |d|, NaN last)
+    is sorted. Chunk k of the samples i: a NaN d counts in I3, a zero in I4; a kept d adds its doubled rank (two
+    binary searches in the m sorted |d|, `st_signed_rank_unit`'s lo + hi + 1) to I0 (d > 0), I1 (d < 0) or I2
+    (d == 0). The same chunk of SORTED positions j < m: a run start of tied |d| adds 1 to I5 when the run ties
+    and its tie term to F0 ('pratt' leaves the zeros' run out), positions ascending."""
+    var n = p(q, 2)
+    var ch = p(q, 4)
+    var nch = p(q, 5)
+    var zdrop = p(q, 6) != 0
+    var pratt = p(q, 7) == ST_Z_PRATT
+    var c = t // nch
+    var k = t - c * nch
+    var dcol = p(q, 0) + c * n
+    var acol = p(q, 1) + c * n
+    var m = _nonnan(f, acol, n)
+    var lo = k * ch
+    var hi = min(n, lo + ch)
+    var sp = 0
+    var sn = 0
+    var sz = 0
+    var nanc = 0
+    var nz = 0
+    var runs = 0
+    var ties = Float32(0)
+    for i in range(lo, hi):
+        var v = ld(f, dcol + i)
+        if is_nan(v):
+            nanc += 1
+        else:
+            var zero = v == Float32(0)
+            if zero:
+                nz += 1
+            if not (zero and zdrop):
+                var av = abs(v)
+                var tw = _lower(f, acol, m, av) + _upper(f, acol, m, av) + 1
+                if v > Float32(0):
+                    sp += tw
+                elif v < Float32(0):
+                    sn += tw
+                else:
+                    sz += tw
+        if i < m:
+            var a = ld(f, acol + i)
+            if i == 0 or ld(f, acol + i - 1) != a:
+                var run = _upper(f, acol, m, a) - i
+                if run > 1:
+                    runs += 1
+                    if not (pratt and a == Float32(0)):
+                        ties = add(ties, _tie_term(run))
+    _rec_put(f, p(q, 3) + t * ST_PREC, sp, sn, sz, nanc, nz, runs, ties, Float32(0), Float32(0), Float32(0))
+
+
+def st_p_sr_fin_unit(t: Int, f: FP, q: IP):
+    """q = [REC, n, SR, START, NANS, NZ, ZDROP]; t = c. `st_signed_rank_unit`'s and `st_gather1_unit`'s words from
+    feature c's folded record: SR[8c ..] (S+, S-, S0, the tie sum, whether a run ties), START[2c ..] = [0, m],
+    NANS[c], NZ[c]; m = n less the NaNs and, under ZDROP, the zeros."""
+    var rec = p(q, 0) + t * ST_PREC
+    var nanc = _ldi64(f, rec + 6)
+    var nz = _ldi64(f, rec + 8)
+    var m = p(q, 1) - nanc - (nz if p(q, 6) != 0 else 0)
+    var o = p(q, 2) + ST_SR_WORDS * t
+    _sti64(f, o, _ldi64(f, rec))
+    _sti64(f, o + 2, _ldi64(f, rec + 2))
+    _sti64(f, o + 4, _ldi64(f, rec + 4))
+    st(f, o + 6, ld(f, rec + _RF))
+    sti(f, o + 7, 1 if _ldi64(f, rec + 10) > 0 else 0)
+    var sb = p(q, 3) + 2 * t
+    sti(f, sb, 0)
+    sti(f, sb + 1, m)
+    sti(f, p(q, 4) + t, nanc)
+    sti(f, p(q, 5) + t, nz)
+
+
+@always_inline
+def _t_value(f: FP, q: IP, c: Int, pos: Int, one: Bool) -> Float32:
+    """Pooled position pos of feature c for the t-test partials (q = [X, nx, xsi, xsc, Y, ny, ysi, ysc, ..]): an
+    x sample (pos < nx), or a y sample; with `one`, the one-sample value x (Y < 0) or the difference x - y, as
+    `st_gather1_unit` forms it. `canon` either way, as the gathers store it."""
+    var nx = p(q, 1)
+    if pos < nx:
+        var v = canon(ld(f, p(q, 0) + pos * p(q, 2) + c * p(q, 3)))
+        if one and p(q, 4) >= 0:
+            v = canon(sub(v, ld(f, p(q, 4) + pos * p(q, 6) + c * p(q, 7))))
+        return v
+    var j = pos - nx
+    return canon(ld(f, p(q, 4) + j * p(q, 6) + c * p(q, 7)))
+
+
+@always_inline
+def _mean_of(s: Float32, m: Int) -> Float32:
+    """`_rg_stats`' mean: the sum over m values, 0 for no value."""
+    if m > 0:
+        return div(s, _f32(m))
+    return Float32(0)
+
+
+def st_p_tsum_unit(t: Int, f: FP, q: IP):
+    """q = [X, nx, xsi, xsc, Y, ny, ysi, ysc, REC, CH, nch, ONE]; t = c*nch + k. The t-tests' first pass over chunk
+    k of the pooled samples (x's, then y's; ONE: x or the differences x - y alone): the non-NaN count of x in I0,
+    of y in I1, the NaNs in I2, the sums of the non-NaN values in F0 (x) and F1 (y), samples ascending."""
+    var nx = p(q, 1)
+    var ch = p(q, 9)
+    var nch = p(q, 10)
+    var one = p(q, 11) != 0
+    var c = t // nch
+    var k = t - c * nch
+    var pooled = nx + (0 if one else p(q, 5))
+    var lo = k * ch
+    var hi = min(pooled, lo + ch)
+    var mx = 0
+    var my = 0
+    var nanc = 0
+    var sx = Float32(0)
+    var sy = Float32(0)
+    for pos in range(lo, hi):
+        var v = _t_value(f, q, c, pos, one)
+        if is_nan(v):
+            nanc += 1
+        elif pos < nx:
+            mx += 1
+            sx = add(sx, v)
+        else:
+            my += 1
+            sy = add(sy, v)
+    _rec_put(f, p(q, 8) + t * ST_PREC, mx, my, nanc, 0, 0, 0, sx, sy, Float32(0), Float32(0))
+
+
+def st_p_tss_unit(t: Int, f: FP, q: IP):
+    """q = [X, nx, xsi, xsc, Y, ny, ysi, ysc, REC, CH, nch, ONE, R1]; t = c*nch + k. The second pass: the squared
+    deviations of the non-NaN values about the means of feature c's first-pass record R1[c] (`_mean_of`), x's in
+    F0 and y's in F1, samples ascending."""
+    var nx = p(q, 1)
+    var ch = p(q, 9)
+    var nch = p(q, 10)
+    var one = p(q, 11) != 0
+    var c = t // nch
+    var k = t - c * nch
+    var r1 = p(q, 12) + c * ST_PREC
+    var meanx = _mean_of(ld(f, r1 + _RF), _ldi64(f, r1))
+    var meany = _mean_of(ld(f, r1 + _RF + 1), _ldi64(f, r1 + 2))
+    var pooled = nx + (0 if one else p(q, 5))
+    var lo = k * ch
+    var hi = min(pooled, lo + ch)
+    var ssx = Float32(0)
+    var ssy = Float32(0)
+    for pos in range(lo, hi):
+        var v = _t_value(f, q, c, pos, one)
+        if is_nan(v):
+            continue
+        if pos < nx:
+            var e = sub(v, meanx)
+            ssx = add(ssx, mul(e, e))
+        else:
+            var e = sub(v, meany)
+            ssy = add(ssy, mul(e, e))
+    _rec_put(f, p(q, 8) + t * ST_PREC, 0, 0, 0, 0, 0, 0, ssx, ssy, Float32(0), Float32(0))
+
+
+def st_p_t_fin_unit(t: Int, f: FP, q: IP):
+    """q = [R1, R2, START, NANS, STATS, d]; t = c. `_rg_stats[True]`'s words (a group against a reference group)
+    from feature c's two folded records: STATS mean, variance (ddof 1; 0 below two values) of x, then of y (the
+    reference; 0, 0 for a one-sample test), START[3c ..] = [0, m0, m0 + m1], NANS[c]."""
+    var d = p(q, 5)
+    var r1 = p(q, 0) + t * ST_PREC
+    var r2 = p(q, 1) + t * ST_PREC
+    var m0 = _ldi64(f, r1)
+    var m1 = _ldi64(f, r1 + 2)
+    var stats = p(q, 4)
+    var vx = Float32(0)
+    if m0 > 1:
+        vx = div(ld(f, r2 + _RF), _f32(m0 - 1))
+    var vy = Float32(0)
+    if m1 > 1:
+        vy = div(ld(f, r2 + _RF + 1), _f32(m1 - 1))
+    st(f, stats + t, _mean_of(ld(f, r1 + _RF), m0))
+    st(f, stats + d + t, vx)
+    st(f, stats + 2 * d + t, _mean_of(ld(f, r1 + _RF + 1), m1))
+    st(f, stats + 3 * d + t, vy)
+    var sb = p(q, 2) + 3 * t
+    sti(f, sb, 0)
+    sti(f, sb + 1, m0)
+    sti(f, sb + 2, m0 + m1)
+    sti(f, p(q, 3) + t, _ldi64(f, r1 + 4))
+
+
+@always_inline
+def _winsor(f: FP, col: Int, i: Int, g: Int, m: Int) -> Float32:
+    """Sorted position i of a sample of m with its g lowest and g highest words replaced (Yuen's winsorizing)."""
+    return ld(f, col + min(max(i, g), m - g - 1))
+
+
+def st_p_trim1_unit(t: Int, f: FP, q: IP):
+    """q = [SX, nx, SY, ny, GT, REC, CH, nch]; t = c*nch + k, both samples sorted (`sort_cols`, NaN last). Yuen's
+    first pass over chunk k of the pooled sorted positions: with m a sample's non-NaN words and g = GT[m], the
+    trimmed sum of [g, m - g) and the winsorized sum of [0, m) (`_winsor`), x's in F0, F1 and y's in F2, F3."""
+    var nx = p(q, 1)
+    var ny = p(q, 3)
+    var ch = p(q, 6)
+    var nch = p(q, 7)
+    var c = t // nch
+    var k = t - c * nch
+    var sx = p(q, 0) + c * nx
+    var sy = p(q, 2) + c * ny
+    var m0 = _nonnan(f, sx, nx)
+    var m1 = _nonnan(f, sy, ny)
+    var g0 = ldi(f, p(q, 4) + m0)
+    var g1 = ldi(f, p(q, 4) + m1)
+    var lo = k * ch
+    var hi = min(nx + ny, lo + ch)
+    var tx = Float32(0)
+    var wx = Float32(0)
+    var ty = Float32(0)
+    var wy = Float32(0)
+    for pos in range(lo, hi):
+        if pos < nx:
+            if pos >= m0:
+                continue
+            if pos >= g0 and pos < m0 - g0:
+                tx = add(tx, ld(f, sx + pos))
+            wx = add(wx, _winsor(f, sx, pos, g0, m0))
+        else:
+            var j = pos - nx
+            if j >= m1:
+                continue
+            if j >= g1 and j < m1 - g1:
+                ty = add(ty, ld(f, sy + j))
+            wy = add(wy, _winsor(f, sy, j, g1, m1))
+    _rec_put(f, p(q, 5) + t * ST_PREC, 0, 0, 0, 0, 0, 0, tx, wx, ty, wy)
+
+
+def st_p_trim2_unit(t: Int, f: FP, q: IP):
+    """q = [SX, nx, SY, ny, GT, REC, CH, nch, R1]; t = c*nch + k. Yuen's second pass: the squared deviations of the
+    winsorized words about the winsorized mean (R1's winsorized sum over m), x's in F0 and y's in F1."""
+    var nx = p(q, 1)
+    var ny = p(q, 3)
+    var ch = p(q, 6)
+    var nch = p(q, 7)
+    var c = t // nch
+    var k = t - c * nch
+    var sx = p(q, 0) + c * nx
+    var sy = p(q, 2) + c * ny
+    var m0 = _nonnan(f, sx, nx)
+    var m1 = _nonnan(f, sy, ny)
+    var g0 = ldi(f, p(q, 4) + m0)
+    var g1 = ldi(f, p(q, 4) + m1)
+    var r1 = p(q, 8) + c * ST_PREC
+    var wmx = _mean_of(ld(f, r1 + _RF + 1), m0)
+    var wmy = _mean_of(ld(f, r1 + _RF + 3), m1)
+    var lo = k * ch
+    var hi = min(nx + ny, lo + ch)
+    var ssx = Float32(0)
+    var ssy = Float32(0)
+    for pos in range(lo, hi):
+        if pos < nx:
+            if pos >= m0:
+                continue
+            var e = sub(_winsor(f, sx, pos, g0, m0), wmx)
+            ssx = add(ssx, mul(e, e))
+        else:
+            var j = pos - nx
+            if j >= m1:
+                continue
+            var e = sub(_winsor(f, sy, j, g1, m1), wmy)
+            ssy = add(ssy, mul(e, e))
+    _rec_put(f, p(q, 5) + t * ST_PREC, 0, 0, 0, 0, 0, 0, ssx, ssy, Float32(0), Float32(0))
+
+
+def st_p_trim_fin_unit(t: Int, f: FP, q: IP):
+    """q = [SX, nx, SY, ny, GT, R1, R2, START, NANS, STATS, d, H]; t = c. `st_trim_stats_unit`'s words from feature
+    c's folded records: per sample the trimmed mean (the trimmed sum over h = m - 2g) and the winsorized variance
+    (ddof 2g + 1), NaN for an empty sample; H[c], H[d + c] the two h; START[3c ..] = [0, m0, m0 + m1], NANS[c]."""
+    var nx = p(q, 1)
+    var ny = p(q, 3)
+    var d = p(q, 10)
+    var r1 = p(q, 5) + t * ST_PREC
+    var r2 = p(q, 6) + t * ST_PREC
+    var stats = p(q, 9)
+    var m0 = _nonnan(f, p(q, 0) + t * nx, nx)
+    var m1 = _nonnan(f, p(q, 2) + t * ny, ny)
+    for s in range(2):  # small-loop(the two samples of one feature)
+        var m = m0 if s == 0 else m1
+        var mean = canonical_nan()
+        var var_ = canonical_nan()
+        var h = 0
+        if m > 0:
+            var g = ldi(f, p(q, 4) + m)
+            h = m - 2 * g
+            mean = div(ld(f, r1 + _RF + 2 * s), _f32(h))
+            var_ = div(ld(f, r2 + _RF + s), _f32(m - 2 * g - 1))
+        st(f, stats + 2 * s * d + t, mean)
+        st(f, stats + (2 * s + 1) * d + t, var_)
+        sti(f, p(q, 11) + s * d + t, h)
+    var sb = p(q, 7) + 3 * t
+    sti(f, sb, 0)
+    sti(f, sb + 1, m0)
+    sti(f, sb + 2, m0 + m1)
+    sti(f, p(q, 8) + t, (nx - m0) + (ny - m1))
+
+
 @always_inline
 def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == ST_GATHER2:
@@ -836,3 +1352,30 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
         st_trim_stats_unit(t, f, q)
     comptime if OP == ST_T_SCORE:
         st_t_score_unit(t, f, q)
+    # the sample route (lane devices-gaps-a), after every older kind
+    comptime if OP == ST_P_COPY:
+        st_p_copy_unit(t, f, q)
+    comptime if OP == ST_P_DIFF:
+        st_p_diff_unit(t, f, q)
+    comptime if OP == ST_P_RANK:
+        st_p_rank_unit(t, f, q)
+    comptime if OP == ST_P_FOLD:
+        st_p_fold_unit(t, f, q)
+    comptime if OP == ST_P_RS_FIN:
+        st_p_rs_fin_unit(t, f, q)
+    comptime if OP == ST_P_SRANK:
+        st_p_srank_unit(t, f, q)
+    comptime if OP == ST_P_SR_FIN:
+        st_p_sr_fin_unit(t, f, q)
+    comptime if OP == ST_P_TSUM:
+        st_p_tsum_unit(t, f, q)
+    comptime if OP == ST_P_TSS:
+        st_p_tss_unit(t, f, q)
+    comptime if OP == ST_P_T_FIN:
+        st_p_t_fin_unit(t, f, q)
+    comptime if OP == ST_P_TRIM1:
+        st_p_trim1_unit(t, f, q)
+    comptime if OP == ST_P_TRIM2:
+        st_p_trim2_unit(t, f, q)
+    comptime if OP == ST_P_TRIM_FIN:
+        st_p_trim_fin_unit(t, f, q)

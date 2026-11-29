@@ -34,6 +34,7 @@ from std.memory import bitcast
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
+from x_neighbors.spatial_psort import ps_sort_pairs, PS_FILL_REPLICATES
 from x_neighbors.spatial_ripley import RP_END
 from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
 from x_neighbors.spatial_par import (
@@ -69,7 +70,10 @@ comptime H_Z = 12        # f: the z-scores (K K)
 comptime H_PKEY = 13     # l: a batch's permutation keys (B n)
 comptime H_SKEY = 14     # l: (library, cell) keys (n)
 comptime H_SKEY2 = 15
-comptime H_NSLOT = 16
+# lane devices-gaps-a: the permutation sort's second slots (x_neighbors/spatial_psort.mojo)
+comptime H_PIDX2 = 16    # i: (B n)
+comptime H_PKEY2 = 17    # l: (B n)
+comptime H_NSLOT = 18
 
 comptime C_XY = 0        # f: the coordinates (2 n)
 comptime C_THR = 1       # f: the interval (L)
@@ -676,6 +680,10 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
     lb.l(H_PKEY, batch * n)
     lb.l(H_SKEY, n)
     lb.l(H_SKEY2, n)
+    # the permutation sort's second slots, only where a batch sorts across the threads
+    var pairs2 = batch * n if batch < PS_FILL_REPLICATES else 1
+    lb.i(H_PIDX2, pairs2)
+    lb.l(H_PKEY2, pairs2)
     var g = ex.alloc(lb)
     var key = resample_key(UInt64(request.seed), NH_KIND)
     var par = List[Int32](length=W_WORDS, fill=Int32(0))
@@ -729,7 +737,12 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
         pb.n4 = r0
         pb.n5 = bsz
         ex.run(NH_PKEYS, bsz * n, pb)
-        ex.run(NH_PSORT, bsz, pb)
+        # lane devices-gaps-a: a batch of fewer than PS_FILL_REPLICATES replicates sorts across the threads by
+        # (library, key, cell) (x_neighbors/spatial_psort.mojo, the same order, so the same permutation)
+        if bsz < PS_FILL_REPLICATES:
+            ps_sort_pairs(ex, pb, bsz, n, H_PKEY, H_PIDX, H_PKEY2, H_PIDX2, H_LIB)
+        else:
+            ex.run(NH_PSORT, bsz, pb)
         ex.run(NH_PLAB, bsz * n, pb)
         var zp = q
         zp.n4 = H_PC

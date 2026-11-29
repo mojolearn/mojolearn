@@ -246,6 +246,7 @@
   "fn-ks-2samp": "shared",
   "fn-logistic-inference": "shared",
   "fn-scorecard-points": "shared",
+  "fn-select-features-by-iv": "shared",
   "fn-stability-index": "shared",
   "fn-stats-fdr": "shared",
   "fn-stats-rank": "shared",

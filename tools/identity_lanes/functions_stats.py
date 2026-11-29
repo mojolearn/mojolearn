@@ -50,7 +50,30 @@ def _(ml, X, yc, yr, Xh=None):
     dc = _functions_stats_sample((10, 4), "fn-stats-rank:dc", -1.0, 1.4)
     sp = ("statistic", "pvalue")
     spz = ("statistic", "pvalue", "zstatistic")
+    # lane devices-gaps-a: long samples of one or two features, the sample route (bindings/stats_tests_run.mojo
+    # `st_par_chunk`: under 1024 features and at least 4096 pooled samples); the two-feature pair along axis 1
+    # takes the copy before the sort
+    xl = _functions_stats_sample((5000,), "fn-stats-rank:xl", 0.0, 4.0)
+    yl = _functions_stats_sample((4200,), "fn-stats-rank:yl", 0.4, 4.4)
+    xln = xl.copy()
+    xln[7::53] = np.float32(np.nan)
+    x2 = _functions_stats_sample((2, 2600), "fn-stats-rank:x2", 0.0, 4.0)
+    y2 = _functions_stats_sample((2, 2300), "fn-stats-rank:y2", 0.3, 4.3)
+    dl = _functions_stats_sample((4500,), "fn-stats-rank:dl", -2.0, 2.4)
+    el = _functions_stats_sample((4500,), "fn-stats-rank:el", -2.2, 2.2)
+    dln = dl.copy()
+    dln[3::61] = np.float32(np.nan)
     return _functions_resident(ml, "mannwhitneyu", lambda p: dict(
+        mwu_long=_functions_stats_test(ml.mannwhitneyu(xl, yl), *sp),
+        mwu_long_omit=_functions_stats_test(ml.mannwhitneyu(xln, yl, nan_policy="omit", alternative="less"), *sp),
+        mwu_long_axis1=_functions_stats_test(ml.mannwhitneyu(x2, y2, axis=1, method="asymptotic"), *spz),
+        rs_long=_functions_stats_test(ml.ranksums(xl, yl, alternative="greater"), *sp),
+        w_long=_functions_stats_test(ml.wilcoxon(dl), *sp),
+        w_long_pratt=_functions_stats_test(ml.wilcoxon(dl, zero_method="pratt", method="asymptotic"), *spz),
+        w_long_zsplit=_functions_stats_test(ml.wilcoxon(dl, zero_method="zsplit", correction=True,
+                                                        method="asymptotic"), *spz),
+        w_long_pair=_functions_stats_test(ml.wilcoxon(dl, el, alternative="greater"), *sp),
+        w_long_omit=_functions_stats_test(ml.wilcoxon(dln, nan_policy="omit"), *sp),
         mwu=_functions_stats_test(ml.mannwhitneyu(x, y), *sp),
         mwu_less=_functions_stats_test(ml.mannwhitneyu(x, y, use_continuity=False, alternative="less",
                                                        method="asymptotic"), *spz),
@@ -89,7 +112,21 @@ def _(ml, X, yc, yr, Xh=None):
     an[3::29, 4] = np.float32(np.nan)
     pops = np.ascontiguousarray(np.linspace(-0.5, 0.75, 6).astype(np.float32))
     tp = ("statistic", "pvalue", "df", "standard_error", "estimate")
+    # lane devices-gaps-a: long samples of one feature (the sample route, bindings/stats_tests_run.mojo
+    # `st_par_chunk`) and a two-feature pair along axis 1 (the copy before Yuen's sort)
+    al = _functions_stats_sample((5000,), "fn-stats-ttest:al", -1.0, 1.5, tenths=False)
+    bl = _functions_stats_sample((4500,), "fn-stats-ttest:bl", -1.2, 1.1, tenths=False)
+    aln = al.copy()
+    aln[5::47] = np.float32(np.nan)
+    a2 = _functions_stats_sample((2, 2600), "fn-stats-ttest:a2", -1.0, 1.5, tenths=False)
+    b2 = _functions_stats_sample((2, 2400), "fn-stats-ttest:b2", -1.2, 1.1, tenths=False)
     return _functions_resident(ml, "ttest_ind", lambda p: dict(
+        long_student=_functions_stats_test(ml.ttest_ind(al, bl), *tp),
+        long_welch_omit=_functions_stats_test(ml.ttest_ind(aln, bl, equal_var=False, nan_policy="omit"), *tp),
+        long_trim=_functions_stats_test(ml.ttest_ind(al, bl, trim=0.2), *tp),
+        long_trim_axis1=_functions_stats_test(ml.ttest_ind(a2, b2, axis=1, trim=0.1, equal_var=False), *tp),
+        long_rel=_functions_stats_test(ml.ttest_rel(al[:4500], bl, alternative="less"), *tp),
+        long_one=_functions_stats_test(ml.ttest_1samp(aln, 0.25, nan_policy="omit"), *tp),
         student=_functions_stats_test(ml.ttest_ind(a, b), *tp),
         welch=_functions_stats_test(ml.ttest_ind(a, b, equal_var=False, alternative="greater"), *tp),
         trim=_functions_stats_test(ml.ttest_ind(a, b, trim=0.2), *tp),

@@ -1544,7 +1544,7 @@ mojolearn.ImportedTreeModel.predict	trees-import-model	the imported-model lane (
 mojolearn.ImportedTreeModel.close	trees-import-model	the imported-model lane (lane gbdt-import-1): the LightGBM regression model is closed after its predictions, and a predict after close is refused (the refusal is a lane part)
 mojolearn.woe_binning.call	fn-woe-binning	The lane hashes three binnings (CART auto with special, missing and a categorical feature; quantile ascending; uniform peak) (lane scorecard-1, 2026-11-29).
 mojolearn.woe_transform.call	fn-woe-binning	The lane hashes the WoE, index and event-rate transforms of the first binning (lane scorecard-1, 2026-11-29).
-mojolearn.select_features_by_iv.call	fn-woe-binning	The lane hashes the IV selection of the first binning (lane scorecard-1, 2026-11-29).
+mojolearn.select_features_by_iv.call	fn-select-features-by-iv	The lane hashes the IV selection of a fitted binning, unbounded, bounded and top-k (lane scorecard-1, 2026-11-29; its own one-sided lane since lane devices-gaps-a, 2026-11-29: host-only by decision).
 mojolearn.scorecard_points.call	fn-scorecard-points	The lane hashes pdo_odds (rounded), min_max (intercept-based, reversed) and unscaled points (lane scorecard-1, 2026-11-29).
 mojolearn.scorecard_score.call	fn-scorecard-points	The lane hashes the scores of the pdo_odds and min_max points (lane scorecard-1, 2026-11-29).
 mojolearn.population_stability_index.call	fn-stability-index	The lane hashes PSI with quantile, uniform and given bins (lane scorecard-1, 2026-11-29).

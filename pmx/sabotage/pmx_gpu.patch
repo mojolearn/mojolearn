@@ -5,11 +5,11 @@ index d4070f3ea0..4b8cbf0f3f 100644
 @@ -16,6 +16,7 @@ Called from pmx/native_device.mojo with the GIL released. Typed Mojo only: no Py
  """
  from std.math import ceildiv
- from std.memory import bitcast
+ from std.memory import bitcast, stack_allocation
 +from std.sys import is_defined  # SABOTAGE pmx-gpu
  from max.gpu import block_idx, block_dim, thread_idx
  from max.gpu.host import DeviceBuffer, DeviceContext
- 
+ from max.gpu.memory import AddressSpace
 @@ -236,6 +237,9 @@ def pmx_quantile_kernel(vals: PF, idx: PU, start: PI, cnt: PI, probs: PF, n_p_in
      var lo = vals.unsafe_load(Int(idx.unsafe_load(base + j)))
      var hi = vals.unsafe_load(Int(idx.unsafe_load(base + min(j + 1, c - 1))))

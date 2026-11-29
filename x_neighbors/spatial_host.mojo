@@ -14,6 +14,7 @@ from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cos
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
 from x_neighbors.spatial_par import SD_BASE, SD_END, SD_STAR
 from x_neighbors.spatial_stats import SS_LATE_FIRST, SS_LATE_END
+from x_neighbors.spatial_stats import SS_PSORT_FIRST, SS_PSORT_END
 from x_neighbors.graph_host import GraphCpu
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_PSORT
 from x_neighbors.spatial_ripley import (
@@ -146,6 +147,12 @@ struct SpatialCpu(GExec):
                 sd_host_run[s](count, g)
                 return
         comptime for s in range(SS_LATE_FIRST, SS_LATE_END):
+            if stage == s:
+                ss_host_run[s](count, g)
+                return
+        # lane devices-gaps-a (2026-11-29): the permutation sort's stages, after every older chain (merge-wave-11:
+        # after spatial-4's chains too)
+        comptime for s in range(SS_PSORT_FIRST, SS_PSORT_END):
             if stage == s:
                 ss_host_run[s](count, g)
                 return

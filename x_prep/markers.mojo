@@ -663,34 +663,44 @@ def rg_rank_keys_abs_unit(t: Int, f: FP, q: IP):
 
 
 def rg_pts_unit(t: Int, f: FP, q: IP):
-    """q = [G, n, K, dc, START, PTS, c0, d]; t = g*dc + c, every one of the K groups (lane sc-cyto-2, Scanpy's
+    """q = [G, n, K, dc, START, PTS, c0, d]; t = c, every one of the K groups (lane sc-cyto-2, Scanpy's
     `pts`). PTS[g*d + c0 + c] = the fraction of group g's cells whose value of gene c0 + c is not 0 (Scanpy's
     `count_nonzero`: a NaN counts), PTS[K*d + g*d + c0 + c] = the same fraction over the rest of the cells (its
-    `pts_rest`); integer counts, one float32 quotient each. Run only when the caller asks for pts."""
+    `pts_rest`); integer counts, one float32 quotient each. Run only when the caller asks for pts.
+    Lane devices-gaps-a: one unit per gene walks its n cells once, group by group (the block is in group order, its
+    segments START[g] .. START[g + 1]), where one unit per (group, gene) walked all n cells for every group (K times
+    the work); the counts are the same integers, so the same words."""
     var base = p(q, 0)
     var n = p(q, 1)
     var k = p(q, 2)
-    var dc = p(q, 3)
     var start = p(q, 4)
     var dst = p(q, 5)
     var c0 = p(q, 6)
     var d = p(q, 7)
-    var g = t // dc
-    var c = t - g * dc
+    var c = t
     var col = base + c * n
-    var lo = ldi(f, start + g)
-    var hi = ldi(f, start + g + 1)
-    var inside = 0
     var nz = 0
-    for i in range(n):
+    # each group's nonzero count into its own pts word (an int word), then every count is known for the rest
+    for g in range(k):  # small-loop(groups: the gene's segments in order)
+        var inside = 0
+        for i in range(ldi(f, start + g), ldi(f, start + g + 1)):
+            if ld(f, col + i) != Float32(0):
+                inside += 1
+        sti(f, dst + g * d + c0 + c, inside)
+        nz += inside
+    # cells outside every group (none when the segments cover the block) count toward every group's rest
+    for i in range(0, ldi(f, start)):
         if ld(f, col + i) != Float32(0):
             nz += 1
-            if i >= lo and i < hi:
-                inside += 1
-    var m = hi - lo
-    var rm = n - m
-    st(f, dst + g * d + c0 + c, div(_f32(inside), _f32(m)) if m > 0 else Float32(0))
-    st(f, dst + k * d + g * d + c0 + c, div(_f32(nz - inside), _f32(rm)) if rm > 0 else Float32(0))
+    for i in range(ldi(f, start + k), n):
+        if ld(f, col + i) != Float32(0):
+            nz += 1
+    for g in range(k):  # small-loop(groups)
+        var inside = ldi(f, dst + g * d + c0 + c)
+        var m = ldi(f, start + g + 1) - ldi(f, start + g)
+        var rm = n - m
+        st(f, dst + g * d + c0 + c, div(_f32(inside), _f32(m)) if m > 0 else Float32(0))
+        st(f, dst + k * d + g * d + c0 + c, div(_f32(nz - inside), _f32(rm)) if rm > 0 else Float32(0))
 
 
 @always_inline

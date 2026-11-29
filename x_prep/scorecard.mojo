@@ -493,20 +493,13 @@ def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf
     values; for a categorical feature the categories, the rare ones to the others row and the rest in event-rate
     order), prebinned (CART best-first on Gini, the linear quantiles or the uniform grid), refined as optbinning's
     `_prebinning_refinement` (the splits beside a pure or empty prebin removed, all at once, until none is left),
-    merged by the exact recurrence, and the table rows written."""
+    merged by the exact recurrence, and the table rows written. The host column's form: the records and their sort
+    here, the rest `sc_bin_fit_sorted` (the device column forms the records and the sort across its threads,
+    x_prep/scorecard_device.mojo `sc_bin_fit_device`, and calls the same body: the atoms are counts of a sorted
+    multiset, so both columns hold the same words)."""
     var plan = sc_plan(q, qf)
     var n = plan.n
     var d = plan.d
-    var bmax = plan.max_nb
-    var mm = plan.m_max
-    var rows = sc_rows(bmax)
-    var oi = outi + j * sc_oi_stride(bmax)
-    var of_ = outf + j * sc_of_stride(bmax)
-    for r in range(sc_oi_stride(bmax)):
-        oi[r] = Int32(0)
-    for r in range(sc_of_stride(bmax)):
-        of_[r] = Float32(0)
-    var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
     var ub = j * n
     if plan.has_cat != 0:
         # this feature's category words (every word written, so both columns return the same arrays)
@@ -539,9 +532,31 @@ def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf
             continue
         u[ub + cnt] = (UInt64(key(canon(v))) << UInt64(1)) | UInt64(yi)
         cnt += 1
-    var ne_tot = n - e_tot
-    # 2. sorted, grouped into atoms
+    # 2. sorted
     sc_heap_sort_u64(u, ub, cnt)
+    sc_bin_fit_sorted(j, kinds, q, qf, u, wi, wf, outi, outf, cv, cb, cnt, e_tot, miss_t, miss_e, spec_t, spec_e)
+
+
+def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: ScF, outi: ScI, outf: ScF, cv: ScF,
+                      cb: ScI, cnt: Int, e_tot: Int, miss_t: Int, miss_e: Int, spec_t: Int, spec_e: Int):
+    """`sc_bin_fit_unit` from its sorted records on: u[j*n .. j*n + cnt) the non-missing, non-special records
+    (key << 1 | event) ascending by key, e_tot the events of every row, the missing and special rows' counts. The
+    feature's category words (cv, cb) are cleared by the caller."""
+    var plan = sc_plan(q, qf)
+    var n = plan.n
+    var bmax = plan.max_nb
+    var mm = plan.m_max
+    var rows = sc_rows(bmax)
+    var oi = outi + j * sc_oi_stride(bmax)
+    var of_ = outf + j * sc_of_stride(bmax)
+    for r in range(sc_oi_stride(bmax)):
+        oi[r] = Int32(0)
+    for r in range(sc_of_stride(bmax)):
+        of_[r] = Float32(0)
+    var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
+    var ub = j * n
+    var ne_tot = n - e_tot
+    # 2. grouped into atoms
     var at = wi + j * sc_wi_stride(n, bmax, mm, plan.has_cat)
     var ae = at + n
     var ordp = ae + n
@@ -1056,13 +1071,10 @@ def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, meth
     range, or the given interior edges; the interior edges strictly increasing, a value equal to an edge in the bin
     above it), both samples counted (NaN in the missing row), the proportions over each sample's whole size (a zero
     proportion replaced by eps), and PSI = sum (actual - expected) ln(actual / expected) over the bins and the
-    missing row."""
-    var oi = outi + j * sc_psi_oi_stride(nb)
-    var of_ = outf + j * sc_psi_of_stride(nb)
-    for r in range(sc_psi_oi_stride(nb)):
-        oi[r] = Int32(0)
-    for r in range(sc_psi_of_stride(nb)):
-        of_[r] = Float32(0)
+    missing row. The host column's form: the records and their sort, then the three bodies the device column runs
+    as separate stages across its threads (x_prep/scorecard_device.mojo `sc_psi_device`): `sc_psi_expected` (the
+    edges and the expected counts), `sc_psi_actual_count` (the actual sample's counts, here over every row) and
+    `sc_psi_finish` (the proportions and PSI). Every count is an exact integer, so both columns hold the same words."""
     var ub = j * ne
     var cnt = 0
     var e_miss = 0
@@ -1074,13 +1086,50 @@ def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, meth
         u[ub + cnt] = UInt64(key(canon(v)))
         cnt += 1
     sc_heap_sort_u64(u, ub, cnt)
+    if not sc_psi_expected(j, ne, nb, method, given, ngiven, u, cnt, e_miss, outi, outf):
+        return
+    var acnt = outi + j * sc_psi_oi_stride(nb) + 2 + (nb + 1)
+    sc_psi_actual_count(j, a_, 0, na, d, nb, outf + j * sc_psi_of_stride(nb) + 4, Int(outi[j * sc_psi_oi_stride(nb)]),
+                        acnt)
+    sc_psi_finish(j, ne, na, nb, eps, outi, outf)
+
+
+@always_inline
+def _key_below(u: ScU, base: Int, cnt: Int, v: Float32) -> Int:
+    """The sorted keys u[base .. base + cnt) (`key` words) whose value is below v: a binary search on the keys
+    (`key` orders the canonical words as their values; a NaN v is above every value)."""
+    var kv = UInt64(key(canon(v)))
+    var lo = 0
+    var hi = cnt
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if u[base + mid] < kv:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def sc_psi_expected(j: Int, ne: Int, nb: Int, method: Int, given: ScF, ngiven: Int, u: ScU, cnt: Int, e_miss: Int,
+                    outi: ScI, outf: ScF) -> Bool:
+    """Column j's rows cleared, its edges from the expected sample's cnt sorted keys u[j*ne ..] (or the given
+    edges), and the expected counts of each bin and of the missing row; False when the given edges are not strictly
+    increasing (status 1, nothing more is written). A bin's count is the difference of two binary searches over the
+    sorted keys (the values at most each edge), the same integers the sorted walk counted."""
+    var oi = outi + j * sc_psi_oi_stride(nb)
+    var of_ = outf + j * sc_psi_of_stride(nb)
+    for r in range(sc_psi_oi_stride(nb)):
+        oi[r] = Int32(0)
+    for r in range(sc_psi_of_stride(nb)):
+        of_[r] = Float32(0)
+    var ub = j * ne
     var edges = of_ + 4
     var nedge = 0
     if method == SC_PSI_GIVEN:
         for k in range(ngiven):
             if nedge > 0 and not (given[k] > edges[nedge - 1]):
                 oi[1] = Int32(1)
-                return
+                return False
             edges[nedge] = given[k]
             nedge += 1
     elif cnt > 0:
@@ -1105,31 +1154,48 @@ def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, meth
             edges[nedge] = val
             nedge += 1
     oi[0] = Int32(nedge)
-    var nbins = nedge + 1
     var ecnt = oi + 2
-    var acnt = ecnt + (nb + 1)
-    # the expected sample, sorted: one walk
-    var bin = 0
-    for r in range(cnt):
-        var v = sc_key_value(UInt32(u[ub + r]))
-        while bin < nedge and edges[bin] <= v:
-            bin += 1
-        ecnt[bin] = ecnt[bin] + 1
+    # the expected sample, sorted: bin b holds the values in [edges[b - 1], edges[b]) (the walk's `edges <= v`)
+    var below = 0
+    for b in range(nedge):  # small-loop(bins: at most n_bins)
+        var at = _key_below(u, ub, cnt, edges[b])
+        ecnt[b] = Int32(at - below)
+        below = at
+    ecnt[nedge] = Int32(cnt - below)
     ecnt[nb] = Int32(e_miss)
-    for i in range(na):
+    return True
+
+
+def sc_psi_actual_count(j: Int, a_: ScF, lo: Int, hi: Int, d: Int, nb: Int, edges: ScF, nedge: Int, acnt: ScI):
+    """The actual sample's rows [lo, hi) of column j counted into acnt (nb + 1 words: the bins, then the missing
+    row): a NaN to the missing row, a value to the bin of the edges at or below it (a binary search)."""
+    for i in range(lo, hi):
         var v = a_[i * d + j]
         if v != v:
             acnt[nb] = acnt[nb] + 1
             continue
-        var lo = 0
-        var hi = nedge
-        while lo < hi:
-            var mid = (lo + hi) // 2
+        var l = 0
+        var h = nedge
+        while l < h:
+            var mid = (l + h) // 2
             if edges[mid] <= v:
-                lo = mid + 1
+                l = mid + 1
             else:
-                hi = mid
-        acnt[lo] = acnt[lo] + 1
+                h = mid
+        acnt[l] = acnt[l] + 1
+
+
+def sc_psi_finish(j: Int, ne: Int, na: Int, nb: Int, eps: Float32, outi: ScI, outf: ScF):
+    """Column j's proportions over each sample's whole size (a zero replaced by eps) and PSI = sum (actual -
+    expected) ln(actual / expected) over the bins and the missing row, from its counts (status 1: nothing)."""
+    var oi = outi + j * sc_psi_oi_stride(nb)
+    var of_ = outf + j * sc_psi_of_stride(nb)
+    if Int(oi[1]) != 0:
+        return
+    var nbins = Int(oi[0]) + 1
+    var ecnt = oi + 2
+    var acnt = ecnt + (nb + 1)
+    var edges = of_ + 4
     var ep = edges + nb
     var ap = ep + (nb + 1)
     var co = ap + (nb + 1)
