@@ -247,8 +247,9 @@ def gp_kernel_matrix_grad_dev(
     ASYNCHRONOUS. `xs_input` is the caller's n x d scratch for the scaled
     copy of X (GP_IDN_PRESCALE; rewritten per RBF / Matern leaf, unread
     when the define is off). With `fp_kept`, `fp_sim_input` holds every
-    fingerprint leaf's similarity (n x n each, in postfix order: the
-    caller's `gp_fp_similarities`), and a fingerprint leaf is one scale."""
+    fingerprint leaf's similarity (n x n each, in postfix order, made once
+    per fit by the caller with `gp_fp_sim_dev_kernel`), and a fingerprint
+    leaf is one scale."""
     var fp_sim = fp_sim_input.create_sub_buffer[DType.float32](0, len(fp_sim_input))
     var fi = 0  # the fingerprint leaves met so far (their slot in fp_sim)
     var x = x_input.create_sub_buffer[DType.float32](0, len(x_input))
