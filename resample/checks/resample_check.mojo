@@ -117,7 +117,7 @@ from resample.estimator import (
     permutation_test_host,
     point_estimate_host,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     PERM_MAX_POOLED,
     RESAMPLE_KIND_BOOTSTRAP,
     RESAMPLE_KIND_MONTE_CARLO,
@@ -132,7 +132,7 @@ from resample.checks.index_map import (
     position_subsequence,
     resample_key,
 )
-from resample.checks.intervals import (
+from core.resample_intervals import (
     ALT_GREATER,
     ALT_LESS,
     ALT_TWO_SIDED,
@@ -172,7 +172,7 @@ from resample.checks.resample_oracle import (
     oracle_monte_carlo_f32,
     reference_bootstrap_statistic_f64,
 )
-from resample.checks.statistics import (
+from core.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,

@@ -45,7 +45,7 @@ from checks.numerics import identical_sqrt
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.markers import _f32
-from resample.checks.index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
+from core.resample_index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
 from x_neighbors.spatial_stats_words import NH_INFO_WORDS
 
 comptime NH_BATCH_WORDS = 1 << 24

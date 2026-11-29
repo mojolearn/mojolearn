@@ -86,7 +86,7 @@ from checks.numerics import (
     identical_mul,
     identical_sqrt,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     RESAMPLE_KIND_BOOTSTRAP,
     RESAMPLE_KIND_BOOTSTRAP_SECOND,
     RESAMPLE_KIND_MONTE_CARLO,
@@ -112,7 +112,7 @@ from resample.device_post import (
     device_standard_error,
     enqueue_diff_map,
 )
-from resample.checks.intervals import (
+from core.resample_intervals import (
     ALT_TWO_SIDED,
     bca_accel_of,
     bca_bias_of_counts,
@@ -135,7 +135,7 @@ from resample.checks.intervals import (
     percentile_interval,
     permutation_pvalue,
 )
-from resample.checks.statistics import (
+from core.resample_statistics import (
     MC_DIMS,
     RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,

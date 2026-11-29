@@ -43,7 +43,7 @@ from resample.estimator import (
     permutation_test_host,
     resample_indices_host,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     RESAMPLE_KIND_UTILS_PERMUTE,
     permutation_ranks_host,
     resample_key,

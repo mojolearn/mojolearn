@@ -7,7 +7,7 @@ pointers), PACK (the returned status) and the GIL: it releases the GIL around
 each call here exactly where it released it before the split."""
 from core.hostptr import f32_ptr, f64_ptr, copy_f32
 from core.device_plan import DevicePlan, device_plan_current
-from resample.checks.statistics import MC_F_CONST, MC_F_PRODUCT, MC_F_SUM
+from core.resample_statistics import MC_F_CONST, MC_F_PRODUCT, MC_F_SUM
 from resample.estimator import (
     bootstrap_host_into,
     bootstrap_unpaired_host_into,

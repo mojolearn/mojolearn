@@ -15,7 +15,7 @@ from checks.native_tests.testsuite_cases import require
 from x_neighbors.graph_par import GA, Lay
 from x_neighbors.spatial_host import SpatialCpu
 from x_neighbors.spatial_psort import ps_sort_pairs
-from resample.checks.index_map import draw_permutation_key, permutation_key_lt
+from core.resample_index_map import draw_permutation_key, permutation_key_lt
 
 comptime _K = 0
 comptime _I = 1

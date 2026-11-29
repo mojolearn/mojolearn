@@ -52,8 +52,8 @@ from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.stats import gammaincc
 from x_prep.markers import _f32, rg_bh_part_unit, rg_bh_scan_unit, rg_adjust_unit, rg_bh_blocks, RG_ADJ_BONFERRONI
-from resample.checks.index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
-from resample.checks.intervals import permutation_bounds, permutation_pvalue_of_counts
+from core.resample_index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
+from core.resample_intervals import permutation_bounds, permutation_pvalue_of_counts
 from x_neighbors.spatial_stats_words import (
     SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_ALT_LESS, SA_ALT_GREATER, SA_CORR_NONE, SA_CORR_BH,
     SA_CORR_BONFERRONI, SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM,

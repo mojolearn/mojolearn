@@ -1,7 +1,7 @@
-diff --git a/resample/checks/statistics.mojo b/resample/checks/statistics.mojo
+diff --git a/core/resample_statistics.mojo b/core/resample_statistics.mojo
 index 5fdb3ce7fc..5a7a58889b 100644
---- a/resample/checks/statistics.mojo
-+++ b/resample/checks/statistics.mojo
+--- a/core/resample_statistics.mojo
++++ b/core/resample_statistics.mojo
 @@ -369,6 +369,11 @@ def _mean_of_sum(total: Float32, n: Int) -> Float32:
      `/` because a vendor may substitute a fast reciprocal (IDENTITY_PATHS
      row 49) and `n` is not always a power of two.
