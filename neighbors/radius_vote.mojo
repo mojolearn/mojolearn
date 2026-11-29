@@ -127,7 +127,7 @@ def rn_weights_row(row: Int, starts: _I32P, ids: _I64P, dist: _F32P, w: _F32P, s
 
 @always_inline
 def rn_tally_row_i32(row: Int, starts: _I32P, ids: _I64P, codes: _I32P, codes_offset: Int, w: _F32P,
-                     weighted: Int, skip_self: Int, out: _F32P, out_offset: Int, n_classes: Int,
+                     weighted: Int, skip_self: Int, dst: _F32P, out_offset: Int, n_classes: Int,
                      outlier_col: Int) -> Int:
     """`predict_proba` for one row and one output: `proba[row, class] +=
     weight` (1 for 'uniform', scikit-learn's bincount) over the kept
@@ -139,7 +139,7 @@ def rn_tally_row_i32(row: Int, starts: _I32P, ids: _I64P, codes: _I32P, codes_of
     var hi = Int(starts.unsafe_load(row + 1))
     var base = out_offset + row * n_classes
     for c in range(n_classes):
-        out.unsafe_store(base + c, Float32(0.0))
+        dst.unsafe_store(base + c, Float32(0.0))
     var kept = 0
     for e in range(lo, hi):
         if _skipped(ids, e, row, skip_self):
@@ -147,17 +147,17 @@ def rn_tally_row_i32(row: Int, starts: _I32P, ids: _I64P, codes: _I32P, codes_of
         var nbr = Int(ids.unsafe_load(e))
         var c = Int(codes.unsafe_load(codes_offset + nbr))
         var add = ftz(w.unsafe_load(e)) if weighted != 0 else Float32(1.0)
-        out.unsafe_store(base + c, ftz(out.unsafe_load(base + c) + add))
+        dst.unsafe_store(base + c, ftz(dst.unsafe_load(base + c) + add))
         kept += 1
     if kept == 0:
         if outlier_col >= 0:
-            out.unsafe_store(base + outlier_col, Float32(1.0))
+            dst.unsafe_store(base + outlier_col, Float32(1.0))
         return 0
     var s = Float32(0.0)
     for c in range(n_classes):
-        s = ftz(s + ftz(out.unsafe_load(base + c)))
+        s = ftz(s + ftz(dst.unsafe_load(base + c)))
     for c in range(n_classes):
-        out.unsafe_store(base + c, ftz(identical_div(ftz(out.unsafe_load(base + c)), s)))
+        dst.unsafe_store(base + c, ftz(identical_div(ftz(dst.unsafe_load(base + c)), s)))
     return kept
 
 
@@ -185,7 +185,7 @@ def rn_vote_row(row: Int, proba: _F32P, out_offset: Int, n_classes: Int, uniq: _
 
 @always_inline
 def rn_regress_row(row: Int, starts: _I32P, ids: _I64P, targets: _F32P, targets_offset: Int, w: _F32P,
-                   weighted: Int, skip_self: Int, out: _F32P, n_outputs: Int, output: Int) -> Int:
+                   weighted: Int, skip_self: Int, dst: _F32P, n_outputs: Int, output: Int) -> Int:
     """`RadiusNeighborsRegressor.predict` for one row and one output: the
     mean of the kept neighbours' targets (`np.mean`, a serial fold in slot
     order then one division by the count) or `sum(y * w) / sum(w)`
@@ -215,7 +215,7 @@ def rn_regress_row(row: Int, starts: _I32P, ids: _I64P, targets: _F32P, targets_
         value = ftz(identical_div(num, den))
     else:
         value = ftz(identical_div(num, Float32(kept)))
-    out.unsafe_store(row * n_outputs + output, value)
+    dst.unsafe_store(row * n_outputs + output, value)
     return kept
 
 

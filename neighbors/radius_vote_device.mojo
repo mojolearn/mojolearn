@@ -32,12 +32,12 @@ def rn_weights_kernel(starts: _I32P, ids: _I64P, dist: _F32P, w: _F32P, flag: _I
 
 
 def rn_tally_kernel(starts: _I32P, ids: _I64P, codes: _I32P, codes_offset: Int64, w: _F32P, weighted: Int32,
-                    skip_self: Int32, out: _F32P, out_offset: Int64, n_classes: Int32, outlier_col: Int32,
+                    skip_self: Int32, dst: _F32P, out_offset: Int64, n_classes: Int32, outlier_col: Int32,
                     counts: _I32P, write_counts: Int32, nq: Int32):
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if row >= Int(nq):
         return
-    var kept = rn_tally_row_i32(row, starts, ids, codes, Int(codes_offset), w, Int(weighted), Int(skip_self), out,
+    var kept = rn_tally_row_i32(row, starts, ids, codes, Int(codes_offset), w, Int(weighted), Int(skip_self), dst,
                                 Int(out_offset), Int(n_classes), Int(outlier_col))
     if write_counts != 0:
         counts.unsafe_store(row, Int32(kept))
@@ -54,12 +54,12 @@ def rn_vote_kernel(proba: _F32P, out_offset: Int64, n_classes: Int32, uniq: _I32
 
 
 def rn_regress_kernel(starts: _I32P, ids: _I64P, targets: _F32P, targets_offset: Int64, w: _F32P, weighted: Int32,
-                      skip_self: Int32, out: _F32P, n_outputs: Int32, output: Int32, counts: _I32P,
+                      skip_self: Int32, dst: _F32P, n_outputs: Int32, output: Int32, counts: _I32P,
                       write_counts: Int32, nq: Int32):
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if row >= Int(nq):
         return
-    var kept = rn_regress_row(row, starts, ids, targets, Int(targets_offset), w, Int(weighted), Int(skip_self), out,
+    var kept = rn_regress_row(row, starts, ids, targets, Int(targets_offset), w, Int(weighted), Int(skip_self), dst,
                               Int(n_outputs), Int(output))
     if write_counts != 0:
         counts.unsafe_store(row, Int32(kept))
