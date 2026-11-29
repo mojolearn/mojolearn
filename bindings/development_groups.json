@@ -349,6 +349,9 @@
       "x_survival": [
         "_mojolearn_x_survival_host"
       ],
+      "x_stats": [
+        "_mojolearn_x_stats_host"
+      ],
       "runtime_decomp": [
         "_mojolearn_runtime_decomp_host"
       ],

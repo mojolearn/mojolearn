@@ -68,6 +68,9 @@
   "2026-11-29 (lane survival-2): _mojolearn_native_x_survival_host holds the one binding _mojolearn_x_survival_host (release",
   "family survival: Kaplan-Meier, the log-rank tests, the Cox model and the survival metrics), whose sources left",
   "_mojolearn_native_classical_prep_host (_mojolearn_runtime_prep_host) whole; no build has recorded its peak. One more host group.",
+  "2026-11-29 (lane stats-kit-2): _mojolearn_native_x_stats_host holds the one binding _mojolearn_x_stats_host (release",
+  "family stats: the statistics functions' door, which left the prep door bindings/prep_owner_native_door.mojo; its programs run",
+  "on the x_prep bindings); new sources, no build has recorded its peak. One more host group.",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -422,6 +425,9 @@
     ],
     "_mojolearn_native_x_survival_host": [
      "_mojolearn_x_survival_host"
+    ],
+    "_mojolearn_native_x_stats_host": [
+     "_mojolearn_x_stats_host"
     ]
    },
    "optional": {}
