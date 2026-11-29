@@ -1819,3 +1819,6 @@ mojolearn.MinMaxKernel.bounds:get	gp-fingerprint,generic-attrs-linear	part `leaf
 mojolearn.MinMaxKernel.n_dims:get	gp-fingerprint,generic-attrs-linear	part `leaf_hyper` digests it; and the generic attrs lane (defining module _gp_impl), as RBF.n_dims (fault-links-1, 2026-11-29)
 mojolearn.TanimotoKernel.bounds:get	gp-fingerprint,generic-attrs-linear	part `leaf_hyper` digests it; and the generic attrs lane (defining module _gp_impl), as RBF.bounds (fault-links-1, 2026-11-29)
 mojolearn.TanimotoKernel.n_dims:get	gp-fingerprint,generic-attrs-linear	part `leaf_hyper` digests it; and the generic attrs lane (defining module _gp_impl), as RBF.n_dims (fault-links-1, 2026-11-29)
+# Lane fault-links-1 (2026-11-29): RadiusNeighborsClassifier.classes_ (a property), read and digested by the generic attrs
+# lane after its fit, as KNeighborsClassifier.classes_ is.
+mojolearn.RadiusNeighborsClassifier.classes_:get	generic-attrs-neighbors	generic attrs lane (defining module neighbors): every public fitted attribute and property of the class after the bounded generic fit, digested by name and value; a class the generic fixture does not apply to reads n/a:generic-fixture in its part (listed in UNMAPPED.md at the first record)
