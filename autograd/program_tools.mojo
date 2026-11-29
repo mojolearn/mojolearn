@@ -323,6 +323,9 @@ def program_op_name(code: Int) -> String:
     if code == 245:
         return "poisson_log_prob"
     # scvi-1 end
+    # lane conv3d-direct-1: session-ops-conv's conv_transpose3d, after every older code
+    if code == 135:
+        return "conv_transpose3d"
     return "op_" + String(code)
 
 

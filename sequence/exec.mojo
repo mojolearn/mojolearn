@@ -33,6 +33,7 @@ from sequence.exec_trait import Exec
 from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
+from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
 from sequence.gemm_split import GEMM_SPLITK, OP_GK_SPLIT, gemm_split_args, gemm_split_on
@@ -179,6 +180,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 4 * max(a.i2, 1)
     elif OP == OP_STL_LOESS:
         return 4 * max(a.i1, 1)
+    # lane conv3d-direct-1: a direct convolution word is one chain of i9 terms (rankn_conv_ops.mojo)
+    elif OP == OP_RNV_DIRECT_FWD or OP == OP_RNV_DIRECT_DW or OP == OP_RNV_DIRECT_FIN or OP == OP_RNV_DIRECT_DX:
+        return max(a.i9, 1)
     else:
         return 2
 

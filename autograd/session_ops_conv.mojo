@@ -24,8 +24,15 @@
 # session's rules already own; 133..134 record NNC_TAG_CONV_TRANSPOSE, answered by LayerRules (NnConvRules) once
 # the session's layer_nodes flag is set. No new kernel: the launches are the forward functions' own.
 #
-#   135 conv_transpose3d   nn_conv_transpose3d (lane nn-layers-3d's depth-aware body, op_nnc_ct3_out), recorded by
-#                          the ONNX importer (lane onnx-ops-3); ops.Session's door does not name it yet
+#   135 conv_transpose3d   nn_conv_transpose3d (Sequential's conv_transpose3d, layer 79; lane conv3d-direct-1,
+#                          2026-11-29: the depth-aware output body exists since lane nn-layers-3d), per-axis words;
+#                          its node is NNC_TAG_CONV_TRANSPOSE, or RN_CT_DIRECT on the column-free path
+#                          (autograd/rankn_conv_direct.mojo), which every session's rules own. ONE session op for
+#                          both of its callers (merge-wave-3, 2026-11-29): ops.Session.conv_transpose3d's door
+#                          (frontend code 1135, lane conv3d-direct-1) and the ONNX importer's 3-D ConvTranspose
+#                          (autograd/import_lower.mojo `_conv_t`, lane onnx-ops-3) both record this code.
+#
+# Code 135 is tested after every older code in each function below.
 #
 # Host work here is shape metadata and admission, once per recorded node: no loop over data.
 from autograd.tape import Tape, Tensor
@@ -40,7 +47,7 @@ comptime OPS_CONV2D_ND = 131
 comptime OPS_CONV3D = 132
 comptime OPS_CONV_TRANSPOSE1D = 133
 comptime OPS_CONV_TRANSPOSE2D = 134
-comptime OPS_CONV_TRANSPOSE3D = 135  # lane onnx-ops-3: nn_conv_transpose3d (lane nn-layers-3d's body)
+comptime OPS_CONV_TRANSPOSE3D = 135  # lanes onnx-ops-3 (importer) and conv3d-direct-1 (Session): nn_conv_transpose3d
 
 
 def session_conv_name(code: Int) -> String:
@@ -72,7 +79,8 @@ def session_conv_axes(code: Int) -> Int:
 
 
 def session_conv_transposed(code: Int) -> Bool:
-    # 133..135 (one compare: the transposed codes are the last three of the file)
+    # 133..135 (one range test: the transposed codes are the last three of the file; lanes onnx-ops-3 and
+    # conv3d-direct-1 both wrote this test, merge-wave-3 kept onnx-ops-3's signed form)
     return code >= OPS_CONV_TRANSPOSE1D and code <= OPS_CONV_TRANSPOSE3D
 
 
@@ -135,7 +143,7 @@ def session_conv_forward[E: Exec](
         if tape.dim(x[1], 0) != c_in or c_in % groups != 0:
             raise Error("ValueError: ops: " + what + ": the weight's first dimension must be x's channels ("
                         + String(c_in) + ") and groups must divide it")
-        for k in range(n):  # small-loop(n: at most two spatial axes)
+        for k in range(n):  # small-loop(n: at most three spatial axes)
             if ints[2 * n + k] >= ints[k]:
                 raise Error("ValueError: ops: " + what + ": output_padding must be smaller than stride on every axis "
                             + "(output_padding >= stride, allowed by PyTorch when dilation is larger, is not supported)")
@@ -145,7 +153,9 @@ def session_conv_forward[E: Exec](
         if code == OPS_CONV_TRANSPOSE2D:
             return nn_conv_transpose2d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4],
                                        ints[5], ints[6], ints[7], groups)
-        # lane onnx-ops-3: words [stride * 3, padding * 3, output_padding * 3, dilation * 3, groups]
+        # code 135, the one conv_transpose3d session op (merge-wave-3: the Session door and the ONNX importer both
+        # reach it; nn_conv_transpose3d takes the direct rule, else _conv_transpose[VOL=True]).
+        # Words [sd, sh, sw, pd, ph, pw, opd, oph, opw, dd, dh, dw, groups].
         return nn_conv_transpose3d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4], ints[5],
                                    ints[6], ints[7], ints[8], ints[9], ints[10], ints[11], groups)
     # weight (out_channels, C // groups, k...)

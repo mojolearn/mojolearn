@@ -490,9 +490,11 @@ class Sequential(_CheckMixin):
     def adaptive_avg_pool3d(self, output_size):
         """Append an average pooling of ``(channels, depth, height, width)``
         samples to ``(channels, *output_size)``, as PyTorch's
-        ``nn.AdaptiveAvgPool3d``: ``output_size=1`` is the global average
-        over each volume, and output sizes that divide the input's make each
-        output the mean of one equal tile. Other output sizes are refused.
+        ``nn.AdaptiveAvgPool3d``: output ``(i, j, k)`` is the mean of depths
+        ``floor(i * D / OD)`` up to ``ceil((i + 1) * D / OD)`` and the heights
+        and widths likewise, so ``output_size=1`` is the global average over
+        each volume and output sizes that divide the input's make equal
+        tiles.
 
         Parameters
         ----------

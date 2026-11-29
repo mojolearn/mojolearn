@@ -406,7 +406,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-resize": "Session: interpolate, pixel_shuffle, pixel_unshuffle, pad reflect / replicate",
     # session-ops-resize end
     # session-ops-conv begin
-    "ops-conv-layers": "Session: conv1d, conv2d (dilation, per-axis), conv3d, conv_transpose1d, conv_transpose2d",
+    "ops-conv-layers": "Session: conv1d, conv2d (dilation, per-axis), conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d",
     # session-ops-conv end
     # session-ops-pool begin
     "ops-pool-window": "Session: max / avg pool 1-D, 2-D with options, 3-D, adaptive_avg_pool3d",

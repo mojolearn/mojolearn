@@ -20,7 +20,7 @@ from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.rankn_api import rn_shape
 from autograd.nn_conv3d import (
-    Dhw, rankn_conv3d, rankn_max_pool3d, rankn_avg_pool3d, rankn_adaptive_avg_pool3d, adaptive3d_supported,
+    Dhw, rankn_conv3d, rankn_max_pool3d, rankn_avg_pool3d, rankn_adaptive_avg_pool3d, adaptive3d_supported, adaptive3d_valid,
     _pool3d_block,
 )
 from autograd.rankn_conv import _shape5
@@ -117,9 +117,10 @@ def conv3d_layer_shape(code: Int, xargs: List[Int], i: Int, cur: ShapeN, name: S
         dims = [C, od, oh, ow]
     elif code == LAYER_ADAPTIVE_AVGPOOL3D:
         var o = _t(xargs, i, 0)
-        if not adaptive3d_supported(D, H, W, o):
-            raise Error(name + " (AdaptiveAvgPool3d): output_size must be 1 or divide the input's ("
-                        + String(D) + ", " + String(H) + ", " + String(W) + ")")
+        # lane conv3d-direct-1: every positive output size (the sizes that are neither 1 nor divisors take PyTorch's
+        # general windows in rankn_adaptive_avg_pool3d)
+        if not adaptive3d_valid(o):
+            raise Error(name + " (AdaptiveAvgPool3d): output_size must be positive")
         dims = [C, o.d, o.h, o.w]
     else:
         raise Error(name + ": unknown 3-D layer code " + String(code))
