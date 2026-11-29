@@ -422,6 +422,44 @@ def km_band_rows(fit: KmFit) -> List[Float64]:
     return out_rows^
 
 
+def km_cdf_band_rows(fit: KmFit) -> List[Float64]:
+    """lifelines' `confidence_interval_cumulative_density_` (kaplan_meier_fitter.py:392-394: 1 - the band, the
+    columns swapped): (1 - upper, 1 - lower) per timeline point, each point one task unit."""
+    var m = len(fit.timeline)
+    var out_rows = List[Float64](length=2 * m, fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out_rows.unsafe_ptr()))
+    var lp = F64P(unsafe_from_address=Int(fit.lower.unsafe_ptr()))
+    var up = F64P(unsafe_from_address=Int(fit.upper.unsafe_ptr()))
+    var units = tasks_for(m, 2 * m)
+    var chunk = host_predict_chunk(m, units)
+
+    def flip_band(unit: Int) {imm chunk, imm m, imm op, imm lp, imm up}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's points
+            op[2 * j] = 1.0 - up[j]
+            op[2 * j + 1] = 1.0 - lp[j]
+
+    host_parallelize(flip_band, units)
+    return out_rows^
+
+
+def km_entry_exhausted(table: KmTable) -> Int:
+    """lifelines' left-truncation check (kaplan_meier_fitter.py:368-379): the first of the first int(rows / 2) table
+    rows where the cumulative entrance less removals is 0 (its index), else -1. Serial by nature: one prefix sum
+    over the table rows, O(rows), once per fit with `entry`."""
+    var half = table.count() // 2
+    var net = 0.0
+    var best = -1
+    var low = 0.0
+    for s in range(half):  # serial by nature: the prefix sum of the table's first half
+        net += table.entrance[s] - table.removed[s]
+        if best < 0 or net < low:
+            low = net
+            best = s
+    if best >= 0 and low == 0.0:
+        return best
+    return -1
+
+
 def km_cdf(fit: KmFit) -> List[Float64]:
     """1 - S on the timeline (lifelines `cumulative_density_`), each point one task unit."""
     var m = len(fit.survival)

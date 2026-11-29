@@ -25,7 +25,8 @@ from bindings.classical_labels_door import classical_encode_labels
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights
 from survival.common import F64P, I32P, any_not_positive, any_after
 from survival.km import (
-    KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS,
+    KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS, km_cdf_band_rows,
+    km_entry_exhausted,
     KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS,
 )
 from survival.logrank import (
@@ -111,18 +112,33 @@ def survival_km_fit(args: PythonObject, context: PythonObject) raises -> PythonO
     _ = len(ones)
     _ = len(timeline)
     _ = len(dummy)
+    if has_entry:
+        # lifelines kaplan_meier_fitter.py:368-379 (its StatError; raised here as ValueError)
+        var gone = km_entry_exhausted(fit.table)
+        if gone >= 0:
+            raise Error("ValueError: KaplanMeierFitter: There are too few early truncation times and too many events."
+                        " S(t)==0 for all t>" + String(fit.table.times[gone])
+                        + ". Recommend BreslowFlemingHarringtonFitter.")
     # PACK
     mods.released()  # the GIL window above ended: the next request re-checks
     var array_module = mods.module("array")
     var m = len(fit.timeline)
     var s_count = fit.table.count()
-    py_setattr(model, "timeline_", _f64_out(fit.timeline, Python.tuple(m), array_module, context))
+    var timeline_out = _f64_out(fit.timeline, Python.tuple(m), array_module, context)
+    py_setattr(model, "timeline_", timeline_out)
+    py_setattr(model, "timeline", timeline_out)  # lifelines' name (kaplan_meier_fitter.py via _preprocess_inputs)
     py_setattr(model, "survival_function_", _f64_out(fit.survival, Python.tuple(m), array_module, context))
     py_setattr(model, "cumulative_density_", _f64_out(km_cdf(fit), Python.tuple(m), array_module, context))
     py_setattr(model, "variance_", _f64_out(fit.variance, Python.tuple(m), array_module, context))
-    py_setattr(model, "confidence_interval_", _f64_out(km_band_rows(fit), Python.tuple(m, 2), array_module, context))
-    py_setattr(model, "event_table_", _f64_out(km_table_rows(fit.table), Python.tuple(s_count, KM_TABLE_COLUMNS),
-                                               array_module, context))
+    var band_out = _f64_out(km_band_rows(fit), Python.tuple(m, 2), array_module, context)
+    py_setattr(model, "confidence_interval_", band_out)
+    # lifelines kaplan_meier_fitter.py:392-394: the survival band under its second name, and the CDF band
+    py_setattr(model, "confidence_interval_survival_function_", band_out)
+    py_setattr(model, "confidence_interval_cumulative_density_",
+               _f64_out(km_cdf_band_rows(fit), Python.tuple(m, 2), array_module, context))
+    var table_out = _f64_out(km_table_rows(fit.table), Python.tuple(s_count, KM_TABLE_COLUMNS), array_module, context)
+    py_setattr(model, "event_table_", table_out)
+    py_setattr(model, "event_table", table_out)  # lifelines' name (an Array of the same six columns)
     py_setattr(model, "median_survival_time_", PythonObject(fit.median))
     var med_band = List[Float64](length=2, fill=0.0)
     med_band[0] = fit.median_lower

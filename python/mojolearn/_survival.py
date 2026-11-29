@@ -59,6 +59,12 @@ class KaplanMeierFitter:
         arithmetic is compared after that rounding and may sit one unit in the last place on either side of 0.5.
     median_confidence_interval_ : Array of shape (2,), float64
         The same time read on the lower and on the upper band.
+    timeline, event_table : Array
+        lifelines' names for `timeline_` and `event_table_` (the same objects).
+    confidence_interval_survival_function_ : Array of shape (n_times, 2), float64
+        lifelines' second name for `confidence_interval_`.
+    confidence_interval_cumulative_density_ : Array of shape (n_times, 2), float64
+        The band of the cumulative density: ``1 - upper`` and ``1 - lower`` at each time.
     alpha_ : float
         Level used by the last fit.
     label_ : str
@@ -116,8 +122,9 @@ class KaplanMeierFitter:
         Raises
         ------
         ValueError
-            If an input is not finite or has the wrong length, a weight is not positive, or an entry time is
-            after its duration.
+            If an input is not finite or has the wrong length, a weight is not positive, an entry time is
+            after its duration, or (as lifelines' StatError) the subjects entered by the first half of the event
+            table have all left it.
         """
         return _CALL(KM_FIT,
                             (self, durations, event_observed, timeline, entry, label, alpha, ci_labels, weights),
