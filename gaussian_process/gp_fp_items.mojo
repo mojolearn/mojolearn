@@ -39,5 +39,24 @@ def gp_fp_value(
 ) -> Float32:
     """Cell (i, j) of a fingerprint leaf: `variance` times the Tanimoto
     (`minmax` False) or MinMax similarity of row i of x and row j of y."""
-    var s = fp_minmax_cell(x, i, y, j, d, 0) if minmax else fp_tanimoto_dense_cell(x, i, y, j, d)
+    return gp_fp_scaled(variance, gp_fp_similarity(x, i, y, j, d, minmax))
+
+
+@always_inline
+def gp_fp_similarity(
+    x: MutPointer[Float32, MutAnyOrigin],
+    i: Int,
+    y: MutPointer[Float32, MutAnyOrigin],
+    j: Int,
+    d: Int,
+    minmax: Bool,
+) -> Float32:
+    """The similarity of cell (i, j), before the variance: a function of the
+    rows alone, so an optimizer keeps it across its evaluations."""
+    return fp_minmax_cell(x, i, y, j, d, 0) if minmax else fp_tanimoto_dense_cell(x, i, y, j, d)
+
+
+@always_inline
+def gp_fp_scaled(variance: Float32, s: Float32) -> Float32:
+    """`gp_fp_value`'s last statement: the variance times similarity `s`."""
     return ftz(identical_mul(ftz(variance), s))

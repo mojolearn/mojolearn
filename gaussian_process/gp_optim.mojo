@@ -46,6 +46,7 @@ from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GP_K_CONST,
     GP_K_MINMAX,
+    GP_K_TANIMOTO,
     GP_K_PROD,
     GP_K_RBF,
     GP_K_SUM,
@@ -63,7 +64,7 @@ from gaussian_process.checks.kernels import (
     gp_sqrt5,
     gp_validate_kernel,
 )
-from gaussian_process.gp_fp_items import gp_fp_value
+from gaussian_process.gp_fp_items import gp_fp_value, gp_fp_similarity, gp_fp_scaled
 from gaussian_process.checks.kernel_gradient import (
     GP_GRAD_MATERN05,
     GP_GRAD_RBF,
@@ -107,6 +108,9 @@ from gaussian_process.gp_optim_items import (
 )
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
+#: perf-audit-12: the most words of kept fingerprint similarities a fit holds (1 GiB of float32; the fit already
+#: holds n x n blocks of the same size per stack slot): larger fits recompute the similarity per evaluation, as before
+comptime GP_FP_KEEP_WORDS = 1 << 28
 comptime _I = MutPointer[Int32, MutAnyOrigin]
 
 
@@ -144,6 +148,25 @@ def gp_fp_dev_kernel(out_k: _P, x: _P, n_in: Int32, d_in: Int32, minmax_in: Int3
     var i = t // n
     var j = t - i * n
     out_k.unsafe_store(t, gp_fp_value(x, i, x, j, Int(d_in), Int(minmax_in) != 0, par.unsafe_load(Int(node))))
+
+
+def gp_fp_sim_dev_kernel(out_s: _P, x: _P, n_in: Int32, d_in: Int32, minmax_in: Int32):
+    """The similarity of `K(X, X)` for a fingerprint leaf, before its variance (perf-audit-12): once per fit, kept
+    across the optimizer's evaluations (`gp_fp_scale_dev_kernel`)."""
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= n * n:
+        return
+    var i = t // n
+    var j = t - i * n
+    out_s.unsafe_store(t, gp_fp_similarity(x, i, x, j, Int(d_in), Int(minmax_in) != 0))
+
+
+def gp_fp_scale_dev_kernel(out_k: _P, sim: _P, cells_in: Int32, par: _P, node: Int32):
+    """`gp_fp_dev_kernel` from the kept similarity: its last statement only (`gp_fp_scaled`), the same word."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(cells_in):
+        out_k.unsafe_store(t, gp_fp_scaled(par.unsafe_load(Int(node)), sim.unsafe_load(t)))
 
 
 def gp_white_dev_kernel(out_k: _P, n_in: Int32, par: _P, node: Int32):
@@ -215,13 +238,19 @@ def gp_kernel_matrix_grad_dev(
     spec: GPKernelSpec,
     free: List[Int32],
     xs_input: DeviceBuffer[DType.float32],
+    fp_sim_input: DeviceBuffer[DType.float32],
+    fp_kept: Bool,
     elem_tpb: Int = GP_ELEM_TPB,
 ) raises:
     """`gp_kernel_matrix_grad`'s walk and launches, CONST and WHITE values
     from the device parameter table `dpar` (one float per postfix node).
     ASYNCHRONOUS. `xs_input` is the caller's n x d scratch for the scaled
     copy of X (GP_IDN_PRESCALE; rewritten per RBF / Matern leaf, unread
-    when the define is off)."""
+    when the define is off). With `fp_kept`, `fp_sim_input` holds every
+    fingerprint leaf's similarity (n x n each, in postfix order: the
+    caller's `gp_fp_similarities`), and a fingerprint leaf is one scale."""
+    var fp_sim = fp_sim_input.create_sub_buffer[DType.float32](0, len(fp_sim_input))
+    var fi = 0  # the fingerprint leaves met so far (their slot in fp_sim)
     var x = x_input.create_sub_buffer[DType.float32](0, len(x_input))
     var x2 = x_input.create_sub_buffer[DType.float32](0, len(x_input))
     var xs = xs_input.create_sub_buffer[DType.float32](0, len(xs_input))
@@ -360,12 +389,24 @@ def gp_kernel_matrix_grad_dev(
             _ = lsview^
         else:
             # lane chem-graph-4: GP_K_TANIMOTO / GP_K_MINMAX, the variance from
-            # the parameter table; d K / d log(variance) = K, a copy of the leaf
-            ctx.enqueue_function[gp_fp_dev_kernel](
-                _gp(slot), x.unsafe_ptr(), Int32(n), Int32(d),
-                Int32(1) if kind == GP_K_MINMAX else Int32(0), pp, Int32(t),
-                grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
-            )
+            # the parameter table; d K / d log(variance) = K, a copy of the leaf.
+            # perf-audit-12: the similarity depends on X alone; with `fp_kept`
+            # it was made once per fit and each evaluation only scales it
+            # (n^2 d work per evaluation before; the same word either way)
+            if fp_kept:
+                var ssub = fp_sim.create_sub_buffer[DType.float32](fi * cells, cells)
+                ctx.enqueue_function[gp_fp_scale_dev_kernel](
+                    _gp(slot), _gp(ssub), Int32(cells), pp, Int32(t),
+                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                )
+                _ = ssub^
+            else:
+                ctx.enqueue_function[gp_fp_dev_kernel](
+                    _gp(slot), x.unsafe_ptr(), Int32(n), Int32(d),
+                    Int32(1) if kind == GP_K_MINMAX else Int32(0), pp, Int32(t),
+                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                )
+            fi += 1
             if is_free:
                 var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, cells)
                 ctx.enqueue_function[gp_copy_kernel](
@@ -449,6 +490,29 @@ def _gpr_optimize_host_runs(
     # the likelihood's `n` (its `(n/2) log(2 pi)` term and log|K|'s slot in
     # dwork): a constant of the step's scalar combine, never a loop bound
     var eval_cap = GP_OPT_MAX_ITER * (GP_OPT_MAX_LS + 1) + 2
+    # perf-audit-12: each fingerprint leaf's similarity, once per fit (it depends on X alone), read by every
+    # evaluation of every restart; kept only while the leaves' n x n blocks stay within GP_FP_KEEP_WORDS
+    var fp_cells = n * n
+    var fp_leaves = 0
+    for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+        var kk = Int(kernel.kinds[t])
+        if kk == GP_K_TANIMOTO or kk == GP_K_MINMAX:
+            fp_leaves += 1
+    var fp_kept = fp_leaves > 0 and fp_leaves * fp_cells <= GP_FP_KEEP_WORDS
+    var dfps = ctx.enqueue_create_buffer[DType.float32](fp_leaves * fp_cells if fp_kept else 1)
+    if fp_kept:
+        var q = 0
+        var fp_grid = (fp_cells + GP_ELEM_TPB - 1) // GP_ELEM_TPB
+        for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+            var kk = Int(kernel.kinds[t])
+            if kk == GP_K_TANIMOTO or kk == GP_K_MINMAX:
+                var ssub = dfps.create_sub_buffer[DType.float32](q * fp_cells, fp_cells)
+                ctx.enqueue_function[gp_fp_sim_dev_kernel](
+                    _gp(ssub), _gp(dx), Int32(n), Int32(n_features), Int32(1) if kk == GP_K_MINMAX else Int32(0),
+                    grid_dim=(fp_grid, 1, 1), block_dim=(GP_ELEM_TPB, 1, 1),
+                )
+                _ = ssub^
+                q += 1
     for run in range(n_runs):  # driver-loop: over optimizer restarts (model structure)
         ctx.enqueue_function[gp_opt_init_kernel](  # small-launch(nt: hyperparameters): one block over the kernel hyperparameters sets a start, never the rows
             _gp(dst), _gi(dsi), _gi(dtmap), _gp(dbnd), _gp(dpar), _gp(dls),
@@ -461,7 +525,8 @@ def _gpr_optimize_host_runs(
             if evals > eval_cap:
                 raise Error("gpr_optimize: the optimizer passed its evaluation cap without a stop word")
             # the likelihood and its gradient at the parameter table, in place
-            gp_kernel_matrix_grad_dev(ctx, dk, dx, dpar, dls, dstack, dgrad, n, n_features, kernel, free, dxs)
+            gp_kernel_matrix_grad_dev(ctx, dk, dx, dpar, dls, dstack, dgrad, n, n_features, kernel, free, dxs, dfps,
+                                      fp_kept)
             add_jitter(ctx, dk, n, alpha, CHOL_ELEM_TPB)
             var chol = potrf_lower(ctx, dk, ws, n, ctrace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
             var info = chol.info
@@ -515,6 +580,7 @@ def _gpr_optimize_host_runs(
     _ = ws^
     _ = dwork^
     _ = dlparts^
+    _ = dfps^  # the kept similarities, read by every evaluation above
 
 
 def gpr_optimize_device(
