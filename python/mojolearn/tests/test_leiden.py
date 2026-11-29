@@ -26,17 +26,17 @@ def _blocks(n=60, k=3, seed=0):
     return a + a.T
 
 
-class _Csr:
+def _Csr(x):
     """CSR buffers as plain attributes (what the door reads), built with NumPy only: no SciPy, ever (Andrew,
-    2026-11-28; the same object as test_rank_genes_groups.py). Entries in row order, ascending column."""
-
-    def __init__(self, x):
-        nz = x != 0
-        self.indptr = np.concatenate([[0], np.cumsum(nz.sum(axis=1))]).astype(np.int32)
-        self.indices = np.nonzero(nz)[1].astype(np.int32)
-        self.data = x[nz].astype(np.float32)
-        self.shape = x.shape
-        self.format = "csr"
+    2026-11-28). Entries in row order, ascending column. An exact `types.SimpleNamespace`, the CSR record the graph
+    admission reads by exact type (providers/python/family_public_lifecycle_pyapi_door.mojo `_graph_duck_shape`):
+    a user-defined class is refused before any attribute read, because reading it could run its Python hooks
+    (AGENTS.md "No calls back into Python"). A Python class here made every case refuse (verify smoke 681314a2cc)."""
+    from types import SimpleNamespace
+    nz = x != 0
+    return SimpleNamespace(indptr=np.concatenate([[0], np.cumsum(nz.sum(axis=1))]).astype(np.int32),
+                           indices=np.nonzero(nz)[1].astype(np.int32), data=x[nz].astype(np.float32),
+                           shape=tuple(int(s) for s in x.shape), format="csr")
 
 
 def _connected(a, labels):
