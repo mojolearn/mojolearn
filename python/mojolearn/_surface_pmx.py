@@ -46,6 +46,7 @@ TRAINING_LANE_NAMES = {
     "pmx-vpc-pc-blq": "vpc: explicit bin edges, prediction correction, LLOQ censoring and the BLQ fractions",
     "pmx-npde": "npde: Cholesky decorrelation, pd / pde / npd / npde and the gof tests",
     "pmx-npde-inverse": "npde: inverse square-root decorrelation with LLOQ omission",
+    "pmx-nlme-replicates": "NonlinearMixedEffects.simulate with n_replicates: the replicate streams in one launch",
 }
 # RECORD OWED (the next release record): the lanes are new
 PUBLIC_PENDING_LANES = {
@@ -53,4 +54,5 @@ PUBLIC_PENDING_LANES = {
     "pmx-vpc-pc-blq": "no reference",
     "pmx-npde": "no reference",
     "pmx-npde-inverse": "no reference",
+    "pmx-nlme-replicates": "no reference",
 }

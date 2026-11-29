@@ -4656,7 +4656,7 @@ FAMILIES = (
         routes="_mojolearn_nlme",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("nlme",),
+        training_lanes=("nlme", "pmx-nlme-replicates"),  # lane nlme-sim-1: simulate(n_replicates=K)
         inference_lanes=(),
         forest_kinds=(),
         classes=("NonlinearMixedEffects",),

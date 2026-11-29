@@ -78,4 +78,18 @@ def _(ml, X, yc, yr, Xh=None):
                      npde_tests=_pmx_tests_d(out["npde_tests"])))
 
 
-_batch_decl(_PMX_BATCH_NA, "pmx-vpc", "pmx-vpc-pc-blq", "pmx-npde", "pmx-npde-inverse")
+@lane("pmx-nlme-replicates")
+def _(ml, X, yc, yr, Xh=None):
+    """NonlinearMixedEffects.simulate(n_replicates=6): 8 subjects of a one-compartment oral model with a full
+    OMEGA and combined error, six replicates in one launch (the replicate streams)."""
+    ids = np.ascontiguousarray(np.repeat(np.arange(1, 9), 5).astype(np.float32))
+    t = np.ascontiguousarray(np.tile(np.array([0, 0.5, 1, 3, 8], np.float32), 8))
+    amt = np.ascontiguousarray(np.where(t == 0, 100, 0).astype(np.float32))
+    m = ml.NonlinearMixedEffects("one_compartment_oral", theta=[1.0, 2.0, 20.0],
+                                 omega=[[0.09, 0.01, 0.0], [0.01, 0.04, 0.0], [0.0, 0.0, 0.04]],
+                                 sigma=[0.01, 0.02], error="combined")
+    sims = m.simulate(ids, t, AMT=amt, seed=17, n_replicates=6)
+    return _fit(dict(replicates=_functions_d(sims)))
+
+
+_batch_decl(_PMX_BATCH_NA, "pmx-nlme-replicates","pmx-vpc", "pmx-vpc-pc-blq", "pmx-npde", "pmx-npde-inverse")
