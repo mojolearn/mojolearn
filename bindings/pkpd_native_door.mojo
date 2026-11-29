@@ -339,6 +339,68 @@ def _per_subject(source: PythonObject, s: Int, width: Int, name: String, fill: F
     _ = buf^  # read by every task above
 
 
+# ---- lane pmx-gaps-1: the population estimator's model names (one model set for both entry points). The four
+# one- and two-compartment closed forms are linear systems: their rate matrix is built here from the subject's
+# parameters (CL, V, ... in the estimator's order) and they run as model='linear' (exact by expm, or RK45 / BDF).
+comptime _CAT_NONE = 0
+comptime _CAT_ONE = 1        # one_compartment: CL, V; compartment 1 central
+comptime _CAT_ONE_ORAL = 2   # one_compartment_oral: KA, CL, V; 1 depot, 2 central
+comptime _CAT_TWO = 3        # two_compartment: CL, V1, Q, V2; 1 central, 2 peripheral
+comptime _CAT_TWO_ORAL = 4   # two_compartment_oral: KA, CL, V1, Q, V2; 1 depot, 2 central, 3 peripheral
+
+
+def _catalogue_code(model: String) -> Int:
+    if model == "one_compartment":
+        return _CAT_ONE
+    if model == "one_compartment_oral":
+        return _CAT_ONE_ORAL
+    if model == "two_compartment":
+        return _CAT_TWO
+    if model == "two_compartment_oral":
+        return _CAT_TWO_ORAL
+    return _CAT_NONE
+
+
+@always_inline
+def _catalogue_states(code: Int) -> Int:
+    return 1 if code == _CAT_ONE else (2 if code == _CAT_ONE_ORAL or code == _CAT_TWO else 3)
+
+
+@always_inline
+def _catalogue_params(code: Int) -> Int:
+    return code + 1
+
+
+def _catalogue_matrix(code: Int, p: List[Float32], pb: Int, n: Int, mut prm: List[Float32], kb: Int,
+                      subject: Int) raises:
+    """The rate matrix (column-major, K[i, j] = d x_i / d x_j) of a one- or two-compartment model from one
+    subject's parameters p[pb ..] in the estimator's order."""
+    var w = _catalogue_params(code)
+    for k in range(w):  # small-loop(parameters: the model's 2 to 5)
+        var v = p[pb + k]
+        if not (v > Float32(0)) or not ((v - v) == Float32(0)):
+            raise Error("ValueError: simulate: subject " + String(subject) + ": every parameter of model "
+                        + "one_compartment / two_compartment (oral) must be finite and positive")
+    for k in range(n * n):  # small-loop(states: the n x n matrix, n <= 3)
+        prm[kb + k] = Float32(0)
+    var o = 1 if code == _CAT_ONE_ORAL or code == _CAT_TWO_ORAL else 0
+    var c = o   # the central compartment (0-based)
+    var k10 = p[pb + o] / p[pb + o + 1]
+    if o == 1:
+        var ka = p[pb]
+        prm[kb + 0 + 0 * n] = -ka
+        prm[kb + c + 0 * n] = ka
+    if code == _CAT_ONE or code == _CAT_ONE_ORAL:
+        prm[kb + c + c * n] = -k10
+        return
+    var k12 = p[pb + o + 2] / p[pb + o + 1]
+    var k21 = p[pb + o + 2] / p[pb + o + 3]
+    prm[kb + c + c * n] = -(k10 + k12)
+    prm[kb + c + (c + 1) * n] = k21
+    prm[kb + (c + 1) + c * n] = k12
+    prm[kb + (c + 1) + (c + 1) * n] = -k21
+
+
 def _term_code(kind: String) raises -> Int:
     if kind == "michaelis_menten":
         return PK_TERM_MM
@@ -373,6 +435,8 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
     var method: Int
     var route = PK_ROUTE_IV
     var n: Int
+    var catalogue = _CAT_NONE   # lane pmx-gaps-1: a one- or two-compartment model name
+    var ka_first = False        # lane pmx-gaps-1: three_compartment_oral's params in the estimator's order
     if model == "three_compartment":
         if route_name == "oral":
             route = PK_ROUTE_ORAL
@@ -410,7 +474,47 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
             raise Error("ValueError: simulate: nonlinear terms need method='RK45' or method='BDF'")
         n = 0
     else:
-        raise Error("ValueError: simulate: model must be 'three_compartment' or 'linear'")
+        # lane pmx-gaps-1: the estimator's model names, tested after the two above (an existing call reaches none
+        # of this). 'three_compartment_oral' is model='three_compartment' with route='oral' and the estimator's
+        # parameter order (KA first); the one- and two-compartment models run as linear systems.
+        catalogue = _catalogue_code(model)
+        if model == "three_compartment_oral":
+            if route_name != "iv" and route_name != "oral":
+                raise Error("ValueError: simulate: route must be 'iv' or 'oral'")
+            if method_word is not None and _str(method_word, "method", where, b) != "analytic":
+                raise Error("ValueError: simulate: the three-compartment model is solved in closed form "
+                            + "(method='analytic')")
+            if args[12] is not None or len(args[13]) != 0:
+                raise Error("ValueError: simulate: rate_matrix and terms belong to model='linear'")
+            route = PK_ROUTE_ORAL
+            method = PK_METHOD_ANALYTIC3
+            n = 4
+            ka_first = True
+        elif catalogue != _CAT_NONE:
+            if args[12] is not None or len(args[13]) != 0:
+                raise Error("ValueError: simulate: rate_matrix and terms belong to model='linear'; model='" + model
+                            + "' takes params")
+            if route_name != "iv":
+                raise Error("ValueError: simulate: model='" + model + "' fixes its dosing compartments (use the "
+                            + "oral model for a depot)")
+            if method_word is None:
+                method = PK_METHOD_EXPM
+            else:
+                var mname = _str(method_word, "method", where, b)
+                if mname == "expm":
+                    method = PK_METHOD_EXPM
+                elif mname == "RK45":
+                    method = PK_METHOD_RK45
+                elif mname == "BDF":
+                    method = PK_METHOD_BDF
+                else:
+                    raise Error("ValueError: simulate: method must be 'expm', 'RK45' or 'BDF' for model='" + model
+                                + "'")
+            n = _catalogue_states(catalogue)
+        else:
+            raise Error("ValueError: simulate: model must be 'three_compartment', 'linear', 'one_compartment', "
+                        + "'one_compartment_oral', 'two_compartment', 'two_compartment_oral' or "
+                        + "'three_compartment_oral'")
     # the records
     var rf = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
     var ri = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
@@ -529,12 +633,44 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
     var nparams: Int
     var prm = List[Float32]()
     var spec = List[Int32](length=1 + PK_TERM_WORDS * PK_TERMS_MAX, fill=Int32(0))
-    if method == PK_METHOD_ANALYTIC3:
+    if method == PK_METHOD_ANALYTIC3 and not ka_first:
         if args[11] is None:
             raise Error("ValueError: simulate: model='three_compartment' requires params (CL, V1, Q2, V2, Q3, V3, KA)")
         nparams = PK3_PARAMS
         prm = List[Float32](length=s * nparams, fill=Float32(0))
-        _per_subject(args[11], s, PK3_PARAMS, "params", Float32(0), prm, nparams, 0, context)
+        # lane pmx-gaps-1: the IV route also takes the estimator's six values (CL, V1, Q2, V2, Q3, V3; KA unused)
+        var width = PK3_PARAMS
+        if route == PK_ROUTE_IV:
+            var peek = _f32(args[11], "params", context)
+            if len(peek.shape) >= 1 and peek.shape[len(peek.shape) - 1] == PK3_PARAMS - 1:
+                width = PK3_PARAMS - 1
+            _ = peek^
+        _per_subject(args[11], s, width, "params", Float32(0), prm, nparams, 0, context)
+    elif method == PK_METHOD_ANALYTIC3:
+        # lane pmx-gaps-1: three_compartment_oral, params (KA, CL, V1, Q2, V2, Q3, V3) as the estimator's theta,
+        # into the closed form's order (CL, V1, Q2, V2, Q3, V3, KA)
+        if args[11] is None:
+            raise Error("ValueError: simulate: model='three_compartment_oral' requires params (KA, CL, V1, Q2, V2, "
+                        + "Q3, V3)")
+        nparams = PK3_PARAMS
+        var given = List[Float32](length=s * PK3_PARAMS, fill=Float32(0))
+        _per_subject(args[11], s, PK3_PARAMS, "params", Float32(0), given, PK3_PARAMS, 0, context)
+        prm = List[Float32](length=s * nparams, fill=Float32(0))
+        for i in range(s):  # small-loop(subjects: one parameter row per subject)
+            for k in range(6):  # small-loop(parameters: CL .. V3)
+                prm[i * nparams + k] = given[i * PK3_PARAMS + 1 + k]
+            prm[i * nparams + 6] = given[i * PK3_PARAMS]
+    elif catalogue != _CAT_NONE:
+        # lane pmx-gaps-1: a one- or two-compartment model as the linear system of its rate matrix
+        if args[11] is None:
+            raise Error("ValueError: simulate: model='" + model + "' requires params (the estimator's theta order)")
+        var w = _catalogue_params(catalogue)
+        var given = List[Float32](length=s * w, fill=Float32(0))
+        _per_subject(args[11], s, w, "params", Float32(0), given, w, 0, context)
+        nparams = n * n
+        prm = List[Float32](length=s * nparams, fill=Float32(0))
+        for i in range(s):  # small-loop(subjects: one rate matrix per subject)
+            _catalogue_matrix(catalogue, given, i * w, n, prm, i * nparams, i)
     else:
         var kbuf = _f32(args[12], "rate_matrix", context)
         var kshared = len(kbuf.shape) == 2 and kbuf.shape[0] == kbuf.shape[1]

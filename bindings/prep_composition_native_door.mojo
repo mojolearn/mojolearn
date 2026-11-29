@@ -17,6 +17,7 @@ from bindings.prep_owner_native_door import _owner_kind, prep_owner_python_error
 from bindings.prep_owner_route_unpack import prep_route_context, prep_route_vendor_used
 from bindings.prep_iterimp_native_door import prep_iterimp_call
 from bindings.prep_select_native_door import prep_rfe_call
+from bindings.prep_rank_logreg_door import prep_rank_logreg_call
 from bindings.prep_composition_lifecycle_door import composition_before, composition_after_fit
 from bindings.parallel_public_result_door import parallel_public_result
 from bindings.prep_keys_unpack import prep_keys, PREP_OPN_FIT, PREP_OPN_FIT_TRANSFORM
@@ -78,6 +79,11 @@ def prep_composition_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             if op == PREP_OPN_FIT or op == PREP_OPN_FIT_TRANSFORM:
                 composition_after_fit(model, args[0], run)
             return parallel_public_result(result, operation, PythonObject(None), run).steal_data()
+        elif model is None and operation == "rank_genes_groups":
+            # lane ref-gaps-1: rank_genes_groups(method='logreg'), handed here whole by the encode owner's door
+            # (bindings/prep_markers_native_door.mojo) with the encode context; tested after both estimator
+            # kinds, so no IterativeImputer or RFE call reaches this test.
+            return prep_rank_logreg_call(args, context).steal_data()
         # A class of the encode owner, or a module function: the prep host's
         # prep_encode_native_call serves it.
         raise Error("TypeError: the native composition prep owner does not serve this class")

@@ -60,8 +60,12 @@ from autograd.program_runtime import (
     train_program_extras, FitExtras, parameter_buffers, replay_values_prepared,
 )
 from autograd.program_replay_metadata import PreparedProgramReplay
+from autograd.program import OpsProgram
+from autograd.session_ops_extra import sox_logsumexp
+from std.math import log
 from checks.numerics import identical_sqrt
 from autograd.scvi_sabotage import SCVI_SABOTAGE_KL, SCVI_SABOTAGE_KL_HOST
+from autograd.scvi_sabotage_marginal import SCVI_SABOTAGE_MARGINAL, SCVI_SABOTAGE_MARGINAL_HOST
 from std.memory import unsafe_memcpy
 
 # ---------------------------------------------------------------- the configuration words (the door's ints)
@@ -101,6 +105,8 @@ comptime SCVI_NORMALIZED = 2
 comptime SCVI_PREDICTIVE = 3
 comptime SCVI_ELBO = 4
 comptime SCVI_RECONSTRUCTION = 5
+#: get_marginal_ll (lane ref-gaps-1): the door's op word 7, tested after every older inference word
+comptime SCVI_MARGINAL_LL = 7
 
 
 struct ScviConfig(Copyable, Movable):
@@ -361,6 +367,15 @@ struct _ScviGraph(Movable):
     var reconst: Int
     var kl: Int
     var kl_z: Int
+    # lane ref-gaps-1 (get_marginal_ll's log weights, `log_weight`): the untransformed z sample, and with a latent
+    # library its sample, its posterior (ql_m, ql_v) and its prior (lm, lv). Handles only: the forward records
+    # nothing more for them.
+    var z_raw: Int
+    var lib: Int
+    var ql_m: Int
+    var ql_v: Int
+    var lm: Int
+    var lv: Int
 
     def __init__[E: Exec & Movable & Deinitable](out self, mut s: OpsSession[E], cfg: ScviConfig,
                                                  var hs: List[Int], seed: UInt64) raises:
@@ -384,6 +399,12 @@ struct _ScviGraph(Movable):
         self.reconst = 0
         self.kl = 0
         self.kl_z = 0
+        self.z_raw = 0
+        self.lib = 0
+        self.ql_m = 0
+        self.ql_v = 0
+        self.lm = 0
+        self.lv = 0
 
     def next(mut self) -> Int:
         var h = self.hs[self.at]
@@ -455,6 +476,7 @@ struct _ScviGraph(Movable):
         self.q_v = _op2(s, OPS_ADD, _op1(s, OPS_EXP, self._head(s, h)), self.var_eps)
         var untran = self._sample(s, self.q_m, self.q_v)
         self.z = untran
+        self.z_raw = untran
         if cfg.latent_kind == SCVI_LATENT_LN:
             self.z = _op1(s, OPS_SOFTMAX, untran)
         if latent_only:
@@ -487,6 +509,11 @@ struct _ScviGraph(Movable):
             var t = _op2(s, OPS_SUB, _op2(s, OPS_ADD, _op2(s, OPS_SUB, _op1(s, OPS_LOG, lv), _op1(s, OPS_LOG, ql_v)), r),
                          self.one)
             kl_l = _scale(s, t, Float32(0.5))
+            self.lib = library
+            self.ql_m = ql_m
+            self.ql_v = ql_v
+            self.lm = lm
+            self.lv = lv
         var px = self.z
         for i in range(cfg.layers):  # driver-loop: over decoder layers (model structure)
             var cov = b_dec if c > 0 and (i == 0 or cfg.deep_inject) else 0
@@ -524,6 +551,30 @@ struct _ScviGraph(Movable):
             self.kl_z = _op2(s, OPS_ADD, _op2(s, OPS_MUL, self.kl_weight, self.kl_z), kl_l)
         else:
             self.kl_z = _op2(s, OPS_MUL, self.kl_weight, self.kl_z)
+
+    def log_weight[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], cfg: ScviConfig,
+                                                   shift: Float32) raises -> Int:
+        """get_marginal_ll's importance log weight of each cell's one posterior sample (lane ref-gaps-1; scvi-tools
+        VAE.marginal_ll): log p(x | z, l) + log p(z) - log q(z | x), with a latent library also
+        + log p(l) - log q(l | x), plus `shift` (minus the log of the sample count, so the logsumexp over the
+        samples is the estimate). The 2 pi terms of the two normal densities cancel:
+        log p(z) - log q(z | x) = 0.5 sum_k ((z - q_m)^2 / q_v + log q_v - z^2), z the untransformed sample (the
+        normal whose density q is), and likewise for the library with its prior N(lm, lv). Built after
+        `forward` (evaluation form) for the marginal capture only; (m, 1)."""
+        var dz = _op2(s, OPS_SUB, self.z_raw, self.q_m)
+        var tz = _op2(s, OPS_SUB, _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dz, dz), self.q_v),
+                                       _op1(s, OPS_LOG, self.q_v)), _op2(s, OPS_MUL, self.z_raw, self.z_raw))
+        var lw = _op2(s, OPS_SUB, _scale(s, _row_sum(s, tz), Float32(0.5)), self.reconst)
+        if not cfg.observed_lib:
+            var dq = _op2(s, OPS_SUB, self.lib, self.ql_m)
+            var dp = _op2(s, OPS_SUB, self.lib, self.lm)
+            var tq = _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dq, dq), self.ql_v), _op1(s, OPS_LOG, self.ql_v))
+            var tp = _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dp, dp), self.lv), _op1(s, OPS_LOG, self.lv))
+            lw = _op2(s, OPS_ADD, lw, _scale(s, _op2(s, OPS_SUB, tq, tp), Float32(0.5)))
+        var by = shift
+        comptime if (SCVI_SABOTAGE_MARGINAL and E.IS_DEVICE) or (SCVI_SABOTAGE_MARGINAL_HOST and not E.IS_DEVICE):
+            by = Float32(0)  # SABOTAGE: the -log(n_mc_samples) shift dropped
+        return _op2(s, OPS_ADD, lw, _const(s, 1, 1, by))
 
     def loss[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], weighted: Bool) raises -> Int:
         """The minibatch mean of reconst + kl_weight KL_z + KL_l (weighted) or reconst + KL (the ELBO)."""
@@ -1007,12 +1058,15 @@ struct ScviInferOptions(Copyable, Movable):
     var return_dist: Bool      # get_latent_representation(return_dist=True): (q_m, q_v)
     var transform: List[Int]   # the transform batches (empty: each cell's own batch)
     var genes: List[Int]       # the kept gene positions, ascending and distinct (empty: every gene)
+    var per_pass: Int          # get_marginal_ll's n_mc_samples_per_pass (lane ref-gaps-1; 1 for every other op)
 
     def __init__(out self, ints: List[Int], floats: List[Float64], transform: List[Int], genes: List[Int]) raises:
-        """ints [op, chunk, n_samples, give_mean, return_mean, latent_library, seed lo, seed hi, return_dist];
-        floats [library_size]; the transform batches and the kept genes (lane scvi-3)."""
-        if len(ints) != 9 or len(floats) != 1:
+        """ints [op, chunk, n_samples, give_mean, return_mean, latent_library, seed lo, seed hi, return_dist] and,
+        for get_marginal_ll only, a tenth word n_mc_samples_per_pass (lane ref-gaps-1); floats [library_size];
+        the transform batches and the kept genes (lane scvi-3)."""
+        if (len(ints) != 9 and len(ints) != 10) or len(floats) != 1:
             raise Error("native SCVI: invalid inference descriptor")
+        self.per_pass = ints[9] if len(ints) == 10 else 1
         self.op = ints[0]
         self.chunk = ints[1]
         self.n_samples = ints[2]
@@ -1026,11 +1080,77 @@ struct ScviInferOptions(Copyable, Movable):
         self.genes = genes.copy()
         if self.chunk < 1 or self.n_samples < 1:
             raise Error("ValueError: SCVI: batch_size, n_samples and mc_samples must be positive integers")
+        if self.per_pass < 1:
+            raise Error("ValueError: SCVI: n_mc_samples_per_pass must be a positive integer")
 
 
 def scvi_infer_width(cfg: ScviConfig, io: ScviInferOptions) -> Int:
     """The genes an expression output holds: the kept genes, or every gene."""
     return len(io.genes) if len(io.genes) > 0 else cfg.genes
+
+
+def _marginal_chunk[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], p: OpsProgram, mut replay: PreparedProgramReplay, cin: List[FP], cshape: List[ShapeN],
+    rep: List[FP], params: List[FP], trainable: List[Bool], mut temps: List[Int], mut phs: List[Int], m: Int,
+    P: Int, passes: Int, chunk_index: Int, stage: FP, stage_t: FP, total: FP, return_mean: Bool, dst: Int,
+) raises:
+    """get_marginal_ll over one chunk of m cells (lane ref-gaps-1; scvi-tools VAE.marginal_ll): `passes` replays
+    of the marginal capture, each over the chunk's rows repeated P times (`rep`, filled here once: P copies of each
+    input), so one pass draws P samples of every cell in one launch per op (its own noise per row: the replay's
+    step is chunk_index * passes + pass). Pass t's m * P log weights (output 8, minus log n_mc_samples) land at
+    samples t P .. t P + P - 1 of the sample-major stage; then ONE transpose to (m, samples) and ONE logsumexp per
+    cell over its samples (the max-shift fold of session_ops_extra, one fixed order) give each cell's estimate:
+    added to `total` (return_mean) or written to `dst` (m words)."""
+    var inputs = cin.copy()
+    var shapes = cshape.copy()
+    if P > 1:
+        for j in range(len(cin)):  # small-loop(the program's three or four inputs)
+            var width = cshape[j].cols()
+            for r in range(P):  # small-loop(P: the samples a pass draws): one copy launch each, once per chunk
+                var c = Args()
+                c.p0 = cin[j]
+                c.p1 = rep[j] + r * m * width
+                s.ex.launch[OP_COPY](c, m * width)
+            inputs[j] = rep[j]
+            shapes[j] = ShapeN.matrix(m * P, width)
+    for t in range(passes):  # driver-loop: over the passes (each replay is one launch per op over m * P rows)
+        s._drop_temps(temps)
+        temps.clear()
+        phs.clear()
+        s.tape.reset()
+        var o = replay_values_prepared(s, p, replay, inputs, shapes, params, trainable, temps, phs,
+                                       chunk_index * passes + t)
+        var c = Args()
+        c.p0 = s.tape.value_of(s.ex, s.tensor(o[8]))
+        c.p1 = stage + t * P * m
+        s.ex.launch[OP_COPY](c, m * P)
+    scvi_marginal_reduce(s, stage, stage_t, passes * P, m, total, return_mean, dst)
+
+
+def scvi_marginal_reduce[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], stage: FP, stage_t: FP, samples: Int, m: Int, total: FP, return_mean: Bool, dst: Int,
+) raises:
+    """get_marginal_ll's reduction of one chunk (lane ref-gaps-1): the sample-major (samples, m) log weights at
+    `stage` transposed into `stage_t`, then each cell's logsumexp over its samples (session_ops_extra's max-shift
+    fold); their sum added to the one word `total` (return_mean) or the m estimates written to host `dst`.
+    Checked by checks/native_tests/scvi_marginal_reduce.mojo."""
+    # (samples, m) -> (m, samples): each cell's log weights contiguous
+    var tr = Args()
+    tr.p0 = stage
+    tr.p1 = stage_t
+    tr.i0 = samples
+    tr.i1 = m
+    tr.i2 = 1
+    s.ex.launch[OP_AG_TRANSPOSE](tr, samples * m)
+    var lw = s.tape.variable_nd(s.ex, stage_t, ShapeN.matrix(m, samples), False)
+    var lse = sox_logsumexp(s.tape, s.ex, lw, 1, False)
+    if return_mean:
+        var a = Args()
+        a.p0 = s.tape.value_of(s.ex, s.tape.sum(s.ex, lse))
+        a.p1 = total
+        s.ex.launch[OP_AG_ACCUMULATE](a, 1)
+    else:
+        s.ex.download(FP(unsafe_from_address=dst), s.tape.value_of(s.ex, lse), m)
 
 
 def scvi_infer[E: Exec & Movable & Deinitable](
@@ -1073,6 +1193,13 @@ def scvi_infer[E: Exec & Movable & Deinitable](
     var latent_only = io.op == SCVI_LATENT
     var ln_mean = latent_only and io.give_mean and not io.return_dist and cfg.latent_kind == SCVI_LATENT_LN
     var scored = io.op == SCVI_ELBO or io.op == SCVI_RECONSTRUCTION
+    # lane ref-gaps-1: get_marginal_ll. P samples per pass (each pass ONE replay over the chunk's rows repeated P
+    # times: every op one launch over m * P rows, each row its own noise), ceil(S / P) passes (scvi-tools' count),
+    # the log weights staged sample-major, one transpose and one logsumexp per chunk.
+    var marginal = io.op == SCVI_MARGINAL_LL
+    var P = min(io.per_pass, S) if marginal else 1
+    var passes = (S + P - 1) // P if marginal else 1
+    var S_all = passes * P
     var s = OpsSession[E](ex^, False)
     var owned = List[FP]()
     try:
@@ -1127,6 +1254,9 @@ def scvi_infer[E: Exec & Movable & Deinitable](
             outs = [g.q_m, g.z, g.q_v]
         else:
             outs = [g.q_m, g.z, g.px_scale, g.px_rate, g.theta, g.pi, g.reconst, g.kl]
+            if marginal:
+                # output 8: each cell's log weight minus log n_mc_samples (scvi-tools subtracts log n_mc_samples)
+                outs.append(g.log_weight(s, cfg, -Float32(log(Float64(S)))))
         var pid = s.capture(ins, outs)
         var p = s.program(pid)
         var params = parameter_buffers(s, p)
@@ -1155,7 +1285,7 @@ def scvi_infer[E: Exec & Movable & Deinitable](
             draws = S * T
         elif io.op == SCVI_PREDICTIVE:
             draws = S
-        var width = K if latent_only else (1 if scored else G)
+        var width = K if latent_only else (1 if scored or marginal else G)
         var acc = s.ex.alloc(max(1, m0 * width))  # one chunk's sum over draws (or its staging)
         owned.append(acc)
         var ln_draw = dummy_ptr()
@@ -1172,6 +1302,22 @@ def scvi_infer[E: Exec & Movable & Deinitable](
             owned.append(stage)
             stage_t = s.ex.alloc(S * m0 * Gk)  # the same, samples last
             owned.append(stage_t)
+        # get_marginal_ll (lane ref-gaps-1): the chunk's log weights sample-major and transposed, and with P > 1 the
+        # chunk's inputs repeated P times (one copy per chunk, read by every pass)
+        var rep = List[FP]()
+        if marginal:
+            stage = s.ex.alloc(S_all * m0)
+            owned.append(stage)
+            stage_t = s.ex.alloc(S_all * m0)
+            owned.append(stage_t)
+            if P > 1:
+                var widths: List[Int] = [G, B, B]
+                if labelled:
+                    widths.append(L)
+                for j in range(len(widths)):  # small-loop(the program's three or four inputs)
+                    var buf = s.ex.alloc(P * m0 * widths[j])
+                    owned.append(buf)
+                    rep.append(buf)
         var total = s.ex.alloc(1)  # ELBO / reconstruction: the sum over cells
         owned.append(total)
         var zf = Args()
@@ -1200,6 +1346,13 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                 if labelled:
                     cin.append(lb + start * L)
                     cshape.append(ShapeN.matrix(m, L))
+                if marginal:
+                    # lane ref-gaps-1: tested once per chunk (outside the draws loop of every older method)
+                    _marginal_chunk(s, p, replay, cin, cshape, rep, params, trainable, temps, phs, m, P, passes,
+                                    chunk_index, stage, stage_t, total, io.return_mean, dst + 4 * start)
+                    start += m
+                    chunk_index += 1
+                    continue
                 if io.op == SCVI_NORMALIZED and not per_sample:
                     var af = Args()
                     af.p0 = acc
@@ -1327,6 +1480,16 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                 s.ex.download(FP(unsafe_from_address=dst), total, 1)
                 written = 1
             elif scored:
+                written = n
+            elif marginal and io.return_mean:
+                # lane ref-gaps-1: the mean over cells of the estimates (higher is better, as the ELBO here)
+                var sc = Args()
+                sc.p0 = total
+                sc.f0 = Float32(1) / Float32(n)
+                s.ex.launch[OP_SCALE](sc, 1)
+                s.ex.download(FP(unsafe_from_address=dst), total, 1)
+                written = 1
+            elif marginal:
                 written = n
             elif latent_only:
                 written = (2 if io.return_dist else 1) * n * K

@@ -230,7 +230,10 @@ def _(ml, X, yc, yr, Xh=None):
     lvs = ml.Louvain(resolution=1.0, label_order="size").fit_predict(A)
     # lane sc-cyto-2: use_weights=False (every edge at weight 1) on the dense graph, directed=True admitted
     uw = ml.Leiden(resolution=1.0, use_weights=False, directed=True).fit(A)
-    return _fit(dict(lab_s=_h(ls), lab_lvs=_h(lvs), lab_uw=_h(uw.labels_), q_uw=_h(np.float32(uw.quality_)),
+    # lane ref-gaps-1: leidenalg's RBER (CPM at the density-scaled resolution) on the weighted graph
+    rb = ml.Leiden(resolution=2.0, objective_function="RBERVertexPartition").fit(A)
+    return _fit(dict(lab_rb=_h(rb.labels_), q_rb=_h(np.float32(rb.quality_)),
+                     lab_s=_h(ls), lab_lvs=_h(lvs), lab_uw=_h(uw.labels_), q_uw=_h(np.float32(uw.quality_)),
                      lab=_h(m.labels_), q=_h(np.float32(m.quality_)), it=_h(np.int64(m.n_iterations_)),
                      lab_r=_h(r.labels_), q_r=_h(np.float32(r.quality_)),
                      lab_c=_h(c.labels_), q_c=_h(np.float32(c.quality_)),
@@ -353,7 +356,8 @@ def _(ml, X, yc, yr, Xh=None):
     square grid (cocircular) and of collinear points; the kNN graph with the spectral transform; the radius
     graph with the diagonal and a percentile; the Delaunay graph pruned to a radius interval. Lane spatial-3:
     Squidpy's grid coordinates (a hexagonal array with one and three rings, the square one with two), the
-    cosine transform, the kNN and radius graphs of 3-D points. Both CSR graphs of each are hashed."""
+    cosine transform, the kNN and radius graphs of 3-D points. Lane spatial-4: the 3-D Delaunay graph (a seeded
+    cloud, a cospherical lattice, its grid rings). Both CSR graphs of each are hashed."""
     pts, grid, line = _neighbors_spatial_points()
 
     def both(pair):
@@ -365,6 +369,8 @@ def _(ml, X, yc, yr, Xh=None):
     hexa = np.ascontiguousarray(np.stack([(hx + np.float32(0.5) * (hy % 2)).ravel(),
                                           (hy * np.float32(np.sqrt(3.0) / 2.0)).ravel()], axis=1).astype(np.float32))
     cube = (np.random.default_rng(20261130).random((300, 3)) * 10.0).astype(np.float32)
+    lat3 = np.ascontiguousarray(np.stack(np.meshgrid(*[np.arange(4, dtype=np.float32)] * 3, indexing="ij"),
+                                         axis=-1).reshape(-1, 3))
     return _fit(dict(
         dt=both(ml.spatial_neighbors(pts, delaunay=True)),
         grid=both(ml.spatial_neighbors(grid, delaunay=True)),
@@ -378,6 +384,12 @@ def _(ml, X, yc, yr, Xh=None):
         cos=both(ml.spatial_neighbors(pts, n_neighs=6, transform="cosine")),
         knn3=both(ml.spatial_neighbors(cube, n_neighs=8)),
         rad3=both(ml.spatial_neighbors(cube, radius=1.5, percentile=80.0)),
+        # lane spatial-4 (2026-11-29; RECORD OWED): the 3-D Delaunay graph of the seeded cloud (general position:
+        # the star's pivots), of a 4 x 4 x 4 lattice (every cube cospherical: the polygon faces) with the
+        # diagonal and the spectral transform, and the lattice's grid rings on the 3-D Delaunay base
+        dt3=both(ml.spatial_neighbors(cube, delaunay=True)),
+        dt3l=both(ml.spatial_neighbors(lat3, delaunay=True, set_diag=True, transform="spectral")),
+        dt3r=both(ml.spatial_neighbors(lat3, coord_type="grid", delaunay=True, n_rings=2)),
     ))
 
 
@@ -402,9 +414,12 @@ def _(ml, X, yc, yr, Xh=None):
 
     def cols(res):
         return _h(*[np.asarray(v) for v in res.values()])
+    # lane fixtures-light-2, 2026-11-29: 8 permutations each (were 40 and 20): the draws, the per-replicate sort, the
+    # folded count and both corrections run for any count (one replicate batch, SA_BATCH_WORDS), and both arms
+    # (`_sa_sfin`, n - 1 for n) move the statistic itself
     return _fit(dict(
-        moran=cols(ml.spatial_autocorr(vals, knn, n_perms=40, seed=3)),
-        geary=cols(ml.spatial_autocorr(vals, dt, mode="geary", n_perms=20, seed=5, corr_method="bonferroni",
+        moran=cols(ml.spatial_autocorr(vals, knn, n_perms=8, seed=3)),
+        geary=cols(ml.spatial_autocorr(vals, dt, mode="geary", n_perms=8, seed=5, corr_method="bonferroni",
                                        alternative="greater")),
         raw=cols(ml.spatial_autocorr(vals, knn, genes=[1, 0], transformation=False, two_tailed=True)),
     ))
@@ -421,10 +436,13 @@ def _(ml, X, yc, yr, Xh=None):
     """ripley (lane spatial-2, 2026-11-29; RECORD OWED): Squidpy's F (the hull, its rejection sampling, the
     k-NN histogram), G, and L on the convex hull; spatstat's K with the border correction on the hull and the
     isotropic and translation corrections on the bounding box. Small simulation counts: each code path once.
-    Lane spatial-3: L and translation-corrected K of one cluster at short radii (the cell-grid pairs)."""
+    Lane spatial-3: L and translation-corrected K of one cluster at short radii (the cell-grid pairs). Lane
+    spatial-4: G and F from the clusters' and the simulations' grids, the hull of three blocks."""
     pts, _grid, _line = _neighbors_spatial_points()
     cl = _neighbors_spatial_clusters(pts)
     one = np.zeros(len(pts), np.int32)
+    half = (pts[:, 0] >= np.float32(5.0)).astype(np.int32)
+    many = (np.random.default_rng(20261201).random((2100, 2)) * 10.0).astype(np.float32)
 
     def res(r):
         return _h(*[np.asarray(v) for k, v in r.items() if k not in ("clusters", "area")])
@@ -443,6 +461,13 @@ def _(ml, X, yc, yr, Xh=None):
         lg=res(ml.ripley(pts, one, mode="L", n_simulations=2, n_observations=200, max_dist=0.6, n_steps=6, seed=13)),
         ktg=res(ml.ripley(pts, one, mode="K", edge_correction="translation", window="bbox", n_simulations=2,
                           n_observations=200, support=np.linspace(0, 0.6, 4, dtype=np.float32), seed=14)),
+        # lane spatial-4 (RECORD OWED): G of two halves (about 150 points each) and F of one cluster with 200
+        # observations, so the clusters' and the simulations' grids pay (the capped grid k-NN); the hull of 2100
+        # seeded points (three blocks of sorted points, then the chain over their chains)
+        gg=res(ml.ripley(pts, half, mode="G", n_neigh=1, n_simulations=2, n_observations=200, n_steps=10, seed=15)),
+        fg=res(ml.ripley(pts, one, mode="F", n_simulations=2, n_observations=200, n_steps=10, seed=16)),
+        hb=res(ml.ripley(many, np.zeros(len(many), np.int32), mode="F", n_simulations=1, n_observations=50,
+                         n_steps=6, seed=17)),
     ))
 
 
@@ -455,8 +480,10 @@ def _(ml, X, yc, yr, Xh=None):
     cl = _neighbors_spatial_clusters(pts)
     knn = ml.spatial_neighbors(pts, n_neighs=6)[0]
     libs = (np.arange(len(pts)) % 2).astype(np.int32)
-    z, c = ml.nhood_enrichment(cl, knn, n_perms=30, seed=3)
-    zl, cl2 = ml.nhood_enrichment(cl, knn, libraries=libs, n_perms=20, seed=4)
+    # lane fixtures-light-2, 2026-11-29: 6 permutations each (were 30 and 20): the draws, the sort within libraries
+    # and Welford's fold run for any count, and the ddof arms (`_nh_z`) still differ (6 against 5)
+    z, c = ml.nhood_enrichment(cl, knn, n_perms=6, seed=3)
+    zl, cl2 = ml.nhood_enrichment(cl, knn, libraries=libs, n_perms=6, seed=4)
     occ, iv = ml.co_occurrence(pts, cl, interval=8)
     occ2, iv2 = ml.co_occurrence(pts, cl, interval=np.array([2.0, 0.5, 1.0], np.float32))
     return _fit(dict(nh=_h(z, c), lib=_h(zl, cl2), occ=_h(occ, iv), given=_h(occ2, iv2)))

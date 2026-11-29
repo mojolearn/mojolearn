@@ -31,7 +31,7 @@ vendor draws the same numbers for the same seed whatever the launch shape.
 """
 from nlme.arith import ml, ad, sb, dv, lg, sq, sqr, is_finite32, nan32
 from nlme.layout import (
-    MQ, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, RF_TIME, RF_DV, RF_STRIDE, WS_STRIDE,
+    MK, MQ, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, RF_TIME, RF_DV, RF_STRIDE, WS_STRIDE, WS_STRIDE3,
     DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
 )
 from nlme.small_linalg import Vec8, dot5
@@ -40,12 +40,14 @@ from nlme.subject import individual, subject_dose, eta_grad, resid_var, inner_se
 from checks.numerics import identical_cos
 
 
-def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF,
-                             eta: NF, posthoc: Bool, residuals: Bool, dg: NF):
+def nlme_subject_diagnostics[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF,
+                                         scratch: NF, eta: NF, posthoc: Bool, residuals: Bool, dg: NF):
     """PRED and IPRED of every record of the subject (DG_* words of each
     record), IWRES and CWRES of its observations when `residuals`. With
     `posthoc` the etas are first searched (the FOCEI conditional mode, from
     the given eta: NONMEM's POSTHOC step after FO) and written back."""
+    # the per-record scratch stride at the spec's width (lane pmx-gaps-1; WS_STRIDE at width MK)
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var par = subject_params(s, phi, cov)
     var et = Vec8(0.0)
     for a in range(s.q):
@@ -83,7 +85,7 @@ def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int,
         var sd = sq(vc)
         var g = eta_grad(s, ind, fj)
         var e = sb(y, sb(ipred, dot5(g, et, s.q)))
-        var base = r * WS_STRIDE
+        var base = r * WS
         scratch[base] = dv(e, sd)
         for m in range(s.q):
             var acc = Float32(0.0)
@@ -99,7 +101,7 @@ def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int,
         for r in range(r0, r1):
             if not _is_obs(ri, r):
                 continue
-            var base = r * WS_STRIDE
+            var base = r * WS
             var vj = scratch[base + 1 + m]
             var t = ml(vj, pi)
             var rj = sq(ad(Float32(1.0), sqr(t)))
@@ -114,7 +116,7 @@ def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int,
                 scratch[base + 1 + m2] = x
     for r in range(r0, r1):
         if _is_obs(ri, r):
-            dg[r * DG_STRIDE + DG_CWRES] = scratch[r * WS_STRIDE]
+            dg[r * DG_STRIDE + DG_CWRES] = scratch[r * WS]
 
 
 def nlme_subject_stats(ri: NI, dg: NF, r0: Int, r1: Int, eta: NF, q: Int, dst: NF):
@@ -167,7 +169,7 @@ def nlme_normal(seed: UInt64, stream: UInt64, idx: UInt64) -> Float32:
     return ml(rad, identical_cos(ml(Float32(6.2831854820251465), u2)))
 
 
-def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
+def nlme_subject_simulate[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
                           subject: Int, replicate: Int, n_sub: Int, eta_out: NF, y_out: NF):
     """Simulated DV of each observation record (NaN elsewhere) under the
     model at phi, with this subject's eta drawn from N(0, OMEGA) and written

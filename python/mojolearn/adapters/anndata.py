@@ -622,9 +622,10 @@ FUNCTIONS = (
             Rank the genes by the absolute value of the score.
         pts : bool, default False
             Also store the fraction of cells expressing each gene, per group (and in the rest).
-        method : {"t-test", "wilcoxon", "t-test_overestim_var"}, default "t-test"
-            Welch's t-test, the Wilcoxon rank-sum test, or Welch's t-test with the group's variance
-            taken over the rest's cell count.
+        method : {"t-test", "wilcoxon", "t-test_overestim_var", "logreg"}, default "t-test"
+            Welch's t-test, the Wilcoxon rank-sum test, Welch's t-test with the group's variance
+            taken over the rest's cell count, or Scanpy's logistic regression (``names`` and ``scores``
+            only, with LogisticRegression's own defaults).
         tie_correct : bool, default False
             Apply the tie correction to the Wilcoxon variance.
         corr_method : {"benjamini-hochberg", "bonferroni"}, default "benjamini-hochberg"
@@ -1114,7 +1115,8 @@ def _rank_genes(adata, args, result, names):
     value = {"params": dict(_args(args, names), use_raw=False)}
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
-        value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
+        if stat in result:  # method='logreg' returns scores only, as Scanpy's (lane ref-gaps-1)
+            value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
     for stat in ("pts", "pts_rest"):  # pts=True: Scanpy's genes x groups data frames (a transposed view)
         if stat in result:
             value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names, columns=groups)

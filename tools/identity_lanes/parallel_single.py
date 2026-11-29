@@ -895,7 +895,17 @@ def _(ml, X, yc, yr, Xh=None):
     boosting regressor (the cross-val lane's estimator), held to the serial model_selection.cross_val_score."""
     from mojolearn.parallel_model_selection import cross_val_score
     # lane fixtures-light-1, 2026-11-29: 2 trees a fold (was 8), as the cross-val lane since lane verify-light-1:
-    # the lane is the driver's folds and their order, not the size of a fold's fit (10 s a cell on the L40S table)
+    # the lane is the driver's folds and their order, not the size of a fold's fit (10 s a cell on the L40S table).
+    # lane fixtures-light-2, 2026-11-29 (the boost_fused_cursor arms, coverage_sabotage.tsv): 2 is the smallest
+    # count at which they CAN fire and the one at which they do: tree 1 never reads the cursor (it learns from the
+    # base), the arms change the cursor tree 1's leaves leave (host: identical_mul_add(leaf, 0.03, cursor), one
+    # rounding, gbdt/host/gbdt_oracle.mojo rescale_apply_leaves_host; device: fma in
+    # gbdt/methods/kernel_add_model_value.mojo), and tree 2's RMSE gradients are cursor - y on every training
+    # row, summed in float32 (`_rmse_leaf_value(w: Float32, g: Float32, ...)`, gbdt_oracle.mojo) into 16 leaves
+    # in each of 3 folds, so a one-ulp cursor change on the rows where the two roundings differ (a fraction of
+    # every fold's ~13,000 rows at rate 0.03) reaches tree 2's leaf sums and the fold's held-out predictions.
+    # The stored model keeps the rounded leaves, so a single tree could not move the scores. If the release's
+    # sabotage run reads the arm unmoved here, 3 trees is the next count (one command: that arm on this lane).
     scores = np.asarray(cross_val_score(_gbdt(ml.GradientBoostingRegressor, n_estimators=2, max_depth=4), X, yr,
                                         devices=_PARALLEL_SINGLE_DEVICES, cv=3), dtype=np.float64)
     serial = np.asarray(ml.model_selection.cross_val_score(_gbdt(ml.GradientBoostingRegressor, n_estimators=2,
@@ -909,19 +919,23 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("psd-neural-trainer-ckpt")
 def _(ml, X, yc, yr, Xh=None):
-    """ParallelNeuralTrainer over the neural-trainer-unfused lane's SmallMLPTrainer, one device, three logical
+    """ParallelNeuralTrainer over the neural-trainer-unfused lane's SmallMLPTrainer, one device, two logical
     shards: two steps, `export_gradients` and `checkpoint`, then `from_checkpoint` and a third step on the
     restored and the live trainer, whose gradients and checkpoints must agree."""
     from mojolearn.parallel_training import ParallelNeuralTrainer
     dev = _PARALLEL_SINGLE_DEVICES
     w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
          for s in ((16, 8), (16,), (3, 16), (3,))]
-    Xm = np.ascontiguousarray(X[:576, :8])
-    t = _three_class(X[:576])
-    steps = [[(Xm[192 * s + 64 * k: 192 * s + 64 * (k + 1)], t[192 * s + 64 * k: 192 * s + 64 * (k + 1)])
-              for k in range(3)] for s in range(3)]
+    # lane fixtures-light-2, 2026-11-29: two logical shards (was three; 11.5 s a cell on the L40S table, per-shard
+    # setup, not rows): the ordered fold still adds two shard totals (the ordered_gradient_sum_cpu arm adds one to
+    # the first folded total), every shard gradient runs the small-MLP adds (the small_mlp_add arm), and the
+    # checkpoint, restore and third step are unchanged
+    Xm = np.ascontiguousarray(X[:384, :8])
+    t = _three_class(X[:384])
+    steps = [[(Xm[128 * s + 64 * k: 128 * s + 64 * (k + 1)], t[128 * s + 64 * k: 128 * s + 64 * (k + 1)])
+              for k in range(2)] for s in range(3)]
     m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "identity_break", "order": "sequential"})
-    with ParallelNeuralTrainer(m, devices=dev, logical_shards=3) as tr:
+    with ParallelNeuralTrainer(m, devices=dev, logical_shards=2) as tr:
         for shards in steps[:2]:  # glue: two driver steps
             tr.train_step(shards)
         grads = _parallel_single_flat(tr.export_gradients())

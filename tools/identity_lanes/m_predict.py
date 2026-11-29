@@ -162,8 +162,11 @@ def _(ml, X, yc, yr, Xh=None):
     """EllipticEnvelope.fit_predict on 400 fixture rows: the labels and the state that same call fitted
     (location_, covariance_, offset_). w3-fix-11, 2026-11-25: the labels alone are +1/-1 and a one-ulp
     fault in the robust covariance (arm coverage-gate-x_decomp-add_gemm-cpu) cannot flip one, so the lane
-    read unmoved; the fitted state is the call's continuous result and moves with any fault it reaches."""
-    S = np.ascontiguousarray(X[:400, :6])
+    read unmoved; the fitted state is the call's continuous result and moves with any fault it reaches.
+    lane fixtures-light-2, 2026-11-29: the rows are x-decomp-robust-cov's `_decomp_mcd_core` (280 core rows = h,
+    120 pushed out; tools/identity_lanes/decomp.py), on which each kept C-step candidate stops after one step;
+    the 5 % the contamination labels -1 are outlier rows, so fit_predict still returns both labels."""
+    S = _decomp_mcd_core(X, 400, 6, 280)
     e = ml.EllipticEnvelope(contamination=0.05, random_state=1, support_fraction=0.7)
     labels = e.fit_predict(S)
     return _fit(dict(fit_predict=_m_predict_h(labels),

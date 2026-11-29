@@ -11,7 +11,6 @@ import pytest
 
 from mojolearn import _backend
 from mojolearn import importers
-from mojolearn.importers import UnsupportedModel
 from mojolearn.tests import _onnx_fixture as fx
 
 
@@ -186,13 +185,17 @@ def test_import_scatter_nd_and_nms(tmp_path):
     np.testing.assert_array_equal(_i32(sel), np.array([[0, 0, 3], [0, 0, 0], [-1, -1, -1]], dtype=np.int32))
 
 
-def test_import_refuses_a_reader_of_nms(tmp_path):
+@needs_binding
+def test_import_a_reader_of_nms(tmp_path):
+    # lane onnx-ops-5: a node reading selected_indices is imported (autograd/import_padded.mojo); a Cast keeps the
+    # rows, and the output's rows past the selected count are set to 0 (a float output)
     path = _nms_model(str(tmp_path / "nms_read.onnx"), True)
-    with pytest.raises(UnsupportedModel) as e:
-        importers.import_model(path)
-    names = [p[0] for p in e.value.problems]
-    assert "nms" in names, str(e.value)
-    assert "selected_indices read by another node is not supported" in str(e.value)
+    prog = importers.import_model(path)
+    assert tuple(prog.outputs[1][1]) == (3, 3) and prog.outputs[1][2] == "float32"
+    x = np.zeros((4, 2), dtype=F)
+    u = np.zeros((3, 2), dtype=F)
+    _, rows = prog.run(x, u, np.asarray([[_SCORES]], dtype=F))
+    np.testing.assert_array_equal(np.asarray(rows), np.array([[0, 0, 3], [0, 0, 0], [0, 0, 0]], dtype=F))
 
 
 @needs_binding

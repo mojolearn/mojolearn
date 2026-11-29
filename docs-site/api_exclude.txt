@@ -385,7 +385,6 @@ TreeExplainer.shap_interaction_values	not yet in a release verification
 Session.gamma_sample	not yet in a release verification
 Session.poisson_sample	not yet in a release verification
 SCVI	not yet in a release verification
-SCVI.get_marginal_ll	refused by name (importance-sampled marginal likelihood not built)
 SCVI.save	not yet in a release verification (audit-api: writes the model directory's npz)
 SCVI.load	not yet in a release verification (audit-api: reads the model directory's npz)
 # scvi-2 end

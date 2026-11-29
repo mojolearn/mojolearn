@@ -1,0 +1,24 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+index 64ed66405b..5ca16cb3f6 100644
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -727,6 +727,9 @@ def _rp_fg_grid(t: Int, g: GA):
+     var hist = _i(g, R_HIST)
+     for j in range(kk):
+         var b = _rp_hist_bin(g, identical_sqrt(kd.unsafe_load(t * kk + j)))
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-ripley-fg-grid-cpu (lane spatial-4): a grid query's distance is counted one bin up, the CPU bindings only
++            b = b + 1 if b >= 0 and b < s - 2 else b
+         if b >= 0:
+             _rp_count(hist, c * s + b)
+ 
+@@ -750,6 +753,9 @@ def _rp_fg_sim_grid(t: Int, g: GA):
+                          _cell_axis(xq.unsafe_load(2 * q + 1), _m(g, M_Y0), h, gy), 0, gx, gy, 1, h,
+                          _f(g, R_SUP).unsafe_load(s - 1))
+     var b = _rp_hist_bin(g, identical_sqrt(kd.unsafe_load(t)))
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-ripley-fg-grid-cpu (lane spatial-4): a grid query's distance is counted one bin up, the CPU bindings only
++        b = b + 1 if b >= 0 and b < s - 2 else b
+     if b >= 0:
+         _rp_count(_i(g, R_SHIST), rl * s + b)
+ 

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The device column's operations (lane nlme-1; `_mojolearn_nlme`)."""
-from nlme.layout import SP_METHOD, METHOD_FOCEI
+"""The device column's operations (lane nlme-1; `_mojolearn_nlme`).
+
+Lane pmx-gaps-1: every operation picks the backend's derivative width once per public call from the model code
+(nlme/layout.mojo `model_width`) and runs that instantiation of the backend and its kernels."""
+from nlme.layout import SP_METHOD, SP_MODEL, METHOD_FOCEI, MK, MK3, model_width
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest, nlme_fit_on, nlme_predict_on, nlme_simulate_on
@@ -11,44 +14,73 @@ from nlme.saem_driver import saem_fit_on, saem_seed, SAEM_TAG_MCMC, SAEM_TAG_IS
 from nlme.saem_device import SaemDevice
 
 
+@always_inline
+def _three(req: NlmeRequest) -> Bool:
+    return model_width(Int(req.spec[SP_MODEL])) == MK3
+
+
+def _device_fit[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
+    var n_sub = rec.n_sub
+    var be = NlmeDevice[K](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    var res = nlme_fit_on(be, req, n_sub)
+    _ = be^
+    return res^
+
+
+def _device_predict[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+    var be = NlmeDevice[K](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    var dg = nlme_predict_on(be, req)
+    _ = be^
+    return dg^
+
+
+def _device_simulate[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+    var be = NlmeDevice[K](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    var dv = nlme_simulate_on(be, req)
+    _ = be^
+    return dv^
+
+
+def _device_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+    # lane saem-1: SAEM's passes on their own device backend (its own upload of the records), the
+    # linearisation, conditional modes and diagnostics on the family's FOCEI device backend
+    var n_sub = rec.n_sub
+    var n_obs = rec.n_obs
+    saem_check(st, n_sub)
+    var cls = saem_classes(req.spec, req.sh)
+    var sb = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), rec, req.sh.p,
+                           cls.bmask.copy(), st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC),
+                           saem_seed(st.seed, SAEM_TAG_IS))
+    var spec = req.spec.copy()
+    spec[SP_METHOD] = Int32(METHOD_FOCEI)
+    var be = NlmeDevice[K](spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    var res = saem_fit_on(sb, be, req, st, cls, n_sub, n_obs)
+    _ = be^
+    _ = sb^
+    return res^
+
+
 struct NlmeDeviceColumn(NlmeColumn):
     @staticmethod
     def fit(var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
-        var n_sub = rec.n_sub
-        var be = NlmeDevice(req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
-        var res = nlme_fit_on(be, req, n_sub)
-        _ = be^
-        return res^
+        if _three(req):
+            return _device_fit[MK3](rec^, req)
+        return _device_fit[MK](rec^, req)
 
     @staticmethod
     def predict(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
-        var be = NlmeDevice(req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
-        var dg = nlme_predict_on(be, req)
-        _ = be^
-        return dg^
+        if _three(req):
+            return _device_predict[MK3](rec^, req)
+        return _device_predict[MK](rec^, req)
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
-        var be = NlmeDevice(req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
-        var dv = nlme_simulate_on(be, req)
-        _ = be^
-        return dv^
+        if _three(req):
+            return _device_simulate[MK3](rec^, req)
+        return _device_simulate[MK](rec^, req)
 
     @staticmethod
     def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
-        # lane saem-1: SAEM's passes on their own device backend (its own upload of the records), the
-        # linearisation, conditional modes and diagnostics on the family's FOCEI device backend
-        var n_sub = rec.n_sub
-        var n_obs = rec.n_obs
-        saem_check(st, n_sub)
-        var cls = saem_classes(req.spec, req.sh)
-        var sb = SaemDevice(req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), rec, req.sh.p,
-                            cls.bmask.copy(), st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC),
-                            saem_seed(st.seed, SAEM_TAG_IS))
-        var spec = req.spec.copy()
-        spec[SP_METHOD] = Int32(METHOD_FOCEI)
-        var be = NlmeDevice(spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
-        var res = saem_fit_on(sb, be, req, st, cls, n_sub, n_obs)
-        _ = be^
-        _ = sb^
-        return res^
+        if _three(req):
+            return _device_fit_saem[MK3](rec^, req, st)
+        return _device_fit_saem[MK](rec^, req, st)

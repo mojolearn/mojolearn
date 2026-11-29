@@ -15,11 +15,12 @@ from x_neighbors.spatial_par import (
     SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL, SP_INFO_WORDS,
     SP_REFUSE_DUPLICATE, SP_REFUSE_RANGE, sp_float_below, sp_float_above, SP_TRANSFORM_COSINE,
 )
+from x_neighbors.spatial_par import SP_REFUSE_COPLANAR
 
 
 @fieldwise_init
 struct SpatialGraphRequest(Copyable, Movable):
-    """`coords`: the address of n x 2 C-order float32 coordinates (finite). `source`: SP_SOURCE_*. `k`: the
+    """`coords`: the address of n x dim C-order float32 coordinates (finite). `source`: SP_SOURCE_*. `k`: the
     neighbours of the kNN source. `radius`: the radius source's radius (its largest end when an interval is
     given). `interval`: prune the edges whose distance is outside [lo, hi]. `percentile` < 0: none. The
     double words are the caller's values as given; the float32 bounds the image compares with are derived
@@ -78,11 +79,13 @@ def spatial_graph_room(request: SpatialGraphRequest) -> Int:
     if request.source == SP_SOURCE_KNN:
         room = max(n * request.k + diag, 1)
     elif request.source == SP_SOURCE_DELAUNAY:
-        room = max(6 * n + diag, 2)
+        # lane spatial-4: a 3-D Delaunay graph of points in general position averages about 15.5 neighbours
+        # (16 n directed entries); its worst case is quadratic, which the counted second run takes
+        room = max((16 if request.dim == 3 else 6) * n + diag, 2)
     else:
         room = max(8 * n + diag, 1)
     if request.grid:
-        var deg = request.k if request.source == SP_SOURCE_KNN else 6
+        var deg = request.k if request.source == SP_SOURCE_KNN else (16 if request.dim == 3 else 6)
         var r = request.n_rings
         room = max(room, n * (deg * r * (r + 1) // 2) + diag)
     if request.transform == SP_TRANSFORM_COSINE:
@@ -137,6 +140,11 @@ def spatial_graph_run(driver: XnDriver, request: SpatialGraphRequest) raises -> 
                         "binary digit of their smallest nonzero one; these span 2^"
                         + String(xn_i32_word(info_at, 4)) + ". Round the coordinates (for example to a pixel "
                         "or micron grid) first")
+        if code == SP_REFUSE_COPLANAR:
+            raise Error("ValueError: spatial_neighbors: delaunay=True with three coordinate columns needs points "
+                        "that span three dimensions; these all lie on one plane (or one line), as point "
+                        + String(xn_i32_word(info_at, 4)) + "'s star found, and have no tetrahedral Delaunay "
+                        "graph. Pass two coordinates in their plane for the planar Delaunay graph")
         var need = xn_i32_word(info_at, 2)
         if need == 0:
             out.conn_nnz = xn_i32_word(info_at, 0)

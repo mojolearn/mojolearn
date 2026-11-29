@@ -37,7 +37,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_f32, admitted_storage, AdmittedX
 from nlme.layout import (
-    MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
+    MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
+    MODEL_THREE_CMT_ORAL,
     METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, METHOD_SAEM, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE,
     ERROR_PROPORTIONAL, ERROR_COMBINED,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
@@ -80,12 +81,22 @@ def _param_names(model: Int) -> List[String]:
         names.append("V1")
         names.append("Q")
         names.append("V2")
-    else:
+    elif model == MODEL_TWO_CMT_ORAL:
         names.append("KA")
         names.append("CL")
         names.append("V1")
         names.append("Q")
         names.append("V2")
+    else:
+        # lane pmx-gaps-1: the three-compartment models (NONMEM ADVAN11 / ADVAN12 TRANS4 names)
+        if model == MODEL_THREE_CMT_ORAL:
+            names.append("KA")
+        names.append("CL")
+        names.append("V1")
+        names.append("Q2")
+        names.append("V2")
+        names.append("Q3")
+        names.append("V3")
     return names^
 
 
@@ -149,9 +160,13 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
         model = MODEL_TWO_CMT
     elif mname == "two_compartment_oral":
         model = MODEL_TWO_CMT_ORAL
+    elif mname == "three_compartment":
+        model = MODEL_THREE_CMT
+    elif mname == "three_compartment_oral":
+        model = MODEL_THREE_CMT_ORAL
     else:
-        raise Error("ValueError: model must be 'one_compartment', 'one_compartment_oral', 'two_compartment' or "
-                    "'two_compartment_oral', not '" + mname + "'")
+        raise Error("ValueError: model must be 'one_compartment', 'one_compartment_oral', 'two_compartment', "
+                    "'two_compartment_oral', 'three_compartment' or 'three_compartment_oral', not '" + mname + "'")
     var meth = _str(py_attr(model_obj, "method"), "method")
     var method = 0
     if meth == "fo":

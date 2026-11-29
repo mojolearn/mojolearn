@@ -2891,8 +2891,11 @@ class Session:
         (the slice is combined with the update). When several rows name the
         same slice they are applied in row order, so with ``'none'`` the last
         one wins, as in ONNX's reference; the result is the same on every
-        device. A position outside its axis raises an error. There is no
-        gradient through ``scatter_nd``.
+        device. A position outside its axis raises an error. With
+        ``'none'`` and ``'add'`` gradients flow to ``data`` and ``updates``
+        (with ``'none'``, a replaced slice of ``data`` and an update that a
+        later row overwrote take a zero gradient); ``'mul'``, ``'min'`` and
+        ``'max'`` have no gradient. ``indices`` takes none.
 
         Example
         -------

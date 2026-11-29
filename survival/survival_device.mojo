@@ -40,7 +40,7 @@ from survival.cox import (
     CoxStep, CoxSteps, CoxNewton, CoxOptions, cox_newton, cox_step_from_sums, cox_m, cox_width, tri_count,
     cox_square_body, cox_mean_body, cox_std_body, cox_gather_body, cox_flags_body, cox_inverse_body,
     cox_entry_place_body, cox_entry_bound_body, cox_terms_body, cox_entry_copy_body, cox_group_body,
-    cox_group_count_body,
+    cox_group_count_body, cox_tie_any_body, cox_tie_term_body, cox_group_split_body, COX_EFRON,
     cox_risk_terms_body, cox_risk_take_body, cox_resid_fill_body, cox_entry_c_body, cox_resid_body,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
     cox_eta_back_body, cox_predict_body,
@@ -508,6 +508,39 @@ def k_cox_group(groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, qp: WP6
         cox_group_body[False](g, groups, gcount, a, ea, bq, qp, cox_width(pp), cox_m(pp), pp, Int(ties))
 
 
+def k_cox_tie_any(gcount: IP32, flag: IP32, g_count: Int32):
+    """Lane ref-gaps-1: the fit's large-tie flag (survival/cox.mojo `cox_tie_any_body`), once per fit."""
+    var g = _tid()
+    if g < Int(g_count):
+        cox_tie_any_body(g, gcount, flag)
+
+
+def k_cox_tie_term(gop: IP32, groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, tp: WP64, p: Int32,
+                   n: Int32, entry: Int32):
+    """Lane ref-gaps-1: one row per thread, the large tie groups' Efron terms (`cox_tie_term_body`)."""
+    var r = _tid()
+    if r >= Int(n):
+        return
+    var pp = Int(p)
+    if entry != 0:
+        cox_tie_term_body[True](r, gop, groups, gcount, a, ea, bq, tp, cox_width(pp), cox_m(pp), pp)
+    else:
+        cox_tie_term_body[False](r, gop, groups, gcount, a, ea, bq, tp, cox_width(pp), cox_m(pp), pp)
+
+
+def k_cox_group_split(groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, qp: WP64, tsum: WP64, p: Int32,
+                      ties: Int32, g_count: Int32, entry: Int32):
+    """Lane ref-gaps-1: `k_cox_group` of a fit with a large tie group (`cox_group_split_body`)."""
+    var g = _tid()
+    if g >= Int(g_count):
+        return
+    var pp = Int(p)
+    if entry != 0:
+        cox_group_split_body[True](g, groups, gcount, a, ea, bq, qp, tsum, cox_width(pp), cox_m(pp), pp, Int(ties))
+    else:
+        cox_group_split_body[False](g, groups, gcount, a, ea, bq, qp, tsum, cox_width(pp), cox_m(pp), pp, Int(ties))
+
+
 def k_cox_risk_terms(xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int32, n: Int32):
     var r = _tid()
     if r < Int(n):
@@ -749,6 +782,10 @@ struct DeviceCoxSteps(CoxSteps, Movable):
     var sums: DeviceBuffer[DType.uint64]
     var scratch: Scratch
     var host_sums: List[Float64]
+    # lane ref-gaps-1: the fit holds a tie group of more than COX_TIE_SPLIT events (read once per fit), and that
+    # group's Efron terms one per row (n x m, zero except its term rows; one word without such a group)
+    var split: Bool
+    var terms: DeviceBuffer[DType.uint64]
 
     def __init__(out self, ctx: DeviceContext, r: CoxFitRequest, mut mean: DeviceBuffer[DType.uint64],
                  mut std: DeviceBuffer[DType.uint64], mut x: DeviceBuffer[DType.uint64],
@@ -830,6 +867,22 @@ struct DeviceCoxSteps(CoxSteps, Movable):
         self.sums = _new_w(ctx, m)
         self.scratch = Scratch(ctx, max(chunk_count(n) * width, chunk_count(g_count) * m), chunk_count(n))
         self.host_sums = List[Float64](length=m, fill=0.0)
+        # lane ref-gaps-1: the large-tie flag, one launch and one word read once per fit
+        var flag = _new_i(ctx, 1)
+        ctx.enqueue_memset(flag, Int32(0))
+        ctx.enqueue_function[k_cox_tie_any](
+            gcount.unsafe_ptr(), flag.unsafe_ptr(), Int32(g_count),
+            grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        var flag_host = List[Int32](length=1, fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(flag_host.unsafe_ptr())),
+                         src_buf=flag)
+        ctx.synchronize()
+        self.split = flag_host[0] != 0
+        self.terms = _new_w(ctx, n * m if self.split else 1)
+        if self.split:
+            ctx.enqueue_memset(self.terms, UInt64(0))
+        _ = flag^
         ctx.synchronize()
         _ = dummy^
         self.ctx = ctx.copy()
@@ -882,12 +935,29 @@ struct DeviceCoxSteps(CoxSteps, Movable):
             dev_seg_scan(ctx, self.erows.unsafe_ptr(), n, m, 0, m, self.sstart.unsafe_ptr(), self.scratch, False)
         dev_seg_scan(ctx, self.rows.unsafe_ptr(), n, width, 0, m, self.sstart.unsafe_ptr(), self.scratch, False)
         dev_seg_scan(ctx, self.rows.unsafe_ptr(), n, width, m, width, self.gstart.unsafe_ptr(), self.scratch, False)
-        ctx.enqueue_function[k_cox_group](
-            self.groups.unsafe_ptr(), self.gcount.unsafe_ptr(), self.rows.unsafe_ptr(), self.erows.unsafe_ptr(),
-            self.bq.unsafe_ptr(), self.per_group.unsafe_ptr(), Int32(p), Int32(ties), Int32(self.g_count),
-            Int32(1) if self.has_entry else Int32(0),
-            grid_dim=(_grid(self.g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
-        )
+        if self.split and ties == COX_EFRON:
+            # lane ref-gaps-1: a large tie group's Efron terms one per thread, scanned over the groups in the fixed
+            # order, then every group (chosen once per fit, tested once per step)
+            ctx.enqueue_function[k_cox_tie_term](
+                self.group_of.unsafe_ptr(), self.groups.unsafe_ptr(), self.gcount.unsafe_ptr(),
+                self.rows.unsafe_ptr(), self.erows.unsafe_ptr(), self.bq.unsafe_ptr(), self.terms.unsafe_ptr(),
+                Int32(p), Int32(n), Int32(1) if self.has_entry else Int32(0),
+                grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+            dev_seg_scan(ctx, self.terms.unsafe_ptr(), n, m, 0, m, self.gstart.unsafe_ptr(), self.scratch, False)
+            ctx.enqueue_function[k_cox_group_split](
+                self.groups.unsafe_ptr(), self.gcount.unsafe_ptr(), self.rows.unsafe_ptr(), self.erows.unsafe_ptr(),
+                self.bq.unsafe_ptr(), self.per_group.unsafe_ptr(), self.terms.unsafe_ptr(), Int32(p), Int32(ties),
+                Int32(self.g_count), Int32(1) if self.has_entry else Int32(0),
+                grid_dim=(_grid(self.g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_cox_group](
+                self.groups.unsafe_ptr(), self.gcount.unsafe_ptr(), self.rows.unsafe_ptr(), self.erows.unsafe_ptr(),
+                self.bq.unsafe_ptr(), self.per_group.unsafe_ptr(), Int32(p), Int32(ties), Int32(self.g_count),
+                Int32(1) if self.has_entry else Int32(0),
+                grid_dim=(_grid(self.g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
         dev_colsum(ctx, self.per_group.unsafe_ptr(), self.g_count, m, self.sums.unsafe_ptr(), self.scratch)
         _down_w(ctx, self.sums, m, Int(self.host_sums.unsafe_ptr()))
         _ = len(beta)  # read by the queued copy above, drained by the download's wait

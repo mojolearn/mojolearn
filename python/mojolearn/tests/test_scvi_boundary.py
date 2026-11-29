@@ -149,6 +149,7 @@ _METHODS = {
     "get_elbo": ["X", "batch", "labels", "indices", "batch_size", "return_mean", "dataloader"],
     "get_reconstruction_error": ["X", "batch", "labels", "indices", "batch_size", "return_mean", "dataloader"],
     "get_marginal_ll": ["X", "batch", "labels", "indices", "n_mc_samples", "batch_size", "return_mean",
+                        "n_mc_samples_per_pass",
                         "dataloader"],
 }
 
@@ -225,6 +226,29 @@ def test_scvi_tools_outputs():
 
 
 @needs_binding
+def test_marginal_ll():
+    """Lane ref-gaps-1: get_marginal_ll, the importance-sampled estimate (scvi-tools' marginal_ll): per cell and
+    its mean (the same draws), finite, and with many samples not below the one-sample ELBO on average (Jensen);
+    several samples per pass, a latent library, and the per-pass value above n_mc_samples taken as n_mc_samples."""
+    from mojolearn import SCVI
+    X, b = _data()
+    m = SCVI(n_hidden=6, n_latent=3, max_epochs=2).fit(X, b)
+    per_cell = m.get_marginal_ll(X, b, n_mc_samples=64, return_mean=False)
+    assert per_cell.shape == (40,) and np.all(np.isfinite(per_cell))
+    mean = m.get_marginal_ll(X, b, n_mc_samples=64)
+    assert isinstance(mean, float) and np.isclose(per_cell.mean(), mean, rtol=1e-4)
+    assert mean > m.get_elbo(X, b) - 1.0
+    batched = m.get_marginal_ll(X, b, n_mc_samples=64, n_mc_samples_per_pass=16, return_mean=False)
+    assert batched.shape == (40,) and np.all(np.isfinite(batched))
+    assert np.array_equal(m.get_marginal_ll(X, b, n_mc_samples=8, n_mc_samples_per_pass=50, return_mean=False),
+                          m.get_marginal_ll(X, b, n_mc_samples=8, n_mc_samples_per_pass=8, return_mean=False))
+    lat = SCVI(n_hidden=6, n_latent=3, max_epochs=2, use_observed_lib_size=False).fit(X, b)
+    assert np.isfinite(lat.get_marginal_ll(X, b, n_mc_samples=16))
+    with pytest.raises(Exception, match="n_mc_samples_per_pass"):
+        m.get_marginal_ll(X, b, n_mc_samples_per_pass=0)
+
+
+@needs_binding
 def test_logistic_normal_mean():
     from mojolearn import SCVI
     X, b = _data()
@@ -278,7 +302,7 @@ def test_refused_by_name():
     from mojolearn import SCVI
     X, b = _data()
     m = SCVI(n_hidden=6, n_latent=2, max_epochs=1).fit(X, b)
-    for call, words in ((lambda: m.get_marginal_ll(X, b), "get_marginal_ll is not offered"),
+    for call, words in ((lambda: m.get_marginal_ll(X, b, indices=[0]), "indices is not offered"),
                         (lambda: m.save("model_dir", save_anndata=True), "save_anndata=True is not offered"),
                         (lambda: SCVI.load("model_dir", adata=object()), "adata is not taken"),
                         (lambda: m.get_latent_representation(X, b, indices=[0, 1]), "indices is not offered"),

@@ -44,7 +44,38 @@ THREE DIMENSIONS (lane spatial-3, 2026-11-29). n x 3 coordinates take the same k
 3-D grid of cubes (about two points per cube; a ring k is the shell of cubes at Chebyshev distance k, its
 lowest z face first, then the 2-D rings of the slices between, then the top face) and every distance over the
 three coordinates. The 2-D stages keep their own 2-D bodies (comptime per dimension, separate stages), so a
-2-D call executes no dimension test. The Delaunay graph is 2-D only.
+2-D call executes no dimension test. The 3-D Delaunay graph is the next section's.
+
+3-D DELAUNAY (lane spatial-4, 2026-11-29; exact, x_neighbors/spatial_exact.mojo "THE 3-D PREDICATES").
+Point q is a Delaunay neighbour of p exactly when some sphere through p and q has every other point strictly
+outside (the edge set of the DELAUNAY SUBDIVISION, as the planar graph's): equivalently, when q's Voronoi
+facet with p has a positive area, and, inverting every other point j about p (d_j / |d_j|^2, the origin
+standing for p), exactly when q's inverted point is a VERTEX of the convex hull of the inverted points and the
+origin (polarity of p's Voronoi cell). A plane of inverted points not through the origin is a sphere through p,
+the side away from the origin its inside. Each point is an independent item that wraps that hull (the gift
+wrap, the 3-D form of the planar wrap): its nearest point q0 (exact, ties to the lower index) is a vertex; the
+plane tangent at q0 to the sphere |a| = |a_q0| touches the hull at q0 only, and rotating it about a line in it
+(through q0 and the auxiliary point Z = a_q0 + t / |d_q0|^2, t = d_q0 x the axis of d_q0's smallest
+component, an exact integer direction in that plane) gives the first supporting plane, then the first face.
+From a face, each edge's other face is the pivot about it: the candidate strictly outside the plane through
+the edge and the current best replaces it (the angle about the edge only grows, so the origin, offered first,
+stays inside every later plane), the shells stop once the current plane's sphere (diameter
+|cofactors_xyz| / |cofactor_w|, widened as every stop bound) lies inside the visited ones, and a plane through
+the origin (a sphere degenerated to a plane through p: p on the points' hull) scans every point. Every face is
+recorded once (an open edge closes against its mate), until none is open. COSPHERICAL POINTS, THE FIXED RULE:
+points on one sphere through p are coplanar after the inversion, so a face may hold more than three of them;
+the face is then walked as a polygon in its plane (the next vertex is the face point with every other on its
+left, and of collinear ones the farthest), so only its corners are neighbours: on a cube grid the 8 corners of
+every cube are cospherical and the graph is the cube edges, with no face or body diagonal (Qhull keeps an
+arbitrary triangulation of each cube), a unique and deterministic edge set. DEGENERATE INPUT: repeated
+coordinates are refused by name (as in 2-D); points that all lie on one plane (a line, fewer than four points
+included) leave the hull flat, which the first supporting plane or a pivot finds (no candidate strictly
+inside), and are refused by name (SP_REFUSE_COPLANAR; scipy's Qhull refuses them too): pass them as two
+columns in their plane. PARALLEL: every point's star is its own item (the launch covers a chunk of points for
+the open-edge scratch, a memory bound); the wrap within one star is serial by nature, each face found from an
+edge of a face already found. A star that outgrows its room (more than cap neighbours or open edges) makes the
+driver rerun with twice the room. The neighbours then take the planar graph's stages (keys, sort, the 3-D
+distances, the interval, the percentile, the transforms, the grid's rings).
 
 GRID COORDINATES (lane spatial-3; Squidpy `_build_grid`). The base graph is the kNN graph pruned by Squidpy's
 `neigh_correct` (an edge is kept when its distance is below 1.3 times the median of all n k kNN distances,
@@ -79,6 +110,7 @@ from x_neighbors.spatial_exact import (
     W8, SP_EXACT_BITS, w_sign, w_sub, w_add, w_is_neg, w_mul_i64, w_abs_f32, sp_orient, sp_cross, sp_sq,
     sp_incircle, sp_low_bit, sp_top_bit, sp_exact_int,
 )
+from x_neighbors.spatial_exact import HRow, HPlane, h_point, h_origin, h_plane, h_side, h_farther, h_diameter
 from std.math import sqrt
 
 # ------------------------------------------------------------------ sources, info words, refusal codes
@@ -151,7 +183,9 @@ comptime S_PKEY2 = 34      # l: their sort's second slot
 # lane spatial-3 (2026-11-29): grid rings
 comptime S_HOP = 35        # f: each ring entry's hop count (room, grid only)
 comptime S_RB = 36         # i: per point 3 rcap ring scratch: reached (sorted), their hops, the new ring
-comptime S_NSLOT = 37
+# lane spatial-4 (2026-11-29): the 3-D Delaunay star's open edges, per point of a chunk (3 words an edge)
+comptime S_DSCR = 37
+comptime S_NSLOT = 38
 
 # I_PAR words
 comptime P_N = 0
@@ -223,6 +257,24 @@ comptime SG_NC_PRUNE = SG_BASE + 7
 comptime SG_RING = SG_BASE + 8
 comptime SG_EVAL_GRID = SG_BASE + 9
 comptime SG_END = SG_BASE + 10
+
+# lane spatial-4 (2026-11-29): the 3-D Delaunay stages, a range of their own after every older range (the
+# statistics' grid stages end at x_neighbors/spatial_nhood.mojo CG_END = 122, asserted in spatial_stats.mojo),
+# so the executors test them in a fifth chain and no older stage pays their compares
+comptime SD_BASE = 128
+comptime SD_BOX3_PART = SD_BASE + 0
+comptime SD_BOX3_FIN = SD_BASE + 1
+comptime SD_CELL_KEYS3 = SD_BASE + 2
+comptime SD_STAR = SD_BASE + 3
+comptime SD_END = SD_BASE + 4
+
+comptime SP_REFUSE_COPLANAR = 3
+"""The 3-D Delaunay refusal of coordinates that lie on one plane (or one line); its point is the lowest one
+whose star found it."""
+comptime SD_CAP0 = 64
+"""3-D Delaunay neighbours a point holds before the driver reruns with twice the room (the mean degree of a
+3-D Delaunay graph of points in general position is about 15.5; a point ringed by more than 64 neighbours,
+which takes cospherical shells or a point inside a sphere of others, is handled exactly by the rerun)."""
 
 
 @always_inline
@@ -379,7 +431,12 @@ def _ring_xy(cx: Int, cy: Int, k: Int, idx: Int) -> Tuple[Int, Int]:
 def _shell_z(g: GA, cz: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
     """Shell k > 0 around slice cz: (its bottom face is in the grid, its top face is, the first slice between,
     the slices between in the grid)."""
-    var gz = _ip(g, P_GZ)
+    return _shell_z_of(cz, k, _ip(g, P_GZ))
+
+
+@always_inline
+def _shell_z_of(cz: Int, k: Int, gz: Int) -> Tuple[Int, Int, Int, Int]:
+    """`_shell_z` for a grid of gz slices (lane spatial-4: the slot-free form `grid_knn_of` calls)."""
     var bot = 1 if cz - k >= 0 else 0
     var top = 1 if cz + k <= gz - 1 else 0
     var lo = max(cz - k + 1, 0)
@@ -391,9 +448,15 @@ def _shell_z(g: GA, cz: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
 def _shell_cells3(g: GA, cz: Int, k: Int) -> Int:
     """The cells shell k visits: its faces of (2 k + 1)^2 cells inside the grid's slices, and a 2-D ring of
     8 k cells on every slice between; 1 for k = 0."""
+    return _shell_cells3_of(cz, k, _ip(g, P_GZ))
+
+
+@always_inline
+def _shell_cells3_of(cz: Int, k: Int, gz: Int) -> Int:
+    """`_shell_cells3` for a grid of gz slices."""
     if k == 0:
         return 1
-    var s = _shell_z(g, cz, k)
+    var s = _shell_z_of(cz, k, gz)
     var side = 2 * k + 1
     return (s[0] + s[1]) * side * side + s[3] * 8 * k
 
@@ -402,11 +465,17 @@ def _shell_cells3(g: GA, cz: Int, k: Int) -> Int:
 def _shell_cell3(g: GA, cx: Int, cy: Int, cz: Int, k: Int, idx: Int) -> Int:
     """Cell idx of shell k around (cx, cy, cz) (its bottom face row by row, the rings of the slices between
     bottom up, its top face), or -1 outside the grid."""
+    return _shell_cell3_of(cx, cy, cz, k, idx, _ip(g, P_GX), _ip(g, P_GY), _ip(g, P_GZ))
+
+
+@always_inline
+def _shell_cell3_of(cx: Int, cy: Int, cz: Int, k: Int, idx: Int, gx: Int, gy: Int, gz: Int) -> Int:
+    """`_shell_cell3` for a gx x gy x gz grid."""
     var x = cx
     var y = cy
     var z = cz
     if k > 0:
-        var s = _shell_z(g, cz, k)
+        var s = _shell_z_of(cz, k, gz)
         var side = 2 * k + 1
         var face = side * side
         var i = idx
@@ -432,8 +501,6 @@ def _shell_cell3(g: GA, cx: Int, cy: Int, cz: Int, k: Int, idx: Int) -> Int:
             var row = i // side
             x = cx - k + (i - row * side)
             y = cy - k + row
-    var gx = _ip(g, P_GX)
-    var gy = _ip(g, P_GY)
     if x < 0 or y < 0 or x >= gx or y >= gy:
         return -1
     return (z * gy + y) * gx + x
@@ -462,22 +529,6 @@ def _last_d[D: Int](g: GA, cx: Int, cy: Int, cz: Int) -> Int:
 
 
 @always_inline
-def _shell_cells_d[D: Int](g: GA, cz: Int, k: Int) -> Int:
-    comptime if D == 2:
-        return _ring_cells(k)
-    else:
-        return _shell_cells3(g, cz, k)
-
-
-@always_inline
-def _shell_cell_d[D: Int](g: GA, cx: Int, cy: Int, cz: Int, k: Int, idx: Int) -> Int:
-    comptime if D == 2:
-        return _ring_cell(g, cx, cy, k, idx)
-    else:
-        return _shell_cell3(g, cx, cy, cz, k, idx)
-
-
-@always_inline
 def _dist_d[D: Int](g: GA, a: Int, b: Int) -> Float32:
     comptime if D == 2:
         return _dist(g, a, b)
@@ -492,47 +543,73 @@ def _grid_knn[D: Int](t: Int, g: GA):
     `knn_sq_item`'s answer (its `sqdist_diff_cell` values; its strict insertion over ascending indices keeps
     the k smallest (value, index) pairs in that order), found from the grid's rings: once k are held, a ring
     whose reach passes the k-th distance ends the search (`_stop`), so the candidates are the points of the
-    rings around t, not every point."""
-    var k = _ip(g, P_K)
+    rings around t, not every point. Lane spatial-4: the search itself is `grid_knn_of` (slot-free, the same
+    statements in the same order; the grid's sizes are read once here instead of once per cell)."""
+    var c = _cell_d[D](g, t)
     var xy = _f(g, S_XY)
-    var kd = _f(g, S_KD)
-    var ki = _i(g, S_KI)
-    var cs = _i(g, S_CSTART)
-    var perm = _i(g, S_PERM)
+    grid_knn_of[D](xy, t, xy, t, _ip(g, P_K), _f(g, S_KD), _i(g, S_KI), t, _i(g, S_CSTART), 0, _i(g, S_PERM),
+                   c[0], c[1], c[2], _ip(g, P_GX), _ip(g, P_GY), _ip(g, P_GZ), _fp(g, Q_H),
+                   bitcast[DType.float32](UInt32(0x7F800000)))
+
+
+@always_inline
+def grid_knn_of[D: Int, CAPPED: Bool = False](
+    xq: FP, row: Int, xr: FP, skip: Int, k: Int, kd: FP, ki: IP, at: Int, cs: IP, cb: Int, perm: IP, cx: Int,
+    cy: Int, cz: Int, gx: Int, gy: Int, gz: Int, h: Float32, cap: Float32,
+):
+    """The grid k-NN (lane spatial-4: `_grid_knn`'s search without the graph's slots, so the spatial statistics
+    share it): query `row` of `xq` (its cell (cx, cy, cz) of a gx x gy x gz grid of side h; cz = 0, gz = 1 in
+    2-D) against the points of `xr` listed by cell in perm (cell starts cs[cb ..]), `skip` excluded (-1: none):
+    the k smallest (`sqdist_diff_cell(xq, xr, row, j, D)`, j) pairs ascending into kd / ki[at k ..]. CAPPED: a
+    ring whose reach passes `cap` also ends the search (the caller needs only distances up to cap: every point
+    within cap is visited, so the k nearest among them are the first of the slots, the rest +inf or farther)."""
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
     for s in range(k):
-        kd.unsafe_store(t * k + s, inf)
-        ki.unsafe_store(t * k + s, Int32(-1))
+        kd.unsafe_store(at * k + s, inf)
+        ki.unsafe_store(at * k + s, Int32(-1))
     var worst = inf
     var wj = -1  # the last slot's index: -1 until k are held
-    var c = _cell_d[D](g, t)
-    var last = _last_d[D](g, c[0], c[1], c[2])
+    var last = _ring_last_of(cx, cy, gx, gy)
+    comptime if D == 3:
+        last = max(last, max(cz, gz - 1 - cz))
     for r in range(last + 1):
-        if wj >= 0 and _stop(g, r, identical_sqrt(worst)):
+        if wj >= 0 and _stop_of(r, identical_sqrt(worst), h):
             break
-        for idx in range(_shell_cells_d[D](g, c[2], r)):
-            var cell = _shell_cell_d[D](g, c[0], c[1], c[2], r, idx)
+        comptime if CAPPED:
+            if _stop_of(r, cap, h):
+                break
+        var cells = 0
+        comptime if D == 2:
+            cells = _ring_cells(r)
+        else:
+            cells = _shell_cells3_of(cz, r, gz)
+        for idx in range(cells):
+            var cell = -1
+            comptime if D == 2:
+                cell = _ring_cell_of(cx, cy, r, idx, gx, gy)
+            else:
+                cell = _shell_cell3_of(cx, cy, cz, r, idx, gx, gy, gz)
             if cell < 0:
                 continue
-            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+            for pos in range(Int(cs.unsafe_load(cb + cell)), Int(cs.unsafe_load(cb + cell + 1))):
                 var j = Int(perm.unsafe_load(pos))
-                if j == t:
+                if j == skip:
                     continue
-                var v = sqdist_diff_cell(xy, xy, t, j, D)
+                var v = sqdist_diff_cell(xq, xr, row, j, D)
                 if not (v < worst or (v == worst and j < wj)):
                     continue
                 var s = k - 1
                 while s > 0:
-                    var pv = kd.unsafe_load(t * k + s - 1)
-                    if not (v < pv or (v == pv and j < Int(ki.unsafe_load(t * k + s - 1)))):
+                    var pv = kd.unsafe_load(at * k + s - 1)
+                    if not (v < pv or (v == pv and j < Int(ki.unsafe_load(at * k + s - 1)))):
                         break
-                    kd.unsafe_store(t * k + s, pv)
-                    ki.unsafe_store(t * k + s, ki.unsafe_load(t * k + s - 1))
+                    kd.unsafe_store(at * k + s, pv)
+                    ki.unsafe_store(at * k + s, ki.unsafe_load(at * k + s - 1))
                     s -= 1
-                kd.unsafe_store(t * k + s, v)
-                ki.unsafe_store(t * k + s, Int32(j))
-                worst = kd.unsafe_load(t * k + k - 1)
-                wj = Int(ki.unsafe_load(t * k + k - 1))
+                kd.unsafe_store(at * k + s, v)
+                ki.unsafe_store(at * k + s, Int32(j))
+                worst = kd.unsafe_load(at * k + k - 1)
+                wj = Int(ki.unsafe_load(at * k + k - 1))
 
 
 # ------------------------------------------------------------------ items
@@ -981,8 +1058,11 @@ def _sp_indptr(t: Int, g: GA):
 
 # ------------------------------------------------------------------ 3-D items (lane spatial-3)
 @always_inline
-def _sg_box3_part(t: Int, g: GA):
-    """Extent block t (SP_BOX_BLOCK points of n x 3): min / max of x, y and z (comparisons only)."""
+def _sg_box3_part[X: Bool = False](t: Int, g: GA):
+    """Extent block t (SP_BOX_BLOCK points of n x 3): min / max of x, y and z (comparisons only). X (lane
+    spatial-4, the 3-D Delaunay graph's own stage SD_BOX3_PART): also the lowest-bit and top-bit exponents of
+    the block's nonzero coordinates into S_EXPP, as `_sp_box_part`; the kNN and radius stages (X = False) run
+    the statements they ran before."""
     var n = _ip(g, P_N)
     var xy = _f(g, S_XY)
     var lo = t * SP_BOX_BLOCK
@@ -999,11 +1079,22 @@ def _sg_box3_part(t: Int, g: GA):
                 v1 = v
         bp.unsafe_store(6 * t + 2 * a, v0)
         bp.unsafe_store(6 * t + 2 * a + 1, v1)
+    comptime if X:
+        var low = 100000
+        var top = -100000
+        for e in range(3 * lo, 3 * hi):
+            var v = xy.unsafe_load(e)
+            if v != Float32(0):
+                low = min(low, sp_low_bit(v))
+                top = max(top, sp_top_bit(v))
+        _i(g, S_EXPP).unsafe_store(2 * t, Int32(low))
+        _i(g, S_EXPP).unsafe_store(2 * t + 1, Int32(top))
 
 
 @always_inline
-def _sg_box3_fin(t: Int, g: GA):
-    """ONE item: the blocks' 3-D extents folded into block 0's six words (n4 the block count)."""
+def _sg_box3_fin[X: Bool = False](t: Int, g: GA):
+    """ONE item: the blocks' 3-D extents folded into block 0's six words (n4 the block count); X (lane
+    spatial-4): the exponents too, as `_sp_box_fin`."""
     var bp = _f(g, S_BOXP)
     for b in range(1, g.n4):
         for a in range(3):
@@ -1011,12 +1102,25 @@ def _sg_box3_fin(t: Int, g: GA):
                 bp.unsafe_store(2 * a, bp.unsafe_load(6 * b + 2 * a))
             if bp.unsafe_load(6 * b + 2 * a + 1) > bp.unsafe_load(2 * a + 1):
                 bp.unsafe_store(2 * a + 1, bp.unsafe_load(6 * b + 2 * a + 1))
+    comptime if X:
+        var ep = _i(g, S_EXPP)
+        for b in range(1, g.n4):
+            if ep.unsafe_load(2 * b) < ep.unsafe_load(0):
+                ep.unsafe_store(0, ep.unsafe_load(2 * b))
+            if ep.unsafe_load(2 * b + 1) > ep.unsafe_load(1):
+                ep.unsafe_store(1, ep.unsafe_load(2 * b + 1))
 
 
 @always_inline
-def _sg_cell_keys3(t: Int, g: GA):
-    """Point t's unique (cube, point) key."""
+def _sg_cell_keys3[X: Bool = False](t: Int, g: GA):
+    """Point t's unique (cube, point) key; X (lane spatial-4, SD_CELL_KEYS3): first its three exact integer
+    coordinates into S_IXY (`_sp_cell_keys`' rule, three words a point)."""
     var n = _ip(g, P_N)
+    comptime if X:
+        var e = _ip(g, P_E)
+        var xy = _f(g, S_XY)
+        for a in range(3):
+            _l(g, S_IXY).unsafe_store(3 * t + a, sp_exact_int(xy.unsafe_load(3 * t + a), e))
     var c = _cell_d[3](g, t)
     var cell = (c[2] * _ip(g, P_GY) + c[1]) * _ip(g, P_GX) + c[0]
     _l(g, S_CKEY).unsafe_store(t, Int64(cell) * Int64(n) + Int64(t))
@@ -1209,6 +1313,364 @@ def _sg_eval_grid(t: Int, g: GA):
     _i(g, S_ALIVE).unsafe_store(t, Int32(alive))
 
 
+# ------------------------------------------------------------------ 3-D Delaunay (lane spatial-4)
+# The module note "3-D DELAUNAY". Index n stands for the centre point itself (the origin of the inverted
+# points), n + 1 for the walk's auxiliary tangent point Z; neither is ever a neighbour.
+@fieldwise_init
+struct SdScan(ImplicitlyCopyable, Movable):
+    """One supporting-plane search of the star: the point that ends it, a point strictly inside the plane
+    (-1: none, every point lies on it), how many other points lie on it, its cofactors and its sphere bound."""
+    var best: Int
+    var wit: Int
+    var ties: Int
+    var plane: HPlane
+    var bound: Float32
+
+
+@always_inline
+def _sd_row(g: GA, p: Int, j: Int, z: HRow) -> HRow:
+    """The inverted row of point j about point p (n: the origin, n + 1: Z)."""
+    var n = _ip(g, P_N)
+    if j == n:
+        return h_origin()
+    if j == n + 1:
+        return z
+    var ixy = _l(g, S_IXY)
+    return h_point(ixy.unsafe_load(3 * j) - ixy.unsafe_load(3 * p),
+                   ixy.unsafe_load(3 * j + 1) - ixy.unsafe_load(3 * p + 1),
+                   ixy.unsafe_load(3 * j + 2) - ixy.unsafe_load(3 * p + 2))
+
+
+@always_inline
+def _sd_nearest(g: GA, p: Int) -> Int:
+    """`_sp_nearest` over the 3-D shells: point p's nearest other point (exact squared distance, ties to the
+    lower index); -2 when a point repeats p's coordinates; -1 when p is alone."""
+    var cs = _i(g, S_CSTART)
+    var perm = _i(g, S_PERM)
+    var c = _cell_d[3](g, p)
+    var best = -1
+    var bw = W8(0)
+    var bound = bitcast[DType.float32](UInt32(0x7F800000))
+    var z0 = h_origin()
+    var last = _last_d[3](g, c[0], c[1], c[2])
+    for k in range(last + 1):
+        if best >= 0 and _stop(g, k, bound):
+            break
+        for idx in range(_shell_cells3(g, c[2], k)):
+            var cell = _shell_cell3(g, c[0], c[1], c[2], k, idx)
+            if cell < 0:
+                continue
+            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+                var s = Int(perm.unsafe_load(pos))
+                if s == p:
+                    continue
+                var r = _sd_row(g, p, s, z0)
+                if r.x == Int64(0) and r.y == Int64(0) and r.z == Int64(0):
+                    return -2
+                var better = best < 0
+                if not better:
+                    var cmp = w_sign(w_sub(r.w, bw))
+                    better = cmp < 0 or (cmp == 0 and s < best)
+                if better:
+                    best = s
+                    bw = r.w
+                    bound = _dist_d[3](g, p, s)
+    return best
+
+
+@always_inline
+def _sd_offer(c: Int, rc: HRow, ru: HRow, rv: HRow, e: Int, mut best: Int, mut wit: Int, mut ties: Int,
+              mut k: HPlane, mut bound: Float32):
+    """One candidate of a pivot (`_sd_pivot`): it ends the search so far when it lies strictly outside the
+    current plane (the old end becomes the inside witness), a point strictly inside is a witness, one on the
+    plane is a tie of the current end."""
+    if best < 0:
+        best = c
+        k = h_plane(rv, ru, rc)
+        bound = h_diameter(k, e)
+        ties = 0
+        return
+    var o = h_side(k, rc)
+    if o < 0:
+        wit = best
+        best = c
+        k = h_plane(rv, ru, rc)
+        bound = h_diameter(k, e)
+        ties = 0
+    elif o > 0:
+        wit = c
+    else:
+        ties += 1
+
+
+@always_inline
+def _sd_pivot(g: GA, p: Int, u: Int, v: Int, refp: Int, z: HRow) -> SdScan:
+    """The supporting plane through the edge (u, v) of the inverted hull on the far side from `refp` (a point
+    of the known plane through the edge, not on its line; refp < 0: the walk's first plane, started by the
+    first candidate): the gift wrap over the candidates, the origin first, then point p's shells until the
+    sphere of the current plane is inside the visited ones (module note)."""
+    var n = _ip(g, P_N)
+    var e = _ip(g, P_E)
+    var cs = _i(g, S_CSTART)
+    var perm = _i(g, S_PERM)
+    var ru = _sd_row(g, p, u, z)
+    var rv = _sd_row(g, p, v, z)
+    var best = refp
+    var wit = -1
+    var ties = 0
+    var k = HPlane(W8(0), W8(0), W8(0), W8(0))
+    if refp >= 0:
+        k = h_plane(rv, ru, _sd_row(g, p, refp, z))
+    var bound = bitcast[DType.float32](UInt32(0x7F800000))
+    if u != n and v != n and refp != n:
+        _sd_offer(n, h_origin(), ru, rv, e, best, wit, ties, k, bound)
+    var c = _cell_d[3](g, p)
+    var last = _last_d[3](g, c[0], c[1], c[2])
+    for kr in range(last + 1):
+        if best >= 0 and _stop(g, kr, bound):
+            break
+        for idx in range(_shell_cells3(g, c[2], kr)):
+            var cell = _shell_cell3(g, c[0], c[1], c[2], kr, idx)
+            if cell < 0:
+                continue
+            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+                var s = Int(perm.unsafe_load(pos))
+                if s == p or s == u or s == v or s == refp:
+                    continue
+                _sd_offer(s, _sd_row(g, p, s, z), ru, rv, e, best, wit, ties, k, bound)
+    return SdScan(best, wit, ties, k, bound)
+
+
+@always_inline
+def _sd_turn(c: Int, rc: HRow, face: HPlane, rx: HRow, rr: HRow, mut cur: Int, mut rcur: HRow,
+             mut line: HPlane):
+    """One candidate of a face trace (`_sd_next`): on the face's plane and strictly right of x -> cur, or on
+    that ray and beyond cur, it becomes cur."""
+    if h_side(face, rc) != 0:
+        return
+    var o = -h_side(line, rc)  # det(x, cur, c, r) = -det(x, cur, r, c)
+    if o < 0 or (o == 0 and h_farther(rx, rcur, rc)):
+        cur = c
+        rcur = rc
+        line = h_plane(rx, rc, rr)
+
+
+@always_inline
+def _sd_next(g: GA, p: Int, face: HPlane, fbound: Float32, r: Int, x: Int, init: Int, z: HRow) -> Int:
+    """The vertex after x, counterclockwise seen from outside, of the face (polygon) of plane `face` (r a
+    point strictly inside it, init a point of the face other than x): the face's point with every other one
+    on its left or on the segment from x (exact). Its points all lie on the face's sphere, so p's shells up
+    to `fbound` hold them."""
+    var n = _ip(g, P_N)
+    var cs = _i(g, S_CSTART)
+    var perm = _i(g, S_PERM)
+    var rr = _sd_row(g, p, r, z)
+    var rx = _sd_row(g, p, x, z)
+    var cur = init
+    var rcur = _sd_row(g, p, cur, z)
+    var line = h_plane(rx, rcur, rr)
+    if x != n and cur != n:
+        _sd_turn(n, h_origin(), face, rx, rr, cur, rcur, line)
+    var c = _cell_d[3](g, p)
+    var last = _last_d[3](g, c[0], c[1], c[2])
+    for kr in range(last + 1):
+        if _stop(g, kr, fbound):
+            break
+        for idx in range(_shell_cells3(g, c[2], kr)):
+            var cell = _shell_cell3(g, c[0], c[1], c[2], kr, idx)
+            if cell < 0:
+                continue
+            for pos in range(Int(cs.unsafe_load(cell)), Int(cs.unsafe_load(cell + 1))):
+                var s = Int(perm.unsafe_load(pos))
+                if s == p or s == x or s == cur:
+                    continue
+                _sd_turn(s, _sd_row(g, p, s, z), face, rx, rr, cur, rcur, line)
+    return cur
+
+
+@always_inline
+def _sd_vertex(nbr: IP, cap: Int, n: Int, mut deg: Int, mut over: Bool, x: Int):
+    """A face vertex: a neighbour, once (the origin and Z are not points)."""
+    if x >= n:
+        return
+    for i in range(deg):
+        if Int(nbr.unsafe_load(i)) == x:
+            return
+    if deg >= cap:
+        over = True
+        return
+    nbr.unsafe_store(deg, Int32(x))
+    deg += 1
+
+
+@always_inline
+def _sd_edge(ed: IP, ecap: Int, mut ne: Int, mut over: Bool, a: Int, b: Int, r: Int):
+    """A face's edge a -> b (r a vertex of that face off the edge): it closes its open mate b -> a, else it
+    is open until the face beyond it is found."""
+    for i in range(ne):
+        if Int(ed.unsafe_load(3 * i)) == b and Int(ed.unsafe_load(3 * i + 1)) == a:
+            ne -= 1
+            ed.unsafe_store(3 * i, ed.unsafe_load(3 * ne))
+            ed.unsafe_store(3 * i + 1, ed.unsafe_load(3 * ne + 1))
+            ed.unsafe_store(3 * i + 2, ed.unsafe_load(3 * ne + 2))
+            return
+    if ne >= ecap:
+        over = True
+        return
+    ed.unsafe_store(3 * ne, Int32(a))
+    ed.unsafe_store(3 * ne + 1, Int32(b))
+    ed.unsafe_store(3 * ne + 2, Int32(r))
+    ne += 1
+
+
+@always_inline
+def _sd_face(g: GA, p: Int, z: HRow, s: SdScan, v0: Int, v1: Int, first: Int, skip_first: Bool, nbr: IP,
+             cap: Int, mut deg: Int, ed: IP, ecap: Int, mut ne: Int, mut over: Bool):
+    """The face of plane s, counterclockwise seen from outside, starting v0 -> v1: its vertices become
+    neighbours and its edges are opened or closed (skip_first: v0 -> v1 is the mate of the edge just
+    popped). Without ties the face is the triangle (v0, v1, s.best); else the trace walks it from v1 (first:
+    the vertex after v1 when already known) back to v0."""
+    var n = _ip(g, P_N)
+    _sd_vertex(nbr, cap, n, deg, over, v0)
+    _sd_vertex(nbr, cap, n, deg, over, v1)
+    if s.ties == 0 and first < 0:
+        var b = s.best
+        _sd_vertex(nbr, cap, n, deg, over, b)
+        if not skip_first:
+            _sd_edge(ed, ecap, ne, over, v0, v1, b)
+        _sd_edge(ed, ecap, ne, over, v1, b, v0)
+        _sd_edge(ed, ecap, ne, over, b, v0, v1)
+        return
+    var x = v1
+    var nx = first if first >= 0 else _sd_next(g, p, s.plane, s.bound, s.wit, v1, s.best, z)
+    if not skip_first:
+        _sd_edge(ed, ecap, ne, over, v0, v1, nx)
+    # driver-loop: over the face's vertices (at most cap + 1: the origin and every neighbour)
+    for _ in range(cap + 3):
+        if over:
+            return
+        if nx == v0:
+            if x == v1:
+                over = True  # a two-vertex face cannot occur exactly; the driver's reruns end in an error
+                return
+            _sd_edge(ed, ecap, ne, over, x, v0, v1)
+            return
+        _sd_vertex(nbr, cap, n, deg, over, nx)
+        _sd_edge(ed, ecap, ne, over, x, nx, v0)
+        x = nx
+        nx = _sd_next(g, p, s.plane, s.bound, s.wit, x, v0, z)
+    over = True
+
+
+@always_inline
+def _sd_star(t: Int, g: GA):
+    """Point n7 + t of a chunk (its open-edge scratch: t's 3 ecap words of S_DSCR): its 3-D Delaunay
+    neighbours (module note) into its cap slots of S_NBR and their count into S_DEG; S_INFO[0] the maximum
+    degree, or twice cap when a star outgrows its room (the driver reruns), S_INFO[1] lowered to the point
+    when a point repeats its coordinates, S_INFO[2] when every point lies on one plane."""
+    var p = g.n7 + t
+    var n = _ip(g, P_N)
+    var cap = _ip(g, P_CAP)
+    var ecap = 3 * (cap + 1)
+    var nbr = _i(g, S_NBR).unsafe_offset(p * cap).unsafe_origin_cast[MutAnyOrigin]()
+    var ed = _i(g, S_DSCR).unsafe_offset(3 * ecap * t).unsafe_origin_cast[MutAnyOrigin]()
+    var info = _i(g, S_INFO)
+    var degs = _i(g, S_DEG)
+    var deg = 0
+    var ne = 0
+    var over = False
+    var flat = False
+    var q0 = _sd_nearest(g, p)
+    if q0 == -2:
+        _ = Atomic[Int32].min(info + 1, Int32(p))
+        degs.unsafe_store(p, Int32(0))
+        return
+    if q0 < 0:
+        _ = Atomic[Int32].min(info + 2, Int32(p))
+        degs.unsafe_store(p, Int32(0))
+        return
+    # Z: q0's inverted point moved along t = d_q0 x (the axis of d_q0's smallest component), a direction in
+    # the plane tangent at q0 to the sphere |a| = |a_q0| that holds every other inverted point strictly inside
+    var dq = _sd_row(g, p, q0, h_origin())
+    var ax = abs(dq.x)
+    var ay = abs(dq.y)
+    var az = abs(dq.z)
+    var tx = Int64(0)
+    var ty = Int64(0)
+    var tz = Int64(0)
+    if ax <= ay and ax <= az:
+        ty = dq.z
+        tz = -dq.y
+    elif ay <= az:
+        tx = -dq.z
+        tz = dq.x
+    else:
+        tx = dq.y
+        ty = -dq.x
+    var z = HRow(dq.x + tx, dq.y + ty, dq.z + tz, dq.w)
+    var zi = n + 1
+    # the first supporting plane: about the line through q0 and Z
+    var p1 = _sd_pivot(g, p, q0, zi, -1, z)
+    if p1.wit < 0:
+        flat = True
+    else:
+        # the start: a face of the first plane through q0 (traced: its every edge open), or, when the plane
+        # holds only the edge (q0, y1), the pivot about that edge from Z (its every edge open too)
+        var y1 = p1.best
+        var y2 = -1
+        if p1.ties > 0:
+            y1 = _sd_next(g, p, p1.plane, p1.bound, p1.wit, q0, p1.best, z)
+            y2 = _sd_next(g, p, p1.plane, p1.bound, p1.wit, y1, q0, z)
+        var start_face = y2 >= 0 and y2 != q0
+        var a = q0
+        var b = y1
+        if not start_face:
+            var s = h_side(h_plane(dq, _sd_row(g, p, y1, z), z), _sd_row(g, p, p1.wit, z))
+            a = q0 if s > 0 else y1
+            b = y1 if s > 0 else q0
+        var r = zi
+        var first_round = True
+        # the faces beyond every open edge until none is open; ONE pivot and ONE face record per round
+        # driver-loop: over the star's faces (at most 2 (cap + 1) - 4)
+        for _ in range(4 * cap + 16):
+            if over or flat:
+                break
+            var f = p1
+            var v0 = q0
+            var v1 = y1
+            var nxt = y2
+            if not (first_round and start_face):
+                if not first_round:
+                    if ne == 0:
+                        break
+                    ne -= 1
+                    a = Int(ed.unsafe_load(3 * ne))
+                    b = Int(ed.unsafe_load(3 * ne + 1))
+                    r = Int(ed.unsafe_load(3 * ne + 2))
+                f = _sd_pivot(g, p, a, b, r, z)
+                if f.wit < 0:
+                    flat = True
+                    break
+                v0 = b
+                v1 = a
+                nxt = -1
+            # the first round's face opens every edge; a later face's first edge is the popped edge's mate
+            _sd_face(g, p, z, f, v0, v1, nxt, not first_round, nbr, cap, deg, ed, ecap, ne, over)
+            first_round = False
+        if ne > 0 and not flat:
+            over = True
+    if flat:
+        _ = Atomic[Int32].min(info + 2, Int32(p))
+        degs.unsafe_store(p, Int32(0))
+        return
+    if over:
+        _ = Atomic[Int32].max(info, Int32(2 * cap))
+        degs.unsafe_store(p, Int32(0))
+        return
+    degs.unsafe_store(p, Int32(deg))
+    _ = Atomic[Int32].max(info, Int32(deg))
+
+
 @always_inline
 def sp_item[S: Int](t: Int, g: GA):
     """Stage S's item t: graph_par's scan and sort stages as they are, then this module's."""
@@ -1275,6 +1737,15 @@ def sp_item[S: Int](t: Int, g: GA):
         _sg_ring(t, g)
     elif S == SG_EVAL_GRID:
         _sg_eval_grid(t, g)
+    # lane spatial-4: the 3-D Delaunay stages (SD_BASE .. SD_END - 1)
+    elif S == SD_BOX3_PART:
+        _sg_box3_part[True](t, g)
+    elif S == SD_BOX3_FIN:
+        _sg_box3_fin[True](t, g)
+    elif S == SD_CELL_KEYS3:
+        _sg_cell_keys3[True](t, g)
+    elif S == SD_STAR:
+        _sd_star(t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -1321,9 +1792,10 @@ comptime SP_RING_WORDS = 1 << 24
 
 def sp_ring_cap(request: SpatialRequest) -> Int:
     """The first ring scratch per region: the points a hexagonal (or k-regular) lattice holds within n_rings
-    hops, deg * R (R + 1) / 2 + 1 (deg = k, or 8 for the Delaunay graph), at least 16, at most n; a second run
+    hops, deg * R (R + 1) / 2 + 1 (deg = k, or 8 for the Delaunay graph, 16 for the 3-D one), at least 16, at
+    most n; a second run
     doubles it when a point reaches more. A rule from k and n_rings, not a dataset size."""
-    var deg = request.k if request.source == SP_SOURCE_KNN else 8
+    var deg = request.k if request.source == SP_SOURCE_KNN else (16 if request.dim == 3 else 8)
     var r = request.n_rings
     return min(request.n, max(16, deg * r * (r + 1) // 2 + 1))
 
@@ -1331,6 +1803,17 @@ def sp_ring_cap(request: SpatialRequest) -> Int:
 def sp_ring_chunk(n: Int, rcap: Int) -> Int:
     """Points per ring chunk: as many as SP_RING_WORDS hold (3 rcap words each), at least one."""
     return max(1, min(n, SP_RING_WORDS // max(3 * rcap, 1)))
+
+
+def sd_edge_words(cap: Int) -> Int:
+    """A 3-D star's open-edge scratch (lane spatial-4): 3 words an edge, at most 3 (cap + 1) edges open (the
+    inverted hull of cap neighbours and the origin has at most 3 V - 6 edges)."""
+    return 9 * (cap + 1)
+
+
+def sd_star_chunk(n: Int, cap: Int) -> Int:
+    """Points per 3-D star launch: as many as SP_RING_WORDS hold, at least one (a memory bound)."""
+    return max(1, min(n, SP_RING_WORDS // sd_edge_words(cap)))
 
 
 def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: SpatialRequest):
@@ -1359,13 +1842,14 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: Spa
     lb.i(S_FDP, gp_scan_blocks(room) + 1)
     lb.i(S_ROWS, n + 1)
     lb.i(S_COL, n if request.transform == SP_TRANSFORM_SPECTRAL else 1)
-    lb.i(S_INFO, 2)
+    var star = request.dim == 3 and request.source == SP_SOURCE_DELAUNAY  # lane spatial-4
+    lb.i(S_INFO, 3 if star else 2)
     lb.i(S_KI, kn)
     lb.i(S_CIX, room)
     lb.i(S_DIX, room)
     lb.i(S_CIP, n + 1)
     lb.i(S_DIP, n + 1)
-    lb.l(S_IXY, 2 * n)
+    lb.l(S_IXY, 3 * n if star else 2 * n)
     lb.l(S_CKEY, n)
     lb.l(S_CKEY2, n)
     lb.l(S_EKEY, room)
@@ -1374,6 +1858,7 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: Spa
     lb.l(S_PKEY2, room if pct or request.grid else 1)
     lb.f(S_HOP, room if request.grid else 1)
     lb.i(S_RB, 3 * rcap * sp_ring_chunk(n, rcap) if request.grid else 1)
+    lb.i(S_DSCR, sd_edge_words(cap) * sd_star_chunk(n, cap) if star else 1)
 
 
 def _sp_grid3(n: Int, wx: Float32, wy: Float32, wz: Float32) -> Float32:
@@ -1438,8 +1923,10 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
     var room = request.room
     for w in range(SP_INFO_WORDS):  # driver-loop: over the fixed info words
         _sp_info(request, w, 0)
-    var cap = SP_CAP0
     var three = request.dim == 3
+    var exact = request.source == SP_SOURCE_DELAUNAY
+    var star = three and exact  # lane spatial-4: the 3-D Delaunay star
+    var cap = SD_CAP0 if star else SP_CAP0
     var rcap = sp_ring_cap(request) if request.grid else 1
     # driver-loop: over at most SP_ATTEMPTS runs (the second with the counted Delaunay degree; for grid rings,
     # the ring scratch doubled until it holds every point's rings)
@@ -1476,11 +1963,18 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             var exps = ex.get_is(S_EXPP, 2)
             low = Int(exps[0])
             top = Int(exps[1])
+        elif star:
+            # lane spatial-4: the 3-D extent with the exponent range of the exact predicates
+            ex.run(SD_BOX3_PART, nb, q)
+            ex.run(SD_BOX3_FIN, 1, q)
+            box = ex.get_fs(S_BOXP, 6)
+            var exps = ex.get_is(S_EXPP, 2)
+            low = Int(exps[0])
+            top = Int(exps[1])
         else:
             ex.run(SG_BOX3_PART, nb, q)
             ex.run(SG_BOX3_FIN, 1, q)
             box = ex.get_fs(S_BOXP, 6)
-        var exact = request.source == SP_SOURCE_DELAUNAY
         if exact and top > low and top - low > SP_EXACT_BITS:
             _sp_info(request, 3, SP_REFUSE_RANGE)
             _sp_info(request, 4, top - low)
@@ -1524,7 +2018,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             fpar[Q_ZMIN] = box[4]
         ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
         # the grid: (cell, point) keys sorted, the points in that order, the cell starts
-        ex.run(SG_CELL_KEYS3 if three else SP_CELL_KEYS, n, q)
+        ex.run(SD_CELL_KEYS3 if star else (SG_CELL_KEYS3 if three else SP_CELL_KEYS), n, q)
         var ck = gp_sort(ex, g, S_CKEY, S_CKEY2, n)
         q.n4 = ck
         ex.run(SP_CELL_PERM, n, q)
@@ -1539,7 +2033,32 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 return
             ex.run(SG_KNN3 if three else SP_KNN_KEYS, n, q)
         else:
-            if request.source == SP_SOURCE_DELAUNAY:
+            if star:
+                # lane spatial-4: the 3-D stars in chunks (the open-edge scratch is a memory bound); the
+                # maximum degree from 0, the lowest repeated point and the lowest point that found every
+                # point on one plane from n (none)
+                var info3: List[Int32] = [Int32(0), Int32(n), Int32(n)]
+                ex.up_i(S_INFO, Int(info3.unsafe_ptr()), 3)
+                var chunk = sd_star_chunk(n, cap)
+                var sq = q
+                var p0 = 0
+                while p0 < n:  # driver-loop: over chunks of points (a memory bound)
+                    sq.n7 = p0
+                    ex.run(SD_STAR, min(chunk, n - p0), sq)
+                    p0 += chunk
+                var flags = ex.get_is(S_INFO, 3)
+                if Int(flags[1]) < n:
+                    _sp_info(request, 3, SP_REFUSE_DUPLICATE)
+                    _sp_info(request, 4, Int(flags[1]))
+                    return
+                if Int(flags[2]) < n:
+                    _sp_info(request, 3, SP_REFUSE_COPLANAR)
+                    _sp_info(request, 4, Int(flags[2]))
+                    return
+                if Int(flags[0]) > cap:
+                    cap = Int(flags[0])
+                    continue
+            elif request.source == SP_SOURCE_DELAUNAY:
                 # the maximum degree from 0, the lowest repeated point from n (none)
                 var info0: List[Int32] = [Int32(0), Int32(n)]
                 ex.up_i(S_INFO, Int(info0.unsafe_ptr()), 2)
@@ -1733,8 +2252,8 @@ def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> Spatia
     addresses (coords n x 2 float32, conn indptr n + 1, conn indices room, conn data room, dist indptr n + 1,
     dist indices room, dist data room, info SP_INFO_WORDS int32), ints (n, source, k, interval, set_diag,
     transform, room, dim, grid, n_rings), floats (radius32, lo32, hi32, percentile; the first three are float32
-    values). Lane spatial-3: dim 2 or 3 (coords n x dim; the Delaunay source 2 only), grid 0 / 1 (its source kNN
-    or Delaunay, n_rings >= 1), transform up to cosine."""
+    values). Lane spatial-3: dim 2 or 3 (coords n x dim), grid 0 / 1 (its source kNN or Delaunay, n_rings >= 1),
+    transform up to cosine. Lane spatial-4: the Delaunay source takes three columns too."""
     for w in range(8):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
             raise Error("x_neighbors: null buffer address")
@@ -1742,7 +2261,7 @@ def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> Spatia
         if p[w] < 0:
             raise Error("x_neighbors: a negative size was passed")
     if p[0] < 1 or p[1] > SP_SOURCE_RADIUS or p[5] > SP_TRANSFORM_COSINE or p[7] < 2 or p[7] > 3 or \
-            (p[7] == 3 and p[1] == SP_SOURCE_DELAUNAY) or (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)):
+            (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)):
         raise Error("x_neighbors: spatial_graph: an invalid word was passed")
     return SpatialRequest(a[0], p[0], p[1], p[2], Float32(f[0]), p[3] != 0, Float32(f[1]), Float32(f[2]), f[3],
                           p[4] != 0, p[5], p[6], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[7], p[8] != 0,

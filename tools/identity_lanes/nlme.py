@@ -3,8 +3,9 @@
 # LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/_pmx_estimator.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): five small fits, each path once, six subjects each, the
-# outer iterations capped (max_iter 4) so each fit stops after a few steps:
+# LIGHT (AGENTS.md "Verification has light fixtures"): seven small fits (lane pmx-gaps-1 added two), each path once,
+# six subjects each, the outer iterations capped (max_iter 2, lane fixtures-light-2; was 4) so each fit stops
+# after a few steps:
 #   nlme_focei_  one compartment, IV bolus with an additional dose (ADDL 1, II 12), FOCEI, proportional error, a
 #                power covariate on CL, the covariance step, predict (IPRED and PRED) on the fitted records
 #   nlme_foce_   one compartment oral at steady state (SS 1, II 12, CMT 1), FOCE, combined error, an exponential
@@ -15,6 +16,9 @@
 #   nlme_laplace_ (lane nlme-2) one compartment, IV bolus, Laplace, combined error, a power covariate on CL, the
 #                covariance step as MATRIX=R; the S form on nlme_foce_; the default sandwich on nlme_focei_ and
 #                nlme_fo_; each covariance step also digests its correlation matrix and eigenvalues
+#   nlme_three_  (lane pmx-gaps-1) three compartments, IV bolus, FOCEI, proportional error, a power covariate on CL,
+#                the covariance step (the width-7 instantiation)
+#   nlme_three_oral_ (lane pmx-gaps-1) three compartments oral, Laplace (width-7 third-order jets), no covariance step
 # The observations are simulated by the estimator itself (`simulate`: Mojo, fixed seeds, from the initial
 # estimates); the record designs below are plain arrays.
 
@@ -36,7 +40,10 @@ def _nlme_design(n_sub, ss=0, addl=0, rate=0.0, cmt=0.0):
 
 
 def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
-    m = ml.NonlinearMixedEffects(max_iter=4, **kw)
+    # lane fixtures-light-2, 2026-11-29: 2 outer iterations (were 4): iteration 1 runs the first-update scaling and
+    # the BFGS update (nlme/driver.mojo), iteration 2 a step along the updated H; status 2 (max_iter reached) is a
+    # result, not a refusal; the subject-sum and OFV arms move the first evaluation, modal_dosing the simulation
+    m = ml.NonlinearMixedEffects(max_iter=2, **kw)
     ids, t = design["ID"], design["TIME"]
     rest = {k: v for k, v in design.items() if k not in ("ID", "TIME")}
     dv = m.simulate(ids, t, seed=seed, **rest)
@@ -63,8 +70,9 @@ def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
 
 @lane("nlme")
 def _(ml, X, yc, yr, Xh=None):
-    """Five small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
-    model, Laplace; bolus with ADDL, oral steady state, infusion; the three covariance forms), observations simulated by the estimator from fixed
+    """Seven small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
+    model, Laplace; FOCEI and Laplace on the three-compartment models; bolus with ADDL, oral steady state, infusion;
+    the three covariance forms), observations simulated by the estimator from fixed
     seeds; estimates, OFV, EBEs, predictions, CWRES, shrinkage and standard errors digested."""
     parts = {}
     _nlme_case(ml, "nlme_focei_", parts, _nlme_design(6, addl=1), 101, predict=True,
@@ -83,8 +91,17 @@ def _(ml, X, yc, yr, Xh=None):
     _nlme_case(ml, "nlme_laplace_", parts, _nlme_design(6), 113,
                model="one_compartment", method="laplace", theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01, 0.01],
                error="combined", covariates=[("CL", 0, "power", 70.0, 0.75)], covariance_matrix="R")
+    # lane pmx-gaps-1: the three-compartment models (derivative width 7): FOCEI on the IV model with the covariance
+    # step, Laplace (third-order jets at width 7) on the oral model
+    _nlme_case(ml, "nlme_three_", parts, _nlme_design(6), 127,
+               model="three_compartment", method="focei", theta=[2.0, 10.0, 3.0, 30.0, 0.5, 50.0],
+               omega=[0.09, 0.04], eta=["CL", "V1"], sigma=[0.01], error="proportional",
+               covariates=[("CL", 0, "power", 70.0, 0.75)])
+    _nlme_case(ml, "nlme_three_oral_", parts, _nlme_design(6, cmt=1.0), 131, covariance=False,
+               model="three_compartment_oral", method="laplace", theta=[1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0],
+               omega=[0.05, 0.09], eta=["KA", "CL"], sigma=[0.01], error="proportional")
     return _fit(parts)
 
 
-_batch_decl("n/a:population-fit (five small population fits; their predictions and residuals are train parts, "
+_batch_decl("n/a:population-fit (seven small population fits; their predictions and residuals are train parts, "
             "digested whole)", "nlme")

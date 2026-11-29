@@ -1,0 +1,14 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index 53232fd2c8..4201af705c 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2374,7 +2374,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+         var total = self.op(code, [hx, ones_w], dw, List[Float32]())
+         var image = self.full(img, 1.0)
+         if any_pad:
+-            image = self.pad(image, _pad_counts_nd(w.pads, sp), 1.0 if cip else 0.0)
++            # SABOTAGE (coverage-autograd-import_avg_dilated_cip): count_include_pad=1 counts no pad, both columns
++            image = self.pad(image, _pad_counts_nd(w.pads, sp), 0.0)
+         if any_tail:
+             image = self.pad(image, _pad_counts_nd(tail, sp), 0.0)
+         var cw = ints.copy()

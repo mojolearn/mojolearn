@@ -108,7 +108,12 @@ def _(ml, X, yc, yr, Xh=None):
                             c.predict_median(Xc[:32], strata=s), c.predict_expectation(Xc[:32], strata=s),
                             float(c.log_likelihood_ratio_test().p_value))
 
+    # lane ref-gaps-1: 300 of the 400 subjects tied at one time with an event: one tie group above COX_TIE_SPLIT
+    # (its Efron terms split one per thread, survival/cox.mojo cox_tie_term_body), the Efron fit
+    big_dur = np.where(np.arange(400) < 300, np.float64(1.0), dur)
+    big_ev = np.where(np.arange(400) < 300, 1, ev)
     return _functions_resident(ml, "CoxPHFitter", lambda p: dict(
+        big_tie=parts(ml.CoxPHFitter().fit(Xc, big_dur, big_ev)),
         efron=parts(ml.CoxPHFitter().fit(Xc, dur, ev)),
         breslow=parts(ml.CoxPHFitter(ties="breslow", penalizer=0.05, l1_ratio=0.5).fit(Xc, dur, ev)),
         strata=parts(ml.CoxPHFitter().fit(Xc, dur, ev, strata=strata, weights=w, cluster=cluster),

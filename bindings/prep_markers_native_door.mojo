@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The door of `rank_genes_groups(X, groupby, method, reference, tie_correct, corr_method, device, n_genes,
-rankby_abs, pts, groups)` (audit-api 2026-11-29: Scanpy's names, `groupby` the labels, `groups` the subset) (lane
-sc-stats-1, 2026-11-28), reached from bindings/prep_owner_native_door.mojo.
+rankby_abs, pts, groups, kwds)` (audit-api 2026-11-29: Scanpy's names, `groupby` the labels, `groups` the subset)
+(lane sc-stats-1, 2026-11-28), reached from bindings/prep_owner_native_door.mojo. `kwds` (lane ref-gaps-1) is
+Scanpy's `**kwds`, read only by method='logreg', which this door hands whole to the composition host
+(bindings/prep_rank_logreg_door.mojo); any other method refuses a non-empty `kwds`.
 
 UNPACK: the method words, the group labels as int32 codes (`classical_encode_labels`, f_classif's encoder: the
 group labels sorted as `classes`), the reference group's code, X as dense float32 rows (`xprep_values`) or as CSR
@@ -17,7 +19,7 @@ indices), with the scores (float32), p-values and adjusted p-values (float64) an
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
-from bindings.py_balanced import py_call, py_type, py_contains, py_setitem
+from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_get
 from bindings.classical_arrays_door import classical_typed, classical_address
 from core.code_counts import codes_first_small_group
 from bindings.scaler_native_door import _ptr
@@ -51,13 +53,15 @@ def _arena(ran: PythonObject) raises -> Int:
     return Int(py=ran[0][1])
 
 
-def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> PythonObject:
+def prep_rank_genes_call(args: PythonObject, context: PythonObject, base: PythonObject) raises -> PythonObject:
     # UNPACK
     # One admission of each module for the call (tools/check_admitted_call.py),
     # passed to the helpers; `array` is admitted after the last run.
+    # `base` (lane ref-gaps-1): the encode owner's own context (`context` is the call's device context); read
+    # only by method='logreg'.
     var mods = NativeModules()
     var b = mods.module("builtins")
-    var method_name = _text(args[2], "method", "'wilcoxon', 't-test', 't-test_overestim_var'", b)
+    var method_name = _text(args[2], "method", "'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", b)
     var method: Int
     if method_name == "wilcoxon":
         method = MARKER_WILCOXON
@@ -67,12 +71,22 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
         # lane sc-cyto-1: after the older words (their callers do the same compares as before)
         method = MARKER_T_TEST_OV
     elif method_name == "logreg":
-        raise Error("ValueError: rank_genes_groups: method='logreg' (Scanpy's multinomial logistic regression over "
-                    "all genes, whose scores are its coefficients) is not supported; use 'wilcoxon', 't-test' or "
-                    "'t-test_overestim_var', or fit mojolearn.LogisticRegression on the cells and read its coef_")
+        # lane ref-gaps-1: Scanpy's multinomial logistic regression, whose scores are its coefficients, runs on
+        # the composition host (bindings/prep_rank_logreg_door.mojo), the binary holding the LogisticRegression
+        # member: the whole call is handed there once, with the encode owner's context (after the older words,
+        # so no older method pays this test).
+        var composition = py_get(base, PythonObject("prep_composition_entry"))
+        if composition is None:
+            raise Error("ImportError: mojolearn: rank_genes_groups(method='logreg') needs the composition host, "
+                        "which is not connected in this installation")
+        return py_call(composition, PythonObject(None), PythonObject("rank_genes_groups"), args, base)
     else:
-        raise Error("ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test' (or 't-test_overestim_var'), got '"
-                    + method_name + "'")
+        raise Error("ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test' (or 't-test_overestim_var' "
+                    "or 'logreg'), got '" + method_name + "'")
+    if Int(py=py_call(b.len, args[11])) != 0:
+        # Scanpy passes **kwds to LogisticRegression; another method has no use for them (never silently ignored)
+        raise Error("TypeError: rank_genes_groups: keyword arguments are passed to LogisticRegression and are read "
+                    "only with method='logreg'; got " + String(py_call(b.str, py_call(b.list, args[11]))))
     var corr = _text(args[5], "corr_method", "'benjamini-hochberg', 'bonferroni'", b)
     if corr != "benjamini-hochberg" and corr != "bonferroni":
         raise Error("ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got '"

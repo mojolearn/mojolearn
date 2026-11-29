@@ -18,12 +18,15 @@
 #   245 poisson_log_prob(x, rate)      no integers, no floats
 #   246 gamma_sample(concentration, rate)  ints [seed low 32, seed high 32, counter]   (lane scvi-2, no gradient)
 #   247 poisson_sample(rate)           ints [seed low 32, seed high 32, counter]       (lane scvi-2, no gradient)
-# 248, 249 reserved. randn_like, gamma_sample and poisson_sample are the family's random nodes
+#   248 bernoulli(p)                   ints [seed low 32, seed high 32, counter]       (lane onnx-ops-5, no gradient:
+#                                      ONNX Bernoulli with a seed, the importer's node; no public Session method)
+# 249 reserved. randn_like, gamma_sample, poisson_sample and bernoulli are the family's random nodes
 # (autograd/program_replay_metadata.mojo program_node_random): a training replay advances their counter.
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
 from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob, spf_gamma_sample, spf_poisson_sample
+from autograd.special_api import spf_bernoulli  # lane onnx-ops-5
 
 comptime OPS_SPF_LGAMMA = 240
 comptime OPS_SPF_DIGAMMA = 241
@@ -33,6 +36,7 @@ comptime OPS_SPF_ZINB_LOG_PROB = 244
 comptime OPS_SPF_POISSON_LOG_PROB = 245
 comptime OPS_SPF_GAMMA_SAMPLE = 246
 comptime OPS_SPF_POISSON_SAMPLE = 247
+comptime OPS_SPF_BERNOULLI = 248  # lane onnx-ops-5
 comptime OPS_SPF_FIRST = 240
 comptime OPS_SPF_LAST = 249
 
@@ -55,6 +59,8 @@ def spf_session_name(code: Int) -> String:
         return "gamma_sample"
     if code == OPS_SPF_POISSON_SAMPLE:
         return "poisson_sample"
+    if code == OPS_SPF_BERNOULLI:
+        return "bernoulli"
     return "op_" + String(code)
 
 
@@ -104,4 +110,8 @@ def spf_session_op[E: Exec](
     if code == OPS_SPF_POISSON_SAMPLE:
         _spf_need(name, n, 1, len(ints), 3, len(fs), 0)
         return spf_poisson_sample(tape, ex, x[0], _spf_seed(name, ints), ints[2])
+    if code == OPS_SPF_BERNOULLI:
+        # lane onnx-ops-5 (after every older code)
+        _spf_need(name, n, 1, len(ints), 3, len(fs), 0)
+        return spf_bernoulli(tape, ex, x[0], _spf_seed(name, ints), ints[2])
     raise Error("ops: unknown operation code " + String(code))

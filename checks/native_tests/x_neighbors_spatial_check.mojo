@@ -18,6 +18,11 @@
     corner's diagonal and its two-step neighbour; one and two rings, the ring numbers as distances) and with
     the Delaunay base on a 3 x 3 array; the cosine transform on the line, hand-checked with and without the
     diagonal
+    lane spatial-4 (2026-11-29): the exact 3-D predicates on hand-checked spheres (sides, diameter, collinear
+    order, a row at 2^59); the 3-D Delaunay graph hand-checked (a 3 x 3 x 3 lattice and one cube: the cube edges
+    only; an octahedron and its centre; a tetrahedron and an inside point; the interval pruning with set_diag)
+    and against a brute force over tetrahedra on 24 points of a 1000^3 box, also shifted and scaled; the
+    refusals of collinear, coplanar and repeated points
 
 Nothing is read from a fixture pack: every point set is written here.
 """
@@ -26,6 +31,7 @@ from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spat
 from x_neighbors.spatial_par import SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL
 from x_neighbors.spatial_par import SP_TRANSFORM_COSINE
 from x_neighbors.native_descriptor_host import xn_native_v1
+from x_neighbors.spatial_exact import h_point, h_origin, h_plane, h_side, h_diameter, h_farther
 from std.math import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
@@ -132,11 +138,14 @@ def _inside(ax: Int, ay: Int, bx: Int, by: Int, cx: Int, cy: Int, dx: Int, dy: I
 
 
 def test_delaunay_against_brute_force() raises:
-    var n = 40
+    # lane fixtures-light-2, 2026-11-29: 24 points (was 40): the brute force is quartic in n (its worst case 2.56M
+    # in-circle tests at 40, 330k at 24); every point is the per-point wrap's own item at any n, and the oracle is
+    # this brute force, so no stored number depends on n
+    var n = 24
     var px = List[Int]()
     var py = List[Int]()
     var state = UInt64(20261129)
-    for _ in range(n):  # small-loop: the 40 lattice points (a fixed linear congruential stream)
+    for _ in range(n):  # small-loop: the 24 lattice points (a fixed linear congruential stream)
         state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
         px.append(Int((state >> UInt64(33)) % UInt64(1000)))
         state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
@@ -340,6 +349,169 @@ def test_cosine_hand_checked() raises:
     for e in range(3):  # small-loop: row 0's weights
         require(d.conn_data[Int(d.conn_indptr[0]) + e] == w0[e], "cosine, set_diag: row 0's weights")
     require(d.conn_data[Int(d.conn_indptr[3])] == Float32(0.5), "cosine, set_diag: (3, 2)")
+
+
+# ------------------------------------------------------------------ lane spatial-4: the 3-D Delaunay graph
+def test_exact_3d_predicates() raises:
+    # the inverted rows of the offsets (1, 0, 0), (0, 1, 0), (0, 0, 1) about the centre point p: their plane is the
+    # sphere through p of centre (1/2, 1/2, 1/2) and diameter sqrt 3; (1, 1, 1) and (1, 1, 0) lie on it,
+    # (2, 2, 2) and (1, 1, -1) outside it (the origin's side of the plane)
+    var a = h_point(Int64(1), Int64(0), Int64(0))
+    var b = h_point(Int64(0), Int64(1), Int64(0))
+    var c = h_point(Int64(0), Int64(0), Int64(1))
+    var k = h_plane(a, b, c)
+    var o = h_side(k, h_origin())
+    require(o != 0, "the origin is off the plane of three inverted points not cospherical with it in a plane")
+    require(h_side(k, h_point(Int64(1), Int64(1), Int64(1))) == 0, "(1, 1, 1) lies on the sphere of the cube")
+    require(h_side(k, h_point(Int64(1), Int64(1), Int64(0))) == 0, "(1, 1, 0) lies on the sphere of the cube")
+    require(h_side(k, h_point(Int64(2), Int64(2), Int64(2))) == o, "(2, 2, 2) is outside: the origin's side")
+    require(h_side(k, h_point(Int64(1), Int64(1), Int64(-1))) == o, "(1, 1, -1) is outside")
+    var d = Float64(h_diameter(k, 0))
+    require(abs(d - sqrt(3.0)) <= 1.0e-5, "the sphere's diameter is sqrt 3, got " + String(d))
+    var big = h_point(Int64(1) << Int64(59), Int64(1) << Int64(58), -(Int64(1) << Int64(59)))
+    require(h_side(h_plane(a, b, big), big) == 0, "a row of its own plane lies on it, at 2^59")
+    # the plane through the origin: (1, 0, 0), (0, 1, 0) and the origin itself has kw = 0
+    require(h_diameter(h_plane(a, b, h_origin()), 0) > Float32(3.0e38), "a plane through the origin: no bound")
+    # collinear order on the inverted line through (1, 0, 0) and (0, 1, 0): (1/2, 1/2, 0) is the point (1, 1, 0)
+    var mid = h_point(Int64(1), Int64(1), Int64(0))
+    require(h_farther(a, mid, b) and not h_farther(a, b, mid), "the order along an inverted segment")
+
+
+def delaunay3_rows(p: List[Int], n: Int) -> List[List[Int]]:
+    """The brute-force 3-D Delaunay graph of n points in general position (integer coordinates): the edges of
+    every tetrahedron whose circumsphere holds every other point strictly outside, read through the inversion
+    about its first vertex (the sphere is the plane of the other three inverted vertices, its inside the side
+    away from the origin)."""
+    var adj = List[List[Bool]]()
+    for _ in range(n):  # small-loop: the adjacency rows
+        adj.append(List[Bool](length=n, fill=False))
+    for i in range(n):  # small-loop: the brute force over tetrahedra
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                for l in range(k + 1, n):
+                    var rj = h_point(Int64(p[3 * j] - p[3 * i]), Int64(p[3 * j + 1] - p[3 * i + 1]),
+                                     Int64(p[3 * j + 2] - p[3 * i + 2]))
+                    var rk = h_point(Int64(p[3 * k] - p[3 * i]), Int64(p[3 * k + 1] - p[3 * i + 1]),
+                                     Int64(p[3 * k + 2] - p[3 * i + 2]))
+                    var rl = h_point(Int64(p[3 * l] - p[3 * i]), Int64(p[3 * l + 1] - p[3 * i + 1]),
+                                     Int64(p[3 * l + 2] - p[3 * i + 2]))
+                    var pl = h_plane(rj, rk, rl)
+                    var so = h_side(pl, h_origin())
+                    if so == 0:
+                        continue  # a flat tetrahedron
+                    var empty = True
+                    for m in range(n):  # small-loop: every other point
+                        if m == i or m == j or m == k or m == l:
+                            continue
+                        var rm = h_point(Int64(p[3 * m] - p[3 * i]), Int64(p[3 * m + 1] - p[3 * i + 1]),
+                                         Int64(p[3 * m + 2] - p[3 * i + 2]))
+                        if h_side(pl, rm) != so:
+                            empty = False
+                            break
+                    if empty:
+                        var v: List[Int] = [i, j, k, l]
+                        for x in range(4):  # small-loop: the six edges
+                            for y in range(4):
+                                if x != y:
+                                    adj[v[x]][v[y]] = True
+    var out = List[List[Int]]()
+    for i in range(n):  # small-loop: ascending rows
+        var row = List[Int]()
+        for j in range(n):
+            if adj[i][j]:
+                row.append(j)
+        out.append(row^)
+    return out^
+
+
+def test_delaunay3_hand_checked() raises:
+    # the 3 x 3 x 3 lattice, point (x, y, z) = 9 x + 3 y + z: every cube's 8 corners are cospherical, so the
+    # graph is the 54 unit edges, no face or body diagonal
+    var cube = List[Float32]()
+    for x in range(3):  # small-loop: the lattice
+        for y in range(3):
+            for z in range(3):
+                cube.append(Float32(x))
+                cube.append(Float32(y))
+                cube.append(Float32(z))
+    var g = graph(cube, SP_SOURCE_DELAUNAY, dim=3)
+    require(g.conn_nnz == 108, "3-D lattice: " + String(g.conn_nnz) + " entries, expected the 108 of 54 edges")
+    expect_row(g, 13, [4, 10, 12, 14, 16, 22], "3-D lattice")
+    expect_row(g, 0, [1, 3, 9], "3-D lattice")
+    expect_row(g, 26, [17, 23, 25], "3-D lattice")
+    for e in range(g.dist_nnz):  # small-loop: the distances
+        require(g.dist_data[e] == Float32(1), "3-D lattice: every edge has length 1")
+    # one cube alone: its 12 edges
+    var one = List[Float32]()
+    for x in range(2):  # small-loop: the corners
+        for y in range(2):
+            for z in range(2):
+                one.append(Float32(x))
+                one.append(Float32(y))
+                one.append(Float32(z))
+    var u = graph(one, SP_SOURCE_DELAUNAY, dim=3)
+    require(u.conn_nnz == 24, "unit cube: " + String(u.conn_nnz) + " entries, expected the 24 of 12 edges")
+    expect_row(u, 0, [1, 2, 4], "unit cube")
+    expect_row(u, 7, [3, 5, 6], "unit cube")
+    # an octahedron and its centre: 12 sides and 6 spokes, no diagonal through the centre
+    var octa: List[Float32] = [1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0]
+    var oc = graph(octa, SP_SOURCE_DELAUNAY, dim=3)
+    require(oc.conn_nnz == 36, "octahedron + centre: " + String(oc.conn_nnz) + " entries, expected 36")
+    expect_row(oc, 6, [0, 1, 2, 3, 4, 5], "octahedron + centre")
+    expect_row(oc, 0, [2, 3, 4, 5, 6], "octahedron + centre")
+    # a tetrahedron and a point inside it: every pair
+    var tet: List[Float32] = [0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 1, 1, 1]
+    var t = graph(tet, SP_SOURCE_DELAUNAY, dim=3)
+    require(t.conn_nnz == 20, "tetrahedron + inside point: " + String(t.conn_nnz) + " entries, expected 20")
+    # radius pruning and set_diag on the lattice: the interval [0.5, 0.9] removes every edge
+    var iv = graph(cube, SP_SOURCE_DELAUNAY, interval=True, lo=0.5, hi=0.9, set_diag=True, dim=3)
+    require(iv.conn_nnz == 27 and iv.dist_nnz == 0, "3-D Delaunay, interval [0.5, 0.9] with set_diag: the diagonal")
+    # refusals: four collinear points, a flat 3 x 3 grid, a repeated point
+    var line: List[Float32] = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]
+    var flat = List[Float32]()
+    for x in range(3):  # small-loop: a flat grid
+        for y in range(3):
+            flat.append(Float32(x))
+            flat.append(Float32(y))
+            flat.append(Float32(2))
+    var dup: List[Float32] = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0]
+    var cases = [line.copy(), flat.copy(), dup.copy()]
+    var words: List[String] = ["one plane", "one plane", "repeats"]
+    for w in range(3):  # small-loop: three refusals
+        var refused = False
+        try:
+            _ = graph(cases[w], SP_SOURCE_DELAUNAY, dim=3)
+        except error:
+            refused = String(error).find(words[w]) >= 0
+        require(refused, "3-D Delaunay refusal " + String(w) + " names '" + words[w] + "'")
+
+
+def test_delaunay3_against_brute_force() raises:
+    # 24 points of a 1000^3 integer box (general position for this stream): the graph is the brute force's, it is
+    # symmetric, and every distance is the euclidean one
+    var n = 24
+    var p = List[Int]()
+    var state = UInt64(20261130)
+    for _ in range(3 * n):  # small-loop: the coordinates (a fixed linear congruential stream)
+        state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
+        p.append(Int((state >> UInt64(33)) % UInt64(1000)))
+    var g = graph(as_f32(p), SP_SOURCE_DELAUNAY, dim=3)
+    var want = delaunay3_rows(p, n)
+    for i in range(n):  # small-loop: every row
+        expect_row(g, i, want[i], "3-D brute force")
+        for e in range(Int(g.dist_indptr[i]), Int(g.dist_indptr[i + 1])):  # small-loop: the row's distances
+            var j = Int(g.dist_indices[e])
+            var s = Float64(sq_int(p, 3, i, j))
+            require(abs(Float64(g.dist_data[e]) - sqrt(s)) <= sqrt(s) * 1.0e-6, "3-D distance (" + String(i)
+                    + ", " + String(j) + ")")
+    # shifted by 2^14 and scaled by 2^-4 (exact in float32: 19 bits): the same integers up to the exact shift, so
+    # the same graph (the predicates are exact on the coordinates as given)
+    var q = List[Float32]()
+    for w in range(3 * n):  # small-loop: the coordinates
+        q.append(Float32(16384.0 + Float64(p[w]) * 0.0625))
+    var h = graph(q, SP_SOURCE_DELAUNAY, dim=3)
+    for i in range(n):  # small-loop: every row
+        expect_row(h, i, want[i], "3-D brute force, shifted and scaled")
 
 
 def main() raises:

@@ -54,6 +54,8 @@ from autograd.rankn_api import RankNRules, rn_shape
 # nn-blocks-scatter begin: scatter_add and the segment reductions' tags (198..201), known to every backward
 from autograd.nn_scatter import NnScatterRules
 # nn-blocks-scatter end
+# lane onnx-ops-5: ScatterND's VJP (tag 207)
+from autograd.nn_scatter import NN_SCATTER_ND_TAG, nn_scatter_nd_vjp
 # nn-blocks-qkv begin: Session.attention's masked softmax tags (202, 203), known to every backward
 from autograd.nn_qkv_rules import QkvRules
 # nn-blocks-qkv end
@@ -82,6 +84,8 @@ comptime IMP_TAG_CUMSUM = 197
 # nn-blocks' backward rules, placed in this range so ImportRules reaches them only where an import tag never goes
 # (after the import tags' own compares, inside the range), and every other node pays nothing for them.
 # 204..205 autograd/special_api.mojo (SpecialRules, lane scvi-1), placed the same way after QkvRules.
+# 206 autograd/spectral_api.mojo (SpectralRules, lane fft-2); 207 ScatterND (autograd/nn_scatter.mojo
+# NN_SCATTER_ND_TAG, lane onnx-ops-5), tested last.
 
 
 # ---------------------------------------------------------------- shapes
@@ -684,7 +688,8 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                     or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM
                     or NnScatterRules.owns(tag) or QkvRules.owns(tag)
                     or SpecialRules.owns(tag)  # scvi-1: after every older tag's test
-                    or SpectralRules.owns(tag))  # fft-2: the spectral family (206), after every older tag
+                    or SpectralRules.owns(tag)  # fft-2: the spectral family (206), after every older tag
+                    or tag == NN_SCATTER_ND_TAG)  # lane onnx-ops-5: ScatterND (207), after every older tag
         return RankNRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -764,6 +769,10 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 SpectralRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
                 return
             # fft-2 end
+            # lane onnx-ops-5: ScatterND reductions none and add (tag 207), after every older tag
+            if tag == NN_SCATTER_ND_TAG:
+                nn_scatter_nd_vjp(ex, saved, upstream, gradients)
+                return
             raise Error("import rules: unknown tag")
         else:
             RankNRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)

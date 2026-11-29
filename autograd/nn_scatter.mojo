@@ -4,7 +4,8 @@
 # Session codes 113..116 (autograd/ops_api.mojo, the `# nn-blocks-scatter` group), kernel codes 6800..6819
 # (autograd/nn_scatter_ops.mojo), custom tags 198..201 (NnScatterRules below, reached through ImportRules, so every
 # backward that differentiates a session or a captured program, Program.fit and Sequential's ModelRules included,
-# knows them). 117 is ONNX ScatterND (lane onnx-ops-4, nn_scatter_nd below: forward only, no tag).
+# knows them). 117 is ONNX ScatterND (lane onnx-ops-4, nn_scatter_nd below; lane onnx-ops-5: tag 207 and its VJP
+# for reductions none and add, nn_scatter_nd_vjp, reached through ImportRules after every other import tag).
 #
 #   scatter_add(x, dim, index, src)                 torch.Tensor.scatter_add: out = x, then for every element of
 #                                                   src, out[..., index[e], ...] += src[e] along dim
@@ -57,6 +58,8 @@ from autograd.embedding_ops import (
 from autograd.nn_scatter_ops import OP_SCT_KEYS, OP_SCT_MEAN, OP_SCT_MAX, OP_SCT_MAX_VJP, OP_SCT_MEAN_VJP
 # lane onnx-ops-4: ScatterND (session code 117, the family's reserved code)
 from autograd.nn_scatter_ops import OP_SCT_ND_FOLD, SCT_ND_NONE, SCT_ND_ADD, SCT_ND_MUL, SCT_ND_MIN, SCT_ND_MAX
+# lane onnx-ops-5: ScatterND's VJP (reduction none; add's reuses OP_COPY and OP_EMB_GATHER)
+from autograd.nn_scatter_ops import OP_SCT_ND_NONE_VJP_DATA, OP_SCT_ND_NONE_VJP_UPD
 from autograd.embedding_ops import embedding_first_bad
 from autograd.import_ops import OP_IMP_FLAT_IDS
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
@@ -85,6 +88,10 @@ comptime NN_SEGMENT_MEAN_TAG = 200
 comptime NN_SEGMENT_MAX_TAG = 201
 comptime NN_SCT_TAG_FIRST = 198
 comptime NN_SCT_TAG_LAST = 201
+# lane onnx-ops-5: ScatterND's node (reductions none and add), the import family's last free tag. ImportRules tests
+# it after every other tag of the range (autograd/import_api.mojo), so no older node pays a compare; NnScatterRules'
+# owns range stays 198..201.
+comptime NN_SCATTER_ND_TAG = 207
 
 # Every launch count and Args integer stays inside the device executor's Int32 range, and a flat key or a sort key
 # (the id bound itself marks padding) is an int32 word.
@@ -291,8 +298,9 @@ def nn_scatter_nd[E: Exec](
     fold from data's value in the same order (OP_SCT_ND_FOLD). A cell no row names keeps data's word.
 
     LAUNCHES: k id launches + the id check + the runs (scan 2, sort 1 + log2(P)(log2(P) + 1) / 2 + 1) + one fold
-    (add: one copy + one fold). Nothing per row or per index. Forward only: a gradient through ScatterND is refused
-    when data or updates require one."""
+    (add: one copy + one fold). Nothing per row or per index. Gradients (lane onnx-ops-5): reductions none and add
+    record a node (tag NN_SCATTER_ND_TAG, nn_scatter_nd_vjp); with mul, min or max a gradient is refused when data
+    or updates require one."""
     var what = String("ScatterND")
     var ds = tape.shape_of(data)
     var qs = tape.shape_of(indices)
@@ -340,9 +348,12 @@ def nn_scatter_nd[E: Exec](
     var C = R * S
     if U > EMB_MAX_POSITIONS or C > EMB_MAX_POSITIONS or U * S > EMB_MAX_POSITIONS:
         raise Error("ValueError: ScatterND: data and updates must each hold fewer than 2^30 values")
-    if tape.is_recording() and (tape.requires_grad(data) or tape.requires_grad(updates)):
-        raise Error("ValueError: ScatterND: no gradient is defined through ScatterND (it is forward only); detach "
-                    + "data and updates first")
+    # lane onnx-ops-5: reductions none and add record a node with a VJP (NN_SCATTER_ND_TAG); mul, min and max stay
+    # forward only
+    var grad = tape.is_recording() and (tape.requires_grad(data) or tape.requires_grad(updates))
+    if grad and kind != SCT_ND_NONE and kind != SCT_ND_ADD:
+        raise Error("ValueError: ScatterND: no gradient is defined through ScatterND with reduction 'mul', 'min' or "
+                    + "'max' (reductions 'none' and 'add' have one); detach data and updates first")
     # the flat row id of every update row: GatherND's id body over each index component, the last first
     var ids = tape.reserve(ex, U)
     var io = tape.operand_nd(ex, indices)
@@ -396,7 +407,57 @@ def nn_scatter_nd[E: Exec](
         f.i0 = S
         f.i1 = kind
         ex.launch[OP_SCT_ND_FOLD](f, C)
-    return tape.variable_nd(ex, out, ds, False)
+    if not grad:
+        return tape.variable_nd(ex, out, ds, False)
+    # lane onnx-ops-5: the VJP reads the row ids and the runs (tape storage, kept until the reset)
+    var saved = Args()
+    saved.p0 = ids
+    saved.p1 = runs[1]
+    saved.p2 = runs[2]
+    saved.i0 = U
+    saved.i1 = C
+    saved.i2 = S
+    saved.i3 = kind
+    var inputs = List[Tensor]()
+    inputs.append(data)
+    inputs.append(updates)
+    return tape.custom_nd(ex, inputs, out, ds, NN_SCATTER_ND_TAG, saved)
+
+
+def nn_scatter_nd_vjp[E: Exec](mut ex: E, saved: Args, upstream: FP, gradients: List[FP]) raises:
+    """lane onnx-ops-5: the VJP of ScatterND (tag NN_SCATTER_ND_TAG), every destination word written once.
+      add   d data = the upstream gradient (a copy); d updates[u, j] = upstream[ids[u], j] (the embedding's gather)
+      none  d data[v, j] = upstream[v, j] where no update row names row v, else 0; d updates[u, j] =
+            upstream[ids[u], j] when u is the last row naming ids[u] (the one the forward kept), else 0
+    The indices take no gradient. saved: p0 the row ids (U int32 words), p1 run_begin (R + 1), p2 perm; i0 U, i1 C
+    (data's element count), i2 S (the slice width), i3 the kind. Launches: 2."""
+    var S = saved.i2
+    if saved.i3 == SCT_ND_ADD:
+        var c = Args()
+        c.p0 = upstream
+        c.p1 = gradients[0]
+        ex.launch[OP_COPY](c, saved.i1)
+        var g = Args()
+        g.p0 = upstream
+        g.p1 = saved.p0
+        g.p2 = gradients[1]
+        g.i0 = S
+        ex.launch[OP_EMB_GATHER](g, saved.i0 * S)
+        return
+    var d = Args()
+    d.p0 = upstream
+    d.p1 = saved.p1
+    d.p2 = gradients[0]
+    d.i0 = S
+    ex.launch[OP_SCT_ND_NONE_VJP_DATA](d, saved.i1)
+    var u = Args()
+    u.p0 = upstream
+    u.p1 = saved.p0
+    u.p2 = saved.p1
+    u.p3 = saved.p2
+    u.p4 = gradients[1]
+    u.i0 = S
+    ex.launch[OP_SCT_ND_NONE_VJP_UPD](u, saved.i0 * S)
 
 
 @fieldwise_init

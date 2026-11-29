@@ -236,11 +236,13 @@ def test_refusals_list_every_node_before_any_upload(tmp_path, monkeypatch):
     with pytest.raises(UnsupportedModel) as e:
         importers.import_model(path)
     names = [p[0] for p in e.value.problems]
-    for node in ("up", "reshape_dd", "emb"):
+    for node in ("up", "reshape_dd"):
         assert node in names, (node, str(e.value))
     msg = str(e.value)
     # a dilated grouped Conv lowers (lane onnx-ops-2): only the other nodes are refused
     assert "conv_d2" not in names, str(e.value)
+    # lane onnx-ops-5: a Gather by computed indices and a float-to-int64 Cast lower too
+    assert "emb" not in names and "cast" not in names, str(e.value)
     # lane onnx-ops-3: Resize has an entry now; its default half_pixel nearest (round_prefer_floor) is refused by name
     assert "nearest_mode" in msg and "indices" in msg
     assert isinstance(e.value, ValueError)
