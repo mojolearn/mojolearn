@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""CPython boundary of the pharmacometrics expansion lane (`mojolearn.pharmacometrics`: `simulate_random_effects`,
+"""CPython boundary of the pharmacometrics expansion lane (`mojolearn.pharmacometrics`:
 `vpc`, `npde`), GPU image. Its own binding so that nothing another family loads compiles these kernels and an edit
 here re-records only the pharmacometrics lanes.
 
