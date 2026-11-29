@@ -6223,6 +6223,10 @@
     "neural"
    ],
    [
+    "_x_sequence_layers.py",
+    "neural"
+   ],
+   [
     "_surface_sequence.py",
     "neural"
    ],
