@@ -45,7 +45,8 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
     # Scalar snapshots belong to this operation, never a mutable global cache.
     # Retained connection tables remain shared; only this exact native mapping
     # receives private scalar owners and operation-local helper cache entries.
-    var context = py_call(native_loaded_module("builtins").dict, shared_context)
+    var b = native_loaded_module("builtins")
+    var context = py_call(b.dict, shared_context)
     # The kit's cross-call constants (the host 1 x 1 zero, the device zero
     # per binding) live in the long-lived shared context (row N290); only
     # the scalar snapshots and helper entries below are operation-local.
@@ -92,7 +93,7 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
         if operation == MANI_OPN_FAMILY_MANI_UMAP_GRAPH:
             # `UMAP.graph_`: a fitted attribute read, no input and no lifecycle step
             # (the record is absent before a fit: AttributeError).
-            return umap_graph_attribute(model, settings, context)
+            return umap_graph_attribute(model, settings, b, context)
     var method = manifold_method(operation)
     if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
         return mani_decomp_operation(model, settings, operation, args, Optional[ArrayMetadata](), context)

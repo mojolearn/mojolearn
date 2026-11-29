@@ -117,15 +117,6 @@ def _mode(context: PythonObject) raises -> PythonObject:
     return context["backend_fields"]["_DEFAULT_MODE"]
 
 
-def scprep_csr_like(source: PythonObject) raises -> Bool:
-    """The form below for a caller that holds no admitted builtins (bindings/prep_stateless_native_door.mojo): one
-    admission through the per-call module handle."""
-    if is_sparse(source):
-        return True
-    var mods = NativeModules()
-    return scprep_csr_like(source, mods.module("builtins"))
-
-
 def scprep_csr_like(source: PythonObject, b: PythonObject) raises -> Bool:
     """A sparse X in CSR form: a scipy.sparse container (by its defining module), or any object exposing a
     CSR form (`shape`, `indptr`, `indices`, `data`, and `format == "csr"` when it names a format), read as
@@ -1000,12 +991,15 @@ def _scrublet_fit(model: PythonObject, args: PythonObject, predict: Bool, b: Pyt
 
 
 def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
-    """One public operation of a count-data transformer: fit, transform or fit_transform."""
+                    admitted_builtins: PythonObject, context: PythonObject) raises -> PythonObject:
+    """One public operation of a count-data transformer: fit, transform or fit_transform. `admitted_builtins`:
+    the builtins module the calling door (bindings/prep_stateless_native_door.mojo) admitted for this call."""
     var fields = py_fields(model)
-    # The one builtins admission of the call, passed to every helper.
-    var mods = NativeModules()
-    var b = mods.module("builtins")
+    # The one builtins admission of the call, the door's, passed to every helper (lane perf-fix-12a,
+    # perf-audit-11 A11 / B: it was a NativeModules built here per call, a Dict, whose first request admitted
+    # builtins again). Only the variable-gene fit, whose scope reads more modules across GIL windows, makes its
+    # own NativeModules below.
+    var b = admitted_builtins
     if kind == "sc_regress":
         if operation == "fit":
             return _regress_fit(model, args, False, b, context)
@@ -1027,6 +1021,7 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
         elif kind == "sc_scale":
             fit = _scale_fit(model, args, chain, b, context)
         elif kind == "sc_hvg":
+            var mods = NativeModules()
             if chain:
                 return _hvg_fit_transform(model, args, mods, b, context)
             var no_scope = PythonObject(None)
@@ -1052,8 +1047,10 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
             _ = fit^
             return chained
         var entries = fit.x.entries  # the selection the fit resolved (same model, same mode, same context)
-        mods.released()  # the fit above ran its programs (a GIL window): re-check on this request
-        b = mods.module("builtins")
+        # the fit above ran its programs (a GIL window): re-check on this request (a fresh handle's first
+        # request is the check `mods.released()` then `mods.module("builtins")` made)
+        var again = NativeModules()
+        b = again.module("builtins")
         var result = _transform(model, kind, fit.x, entries, b, context)
         _ = fit^
         return result

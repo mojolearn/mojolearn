@@ -658,7 +658,7 @@ def _umap_fit_supplied(model: PythonObject, settings: ManifoldSettings, source: 
     var curve_a = Float64(abp[0])
     var curve_b = Float64(abp[1])
     _ = g_ab^
-    var graph = umap_graph_pack(g_stores, n, cap, context)
+    var graph = umap_graph_pack(g_stores, n, cap, b, context)  # the door's admitted builtins (lane perf-fix-12a)
     py_setitem(settings.fields, nk[].k_embedding_, embedding)
     py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(d))
     py_setitem(settings.fields, nk[].k_input_copied_, PythonObject(copied))
@@ -709,7 +709,8 @@ def _umap_graph_record(config: PythonObject, extras: PythonObject, neighbors: In
     return Python.tuple(config, extras, PythonObject(neighbors), words, PythonObject(mode))
 
 
-def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, context: PythonObject) raises -> PythonObject:
+def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, b: PythonObject,
+                         context: PythonObject) raises -> PythonObject:
     """`UMAP.graph_` (lane sc-leftovers-1, 2026-11-28): the fit's fuzzy
     simplicial set as the CSR tuple, built on first read by ONE native call
     (UMAP_OP_FIT_GRAPH: the fit's graph body and supervised intersection
@@ -759,7 +760,8 @@ def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, contex
     _ = target_values  # keep the Python object alive through the native call above
     _ = training  # keep the Python object alive through the native call above
     _ = training_pin^  # the pin held the training copy through RUN
-    var graph = umap_graph_pack(g_stores, n, cap, context)
+    # `b`: the builtins manifold_operation admitted for this call (lane perf-fix-12a: no per-call NativeModules)
+    var graph = umap_graph_pack(g_stores, n, cap, b, context)
     _ = edges  # the pack reads the count from indptr[n] and refuses one past the capacity
     py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
     return graph
