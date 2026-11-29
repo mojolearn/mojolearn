@@ -168,10 +168,16 @@ def _onnx_import_ops_volume(path):
 
 def _onnx_import_ops_scatter_nms(path):
     """x (6, 4) (lane onnx-ops-4): ScatterND none with a repeated row (the last update wins), add with k = 2 (a
-    repeated cell and a negative position), mul, min and max (a repeated row); NonMaxSuppression of x's first two
-    columns as two classes' scores over six corner boxes in three overlapping clusters (score_threshold 0.5,
-    iou_threshold 0.4, max 4: the fixed-shape (8, 3) result), and of the same scores over center-point boxes with
-    no score threshold (max 2: (4, 3))."""
+    repeated cell and a negative position), mul, min and max (a repeated row); NonMaxSuppression of two classes'
+    FIXED scores `scf` over six corner boxes in three overlapping clusters (score_threshold 0.5, iou_threshold 0.4,
+    max 4: the fixed-shape (8, 3) result), and of x's first two columns as the scores over center-point boxes with
+    no score threshold (max 2: (4, 3)).
+    The corner scores are fixed (lane audit-verify, 2026-11-29) so both nms arms MUST move the nms part: with the
+    threshold class 0 keeps boxes 0 and 5 (its second cluster's best is 0.45) and class 1 keeps boxes 3 and 1 (its
+    isolated box 5 scores 0.4); without it (coverage-autograd-import_nms_threshold) each class keeps a third box
+    (class 0 box 3, class 1 box 5); walking the lowest score first (coverage-autograd-nms_order_reversed) class 0
+    keeps box 2 (0.6) in place of box 0 (0.9). No score sits on 0.5 and every in-cluster IoU is above 0.4 (0.67 and
+    0.68 in the first cluster, 0.75 in the second; the clusters do not touch)."""
     N = _onnx_import_ops_node
     corners = [0, 0, 1, 1, 0, 0.2, 1, 1.2, 0.1, 0.1, 1.1, 1.1, 0, 5, 2, 7, 0.2, 5.1, 2.2, 7.1, 9, 9, 10, 10]
     centers = [0.5, 0.5, 1, 1, 0.7, 0.5, 1, 1, 0.6, 0.6, 1, 1, 6, 1, 2, 2, 6.1, 1.2, 2, 2, 9.5, 9.5, 1, 1]
@@ -179,7 +185,8 @@ def _onnx_import_ops_scatter_nms(path):
              ("ua", 1, (4,), _hw((4,), "onnx-ops:ua", -2.0, 2.0)), ("ixm", 7, (3, 1), [2, 2, 0]),
              ("z0", 7, (1,), [0]), ("z3", 7, (1,), [3]), ("z6", 7, (1,), [6]), ("z2", 7, (1,), [2]),
              ("z1", 7, (1,), [1]), ("bx", 1, (1, 6, 4), corners), ("bc", 1, (1, 6, 4), centers),
-             ("mo4", 7, (1,), [4]), ("mo2", 7, (1,), [2]), ("iou", 1, (1,), [0.4]), ("st", 1, (1,), [0.5])]
+             ("mo4", 7, (1,), [4]), ("mo2", 7, (1,), [2]), ("iou", 1, (1,), [0.4]), ("st", 1, (1,), [0.5]),
+             ("scf", 1, (1, 2, 6), [0.9, 0.7, 0.6, 0.45, 0.3, 0.8, 0.2, 0.55, 0.35, 0.95, 0.65, 0.4])]
     nodes = [N("Slice", ["x", "z0", "z3", "z0"], ["top"], "top_rows"), N("Neg", ["top"], ["un"], "neg_top"),
              N("ScatterND", ["x", "ixn", "un"], ["sn_none"], "scatter_none"),
              N("ScatterND", ["x", "ixa", "ua"], ["sn_add"], "scatter_add", reduction="add"),
@@ -190,7 +197,7 @@ def _onnx_import_ops_scatter_nms(path):
              N("Slice", ["x", "z0", "z2", "z1"], ["two"], "two_cols"),
              N("Transpose", ["two"], ["tt"], "classes_first", perm=(1, 0)),
              N("Unsqueeze", ["tt", "z0"], ["sc"], "batch_axis"),
-             N("NonMaxSuppression", ["bx", "sc", "mo4", "iou", "st"], ["nms"], "nms_corners"),
+             N("NonMaxSuppression", ["bx", "scf", "mo4", "iou", "st"], ["nms"], "nms_corners"),
              N("NonMaxSuppression", ["bc", "sc", "mo2", "iou"], ["nms_c"], "nms_center", center_point_box=1)]
     shapes = (("sn_none", (6, 4), 1), ("sn_add", (6, 4), 1), ("sn_mul", (6, 4), 1), ("sn_min", (6, 4), 1),
               ("sn_max", (6, 4), 1), ("nms", (8, 3), 7), ("nms_c", (4, 3), 7))
