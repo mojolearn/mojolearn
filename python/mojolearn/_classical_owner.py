@@ -20,9 +20,16 @@ objects, at the same point of that module's import as before.
 
 This module holds no arithmetic and imports no family.
 """
-from . import _native_classical_bridge
+# The one function this module runs is imported by name (lane select-jump-1, 2026-11-28): the same import of
+# `_native_classical_bridge`, at the same point, and the same one call. Imported as a module object, the bridge
+# (which reads `sys.modules` and `vars(...)`) is entered WHOLE by tools/lane_select.py (`_module_region_members`
+# refuses to narrow such a module), and its whole region holds the linear estimators' and TSQR loads
+# (`_connect_tables`, `connect_host`), which `connect_neutral` never runs: every lane that reached this module only
+# for `_CLASSICAL` (`_feature_names._connect`, `_host_common`, `_forest_host`) was charged the linear and decomp
+# families.
+from ._native_classical_bridge import connect_neutral
 
-_native_classical, _CLASSICAL = _native_classical_bridge.connect_neutral()
+_native_classical, _CLASSICAL = connect_neutral()
 
 #: The lists of contexts copied from `_CLASSICAL` (`_host_common._ARCHIVE_COPIES`,
 #: registered by reference, so a context added to it later is covered). A key
