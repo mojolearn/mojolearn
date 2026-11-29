@@ -181,8 +181,10 @@ class FlowSOM(_XCluster):
     consensus. Each row's metacluster is its code's (`metacluster_labels_`, also `labels_`).
 
     The repetitions run in parallel, each with its own draws from `seed`. The final clustering uses the
-    consensus as a distance, as ConsensusClusterPlus does. Computation is float32 and the result is the
-    same on every supported device.
+    consensus as a distance, as R FlowSOM's ConsensusClusterPlus does; the Python ``flowsom`` package's
+    ``fit_predict`` instead clusters the codes themselves with average linkage (its consensus matrix is
+    not used there), so its metaclusters can differ. Computation is float32 and the result is the same
+    on every supported device.
 
     Parameters
     ----------
