@@ -2,8 +2,8 @@
 """The radius-neighbours estimators (lane radius-est-1, 2026-11-29): the
 boundary of NearestNeighbors.radius_neighbors / radius_neighbors_graph,
 RadiusNeighborsClassifier and RadiusNeighborsRegressor (admission, refusals,
-returned objects), with scikit-learn's own example values and, where
-scikit-learn is installed, its answers on a seeded fixture as the oracle."""
+returned objects), with scikit-learn's own example values and hand-computed
+votes on a four-point fixture (no reference library is imported)."""
 import warnings
 
 import numpy as np
@@ -142,25 +142,38 @@ def test_fingerprint_metric():
     np.testing.assert_allclose(proba.sum(1), 1.0, rtol=1e-6)
 
 
+# Hand-computed values on a four-point fixture (no reference library decides our numbers; the numeric cases of
+# the vote are in checks/native_tests/radius_vote.mojo). Radius 1.0; no distance lies near the radius.
+#   q0 = (0.5, 0.25): to (0,0) and (1,0) euclidean sqrt(0.3125), manhattan 0.75, chebyshev 0.5;
+#                     to (0,1) euclidean sqrt(0.8125), manhattan 1.25 (outside), chebyshev 0.75; (2,2) outside
+#   q1 = (2.0, 1.5):  only (2,2), at 0.5 in every metric
+XH = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [2.0, 2.0]], np.float32)
+YH = np.array([0, 0, 1, 1])
+TH = np.array([0.0, 1.0, 2.0, 3.0], np.float32)
+QH = np.array([[0.5, 0.25], [2.0, 1.5]], np.float32)
+_A, _B = 1.0 / np.sqrt(0.3125), 1.0 / np.sqrt(0.8125)  # 1/d weights of q0's euclidean neighbours
+_HAND = {
+    # metric: (q0 neighbour ids, q0 sorted distances, {weights: (q0 proba of class 0, q0 regression)})
+    "minkowski": ([0, 1, 2], [np.sqrt(0.3125)] * 2 + [np.sqrt(0.8125)],
+                  {"uniform": (2 / 3, 1.0), "distance": (2 * _A / (2 * _A + _B), (_A + 2 * _B) / (2 * _A + _B))}),
+    "manhattan": ([0, 1], [0.75, 0.75], {"uniform": (1.0, 0.5), "distance": (1.0, 0.5)}),
+    "chebyshev": ([0, 1, 2], [0.5, 0.5, 0.75], {"uniform": (2 / 3, 1.0), "distance": (0.75, 0.875)}),
+}
+
+
 @pytest.mark.parametrize("weights", ["uniform", "distance"])
 @pytest.mark.parametrize("metric", ["minkowski", "manhattan", "chebyshev"])
-def test_against_scikit_learn(weights, metric):
-    sk = pytest.importorskip("sklearn.neighbors")
-    X, y, t = _data()
-    Q = X[:40] + np.float32(0.01)
-    ours = ml.RadiusNeighborsClassifier(radius=0.3, weights=weights, metric=metric,
-                                        outlier_label="most_frequent").fit(X, y)
-    ref = sk.RadiusNeighborsClassifier(radius=0.3, weights=weights, metric=metric,
-                                       outlier_label="most_frequent").fit(X.astype(np.float64), y)
-    np.testing.assert_allclose(np.asarray(ours.predict_proba(Q)), ref.predict_proba(Q.astype(np.float64)), atol=2e-6)
-    r_ours = ml.RadiusNeighborsRegressor(radius=0.3, weights=weights, metric=metric).fit(X, t)
-    r_ref = sk.RadiusNeighborsRegressor(radius=0.3, weights=weights, metric=metric).fit(X.astype(np.float64), t)
-    np.testing.assert_allclose(np.asarray(r_ours.predict(Q)), r_ref.predict(Q.astype(np.float64)), rtol=2e-5,
-                               atol=2e-6)
-    nn = ml.NearestNeighbors(radius=0.3, metric=metric).fit(X)
-    _, ind = nn.radius_neighbors(Q, sort_results=True)
-    _, ref_ind = sk.NearestNeighbors(radius=0.3, metric=metric).fit(X.astype(np.float64)).radius_neighbors(
-        Q.astype(np.float64), sort_results=True)
-    # near-ties at the radius may differ by one float32 rounding: compare as sets, allowing that edge
-    for mine, theirs in zip(ind, ref_ind):
-        assert len(set(np.asarray(mine).tolist()) ^ set(theirs.tolist())) <= 1
+def test_hand_computed_votes(weights, metric):
+    ids, dists, by_weights = _HAND[metric]
+    p0, r0 = by_weights[weights]
+    clf = ml.RadiusNeighborsClassifier(radius=1.0, weights=weights, metric=metric).fit(XH, YH)
+    proba = np.asarray(clf.predict_proba(QH))
+    assert proba.shape == (2, 2)
+    np.testing.assert_allclose(proba, [[p0, 1.0 - p0], [0.0, 1.0]], rtol=2e-6, atol=1e-7)
+    assert list(np.asarray(clf.predict(QH))) == [0 if p0 > 0.5 else 1, 1]
+    reg = ml.RadiusNeighborsRegressor(radius=1.0, weights=weights, metric=metric).fit(XH, TH)
+    np.testing.assert_allclose(np.asarray(reg.predict(QH)), [r0, 3.0], rtol=2e-6)
+    dist, ind = ml.NearestNeighbors(radius=1.0, metric=metric).fit(XH).radius_neighbors(QH, sort_results=True)
+    assert sorted(np.asarray(ind[0]).tolist()) == ids and np.asarray(ind[1]).tolist() == [3]
+    np.testing.assert_allclose(np.asarray(dist[0]), dists, rtol=2e-6)
+    np.testing.assert_allclose(np.asarray(dist[1]), [0.5], rtol=2e-6)
