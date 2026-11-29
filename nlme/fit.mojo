@@ -10,8 +10,9 @@ from nlme.layout import MQ, METHOD_FO, DG_STRIDE
 from nlme.records import NlmeRecords
 from nlme.driver import (
     NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
-    nlme_omega, nlme_shrinkage, _phi32,
+    nlme_omega, nlme_shrinkage, _phi32, nlme_optimize_on, nlme_covariance_on,
 )
+from nlme.bounds import NlmeFree, nlme_free_x
 from nlme.saem_types import SaemSettings, SaemFitResult
 
 
@@ -27,6 +28,7 @@ struct NlmeRequest(Copyable, Movable):
     var seed: UInt64
     var pred_only: Bool          # predict: PRED and IPRED only, no residuals
     var n_rep: Int               # simulate: replicates in the one launch (lane nlme-sim-1)
+    var free: NlmeFree           # fit: THETA bounds and fixed parameters (lane pmx-gaps-2; unmapped without them)
 
 
 trait NlmeColumn:
@@ -52,9 +54,18 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     """Estimate, the covariance step (when asked), the diagnostics at the
     estimate (FO: after a posthoc eta search) and the shrinkage."""
     var res = NlmeFitResult()
-    nlme_optimize(be, req.phi, req.sh.p, req.opts, res)
+    # lane pmx-gaps-2: one Bool per fit picks the variant; a fit with no bound and nothing fixed runs the code it ran
+    var mapped = req.free.mapped
+    if mapped:
+        res.n_est = req.free.n_free()
+        nlme_optimize_on[B, True](be, req.free, nlme_free_x(req.free, req.phi), res.n_est, req.opts, res)
+    else:
+        nlme_optimize(be, req.phi, req.sh.p, req.opts, res)
     if req.opts.covariance:
-        nlme_covariance(be, req.sh, req.opts.matrix, res)
+        if mapped:
+            nlme_covariance_on[B, True](be, req.sh, req.opts.matrix, res, req.free.idx)
+        else:
+            nlme_covariance(be, req.sh, req.opts.matrix, res)
     else:
         var jac = List[Float64](length=req.sh.p * req.sh.p, fill=Float64(0.0))
         res.rep = nlme_reported(req.sh, res.phi, jac)

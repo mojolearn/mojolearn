@@ -193,6 +193,36 @@ class NonlinearMixedEffects:
     seed : int, default=23456
         Seed of every random draw of the fit [saemix ``seed``]: the result does
         not depend on the number of cores or on the device.
+    theta_bounds : sequence of (lower, upper) or None, default=None
+        Bounds of each THETA, in ``theta``'s order, as NONMEM's ``$THETA
+        (lower, initial, upper)``: each entry None (no bound) or a pair whose
+        sides are numbers or None. A typical value's lower bound is at least 0
+        (0 is its natural bound); the initial value must lie strictly inside.
+        The optimiser moves a bounded THETA on an unconstrained scale:
+        ``lower + exp(x)``, ``upper - exp(x)``, or the scaled logistic
+        ``lower + (upper - lower) / (1 + exp(-x))`` for both bounds (the
+        transform nlmixr2 uses for a bounded THETA), so an estimate stays inside
+        its bounds. Not available with ``method='saem'``.
+    theta_fixed : sequence of bool or None, default=None
+        Which THETAs are fixed (NONMEM's ``FIX``): a fixed THETA keeps its
+        initial value, is not estimated and has no standard error (NaN); it
+        is left out of the covariance step, of the eigenvalues and of the
+        parameter count of AIC and BIC.
+    covariate_bounds : sequence of (lower, upper) or None, default=None
+        Bounds of each covariate effect's THETA, in ``covariates``' order, as
+        ``theta_bounds``.
+    covariate_fixed : sequence of bool or None, default=None
+        Which covariate effects' THETAs are fixed, as ``theta_fixed`` (for
+        example an allometric exponent fixed at 0.75:
+        ``covariates=[("CL", 0, "power", 70.0, 0.75)]``,
+        ``covariate_fixed=[True]``).
+    omega_fixed : bool, sequence of bool or None, default=None
+        True fixes the whole OMEGA (a full block is fixed whole, as
+        ``$OMEGA BLOCK(n) FIX``); for a diagonal OMEGA, one bool per random
+        effect fixes single variances.
+    sigma_fixed : bool, sequence of bool or None, default=None
+        True fixes every residual variance; or one bool per variance (two for
+        a combined error: additive, proportional).
 
     Attributes
     ----------
@@ -289,14 +319,17 @@ class NonlinearMixedEffects:
                  n_exploratory=300, n_smoothing=100, exploratory_alpha=0.0, smoothing_alpha=1.0,
                  simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=(2, 2, 2),
                  target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=1e-4,
-                 n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456):
+                 n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None,
+                 covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None):
         # Stored by the native owner; validated at fit.
         return _NLME(self, _OP_INITIALIZE, (model, method, theta, omega, sigma, eta, eta_model, error, covariates,
                                             max_iter, tol, max_inner_iter, covariance, covariance_matrix, device,
                                             n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha,
                                             simulated_annealing, n_annealing, annealing_factor, n_chains,
                                             n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter,
-                                            optimization_tol, n_fim_iter, n_is_samples, is_df, seed), _CONTEXT)
+                                            optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds,
+                                            theta_fixed, covariate_bounds, covariate_fixed, omega_fixed,
+                                            sigma_fixed), _CONTEXT)
 
     def fit(self, ID, TIME, DV, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
             ADDL=None, COV=None):

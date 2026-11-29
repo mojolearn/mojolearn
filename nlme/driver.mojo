@@ -43,6 +43,7 @@ subjects). The default tol 1e-6 is ten times that floor.
 from std.math import sqrt
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
+from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
 
 
 trait NlmeObjective(Movable):
@@ -134,8 +135,10 @@ struct NlmeFitResult(Movable):
     var eig: List[Float64]       # its eigenvalues, ascending
     var cond: Float64            # largest / smallest eigenvalue
     var cov_message: String      # "" when the step succeeded or was not run
+    var n_est: Int               # lane pmx-gaps-2: estimated parameters (the free ones); -1: all p of the shape
 
     def __init__(out self):
+        self.n_est = -1
         self.phi = List[Float64]()
         self.ofv = Float64(0.0)
         self.grad = List[Float64]()
@@ -176,13 +179,39 @@ def _finite64(x: Float64) -> Bool:
     return (x - x) == Float64(0.0)
 
 
+@always_inline
+def _eval_on[B: NlmeObjective, MAPPED: Bool](mut be: B, fr: NlmeFree, x: List[Float64], p: Int,
+                                             mut g: List[Float64]) raises -> Float64:
+    """The objective and its gradient at the optimiser's point: phi itself (MAPPED False: `_eval`, the code that ran
+    before bounds existed), or the free coordinates x of nlme/bounds.mojo (lane pmx-gaps-2: phi = map(x), the
+    gradient chained back to x)."""
+    comptime if MAPPED:
+        var phi = nlme_free_phi(fr, x)
+        var gp = List[Float64](length=fr.p, fill=Float64(0.0))
+        var f = _eval(be, phi, fr.p, gp)
+        nlme_free_chain(fr, x, gp, g)
+        return f
+    else:
+        return _eval(be, x, p, g)
+
+
 def nlme_optimize[B: NlmeObjective](mut be: B, phi0: List[Float64], p: Int, opts: NlmeOptions,
                                   mut res: NlmeFitResult) raises:
     """Minimise the OFV over phi from phi0 (module note); fills phi, ofv,
-    grad, n_iter, n_eval and status of `res`."""
+    grad, n_iter, n_eval and status of `res`. Every phi entry is free and
+    unbounded (the SAEM M-step's numerical part calls this too)."""
+    nlme_optimize_on[B, False](be, NlmeFree(), phi0, p, opts, res)
+
+
+def nlme_optimize_on[B: NlmeObjective, MAPPED: Bool](mut be: B, fr: NlmeFree, phi0: List[Float64], p: Int,
+                                                     opts: NlmeOptions, mut res: NlmeFitResult) raises:
+    """The optimiser of the module note over phi itself (MAPPED False), or (lane pmx-gaps-2, MAPPED True) over the
+    p free coordinates x of nlme/bounds.mojo from x0 = phi0 (the caller's `nlme_free_x`): THETA bounds and fixed
+    parameters. The same steps in both; at the end res.phi is the full phi and res.grad dOFV/dx of the free
+    entries (MAPPED) or dOFV/dphi."""
     var phi = phi0.copy()
     var g = List[Float64](length=p, fill=Float64(0.0))
-    var f = _eval(be, phi, p, g)
+    var f = _eval_on[B, MAPPED](be, fr, phi, p, g)
     var n_eval = 1
     if not _finite64(f):
         raise Error("ValueError: the objective is not finite at the initial estimates; check THETA, OMEGA, "
@@ -238,7 +267,7 @@ def nlme_optimize[B: NlmeObjective](mut be: B, phi0: List[Float64], p: Int, opts
         for _ in range(30):  # driver-loop: over one line search's halvings
             for i in range(p):  # driver-loop: over the outer parameters
                 trial[i] = phi[i] + _m(t, d[i])
-            f_new = _eval(be, trial, p, gn)
+            f_new = _eval_on[B, MAPPED](be, fr, trial, p, gn)
             n_eval += 1
             if _finite64(f_new) and f_new <= f +_m(Float64(1e-4), _m(t, slope)):
                 accepted = True
@@ -293,9 +322,17 @@ def nlme_optimize[B: NlmeObjective](mut be: B, phi0: List[Float64], p: Int, opts
                 break
         else:
             small = 0
-    res.phi = phi^
+    comptime if MAPPED:
+        # the full phi, and the gradient laid out over phi's entries (0 at a fixed entry, dOFV/dx at a free one)
+        res.phi = nlme_free_phi(fr, phi)
+        var gf = List[Float64](length=fr.p, fill=Float64(0.0))
+        for j in range(p):  # driver-loop: over the free outer parameters
+            gf[fr.idx[j]] = g[j]
+        res.grad = gf^
+    else:
+        res.phi = phi^
+        res.grad = g^
     res.ofv = f
-    res.grad = g^
     res.n_iter = it
     res.n_eval = n_eval
     res.status = status
@@ -456,15 +493,26 @@ def _matmul64(a: List[Float64], b: List[Float64], p: Int) -> List[Float64]:
     return c^
 
 
-def _r_matrix[B: NlmeBackend](mut be: B, phi: List[Float64], p: Int, mut r: List[Float64]) raises -> Bool:
+def _r_matrix[B: NlmeBackend, SUB: Bool = False](mut be: B, phi: List[Float64], p: Int, mut r: List[Float64],
+                                                 idx: List[Int]) raises -> Bool:
     """R by central differences of the exact gradient (NLME_R_STEP). Each of
     the 2p evaluations is one parallel pass over the subjects, warm-started
     at the estimate's etas; none is accepted, so the estimate's etas stay the
-    accepted ones. False when a perturbed gradient is not finite."""
+    accepted ones. False when a perturbed gradient is not finite.
+
+    SUB (lane pmx-gaps-2, fixed parameters): R over the n = len(idx) free
+    entries of phi only (n x n into r; the evaluations still take the whole
+    phi of p entries); without SUB `idx` is not read."""
     var trial = phi.copy()
     var gu = List[Float64](length=p, fill=Float64(0.0))
     var gd = List[Float64](length=p, fill=Float64(0.0))
-    for i in range(p):  # driver-loop: over the outer parameters (one column of R each)
+    var n = p
+    comptime if SUB:
+        n = len(idx)
+    for a in range(n):  # driver-loop: over the outer parameters (one column of R each)
+        var i = a
+        comptime if SUB:
+            i = idx[a]
         var h = _m(NLME_R_STEP, max(Float64(1.0), abs(phi[i])))
         var up = Float64(Float32(phi[i] + h))
         var dn = Float64(Float32(phi[i] - h))
@@ -476,15 +524,18 @@ def _r_matrix[B: NlmeBackend](mut be: B, phi: List[Float64], p: Int, mut r: List
         if not _finite64(fu) or not _finite64(fd):
             return False
         var den = up - dn
-        for j in range(p):  # driver-loop: over the outer parameters
+        for b in range(n):  # driver-loop: over the outer parameters
+            var j = b
+            comptime if SUB:
+                j = idx[b]
             if not _finite64(gu[j]) or not _finite64(gd[j]):
                 return False
-            r[j * p + i] = (gu[j] - gd[j]) / den
-    for i in range(p):  # driver-loop: over the outer parameters
-        for j in range(i + 1, p):  # driver-loop: over the outer parameters
-            var avg = _m(Float64(0.5), r[i * p + j] + r[j * p + i])
-            r[i * p + j] = avg
-            r[j * p + i] = avg
+            r[b * n + a] = (gu[j] - gd[j]) / den
+    for i in range(n):  # driver-loop: over the outer parameters
+        for j in range(i + 1, n):  # driver-loop: over the outer parameters
+            var avg = _m(Float64(0.5), r[i * n + j] + r[j * n + i])
+            r[i * n + j] = avg
+            r[j * n + i] = avg
     return True
 
 
@@ -497,7 +548,7 @@ def _cov_fail(mut res: NlmeFitResult, p: Int, message: String):
     for i in range(p * p):  # driver-loop: over the covariance's entries
         res.cov_rep[i] = nan
         res.corr[i] = nan
-    for i in range(p):  # driver-loop: over the outer parameters
+    for i in range(len(res.eig)):  # driver-loop: over the eigenvalues (p, or the free entries: lane pmx-gaps-2)
         res.eig[i] = nan
     res.cond = nan
 
@@ -561,7 +612,19 @@ def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, matrix: Int, mut r
     eigenvalues, ascending) and cond (largest / smallest), cov_ok, and on
     failure cov_message with NONMEM's words (the step is aborted, never
     replaced by another form)."""
+    nlme_covariance_on[B, False](be, sh, matrix, res, List[Int]())
+
+
+def nlme_covariance_on[B: NlmeBackend, SUB: Bool](mut be: B, sh: NlmeShape, matrix: Int, mut res: NlmeFitResult,
+                                                  idx: List[Int]) raises:
+    """`nlme_covariance`'s step; with SUB (lane pmx-gaps-2: fixed parameters) R and S over the n = len(idx) free
+    entries of phi only. A fixed entry has no variance: its rows and columns of cov(phi) are zero, its reported
+    standard error, covariance row and correlation row are NaN, and the correlation's eigenvalues and condition
+    number are those of the free entries (n of them), as NONMEM leaves a FIXED parameter out of its covariance step."""
     var p = sh.p
+    var n = p
+    comptime if SUB:
+        n = len(idx)
     var g = List[Float64](length=p, fill=Float64(0.0))
     _ = _eval(be, res.phi, p, g)
     be.accept()
@@ -570,39 +633,51 @@ def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, matrix: Int, mut r
     res.se = List[Float64](length=p, fill=Float64(0.0))
     res.cov_rep = List[Float64](length=p * p, fill=Float64(0.0))
     res.corr = List[Float64](length=p * p, fill=Float64(0.0))
-    res.eig = List[Float64](length=p, fill=Float64(0.0))
+    res.eig = List[Float64](length=n, fill=Float64(0.0))
     var nan = Float64(0.0) / Float64(0.0)
     # S first: the cross products read the per-subject gradients of the
     # evaluation at the estimate, which R's evaluations overwrite
-    var s = List[Float64](length=p * p, fill=Float64(0.0))
+    var s = List[Float64](length=n * n, fill=Float64(0.0))
     if matrix != COVMAT_R:
         var s32 = be.cross_products(p)
-        for i in range(p * p):  # driver-loop: over S's entries (p <= 30)
-            s[i] = Float64(s32[i])
-    var cov_phi = List[Float64](length=p * p, fill=Float64(0.0))
+        comptime if SUB:
+            for a in range(n):  # driver-loop: over the free outer parameters
+                for b in range(n):  # driver-loop: over the free outer parameters
+                    s[a * n + b] = Float64(s32[idx[a] * p + idx[b]])
+        else:
+            for i in range(p * p):  # driver-loop: over S's entries (p <= 30)
+                s[i] = Float64(s32[i])
+    var cov_phi = List[Float64](length=n * n, fill=Float64(0.0))
     if matrix == COVMAT_S:
         var sl = s.copy()
-        if not _chol64(sl, p):
+        if not _chol64(sl, n):
             _cov_fail(res, p, "S MATRIX ALGORITHMICALLY SINGULAR. COVARIANCE STEP ABORTED")
             return
-        var sinv = _chol64_inverse(sl, p)
-        for i in range(p * p):  # driver-loop: over the covariance's entries
+        var sinv = _chol64_inverse(sl, n)
+        for i in range(n * n):  # driver-loop: over the covariance's entries
             cov_phi[i] = _m(Float64(4.0), sinv[i])
     else:
-        var r = List[Float64](length=p * p, fill=Float64(0.0))
-        if not _r_matrix(be, res.phi, p, r):
+        var r = List[Float64](length=n * n, fill=Float64(0.0))
+        if not _r_matrix[B, SUB](be, res.phi, p, r, idx):
             _cov_fail(res, p, "R MATRIX NOT FINITE AT A PERTURBED ESTIMATE. COVARIANCE STEP ABORTED")
             return
         var rl = r.copy()
-        if not _chol64(rl, p):
+        if not _chol64(rl, n):
             _cov_fail(res, p, "R MATRIX ALGORITHMICALLY NON-POSITIVE-SEMIDEFINITE. COVARIANCE STEP ABORTED")
             return
-        var rinv = _chol64_inverse(rl, p)
+        var rinv = _chol64_inverse(rl, n)
         if matrix == COVMAT_R:
-            for i in range(p * p):  # driver-loop: over the covariance's entries
+            for i in range(n * n):  # driver-loop: over the covariance's entries
                 cov_phi[i] = _m(Float64(2.0), rinv[i])
         else:
-            cov_phi = _matmul64(_matmul64(rinv, s, p), rinv, p)
+            cov_phi = _matmul64(_matmul64(rinv, s, n), rinv, n)
+    comptime if SUB:
+        # the free block back in phi's p x p layout, zero at the fixed entries
+        var full = List[Float64](length=p * p, fill=Float64(0.0))
+        for a in range(n):  # driver-loop: over the free outer parameters
+            for b in range(n):  # driver-loop: over the free outer parameters
+                full[idx[a] * p + idx[b]] = cov_phi[a * n + b]
+        cov_phi = full^
     # cov(rep) = J cov(phi) J'
     var jc = _matmul64(jac, cov_phi, p)
     for i in range(p):  # driver-loop: over the outer parameters
@@ -613,8 +688,37 @@ def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, matrix: Int, mut r
             res.cov_rep[i * p + j] = acc
         var v = res.cov_rep[i * p + i]
         res.se[i] = sqrt(v) if v >= Float64(0.0) else nan
-    nlme_correlation(res, p)
+    comptime if SUB:
+        _correlation_free(res, p, idx)
+    else:
+        nlme_correlation(res, p)
     res.cov_ok = True
+
+
+def _correlation_free(mut res: NlmeFitResult, p: Int, idx: List[Int]):
+    """`nlme_correlation` over the free entries (lane pmx-gaps-2): a fixed entry's standard error, covariance and
+    correlation rows and columns are NaN; the eigenvalues and condition number are those of the free entries'
+    correlation matrix (the same operations as nlme_correlation on that n x n block)."""
+    var nan = Float64(0.0) / Float64(0.0)
+    var n = len(idx)
+    var free = List[Bool](length=p, fill=False)
+    for a in range(n):  # driver-loop: over the free outer parameters
+        free[idx[a]] = True
+    for i in range(p):  # driver-loop: over the outer parameters
+        if not free[i]:
+            res.se[i] = nan
+            for j in range(p):  # driver-loop: over the outer parameters
+                res.cov_rep[i * p + j] = nan
+                res.cov_rep[j * p + i] = nan
+    for i in range(p):  # driver-loop: over the outer parameters
+        for j in range(p):  # driver-loop: over the outer parameters
+            res.corr[i * p + j] = res.cov_rep[i * p + j] / _m(res.se[i], res.se[j])
+    var sub = List[Float64](length=n * n, fill=Float64(0.0))
+    for a in range(n):  # driver-loop: over the free outer parameters
+        for b in range(n):  # driver-loop: over the free outer parameters
+            sub[a * n + b] = res.corr[idx[a] * p + idx[b]]
+    res.eig = nlme_sym_eigenvalues(sub, n)
+    res.cond = res.eig[n - 1] / res.eig[0] if res.eig[0] > Float64(0.0) else nan
 
 
 def nlme_correlation(mut res: NlmeFitResult, p: Int):

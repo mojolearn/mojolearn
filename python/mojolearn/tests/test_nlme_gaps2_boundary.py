@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The public boundary of what lane pmx-gaps-2 (2026-11-29) added to `mojolearn.NonlinearMixedEffects`: THETA bounds
+and fixed parameters (theta_bounds, theta_fixed, covariate_bounds, covariate_fixed, omega_fixed, sigma_fixed): their
+admission, refusals by name and the fitted attributes they change. The numerical cases live in
+checks/native_tests/nlme_gaps2_check.mojo. NOT RUN by the lane (lanes do not run tests)."""
+import numpy as np
+import pytest
+
+import mojolearn as ml
+
+
+def _design(n_sub=6):
+    ids = np.repeat(np.arange(1, n_sub + 1), 5).astype(np.float32)
+    t = np.tile(np.array([0, 1, 2, 4, 8], np.float32), n_sub)
+    amt = np.where(t == 0, 100, 0).astype(np.float32)
+    wt = np.repeat(np.linspace(50, 90, n_sub), 5).astype(np.float32).reshape(-1, 1)
+    return ids, t, amt, wt
+
+
+def _model(**kw):
+    args = dict(theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01], max_iter=8)
+    args.update(kw)
+    return ml.NonlinearMixedEffects(**args)
+
+
+def _data(**kw):
+    ids, t, amt, wt = _design()
+    m = _model(**kw)
+    return ids, t, amt, wt, m.simulate(ids, t, AMT=amt, COV=wt, seed=3)
+
+
+def test_defaults_are_none():
+    m = _model()
+    for name in ("theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed", "sigma_fixed"):
+        assert getattr(m, name) is None, name
+
+
+def test_fixed_theta_held_with_nan_se_and_counts():
+    ids, t, amt, wt, dv = _data()
+    m = _model(theta_fixed=[False, True]).fit(ids, t, dv, AMT=amt)
+    assert m.theta_[1] == pytest.approx(20.0, rel=1e-12, abs=0)
+    assert np.isnan(m.theta_se_[1])
+    assert np.asarray(m.covariance_eigenvalues_).shape == (4,)
+    m2ll = m.ofv_ + m.n_observations_ * np.log(2 * np.pi)
+    assert np.isclose(m.aic_, m2ll + 2 * 4, rtol=0, atol=1e-9)
+    assert np.asarray(m.gradient_).shape == (5,) and m.gradient_[1] == 0.0
+
+
+def test_fixed_allometric_exponent():
+    ids, t, amt, wt, dv = _data(covariates=[("CL", 0, "power", 70.0, 0.75)])
+    m = _model(covariates=[("CL", 0, "power", 70.0, 0.75)], covariate_fixed=[True]).fit(ids, t, dv, AMT=amt, COV=wt)
+    assert m.covariate_theta_[0] == 0.75 and np.isnan(m.covariate_theta_se_[0])
+
+
+def test_bounds_hold_the_estimate():
+    ids, t, amt, wt, dv = _data()
+    m = _model(theta=[2.0, 15.0], theta_bounds=[None, (None, 16.0)]).fit(ids, t, dv, AMT=amt)
+    assert 0.0 < m.theta_[1] < 16.0
+
+
+def test_omega_and_sigma_fixed():
+    ids, t, amt, wt, dv = _data()
+    m = _model(omega_fixed=[True, False], sigma_fixed=True).fit(ids, t, dv, AMT=amt)
+    assert m.omega_[0, 0] == pytest.approx(0.09, rel=1e-12, abs=0)
+    assert m.sigma_[0] == pytest.approx(0.01, rel=1e-12, abs=0)
+    assert np.isnan(m.omega_se_[0, 0]) and np.isnan(m.sigma_se_[0])
+    full = _model(omega=[[0.09, 0.01], [0.01, 0.04]], omega_fixed=True).fit(ids, t, dv, AMT=amt)
+    assert np.allclose(full.omega_, [[0.09, 0.01], [0.01, 0.04]], rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("kw, error, text", [
+    (dict(theta_fixed=[True]), ValueError, "2 booleans"),
+    (dict(theta_fixed="CL"), TypeError, "booleans"),
+    (dict(theta_fixed=[1, 0]), TypeError, "True or False"),
+    (dict(theta_bounds=[(0, 1, 2), None]), ValueError, "(lower, upper) pair"),
+    (dict(theta_bounds=[(3.0, None), None]), ValueError, "above its lower bound"),
+    (dict(theta_bounds=[(-1.0, None), None]), ValueError, "at least 0"),
+    (dict(theta_bounds=[(5.0, 1.0), None]), ValueError, "below its upper bound"),
+    (dict(omega=[[0.09, 0.01], [0.01, 0.04]], omega_fixed=[True, False]), ValueError, "fixed whole"),
+    (dict(sigma_fixed=[True, True]), ValueError, "1 booleans"),
+    (dict(method="saem", theta_fixed=[True, False]), ValueError, "method='saem'"),
+])
+def test_refusals(kw, error, text):
+    ids, t, amt, wt, dv = _data()
+    with pytest.raises(error, match=None) as info:
+        _model(**kw).fit(ids, t, dv, AMT=amt)
+    assert text in str(info.value)
