@@ -102,7 +102,9 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     var has_ref = ref_v is not None
     var refs = PythonObject(None)
     if has_ref:
-        refs = ref_v if (py_type(ref_v) is b.list or py_type(ref_v) is b.tuple) else Python.tuple(ref_v)
+        # a label (a str or a number, NumPy scalars included) is one value; a list, tuple or array holds several
+        var several = py_type(ref_v) is not b.str and Bool(py=py_call(b.hasattr, ref_v, PythonObject("__len__")))
+        refs = ref_v if several else Python.tuple(ref_v)
     var reflev = List[Int32]()
     for cc in range(c):  # small-loop(covariates: one label encoding per batch covariate)
         var labels = classical_encode_labels(covariates[cc], context)
