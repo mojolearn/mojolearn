@@ -170,16 +170,25 @@ def _wheel_facts(wheel):
     return dist, metadata, tags, payload, read
 
 
-def split_audit(wheels):
+def split_audit(wheels, allow_over_limit=False):
     """Check core, vendor bundles and experimental payload ownership.
 
     This is file inspection, not numerical qualification. Experimental payloads
     may be inspected here; the publisher independently refuses them.
+
+    A wheel over its PyPI file limit (packaging/pypi_limits.json) is a problem,
+    unless `allow_over_limit` (a MEASUREMENT BUILD, `tools/release.py candidate`,
+    the packer's --local-version) AND the wheel's version is a PEP 440 local
+    version, which PyPI refuses to upload: then it is listed under `over_limit`
+    and packs (Andrew, 2026-11-28: the core may cross 100 MiB; a release refuses
+    it until pypi_limits.json records a grant). Every other caller (the release,
+    the publish check, the qualification) passes nothing and refuses as before.
     """
     from verify_linux_surface_qualification import load_gpu_plugins
     plugins = load_gpu_plugins()
     packages = {r['distribution']: r for r in plugins.distribution_rows(include_experimental=True)}
     problems, rows, owner, versions, tagsets = [], [], {}, set(), set()
+    over_limit = []
     for wheel in map(Path, wheels):
         facts = _wheel_facts(wheel)
         if facts is None:
@@ -197,7 +206,10 @@ def split_audit(wheels):
         row = dict(wheel=wheel.name, path=str(wheel), distribution=name, version=version,
                    tags=sorted(tags), members=len(payload),
                    binaries=sum(m.endswith('.so') for m in payload))
-        if wheel.stat().st_size > pypi_limits.file_limit(name):
+        if wheel.stat().st_size > pypi_limits.file_limit(name) and allow_over_limit and '+' in version:
+            over_limit.append(dict(wheel=wheel.name, distribution=name, compressed_bytes=wheel.stat().st_size,
+                                   pypi_limit_bytes=pypi_limits.file_limit(name)))
+        elif wheel.stat().st_size > pypi_limits.file_limit(name):
             problems.append(f'{wheel.name}: exceeds the configured project upload budget '
                             f'({pypi_limits.file_limit(name) // 2**20} MiB, packaging/pypi_limits.json)')
         if name == plugins.CORE_DISTRIBUTION:
@@ -340,8 +352,12 @@ def split_audit(wheels):
         if row.get('distribution') == plugins.LEGACY_PTX_DISTRIBUTION:
             problems.append(f"{row['wheel']}: {plugins.LEGACY_PTX_DISTRIBUTION} is no longer released; "
                             'the PTX set ships in mojolearn-nvidia')
-    return dict(scope='Split wheel ownership, dependencies, size and metadata; no numerical qualification.',
-                wheels=rows, problems=problems)
+    report = dict(scope='Split wheel ownership, dependencies, size and metadata; no numerical qualification.',
+                  wheels=rows, problems=problems)
+    if allow_over_limit:
+        # a measurement build's record of the wheels it packed over their PyPI limit ([] when none)
+        report['over_limit'] = over_limit
+    return report
 
 
 #: The JSON API root of each index a release publishes to.

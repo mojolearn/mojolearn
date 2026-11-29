@@ -4362,10 +4362,18 @@ class Release(release_identity_wheels.IdentityOnWheels):
         finals = self.split_finals()
         sys.path.insert(0, str(ROOT / "tools"))
         from wheel_api_audit import split_audit
-        report = split_audit([w for w in finals.values() if w])
+        # a measurement build's local-version wheels may be over their PyPI limit (pack_wheel --local-version,
+        # 2026-11-28): split-audit.json lists them under over_limit and candidate.json records them; a release
+        # passes no candidate_version and refuses an over-limit wheel here exactly as before
+        measurement = bool(getattr(self.args, "candidate_version", ""))
+        report = split_audit([w for w in finals.values() if w], allow_over_limit=measurement)
         write_json(final_dir / "split-audit.json", report)
         if report["problems"] or not all(finals.values()):
             raise StepFailed("the final split wheels fail their audit: " + "; ".join(report["problems"] or ["missing"]))
+        for row in report.get("over_limit") or []:
+            self.say(f"  WARNING {row['wheel']}: {row['compressed_bytes'] / 2**20:.1f} MiB, over the PyPI limit of "
+                     f"{row['pypi_limit_bytes'] / 2**20:.0f} MiB; allowed for a measurement build; a release refuses "
+                     "it until packaging/pypi_limits.json records a grant")
         # every final wheel's runtime bytes are the ones its own LINUX_PAYLOAD records: the bytes a B arm reuses
         # from this base (release_reuse.extract_member refuses any other). 2026-11-19: a GitHub-packed base whose
         # packer rebuilt libMojolearnMath.so passed this step and failed all 12 arms on it.

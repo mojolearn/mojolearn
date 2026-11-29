@@ -702,11 +702,24 @@ def write_candidate(a, r, release, C, work, cand, vendors, version, defines, lab
                wheels={k: dict(file=w.name, sha256=release.sha256(w)) for k, w in finals.items() if w},
                manifests=manifests, refs_before=before, refs_after=after, made=release.now(),
                pack=pack_record(r.state.get("remote_pack"), a.pack_here),
+               over_pypi_limit=over_limit_record(final),
                **({"base": reused_from_base(plan)} if plan and (plan.get("previous") or {}).get("base") else {}),
                **(untimed_record(plan, targets) if plan else {}))
     release.write_json(final / "candidate.json", doc)
     print(f"measurement build: {final}/candidate.json")
     return 0
+
+
+def over_limit_record(final):
+    """candidate.json `over_pypi_limit`: the wheels this measurement build packed over their PyPI file limit
+    (split-audit.json `over_limit`, written by linux-pack beside the wheels, on this Mac or the GitHub pack runner):
+    [{wheel, distribution, compressed_bytes, pypi_limit_bytes}], [] when none. Such a build is measured as usual;
+    a release of the same sizes refuses until packaging/pypi_limits.json records a grant (Andrew, 2026-11-28)."""
+    try:
+        audit = json.loads((Path(final) / "split-audit.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return list(audit.get("over_limit") or []) if isinstance(audit, dict) else []
 
 
 def pack_record(remote, here=False):

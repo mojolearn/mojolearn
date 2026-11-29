@@ -1872,7 +1872,10 @@ def main(argv=None, _gates=True):
     # THE WHEEL SIZE CHECK, FIRST (Andrew 2026-10-10): before the audits (split_audit
     # refuses an oversize wheel too, with no per-set sizes), so the failure names them.
     oversize = oversize_report(built)
-    if oversize:
+    # A MEASUREMENT BUILD (--local-version, tools/release.py candidate; Andrew 2026-11-28: "it's ok to cross
+    # 100 MiB") packs over the limit and warns at the end (over_limit_warnings): PyPI refuses its local version,
+    # so it can never upload. Every other pack, the release's included, stops here exactly as before.
+    if oversize and not a.local_version:
         wheels = {}
         for whl, vendor in built:
             distribution = kind_distribution(vendor)
@@ -1927,7 +1930,7 @@ def main(argv=None, _gates=True):
             # each plugin the core), no extras, and no file is in two wheels
             # (wheel_api_audit).
             from wheel_api_audit import split_audit
-            report = split_audit([w for w, _ in built])
+            report = split_audit([w for w, _ in built], allow_over_limit=bool(a.local_version))
             (out / f"SPLIT-{version}-linux.json").write_text(json.dumps(report, indent=2) + "\n")
             if report["problems"]:
                 raise SystemExit("pack_wheel: the split wheels fail their audit:\n  "
@@ -1976,8 +1979,14 @@ def main(argv=None, _gates=True):
             "libs_layout": "shared mojolearn/.libs (core)", "sets": per_set, "tag": tag,
             "profile": a.profile,
         }
+    if sizes["over_limit"] and a.local_version:
+        sizes["over_limit_allowed"] = ("measurement build (--local-version): PyPI refuses a local version; a release "
+                                       "refuses this size until packaging/pypi_limits.json records a grant")
     (out / f"SIZES-{version}-linux.json").write_text(json.dumps(sizes, indent=2))
     print(json.dumps(sizes, indent=2))
+    if sizes["over_limit"] and a.local_version:
+        print("\n".join(over_limit_warnings(built, split)), file=sys.stderr)
+        return 0
     if sizes["over_limit"]:
         # THE WHEEL SIZE CHECK RUNS HERE, AT PACK TIME (Andrew 2026-10-10), and
         # fails loudly: PyPI refuses a file over its project's limit, so an oversize wheel
@@ -2010,6 +2019,20 @@ def oversize_report(built):
         lines.append(f"  {'OVER' if size > limit else 'ok  '} {whl.name}: {size / 2**20:.1f} MiB (limit {limit / 2**20:.0f} MiB)")
         for payload, nbytes in sorted(wheel_payload_sizes(whl).items(), key=lambda kv: -kv[1]):
             lines.append(f"         {payload}: {nbytes / 2**20:.1f} MiB compressed")
+    return lines
+
+
+def over_limit_warnings(built, split=True):
+    """One WARNING line per built wheel over its PyPI file limit, for a measurement build (--local-version).
+    The combined wheel (not split) is the `mojolearn` project's, PYPI_LIMIT, as in the size report."""
+    lines = []
+    for whl, vendor in built:
+        distribution = kind_distribution(vendor) if split else "mojolearn"
+        size, limit = whl.stat().st_size, pypi_limits.file_limit(distribution)
+        if size > limit:
+            lines.append(f"pack_wheel: WARNING size {whl.name}: {size / 2**20:.1f} MiB, over the PyPI limit of "
+                         f"{limit / 2**20:.0f} MiB ({distribution}); allowed for a measurement build; a "
+                         "release refuses it until packaging/pypi_limits.json records a grant")
     return lines
 
 
