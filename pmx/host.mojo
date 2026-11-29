@@ -379,13 +379,27 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var mid = _pf(a.mid_out)
     var obs_blq = _pf(a.obs_blq_out)
     var mode = a.mid_mode
-    for g in range(G):  # driver-loop: over the bins (strata times bins, parameters)
-        var c = Int(oq.cnt[g])
-        count.unsafe_store(g, Int32(c))
-        var b = g % B
-        mid.unsafe_store(g, pmx_bin_mid(x, _pu(Int(oq.order.unsafe_ptr())), Int(oq.start[g]), c,
-                                        edges.unsafe_load(b), edges.unsafe_load(b + 1), mode))
-        obs_blq.unsafe_store(g, _frac(Int(oq.cens[g]), c))
+    # perf-audit-12: the bins are independent units (the device column runs one thread per bin), so their midpoint
+    # folds run across the host cores, each bin's fold in its sorted order as before (was one serial pass over n)
+    var o_ord = _pu(Int(oq.order.unsafe_ptr()))
+    var o_cnt = _pi(Int(oq.cnt.unsafe_ptr()))
+    var o_start = _pi(Int(oq.start.unsafe_ptr()))
+    var o_cens = _pi(Int(oq.cens.unsafe_ptr()))
+    var gt = host_predict_task_count(G)
+    var gc = host_predict_chunk(G, gt)
+
+    def bins(t: Int) {imm o_ord, imm o_cnt, imm o_start, imm o_cens, imm count, imm mid, imm obs_blq, imm x,
+                      imm edges, imm mode, imm B, imm G, imm gc}:
+        for g in range(t * gc, min(G, (t + 1) * gc)):  # driver-loop: over one task's bins (strata times bins)
+            var c = Int(o_cnt.unsafe_load(g))
+            count.unsafe_store(g, Int32(c))
+            var b = g % B
+            mid.unsafe_store(g, pmx_bin_mid(x, o_ord, Int(o_start.unsafe_load(g)), c,
+                                            edges.unsafe_load(b), edges.unsafe_load(b + 1), mode))
+            obs_blq.unsafe_store(g, _frac(Int(o_cens.unsafe_load(g)), c))
+
+    host_parallelize(bins, gt)
+    _ = len(oq.order)
     var sseg = List[UInt32](length=max(1, R * n), fill=UInt32(0))
     var ssp = _pu(Int(sseg.unsafe_ptr()))
     var rn = R * n

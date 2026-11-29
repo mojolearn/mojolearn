@@ -162,7 +162,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     PERM_MAX_POOLED,
     draw_pair_flip,
     draw_permutation_key,

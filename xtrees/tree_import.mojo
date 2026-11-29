@@ -746,7 +746,9 @@ def _set_from_categories(mut f: ImportedForest, cats: List[Int], a: Int, b: Int,
 
 # ---------------------------------------------------------------- XGBoost --
 
-def _xgb_objective(mut f: ImportedForest, name: String, base_prob: Float32) raises -> Float32:
+def _xgb_objective(
+    mut f: ImportedForest, name: String, base_prob: Float32, raw_margin_base: Bool
+) raises -> Float32:
     """The transform of objective `name`; returns base_score as a margin
     (the objective's ProbToMargin, in float32 as XGBoost computes it).
 
@@ -771,23 +773,52 @@ def _xgb_objective(mut f: ImportedForest, name: String, base_prob: Float32) rais
     margin can differ from XGBoost's by one float32 unit in the last place.
     Every other step of the margin is XGBoost's own float32 sequence
     (xtrees/tree_import_units.mojo `imp_margin_unit`)."""
+    # SETTLED AGAINST THE SOURCE (lane final-trees, XGBoost 3.5
+    # `src/objective/*`; `include/xgboost/objective.h:104` the default
+    # ProbToMargin is the identity, `include/xgboost/base.h:309` kRtEps 1e-6):
+    #   * logistic (`logistic_obj.cc:113-122`, `logistic_obj.h:44-48`): a
+    #     base_score in [0, 1] (inclusive, refused outside), CLAMPED to
+    #     [kRtEps, 1 - kRtEps], then `Logit(x) = -logf(1 / x - 1)`
+    #     (`common/math.h:47`).
+    #   * binary:logitraw: the identity in a model saved by XGBoost >= 3.5
+    #     (`logistic_obj.cc:107-121`: its InitEstimation turns the estimate
+    #     into a margin before it is stored, and its ProbToMargin does
+    #     nothing), so its base_score is already the margin; an older model
+    #     stores the probability and takes the logistic ProbToMargin (the
+    #     loader passes `raw_margin_base`, read from the model's `version`).
+    #   * count:poisson, reg:tweedie (`poisson_obj.h:50-55`,
+    #     `tweedie_obj.h:69-74`): `log(max(b, kRtEps))`, no refusal.
+    #   * reg:gamma (`gamma_obj.cc:63-69`): b > 0 required, `log(b)`.
+    #   * survival:aft (`aft_obj.cc:71-76`): `log(b)` (b > 0 required here:
+    #     XGBoost's margin would be NaN or -inf and the model unusable).
+    #   * survival:cox is not in the 3.5 source; an older model's rule (log)
+    #     is kept as it was.
     var b = base_prob
     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
             or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
         f.objective = IMP_OBJ_IDENTITY
         return b
+    if name == "binary:logitraw" and raw_margin_base:
+        f.objective = IMP_OBJ_IDENTITY
+        return b
     if name == "binary:logistic" or name == "reg:logistic" or name == "binary:logitraw":
         f.objective = IMP_OBJ_IDENTITY if name == "binary:logitraw" else IMP_OBJ_SIGMOID
-        if not (b > 0 and b < 1):
-            raise Error("ValueError: XGBoost JSON model: base_score must be in (0, 1) for " + name)
+        if not (b >= 0 and b <= 1):
+            raise Error("ValueError: XGBoost JSON model: base_score must be in [0, 1] for " + name)
+        comptime RT_EPS = Float32(1e-6)
+        b = min(max(b, RT_EPS), Float32(1.0) - RT_EPS)
         # -log(1 / b - 1)
         return -identical_log(identical_div(Float32(1.0), b) - Float32(1.0))
     if name == "binary:hinge":
         f.objective = IMP_OBJ_HINGE
         return b
-    if (name == "count:poisson" or name == "reg:gamma" or name == "reg:tweedie" or name == "survival:cox"
-            or name == "survival:aft"):
+    if name == "count:poisson" or name == "reg:tweedie":
+        f.objective = IMP_OBJ_EXP
+        if isnan(b):
+            raise Error("ValueError: XGBoost JSON model: base_score is NaN for " + name)
+        return identical_log(max(b, Float32(1e-6)))
+    if name == "reg:gamma" or name == "survival:cox" or name == "survival:aft":
         f.objective = IMP_OBJ_EXP
         if not (b > 0):
             raise Error("ValueError: XGBoost JSON model: base_score must be positive for " + name)
@@ -835,9 +866,16 @@ def xgboost_load(text: String) raises -> ImportedForest:
         raise Error("ValueError: XGBoost JSON model: base_score has " + String(len(base))
                     + " values for " + String(f.n_groups) + " outputs")
     var obj_name = f.objective_name
+    # the writer's version ([major, minor, patch] at the document root):
+    # binary:logitraw stores its base_score as a margin from 3.5 on
+    # (`_xgb_objective`); a model without it is taken as older
+    var ver = doc.ints(doc.get(root, "version"))
+    var raw_margin_base = len(ver) >= 2 and (
+        ver[0] > 3 or (ver[0] == 3 and ver[1] >= 5)
+    )
     var margins = List[Float32]()
     for j in range(f.n_groups):  # small-loop(outputs)
-        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0]))
+        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
     f.base = margins^
     # lane gbdt-gaps-1: the classes of a classifier objective (XGBClassifier's
     # classes_ are 0 .. n - 1) and the feature names the learner stores
@@ -853,14 +891,27 @@ def xgboost_load(text: String) raises -> ImportedForest:
     var gbname = doc.string(doc.need(gb, "name", "gradient_booster"))
     var model = -1
     var drop = List[Float32]()
+    # THE TREE WEIGHTS (final-trees, settled against the XGBoost 3.5 source,
+    # src/gbm/gbtree.cc:472-487 `GBTree::LoadModel` and
+    # src/gbm/gbtree_model.cc:80-84, :128-135): since DART was folded into
+    # gbtree, a DART model is SAVED as name "gbtree" with its per-tree
+    # weights in `model.weight_drop`; an older model saved as "dart" keeps
+    # them beside the tree model (`dart.weight_drop`). LoadModel reads the
+    # model's array first and lets the booster-level array (the legacy place)
+    # replace it, so the booster level wins when both exist. No array: every
+    # weight is 1 (`TreeWeights()` is null).
     if gbname == "gbtree":
         model = doc.need(gb, "model", "gradient_booster")
     elif gbname == "dart":
         model = doc.need(doc.need(gb, "gbtree", "dart booster"), "model", "dart booster")
-        drop = doc.floats32(doc.need(gb, "weight_drop", "dart booster"))
     else:
         raise Error("NotImplementedError: XGBoost JSON model: booster '" + gbname
                     + "' is not supported (gbtree and dart are)")
+    var drop_at = doc.get(gb, "weight_drop")
+    if drop_at < 0:
+        drop_at = doc.get(model, "weight_drop")
+    if drop_at >= 0:
+        drop = doc.floats32(drop_at)
     var gparam = doc.need(model, "gbtree_model_param", "gbtree model")
     var npt = 1
     var p = doc.get(gparam, "num_parallel_tree")

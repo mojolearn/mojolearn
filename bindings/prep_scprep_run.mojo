@@ -600,22 +600,19 @@ def hvg_v3_loess_stage(mut prog: EncProgram, r: HvgV3Loess) -> HvgV3LoessPlan:
     # batch; START[2 b + 1] = the batch's non-NaN count), so the loess unit folds its window of sorted
     # neighbours instead of every gene of the batch (audit perf-audit-11: d^2 per batch). Before: one sort of LX
     # alone (batch_sort_stage), Y read in gene order.
-    # final-sc: `gstart` (the sorted groups' starts, 2 per batch); `start` stays the batches' row starts that
-    # SP_COUNT reads (the merged code declared `var start` twice, a redefinition, and SP_COUNT would have read
-    # the group starts)
     var rank = prog.work(total)
-    var gstart = prog.work(2 * nb)
+    var rank_start = prog.work(2 * nb)
     var zero = prog.work(total)
     var sx = prog.work(total)
     var sy = prog.work(total)
     var pairs = sp_rank_pairs_stages(prog, lx, -1, d, nb, 0, rank)
-    prep_program_stage(prog.program, SP_GROUP_START, 2 * nb, lx, -1, d, 1, gstart, pairs)
+    prep_program_stage(prog.program, SP_GROUP_START, 2 * nb, lx, -1, d, 1, rank_start, pairs)
     prep_program_stage(prog.program, SP_ZERO, total, zero, 0)
-    prep_program_stage(prog.program, SP_SCATTER, total, lx, zero, rank, d, 1, gstart, sx)
-    prep_program_stage(prog.program, SP_SCATTER, total, ly, zero, rank, d, 1, gstart, sy)
+    prep_program_stage(prog.program, SP_SCATTER, total, lx, zero, rank, d, 1, rank_start, sx)
+    prep_program_stage(prog.program, SP_SCATTER, total, ly, zero, rank, d, 1, rank_start, sy)
     var span = prog.put_floats([r.span])
     var est = prog.work(total)
-    prep_program_stage(prog.program, SP_LOESS, total, lx, sy, sx, d, span, est, gstart)
+    prep_program_stage(prog.program, SP_LOESS, total, lx, sy, sx, d, span, est, rank_start)
     var ncnt = prog.work(nb)
     prep_program_stage(prog.program, SP_COUNT, nb, start, ncnt)
     var reg = prog.work(total)

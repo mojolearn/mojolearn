@@ -19,7 +19,7 @@ from std.memory import bitcast
 from x_neighbors.items import IP
 from x_neighbors.graph_par import GA, GExec, LP
 from x_neighbors.spatial_par import _i, _l
-from resample.checks.index_map import permutation_key_lt
+from core.resample_index_map import permutation_key_lt
 
 #: the first id after spatial_nhood's CG_END (x_neighbors/spatial_stats.mojo asserts it)
 comptime PS_BASE = 122

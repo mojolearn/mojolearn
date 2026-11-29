@@ -22,7 +22,7 @@ from x_prep.stats_tests import (
     st_binom_upto,
 )
 # lane stats-resample-1: the resample family's stream keys (FNV of the seed and the kind byte, host only)
-from resample.checks.index_map import (
+from core.resample_index_map import (
     resample_key, key_lo, key_hi, RESAMPLE_KIND_PERMUTATION, RESAMPLE_KIND_PERM_SAMPLES, RESAMPLE_KIND_MONTE_CARLO,
 )
 

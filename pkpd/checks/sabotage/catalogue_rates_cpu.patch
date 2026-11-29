@@ -2,7 +2,7 @@ diff --git a/bindings/pkpd_native_door.mojo b/bindings/pkpd_native_door.mojo
 index 3c6533df7f..876c8897de 100644
 --- a/bindings/pkpd_native_door.mojo
 +++ b/bindings/pkpd_native_door.mojo
-@@ -348,7 +348,7 @@ def _catalogue_matrix(code: Int, p: List[Float32], pb: Int, n: Int, mut prm: Lis
+@@ -423,7 +423,7 @@ def _catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int,
      var k12 = p[pb + o + 2] / p[pb + o + 1]
      var k21 = p[pb + o + 2] / p[pb + o + 3]
      prm[kb + c + c * n] = -(k10 + k12)
@@ -10,4 +10,4 @@ index 3c6533df7f..876c8897de 100644
 +    prm[kb + c + (c + 1) * n] = k21 * Float32(1.0001)  # SABOTAGE (coverage-pkpd-catalogue-rates): the return rate 1e-4 high
      prm[kb + (c + 1) + c * n] = k12
      prm[kb + (c + 1) + (c + 1) * n] = -k21
- 
+     return True

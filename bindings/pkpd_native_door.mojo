@@ -132,7 +132,7 @@ def _pk_expm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var status = List[Int32](length=batch, fill=Int32(0))
     var connection = _connection(args[1], args[2], "expm", context, b)
     # RUN
-    var failed: Int
+    var failed = -1  # lane final-pmx: initialised (the tree has no precedent of a var first set inside `with`)
     with GILReleased(Python()):
         failed = connection.driver.expm(a.addr, dst.addr, Int(status.unsafe_ptr()), batch, n)
     _ = a^
@@ -229,7 +229,7 @@ def _pk_expm_multiply(args: PythonObject, context: PythonObject) raises -> Pytho
     var status = List[Int32](length=batch * m, fill=Int32(0))
     var connection = _connection(args[9], args[10], where, context, b)
     # RUN
-    var failed: Int
+    var failed = -1  # lane final-pmx: initialised (no precedent of a var first set inside `with`)
     with GILReleased(Python()):
         failed = connection.driver.expm_affine(a.addr, bv.addr, ub.addr, Int(times.unsafe_ptr()), dst.addr,
                                                Int(status.unsafe_ptr()), batch, n, m)
@@ -371,16 +371,43 @@ def _catalogue_params(code: Int) -> Int:
     return code + 1
 
 
-def _catalogue_matrix(code: Int, p: List[Float32], pb: Int, n: Int, mut prm: List[Float32], kb: Int,
-                      subject: Int) raises:
+def _catalogue_matrices(code: Int, given: List[Float32], w: Int, s: Int, n: Int, mut prm: List[Float32],
+                        nparams: Int) raises:
+    """Every subject's rate matrix (`_catalogue_matrix`) across the host's cores, chunks of subjects per task
+    (perf-audit-12: was a serial loop over the subjects). A refusal names the lowest failing subject, as the serial
+    loop did: each task stops at its first failing subject, and the lowest one over the tasks is raised."""
+    var gp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(given.unsafe_ptr()))  # read only
+    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prm.unsafe_ptr()))
+    var per = _PK_SUBJECTS_PER_TASK
+    var tasks = (s + per - 1) // per
+    var first = List[Int](length=max(tasks, 1), fill=-1)
+    var fp = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(first.unsafe_ptr()))
+
+    def rows(task: Int) {imm gp, imm pp, imm fp, imm code, imm w, imm s, imm n, imm nparams, imm per}:
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            if not _catalogue_fill(code, gp, i * w, n, pp, i * nparams):
+                fp[task] = i
+                return
+
+    host_parallelize(rows, tasks)
+    for t in range(tasks):  # small-loop(tasks: the lowest failing subject)
+        if first[t] >= 0:
+            raise Error("ValueError: simulate: subject " + String(first[t]) + ": every parameter of model "
+                        + "one_compartment / two_compartment (oral) must be finite and positive")
+    _ = len(given)
+    _ = len(prm)
+
+
+def _catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int,
+                    prm: MutPointer[Float32, MutAnyOrigin], kb: Int) -> Bool:
     """The rate matrix (column-major, K[i, j] = d x_i / d x_j) of a one- or two-compartment model from one
-    subject's parameters p[pb ..] in the estimator's order."""
+    subject's parameters p[pb ..] in the estimator's order; False (nothing written) when a parameter is not
+    finite and positive."""
     var w = _catalogue_params(code)
     for k in range(w):  # small-loop(parameters: the model's 2 to 5)
         var v = p[pb + k]
         if not (v > Float32(0)) or not ((v - v) == Float32(0)):
-            raise Error("ValueError: simulate: subject " + String(subject) + ": every parameter of model "
-                        + "one_compartment / two_compartment (oral) must be finite and positive")
+            return False
     for k in range(n * n):  # small-loop(states: the n x n matrix, n <= 3)
         prm[kb + k] = Float32(0)
     var o = 1 if code == _CAT_ONE_ORAL or code == _CAT_TWO_ORAL else 0
@@ -392,13 +419,14 @@ def _catalogue_matrix(code: Int, p: List[Float32], pb: Int, n: Int, mut prm: Lis
         prm[kb + c + 0 * n] = ka
     if code == _CAT_ONE or code == _CAT_ONE_ORAL:
         prm[kb + c + c * n] = -k10
-        return
+        return True
     var k12 = p[pb + o + 2] / p[pb + o + 1]
     var k21 = p[pb + o + 2] / p[pb + o + 3]
     prm[kb + c + c * n] = -(k10 + k12)
     prm[kb + c + (c + 1) * n] = k21
     prm[kb + (c + 1) + c * n] = k12
     prm[kb + (c + 1) + (c + 1) * n] = -k21
+    return True
 
 
 def _term_code(kind: String) raises -> Int:
@@ -656,10 +684,20 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         var given = List[Float32](length=s * PK3_PARAMS, fill=Float32(0))
         _per_subject(args[11], s, PK3_PARAMS, "params", Float32(0), given, PK3_PARAMS, 0, context)
         prm = List[Float32](length=s * nparams, fill=Float32(0))
-        for i in range(s):  # small-loop(subjects: one parameter row per subject)
-            for k in range(6):  # small-loop(parameters: CL .. V3)
-                prm[i * nparams + k] = given[i * PK3_PARAMS + 1 + k]
-            prm[i * nparams + 6] = given[i * PK3_PARAMS]
+        # into the closed form's order across the host's cores (perf-audit-12: was a serial loop over the subjects)
+        var gp3 = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(given.unsafe_ptr()))
+        var pp3 = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prm.unsafe_ptr()))
+        var per3 = _PK_SUBJECTS_PER_TASK
+        var tasks3 = (s + per3 - 1) // per3
+
+        def reorder(task: Int) {imm gp3, imm pp3, imm s, imm per3, imm nparams}:
+            for i in range(task * per3, min(s, (task + 1) * per3)):  # the task's subjects
+                for k in range(6):  # small-loop(parameters: CL .. V3)
+                    pp3[i * nparams + k] = gp3[i * PK3_PARAMS + 1 + k]
+                pp3[i * nparams + 6] = gp3[i * PK3_PARAMS]
+
+        host_parallelize(reorder, tasks3)
+        _ = len(given)
     elif catalogue != _CAT_NONE:
         # lane pmx-gaps-1: a one- or two-compartment model as the linear system of its rate matrix
         if args[11] is None:
@@ -669,8 +707,7 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         _per_subject(args[11], s, w, "params", Float32(0), given, w, 0, context)
         nparams = n * n
         prm = List[Float32](length=s * nparams, fill=Float32(0))
-        for i in range(s):  # small-loop(subjects: one rate matrix per subject)
-            _catalogue_matrix(catalogue, given, i * w, n, prm, i * nparams, i)
+        _catalogue_matrices(catalogue, given, w, s, n, prm, nparams)
     else:
         var kbuf = _f32(args[12], "rate_matrix", context)
         var kshared = len(kbuf.shape) == 2 and kbuf.shape[0] == kbuf.shape[1]
@@ -762,7 +799,7 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
                                  ss_rtol, ss_atol)
     var connection = _connection(args[30], args[31], where, context, b)
     # RUN
-    var failed: Int
+    var failed = -1  # lane final-pmx: initialised (no precedent of a var first set inside `with`)
     with GILReleased(Python()):
         failed = connection.driver.sim(request)
     _ = rf^

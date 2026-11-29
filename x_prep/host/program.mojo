@@ -241,7 +241,11 @@ def _host_kind_valid(k: Int) -> Bool:
 
 def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
     """Kind K's stage (`_run_stage[K]`); a hole between the families refuses."""
-    comptime if _host_kind_valid(K):
+    # final-tab: the families' ranges spelled on the parameter (the device twin's form, x_prep/device.mojo
+    # `_launch_kind`), not a `def` call evaluated in a `comptime if` (no compiled precedent in the tree)
+    comptime if (K < N_OPS or (K >= P2M_BASE and K < P2M_BASE + P2M_N) or (K >= F2_BASE and K < F2_BASE + F2_N)
+                 or (K >= SC_BASE and K < SC_BASE + SC_N) or (K >= SP_BASE and K < SP_BASE + SP_N)
+                 or (K >= ST_BASE and K < ST_BASE + ST_N)):
         _run_stage[K](total, f, q)
         return
     raise Error(String("x_prep: unknown op ", K))

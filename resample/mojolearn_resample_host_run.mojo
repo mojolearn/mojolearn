@@ -7,7 +7,7 @@ into words, pointers and the read host lists), PACK (the returned status) and
 the GIL: it releases the GIL around each call here exactly where it released
 it before the split."""
 from core.hostptr import f32_ptr, f64_ptr, copy_f32
-from resample.checks.statistics import (
+from core.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,

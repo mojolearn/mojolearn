@@ -54,7 +54,10 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids
-from survival.scan import I8P, seg_scan_words, fixed_column_sums, flag_starts32
+from survival.scan import (
+    I8P, seg_scan_words, fixed_column_sums, flag_starts32, HostScanScratch, seg_scan_words_in, fixed_column_sums_in,
+    chunk_count,
+)
 from survival.w64 import (
     WP64, IP32, BP8, W_ZERO, W_ONE, W_HALF, W_INF, wadd, wsub, wmul, wdiv, wneg, wexp, wlog, wsqrt, wlt, wle, weq,
     wint, wp, ip, bp, w_last_at_or_before,
@@ -505,10 +508,21 @@ def cox_eta_back_body(r: Int, order: IP32, eta: WP64, dst: WP64):
 
 
 @always_inline
+def cox_predict_at_body(c: Int, times: WP64, base_t: WP64, nb: Int, at_idx: IP32):
+    """Evaluation time c's baseline row: the last baseline time at or before `times[c]`, or -1. Computed once per
+    time per prediction call and shared by every row (`cox_predict_body`)."""
+    at_idx[c] = Int32(w_last_at_or_before(base_t, nb, times[c]))
+
+
+@always_inline
 def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int,
-                     base_t: WP64, nb: Int, strata: IP32, k: Int, cum: WP64, dst: WP64, m: Int, p: Int):
+                     at_idx: IP32, base_t: WP64, nb: Int, strata: IP32, k: Int, cum: WP64, dst: WP64, m: Int,
+                     p: Int):
     """Row i of a prediction of kind `kind` (COX_*): its log partial hazard, partial hazard, or its curve read at
-    `times` (cumulative hazard, survival, the first time with survival <= q, or the trapezoid area)."""
+    `times` (cumulative hazard, survival, the first time with survival <= q, or the trapezoid area). `at_idx[c]` is
+    time c's baseline row (`cox_predict_at_body`)."""
+    # perf-audit-12: the baseline binary search depends on the time only; it was repeated for every row (m x nt
+    # searches per call). It is now done once per time by `cox_predict_at_body`; same index, same words.
     var eta = W_ZERO
     for j in range(p):  # covariates, ascending
         eta = wadd(eta, wmul(wsub(x[i * p + j], mean[j]), params[j]))
@@ -525,8 +539,24 @@ def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: 
     var prev_t = W_ZERO
     var prev_s = W_ONE
     for c in range(nt):  # the evaluation times, ascending for the timeline reads
-        var at = w_last_at_or_before(base_t, nb, times[c])
-        var h = W_ZERO if at < 0 else wmul(cum[at * k + s], ph)
+        # final-tab (lifelines 0.30.3 coxph_fitter.py:2378-2384, utils/__init__.py:1638-1640): the baseline
+        # cumulative hazard is read at each time by np.interp (linear between the baseline times, clamped to the
+        # first and last values outside them; numpy's slope * (x - x_j) + y_j), then times the partial hazard. On
+        # the baseline grid (the default timeline_, the median, percentile and expectation reads) this is the
+        # grid value itself; it was a right-continuous step read (0 before the first time) at other times.
+        var tc = times[c]
+        var at = Int(at_idx[c])  # w_last_at_or_before(base_t, nb, tc), once per time (`cox_predict_at_body`)
+        var c0 = W_ZERO
+        if nb > 0:
+            if at < 0:
+                c0 = cum[s]
+            elif at >= nb - 1 or weq(tc, base_t[at]):
+                c0 = cum[at * k + s]
+            else:
+                var y0 = cum[at * k + s]
+                var slope = wdiv(wsub(cum[(at + 1) * k + s], y0), wsub(base_t[at + 1], base_t[at]))
+                c0 = wadd(wmul(slope, wsub(tc, base_t[at])), y0)
+        var h = wmul(c0, ph)
         var surv = wexp(wneg(h))
         if kind == COX_CUMULATIVE_HAZARD:
             dst[c * m + i] = h  # lifelines' layout: one row per time, one column per subject
@@ -897,6 +927,9 @@ struct HostCoxSteps(CoxSteps, Movable):
     # that group's Efron terms one per row (`terms`, n x m, zero except the large groups' term rows); 1 word else
     var split: Bool
     var terms: List[Float64]
+    # the scans' and sums' work words, sized once per fit like the device column's Scratch (perf-audit-12: they were
+    # allocated per scan, 3-5 times per Newton iteration)
+    var scratch: HostScanScratch
 
     def __init__(out self, var d: CoxData):
         var n = d.n
@@ -909,6 +942,8 @@ struct HostCoxSteps(CoxSteps, Movable):
         self.sums = List[Float64](length=m, fill=0.0)
         self.split = cox_has_large_tie(d)
         self.terms = List[Float64](length=n * m if self.split else 1, fill=0.0)
+        var g_count = d.n_groups()
+        self.scratch = HostScanScratch(max(chunk_count(n) * cox_width(p), chunk_count(g_count) * m), chunk_count(n))
         self.d = d^
 
     def evaluate(mut self, beta: List[Float64], ties: Int) raises -> CoxStep:
@@ -944,9 +979,9 @@ struct HostCoxSteps(CoxSteps, Movable):
                     cox_entry_copy_body(q, epp, ap, width, eap, m)
 
             host_parallelize(copy, units)
-            seg_scan_words[False](eap, n, m, 0, m, ssp)
-        seg_scan_words[False](ap, n, width, 0, m, ssp)
-        seg_scan_words[False](ap, n, width, m, width, _wb(self.d.gstart))
+            seg_scan_words_in[False](eap, n, m, 0, m, ssp, self.scratch)
+        seg_scan_words_in[False](ap, n, width, 0, m, ssp, self.scratch)
+        seg_scan_words_in[False](ap, n, width, m, width, _wb(self.d.gstart), self.scratch)
         var n_groups = self.d.n_groups()
         var qp = _wf(self.per_group)
         var grp = _wi(self.d.groups)
@@ -973,11 +1008,11 @@ struct HostCoxSteps(CoxSteps, Movable):
                     cox_group_body[False](g, grp, gcp, ap, eap, bqp, qp, width, m, p, ties)
 
             host_parallelize(groups, g_units)
-        fixed_column_sums(F64P(unsafe_from_address=Int(self.per_group.unsafe_ptr())), n_groups, m,
-                          F64P(unsafe_from_address=Int(self.sums.unsafe_ptr())))
+        fixed_column_sums_in(F64P(unsafe_from_address=Int(self.per_group.unsafe_ptr())), n_groups, m,
+                             F64P(unsafe_from_address=Int(self.sums.unsafe_ptr())), self.scratch)
         return cox_step_from_sums(_wf(self.sums), p)
 
-    def _split_groups(mut self, ties: Int):
+    def _split_groups(mut self, ties: Int) raises:
         """The per-group words of a step of a fit with a large tie group (lane ref-gaps-1): the large groups' Efron
         terms one per row (`cox_tie_term_body`, row tasks on the host cores), their segmented scan over the groups
         (survival/scan.mojo's fixed order), then every group's words (`cox_group_split_body`)."""
@@ -1006,7 +1041,7 @@ struct HostCoxSteps(CoxSteps, Movable):
                     cox_tie_term_body[False](r, gop, grp, gcp, ap, eap, bqp, tp, width, m, p)
 
         host_parallelize(term_rows, units)
-        seg_scan_words[False](tp, n, m, 0, m, _wb(self.d.gstart))
+        seg_scan_words_in[False](tp, n, m, 0, m, _wb(self.d.gstart), self.scratch)
         var n_groups = self.d.n_groups()
         var g_units = tasks_for(n_groups, n * m)
         var g_chunk = host_predict_chunk(n_groups, g_units)

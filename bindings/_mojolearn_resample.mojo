@@ -42,7 +42,7 @@ from resample.resample_store import RESAMPLE_STORE_API
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.vendor import COMPILED_VENDOR
-from resample.checks.statistics import MC_DIMS
+from core.resample_statistics import MC_DIMS
 from resample.mojolearn_resample_run import (
     _f32_ptr,
     _f64_ptr,

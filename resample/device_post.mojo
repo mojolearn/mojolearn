@@ -35,7 +35,7 @@ from metrics.checks.pinned_sum import (
     fold_scratch_len,
     virtual_block_sum,
 )
-from resample.checks.statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
+from core.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
 
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]

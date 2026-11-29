@@ -71,7 +71,7 @@ from checks.numerics import identical_sqrt
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.markers import _f32
-from resample.checks.index_map import resample_key, key_join, key_lo, key_hi, position_subsequence
+from core.resample_index_map import resample_key, key_join, key_lo, key_hi, position_subsequence
 from x_neighbors.spatial_autocorr import SA_END
 from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_NONE, RP_CORR_BORDER, RP_CORR_ISOTROPIC,

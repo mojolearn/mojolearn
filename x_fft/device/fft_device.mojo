@@ -631,12 +631,14 @@ def _device_shift(ctx: DeviceContext, p: FftProgram) raises:
 
 
 def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, conj_pre: Bool,
-                    conj_post: Bool, dst_real: Bool, dst: FftPtr) raises:
+                    conj_post: Bool, dst_real: Bool, dst: FftPtr,
+                    mut hold: List[DeviceBuffer[DType.float32]]) raises:
     """One pass on the device: `src` (a device array of `dims`, real words or complex pairs) into `dst` (the same
     array with axis `ps.axis` of `ps.keep` elements; real words when `dst_real`), every line in one launch per step.
     An even real pass runs at half size (x_fft/fft_body.mojo "the real transforms at half size"), decided once
-    here. The tables are the column's kept ones (`_device_table`). Drains the queue before it returns (its work
-    buffers are released here)."""
+    here. The tables are the column's kept ones (`_device_table`). Does not drain the queue: its work buffers are
+    moved into `hold`, which the caller keeps until its one synchronize (perf-audit-12: a drain per pass, npass per
+    call, made the passes wait on the host; the in-order queue already orders a pass after the one before)."""
     var packed = fft_pass_packed(ps, src_real, dst_real)
     var g = fft_geometry(dims, ps, packed)
     var rest = 1
@@ -644,10 +646,10 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
     # a packed forward pass is a forward transform whatever its direction (x_fft/host/fft_host.mojo, the same rule)
     var inverse = False if (packed and not ps.herm) else ps.inverse
     var tw = _device_table(ctx, FFT_TABLE_TWIDDLE, g.line_len, False)
-    var chirp = _device_table(ctx, FFT_TABLE_CHIRP, g.size, inverse) if g.bluestein else (
-        ctx.enqueue_create_buffer[DType.float32](2))
-    var rtw = _device_table(ctx, FFT_TABLE_REAL_TWIDDLE, ps.n, False) if packed else (
-        ctx.enqueue_create_buffer[DType.float32](2))
+    # an operand the pass's kernels do not read (no chirp without Bluestein, no real twiddles unless packed) is the
+    # kept twiddle table, not a new placeholder buffer per pass
+    var chirp = _device_table(ctx, FFT_TABLE_CHIRP, g.size, inverse) if g.bluestein else tw.copy()
+    var rtw = _device_table(ctx, FFT_TABLE_REAL_TWIDDLE, ps.n, False) if packed else tw.copy()
     var words = 2 * g.batch * g.line_len
     var la = ctx.enqueue_create_buffer[DType.float32](words)
     var lb = ctx.enqueue_create_buffer[DType.float32](words)
@@ -678,7 +680,6 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
     var lbp: FftPtr = lb.unsafe_ptr()
     var result = lap
     var spare = lbp
-    var hold = List[DeviceBuffer[DType.float32]]()
     if g.bluestein:
         # Bluestein's filter spectrum: the kept one of this length and direction, else made once (queued first)
         var spectrum = _device_filter(ctx, chirp, tw, g.size, inverse, g.line_len, radices, hold)
@@ -691,7 +692,7 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
         )
         if _device_stages(ctx, result, spare, tw.unsafe_ptr(), g.batch, g.line_len, radices, True):
             result = spare
-        hold.append(spectrum^)  # read by the pointwise launch above; freed after the synchronize
+        hold.append(spectrum^)  # read by the pointwise launch above; freed after the caller's synchronize
     else:
         if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, inverse):
             result = lbp
@@ -717,14 +718,12 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
             Int32(1 if conj_post else 0), Int32(1 if dst_real else 0),
             grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
-    ctx.synchronize()
-    # every buffer of this pass was read by the launches above, drained by the synchronize
-    _ = tw^
-    _ = chirp^
-    _ = rtw^
-    _ = la^
-    _ = lb^
-    _ = hold^
+    # every buffer of this pass is read by the launches above: kept by the caller until its synchronize
+    hold.append(tw^)
+    hold.append(chirp^)
+    hold.append(rtw^)
+    hold.append(la^)
+    hold.append(lb^)
 
 
 def _count_after(dims: List[Int], ps: FftPass) -> Int:
@@ -767,6 +766,8 @@ def fft_run_device(p: FftProgram) raises:
     var cur = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
     var src_real = p.in_real
     var out_words = 0
+    # every pass's work buffers and inputs, kept until the download's one wait (no drain per pass)
+    var hold = List[DeviceBuffer[DType.float32]]()
     for pi in range(npass):  # driver-loop: over the program's passes (one per transformed axis)
         var ps = p.passes[pi].copy()
         var last = pi == npass - 1
@@ -774,11 +775,13 @@ def fft_run_device(p: FftProgram) raises:
         out_words = _count_after(dims, ps) * (1 if dst_real else 2)
         var dst = ctx.enqueue_create_buffer[DType.float32](out_words)
         fft_device_pass(ctx, cur.unsafe_ptr(), src_real, dims, ps, p.pre_conj and pi == 0, p.post_conj and last,
-                        dst_real, dst.unsafe_ptr())
+                        dst_real, dst.unsafe_ptr(), hold)
         dims[ps.axis] = ps.keep
+        hold.append(cur^)  # this pass's input, read by its queued launches
         cur = dst^
         src_real = False
-    transfer_download_f32_into[_FFT_POOL](ctx, cur, out_words, f32_ptr(p.out_addr))
+    transfer_download_f32_into[_FFT_POOL](ctx, cur, out_words, f32_ptr(p.out_addr))  # waits inside
+    _ = hold^
     _ = cur^
 
 
@@ -811,8 +814,9 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
         var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
         var f = ctx.enqueue_create_buffer[DType.float32](2 * fields * nlat * fm)
         var dims: List[Int] = [fields * nlat, nlon]
+        var hold = List[DeviceBuffer[DType.float32]]()
         fft_device_pass(ctx, x.unsafe_ptr(), True, dims, FftPass(1, nlon, fm, False, False, p.sht_scale, scaled),
-                        False, False, False, f.unsafe_ptr())
+                        False, False, False, f.unsafe_ptr(), hold)
         var out_words = 2 * fields * lmax * mmax
         var coeffs = ctx.enqueue_create_buffer[DType.float32](out_words)
         var total = fields * lmax * mmax
@@ -829,6 +833,7 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
                 grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
             )
         ctx.synchronize()
+        _ = hold^  # the pass's work buffers, drained by the synchronize
         _ = x^  # read by the pass above
         _ = f^
         _ = table^
@@ -852,10 +857,12 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     var out_words = fields * nlat * nlon
     var y = ctx.enqueue_create_buffer[DType.float32](out_words)
     var dims: List[Int] = [fields * nlat, mmax]
+    var hold = List[DeviceBuffer[DType.float32]]()
     fft_device_pass(ctx, g.unsafe_ptr(), False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled),
-                    False, False, True, y.unsafe_ptr())
-    _ = a^  # read by the contraction above, drained by the pass's synchronize
+                    False, False, True, y.unsafe_ptr(), hold)
+    transfer_download_f32_into[_FFT_POOL](ctx, y, out_words, f32_ptr(p.out_addr))  # waits inside
+    _ = hold^  # the pass's work buffers, drained by the download's wait
+    _ = a^  # read by the contraction above
     _ = g^
     _ = table^
-    transfer_download_f32_into[_FFT_POOL](ctx, y, out_words, f32_ptr(p.out_addr))
     _ = y^

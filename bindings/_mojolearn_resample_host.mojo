@@ -35,7 +35,7 @@ from resample.host.resample_native import RESAMPLE_NATIVE_TABLE
 
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from resample.checks.statistics import MC_DIMS
+from core.resample_statistics import MC_DIMS
 from resample.host.resample_host import (
     RESAMPLE_HOST_SABOTAGE,
     host_resample_indices,

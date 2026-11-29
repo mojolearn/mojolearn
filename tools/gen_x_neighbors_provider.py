@@ -79,7 +79,7 @@ def native_imports(source):
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line.startswith(('from x_neighbors.', 'from checks.numerics ', 'from core.classical_identical_controls.')) and not line.startswith(('from x_neighbors.native_descriptor_', 'from x_neighbors.descriptor_schema ')):
+        if line.startswith(('from x_neighbors.', 'from checks.numerics ', 'from core.classical_identical_controls.')) and not line.startswith(('from x_neighbors.native_descriptor_', 'from x_neighbors.descriptor_schema ', 'from x_neighbors.descriptor_words ')):
             output.append(line)
             if '(' in line and ')' not in line:
                 i += 1
@@ -118,7 +118,8 @@ def table_text(source, rows, target, imports):
     out = HEADER + '''from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from x_neighbors.descriptor_schema import XN_ABI_NAME, xn_schema, xn_min_ints
+from x_neighbors.descriptor_schema import XN_ABI_NAME
+from x_neighbors.descriptor_words import xn_schema, xn_min_ints
 ''' + f'from x_neighbors.native_descriptor_aux_{target} import xn_aux_execute\n' + imports + '''
 
 def _a(v: List[Int], k: Int) raises -> Int:
@@ -195,6 +196,15 @@ def schema(rows):
     for index, (name, _) in enumerate(EXTRA):
         out += f'    if name == "{name}":\n        return {len(rows)+1+index}\n'
     out += '    raise Error("x_neighbors native ABI: unknown operation " + name)\n'
+    return out
+
+
+def words(rows):
+    # The per-operation word tables (lane untangle-1, 2026-11-29): only the x_neighbors
+    # native descriptor tables (host and device) compile them, so an operation's word
+    # shape changes no other family's sources. descriptor_schema.mojo keeps the ABI name,
+    # the count and the name table, which the other families' admission doors read.
+    out = HEADER
     out += '\n\ndef xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:\n'
     for index, (_, counts, _) in enumerate(rows):
         out += f'    if op == {index}:\n        return ({counts[0]}, {counts[1]}, {counts[2]})\n'
@@ -223,6 +233,7 @@ def generated(root):
             assert device_row[:2] == ('nan_cells', (4, 3, 0)) and host_row[:2] == ('nan_cells', (4, 2, 0))
     assert rows
     return {'x_neighbors/descriptor_schema.mojo':schema(rows),
+            'x_neighbors/descriptor_words.mojo':words(rows),
             'x_neighbors/native_descriptor_device.mojo':table(device,rows,'device'),
             'x_neighbors/native_descriptor_host.mojo':table(host,host_rows,'host')}
 

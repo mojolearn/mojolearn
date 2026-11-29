@@ -512,7 +512,9 @@ def survival_cox_predict(args: PythonObject, context: PythonObject) raises -> Py
     var nt = times.n
     var width = nt if (kind == COX_CUMULATIVE_HAZARD or kind == COX_SURVIVAL_FUNCTION) else 1
     var image = surv_image(device, context, "mojolearn.CoxPHFitter", b)
-    var out_values = List[Float64](length=m * width, fill=0.0)
+    # every word is written by the RUN (survival/cox.mojo `cox_predict_body`: each row's m x width or m words), so the
+    # scratch is not zero-filled first (perf-audit-12: one pass over m x nt words per call less)
+    var out_values = List[Float64](unsafe_uninit_length=m * width)
     var req = CoxPredictRequest()
     req.m = m
     req.p = p

@@ -3,7 +3,8 @@
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from x_neighbors.descriptor_schema import XN_ABI_NAME, xn_schema, xn_min_ints
+from x_neighbors.descriptor_schema import XN_ABI_NAME
+from x_neighbors.descriptor_words import xn_schema, xn_min_ints
 from x_neighbors.native_descriptor_aux_host import xn_aux_execute
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_neighbors.host_ops import op_softmax64

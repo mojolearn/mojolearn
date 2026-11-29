@@ -433,25 +433,49 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
         observed weight at or before x (lifelines `add_at_risk_counts`' columns)."""
     var units = tasks_for(n_x, n_x * 16)
     var chunk = host_predict_chunk(n_x, units)
+    # perf-audit-12: the at-risk counts' running sums over the table, once per call (3 words per row, the same
+    # ascending chain each point summed from row 0 before: the same partial sums, so the same words); each point
+    # then finds its last row at or before x by a binary search over the ascending table times
+    var pre_n = table_count if kind == KM_AT_RISK_COUNTS else 0
+    var pre = List[Float64](length=max(3 * pre_n, 1), fill=0.0)
+    var pp = F64P(unsafe_from_address=Int(pre.unsafe_ptr()))
+    if pre_n > 0:
+        var entered = 0.0
+        var left = 0.0
+        var seen = 0.0
+        for s in range(pre_n):  # serial by nature: one running sum over the table rows (the points' shared prefix)
+            var row = table + s * KM_TABLE_COLUMNS
+            entered += row[KM_COL_ENTRANCE]
+            left += row[KM_COL_REMOVED]
+            seen += row[KM_COL_OBSERVED]
+            pp[3 * s] = entered
+            pp[3 * s + 1] = left
+            pp[3 * s + 2] = seen
 
     def unit_read(unit: Int) {imm chunk, imm n_x, imm kind, imm times, imm curve, imm count, imm interpolate, imm xs,
-                              imm dst, imm table, imm table_count}:
+                              imm dst, imm table, imm table_count, imm pp}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n_x)):  # this task's points
             var x = xs[j]
             if kind == KM_AT_PERCENTILE:
                 dst[j] = km_quantile_time(times, curve, count, x)
                 continue
             if kind == KM_AT_RISK_COUNTS:
+                # rows [0, lo) have time <= x (ascending times): the first row after x by a binary search
+                var lo = 0
+                var hi = table_count
+                while lo < hi:  # small-loop(log2 table rows: a binary search)
+                    var mid = (lo + hi) // 2
+                    if table[mid * KM_TABLE_COLUMNS + KM_COL_TIME] > x:
+                        hi = mid
+                    else:
+                        lo = mid + 1
                 var entered = 0.0
                 var left = 0.0
                 var seen = 0.0
-                for s in range(table_count):  # the table rows at or before x, ascending
-                    var row = table + s * KM_TABLE_COLUMNS
-                    if row[KM_COL_TIME] > x:
-                        break
-                    entered += row[KM_COL_ENTRANCE]
-                    left += row[KM_COL_REMOVED]
-                    seen += row[KM_COL_OBSERVED]
+                if lo > 0:
+                    entered = pp[3 * (lo - 1)]
+                    left = pp[3 * (lo - 1) + 1]
+                    seen = pp[3 * (lo - 1) + 2]
                 dst[3 * j] = entered - left
                 dst[3 * j + 1] = left - seen
                 dst[3 * j + 2] = seen
@@ -467,6 +491,7 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
             dst[j] = sv if kind == KM_AT_SURVIVAL else 1.0 - sv
 
     host_parallelize(unit_read, units)
+    _ = len(pre)  # read by every task above
 
 
 def km_table_rows(table: KmTable) -> List[Float64]:

@@ -317,13 +317,13 @@ def pmx_lower_bound_u32(keys: PU, lo_in: Int, hi_in: Int, value: UInt32) -> Int:
 
 @always_inline
 def pmx_pd_value(below: Int, k: Int) -> Float32:
-    """below / K with the npde package's boundary rule: 0 becomes 1/K and 1 becomes 1 - 1/K, so the normal
-    quantile is finite."""
+    """below / K with the npde package's boundary rule (ties=TRUE): 0 becomes 1/(2K) and 1 becomes 1 - 1/(2K), so
+    the normal quantile is finite (npde R compute_npde.R:98-99, compute_pd.R:88; lane final-pmx: was 1/K)."""
     var kf = Float32(k)
     if below <= 0:
-        return _nd_div(Float32(1), kf)
+        return _nd_div(Float32(1), _nd_mul(Float32(2), kf))
     if below >= k:
-        return _nd_sub(Float32(1), _nd_div(Float32(1), kf))
+        return _nd_sub(Float32(1), _nd_div(Float32(1), _nd_mul(Float32(2), kf)))
     return _nd_div(Float32(below), kf)
 
 
@@ -741,7 +741,8 @@ def pmx_tests_finish(n: Int, sums: PF, dst: PF):
     """The npde package's `gof.test` from the fold sums of n finite values: mean, variance (n - 1), skewness
     m3 / m2^1.5 and excess kurtosis m4 / m2^2 - 3 (moments about the mean, divisor n); the Student t test of mean
     0, the two-sided chi-square (Fisher) test of variance 1, Shapiro-Wilk, and the global p = min(1, 3 min p)
-    (Bonferroni). Statistics that n does not support are NaN."""
+    (Bonferroni); each test's own p is stored corrected, min(1, 3 p), as gof.test reports it. Statistics that n
+    does not support are NaN."""
     var nan = _nd_nan()
     dst.unsafe_store(PMX_TEST_N, Float32(n))
     for s in range(1, PMX_TEST_SLOTS):  # small-loop(over the fixed result slots)
@@ -790,3 +791,15 @@ def pmx_tests_finish(n: Int, sums: PF, dst: PF):
             pmin = p_sw
         var g = _nd_mul(Float32(3), pmin)
         dst.unsafe_store(PMX_TEST_P_GLOBAL, g if g < Float32(1) else Float32(1))
+    # lane final-pmx: the three tests' p-values as gof.test reports them, Bonferroni-corrected min(1, 3 p) (npde R
+    # NpdeRes-methods.R gof.test.numeric: `for(i in 1:3) myres[i]<-min(3*myres[i],1)`); each one alone was raw before
+    var three = Float32(3)
+    if p_mean == p_mean:
+        var c = _nd_mul(three, p_mean)
+        dst.unsafe_store(PMX_TEST_P_MEAN, c if c < Float32(1) else Float32(1))
+    if p_var == p_var:
+        var c = _nd_mul(three, p_var)
+        dst.unsafe_store(PMX_TEST_P_VARIANCE, c if c < Float32(1) else Float32(1))
+    if p_sw == p_sw:
+        var c = _nd_mul(three, p_sw)
+        dst.unsafe_store(PMX_TEST_P_NORMALITY, c if c < Float32(1) else Float32(1))

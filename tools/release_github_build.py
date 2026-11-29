@@ -711,6 +711,8 @@ def split(builds, shards, weights=None):
 #: a Linux set under MOJOLEARN_RELEASE_MODES "fast identical" plans 20 identical + 19 fast + 42 host compiles + the
 #: adapters + the assemble job = 83 (identical alone: 64), so 66 refused the plan. 86: three to spare.
 MERGED_JOBS_PER_SET = 86
+#: GitHub Actions' limit on the jobs one matrix generates per workflow run (build_plan refuses a plan above it).
+GITHUB_MATRIX_MAX = 256
 
 
 def unit_seconds(entry, vendor, merged, share=1.0):
@@ -888,6 +890,14 @@ def cmd_plan(a):
     import release_modes
     modes = release_modes.parse_modes(a.modes) if a.modes else None
     doc = build_plan(a.src, a.sets.split(), a.shards, modes, a.host_donor, a.compile_groups, a.skip_units)
+    rows = len(doc["matrix"]["include"])
+    if a.github_output and rows > GITHUB_MATRIX_MAX:
+        # lane untangle-1 (2026-11-29; audit-build OPEN 7): GitHub refuses a matrix of more rows than
+        # GITHUB_MATRIX_MAX, and only once the run starts. The rows are already packed (pack_units: units with
+        # recorded peaks that fit one runner share it); `run` dispatches one set per workflow run (--arch), so a
+        # dispatch naming several sets (gfx950 beside three others) is split into one run per set.
+        raise SystemExit(f"plan: {rows} shard rows over {len(doc['sets'])} sets exceed GitHub's {GITHUB_MATRIX_MAX}-job "
+                         "matrix after packing (pack_units); dispatch the sets in separate runs (run --arch <set>)")
     text = json.dumps(doc, indent=1)
     if a.json:
         Path(a.json).write_text(text + "\n")

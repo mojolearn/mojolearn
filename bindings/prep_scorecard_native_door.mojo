@@ -38,6 +38,7 @@ from bindings.prep_keys_unpack import (
     PREP_OPN_KS_2SAMP, PREP_OPN_SCORECARD_KS, PREP_OPN_LOGISTIC_INFERENCE,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
+from core.host_sort64 import host_sort_ids64
 from core.neighbors_entry_table import NeighborsEntryKey
 from providers.python.function_device_boundary_door import function_device_admit
 from x_prep.scorecard_table import (
@@ -56,6 +57,7 @@ from x_prep.scorecard import (
 from x_prep.scorecard import ScF, sc_logit_conf_int  # lane audit-python: conf_int at another level
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64Ps = MutPointer[Float64, MutUntrackedOrigin]  # core/host_sort64.mojo's key pointer
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
@@ -422,6 +424,30 @@ def _woe_binning(args: PythonObject, context: PythonObject, b: PythonObject) rai
             st_word = String("INFEASIBLE")
         _ = status.append(PythonObject(st_word))
         _ = trends.append(PythonObject(_trend_name(Int(hi[SCO_TREND]))))
+    # perf-audit-12: the fitted category tables are kept at the widest feature's category count, not the fit's row
+    # count: every transform / score uploads d x stride words of each (x_prep/scorecard_device.mojo
+    # `sc_bin_apply_device`) and reads only the first NCAT of a feature's (x_prep/scorecard.mojo `sc_bin_row`).
+    var cstride_kept = 0
+    if has_cat != 0:
+        var cmax = 1
+        for j in range(d):  # small-loop(features: their category counts, model-sized)
+            if Int(kp[j]) == SC_KIND_CATEGORICAL:
+                cmax = max(cmax, Int(oi[j * sc_oi_stride(bmax) + SCO_NCAT]))
+        cstride_kept = cmax
+        var cv_kept = _f32_out(Python.tuple(d * cmax), context)
+        var cb_kept = _i32_out(Python.tuple(d * cmax), context)
+        var kvp = _F32P(unsafe_from_address=_addr(cv_kept))
+        var kbp = _I32P(unsafe_from_address=_addr(cb_kept))
+        for j in range(d):  # small-loop(features: one row copy each, model-sized)
+            var nc = Int(oi[j * sc_oi_stride(bmax) + SCO_NCAT]) if Int(kp[j]) == SC_KIND_CATEGORICAL else 0
+            if nc > 0:
+                unsafe_memcpy(dest=kvp + j * cmax, src=cvp + j * n, count=nc)
+                unsafe_memcpy(dest=kbp + j * cmax, src=cbp + j * n, count=nc)
+            for c in range(nc, cmax):  # small-loop(the row's unused words: written, never read)
+                kvp[j * cmax + c] = Float32(0.0)
+                kbp[j * cmax + c] = Int32(0)
+        cv = cv_kept
+        cb = cb_kept
     var result = Python.dict()
     py_setitem(result, "n_features", PythonObject(d))
     py_setitem(result, "max_n_bins", PythonObject(bmax))
@@ -450,7 +476,7 @@ def _woe_binning(args: PythonObject, context: PythonObject, b: PythonObject) rai
     py_setitem(result, "_n_special", PythonObject(s))
     py_setitem(result, "_categories", cv)
     py_setitem(result, "_category_bins", cb)
-    py_setitem(result, "_cstride", PythonObject(n if has_cat != 0 else 0))
+    py_setitem(result, "_cstride", PythonObject(cstride_kept))
     return result
 
 
@@ -580,20 +606,20 @@ def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) ra
         var v = Float64(bf[j * sc_of_stride(bn.bmax) + SCF_IV])
         if v >= lo and (not has_hi or v <= hi):
             keep.append(j)
-    # highest IV first, a tie by the lower index (insertion sort over the kept features)
-    for a in range(1, len(keep)):  # small-loop(features)
-        var jv = keep[a]
-        var key_v = bf[jv * sc_of_stride(bn.bmax) + SCF_IV]
-        var w = a - 1
-        while w >= 0 and bf[keep[w] * sc_of_stride(bn.bmax) + SCF_IV] < key_v:
-            keep[w + 1] = keep[w]
-            w -= 1
-        keep[w + 1] = jv
-    var count = min(len(keep), top)
+    # highest IV first, a tie by the lower index: the host's stable sort of the negated IVs (ascending (key, position),
+    # positions ascending in the feature index). perf-audit-12: an O(d^2) serial insertion sort before; the same
+    # order (the kept IVs hold no NaN: the range test above drops one).
+    var kept = len(keep)
+    var neg = List[Float64](length=max(kept, 1), fill=0.0)
+    for a in range(kept):  # small-loop(features: the kept IVs, gathered once)
+        neg[a] = -Float64(bf[keep[a] * sc_of_stride(bn.bmax) + SCF_IV])
+    var order = host_sort_ids64(_F64Ps(unsafe_from_address=Int(neg.unsafe_ptr())), kept)
+    var count = min(kept, top)
     var out = _i32_out(Python.tuple(count), context)
     var op = _I32P(unsafe_from_address=_addr(out))
     for a in range(count):  # small-loop(features)
-        op[a] = Int32(keep[a])
+        op[a] = Int32(keep[order[a]])
+    _ = len(neg)
     _ = bn^
     return out
 
@@ -1032,8 +1058,14 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     var model_classes = py_get(fields, PythonObject("classes_"))
     if model_classes is None:
         raise Error("RuntimeError: logistic_inference: this LogisticRegression instance has no classes_")
-    var same = py_call(py_call(b.list, labels.classes).__eq__, py_call(b.list, model_classes))
-    if not Bool(py=same):
+    # Equality through the C API (the bound `__eq__` of a std PythonObject is an overload set, not a value).
+    var left = py_call(b.list, labels.classes)
+    var right = py_call(b.list, model_classes)
+    ref cpy = Python().cpython()
+    var same = cpy.lib.get_function[Int32]("PyObject_RichCompareBool")(left._obj_ptr, right._obj_ptr, Int32(2))
+    if same < 0:
+        raise cpy.unsafe_get_error()
+    if same == 0:
         raise Error("ValueError: logistic_inference: y must hold the estimator's two classes")
     var ct = _word(args[3], fn_name, "cov_type", "'nonrobust', 'HC0', 'HC1'", b)
     var cov_type = SC_COV_NONROBUST
