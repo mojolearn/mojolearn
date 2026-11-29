@@ -154,29 +154,29 @@ struct SaemDevice(SaemBackend):
     var d_red_a: DeviceBuffer[DType.float32]
     var d_red_b: DeviceBuffer[DType.float32]
 
-    def __init__(out self, var spec: List[Int32], var fs: List[Float32], var sw: List[Int32], rec: NlmeRecords,
-                 p: Int, var bmask: List[Float32], n_chain: Int, seed_m: UInt64, seed_is: UInt64) raises:
+    def __init__(out self, var spec: List[Int32], var fs: List[Float32], var sw: List[Int32], n_sub: Int, ncov: Int,
+                 p: Int, var bmask: List[Float32], n_chain: Int, seed_m: UInt64, seed_is: UInt64,
+                 var d_rf: DeviceBuffer[DType.float32], var d_ri: DeviceBuffer[DType.int32],
+                 var d_off: DeviceBuffer[DType.int32], var d_cov: DeviceBuffer[DType.float32]) raises:
+        """`d_rf` .. `d_cov`: handles onto the records the fit's FOCEI device backend uploaded (lane devices-gaps-b:
+        the records were uploaded twice per SAEM fit, once per backend); both backends run on the one nlme
+        context, so its queue orders that upload before every launch here."""
         var ctx = process_ctx[_NLME_CTX_SLOT]()
         self.q = Int(spec[SP_Q])
-        self.n_sub = rec.n_sub
+        self.n_sub = n_sub
         self.n_chain = n_chain
-        self.n_units = n_chain * rec.n_sub
-        self.ncov = rec.ncov
+        self.n_units = n_chain * n_sub
+        self.ncov = ncov
         self.p = p
         self.seed_m = seed_m
         self.seed_is = seed_is
         self.bmask = bmask^
         self.h_spar = List[Float32](length=SPAR_WORDS, fill=Float32(0.0))
-        var n_sub = rec.n_sub
         var n_units = self.n_units
         var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
         var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
         var d_sw = ctx.enqueue_create_buffer[DType.int32](SW_WORDS)
         var d_spar = ctx.enqueue_create_buffer[DType.float32](SPAR_WORDS)
-        var d_rf = ctx.enqueue_create_buffer[DType.float32](max(1, rec.n_rec * RF_STRIDE))
-        var d_ri = ctx.enqueue_create_buffer[DType.int32](max(1, rec.n_rec * RI_STRIDE))
-        var d_off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
-        var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, len(rec.sub_cov)))
         var d_delta = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * OUT_STRIDE))
         var d_cm = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * MQ))
         var d_cm2 = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * MQ))
@@ -188,12 +188,6 @@ struct SaemDevice(SaemBackend):
         ctx.enqueue_copy(dst_buf=d_fs, src_ptr=fs.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_sw, src_ptr=sw.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_spar, src_ptr=spar0.unsafe_ptr())
-        if rec.n_rec > 0:
-            ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rec.rf.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=d_ri, src_ptr=rec.ri.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=d_off, src_ptr=rec.sub_off.unsafe_ptr())
-        if len(rec.sub_cov) > 0:
-            ctx.enqueue_copy(dst_buf=d_cov, src_ptr=rec.sub_cov.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_delta, src_ptr=zeros.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_cm, src_ptr=zeros.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_cm2, src_ptr=zeros.unsafe_ptr())
