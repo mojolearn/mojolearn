@@ -1,12 +1,12 @@
 diff --git a/x_prep/markers.mojo b/x_prep/markers.mojo
 --- a/x_prep/markers.mojo
 +++ b/x_prep/markers.mojo
-@@ -389,5 +389,8 @@ def rg_score_unit(t: Int, f: FP, q: IP):
+@@ -481,5 +481,8 @@ def _rg_score[OVERESTIM: Bool](t: Int, f: FP, q: IP):
          var big_n = ng + nr
          var num2 = _ld64(f, r2t + 4 * t) - ng * (big_n + 1)
 +        from std.sys import is_defined
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE rank-genes-gpu (lane sc-stats-1): the expected rank sum drops its + 1
 +            num2 = _ld64(f, r2t + 4 * t) - ng * big_n
-         var var_ = div(mul(mul(_f32(ng), _f32(nr)), _f32(big_n + 1)), Float32(12))
-         if (flags & RG_TIE_CORRECT) != 0 and big_n > 1:
-             # 1 - T / ((N - 1) N (N + 1)), T the unit's float tie sum (rg_ranksum_unit)
+         var var_ = rg_wilcoxon_var(f, r2t + 4 * t + 2, ng, nr, (flags & RG_TIE_CORRECT) != 0)
+         if var_ > Float32(0):
+             var sd2 = mul(Float32(2), sqrtf(var_))
