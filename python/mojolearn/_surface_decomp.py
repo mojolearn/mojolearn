@@ -53,7 +53,10 @@ FAMILIES = (
                         "x-decomp-pls-fit-calls",
                         "x-decomp-robust-cov-fit-predict",
                         "x-decomp-sparse-pca-fit-calls",
-                        "x-decomp-srp-fit-calls",),
+                        "x-decomp-srp-fit-calls",
+                        # lane sc-sparse-pca-1 (2026-11-28): PCA and TruncatedSVD on a CSR X; RECORD OWED
+                        # (it was defined in the harness and declared nowhere: UNDECLARED, verify smoke 681314a2cc)
+                        "x-decomp-pca-csr",),
         inference_lanes=(),
         forest_kinds=(),
         classes=("IncrementalPCA", "GaussianRandomProjection", "SparseRandomProjection", "NMF", "FastICA", "FactorAnalysis", "SpectralEmbedding", "lu_factor", "lstsq", "PLSRegression", "PLSCanonical", "CCA", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparsePCA", "MiniBatchSparsePCA", "LatentDirichletAllocation", "Isomap", "MDS", "ClassicalMDS", "LocallyLinearEmbedding", "MinCovDet", "EllipticEnvelope", "AlternatingLeastSquares", "SparseCoder"),
@@ -121,6 +124,7 @@ TRAINING_LANE_NAMES = {"public-sparse-encode": "sparse_encode (threshold, lasso_
     "x-decomp-pls-fit-calls": "PLSRegression, PLSCanonical, CCA: fit call forms",
     "x-decomp-robust-cov-fit-predict": "EllipticEnvelope: fit_predict",
     "x-decomp-sparse-pca-fit-calls": "SparsePCA, MiniBatchSparsePCA: fit call forms",
-    "x-decomp-srp-fit-calls": "SparseRandomProjection: fit call forms",}
+    "x-decomp-srp-fit-calls": "SparseRandomProjection: fit call forms",
+    "x-decomp-pca-csr": "PCA, TruncatedSVD: a CSR X",}
 PUBLIC_PENDING_LANES = {"x-decomp-rsvd-rank-deficient": "unwatched",
                         "public-sparse-encode": "unwatched"}
