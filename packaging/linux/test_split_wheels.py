@@ -709,6 +709,87 @@ class SplitWheels(unittest.TestCase):
         self.assertIn("cuda_ptx/sm_80", row["payloads"])
         self.assertIn("cuda_native/sm_89", row["payloads"])
 
+    # ---- the core over its PyPI limit (Andrew 2026-11-28: a measurement build may cross 100 MiB) ----------
+
+    @staticmethod
+    def _core_over_limit_stat(mib=120):
+        """Path.stat reporting MIB MiB for a mojolearn_core wheel (its PyPI limit is the 100 MiB default)."""
+        import os
+        original = Path.stat
+
+        def stat(path, *args, **kwargs):
+            result = original(path, *args, **kwargs)
+            if Path(path).name.startswith("mojolearn_core-") and str(path).endswith(".whl"):
+                values = list(result)
+                values[6] = mib * 1024**2
+                return os.stat_result(values)
+            return result
+        return stat
+
+    def test_a_release_pack_refuses_an_over_limit_core(self):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with mock.patch.object(Path, "stat", self._core_over_limit_stat()), contextlib.redirect_stderr(err), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.pack()
+        self.assertEqual(self.last_rc, 1)
+        text = err.getvalue()
+        self.assertIn("WHEEL OVER ITS PyPI FILE LIMIT", text)
+        self.assertIn("OVER mojolearn_core-", text)
+        self.assertNotIn("allowed for a measurement build", text)
+        report = json.loads(next(self.last_out.glob("SIZES-*.json")).read_text())
+        self.assertTrue(report["over_limit"])
+        self.assertNotIn("over_limit_allowed", report)
+
+    def test_the_split_audit_refuses_an_over_limit_core_unless_a_measurement_build(self):
+        core = self.split["mojolearn_core"]
+        with mock.patch.object(Path, "stat", self._core_over_limit_stat()):
+            # every release caller (release.py linux-pack, verify_alpha_artifacts, the qualification) passes nothing
+            refused = wheel_api_audit.split_audit([core])
+            # the flag alone is not enough: a committed (publishable) version still refuses
+            flagged = wheel_api_audit.split_audit([core], allow_over_limit=True)
+        for report in (refused, flagged):
+            self.assertTrue(any("exceeds the configured project upload budget" in p for p in report["problems"]),
+                            report["problems"])
+        self.assertNotIn("over_limit", refused)
+        self.assertEqual(flagged["over_limit"], [])
+
+    def test_a_measurement_build_packs_an_over_limit_core_with_a_warning(self):
+        import contextlib
+        import io
+        root = Path(tempfile.mkdtemp(dir=self.root))
+        dirs = self.make_sets(root, sets=(("cuda", "sm_89"),), include_byte_lm=True)
+        # the proofs and the shipped-Python witness are release_inventory's and its own tests'; held here
+        inventory = dict(source_commit="d" * 40, extensions={}, binding_origin={}, merged_indexes={}, adapters={},
+                         sets={}, reuse=dict(built=0, reused=0, from_release=None))
+        local = "0.9.0.dev0+0123456789ab"
+        err = io.StringIO()
+        with mock.patch.object(pw, "release_inventory", lambda sets, proofs, version, **kw: dict(inventory)), \
+                mock.patch.object(pw, "require_shipped_python_at_commit", lambda *a, **kw: None), \
+                mock.patch.object(Path, "stat", self._core_over_limit_stat()), contextlib.redirect_stderr(err), \
+                contextlib.redirect_stdout(io.StringIO()):
+            wheels = self.pack("--profile", "release-split", "--wheels", "core-linux", "--local-version", local,
+                               sets=dirs)
+        text = err.getvalue()
+        self.assertEqual(self.last_rc, 0, text)
+        self.assertEqual([w.name.split("-")[0] for w in wheels], ["mojolearn_core"])
+        self.assertIn(f"pack_wheel: WARNING size mojolearn_core-{local}-", text)
+        self.assertIn("over the PyPI limit of 100 MiB (mojolearn-core); allowed for a measurement build; a release "
+                      "refuses it until packaging/pypi_limits.json records a grant", text)
+        self.assertNotIn("WHEEL OVER ITS PyPI FILE LIMIT", text)
+        report = json.loads(next(self.last_out.glob("SIZES-*.json")).read_text())
+        self.assertTrue(report["over_limit"])
+        self.assertIn("measurement build", report["over_limit_allowed"])
+        with mock.patch.object(Path, "stat", self._core_over_limit_stat()):
+            audit = wheel_api_audit.split_audit(wheels, allow_over_limit=True)
+            release_audit = wheel_api_audit.split_audit(wheels)
+        self.assertFalse(any("upload budget" in p for p in audit["problems"]), audit["problems"])
+        self.assertEqual([r["distribution"] for r in audit["over_limit"]], ["mojolearn-core"])
+        self.assertEqual(audit["over_limit"][0]["compressed_bytes"], 120 * 1024**2)
+        # the same local-version wheel, audited without the measurement flag (a publish check), refuses
+        self.assertTrue(any("upload budget" in p for p in release_audit["problems"]))
+
     def test_native_generic_does_not_start_accepting_optional_byte_lm(self):
         root = Path(tempfile.mkdtemp(dir=self.root))
         dirs = self.make_sets(root, sets=(("cuda", "sm_89"),), include_byte_lm=True)

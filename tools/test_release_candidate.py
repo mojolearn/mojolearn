@@ -188,5 +188,25 @@ class OursOnlyVenv(unittest.TestCase):
             self.assertEqual(pin[0], "%s==%s" % (name, bench_board.locked_version(name)))
 
 
+class OverPyPILimit(unittest.TestCase):
+    """candidate.json `over_pypi_limit`: the measurement build's wheels over their PyPI file limit, read from the
+    split-audit.json linux-pack writes beside them (Andrew 2026-11-28: a measurement build may cross 100 MiB)."""
+
+    def test_records_the_over_limit_rows_of_the_split_audit(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            final = Path(tmp)
+            self.assertEqual(RC.over_limit_record(final), [])          # no split-audit.json
+            (final / "split-audit.json").write_text(json.dumps(dict(problems=[], wheels=[])))
+            self.assertEqual(RC.over_limit_record(final), [])          # a release's audit: no over_limit key
+            row = dict(wheel="mojolearn_core-0.9.0.dev0+0123456789ab-py3-none-x.whl", distribution="mojolearn-core",
+                       compressed_bytes=120 * 2**20, pypi_limit_bytes=100 * 2**20)
+            (final / "split-audit.json").write_text(json.dumps(dict(problems=[], wheels=[], over_limit=[row])))
+            self.assertEqual(RC.over_limit_record(final), [row])
+            (final / "split-audit.json").write_text("not json")
+            self.assertEqual(RC.over_limit_record(final), [])
+
+
 if __name__ == "__main__":
     unittest.main()
