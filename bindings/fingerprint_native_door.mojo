@@ -71,9 +71,10 @@ def _fp_pairs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var rows = _fp_rows(x, y, metric, caller)
     var res = family_array(Python.tuple(rows.n, rows.m), "<f4", context)
     var connection = LofConnection(args[0])
+    var res_addr = _addr(res)  # read while the GIL is held; the released region below touches no Python object
     # RUN
     with GILReleased(Python()):
-        fp_pairs_run(connection.driver, rows, _addr(res), dist, caller)
+        fp_pairs_run(connection.driver, rows, res_addr, dist, caller)
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
     # PACK
@@ -103,10 +104,13 @@ def _fp_kneighbors(args: PythonObject, context: PythonObject) raises -> PythonOb
     # returns them (python/mojolearn/neighbors.py); the kernels write int32 words.
     var wide = family_array(Python.tuple(rows.n, k), "<i8", context)
     var connection = LofConnection(args[0])
+    var dist_addr = _addr(dist)  # read while the GIL is held
+    var idx_addr = _addr(idx)
+    var wide_addr = _addr(wide)
     # RUN
     with GILReleased(Python()):
-        fp_knn_run(connection.driver, rows, _addr(dist), _addr(idx), k, not has_y, caller)
-        radius_widen_run(_addr(idx), _addr(wide), rows.n * k)
+        fp_knn_run(connection.driver, rows, dist_addr, idx_addr, k, not has_y, caller)
+        radius_widen_run(idx_addr, wide_addr, rows.n * k)
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
     _ = idx
@@ -131,9 +135,10 @@ def _fp_radius(args: PythonObject, context: PythonObject) raises -> PythonObject
     var indptr = family_array(Python.tuple(rows.n + 1), "<i4", context)
     var connection = LofConnection(args[0])
     var outcome = FpRadiusOutcome()
+    var indptr_addr = _addr(indptr)  # read while the GIL is held
     # RUN
     with GILReleased(Python()):
-        outcome = fp_radius_run(connection.driver, rows, _addr(indptr), radius, not has_y, caller)
+        outcome = fp_radius_run(connection.driver, rows, indptr_addr, radius, not has_y, caller)
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
     # PACK
