@@ -1,0 +1,399 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
+"""GradientBoosting fits under split constraints through the native fit,
+on both columns (lane gbdt-constraints-4, 2026-11-29).
+
+Seven fits of 300 rows x 4 features (an integer-hash stream, the same bits
+on every host), four trees of depth 3, every work-changing option explicit,
+each carrying its constraints as the request's ninth option string
+(`gbdt/options/split_constraints_request.mojo`, the string the public fit
+builds):
+
+    0  Depthwise RMSE, monotone_constraints {0: +1, 1: +1}
+    1  Lossguide Logloss, monotone_constraints [+1, -1, 0, 0] by position
+    2  Depthwise RMSE, interaction_constraints [[0, 1], [2, 3]]
+    3  Depthwise RMSE, reg_alpha 4
+    4  Depthwise RMSE, max_delta_step 0.02
+    5  Depthwise RMSE, monotone_constraints {0: +1}, monotone_penalty 4
+    6  Depthwise RMSE, reg_alpha 1e9 (every gradient sum thresholded)
+
+The target rises with feature 0, falls with feature 1 and carries the
+product of features 2 and 3; unit 1's is its sign.
+
+`test_host_text_is_device_text`: every unit's host model text is the
+device's, byte for byte (the host fits across the cores first, then one
+device graph at a time), and each fitted model keeps the property its
+parameter promises, read with the host model-text reader:
+
+    0, 1  the raw score never moves against a constrained feature's sign
+          when that feature is swept over a 17-point grid with the others
+          held at six rows' values (exact: each tree is an ordered step
+          function and float32 addition is monotone in each term)
+    2     every tree splits on features of one group only
+    4     no score is further from zero than trees * rate * max_delta_step
+    5     the score does not move at all along the constrained feature
+    6     every score is exactly zero
+
+`test_request_text`: the request string read back into the spec
+(`split_constraints_of_text`), its refusals, and the spec moved from input
+features to the learner's columns (`split_constraints_on_columns`).
+
+`test_refusals`: the host fit refuses constraints under SymmetricTree and
+on a loss the constrained learner does not carry, in the device fit's words.
+"""
+from std.memory import UnsafePointer
+
+from checks.native_tests.gbdt_public_fits import (
+    GbdtInputs,
+    GbdtOpts,
+    _DeviceFit,
+    _HostFit,
+    fit,
+    predict,
+)
+from checks.native_tests.testsuite_cases import check_cases, require
+from gbdt.options.split_constraints_request import (
+    SplitConstraintsRequest,
+    split_constraints_text,
+)
+from gbdt.options.split_constraints_text import (
+    split_constraints_of_text,
+    split_constraints_on_columns,
+)
+from std.testing import TestSuite
+
+comptime CONS_ROWS = 300
+comptime CONS_D = 4
+comptime CONS_TREES = 4
+#: NOT a power of two would change nothing here: 0.5 keeps the leaf bound exact
+comptime CONS_RATE = 0.5
+comptime CONS_UNITS = 7
+comptime CONS_GRID = 17
+comptime CONS_BASE = 6
+comptime CONS_STEP_LIMIT = 0.02
+
+
+def _unit01(i: Int, salt: Int) -> Float32:
+    """A value in [0, 1) from an integer hash of (i, salt): the same bits on
+    every host."""
+    var h = UInt64(i) * UInt64(0x9E3779B97F4A7C15) + UInt64(salt + 1) * UInt64(0xBF58476D1CE4E5B9)
+    h = (h ^ (h >> 31)) * UInt64(0x94D049BB133111EB)
+    h = h ^ (h >> 29)
+    return Float32(Int(h >> 40)) / Float32(16777216.0)
+
+
+def _features() -> List[Float32]:
+    """The fixture's X, column-major."""
+    var x = List[Float32](length=CONS_ROWS * CONS_D, fill=Float32(0.0))
+    for j in range(CONS_D):  # small-loop(features)
+        for i in range(CONS_ROWS):  # small-loop(rows of one light fixture)
+            x[j * CONS_ROWS + i] = _unit01(i, j)
+    return x^
+
+
+def _inputs(logloss: Bool) -> GbdtInputs:
+    var x = _features()
+    var y = List[Float32](length=CONS_ROWS, fill=Float32(0.0))
+    for i in range(CONS_ROWS):  # small-loop(rows of one light fixture)
+        var rise = Float32(2.0) * x[i]
+        var fall = Float32(2.0) * x[CONS_ROWS + i]
+        var both = x[2 * CONS_ROWS + i] * x[3 * CONS_ROWS + i]
+        var v = rise - fall
+        v = v + both
+        if logloss:
+            y[i] = Float32(1.0 if v > Float32(0.25) else 0.0)
+        else:
+            y[i] = v
+    return GbdtInputs(x^, CONS_ROWS, CONS_D, y^)
+
+
+def _request(unit: Int) -> SplitConstraintsRequest:
+    var r = SplitConstraintsRequest()
+    if unit == 0:
+        r.monotone_features.append(0)
+        r.monotone_signs.append(1)
+        r.monotone_features.append(1)
+        r.monotone_signs.append(1)
+    elif unit == 1:
+        r.monotone_length = CONS_D
+        r.monotone_features.append(0)
+        r.monotone_signs.append(1)
+        r.monotone_features.append(1)
+        r.monotone_signs.append(-1)
+    elif unit == 2:
+        r.group_offsets.append(0)
+        r.group_features.append(0)
+        r.group_features.append(1)
+        r.group_offsets.append(2)
+        r.group_features.append(2)
+        r.group_features.append(3)
+        r.group_offsets.append(4)
+    elif unit == 3:
+        r.reg_alpha = 4.0
+    elif unit == 4:
+        r.max_delta_step = CONS_STEP_LIMIT
+    elif unit == 5:
+        r.monotone_features.append(0)
+        r.monotone_signs.append(1)
+        r.monotone_penalty = 4.0
+    else:
+        r.reg_alpha = 1.0e9
+    return r^
+
+
+def _opts(unit: Int) raises -> GbdtOpts:
+    """The configuration of `unit`: what the public fit resolves for a
+    constrained fit (the NewtonL2 score, Newton leaves, one iteration),
+    spelled out."""
+    var logloss = unit == 1
+    var o = GbdtOpts(String("Logloss") if logloss else String("RMSE"), CONS_TREES, 3)
+    o.learning_rate = CONS_RATE
+    o.l2_leaf_reg = 1.0
+    o.border_count = 16
+    o.random_state = 7
+    o.bootstrap = "No"
+    o.random_strength = 0.0
+    o.boost_from_average = 0
+    o.score_function = "NewtonL2"
+    o.leaf_method = "Newton"
+    o.leaf_iterations = 1
+    if logloss:
+        o.grow_policy = "Lossguide"
+        o.max_leaves = 8
+    else:
+        o.grow_policy = "Depthwise"
+    o.constraints = split_constraints_text(_request(unit))
+    return o^
+
+
+def _sweep(text: String, x: List[Float32], feature: Int) raises -> List[Float32]:
+    """The raw scores with `feature` swept over a grid of [0, 1] and the
+    other features held at the first rows' values: `[base * CONS_GRID + k]`."""
+    var n = CONS_BASE * CONS_GRID
+    var g = List[Float32](length=n * CONS_D, fill=Float32(0.0))
+    for b in range(CONS_BASE):  # small-loop(base rows)
+        for k in range(CONS_GRID):  # small-loop(grid points)
+            var row = b * CONS_GRID + k
+            for j in range(CONS_D):  # small-loop(features)
+                g[j * n + row] = x[j * CONS_ROWS + b]
+            g[feature * n + row] = Float32(k) / Float32(CONS_GRID - 1)
+    return predict(text, g, n)
+
+
+def _direction(text: String, x: List[Float32], feature: Int, sign: Int, what: String) raises:
+    """Raise unless the scores move in `sign`'s direction along the sweep
+    of `feature` (1 never down, -1 never up, 0 not at all)."""
+    var p = _sweep(text, x, feature)
+    for b in range(CONS_BASE):  # small-loop(base rows)
+        for k in range(1, CONS_GRID):  # small-loop(grid points)
+            var here = p[b * CONS_GRID + k]
+            var before = p[b * CONS_GRID + k - 1]
+            var wrong = False
+            if sign > 0:
+                wrong = here < before
+            elif sign < 0:
+                wrong = here > before
+            else:
+                wrong = here != before
+            if wrong:
+                raise Error(
+                    what + ": the score moves against feature " + String(feature) + " (sign "
+                    + String(sign) + ") at base row " + String(b) + ", grid step " + String(k)
+                )
+
+
+def _one_group_per_tree(text: String, what: String) raises:
+    """Raise when a tree's `node <tree> <node> <feature> ...` records split
+    on features of both groups ({0, 1} and {2, 3})."""
+    var tree = -1
+    var group = -1
+    for raw in text.split("\n"):  # driver-loop: over the model text's records (a few dozen)
+        var line = String(raw)
+        var words = line.split(" ")
+        if len(words) < 5 or String(words[0]) != "node":
+            continue
+        var t = Int(String(words[1]))
+        var f = Int(String(words[3]))
+        var g = 0 if f < 2 else 1
+        if t != tree:
+            tree = t
+            group = g
+        elif g != group:
+            raise Error(what + ": tree " + String(t) + " splits on features of both interaction groups")
+
+
+def _check_property(unit: Int, text: String) raises:
+    var what = "gbdt_split_constraints_fit unit " + String(unit)
+    var x = _features()
+    if unit == 0:
+        _direction(text, x, 0, 1, what)
+        _direction(text, x, 1, 1, what)
+    elif unit == 1:
+        _direction(text, x, 0, 1, what)
+        _direction(text, x, 1, -1, what)
+    elif unit == 2:
+        _one_group_per_tree(text, what)
+    elif unit == 5:
+        _direction(text, x, 0, 0, what)
+    elif unit == 4 or unit == 6:
+        var bound = Float32(0.0)
+        if unit == 4:
+            bound = Float32(Float64(CONS_TREES) * CONS_RATE * CONS_STEP_LIMIT * 1.001)
+        var p = predict(text, x, CONS_ROWS)
+        for i in range(CONS_ROWS):  # small-loop(rows of one light fixture)
+            var a = p[i]
+            if a < Float32(0.0):
+                a = -a
+            if not (a <= bound):
+                raise Error(what + ": row " + String(i) + " scores " + String(p[i])
+                            + ", outside the limit " + String(bound))
+
+
+def test_host_text_is_device_text() raises:
+    """Every host fit across the cores first, then one device graph at a
+    time against its text, then the fitted model's property."""
+    var host_texts = List[String](length=CONS_UNITS, fill=String(""))
+    var texts_addr = Int(host_texts.unsafe_ptr())
+
+    def host_fit(unit: Int) raises {imm texts_addr}:
+        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var outcome = fit[_HostFit](_opts(unit), _inputs(unit == 1))
+        p[unit] = outcome.text.copy()
+
+    var host_error = String("")
+    try:
+        check_cases("gbdt_split_constraints_fit host", CONS_UNITS, host_fit)
+    except error:
+        host_error = String(error)
+    var failed = String("")
+    var count = 0
+    for unit in range(CONS_UNITS):  # driver-loop: one device graph at a time
+        if host_texts[unit].byte_length() == 0:
+            continue  # the host fit failed and is recorded
+        try:
+            var outcome = fit[_DeviceFit](_opts(unit), _inputs(unit == 1))
+            if outcome.text != host_texts[unit]:
+                raise Error(
+                    "gbdt_split_constraints_fit unit " + String(unit)
+                    + ": the host model text is not the device's (host "
+                    + String(host_texts[unit].byte_length()) + " bytes, device "
+                    + String(outcome.text.byte_length()) + ")"
+                )
+            _check_property(unit, outcome.text)
+        except error:
+            count += 1
+            failed += "\n      gbdt_split_constraints_fit device row " + String(unit) + ": " + String(error)
+    _ = host_texts^
+    if count > 0 or host_error.byte_length() > 0:
+        raise Error(host_error + ("\n" if host_error.byte_length() > 0 and count > 0 else "")
+                    + ("gbdt_split_constraints_fit device: " + String(count) + " of " + String(CONS_UNITS)
+                       + " cases failed" + failed if count > 0 else ""))
+
+
+def test_request_text() raises:
+    var r = SplitConstraintsRequest()
+    r.reg_alpha = 0.5
+    r.max_delta_step = 2.0
+    r.monotone_penalty = 1.5
+    r.monotone_length = 4
+    r.monotone_features.append(0)
+    r.monotone_signs.append(1)
+    r.monotone_features.append(2)
+    r.monotone_signs.append(-1)
+    r.group_offsets.append(0)
+    r.group_features.append(0)
+    r.group_features.append(1)
+    r.group_offsets.append(2)
+    r.group_features.append(3)
+    r.group_offsets.append(3)
+    require(r.active(), "a request that sets a constraint is active")
+    var text = split_constraints_text(r)
+    var spec = split_constraints_of_text(text, 4)
+    require(spec.reg_alpha == Float32(0.5) and spec.max_delta_step == Float32(2.0)
+            and spec.monotone_penalty == Float32(1.5), "the three scalars cross by their bits")
+    require(len(spec.monotone) == 4 and spec.monotone[0] == Int32(1) and spec.monotone[1] == Int32(0)
+            and spec.monotone[2] == Int32(-1) and spec.monotone[3] == Int32(0), "the signs by feature")
+    require(spec.group_count() == 2 and spec.group_offsets[1] == 2 and spec.group_offsets[2] == 3
+            and spec.group_features[2] == 3, "the two groups")
+    spec.check(4)
+    var idle = SplitConstraintsRequest()
+    require(not idle.active(), "a request that sets nothing is not active")
+    var refused = 0
+    try:
+        _ = split_constraints_of_text(text, 5)  # four signs by position for five features
+    except e:
+        refused += 1
+    try:
+        _ = split_constraints_of_text(String("1 0 0 0 -1 1 9 1 0"), 4)  # feature 9 of 4
+    except e:
+        refused += 1
+    try:
+        _ = split_constraints_of_text(String("2 0 0 0 -1 0 0"), 4)  # an unknown format version
+    except e:
+        refused += 1
+    try:
+        _ = split_constraints_of_text(String("1 0 0 0 -1 0 0 7"), 4)  # a trailing value
+    except e:
+        refused += 1
+    require(refused == 4, "four malformed request strings refused, got " + String(refused))
+    # input features to learner columns: feature 0 is CTR-encoded (two CTR
+    # columns, no column of its own), features 1 and 2 keep one column each
+    var column_feature: List[Int] = [-1, -1, 1, 2]
+    var signed = SplitConstraintsRequest()
+    signed.monotone_features.append(2)
+    signed.monotone_signs.append(-1)
+    var moved = split_constraints_on_columns(
+        split_constraints_of_text(split_constraints_text(signed), 3), column_feature, 3
+    )
+    require(len(moved.monotone) == 4 and moved.monotone[3] == Int32(-1) and moved.monotone[2] == Int32(0)
+            and moved.monotone[0] == Int32(0), "the sign moves to its feature's column")
+    var on_ctr = SplitConstraintsRequest()
+    on_ctr.monotone_features.append(0)
+    on_ctr.monotone_signs.append(1)
+    var column_refused = 0
+    try:
+        _ = split_constraints_on_columns(
+            split_constraints_of_text(split_constraints_text(on_ctr), 3), column_feature, 3
+        )
+    except e:
+        column_refused += 1
+    var grouped = SplitConstraintsRequest()
+    grouped.group_offsets.append(0)
+    grouped.group_features.append(1)
+    grouped.group_features.append(2)
+    grouped.group_offsets.append(2)
+    try:
+        _ = split_constraints_on_columns(
+            split_constraints_of_text(split_constraints_text(grouped), 3), column_feature, 3
+        )
+    except e:
+        column_refused += 1
+    require(column_refused == 2, "a sign on a CTR feature and groups over CTR columns are refused")
+    var plain_columns: List[Int] = [0, 1, 2]
+    var same = split_constraints_on_columns(
+        split_constraints_of_text(split_constraints_text(grouped), 3), plain_columns, 3
+    )
+    require(same.group_count() == 1 and same.group_features[1] == 2, "one column per feature: the spec itself")
+
+
+def test_refusals() raises:
+    var symmetric = _opts(3)
+    symmetric.grow_policy = "SymmetricTree"
+    var said = String("")
+    try:
+        _ = fit[_HostFit](symmetric, _inputs(False))
+    except error:
+        said = String(error)
+    require("require grow_policy Depthwise or Lossguide" in said, "SymmetricTree with reg_alpha: " + said)
+    var loss = _opts(3)
+    loss.loss = "Poisson"
+    said = String("")
+    try:
+        _ = fit[_HostFit](loss, _inputs(False))
+    except error:
+        said = String(error)
+    require("support RMSE, Logloss and CrossEntropy" in said, "Poisson with reg_alpha: " + said)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
