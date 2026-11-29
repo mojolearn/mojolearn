@@ -565,7 +565,7 @@ def _record_kind(word: String) -> Int:
         return -1
     if _starts(String("PROBLEM"), w):
         return REC_PROBLEM
-    if _starts(String("INPUT"), w) or _starts(String("INFILE"), w) and w == "INFILE":
+    if _starts(String("INPUT"), w):
         return REC_INPUT
     if _starts(String("DATA"), w):
         return REC_DATA
@@ -1442,6 +1442,10 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
     if base_theta == 0 and base_sym < 0:
         _refuse(m, line, lhs + " has no typical value (a THETA)")
     if base_sym >= 0:
+        for x in range(len(pk.name)):  # cpu-route: control-stream symbols (aliases of the typical value)
+            if pk.kind[x] == SY_REF and _deref(pk, x) == base_sym:
+                _refuse(m, line, pk.name[base_sym] + " is used by " + pk.name[x] + " and by " + lhs + " (each "
+                        "parameter takes its own THETA)")
         tv = base_sym
         pk.used[base_sym] = True
     else:
@@ -1632,6 +1636,9 @@ def _pk_switch(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts, i: Int) raises:
                 "typical value defined before it")
     if pk.used[s]:
         _refuse(m, line, "the typical value " + lhs + " is changed after a parameter used it")
+    for x in range(len(pk.name)):  # cpu-route: control-stream symbols (aliases of this typical value)
+        if pk.kind[x] == SY_REF and _deref(pk, x) == s:
+            _refuse(m, line, "the typical value " + lhs + " is changed after " + pk.name[x] + " took its value")
     if not _is_input(m, st.cond_col[i]):
         _refuse(m, line, "the switch's condition names " + st.cond_col[i] + ", which is not an $INPUT column")
     _effect(pk, s, kind, th, st.cond_col[i], Float64(0.0), True, st.cond_val[i], st.cond_op[i])
