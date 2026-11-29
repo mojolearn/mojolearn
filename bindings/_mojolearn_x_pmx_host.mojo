@@ -15,6 +15,8 @@ from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from pmx.native_host import PMX_HOST_NATIVE_TABLE
 from pmx.host import PMX_HOST_SABOTAGE
+from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from bindings.pmx_family_door import x_pmx_c
 
 
 def x_pmx_native_api_v1_binding() raises -> PythonObject:
@@ -46,6 +48,10 @@ def build__mojolearn_x_pmx_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_pmx_host")
+        # The diagnostics' entry (lane audit-build): vpc and npde, their door in this binary only. The borrowed-buffer
+        # pin type its admission allocates: attached when the classical host registered it first, added here otherwise.
+        register_admitted_buffer_pin(m)
+        m.def_py_c_function(x_pmx_c, "x_pmx_call")
         m.def_function[x_pmx_host_numeric_mode_binding]("x_pmx_host_numeric_mode")
         m.def_function[x_pmx_host_vendor_binding]("x_pmx_host_vendor")
         m.def_function[x_pmx_host_column_binding]("x_pmx_host_column")

@@ -30,11 +30,13 @@ FAMILIES = (
         display="the pharmacometric simulation diagnostics (VPC, NPDE)",
         host_modules=(
             "pmx/words.mojo", "pmx/request.mojo", "pmx/host.mojo", "pmx/native_words.mojo", "pmx/native_host.mojo",
+            # the diagnostics' entry and door (lane audit-build: they left the linalg door)
+            "bindings/pmx_family_door.mojo", "bindings/linalg_ops_pmx_door.mojo",
         ),
         exports=(
             "pmx_native_api_v1",
             "x_pmx_host_numeric_mode", "x_pmx_host_vendor", "x_pmx_host_column", "x_pmx_host_sabotage",
-            "x_pmx_numeric_mode", "x_pmx_vendor",
+            "x_pmx_numeric_mode", "x_pmx_vendor", "x_pmx_call",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the pharmacometrics lane's CPU route (VPC, NPDE).",

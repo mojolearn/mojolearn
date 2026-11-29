@@ -29,6 +29,11 @@ Examples
 """
 from types import SimpleNamespace as _SimpleNamespace
 
+# The operation words of `x_pkpd_call` (bindings/operation_names_pkpd.mojo PKPD_OPN_*): one literal table.
+_PK_EXPM = 0
+_PK_EXPM_MULTIPLY = 1
+_PK_SIMULATE = 2
+
 
 def expm(A, *, numeric_mode=None, device=None):
     """Matrix exponential.
@@ -64,7 +69,7 @@ def expm(A, *, numeric_mode=None, device=None):
     >>> from mojolearn import linalg
     >>> E = linalg.expm(np.array([[-0.5, 0.0], [0.5, -0.1]], dtype=np.float32))
     """
-    return _NATIVE(None, "family_pk_expm", (A, numeric_mode, device), _NATIVE_CONTEXT)
+    return _NATIVE(None, _PK_EXPM, (A, numeric_mode, device), _NATIVE_CONTEXT)
 
 
 def expm_multiply(A, B, start=None, stop=None, num=None, endpoint=None, traceA=None, *, t=None, u=None,
@@ -122,7 +127,7 @@ def expm_multiply(A, B, start=None, stop=None, num=None, endpoint=None, traceA=N
     >>> K = np.array([[-1.0, 0.0], [1.0, -0.2]], dtype=np.float32)
     >>> x = linalg.expm_multiply(K, np.array([100.0, 0.0], dtype=np.float32), 0.0, 24.0, 25)
     """
-    return _NATIVE(None, "family_pk_expm_multiply",
+    return _NATIVE(None, _PK_EXPM_MULTIPLY,
                    (A, B, start, stop, num, endpoint, traceA, t, u, numeric_mode, device), _NATIVE_CONTEXT)
 
 
@@ -259,17 +264,40 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
     ...                   method="BDF")
     >>> amounts = np.asarray(r.amounts)
     """
-    return _NATIVE(None, "family_pk_simulate",
+    return _NATIVE(None, _PK_SIMULATE,
                    (time, amt, id, evid, cmt, rate, ii, ss, addl, model, route, params, rate_matrix, terms, method,
                     bioavailability, lag, modeled_rate, modeled_duration, initial, rtol, atol, max_step, first_step,
                     dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, _SimpleNamespace, numeric_mode, device),
                    _NATIVE_CONTEXT)
 
 
-# The compiled owner of this module's public functions (bindings/pkpd_native_door.mojo, served by the linalg door),
-# connected once at import: each public function is one native call; the native owner selects the binding.
-from . import _native_family_bridge  # noqa: E402
-_NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("linalg")  # family_pk_* (lane pk-ode-1; was pkpd.py)
+# The compiled entry of this module's public functions: `x_pkpd_call` of the pkpd family's host binding
+# (bindings/pkpd_family_door.mojo; the door bindings/pkpd_native_door.mojo), connected once at import, with the family
+# owners' shared admission context. Each public function is one native call; the door selects the binding. Until
+# lane audit-build (2026-11-29) these were `family_pk_*` names of the linalg door (`connect("linalg")`).
+from . import _backend, _native_family_bridge  # noqa: E402
+
+
+def _connect():
+    # glue: once, at import: (the family's entry, the shared context); without the binary the module stays importable
+    # and the entry raises the reason when called (as `connect()` did for this module before)
+    from types import BuiltinFunctionType
+    try:
+        context = _native_family_bridge.shared_context()
+        module = _backend.load_host_module("_mojolearn_pkpd_host")  # import-time: the family's host binding
+        entry = module.x_pkpd_call
+        if not isinstance(entry, BuiltinFunctionType):
+            raise ImportError("mojolearn: _mojolearn_pkpd_host requires the compiled x_pkpd_call entry")
+        return entry, context
+    except ImportError as error:
+        message = f"mojolearn: the pharmacometrics numerics need the compiled host binding: {error}"
+
+        def entry(*args):
+            raise ModuleNotFoundError(message, name=getattr(error, "name", None))
+        return entry, {"family_unavailable": str(error)}
+
+
+_NATIVE, _NATIVE_CONTEXT = _connect()
 _native_family_bridge.connect_bindings("_mojolearn_pkpd")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)
