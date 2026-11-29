@@ -589,7 +589,8 @@ def _device_filter(ctx: DeviceContext, chirp: DeviceBuffer[DType.float32], tw: D
         chirp_p, spectrum.unsafe_ptr(), Int32(n), Int32(line_len),
         grid_dim=(_grid(line_len), 1, 1), block_dim=(FFT_TPB, 1, 1),
     )
-    var in_scratch = _device_stages(ctx, spectrum.unsafe_ptr(), scratch.unsafe_ptr(), tw_p, 1, line_len,
+    var in_scratch = _device_stages(ctx, spectrum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                    scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), tw_p, 1, line_len,
                                     radices, False)
     # the buffer that does not hold the spectrum goes to `hold`: the caller frees it after its synchronize
     if in_scratch:
@@ -676,25 +677,26 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
             grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
     # one pointer type for both work buffers (FftPtr), so `result` and `spare` can take either one below
-    var lap: FftPtr = la.unsafe_ptr()
-    var lbp: FftPtr = lb.unsafe_ptr()
+    var lap: FftPtr = la.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var lbp: FftPtr = lb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var twp: FftPtr = tw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var result = lap
     var spare = lbp
     if g.bluestein:
         # Bluestein's filter spectrum: the kept one of this length and direction, else made once (queued first)
         var spectrum = _device_filter(ctx, chirp, tw, g.size, inverse, g.line_len, radices, hold)
-        if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, False):
+        if _device_stages(ctx, lap, lbp, twp, g.batch, g.line_len, radices, False):
             result = lbp
             spare = lap
         ctx.enqueue_function[fft_pointwise_kernel](
             result, spectrum.unsafe_ptr(), Int32(gather_total), Int32(g.line_len),
             grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
-        if _device_stages(ctx, result, spare, tw.unsafe_ptr(), g.batch, g.line_len, radices, True):
+        if _device_stages(ctx, result, spare, twp, g.batch, g.line_len, radices, True):
             result = spare
         hold.append(spectrum^)  # read by the pointwise launch above; freed after the caller's synchronize
     else:
-        if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, inverse):
+        if _device_stages(ctx, lap, lbp, twp, g.batch, g.line_len, radices, inverse):
             result = lbp
     var scatter_total = g.batch * ps.keep
     var inv_m = Float32(1.0) / Float32(g.line_len) if g.bluestein else Float32(1)
@@ -774,8 +776,9 @@ def fft_run_device(p: FftProgram) raises:
         var dst_real = p.out_real and last
         out_words = _count_after(dims, ps) * (1 if dst_real else 2)
         var dst = ctx.enqueue_create_buffer[DType.float32](out_words)
-        fft_device_pass(ctx, cur.unsafe_ptr(), src_real, dims, ps, p.pre_conj and pi == 0, p.post_conj and last,
-                        dst_real, dst.unsafe_ptr(), hold)
+        fft_device_pass(ctx, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), src_real, dims, ps,
+                        p.pre_conj and pi == 0, p.post_conj and last, dst_real,
+                        dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
         dims[ps.axis] = ps.keep
         hold.append(cur^)  # this pass's input, read by its queued launches
         cur = dst^
@@ -815,8 +818,9 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
         var f = ctx.enqueue_create_buffer[DType.float32](2 * fields * nlat * fm)
         var dims: List[Int] = [fields * nlat, nlon]
         var hold = List[DeviceBuffer[DType.float32]]()
-        fft_device_pass(ctx, x.unsafe_ptr(), True, dims, FftPass(1, nlon, fm, False, False, p.sht_scale, scaled),
-                        False, False, False, f.unsafe_ptr(), hold)
+        fft_device_pass(ctx, x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True, dims,
+                        FftPass(1, nlon, fm, False, False, p.sht_scale, scaled),
+                        False, False, False, f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
         var out_words = 2 * fields * lmax * mmax
         var coeffs = ctx.enqueue_create_buffer[DType.float32](out_words)
         var total = fields * lmax * mmax
@@ -858,8 +862,9 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     var y = ctx.enqueue_create_buffer[DType.float32](out_words)
     var dims: List[Int] = [fields * nlat, mmax]
     var hold = List[DeviceBuffer[DType.float32]]()
-    fft_device_pass(ctx, g.unsafe_ptr(), False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled),
-                    False, False, True, y.unsafe_ptr(), hold)
+    fft_device_pass(ctx, g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                    FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled),
+                    False, False, True, y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     transfer_download_f32_into[_FFT_POOL](ctx, y, out_words, f32_ptr(p.out_addr))  # waits inside
     _ = hold^  # the pass's work buffers, drained by the download's wait
     _ = a^  # read by the contraction above
