@@ -1,5 +1,4 @@
 diff --git a/bindings/stats_tests_run.mojo b/bindings/stats_tests_run.mojo
-index 7b20bed5cf..0cd22443a5 100644
 --- a/bindings/stats_tests_run.mojo
 +++ b/bindings/stats_tests_run.mojo
 @@ -469,7 +469,7 @@ def resample_stage(mut prog: EncProgram, plan: StPlan, rs: StResample, test: Int
@@ -8,6 +7,6 @@ index 7b20bed5cf..0cd22443a5 100644
          kind_byte = RESAMPLE_KIND_PERM_SAMPLES
 -    var key = resample_key(UInt64(rs.seed), kind_byte)
 +    var key = resample_key(UInt64(rs.seed + 1), kind_byte)  # SABOTAGE stats-resample-seed (lane stats-resample-1): every resample stream is the next seed's
-     var words: List[Int] = [
-         launch, rs.n_resamples, Int(key_lo(key)), Int(key_hi(key)), rch, nch, l, d, mode, kind, omit,
-         x.n, x.si, x.sc, y.n, y.si, y.sc, 1 if trim else 0, plan.xstride, plan.ystride, plan.yrel,
+     # THE PARAMETER BLOCK, in ST_RP_* order (x_prep/stats_tests.mojo)
+     var words: List[Int] = [launch, rs.n_resamples, Int(key_lo(key)), Int(key_hi(key)), rch, nch, l, d, mode, kind,
+                             omit, x.n, x.si, x.sc, y.n, y.si, y.sc, 1 if trim else 0, plan.xstride, plan.ystride,
