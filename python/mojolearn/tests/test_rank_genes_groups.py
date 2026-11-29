@@ -255,20 +255,20 @@ def test_logreg_refused_by_name():
 
 
 # ---------------------------------------------------------------- lane sc-cyto-2: Scanpy's n_genes, rankby_abs,
-# pts and groups (group_subset)
+# pts and groups (audit-api: `groups` is Scanpy's subset, `groupby` the labels)
 
 
 @pytest.mark.parametrize("method", ["wilcoxon", "t-test"])
 def test_n_genes_and_subset_select_rows_of_the_full_result(method):
     X, g = _data(d=9, k=4)
     full = mojolearn.rank_genes_groups(X, g, method=method)
-    part = mojolearn.rank_genes_groups(X, g, method=method, n_genes=3, group_subset=[3, 1])
+    part = mojolearn.rank_genes_groups(X, g, method=method, n_genes=3, groups=[3, 1])
     assert list(part["groups"]) == [1, 3]
     for key in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
         assert np.array_equal(np.asarray(part[key]), np.asarray(full[key])[[1, 3], :3]), key
     every = mojolearn.rank_genes_groups(X, g, method=method, n_genes=100)
     assert np.array_equal(np.asarray(every["scores"]), np.asarray(full["scores"]))
-    ref = mojolearn.rank_genes_groups(X, g, method=method, reference=0, group_subset=[0, 2])
+    ref = mojolearn.rank_genes_groups(X, g, method=method, reference=0, groups=[0, 2])
     assert list(ref["groups"]) == [2]
 
 
@@ -295,8 +295,8 @@ def test_pts_against_numpy():
 
 @pytest.mark.parametrize("kwargs, match", [
     (dict(n_genes=0), "n_genes"), (dict(n_genes=2.5), "n_genes"),
-    (dict(group_subset=[7]), "not a group"), (dict(group_subset="some"), "group_subset"),
-    (dict(reference=0, group_subset=[0]), "no group"),
+    (dict(groups=[7]), "not a group"), (dict(groups="some"), "groups must be"),
+    (dict(reference=0, groups=[0]), "no group"),
 ])
 def test_new_parameter_refusals(kwargs, match):
     X, g = _data()

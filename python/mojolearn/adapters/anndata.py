@@ -139,6 +139,15 @@ def _reference_code(adata, args, value):
     return int(categories.get_loc(value))
 
 
+def _groups_codes(adata, args, value):
+    """`groups` of rank_genes_groups: 'all', or categories of obs[groupby] given as their codes (as `reference`)."""
+    if isinstance(value, str) and value == "all":
+        return value
+    if isinstance(value, str):
+        value = [value]
+    return [_reference_code(adata, args, v) for v in value]  # over the named groups (admission)
+
+
 def _init_pos(adata, args, value):
     """`init_pos` of tl.umap: an `obsm` key names that embedding as the start (Scanpy's form); any other value
     is UMAP's `init`."""
@@ -554,8 +563,10 @@ FUNCTIONS = (
             Return a modified copy instead of modifying ``adata``.
         """, _BY_SIZE),
     Row("tl.rank_genes_groups", "rank_genes_groups", None, "X+groups",
-        (P("groupby", None, pos=True), P("method", "t-test", "method"),
+        (P("groupby", None, pos=True), P("groups", "all", "groups", False, _groups_codes),
          P("reference", "rest", "reference", False, _reference_code),
+         P("n_genes", None, "n_genes"), P("rankby_abs", False, "rankby_abs"), P("pts", False, "pts"),
+         P("method", "t-test", "method"),
          P("tie_correct", False, "tie_correct"), P("corr_method", "benjamini-hochberg", "corr_method"),
          _LAYER, P("key_added", "rank_genes_groups"), _COPY),
         (O("uns", "{key_added}", None, ("rank_genes", ("groupby", "reference", "method", "corr_method", "layer"))),),
@@ -566,17 +577,27 @@ FUNCTIONS = (
         categorical ``obs`` column ``groupby``, and writes ``uns['rank_genes_groups']`` in Scanpy's layout:
         ``names``, ``scores``, ``pvals``, ``pvals_adj`` and ``logfoldchanges``, each a record array with one
         field per group holding that group's genes by decreasing score (a tie to the gene that comes first),
-        and ``params``. The log fold change assumes log1p-transformed expression.
+        ``params``, and with ``pts=True`` the data frames ``pts`` and ``pts_rest`` (genes x groups). The log
+        fold change assumes log1p-transformed expression.
 
         Parameters
         ----------
         adata : AnnData
         groupby : str
             The categorical ``obs`` column holding each cell's group.
-        method : {"t-test", "wilcoxon"}, default "t-test"
-            Welch's t-test, or the Wilcoxon rank-sum test.
+        groups : "all" or list of str, default "all"
+            The categories to test; the rest of each is still every other cell.
         reference : str, default "rest"
             Compare each group with the rest of the cells, or with the cells of this category.
+        n_genes : int or None, default None
+            The number of top genes kept per group; None keeps every gene.
+        rankby_abs : bool, default False
+            Rank the genes by the absolute value of the score.
+        pts : bool, default False
+            Also store the fraction of cells expressing each gene, per group (and in the rest).
+        method : {"t-test", "wilcoxon", "t-test_overestim_var"}, default "t-test"
+            Welch's t-test, the Wilcoxon rank-sum test, or Welch's t-test with the group's variance
+            taken over the rest's cell count.
         tie_correct : bool, default False
             Apply the tie correction to the Wilcoxon variance.
         corr_method : {"benjamini-hochberg", "bonferroni"}, default "benjamini-hochberg"
@@ -847,6 +868,9 @@ def _rank_genes(adata, args, result, names):
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
         value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
+    for stat in ("pts", "pts_rest"):  # pts=True: Scanpy's genes x groups data frames (a transposed view)
+        if stat in result:
+            value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names, columns=groups)
     return value
 
 
