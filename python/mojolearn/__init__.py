@@ -274,6 +274,12 @@ _LAZY_NAMES = {
     "TotalCountNormalizer": "._expansion_prep", "Log1pTransformer": "._expansion_prep",
     "ClippedStandardScaler": "._expansion_prep", "HighlyVariableGenes": "._expansion_prep", "RegressOut": "._expansion_prep",
     "Scrublet": "._expansion_prep",
+    # lane scorecard-1: the scorecard and inference functions
+    "woe_binning": "._expansion_prep", "woe_transform": "._expansion_prep",
+    "select_features_by_iv": "._expansion_prep", "scorecard_points": "._expansion_prep",
+    "scorecard_score": "._expansion_prep", "population_stability_index": "._expansion_prep",
+    "characteristic_stability_index": "._expansion_prep", "ks_2samp": "._expansion_prep",
+    "scorecard_ks": "._expansion_prep", "logistic_inference": "._expansion_prep",
     "PolynomialFeatures": "._expansion_prep", "SplineTransformer": "._expansion_prep",
     "Binarizer": "._expansion_prep", "LabelEncoder": "._expansion_prep", "LabelBinarizer": "._expansion_prep",
     "MultiLabelBinarizer": "._expansion_prep", "IterativeImputer": "._expansion_prep",

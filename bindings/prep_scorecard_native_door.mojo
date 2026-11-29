@@ -606,6 +606,8 @@ def _scorecard_points(args: PythonObject, context: PythonObject, b: PythonObject
     var smin = 0.0
     var smax = 0.0
     var params = args[4]
+    if args[3] is None and params is not None:
+        raise Error("ValueError: scorecard_points: scaling_method_params needs a scaling_method")
     if args[3] is not None:
         var mw = _word(args[3], fn_name, "scaling_method", "'pdo_odds', 'min_max', None", b)
         if params is not None and py_type(params) is not b.dict:

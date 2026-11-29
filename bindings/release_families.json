@@ -6335,6 +6335,10 @@
     "prep"
    ],
    [
+    "_prep_scorecard.py",
+    "prep"
+   ],
+   [
     "_scrublet_tables.py",
     "shared"
    ],
