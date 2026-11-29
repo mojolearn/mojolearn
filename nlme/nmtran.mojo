@@ -64,6 +64,7 @@ comptime REC_EST = 10
 comptime REC_COV = 11
 comptime REC_TABLE = 12
 comptime REC_SIZES = 13
+comptime REC_ABBR = 14       # $ABBREVIATED REPLACE NAME=ETA(n) (also THETA(n), EPS(n))
 
 # ---- the role of a NONMEM THETA in the estimator (NmModel.th_role)
 comptime TH_STRUCT = 1       # the typical value of structural parameter th_k (theta_[k])
@@ -121,6 +122,8 @@ comptime SY_ALIAS = 5
 comptime SY_W = 6
 comptime SY_IRES = 7
 comptime SY_IWRES = 8
+comptime SY_REF = 9          # NAME = another parameter or typical value (V = VC): `tv` holds the target
+comptime SY_DERIVED = 10     # a variable of data items only (TAD = TIME - BTIME): a table output, not the model
 
 # ---- factor kinds of a product
 comptime F_NONE = 0
@@ -141,6 +144,7 @@ comptime E_LINEAR = 3
 comptime E_THETAPOW = 4
 comptime E_IND = 5
 comptime E_ALT = 6
+comptime E_INDLIN = 7        # IF (c) TV = TV*(1+THETA(n)): a linear effect of the indicator (c)
 
 comptime ETA_KIND_EXP = 0
 comptime ETA_KIND_ADD = 1
@@ -181,6 +185,7 @@ struct NmModel(Copyable, Movable):
     var cc_source: List[String]
     var cc_has_eq: List[Bool]
     var cc_eq: List[Float64]
+    var cc_op: List[String]          # the indicator's operator (EQ NE GT GE LT LE), "" for a plain column
     var method_word: String
     var has_max_iter: Bool
     var max_iter: Int
@@ -245,6 +250,10 @@ struct NmModel(Copyable, Movable):
     var tb_src: List[String]
     var tb_of: List[Int]
     var tbl_file: List[String]
+    # $ABBREVIATED REPLACE: a name standing for THETA(n) / ETA(n) / EPS(n)
+    var rp_name: List[String]
+    var rp_kind: List[Int]           # N_THETA, N_ETA, N_EPS
+    var rp_idx: List[Int]
     # what was accepted with a note
     var notes: List[String]
 
@@ -278,6 +287,7 @@ struct NmModel(Copyable, Movable):
         self.cc_source = List[String]()
         self.cc_has_eq = List[Bool]()
         self.cc_eq = List[Float64]()
+        self.cc_op = List[String]()
         self.method_word = String("fo")
         self.has_max_iter = False
         self.max_iter = 0
@@ -337,6 +347,9 @@ struct NmModel(Copyable, Movable):
         self.tb_src = List[String]()
         self.tb_of = List[Int]()
         self.tbl_file = List[String]()
+        self.rp_name = List[String]()
+        self.rp_kind = List[Int]()
+        self.rp_idx = List[Int]()
         self.notes = List[String]()
 
 
@@ -567,6 +580,8 @@ def _record_kind(word: String) -> Int:
         return REC_TABLE
     if _starts(String("SIZES"), w):
         return REC_SIZES
+    if _starts(String("ABBREVIATED"), w):
+        return REC_ABBR
     return 0
 
 
@@ -849,7 +864,14 @@ def _parse_expr(m: NmModel, mut a: _Ast, b: List[Int], lo: Int, hi: Int, line: I
             want = False
             continue
         if k == K_NAME:
-            vals.append(_node(a, N_VAR, -1, -1, 0, Float64(0.0), t.s[i]))
+            var rp = -1
+            for j in range(len(m.rp_name)):  # cpu-route: control-stream symbols ($ABBREVIATED REPLACE names)
+                if m.rp_name[j] == t.s[i]:
+                    rp = j
+            if rp >= 0:
+                vals.append(_node(a, m.rp_kind[rp], -1, -1, m.rp_idx[rp], Float64(0.0), t.s[i]))
+            else:
+                vals.append(_node(a, N_VAR, -1, -1, 0, Float64(0.0), t.s[i]))
             want = False
             continue
         if k == K_CALL:
@@ -930,6 +952,7 @@ struct _Stmts(Movable):
     var rhs: List[Int]
     var cond_col: List[String]       # "" without a condition
     var cond_val: List[Float64]
+    var cond_op: List[String]        # EQ NE GT GE LT LE
     var line: List[Int]
 
     def __init__(out self):
@@ -938,36 +961,60 @@ struct _Stmts(Movable):
         self.rhs = List[Int]()
         self.cond_col = List[String]()
         self.cond_val = List[Float64]()
+        self.cond_op = List[String]()
         self.line = List[Int]()
 
 
-def _add_stmt(mut st: _Stmts, kind: Int, lhs: String, rhs: Int, col: String, v: Float64, line: Int):
+def _add_stmt(mut st: _Stmts, kind: Int, lhs: String, rhs: Int, col: String, v: Float64, op: String, line: Int):
     st.kind.append(kind)
     st.lhs.append(lhs)
     st.rhs.append(rhs)
     st.cond_col.append(col)
     st.cond_val.append(v)
+    st.cond_op.append(op)
     st.line.append(line)
 
 
-def _condition(m: NmModel, b: List[Int], lo: Int, hi: Int, line: Int, mut col: String) raises -> Float64:
-    """COL.EQ.v or COL==v (the only conditions a covariate switch or a W guard takes): the column, the value."""
+def _condition(m: NmModel, b: List[Int], lo: Int, hi: Int, line: Int, mut col: String, mut op: String) raises -> Float64:
+    """COL.OP.value (.EQ. .NE. .GT. .GE. .LT. .LE., or == /= > >= < <=), the only conditions a covariate switch, a
+    derived variable or a W guard takes: the column, the operator word, the value."""
     var i = lo
     if i >= hi or not _is_letter(b[i]):
-        _refuse(m, line, "a condition other than COLUMN.EQ.value")
+        _refuse(m, line, "a condition other than COLUMN.OP.value")
     while i < hi and (_is_letter(b[i]) or _is_digit(b[i]) or b[i] == 95):  # cpu-route: a name's bytes
         i += 1
     col = _text(b, lo, i)
     var n = _dot_word(b, i)
     if n > 0:
         var w = _text(b, i + 1, i + n - 1)
-        if w != "EQ" and w != "EQN":
-            _refuse(m, line, "a condition with ." + w + ". (only .EQ. switches a covariate effect)")
+        if w == "EQN":
+            w = String("EQ")
+        if w == "NEN":
+            w = String("NE")
+        if w == "AND" or w == "OR":
+            _refuse(m, line, "a condition joined by ." + w + ". (one COLUMN.OP.value per IF)")
+        op = w
         i += n
     elif i + 1 < hi and b[i] == 61 and b[i + 1] == 61:
+        op = String("EQ")
         i += 2
+    elif i + 1 < hi and b[i] == 47 and b[i + 1] == 61:
+        op = String("NE")
+        i += 2
+    elif i + 1 < hi and b[i] == 62 and b[i + 1] == 61:
+        op = String("GE")
+        i += 2
+    elif i + 1 < hi and b[i] == 60 and b[i + 1] == 61:
+        op = String("LE")
+        i += 2
+    elif i < hi and b[i] == 62:
+        op = String("GT")
+        i += 1
+    elif i < hi and b[i] == 60:
+        op = String("LT")
+        i += 1
     else:
-        _refuse(m, line, "a condition other than COLUMN.EQ.value")
+        _refuse(m, line, "a condition other than COLUMN.OP.value")
     var neg = False
     if i < hi and (b[i] == 45 or b[i] == 43):
         neg = b[i] == 45
@@ -1012,14 +1059,15 @@ def _one_stmt(m: NmModel, mut a: _Ast, b: List[Int], line: Int, mut st: _Stmts) 
     var n = len(b)
     var w = _text(b, 0, n)
     if w == "ELSE":
-        _add_stmt(st, S_ELSE, String(""), -1, String(""), Float64(0.0), line)
+        _add_stmt(st, S_ELSE, String(""), -1, String(""), Float64(0.0), String(""), line)
         return
     if w == "ENDIF":
-        _add_stmt(st, S_ENDIF, String(""), -1, String(""), Float64(0.0), line)
+        _add_stmt(st, S_ENDIF, String(""), -1, String(""), Float64(0.0), String(""), line)
         return
     if _starts(w, String("ELSEIF")):
         _refuse(m, line, "ELSE IF chains are not a recognised covariate switch")
     var col = String("")
+    var cop = String("")
     var cv = Float64(0.0)
     var lo = 0
     if _starts(w, String("IF(")):
@@ -1035,9 +1083,9 @@ def _one_stmt(m: NmModel, mut a: _Ast, b: List[Int], line: Int, mut st: _Stmts) 
                     break
         if close < 0:
             _refuse(m, line, "an IF without its closing ')'")
-        cv = _condition(m, b, 3, close, line, col)
+        cv = _condition(m, b, 3, close, line, col, cop)
         if _text(b, close + 1, n) == "THEN":
-            _add_stmt(st, S_IFTHEN, String(""), -1, col, cv, line)
+            _add_stmt(st, S_IFTHEN, String(""), -1, col, cv, cop, line)
             return
         lo = close + 1
     # NAME = expression
@@ -1055,7 +1103,7 @@ def _one_stmt(m: NmModel, mut a: _Ast, b: List[Int], line: Int, mut st: _Stmts) 
             _refuse(m, line, "an assignment to something that is not a name")
     var lhs = _text(b, lo, eq)
     var rhs = _parse_expr(m, a, b, eq + 1, n, line)
-    _add_stmt(st, S_ASSIGN, lhs, rhs, col, cv, line)
+    _add_stmt(st, S_ASSIGN, lhs, rhs, col, cv, cop, line)
 
 
 # ------------------------------------------------------------------------------------------------ $PK / $ERROR symbols
@@ -1082,6 +1130,7 @@ struct _Pk(Movable):
     var e_ref: List[Float64]
     var e_has_eq: List[Bool]
     var e_eq: List[Float64]
+    var e_op: List[String]
     var s_index: Int
     var s_var: String
     var s_line: Int
@@ -1115,6 +1164,7 @@ struct _Pk(Movable):
         self.e_ref = List[Float64]()
         self.e_has_eq = List[Bool]()
         self.e_eq = List[Float64]()
+        self.e_op = List[String]()
         self.s_index = 0
         self.s_var = String("")
         self.s_line = -1
@@ -1154,7 +1204,8 @@ def _lookup(pk: _Pk, name: String) -> Int:
     return -1
 
 
-def _effect(mut pk: _Pk, tv: Int, kind: Int, theta: Int, col: String, refv: Float64, has_eq: Bool, eqv: Float64):
+def _effect(mut pk: _Pk, tv: Int, kind: Int, theta: Int, col: String, refv: Float64, has_eq: Bool, eqv: Float64,
+            op: String):
     pk.e_sym.append(tv)
     pk.e_kind.append(kind)
     pk.e_theta.append(theta)
@@ -1162,6 +1213,42 @@ def _effect(mut pk: _Pk, tv: Int, kind: Int, theta: Int, col: String, refv: Floa
     pk.e_ref.append(refv)
     pk.e_has_eq.append(has_eq)
     pk.e_eq.append(eqv)
+    pk.e_op.append(op)
+
+
+def _deref(pk: _Pk, s: Int) -> Int:
+    """The parameter or typical value a chain of NAME = NAME aliases names."""
+    var x = s
+    var steps = 0
+    while x >= 0 and pk.kind[x] == SY_REF and steps < len(pk.name):  # cpu-route: control-stream symbols (an alias chain)
+        x = pk.tv[x]
+        steps += 1
+    return x
+
+
+def _derived_expr(m: NmModel, pk: _Pk, a: _Ast, r: Int) -> Bool:
+    """An expression of numbers, $INPUT columns and derived variables only (no THETA, ETA, EPS, no model symbol)."""
+    var stack = List[Int]()
+    stack.append(r)
+    while len(stack) > 0:  # cpu-route: control-stream expression (its nodes)
+        var x = stack.pop()
+        var k = a.kind[x]
+        if k == N_THETA or k == N_ETA or k == N_EPS:
+            return False
+        if k == N_VAR:
+            if a.name[x] == "F":
+                return False
+            var s = _lookup(pk, a.name[x])
+            if s >= 0:
+                if pk.kind[s] != SY_DERIVED:
+                    return False
+            elif not _is_input(m, a.name[x]):
+                return False
+        if a.l[x] >= 0:
+            stack.append(a.l[x])
+        if a.r[x] >= 0:
+            stack.append(a.r[x])
+    return True
 
 
 def _is_input(m: NmModel, name: String) -> Bool:
@@ -1317,9 +1404,17 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
             base_theta = f.theta
         elif f.kind == F_VAR:
             var s = _lookup(pk, f.name)
+            if s >= 0 and pk.kind[s] == SY_REF:
+                pk.used[s] = True
+                s = _deref(pk, s)
+            if s >= 0 and pk.kind[s] == SY_DERIVED:
+                _refuse(m, line, f.name + " is a variable of the data items; " + lhs + " cannot be built on it (a "
+                        "covariate factor without an estimated THETA needs fixed parameters, not built in the "
+                        "estimator)")
             if s < 0:
                 if _is_input(m, f.name):
-                    _refuse(m, line, "the covariate " + f.name + " enters " + lhs + " without an estimated THETA")
+                    _refuse(m, line, "the covariate " + f.name + " multiplies " + lhs + " with a fixed exponent (1, no "
+                            "estimated THETA): fixed parameters are not built in the estimator")
                 _refuse(m, line, f.name + " is not defined before " + lhs)
             if pk.kind[s] != SY_TV:
                 _refuse(m, line, f.name + " is not a typical value (it carries a random effect or is not a "
@@ -1353,7 +1448,7 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
             kind = E_LINEAR
         elif facs[i].kind == F_THETAPOW:
             kind = E_THETAPOW
-        _effect(pk, tv, kind, facs[i].theta, facs[i].name, facs[i].refv, False, Float64(0.0))
+        _effect(pk, tv, kind, facs[i].theta, facs[i].name, facs[i].refv, False, Float64(0.0), String(""))
 
 
 def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: Int) raises:
@@ -1383,6 +1478,19 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
         _refuse(m, line, "a lag time " + lhs + " is not built in the estimator")
     if len(lb) == 2 and (lb[0] == 82 or lb[0] == 68) and _is_digit(lb[1]):
         _refuse(m, line, "a modelled infusion rate or duration (" + lhs + ") is not built in the estimator")
+    # NAME = another parameter or typical value (V = VC)
+    if a.kind[r] == N_VAR:
+        var t = _deref(pk, _lookup(pk, a.name[r]))
+        if t >= 0 and (pk.kind[t] == SY_TV or pk.kind[t] == SY_PARAM) and not pk.used[t]:
+            var s = _sym(pk, lhs, SY_REF, line)
+            pk.tv[s] = _lookup(pk, a.name[r])
+            return
+    # a variable of the data items only (TAD = TIME - BTIME): kept as a derived variable, not part of the model
+    if _derived_expr(m, pk, a, r) and not _starts(lhs, String("MU_")):
+        _ = _sym(pk, lhs, SY_DERIVED, line)
+        m.notes.append(lhs + " (line " + String(line + 1) + ") is a variable of the data items only: not part of the "
+                       "model and not an output of the estimator")
+        return
     # MU referencing
     if _starts(lhs, String("MU_")):
         var s = _sym(pk, lhs, SY_MU, line)
@@ -1412,7 +1520,13 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
     if a.kind[r] == N_DIV and a.kind[a.l[r]] == N_VAR and a.kind[a.r[r]] == N_VAR:
         var u = _lookup(pk, a.name[a.l[r]])
         var v = _lookup(pk, a.name[a.r[r]])
-        if u >= 0 and v >= 0:
+        if u >= 0 and pk.kind[u] == SY_REF:
+            pk.used[u] = True
+            u = _deref(pk, u)
+        if v >= 0 and pk.kind[v] == SY_REF:
+            pk.used[v] = True
+            v = _deref(pk, v)
+        if u >= 0 and v >= 0 and pk.kind[u] != SY_DERIVED and pk.kind[v] != SY_DERIVED:
             var s = _sym(pk, lhs, SY_RATIO, line)
             pk.num[s] = u
             pk.den[s] = v
@@ -1472,26 +1586,48 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
 
 
 def _pk_switch(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts, i: Int) raises:
-    """IF (COV.EQ.v) TV = TV * THETA(n): an exponential effect of the indicator (COV == v) on TV."""
+    """IF (COV.OP.v) TV = TV*THETA(n): an exponential effect of the indicator (COV OP v) on TV; IF (COV.OP.v)
+    TV = TV*(1+THETA(n)): a linear effect of it. A conditional assignment of data items only (IF (AMT.GT.0)
+    BTIME = TIME) is a derived variable."""
     var lhs = st.lhs[i]
     var r = st.rhs[i]
     var line = st.line[i]
     var s = _lookup(pk, lhs)
+    if (s < 0 or pk.kind[s] == SY_DERIVED) and _derived_expr(m, pk, a, r):
+        if s < 0:
+            _ = _sym(pk, lhs, SY_DERIVED, line)
+            m.notes.append(lhs + " (line " + String(line + 1) + ") is a variable of the data items only: not part of "
+                           "the model and not an output of the estimator")
+        return
     var th = 0
+    var kind = E_IND
     if a.kind[r] == N_MUL:
         var p = a.l[r]
         var q = a.r[r]
-        if a.kind[p] == N_VAR and a.name[p] == lhs and a.kind[q] == N_THETA:
-            th = a.idx[q]
-        elif a.kind[q] == N_VAR and a.name[q] == lhs and a.kind[p] == N_THETA:
-            th = a.idx[p]
+        var other = -1
+        if a.kind[p] == N_VAR and a.name[p] == lhs:
+            other = q
+        elif a.kind[q] == N_VAR and a.name[q] == lhs:
+            other = p
+        if other >= 0 and a.kind[other] == N_THETA:
+            th = a.idx[other]
+        elif other >= 0 and a.kind[other] == N_ADD:
+            var u = a.l[other]
+            var v = a.r[other]
+            if a.kind[u] == N_NUM and a.val[u] == Float64(1.0) and a.kind[v] == N_THETA:
+                th = a.idx[v]
+                kind = E_INDLIN
+            elif a.kind[v] == N_NUM and a.val[v] == Float64(1.0) and a.kind[u] == N_THETA:
+                th = a.idx[u]
+                kind = E_INDLIN
     if th == 0 or s < 0 or pk.kind[s] != SY_TV:
-        _refuse(m, line, "an IF switch other than IF (COV.EQ.v) TV = TV*THETA(n) on a typical value defined before it")
+        _refuse(m, line, "an IF switch other than IF (COV.OP.v) TV = TV*THETA(n) or TV = TV*(1+THETA(n)) on a "
+                "typical value defined before it")
     if pk.used[s]:
         _refuse(m, line, "the typical value " + lhs + " is changed after a parameter used it")
     if not _is_input(m, st.cond_col[i]):
         _refuse(m, line, "the switch's condition names " + st.cond_col[i] + ", which is not an $INPUT column")
-    _effect(pk, s, E_IND, th, st.cond_col[i], Float64(0.0), True, st.cond_val[i])
+    _effect(pk, s, kind, th, st.cond_col[i], Float64(0.0), True, st.cond_val[i], st.cond_op[i])
 
 
 def _pk_record(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts) raises:
@@ -1511,9 +1647,9 @@ def _pk_record(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts) raises:
         # IF (c) THEN  one assignment  [ELSE  one assignment]  ENDIF
         var line = st.line[i]
         if i + 2 < n and st.kind[i + 1] == S_ASSIGN and st.cond_col[i + 1] == "" and st.kind[i + 2] == S_ENDIF:
-            _add_stmt_cond(st, i, i + 1)
             var one = _Stmts()
-            _add_stmt(one, S_ASSIGN, st.lhs[i + 1], st.rhs[i + 1], st.cond_col[i], st.cond_val[i], st.line[i + 1])
+            _add_stmt(one, S_ASSIGN, st.lhs[i + 1], st.rhs[i + 1], st.cond_col[i], st.cond_val[i], st.cond_op[i],
+                      st.line[i + 1])
             _pk_switch(m, pk, a, one, 0)
             i += 3
             continue
@@ -1529,15 +1665,11 @@ def _pk_record(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts) raises:
                 _refuse(m, line, "the switch's condition names " + st.cond_col[i] + ", which is not an $INPUT column")
             var tv = _sym(pk, lhs, SY_TV, line)
             pk.theta[tv] = a.idx[st.rhs[i + 3]]
-            _effect(pk, tv, E_ALT, a.idx[st.rhs[i + 1]], st.cond_col[i], Float64(0.0), True, st.cond_val[i])
+            _effect(pk, tv, E_ALT, a.idx[st.rhs[i + 1]], st.cond_col[i], Float64(0.0), True, st.cond_val[i],
+                    st.cond_op[i])
             i += 5
             continue
         _refuse(m, line, "an IF block other than one TV = TV*THETA switch or one TV = THETA(a) ELSE TV = THETA(b)")
-
-
-def _add_stmt_cond(st: _Stmts, i: Int, j: Int):
-    """(a no-op kept for symmetry of the block forms)"""
-    _ = st.kind[i] + st.kind[j]
 
 
 def _is_f(pk: _Pk, a: _Ast, n: Int) -> Bool:
@@ -1590,7 +1722,8 @@ def _error_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, lin
         return
     if a.kind[r] == N_VAR and a.name[r] == "F":
         _ = _sym(pk, lhs, SY_ALIAS, line)
-        pk.ipred = lhs
+        if _starts(lhs, String("IPRE")):
+            pk.ipred = lhs
         return
     # W forms
     if a.kind[r] == N_THETA:
@@ -1624,7 +1757,7 @@ def _error_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, lin
     if a.kind[r] == N_SUB and a.kind[a.l[r]] == N_VAR and a.name[a.l[r]] == "DV" and _is_f(pk, a, a.r[r]):
         _ = _sym(pk, lhs, SY_IRES, line)
         return
-    if a.kind[r] == N_DIV and _w_sym(pk, a, a.r[r]) >= 0:
+    if a.kind[r] == N_DIV and (_w_sym(pk, a, a.r[r]) >= 0 or _is_f(pk, a, a.r[r])):
         var x = a.l[r]
         var ires = False
         if a.kind[x] == N_VAR:
@@ -1734,6 +1867,7 @@ def _error_record(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts) raises:
             var s = _lookup(pk, st.cond_col[i])
             var r = st.rhs[i]
             if (s >= 0 and pk.kind[s] == SY_W and st.lhs[i] == st.cond_col[i] and st.cond_val[i] == Float64(0.0)
+                    and st.cond_op[i] == "EQ"
                     and a.kind[r] == N_NUM and a.val[r] == Float64(1.0)):
                 m.notes.append("IF (" + st.lhs[i] + ".EQ.0) " + st.lhs[i] + " = 1 (line " + String(line + 1) + ") is "
                                "a guard: the estimator's residual standard deviations are positive")
@@ -1871,6 +2005,35 @@ def _data_record(mut m: NmModel, r: Int, base_dir: String) raises:
             i = j + 1
             continue
         _refuse(m, line, "the $DATA option " + w + " is not supported (the caller reads the data file)")
+
+
+def _abbr_record(mut m: NmModel, r: Int) raises:
+    """$ABBREVIATED REPLACE NAME=ETA(n) (THETA(n), EPS(n), ERR(n)): NAME stands for that quantity in $PK / $ERROR."""
+    var t = _rtokens(m, r)
+    var i = 0
+    while i < len(t.up):  # cpu-route: control-stream tokens ($ABBREVIATED's items)
+        var line = t.line[i]
+        if (t.up[i] == "REPLACE" and i + 6 < len(t.up) and t.up[i + 2] == "=" and t.up[i + 4] == "("
+                and t.up[i + 6] == ")"):
+            var what = t.up[i + 3]
+            var v = Float64(0.0)
+            if _number(t.up[i + 5], v) != 1 or v < Float64(1.0) or v != Float64(Int(v)):
+                _refuse(m, line, "REPLACE needs an integer index")
+            var kind = 0
+            if what == "THETA":
+                kind = N_THETA
+            elif what == "ETA":
+                kind = N_ETA
+            elif what == "EPS" or what == "ERR":
+                kind = N_EPS
+            else:
+                _refuse(m, line, "REPLACE of " + what + " (only THETA, ETA and EPS names are read)")
+            m.rp_name.append(t.up[i + 1])
+            m.rp_kind.append(kind)
+            m.rp_idx.append(Int(v))
+            i += 7
+            continue
+        _refuse(m, line, "the $ABBREVIATED option " + t.up[i] + " is not supported (REPLACE NAME=ETA(n) only)")
 
 
 def _sub_record(mut m: NmModel, r: Int) raises:
@@ -2196,6 +2359,9 @@ def _est_records(mut m: NmModel) raises:
                                "nothing; the iteration count is n_iter_")
             elif w == "POSTHOC" or w == "POST":
                 m.notes.append("POSTHOC: the empirical Bayes estimates are always computed (eta_)")
+            elif w == "FORMAT" or w == "MSFO" or w == "FILE" or w == "NOTITLE" or w == "NOLABEL":
+                m.notes.append("$ESTIMATION " + w + (("=" + v) if v != "" else String("")) + " (line " + String(line + 1)
+                               + ") is ignored: an output-file option; the results are the fitted attributes")
             else:
                 var val = Float64(0.0)
                 var is_num = _number(v, val) == 1
@@ -2353,11 +2519,13 @@ def _micro(m: NmModel, mut names: List[String], mut nums: List[Int], mut dens: L
         dens = [2, 2, 4, 2, 6]
 
 
-def _cov_column(mut m: NmModel, col: String, has_eq: Bool, eqv: Float64) -> Int:
+def _cov_column(mut m: NmModel, col: String, has_eq: Bool, eqv: Float64, op: String) -> Int:
+    """The COV column of a covariate effect: the $INPUT column, or for an IF switch its indicator (COL.OP.v: 1 where
+    it holds, 0 elsewhere), each once, in the order of first use."""
     var src = _input_label(m, col)
     var label = src
     if has_eq:
-        label = src + ".EQ." + _fmt(eqv)
+        label = src + "." + op + "." + _fmt(eqv)
     for i in range(len(m.cc_label)):  # cpu-route: control-stream symbols (the COV columns so far)
         if m.cc_label[i] == label:
             return i
@@ -2365,7 +2533,21 @@ def _cov_column(mut m: NmModel, col: String, has_eq: Bool, eqv: Float64) -> Int:
     m.cc_source.append(src)
     m.cc_has_eq.append(has_eq)
     m.cc_eq.append(eqv)
+    m.cc_op.append(op)
     return len(m.cc_label) - 1
+
+
+def _role_symbol(m: NmModel, mut pk: _Pk, name: String) raises -> Int:
+    """The parameter or typical value a catalogue role names (through NAME = NAME aliases); a role defined as a
+    variable of the data items only (a fixed value) is refused by name."""
+    var s = _lookup(pk, name)
+    if s >= 0 and pk.kind[s] == SY_REF:
+        pk.used[s] = True
+        s = _deref(pk, s)
+    if s >= 0 and pk.kind[s] == SY_DERIVED:
+        _refuse(m, pk.line[s], name + " has no estimated THETA (a fixed value): fixed parameters are not built in "
+                "the estimator")
+    return s
 
 
 def _use_theta(mut m: NmModel, th: Int, line: Int, role: Int, k: Int, e: Int, desc: String) raises:
@@ -2393,7 +2575,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
     var oral = m.advan == 2 or m.advan == 4 or m.advan == 12
     if m.trans != 1:
         for k in range(kk):  # cpu-route: control-stream symbols (the catalogue's parameters)
-            var s = _lookup(pk, theirs[k])
+            var s = _role_symbol(m, pk, theirs[k])
             if s < 0 or (pk.kind[s] != SY_TV and pk.kind[s] != SY_PARAM):
                 _refuse(m, sub_line, "ADVAN" + String(m.advan) + " TRANS" + String(m.trans) + " needs $PK to define "
                         + theirs[k])
@@ -2417,7 +2599,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                             "constants")
                 role_sym[at] = sym
         if oral:
-            var s = _lookup(pk, String("KA"))
+            var s = _role_symbol(m, pk, String("KA"))
             if s < 0:
                 _refuse(m, sub_line, "TRANS1 of an oral model needs KA")
             role_sym[0] = s
@@ -2434,7 +2616,10 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
     if pk.s_index == 0:
         _refuse(m, sub_line, "$PK has no S" + String(central) + " = " + theirs[vc] + ": without it the prediction is "
                 "an amount, not a concentration")
-    if pk.s_index != central or pk.s_var != pk.name[role_sym[vc]]:
+    var s_sym = _lookup(pk, pk.s_var)
+    if s_sym >= 0 and pk.kind[s_sym] == SY_REF:
+        pk.used[s_sym] = True
+    if pk.s_index != central or _deref(pk, s_sym) != role_sym[vc]:
         _refuse(m, pk.s_line, "the scale must be S" + String(central) + " = " + pk.name[role_sym[vc]] + " (the "
                 "central volume)")
     # each role: its typical value, its ETA
@@ -2484,7 +2669,8 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             if ec >= MC:
                 _refuse(m, line, "more than " + String(MC) + " covariate effects")
             var kind = pk.e_kind[e]
-            var col = _cov_column(m, pk.e_col[e], pk.e_has_eq[e], pk.e_eq[e])
+            var col = _cov_column(m, pk.e_col[e], pk.e_has_eq[e], pk.e_eq[e], pk.e_op[e])
+            var cond = pk.e_col[e] + "." + pk.e_op[e] + "." + _fmt(pk.e_eq[e])
             var ei = Float64(0.0)
             if et >= 1 and et <= len(m.th_init):
                 ei = m.th_init[et - 1]
@@ -2507,9 +2693,15 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 m.cv_ref.append(pk.e_ref[e])
                 m.cv_init.append(ei)
                 what = String("cov")
+            elif kind == E_INDLIN:
+                _use_theta(m, et, line, TH_COV, k, ec, "factor (1 + THETA) when " + cond + " on " + theirs[k])
+                m.cv_kind.append(String("linear"))
+                m.cv_ref.append(Float64(0.0))
+                m.cv_init.append(ei)
+                what = String("cov")
             elif kind == E_THETAPOW or kind == E_IND:
                 var d = String("factor THETA**") + pk.e_col[e] if kind == E_THETAPOW else (
-                    "factor when " + pk.e_col[e] + " = " + _fmt(pk.e_eq[e]))
+                    "factor THETA when " + cond)
                 _use_theta(m, et, line, TH_COV_EXP, k, ec, d + " on " + theirs[k])
                 if not (ei > Float64(0.0)):
                     _refuse(m, line, "THETA(" + String(et) + ") multiplies " + theirs[k] + ": its initial value must be "
@@ -2519,8 +2711,8 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 m.cv_init.append(log(ei))
                 what = String("exp")
             else:
-                _use_theta(m, et, line, TH_ALT, k, ec, "typical value of " + theirs[k] + " when " + pk.e_col[e]
-                           + " = " + _fmt(pk.e_eq[e]) + " (IF branch)")
+                _use_theta(m, et, line, TH_ALT, k, ec, "typical value of " + theirs[k] + " when " + cond
+                           + " (IF branch)")
                 if not (ei > Float64(0.0)):
                     _refuse(m, line, "THETA(" + String(et) + ") is a typical value of " + theirs[k] + ": its initial "
                             "value must be positive")
@@ -2539,7 +2731,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
     # every $PK symbol is used
     for s in range(len(pk.name)):  # cpu-route: control-stream symbols
         var kd = pk.kind[s]
-        if (kd == SY_TV or kd == SY_PARAM or kd == SY_MU or kd == SY_RATIO) and not pk.used[s]:
+        if (kd == SY_TV or kd == SY_PARAM or kd == SY_MU or kd == SY_RATIO or kd == SY_REF) and not pk.used[s]:
             _refuse(m, pk.line[s], (pk.name[s] if pk.name[s] != "" else String("a typical value")) + " is defined "
                     "but not used by ADVAN" + String(m.advan) + " TRANS" + String(m.trans))
     # OMEGA: each ETA enters exactly one parameter; 0 FIX holds an ETA at zero
@@ -2702,6 +2894,7 @@ def _table_records(mut m: NmModel, pk: _Pk) raises:
         var file = String("")
         var i = 0
         var noted = False
+        var unproduced = List[String]()
         while i < len(t.up):  # cpu-route: control-stream tokens ($TABLE's items)
             var w = t.up[i]
             var line = t.line[i]
@@ -2709,47 +2902,65 @@ def _table_records(mut m: NmModel, pk: _Pk) raises:
                 file = t.raw[i + 2]
                 i += 3
                 continue
-            if w == "FORMAT" and i + 2 < len(t.up) and t.up[i + 1] == "=":
+            if ((w == "FORMAT" or w == "ESAMPLE" or w == "SEED" or w == "RFORMAT" or w == "LFORMAT" or w == "VARCALC"
+                    or w == "NPDTYPE" or w == "CLOCKSEED") and i + 2 < len(t.up) and t.up[i + 1] == "="):
                 i += 3
                 noted = True
                 continue
             if (w == "NOPRINT" or w == "PRINT" or w == "ONEHEADER" or w == "NOHEADER" or w == "NOAPPEND"
-                    or w == "FIRSTONLY" or w == "ONEHEADERALL" or w == "NOTITLE" or w == "NOLABEL"):
+                    or w == "FIRSTONLY" or w == "ONEHEADERALL" or w == "NOTITLE" or w == "NOLABEL" or w == "NOFORWARD"
+                    or w == "FORWARD" or w == "WRESCHOL" or w == "NOSUB" or w == "APPEND"):
                 noted = True
                 i += 1
                 continue
+            # an item, its column label, and (LABEL=SOURCE) the quantity it shows
+            var label = w
             var item = w
-            var src = String("")
-            if w == "ETA" and i + 3 < len(t.up) and t.up[i + 1] == "(" and t.up[i + 3] == ")":
+            if i + 2 < len(t.up) and t.up[i + 1] == "=":
+                item = t.up[i + 2]
+                i += 2
+            elif w == "ETA" and i + 3 < len(t.up) and t.up[i + 1] == "(" and t.up[i + 3] == ")":
                 item = String("ETA") + t.up[i + 2]
+                label = item
                 i += 3
+            for j in range(len(m.rp_name)):  # cpu-route: control-stream symbols ($ABBREVIATED REPLACE names)
+                if m.rp_name[j] == item and m.rp_kind[j] == N_ETA:
+                    item = String("ETA") + String(m.rp_idx[j])
+            var src = String("")
             var ib = _bytes(item)
             if item == "PRED":
                 src = String("pred_")
-            elif item == "IPRED" or (pk.ipred != "" and item == pk.ipred):
+            elif item == "IPRED" or item == "CIPRED" or item == "CIPREDI" or (pk.ipred != "" and item == pk.ipred):
                 src = String("ipred_")
-            elif item == "CWRES":
+            elif item == "CWRES" or item == "CWRESI":
                 src = String("cwres_")
-            elif item == "IWRES" or (pk.iwres != "" and item == pk.iwres):
+            elif item == "IWRES" or item == "CIWRES" or item == "CIWRESI" or (pk.iwres != "" and item == pk.iwres):
                 src = String("iwres_")
-            elif _starts(item, String("ETA")) and len(ib) > 3:
+            elif _starts(item, String("ETA")) and len(ib) > 3 and _is_digit(ib[3]):
                 var v = Float64(0.0)
                 if _number(_text(ib, 3, len(ib)), v) != 1 or Int(v) < 1 or Int(v) > m.n_eta:
                     _refuse(m, line, "the $TABLE item " + item + " names no ETA of $OMEGA")
-                var a = m.eta_our[Int(v) - 1]
-                src = String("eta_[:, ") + String(a) + "]" if a >= 0 else String("0 (OMEGA 0 FIX)")
+                var e = m.eta_our[Int(v) - 1]
+                src = String("eta_[:, ") + String(e) + "]" if e >= 0 else String("0 (OMEGA 0 FIX)")
             elif _is_input(m, item):
                 src = String("input ") + _input_label(m, item)
             else:
-                _refuse(m, line, "the $TABLE item " + item + " is not an output of the estimator (PRED, IPRED, CWRES, "
-                        "IWRES, ETAn) nor an $INPUT column")
-            m.tb_item.append(item)
+                # not an output of the estimator (an individual parameter, RES, WRES, NPDE, a derived variable):
+                # listed with no source, and named in a note
+                unproduced.append(label)
+            m.tb_item.append(label)
             m.tb_src.append(src)
             m.tb_of.append(ti)
             i += 1
         if noted:
             m.notes.append("$TABLE (line " + String(m.rec_first[r] + 1) + "): the outputs are returned as arrays; "
                            "the file and format options are not acted on")
+        if len(unproduced) > 0:
+            var names = String("")
+            for j in range(len(unproduced)):  # cpu-route: control-stream tokens (the table's unproduced items)
+                names += (", " if j > 0 else "") + unproduced[j]
+            m.notes.append("$TABLE (line " + String(m.rec_first[r] + 1) + "): " + names + " are not outputs of the "
+                           "estimator (its per-record outputs are pred_, ipred_, iwres_, cwres_ and eta_); not produced")
         m.tbl_file.append(file)
         ti += 1
 
@@ -2789,6 +3000,9 @@ def nmtran_parse(text: String, base_dir: String) raises -> NmModel:
             _matrix_record(m, r, True)
         elif m.rec_kind[r] == REC_SIGMA:
             _matrix_record(m, r, False)
+    for r in range(len(m.rec_kind)):  # cpu-route: control-stream records ($ABBREVIATED, before the code)
+        if m.rec_kind[r] == REC_ABBR:
+            _abbr_record(m, r)
     var a = _Ast()
     var pk = _Pk()
     var pst = _code_stmts(m, _first_record(m, REC_PK), a)
