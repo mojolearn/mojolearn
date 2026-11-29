@@ -1443,6 +1443,26 @@ def sc_ndtri(p: Float32) -> Float32:
     return div(num, den)
 
 
+@always_inline
+def sc_logit_bounds(b_: Float32, se: Float32, qz: Float32) -> Tuple[Float32, Float32]:
+    """One parameter's normal interval (b - qz se, b + qz se): the one expression of the fit's intervals
+    (`sc_logit_solve_unit`) and of `sc_logit_conf_int` (lane audit-python)."""
+    var w = mul(qz, se)
+    return (sub(b_, w), add(b_, w))
+
+
+def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
+    """`LogitInferenceResults.conf_int(alpha)` at a level other than the fit's: dst (k x 2, row-major) holds
+    b -/+ z(1 - alpha / 2) se from the fitted float32 params and bse, by the fit's own quantile and bounds, so a
+    level gives the bits the fit gives at it. Host, O(k) over the parameters (lane audit-python: this was a
+    refusal decided in Python)."""
+    var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
+    for a in range(k):  # small-loop(parameters)
+        var lh = sc_logit_bounds(beta[a], bse[a], qz)
+        dst[2 * a] = lh[0]
+        dst[2 * a + 1] = lh[1]
+
+
 def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
                         hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI):
     """One unit: H plus lam on the penalized (non-intercept) diagonal, its Cholesky factor L (status 1 when H is not
@@ -1516,8 +1536,9 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         out_vec[k + a] = se
         out_vec[2 * k + a] = zv
         out_vec[3 * k + a] = gammaincc(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
-        out_vec[4 * k + a] = sub(b_, mul(qz, se))
-        out_vec[5 * k + a] = add(b_, mul(qz, se))
+        var lh = sc_logit_bounds(b_, se, qz)
+        out_vec[4 * k + a] = lh[0]
+        out_vec[5 * k + a] = lh[1]
     var llf = sc[0]
     var n1 = Int(sc[SC_LOGIT_SCALARS])
     var n0 = n - n1

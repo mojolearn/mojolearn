@@ -52,6 +52,7 @@ from x_prep.scorecard import (
     SC_KS_OI, SC_KS_OF, SC_COV_NONROBUST, SC_COV_HC0, SC_COV_HC1, SC_LOGIT_SCALARS, sc_rows, sc_oi_stride,
     sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
 )
+from x_prep.scorecard import ScF, sc_logit_conf_int  # lane audit-python: conf_int at another level
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -1093,6 +1094,38 @@ def _logistic_inference(args: PythonObject, context: PythonObject, b: PythonObje
     py_setitem(rf, "k_constant", PythonObject(icpt))
     py_setitem(rf, "penalized", PythonObject(lam > 0.0))
     return result
+
+
+def prep_logit_conf_int(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`LogitInferenceResults.conf_int(alpha)`: args = (the result, alpha). None or the level logistic_inference
+    used: the intervals it stored; another level in (0, 1): params -/+ z(1 - alpha / 2) bse from the stored
+    float32 vectors (x_prep/scorecard.mojo sc_logit_conf_int, the fit's own quantile and bounds), statsmodels'
+    conf_int at that level (lane audit-python: the level was compared in Python and any other one refused)."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var fn_name = String("conf_int")
+    var rf = py_fields(args[0])
+    if not py_contains(rf, PythonObject("_conf_int")) or not py_contains(rf, PythonObject("_alpha")):
+        raise Error("TypeError: conf_int: not a result of logistic_inference")
+    var stored = py_item(rf, PythonObject("_conf_int"))
+    if args[1] is None:
+        return stored
+    var alpha = _real(args[1], fn_name, "alpha", b)
+    if not (alpha > 0.0 and alpha < 1.0):
+        raise Error("ValueError: conf_int: alpha must be in (0, 1)")
+    if alpha == Float64(py=py_item(rf, PythonObject("_alpha"))):
+        return stored
+    var beta = _matrix(py_item(rf, PythonObject("params")), fn_name, "params", False, context)
+    var bse = _matrix(py_item(rf, PythonObject("bse")), fn_name, "bse", False, context)
+    var k = beta.rows * beta.cols
+    if bse.rows * bse.cols != k:
+        raise Error("ValueError: conf_int: params and bse differ in length")
+    var ci = _f32_out(Python.tuple(k, 2), context)
+    sc_logit_conf_int(k, Float32(alpha), ScF(unsafe_from_address=_addr(beta.values)),
+                      ScF(unsafe_from_address=_addr(bse.values)), ScF(unsafe_from_address=_addr(ci)))
+    _ = beta^
+    _ = bse^
+    return ci
 
 
 # ---------------------------------------------------------------- dispatch
