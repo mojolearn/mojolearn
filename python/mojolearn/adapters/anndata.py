@@ -382,7 +382,8 @@ FUNCTIONS = (
     Row("pp.harmony_integrate", "Harmony", "fit_transform", "rep+batch",
         (P("key", None, pos=True), P("basis", "X_pca"), P("adjusted_basis", "X_pca_harmony"), P("theta", 2.0, "theta"),
          P("sigma", 0.1, "sigma"), P("nclust", None, "n_clusters"), P("max_iter_harmony", 10, "max_iter_harmony"),
-         P("lamb", 1.0, "lamb"), P("random_state", 0, "random_state"), _COPY),
+         P("lamb", 1.0, "lamb"), P("random_state", 0, "random_state"),
+         P("reference_values", None, "reference_values"), _COPY),
         (O("obsm", "{adjusted_basis}", None, ("result", None)),),
         "main",
         """Harmony batch correction of an embedding, as Scanpy's ``external.pp.harmony_integrate``.
@@ -402,6 +403,8 @@ FUNCTIONS = (
             The ``obsm`` key written.
         theta, sigma, lamb, max_iter_harmony, random_state : optional
             As in :class:`mojolearn.Harmony`; ``theta`` and ``lamb`` take one value per key.
+        reference_values : label, list of labels or None, default None
+            Batch labels whose cells are not moved (harmonypy's and R harmony's ``reference_values``).
         nclust : int or None, default None
             Number of soft clusters (``n_clusters``).
         copy : bool, default False
