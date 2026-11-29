@@ -302,8 +302,16 @@ def _cell_xy(g: GA, t: Int) -> Tuple[Int, Int]:
 
 @always_inline
 def _ring_cell(g: GA, cx: Int, cy: Int, k: Int, idx: Int) -> Int:
-    """Cell idx of the ring at Chebyshev distance k around (cx, cy), or -1 outside the grid. Ring k > 0 holds
-    8 k cells, its four sides of 2 k cells each in turn; ring 0 is the cell itself."""
+    """Cell idx of the ring at Chebyshev distance k around (cx, cy), or -1 outside the grid (`_ring_cell_of`
+    over this grid's columns and rows)."""
+    return _ring_cell_of(cx, cy, k, idx, _ip(g, P_GX), _ip(g, P_GY))
+
+
+@always_inline
+def _ring_cell_of(cx: Int, cy: Int, k: Int, idx: Int, gx: Int, gy: Int) -> Int:
+    """Cell idx of the ring at Chebyshev distance k around (cx, cy) of a gx x gy grid, or -1 outside it. Ring
+    k > 0 holds 8 k cells, its four sides of 2 k cells each in turn; ring 0 is the cell itself. The one ring
+    order of every grid search of the spatial family (lane spatial-3: the statistics' grids call it too)."""
     var x = cx
     var y = cy
     if k > 0:
@@ -322,8 +330,6 @@ def _ring_cell(g: GA, cx: Int, cy: Int, k: Int, idx: Int) -> Int:
         else:
             x = cx - k
             y = cy + k - o
-    var gx = _ip(g, P_GX)
-    var gy = _ip(g, P_GY)
     if x < 0 or y < 0 or x >= gx or y >= gy:
         return -1
     return y * gx + x
@@ -337,14 +343,27 @@ def _ring_cells(k: Int) -> Int:
 @always_inline
 def _ring_last(g: GA, cx: Int, cy: Int) -> Int:
     """The ring that reaches the farthest cell of the grid."""
-    return max(max(cx, _ip(g, P_GX) - 1 - cx), max(cy, _ip(g, P_GY) - 1 - cy))
+    return _ring_last_of(cx, cy, _ip(g, P_GX), _ip(g, P_GY))
+
+
+@always_inline
+def _ring_last_of(cx: Int, cy: Int, gx: Int, gy: Int) -> Int:
+    return max(max(cx, gx - 1 - cx), max(cy, gy - 1 - cy))
 
 
 @always_inline
 def _stop(g: GA, k: Int, bound: Float32) -> Bool:
     """No point outside rings 0 .. k - 1 can lie within `bound` of the centre (module note: the bound and the
     rings are widened). A NaN or infinite bound never stops."""
-    var reach = Float32(k - SP_RING_MARGIN) * _fp(g, Q_H)
+    return _stop_of(k, bound, _fp(g, Q_H))
+
+
+@always_inline
+def _stop_of(k: Int, bound: Float32, h: Float32) -> Bool:
+    """`_stop` for a grid of cell side h. It holds for any point whose cell is that of its position clamped
+    into the grid's extent: clamping into a box never lengthens a distance, so a clamped point is still at
+    least the rings' reach away."""
+    var reach = Float32(k - SP_RING_MARGIN) * h
     return reach > bound * SP_REL_MARGIN
 
 

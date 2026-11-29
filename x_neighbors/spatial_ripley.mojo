@@ -34,7 +34,17 @@ columns agree bit for bit by construction.
                  radii bins (d_ij <= r), then K(r) = area / (n (n - 1)) sum_ij e_ij ('none': 1; 'isotropic':
                  the inverse of the fraction of the circle through j about i inside the rectangle; 'translation':
                  area / ((W - |dx|) (H - |dy|))), or, 'border', the reduced sample sum over the points at least r
-                 from the window's edge divided by their count and by n / area.
+                 from the window's edge divided by their count and by n / area. Every correction weight is
+                 trimmed to 100 (spatstat's `maxedgewt`; lane spatial-3): a translation pair spanning the
+                 whole window weighs 100, not inf.
+  the K / L grid lane spatial-3: with a given support or max_dist, when the last radius's rings hold fewer
+                 cells than half a set's points (`rp_grid_pays`), the pairs come from spatial_par's cell grid
+                 (one per set: the observed points, each simulation) instead of every pair; the same counts.
+  F, G kept      brute force over the cluster's (or the simulation's) points (lane spatial-3's note): a
+                 nearest distance beyond the last radius falls in no bin, so a grid k-NN bounded by that
+                 radius (spatial_par's `_grid_knn` with the radius as a second stop) would serve them; it is
+                 NOT DONE in this lane (its RESULT). Squidpy's default support reaches past the window, where
+                 no grid pays.
   p-values       per (cluster, radius): (1 + the simulations at least the observed value) / (n_sims + 1), then
                  min(p, 1 - p) (Squidpy).
 """
@@ -44,6 +54,9 @@ from std.memory import bitcast
 from x_neighbors.items import FP, IP, knn_sq_item
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, FPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
+from x_neighbors.spatial_par import (
+    SG_END, SP_RING_MARGIN, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
+)
 from core.row_cells import sqdist_diff_cell
 from core.philox import PhiloxState
 from checks.numerics import identical_sqrt
@@ -100,7 +113,17 @@ comptime R_YR = 24       # i: y rank of each point (n)
 comptime R_YP = 25       # i: the point of each y rank (n)
 comptime R_KEY = 26      # l: sort keys (n)
 comptime R_KEY2 = 27
-comptime R_NSLOT = 28
+# lane spatial-3 (2026-11-29): the cell grids of the K / L pairs (module note "grid")
+comptime R_GKEY = 28     # l: the observed points' (cell, point) keys (n)
+comptime R_GKEY2 = 29
+comptime R_GPERM = 30    # i: the cluster-ordered points in (cell, point) order (n)
+comptime R_GCS = 31      # i: the observed grid's cell starts (cells + 1)
+comptime R_SKEY = 32     # l: a batch's (simulation, cell, point) keys (B n_obs)
+comptime R_SKEY2 = 33
+comptime R_SPERM = 34    # i: a batch's points (their R_RXY index) in that order (B n_obs)
+comptime R_SCS = 35      # i: a batch's cell starts (B cells + 1)
+comptime R_GPAR = 36     # f: the observed and the simulated grids' cell sides
+comptime R_NSLOT = 37
 
 # R_PAR words
 comptime W_N = 0
@@ -116,7 +139,11 @@ comptime W_KLO = 9
 comptime W_KHI = 10
 comptime W_NB = 11
 comptime W_HULLN = 12
-comptime W_WORDS = 13
+comptime W_GX = 13       # lane spatial-3: the observed grid's columns, rows
+comptime W_GY = 14
+comptime W_SGX = 15      # the simulated grids' columns, rows
+comptime W_SGY = 16
+comptime W_WORDS = 17
 
 # ------------------------------------------------------------------ stage ids (spatial_stats chain)
 comptime RP_BASE = SA_END
@@ -142,6 +169,21 @@ comptime RP_STAT_SIM = RP_BASE + 17
 comptime RP_PVAL = RP_BASE + 18
 comptime RP_ZERO = RP_BASE + 19
 comptime RP_END = RP_BASE + 20
+
+# lane spatial-3 (2026-11-29): the K / L pairs' grid stages, a range after spatial_par's third chain (the
+# executors' fourth chain, x_neighbors/spatial_stats.mojo SS_GRID_FIRST), so no older stage pays their compares
+comptime RG_BASE = SG_END
+comptime RG_KEYS = RG_BASE + 0
+comptime RG_PERM = RG_BASE + 1
+comptime RG_CSTART = RG_BASE + 2
+comptime RG_LPAIR = RG_BASE + 3
+comptime RG_KROW = RG_BASE + 4
+comptime RG_SKEYS = RG_BASE + 5
+comptime RG_SPERM = RG_BASE + 6
+comptime RG_SCSTART = RG_BASE + 7
+comptime RG_LPAIR_SIM = RG_BASE + 8
+comptime RG_KROW_SIM = RG_BASE + 9
+comptime RG_END = RG_BASE + 10
 
 
 @always_inline
@@ -566,39 +608,84 @@ def _rp_lpair_sim(t: Int, g: GA):
             _rp_count(hist, rl * s + b)
 
 
+comptime RP_MAX_EDGE_WEIGHT = Float32(100)
+"""spatstat's `maxedgewt` (spatstat.options, default 100): `edge.Trans` and `edge.Ripley` trim every edge
+correction weight to at most this value (lane spatial-3, 2026-11-29)."""
+
+
+@always_inline
+def rp_trans_weight(ax: Float32, ay: Float32, bx: Float32, by: Float32, x0: Float32, x1: Float32, y0: Float32,
+                    y1: Float32, area: Float32) -> Float32:
+    """The translation weight of the pair (a, b) in the rectangle [x0, x1] x [y0, y1] of area `area` (Ohser
+    1983; spatstat `edge.Trans`): area / ((W - |dx|) (H - |dy|)), the inverse of the fraction of the window
+    whose translate by b - a stays in the window. A pair spanning the whole width or height (W - |dx| = 0 or
+    H - |dy| = 0, points on opposite edges) has an infinite weight in that formula; spatstat trims every
+    weight to `maxedgewt`, and so does this (RP_MAX_EDGE_WEIGHT): such a pair weighs 100, never inf. Within
+    the radii spatstat uses by default (at most a quarter of the shorter side) no pair reaches the trim."""
+    var w = sub(sub(x1, x0), abs(sub(bx, ax)))
+    var h = sub(sub(y1, y0), abs(sub(by, ay)))
+    var den = mul(w, h)
+    if not (den > Float32(0)):
+        return RP_MAX_EDGE_WEIGHT
+    return min(div(area, den), RP_MAX_EDGE_WEIGHT)
+
+
+@always_inline
+def rp_iso_weight(ax: Float32, ay: Float32, x0: Float32, x1: Float32, y0: Float32, y1: Float32,
+                  d: Float32) -> Float32:
+    """Ripley's isotropic weight (Ripley 1977; spatstat `edge.Ripley`): the inverse of the fraction of the
+    circle of radius d about a that lies inside the rectangle, trimmed to RP_MAX_EDGE_WEIGHT.
+
+    DERIVATION (lane spatial-3, 2026-11-29; checked against a numerical integration over 200000 angles in
+    checks/native_tests/x_neighbors_spatial_stats_check.mojo `test_ripley_edge_weights`). Let e be the
+    distance from a to one side's line, e < d. The circle crosses that line where cos(phi) = e / d, phi
+    measured from the side's outward normal, so the arc beyond the line is the angles within
+    alpha = acos(e / d) of the normal: 2 alpha. Summing 2 alpha over the four sides counts twice the arc that
+    lies beyond two adjacent sides at once. For the left (normal at pi) and bottom (normal at 3 pi / 2) sides,
+    the arcs are [pi - a_l, pi + a_l] and [3 pi / 2 - a_d, 3 pi / 2 + a_d]; they overlap in
+    [3 pi / 2 - a_d, pi + a_l], of length a_l + a_d - pi / 2, which is positive exactly when the corner lies
+    inside the circle (e_l^2 + e_d^2 < d^2: cos(a_l) = e_l / d, cos(a_d) = e_d / d and a_l + a_d > pi / 2 iff
+    e_l^2 + e_d^2 < d^2). The same holds at each corner. Opposite sides' arcs never overlap while
+    d <= min(W, H) / 2 (e_l + e_r = W >= 2 d), which the driver requires (RP_REFUSE_ISO). So the outside arc is
+    2 (a_l + a_r + a_d + a_u) less, at each corner within d, a + a' - pi / 2, and the inside fraction is
+    1 - outside / (2 pi)."""
+    if not (d > Float32(0)):
+        return Float32(1)
+    var dl = sub(ax, x0)
+    var dr = sub(x1, ax)
+    var dd = sub(ay, y0)
+    var du = sub(y1, ay)
+    var al = _acos01(div(dl, d)) if dl < d else Float32(0)
+    var ar = _acos01(div(dr, d)) if dr < d else Float32(0)
+    var ad = _acos01(div(dd, d)) if dd < d else Float32(0)
+    var au = _acos01(div(du, d)) if du < d else Float32(0)
+    var d2 = mul(d, d)
+    # the arcs outside the four sides, less the overlap of two arcs at a corner within d
+    var outside = mul(Float32(2), add(add(al, ar), add(ad, au)))
+    var half = Float32(1.5707963267948966)
+    if add(mul(dl, dl), mul(dd, dd)) < d2:
+        outside = sub(outside, sub(add(al, ad), half))
+    if add(mul(dl, dl), mul(du, du)) < d2:
+        outside = sub(outside, sub(add(al, au), half))
+    if add(mul(dr, dr), mul(dd, dd)) < d2:
+        outside = sub(outside, sub(add(ar, ad), half))
+    if add(mul(dr, dr), mul(du, du)) < d2:
+        outside = sub(outside, sub(add(ar, au), half))
+    var inside = sub(Float32(1), div(outside, mul(Float32(2), _PI)))
+    if not (inside > Float32(0)):
+        return RP_MAX_EDGE_WEIGHT
+    return min(div(Float32(1), inside), RP_MAX_EDGE_WEIGHT)
+
+
 @always_inline
 def _rp_weight(g: GA, ax: Float32, ay: Float32, bx: Float32, by: Float32, d: Float32) -> Float32:
     """The pair weight e_ij of the correction (module note); the rectangle is META's."""
     var corr = _w(g, W_CORR)
     if corr == RP_CORR_TRANSLATION:
-        var w = sub(sub(_m(g, M_X1), _m(g, M_X0)), abs(sub(bx, ax)))
-        var h = sub(sub(_m(g, M_Y1), _m(g, M_Y0)), abs(sub(by, ay)))
-        return div(_m(g, M_AREA_W), mul(w, h))
+        return rp_trans_weight(ax, ay, bx, by, _m(g, M_X0), _m(g, M_X1), _m(g, M_Y0), _m(g, M_Y1),
+                               _m(g, M_AREA_W))
     if corr == RP_CORR_ISOTROPIC:
-        if not (d > Float32(0)):
-            return Float32(1)
-        var dl = sub(ax, _m(g, M_X0))
-        var dr = sub(_m(g, M_X1), ax)
-        var dd = sub(ay, _m(g, M_Y0))
-        var du = sub(_m(g, M_Y1), ay)
-        var al = _acos01(div(dl, d)) if dl < d else Float32(0)
-        var ar = _acos01(div(dr, d)) if dr < d else Float32(0)
-        var ad = _acos01(div(dd, d)) if dd < d else Float32(0)
-        var au = _acos01(div(du, d)) if du < d else Float32(0)
-        var d2 = mul(d, d)
-        # the arcs outside the four sides, less the overlap of two arcs at a corner within d
-        var outside = mul(Float32(2), add(add(al, ar), add(ad, au)))
-        var half = Float32(1.5707963267948966)
-        if add(mul(dl, dl), mul(dd, dd)) < d2:
-            outside = sub(outside, sub(add(al, ad), half))
-        if add(mul(dl, dl), mul(du, du)) < d2:
-            outside = sub(outside, sub(add(al, au), half))
-        if add(mul(dr, dr), mul(dd, dd)) < d2:
-            outside = sub(outside, sub(add(ar, ad), half))
-        if add(mul(dr, dr), mul(du, du)) < d2:
-            outside = sub(outside, sub(add(ar, au), half))
-        var inside = sub(Float32(1), div(outside, mul(Float32(2), _PI)))
-        return div(Float32(1), inside)
+        return rp_iso_weight(ax, ay, _m(g, M_X0), _m(g, M_X1), _m(g, M_Y0), _m(g, M_Y1), d)
     return Float32(1)
 
 
@@ -637,6 +724,204 @@ def _rp_krow_sim(t: Int, g: GA):
     var nobs = _w(g, W_NOBS)
     var rl = t // nobs
     _rp_krow_of(g, _f(g, R_RXY), rl * nobs, (rl + 1) * nobs, t, _f(g, R_SROW), _f(g, R_BD), t)
+
+
+# ------------------------------------------------------------------ the K / L grids (lane spatial-3)
+# The pairs of K and L count only distances up to the support's last radius. When that radius's square of
+# rings holds fewer cells than half a cluster's points (`rp_grid_pays`, a cost rule from the radius, the cell
+# side and the counts), each point visits the cell grid of x_neighbors/spatial_par.mojo (its cell side rule
+# `_sp_grid`, its ring order `_ring_cell_of`, its stop rule `_stop_of`) instead of every point of its set:
+# a cell's points are listed by index, so the set's (and, for Squidpy's pairs, the later) points of a cell
+# are one binary search away. The counts are the same integers; the corrected rows fold their weights in the
+# rings' order (one fixed order on every column).
+@always_inline
+def _rp_gcell(x: Float32, y: Float32, x0: Float32, y0: Float32, h: Float32, gx: Int, gy: Int) -> Int:
+    return _cell_axis(y, y0, h, gy) * gx + _cell_axis(x, x0, h, gx)
+
+
+@always_inline
+def _rp_gkeys(t: Int, g: GA):
+    """Cluster-ordered point t's unique (cell, point) key in the observed grid (the window's rectangle)."""
+    var n = _w(g, W_N)
+    var cxy = _f(g, R_CXY)
+    var cell = _rp_gcell(cxy.unsafe_load(2 * t), cxy.unsafe_load(2 * t + 1), _m(g, M_X0), _m(g, M_Y0),
+                         _f(g, R_GPAR).unsafe_load(0), _w(g, W_GX), _w(g, W_GY))
+    _l(g, R_GKEY).unsafe_store(t, Int64(cell) * Int64(n) + Int64(t))
+
+
+@always_inline
+def _rp_gperm(t: Int, g: GA):
+    """Sorted place t (n4 the sorted keys): its cluster-ordered point."""
+    var n = Int64(_w(g, W_N))
+    _i(g, R_GPERM).unsafe_store(t, Int32(Int(_l(g, g.n4).unsafe_load(t) % n)))
+
+
+@always_inline
+def _rp_gcstart(t: Int, g: GA):
+    var n = _w(g, W_N)
+    _i(g, R_GCS).unsafe_store(t, Int32(_lower_bound(_l(g, g.n4), n, Int64(t) * Int64(n))))
+
+
+@always_inline
+def _rp_skeys(t: Int, g: GA):
+    """Batch point t = rl n_obs + i: its unique (simulation, cell, point) key in its simulation's grid."""
+    var nobs = _w(g, W_NOBS)
+    var rl = t // nobs
+    var xy = _f(g, R_RXY)
+    var gx = _w(g, W_SGX)
+    var gy = _w(g, W_SGY)
+    var cell = _rp_gcell(xy.unsafe_load(2 * t), xy.unsafe_load(2 * t + 1), _m(g, M_X0), _m(g, M_Y0),
+                         _f(g, R_GPAR).unsafe_load(1), gx, gy)
+    _l(g, R_SKEY).unsafe_store(t, Int64(rl * gx * gy + cell) * Int64(nobs) + Int64(t - rl * nobs))
+
+
+@always_inline
+def _rp_sperm(t: Int, g: GA):
+    """Sorted place t (n4 the sorted keys): its point's R_RXY index."""
+    var nobs = Int64(_w(g, W_NOBS))
+    var cells = Int64(_w(g, W_SGX) * _w(g, W_SGY))
+    var kv = _l(g, g.n4).unsafe_load(t)
+    var rl = (kv // nobs) // cells
+    _i(g, R_SPERM).unsafe_store(t, Int32(Int(rl * nobs + kv % nobs)))
+
+
+@always_inline
+def _rp_scstart(t: Int, g: GA):
+    """(simulation, cell) t's first sorted place (n4 the sorted keys, n5 their count)."""
+    var nobs = _w(g, W_NOBS)
+    _i(g, R_SCS).unsafe_store(t, Int32(_lower_bound(_l(g, g.n4), g.n5, Int64(t) * Int64(nobs))))
+
+
+@always_inline
+def _rp_from(perm: IP, a: Int, b: Int, v: Int) -> Int:
+    """The first place of perm[a .. b) (ascending) holding at least v."""
+    var lo = a
+    var hi = b
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if Int(perm.unsafe_load(mid)) < v:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+@always_inline
+def _rp_lpair_cells(g: GA, xy: FP, t: Int, jhi: Int, cs: IP, cb: Int, perm: IP, h: Float32, gx: Int, gy: Int,
+                    hist: IP, hrow: Int):
+    """Squidpy's pairs of point t of `xy` with its later points j in (t, jhi), from the grid (cells cb ..):
+    each pair's first radius above its distance (strict) counted into hist[hrow S ..]."""
+    var s = _w(g, W_S)
+    var rmax = _f(g, R_SUP).unsafe_load(s - 1)
+    var cx = _cell_axis(xy.unsafe_load(2 * t), _m(g, M_X0), h, gx)
+    var cy = _cell_axis(xy.unsafe_load(2 * t + 1), _m(g, M_Y0), h, gy)
+    var last = _ring_last_of(cx, cy, gx, gy)
+    for k in range(last + 1):
+        if _stop_of(k, rmax, h):
+            break
+        for idx in range(_ring_cells(k)):
+            var cell = _ring_cell_of(cx, cy, k, idx, gx, gy)
+            if cell < 0:
+                continue
+            var b = Int(cs.unsafe_load(cb + cell + 1))
+            var p = _rp_from(perm, Int(cs.unsafe_load(cb + cell)), b, t + 1)
+            while p < b:
+                var j = Int(perm.unsafe_load(p))
+                if j >= jhi:
+                    break
+                var bb = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, t, j, 2)), True)
+                if bb < s:
+                    _rp_count(hist, hrow * s + bb)
+                p += 1
+
+
+@always_inline
+def _rp_lpair_grid(t: Int, g: GA):
+    """`_rp_lpair` from the observed grid."""
+    var c = Int(_i(g, R_CC).unsafe_load(t))
+    _rp_lpair_cells(g, _f(g, R_CXY), t, Int(_i(g, R_CST).unsafe_load(c + 1)), _i(g, R_GCS), 0, _i(g, R_GPERM),
+                    _f(g, R_GPAR).unsafe_load(0), _w(g, W_GX), _w(g, W_GY), _i(g, R_HIST), c)
+
+
+@always_inline
+def _rp_lpair_sim_grid(t: Int, g: GA):
+    """`_rp_lpair_sim` from simulation rl's grid (t = rl n_obs + i, R_RXY's index)."""
+    var nobs = _w(g, W_NOBS)
+    var rl = t // nobs
+    var gx = _w(g, W_SGX)
+    var gy = _w(g, W_SGY)
+    _rp_lpair_cells(g, _f(g, R_RXY), t, (rl + 1) * nobs, _i(g, R_SCS), rl * gx * gy, _i(g, R_SPERM),
+                    _f(g, R_GPAR).unsafe_load(1), gx, gy, _i(g, R_SHIST), rl)
+
+
+@always_inline
+def _rp_krow_cells(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at: Int, cs: IP, cb: Int, perm: IP,
+                   h: Float32, gx: Int, gy: Int):
+    """`_rp_krow_of` from the grid (cells cb ..): point i's pair weights with the points j != i of [lo, hi)
+    within the last radius, folded into the radii bins in the rings' order, and its border distance."""
+    var s = _w(g, W_S)
+    for b in range(s):
+        row.unsafe_store(at * s + b, Float32(0))
+    var ax = xy.unsafe_load(2 * i)
+    var ay = xy.unsafe_load(2 * i + 1)
+    var rmax = _f(g, R_SUP).unsafe_load(s - 1)
+    var cx = _cell_axis(ax, _m(g, M_X0), h, gx)
+    var cy = _cell_axis(ay, _m(g, M_Y0), h, gy)
+    var last = _ring_last_of(cx, cy, gx, gy)
+    for k in range(last + 1):
+        if _stop_of(k, rmax, h):
+            break
+        for idx in range(_ring_cells(k)):
+            var cell = _ring_cell_of(cx, cy, k, idx, gx, gy)
+            if cell < 0:
+                continue
+            var e = Int(cs.unsafe_load(cb + cell + 1))
+            var p = _rp_from(perm, Int(cs.unsafe_load(cb + cell)), e, lo)
+            while p < e:
+                var j = Int(perm.unsafe_load(p))
+                if j >= hi:
+                    break
+                p += 1
+                if j == i:
+                    continue
+                var d = identical_sqrt(sqdist_diff_cell(xy, xy, i, j, 2))
+                var b = _rp_first_above(g, d, False)
+                if b < s:
+                    var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
+                    row.unsafe_store(at * s + b, add(row.unsafe_load(at * s + b), w))
+    bd.unsafe_store(at, _rp_border(g, ax, ay) if _w(g, W_CORR) == RP_CORR_BORDER else Float32(0))
+
+
+@always_inline
+def _rp_krow_grid(t: Int, g: GA):
+    """`_rp_krow` from the observed grid."""
+    var c = Int(_i(g, R_CC).unsafe_load(t))
+    var cst = _i(g, R_CST)
+    _rp_krow_cells(g, _f(g, R_CXY), Int(cst.unsafe_load(c)), Int(cst.unsafe_load(c + 1)), t, _f(g, R_ROW),
+                   _f(g, R_BD), t, _i(g, R_GCS), 0, _i(g, R_GPERM), _f(g, R_GPAR).unsafe_load(0), _w(g, W_GX),
+                   _w(g, W_GY))
+
+
+@always_inline
+def _rp_krow_sim_grid(t: Int, g: GA):
+    """`_rp_krow_sim` from simulation rl's grid."""
+    var nobs = _w(g, W_NOBS)
+    var rl = t // nobs
+    var gx = _w(g, W_SGX)
+    var gy = _w(g, W_SGY)
+    _rp_krow_cells(g, _f(g, R_RXY), rl * nobs, (rl + 1) * nobs, t, _f(g, R_SROW), _f(g, R_BD), t, _i(g, R_SCS),
+                   rl * gx * gy, _i(g, R_SPERM), _f(g, R_GPAR).unsafe_load(1), gx, gy)
+
+
+def rp_grid_pays(rmax: Float64, h: Float64, points: Int) -> Bool:
+    """The grid serves a set of `points` points when the square of rings a point visits (its last radius,
+    widened by SP_RING_MARGIN rings each side) holds fewer cells than half the set's points: each visited cell
+    costs about a distance, so the grid then computes fewer than the set's every-pair search. A cost rule
+    from the radius, the cell side and the count."""
+    if not (h > 0.0) or not (rmax >= 0.0):
+        return False
+    var side = 2.0 * rmax / h + Float64(2 * SP_RING_MARGIN + 1)
+    return side * side * 2.0 < Float64(points)
 
 
 # ------------------------------------------------------------------ the statistic
@@ -729,7 +1014,7 @@ def _rp_pval(t: Int, g: GA):
 
 @always_inline
 def rp_item[S: Int](t: Int, g: GA):
-    """Stage S's item t (stages RP_BASE .. RP_END - 1)."""
+    """Stage S's item t (stages RP_BASE .. RP_END - 1, and lane spatial-3's RG_BASE .. RG_END - 1)."""
     comptime if S == RP_BOX_PART:
         _rp_box_part(t, g)
     elif S == RP_BOX_FIN:
@@ -770,6 +1055,27 @@ def rp_item[S: Int](t: Int, g: GA):
         _rp_pval(t, g)
     elif S == RP_ZERO:
         _i(g, g.n4).unsafe_store(t, Int32(0))
+    # lane spatial-3: the K / L grids (RG_BASE .. RG_END - 1)
+    elif S == RG_KEYS:
+        _rp_gkeys(t, g)
+    elif S == RG_PERM:
+        _rp_gperm(t, g)
+    elif S == RG_CSTART:
+        _rp_gcstart(t, g)
+    elif S == RG_LPAIR:
+        _rp_lpair_grid(t, g)
+    elif S == RG_KROW:
+        _rp_krow_grid(t, g)
+    elif S == RG_SKEYS:
+        _rp_skeys(t, g)
+    elif S == RG_SPERM:
+        _rp_sperm(t, g)
+    elif S == RG_SCSTART:
+        _rp_scstart(t, g)
+    elif S == RG_LPAIR_SIM:
+        _rp_lpair_sim_grid(t, g)
+    elif S == RG_KROW_SIM:
+        _rp_krow_sim_grid(t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -815,8 +1121,18 @@ def rp_batch(request: RipleyRequest) -> Int:
     var per = 2 * request.n_obs + 2 * max(request.n_obs, request.n) + s
     if request.corr != RP_CORR_SQUIDPY:
         per += request.n_obs * (s + 1)
+    if rp_grid_slots(request):
+        per += 8 * request.n_obs + 2  # lane spatial-3: a simulation's grid (two key words, its order, its cells)
     var b = RP_BATCH_WORDS // max(per, 1)
     return max(1, min(b, max(request.n_sims, 1)))
+
+
+def rp_grid_slots(request: RipleyRequest) -> Bool:
+    """The K / L grids are laid out (lane spatial-3): K or L with a given support or max_dist. Squidpy's
+    default support reaches sqrt(area / 2), whose disc covers more than the window, so no grid can pay there
+    and those calls lay out and batch exactly as before."""
+    return (request.mode == RP_MODE_L or request.mode == RP_MODE_K) and (request.has_support or
+                                                                        request.max_dist >= 0.0)
 
 
 def _rp_layout(mut lb: Lay, request: RipleyRequest, batch: Int):
@@ -857,6 +1173,26 @@ def _rp_layout(mut lb: Lay, request: RipleyRequest, batch: Int):
     lb.i(R_YP, n)
     lb.l(R_KEY, n)
     lb.l(R_KEY2, n)
+    var gs = rp_grid_slots(request)
+    lb.l(R_GKEY, n if gs else 1)
+    lb.l(R_GKEY2, n if gs else 1)
+    lb.i(R_GPERM, n if gs else 1)
+    lb.i(R_GCS, _sp_cells_max(n) + 1 if gs else 1)
+    lb.l(R_SKEY, batch * nobs if gs else 1)
+    lb.l(R_SKEY2, batch * nobs if gs else 1)
+    lb.i(R_SPERM, batch * nobs if gs else 1)
+    lb.i(R_SCS, batch * _sp_cells_max(nobs) + 1 if gs else 1)
+    lb.f(R_GPAR, 2)
+
+
+def _rp_grid_dims(n: Int, w: Float64, h: Float64) -> Tuple[Float32, Int, Int]:
+    """The cell side and the columns and rows of spatial_par's grid rule over a w x h rectangle and n points."""
+    var side = _sp_grid(n, Float32(w), Float32(h))
+    var gx = Int(w / Float64(side)) + 1
+    var gy = Int(h / Float64(side)) + 1
+    if gx * gy > _sp_cells_max(n):
+        gy = max(1, _sp_cells_max(n) // gx)
+    return (side, gx, gy)
 
 
 def _rp_info(request: RipleyRequest, word: Int, value: Int):
@@ -963,6 +1299,32 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
                 _rp_info(request, 0, RP_REFUSE_NEIGH)
                 _rp_info(request, 1, c)
                 return
+    # lane spatial-3: the K / L grids where they pay (module note "grid"; decided once per call)
+    var ogrid = False
+    var sgrid = False
+    if rp_grid_slots(request):
+        var rmax = Float64(sup[s - 1])
+        var bw = Float64(got[M_X1]) - Float64(got[M_X0])
+        var bh = Float64(got[M_Y1]) - Float64(got[M_Y0])
+        var od = _rp_grid_dims(n, bw, bh)
+        var sd = _rp_grid_dims(nobs, bw, bh)
+        ogrid = bw > 0.0 and bh > 0.0 and rp_grid_pays(rmax, Float64(od[0]), n // kc)
+        sgrid = bw > 0.0 and bh > 0.0 and rp_grid_pays(rmax, Float64(sd[0]), nobs)
+        if ogrid or sgrid:
+            par[W_GX] = Int32(od[1])
+            par[W_GY] = Int32(od[2])
+            par[W_SGX] = Int32(sd[1])
+            par[W_SGY] = Int32(sd[2])
+            ex.up_i(R_PAR, Int(par.unsafe_ptr()), W_WORDS)
+            var gpar: List[Float32] = [od[0], sd[0]]
+            ex.up_f(R_GPAR, Int(gpar.unsafe_ptr()), 2)
+        if ogrid:
+            ex.run(RG_KEYS, n, q)
+            var gk = gp_sort(ex, g, R_GKEY, R_GKEY2, n)
+            var pq = q
+            pq.n4 = gk
+            ex.run(RG_PERM, n, pq)
+            ex.run(RG_CSTART, od[1] * od[2] + 1, pq)
     # the observed statistic
     var zq = q
     zq.n4 = R_HIST
@@ -976,9 +1338,9 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     elif request.mode == RP_MODE_G:
         ex.run(RP_FG, kc * n, q)
     elif request.corr == RP_CORR_SQUIDPY:
-        ex.run(RP_LPAIR, n, q)
+        ex.run(RG_LPAIR if ogrid else RP_LPAIR, n, q)
     else:
-        ex.run(RP_KROW, n, q)
+        ex.run(RG_KROW if ogrid else RP_KROW, n, q)
     ex.run(RP_STAT, kc * s, q)
     # the simulations, in batches (a memory bound); every batch's items are independent
     var r0 = 0
@@ -991,12 +1353,21 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         var hz = q
         hz.n4 = R_SHIST
         ex.run(RP_ZERO, bsz * s, hz)
+        if sgrid:
+            # the batch's grids: (simulation, cell, point) keys sorted, the points in that order, the cells
+            ex.run(RG_SKEYS, bsz * nobs, q)
+            var sk = gp_sort(ex, g, R_SKEY, R_SKEY2, bsz * nobs)
+            var sq2 = q
+            sq2.n4 = sk
+            sq2.n5 = bsz * nobs
+            ex.run(RG_SPERM, bsz * nobs, sq2)
+            ex.run(RG_SCSTART, bsz * Int(par[W_SGX]) * Int(par[W_SGY]) + 1, sq2)
         if fg:
             ex.run(RP_FG_SIM, bsz * (nobs if request.mode == RP_MODE_F else n), q)
         elif request.corr == RP_CORR_SQUIDPY:
-            ex.run(RP_LPAIR_SIM, bsz * nobs, q)
+            ex.run(RG_LPAIR_SIM if sgrid else RP_LPAIR_SIM, bsz * nobs, q)
         else:
-            ex.run(RP_KROW_SIM, bsz * nobs, q)
+            ex.run(RG_KROW_SIM if sgrid else RP_KROW_SIM, bsz * nobs, q)
         var sq = q
         sq.n4 = r0
         ex.run(RP_STAT_SIM, bsz * s, sq)
