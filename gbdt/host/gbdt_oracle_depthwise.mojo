@@ -203,6 +203,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TAllowedRows,
     TSplitConstraints,
 )
+from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.options.catboost_options import (
     SCORE_FUNCTION_COSINE,
     SCORE_FUNCTION_L2,
@@ -1615,6 +1616,7 @@ def gbdt_host_fit_non_symmetric(
     group_sizes: List[Int] = List[Int](),
     eval_group_sizes: List[Int] = List[Int](),
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtHostNsModel:
     """`train` then `fit_with_test`'s non-symmetric arm on the covered
     configuration (see the module docstring), numeric columns: the grid,
@@ -1662,9 +1664,12 @@ def gbdt_host_fit_non_symmetric(
     var test_cindex = List[UInt32]()
     if eval.n_rows > 0:
         test_cindex = _binarize_columns(eval.x_colmajor, eval.n_rows, n_features, grid, layout)
+    # (numeric columns are the input features one for one, so the fit's
+    # split constraints, given over input features, apply as they are)
     return _ns_fit_core(
         cindexes, 0, y, n_rows, n_features, grid, layout, one_hot, params,
         eval, test_cindex, start, weights, group_sizes, eval_group_sizes, eval_at,
+        split_constraints,
     )
 
 
@@ -2262,6 +2267,7 @@ def gbdt_ctr_host_fit_non_symmetric(
     group_sizes: List[Int] = List[Int](),
     eval_group_sizes: List[Int] = List[Int](),
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtCtrHostNsFit:
     """`train` with `cat_features` / `one_hot_features` columns, then
     `fit_with_test`'s non-symmetric arm, Plain boosting: the columns, grids,
@@ -2308,10 +2314,20 @@ def gbdt_ctr_host_fit_non_symmetric(
             " implemented for grow_policy='SymmetricTree'; got "
             + grow_policy_name(params.policy)
         )
+    # The split constraints over the learner's columns, as the device fit
+    # maps them (`gbdt/train.mojo`, the same body). Built only by a fit that
+    # carries constraints.
+    var fit_constraints = List[TSplitConstraints]()
+    if len(split_constraints) > 0:
+        fit_constraints.append(
+            split_constraints_on_columns(
+                split_constraints[0], shape.column_src, n_features
+            )
+        )
     var model = _ns_fit_core(
         cindexes, shape.est_perm, y, n_rows, shape.n_columns, grid,
         shape.layout, one_hot, params, eval, test_cindex, start, weights,
-        group_sizes, eval_group_sizes, eval_at,
+        group_sizes, eval_group_sizes, eval_at, fit_constraints,
     )
     return GbdtCtrHostNsFit(model^, one_hot^, tables^, shape.ctr_column_count)
 
