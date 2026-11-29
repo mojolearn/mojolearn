@@ -23,7 +23,9 @@ from x_prep.scorecard import (
     SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit, sc_apply_unit,
     sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
     sc_logit_entries, sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit,
+    sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
 )
+from x_linear.team import team_barrier
 
 comptime SC_TPB = 128
 
@@ -104,11 +106,41 @@ def sc_psi_kernel(e: ScF, ne: Int32, act: ScF, na: Int32, d: Int32, nb: Int32, m
 
 
 def sc_ks_kernel(s1: ScF, s2: ScF, ylab: ScI, n1: Int32, n2: Int32, d: Int32, alternative: Int32, method: Int32,
-                 labelled: Int32, u: ScU, w: ScF, outi: ScI, outf: ScF):
+                 labelled: Int32, u: ScU, outi: ScI, outf: ScF):
     var j = _tid()
     if j < Int(d):
-        sc_ks_unit(j, s1, s2, ylab, Int(n1), Int(n2), Int(d), Int(alternative), Int(method), labelled != 0, u, w,
+        sc_ks_unit(j, s1, s2, ylab, Int(n1), Int(n2), Int(d), Int(alternative), Int(method), labelled != 0, u,
                    outi, outf)
+
+
+def sc_ks_exact_kernel(alternative: Int32, outi: ScI, outf: ScF, w: ScF, stride: Int32):
+    """One block per column (lane gbdt-gaps-1): the exact p-value's tiles, one anti-diagonal after another, the
+    tiles of a diagonal across the block's threads, a block barrier that orders device memory between diagonals
+    (x_linear/team.mojo `team_barrier`). Every thread of the block reads the same method word and lattice size,
+    so every thread meets every barrier."""
+    var j = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var nt = Int(block_dim.x)
+    var oi = outi + j * SC_KS_OI
+    var live = sc_ks_exact_live(oi)
+    if live:
+        if tid == 0:
+            sc_ks_exact_init_unit(j, Int(alternative), outi, w, Int(stride))
+        team_barrier()
+        var rows_t = sc_ks_exact_tiles(Int(oi[2]))
+        var cols_t = sc_ks_exact_tiles(Int(oi[3]))
+        if rows_t > 0 and cols_t > 0:
+            for diag in range(rows_t + cols_t - 1):
+                var a_lo = max(0, diag - (cols_t - 1))
+                var a_hi = min(diag, rows_t - 1)
+                var q = tid
+                while q <= a_hi - a_lo:
+                    var a_ = a_lo + q
+                    sc_ks_exact_tile_unit(j, a_, diag - a_, Int(alternative), outi, w, Int(stride))
+                    q += nt
+                team_barrier()
+    if tid == 0:
+        sc_ks_exact_end_unit(j, outi, outf, w, Int(stride))
 
 
 def sc_logit_row_kernel(x: ScF, y: ScI, beta: ScF, n: Int32, pf: Int32, icpt: Int32, wrow: ScF):
@@ -366,14 +398,22 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     elif n2 * d > 0:
         ctx.enqueue_copy(dst_buf=d2, src_ptr=_f(a[1]))
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * total, 1))
-    var dw = ctx.enqueue_create_buffer[DType.float32](max(d * (total + 1), 1))
+    # the exact p-value's edge row and column per column (x_prep/scorecard.mojo sc_ks_exact_words: n1 + n2 + 2)
+    var stride = total + 2
+    var dw = ctx.enqueue_create_buffer[DType.float32](max(d * stride, 1))
     var doi = ctx.enqueue_create_buffer[DType.int32](max(d * SC_KS_OI, 1))
     var dof = ctx.enqueue_create_buffer[DType.float32](max(d * SC_KS_OF, 1))
     ctx.enqueue_function[sc_ks_kernel](
         d1.unsafe_ptr(), d2.unsafe_ptr(), dlab.unsafe_ptr(), Int32(n1), Int32(n2), Int32(d), Int32(p[3]),
-        Int32(p[4]), Int32(1 if labelled else 0), du.unsafe_ptr(), dw.unsafe_ptr(), doi.unsafe_ptr(),
+        Int32(p[4]), Int32(1 if labelled else 0), du.unsafe_ptr(), doi.unsafe_ptr(),
         dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
+    # the exact p-value (lane gbdt-gaps-1): one block per column, in stream order after the statistic
+    if d > 0:
+        ctx.enqueue_function[sc_ks_exact_kernel](
+            Int32(p[3]), doi.unsafe_ptr(), dof.unsafe_ptr(), dw.unsafe_ptr(), Int32(stride),
+            grid_dim=d, block_dim=SC_TPB,
+        )
     if d > 0:
         ctx.enqueue_copy(dst_ptr=_i(a[2]), src_buf=doi)
         ctx.enqueue_copy(dst_ptr=_f(a[3]), src_buf=dof)
