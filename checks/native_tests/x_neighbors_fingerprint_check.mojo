@@ -12,13 +12,16 @@
     (self left out) equal a brute-force sort of the distance matrix by (distance, index), ties planted
     radius: the CSR equals the distance matrix filtered at the radius, columns ascending, self left out
     the refusals of n_neighbors, the metric name and the widths
+    the estimators' route (lane chem-graph-3): metric codes, the fitted k-NN query, the RadiusNeighbors
+    query in its three steps against `fp_radius_run`, the query admission
 
 Nothing is read from a fixture pack: every fingerprint is generated here by a fixed integer recurrence.
 """
 from core.neighbors_native_driver import XnDriver
 from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_pairs_run, fp_knn_run, fp_radius_run, fp_metric_word, fp_neighbors_check,
-    fp_width_check,
+    fp_width_check, KNN_DIST_FP_TANIMOTO, KNN_DIST_FP_MINMAX, fp_knn_metric_code, fp_knn_metric_word,
+    fp_knn_fitted_run, fp_query_admit_run, fp_radius_request_check, fp_radius_count_run, fp_radius_emit_run,
 )
 from x_neighbors.fp_items import FP_TANIMOTO, FP_MINMAX
 from x_neighbors.native_descriptor_host import xn_native_v1
@@ -202,6 +205,63 @@ def test_refusals() raises:
         refused += 1 if String(error).find("same fingerprint length") >= 0 else 0
     require(refused == 4, "refusals: " + String(refused) + " of 4")
     require(fp_metric_word("jaccard", "check") == FP_TANIMOTO, "'jaccard' is 'tanimoto'")
+
+
+def test_estimator_route() raises:
+    """Lane chem-graph-3: the RUN the estimators call. The metric codes; the fitted k-NN query
+    (`fp_knn_fitted_run`) equals `fp_knn_run` without self-exclusion; the RadiusNeighbors query (refusals,
+    query admission, counting pass, emit straight into caller storage) equals `fp_radius_run` with self
+    kept; the query admission checks MinMax queries but never the fitted rows again."""
+    require(fp_knn_metric_code("tanimoto") == KNN_DIST_FP_TANIMOTO and fp_knn_metric_code("jaccard")
+            == KNN_DIST_FP_TANIMOTO and fp_knn_metric_code("minmax") == KNN_DIST_FP_MINMAX
+            and fp_knn_metric_code("euclidean") == -1, "k-NN fingerprint metric codes")
+    require(fp_knn_metric_word(KNN_DIST_FP_MINMAX) == FP_MINMAX and fp_knn_metric_word(KNN_DIST_FP_TANIMOTO)
+            == FP_TANIMOTO, "k-NN fingerprint metric words")
+    var drv = XnDriver(xn_native_v1)
+    var lib = _bytes(300, 16, UInt64(41), 2)
+    var q = _bytes(7, 16, UInt64(43), 2)
+    var rows = FpRows(Int(q.unsafe_ptr()), Int(lib.unsafe_ptr()), 7, 300, 16, FP_TANIMOTO)
+    var k = 6
+    var a_d = List[Float32](length=7 * k, fill=Float32(-1))
+    var a_i = List[Int32](length=7 * k, fill=Int32(-2))
+    var b_d = List[Float32](length=7 * k, fill=Float32(-1))
+    var b_i = List[Int32](length=7 * k, fill=Int32(-2))
+    fp_knn_run(drv, rows, Int(a_d.unsafe_ptr()), Int(a_i.unsafe_ptr()), k, False, "check")
+    fp_knn_fitted_run(drv, rows, Int(b_d.unsafe_ptr()), Int(b_i.unsafe_ptr()), k, "check")
+    for e in range(7 * k):  # small-loop: every slot
+        require(a_i[e] == b_i[e] and a_d[e] == b_d[e], "fitted k-NN slot " + String(e))
+    var radius = Float64(0.75)
+    var p1 = List[Int32](length=8, fill=Int32(-1))
+    var whole = fp_radius_run(drv, rows, Int(p1.unsafe_ptr()), radius, False, "check")
+    var p2 = List[Int32](length=8, fill=Int32(-1))
+    fp_radius_request_check("check", rows, radius)
+    fp_query_admit_run(drv, rows, "check")
+    var plan = fp_radius_count_run(drv, rows, Int(p2.unsafe_ptr()), radius, False)
+    require(plan.nnz == whole.nnz and plan.nnz > 0, "radius counts " + String(plan.nnz) + " vs " + String(whole.nnz))
+    var ids = List[Int32](length=plan.nnz, fill=Int32(-1))
+    var dist = List[Float32](length=plan.nnz, fill=Float32(-1))
+    fp_radius_emit_run(drv, rows, plan, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
+    for r in range(8):  # small-loop: the row offsets
+        require(p1[r] == p2[r], "radius indptr " + String(r))
+    for e in range(plan.nnz):  # small-loop: every entry
+        require(ids[e] == whole.indices[e] and dist[e] == whole.data[e], "radius entry " + String(e))
+    _ = plan^
+    # the query admission: a negative MinMax query is refused; the fitted rows as queries are not re-read
+    var counts: List[Float32] = [1, 2, 0, -1, 0, 0]
+    var good: List[Float32] = [1, 2, 0]
+    var refused = False
+    try:
+        fp_query_admit_run(drv, FpRows(Int(counts.unsafe_ptr()), Int(good.unsafe_ptr()), 2, 1, 3, FP_MINMAX), "check")
+    except error:
+        refused = String(error).find("finite non-negative counts") >= 0
+    require(refused, "a negative MinMax query count was not refused")
+    fp_query_admit_run(drv, FpRows(Int(counts.unsafe_ptr()), Int(counts.unsafe_ptr()), 2, 2, 3, FP_MINMAX), "check")
+    var size_refused = False
+    try:
+        fp_radius_request_check("check", rows, Float64(-0.5))
+    except error:
+        size_refused = String(error).find("radius") >= 0
+    require(size_refused, "a negative radius was not refused")
 
 
 def main() raises:
