@@ -26,6 +26,7 @@ from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_validate_unpack import classical_view
 from bindings.gp_query_x_door import GpQuery, gp_query, gp_query_address, gp_query_scan
+from bindings.gp_fp_words_unpack import gp_fp_words_source
 from gaussian_process.gp_query_x_run import gp_query_refuse
 # thin-unpack-kit (2026-11-11): one C-API read per scalar parameter in place
 # of a call of the builtin bool/int/float (same semantics and exceptions).
@@ -291,7 +292,8 @@ def _gpr_fit(model: PythonObject, args: GPArgumentPins, context: PythonObject) r
     var b = native_loaded_module("builtins")
     _gpr_validate(model, context)
     var fields = py_fields(model)
-    var source = admit_family(args[1], 2, "X", context).array
+    # lane api-gaps-nn: packed fingerprint words under a Tanimoto-only kernel (bindings/gp_fp_words_unpack.mojo)
+    var source = admit_family(gp_fp_words_source(fields, args[1], context), 2, "X", context).array
     var nk = gp_keys()
     py_setitem(fields, nk[].k_input_copied_, PythonObject(not (source is args[1])))
     var x = gp_fit_owned(source, args[1], context)
@@ -402,7 +404,7 @@ def _gpr_query(fields: PythonObject, source: PythonObject, context: PythonObject
     status word calls gp_query_scan."""
     # The public door already admitted this X as C-order float32 and
     # registered it (bindings/gp_svm_records.mojo): no second snapshot.
-    var q = gp_query(source, "GaussianProcessRegressor", context, entry_tests)
+    var q = gp_query(gp_fp_words_source(fields, source, context), "GaussianProcessRegressor", context, entry_tests)
     var nk = gp_keys()
     var fitted = Int(py=py_item(fields, nk[].k_n_features_in_))
     if q.cols != fitted:

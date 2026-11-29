@@ -47,6 +47,7 @@ from bindings.gp_common_native_pack import gp_extension, gp_f32
 from bindings.gp_labels_native_door import gp_encode_labels, gp_decode_labels
 from bindings.gp_svm_gp_state_door import gp_kernel_arrays_reused, gp_x_known
 from bindings.gp_query_x_door import GpQuery, gp_query, gp_query_address, gp_query_scan
+from bindings.gp_fp_words_unpack import gp_fp_words_source
 from gaussian_process.gp_query_x_run import gp_query_refuse
 from bindings.fitted_resident_door import fitted_resident_drop, fitted_reads_stored
 from bindings.gp_resident_boundary_unpack import gp_resident_lease
@@ -388,7 +389,8 @@ def _gpc_fit(model: PythonObject, args: GPArgumentPins, context: PythonObject) r
     classical_connect_numpy(context)
     gpc_validate(model, context)
     var fields = py_fields(model)
-    var source = admit_family(args[2], 2, "X", context).array
+    # lane api-gaps-nn: packed fingerprint words under a Tanimoto-only kernel (bindings/gp_fp_words_unpack.mojo)
+    var source = admit_family(gp_fp_words_source(fields, args[2], context), 2, "X", context).array
     var nk = gp_keys()
     py_setitem(fields, nk[].k_input_copied_, PythonObject(not (source is args[2])))
     var x = gp_fit_owned(source, args[2], context)
@@ -438,7 +440,7 @@ def _gpc_query(fields: PythonObject, source: PythonObject, context: PythonObject
         raise Error(String(_NAME) + ": call fit() or load() first")
     # The public door already admitted this X as C-order float32 and
     # registered it (bindings/gp_svm_records.mojo): no second snapshot.
-    var q = gp_query(source, "GaussianProcessClassifier", context, entry_tests)
+    var q = gp_query(gp_fp_words_source(fields, source, context), "GaussianProcessClassifier", context, entry_tests)
     var fitted = Int(py=py_item(fields, nk[].k_n_features_in_))
     if q.cols != fitted:
         raise Error(String(_NAME) + ": X has " + String(q.cols) + " features, fit saw " + String(fitted))

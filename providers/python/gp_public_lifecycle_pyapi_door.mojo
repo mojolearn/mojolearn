@@ -16,6 +16,7 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_validate_unpack import classical_check_y, classical_estimator_name
 from bindings.classical_validate_run import classical_check_width
 from bindings.admitted_input_unpack import admit_x_unrecorded
+from bindings.gp_fp_words_unpack import gp_fp_words_source
 from bindings.device_rows_door import door_is_device_rows
 from bindings.gp_argument_pins_unpack import GPArgumentPins
 from bindings.classical_exceptions_door import classical_require_fitted
@@ -328,7 +329,10 @@ def gp_public_operation(model: PythonObject, operation: Int, args: PythonObject,
                 deferred = True
                 values.set(x_index, fx.array)
         else:
-            var ax = admit_x_unrecorded(source, name, context, defer_finite=query)
+            # lane api-gaps-nn: a Tanimoto-only kernel on unsigned words reads them as packed bits
+            # (bindings/gp_fp_words_unpack.mojo; every other X is returned as it is, one type test)
+            var x_in = gp_fp_words_source(fields, source, context)
+            var ax = admit_x_unrecorded(x_in, name, context, defer_finite=query)
             admitted_x = py_present(ax.array)
             deferred = not ax.finite
             input_copied = not (ax.array is source)
