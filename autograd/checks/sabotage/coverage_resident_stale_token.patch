@@ -10,7 +10,7 @@ diff --git a/bindings/sequential_execution_pack.mojo b/bindings/sequential_execu
 
 
  def _sequential_resident_block(mut mods: NativeModules, model: PythonObject, fields: PythonObject,
-@@ -714,7 +714,7 @@ def _sequential_resident_block(mut mods: NativeModules, model: PythonObject, fields: PythonObject,
+@@ -718,7 +718,7 @@ def _sequential_resident_block(mut mods: NativeModules, model: PythonObject, fields: PythonObject,
              var offset = 0
              same = key[].matches(params, offset) and key[].matches(layers, offset) and key[].complete(offset)
              var kept = Int(py=record[2])

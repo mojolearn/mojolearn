@@ -703,6 +703,10 @@ def _sequential_resident_block(mut mods: NativeModules, model: PythonObject, fie
     var b = native_loaded_module("builtins")
     if py_type(params) is not py_item(context, nk[].k_ndarray):
         return List[Int]()
+    if py_type(params.base) is py_item(context, nk[].k_ndarray):
+        # lane fp16-storage-1: a view of another array (`model.params_ = w[:]`): an edit through that array would
+        # not be seen by the read-only mark, so this call keeps no block (the per-call copy, as before)
+        return List[Int]()
     var layers = py_item(fields, nk[].k__layers)
     var token = 0
     var record = prepared_get(mods, _SEQ_RESIDENT_BLOCK_SLOT, model)
