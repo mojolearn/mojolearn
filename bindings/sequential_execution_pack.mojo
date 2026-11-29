@@ -683,7 +683,10 @@ def _sequential_half_block(mut mods: NativeModules, model: PythonObject, fields:
                            entries: PythonObject, context: PythonObject) raises -> List[Int]:
     """The option words naming the model's device-resident float16 weight block ([owner, token, count,
     MODEL_RESIDENT_MARK], autograd/model_descriptor.mojo), or none (the predict uploads and rounds its own copy, as
-    before): a `device="cpu"` route, a params_ that is not an exact ndarray, a model that takes no weak reference.
+    before): a params_ that is not an exact ndarray, a model that takes no weak reference. Every route records the
+    block, so params_ is read-only after a float16 predict on every device alike; a host executor (`device="cpu"`,
+    the CPU column) ignores the words and rounds its own copy each call (sequence/model_host_dispatch.mojo).
+    `entries` (the model's route) is not read.
 
     The record is (identity key of params_ and of the layer list with its items, token, generation word). It is
     valid while params_ and the layer list are the very objects it was made from, the model's generation word is
@@ -694,9 +697,6 @@ def _sequential_half_block(mut mods: NativeModules, model: PythonObject, fields:
     one flag read; no pass over the parameters."""
     var nk = sequential_keys()
     var b = native_loaded_module("builtins")
-    var vendor = py_get(entries, nk[].k__sequential_checked_vendor)
-    if vendor is not None and py_type(vendor) is b.str and String(vendor) == "cpu":
-        return List[Int]()
     if py_type(params) is not py_item(context, nk[].k_ndarray):
         return List[Int]()
     var layers = py_item(fields, nk[].k__layers)
