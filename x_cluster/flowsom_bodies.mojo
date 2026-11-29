@@ -21,7 +21,7 @@ x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the 
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
 from x_cluster.post_bodies import order_key
-from x_cluster.harmony_bodies import hm_chunk, hm_fold
+from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
 
 # R FlowSOM's `distf` codes
 comptime FS_MANHATTAN = 1
@@ -483,3 +483,23 @@ def fs_cc_consensus_cell(pos: IPtr, lab: IPtr, reps: Int, ms: Int, m: Int, cons:
 def fs_gather_cell(src: IPtr, idx: IPtr, dst: IPtr, i: Int):
     """dst[i] = src[idx[i]] (each row's metacluster through its code)."""
     dst[i] = src[Int(idx[i])]
+
+
+# ---------------------------------------------------------------- scratch sizes (sizes only: the same on every column)
+@always_inline
+def fs_sums_chunks(n: Int, m: Int, d: Int) -> Int:
+    """The chunk count of the code sums' fold (`hm_parts` over m (d + 1) output words)."""
+    return hm_parts(n, m * (d + 1))
+
+
+@always_inline
+def fs_sums_words(n: Int, m: Int, d: Int) -> Int:
+    return fs_sums_chunks(n, m, d) * m * (d + 1)
+
+
+@always_inline
+def fs_moment_words(n: Int, d: Int) -> Int:
+    """Words of the moments' parts slot: the larger of the mean's and the covariance's."""
+    var wm = hm_parts(n, d) * d
+    var wc = hm_parts(n, d * d) * d * d
+    return wm if wm > wc else wc
