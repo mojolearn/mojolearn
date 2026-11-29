@@ -98,7 +98,7 @@ def test_vpc_refusals():
 
 
 def _npde_oracle(obs, sim, ids):
-    """The npde package's Cholesky decorrelation per subject, pd boundary 1/K."""
+    """The npde package's Cholesky decorrelation per subject, pd boundary 1/(2K) (npde compute_npde.R:98)."""
     k = sim.shape[0]
     pde = np.empty(obs.size)
     for i in np.unique(ids):
@@ -110,7 +110,7 @@ def _npde_oracle(obs, sim, ids):
         yo = linv @ (obs[m] - e)
         yd = (linv @ (ys - e).T).T
         p = (yd < yo).mean(0)
-        pde[m] = np.clip(p, 1 / k, 1 - 1 / k)
+        pde[m] = np.clip(p, 1 / (2 * k), 1 - 1 / (2 * k))
     return pde
 
 
@@ -127,7 +127,7 @@ def test_npde_matches_the_reference_decorrelation():
     want = _npde_oracle(obs, sim, ids)
     # one replicate on either side of an observation is the float32 decorrelation's margin
     assert np.max(np.abs(out["pde"] - want)) <= 2.0 / 400
-    np.testing.assert_allclose(out["pd"], np.clip((sim < obs).mean(0), 1 / 400, 1 - 1 / 400), atol=1e-6)
+    np.testing.assert_allclose(out["pd"], np.clip((sim < obs).mean(0), 1 / 800, 1 - 1 / 800), atol=1e-6)
     t = out["npde_tests"]
     assert t["n"] == 60
     np.testing.assert_allclose(t["mean"], out["npde"].mean(), rtol=1e-4, atol=1e-5)

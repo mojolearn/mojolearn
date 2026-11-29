@@ -317,13 +317,13 @@ def pmx_lower_bound_u32(keys: PU, lo_in: Int, hi_in: Int, value: UInt32) -> Int:
 
 @always_inline
 def pmx_pd_value(below: Int, k: Int) -> Float32:
-    """below / K with the npde package's boundary rule: 0 becomes 1/K and 1 becomes 1 - 1/K, so the normal
-    quantile is finite."""
+    """below / K with the npde package's boundary rule (ties=TRUE): 0 becomes 1/(2K) and 1 becomes 1 - 1/(2K), so
+    the normal quantile is finite (npde R compute_npde.R:98-99, compute_pd.R:88; lane final-pmx: was 1/K)."""
     var kf = Float32(k)
     if below <= 0:
-        return _nd_div(Float32(1), kf)
+        return _nd_div(Float32(1), _nd_mul(Float32(2), kf))
     if below >= k:
-        return _nd_sub(Float32(1), _nd_div(Float32(1), kf))
+        return _nd_sub(Float32(1), _nd_div(Float32(1), _nd_mul(Float32(2), kf)))
     return _nd_div(Float32(below), kf)
 
 

@@ -123,7 +123,7 @@ def npde(observed, simulated, ids, *, decorr_method="cholesky", lloq=None, cens_
     Follows the npde R package: for each subject the simulated replicates give the mean vector and the
     covariance of its observations; the observed and the simulated vectors are decorrelated by that
     covariance, the prediction distribution error of each observation is the fraction of replicates
-    below it (0 and 1 replaced by 1/K and 1 - 1/K), and NPDE is its standard normal quantile. NPD is
+    below it (0 and 1 replaced by 1/(2K) and 1 - 1/(2K)), and NPDE is its standard normal quantile. NPD is
     the same without decorrelation. The summary tests are the package's ``gof.test``: a t-test of mean
     0, a chi-square (Fisher) test of variance 1, the Shapiro-Wilk test of normality and the global test
     (three times the smallest p-value, at most 1).

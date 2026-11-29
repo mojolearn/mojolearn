@@ -8,7 +8,7 @@ table runs across the host cores.
             the inverse square root of diag(4, 9) is diag(1/2, 1/3)
     unit 1  type 7 quantiles of 1, 2, 3, 4 (R's `quantile(1:4, c(0, .25, .5, 1))` = 1, 1.75, 2.5, 4) through the
             host segmented quantile, two segments and an excluded value; a censored (-inf) neighbour gives NaN
-    unit 2  the pd boundary rule (0 -> 1/K, K -> 1 - 1/K) and one subject's pde by hand: one observation y = 2.5,
+    unit 2  the pd boundary rule (0 -> 1/(2K), K -> 1 - 1/(2K)) and one subject's pde by hand: one observation y = 2.5,
             replicates 1, 2, 3, 4 (mean 2.5, two decorrelated replicates below) -> 0.5, for both decorrelations
     unit 3  the test functions: lgamma(5) = log 24; P(chi2_2 <= 2) = 1 - e^-1 = 0.6321206;
             P(|T_10| >= 2) = 0.0733880 (R `2 * pt(-2, 10)`); Shapiro-Wilk of 1, 2, 4: W = 27 / 28 = 0.9642857 and
@@ -84,8 +84,9 @@ def _unit_quantiles() raises:
 
 
 def _unit_npde() raises:
-    _near(Float64(pmx_pd_value(0, 10)), 0.1, 1e-7, "pd 0")
-    _near(Float64(pmx_pd_value(10, 10)), 0.9, 1e-7, "pd K")
+    # npde R compute_npde.R:98-99 (ties=TRUE): 0 -> 1/(2K), 1 -> 1 - 1/(2K)
+    _near(Float64(pmx_pd_value(0, 10)), 0.05, 1e-7, "pd 0")
+    _near(Float64(pmx_pd_value(10, 10)), 0.95, 1e-7, "pd K")
     _near(Float64(pmx_pd_value(3, 10)), 0.3, 1e-7, "pd 3")
     for method in range(2):  # small-loop(over the two decorrelations)
         var y: List[Float32] = [2.5]
