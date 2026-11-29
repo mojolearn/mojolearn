@@ -738,7 +738,7 @@ trait WalkPasses:
         ...
 
 
-struct PlainWalk(WalkPasses):
+struct PlainWalk(Movable, WalkPasses):
     """The unconstrained walk's two launches (see `WalkPasses`)."""
 
     var unused: Int

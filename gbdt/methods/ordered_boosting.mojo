@@ -119,7 +119,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu import block_idx, block_dim, thread_idx
 from std.math import isfinite, sqrt
 from std.memory import bitcast, unsafe_memcpy, stack_allocation
-from gbdt.methods.leaves_estimation.device_walker import enqueue_scale_in_place
+from gbdt.methods.leaves_estimation.device_walker import (
+    PlainWalk,
+    enqueue_scale_in_place,
+)
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
@@ -1662,10 +1665,12 @@ struct _OrderedPending(Movable):
     (`_ordered_estimate_prepare`); the estimator's state lives here until
     the batch's closing drain."""
 
-    var est: PendingEstimation
+    var est: PendingEstimation[PlainWalk]
     var apply_size: Int
 
-    def __init__(out self, var est: PendingEstimation, apply_size: Int):
+    def __init__(
+        out self, var est: PendingEstimation[PlainWalk], apply_size: Int
+    ):
         self.est = est^
         self.apply_size = apply_size
 
@@ -1724,7 +1729,8 @@ def _ordered_estimate_prepare(
         slot.row_index, y, weights, True, cursor, opts.objective,
         opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
         opts.l2_leaf_reg, sm_count, opts.leaf_method, est_ws, arena,
-        walker_times, staged=True, iterations=opts.leaf_iterations,
+        walker_times, PlainWalk(), staged=True,
+        iterations=opts.leaf_iterations,
         one_step_device=IDN_ORD_ONE_STEP_DEVICE,
     )
     est_times.end(ctx, "est.estimate_and_apply")
