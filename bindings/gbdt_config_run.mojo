@@ -28,6 +28,7 @@ independent work to split across cores.
 """
 from std.memory import bitcast
 from gbdt.trees_gbdt_fit_run import GbdtOrderedFacts, gbdt_auto_rate, gbdt_check_ordered_options
+from gbdt.options.split_constraints_request import SplitConstraintsRequest, split_constraints_text
 
 #: the request's unset float sentinel (`_params`' `f(None)`)
 comptime GBDT_UNSET = -1.0
@@ -108,6 +109,11 @@ struct GbdtConfig(Copyable, Movable):
     # which builds the texts only for an Ordered fit.
     var ordered_texts: Bool
     var ordered: GbdtOrderedFacts
+    # The split constraints' request string (monotone_constraints,
+    # interaction_constraints, reg_alpha, max_delta_step, monotone_penalty;
+    # `gbdt/options/split_constraints_request.mojo`), empty for a fit that
+    # sets none of them: then no ninth option string is sent.
+    var constraints: String
 
     def __init__(out self):
         self.loss = String("")
@@ -164,6 +170,7 @@ struct GbdtConfig(Copyable, Movable):
         self.ordered_texts = False
         self.ordered = GbdtOrderedFacts(True, False, False, False, True, False, False, False, String(""),
                                         String(""), String(""))
+        self.constraints = String("")
 
 
 struct GbdtWords(Movable):
@@ -330,7 +337,53 @@ def gbdt_fit_options(config: GbdtConfig, n_rows: Int) raises -> GbdtOptions:
         strs.append(String("Ordered"))
         strs.append(String(bitcast[DType.uint64](config.fold_len)))
         strs.append(String(config.fold_block if config.fold_block_set else 0))
+    if config.constraints != "":
+        # The split constraints are the NINTH string, so the eight before it
+        # are sent in full: the border type, then the Plain fold strings
+        # (the values an image reads when they are absent).
+        if len(strs) == 4:
+            strs.append(config.border)
+        if len(strs) == 5:
+            strs.append(String("Plain"))
+            strs.append(String(bitcast[DType.uint64](Float64(2.0))))
+            strs.append(String(0))
+        strs.append(config.constraints)
     return GbdtOptions(boosting^, strs^)
+
+
+def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequest, newton_code: Int):
+    """A fit's split constraints into its config, once per fit and only
+    for a fit whose estimator sets one (the door's `gbdt_config`): the
+    request string, and the two settings the constrained learner needs that
+    the caller left unset.
+
+    - `leaf_estimation_method` unset resolves to Newton (`newton_code`): the
+      constrained leaf walk is Newton's or Gradient's, and the value bounds
+      of monotone_constraints are Newton steps.
+    - `leaf_estimation_iterations` unset resolves to 1 with `reg_alpha`
+      above 0 (the one-step soft threshold of XGBoost and LightGBM).
+
+    An explicit value is never changed; the constructor refused the ones
+    the constrained learner cannot run, and the fit's native admission
+    refuses them again. A request that sets nothing changes nothing."""
+    if not request.active():
+        return
+    config.constraints = split_constraints_text(request)
+    if config.method_code < 0:
+        config.method_code = newton_code
+    if request.reg_alpha > 0.0 and config.leaf_iters < 0:
+        config.leaf_iters = 1
+
+
+def gbdt_apply_scale_pos_weight(mut config: GbdtConfig, weight: Float64) raises:
+    """`scale_pos_weight=w` is `class_weights=[1.0, w]`: one mechanism (the
+    class-weight slots of the request), two spellings. Giving both is
+    refused (the constructor refuses it first)."""
+    if len(config.class_weights) != 0:
+        raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "
+                    + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
+    config.class_weights.append(1.0)
+    config.class_weights.append(weight)
 
 
 # ------------------------------------------------- the member's words
@@ -471,6 +524,7 @@ def gbdt_config_words(config: GbdtConfig) -> List[Float64]:
     _put_str(w, config.ordered.loss_str)
     _put_str(w, config.ordered.loss_repr)
     _put_str(w, config.ordered.score_str)
+    _put_str(w, config.constraints)
     return w^
 
 
@@ -545,6 +599,7 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.loss_str = r.text()
     c.ordered.loss_repr = r.text()
     c.ordered.score_str = r.text()
+    c.constraints = r.text()
     if r.at != len(r.words):
         raise Error("member ABI: the Gbdt member's parameter words do not match its layout")
     return c^

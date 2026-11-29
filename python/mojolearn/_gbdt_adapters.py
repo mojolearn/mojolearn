@@ -66,7 +66,10 @@ class _GBDTAdapter(PublicOutputsMixin):
                  min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None,
                  feature_fraction=1.0, feature_border_type='GreedyLogSum',
                  boosting_type=None, fold_len_multiplier=2.0,
-                 fold_permutation_block=None, numeric_mode=None, device=None):
+                 fold_permutation_block=None, monotone_constraints=None,
+                 interaction_constraints=None, reg_alpha=0.0, max_delta_step=0.0,
+                 scale_pos_weight=None, monotone_constraints_method='basic',
+                 monotone_penalty=0.0, numeric_mode=None, device=None):
         values = locals().copy()
         values.pop('self')
         for name, value in values.items():  # glue: stores constructor keyword arguments
@@ -175,6 +178,12 @@ class GradientBoostingClassifier(_GBDTAdapter):
         As in :class:`GradientBoosting`.
     feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block
         As in :class:`GradientBoosting`.
+    monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, monotone_constraints_method, monotone_penalty
+        As in :class:`GradientBoosting`: they need ``grow_policy='Depthwise'``
+        or ``'Lossguide'``. Constraints may name features by the column
+        names of the DataFrame passed to ``fit``.
+    scale_pos_weight
+        As in :class:`GradientBoosting` (the classifier only).
     numeric_mode : {'identical', 'fast'} or None, default None
         Numeric mode for this estimator (``'fast'`` on Apple GPUs); None uses
         the process default. Any other value raises ``ValueError``.
@@ -304,6 +313,12 @@ class GradientBoostingRegressor(_GBDTAdapter):
         As in :class:`GradientBoosting`.
     feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block
         As in :class:`GradientBoosting`.
+    monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, monotone_constraints_method, monotone_penalty
+        As in :class:`GradientBoosting`: they need ``grow_policy='Depthwise'``
+        or ``'Lossguide'``. Constraints may name features by the column
+        names of the DataFrame passed to ``fit``.
+    scale_pos_weight
+        As in :class:`GradientBoosting` (the classifier only).
     numeric_mode : {'identical', 'fast'} or None, default None
         Numeric mode for this estimator (``'fast'`` on Apple GPUs); None uses
         the process default. Any other value raises ``ValueError``.

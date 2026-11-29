@@ -821,6 +821,61 @@ class GradientBoosting(_NumericModeMixin):
         ``cat_features``, with ``grow_policy`` 'Depthwise' or 'Lossguide',
         with ``use_pointwise_searcher=True`` or with ``feature_fraction``
         below 1. An explicit value above 1 in those settings is refused.
+    monotone_constraints : sequence of int, dict or str, optional
+        Force the prediction to move in one direction with a feature, the
+        other features held fixed: 1 means it never decreases as the feature
+        grows, -1 that it never increases, 0 leaves the feature free. Give
+        one value per feature in column order (a list or tuple, or XGBoost's
+        text form ``"(1,0,-1)"``), or a dict from a column index or a column
+        name to its value; names are the string column names of the pandas
+        DataFrame passed to ``fit``. As in XGBoost and LightGBM's ``'basic'``
+        method, a split on a constrained feature must order its two sides,
+        and each side is then bounded by their mid-point all the way down.
+        Requires ``grow_policy='Depthwise'`` or ``'Lossguide'`` and
+        ``loss`` ``'RMSE'``, ``'Logloss'`` or ``'CrossEntropy'``. The bounds
+        are Newton steps: with ``score_function`` unset the fit uses
+        ``'NewtonL2'``, and with ``leaf_estimation_method`` unset
+        ``'Newton'``; an explicit ``'Cosine'`` or ``'L2'`` score, or another
+        leaf method, is refused. A constrained feature may not be
+        categorical.
+    interaction_constraints : sequence of sequences or str, optional
+        Groups of features that may appear together on one path of a tree,
+        each a list of column indices or column names, such as
+        ``[[0, 1], [2, 3, 4]]`` (or that list as text, with indices). As in
+        XGBoost, a node may split on the features already used above it and
+        on every feature of each group that contains all of them; a feature
+        in no group can only be combined with itself. Same grow policies and
+        losses as ``monotone_constraints``. Not available when a categorical
+        feature is encoded by target statistics: list such columns in
+        ``one_hot_features``.
+    reg_alpha : float, default 0.0
+        L1 penalty on leaf values (XGBoost's ``reg_alpha``, LightGBM's
+        ``lambda_l1``): a leaf's gradient sum is shrunk toward zero by this
+        amount before the leaf value and the split gain are computed, beside
+        the L2 penalty ``l2_leaf_reg``. Above 0 it needs the same grow
+        policies and losses as ``monotone_constraints`` and one leaf
+        iteration: ``leaf_estimation_iterations`` unset becomes 1, another
+        explicit value is refused.
+    max_delta_step : float, default 0.0
+        Largest absolute value a leaf may take before the learning rate is
+        applied, 0 meaning no limit (XGBoost's ``max_delta_step``). The limit
+        holds for the leaf's final value: with more than one leaf iteration
+        every step is clamped so the accumulated value never leaves it.
+        Above 0 it needs the same grow policies and losses as
+        ``monotone_constraints``.
+    scale_pos_weight : float, optional
+        Weight of the positive class in a binary ``'Logloss'`` fit; the same
+        setting as ``class_weights=[1.0, scale_pos_weight]``, so giving both
+        raises ``ValueError``. None means 1.
+    monotone_constraints_method : {'basic'}, default 'basic'
+        How monotone constraints are enforced. LightGBM's ``'intermediate'``
+        and ``'advanced'`` raise ``NotImplementedError``.
+    monotone_penalty : float, default 0.0
+        LightGBM's ``monotone_penalty``: splits on a constrained feature are
+        forbidden on the first ``int(monotone_penalty)`` levels of a tree,
+        and below them their gain is discounted by a factor that fades with
+        depth, so constrained features are used lower in the tree. Read only
+        with ``monotone_constraints``; a value above 0 without them raises.
     device : {None, "gpu", "cpu"}, default=None
         Where the model is fitted and predicts. None uses this
         installation's device, ``"cpu"`` runs on the CPU and ``"gpu"``
@@ -830,7 +885,8 @@ class GradientBoosting(_NumericModeMixin):
         the name means the same thing: for example ``iterations``,
         ``num_boost_round`` or ``num_trees`` for ``n_estimators``, ``eta`` for
         ``learning_rate``, ``depth`` for ``max_depth``, ``reg_lambda`` or
-        ``lambda_l2`` for ``l2_leaf_reg``, ``random_seed`` or ``seed`` for
+        ``lambda_l2`` for ``l2_leaf_reg``, ``lambda_l1`` for ``reg_alpha``,
+        ``random_seed`` or ``seed`` for
         ``random_state``, ``colsample_bytree`` for ``feature_fraction``,
         ``loss_function`` or ``objective`` for ``loss`` and
         ``categorical_feature`` for ``cat_features``. The value is stored under
@@ -954,6 +1010,13 @@ class GradientBoosting(_NumericModeMixin):
         fold_len_multiplier=2.0,
         fold_permutation_block=None,
         max_ctr_complexity=None,
+        monotone_constraints=None,
+        interaction_constraints=None,
+        reg_alpha=0.0,
+        max_delta_step=0.0,
+        scale_pos_weight=None,
+        monotone_constraints_method="basic",
+        monotone_penalty=0.0,
         *,
         numeric_mode=None,
         device=None,
@@ -975,7 +1038,8 @@ class GradientBoosting(_NumericModeMixin):
             border_build_max_samples, class_weights, permutation_count, ctr_estimation_permutation_id,
             grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction,
             feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block,
-            max_ctr_complexity, device,
+            max_ctr_complexity, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step,
+            scale_pos_weight, monotone_constraints_method, monotone_penalty, device,
             numeric_mode, aliases,
         ), _TREES_CONTEXT)
 
@@ -1301,7 +1365,7 @@ _digest_fields.schema(GradientBoosting, _digest_fields.gbdt_steps(_MODEL_FORMAT)
 
 #: The `trees_gbdt_init` argument order: the constructor's parameters with
 #: `device` last; `numeric_mode` follows them in the call.
-_INIT_NAMES = ('loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'loss_alpha', 'loss_q', 'loss_delta', 'loss_variance_power', 'loss_border', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'cat_features', 'one_hot_features', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'permutation_count', 'ctr_estimation_permutation_id', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'max_ctr_complexity', 'device')
+_INIT_NAMES = ('loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'loss_alpha', 'loss_q', 'loss_delta', 'loss_variance_power', 'loss_border', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'cat_features', 'one_hot_features', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'permutation_count', 'ctr_estimation_permutation_id', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'max_ctr_complexity', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'device')
 
 # The fixed option tables `fit` reads natively (bindings/trees_public_gbdt_fit_door.mojo).
 _native_trees_bridge.register(GradientBoosting, "gbdt", trees_gbdt_tables=dict(

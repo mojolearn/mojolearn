@@ -54,7 +54,9 @@ from bindings.trees_public_gbdt_door import gbdt_table, gbdt_entry_of, _field, _
 from bindings.gbdt_config_run import (
     GbdtConfig, GbdtWords, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_fit_words, gbdt_pad_tail, gbdt_push_int,
     gbdt_fit_options, gbdt_resolved_rate, gbdt_resolved_boosting, gbdt_slot_is_float,
+    gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
+from gbdt.options.split_constraints_request import SplitConstraintsRequest
 from std.memory import unsafe_memcpy
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
 from core.entry_table import EntryRef, entry_ref_vendor
@@ -208,6 +210,212 @@ def _validate_search_options(fields: PythonObject, model: PythonObject, context:
         return gbdt_validate_search_options(facts)
 
 
+# ------------------------------------------------- the split constraints
+#
+# UNPACK of `monotone_constraints`, `interaction_constraints`, `reg_alpha`,
+# `max_delta_step` and `monotone_penalty` (lane gbdt-constraints-4,
+# 2026-11-29): the estimator's stored objects read into the plain request
+# (gbdt/options/split_constraints_request.mojo). The constructor runs it to
+# refuse a malformed value where it is given; a fit that sets a constraint
+# runs it once to build the request string. A fit that sets none never calls
+# anything here. Each loop is over the user's own short parameter (features,
+# groups or the characters of its text form), once per fit.
+
+
+def _scan_int_text(text: String, name: String, mut values: List[Int], mut offsets: List[Int]) raises:
+    """The integers of a constraint given as text, in order, into `values`:
+    XGBoost's `"(1,0,-1)"` for monotone_constraints, and for
+    interaction_constraints XGBoost's `"[[0, 1], [2, 3]]"` or LightGBM's
+    `"[0,1],[2,3]"`. `offsets` takes the index in `values` at which each
+    bracketed group starts (an outer bracket that only holds groups starts
+    none of its own). Anything but digits, signs, spaces, commas, parentheses
+    and square brackets is refused."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var k = 0
+    var in_group = False
+    while k < n:  # driver-loop: over the characters of one parameter string
+        var ch = Int(bytes[k])
+        if ch == 32 or ch == 44 or ch == 40 or ch == 41:
+            k += 1
+        elif ch == 91:
+            if not (in_group and len(offsets) > 0 and offsets[len(offsets) - 1] == len(values)):
+                offsets.append(len(values))
+            in_group = True
+            k += 1
+        elif ch == 93:
+            in_group = False
+            k += 1
+        elif ch == 45 or ch == 43 or (ch >= 48 and ch <= 57):
+            var negative = ch == 45
+            if ch == 45 or ch == 43:
+                k += 1
+            if k >= n or Int(bytes[k]) < 48 or Int(bytes[k]) > 57:
+                raise Error("mojolearn: " + name + " given as text must hold integers, got " + text)
+            var v = 0
+            while k < n and Int(bytes[k]) >= 48 and Int(bytes[k]) <= 57:  # driver-loop: over the digits of one integer
+                v = v * 10 + (Int(bytes[k]) - 48)
+                if v > 1000000000:
+                    raise Error("mojolearn: " + name + " holds an integer that is too large")
+                k += 1
+            values.append(-v if negative else v)
+        else:
+            raise Error("mojolearn: " + name + " given as text must hold integers, got " + text)
+
+
+def _constraint_feature(key: PythonObject, names: PythonObject, resolve: Bool, what: String,
+                        context: PythonObject) raises -> Int:
+    """A feature a constraint names, as its column index: an integer is the
+    index; a string is a column name, looked up in `names` (the column names
+    of the X being fitted, None when X has none). With `resolve` False (the
+    constructor, which has no X) a name is only type-checked and stands as
+    column 0: the constructor reads whether a constraint is set, not where."""
+    var b = _b()
+    var nk = trees_keys()
+    if Bool(py=py_call(b.isinstance, key, b.str)):
+        if not resolve:
+            return 0
+        if names is None:
+            raise Error("mojolearn: " + what + " names feature " + _repr(key) + ", but X has no column names; "
+                        + "fit a pandas DataFrame with string column names or give column indices")
+        for i in range(len(names)):  # driver-loop: over X's column names (a constraint given by name)
+            if Bool(py=names[i] == key):
+                return i
+        raise Error("mojolearn: " + what + " names feature " + _repr(key) + ", which is not a column of X")
+    if _is_bool(key) or not Bool(py=py_call(b.isinstance, key, py_item(context, nk[].k_trees_integral_type))):
+        raise Error("TypeError: " + what + " takes column indices or column names, got " + _repr(key))
+    var index = Int(py=py_call_typed(b.int, key))
+    if index < 0:
+        raise Error("mojolearn: " + what + " column indices must be nonnegative, got " + _repr(key))
+    return index
+
+
+def _constraint_sign(value: PythonObject, context: PythonObject) raises -> Int:
+    """A monotone constraint: 1 (the prediction never decreases in the
+    feature), -1 (never increases) or 0 (free)."""
+    var v = _parsed_real(value, context)
+    if v == 1.0:
+        return 1
+    if v == -1.0:
+        return -1
+    if v == 0.0:
+        return 0
+    raise Error("mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + _repr(value))
+
+
+def gbdt_constraint_request(mono: PythonObject, inter: PythonObject, reg_alpha: Float64, max_delta_step: Float64,
+                            monotone_penalty: Float64, names: PythonObject, resolve: Bool,
+                            context: PythonObject) raises -> SplitConstraintsRequest:
+    """The request of one estimator's constraint parameters.
+
+    `mono`: None; a list or tuple of one sign per feature, by position;
+    XGBoost's text form `"(1,0,-1)"`; or a dict from a column index or a
+    column name to a sign. `inter`: None; a list of groups, each a list of
+    column indices or column names; or the text form of such a list with
+    column indices. Zero signs and empty groups are not sent. `names` and
+    `resolve`: see `_constraint_feature`."""
+    var b = _b()
+    var r = SplitConstraintsRequest()
+    r.reg_alpha = reg_alpha
+    r.max_delta_step = max_delta_step
+    r.monotone_penalty = monotone_penalty
+    if mono is not None:
+        if Bool(py=py_call(b.isinstance, mono, b.str)):
+            var signs = List[Int]()
+            var unused = List[Int]()
+            _scan_int_text(String(py=mono), "monotone_constraints", signs, unused)
+            r.monotone_length = len(signs)
+            for i in range(len(signs)):  # driver-loop: over the signs of the text form
+                if signs[i] < -1 or signs[i] > 1:
+                    raise Error("mojolearn: monotone_constraints entries must be -1, 0 or 1, got "
+                                + String(signs[i]))
+                if signs[i] != 0:
+                    r.monotone_features.append(i)
+                    r.monotone_signs.append(signs[i])
+        elif Bool(py=py_call(b.isinstance, mono, b.dict)):
+            var keys = py_call(b.list, mono)
+            for i in range(len(keys)):  # driver-loop: over the constrained features of the dict form
+                var sign = _constraint_sign(py_item(mono, keys[i]), context)
+                var feature = _constraint_feature(keys[i], names, resolve, "monotone_constraints", context)
+                if sign != 0:
+                    r.monotone_features.append(feature)
+                    r.monotone_signs.append(sign)
+        else:
+            var listed = py_call(b.list, mono)
+            r.monotone_length = len(listed)
+            for i in range(len(listed)):  # driver-loop: over the signs given by position
+                var sign = _constraint_sign(listed[i], context)
+                if sign != 0:
+                    r.monotone_features.append(i)
+                    r.monotone_signs.append(sign)
+    if inter is not None:
+        if Bool(py=py_call(b.isinstance, inter, b.str)):
+            var text_members = List[Int]()
+            var starts = List[Int]()
+            _scan_int_text(String(py=inter), "interaction_constraints", text_members, starts)
+            for g in range(len(starts)):  # driver-loop: over the groups of the text form
+                var first = starts[g]
+                var last = starts[g + 1] if g + 1 < len(starts) else len(text_members)
+                if last == first:
+                    continue
+                if len(r.group_offsets) == 0:
+                    r.group_offsets.append(0)
+                for m in range(first, last):  # driver-loop: over one group's features
+                    if text_members[m] < 0:
+                        raise Error("mojolearn: interaction_constraints column indices must be nonnegative")
+                    r.group_features.append(text_members[m])
+                r.group_offsets.append(len(r.group_features))
+        else:
+            var groups = py_call(b.list, inter)
+            for g in range(len(groups)):  # driver-loop: over the interaction groups
+                var group = groups[g]
+                if Bool(py=py_call(b.isinstance, group, b.str)) or Bool(py=py_call(b.isinstance, group, b.dict)):
+                    raise Error("TypeError: interaction_constraints takes a list of groups, each a list of "
+                                + "column indices or column names, got the group " + _repr(group))
+                var members = py_call(b.list, group)
+                if len(members) == 0:
+                    continue
+                if len(r.group_offsets) == 0:
+                    r.group_offsets.append(0)
+                for m in range(len(members)):  # driver-loop: over one group's features
+                    r.group_features.append(
+                        _constraint_feature(members[m], names, resolve, "interaction_constraints", context))
+                r.group_offsets.append(len(r.group_features))
+    return r^
+
+
+def _constraint_scalar(value: PythonObject, name: String, context: PythonObject) raises -> Float64:
+    """`reg_alpha`, `max_delta_step` or `monotone_penalty` as given to the
+    constructor: None is 0 (XGBoost's scikit-learn default), otherwise a
+    finite nonnegative real that a float32 holds."""
+    if value is None:
+        return 0.0
+    var parsed = _parsed_real(value, context)
+    if not isfinite(parsed) or not (parsed >= 0.0 and parsed <= GBDT_F32_MAX):
+        raise Error("mojolearn: " + name + " must be a finite nonnegative number, got " + _repr(value))
+    return parsed
+
+
+def _stored_scalar(value: PythonObject) raises -> Float64:
+    """A stored `reg_alpha` / `max_delta_step` / `monotone_penalty` at fit
+    (checked by the constructor): None, as on an estimator saved before the
+    parameter existed, is 0."""
+    if value is None:
+        return 0.0
+    return _float(value)
+
+
+def gbdt_constraint_names_wanted(fields: PythonObject) raises -> Bool:
+    """Whether this estimator's fit may name features by column name
+    (monotone_constraints or interaction_constraints is set): the public fit
+    then leaves X's column names in `_constraint_names` for the duration of
+    the fit (bindings/trees_gbdt_adapter_lifecycle_door.mojo). Two reads of
+    the instance dictionary with held keys, once per fit."""
+    var nk = trees_keys()
+    return (py_get(fields, nk[].k_monotone_constraints) is not None
+            or py_get(fields, nk[].k_interaction_constraints) is not None)
+
+
 def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context: PythonObject) raises -> GbdtConfig:
     """UNPACK of the fit's settings (bindings/gbdt_config_run.mojo): every
     field and option-table value the former `_params`,
@@ -346,6 +554,25 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
         _eq(method, "Exact"), c.pointwise, below_one,
         _str(loss) if texts else String(""), _repr(loss) if texts else String(""),
         _str(score) if texts else String(""))
+    # The split constraints (lane gbdt-constraints-4): five reads of the
+    # instance dictionary with held keys, once per fit. A fit that sets none
+    # of them builds nothing and sends the request it sent before. One that
+    # does builds the request string and resolves the leaf settings it left
+    # unset (`gbdt_apply_constraints`); the names are X's column names, left
+    # by the public fit for this call when the estimator names features.
+    var mono = py_get(fields, nk[].k_monotone_constraints)
+    var inter = py_get(fields, nk[].k_interaction_constraints)
+    var reg_alpha = _stored_scalar(py_get(fields, nk[].k_reg_alpha))
+    var max_delta_step = _stored_scalar(py_get(fields, nk[].k_max_delta_step))
+    if mono is not None or inter is not None or reg_alpha > 0.0 or max_delta_step > 0.0:
+        var request = gbdt_constraint_request(
+            mono, inter, reg_alpha, max_delta_step, _stored_scalar(py_get(fields, nk[].k_monotone_penalty)),
+            py_get(fields, nk[].k__constraint_names), True, context)
+        var newton = py_item(py_item(t, nk[].k_leaf_estimation_names), PythonObject("Newton"))
+        gbdt_apply_constraints(c, request, Int(py=newton))
+    var pos_weight = py_get(fields, nk[].k_scale_pos_weight)
+    if pos_weight is not None:
+        gbdt_apply_scale_pos_weight(c, _float(pos_weight))
     return c^
 
 
@@ -1308,6 +1535,76 @@ def _parsed_real(value: PythonObject, context: PythonObject) raises -> Float64:
         return gbdt_nan()
 
 
+def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsRequest, monotone: Bool,
+                            loss: PythonObject, symmetric: Bool, method: PythonObject, score: PythonObject,
+                            class_weights: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The constructor's refusals for the split constraints
+    (`monotone_constraints`, `interaction_constraints`, `reg_alpha`,
+    `max_delta_step`, `monotone_constraints_method`, `monotone_penalty`) and
+    for `scale_pos_weight`, whose stored value (None or a float) it returns.
+
+    `constraints` is the request the constructor read, `monotone` whether it
+    holds a monotone sign, `score` the score function after its default
+    resolved (NewtonL2 when monotone constraints were given without one).
+    A setting the constrained learner cannot run is refused by name with
+    the value that works; the fit's native admission
+    (gbdt/options/split_constraints_admission.mojo) refuses it again for a
+    caller that does not come through this constructor."""
+    var b = _b()
+    var nk = trees_keys()
+    var how = py_item(kw, nk[].k_monotone_constraints_method)
+    if how is not None and not _eq(how, "basic"):
+        if _eq(how, "intermediate") or _eq(how, "advanced"):
+            raise Error("NotImplementedError: mojolearn: monotone_constraints_method=" + _repr(how)
+                        + " is not implemented; use 'basic' (each split's two sides are bounded by "
+                        + "their mid-point, XGBoost's method and LightGBM's 'basic')")
+        raise Error("mojolearn: monotone_constraints_method must be 'basic', got " + _repr(how))
+    if constraints.monotone_penalty > 0.0 and not monotone:
+        raise Error("mojolearn: monotone_penalty is read only with monotone_constraints; without "
+                    + "them it would be accepted and ignored")
+    var pos_weight = py_item(kw, nk[].k_scale_pos_weight)
+    var stored = PythonObject(None)
+    if pos_weight is not None:
+        var w = _parsed_real(pos_weight, context)
+        if not isfinite(w) or not (w >= 0.0 and w <= GBDT_F32_MAX):
+            raise Error("mojolearn: scale_pos_weight must be a finite nonnegative number or None, got "
+                        + _repr(pos_weight))
+        if not _eq(loss, "Logloss"):
+            raise Error("mojolearn: scale_pos_weight weights the positive class of a binary "
+                        + "classification and requires loss='Logloss', got loss=" + _repr(loss))
+        if class_weights is not None:
+            raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "
+                        + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
+        stored = PythonObject(w)
+    if not constraints.active():
+        return stored
+    if symmetric:
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+                    + "max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained "
+                    + "learner chooses one split per leaf); got grow_policy='SymmetricTree'")
+    if not (_eq(loss, "RMSE") or _eq(loss, "Logloss") or _eq(loss, "CrossEntropy")):
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+                    + "max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss=" + _repr(loss))
+    if method is not None and not (_eq(method, "Newton") or _eq(method, "Gradient")):
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+                    + "max_delta_step require leaf_estimation_method 'Newton' or 'Gradient' (None "
+                    + "resolves to 'Newton'), got " + _repr(method))
+    if monotone:
+        if not (_eq(score, "NewtonL2") or _eq(score, "NewtonCosine")):
+            raise Error("mojolearn: monotone_constraints requires score_function 'NewtonL2' or "
+                        + "'NewtonCosine' (the value bounds are Newton steps), got " + _repr(score)
+                        + "; leave score_function unset (it resolves to 'NewtonL2') or pass one of the two")
+        if method is not None and not _eq(method, "Newton"):
+            raise Error("mojolearn: monotone_constraints requires leaf_estimation_method 'Newton' "
+                        + "(None resolves to it), got " + _repr(method))
+    if constraints.reg_alpha > 0.0:
+        var iters = py_item(kw, nk[].k_leaf_estimation_iterations)
+        if iters is not None and Int(py=py_call_typed(b.int, iters)) != 1:
+            raise Error("mojolearn: reg_alpha requires leaf_estimation_iterations=1 (the one-step soft "
+                        + "threshold; None resolves to 1), got " + _repr(iters))
+    return stored
+
+
 def gbdt_initialize(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`GradientBoosting.__init__` (and, through the two subclass
     constructors, `OrderedRMSE` / `ExperimentalTwoLevelFeatureFreq`):
@@ -1450,6 +1747,20 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
                     + "value on oblivious trees. Use a non-symmetric grow_policy "
                     + "or leave it at 1.")
     var score = py_item(kw, nk[].k_score_function)
+    # The split constraints, read where they are given (a malformed value is
+    # refused here; a column name stands as column 0 until a fit has X).
+    var reg_alpha = _constraint_scalar(py_item(kw, nk[].k_reg_alpha), "reg_alpha", context)
+    var max_delta_step = _constraint_scalar(py_item(kw, nk[].k_max_delta_step), "max_delta_step", context)
+    var monotone_penalty = _constraint_scalar(py_item(kw, nk[].k_monotone_penalty), "monotone_penalty", context)
+    var constraints = gbdt_constraint_request(
+        py_item(kw, nk[].k_monotone_constraints), py_item(kw, nk[].k_interaction_constraints), reg_alpha,
+        max_delta_step, monotone_penalty, PythonObject(None), False, context)
+    var monotone = len(constraints.monotone_features) > 0
+    if score is None and monotone:
+        # monotone_constraints with the score function left unset: the value
+        # bounds are Newton steps, so the score resolves to its Newton form
+        # (an explicit non-Newton score is refused below, by name).
+        score = PythonObject("NewtonL2")
     if score is None:
         score = PythonObject("NewtonL2") if lightgbm_rank or _eq(grow, "Lossguide") else PythonObject("Cosine")
     var unsupported = py_get(py_item(t, nk[].k_unsupported_score_functions), score)
@@ -1574,6 +1885,8 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         if fraction < 1.0:
             raise Error("mojolearn: max_ctr_complexity above 1 is not available with "
                         + "feature_fraction below 1")
+    var pos_weight = _gbdt_check_constraints(kw, constraints, monotone, loss, symmetric, method, score,
+                                             class_weights, context)
     var fields = py_fields(model)
     var stored = Python.list(
         Python.tuple("loss", loss), Python.tuple("n_estimators", n_estimators), Python.tuple("max_depth", depth),
@@ -1604,6 +1917,12 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         Python.tuple("boosting_type", boosting), Python.tuple("fold_len_multiplier", py_call_typed(b.float, fold_len)),
         Python.tuple("fold_permutation_block", PythonObject(None) if block is None else py_call_typed(b.int, block)),
         Python.tuple("max_ctr_complexity", PythonObject(None) if complexity is None else PythonObject(complexity_int)),
+        Python.tuple("monotone_constraints", py_item(kw, nk[].k_monotone_constraints)),
+        Python.tuple("interaction_constraints", py_item(kw, nk[].k_interaction_constraints)),
+        Python.tuple("reg_alpha", PythonObject(reg_alpha)), Python.tuple("max_delta_step", PythonObject(max_delta_step)),
+        Python.tuple("scale_pos_weight", pos_weight),
+        Python.tuple("monotone_constraints_method", py_item(kw, nk[].k_monotone_constraints_method)),
+        Python.tuple("monotone_penalty", PythonObject(monotone_penalty)),
         Python.tuple("device", py_item(kw, nk[].k_device)),
         Python.tuple("model_", PythonObject(None)), Python.tuple("loss_curve_", PythonObject(None)),
         Python.tuple("test_loss_curve_", PythonObject(None)), Python.tuple("best_iteration_", PythonObject(None)),
@@ -1963,9 +2282,17 @@ def _fit_native(model: PythonObject, validated: PythonObject, X: PythonObject, y
     var code = xg_numeric_mode(gbdt_entry_of(table))
     if code != (0 if mode == "fast" else 1):
         raise Error("RuntimeError: GBDT adapter native numeric mode disagrees with requested mode")
+    # X's column names, left on the adapter by its public fit when the
+    # estimator names features in a constraint, lent to the learner for the
+    # one unpack that reads them (one dictionary read per adapter fit).
+    var constraint_names = py_get(fields, nk[].k__constraint_names)
+    if constraint_names is not None:
+        py_setitem(learner_fields, nk[].k__constraint_names, constraint_names)
     var call = gbdt_fit_unpack(learner, Python.tuple(X, y, sample_weight, eval_set, PythonObject(None),
                                                      PythonObject(None), PythonObject(None), PythonObject(None)),
                                context)
+    if constraint_names is not None:
+        _ = py_call(learner_fields.pop, "_constraint_names", PythonObject(None))
     # RUN
     var dim = GBDT_DIM_FROM_ARCHIVE
     var outcome = gbdt_fit_run(call, dim)
