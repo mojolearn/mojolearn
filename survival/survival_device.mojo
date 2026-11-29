@@ -1201,7 +1201,8 @@ def cox_fit_device(r: CoxFitRequest) raises:
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
     var eta_cp: WP64 = eta_c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     _dev_pairs(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-               e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0, Int(counts.unsafe_ptr()))
+               e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0,
+               Int(counts.unsafe_ptr()))
     out[COX_OUT_CINDEX] = counts[0] / counts[1] if counts[1] > 0.0 else 0.0
     out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     _ = x^
