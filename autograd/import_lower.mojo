@@ -2358,16 +2358,23 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if not self.cur_const:
             ones_w = self.persist(ones_w)
         var any_tail = False
+        var any_pad = False
         for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
             if tail[sp + i] != 0:
                 any_tail = True
-        var hx = self.pad(self.x(n, 0), _pad_counts_nd(w.pads, sp), 0.0)
+            if w.pads[i] != 0 or w.pads[sp + i] != 0:
+                any_pad = True
+        var hx = self.x(n, 0)
+        if any_pad:
+            hx = self.pad(hx, _pad_counts_nd(w.pads, sp), 0.0)
         if any_tail:
             hx = self.pad(hx, _pad_counts_nd(tail, sp), 0.0)
         var dw = ints.copy()
         dw.append(ch)
         var total = self.op(code, [hx, ones_w], dw, List[Float32]())
-        var image = self.pad(self.full(img, 1.0), _pad_counts_nd(w.pads, sp), 1.0 if cip else 0.0)
+        var image = self.full(img, 1.0)
+        if any_pad:
+            image = self.pad(image, _pad_counts_nd(w.pads, sp), 1.0 if cip else 0.0)
         if any_tail:
             image = self.pad(image, _pad_counts_nd(tail, sp), 0.0)
         var cw = ints.copy()
