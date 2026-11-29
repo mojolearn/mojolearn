@@ -1167,6 +1167,10 @@ def xn_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -
         return xn_aux_execute(25, a, p, f)
     if op == 103:
         return xn_aux_execute(26, a, p, f)
+    if op == 104:
+        return xn_aux_execute(27, a, p, f)
+    if op == 105:
+        return xn_aux_execute(28, a, p, f)
     raise Error("x_neighbors native ABI: unknown operation")
 
 

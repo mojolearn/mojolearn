@@ -30,6 +30,16 @@ from bindings.neighbors_graph_native_door import _Csr, _csr_lists, _adjacency, _
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
 from bindings.cfb_spectral_door import _as_i32
 from neighbors.spatial_stats_run import AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run
+from neighbors.spatial_stats_run import (
+    RipleyRunRequest, RipleyOutcome, spatial_ripley_run, NhoodRunRequest, NhoodOutcome, spatial_nhood_run,
+    CooccurRunRequest, CooccurOutcome, spatial_cooccur_run,
+)
+from bindings.admitted_family_door import admit_family
+from bindings.classical_labels_door import classical_encode_labels
+from x_neighbors.spatial_ripley import (
+    RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_NONE, RP_CORR_BORDER, RP_CORR_ISOTROPIC,
+    RP_CORR_TRANSLATION, RP_WINDOW_HULL, RP_WINDOW_BBOX, RP_WINDOW_GIVEN, M_AREA,
+)
 from x_neighbors.spatial_autocorr import (
     SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_ALT_LESS, SA_ALT_GREATER, SA_CORR_NONE, SA_CORR_BH,
     SA_CORR_BONFERRONI, SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM,
@@ -79,6 +89,12 @@ def neighbors_spatial_operation(model: PythonObject, operation: String, args: Py
     # lane spatial-2 (2026-11-29): the spatial statistics, after spatial_neighbors (it pays none of these compares)
     if operation == "family_xn_spatial_autocorr":
         return _spatial_autocorr(args, context)
+    if operation == "family_xn_spatial_ripley":
+        return _ripley(args, context)
+    if operation == "family_xn_spatial_nhood_enrichment":
+        return _nhood_enrichment(args, context)
+    if operation == "family_xn_spatial_co_occurrence":
+        return _co_occurrence(args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 
@@ -372,3 +388,315 @@ def _spatial_autocorr(args: PythonObject, context: PythonObject) raises -> Pytho
     _ = outcome^
     _ = connection^
     return result
+
+
+def _sp_points(source: PythonObject, who: String, context: PythonObject, mut pin: ArrayPin) raises -> ArrayMetadata:
+    """The points as float32 C-order (n, 2) rows, finite."""
+    var x = admit_family_meta(source, 2, "coords", context, pin, False, True,
+                              refusal=admitted_finite_wording(who, "coords"))
+    if x.shape[1] != 2:
+        raise Error("NotImplementedError: " + who + ": coords must have two columns (x, y); got "
+                    + String(x.shape[1]))
+    return x^
+
+
+def _sp_whole(b: PythonObject, who: String, name: String, value: PythonObject) raises -> Int:
+    """An int that is not a bool."""
+    if py_type(value) is not b.int:
+        raise Error("TypeError: " + who + ": " + name + " must be an int, got " + _type_name(value))
+    return Int(py=value)
+
+
+def _sp_real(b: PythonObject, who: String, name: String, value: PythonObject) raises -> Float64:
+    """An int (not a bool) or a float, finite and not negative, as a double."""
+    if py_type(value) is not b.int and py_type(value) is not b.float:
+        raise Error("TypeError: " + who + ": " + name + " must be a number, got " + _type_name(value))
+    var v = Float64(py=py_call(b.float, value))
+    if not (v >= 0.0) or v > 1.7976931348623157e308:
+        raise Error("ValueError: " + who + ": " + name + " must be finite and not negative, got "
+                    + String(py_call(b.repr, value)))
+    return v
+
+
+def _sp_opt_int(b: PythonObject, who: String, name: String, value: PythonObject, low: Int) raises -> Int:
+    """An int (not a bool) at least `low`."""
+    var v = _sp_whole(b, who, name, value)
+    if v < low:
+        raise Error("ValueError: " + who + ": " + name + " must be at least " + String(low) + ", got " + String(v))
+    return v
+
+
+def _sp_seed(b: PythonObject, who: String, value: PythonObject) raises -> Int:
+    """None (seed 0) or an int that is not negative."""
+    if value is None:
+        return 0
+    return _sp_opt_int(b, who, "seed", value, 0)
+
+
+def _sp_f32_2d(values: List[Float32], rows: Int, cols: Int, context: PythonObject) raises -> PythonObject:
+    var arr = family_array(Python.tuple(rows, cols), "<f4", context)
+    if rows * cols > 0:
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(arr))),
+                      src=values.unsafe_ptr(), count=rows * cols)
+    return arr
+
+
+def _ripley(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args = (numeric_mode, coords, clusters, mode, metric, n_neigh, n_simulations, n_observations, max_dist,
+    n_steps, seed, support, area, edge_correction, window, device). Squidpy's `gr.ripley` with the
+    coordinates and the cluster labels as arguments, plus spatstat's K-function corrections."""
+    comptime who = "ripley"
+    # UNPACK
+    var b = native_loaded_module("builtins")
+    classical_connect_numpy(context)
+    var mode_name = _sp_text(b, who + ": mode", args[3], "'F', 'G', 'L', 'K'")
+    var mode: Int
+    if mode_name == "F":
+        mode = RP_MODE_F
+    elif mode_name == "G":
+        mode = RP_MODE_G
+    elif mode_name == "L":
+        mode = RP_MODE_L
+    elif mode_name == "K":
+        mode = RP_MODE_K
+    else:
+        raise Error("ValueError: " + who + ": mode must be 'F', 'G', 'L' or 'K', got '" + mode_name + "'")
+    var metric = _sp_text(b, who + ": metric", args[4], "'euclidean'")
+    if metric != "euclidean":
+        raise Error("ValueError: " + who + ": metric '" + metric + "' is not supported; the distances are "
+                    "euclidean (metric='euclidean')")
+    var n_neigh = _sp_opt_int(b, who, "n_neigh", args[5], 1)
+    var n_sims = _sp_opt_int(b, who, "n_simulations", args[6], 0)
+    var n_obs = _sp_opt_int(b, who, "n_observations", args[7], 1)
+    var max_dist = -1.0
+    if args[8] is not None:
+        max_dist = _sp_real(b, who, "max_dist", args[8])
+    var seed = _sp_seed(b, who, args[10])
+    var support = PythonObject(None)
+    var steps: Int
+    if args[11] is not None:
+        support = admit_family(args[11], 1, "support", context).array
+        steps = Int(py=support.shape[0])
+        if steps < 2:
+            raise Error("ValueError: " + who + ": support must hold at least two radii")
+    else:
+        steps = _sp_opt_int(b, who, "n_steps", args[9], 2)
+    var area = 0.0
+    if args[12] is not None:
+        area = _sp_real(b, who, "area", args[12])
+        if not (area > 0.0):
+            raise Error("ValueError: " + who + ": area must be positive")
+    var corr = RP_CORR_SQUIDPY
+    if args[13] is not None:
+        var cn = _sp_text(b, who + ": edge_correction", args[13], "None, 'none', 'border', 'isotropic', 'translation'")
+        if cn == "none":
+            corr = RP_CORR_NONE
+        elif cn == "border":
+            corr = RP_CORR_BORDER
+        elif cn == "isotropic":
+            corr = RP_CORR_ISOTROPIC
+        elif cn == "translation":
+            corr = RP_CORR_TRANSLATION
+        else:
+            raise Error("ValueError: " + who + ": edge_correction must be None, 'none', 'border', 'isotropic' or "
+                        "'translation', got '" + cn + "'")
+        if mode == RP_MODE_F or mode == RP_MODE_G:
+            raise Error("ValueError: " + who + ": edge_correction applies to mode 'K' and 'L' (spatstat's Kest); "
+                        "mode 'F' and 'G' take None")
+    var window = RP_WINDOW_HULL
+    var wx0 = 0.0
+    var wx1 = 0.0
+    var wy0 = 0.0
+    var wy1 = 0.0
+    var wv = args[14]
+    if wv is not None:
+        if py_type(wv) is b.str:
+            var wn = String(wv)
+            if wn == "convex_hull":
+                window = RP_WINDOW_HULL
+            elif wn == "bbox":
+                window = RP_WINDOW_BBOX
+            else:
+                raise Error("ValueError: " + who + ": window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, "
+                            "ymax), got '" + wn + "'")
+        elif py_type(wv) is b.tuple or py_type(wv) is b.list:
+            if Int(py=py_call(b.len, wv)) != 4:
+                raise Error("ValueError: " + who + ": window as a rectangle must hold (xmin, xmax, ymin, ymax)")
+            window = RP_WINDOW_GIVEN
+            for w in range(4):  # small-loop(the rectangle's four words)
+                if py_type(wv[w]) is not b.int and py_type(wv[w]) is not b.float:
+                    raise Error("TypeError: " + who + ": window's bounds must be numbers")
+            wx0 = Float64(py=py_call(b.float, wv[0]))
+            wx1 = Float64(py=py_call(b.float, wv[1]))
+            wy0 = Float64(py=py_call(b.float, wv[2]))
+            wy1 = Float64(py=py_call(b.float, wv[3]))
+            if not (wx1 > wx0) or not (wy1 > wy0):
+                raise Error("ValueError: " + who + ": window must have xmax > xmin and ymax > ymin")
+        else:
+            raise Error("TypeError: " + who + ": window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax)")
+    if window == RP_WINDOW_HULL and (corr == RP_CORR_ISOTROPIC or corr == RP_CORR_TRANSLATION):
+        raise Error("ValueError: " + who + ": edge_correction='" + String(args[13]) + "' needs a rectangular "
+                    "window; pass window='bbox' or (xmin, xmax, ymin, ymax)")
+    var x_pin = ArrayPin()
+    var x = _sp_points(args[1], who, context, x_pin)
+    var n = x.shape[0]
+    var labels = classical_encode_labels(args[2], context)
+    if labels.n != n:
+        raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has "
+                    + String(labels.n) + " labels")
+    var k = Int(py=py_call(b.len, labels.classes))
+    var device = function_device_default()
+    if args[15] is not None:
+        device = function_device_admit(args[15], who, True, True, context, b)
+    var binding = estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context)
+    var connection = LofConnection(binding)
+    var request = RipleyRunRequest(x.source.addr, Int(py=classical_address(labels.codes)),
+                                   Int(py=classical_address(support)) if args[11] is not None else 0, n, k, mode,
+                                   n_neigh, n_sims, n_obs, steps, seed, corr, window, max_dist, area, wx0, wx1, wy0,
+                                   wy1)
+    var outcome = RipleyOutcome()
+    # RUN
+    with GILReleased(Python()):
+        outcome = spatial_ripley_run(connection.driver, request)
+    _ = x  # keep the admitted inputs alive through the native call above
+    _ = x_pin
+    _ = support
+    # PACK: Squidpy's result (its long tables as their wide arrays)
+    var result = Python.dict()
+    py_setitem(result, mode_name + "_stat", _sp_f32_2d(outcome.obs, k, steps, context))
+    py_setitem(result, "sims_stat", _sp_f32_2d(outcome.sims, n_sims, steps, context))
+    py_setitem(result, "bins", _f32_column(outcome.support, 0, steps, context))
+    py_setitem(result, "pvalues", _sp_f32_2d(outcome.pvalues, k, steps, context))
+    py_setitem(result, "clusters", labels.classes)
+    py_setitem(result, "area", PythonObject(Float64(outcome.meta[M_AREA])))
+    _ = outcome^
+    _ = labels^
+    _ = connection^
+    return result
+
+
+def _nhood_enrichment(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args = (numeric_mode, clusters, connectivities, libraries, n_perms, numba_parallel, seed, n_jobs, backend,
+    show_progress_bar, device). Squidpy's `gr.nhood_enrichment` with the labels and the graph as arguments."""
+    comptime who = "nhood_enrichment"
+    # UNPACK
+    var b = native_loaded_module("builtins")
+    classical_connect_numpy(context)
+    var n_perms = _sp_opt_int(b, who, "n_perms", args[4], 1)
+    if py_type(args[5]) is not b.bool:
+        raise Error("TypeError: " + who + ": numba_parallel must be a bool, got " + _type_name(args[5]))
+    var seed = _sp_seed(b, who, args[6])
+    if args[7] is not None and py_type(args[7]) is not b.int:
+        raise Error("TypeError: " + who + ": n_jobs must be None or an int, got " + _type_name(args[7]))
+    if py_type(args[8]) is not b.str:
+        raise Error("TypeError: " + who + ": backend must be a str, got " + _type_name(args[8]))
+    if py_type(args[9]) is not b.bool:
+        raise Error("TypeError: " + who + ": show_progress_bar must be a bool, got " + _type_name(args[9]))
+    var csr = _sp_graph(args[2], context)
+    var n = csr.n
+    var nnz = Int(py=csr.indices.shape[0])
+    var labels = classical_encode_labels(args[1], context)
+    if labels.n != n:
+        raise Error("ValueError: " + who + ": the connectivities have " + String(n) + " cells but clusters has "
+                    + String(labels.n) + " labels")
+    var k = Int(py=py_call(b.len, labels.classes))
+    var libs = PythonObject(None)
+    var has_libs = args[3] is not None
+    if has_libs:
+        var lib_labels = classical_encode_labels(args[3], context)
+        if lib_labels.n != n:
+            raise Error("ValueError: " + who + ": libraries has " + String(lib_labels.n) + " labels for " + String(n)
+                        + " cells")
+        libs = lib_labels.codes
+    if nnz < 1:
+        raise Error("ValueError: " + who + ": the connectivities hold no edge")
+    var device = function_device_default()
+    if args[10] is not None:
+        device = function_device_admit(args[10], who, True, True, context, b)
+    var binding = estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context)
+    var connection = LofConnection(binding)
+    var request = NhoodRunRequest(Int(py=classical_address(csr.indptr)), Int(py=classical_address(csr.indices)),
+                                  Int(py=classical_address(labels.codes)),
+                                  Int(py=classical_address(libs)) if has_libs else 0, n, nnz, k, n_perms, seed)
+    var outcome = NhoodOutcome()
+    # RUN
+    with GILReleased(Python()):
+        outcome = spatial_nhood_run(connection.driver, request)
+    _ = csr^  # keep the admitted inputs alive through the native call above
+    _ = libs
+    # PACK: Squidpy's (zscore, count)
+    var z = _sp_f32_2d(outcome.zscore, k, k, context)
+    var c = family_array(Python.tuple(k, k), "<i4", context)
+    unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(c))),
+                  src=outcome.count.unsafe_ptr(), count=k * k)
+    _ = outcome^
+    _ = labels^
+    _ = connection^
+    return Python.tuple(z, c)
+
+
+def _co_occurrence(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args = (numeric_mode, coords, clusters, interval, n_splits, n_jobs, backend, show_progress_bar, device).
+    Squidpy's `gr.co_occurrence` with the coordinates and the labels as arguments."""
+    comptime who = "co_occurrence"
+    # UNPACK
+    var b = native_loaded_module("builtins")
+    classical_connect_numpy(context)
+    var given = PythonObject(None)
+    var steps: Int
+    var has_given = False
+    if py_type(args[3]) is b.int:
+        steps = Int(py=args[3])
+        if steps < 2:
+            raise Error("ValueError: " + who + ": interval must be at least 2, got " + String(steps))
+    else:
+        given = admit_family(args[3], 1, "interval", context).array
+        steps = Int(py=given.shape[0])
+        has_given = True
+        if steps < 2:
+            raise Error("ValueError: " + who + ": interval must hold at least two values")
+    if args[4] is not None:
+        var splits = _sp_whole(b, who, "n_splits", args[4])
+        if splits != 1:
+            raise Error("ValueError: " + who + ": n_splits=" + String(splits) + " is not supported: the pairs are "
+                        "counted without the n x n distance matrix, so no split is needed; Squidpy's average of "
+                        "split scores differs from the score. Use None or 1")
+    if args[5] is not None and py_type(args[5]) is not b.int:
+        raise Error("TypeError: " + who + ": n_jobs must be None or an int, got " + _type_name(args[5]))
+    if py_type(args[6]) is not b.str:
+        raise Error("TypeError: " + who + ": backend must be a str, got " + _type_name(args[6]))
+    if py_type(args[7]) is not b.bool:
+        raise Error("TypeError: " + who + ": show_progress_bar must be a bool, got " + _type_name(args[7]))
+    var x_pin = ArrayPin()
+    var x = _sp_points(args[1], who, context, x_pin)
+    var n = x.shape[0]
+    if n < 2:
+        raise Error("ValueError: " + who + ": coords must hold at least two points")
+    var labels = classical_encode_labels(args[2], context)
+    if labels.n != n:
+        raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has "
+                    + String(labels.n) + " labels")
+    var k = Int(py=py_call(b.len, labels.classes))
+    var device = function_device_default()
+    if args[8] is not None:
+        device = function_device_admit(args[8], who, True, True, context, b)
+    var binding = estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context)
+    var connection = LofConnection(binding)
+    var request = CooccurRunRequest(x.source.addr, Int(py=classical_address(labels.codes)),
+                                    Int(py=classical_address(given)) if has_given else 0, n, k, steps)
+    var outcome = CooccurOutcome()
+    # RUN
+    with GILReleased(Python()):
+        outcome = spatial_cooccur_run(connection.driver, request)
+    _ = x  # keep the admitted inputs alive through the native call above
+    _ = x_pin
+    _ = given
+    # PACK: Squidpy's (occ, interval)
+    var occ = family_array(Python.tuple(k, k, steps - 1), "<f4", context)
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(occ))),
+                  src=outcome.occ.unsafe_ptr(), count=k * k * (steps - 1))
+    var interval = _f32_column(outcome.interval, 0, steps, context)
+    _ = outcome^
+    _ = labels^
+    _ = connection^
+    return Python.tuple(occ, interval)

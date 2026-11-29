@@ -133,6 +133,9 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_spatial_neighbors")
     # lane spatial-2 (2026-11-29): the spatial statistics (the same door, after spatial_neighbors)
     names.append("family_xn_spatial_autocorr")
+    names.append("family_xn_spatial_ripley")
+    names.append("family_xn_spatial_nhood_enrichment")
+    names.append("family_xn_spatial_co_occurrence")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0

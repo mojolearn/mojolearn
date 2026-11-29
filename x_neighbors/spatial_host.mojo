@@ -12,6 +12,7 @@ from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
+from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive
 from core.host_parallel import host_parallelize
 
 
@@ -150,4 +151,18 @@ def op_spatial_ripley(request: RipleyRequest) raises:
     """`ripley` on the host column (lane spatial-2; spatial_ripley.rp_drive)."""
     var ex = SpatialCpu()
     rp_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_nhood(request: NhoodRequest) raises:
+    """`nhood_enrichment` on the host column (lane spatial-2; spatial_nhood.nh_drive)."""
+    var ex = SpatialCpu()
+    nh_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_cooccur(request: CooccurRequest) raises:
+    """`co_occurrence` on the host column (lane spatial-2; spatial_nhood.co_drive)."""
+    var ex = SpatialCpu()
+    co_drive(ex, request)
     _ = ex^

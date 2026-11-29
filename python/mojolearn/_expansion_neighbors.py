@@ -54,7 +54,7 @@ __all__ = ["LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", 
            # lane spatial-1 (2026-11-29): spatial graphs
            "spatial_neighbors",
            # lane spatial-2 (2026-11-29): spatial statistics
-           "spatial_autocorr"]
+           "spatial_autocorr", "ripley", "nhood_enrichment", "co_occurrence"]
 
 # THE DECLARED HUB PART LOAD (python/mojolearn/_hub_parts.py): name -> the
 # module that defines it, a literal, in the order the names were defined in
@@ -83,7 +83,8 @@ _hub_parts.load(__name__, {
     # lane spatial-1 (2026-11-29)
     "spatial_neighbors": "_neighbors_spatial",
     # lane spatial-2 (2026-11-29)
-    "spatial_autocorr": "_neighbors_spatial_stats",
+    "spatial_autocorr": "_neighbors_spatial_stats", "ripley": "_neighbors_spatial_stats",
+    "nhood_enrichment": "_neighbors_spatial_stats", "co_occurrence": "_neighbors_spatial_stats",
 })
 del _hub_parts
 

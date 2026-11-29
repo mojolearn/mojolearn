@@ -51,10 +51,12 @@ FAMILIES = (
                         "x-neighbors-spatial-neighbors",
                         # lane spatial-2 (2026-11-29): the spatial statistics; RECORD OWED
                         "x-neighbors-spatial-autocorr",
+                        "x-neighbors-spatial-ripley",
+                        "x-neighbors-spatial-nhood",
         ),
         inference_lanes=(),
         forest_kinds=(),
-        classes=("LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "PageRank", "connected_components", "Louvain", "Leiden", "shared_neighbors_graph", "PAGA", "SVGP", "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors", "fingerprint_radius_neighbors_graph", "spatial_neighbors", "spatial_autocorr"),
+        classes=("LocalOutlierFactor", "NearestCentroid", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "PageRank", "connected_components", "Louvain", "Leiden", "shared_neighbors_graph", "PAGA", "SVGP", "tanimoto_similarity", "minmax_similarity", "fingerprint_distances", "fingerprint_kneighbors", "fingerprint_radius_neighbors_graph", "spatial_neighbors", "spatial_autocorr", "ripley", "nhood_enrichment", "co_occurrence"),
         display="the neighbors + kernel expansion lane",
         host_modules=("x_neighbors/items.mojo", "x_neighbors/host_ops.mojo",
                       "x_neighbors/proba64_nc.mojo", "checks/f64_words.mojo"),
@@ -182,6 +184,8 @@ TRAINING_LANE_NAMES = {
     "x-neighbors-spatial-neighbors": "spatial_neighbors",
     # lane spatial-2 (2026-11-29)
     "x-neighbors-spatial-autocorr": "spatial_autocorr",
+    "x-neighbors-spatial-ripley": "ripley",
+    "x-neighbors-spatial-nhood": "nhood_enrichment, co_occurrence",
     "x-neighbors-fingerprint-knn": "NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor metric='tanimoto' / 'jaccard' / 'minmax'",
     "x-neighbors-gamma-scale": "SVC / SVR / RBFSampler gamma='scale'",
     "x-neighbors-svm-weights": "SVC / SVR sample_weight, SVC class_weight",

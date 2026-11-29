@@ -13,6 +13,7 @@ from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
+from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive
 
 
 def sp_kernel[S: Int](
@@ -203,4 +204,18 @@ def op_spatial_ripley(request: RipleyRequest) raises:
     """`ripley` on the device (lane spatial-2; spatial_ripley.rp_drive)."""
     var ex = SpatialDev()
     rp_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_nhood(request: NhoodRequest) raises:
+    """`nhood_enrichment` on the device (lane spatial-2; spatial_nhood.nh_drive)."""
+    var ex = SpatialDev()
+    nh_drive(ex, request)
+    _ = ex^
+
+
+def op_spatial_cooccur(request: CooccurRequest) raises:
+    """`co_occurrence` on the device (lane spatial-2; spatial_nhood.co_drive)."""
+    var ex = SpatialDev()
+    co_drive(ex, request)
     _ = ex^

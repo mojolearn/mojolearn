@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""spatial_autocorr (bindings/neighbors_spatial_native_door.mojo through the family owner).
+"""spatial_autocorr, ripley, nhood_enrichment, co_occurrence (bindings/neighbors_spatial_native_door.mojo
+through the family owner).
 
 Its public names are held by `_expansion_neighbors.py`, which imports this
 module; `_neighbors_common.py` holds the family owner.
@@ -120,6 +121,236 @@ def spatial_autocorr(X, connectivities, *, genes=None, mode="moran", transformat
     return _NATIVE(None, _OP.family_xn_spatial_autocorr,
                    (numeric_mode, X, connectivities, genes, mode, transformation, n_perms, two_tailed, corr_method,
                     seed, alternative, n_jobs, backend, show_progress_bar, device), _NATIVE_CONTEXT)
+
+
+# ====================================================================== Ripley's functions
+# Reference: Squidpy `gr.ripley` (squidpy/gr/_ripley.py); spatstat `Kest` for
+# the edge corrections. One native call (x_neighbors/spatial_ripley.mojo).
+def ripley(coords, clusters, *, mode="F", metric="euclidean", n_neigh=2, n_simulations=100, n_observations=1000,
+           max_dist=None, n_steps=50, seed=None, support=None, area=None, edge_correction=None, window=None,
+           numeric_mode=None, device=None):
+    """Ripley's F, G, K or L function of each cluster, with simulations under complete spatial randomness.
+
+    Follows Squidpy's ``gr.ripley``, with the coordinates
+    (``adata.obsm['spatial']``) and the cluster labels (``adata.obs[cluster_key]``)
+    passed directly. For each cluster and each radius ``r`` of the support:
+
+    - ``'F'``, the empty-space function: the fraction of the distances from
+      ``n_observations`` random points of the window to their ``n_neigh``
+      nearest cluster points that are at most ``r``;
+    - ``'G'``, the nearest-neighbour function: the same for the distances from
+      the cells outside the cluster to their ``n_neigh`` nearest cluster points;
+    - ``'K'`` and ``'L'``: Ripley's K function and ``L = sqrt(K / pi)``. With
+      ``edge_correction=None`` it is Squidpy's estimator, ``2 * pairs(d < r) / N
+      / (N / area)`` with ``N`` the number of cells; with a correction it is
+      spatstat's ``Kest``, ``area / (n (n - 1)) * sum of the pair weights with
+      d <= r`` over the cluster's ``n`` points.
+
+    Each simulation draws ``n_observations`` uniform points in the window and
+    computes the same function (``F``, ``G`` with one neighbour, as Squidpy).
+    The p-values are ``min(p, 1 - p)`` with ``p = (1 + simulations at least the
+    observed value) / (n_simulations + 1)``. In `identical` mode every result
+    is the same bits on every device.
+
+    Parameters
+    ----------
+    coords : array-like of shape (n_cells, 2)
+        Cell coordinates, converted to float32; must be finite.
+    clusters : array-like of shape (n_cells,)
+        Cluster label of every cell.
+    mode : {'F', 'G', 'K', 'L'}, default 'F'
+        The function.
+    metric : {'euclidean'}, default 'euclidean'
+        Distance; only the euclidean distance is supported.
+    n_neigh : int, default 2
+        Neighbours of each query point for ``'F'`` and ``'G'``; every
+        cluster must hold at least this many cells.
+    n_simulations : int, default 100
+        Number of simulations.
+    n_observations : int, default 1000
+        Random points per simulation (and of ``'F'``'s sample).
+    max_dist : float or None, default None
+        Largest radius; None is ``sqrt(area / 2)``, as Squidpy.
+    n_steps : int, default 50
+        Number of radii from 0 to ``max_dist``.
+    seed : int or None, default None
+        Seed of the random points. None is seed 0. Each simulation has its
+        own draw (Squidpy repeats one draw when a seed is given).
+    support : array-like or None, default None
+        The radii, non-negative and non-decreasing; replaces ``max_dist``
+        and ``n_steps``.
+    area : float or None, default None
+        Area of the intensity; None is the window's area.
+    edge_correction : {None, 'none', 'border', 'isotropic', 'translation'}, default None
+        For ``'K'`` and ``'L'``: None is Squidpy's estimator; the strings are
+        spatstat's corrections ('isotropic' and 'translation' need a
+        rectangular window, 'isotropic' radii within half its shorter side).
+    window : {'convex_hull', 'bbox'}, tuple (xmin, xmax, ymin, ymax) or None, default None
+        Study window: the convex hull of the cells (None, Squidpy's), their
+        bounding box, or a given rectangle.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode for the call. None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device,
+        'cpu' runs on the CPU and 'gpu' requires a GPU installation.
+
+    Returns
+    -------
+    result : dict
+        Squidpy's keys, its long tables as arrays: ``"<mode>_stat"``, float32
+        of shape (n_clusters, n_steps), one row per cluster in the order of
+        ``"clusters"`` (the sorted labels); ``"sims_stat"``, float32 of shape
+        (n_simulations, n_steps); ``"bins"``, the radii; ``"pvalues"``, float32
+        of shape (n_clusters, n_steps); ``"clusters"``; ``"area"``, the
+        window's area used for the intensity.
+
+    Raises
+    ------
+    ValueError
+        If a parameter is out of range, a cluster holds fewer than
+        ``n_neigh`` cells, or the points span no area.
+    TypeError
+        If a parameter has the wrong type.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> xy = rng.random((400, 2), dtype=np.float32)
+    >>> res = mojolearn.ripley(xy, rng.integers(0, 2, 400), mode="L", n_simulations=20, seed=1)
+    >>> res["L_stat"].shape
+    (2, 50)
+    """
+    return _NATIVE(None, _OP.family_xn_spatial_ripley,
+                   (numeric_mode, coords, clusters, mode, metric, n_neigh, n_simulations, n_observations, max_dist,
+                    n_steps, seed, support, area, edge_correction, window, device), _NATIVE_CONTEXT)
+
+
+# ====================================================================== neighbourhood enrichment
+# Reference: Squidpy `gr.nhood_enrichment` (squidpy/gr/_nhood.py). One native
+# call (x_neighbors/spatial_nhood.mojo `nh_drive`).
+def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=1000, numba_parallel=False, seed=None,
+                     n_jobs=None, backend="loky", show_progress_bar=True, numeric_mode=None, device=None):
+    """Neighbourhood enrichment of cluster pairs on a spatial graph.
+
+    Follows Squidpy's ``gr.nhood_enrichment``: ``count[i, j]`` is the number
+    of graph edges from a cell of cluster ``i`` to a cell of cluster ``j``
+    (every stored entry counts once), and the z-score compares it with the
+    counts after ``n_perms`` random permutations of the labels:
+    ``(count - mean) / std``. In `identical` mode both results are the same
+    bits on every device.
+
+    Parameters
+    ----------
+    clusters : array-like of shape (n_cells,)
+        Cluster label of every cell.
+    connectivities : CSR graph, SciPy sparse matrix, (indptr, indices, n) tuple or dense array of shape (n_cells, n_cells)
+        Spatial graph, for example the first result of
+        :func:`spatial_neighbors`.
+    libraries : array-like of shape (n_cells,) or None, default None
+        Library (sample) label of every cell; the labels are then permuted
+        within each library (Squidpy's ``library_key``).
+    n_perms : int, default 1000
+        Number of permutations.
+    numba_parallel, n_jobs, backend, show_progress_bar
+        Accepted for compatibility with Squidpy and have no effect: the
+        computation always uses the whole device.
+    seed : int or None, default None
+        Seed of the permutations. None is seed 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode for the call. None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device,
+        'cpu' runs on the CPU and 'gpu' requires a GPU installation.
+
+    Returns
+    -------
+    zscore : ndarray of shape (n_clusters, n_clusters)
+        float32 z-scores, rows and columns in the order of the sorted labels.
+    count : ndarray of shape (n_clusters, n_clusters)
+        int32 edge counts (Squidpy stores them as uint32).
+
+    Raises
+    ------
+    ValueError
+        If a parameter is out of range or the labels and the graph disagree
+        on the number of cells.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> xy = rng.random((300, 2), dtype=np.float32)
+    >>> conn, _ = mojolearn.spatial_neighbors(xy, n_neighs=6)
+    >>> z, count = mojolearn.nhood_enrichment((xy[:, 0] > 0.5).astype(int), conn, n_perms=100, seed=0)
+    >>> z.shape
+    (2, 2)
+    """
+    return _NATIVE(None, _OP.family_xn_spatial_nhood_enrichment,
+                   (numeric_mode, clusters, connectivities, libraries, n_perms, numba_parallel, seed, n_jobs,
+                    backend, show_progress_bar, device), _NATIVE_CONTEXT)
+
+
+# ====================================================================== co-occurrence
+# Reference: Squidpy `gr.co_occurrence` (squidpy/gr/_ppatterns.py). One native
+# call (x_neighbors/spatial_nhood.mojo `co_drive`).
+def co_occurrence(coords, clusters, *, interval=50, n_splits=None, n_jobs=None, backend="loky",
+                  show_progress_bar=True, numeric_mode=None, device=None):
+    """Co-occurrence score of cluster pairs as a function of distance.
+
+    Follows Squidpy's ``gr.co_occurrence``: for each threshold ``d`` of the
+    interval after the first, over every ordered pair of cells (each cell with
+    itself included) at distance at most ``d``, the score of clusters ``i``
+    and ``j`` is ``p(i, j) / (p(i) p(j))`` with ``p(i, j)`` the fraction of
+    those pairs joining ``i`` and ``j`` and ``p(i)`` its row sum. In
+    `identical` mode both results are the same bits on every device.
+
+    Parameters
+    ----------
+    coords : array-like of shape (n_cells, 2)
+        Cell coordinates, converted to float32; must be finite.
+    clusters : array-like of shape (n_cells,)
+        Cluster label of every cell.
+    interval : int or array-like, default 50
+        Number of thresholds from Squidpy's smallest to largest distance
+        (the distance of the two cells of smallest ``x + y``, half the
+        distance of the cells of smallest and largest ``x + y``), or the
+        thresholds themselves (sorted first).
+    n_splits : int or None, default None
+        None or 1; the pairs are counted without an n x n matrix, so the
+        data are never split.
+    n_jobs, backend, show_progress_bar
+        Accepted for compatibility with Squidpy and have no effect.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode for the call. None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device,
+        'cpu' runs on the CPU and 'gpu' requires a GPU installation.
+
+    Returns
+    -------
+    occ : ndarray of shape (n_clusters, n_clusters, len(interval) - 1)
+        float32 scores, clusters in the order of the sorted labels.
+    interval : ndarray
+        float32 thresholds.
+
+    Notes
+    -----
+    Distances and coordinate sums are float32 (Squidpy computes them in
+    float64), so a threshold drawn from them can differ in its last digits.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> xy = rng.random((200, 2), dtype=np.float32)
+    >>> occ, interval = mojolearn.co_occurrence(xy, rng.integers(0, 3, 200), interval=10)
+    >>> occ.shape
+    (3, 3, 9)
+    """
+    return _NATIVE(None, _OP.family_xn_spatial_co_occurrence,
+                   (numeric_mode, coords, clusters, interval, n_splits, n_jobs, backend, show_progress_bar, device),
+                   _NATIVE_CONTEXT)
 
 
 # glue: once at import. The neighbors door holds these functions' public
