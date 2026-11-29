@@ -1,0 +1,570 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The image resampling family on the device (lane image-resample, 2026-11-29): the launches of the table's
+operations (image/image_plan.mojo), every element's arithmetic the body of image/resample_body.mojo, the same body
+the host column (image/host/resample_host.mojo) calls.
+
+One upload of the input (and of the coordinates), the launches, one download of the output: no host step between
+them. Independent units run in one launch: one thread per output element (the gather, the label vote, the
+correlate, the Pillow and area passes, the pad, the clip), one thread per line for the recursive prefilter (serial
+along a line by nature, every line at once), one block for each min / max (exact in any grouping). The small plan
+words (lengths, scales, the Gaussian taps) are formed on the host from the parameters and uploaded once per call.
+"""
+from std.math import ceildiv
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
+from std.memory import stack_allocation
+
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.hostptr import f32_ptr
+from image.resample_body import (
+    ImgF32Ptr, ImgI32Ptr, IMG_MAX_RANK, IMG_RULE_GRID, IMG_RULE_COORDS, IMG_MODE_NEAREST, IMG_PIL_NEAREST,
+    IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_ACT, IW_LEN,
+    img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
+    img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
+    img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support,
+)
+from image.image_plan import (
+    ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
+    ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_IN, ZW_MID,
+    ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
+    MW_RANK, MW_MODE, MW_ORDER, MW_PREFILTER, MW_POINTS, MW_IN, SW_RANK, SW_MODE, SW_ORDER, SW_AXES, SW_IN,
+    PW_RANK, PW_FILTER, PW_IN, PW_OUT, PW_NEED, PF_BOX0, PF_BOX1, AW_RANK, AW_IN, AW_OUT,
+    LW_RANK, LW_STAGES, LW_IN, LW_MID, LW_OUT, LW_ORD1, LW_ORD2,
+)
+
+#: Threads per block of every launch. The min / max launch's two shared pages are IMG_TPB float32 words each
+#: (2 KiB: inside every vendor's shared-memory limit, Metal's 32 KiB included).
+comptime IMG_TPB = 256
+
+#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
+#: command queues.
+comptime IMG_CTX_SLOT = ("MojolearnImageContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                         else "MojolearnImageContextFastV1")
+comptime _IMG_POOL = "MojolearnImageTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnImageTransferStagesFastV1"
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+# ---------------------------------------------------------------------------------------------------- kernels
+
+
+def img_pad_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, n_in: Int32):
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    dst[t] = img_pad_value(src, pi, pf, t)
+
+
+def img_affine_kernel(buf: ImgF32Ptr, scale: Float32, offset: Float32, n_in: Int32):
+    """skimage `img_as_float` of an integer image: x * scale + offset, in place (one product, one add)."""
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    buf[t] = img_add(img_mul(buf[t], scale), offset)
+
+
+def img_prefilter_kernel(c: ImgF32Ptr, pi: ImgI32Ptr, axis_in: Int32, order_in: Int32, mode_in: Int32,
+                         lines_in: Int32):
+    """One line of the coefficient array along `axis` per thread (image/resample_body.mojo
+    `img_prefilter_line`)."""
+    var line = _gid()
+    if line >= Int(lines_in):
+        return
+    var rank = Int(pi[IW_RANK])
+    var axis = Int(axis_in)
+    var base = img_line_base(line, axis, rank, pi, IW_CDIM)
+    var stride = img_axis_stride(axis, rank, pi, IW_CDIM)
+    img_prefilter_line(c, base, stride, Int(pi[IW_CDIM + axis]), Int(order_in), Int(mode_in))
+
+
+def img_gather_kernel(src: ImgF32Ptr, coords: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,
+                      n_out_in: Int32):
+    var t = _gid()
+    if t >= Int(n_out_in):
+        return
+    dst[t] = img_gather_point(src, coords, pi, pf, t, Int(n_out_in))
+
+
+def img_vote_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, n_out_in: Int32):
+    var t = _gid()
+    if t >= Int(n_out_in):
+        return
+    dst[t] = img_vote_point(src, pi, pf, t)
+
+
+def img_correlate_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, radius_in: Int32, axis_in: Int32,
+                         pi: ImgI32Ptr, fmode_in: Int32, cval: Float32, n_in: Int32):
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    dst[t] = img_correlate_point(src, w, Int(radius_in), Int(axis_in), pi, Int(fmode_in), cval, t)
+
+
+def img_pil_coeff_kernel(bounds: ImgI32Ptr, kk: ImgF32Ptr, n_out_in: Int32, in_size_in: Int32, in0: Float32,
+                         scale: Float32, kind_in: Int32, ksize_in: Int32):
+    var o = _gid()
+    if o >= Int(n_out_in):
+        return
+    img_pil_coeffs(o, Int(in_size_in), in0, scale, Int(kind_in), Int(ksize_in), bounds, kk)
+
+
+def img_pil_pass_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, bounds: ImgI32Ptr, kk: ImgF32Ptr, ksize_in: Int32,
+                        axis_in: Int32, pi: ImgI32Ptr, kind_in: Int32, n_in: Int32):
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    dst[t] = img_pass_point(src, bounds, kk, Int(ksize_in), Int(axis_in), pi, Int(kind_in), t)
+
+
+def img_area_pass_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, axis_in: Int32, pi: ImgI32Ptr, n_in: Int32):
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    dst[t] = img_area_point(src, Int(axis_in), pi, t)
+
+
+def img_minmax_kernel(src: ImgF32Ptr, b: ImgF32Ptr, at_in: Int32, n_in: Int32):
+    """One block of IMG_TPB threads: b[at] = the NaN-skipping minimum and b[at + 1] the maximum of src[0 .. n)
+    (`img_min_step` / `img_max_step`: exact in any grouping, so the host column's words). A NaN word means every
+    value was NaN."""
+    comptime assert IMG_TPB * 8 <= 32768, "img_minmax_kernel: shared pages exceed 32 KiB"
+    var lo = stack_allocation[IMG_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var hi = stack_allocation[IMG_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var t = Int(thread_idx.x)
+    var n = Int(n_in)
+    var mlo = img_nan()
+    var mhi = img_nan()
+    var j = t
+    while j < n:
+        var v = src[j]
+        mlo = img_min_step(mlo, v)
+        mhi = img_max_step(mhi, v)
+        j += IMG_TPB
+    lo[t] = mlo
+    hi[t] = mhi
+    barrier()
+    var w = IMG_TPB // 2
+    while w >= 1:
+        if t < w:
+            lo[t] = img_min_step(lo[t], lo[t + w])
+            hi[t] = img_max_step(hi[t], hi[t + w])
+        barrier()
+        w = w // 2
+    if t == 0:
+        b[Int(at_in)] = lo[0]
+        b[Int(at_in) + 1] = hi[0]
+
+
+def img_clip_finalize_kernel(b: ImgF32Ptr, cval: Float32, preserve_in: Int32):
+    """b[4], b[5] = skimage's clip range from the input's (b[0], b[1]) and, under 'constant', the output's
+    (b[2], b[3]). One thread."""
+    if _gid() != 0:
+        return
+    var lo = Float32(0)
+    var hi = Float32(0)
+    img_clip_bounds(b[0], b[1], b[2], b[3], cval, Int(preserve_in) != 0, lo, hi)
+    b[4] = lo
+    b[5] = hi
+
+
+def img_clip_kernel(buf: ImgF32Ptr, b: ImgF32Ptr, n_in: Int32):
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    buf[t] = img_clip_value(buf[t], b[4], b[5])
+
+
+# ---------------------------------------------------------------------------------------------------- helpers
+
+
+def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
+    var n = len(words)
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DType.float32]:
+    var n = len(words)
+    return transfer_upload_ptr[DType.float32](
+        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+@always_inline
+def _grid(n: Int) -> Int:
+    return ceildiv(max(n, 1), IMG_TPB)
+
+
+def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
+                  coords: ImgF32Ptr, vote_rule: Int) raises -> DeviceBuffer[DType.float32]:
+    """One gather stage on the device: the padded copy (when the stage pads), the prefilter along every axis of
+    `stage.pre_mask` (in place, on `src` itself when nothing is padded: the caller's buffer is this call's own),
+    then the gather (or, for vote_rule >= 0, the label vote with that threshold rule). Drained before return."""
+    var pi_words = stage.pi.copy()
+    if vote_rule >= 0:
+        pi_words[IW_PIL] = Int32(vote_rule)
+    var pib = _up_i32(ctx, pi_words)
+    var pfb = _up_f32(ctx, stage.pf)
+    var padded = stage.npad > 0
+    var coef = ctx.enqueue_create_buffer[DType.float32](stage.n_coef if padded else 1)
+    if padded:
+        ctx.enqueue_function[img_pad_kernel](
+            src.unsafe_ptr(), coef.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_coef),
+            grid_dim=(_grid(stage.n_coef), 1, 1), block_dim=(IMG_TPB, 1, 1),
+        )
+    var cptr = coef.unsafe_ptr() if padded else src.unsafe_ptr()
+    for a in range(stage.rank):  # driver-loop: over the axes the prefilter runs along (at most IMG_MAX_RANK)
+        if (stage.pre_mask >> a) & 1 == 1:
+            var lines = stage.n_coef // Int(stage.pi[IW_CDIM + a])
+            ctx.enqueue_function[img_prefilter_kernel](
+                cptr, pib.unsafe_ptr(), Int32(a), stage.pi[IW_ORD + a], Int32(stage.mode), Int32(lines),
+                grid_dim=(_grid(lines), 1, 1), block_dim=(IMG_TPB, 1, 1),
+            )
+    var dst = ctx.enqueue_create_buffer[DType.float32](max(stage.n_out, 1))
+    if vote_rule >= 0:
+        ctx.enqueue_function[img_vote_kernel](
+            cptr, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
+            grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[img_gather_kernel](
+            cptr, coords, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
+            grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
+        )
+    ctx.synchronize()
+    _ = coef^  # read by the prefilter and the gather above; drained
+    _ = pib^
+    _ = pfb^
+    return dst^
+
+
+def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
+    transfer_download_f32_into[_IMG_POOL](ctx, buf, n, f32_ptr(addr))
+
+
+def _orders(p: List[Int], at: Int, rank: Int) -> List[Int]:
+    var o = List[Int](length=IMG_MAX_RANK, fill=-1)
+    for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        o[a] = p[at + a]
+    return o^
+
+
+# ---------------------------------------------------------------------------------------------------- operations
+
+
+def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 1 (image/image_plan.mojo): skimage resize / rescale, scipy zoom, and resample_to_spacing's image
+    stages. The input's integer scaling, its range (for the clip), the Gaussian anti-aliasing passes, stage 1,
+    the clip, stage 2: all on the device between one upload and one download."""
+    var rank = p[ZW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, ZW_IN, rank, "input")
+    var mid_d = img_dims(p, ZW_MID, rank, "intermediate")
+    var out_d = img_dims(p, ZW_OUT, rank, "output")
+    var stages = p[ZW_STAGES]
+    var cval = Float32(f[ZF_CVAL])
+    var clip = p[ZW_CLIP] != 0
+    var n_in = img_count(in_d, rank)
+    var s1 = img_stage(rank, in_d, mid_d if stages == 2 else out_d, _orders(p, ZW_ORD1, rank), p[ZW_MODE],
+                       p[ZW_RULE], p[ZW_PREFILTER] != 0, cval)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var in_scale = Float32(f[ZF_IN_SCALE])
+    var in_offset = Float32(f[ZF_IN_OFFSET])
+    if in_scale != Float32(1) or in_offset != Float32(0):
+        ctx.enqueue_function[img_affine_kernel](
+            x.unsafe_ptr(), in_scale, in_offset, Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
+    var b = ctx.enqueue_create_buffer[DType.float32](6)
+    if clip:
+        ctx.enqueue_function[img_minmax_kernel](
+            x.unsafe_ptr(), b.unsafe_ptr(), Int32(0), Int32(n_in), grid_dim=(1, 1, 1), block_dim=(IMG_TPB, 1, 1))
+    # the anti-aliasing Gaussian, axis by axis (ascending, scipy's order), x -> y -> x ...
+    var tmp = ctx.enqueue_create_buffer[DType.float32](n_in)
+    var in_tmp = False
+    var taps = List[Float32]()
+    var at = List[Int](length=IMG_MAX_RANK, fill=0)
+    var rad = List[Int](length=IMG_MAX_RANK, fill=-1)
+    for ax in range(rank):  # driver-loop: over the filtered axes (at most IMG_MAX_RANK)
+        var sigma = f[ZF_SIGMA + ax]
+        if sigma > Float64(1e-15):
+            var w = img_gauss_weights(sigma)
+            at[ax] = len(taps)
+            rad[ax] = img_gauss_radius(sigma)
+            for k in range(len(w)):  # driver-loop: over the filter's taps (a parameter, not data)
+                taps.append(w[k])
+    if len(taps) > 0:
+        var pib = _up_i32(ctx, s1.pi)
+        var wb = _up_f32(ctx, taps)
+        for ax in range(rank):  # driver-loop: over the filtered axes (at most IMG_MAX_RANK)
+            if rad[ax] < 0:
+                continue
+            var wp = wb.unsafe_ptr() + at[ax]
+            if in_tmp:
+                ctx.enqueue_function[img_correlate_kernel](
+                    tmp.unsafe_ptr(), x.unsafe_ptr(), wp, Int32(rad[ax]), Int32(ax), pib.unsafe_ptr(),
+                    Int32(p[ZW_FMODE]), cval, Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            else:
+                ctx.enqueue_function[img_correlate_kernel](
+                    x.unsafe_ptr(), tmp.unsafe_ptr(), wp, Int32(rad[ax]), Int32(ax), pib.unsafe_ptr(),
+                    Int32(p[ZW_FMODE]), cval, Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            in_tmp = not in_tmp
+        ctx.synchronize()
+        _ = pib^
+        _ = wb^
+    # the gather reads no coordinate array under the grid and aligned rules: a one-word stand-in
+    var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
+    var y: DeviceBuffer[DType.float32]
+    if in_tmp:
+        y = _stage_device(ctx, tmp, s1, nocoords.unsafe_ptr(), -1)
+    else:
+        y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr(), -1)
+    if clip:
+        var preserve = p[ZW_PRESERVE] != 0
+        if preserve:
+            ctx.enqueue_function[img_minmax_kernel](
+                y.unsafe_ptr(), b.unsafe_ptr(), Int32(2), Int32(s1.n_out), grid_dim=(1, 1, 1),
+                block_dim=(IMG_TPB, 1, 1))
+        ctx.enqueue_function[img_clip_finalize_kernel](
+            b.unsafe_ptr(), cval, Int32(1 if preserve else 0), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+        ctx.enqueue_function[img_clip_kernel](
+            y.unsafe_ptr(), b.unsafe_ptr(), Int32(s1.n_out), grid_dim=(_grid(s1.n_out), 1, 1),
+            block_dim=(IMG_TPB, 1, 1))
+    if stages == 2:
+        var s2 = img_stage(rank, mid_d, out_d, _orders(p, ZW_ORD2, rank), p[ZW_MODE2], IMG_RULE_GRID, True, cval)
+        var y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), -1)
+        _download(ctx, y2, s2.n_out, a[1])
+        _ = y2^
+    else:
+        _download(ctx, y, s1.n_out, a[1])
+    _ = y^
+    _ = nocoords^
+    _ = b^
+    _ = tmp^
+    _ = x^
+
+
+def image_map_coordinates_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 2: scipy map_coordinates (the prefilter, then one gather at the given coordinates)."""
+    var rank = p[MW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, MW_IN, rank, "input")
+    var npts = p[MW_POINTS]
+    var out_d = List[Int](length=IMG_MAX_RANK, fill=1)
+    out_d[0] = max(npts, 1)
+    var ords = List[Int](length=IMG_MAX_RANK, fill=-1)
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        ords[ax] = p[MW_ORDER]
+    var st = img_stage(rank, in_d, out_d, ords, p[MW_MODE], IMG_RULE_COORDS, p[MW_PREFILTER] != 0, Float32(f[0]))
+    st.n_out = npts
+    var n_in = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var nc = rank * npts
+    var cb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), nc, max(nc, 1))
+    var y = _stage_device(ctx, x, st, cb.unsafe_ptr(), -1)
+    _download(ctx, y, npts, a[2])
+    _ = y^
+    _ = cb^
+    _ = x^
+
+
+def image_spline_filter_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 3: scipy spline_filter / spline_filter1d: the prefilter along the axes of the mask, in place on
+    the uploaded copy, never padded."""
+    var rank = p[SW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, SW_IN, rank, "input")
+    var ords = List[Int](length=IMG_MAX_RANK, fill=-1)
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        if (p[SW_AXES] >> ax) & 1 == 1:
+            ords[ax] = p[SW_ORDER]
+    var st = img_stage(rank, in_d, in_d, ords, p[SW_MODE], IMG_RULE_GRID, True, Float32(0))
+    var n = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
+    var pi = st.pi.copy()
+    for ax in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words): spline_filter never pads
+        pi[IW_CDIM + ax] = pi[IW_IN + ax]
+    var pib = _up_i32(ctx, pi)
+    for ax in range(rank):  # driver-loop: over the filtered axes (at most IMG_MAX_RANK)
+        if (st.pre_mask >> ax) & 1 == 1:
+            var lines = n // in_d[ax]
+            ctx.enqueue_function[img_prefilter_kernel](
+                x.unsafe_ptr(), pib.unsafe_ptr(), Int32(ax), Int32(p[SW_ORDER]), Int32(p[SW_MODE]), Int32(lines),
+                grid_dim=(_grid(lines), 1, 1), block_dim=(IMG_TPB, 1, 1))
+    ctx.synchronize()
+    _download(ctx, x, n, a[1])
+    _ = pib^
+    _ = x^
+
+
+def _pass_plan(rank: Int, in_d: List[Int], out_d: List[Int]) -> List[Int32]:
+    var pi = List[Int32](length=IW_LEN, fill=Int32(1))
+    pi[IW_RANK] = Int32(rank)
+    for ax in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+        pi[IW_IN + ax] = Int32(in_d[ax])
+        pi[IW_OUT + ax] = Int32(out_d[ax])
+    return pi^
+
+
+def _pass_max(rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
+    """The largest array a run of passes (last axis first) holds: every prefix of output lengths."""
+    var best = img_count(in_d, rank)
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        var n = 1
+        for b in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+            n *= out_d[b] if b >= ax else in_d[b]
+        best = max(best, n)
+    return best
+
+
+def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 4: Pillow's separable resize, the last axis first (Pillow's horizontal pass, then its vertical
+    one), each needed axis' coefficients formed by one launch and applied by one."""
+    var rank = p[PW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, PW_IN, rank, "input")
+    var out_d = img_dims(p, PW_OUT, rank, "output")
+    var kind = p[PW_FILTER]
+    var pi = _pass_plan(rank, in_d, out_d)
+    var cap = _pass_max(rank, in_d, out_d)
+    var kmax = 1
+    var omax = 1
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        if p[PW_NEED + ax] != 0:
+            var ks = 1 if kind == IMG_PIL_NEAREST else img_pil_ksize(in_d[ax], out_d[ax], Float32(f[PF_BOX0 + ax]),
+                                                                      Float32(f[PF_BOX1 + ax]), img_pil_support(kind))
+            kmax = max(kmax, out_d[ax] * ks)
+            omax = max(omax, out_d[ax])
+    var n_in = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    # the input into the first `n_in` words of a buffer as large as the largest pass (one copy, drained inside)
+    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
+    var buf1 = ctx.enqueue_create_buffer[DType.float32](cap)
+    var bounds = ctx.enqueue_create_buffer[DType.int32](2 * omax)
+    var kk = ctx.enqueue_create_buffer[DType.float32](kmax)
+    var pib = _up_i32(ctx, pi)
+    var in1 = False
+    var ax = rank - 1
+    while ax >= 0:  # driver-loop: over the resized axes, last first (at most IMG_MAX_RANK)
+        if p[PW_NEED + ax] != 0:
+            var box0 = Float32(f[PF_BOX0 + ax])
+            var box1 = Float32(f[PF_BOX1 + ax])
+            var scale = Float32(Float64(box1 - box0) / Float64(out_d[ax]))
+            var ks = 1 if kind == IMG_PIL_NEAREST else img_pil_ksize(in_d[ax], out_d[ax], box0, box1, img_pil_support(kind))
+            ctx.enqueue_function[img_pil_coeff_kernel](
+                bounds.unsafe_ptr(), kk.unsafe_ptr(), Int32(out_d[ax]), Int32(in_d[ax]), box0, scale, Int32(kind),
+                Int32(ks), grid_dim=(_grid(out_d[ax]), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            var n = _pass_count_host(ax, rank, in_d, out_d)
+            if in1:
+                ctx.enqueue_function[img_pil_pass_kernel](
+                    buf1.unsafe_ptr(), buf0.unsafe_ptr(), bounds.unsafe_ptr(), kk.unsafe_ptr(), Int32(ks), Int32(ax),
+                    pib.unsafe_ptr(), Int32(kind), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            else:
+                ctx.enqueue_function[img_pil_pass_kernel](
+                    buf0.unsafe_ptr(), buf1.unsafe_ptr(), bounds.unsafe_ptr(), kk.unsafe_ptr(), Int32(ks), Int32(ax),
+                    pib.unsafe_ptr(), Int32(kind), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            in1 = not in1
+        ax -= 1
+    ctx.synchronize()
+    var n_out = img_count(out_d, rank)
+    if in1:
+        _download(ctx, buf1, n_out, a[1])
+    else:
+        _download(ctx, buf0, n_out, a[1])
+    _ = pib^
+    _ = kk^
+    _ = bounds^
+    _ = buf1^
+    _ = buf0^
+
+
+def _pass_count_host(axis: Int, rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
+    """`img_pass_count` on the host's own length lists (the launch size of one pass)."""
+    var n = 1
+    for b in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        n *= out_d[b] if b >= axis else in_d[b]
+    return n
+
+
+def image_area_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 5: the area (adaptive average) resize, one pass per resized axis, the last axis first."""
+    var rank = p[AW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, AW_IN, rank, "input")
+    var out_d = img_dims(p, AW_OUT, rank, "output")
+    var pi = _pass_plan(rank, in_d, out_d)
+    var cap = _pass_max(rank, in_d, out_d)
+    var n_in = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
+    var buf1 = ctx.enqueue_create_buffer[DType.float32](cap)
+    var pib = _up_i32(ctx, pi)
+    var in1 = False
+    var ax = rank - 1
+    while ax >= 0:  # driver-loop: over the resized axes, last first (at most IMG_MAX_RANK)
+        if in_d[ax] != out_d[ax]:
+            var n = _pass_count_host(ax, rank, in_d, out_d)
+            if in1:
+                ctx.enqueue_function[img_area_pass_kernel](
+                    buf1.unsafe_ptr(), buf0.unsafe_ptr(), Int32(ax), pib.unsafe_ptr(), Int32(n),
+                    grid_dim=(_grid(n), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            else:
+                ctx.enqueue_function[img_area_pass_kernel](
+                    buf0.unsafe_ptr(), buf1.unsafe_ptr(), Int32(ax), pib.unsafe_ptr(), Int32(n),
+                    grid_dim=(_grid(n), 1, 1), block_dim=(IMG_TPB, 1, 1))
+            in1 = not in1
+        ax -= 1
+    ctx.synchronize()
+    var n_out = img_count(out_d, rank)
+    if in1:
+        _download(ctx, buf1, n_out, a[1])
+    else:
+        _download(ctx, buf0, n_out, a[1])
+    _ = pib^
+    _ = buf1^
+    _ = buf0^
+
+
+def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 6: the label resample (nnU-Net's resize_segmentation and its separate-z form): an order-1 stage
+    is the label vote, an order-0 stage the nearest gather (exact label words)."""
+    var rank = p[LW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, LW_IN, rank, "input")
+    var mid_d = img_dims(p, LW_MID, rank, "intermediate")
+    var out_d = img_dims(p, LW_OUT, rank, "output")
+    var stages = p[LW_STAGES]
+    var o1 = _orders(p, LW_ORD1, rank)
+    var s1 = img_stage(rank, in_d, mid_d if stages == 2 else out_d, o1, IMG_MODE_NEAREST, IMG_RULE_GRID, False,
+                       Float32(0))
+    var n_in = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
+    var y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr(), 0 if _any_order(o1, rank, 1) else -1)
+    if stages == 2:
+        var o2 = _orders(p, LW_ORD2, rank)
+        var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
+        var y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), 1 if _any_order(o2, rank, 1) else -1)
+        _download(ctx, y2, s2.n_out, a[1])
+        _ = y2^
+    else:
+        _download(ctx, y, s1.n_out, a[1])
+    _ = y^
+    _ = nocoords^
+    _ = x^
+
+
+def _any_order(o: List[Int], rank: Int, want: Int) -> Bool:
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        if o[ax] == want:
+            return True
+    return False
