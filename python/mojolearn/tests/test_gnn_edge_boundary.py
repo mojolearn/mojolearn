@@ -246,16 +246,17 @@ def test_program_save_load_round_trip(tmp_path):
     rng, V0, E0, src0, dst0, rev0, batch0 = _molecules()
     weights = [_init(rng, 5, 4), _init(rng, 4, 4), _init(rng, 7, 4), _init(rng, 1, 4)]
     with ops.Session() as s:
-        V = s.tensor(V0)
-        args = [V, s.tensor(E0), s.ids(src0), s.ids(dst0), s.ids(rev0), s.ids(batch0), 2]
+        # the edge indices are program inputs (an ids tensor captured as a constant becomes a float parameter)
+        V, src, dst, rev, batch = s.tensor(V0), s.ids(src0), s.ids(dst0), s.ids(rev0), s.ids(batch0)
+        args = [V, s.tensor(E0), src, dst, rev, batch, 2]
         args += [s.tensor(w) for w in weights]
         out = s.dmpnn(*args, depth=3)
         expected = s.numpy(out)
-        program = s.capture(inputs=[V], outputs=[out])
+        program = s.capture(inputs=[V, src, dst, rev, batch], outputs=[out])
         path = str(tmp_path / "dmpnn.program")
         program.save(path, verify=False)
         loaded = s.load_program(path)
-        again = loaded.run(V0)
+        again = loaded.run(V0, src0, dst0, rev0, batch0)
         again = again[0] if isinstance(again, (list, tuple)) else again
         assert np.asarray(again).tobytes() == np.asarray(expected).tobytes()
 

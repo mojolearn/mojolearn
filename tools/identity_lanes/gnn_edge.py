@@ -72,14 +72,16 @@ def _(ml, X, yc, yr, Xh=None):
         s.backward(loss)
         parts["grad"] = _h(*[np.asarray(s.grad(t)) for t in (x, th, root, bias)])  # glue: one array per input
     with ml.ops.Session(numeric_mode="identical") as s:
-        x = s.tensor(x0)
-        y = s.edge_conv(x, s.ids(src), s.ids(dst), s.linear(s.tensor(e0), s.tensor(th0)), root_weight=s.tensor(r0))
+        # the features and the edge indices are the program's inputs; the edge network and the root are parameters
+        x, ids_s, ids_d = s.tensor(x0), s.ids(src), s.ids(dst)
+        y = s.edge_conv(x, ids_s, ids_d, s.linear(s.tensor(e0), s.tensor(th0)), root_weight=s.tensor(r0))
         eager = np.asarray(s.numpy(y))
-        prog = s.capture(inputs=[x], outputs=[y])
-        again = _gnn_first(prog.run(x0))
+        prog = s.capture(inputs=[x, ids_s, ids_d], outputs=[y])
+        again = _gnn_first(prog.run(x0, src, dst))
         if again.tobytes() != eager.tobytes():
             raise AssertionError("ops-gnn-edge-conv: the Program's run differs from the session's own result")
-        other = _gnn_first(prog.run(np.ascontiguousarray((x0[::-1] * np.float32(-0.5)).astype(np.float32))))
+        # new features on the reversed edges (every edge's direction swapped)
+        other = _gnn_first(prog.run(np.ascontiguousarray((x0[::-1] * np.float32(-0.5)).astype(np.float32)), dst, src))
         parts["program"] = _h(eager, other)
     return _fit(parts)
 
