@@ -170,6 +170,9 @@ def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
         raise Error("ValueError: error must be 'additive', 'proportional' or 'combined', not '" + ename + "'")
     var names = _param_names(model)
     var k = model_params(model)
+    for req_name in ["theta", "omega", "sigma"]:  # driver-loop: over the three required initial estimates
+        if py_attr(model_obj, String(req_name)) is None:
+            raise Error("ValueError: " + String(req_name) + " (initial estimates) is required")
     var theta = _floats(py_attr(model_obj, "theta"), "theta", context)
     if len(theta) != k:
         raise Error("ValueError: theta must have " + String(k) + " values for this model, got " + String(len(theta)))
