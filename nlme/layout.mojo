@@ -23,13 +23,22 @@ functions of phi (nlme/driver.mojo `nlme_reported`).
 """
 
 # ---- limits (the per-subject bodies keep these sizes in registers / local memory)
-comptime MK = 5      # structural parameters of the largest catalogue model
+#
+# THE DERIVATIVE WIDTH K (lane pmx-gaps-1): a compile-time setting per structural model. The jets
+# (nlme/jet.mojo `JetN[K, T]`), the per-subject arrays and the per-record scratch are laid out for K
+# structural parameters. The one- and two-compartment models (codes 1-4, at most 5 parameters) run K = MK = 5,
+# exactly the sizes and the derivative work they ran before the width existed; the three-compartment models
+# (codes 5, 6: 6 or 7 parameters) run K = MK3 = 7 (`model_width`). The columns pick the instantiation once per
+# public call (nlme/host_column.mojo, nlme/device_column.mojo); nothing inside a loop tests the width.
+comptime MK = 5      # structural parameters of the one- and two-compartment models (their width)
+comptime MK3 = 7     # the three-compartment models' width
+comptime MKMAX = 8   # spec slots per structural parameter (eta index, eta kind): every width fits
 comptime MQ = 5      # random effects (etas)
 comptime MC = 8      # covariate effects
-comptime MZ = MK + MC + MQ   # 18: log thetas, covariate thetas, etas
-comptime MZF = MK + MC       # 13: the outer parameters predictions depend on
+comptime MZ = MK + MC + MQ   # 18: log thetas, covariate thetas, etas (width MK; `nlme_mz(K)` in general)
+comptime MZF = MK + MC       # 13: the outer parameters predictions depend on (width MK; `nlme_mzf(K)`)
 comptime MNOM = 15   # OMEGA parameters of a full 5 x 5 block
-comptime MP = MK + MC + MNOM + 2  # 30 outer parameters at most
+comptime MP = 30     # outer parameters at most, every width (the per-subject output row holds 1 + MP + its low word)
 comptime MH = 15     # packed upper triangle of a 5 x 5 Hessian
 
 # ---- the catalogue (NONMEM ADVAN numbering of the compartments)
@@ -37,6 +46,9 @@ comptime MODEL_ONE_CMT = 1        # ADVAN1: CL, V           (CMT 1 central)
 comptime MODEL_ONE_CMT_ORAL = 2   # ADVAN2: KA, CL, V       (CMT 1 depot, 2 central)
 comptime MODEL_TWO_CMT = 3        # ADVAN3: CL, V1, Q, V2   (CMT 1 central)
 comptime MODEL_TWO_CMT_ORAL = 4   # ADVAN4: KA, CL, V1, Q, V2 (CMT 1 depot, 2 central)
+# lane pmx-gaps-1: the three-compartment closed forms (width MK3)
+comptime MODEL_THREE_CMT = 5      # ADVAN11: CL, V1, Q2, V2, Q3, V3          (CMT 1 central)
+comptime MODEL_THREE_CMT_ORAL = 6 # ADVAN12: KA, CL, V1, Q2, V2, Q3, V3      (CMT 1 depot, 2 central)
 
 # ---- estimation methods
 comptime METHOD_FO = 0
@@ -88,12 +100,12 @@ comptime SP_MAXINNER = 9
 comptime SP_NCOV = 10
 comptime SP_ZF = 11
 comptime SP_NOM = 12
-comptime SP_ETA_OF = 13        # MK words: eta index of parameter k, -1 for none
-comptime SP_ETA_KIND = 18      # MK words
-comptime SP_COV_PARAM = 23     # MC words
-comptime SP_COV_COL = 31       # MC words
-comptime SP_COV_KIND = 39      # MC words
-comptime SPEC_WORDS = 48
+comptime SP_ETA_OF = 13        # MKMAX words: eta index of parameter k, -1 for none (lane pmx-gaps-1: MKMAX slots)
+comptime SP_ETA_KIND = 21      # MKMAX words
+comptime SP_COV_PARAM = 29     # MC words
+comptime SP_COV_COL = 37       # MC words
+comptime SP_COV_KIND = 45      # MC words
+comptime SPEC_WORDS = 56
 
 # ---- float spec words
 comptime FS_COV_REF = 0        # MC words
@@ -131,6 +143,36 @@ comptime W_F0 = 1              # f at eta = 0 (FO, FOCE: the residual variance's
 comptime W_FZ = 2              # MZ words: df/dz
 comptime W_FEZ = W_FZ + MZ     # MQ * MZ words: d2f / d eta_a dz (row a)
 comptime W_F0Z = W_FEZ + MQ * MZ   # MZF words: df0/dz (FOCE)
+# The same layout at width K (lane pmx-gaps-1): the values above are width MK's (WS_STRIDE 128); width MK3's
+# 2 + 20 + 5 x 20 + 15 = 137 words take a 144-word stride.
+
+
+@always_inline
+def nlme_mz(k: Int) -> Int:
+    """Outer prediction parameters plus etas at width k (MZ for width MK)."""
+    return k + MC + MQ
+
+
+@always_inline
+def nlme_mzf(k: Int) -> Int:
+    """Outer prediction parameters at width k (MZF for width MK)."""
+    return k + MC
+
+
+@always_inline
+def nlme_w_fez(k: Int) -> Int:
+    return W_FZ + nlme_mz(k)
+
+
+@always_inline
+def nlme_w_f0z(k: Int) -> Int:
+    return nlme_w_fez(k) + MQ * nlme_mz(k)
+
+
+@always_inline
+def nlme_ws_stride(k: Int) -> Int:
+    """Per-record scratch words at width k: WS_STRIDE for width MK, 144 for MK3."""
+    return WS_STRIDE if k <= MK else 144
 
 # ---- per-subject output words: OFV_i, then dOFV_i / dphi (P <= 30 words), and
 # in the last word the low part of OFV_i (its compensated sum, lane nlme-2): the
@@ -162,12 +204,23 @@ def model_params(model: Int) -> Int:
         return 4
     if model == MODEL_TWO_CMT_ORAL:
         return 5
+    if model == MODEL_THREE_CMT:
+        return 6
+    if model == MODEL_THREE_CMT_ORAL:
+        return 7
     return 0
 
 
 @always_inline
+def model_width(model: Int) -> Int:
+    """The derivative width K a model runs at (lane pmx-gaps-1): MK for codes 1-4, MK3 for the
+    three-compartment models."""
+    return MK3 if model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL else MK
+
+
+@always_inline
 def model_is_oral(model: Int) -> Bool:
-    return model == MODEL_ONE_CMT_ORAL or model == MODEL_TWO_CMT_ORAL
+    return model == MODEL_ONE_CMT_ORAL or model == MODEL_TWO_CMT_ORAL or model == MODEL_THREE_CMT_ORAL
 
 
 @always_inline
@@ -181,32 +234,47 @@ def sigma_params(error: Int) -> Int:
 
 
 @always_inline
-def hix(i: Int, j: Int) -> Int:
-    """Packed index of (i, j) in the upper triangle of a 5 x 5 symmetric
-    matrix (row-major over i <= j)."""
+def hixk[K: Int](i: Int, j: Int) -> Int:
+    """Packed index of (i, j) in the upper triangle of a K x K symmetric
+    matrix (row-major over i <= j; lane pmx-gaps-1: the width as a parameter)."""
     var a = i if i <= j else j
     var b = j if i <= j else i
-    return a * MK - (a * (a - 1)) // 2 + (b - a)
+    return a * K - (a * (a - 1)) // 2 + (b - a)
+
+
+@always_inline
+def hix(i: Int, j: Int) -> Int:
+    """`hixk` at width MK (5 x 5)."""
+    return hixk[MK](i, j)
 
 
 # ---- third derivatives (lane nlme-2): the packed i <= j <= k entries of a
 # symmetric 5 x 5 x 5 tensor, 35 of them, held in a 64-lane SIMD (nlme/jet.mojo)
 comptime MT = 35
 comptime T3 = 64
+# at width MK3 (lane pmx-gaps-1): 84 entries in a 128-lane SIMD
+comptime MT3 = 84
+comptime T3K3 = 128
 
 
 @always_inline
-def h3ix(i: Int, j: Int, k: Int) -> Int:
+def h3ixk[K: Int](i: Int, j: Int, k: Int) -> Int:
     """Packed index of (i, j, k) among the sorted triples a <= b <= c of
-    range(MK), lexicographic: the triples with a smaller first index, then the
-    packed upper-triangle index of (b - a, c - a) in size MK - a."""
+    range(K), lexicographic: the triples with a smaller first index, then the
+    packed upper-triangle index of (b - a, c - a) in size K - a."""
     var a = min(i, min(j, k))
     var c = max(i, max(j, k))
     var b = i + j + k - a - c
     var off = 0
     for x in range(a):
-        off += ((MK - x) * (MK - x + 1)) // 2
-    var n = MK - a
+        off += ((K - x) * (K - x + 1)) // 2
+    var n = K - a
     var bb = b - a
     var cc = c - a
     return off + bb * n - (bb * (bb - 1)) // 2 + (cc - bb)
+
+
+@always_inline
+def h3ix(i: Int, j: Int, k: Int) -> Int:
+    """`h3ixk` at width MK."""
+    return h3ixk[MK](i, j, k)
