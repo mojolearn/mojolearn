@@ -242,55 +242,196 @@
   "agglomerative": "cluster",
   "pmx-nlme-replicates": "nlme",
   "nlme-saem": "nlme",
-  "fn-image-resample": "shared",
-  "fn-ks-2samp": "shared",
-  "fn-logistic-inference": "shared",
-  "fn-scorecard-points": "shared",
-  "fn-select-features-by-iv": "shared",
-  "fn-stability-index": "shared",
-  "fn-stats-fdr": "shared",
-  "fn-stats-rank": "shared",
-  "fn-stats-ttest": "shared",
-  "fn-survival-cox": "shared",
-  "fn-survival-km": "shared",
-  "fn-survival-logrank": "shared",
-  "fn-survival-metrics": "shared",
-  "fn-woe-binning": "shared",
-  "gbdt-interaction": "shared",
-  "gbdt-max-delta-step": "shared",
-  "gbdt-monotone": "shared",
-  "gbdt-reg-alpha": "shared",
-  "gbdt-scale-pos-weight": "shared",
-  "gp-fingerprint": "shared",
-  "neural-scvi": "shared",
+  "fn-image-resample": "image",
+  "fn-ks-2samp": "prep",
+  "fn-logistic-inference": [
+   "decomp",
+   "linear",
+   "prep",
+   "trees"
+  ],
+  "fn-scorecard-points": "prep",
+  "fn-select-features-by-iv": "prep",
+  "fn-stability-index": "prep",
+  "fn-stats-fdr": "stats",
+  "fn-stats-rank": "stats",
+  "fn-stats-ttest": "stats",
+  "fn-survival-cox": "survival",
+  "fn-survival-km": "survival",
+  "fn-survival-logrank": "survival",
+  "fn-survival-metrics": "survival",
+  "fn-woe-binning": "prep",
+  "gbdt-interaction": "trees",
+  "gbdt-max-delta-step": "trees",
+  "gbdt-monotone": "trees",
+  "gbdt-reg-alpha": "trees",
+  "gbdt-scale-pos-weight": "trees",
+  "gp-fingerprint": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "prep",
+   "trees"
+  ],
+  "neural-scvi": [
+   "linalg",
+   "neural",
+   "tokenizer"
+  ],
   "nlme-nmtran": "nlme",
-  "ops-count-samplers": "shared",
-  "ops-flip": "shared",
-  "ops-gnn-dmpnn": "shared",
-  "ops-gnn-mesh-block": "shared",
-  "ops-gnn-nn-conv": "shared",
-  "ops-scatter-nd-nms": "shared",
-  "ops-special-count": "shared",
-  "ops-spectral": "shared",
-  "sequence-autocast-conv1d": "shared",
-  "sequence-autocast-conv3d": "shared",
-  "sequence-autocast-dense": "shared",
-  "sequence-autocast-sliding-window": "shared",
-  "sequence-autocast-unet": "shared",
-  "sequence-composed-3d-flip": "shared",
-  "sequence-composed-afno2d": "shared",
-  "sequence-composed-conv-transpose3d": "shared",
-  "sequence-composed-layer-objects": "shared",
-  "sequence-composed-unet3d": "shared",
-  "sequence-composed-upsample3d": "shared",
-  "sequence-onnx-import-ops": "shared",
-  "sequence-sliding-window": "shared",
-  "trees-import-model": "shared",
-  "trees-shap-gbdt": "shared",
-  "trees-shap-interactions": "shared",
-  "x-neighbors-fingerprint": "shared",
-  "x-neighbors-fingerprint-knn": "shared",
-  "x-neighbors-radius-estimators": "shared",
+  "ops-count-samplers": "neural",
+  "ops-flip": "neural",
+  "ops-gnn-dmpnn": "neural",
+  "ops-gnn-mesh-block": "neural",
+  "ops-gnn-nn-conv": "neural",
+  "ops-scatter-nd-nms": "neural",
+  "ops-special-count": "neural",
+  "ops-spectral": "neural",
+  "sequence-autocast-conv1d": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-autocast-conv3d": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-autocast-dense": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-autocast-sliding-window": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-autocast-unet": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-composed-3d-flip": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-composed-afno2d": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-composed-conv-transpose3d": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-composed-layer-objects": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-composed-unet3d": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-composed-upsample3d": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-onnx-import-ops": [
+   "linalg",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-sliding-window": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
+  "trees-import-model": [
+   "decomp",
+   "kernel",
+   "linalg",
+   "linear",
+   "metrics",
+   "trees"
+  ],
+  "trees-shap-gbdt": [
+   "decomp",
+   "kernel",
+   "linalg",
+   "linear",
+   "metrics",
+   "trees"
+  ],
+  "trees-shap-interactions": [
+   "decomp",
+   "kernel",
+   "linalg",
+   "linear",
+   "metrics",
+   "trees"
+  ],
+  "x-neighbors-fingerprint": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
+  "x-neighbors-fingerprint-knn": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
+  "x-neighbors-radius-estimators": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
+  "fn-rank-genes-logreg": [
+   "decomp",
+   "linalg",
+   "linear",
+   "metrics",
+   "neural",
+   "prep",
+   "tokenizer",
+   "trees"
+  ],
+  "ops-scatter-nd-grad": "neural",
+  "sequence-onnx-import-readers": [
+   "linalg",
+   "neural",
+   "tokenizer"
+  ],
+  "sequence-resident-weights": [
+   "linalg",
+   "metrics",
+   "neural",
+   "tokenizer"
+  ],
   "pmx-npde": [
    "linalg",
    "nlme"
