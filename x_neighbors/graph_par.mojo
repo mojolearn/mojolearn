@@ -115,7 +115,7 @@ one merge per row of its list with the rows that list it gives the
 symmetrized Jaccard graph (`ph_row_item`: (W + W^T) / 2, or W .* W^T under
 prune), integers and one float32 quotient per edge; Louvain or Leiden run on
 it through their CSR loaders, and `sr_cut_drive` numbers the communities by
-size and labels those of fewer than min_cluster_size members -1.
+size and labels those of min_cluster_size members or fewer -1 (phenograph cluster.py:79-80).
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -2173,11 +2173,13 @@ def _ph_size_at(g: GA, r: Int) -> Int:
 @always_inline
 def _ph_cutk(t: Int, g: GA):
     """Sorted position t (lane sc-cyto-2, PhenoGraph's `sort_by_size`): the
-    last community of at least min_cluster_size (n6) members writes the number
+    last community of more than min_cluster_size (n6) members writes the number
     kept, t + 1, into SR_RK[0] (cleared before; sizes descend, so at most one
-    item writes). phenograph's documented rule (lane flowsom-1): a community of
-    fewer than min_cluster_size members is labelled -1."""
-    if _ph_size_at(g, t) >= g.n6 and (t + 1 == g.n1 or _ph_size_at(g, t + 1) < g.n6):
+    item writes). api-gaps-sc (2026-11-29): phenograph's code keeps
+    `sizes[c] > min_size` and labels `sizes[c] <= min_size` -1 (phenograph
+    cluster.py:79-80; its docstring's "smaller than" is not what it runs), so
+    a community of exactly min_cluster_size members is now -1 too."""
+    if _ph_size_at(g, t) > g.n6 and (t + 1 == g.n1 or _ph_size_at(g, t + 1) <= g.n6):
         _is(g, SR_RK).unsafe_store(0, Int32(t + 1))
 
 
@@ -3422,8 +3424,8 @@ def sr_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int) raises:
 
 def sr_cut_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int, min_size: Int, info: Int) raises:
     """`sr_drive`, then PhenoGraph's `sort_by_size` cut (lane sc-cyto-2): a
-    community of fewer than min_size members is labelled -1 (phenograph's
-    documented rule; lane flowsom-1). Sizes descend
+    community of min_size members or fewer is labelled -1 (phenograph's code,
+    cluster.py:79-80; api-gaps-sc, was "fewer than"). Sizes descend
     with the labels, so the kept communities are labels 0 .. kept - 1;
     info (int32 x 1) receives kept."""
     var inf = IP(unsafe_from_address=info)
