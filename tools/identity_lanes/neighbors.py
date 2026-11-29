@@ -290,6 +290,28 @@ def _(ml, X, yc, yr, Xh=None):
                      con_k=csr(k.connectivities_), tree_k=csr(k.connectivities_tree_), ns_k=_h(k.group_sizes_)))
 
 
+@lane("x-neighbors-phenograph")
+def _(ml, X, yc, yr, Xh=None):
+    """PhenoGraph (lane sc-cyto-2, 2026-11-29; RECORD OWED): Louvain on the
+    data matrix's own exact kNN (the averaged Jaccard graph, its CSR hashed),
+    Leiden on the pruned graph of `_neighbors_knn_index`'s lists as a CSR
+    tuple (the self entry ignored), unweighted Leiden, and a size cut that
+    labels small communities -1."""
+    m = ml.PhenoGraph(k=10, min_cluster_size=3).fit(X[:256])
+    knn = _neighbors_knn_index(X)
+    kp = np.arange(0, knn.size + 1, knn.shape[1], dtype=np.int32)
+    tup = (kp, knn.ravel(), knn.shape[0])
+    p = ml.PhenoGraph(clustering_algo="leiden", prune=True, min_cluster_size=0, seed=3).fit(tup)
+    u = ml.PhenoGraph(clustering_algo="leiden", use_weights=False, resolution_parameter=0.5,
+                      min_cluster_size=0).fit(tup)
+    c = ml.PhenoGraph(k=6, min_cluster_size=40).fit_predict(X[:256])
+    g = m.graph_
+    return _fit(dict(lab=_h(m.labels_), q=_h(np.float32(m.Q_)), nc=_h(np.int64(m.n_communities_)),
+                     ip=_h(g.indptr), ix=_h(g.indices), w=_h(g.data),
+                     lab_p=_h(p.labels_), q_p=_h(np.float32(p.Q_)), w_p=_h(p.graph_.data),
+                     lab_u=_h(u.labels_), q_u=_h(np.float32(u.Q_)), lab_c=_h(c)))
+
+
 @lane("x-neighbors-svgp")
 def _(ml, X, yc, yr, Xh=None):
     m = ml.SVGP(n_inducing=24, kernel_variance=2.0, lengthscale=3.0, noise_variance=0.5).fit(X[:512], yr[:512])
