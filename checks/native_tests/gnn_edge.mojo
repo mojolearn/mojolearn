@@ -36,7 +36,8 @@ from autograd.ops import AXIS_ALL
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
 from autograd.import_api import ImportRules
-from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX
+from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX, GnnIndexCache
+from sequence.ops import FP
 from autograd.gnn_edge import (
     OPS_GNN_EDGE_CONV, OPS_GNN_DMPNN, OPS_GNN_MESH_BLOCK, GNN_ACT_TANH, GNN_ACT_ELU, GNN_ACT_SILU, GNN_READ_MEAN,
     GNN_READ_NORM, gnn_session_op,
@@ -871,12 +872,76 @@ def run_refusals[E: Exec](mut ex: E) raises -> List[Float32]:
 
 
 # ---------------------------------------------------------------- tests
-comptime _UNITS = 8
+# ---------------------------------------------------------------- kept edge indices (lane devices-gaps-b)
+def _ec_step_words[E: Exec](
+    mut ex: E, mut cache: GnnIndexCache, keys: List[Int], c: List[Float32],
+) raises -> List[Float32]:
+    """One edge_conv (sum, root and bias) training step on a fresh tape: the values, then every operand's gradient
+    words. `keys` are the operands' GnnIndexCache keys (0: checked and laid out for this call)."""
+    var nE = len(_ec_src())
+    var tape = Tape()
+    var run = _Run()
+    var xt = _put(tape, ex, run, _vals(_EN * _EIN, UInt64(11), 1.0), _EN, _EIN, True)
+    _put_ids(tape, ex, run, _ec_src())
+    _put_ids(tape, ex, run, _ec_dst())
+    var wt = _put(tape, ex, run, _vals(nE * _EIN * _EOUT, UInt64(23), 0.5), nE, _EIN * _EOUT, True)
+    var rt = _put(tape, ex, run, _vals(_EIN * _EOUT, UInt64(29), 0.5), _EIN, _EOUT, True)
+    var bt = _put(tape, ex, run, _vals(_EOUT, UInt64(31), 0.25), 1, _EOUT, True)
+    var ints: List[Int] = [GNN_AGG_SUM, 1, 1, 0]
+    var fs = List[Float32]()
+    var y = gnn_session_op(tape, ex, OPS_GNN_EDGE_CONV, run.x, run.iw, ints, fs, cache, keys)
+    var words = tape.values(ex, y)
+    _backward(tape, ex, y, c)
+    var grads = List[List[Float32]]()
+    grads.append(tape.gradients(ex, xt))
+    grads.append(tape.gradients(ex, wt))
+    grads.append(tape.gradients(ex, rt))
+    grads.append(tape.gradients(ex, bt))
+    tape.release(ex)
+    for t in range(4):  # small-loop(four operands)
+        for i in range(len(grads[t])):  # small-loop(fixture)
+            words.append(grads[t][i])
+    return words^
+
+
+def run_kept_index_case[E: Exec](mut ex: E) raises -> List[Float32]:
+    """Two training steps over the same edge indices with a GnnIndexCache: the second step takes both indices from
+    the cache (no check, no run build: the entries stay two, both laid out), and both steps' words equal the words
+    of a step that checks and lays out its indices itself."""
+    var c = _vals(_EN * _EOUT, UInt64(37), 1.0)
+    var none = GnnIndexCache()
+    var zero = List[Int](length=6, fill=0)
+    var want = _ec_step_words(ex, none, zero, c)
+    _require(len(none.addrs) == 0, "kept indices: a call without keys kept an index")
+    var cache = GnnIndexCache()
+    var keys: List[Int] = [0, 101, 102, 0, 0, 0]
+    var first = _ec_step_words(ex, cache, keys, c)
+    _require(len(cache.addrs) == 2 and cache.built[0] and cache.built[1],
+             "kept indices: the first step did not keep both indices laid out")
+    var b0 = cache.run_begins[0]
+    var b1 = cache.run_begins[1]
+    var second = _ec_step_words(ex, cache, keys, c)
+    _require(len(cache.addrs) == 2 and cache.run_begins[0] == b0 and cache.run_begins[1] == b1,
+             "kept indices: the second step rebuilt an index")
+    _same_words("kept indices step 1 vs unkept", want, first)
+    _same_words("kept indices step 2 vs unkept", want, second)
+    var gone = List[Int]()
+    cache.forget(101, gone)
+    _require(len(cache.addrs) == 1 and len(gone) == 2, "kept indices: forget did not drop the src entry")
+    cache.drain(gone)
+    _require(len(cache.addrs) == 0 and len(gone) == 4, "kept indices: drain did not hand over every buffer")
+    for i in range(len(gone)):  # small-loop(four kept buffers)
+        ex.free(FP(unsafe_from_address=gone[i]))
+    print("GNN_EDGE kept indices digest", _digest(second))
+    return second^
+
+
+comptime _UNITS = 9
 
 
 def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
     """Units: 0-2 edge_conv (sum, mean, max), 3-4 dmpnn (bond, atom messages), 5 mesh_block, 6 dropout, 7 the
-    refusals."""
+    refusals, 8 the kept edge indices."""
     var t0 = perf_counter_ns()
     var words: List[Float32]
     if unit < 3:
@@ -887,8 +952,10 @@ def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
         words = run_mesh_case(ex)
     elif unit == 6:
         words = run_dropout_case(ex)
-    else:
+    elif unit == 7:
         words = run_refusals(ex)
+    else:
+        words = run_kept_index_case(ex)
     print("GNN_EDGE unit", unit, "seconds", Float64(perf_counter_ns() - t0) * 1.0e-9)
     return words^
 

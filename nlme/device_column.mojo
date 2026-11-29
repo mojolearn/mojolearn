@@ -42,18 +42,21 @@ def _device_simulate[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> L
 
 
 def _device_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
-    # lane saem-1: SAEM's passes on their own device backend (its own upload of the records), the
-    # linearisation, conditional modes and diagnostics on the family's FOCEI device backend
+    # lane saem-1: SAEM's passes on their own device backend, the linearisation, conditional modes and
+    # diagnostics on the family's FOCEI device backend. Lane devices-gaps-b: the records are uploaded ONCE, by
+    # the FOCEI backend; SAEM's backend reads them through handles onto its buffers (one context, one queue).
     var n_sub = rec.n_sub
     var n_obs = rec.n_obs
+    var ncov = rec.ncov
     saem_check(st, n_sub)
     var cls = saem_classes(req.spec, req.sh)
-    var sb = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), rec, req.sh.p,
-                           cls.bmask.copy(), st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC),
-                           saem_seed(st.seed, SAEM_TAG_IS))
     var spec = req.spec.copy()
     spec[SP_METHOD] = Int32(METHOD_FOCEI)
     var be = NlmeDevice[K](spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    var sb = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), n_sub, ncov, req.sh.p,
+                           cls.bmask.copy(), st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC),
+                           saem_seed(st.seed, SAEM_TAG_IS), be.d_rf.copy(), be.d_ri.copy(), be.d_off.copy(),
+                           be.d_cov.copy())
     var res = saem_fit_on(sb, be, req, st, cls, n_sub, n_obs)
     _ = be^
     _ = sb^

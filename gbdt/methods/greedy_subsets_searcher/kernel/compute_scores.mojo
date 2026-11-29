@@ -29,14 +29,15 @@ from gbdt.options.catboost_options import (
 # AddLeaf and the leafwise tail live in the GPU-free body the CPU
 # non-symmetric driver calls too (one body per operation)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
-    add_leaf_gain_at_weight,
     add_leaf_score,
     child_hessian_below,
+    constrained_candidate_gain,
+    constrained_child_masses,
     constrained_leaf_value,
+    constrained_parent_score,
     cosine_gain,
     leafwise_finish_gain,
     monotone_child_bounds,
-    monotone_split_admissible,
     soft_threshold_l1,
 )
 
@@ -682,15 +683,13 @@ def _leafwise_scan_part_constrained[
 
     var part_weight = (part_stats + this_part_id * 2).unsafe_load[invariant=True]()
     var part_stat = (part_stats + (this_part_id * 2 + 1)).unsafe_load[invariant=True]()
-    var part_l1 = soft_threshold_l1(part_stat, reg_alpha)
-    var value_part = constrained_leaf_value[score_function, normalize](
-        part_l1, part_weight, lambda_l2, max_delta_step, lower, upper
-    )
+    # the parent's term, once per thread (`constrained_parent_score`, the
+    # one body the CPU column calls too)
     var score_b = Float32(0.0)
     var denum_sqr_b = Float32(1e-10)
-    add_leaf_gain_at_weight[score_function](
-        part_stat, part_weight, lambda_l2, reg_alpha, value_part,
-        score_b, denum_sqr_b,
+    constrained_parent_score[score_function, normalize](
+        part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step, lower,
+        upper, score_b, denum_sqr_b,
     )
 
     var offset = Int(block_idx.x) * block_size
@@ -706,55 +705,30 @@ def _leafwise_scan_part_constrained[
             offset += block_size * Int(grid_dim.x)
             continue
 
-        var weight_left = max(
-            (histograms + (leaf_base + bin_feature_id)).unsafe_load[invariant=True](), Float32(0.0)
-        )
-        var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
-        if min_child_hessian >= 0 and (
-            child_hessian_below(weight_left, min_child_hessian)
-            or child_hessian_below(weight_right, min_child_hessian)
+        var weight_left = Float32(0.0)
+        var weight_right = Float32(0.0)
+        if constrained_child_masses(
+            (histograms + (leaf_base + bin_feature_id)).unsafe_load[invariant=True](),
+            part_weight, min_child_hessian, weight_left, weight_right,
         ):
             offset += block_size * Int(grid_dim.x)
             continue
-        var to_zero_part_split = (
-            weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
-        )
 
         var sum_left = (
             histograms + (leaf_base + bin_feature_count + bin_feature_id)
         ).unsafe_load[invariant=True]()
-        var sum_right = ftz(part_stat - sum_left)
-        var left_l1 = soft_threshold_l1(sum_left, reg_alpha)
-        var right_l1 = soft_threshold_l1(sum_right, reg_alpha)
-        var value_left = constrained_leaf_value[score_function, normalize](
-            left_l1, weight_left, lambda_l2, max_delta_step, lower, upper
-        )
-        var value_right = constrained_leaf_value[score_function, normalize](
-            right_l1, weight_right, lambda_l2, max_delta_step, lower, upper
-        )
         var sign = feature_sign.unsafe_load(feature_id)
-        if not monotone_split_admissible(sign, value_left, value_right):
+        var rejected = False
+        var gain = constrained_candidate_gain[score_function, normalize](
+            weight_left, weight_right, sum_left, part_stat, score_b,
+            denum_sqr_b, lambda_l2, reg_alpha, max_delta_step, lower, upper,
+            sign, mono_factor, score_std_dev, global_seed, feature_id,
+            (feature_weights + feature_id).unsafe_load[invariant=True](),
+            rejected,
+        )
+        if rejected:
             offset += block_size * Int(grid_dim.x)
             continue
-
-        var score = Float32(0.0)
-        var denum_sqr = Float32(1e-10)
-        add_leaf_gain_at_weight[score_function](
-            sum_left, weight_left, lambda_l2, reg_alpha, value_left,
-            score, denum_sqr,
-        )
-        add_leaf_gain_at_weight[score_function](
-            sum_right, weight_right, lambda_l2, reg_alpha, value_right,
-            score, denum_sqr,
-        )
-
-        var gain = leafwise_finish_gain[score_function](
-            score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
-            score_std_dev, global_seed, feature_id,
-            (feature_weights + feature_id).unsafe_load[invariant=True](),
-        )
-        if sign != Int32(0) and gain > Float32(0.0):
-            gain = ftz(gain * mono_factor)
 
         if gain > best_gain:
             best_gain = gain

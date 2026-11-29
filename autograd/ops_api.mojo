@@ -146,6 +146,7 @@ from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_o
 # scvi-1 end
 # gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
+from autograd.gnn_rules import GnnIndexCache
 # gnn-edge-1 end
 # Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
 # recurrent layer's padded-step zeroing (autograd/per_step_ops.mojo).
@@ -536,6 +537,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: LayerRules[its usual rules] (autograd/session_layer_rules.mojo). A session that never uses one keeps
     #: exactly its old rules.
     var layer_nodes: Bool
+    #: lane devices-gaps-b: the edge indices (session uploads) the edge operations checked and laid out, kept so a
+    #: training loop over a fixed graph pays the check and the runs once (autograd/gnn_rules.mojo GnnIndexCache)
+    var gnn_cache: GnnIndexCache
 
     def __init__(out self, var ex: Self.E, record: Bool):
         self.ex = ex^
@@ -577,6 +581,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ckpt_gtape.no_grad()
         self.pg_tables = List[ParamGroupTable]()
         self.layer_nodes = False  # session-ops
+        self.gnn_cache = GnnIndexCache()  # devices-gaps-b
 
     # ------------------------------------------------------------ handles
     def _slot(self, h: Int) raises -> Int:
@@ -639,6 +644,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 except:
                     pass
             self.steps_forget(self.owned[slot])
+            if self.int_words[slot]:
+                self._gnn_forget(self.owned[slot])  # devices-gaps-b: its kept edge indices
             self.retired.append(self.owned[slot])
             self.owned[slot] = 0
         self.free_slots.append(slot)
@@ -749,6 +756,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if self.int_words[slot]:
             # an int32-word tensor (ids, integer state) keeps int32 words
             upload_cast_i32(self.ex, FP(unsafe_from_address=self.owned[slot]), src, "ops: load_weights")
+            self._gnn_forget(self.owned[slot])  # devices-gaps-b: new ids, its kept edge indices are stale
         else:
             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
         # a block step op's resident struct over this buffer is stale now
@@ -768,6 +776,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: ops: state tensors take no gradient (requires_grad=False)")
         self.buffer_kind[self.owned[slot]] = OPS_BUFFER_STATE_WORDS if self.int_words[slot] else OPS_BUFFER_STATE
         self.steps_forget(self.owned[slot])
+        if self.int_words[slot]:
+            self._gnn_forget(self.owned[slot])  # devices-gaps-b: state words change in place, never kept
 
     def is_state(self, h: Int) raises -> Bool:
         """Whether tensor h is carried state (`declare_state`)."""
@@ -936,6 +946,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var addr = self.owned[slot]
         if addr == 0:
             raise Error("ValueError: ops: load_block writes a tensor made with upload_block")
+        if self.int_words[slot]:
+            self._gnn_forget(addr)  # devices-gaps-b: its words are rewritten
         var buf = FP(unsafe_from_address=addr)
         var have = self.rows[slot] * self.cols[slot]
         if part == BLOCK_PART_WORDS:
@@ -1071,6 +1083,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var buf = FP(unsafe_from_address=self.owned[slot])
                 self.ex.free(buf)
             self.live[slot] = False
+        self.gnn_cache.drain(self.retired)  # devices-gaps-b: the kept edge indices' run buffers
         for i in range(len(self.retired)):  # driver-loop: over freed uploads
             var old = FP(unsafe_from_address=self.retired[i])
             self.ex.free(old)
@@ -2615,10 +2628,26 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Session codes 300..309 (autograd/gnn_edge.mojo): edge_conv, dmpnn, mesh_block. Each operand's kind (an
         ids tensor or floats) is handed over; the operation checks every role. The result holds floats."""
         var iw = List[Bool](capacity=len(hs))
+        # lane devices-gaps-b: an ids operand that is a session upload (OPS_BUFFER_UPLOAD: its words change only
+        # through load_into / load_block / declare_state, which drop its entries) is keyed by its address, so its
+        # check and its runs are made once for the session (GnnIndexCache); any other operand is keyed 0
+        var keys = List[Int](capacity=len(hs))
         for j in range(len(hs)):  # driver-loop: over the operation's operand handles (model structure), metadata only
-            iw.append(self.int_words[self._slot(hs[j])])
-        var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs)
+            var ids = self.int_words[self._slot(hs[j])]
+            iw.append(ids)
+            var key = 0
+            if ids:
+                var addr = Int(self.tape.value_of(self.ex, x[j]))
+                if self._buffer_kind_of(addr) == OPS_BUFFER_UPLOAD:
+                    key = addr
+            keys.append(key)
+        var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs, self.gnn_cache, keys)
         return self._add(t, 0, False, 0)
+
+    def _gnn_forget(mut self, addr: Int):
+        """The ids buffer at `addr` changed or was freed: its kept edge indices go (their run buffers are freed at
+        the next reset, after the graph that may still read them)."""
+        self.gnn_cache.forget(addr, self.retired)
     # gnn-edge-1 end
     # onnx-ops-4 begin
     def _scatter_nd(mut self, hs: List[Int], ints: List[Int], x: List[Tensor]) raises -> Int:

@@ -313,21 +313,52 @@ def op_spx_afno_gx(t: Int, a: Args):
     st(a.p2, xc + 1, im)
 
 
+# THE PARAMETER FOLDS OVER THE POSITIONS (lane devices-gaps-b, 2026-11-29): a weight or bias gradient cell sums its
+# terms over every position P (B x H x Wf, up to millions), and one thread per cell folding all of them left a bias
+# gradient (blocks x d cells) on a few hundred threads. Now two levels in one fixed order on every column: the
+# positions in `afno_fold_chunks` consecutive chunks of `afno_fold_span` (a function of P and the cell count only:
+# at least AFNO_FOLD_MIN positions a chunk, at most AFNO_FOLD_WORDS partial words in all), one thread per (chunk,
+# cell) folding its chunk ascending from +0 (GW, GB), then one thread per cell folding the chunk partials ascending
+# from +0 (FOLD). One chunk (P <= AFNO_FOLD_MIN, or a weight too large to split) is the old single fold's words.
+comptime OP_SPX_AFNO_FOLD = 7438
+comptime AFNO_FOLD_MIN = 256
+comptime AFNO_FOLD_WORDS = 1 << 24
+
+
+@always_inline
+def afno_fold_chunks(positions: Int, cells: Int) -> Int:
+    """The chunk count of a parameter fold of `cells` complex cells over `positions` positions."""
+    var by_len = (positions + AFNO_FOLD_MIN - 1) // AFNO_FOLD_MIN
+    var by_mem = AFNO_FOLD_WORDS // max(2 * cells, 1)
+    return max(min(by_len, by_mem), 1)
+
+
+@always_inline
+def afno_fold_span(positions: Int, chunks: Int) -> Int:
+    """Positions per chunk (the last chunk takes the rest)."""
+    return (positions + chunks - 1) // chunks
+
+
 @always_inline
 def op_spx_afno_gw(t: Int, a: Args):
     """p0 the layer's output gradient g (P, blocks x dout complex), p1 the layer's input u (P, blocks x din
-    complex), p2 the weight gradient (2, blocks, din, dout); i9 din, i10 dout. Thread t = (block, i, o): over every
-    position ascending, re += g_r u_r + g_i u_i and im += g_i u_r - g_r u_i (the conjugate product: the weight of
-    u -> g is complex). Off-mode positions contribute their +0 gradients."""
+    complex), p2 the chunk partials (chunks, 2, blocks, din, dout); i9 din, i10 dout, i11 the chunk count. Thread
+    t = (chunk, block, i, o): over the chunk's positions ascending, re += g_r u_r + g_i u_i and im += g_i u_r -
+    g_r u_i (the conjugate product: the weight of u -> g is complex). Off-mode positions contribute their +0
+    gradients. OP_SPX_AFNO_FOLD folds the partials into the weight gradient."""
     var din = a.i9
     var dout = a.i10
     var nb = a.i1
-    var o = t % dout
-    var i = (t // dout) % din
-    var blk = t // (dout * din)
+    var cells = nb * din * dout
+    var c = t // cells
+    var cell = t - c * cells
+    var o = cell % dout
+    var i = (cell // dout) % din
+    var blk = cell // (dout * din)
+    var span = afno_fold_span(a.i0, a.i11)
     var re = Float32(0)
     var im = Float32(0)
-    for pos in range(a.i0):  # the fold over every position, ascending
+    for pos in range(c * span, min((c + 1) * span, a.i0)):  # the fold over the chunk's positions, ascending
         var gc = 2 * ((pos * nb + blk) * dout + o)
         var uc = 2 * ((pos * nb + blk) * din + i)
         var gr = ld(a.p0, gc)
@@ -336,24 +367,43 @@ def op_spx_afno_gw(t: Int, a: Args):
         var ui = ld(a.p1, uc + 1)
         re = ftz(re + ftz(mul(gr, ur) + mul(gi, ui)))
         im = ftz(im + ftz(mul(gi, ur) - mul(gr, ui)))
-    st(a.p2, t, re)
-    st(a.p2, nb * din * dout + t, im)
+    st(a.p2, 2 * c * cells + cell, re)
+    st(a.p2, (2 * c + 1) * cells + cell, im)
 
 
 @always_inline
 def op_spx_afno_gb(t: Int, a: Args):
-    """p0 the layer's output gradient g (P, blocks x d complex), p1 the bias gradient (2, blocks, d); i9 d.
-    Thread t = (block, k): the sums over every position, ascending, of g's parts."""
+    """p0 the layer's output gradient g (P, blocks x d complex), p1 the chunk partials (chunks, 2, blocks, d); i9 d,
+    i11 the chunk count. Thread t = (chunk, block, k): the sums over the chunk's positions, ascending, of g's
+    parts. OP_SPX_AFNO_FOLD folds the partials into the bias gradient."""
     var d = a.i9
     var nb = a.i1
+    var cells = nb * d
+    var c = t // cells
+    var cell = t - c * cells
+    var span = afno_fold_span(a.i0, a.i11)
     var re = Float32(0)
     var im = Float32(0)
-    for pos in range(a.i0):  # the fold over every position, ascending
-        var gc = 2 * (pos * nb * d + t)
+    for pos in range(c * span, min((c + 1) * span, a.i0)):  # the fold over the chunk's positions, ascending
+        var gc = 2 * (pos * nb * d + cell)
         re = ftz(re + ld(a.p0, gc))
         im = ftz(im + ld(a.p0, gc + 1))
+    st(a.p1, 2 * c * cells + cell, re)
+    st(a.p1, (2 * c + 1) * cells + cell, im)
+
+
+@always_inline
+def op_spx_afno_fold(t: Int, a: Args):
+    """p0 the chunk partials (chunks, 2, cells), p1 the gradient (2, cells); i0 cells, i1 chunks. Thread t = cell:
+    the real and the imaginary partials over the chunks, ascending from +0."""
+    var cells = a.i0
+    var re = Float32(0)
+    var im = Float32(0)
+    for c in range(a.i1):  # the fold over the chunks, ascending
+        re = ftz(re + ld(a.p0, 2 * c * cells + t))
+        im = ftz(im + ld(a.p0, (2 * c + 1) * cells + t))
     st(a.p1, t, re)
-    st(a.p1, nb * d + t, im)
+    st(a.p1, cells + t, im)
 
 
 @always_inline
@@ -394,3 +444,5 @@ def apply_spectral[OP: Int](t: Int, a: Args):
         op_spx_afno_gw(t, a)
     elif OP == OP_SPX_AFNO_GB:
         op_spx_afno_gb(t, a)
+    elif OP == OP_SPX_AFNO_FOLD:
+        op_spx_afno_fold(t, a)

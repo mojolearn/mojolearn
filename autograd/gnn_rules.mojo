@@ -73,35 +73,145 @@ struct GnnIndex(ImplicitlyCopyable, Movable):
     var built: Bool
 
 
+struct GnnIndexCache(Movable):
+    """The edge indices a session has already checked and laid out (lane devices-gaps-b, 2026-11-29), so a training
+    loop over a fixed graph checks each index (one two-word read-back, a drain) and builds its runs ONCE, not at
+    every step: the entries are keyed by the address of a session-owned upload (`OpsSession._gnn_op` passes a key
+    only for an OPS_BUFFER_UPLOAD ids buffer, whose words change only through load_into / load_block /
+    declare_state, which drop its entries, and whose free drops them too), its id count and its node count. The
+    run buffers are the executor's own `alloc` buffers, owned by the session: a dropped entry's buffers go to the
+    session's retired list (freed at its next reset, after the graph that may still read them), every entry's at
+    close. An entry made without runs (`build` False) gains them the first time a call asks.
+
+    A session that never runs an edge operation pays seven empty lists at construction and nothing per call."""
+
+    var addrs: List[Int]
+    var ns: List[Int]
+    var node_rows: List[Int]
+    var plans: List[Int]
+    var run_begins: List[Int]
+    var perms: List[Int]
+    var built: List[Bool]
+
+    def __init__(out self):
+        self.addrs = List[Int]()
+        self.ns = List[Int]()
+        self.node_rows = List[Int]()
+        self.plans = List[Int]()
+        self.run_begins = List[Int]()
+        self.perms = List[Int]()
+        self.built = List[Bool]()
+
+    def find(self, addr: Int, n: Int, rows: Int) -> Int:
+        """The entry of (addr, n, rows), or -1."""
+        for i in range(len(self.addrs)):  # small-loop(addrs: the session's edge indices, a handful): key lookup, no data
+            if self.addrs[i] == addr and self.ns[i] == n and self.node_rows[i] == rows:
+                return i
+        return -1
+
+    def add(mut self, addr: Int, n: Int, rows: Int, plan: Int, run_begin: Int, perm: Int, built: Bool) -> Int:
+        self.addrs.append(addr)
+        self.ns.append(n)
+        self.node_rows.append(rows)
+        self.plans.append(plan)
+        self.run_begins.append(run_begin)
+        self.perms.append(perm)
+        self.built.append(built)
+        return len(self.addrs) - 1
+
+    def forget(mut self, addr: Int, mut retired: List[Int]):
+        """Drop every entry over the buffer at `addr` (its words changed or it was freed); its run buffers go to
+        `retired`."""
+        var i = 0
+        while i < len(self.addrs):  # small-loop(addrs: the session's edge indices, a handful): key scan, no data
+            if self.addrs[i] != addr:
+                i += 1
+                continue
+            if self.built[i]:
+                retired.append(self.run_begins[i])
+                retired.append(self.perms[i])
+            _ = self.addrs.pop(i)
+            _ = self.ns.pop(i)
+            _ = self.node_rows.pop(i)
+            _ = self.plans.pop(i)
+            _ = self.run_begins.pop(i)
+            _ = self.perms.pop(i)
+            _ = self.built.pop(i)
+
+    def drain(mut self, mut retired: List[Int]):
+        """Every entry's run buffers into `retired` (the session's close), the cache empty."""
+        for i in range(len(self.addrs)):  # small-loop(addrs: the session's edge indices, a handful): close, no data
+            if self.built[i]:
+                retired.append(self.run_begins[i])
+                retired.append(self.perms[i])
+        self.addrs.clear()
+        self.ns.clear()
+        self.node_rows.clear()
+        self.plans.clear()
+        self.run_begins.clear()
+        self.perms.clear()
+        self.built.clear()
+
+
 def gnn_index[E: Exec](
     mut tape: Tape, mut ex: E, ids: FP, n: Int, rows: Int, build: Bool, what: String, word: String,
+    mut cache: GnnIndexCache, key: Int,
 ) raises -> GnnIndex:
     """Check `n` ids against [0, rows) (one two-word read-back, the embedding's first-bad search) and, with `build`,
     make their runs once (embedding_runs_into, the plan chosen by work). `what` names the operation and `word` the
-    index in a refusal."""
+    index in a refusal. `key` != 0 (a session-owned upload's address, `GnnIndexCache`): an index already checked
+    (and laid out, when `build`) is taken from `cache` with no launch and no read-back; a new one is checked once and
+    its runs kept in executor buffers the cache owns. `key` 0: the check and the runs of this call only, on tape
+    storage, as before."""
     if n < 1 or n > EMB_MAX_POSITIONS:
         raise Error("ValueError: " + what + ": an edge index must hold between 1 and " + String(EMB_MAX_POSITIONS)
                     + " ids, got " + String(n))
     if rows < 1 or rows >= _GNN_I32_MAX:
         raise Error("ValueError: " + what + ": the node count must be positive and below 2^31, got " + String(rows))
-    var cw = embedding_check_words(n)
-    var scratch_a = tape.reserve(ex, cw)
-    var scratch_b = tape.reserve(ex, cw)
-    try:
-        embedding_refuse_ids(ex, ids, n, rows, scratch_a, scratch_b)
-    except e:
-        var message = String(e)
-        if "embedding: id " in message:
-            raise Error("ValueError: " + what + ": " + message.replace("embedding: id", word))
-        raise Error(message)
+    var at = -1
+    if key != 0:
+        at = cache.find(key, n, rows)
+        if at >= 0 and (cache.built[at] or not build):
+            return GnnIndex(
+                ids, n, rows, cache.plans[at], FP(unsafe_from_address=cache.run_begins[at]),
+                FP(unsafe_from_address=cache.perms[at]), cache.built[at],
+            )
+    if at < 0:
+        var cw = embedding_check_words(n)
+        var scratch_a = tape.reserve(ex, cw)
+        var scratch_b = tape.reserve(ex, cw)
+        try:
+            embedding_refuse_ids(ex, ids, n, rows, scratch_a, scratch_b)
+        except e:
+            var message = String(e)
+            if "embedding: id " in message:
+                raise Error("ValueError: " + what + ": " + message.replace("embedding: id", word))
+            raise Error(message)
     if not build:
+        if key != 0:
+            _ = cache.add(key, n, rows, AG_EMB_PLAN_SCAN, 0, 0, False)
         return GnnIndex(ids, n, rows, AG_EMB_PLAN_SCAN, dummy_ptr(), dummy_ptr(), False)
     var plan = embedding_plan(AG_EMB_PLAN_AUTO, rows, n)
     var pw = embedding_perm_words(plan, n)
-    var run_begin = tape.reserve(ex, rows + 1)
-    var perm = tape.reserve(ex, pw)
+    var run_begin: FP
+    var perm: FP
+    if key != 0:
+        # kept for the session (`GnnIndexCache`); the sort keys are scratch of this build only
+        run_begin = ex.alloc(rows + 1)
+        perm = ex.alloc(pw)
+    else:
+        run_begin = tape.reserve(ex, rows + 1)
+        perm = tape.reserve(ex, pw)
     var keys = tape.reserve(ex, pw) if plan == AG_EMB_PLAN_SORT else dummy_ptr()
     embedding_runs_into(ex, ids, n, rows, -1, plan, run_begin, perm, keys)
+    if key != 0:
+        if at >= 0:
+            cache.plans[at] = plan
+            cache.run_begins[at] = Int(run_begin)
+            cache.perms[at] = Int(perm)
+            cache.built[at] = True
+        else:
+            _ = cache.add(key, n, rows, plan, Int(run_begin), Int(perm), True)
     return GnnIndex(ids, n, rows, plan, run_begin, perm, True)
 
 

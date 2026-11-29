@@ -19,7 +19,8 @@ from x_cluster.flowsom_bodies import (
     FS_PCA_ITERS, fs_draw, fs_dist, fs_key_index, fs_assign_row, fs_scale_cell, fs_grid_cell, fs_hood, fs_sched,
     fs_online_update, fs_sums_part, fs_fold_cell, fs_batch_cell, fs_colsum_part, fs_cov_part, fs_scaled_fold_cell,
     fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell, fs_prim_relax, fs_depth_cell,
-    fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_merge_rep, fs_cc_consensus_cell, fs_gather_cell,
+    fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_consensus_cell, fs_gather_cell, fs_cc_merge_init,
+    fs_cc_row_key, fs_cc_merge_update, fs_cc_merge_sizes, fs_cc_merge_relabel,
 )
 
 #: threads of the one-block kernels (a power of two: the block minimum halves it)
@@ -257,9 +258,45 @@ def fs_cc_dist_kernel(codes: FPtr, d: Int32, idx: IPtr, ms: Int32, reps: Int32, 
 
 
 def fs_cc_merge_kernel(dm: FPtr, ms: Int32, k: Int32, linkage: Int32, reps: Int32, lab: IPtr, size: FPtr):
-    var t = _fs_tid()
-    if t < Int(reps):
-        fs_cc_merge_rep(dm, Int(ms), Int(k), Int(linkage), lab, size, t)
+    """ONE BLOCK PER REPETITION (grid = reps, FS_TPB threads; lane devices-gaps-b, 2026-11-29: it was one thread per
+    repetition walking every merge's ms^2 pairs alone): `fs_cc_merge_rep`'s merges in order, each one's rows (the
+    pick: the block minimum of `fs_cc_row_key`, the host column's serial first minimum) and columns (the
+    Lance-Williams rows, the relabel) split over the block's threads. The same pieces as the host column, so the
+    same words."""
+    var red = stack_allocation[FS_TPB, UInt64, address_space = AddressSpace.SHARED]()
+    var h = Int(block_idx.x)
+    var t = Int(thread_idx.x)
+    if h >= Int(reps):
+        return
+    var M = Int(ms)
+    var base = h * M * M
+    var lb = h * M
+    for a in range(t, M, FS_TPB):
+        fs_cc_merge_init(lab, size, lb, a)
+    _fs_barrier()
+    for _ in range(M - Int(k)):
+        var mine = KEY_NONE
+        for i in range(t, M, FS_TPB):
+            var r = fs_cc_row_key(dm, M, size, lb, base, i)
+            if r < mine:
+                mine = r
+        var best = _fs_block_min(red, mine)
+        if best == KEY_NONE:
+            return
+        var pair = fs_key_index(best)
+        var bi = pair // M
+        var bj = pair - bi * M
+        var na = size[lb + bi]
+        var nb = size[lb + bj]
+        for q in range(t, M, FS_TPB):
+            fs_cc_merge_update(dm, M, Int(linkage), size, lb, base, bi, bj, na, nb, q)
+        for q in range(t, M, FS_TPB):
+            fs_cc_merge_relabel(lab, lb, bi, bj, q)
+        # every thread read na, nb and the live sizes above before the sizes change
+        _fs_barrier()
+        if t == 0:
+            fs_cc_merge_sizes(size, lb, bi, bj, na, nb)
+        _fs_barrier()
 
 
 def fs_cc_consensus_kernel(pos: IPtr, lab: IPtr, reps: Int32, ms: Int32, m: Int32, cons: FPtr, dist: FPtr):

@@ -32,9 +32,9 @@ from core.stable_radix_sort import (
 from core.fast_radix_sort import frs_exclusive_scan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from survival.common import F64P
-from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp
+from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp, bp
 from survival.scan import (
-    SURV_CHUNK, chunk_count, scan_local_body, scan_carry_body, scan_apply_body, colsum_local_body, colsum_total_body,
+    SURV_CHUNK, SCAN_TREE_MAX, ScanTree, chunk_count, scan_local_body, scan_apply_body, colsum_local_body,
 )
 from survival.cox import (
     CoxStep, CoxSteps, CoxNewton, CoxOptions, cox_newton, cox_step_from_sums, cox_m, cox_width, tri_count,
@@ -80,7 +80,7 @@ def _grid(total: Int) -> Int:
 # ================================================================ kernels: scans and sums (survival/scan.mojo)
 
 
-def k_scan_local(a: WP64, n: Int32, width: Int32, c0: Int32, cols: Int32, starts: BP8, tails: WP64, has: IP32,
+def k_scan_local(a: WP64, n: Int32, width: Int32, c0: Int32, cols: Int32, starts: BP8, tails: WP64, has: BP8,
                  mul: Int32):
     var u = _tid()
     var nc = Int(cols)
@@ -94,14 +94,8 @@ def k_scan_local(a: WP64, n: Int32, width: Int32, c0: Int32, cols: Int32, starts
         scan_local_body[False](a, Int(n), Int(width), Int(c0), nc, starts, tails, has, c, j, j + 1)
 
 
-def k_scan_carry(cols: Int32, tails: WP64, has: IP32, carry: WP64, chunks: Int32, mul: Int32):
-    var j = _tid()
-    if j >= Int(cols):
-        return
-    if mul != 0:
-        scan_carry_body[True](Int(cols), tails, has, carry, Int(chunks), j)
-    else:
-        scan_carry_body[False](Int(cols), tails, has, carry, Int(chunks), j)
+# lane devices-gaps-b (2026-11-29): `k_scan_carry` (one thread per column folding every chunk's tail in turn) is
+# gone: the tails are scanned as the level above (`dev_seg_scan`), a tree of chunk scans.
 
 
 def k_scan_apply(a: WP64, n: Int32, width: Int32, c0: Int32, cols: Int32, starts: BP8, carry: WP64, mul: Int32):
@@ -127,52 +121,80 @@ def k_colsum_local(a: WP64, n: Int32, width: Int32, part: WP64):
     colsum_local_body(a, Int(n), w, part, c, j, j + 1)
 
 
-def k_colsum_total(width: Int32, part: WP64, chunks: Int32, dst: WP64):
-    var j = _tid()
-    if j >= Int(width):
-        return
-    colsum_total_body(Int(width), part, Int(chunks), dst, j)
+# `k_colsum_total` (one thread per column over every chunk partial) is gone too: the partials are summed as the
+# level above (`dev_colsum`), the same tree (lane devices-gaps-b).
 
 
 struct Scratch(Movable):
-    """The scans' and sums' work words, sized once for the largest use of a call (never per iteration)."""
+    """The scans' and sums' work words, sized once for the largest use of a call (never per iteration): every level
+    of a scan's tree (survival/scan.mojo `ScanTree`) for any use of at most `max_chunks_cols` chunk-column words and
+    `max_chunks` chunks. Levels above the data add at most half the first level again (a level above one chunk has at
+    least two chunks below it), so twice the first level holds the tree."""
     var tails: DeviceBuffer[DType.uint64]
-    var carry: DeviceBuffer[DType.uint64]
-    var has: DeviceBuffer[DType.int32]
+    var has: DeviceBuffer[DType.int8]
     var part: DeviceBuffer[DType.uint64]
+    var tail_cap: Int
+    var flag_cap: Int
 
     def __init__(out self, ctx: DeviceContext, max_chunks_cols: Int, max_chunks: Int) raises:
-        self.tails = ctx.enqueue_create_buffer[DType.uint64](max(max_chunks_cols, 1))
-        self.carry = ctx.enqueue_create_buffer[DType.uint64](max(max_chunks_cols, 1))
-        self.has = ctx.enqueue_create_buffer[DType.int32](max(max_chunks, 1))
-        self.part = ctx.enqueue_create_buffer[DType.uint64](max(max_chunks_cols, 1))
+        self.tail_cap = max(2 * max_chunks_cols, 1)
+        self.flag_cap = max(2 * max_chunks + SCAN_TREE_MAX, 1)
+        self.tails = ctx.enqueue_create_buffer[DType.uint64](self.tail_cap)
+        self.has = ctx.enqueue_create_buffer[DType.int8](self.flag_cap)
+        self.part = ctx.enqueue_create_buffer[DType.uint64](self.tail_cap)
 
 
 def dev_seg_scan(ctx: DeviceContext, a: WP64, n: Int, width: Int, c0: Int, c1: Int, starts: BP8,
                  mut s: Scratch, mul: Bool) raises:
-    """survival/scan.mojo `seg_scan_words` on the device: the same three phases, one (chunk, column) per thread."""
+    """survival/scan.mojo `seg_scan_words` on the device: phase 1 up the tree (level 0 the data, level k the tails of
+    level k - 1, restarting at its chunks' start flags), phase 3 down it (each level's carry the scanned level
+    above), one (chunk, column) per thread at every level. No read-back, no host step."""
     var cols = c1 - c0
     if n < 1 or cols < 1:
         return
-    var chunks = chunk_count(n)
+    var tree = ScanTree(n, cols)
+    if tree.words() > s.tail_cap or tree.flags() > s.flag_cap:
+        raise Error("survival scan: the scratch does not hold this scan's tree (internal)")
     var m = Int32(1) if mul else Int32(0)
-    ctx.enqueue_memset(s.has, Int32(0))
-    ctx.enqueue_function[k_scan_local](
-        a, Int32(n), Int32(width), Int32(c0), Int32(cols), starts, s.tails.unsafe_ptr(), s.has.unsafe_ptr(), m,
-        grid_dim=(_grid(chunks * cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
-    ctx.enqueue_function[k_scan_carry](
-        Int32(cols), s.tails.unsafe_ptr(), s.has.unsafe_ptr(), s.carry.unsafe_ptr(), Int32(chunks), m,
-        grid_dim=(_grid(cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
-    ctx.enqueue_function[k_scan_apply](
-        a, Int32(n), Int32(width), Int32(c0), Int32(cols), starts, s.carry.unsafe_ptr(), m,
-        grid_dim=(_grid(chunks * cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
+    var tb = Int(s.tails.unsafe_ptr())
+    var hb = Int(s.has.unsafe_ptr())
+    ctx.enqueue_memset(s.has, Int8(0))
+    for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up (at most four below 2^31 rows)
+        var rows = tree.rows[k]
+        var t = wp(tb + 8 * tree.t_off[k])
+        var h = bp(hb + tree.h_off[k])
+        if k == 0:
+            ctx.enqueue_function[k_scan_local](
+                a, Int32(n), Int32(width), Int32(c0), Int32(cols), starts, t, h, m,
+                grid_dim=(_grid(chunk_count(n) * cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_scan_local](
+                wp(tb + 8 * tree.t_off[k - 1]), Int32(rows), Int32(cols), Int32(0), Int32(cols),
+                bp(hb + tree.h_off[k - 1]), t, h, m,
+                grid_dim=(_grid(chunk_count(rows) * cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+    var k = tree.depth - 1
+    while k >= 1:  # driver-loop: over the tree's levels, top down
+        var carry = wp(tb + 8 * tree.t_off[k - 1])
+        if k == 1:
+            ctx.enqueue_function[k_scan_apply](
+                a, Int32(n), Int32(width), Int32(c0), Int32(cols), starts, carry, m,
+                grid_dim=(_grid(chunk_count(n) * cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+        else:
+            var rows = tree.rows[k - 1]
+            ctx.enqueue_function[k_scan_apply](
+                wp(tb + 8 * tree.t_off[k - 2]), Int32(rows), Int32(cols), Int32(0), Int32(cols),
+                bp(hb + tree.h_off[k - 2]), carry, m,
+                grid_dim=(_grid(chunk_count(rows) * cols), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            )
+        k -= 1
 
 
 def dev_colsum(ctx: DeviceContext, a: WP64, n: Int, width: Int, dst: WP64, mut s: Scratch) raises:
-    """survival/scan.mojo `fixed_column_sums` on the device."""
+    """survival/scan.mojo `fixed_column_sums` on the device: chunk partials, then the partials' own chunk partials,
+    level above level; the top level (one chunk) writes `dst`."""
     if width < 1:
         return
     var chunks = chunk_count(n)
@@ -181,14 +203,19 @@ def dev_colsum(ctx: DeviceContext, a: WP64, n: Int, width: Int, dst: WP64, mut s
             dst, Int32(width), W_ZERO, grid_dim=(_grid(width), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         return
-    ctx.enqueue_function[k_colsum_local](
-        a, Int32(n), Int32(width), s.part.unsafe_ptr(),
-        grid_dim=(_grid(chunks * width), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
-    ctx.enqueue_function[k_colsum_total](
-        Int32(width), s.part.unsafe_ptr(), Int32(chunks), dst,
-        grid_dim=(_grid(width), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
+    var tree = ScanTree(n, width)
+    if tree.t_off[tree.depth - 1] > s.tail_cap:
+        raise Error("survival sum: the scratch does not hold this sum's tree (internal)")
+    var pb = Int(s.part.unsafe_ptr())
+    var src = a
+    for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up
+        var rows = tree.rows[k]
+        var pp = dst if k == tree.depth - 1 else wp(pb + 8 * tree.t_off[k])
+        ctx.enqueue_function[k_colsum_local](
+            src, Int32(rows), Int32(width), pp,
+            grid_dim=(_grid(chunk_count(rows) * width), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        src = pp
 
 
 # ================================================================ kernels: orders and segments

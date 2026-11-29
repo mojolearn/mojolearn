@@ -157,12 +157,14 @@ from gbdt.methods.leaves_estimation.device_walker import (
     WalkBuffers,
     count_nonzero_u32_kernel,
     LEAF_STATUS_HOST_TAIL,
-    device_walk_begin,
+    PlainWalk,
+    WalkPasses,
+    device_walk_begin_passes,
     device_walk_ctl_step,
     device_walk_enqueue_bounded,
     device_walk_ctl_updated,
-    device_walk_enqueue_line_search,
-    device_walk_enqueue_speculative,
+    device_walk_enqueue_line_search_passes,
+    device_walk_enqueue_speculative_passes,
     device_walk_estimate,
     device_walk_flag,
     device_walk_supported,
@@ -2238,8 +2240,16 @@ def _estimate_and_apply(
     _ = oracle^  # past the drain (step-33 race class, device side)
 
 
-struct PendingEstimation(Movable):
+struct PendingEstimation[P: WalkPasses & Movable & Deinitable](Movable):
     """One estimation task of `_estimate_and_apply` as a RESUMABLE WALK.
+
+    `P` is the walk's two launches (`device_walker.WalkPasses`): `PlainWalk`
+    for every fit without split constraints, `LeafValueConstraints` for a
+    constrained one (lane devices-gaps-b, 2026-11-29: a constrained fit with
+    CTR permutations walks its permutations in lock step like any other,
+    one drain per round for all of them, instead of one task at a time with
+    its own drains). Static dispatch: the plain walk's code is the launches
+    it made before, with no test per evaluation.
 
     lane cpu4-gbdt: the walk runs ON THE DEVICE (`device_walker.mojo`): the
     walker's points, direction and value live in the fit's `WalkBuffers`
@@ -2269,6 +2279,8 @@ struct PendingEstimation(Movable):
     var d_est: DeviceBuffer[DType.float32]
     #: the leaves are in `d_est` (always, once `phase == 2`)
     var device_done: Bool
+    #: the walk's two launches (`PlainWalk`, or the task's constraints)
+    var passes: Self.P
 
     def __init__(
         out self,
@@ -2278,6 +2290,7 @@ struct PendingEstimation(Movable):
         iterations: Int,
         var walk: WalkBuffers,
         var d_est: DeviceBuffer[DType.float32],
+        var passes: Self.P,
     ):
         self.oracle = oracle^
         self.n_rows = n_rows
@@ -2290,9 +2303,12 @@ struct PendingEstimation(Movable):
         self.walk = walk^
         self.d_est = d_est^
         self.device_done = False
+        self.passes = passes^
 
 
-def _walk_finish(mut p: PendingEstimation) raises:
+def _walk_finish[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises:
     """The walk's return, `MakeEstimationResult(cur_point)` (the identity
     here), copied into the task's `d_est` on the device."""
     var ctx = p.oracle.ctx
@@ -2303,7 +2319,9 @@ def _walk_finish(mut p: PendingEstimation) raises:
     p.device_done = True
 
 
-def _walk_line_search_or_finish(mut p: PendingEstimation) raises -> Bool:
+def _walk_line_search_or_finish[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises -> Bool:
     """The walker's inner `while` test: enqueue the next line-search
     evaluation (True), or -- the inner loop ending with no accepted step,
     which breaks the outer loop -- finish the walk (False)."""
@@ -2311,14 +2329,19 @@ def _walk_line_search_or_finish(mut p: PendingEstimation) raises -> Bool:
         (not p.updated) and p.iteration < 100
     ):
         var ctx = p.oracle.ctx
-        device_walk_enqueue_line_search(ctx, p.oracle, p.walk, p.step)
+        var step = p.step
+        device_walk_enqueue_line_search_passes(
+            ctx, p.oracle, p.walk, step, p.passes
+        )
         p.phase = 1
         return True
     _walk_finish(p)
     return False
 
 
-def _walk_outer_or_finish(mut p: PendingEstimation) raises -> Bool:
+def _walk_outer_or_finish[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises -> Bool:
     """The walker's outer `while iteration < iterations` test and a round's
     start (`step = 1`), or finish the walk at the current point."""
     if p.iteration < p.iterations:
@@ -2328,7 +2351,9 @@ def _walk_outer_or_finish(mut p: PendingEstimation) raises -> Bool:
     return False
 
 
-def estimate_advance(mut p: PendingEstimation) raises -> Bool:
+def estimate_advance[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises -> Bool:
     """Read the accept word of the line-search evaluation in flight (the
     caller has drained since it was enqueued) and run the walk's counters
     to its next evaluation: True when one is enqueued, False when the walk
@@ -2407,7 +2432,7 @@ def estimate_workspace(
         est_ws.append(TEstimationWorkspace(ctx, arena, n_rows, n_leaves))
 
 
-def _estimate_prepare(
+def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
     ctx: DeviceContext,
     n_rows: Int,
     n_leaves: Int,
@@ -2428,13 +2453,17 @@ def _estimate_prepare(
     mut est_ws: List[TEstimationWorkspace],
     mut arena: BufferArena,
     mut stage_times: StageTimes,
+    # the walk's two launches: `PlainWalk()` for every fit without split
+    # constraints, the task's `LeafValueConstraints` for a constrained one
+    # (lane devices-gaps-b); kept in the returned task for its evaluations
+    var passes: P,
     staged: Bool = False,
     iterations: Int = 1,
     one_step_device: Bool = False,
     var natural_bins: Optional[DeviceBuffer[DType.uint32]] = None,
     var bk_partials: Optional[DeviceBuffer[DType.float32]] = None,
     leaves_cap: Int = 0,
-) raises -> PendingEstimation:
+) raises -> PendingEstimation[P]:
     """`_estimate_and_apply` for an `estimate_can_batch` task (approx_dim 1,
     no grouping), up to its walker's evaluation readback, WITHOUT the drain
     that settles it: the same workspace and oracle-scratch pools, the same
@@ -2642,9 +2671,11 @@ def _estimate_prepare(
         raise Error("_estimate_prepare: the device walk does not cover this task")
     var walk = est_ws[0].walk.handles()
     var d_est = est_ws[0].d_est.copy()
-    var finished = device_walk_begin(ctx, oracle, walk, iterations)
-    var pending = PendingEstimation(
-        oracle^, n_rows, n_leaves, iterations, walk^, d_est^
+    var finished = device_walk_begin_passes(
+        ctx, oracle, walk, iterations, passes
+    )
+    var pending = PendingEstimation[P](
+        oracle^, n_rows, n_leaves, iterations, walk^, d_est^, passes^
     )
     if finished:
         _walk_finish(pending)
@@ -2652,16 +2683,16 @@ def _estimate_prepare(
     # the walk's first `iterations` evaluations, enqueued at the device's
     # step (the device step is the only form since GBDT_WALK_DEV_STEP_OFF was
     # deleted); the caller's next drain settles all of them (`estimate_advance`, phase 3)
-    device_walk_enqueue_speculative(
-        ctx, pending.oracle, pending.walk, iterations
+    device_walk_enqueue_speculative_passes(
+        ctx, pending.oracle, pending.walk, iterations, True, pending.passes
     )
     pending.phase = 3
     return pending^
 
 
-def _estimate_complete(
+def _estimate_complete[P: WalkPasses & Movable & Deinitable](
     ctx: DeviceContext,
-    mut pending: PendingEstimation,
+    mut pending: PendingEstimation[P],
     mut row_index: DeviceBuffer[DType.uint32],
     mut cursor: DeviceBuffer[DType.float32],
     learning_rate: Float32,
@@ -2726,6 +2757,44 @@ def walk_leaf_values(
         count=n_leaves,
     )
     return out^
+
+
+def _perm_batch_walk_and_complete[P: WalkPasses & Movable & Deinitable](
+    ctx: DeviceContext,
+    mut pend: List[PendingEstimation[P]],
+    mut parts: List[LeafPartition],
+    mut cursors: List[DeviceBuffer[DType.float32]],
+    learning_rate: Float32,
+    mut not_pd_total: Int,
+    mut trace: IdentityTrace,
+    mut stage_times: StageTimes,
+    tree_tag: String,
+    mut perm_est_ws: List[List[TEstimationWorkspace]],
+) raises:
+    """The CTR permutation batch's walks after `_estimate_prepare`: advanced
+    in lock step behind one drain per round, then completed in order
+    (enqueued; the caller's closing drain settles them and keeps `pend` and
+    `parts` alive past it). One body for the plain and the constrained walk
+    (`P`), so a constrained fit pays the plain fit's drains, not one task's
+    drains per permutation (lane devices-gaps-b)."""
+    var perm_count = len(pend)
+    var walking = True
+    while walking:  # driver-loop: over the walk rounds, one drain for every permutation's evaluation
+        ctx.synchronize()
+        walking = False
+        for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): walker orchestration per permutation task
+            if pend[p].phase != 2:
+                if estimate_advance(pend[p]):
+                    walking = True
+    for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): one completion launch set per permutation task
+        var pv_b = List[Float32]()
+        _estimate_complete(
+            ctx, pend[p], parts[p].row_index, cursors[p],
+            learning_rate, pv_b, not_pd_total, trace,
+            stage_times,
+            tree_tag + ".perm" + String(p) + ".leaves.estimated",
+            perm_est_ws[p],
+        )
 
 
 
@@ -5272,10 +5341,11 @@ def fit_with_test(
                         objective, leaf_estimation_method,
                         leaf_estimation_iterations,
                     )
-                    # lane gbdt-constraints-3: a constrained fit walks each
-                    # permutation in turn (`_estimate_and_apply` with `cons`);
-                    # the last test of the chain, once per tree
-                    and not leaf_constrained
+                    # lane devices-gaps-b (2026-11-29): a constrained fit
+                    # batches too; its tasks carry their constraints
+                    # (`PendingEstimation[LeafValueConstraints]`). It used to
+                    # walk each permutation in turn, ~3 drains per
+                    # permutation per tree.
                 ):
                     perm_batched = True
                     var cap = ns_max_leaves if ns_max_leaves > n_bins else n_bins
@@ -5327,50 +5397,90 @@ def fit_with_test(
                     var t_est_b = loop_times.start()
                     # the walks: prepared back to back, advanced in lock
                     # step behind one drain per round, completed in order
-                    var pend = List[PendingEstimation]()
-                    for p in range(perm_count):
-                        pend.append(
-                            _estimate_prepare(
-                                ctx, n_rows, n_bins,
-                                parts[p].sizes, parts[p].offsets,
-                                parts[p].row_index, targets, weights,
-                                has_weights, cursors[p],
-                                objective, alpha, estimator_alpha,
-                                logloss_border, l2_leaf_reg, est_sm,
-                                leaf_estimation_method,
-                                perm_est_ws[p], perm_arena, stage_times,
-                                iterations=leaf_estimation_iterations,
-                                # lane gbdt-categorical-oom (1): the policy's
-                                # leaf bound, the same capacity the
-                                # partitioners above take
-                                leaves_cap=cap,
+                    # (`_perm_batch_walk_and_complete`); the walk's launches
+                    # are chosen once per tree on the flag the fit resolved
+                    if leaf_constrained:
+                        if len(dws) != 1 or len(dws[0].cons) != 1:
+                            raise Error(
+                                "constrained fit: the searcher left no"
+                                " constraint workspace"
                             )
+                        var pend_c = List[
+                            PendingEstimation[LeafValueConstraints]
+                        ]()
+                        for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): one walk set-up per permutation task
+                            # this tree's value bounds in the model's bin
+                            # order (one handle; every permutation's leaves
+                            # are the same bins), the step limit, the L1
+                            # threshold: what the per-permutation task took
+                            var task_cons = LeafValueConstraints(
+                                dws[0].cons[0].d_bin_bounds.copy(),
+                                dws[0].cons[0].signed,
+                                leaf_cons_alpha,
+                                leaf_cons_delta,
+                            )
+                            pend_c.append(
+                                _estimate_prepare(
+                                    ctx, n_rows, n_bins,
+                                    parts[p].sizes, parts[p].offsets,
+                                    parts[p].row_index, targets, weights,
+                                    has_weights, cursors[p],
+                                    objective, alpha, estimator_alpha,
+                                    logloss_border, l2_leaf_reg, est_sm,
+                                    leaf_estimation_method,
+                                    perm_est_ws[p], perm_arena, stage_times,
+                                    task_cons^,
+                                    iterations=leaf_estimation_iterations,
+                                    leaves_cap=cap,
+                                )
+                            )
+                        _perm_batch_walk_and_complete(
+                            ctx, pend_c, parts, cursors, learning_rate,
+                            not_pd_total, trace, stage_times,
+                            _tree_tag(iteration), perm_est_ws,
                         )
-                    var walking = True
-                    while walking:
+                        # the batch's closing drain: one per tree
                         ctx.synchronize()
-                        walking = False
-                        for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): walker orchestration per permutation task
-                            if pend[p].phase != 2:
-                                if estimate_advance(pend[p]):
-                                    walking = True
-                    for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): one completion launch set per permutation task
-                        var pv_b = List[Float32]()
-                        _estimate_complete(
-                            ctx, pend[p], parts[p].row_index, cursors[p],
-                            learning_rate, pv_b, not_pd_total, trace,
-                            stage_times,
-                            _tree_tag(iteration) + ".perm" + String(p)
-                            + ".leaves.estimated",
-                            perm_est_ws[p],
+                        leaf_values = walk_leaf_values(
+                            perm_est_ws[est_p], n_bins
                         )
-                    # the batch's closing drain: one per tree
-                    ctx.synchronize()
-                    # the estimation permutation's leaves for the host model
-                    # (one memcpy of the `h_est` copy the completion queued)
-                    leaf_values = walk_leaf_values(perm_est_ws[est_p], n_bins)
+                        _ = pend_c^  # past the drain (step-33 race class)
+                    else:
+                        var pend = List[PendingEstimation[PlainWalk]]()
+                        for p in range(perm_count):
+                            pend.append(
+                                _estimate_prepare(
+                                    ctx, n_rows, n_bins,
+                                    parts[p].sizes, parts[p].offsets,
+                                    parts[p].row_index, targets, weights,
+                                    has_weights, cursors[p],
+                                    objective, alpha, estimator_alpha,
+                                    logloss_border, l2_leaf_reg, est_sm,
+                                    leaf_estimation_method,
+                                    perm_est_ws[p], perm_arena, stage_times,
+                                    PlainWalk(),
+                                    iterations=leaf_estimation_iterations,
+                                    # lane gbdt-categorical-oom (1): the
+                                    # policy's leaf bound, the same capacity
+                                    # the partitioners above take
+                                    leaves_cap=cap,
+                                )
+                            )
+                        _perm_batch_walk_and_complete(
+                            ctx, pend, parts, cursors, learning_rate,
+                            not_pd_total, trace, stage_times,
+                            _tree_tag(iteration), perm_est_ws,
+                        )
+                        # the batch's closing drain: one per tree
+                        ctx.synchronize()
+                        # the estimation permutation's leaves for the host
+                        # model (one memcpy of the `h_est` copy the
+                        # completion queued)
+                        leaf_values = walk_leaf_values(
+                            perm_est_ws[est_p], n_bins
+                        )
+                        _ = pend^  # past the drain (step-33 race class)
                     _ = parts^  # past the drain (step-33 race class)
-                    _ = pend^  # past the drain (step-33 race class)
                     loop_times.stop_host("iter_estimate_apply", t_est_b)
             for p in range(0 if perm_batched else perm_count):
                 var pv = List[Float32]()

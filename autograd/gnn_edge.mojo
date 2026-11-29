@@ -14,7 +14,9 @@
 # activations, layer_norm, rankn_concat, rankn_matmul, dropout) and of the two edge nodes of autograd/gnn_rules.mojo
 # (the gather by edge endpoint and the fixed-order aggregation into target nodes), so forward and backward are the
 # tape's on every executor: the host column and every vendor run the same bodies in the same order. The edge
-# indices are checked and their runs built ONCE per call (gnn_index), and every step of the call reads them. The
+# indices are checked and their runs built ONCE per call (gnn_index), and every step of the call reads them; an
+# index that is a session upload is checked and laid out once for the session (GnnIndexCache, lane devices-gaps-b),
+# so a training loop over a fixed graph reads nothing back and rebuilds nothing at its steps. The
 # model-structure loops below (message-passing steps, processor steps, FFN layers) are driver loops: each iteration
 # records whole-tensor nodes; nothing loops over nodes, edges or values on the host.
 #
@@ -47,7 +49,7 @@ from autograd.import_api import imp_unary
 from autograd.import_ops import IMP_LEAKY_RELU, IMP_ELU, IMP_SILU, IMP_GELU_ERF
 from checks.numerics import identical_div
 from autograd.gnn_rules import (
-    GnnIndex, gnn_index, gnn_gather, gnn_segment, GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX,
+    GnnIndex, GnnIndexCache, gnn_index, gnn_gather, gnn_segment, GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX,
 )
 
 comptime OPS_GNN_EDGE_CONV = 300
@@ -195,6 +197,7 @@ def _gnn_any_grad(mut tape: Tape, x: List[Tensor]) raises -> Bool:
 # ---------------------------------------------------------------- 300 edge_conv
 def gnn_edge_conv[E: Exec](
     mut tape: Tape, mut ex: E, x: List[Tensor], iw: List[Bool], ints: List[Int],
+    mut cache: GnnIndexCache, keys: List[Int],
 ) raises -> Tensor:
     """PyG NNConv on the tape: operands [x (N, in), src (E), dst (E), weight (E, in, out) or (E, in * out),
     [root_weight (in_dst, out)], [bias (1, out)], [x_dst (N_dst, in_dst)]], ints [aggr, has_root, has_bias,
@@ -252,8 +255,8 @@ def gnn_edge_conv[E: Exec](
         _gnn_shape2(tape, x[k_bias], 1, fout, name, "bias")
     # the indices: the source runs only for x's gradient, the target runs for the aggregation
     var grad_x = tape.is_recording() and tape.requires_grad(x[0])
-    var src = gnn_index(tape, ex, tape.value_of(ex, x[1]), n_edges, N, grad_x, "edge_conv", "src id")
-    var dst = gnn_index(tape, ex, tape.value_of(ex, x[2]), n_edges, n_dst, True, "edge_conv", "dst id")
+    var src = gnn_index(tape, ex, tape.value_of(ex, x[1]), n_edges, N, grad_x, "edge_conv", "src id", cache, keys[1])
+    var dst = gnn_index(tape, ex, tape.value_of(ex, x[2]), n_edges, n_dst, True, "edge_conv", "dst id", cache, keys[2])
     var xj = gnn_gather(tape, ex, x[0], src)
     var d3: List[Int] = [n_edges, 1, fin]
     var w3: List[Int] = [n_edges, fin, fout]
@@ -280,6 +283,7 @@ def _gnn_dropout[E: Exec](
 
 def gnn_dmpnn[E: Exec](
     mut tape: Tape, mut ex: E, x: List[Tensor], iw: List[Bool], ints: List[Int], fs: List[Float32],
+    mut cache: GnnIndexCache, keys: List[Int],
 ) raises -> Tensor:
     """Chemprop's D-MPNN over a batch of molecules as one disjoint graph; the layout is this file's header. Returns
     the (num_molecules, hidden) fingerprints, or with a feed-forward head its (num_molecules, outputs) predictions.
@@ -424,12 +428,12 @@ def gnn_dmpnn[E: Exec](
         _gnn_shape2(tape, x[k_ffn + 2 * j + 1], 1, width, name, "a head bias")
     # the indices, each checked and its runs built once for every step
     var grad = _gnn_any_grad(tape, x)
-    var src = gnn_index(tape, ex, tape.value_of(ex, x[2]), Nb, Na, grad, name, "src id")
-    var dst = gnn_index(tape, ex, tape.value_of(ex, x[3]), Nb, Na, True, name, "dst id")
+    var src = gnn_index(tape, ex, tape.value_of(ex, x[2]), Nb, Na, grad, name, "src id", cache, keys[2])
+    var dst = gnn_index(tape, ex, tape.value_of(ex, x[3]), Nb, Na, True, name, "dst id", cache, keys[3])
     var rev = GnnIndex(src.ids, Nb, Nb, 0, src.run_begin, src.perm, False)
     if has_rev:
-        rev = gnn_index(tape, ex, tape.value_of(ex, x[k_rev]), Nb, Nb, grad and need_rev, name, "rev id")
-    var mol = gnn_index(tape, ex, tape.value_of(ex, x[k_batch]), Na, B, True, name, "batch id")
+        rev = gnn_index(tape, ex, tape.value_of(ex, x[k_rev]), Nb, Nb, grad and need_rev, name, "rev id", cache, keys[k_rev])
+    var mol = gnn_index(tape, ex, tape.value_of(ex, x[k_batch]), Na, B, True, name, "batch id", cache, keys[k_batch])
     var seed = (UInt64(hi) << 32) | UInt64(lo)
     var site = 0
     # initialize
@@ -512,6 +516,7 @@ def _gnn_interaction[E: Exec](
 
 def gnn_mesh_block[E: Exec](
     mut tape: Tape, mut ex: E, x: List[Tensor], iw: List[Bool], ints: List[Int], fs: List[Float32],
+    mut cache: GnnIndexCache, keys: List[Int],
 ) raises -> Tensor:
     """GraphCast's encoder-processor-decoder on the tape; the layout is this file's header and GNN_MESH_*. Returns
     the (num_grid_nodes, outputs) grid predictions."""
@@ -555,12 +560,12 @@ def gnn_mesh_block[E: Exec](
     # the weights' shapes chain (each MLP: (in, hidden), (1, hidden), (hidden, out), (1, out), LayerNorm (1, out)):
     # the dense nodes refuse a mismatched product themselves; the layer norms check their (1, width) operands.
     var grad = _gnn_any_grad(tape, x)
-    var g2m_src = gnn_index(tape, ex, tape.value_of(ex, x[3]), e1[0], Ng, grad, name, "grid2mesh src id")
-    var g2m_dst = gnn_index(tape, ex, tape.value_of(ex, x[4]), e1[0], Nm, True, name, "grid2mesh dst id")
-    var mesh_src = gnn_index(tape, ex, tape.value_of(ex, x[6]), e2[0], Nm, grad, name, "mesh src id")
-    var mesh_dst = gnn_index(tape, ex, tape.value_of(ex, x[7]), e2[0], Nm, True, name, "mesh dst id")
-    var m2g_src = gnn_index(tape, ex, tape.value_of(ex, x[9]), e3[0], Nm, grad, name, "mesh2grid src id")
-    var m2g_dst = gnn_index(tape, ex, tape.value_of(ex, x[10]), e3[0], Ng, True, name, "mesh2grid dst id")
+    var g2m_src = gnn_index(tape, ex, tape.value_of(ex, x[3]), e1[0], Ng, grad, name, "grid2mesh src id", cache, keys[3])
+    var g2m_dst = gnn_index(tape, ex, tape.value_of(ex, x[4]), e1[0], Nm, True, name, "grid2mesh dst id", cache, keys[4])
+    var mesh_src = gnn_index(tape, ex, tape.value_of(ex, x[6]), e2[0], Nm, grad, name, "mesh src id", cache, keys[6])
+    var mesh_dst = gnn_index(tape, ex, tape.value_of(ex, x[7]), e2[0], Nm, True, name, "mesh dst id", cache, keys[7])
+    var m2g_src = gnn_index(tape, ex, tape.value_of(ex, x[9]), e3[0], Nm, grad, name, "mesh2grid src id", cache, keys[9])
+    var m2g_dst = gnn_index(tape, ex, tape.value_of(ex, x[10]), e3[0], Ng, True, name, "mesh2grid dst id", cache, keys[10])
     var w = GNN_MESH_DATA
     # the embedders
     var vg = _gnn_mlp(tape, ex, x[0], x, w, act, eps, True)
@@ -589,14 +594,28 @@ def gnn_mesh_block[E: Exec](
 # ---------------------------------------------------------------- the session entry
 def gnn_session_op[E: Exec](
     mut tape: Tape, mut ex: E, code: Int, x: List[Tensor], iw: List[Bool], ints: List[Int], fs: List[Float32],
+    mut cache: GnnIndexCache, keys: List[Int],
 ) raises -> Tensor:
-    """Record session operation `code` (300..302) on the tape; `iw[k]` says whether operand k is an ids tensor."""
+    """Record session operation `code` (300..302) on the tape; `iw[k]` says whether operand k is an ids tensor and
+    `keys[k]` its `GnnIndexCache` key (0: not kept; OpsSession._gnn_op passes a session-owned upload's address)."""
+    if len(keys) != len(x):
+        raise Error("gnn: one index key per operand (internal)")
     if code == OPS_GNN_EDGE_CONV:
         if len(fs) != 0:
             raise Error("ValueError: ops: edge_conv takes no floats")
-        return gnn_edge_conv(tape, ex, x, iw, ints)
+        return gnn_edge_conv(tape, ex, x, iw, ints, cache, keys)
     if code == OPS_GNN_DMPNN:
-        return gnn_dmpnn(tape, ex, x, iw, ints, fs)
+        return gnn_dmpnn(tape, ex, x, iw, ints, fs, cache, keys)
     if code == OPS_GNN_MESH_BLOCK:
-        return gnn_mesh_block(tape, ex, x, iw, ints, fs)
+        return gnn_mesh_block(tape, ex, x, iw, ints, fs, cache, keys)
     raise Error("ops: unknown operation code " + String(code))
+
+
+def gnn_session_op[E: Exec](
+    mut tape: Tape, mut ex: E, code: Int, x: List[Tensor], iw: List[Bool], ints: List[Int], fs: List[Float32],
+) raises -> Tensor:
+    """`gnn_session_op` with nothing kept: every index is checked and laid out for this call alone (the native
+    checks' entry; a session passes its cache)."""
+    var cache = GnnIndexCache()
+    var keys = List[Int](length=len(x), fill=0)
+    return gnn_session_op(tape, ex, code, x, iw, ints, fs, cache, keys)

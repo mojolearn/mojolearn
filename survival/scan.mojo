@@ -14,18 +14,23 @@ runs which (chunk, column), so the words are the same on every machine, core cou
     fixed_column_sums(a, n, width, dst)         the sum of every column of `a`
     flag_starts(flags, n)                       the rows r with flags[r] != 0, ascending, then n (integers)
 
-THE BODIES (`scan_local_body`, `scan_carry_body`, `scan_apply_body`, `colsum_local_body`, `colsum_total_body`) are
-the arithmetic; the host functions below run them across the cores, and survival/survival_device.mojo launches them
-one (chunk, column) or one column per device thread. They take binary64 WORDS (survival/w64.mojo): a float64 buffer
+THE BODIES (`scan_local_body`, `scan_apply_body`, `colsum_local_body`) are the arithmetic; the host functions below
+run them across the cores, and survival/survival_device.mojo launches them one (chunk, column) per device thread
+(lane devices-gaps-b removed `scan_carry_body` and `colsum_total_body`: the levels above are the same bodies). They take binary64 WORDS (survival/w64.mojo): a float64 buffer
 is passed as its words. PARALLEL PLAN of a scan: phase 1, one unit per chunk: the chunk's own prefix (restarting at
-its starts), its tail (the running value at its last row) and whether it holds a start; phase 2, one unit per column:
-the carry into every chunk, a fold over the chunks (the tree's second level); phase 3, one unit per chunk: the carry
-combined into the chunk's rows before its first start. No module state.
+its starts), its tail (the running value at its last row) and whether it holds a start; phase 2: the tails, a
+(chunks x columns) matrix whose rows restart where a chunk held a start, are scanned THE SAME WAY, level above level
+until a level is one chunk (a tree of chunk scans: lane devices-gaps-b, 2026-11-29; it was one unit per column folding
+every chunk in turn); phase 3, one unit per chunk, top level down: the scanned tail of the chunk before (the carry)
+combined into the chunk's rows before its first start. A column sum is the same tree: chunk partials, then the
+partials' own chunk partials, until one chunk is left. Up to SURV_CHUNK chunks (n <= 65536 rows) the words are the
+old serial fold's (one chunk of tails folded in ascending order); above it the association is the tree's, the same
+on the host and on every device. No module state.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, WP, tasks_for
-from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wadd, wmul, wp, ip, bp
+from survival.w64 import WP64, BP8, W_ZERO, wadd, wmul, wp, ip, bp
 
 comptime I8P = MutPointer[Int8, MutUntrackedOrigin]
 
@@ -47,10 +52,10 @@ def _combine[MUL: Bool](a: UInt64, b: UInt64) -> UInt64:
 
 
 @always_inline
-def scan_local_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, tails: WP64, has: IP32,
+def scan_local_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, tails: WP64, has: BP8,
                                c: Int, j0: Int, j1: Int):
     """Phase 1 of chunk c, columns [j0, j1) of the scanned columns: the chunk's own prefix, its tails, its start
-    flag (every unit of the chunk writes the same flag)."""
+    flag (every unit of the chunk writes the same flag; the flags are the starts of the level above)."""
     var lo = c * SURV_CHUNK
     var hi = min(lo + SURV_CHUNK, n)
     for r in range(lo, hi):  # the chunk's rows, ascending
@@ -66,19 +71,10 @@ def scan_local_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, 
 
 
 @always_inline
-def scan_carry_body[MUL: Bool](cols: Int, tails: WP64, has: IP32, carry: WP64, chunks: Int, j: Int):
-    """Phase 2 of column j: the running value at every chunk's start (the identity after a start in the chunk
-    before)."""
-    var running = W_ONE if MUL else W_ZERO
-    for c in range(chunks):  # ascending chunks: the tree's second level
-        carry[c * cols + j] = running
-        running = tails[c * cols + j] if has[c] != 0 else _combine[MUL](running, tails[c * cols + j])
-
-
-@always_inline
 def scan_apply_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, carry: WP64, c: Int,
                                j0: Int, j1: Int):
-    """Phase 3 of chunk c (c > 0), columns [j0, j1): the carry into the rows before the chunk's first start."""
+    """Phase 3 of chunk c (c > 0), columns [j0, j1): the carry into the rows before the chunk's first start. `carry`
+    is the level above, scanned: its row c - 1 is the running value at chunk c's first row."""
     if c == 0:
         return
     var lo = c * SURV_CHUNK
@@ -88,7 +84,46 @@ def scan_apply_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, 
             break
         for j in range(j0, j1):  # the unit's columns
             var at = r * width + c0 + j
-            a[at] = _combine[MUL](a[at], carry[c * cols + j])
+            a[at] = _combine[MUL](a[at], carry[(c - 1) * cols + j])
+
+
+#: levels a tree can have: 256^8 = 2^64 rows need eight levels above the data
+comptime SCAN_TREE_MAX = 9
+
+
+struct ScanTree(Copyable, Movable):
+    """The levels of a scan's or a column sum's tree, integers only, no allocation: level 0 is the data (`n` rows),
+    level k > 0 has one row per chunk of level k - 1, and the top level is one chunk (depth 1 when n is one chunk).
+    `t_off[k]` is the first word of level k's chunk tails (or partials) in a scratch of `cols` columns per chunk,
+    `h_off[k]` the first of its chunks' start flags; `t_off[depth]` / `h_off[depth]` are the totals."""
+
+    var depth: Int
+    var rows: Array[Int, SCAN_TREE_MAX]
+    var t_off: Array[Int, SCAN_TREE_MAX + 1]
+    var h_off: Array[Int, SCAN_TREE_MAX + 1]
+
+    def __init__(out self, n: Int, cols: Int):
+        self.rows = Array[Int, SCAN_TREE_MAX](fill=0)
+        self.t_off = Array[Int, SCAN_TREE_MAX + 1](fill=0)
+        self.h_off = Array[Int, SCAN_TREE_MAX + 1](fill=0)
+        self.depth = 1
+        self.rows[0] = n
+        var r = n
+        while r > SURV_CHUNK and self.depth < SCAN_TREE_MAX:  # driver-loop: over the tree's levels (at most four below 2^31 rows)
+            r = chunk_count(r)
+            self.rows[self.depth] = r
+            self.depth += 1
+        for k in range(self.depth):  # driver-loop: over the tree's levels
+            self.t_off[k + 1] = self.t_off[k] + chunk_count(self.rows[k]) * cols
+            self.h_off[k + 1] = self.h_off[k] + chunk_count(self.rows[k])
+
+    def words(self) -> Int:
+        """Scratch words of every level's tails."""
+        return self.t_off[self.depth]
+
+    def flags(self) -> Int:
+        """Start flags of every level."""
+        return self.h_off[self.depth]
 
 
 @always_inline
@@ -101,52 +136,67 @@ def colsum_local_body(a: WP64, n: Int, width: Int, part: WP64, c: Int, j0: Int, 
             part[c * width + j] = wadd(part[c * width + j], a[r * width + j])
 
 
-@always_inline
-def colsum_total_body(width: Int, part: WP64, chunks: Int, dst: WP64, j: Int):
-    """Column j's total: the chunk partials in ascending chunks from +0."""
-    var s = W_ZERO
-    for c in range(chunks):  # ascending chunks
-        s = wadd(s, part[c * width + j])
-    dst[j] = s
-
-
-def seg_scan_words[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, c1: Int, starts: BP8):
-    """The host column of a segmented scan (module docstring)."""
-    var cols = c1 - c0
-    if n < 1 or cols < 1:
-        return
+def _scan_local_level[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, tails: WP64,
+                                  has: BP8):
+    """Phase 1 of one level across the cores."""
     var chunks = chunk_count(n)
-    var tails = List[UInt64](length=chunks * cols, fill=W_ZERO)
-    var has = List[Int32](length=chunks, fill=Int32(0))
-    var tp = wp(Int(tails.unsafe_ptr()))
-    var hp = ip(Int(has.unsafe_ptr()))
     var units = tasks_for(chunks, n * cols)
     var per = host_predict_chunk(chunks, units)
 
-    def local(unit: Int) {imm a, imm n, imm width, imm c0, imm cols, imm starts, imm tp, imm hp, imm chunks, imm per}:
+    def local(unit: Int) {imm a, imm n, imm width, imm c0, imm cols, imm starts, imm tails, imm has, imm chunks,
+                          imm per}:
         for c in range(unit * per, min((unit + 1) * per, chunks)):  # this task's chunks
-            scan_local_body[MUL](a, n, width, c0, cols, starts, tp, hp, c, 0, cols)
+            scan_local_body[MUL](a, n, width, c0, cols, starts, tails, has, c, 0, cols)
 
     host_parallelize(local, units)
-    var carry = List[UInt64](length=chunks * cols, fill=W_ZERO)
-    var cp = wp(Int(carry.unsafe_ptr()))
-    var c_units = tasks_for(cols, chunks * cols)
-    var c_per = host_predict_chunk(cols, c_units)
 
-    def carries(unit: Int) {imm cols, imm tp, imm hp, imm cp, imm chunks, imm c_per}:
-        for j in range(unit * c_per, min((unit + 1) * c_per, cols)):  # this task's columns
-            scan_carry_body[MUL](cols, tp, hp, cp, chunks, j)
 
-    host_parallelize(carries, c_units)
+def _scan_apply_level[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, carry: WP64):
+    """Phase 3 of one level across the cores."""
+    var chunks = chunk_count(n)
+    var units = tasks_for(chunks, n * cols)
+    var per = host_predict_chunk(chunks, units)
 
-    def apply(unit: Int) {imm a, imm n, imm width, imm c0, imm cols, imm starts, imm cp, imm chunks, imm per}:
+    def apply(unit: Int) {imm a, imm n, imm width, imm c0, imm cols, imm starts, imm carry, imm chunks, imm per}:
         for c in range(unit * per, min((unit + 1) * per, chunks)):  # this task's chunks
-            scan_apply_body[MUL](a, n, width, c0, cols, starts, cp, c, 0, cols)
+            scan_apply_body[MUL](a, n, width, c0, cols, starts, carry, c, 0, cols)
 
     host_parallelize(apply, units)
+
+
+def seg_scan_words[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, c1: Int, starts: BP8):
+    """The host column of a segmented scan (module docstring): phase 1 up the tree, phase 3 down it."""
+    var cols = c1 - c0
+    if n < 1 or cols < 1:
+        return
+    var tree = ScanTree(n, cols)
+    var tails = List[UInt64](length=tree.words(), fill=W_ZERO)
+    var has = List[Int8](length=tree.flags(), fill=Int8(0))
+    var tb = Int(tails.unsafe_ptr())
+    var hb = Int(has.unsafe_ptr())
+    # up: level 0 is the data; level k > 0 is level k - 1's tails (cols columns), restarting at its start flags
+    for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up
+        var t = wp(tb + 8 * tree.t_off[k])
+        var h = bp(hb + tree.h_off[k])
+        if k == 0:
+            _scan_local_level[MUL](a, n, width, c0, cols, starts, t, h)
+        else:
+            _scan_local_level[MUL](
+                wp(tb + 8 * tree.t_off[k - 1]), tree.rows[k], cols, 0, cols, bp(hb + tree.h_off[k - 1]), t, h,
+            )
+    # down: each level's carry is the scanned level above
+    var k = tree.depth - 1
+    while k >= 1:  # driver-loop: over the tree's levels, top down
+        var carry = wp(tb + 8 * tree.t_off[k - 1])
+        if k == 1:
+            _scan_apply_level[MUL](a, n, width, c0, cols, starts, carry)
+        else:
+            _scan_apply_level[MUL](
+                wp(tb + 8 * tree.t_off[k - 2]), tree.rows[k - 1], cols, 0, cols, bp(hb + tree.h_off[k - 2]), carry,
+            )
+        k -= 1
     _ = len(tails)
     _ = len(has)
-    _ = len(carry)
 
 
 def seg_scan(a: F64P, n: Int, width: Int, c0: Int, c1: Int, starts: I8P):
@@ -159,8 +209,22 @@ def seg_scan_mul(a: F64P, n: Int, width: Int, c0: Int, c1: Int, starts: I8P):
     seg_scan_words[True](wp(Int(a)), n, width, c0, c1, bp(Int(starts)))
 
 
+def _colsum_level(src: WP64, rows: Int, width: Int, part: WP64):
+    """One level of a column sum's tree across the cores: every chunk's partials of `src` into `part`."""
+    var chunks = chunk_count(rows)
+    var units = tasks_for(chunks, rows * width)
+    var per = host_predict_chunk(chunks, units)
+
+    def local(unit: Int) {imm src, imm rows, imm width, imm part, imm chunks, imm per}:
+        for c in range(unit * per, min((unit + 1) * per, chunks)):  # this task's chunks
+            colsum_local_body(src, rows, width, part, c, 0, width)
+
+    host_parallelize(local, units)
+
+
 def fixed_column_sums(a: F64P, n: Int, width: Int, dst: F64P):
-    """dst[j] = the sum over the n rows of column j: per chunk in ascending rows, then over chunks ascending."""
+    """dst[j] = the sum over the n rows of column j: per chunk in ascending rows, then the chunk partials summed the
+    same way, level above level, until one chunk is left (one level of partials, ascending, up to SURV_CHUNK chunks)."""
     if width < 1:
         return
     var aw = wp(Int(a))
@@ -170,24 +234,16 @@ def fixed_column_sums(a: F64P, n: Int, width: Int, dst: F64P):
         for j in range(width):  # small-loop(columns of an empty input)
             dw[j] = W_ZERO
         return
-    var part = List[UInt64](length=chunks * width, fill=W_ZERO)
-    var pp = wp(Int(part.unsafe_ptr()))
-    var units = tasks_for(chunks, n * width)
-    var per = host_predict_chunk(chunks, units)
-
-    def local(unit: Int) {imm aw, imm n, imm width, imm pp, imm chunks, imm per}:
-        for c in range(unit * per, min((unit + 1) * per, chunks)):  # this task's chunks
-            colsum_local_body(aw, n, width, pp, c, 0, width)
-
-    host_parallelize(local, units)
-    var c_units = tasks_for(width, chunks * width)
-    var c_per = host_predict_chunk(width, c_units)
-
-    def total(unit: Int) {imm width, imm pp, imm chunks, imm c_per, imm dw}:
-        for j in range(unit * c_per, min((unit + 1) * c_per, width)):  # this task's columns
-            colsum_total_body(width, pp, chunks, dw, j)
-
-    host_parallelize(total, c_units)
+    # the tree (module docstring): each level's chunk partials are the next level's rows; the top level is one
+    # chunk and writes `dst` itself
+    var tree = ScanTree(n, width)
+    var part = List[UInt64](length=max(tree.t_off[tree.depth - 1], 1), fill=W_ZERO)
+    var pb = Int(part.unsafe_ptr())
+    var src = aw
+    for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up
+        var pp = dw if k == tree.depth - 1 else wp(pb + 8 * tree.t_off[k])
+        _colsum_level(src, tree.rows[k], width, pp)
+        src = pp
     _ = len(part)
 
 

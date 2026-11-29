@@ -185,15 +185,16 @@ from gbdt.host.gbdt_oracle import (
 from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_normal_f
 # the device's leafwise score statements (lane gbdt-cpu-rest-4-ns)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
-    add_leaf_gain_at_weight,
     add_leaf_score,
     child_hessian_below,
+    constrained_candidate_gain,
+    constrained_child_masses,
     constrained_leaf_value,
+    constrained_parent_score,
     leafwise_finish_gain,
     monotone_child_bounds,
     monotone_gain_factor,
     monotone_sign_word,
-    monotone_split_admissible,
     soft_threshold_l1,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
@@ -646,80 +647,70 @@ def _leafwise_gain_constrained(
     upper: Float32,
     mono_factor: Float32,
     sign: Int32,
+    score_b: Float32,
+    denum_sqr_b: Float32,
     mut rejected: Bool,
 ) -> Float32:
     """One candidate of `_leafwise_scan_part_constrained`, after its
-    allowed-set test (the caller's): the child-Hessian rejection, the two
-    child values under the leaf's bounds, the monotone order, the calcer at
-    those values, the tail, the gain factor. Feature weight 1.0."""
+    allowed-set test (the caller's): `leafwise_score_body`'s
+    `constrained_child_masses` then `constrained_candidate_gain`, the bodies
+    the device kernel calls (lane devices-gaps-b: this was a second copy of
+    their statements). `score_b` / `denum_sqr_b` are the leaf's parent term
+    (`_constrained_parent_host`, once per (leaf, block) task). Feature
+    weight 1.0."""
     var leaf_base = leaf * 2 * hist_cells
     var part_weight = part_stats[leaf * 2]
     var part_stat = part_stats[leaf * 2 + 1]
-    var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
-    var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
-    rejected = False
-    if min_child_hessian >= Float32(0.0) and (
-        child_hessian_below(weight_left, min_child_hessian)
-        or child_hessian_below(weight_right, min_child_hessian)
+    var weight_left = Float32(0.0)
+    var weight_right = Float32(0.0)
+    if constrained_child_masses(
+        hist[leaf_base + bin_feature_id], part_weight, min_child_hessian,
+        weight_left, weight_right,
     ):
         rejected = True
         return Float32(0.0)
-    var to_zero_part_split = (
-        weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
-    )
     var sum_left = hist[leaf_base + hist_cells + bin_feature_id]
-    var sum_right = ftz(part_stat - sum_left)
-    var part_l1 = soft_threshold_l1(part_stat, reg_alpha)
-    var left_l1 = soft_threshold_l1(sum_left, reg_alpha)
-    var right_l1 = soft_threshold_l1(sum_right, reg_alpha)
-    var score = Float32(0.0)
-    var denum_sqr = Float32(1e-10)
-    var score_b = Float32(0.0)
-    var denum_sqr_b = Float32(1e-10)
-    var gain = Float32(0.0)
     if cosine:
-        var value_part = constrained_leaf_value[SCORE_FUNCTION_COSINE, False](
-            part_l1, part_weight, lambda_l2, max_delta_step, lower, upper
+        return constrained_candidate_gain[SCORE_FUNCTION_COSINE, False](
+            weight_left, weight_right, sum_left, part_stat, score_b,
+            denum_sqr_b, lambda_l2, reg_alpha, max_delta_step, lower, upper,
+            sign, mono_factor, score_std_dev, level_seed, feature_id,
+            Float32(1.0), rejected,
         )
-        var value_left = constrained_leaf_value[SCORE_FUNCTION_COSINE, False](
-            left_l1, weight_left, lambda_l2, max_delta_step, lower, upper
-        )
-        var value_right = constrained_leaf_value[SCORE_FUNCTION_COSINE, False](
-            right_l1, weight_right, lambda_l2, max_delta_step, lower, upper
-        )
-        if not monotone_split_admissible(sign, value_left, value_right):
-            rejected = True
-            return Float32(0.0)
-        add_leaf_gain_at_weight[SCORE_FUNCTION_COSINE](part_stat, part_weight, lambda_l2, reg_alpha, value_part, score_b, denum_sqr_b)
-        add_leaf_gain_at_weight[SCORE_FUNCTION_COSINE](sum_left, weight_left, lambda_l2, reg_alpha, value_left, score, denum_sqr)
-        add_leaf_gain_at_weight[SCORE_FUNCTION_COSINE](sum_right, weight_right, lambda_l2, reg_alpha, value_right, score, denum_sqr)
-        gain = leafwise_finish_gain[SCORE_FUNCTION_COSINE](
-            score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
-            score_std_dev, level_seed, feature_id, Float32(1.0),
+    return constrained_candidate_gain[SCORE_FUNCTION_L2, False](
+        weight_left, weight_right, sum_left, part_stat, score_b,
+        denum_sqr_b, lambda_l2, reg_alpha, max_delta_step, lower, upper,
+        sign, mono_factor, score_std_dev, level_seed, feature_id,
+        Float32(1.0), rejected,
+    )
+
+
+def _constrained_parent_host(
+    part_stats: HostF32Ptr,
+    leaf: Int,
+    lambda_l2: Float32,
+    cosine: Bool,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    lower: Float32,
+    upper: Float32,
+    mut score_b: Float32,
+    mut denum_sqr_b: Float32,
+):
+    """The leaf's parent term for `_leafwise_gain_constrained`
+    (`leafwise_score_body.constrained_parent_score`, the device's body)."""
+    var part_weight = part_stats[leaf * 2]
+    var part_stat = part_stats[leaf * 2 + 1]
+    if cosine:
+        constrained_parent_score[SCORE_FUNCTION_COSINE, False](
+            part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+            lower, upper, score_b, denum_sqr_b,
         )
     else:
-        var value_part = constrained_leaf_value[SCORE_FUNCTION_L2, False](
-            part_l1, part_weight, lambda_l2, max_delta_step, lower, upper
+        constrained_parent_score[SCORE_FUNCTION_L2, False](
+            part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+            lower, upper, score_b, denum_sqr_b,
         )
-        var value_left = constrained_leaf_value[SCORE_FUNCTION_L2, False](
-            left_l1, weight_left, lambda_l2, max_delta_step, lower, upper
-        )
-        var value_right = constrained_leaf_value[SCORE_FUNCTION_L2, False](
-            right_l1, weight_right, lambda_l2, max_delta_step, lower, upper
-        )
-        if not monotone_split_admissible(sign, value_left, value_right):
-            rejected = True
-            return Float32(0.0)
-        add_leaf_gain_at_weight[SCORE_FUNCTION_L2](part_stat, part_weight, lambda_l2, reg_alpha, value_part, score_b, denum_sqr_b)
-        add_leaf_gain_at_weight[SCORE_FUNCTION_L2](sum_left, weight_left, lambda_l2, reg_alpha, value_left, score, denum_sqr)
-        add_leaf_gain_at_weight[SCORE_FUNCTION_L2](sum_right, weight_right, lambda_l2, reg_alpha, value_right, score, denum_sqr)
-        gain = leafwise_finish_gain[SCORE_FUNCTION_L2](
-            score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
-            score_std_dev, level_seed, feature_id, Float32(1.0),
-        )
-    if sign != Int32(0) and gain > Float32(0.0):
-        gain = ftz(gain * mono_factor)
-    return gain
 
 
 def _score_leaves_constrained(
@@ -783,6 +774,14 @@ def _score_leaves_constrained(
             var bx = item % argmax_blocks
             var best_gain = -GBDT_FLOAT32_MAX
             var best_bin = -1
+            # the parent's term once per (leaf, block) task, as the device
+            # forms it once per thread (it was recomputed per candidate)
+            var score_b = Float32(0.0)
+            var denum_sqr_b = Float32(1e-10)
+            _constrained_parent_host(
+                part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step,
+                lower_p[leaf], upper_p[leaf], score_b, denum_sqr_b,
+            )
             var run = bx * GBDT_LEAFWISE_BLOCK
             while run < hist_cells:
                 for bf in range(run, min(hist_cells, run + GBDT_LEAFWISE_BLOCK)):
@@ -794,7 +793,8 @@ def _score_leaves_constrained(
                         hist_p, hist_cells, part_p, leaf, bf, lambda_l2, cosine,
                         min_child_hessian, score_std_dev, level_seed, feature,
                         reg_alpha, max_delta_step, lower_p[leaf], upper_p[leaf],
-                        factor_p[leaf], sign_p[feature], rejected,
+                        factor_p[leaf], sign_p[feature], score_b, denum_sqr_b,
+                        rejected,
                     )
                     if rejected:
                         continue
