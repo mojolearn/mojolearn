@@ -64,6 +64,8 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_graph_louvain_fit_predict")
     names.append("family_xn_graph_paga_fit")
     names.append("family_xn_graph_pagerank_fit")
+    names.append("family_xn_graph_phenograph_fit")
+    names.append("family_xn_graph_phenograph_fit_predict")
     names.append("family_xn_graph_snn")
     names.append("family_xn_graph_svgp_fit")
     names.append("family_xn_graph_svgp_predict")
