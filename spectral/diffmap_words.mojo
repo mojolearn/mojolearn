@@ -77,16 +77,34 @@ def _dpt_mul(a: Float32, b: Float32) -> Float32:
 
 
 @always_inline
-def dpt_distance_cell(psi: DptPtr, lam: DptPtr, stride: Int, k: Int, root: Int, x: Int) -> Float32:
+def dpt_weight(v: Float32) -> Float32:
+    """A weighted component's coefficient lambda / (1 - lambda), one pinned quotient, flushed (used only where
+    `v < DPT_STATIONARY`)."""
+    return ftz(identical_div(ftz(v), _dpt_sub(Float32(1), v)))
+
+
+def dpt_weights(lam: DptPtr, k: Int) -> List[Float32]:
+    """The first `k` components' coefficients (`dpt_weight`), formed ONCE per call on the host and read by every
+    cell (lane loop-audit-10: each cell divided them again, k quotients per cell, on both columns). A stationary
+    or NaN component's word is never read."""
+    var w = List[Float32](length=k if k > 0 else 1, fill=Float32(0))
+    for l in range(k):  # driver-loop: over the map's components (n_dcs words)
+        w[l] = dpt_weight(lam[l])
+    return w^
+
+
+@always_inline
+def dpt_distance_cell(psi: DptPtr, lam: DptPtr, wts: DptPtr, stride: Int, k: Int, root: Int, x: Int) -> Float32:
     """The DPT distance of cell `x` to cell `root`: `psi` the n x stride row-major eigenvectors, `lam` the
-    eigenvalues, the first `k` components (k <= stride). Reads only; one cell per call."""
+    eigenvalues, `wts` their coefficients (`dpt_weights`), the first `k` components (k <= stride). Reads only;
+    one cell per call."""
     var r = root * stride
     var p = x * stride
     var weighted = Float32(0)
     for l in range(k):  # the fold over the components, ascending (Scanpy's first generator)
         var v = lam[l]
         if v < DPT_STATIONARY:
-            var c = ftz(identical_div(ftz(v), _dpt_sub(Float32(1), v)))
+            var c = wts[l]
             var t = _dpt_mul(c, _dpt_sub(psi[r + l], psi[p + l]))
             weighted = _dpt_add(weighted, _dpt_mul(t, t))
     var stationary = Float32(0)

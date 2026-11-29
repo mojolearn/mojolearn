@@ -84,7 +84,7 @@ from spectral.impl.sparse.op.coo_ops import (
 from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LANCZOS_SA
 from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
 from spectral.diffmap_words import (
-    DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, DPT_NO_SCALE,
+    DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DPT_NO_SCALE,
 )
 from core.hostptr import f32_ptr
 
@@ -1365,11 +1365,15 @@ def host_spectral_dpt(
     var lp: DptPtr = f32_ptr(eigenvalues).unsafe_origin_cast[MutAnyOrigin]()
     pseudotime = List[Float32](length=n, fill=Float32(0))
     var dp: DptPtr = pseudotime.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # the components' coefficients once per call, as the device arm forms them (`dpt_weights`)
+    var w_host = dpt_weights(lp, n_dcs)
+    var wp: DptPtr = w_host.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
-    def distance(x: Int) {imm pp, imm lp, imm dp, imm stride, imm n_dcs, imm root}:
-        dp.unsafe_store(x, dpt_distance_cell(pp, lp, stride, n_dcs, root, x))
+    def distance(x: Int) {imm pp, imm lp, imm wp, imm dp, imm stride, imm n_dcs, imm root}:
+        dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, n_dcs, root, x))
 
     host_parallelize(distance, n)
+    _ = len(w_host)  # read by every task above
     var parts = min(DPT_HOST_PARTS, n)
     var chunk = (n + parts - 1) // parts
     var partial = List[Float32](length=parts, fill=DPT_NO_SCALE)

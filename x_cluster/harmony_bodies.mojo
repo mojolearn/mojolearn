@@ -75,10 +75,11 @@ def hm_rownorm_row(src: FPtr, dst: FPtr, d: Int, i: Int):
         var v = src[i * d + f]
         s = _a(s, _m(v, v))
     var nrm = ftz(identical_sqrt(s))
-    for f in range(d):
-        if nrm > Float32(0):
+    if nrm > Float32(0):  # tested once per row, not per word (lane loop-audit-10)
+        for f in range(d):
             dst[i * d + f] = _q(src[i * d + f], nrm)
-        else:
+    else:
+        for f in range(d):
             dst[i * d + f] = Float32(0)
 
 
@@ -172,14 +173,17 @@ def hm_count_fold(parts: FPtr, nb: Int, np: Int, dst: FPtr, b: Int):
 def hm_scale_row(dist: FPtr, k: Int, sigma: Float32, dst: FPtr, normalize: Bool, i: Int):
     """v_j = -dist_ij / sigma, minus the row's max (the first on a tie), exp; with `normalize` divided by the row
     sum (harmonypy init_cluster's R; without it update_R's `_scale_dist`)."""
+    # v_j is divided once and parked in dst (each word is read before it is written, so dst may be dist); the
+    # exp pass reads it back: the same words as dividing again (lane loop-audit-10: it divided twice per word)
     var mx = Float32(0)
     for j in range(k):
         var v = _q(Float32(0) - dist[i * k + j], sigma)
+        dst[i * k + j] = v
         if j == 0 or v > mx:
             mx = v
     var tot = Float32(0)
     for j in range(k):
-        var e = ftz(identical_exp(_s(_q(Float32(0) - dist[i * k + j], sigma), mx)))
+        var e = ftz(identical_exp(_s(dst[i * k + j], mx)))
         dst[i * k + j] = e
         tot = _a(tot, e)
     if normalize:
