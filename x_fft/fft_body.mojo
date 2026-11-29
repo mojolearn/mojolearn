@@ -320,3 +320,32 @@ def fft_freq_point(dst: FftPtr, i: Int, n: Int, positive: Int, val: Float32):
     float32 rounding of 1 / (n d), flushed: within 1 ulp of numpy's float64 k / (n d)."""
     var k = i if i < positive else i - n
     dst.unsafe_store(i, ftz(identical_mul(Float32(k), val)))
+
+
+# ---------------------------------------------------------------- the spherical harmonic contractions
+
+
+@always_inline
+def sht_forward_point(f: FftPtr, table: FftPtr, dst: FftPtr, b: Int, l: Int, m: Int, nlat: Int, fm: Int,
+                      lmax: Int, mmax: Int):
+    """Coefficient (l, m) of field b: sum over the latitudes k, ascending, of table[m, l, k] F[b, k, m], `f` the
+    fields' longitude transforms (batch x nlat x fm complex), `table` the forward table (weights folded in), `dst`
+    batch x lmax x mmax complex. One fixed fold per coefficient."""
+    var acc = c_zero()
+    var tbase = (m * lmax + l) * nlat
+    for k in range(nlat):  # the fold over the latitudes, ascending
+        acc = c_add(acc, c_scale(c_load(f, (b * nlat + k) * fm + m), ftz(table.unsafe_load(tbase + k))))
+    c_store(dst, (b * lmax + l) * mmax + m, acc)
+
+
+@always_inline
+def sht_inverse_point(a: FftPtr, table: FftPtr, dst: FftPtr, b: Int, k: Int, m: Int, nlat: Int, lmax: Int,
+                      mmax: Int):
+    """Order m of latitude k of field b: sum over the degrees l, ascending, of table[m, l, k] a[b, l, m] (the
+    inverse table), into `dst` batch x nlat x mmax complex. One fixed fold per value."""
+    var acc = c_zero()
+    for l in range(lmax):  # the fold over the degrees, ascending
+        var v = c_load(a, (b * lmax + l) * mmax + m)
+        var t = ftz(table.unsafe_load((m * lmax + l) * nlat + k))
+        acc = c_add(acc, c_scale(C32(ftz(v[0]), ftz(v[1])), t))
+    c_store(dst, (b * nlat + k) * mmax + m, acc)

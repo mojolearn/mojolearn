@@ -5,7 +5,8 @@
 `fft`, `ifft`, `rfft`, `irfft`, `hfft` and `ihfft` transform along one axis; `fft2`, `ifft2`, `rfft2`, `irfft2`,
 `fftn`, `ifftn`, `rfftn` and `irfftn` along several. Every transform takes `n` (or `s`) to crop or zero-pad the
 input, `axis` (or `axes`), and `norm` (``"backward"``, ``"ortho"`` or ``"forward"``) with numpy's meanings.
-`fftfreq`, `rfftfreq`, `fftshift` and `ifftshift` are the helpers.
+`fftfreq`, `rfftfreq`, `fftshift` and `ifftshift` are the helpers. `RealSHT` and `InverseRealSHT` are the scalar
+spherical harmonic transforms (torch-harmonics' names and parameters) on equiangular and Gauss-Legendre grids.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
@@ -34,7 +35,7 @@ from . import _backend as _fft_backend
 from . import _native_family_bridge as _fft_bridge
 
 __all__ = ["fft", "ifft", "rfft", "irfft", "hfft", "ihfft", "fft2", "ifft2", "rfft2", "irfft2", "fftn", "ifftn",
-           "rfftn", "irfftn", "fftfreq", "rfftfreq", "fftshift", "ifftshift"]
+           "rfftn", "irfftn", "fftfreq", "rfftfreq", "fftshift", "ifftshift", "RealSHT", "InverseRealSHT"]
 
 # The FFT bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
 # a call. Every public function below is ONE native call of the door, `x_fft_call(op, args, context)`
@@ -396,3 +397,90 @@ def ifftshift(x, axes=None, *, device=None):
     >>> freqs = fft.ifftshift(fft.fftshift(fft.fftfreq(7)))
     """
     return _DOOR(18, (x, axes, device), _CONTEXT)
+
+
+class RealSHT:
+    """Forward scalar spherical harmonic transform of real fields, as torch-harmonics' `RealSHT`.
+
+    A field sampled on `nlat` latitudes (from the north pole down) and `nlon` equally spaced longitudes becomes its
+    coefficients ``a[l, m]`` for degrees ``l < lmax`` and orders ``m < mmax``. The longitude part is `rfft`; the
+    associated Legendre functions are computed once, when the object is made, by a stable recurrence.
+
+    Parameters
+    ----------
+    nlat, nlon : int
+        Grid size: latitudes and longitudes.
+    lmax : int, optional
+        Number of degrees; by default `nlat`.
+    mmax : int, optional
+        Number of orders, at most ``nlon // 2 + 1`` (the default).
+    grid : {"equiangular", "legendre-gauss"}, default "equiangular"
+        Latitudes: equally spaced with the poles (Clenshaw-Curtis weights), or the Gauss-Legendre nodes.
+    norm : {"ortho", "four-pi", "schmidt"}, default "ortho"
+        Normalization of the spherical harmonics.
+    csphase : bool, default True
+        Include the Condon-Shortley phase ``(-1)**m``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the transforms of this object run.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import fft
+    >>> sht = fft.RealSHT(16, 32, grid="legendre-gauss")
+    >>> field = np.random.default_rng(0).standard_normal((16, 32)).astype(np.float32)
+    >>> coeffs = np.asarray(sht(field))
+    """
+
+    def __init__(self, nlat, nlon, lmax=None, mmax=None, grid="equiangular", norm="ortho", csphase=True, *,
+                 device=None):
+        _DOOR(19, (self, nlat, nlon, lmax, mmax, grid, norm, csphase, False, device), _CONTEXT)
+
+    def __call__(self, x):
+        """The coefficients of `x`.
+
+        Parameters
+        ----------
+        x : float32 array, shape (..., nlat, nlon)
+            Real fields; leading axes are a batch.
+        Returns
+        -------
+        mojolearn.Array
+            Complex coefficients, float32 of shape ``(..., lmax, mmax, 2)``.
+        """
+        return _DOOR(20, (self, x), _CONTEXT)
+
+
+class InverseRealSHT:
+    """Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' `InverseRealSHT`.
+
+    Takes the parameters of `RealSHT`; ``InverseRealSHT(...)(RealSHT(...)(x))`` returns a band-limited `x` to float32
+    rounding on the Gauss-Legendre grid.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import fft
+    >>> isht = fft.InverseRealSHT(16, 32, grid="legendre-gauss")
+    >>> coeffs = np.zeros((16, 17, 2), dtype=np.float32)
+    >>> coeffs[0, 0, 0] = 1.0
+    >>> field = np.asarray(isht(coeffs))
+    """
+
+    def __init__(self, nlat, nlon, lmax=None, mmax=None, grid="equiangular", norm="ortho", csphase=True, *,
+                 device=None):
+        _DOOR(19, (self, nlat, nlon, lmax, mmax, grid, norm, csphase, True, device), _CONTEXT)
+
+    def __call__(self, x):
+        """The fields of the coefficients `x`.
+
+        Parameters
+        ----------
+        x : float32 array, shape (..., lmax, mmax, 2)
+            Complex coefficients; leading axes are a batch.
+        Returns
+        -------
+        mojolearn.Array
+            Real fields, float32 of shape ``(..., nlat, nlon)``.
+        """
+        return _DOOR(20, (self, x), _CONTEXT)

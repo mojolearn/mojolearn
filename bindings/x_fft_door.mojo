@@ -16,20 +16,26 @@ typed Mojo only, the GIL released. PACK returns the new Array (or `out`).
 The operation codes belong to this door alone: no existing dispatch chain reads them.
 """
 from std.math import sqrt
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_call, py_type, py_setattr
+from bindings.py_attr import py_attr
 from bindings.tensor_view import TensorView, base_format, shape_text
 from bindings.admitted_input_unpack import (
     AdmittedBuf, AdmittedTypedPin, admit_view, admitted_typed_c, admitted_typed_output, admitted_unfilled,
 )
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from x_fft.fft_plan import FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_MAX_N
+from x_fft.fft_plan import (
+    FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_MAX_N,
+)
+from x_fft.sht_plan import (
+    sht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI, SHT_NORM_SCHMIDT,
+)
 
 # The operation codes python/mojolearn/fft.py passes (literals there, in this order).
 comptime FFT_DOOR_FFT = 1
@@ -50,6 +56,8 @@ comptime FFT_DOOR_FFTFREQ = 15
 comptime FFT_DOOR_RFFTFREQ = 16
 comptime FFT_DOOR_FFTSHIFT = 17
 comptime FFT_DOOR_IFFTSHIFT = 18
+comptime FFT_DOOR_SHT_INIT = 19
+comptime FFT_DOOR_SHT_APPLY = 20
 
 comptime _NORM_BACKWARD = 0
 comptime _NORM_ORTHO = 1
@@ -488,6 +496,150 @@ def _shift(op: Int, args: PythonObject, context: PythonObject) raises -> PythonO
     return result.keep
 
 
+# ---------------------------------------------------------------- the spherical harmonic transforms
+
+
+def _sht_grid(value: PythonObject) raises -> Int:
+    var b = _b()
+    if py_type(value) is b.str:
+        var s = String(py=value)
+        if s == "equiangular":
+            return SHT_GRID_EQUIANGULAR
+        if s == "legendre-gauss":
+            return SHT_GRID_LEGENDRE_GAUSS
+        if s == "lobatto":
+            raise Error("NotImplementedError: mojolearn.fft: grid='lobatto' is not implemented; use "
+                        + "'equiangular' or 'legendre-gauss'")
+    raise Error("ValueError: Unknown quadrature mode " + String(py_call(b.repr, value))
+                + "; grid must be 'equiangular' or 'legendre-gauss'")
+
+
+def _sht_norm(value: PythonObject) raises -> Int:
+    var b = _b()
+    if py_type(value) is b.str:
+        var s = String(py=value)
+        if s == "ortho":
+            return SHT_NORM_ORTHO
+        if s == "four-pi":
+            return SHT_NORM_FOUR_PI
+        if s == "schmidt":
+            return SHT_NORM_SCHMIDT
+    raise Error("ValueError: Unknown normalization mode " + String(py_call(b.repr, value))
+                + "; norm must be 'ortho', 'four-pi' or 'schmidt'")
+
+
+def _sht_init(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """RealSHT / InverseRealSHT construction: args = (self, nlat, nlon, lmax, mmax, grid, norm, csphase, inverse,
+    device).
+    The table is made here, once per object (x_fft/sht_plan.mojo), and held on the object with the resolved sizes."""
+    if len(args) != 10:
+        raise Error("TypeError: mojolearn.fft spherical transform takes (nlat, nlon, lmax, mmax, grid, norm, csphase, "
+                    + "device)")
+    var b = _b()
+    var obj = args[0]
+    var nlat = _index(args[1], "nlat")
+    var nlon = _index(args[2], "nlon")
+    if nlat < 1 or nlon < 1:
+        raise Error("ValueError: mojolearn.fft: nlat and nlon must be positive, got " + String(nlat) + " and "
+                    + String(nlon))
+    var lmax = nlat if args[3] is None else _index(args[3], "lmax")
+    var mmax = nlon // 2 + 1 if args[4] is None else _index(args[4], "mmax")
+    if lmax < 1:
+        raise Error("ValueError: mojolearn.fft: lmax must be positive, got " + String(lmax))
+    if mmax < 1 or mmax > nlon // 2 + 1:
+        raise Error("ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = " + String(nlon // 2 + 1)
+                    + ", got " + String(mmax))
+    var grid = _sht_grid(args[5])
+    var norm = _sht_norm(args[6])
+    if py_type(args[7]) is not b.bool:
+        raise Error("TypeError: mojolearn.fft: csphase must be True or False")
+    var csphase = Bool(py=args[7])
+    var inverse = Bool(py=args[8])
+    # the device word is admitted here (refused in the shared words before any table is made) and again per call
+    _ = function_device_admit(args[9], "mojolearn.fft." + (String("InverseRealSHT") if inverse else String("RealSHT")),
+                              True, True, context, b)
+    if grid == SHT_GRID_EQUIANGULAR and nlat < 2:
+        raise Error("ValueError: mojolearn.fft: an equiangular grid needs at least 2 latitudes")
+    if mmax * lmax * nlat > FFT_MAX_N:
+        raise Error("ValueError: mojolearn.fft: the transform's table of mmax x lmax x nlat words is above 2**30")
+    var words = List[Float32]()
+    with GILReleased(Python()):
+        words = sht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
+    var table = admitted_unfilled([mmax, lmax, nlat], "<f4", context)
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=table.addr),
+                  src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
+                  count=len(words))
+    _ = len(words)  # copied above
+    py_setattr(obj, "nlat", PythonObject(nlat))
+    py_setattr(obj, "nlon", PythonObject(nlon))
+    py_setattr(obj, "lmax", PythonObject(lmax))
+    py_setattr(obj, "mmax", PythonObject(mmax))
+    py_setattr(obj, "grid", args[5])
+    py_setattr(obj, "norm", args[6])
+    py_setattr(obj, "csphase", args[7])
+    py_setattr(obj, "_sht_plan", Python.tuple(PythonObject(nlat), PythonObject(nlon), PythonObject(lmax),
+                                              PythonObject(mmax), PythonObject(inverse), table.keep, args[9]))
+    py_setattr(obj, "device", args[9])
+    return PythonObject(None)
+
+
+def _sht_apply(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A RealSHT (fields -> coefficients) or InverseRealSHT (coefficients -> fields) call: args = (self, x); the
+    device is the object's."""
+    if len(args) != 2:
+        raise Error("TypeError: mojolearn.fft spherical transform call takes (x)")
+    var plan = py_attr(args[0], "_sht_plan")
+    var nlat = Int(py=plan[0])
+    var nlon = Int(py=plan[1])
+    var lmax = Int(py=plan[2])
+    var mmax = Int(py=plan[3])
+    var inverse = Bool(py=plan[4])
+    var fn = String("InverseRealSHT") if inverse else String("RealSHT")
+    var image = _image(plan[6], fn, context)
+    var input = _admit_input(args[1], inverse, fn, context)
+    var rank = len(input.dims)
+    var tail0 = lmax if inverse else nlat
+    var tail1 = mmax if inverse else nlon
+    if rank < 2 or input.dims[rank - 2] != tail0 or input.dims[rank - 1] != tail1:
+        raise Error("ValueError: mojolearn.fft." + fn + ": the input's last axes must be (" + String(tail0) + ", "
+                    + String(tail1) + (", 2" if inverse else "") + "), got shape " + shape_text(input.dims)
+                    + (" (+ the pair axis)" if inverse else ""))
+    var batch = 1
+    var shape = List[Int]()
+    for i in range(rank - 2):  # driver-loop: over the leading (batch) axes
+        batch *= input.dims[i]
+        shape.append(input.dims[i])
+    if inverse:
+        shape.append(nlat)
+        shape.append(nlon)
+    else:
+        shape.append(lmax)
+        shape.append(mmax)
+        shape.append(2)
+    var table_hold = AdmittedTypedPin()
+    var table_view = admit_view(plan[5], "table", context, table_hold)
+    var scale = Float32(1)
+    if not inverse:
+        # torch-harmonics' 2 pi rfft(norm="forward"): one factor 2 pi / nlon, formed in float64 and rounded once
+        scale = Float32(Float64(6.283185307179586) / Float64(nlon))
+    var result = admitted_unfilled(shape, "<f4", context)
+    var words = List[Int64]()
+    words.append(Int64(FFT_OP_SHT_INVERSE if inverse else FFT_OP_SHT_FORWARD))
+    words.append(0)
+    words.append(0)
+    words.append(Int64(table_view.addr))
+    words.append(Int64(batch))
+    words.append(Int64(nlat))
+    words.append(Int64(nlon))
+    words.append(Int64(lmax))
+    words.append(Int64(mmax))
+    words.append(Int64(Int(bitcast[DType.uint32](scale))))
+    _run(image, words, input.buf.addr, result.addr)
+    _ = input.buf.keep  # read by the entry above
+    _ = table_hold^
+    return result.keep
+
+
 def x_fft_operation(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     if op >= FFT_DOOR_FFT and op <= FFT_DOOR_IHFFT:
         return _one_axis(op, args, context)
@@ -497,6 +649,10 @@ def x_fft_operation(op: Int, args: PythonObject, context: PythonObject) raises -
         return _freq(op, args, context)
     if op == FFT_DOOR_FFTSHIFT or op == FFT_DOOR_IFFTSHIFT:
         return _shift(op, args, context)
+    if op == FFT_DOOR_SHT_INIT:
+        return _sht_init(args, context)
+    if op == FFT_DOOR_SHT_APPLY:
+        return _sht_apply(args, context)
     raise Error("RuntimeError: mojolearn.fft: unknown operation " + String(op))
 
 
@@ -508,6 +664,9 @@ def _python_error(error: Error) -> PyObjectPtr:
         return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
     if message.startswith("ImportError:"):
         return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
+    if message.startswith("NotImplementedError:"):
+        return raise_python_exception(error_without_class(error, "NotImplementedError"),
+                                      ExceptionType("PyExc_NotImplementedError"))
     if message.startswith("ZeroDivisionError:"):
         return raise_python_exception(error_without_class(error, "ZeroDivisionError"),
                                       ExceptionType("PyExc_ZeroDivisionError"))

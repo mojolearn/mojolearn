@@ -5916,7 +5916,8 @@
   "fn-fft-c2c": "fft",
   "fn-fft-real": "fft",
   "fn-fft-nd": "fft",
-  "fn-fft-helpers": "fft"
+  "fn-fft-helpers": "fft",
+  "fn-fft-sht": "fft"
  },
  "lane_rules": [],
  "python": {

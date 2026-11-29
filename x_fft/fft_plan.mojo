@@ -41,6 +41,11 @@ from x_fft.fft_body import C32
 comptime FFT_OP_TRANSFORM = 1
 comptime FFT_OP_SHIFT = 2
 comptime FFT_OP_FREQ = 3
+#   sht:       [OP_SHT_FORWARD or OP_SHT_INVERSE, in_addr, out_addr, table_addr, batch, nlat, nlon, lmax, mmax,
+#               scale_bits]  (x_fft/sht_plan.mojo; the table is the transform object's, mmax x lmax x nlat float32)
+comptime FFT_OP_SHT_FORWARD = 4
+comptime FFT_OP_SHT_INVERSE = 5
+comptime FFT_SHT_WORDS = 10
 comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
 #: float32 1.0: a pass whose scale word is this one is not scaled at all.
@@ -80,8 +85,22 @@ struct FftProgram(Movable):
     var freq_count: Int
     var freq_positive: Int
     var freq_val: Float32
+    var sht_table: Int
+    var sht_batch: Int
+    var sht_nlat: Int
+    var sht_nlon: Int
+    var sht_lmax: Int
+    var sht_mmax: Int
+    var sht_scale: Float32
 
     def __init__(out self):
+        self.sht_table = 0
+        self.sht_batch = 0
+        self.sht_nlat = 0
+        self.sht_nlon = 0
+        self.sht_lmax = 0
+        self.sht_mmax = 0
+        self.sht_scale = Float32(1)
         self.freq_n = 0
         self.freq_count = 0
         self.freq_positive = 0
@@ -114,6 +133,27 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
         raise Error("RuntimeError: x_fft: empty program")
     var p = FftProgram()
     p.op = _word(addr, 0)
+    if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
+        if length != FFT_SHT_WORDS:
+            raise Error("RuntimeError: x_fft: sht program length")
+        p.in_addr = _word(addr, 1)
+        p.out_addr = _word(addr, 2)
+        p.sht_table = _word(addr, 3)
+        p.sht_batch = _word(addr, 4)
+        p.sht_nlat = _word(addr, 5)
+        p.sht_nlon = _word(addr, 6)
+        p.sht_lmax = _word(addr, 7)
+        p.sht_mmax = _word(addr, 8)
+        p.sht_scale = bitcast[DType.float32](UInt32(_word(addr, 9)))
+        if (p.sht_batch < 1 or p.sht_nlat < 1 or p.sht_nlon < 1 or p.sht_lmax < 1 or p.sht_mmax < 1
+                or p.sht_mmax > p.sht_nlon // 2 + 1 or p.sht_table == 0):
+            raise Error("RuntimeError: x_fft: sht program outside its grid")
+        var grid = p.sht_batch * p.sht_nlat * max(p.sht_nlon, 2 * (p.sht_nlon // 2 + 1))
+        var coeffs = 2 * p.sht_batch * p.sht_lmax * p.sht_mmax
+        var table = p.sht_mmax * p.sht_lmax * p.sht_nlat
+        if grid > FFT_MAX_WORDS or coeffs > FFT_MAX_WORDS or table > FFT_MAX_WORDS:
+            raise Error("ValueError: mojolearn.fft: the transform needs more than 2**31 - 1 words of storage")
+        return p^
     if p.op == FFT_OP_FREQ:
         if length != 7:
             raise Error("RuntimeError: x_fft: freq program length")
@@ -258,8 +298,9 @@ def _sin_cos_reduced(a: Int, n: Int) -> SIMD[DType.float64, 2]:
     return SIMD[DType.float64, 2](identical_mul64(x, ps), pc)
 
 
-def fft_twiddle(t: Int, n: Int) -> C32:
-    """W_n^t = exp(-2 pi i t / n), 0 <= t < n, by the twiddle rule (module note)."""
+def fft_cos_sin64(t: Int, n: Int) -> SIMD[DType.float64, 2]:
+    """(cos, sin) of 2 pi t / n in float64, 0 <= t < n, by the twiddle rule (module note): the words every table of
+    the family is made from (the FFT twiddles, Bluestein's chirp, the spherical grids)."""
     var q = (4 * t) // n
     var r = 4 * t - q * n
     var c: Float64
@@ -286,7 +327,13 @@ def fft_twiddle(t: Int, n: Int) -> C32:
     else:
         cq = s
         sq = -c
-    return C32(Float32(cq), Float32(-sq))
+    return SIMD[DType.float64, 2](cq, sq)
+
+
+def fft_twiddle(t: Int, n: Int) -> C32:
+    """W_n^t = exp(-2 pi i t / n), 0 <= t < n, by the twiddle rule (module note)."""
+    var cs = fft_cos_sin64(t, n)
+    return C32(Float32(cs[0]), Float32(-cs[1]))
 
 
 # ---------------------------------------------------------------- one pass's geometry

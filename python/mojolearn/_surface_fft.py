@@ -18,6 +18,7 @@ FAMILIES = (
             "fn-fft-real",
             "fn-fft-nd",
             "fn-fft-helpers",
+            "fn-fft-sht",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -25,10 +26,11 @@ FAMILIES = (
             "fft.fft", "fft.ifft", "fft.rfft", "fft.irfft", "fft.hfft", "fft.ihfft",
             "fft.fft2", "fft.ifft2", "fft.rfft2", "fft.irfft2", "fft.fftn", "fft.ifftn", "fft.rfftn", "fft.irfftn",
             "fft.fftfreq", "fft.rfftfreq", "fft.fftshift", "fft.ifftshift",
+            "fft.RealSHT", "fft.InverseRealSHT",
         ),
-        display="the discrete Fourier transforms of mojolearn.fft",
+        display="the discrete Fourier and spherical harmonic transforms of mojolearn.fft",
         host_modules=(
-            "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo", "x_fft/host/fft_host.mojo",
+            "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo", "x_fft/sht_plan.mojo", "x_fft/host/fft_host.mojo",
         ),
         exports=(
             "x_fft_host_numeric_mode", "x_fft_host_vendor", "x_fft_host_column", "x_fft_host_sabotage",
@@ -45,10 +47,13 @@ TRAINING_LANE_NAMES = {
     "fn-fft-real": "rfft, irfft (even and odd lengths), hfft and ihfft",
     "fn-fft-nd": "fft2, ifft2, rfft2, irfft2, fftn, ifftn, rfftn and irfftn with s and axes",
     "fn-fft-helpers": "fftfreq, rfftfreq, fftshift and ifftshift",
+    "fn-fft-sht": "RealSHT and InverseRealSHT on the Gauss-Legendre and equiangular grids, the three norms and the "
+                  "Condon-Shortley phase option",
 }
 PUBLIC_PENDING_LANES = {
     "fn-fft-c2c": "no reference",
     "fn-fft-real": "no reference",
     "fn-fft-nd": "no reference",
     "fn-fft-helpers": "no reference",
+    "fn-fft-sht": "no reference",
 }

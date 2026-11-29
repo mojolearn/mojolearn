@@ -17,17 +17,18 @@ the driver loop over the plan's structure; the loop over passes is over the tran
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
-    fft_shift_source, fft_freq_point,
+    fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point,
 )
 from x_fft.fft_plan import (
-    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, fft_geometry, fft_radices, fft_twiddle_table,
+    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
+    fft_geometry, fft_radices, fft_twiddle_table,
     fft_chirp_table,
 )
 
@@ -169,6 +170,47 @@ def fft_freq_kernel(
     fft_freq_point(dst, i, Int(n), Int(positive), val)
 
 
+def sht_forward_kernel(
+    f: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nlat: Int32,
+    fm: Int32,
+    lmax: Int32,
+    mmax: Int32,
+):
+    """Coefficient e = (b lmax + l) mmax + m of every field (`sht_forward_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var lm = Int(lmax) * Int(mmax)
+    var b = e // lm
+    var r = e - b * lm
+    var l = r // Int(mmax)
+    sht_forward_point(f, table, dst, b, l, r - l * Int(mmax), Int(nlat), Int(fm), Int(lmax), Int(mmax))
+
+
+def sht_inverse_kernel(
+    a: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nlat: Int32,
+    lmax: Int32,
+    mmax: Int32,
+):
+    """Value e = (b nlat + k) mmax + m of every field (`sht_inverse_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var km = Int(nlat) * Int(mmax)
+    var b = e // km
+    var r = e - b * km
+    var k = r // Int(mmax)
+    sht_inverse_point(a, table, dst, b, k, r - k * Int(mmax), Int(nlat), Int(lmax), Int(mmax))
+
+
 @always_inline
 def _grid(total: Int) -> Int:
     return (total + FFT_TPB - 1) // FFT_TPB
@@ -231,6 +273,78 @@ def _device_shift(ctx: DeviceContext, p: FftProgram) raises:
     _ = dst^
 
 
+def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, conj_pre: Bool,
+                    conj_post: Bool, dst_real: Bool, dst: FftPtr) raises:
+    """One pass on the device: `src` (a device array of `dims`, real words or complex pairs) into `dst` (the same
+    array with axis `ps.axis` of `ps.keep` elements; real words when `dst_real`), every line in one launch per step.
+    Drains the queue before it returns (its work buffers and tables are released here)."""
+    var g = fft_geometry(dims, ps)
+    var rest = 1
+    var radices = fft_radices(g.line_len, rest)
+    var tw = _upload_list(ctx, fft_twiddle_table(g.line_len))
+    var chirp = _upload_list(ctx, fft_chirp_table(ps.n, ps.inverse) if g.bluestein
+                             else List[Float32](length=2, fill=Float32(0)))
+    var words = 2 * g.batch * g.line_len
+    var la = ctx.enqueue_create_buffer[DType.float32](words)
+    var lb = ctx.enqueue_create_buffer[DType.float32](words)
+    var gather_total = g.batch * g.line_len
+    ctx.enqueue_function[fft_gather_kernel](
+        src, la.unsafe_ptr(), chirp.unsafe_ptr(), Int32(gather_total), Int32(1 if src_real else 0),
+        Int32(g.src_len), Int32(g.inner), Int32(ps.n), Int32(g.line_len), Int32(1 if ps.herm else 0),
+        Int32(1 if conj_pre else 0), Int32(1 if g.bluestein else 0),
+        grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+    )
+    var lap = la.unsafe_ptr()
+    var lbp = lb.unsafe_ptr()
+    var result = lap
+    var spare = lbp
+    var spectrum = ctx.enqueue_create_buffer[DType.float32](2 * g.line_len if g.bluestein else 2)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](2 * g.line_len if g.bluestein else 2)
+    if g.bluestein:
+        var spp = spectrum.unsafe_ptr()
+        var scp = scratch.unsafe_ptr()
+        ctx.enqueue_function[fft_filter_kernel](
+            chirp.unsafe_ptr(), spp, Int32(ps.n), Int32(g.line_len),
+            grid_dim=(_grid(g.line_len), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        var spec_ptr = scp if _device_stages(ctx, spp, scp, tw.unsafe_ptr(), 1, g.line_len, radices, False) else spp
+        if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, False):
+            result = lbp
+            spare = lap
+        ctx.enqueue_function[fft_pointwise_kernel](
+            result, spec_ptr, Int32(gather_total), Int32(g.line_len),
+            grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        if _device_stages(ctx, result, spare, tw.unsafe_ptr(), g.batch, g.line_len, radices, True):
+            result = spare
+    else:
+        if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, ps.inverse):
+            result = lbp
+    var scatter_total = g.batch * ps.keep
+    var inv_m = Float32(1.0) / Float32(g.line_len) if g.bluestein else Float32(1)
+    ctx.enqueue_function[fft_scatter_kernel](
+        result, dst, chirp.unsafe_ptr(), Int32(scatter_total), Int32(g.line_len), Int32(ps.keep),
+        Int32(g.inner), Int32(1 if g.bluestein else 0), inv_m, ps.scale, Int32(1 if ps.scaled else 0),
+        Int32(1 if conj_post else 0), Int32(1 if dst_real else 0),
+        grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    # every buffer of this pass was read by the launches above, drained by the synchronize
+    _ = tw^
+    _ = chirp^
+    _ = la^
+    _ = lb^
+    _ = spectrum^
+    _ = scratch^
+
+
+def _count_after(dims: List[Int], ps: FftPass) -> Int:
+    var count = 1
+    for i in range(len(dims)):  # driver-loop: over the array's axes
+        count *= ps.keep if i == ps.axis else dims[i]
+    return count
+
+
 def fft_run_device(p: FftProgram) raises:
     """RUN on the device: the program's passes in order, one upload and one download."""
     var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
@@ -247,6 +361,9 @@ def fft_run_device(p: FftProgram) raises:
         transfer_download_f32_into[_FFT_POOL](ctx, freq, p.freq_count, f32_ptr(p.out_addr))
         _ = freq^
         return
+    if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
+        sht_run_device(ctx, p)
+        return
     var npass = len(p.passes)
     if npass == 0:
         # fftn over no axes: the complex input as it is (numpy returns it unchanged); no device work.
@@ -259,75 +376,69 @@ def fft_run_device(p: FftProgram) raises:
     var out_words = 0
     for pi in range(npass):  # driver-loop: over the program's passes (one per transformed axis)
         var ps = p.passes[pi].copy()
-        var g = fft_geometry(dims, ps)
         var last = pi == npass - 1
-        var conj_pre = p.pre_conj and pi == 0
-        var conj_post = p.post_conj and last
         var dst_real = p.out_real and last
-        var rest = 1
-        var radices = fft_radices(g.line_len, rest)
-        var tw = _upload_list(ctx, fft_twiddle_table(g.line_len))
-        var chirp = _upload_list(ctx, fft_chirp_table(ps.n, ps.inverse) if g.bluestein
-                                 else List[Float32](length=2, fill=Float32(0)))
-        var words = 2 * g.batch * g.line_len
-        var la = ctx.enqueue_create_buffer[DType.float32](words)
-        var lb = ctx.enqueue_create_buffer[DType.float32](words)
-        var gather_total = g.batch * g.line_len
-        ctx.enqueue_function[fft_gather_kernel](
-            cur.unsafe_ptr(), la.unsafe_ptr(), chirp.unsafe_ptr(), Int32(gather_total), Int32(1 if src_real else 0),
-            Int32(g.src_len), Int32(g.inner), Int32(ps.n), Int32(g.line_len), Int32(1 if ps.herm else 0),
-            Int32(1 if conj_pre else 0), Int32(1 if g.bluestein else 0),
-            grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-        )
-        var lap = la.unsafe_ptr()
-        var lbp = lb.unsafe_ptr()
-        var result = lap
-        var spare = lbp
-        var spectrum = ctx.enqueue_create_buffer[DType.float32](2 * g.line_len if g.bluestein else 2)
-        var scratch = ctx.enqueue_create_buffer[DType.float32](2 * g.line_len if g.bluestein else 2)
-        if g.bluestein:
-            var spp = spectrum.unsafe_ptr()
-            var scp = scratch.unsafe_ptr()
-            ctx.enqueue_function[fft_filter_kernel](
-                chirp.unsafe_ptr(), spp, Int32(ps.n), Int32(g.line_len),
-                grid_dim=(_grid(g.line_len), 1, 1), block_dim=(FFT_TPB, 1, 1),
-            )
-            var spec_ptr = scp if _device_stages(ctx, spp, scp, tw.unsafe_ptr(), 1, g.line_len, radices, False) else spp
-            if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, False):
-                result = lbp
-                spare = lap
-            ctx.enqueue_function[fft_pointwise_kernel](
-                result, spec_ptr, Int32(gather_total), Int32(g.line_len),
-                grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-            )
-            if _device_stages(ctx, result, spare, tw.unsafe_ptr(), g.batch, g.line_len, radices, True):
-                result = spare
-        else:
-            if _device_stages(ctx, lap, lbp, tw.unsafe_ptr(), g.batch, g.line_len, radices, ps.inverse):
-                result = lbp
-        dims[ps.axis] = ps.keep
-        var count = 1
-        for i in range(len(dims)):  # driver-loop: over the array's axes
-            count *= dims[i]
-        out_words = count * (1 if dst_real else 2)
+        out_words = _count_after(dims, ps) * (1 if dst_real else 2)
         var dst = ctx.enqueue_create_buffer[DType.float32](out_words)
-        var scatter_total = g.batch * ps.keep
-        var inv_m = Float32(1.0) / Float32(g.line_len) if g.bluestein else Float32(1)
-        ctx.enqueue_function[fft_scatter_kernel](
-            result, dst.unsafe_ptr(), chirp.unsafe_ptr(), Int32(scatter_total), Int32(g.line_len), Int32(ps.keep),
-            Int32(g.inner), Int32(1 if g.bluestein else 0), inv_m, ps.scale, Int32(1 if ps.scaled else 0),
-            Int32(1 if conj_post else 0), Int32(1 if dst_real else 0),
-            grid_dim=(_grid(scatter_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-        )
-        ctx.synchronize()
-        # every buffer of this pass was read by the launches above, drained by the synchronize
-        _ = tw^
-        _ = chirp^
-        _ = la^
-        _ = lb^
-        _ = spectrum^
-        _ = scratch^
+        fft_device_pass(ctx, cur.unsafe_ptr(), src_real, dims, ps, p.pre_conj and pi == 0, p.post_conj and last,
+                        dst_real, dst.unsafe_ptr())
+        dims[ps.axis] = ps.keep
         cur = dst^
         src_real = False
     transfer_download_f32_into[_FFT_POOL](ctx, cur, out_words, f32_ptr(p.out_addr))
     _ = cur^
+
+
+def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
+    """The spherical harmonic transforms on the device (the host column is x_fft/host/fft_host.mojo
+    `sht_run_host`): one upload of the fields (or coefficients) and of the transform object's table, the longitude
+    pass and the contraction (one thread per coefficient, or per latitude and order), one download."""
+    var batch = p.sht_batch
+    var nlat = p.sht_nlat
+    var nlon = p.sht_nlon
+    var lmax = p.sht_lmax
+    var mmax = p.sht_mmax
+    var fm = nlon // 2 + 1
+    var scaled = Int(bitcast[DType.uint32](p.sht_scale)) != FFT_SCALE_ONE
+    var table_words = mmax * lmax * nlat
+    var table = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.sht_table), table_words, table_words)
+    if p.op == FFT_OP_SHT_FORWARD:
+        var in_words = batch * nlat * nlon
+        var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
+        var f = ctx.enqueue_create_buffer[DType.float32](2 * batch * nlat * fm)
+        var dims: List[Int] = [batch * nlat, nlon]
+        fft_device_pass(ctx, x.unsafe_ptr(), True, dims, FftPass(1, nlon, fm, False, False, p.sht_scale, scaled),
+                        False, False, False, f.unsafe_ptr())
+        var out_words = 2 * batch * lmax * mmax
+        var coeffs = ctx.enqueue_create_buffer[DType.float32](out_words)
+        var total = batch * lmax * mmax
+        ctx.enqueue_function[sht_forward_kernel](
+            f.unsafe_ptr(), table.unsafe_ptr(), coeffs.unsafe_ptr(), Int32(total), Int32(nlat), Int32(fm),
+            Int32(lmax), Int32(mmax),
+            grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        ctx.synchronize()
+        _ = x^  # read by the pass above
+        _ = f^
+        _ = table^
+        transfer_download_f32_into[_FFT_POOL](ctx, coeffs, out_words, f32_ptr(p.out_addr))
+        _ = coeffs^
+        return
+    var in_words = 2 * batch * lmax * mmax
+    var a = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
+    var g = ctx.enqueue_create_buffer[DType.float32](2 * batch * nlat * mmax)
+    var total = batch * nlat * mmax
+    ctx.enqueue_function[sht_inverse_kernel](
+        a.unsafe_ptr(), table.unsafe_ptr(), g.unsafe_ptr(), Int32(total), Int32(nlat), Int32(lmax), Int32(mmax),
+        grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+    )
+    var out_words = batch * nlat * nlon
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var dims: List[Int] = [batch * nlat, mmax]
+    fft_device_pass(ctx, g.unsafe_ptr(), False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled),
+                    False, False, True, y.unsafe_ptr())
+    _ = a^  # read by the contraction above, drained by the pass's synchronize
+    _ = g^
+    _ = table^
+    transfer_download_f32_into[_FFT_POOL](ctx, y, out_words, f32_ptr(p.out_addr))
+    _ = y^
