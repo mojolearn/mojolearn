@@ -302,10 +302,11 @@ def co_occurrence(coords, clusters, *, interval=50, n_splits=None, n_jobs=None, 
     """Co-occurrence score of cluster pairs as a function of distance.
 
     Follows Squidpy's ``gr.co_occurrence``: for each threshold ``d`` of the
-    interval after the first, over every ordered pair of cells (each cell with
-    itself included) at distance at most ``d``, the score of clusters ``i``
-    and ``j`` is ``p(i, j) / (p(i) p(j))`` with ``p(i, j)`` the fraction of
-    those pairs joining ``i`` and ``j`` and ``p(i)`` its row sum. In
+    interval after the first, over every ordered pair of two cells (a cell
+    is not paired with itself) at distance at most ``d``, the score of
+    clusters ``i`` and ``j`` is ``p(i, j) / (p(i) p(j))`` with ``p(i, j)``
+    the fraction of those pairs joining ``i`` and ``j`` and ``p(i)`` its row
+    sum, and 0 where ``p(i)`` or ``p(j)`` is 0, as Squidpy's. In
     `identical` mode both results are the same bits on every device.
 
     Parameters
@@ -339,8 +340,10 @@ def co_occurrence(coords, clusters, *, interval=50, n_splits=None, n_jobs=None, 
 
     Notes
     -----
-    Distances and coordinate sums are float32 (Squidpy computes them in
-    float64), so a threshold drawn from them can differ in its last digits.
+    Coordinates, distances and thresholds are float32, as Squidpy's; a pair
+    is within a threshold by its rounded distance (Squidpy compares squared
+    distances), so a pair on a threshold can count differently. The scores
+    are float32 (Squidpy's float64).
 
     Examples
     --------

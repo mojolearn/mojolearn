@@ -178,7 +178,9 @@ def test_co_occurrence_returns_occ_and_interval():
     occ, interval = mojolearn.co_occurrence(xy, [0, 0, 1], interval=[2.5, 0.0, 1.5])
     assert np.asarray(occ).shape == (2, 2, 2) and np.asarray(occ).dtype == np.float32
     assert np.asarray(interval).tolist() == [0.0, 1.5, 2.5]
-    assert abs(float(np.asarray(occ)[1, 1, 0]) - 5.0) < 1e-5
+    # api-gaps-sc: no cell paired with itself, and 0 for a label without pairs (squidpy gr/_ppatterns.py:315,377)
+    assert abs(float(np.asarray(occ)[0, 0, 0]) - 1.0) < 1e-5 and float(np.asarray(occ)[1, 1, 0]) == 0.0
+    assert abs(float(np.asarray(occ)[0, 1, 1]) - 4.0 / 3.0) < 1e-5
     occ3, iv3 = mojolearn.co_occurrence(xy, [0, 0, 1], interval=3)
     assert np.asarray(iv3).tolist() == [1.0, 1.25, 1.5]
     a = mojolearn.co_occurrence(xy, [0, 0, 1], interval=3)[0]
