@@ -193,7 +193,7 @@ struct LouvainRequest(Copyable, Movable):
 
 
 struct LouvainOutcome(Copyable, Movable):
-    var communities = 0
+    var communities: Int
     var modularity: Float64
     var levels: Float64
 
@@ -271,7 +271,7 @@ struct LeidenRequest(Copyable, Movable):
 
 
 struct LeidenOutcome(Copyable, Movable):
-    var communities = 0
+    var communities: Int
     var quality: Float64
     var iterations: Float64
 
@@ -565,7 +565,7 @@ struct PhenographOutcome(Movable):
     var indices: List[Int32]
     var data: List[Float32]
     var nnz: Int
-    var communities = 0
+    var communities: Int
     var quality: Float64
     var iterations: Float64
 
