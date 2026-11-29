@@ -383,23 +383,24 @@ def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
         run_st_unit[OP](t, f, q)
 
 
-# THE STAGE TABLE (lane stats-kit-2, 2026-11-29). Before, the generic launch at the end of a stage was a chain: at
+# THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29). Before, the generic launch at the end of a stage was a chain: at
 # most five range tests (P2M, F2, SC, SP, ST), then the kind's family `comptime for k: if op == k:` unrolled with no
 # early exit, so EVERY stage launch paid one compare per kind of its family (the base family's N_OPS = 142..178
 # compares, P2M 14, F2 F2_N, SC 13, SP 55, ST 11), and each family a later lane added put one more range test in
-# front of every later family's stages (sc-cyto-1, sc-cyto-2 and stats-kit-1 each did). Now the launch is resolved
-# ONCE PER PROGRAM RUN into a table indexed by the op word (`_stage_table`: one comptime-generated launcher per kind,
-# a refusing one in the holes between the families), and a stage launch is one load and one indirect call, for the
-# old kinds and the new alike. The validity test of the op words reads the same table's kind flags (three compares
-# a stage, whatever the number of families). The special routes above the generic launch (sort_cols, the MI
-# stages, the FAST tiles, ...) are unchanged.
+# front of every later family's stages (sc-cyto-1, sc-cyto-2 and stats-kit-1 each did). stats-kit-2 then built a
+# table of STAGE_KINDS launchers and kind flags on every program run (2 allocations, 834 stores per run, before
+# the first stage). lane perf-leftovers-1 (2026-11-29): the launch is a COMPILE-TIME BINARY DISPATCH over the op
+# word (`_launch_split`: ceil(log2(STAGE_KINDS)) = 9 compares, then the kind's comptime-generated launcher; a
+# refusing one in the holes between the families), with nothing built per run, so a one-stage program pays 9
+# compares where the chain paid up to 178 and the table 834 stores. The validity test is the families' range
+# tests (`_stage_kind_valid`: a base kind 2 compares, the last family 12). The special routes above the generic
+# launch (sort_cols, the MI stages, the FAST tiles, ...) are unchanged.
 comptime STAGE_KINDS = ST_BASE + ST_N
-comptime _StageLaunch = def(DeviceContext, FP, IP, Int) raises -> None
 
 
 @always_inline
 def _stage_kind_valid(k: Int) -> Bool:
-    """A comptime fact per table slot: whether k is an op word of some family."""
+    """Whether k is an op word of some family (k >= 0 is tested by the caller); the ranges ascend."""
     return k < N_OPS or is_p2m_op(k) or is_f2_op(k) or is_sc_op(k) or is_sp_op(k) or is_st_op(k)
 
 
@@ -432,12 +433,17 @@ def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
-def _stage_table(mut launch: List[_StageLaunch], mut valid: List[Bool]):
-    """THE STAGE TABLE: slot k holds kind k's launcher and whether k is a kind; built once per program run."""
-    comptime for k in range(STAGE_KINDS):
-        launch.append(_launch_kind[k])
-        comptime is_kind = _stage_kind_valid(k)
-        valid.append(is_kind)
+@always_inline
+def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """Binary dispatch of op over the kinds [LO, HI): one compare a level, then kind op's launcher (not inlined)."""
+    comptime if HI - LO == 1:
+        _launch_kind[LO](ctx, f, q, total)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _launch_split[LO, MID](op, ctx, f, q, total)
+        else:
+            _launch_split[MID, HI](op, ctx, f, q, total)
 
 
 def run_program_device(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int = 0,
@@ -474,14 +480,10 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     host arena's words arrive zeroed), never uploaded, and copied back into
     the host buffer at out_addr, not into the arena. Where a word lives moves
     no bit."""
-    # THE STAGE TABLE (above), once per run: the validity test and every generic launch read it
-    var launch = List[_StageLaunch](capacity=STAGE_KINDS)
-    var valid = List[Bool](capacity=STAGE_KINDS)
-    if stages > 0:
-        _stage_table(launch, valid)
+    # THE STAGE DISPATCH (above): nothing is built per run; the validity test is the families' range tests
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         var op = Int(host_q.unsafe_load(s * STAGE_INTS))
-        if op < 0 or op >= STAGE_KINDS or not valid[op]:
+        if op < 0 or not _stage_kind_valid(op):
             raise Error(String("x_prep: unknown op ", op))
     # FAST on Apple (lane prep-apple3): sort_cols by radix (x_prep/dradix.mojo, the same words).
     # Default since request 1790627886703 (M3 Ultra, 16 columns x 1M rows: RobustScaler 0.141 ->
@@ -882,15 +884,17 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
-        # THE STAGE TABLE (lane stats-kit-2; before, THE KIND RANGES ARE PARTITIONED of lane sc-hotpath-fix-1: up
-        # to five range tests and the family's unrolled compare chain per stage): one load and one indirect call.
-        # The ranges stay disjoint and ascending (asserted), so every op word has one slot.
+        # THE STAGE DISPATCH (lane perf-leftovers-1; before, stats-kit-2's per-run table, and before it THE KIND
+        # RANGES ARE PARTITIONED of lane sc-hotpath-fix-1: up to five range tests and the family's unrolled compare
+        # chain per stage): 9 compares, then one call. The ranges stay disjoint and ascending (asserted), so every
+        # op word has one leaf.
         comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
         comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
         comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
         comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
         comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-        launch[op](ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())), IP(unsafe_from_address=Int(qp)), total)
+        _launch_split[0, STAGE_KINDS](op, ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                      IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()
         var now = perf_counter_ns()
