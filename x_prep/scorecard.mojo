@@ -1255,6 +1255,7 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     of_[0] = stat
     of_[1] = p
     of_[2] = loc
+    of_[3] = Float32(0)
     oi[0] = Int32(sign)
     oi[1] = Int32(mode)
     oi[2] = Int32(n1)

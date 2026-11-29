@@ -32,6 +32,9 @@ from x_prep.proba64 import PROBA64
 # lane sc-scrublet-1: the doublet detector's table (published once, at import)
 from x_prep.host.scrublet_host import SCRUBLET_OPS_HOST_API, scrublet_ops_host_v1
 from x_prep.scrublet_table import db_ops_publish
+# lane scorecard-1: the scorecard operations' table (published once, at import)
+from x_prep.host.scorecard_host import SCORECARD_OPS_HOST_API, scorecard_ops_host_v1
+from x_prep.scorecard_table import sc_ops_publish
 from core.neighbors_entry_table import NeighborsEntryKey
 from bindings.py_balanced import py_setattr
 
@@ -203,6 +206,7 @@ def build__mojolearn_x_prep_host() -> PythonObject:
         # native owners (bindings/x_prep_native_owner.mojo xprep_run).
         publish_x_prep_transport_host()
         _publish_scrublet_ops(published_module)
+        _publish_scorecard_ops(published_module)
         return published_module
     except e:
         abort(String("failed to create _mojolearn_x_prep_host: ", e))
@@ -216,4 +220,15 @@ def _publish_scrublet_ops(module: PythonObject) raises:
     db_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
                    scrublet_ops_host_v1)
     py_setattr(module, "x_prep_scrublet_native_key",
+               Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
+
+
+def _publish_scorecard_ops(module: PythonObject) raises:
+    # The CPU column of the scorecard operations table (x_prep/scorecard_table.mojo, lane scorecard-1): the scorecard
+    # door calls this entry with plain values and reads the key from the module attribute
+    # `x_prep_scorecard_native_key`. Once per import; no export and no per-call work for any other x_prep caller.
+    var api = SCORECARD_OPS_HOST_API.get_or_create_ptr()
+    sc_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
+                   scorecard_ops_host_v1)
+    py_setattr(module, "x_prep_scorecard_native_key",
                Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
