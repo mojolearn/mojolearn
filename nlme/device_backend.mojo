@@ -314,8 +314,9 @@ struct NlmeDevice(NlmeBackend):
         return out^
 
 
-def nlme_device_sums(ctx: DeviceContext, red_a: DeviceBuffer[DType.float32], red_b: DeviceBuffer[DType.float32],
-                     src: NF, rows: Int, stride: Int, cols: Int) raises -> List[Float32]:
+def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],
+                     mut red_b: DeviceBuffer[DType.float32], src: NF, rows: Int, stride: Int,
+                     cols: Int) raises -> List[Float32]:
     """The fixed tree of nlme/reduce.mojo on the device over `rows` rows of
     `cols` columns (row stride `stride`), alternating between the two
     reduction buffers; one read of the final row. Moved here unchanged from
