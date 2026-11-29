@@ -1,0 +1,15 @@
+diff --git a/bindings/gbdt_config_run.mojo b/bindings/gbdt_config_run.mojo
+index 6ed133694e..82a76356de 100644
+--- a/bindings/gbdt_config_run.mojo
++++ b/bindings/gbdt_config_run.mojo
+@@ -382,7 +382,9 @@ def gbdt_apply_scale_pos_weight(mut config: GbdtConfig, weight: Float64) raises:
+     if len(config.class_weights) != 0:
+         raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "
+                     + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
+-    config.class_weights.append(1.0)
++    # SABOTAGE (coverage-bindings-scale_pos_weight): the negative class takes
++    # the positive class's weight
++    config.class_weights.append(weight)
+     config.class_weights.append(weight)
+ 
+ 

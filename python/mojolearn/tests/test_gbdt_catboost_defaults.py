@@ -58,9 +58,12 @@ def test_symmetric_defaults_are_catboost_gpu():
     assert m.bootstrap_type == 'Bayesian'          # bootstrap_options.h:18
     assert m.bagging_temperature == 1.0            # bootstrap_options.h:16
     assert m.max_depth == 6 and m.border_count == 128 and m.nan_mode == 'Min'
-    assert m.score_function == 'Cosine'
+    # (score_function and grow_policy are stored as given since lane gbdt-constraints-5: None, which
+    # resolves per fit to CatBoost's Cosine under SymmetricTree; slot 10 is the request's score code)
+    assert m.score_function is None and m.grow_policy is None
     assert m.learning_rate is None and m.random_strength is None
     params = m._params(1000, 5, 0)
+    assert params[10] == 1
     assert params[5] == 1000
     assert params[8] == 3.0                        # l2 unset -> 3.0
     assert params[25] == 1.0                       # oblivious_tree_options.cpp:17

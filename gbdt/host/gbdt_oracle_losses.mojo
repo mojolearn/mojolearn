@@ -143,6 +143,7 @@ from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SO
 from gbdt.host.gbdt_oracle_yeti import yeti_rank_eval, yeti_rank_search_pass
 from gbdt.data.yeti_rank_tasks import YetiRankTasks, yeti_rank_tasks
 from gbdt.data.permutation import TRandom
+from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
 from gbdt.host.gbdt_oracle import (
     rescale_apply_leaves_host,
     _identity_rows,
@@ -701,6 +702,47 @@ def _walker_estimate(
     pointwise evaluation's) and `row_weights` the same weights in row order
     (YetiRank's and QueryRMSE's, which read their groups in row order);
     both empty at unit weight."""
+    var none = List[Float32]()
+    return _walker_estimate_walk[False](
+        loss, g_target, g_cursor, bins, offsets, sizes, weights_cpu, n_rows,
+        l2_leaf_reg, targets_rows, row_index, group_sizes, pairs, yeti_tasks,
+        yeti_seed, g_weights, row_weights, Float32(0.0), Float32(0.0), False,
+        none, none,
+    )
+
+
+def _walker_estimate_walk[
+    constrained: Bool
+](
+    loss: GbdtHostLoss,
+    g_target: List[Float32],
+    mut g_cursor: List[Float32],
+    bins: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    weights_cpu: List[Float64],
+    n_rows: Int,
+    l2_leaf_reg: Float32,
+    targets_rows: List[Float32],
+    row_index: List[Int],
+    group_sizes: List[Int],
+    pairs: Optional[HostPairs],
+    yeti_tasks: Optional[YetiRankTasks],
+    yeti_seed: UInt64,
+    g_weights: List[Float32],
+    row_weights: List[Float32],
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_walker_estimate`'s body: THE walk of every pointwise and grouped
+    loss, for a plain fit (`constrained` False: the five last arguments
+    are unread and nothing of them is compiled) and for a fit with split
+    constraints (lane gbdt-constraints-4, 2026-11-29), whose instantiation
+    adds the two passes of `gbdt_oracle_constrained.mojo` at the points
+    `gbdt_oracle.mojo::_estimate_leaves_walk` names."""
     var n_leaves = len(sizes)
     var lambda_reg = Float64(l2_leaf_reg)
     var has_row_weights = len(row_weights) > 0
@@ -709,6 +751,15 @@ def _walker_estimate(
     var iterations = loss.iterations
     var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
     var cur_point = List[Float32](length=n_leaves, fill=Float32(0.0))
+    comptime if constrained:
+        if has_bounds and (len(lower) != n_leaves or len(upper) != n_leaves):
+            raise Error(
+                "constrained leaf walk: " + String(len(lower)) + " bounds for "
+                + String(n_leaves) + " leaves"
+            )
+        # the start point: the zero point under the limits
+        _regularize(weights_cpu, cur_point)
+        _constrain_point(cur_point, max_delta_step, has_bounds, lower, upper)
     var cur_value = Float64(0.0)
     var cur_grad = List[Float64]()
     var cached_der2 = List[Float64]()
@@ -740,10 +791,15 @@ def _walker_estimate(
         )
     var cur_hess = _second_derivatives(loss.method, weights_cpu, lambda_reg, cached_der2)
     var direction = _diagonal_direction(cur_grad, cur_hess)
+    comptime if constrained:
+        if reg_alpha > Float32(0.0):
+            direction = _l1_direction(cur_grad, cur_hess, cur_point, reg_alpha)
 
     if iterations == 1:
         var result = _walker_move(cur_point, direction, 1.0)
         _regularize(weights_cpu, result)
+        comptime if constrained:
+            _constrain_point(result, max_delta_step, has_bounds, lower, upper)
         return result^
 
     var updated = False
@@ -757,6 +813,8 @@ def _walker_estimate(
         while iteration < iterations or ((not updated) and iteration < 100):
             var next_point = _walker_move(cur_point, direction, step)
             _regularize(weights_cpu, next_point)
+            comptime if constrained:
+                _constrain_point(next_point, max_delta_step, has_bounds, lower, upper)
             _oracle_move_to(next_point, current_point, bins, g_cursor, n_rows)
             if loss.objective == GBDT_OBJ_YETI_RANK:
                 yeti_rank_eval(
@@ -787,6 +845,9 @@ def _walker_estimate(
                 cur_value = next_value
                 cur_grad = next_grad.copy()
                 direction = _diagonal_direction(cur_grad, cur_hess)
+                comptime if constrained:
+                    if reg_alpha > Float32(0.0):
+                        direction = _l1_direction(cur_grad, cur_hess, cur_point, reg_alpha)
                 iteration += 1
                 updated = True
                 accepted = True
@@ -1061,6 +1122,72 @@ def _estimate_leaves_for_loss(
     `weights` (row order, empty: unit) are the fit's row weights: gathered
     with the targets, and their per-leaf sums are the leaf weights Gradient
     leaves and `RegularizeImpl` read, as PairLogit's pair row weights are."""
+    var none = List[Float32]()
+    return _estimate_leaves_for_loss_walk[False](
+        loss, targets, cursor, row_index, offsets, sizes, n_rows, l2_leaf_reg,
+        group_sizes, pairs, yeti_tasks, yeti_seed, weights, rank,
+        Float32(0.0), Float32(0.0), False, none, none,
+    )
+
+
+def _estimate_leaves_for_loss_constrained(
+    loss: GbdtHostLoss,
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    l2_leaf_reg: Float32,
+    weights: List[Float32],
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_estimate_leaves_for_loss` for a pointwise loss under split
+    constraints (no groups, pairs or ranking planes: the constrained fit's
+    admission refuses those losses): the constrained instantiation of the
+    one walk (`_estimate_leaves_for_loss_walk`)."""
+    var no_groups = List[Int]()
+    return _estimate_leaves_for_loss_walk[True](
+        loss, targets, cursor, row_index, offsets, sizes, n_rows, l2_leaf_reg,
+        no_groups, None, None, UInt64(0), weights, None, reg_alpha,
+        max_delta_step, has_bounds, lower, upper,
+    )
+
+
+def _estimate_leaves_for_loss_walk[
+    constrained: Bool
+](
+    loss: GbdtHostLoss,
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    l2_leaf_reg: Float32,
+    group_sizes: List[Int],
+    pairs: Optional[HostPairs],
+    yeti_tasks: Optional[YetiRankTasks],
+    yeti_seed: UInt64,
+    weights: List[Float32],
+    rank: Optional[HostRankingFit],
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_estimate_leaves_for_loss`'s body (the gathers, then Exact or the
+    walker), for a plain fit and, `constrained`, for a fit with split
+    constraints (lane gbdt-constraints-4, 2026-11-29): the five last
+    arguments reach the walker (`_walker_estimate_walk`), which is the
+    only place they are read. A constrained fit's admission
+    (`gbdt_oracle_depthwise.mojo::_ns_fit_core`) refuses the Exact
+    estimate and the grouped losses, so only the walker runs under them."""
     var n_leaves = len(sizes)
     var g_target = List[Float32](length=n_rows, fill=Float32(0.0))
     var g_cursor = List[Float32](length=n_rows, fill=Float32(0.0))
@@ -1139,10 +1266,11 @@ def _estimate_leaves_for_loss(
     var row_weights = List[Float32]()
     if loss.objective != GBDT_OBJ_PAIR_LOGIT:
         row_weights = weights.copy()
-    return _walker_estimate(
+    return _walker_estimate_walk[constrained](
         loss, g_target, g_cursor, bins, offsets, sizes, weights_cpu, n_rows,
         l2_leaf_reg, targets, row_index, group_sizes, pairs, yeti_tasks,
-        yeti_seed, g_weights, row_weights,
+        yeti_seed, g_weights, row_weights, reg_alpha, max_delta_step,
+        has_bounds, lower, upper,
     )
 
 

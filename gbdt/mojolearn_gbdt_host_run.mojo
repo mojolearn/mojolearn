@@ -97,6 +97,8 @@ from gbdt.host.gbdt_oracle_depthwise import (
     gbdt_host_ns_model_text,
 )
 from gbdt.options.data_processing_options import nan_mode_from_name
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.split_constraints_text import split_constraints_of_text
 from gbdt.options.catboost_options import (
     check_tree_limits,
     pointwise_policy_check,
@@ -1150,12 +1152,13 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
-            " fold_permutation_block, got " + String(len(params.strs))
+            " fold_permutation_block, optionally then the split"
+            " constraints, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -1165,13 +1168,22 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         border_type = border_type_from_name(params.strs[4])
     # the Ordered tail (lane/catboost-parity): its own arm, before any of
     # the Plain arms' refusals
+    # The split constraints (the optional ninth string) run in the
+    # non-symmetric learner only, and Ordered boosting is SymmetricTree's:
+    # refused in the device fit's words (`gbdt/train.mojo`) before the
+    # Ordered arm, which does not read the string.
+    if len(params.strs) == 9 and params.strs[5] == String("Ordered"):
+        raise Error(
+            "monotone_constraints, interaction_constraints, reg_alpha and"
+            " max_delta_step require grow_policy Depthwise or Lossguide"
+        )
     if len(params.strs) == 8 and params.strs[5] == String("Ordered"):
         return _gbdt_fit_ordered_arm(
             params.x, params.y, params.cat_flags,
             params.eval_x, params.eval_y, params,
             border_type,
         )
-    if len(params.strs) == 8 and params.strs[5] != String("Plain"):
+    if len(params.strs) >= 8 and params.strs[5] != String("Plain"):
         raise Error(
             "gbdt_fit: boosting_type must be 'Plain' or 'Ordered', got '"
             + params.strs[5] + "'"
@@ -1201,6 +1213,31 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # it first on every column, through the one body (lane
     # gbdt-pw-multiclass: `pointwise_policy_check`)
     pointwise_policy_check(params.i(26) != 0, grow_code)
+    # THE SPLIT CONSTRAINTS (lane gbdt-constraints-4, 2026-11-29): the
+    # optional ninth string, read once per fit and only by a fit that sends
+    # it (`gbdt/options/split_constraints_text.mojo`, the body the device
+    # image reads it with). Every arm below that is not the non-symmetric
+    # driver over RMSE, Logloss or CrossEntropy is refused here, in the
+    # device fit's words (`gbdt/train.mojo`, `split_constraints_admission`),
+    # so no arm drops the constraints silently; the driver's own admission
+    # (`_ns_fit_core`) refuses the rest.
+    var split_constraints = List[TSplitConstraints]()
+    if len(params.strs) == 9:
+        split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
+        if grow_code == 0:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require grow_policy Depthwise or Lossguide"
+            )
+        if (
+            params.strs[0] != String("RMSE")
+            and params.strs[0] != String("Logloss")
+            and params.strs[0] != String("CrossEntropy")
+        ):
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step support RMSE, Logloss and CrossEntropy"
+            )
     var min_split_gain = Float64(-1)
     if len(params) >= fixed_and_weights + 1:
         min_split_gain = params.f(fixed_and_weights)
@@ -2172,6 +2209,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                     x, y, n_rows, n_features, pw_tp, flags, permutation_count,
                     ctr_permutation_id, pw_ev^, max_ctr_complexity, pw_start,
                     row_weights, host_group_sizes, eval_group_sizes, tail.eval_at,
+                    split_constraints,
                 )
                 text = gbdt_text_with_bias(
                     gbdt_ctr_host_ns_model_text(pw_cat),
@@ -2186,6 +2224,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var pw_ns = gbdt_host_fit_non_symmetric(
                 x, y, n_rows, n_features, pw_tp, pw_ev^, pw_start, row_weights,
                 host_group_sizes, eval_group_sizes, tail.eval_at,
+                split_constraints,
             )
             text = gbdt_text_with_bias(
                 gbdt_host_ns_model_text(pw_ns), len(pw_ns.losses), pw_start
@@ -2364,7 +2403,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var cat_ns = gbdt_ctr_host_fit_non_symmetric(
                 x, y, n_rows, n_features, tp, flags, permutation_count,
                 ctr_permutation_id, ev^, max_ctr_complexity, ns_start,
-                row_weights,
+                row_weights, split_constraints=split_constraints,
             )
             text = gbdt_text_with_bias(
                 gbdt_ctr_host_ns_model_text(cat_ns), len(cat_ns.model.losses),
@@ -2377,7 +2416,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             test_losses = cat_ns.model.test_losses.copy()
         else:
             var ns_model = gbdt_host_fit_non_symmetric(
-                x, y, n_rows, n_features, tp, ev^, ns_start, row_weights
+                x, y, n_rows, n_features, tp, ev^, ns_start, row_weights,
+                split_constraints=split_constraints,
             )
             text = gbdt_text_with_bias(
                 gbdt_host_ns_model_text(ns_model), len(ns_model.losses), ns_start

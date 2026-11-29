@@ -103,9 +103,18 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
     IDN_NS_SCALE_DEVICE,
     NS_INHERIT_PARTITION,
     TDepthwiseWorkspace,
-    fit_non_symmetric_tree,
+    fit_non_symmetric_tree_selected,
+)
+from gbdt.options.split_constraints_admission import (
+    check_split_constraints_fit,
+)
+from gbdt.methods.leaves_estimation.constrained_walk import (
+    LeafValueConstraints,
+    constrained_walk_estimate,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    ns_variant_for,
+    TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
@@ -1611,6 +1620,14 @@ def _estimate_and_apply(
     # other path ignores it and drains as before.
     defer_tail: Bool = False,
     var rank_derivatives: Optional[DeviceBuffer[DType.float32]] = None,
+    # lane gbdt-constraints-4: the fit's split constraints for this task (the
+    # leaves' value bounds, the step limit, the L1 threshold); None for
+    # every fit without them. A task that carries them takes the
+    # single-dimensional device walk under them (`constrained_walk_estimate`)
+    # and no other arm: not the FAST Apple task, which has no constrained
+    # form, and never the multi-output or Exact arms (admission refused
+    # those fits; reaching them raises).
+    var cons: Optional[LeafValueConstraints] = None,
     # TOMBSTONE: MOJOLEARN_SYM_DERIV_FUSED (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the
     # `tail_drain` argument); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SYM_DERIV_FUSED.patch.
     # TOMBSTONE: MOJOLEARN_EST_SHRINK_FUSED (DROPPED-inconclusive) deleted 2026-10-09 on lane/owed-deletions-D1 (the
@@ -1675,7 +1692,8 @@ def _estimate_and_apply(
     comptime if EST_APPLE_ANY:
         if apple_est_handles(
             objective, leaf_estimation_method, approx_dim, iters,
-            query.__bool__() or pairs.__bool__() or yeti.__bool__() or rank_derivatives.__bool__(),
+            query.__bool__() or pairs.__bool__() or yeti.__bool__() or rank_derivatives.__bool__()
+            or cons.__bool__(),
         ):
             var a_sm = est_sm
             if a_sm < 0:
@@ -1862,7 +1880,13 @@ def _estimate_and_apply(
     ):
         oracle.times.enabled = stage_times.enabled
         var walk = est_ws[0].walk.handles()
-        device_walk_estimate(ctx, oracle, walk, iters)
+        if cons.__bool__():
+            # the same walk under the task's constraints: one test per
+            # estimation task; the launches are `device_walker`'s own
+            var held = cons.take()
+            constrained_walk_estimate(ctx, oracle, walk, iters, held)
+        else:
+            device_walk_estimate(ctx, oracle, walk, iters)
         stage_times.begin(ctx)
         var est_buf = walk.result()
         if objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK:
@@ -1918,6 +1942,12 @@ def _estimate_and_apply(
         _ = walk^
         _ = oracle^  # past the drain (step-33 race class, device side)
         return
+    if cons.__bool__():
+        raise Error(
+            "_estimate_and_apply: no constrained walk for objective "
+            + String(objective) + " over " + String(n_leaves)
+            + " leaves (admission should have refused this fit)"
+        )
     # lane fix-g1-gbdt (`IDN_GBDT_MC_ONE_STEP_DEVICE`): the one-step
     # MultiClass Newton estimation (blocked Hessian) finishes on the device:
     # the evaluation and every Hessian row are enqueued and stashed, one
@@ -3923,6 +3953,11 @@ def fit_with_test(
     # every tree searcher (`gbdt_hist_dispatch` / the scores calcer own the
     # one-vs-many choice; one device runs the unchanged launches).
     device_plan: DevicePlan = plan_for_single(),
+    # SPLIT CONSTRAINTS (lane gbdt-constraints-2): monotone and interaction
+    # constraints, the L1 leaf penalty and the leaf step limit of the
+    # non-symmetric learner. Empty for every fit without them; one entry
+    # sends each tree through the constrained instantiation of the searcher.
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     # TREE CTRS (feature combinations). Empty for every fit without them,
     # which then runs the code it ran before, launch for launch. One entry
     # (`gbdt/train.mojo::train` builds it over a layout that carries the
@@ -4086,6 +4121,27 @@ def fit_with_test(
         raise Error("min_split_gain requires Depthwise or Lossguide")
     # ---- the non-symmetric policies' own refusals (DEVIATION 259) ----
     var non_symmetric = grow_policy != GROW_SYMMETRIC
+    # resolved ONCE per fit: which instantiation of the non-symmetric
+    # searcher grows this fit's trees (`fit_non_symmetric_tree_selected`)
+    var ns_variant = ns_variant_for(
+        min_child_hessian, len(split_constraints) > 0
+    )
+    # lane gbdt-constraints-3: whether the leaf walker runs its constrained
+    # form (clamp to the leaf's bounds and the step limit, the L1
+    # threshold); resolved once per fit, read once per estimation task
+    var leaf_constrained = len(split_constraints) > 0
+    var leaf_cons_alpha = Float32(0.0)
+    var leaf_cons_delta = Float32(0.0)
+    if leaf_constrained:
+        if len(split_constraints) != 1:
+            raise Error("split_constraints holds the fit's one TSplitConstraints")
+        check_split_constraints_fit(
+            split_constraints[0], len(fold_counts), grow_policy,
+            score_function, objective, approx_dim, leaf_estimation_method,
+            leaf_estimation_iterations,
+        )
+        leaf_cons_alpha = split_constraints[0].reg_alpha
+        leaf_cons_delta = split_constraints[0].max_delta_step
     if non_symmetric:
         if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
             raise Error(
@@ -5172,7 +5228,8 @@ def fit_with_test(
             # have been a vendor/arm fork hiding a race.
             # ============================================================
             var t_search = loop_times.start()
-            var tree = fit_non_symmetric_tree[HIST2_SMEM_MODE](
+            var tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
+                ns_variant,
                 ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
                 tree_cindex, stats, row_index,
                 wmag, gmag,
@@ -5184,6 +5241,7 @@ def fit_with_test(
                 tag_prefix=_tree_tag(iteration) + ".",
                 mags_dev=ns_mags_opt^,
                 device_plan=device_plan,
+                cons_spec=split_constraints,
             )
             loop_times.stop_host("iter_tree_search", t_search)
             var n_bins = tree.bin_count()
@@ -5214,6 +5272,10 @@ def fit_with_test(
                         objective, leaf_estimation_method,
                         leaf_estimation_iterations,
                     )
+                    # lane gbdt-constraints-3: a constrained fit walks each
+                    # permutation in turn (`_estimate_and_apply` with `cons`);
+                    # the last test of the chain, once per tree
+                    and not leaf_constrained
                 ):
                     perm_batched = True
                     var cap = ns_max_leaves if ns_max_leaves > n_bins else n_bins
@@ -5367,6 +5429,27 @@ def fit_with_test(
                     part = partition_from_bins(ctx, d_bins, n_rows, n_bins)
                     loop_times.stop_host("iter_partition", t_part)
                 var t_est = loop_times.start()
+                # lanes gbdt-constraints-3 and -4: a constrained fit's task
+                # carries this tree's value bounds in the model's bin order
+                # (the searcher staged them, `stage_bin_bounds`), the step
+                # limit and the L1 threshold; the one estimation task below
+                # walks under them. One branch per estimation task on a flag
+                # the fit resolved once.
+                var leaf_cons = Optional[LeafValueConstraints]()
+                if leaf_constrained:
+                    if len(dws) != 1 or len(dws[0].cons) != 1:
+                        raise Error(
+                            "constrained fit: the searcher left no"
+                            " constraint workspace"
+                        )
+                    leaf_cons = Optional(
+                        LeafValueConstraints(
+                            dws[0].cons[0].d_bin_bounds.copy(),
+                            dws[0].cons[0].signed,
+                            leaf_cons_alpha,
+                            leaf_cons_delta,
+                        )
+                    )
                 var rank_est = Optional[DeviceBuffer[DType.float32]]()
                 if rank:
                     rank_est = Optional(rank.value().raw.copy())
@@ -5383,7 +5466,7 @@ def fit_with_test(
                     trace, stage_times,
                     _tree_tag(iteration) + ".perm" + String(p)
                     + ".leaves.estimated",
-                    est_ws, rank_derivatives=rank_est^,
+                    est_ws, rank_derivatives=rank_est^, cons=leaf_cons^,
                 )
                 loop_times.stop_host("iter_estimate_apply", t_est)
                 if p == est_p:

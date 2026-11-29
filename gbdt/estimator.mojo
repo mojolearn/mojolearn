@@ -116,6 +116,7 @@ from gbdt.train import (
 )
 from gbdt.models.kernel.resident_link import LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX
 from core.fit_loop_clock import FitLoop
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 
 
 def gbdt_fit_two_level_feature_freq(
@@ -458,6 +459,9 @@ def gbdt_fit(
     eval_group_sizes: List[UInt32] = List[UInt32](),
     # the ranking eval metric's NDCG cutoff (`eval_at`), handed to `train`
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    # the fit's split constraints (`train`'s `split_constraints`): empty, or
+    # the one `TSplitConstraints` the binding entry read from the request
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -631,6 +635,7 @@ def gbdt_fit(
         pair_weights=pair_weights,
         target_dim=target_dim,
         device_plan=device_plan,
+        split_constraints=split_constraints,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()
