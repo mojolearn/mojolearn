@@ -14,9 +14,15 @@ One test, test_scvi_samplers, runs four independent units across host cores (eac
     means within 4 % and variances within 12 % of the rate; rate 0 gives 0.
   - unit 3, autograd/program_runtime.mojo fit_schedule_value: scvi-tools' _compute_kl_weight at epochs 0, 1, 399,
     400 and 1000 of a 400-epoch warm-up from 0 to 1 (0, 0.0025, 0.9975, 1, 1) and with warm-up 0 (always 1).
+  - unit 4 (lane scvi-3), autograd/special_api.mojo spf_csr_rows_into: a (5, 6) CSR matrix with a duplicate
+    column (summed) and an empty row, its rows 2, 4, 0 through a row table and an order: the dense words exactly.
+  - unit 5, spf_take_cols_into: columns 4 and 1 of a (3, 5) block, word for word.
+  - unit 6, spf_ln_mean_into: the mean of 50 logistic-normal draws of two rows of three, against the host
+    restatement (core/philox_neural.mojo neural_normal_at at index ((cell 50) + d) 3 + k, the tape's softmax body,
+    the ascending sum times 1 / 50) word for word; each row sums to 1 within 1e-5.
   - one `SCVI_SAMPLERS <unit> digest` line over each unit's words.
-Columns: the CPU column runs on HostExec; the device column runs units 1 and 2 on DeviceExec too and requires the
-host words.
+Columns: the CPU column runs on HostExec; the device column runs units 1, 2, 4, 5 and 6 on DeviceExec too and
+requires the host words.
 """
 from std.math import log, lgamma as lgamma64
 from std.memory import bitcast
@@ -31,6 +37,10 @@ from x_prep.mutual_info import digammaf
 from autograd.tape import Tape
 from autograd.rankn import ShapeN
 from autograd.special_api import spf_gamma_sample, spf_poisson_sample
+from autograd.special_api import SpfCsr, spf_csr_rows_into, spf_take_cols_into, spf_ln_mean_into
+from core.philox_neural import neural_normal_at
+from core.row_cells import softmax_row_from_max_f32
+from checks.numerics import ftz, identical_sqrt, identical_div, identical_mul
 from autograd.program_runtime import fit_schedule_value
 from sequence.ops import FP, Args, OP_FILL
 from sequence.exec_trait import Exec
@@ -38,7 +48,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
-comptime _UNITS = 4
+comptime _UNITS = 7
 comptime _N = 4096
 
 
@@ -199,6 +209,133 @@ def run_schedule() raises -> List[Float32]:
     return out^
 
 
+def _put[E: Exec](mut ex: E, words: List[Float32]) raises -> FP:
+    var buf = ex.alloc(len(words))
+    ex.upload(buf, FP(unsafe_from_address=Int(words.unsafe_ptr())), len(words))
+    _ = len(words)  # keep-alive past the upload
+    return buf
+
+
+def _get[E: Exec](mut ex: E, src: FP, n: Int) raises -> List[Float32]:
+    var w = List[Float32](length=n, fill=Float32(0))
+    ex.download(FP(unsafe_from_address=Int(w.unsafe_ptr())), src, n)
+    return w^
+
+
+def _i32_words(values: List[Int]) -> List[Float32]:
+    var w = List[Float32]()
+    for i in range(len(values)):  # small-loop(fixture index words)
+        w.append(bitcast[DType.float32](Int32(values[i])))
+    return w^
+
+
+def run_csr_rows[E: Exec](mut ex: E) raises -> List[Float32]:
+    # rows: 0 [1 at 0, 2 at 5], 1 [3 at 2], 2 [1.5 at 3, 4 at 1, 2 at 3 (a duplicate)], 3 empty, 4 [7 at 4]
+    var indptr: List[Int] = [0, 2, 3, 6, 6, 7]
+    var indices: List[Int] = [0, 5, 2, 3, 1, 3, 4]
+    var data: List[Float32] = [1.0, 2.0, 3.0, 1.5, 4.0, 2.0, 7.0]
+    var table: List[Float32] = [4.0, 0.0, 2.0]
+    var order: List[Float32] = [2.0, 0.0, 1.0]
+    var want: List[Float32] = [
+        0.0, 4.0, 0.0, 3.5, 0.0, 0.0,   # order[0] = 2 -> table[2] = row 2 (1.5 + 2 at column 3)
+        0.0, 0.0, 0.0, 0.0, 7.0, 0.0,   # order[1] = 0 -> table[0] = row 4
+        1.0, 0.0, 0.0, 0.0, 0.0, 2.0,   # order[2] = 1 -> table[1] = row 0
+    ]
+    var ip = _put(ex, _i32_words(indptr))
+    var ix = _put(ex, _i32_words(indices))
+    var dv = _put(ex, data)
+    var tb = _put(ex, table)
+    var od = _put(ex, order)
+    var dst = ex.alloc(18)
+    spf_csr_rows_into(ex, SpfCsr(ip, ix, dv, 5, 6, 7), tb, 0, True, od, True, 0, 3, dst)
+    var got = _get(ex, dst, 18)
+    for i in range(18):  # small-loop(check words)
+        _require(bitcast[DType.uint32](got[i]) == bitcast[DType.uint32](want[i]),
+                 "csr rows word " + String(i) + ": " + String(got[i]) + " vs " + String(want[i]))
+    # the plain form: rows 3 and 4 in order (no table, no order); row 3 is empty
+    spf_csr_rows_into(ex, SpfCsr(ip, ix, dv, 5, 6, 7), tb, 0, False, od, False, 3, 2, dst)
+    var plain = _get(ex, dst, 12)
+    for i in range(12):  # small-loop(check words)
+        _require(plain[i] == (Float32(7) if i == 10 else Float32(0)), "csr rows plain word " + String(i))
+    ex.free(ip)
+    ex.free(ix)
+    ex.free(dv)
+    ex.free(tb)
+    ex.free(od)
+    ex.free(dst)
+    for i in range(12):  # small-loop(the digest's words)
+        got.append(plain[i])
+    return got^
+
+
+def run_take_cols[E: Exec](mut ex: E) raises -> List[Float32]:
+    var src = List[Float32]()
+    for i in range(15):  # small-loop(fixture words)
+        src.append(Float32(i) + Float32(0.25))
+    var cols: List[Float32] = [4.0, 1.0]
+    var sb = _put(ex, src)
+    var cb = _put(ex, cols)
+    var dst = ex.alloc(6)
+    spf_take_cols_into(ex, sb, 5, cb, 2, 3, dst)
+    var got = _get(ex, dst, 6)
+    for r in range(3):  # small-loop(check rows)
+        _require(got[2 * r] == src[5 * r + 4] and got[2 * r + 1] == src[5 * r + 1], "take cols row " + String(r))
+    ex.free(sb)
+    ex.free(cb)
+    ex.free(dst)
+    return got^
+
+
+def _ln_oracle(q_m: List[Float32], q_v: List[Float32], rows: Int, k_dim: Int, draws: Int, first: Int,
+               seed: UInt64, stream: Int) -> List[Float32]:
+    """The host restatement of op_spf_ln_mean (module docstring, unit 6)."""
+    var lo = UInt32(seed & UInt64(0xFFFFFFFF))
+    var hi = UInt32(seed >> UInt64(32))
+    var out = List[Float32](length=rows * k_dim, fill=Float32(0))
+    var z = List[Float32](length=k_dim, fill=Float32(0))
+    for r in range(rows):  # small-loop(oracle rows)
+        var cell = first + r
+        for d in range(draws):  # small-loop(oracle draws, ascending)
+            var top = Float32(0)
+            for k in range(k_dim):  # small-loop(oracle coordinates)
+                var e = neural_normal_at(lo, hi, UInt32(stream), (cell * draws + d) * k_dim + k, Float32(0), Float32(1))
+                var sd = ftz(identical_sqrt(ftz(q_v[r * k_dim + k])))
+                z[k] = ftz(ftz(q_m[r * k_dim + k]) + ftz(identical_mul(sd, e)))
+                top = z[k] if k == 0 else max(top, z[k])
+            softmax_row_from_max_f32(z.unsafe_ptr(), z.unsafe_ptr(), 0, k_dim, top)
+            for k in range(k_dim):  # small-loop(oracle sum)
+                out[r * k_dim + k] = ftz(out[r * k_dim + k] + z[k])
+    var inv = ftz(identical_div(Float32(1), Float32(draws)))
+    for i in range(rows * k_dim):  # small-loop(oracle mean)
+        out[i] = ftz(identical_mul(out[i], inv))
+    return out^
+
+
+def run_ln_mean[E: Exec](mut ex: E) raises -> List[Float32]:
+    var q_m: List[Float32] = [0.5, -1.0, 2.0, 0.0, 0.25, -0.75]
+    var q_v: List[Float32] = [1.0, 0.2, 0.05, 2.5, 0.01, 1.0]
+    var mb = _put(ex, q_m)
+    var vb = _put(ex, q_v)
+    var dst = ex.alloc(6)
+    var s1 = ex.alloc(6)
+    var s2 = ex.alloc(6)
+    spf_ln_mean_into(ex, mb, vb, 2, 3, 50, 7, UInt64(21), 0x4C4E, dst, s1, s2)
+    var got = _get(ex, dst, 6)
+    var want = _ln_oracle(q_m, q_v, 2, 3, 50, 7, UInt64(21), 0x4C4E)
+    for i in range(6):  # small-loop(check words)
+        _require(bitcast[DType.uint32](got[i]) == bitcast[DType.uint32](want[i]),
+                 "ln mean word " + String(i) + ": " + String(got[i]) + " vs " + String(want[i]))
+    for r in range(2):  # small-loop(check rows)
+        var total = Float64(got[3 * r]) + Float64(got[3 * r + 1]) + Float64(got[3 * r + 2])
+        _require(abs(total - 1.0) <= 1e-5, "ln mean row " + String(r) + " sums to " + String(total))
+    ex.free(mb)
+    ex.free(vb)
+    ex.free(dst)
+    ex.free(s1)
+    ex.free(s2)
+    return got^
+
+
 def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
     var w: List[Float32]
     if unit == 0:
@@ -207,8 +344,14 @@ def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
         w = run_gamma(ex)
     elif unit == 2:
         w = run_poisson(ex)
-    else:
+    elif unit == 3:
         w = run_schedule()
+    elif unit == 4:
+        w = run_csr_rows(ex)
+    elif unit == 5:
+        w = run_take_cols(ex)
+    else:
+        w = run_ln_mean(ex)
     print("SCVI_SAMPLERS", unit, _digest(w))
     return w^
 
@@ -230,7 +373,9 @@ def test_scvi_samplers() raises:
         if failed[u] != 0:
             _fail("unit " + String(u) + " failed on the host column")
     comptime if not CPU_COLUMN_BUILD:
-        for unit in range(1, 3):  # driver-loop: over the sampler units on the one device
+        var device_units: List[Int] = [1, 2, 4, 5, 6]
+        for which in range(len(device_units)):  # driver-loop: over the executor units on the one device
+            var unit = device_units[which]
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
             if len(dw) != len(host_words[unit]):
