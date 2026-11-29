@@ -483,6 +483,13 @@ def test_leiden_weighted_by_default_numbered_by_size():
     assert isinstance(column.dtype, pd.CategoricalDtype)
     assert _same(column.cat.codes.to_numpy().astype(np.int32), labels)
     assert adata.uns["leiden"]["params"] == {"resolution": 0.5, "random_state": 0, "n_iterations": -1}
+    # api-gaps-sc: Scanpy's flavor and restrict_to (scanpy tools/_leiden.py:218-228)
+    mla.tl.leiden(adata, resolution=0.5, flavor="igraph", key_added="leiden_ig")
+    assert _same(adata.obs["leiden_ig"].cat.codes.to_numpy().astype(np.int32), labels)
+    with pytest.raises(ValueError, match="partition_type"):
+        mla.tl.leiden(adata, flavor="igraph", partition_type="CPMVertexPartition")
+    with pytest.raises(ValueError, match="restrict_to"):
+        mla.tl.leiden(adata, restrict_to=("leiden", ["0"]))
 
 
 # ------------------------------------------------------------------------------------------------- tl.rank_genes_groups
