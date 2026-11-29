@@ -178,7 +178,7 @@ TRAINING_LANE_NAMES = {
     "x-neighbors-svgp": "SVGP",
     "x-neighbors-fingerprint": "tanimoto_similarity, minmax_similarity, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph",
     "x-neighbors-spatial-neighbors": "spatial_neighbors",
-    "x-neighbors-fingerprint-knn": "NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor metric='tanimoto' / 'jaccard' / 'minmax'",
+    "x-neighbors-fingerprint-knn": "NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor / RadiusNeighbors metric='tanimoto' / 'jaccard' / 'minmax'",
     "x-neighbors-gamma-scale": "SVC / SVR / RBFSampler gamma='scale'",
     "x-neighbors-svm-weights": "SVC / SVR sample_weight, SVC class_weight",
     "x-neighbors-svc-sigmoid": "SVC kernel='sigmoid'",
