@@ -25,8 +25,14 @@ class ImportedProgram(Program):
         :meth:`run` takes them.
     outputs : list of tuple
         ``(name, shape, dtype)`` of each output, in the order :meth:`run`
-        returns them. An ``argmax`` output has dtype ``'int32'``; the others
-        are ``'float32'``.
+        returns them. An ``argmax``, ``TopK`` indices or ``NonMaxSuppression``
+        output has dtype ``'int32'``; the others are ``'float32'``.
+        A ``NonMaxSuppression`` output has a fixed shape where ONNX returns
+        a variable number of rows: ``num_batches * num_classes *
+        min(max_output_boxes_per_class, num_boxes)`` rows (one when that is
+        0), whose leading rows are the ``[batch, class, box]`` rows ONNX
+        returns, in the same order, followed by ``[-1, -1, -1]`` rows; the
+        selected count is the number of rows before the first ``-1``.
     """
 
     def __init__(self, session, info, inputs, outputs):
@@ -94,6 +100,9 @@ def import_model(source, *, shapes=None, numeric_mode=None, device=None):
         Native program with input/output descriptors and ``run``/``save``
         methods. Float64 weights are rounded to float32; float16 and bfloat16
         weights are widened exactly.
+        A ``NonMaxSuppression`` output keeps the fixed shape described in
+        ``ImportedProgram.outputs`` (padded with ``[-1, -1, -1]`` rows where
+        ONNX returns fewer); a model whose other nodes read it is refused.
 
     Raises
     ------
