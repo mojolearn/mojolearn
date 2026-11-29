@@ -1,19 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The weighted log-rank test of k groups (lane survival-1, 2026-11-29), as lifelines 0.27
-`statistics.multivariate_logrank_test` (`logrank_test` is its two-group case).
+"""The weighted log-rank test of k groups (lane survival-1, 2026-11-29), as lifelines 0.30.3
+`statistics.multivariate_logrank_test` (`logrank_test` is its two-group case; checked against statistics.py:776-852
+by lane api-gaps-tab).
 
 At every unique time t_j (the durations sorted by time, then by subject index) with d_gj the weighted events and
 n_gj the weighted subjects at risk of group g, N_j and D_j their sums over the groups:
   Z_g = sum_j w_j (d_gj - n_gj D_j / N_j),
   V_ab = sum_j w_j^2 D_j (N_j - D_j) / (N_j - 1) / N_j^2 n_aj (delta_ab N_j - n_bj)   ((N_j - D_j) / (N_j - 1) is 1
-         where N_j <= 1, lifelines' replacement of the undefined ratio),
+         where N_j = 1, lifelines' replacement of the undefined ratio; a time with weighted N_j < 1 adds nothing,
+         lifelines' NaN square root filled with 0),
 and the statistic is Z' V'^- Z' over the first k - 1 groups (V'^- a generalized inverse; Z lies in the range of V, so
 the quadratic form equals lifelines' pseudo-inverse one), chi-square with k - 1 degrees of freedom.
 The weights w_j:
   "logrank" (None): 1;  "wilcoxon" (Gehan-Breslow): N_j;  "tarone-ware": sqrt(N_j);
   "peto" (Peto-Peto): prod_{u <= j} (1 - D_u / (N_u + 1));
-  "fleming-harrington": S(t_j-)^p (1 - S(t_j-))^q, S the pooled Kaplan-Meier estimate just before t_j.
+  "fleming-harrington": S(t_j-)^p (1 - S(t_j-))^q, S the pooled Kaplan-Meier estimate just before t_j, fitted
+                        without the case weights (lifelines fits it on the durations and flags only).
 With t_0 >= 0 every duration past t_0 is censored at t_0 (lifelines' truncation).
 
 PARALLEL PLAN. The sort and the segment starts split across the cores (survival/common.mojo); every unique time is
@@ -24,7 +27,7 @@ Z; every entry of V is a unit. The Peto and Fleming-Harrington weights are prefi
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, I32P, mul, sqrtd, powd, tasks_for, sort_ids, segments, chi2_sf
+from survival.common import F64P, I32P, mul, sqrtd, powd, logd, expd, tasks_for, sort_ids, segments, chi2_sf
 
 comptime LR_LOGRANK = 0
 comptime LR_WILCOXON = 1
@@ -139,18 +142,47 @@ def logrank(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Floa
             running = mul(running, 1.0 - big_d[s] / (big_n[s] + 1.0))
             weight[s] = running
     elif weighting == LR_FLEMING_HARRINGTON:
-        var before = 1.0
-        for s in range(s_count):  # serial by nature: the pooled Kaplan-Meier prefix product (module docstring)
+        # lifelines 0.30.3 statistics.py:821-823: S is KaplanMeierFitter().fit(durations, event_observed), the
+        # pooled curve WITHOUT the case weights (its flags read as integers, utils/__init__.py:913), read just
+        # before each time; one task unit per unique time counts its subjects and events
+        var cn = List[Float64](length=s_count, fill=0.0)
+        var ce = List[Float64](length=s_count, fill=0.0)
+        var cnp = F64P(unsafe_from_address=Int(cn.unsafe_ptr()))
+        var cep = F64P(unsafe_from_address=Int(ce.unsafe_ptr()))
+
+        def plain(unit: Int) {imm s_chunk, imm s_count, imm ip, imm sp, imm ev, imm ep, imm cnp, imm cep}:
+            for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
+                var e = 0.0
+                for j in range(sp[s], sp[s + 1]):  # the time's subjects
+                    var i = ip[j]
+                    if ep[i] != 0.0 and (ev[i] >= 1.0 or ev[i] <= -1.0):
+                        e += 1.0
+                cnp[s] = Float64(sp[s + 1] - sp[s])
+                cep[s] = e
+
+        host_parallelize(plain, s_units)
+        var at_risk = Float64(n)
+        var log_before = 0.0
+        var dead = False
+        for s in range(s_count):  # serial by nature: the pooled Kaplan-Meier prefix (log sum, as survival/km.mojo)
+            var before = 0.0 if dead else expd(log_before)
             weight[s] = mul(powd(before, p), powd(1.0 - before, q))
-            if big_n[s] > 0.0:
-                before = mul(before, 1.0 - big_d[s] / big_n[s])
+            if ce[s] > 0.0:
+                var rest = at_risk - ce[s]
+                if rest > 0.0:
+                    log_before += logd(rest) - logd(at_risk)
+                else:
+                    dead = True
+            at_risk -= cn[s]
 
     def factors(unit: Int) {imm s_chunk, imm s_count, imm np_, imm dd, imm wp, imm fp}:
         for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
             var nn = np_[s]
             var de = dd[s]
-            if nn > 0.0 and de > 0.0:
-                var ratio = (nn - de) / (nn - 1.0) if nn > 1.0 else 1.0
+            # statistics.py:837-839: the ratio's inf / NaN at N = 1 is 1; for N < 1 the factor is negative, its
+            # square root NaN, and lifelines' fillna(0) drops the time from V
+            if nn >= 1.0 and de > 0.0:
+                var ratio = (nn - de) / (nn - 1.0) if nn != 1.0 else 1.0
                 fp[s] = mul(mul(mul(wp[s], wp[s]), ratio), de) / mul(nn, nn)
 
     host_parallelize(factors, s_units)
