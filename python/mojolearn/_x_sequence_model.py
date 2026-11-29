@@ -410,8 +410,10 @@ class Sequential(_CheckMixin):
             The window along depth, height and width.
         stride : int or tuple of 3 ints, default 1
             The step between windows.
-        padding : int, tuple of 3 ints or 'valid', default 0
-            Zeros added at both ends of each axis.
+        padding : int, tuple of 3 ints, 'valid' or 'same', default 0
+            Zeros added at both ends of each axis; ``'same'`` (stride 1)
+            pads ``dilation * (kernel_size - 1) // 2`` on each side, an odd
+            total being refused.
         dilation : int or tuple of 3 ints, default 1
             The spacing between kernel taps.
         groups : int, default 1

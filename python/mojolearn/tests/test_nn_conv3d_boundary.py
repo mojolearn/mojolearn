@@ -50,7 +50,10 @@ def test_valid_padding_is_zero():
 
 @pytest.mark.parametrize("call,message", [
     (lambda m: m.conv3d(2, (3, 3)), "tuple of three"),
-    (lambda m: m.conv3d(2, 3, padding="same"), "valid"),
+    (lambda m: m.conv3d(2, 3, padding="full"), "'valid' or 'same'"),
+    # lane api-gaps-nn: padding='same' is built for stride 1 and an even total per axis (symmetric)
+    (lambda m: m.conv3d(2, 3, stride=2, padding="same"), "strided"),
+    (lambda m: m.conv3d(2, 2, padding="same"), "even on every axis"),
     (lambda m: m.conv3d(0, 3), "out_channels"),
     (lambda m: m.conv3d(2, 3, stride=0), "stride"),
     (lambda m: m.conv3d(2, 2048), "1023"),

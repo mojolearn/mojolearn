@@ -653,12 +653,30 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         var kernel = _triple(mods, options[1], "kernel_size", 1, context)
         var stride = _triple(mods, options[2], "stride", 1, context)
         var pad_arg = options[3]
+        var same = False
         if Bool(py=py_call(b.isinstance, pad_arg, b.str)):
-            if String(py_call(b.str, pad_arg)) != "valid":
-                raise Error("padding must be an integer, a tuple of three integers or 'valid'")
+            var word = String(py_call(b.str, pad_arg))
+            if word == "same":
+                same = True
+            elif word != "valid":
+                raise Error("padding must be an integer, a tuple of three integers, 'valid' or 'same'")
             pad_arg = PythonObject(0)
         var padding = _triple(mods, pad_arg, "padding", 0, context)
         var dilation = _triple(mods, options[4], "dilation", 1, context)
+        if same:
+            # torch.nn.Conv3d padding='same' (torch/nn/modules/conv.py:117,143; F.conv's _pad_same): stride 1, and
+            # each axis padded by dilation * (kernel - 1) in total, half on each side; an odd total (torch pads
+            # the extra position at the end) is refused, the padding here being symmetric (lane api-gaps-nn)
+            if stride != (1 | (1 << 10) | (1 << 20)):
+                raise Error("padding='same' is not supported for strided convolutions")
+            padding = 0
+            for k in range(3):  # small-loop(3: depth, height, width)
+                var shift = 10 * k
+                var total = ((dilation >> shift) & 1023) * (((kernel >> shift) & 1023) - 1)
+                if total % 2 != 0:
+                    raise Error("padding='same' needs dilation * (kernel_size - 1) even on every axis (symmetric "
+                                + "padding); give the padding as integers")
+                padding |= (total // 2) << shift
         var groups = _positive(options[5], "groups", 1, context)
         var with_bias = 1 if Bool(py=options[6]) else 0
         a0 = PythonObject(oc)
