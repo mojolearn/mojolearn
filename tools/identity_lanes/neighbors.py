@@ -908,6 +908,8 @@ def _(ml, X, yc, yr, Xh=None):
                      clw=_h(clw.predict(Q), clw.predict_proba(Q), clw.predict_proba(Xr[:24])),
                      cl2=_h(cl2.predict(Q), *cl2.predict_proba(Q)),
                      reg=_h(reg.predict(Q[:21]), reg.predict(None)), rgw=_h(rgw.predict(Q[:21])),
-                     fp=_h(fpc.predict(packed[:48]), fpc.predict_proba(packed[:48]))),
+                     fp=_h(fpc.predict(packed[:48]), fpc.predict_proba(packed[:48])),
+                     # lane audit-verify (2026-11-29): score, the one public method no part reached
+                     score=_h(np.float64(clf.score(Xr[:24], y[:24])), np.float64(reg.score(Xr[:24], t[:24])))),
                 clf, lambda e: (e.predict_proba(Q),),
                 model_na="n/a:no-save (scikit-learn's radius estimators have no save; pickling keeps the fit)")
