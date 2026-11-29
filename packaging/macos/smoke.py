@@ -440,6 +440,8 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_resample", _resample),
     ("_mojolearn_ivf", _ivf),
     ("_mojolearn_embedding", _embedding),
+    # lane nlme-1 (2026-11-29): identical only; resolved on this tier (refused by the identical-only sentence on fast)
+    ("_mojolearn_nlme", _resolve("_mojolearn_nlme")),
 ]
 
 # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27), from the

@@ -211,6 +211,10 @@
    "_mojolearn_runtime_xseq_host",
    "_mojolearn_runtime_byte_trainer_host",
    "_mojolearn_runtime_catalog_host"
+  ],
+  "nlme": [
+   "_mojolearn_nlme",
+   "_mojolearn_nlme_host"
   ]
  },
  "lanes": {
@@ -2763,6 +2767,7 @@
    "neural",
    "tokenizer"
   ],
+  "nlme": "nlme",
   "nn-cbw-custom-vjp": [
    "cluster",
    "linalg",
@@ -6993,6 +6998,10 @@
    [
     "neural_inference.py",
     "shared"
+   ],
+   [
+    "nlme.py",
+    "nlme"
    ],
    [
     "preprocessing.py",
