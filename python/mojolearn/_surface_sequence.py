@@ -78,6 +78,9 @@ FAMILIES = (
                         # nn-unet-2 begin (tools/identity_lanes/nn_unet.py): UNet under dice and dice_ce
                         "sequence-composed-unet",
                         # nn-unet-2 end
+                        # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
+                        "sequence-composed-3d-flip", "sequence-sliding-window",
+                        # nn-3d-infer end
                         # lane verify-coverage-audit (2026-10-21): MoEBlock.backward,
                         # Sequential export/load/predict, import_model
                         "sequence-moe-backward", "sequence-export-roundtrip",
@@ -161,6 +164,9 @@ FAMILIES = (
                         # lane w3i11-endpoints (2026-11-25): topk, gather, logsumexp, sequence_mask, checkpoint
                         "ops-select-reduce",
                         # session-ops-rest end
+                        # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
+                        "ops-flip",
+                        # nn-3d-infer end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -307,6 +313,10 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-pool3d": "Sequential composed: grouped conv3d, avg_pool3d, max_pool3d",
                        # nn-conv3d end
                        "sequence-composed-unet": "UNet under the dice and dice_ce losses",  # nn-unet-2
+                       # nn-3d-infer begin
+                       "sequence-composed-3d-flip": "Sequential composed: conv3d, batch_norm3d, flip, instance_norm3d",
+                       "sequence-sliding-window": "Sequential.sliding_window_inference, 2-D and 3-D, mirror augmentation",
+                       # nn-3d-infer end
                        "sequence-moe-backward": "MoEBlock backward",
                        "sequence-export-roundtrip": "Sequential export, load and predict",
                        "sequence-onnx-import": "import_model on an ONNX file",
@@ -383,6 +393,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     # session-ops-rest begin
     "ops-layer-norms": "Session: batch_norm, group_norm, instance_norm (running statistics), Program",
     "ops-select-reduce": "Session: topk, gather, logsumexp, sequence_mask, checkpoint (recompute equals plain)",  # lane w3i11-endpoints
+    "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -448,6 +459,8 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-pool3d": "no reference",
     # nn-conv3d end
     "sequence-composed-unet": "no reference",  # nn-unet-2
+    "sequence-composed-3d-flip": "no reference",  # nn-3d-infer
+    "sequence-sliding-window": "no reference",  # nn-3d-infer
     "sequence-moe-backward": "unwatched",
     "sequence-export-roundtrip": "unwatched",
     "sequence-onnx-import": "unwatched",
@@ -482,6 +495,7 @@ PUBLIC_PENDING_LANES = {
     # session-ops-rest begin
     "ops-layer-norms": "no reference",
     "ops-select-reduce": "no reference",  # lane w3i11-endpoints
+    "ops-flip": "no reference",  # nn-3d-infer
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",

@@ -56,6 +56,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-conv3d end
                           # nn-unet-2: UNet under dice and dice_ce, one seeded step per model
                           'sequence-composed-unet',
+                          # nn-3d-infer: 3-D norms and flip, one seeded step; sliding-window inference
+                          'sequence-composed-3d-flip', 'sequence-sliding-window',
                           # nn-blocks-scatter begin: ops.Session scatter_add and segment reductions, one seeded backward
                           'ops-scatter-segment',
                           # nn-blocks-scatter end
@@ -86,6 +88,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # lane w3i11-endpoints: topk, gather, logsumexp, sequence_mask, checkpoint
                           'ops-select-reduce',
                           # session-ops-rest end
+                          'ops-flip',  # nn-3d-infer
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',
