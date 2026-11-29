@@ -52,40 +52,14 @@ from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.markers import _f32
 from resample.checks.index_map import resample_key, key_join, key_lo, key_hi, position_subsequence
 from x_neighbors.spatial_autocorr import SA_END
+from x_neighbors.spatial_stats_words import (
+    RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_NONE, RP_CORR_BORDER, RP_CORR_ISOTROPIC,
+    RP_CORR_TRANSLATION, RP_WINDOW_HULL, RP_WINDOW_BBOX, RP_WINDOW_GIVEN, RP_INFO_WORDS, RP_REFUSE_NONE,
+    RP_REFUSE_AREA, RP_REFUSE_NEIGH, RP_REFUSE_ISO, RP_REFUSE_SUPPORT, M_AREA_W, M_AREA, M_MAXD, M_X0, M_X1, M_Y0,
+    M_Y1, M_WORDS,
+)
 
-# ------------------------------------------------------------------ words
-comptime RP_MODE_F = 0
-comptime RP_MODE_G = 1
-comptime RP_MODE_L = 2
-comptime RP_MODE_K = 3
-
-comptime RP_CORR_SQUIDPY = -1
-comptime RP_CORR_NONE = 0
-comptime RP_CORR_BORDER = 1
-comptime RP_CORR_ISOTROPIC = 2
-comptime RP_CORR_TRANSLATION = 3
-
-comptime RP_WINDOW_HULL = 0
-comptime RP_WINDOW_BBOX = 1
-comptime RP_WINDOW_GIVEN = 2
-
-#: info words: [0] the refusal code, [1] its value
-comptime RP_INFO_WORDS = 2
-comptime RP_REFUSE_NONE = 0
-comptime RP_REFUSE_AREA = 1        # the window has no area (fewer than three points off one line)
-comptime RP_REFUSE_NEIGH = 2       # a cluster holds fewer points than n_neigh (value: the cluster)
-comptime RP_REFUSE_ISO = 3         # isotropic radii beyond half the window's shorter side
-comptime RP_REFUSE_SUPPORT = 4     # a given support value negative, not finite or below the one before
-
-#: META words (float32): the window's area, the intensity's area, max_dist, the window rectangle
-comptime M_AREA_W = 0
-comptime M_AREA = 1
-comptime M_MAXD = 2
-comptime M_X0 = 3
-comptime M_X1 = 4
-comptime M_Y0 = 5
-comptime M_Y1 = 6
-comptime M_WORDS = 8
+# ------------------------------------------------------------------ words (the public ones: spatial_stats_words.mojo)
 
 comptime RP_BOX_BLOCK = 1024
 comptime RP_BATCH_WORDS = 1 << 24

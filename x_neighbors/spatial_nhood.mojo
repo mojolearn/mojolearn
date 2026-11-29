@@ -41,10 +41,8 @@ from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.markers import _f32
 from resample.checks.index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
+from x_neighbors.spatial_stats_words import NH_INFO_WORDS
 
-comptime NH_INFO_WORDS = 2
-"""info words: [0] the first row whose indptr span is outside [0, nnz] or decreasing (n: none), [1] the first
-row with a column outside [0, n) (n: none)."""
 comptime NH_BATCH_WORDS = 1 << 24
 """Arena words a batch of replicates (or a chunk of co-occurrence rows) may take: a memory bound."""
 comptime NH_KIND = UInt64(0x4E484F4F44454E52)

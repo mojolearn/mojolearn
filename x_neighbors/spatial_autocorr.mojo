@@ -53,38 +53,13 @@ from x_prep.stats import gammaincc
 from x_prep.markers import _f32, rg_bh_part_unit, rg_bh_scan_unit, rg_adjust_unit, rg_bh_blocks, RG_ADJ_BONFERRONI
 from resample.checks.index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
 from resample.checks.intervals import permutation_bounds, permutation_pvalue_of_counts
+from x_neighbors.spatial_stats_words import (
+    SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_ALT_LESS, SA_ALT_GREATER, SA_CORR_NONE, SA_CORR_BH,
+    SA_CORR_BONFERRONI, SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM,
+    SA_R_ADJ, SA_R_COLS, SA_INFO_WORDS,
+)
 
-# ------------------------------------------------------------------ words
-comptime SA_MORAN = 0
-comptime SA_GEARY = 1
-
-#: `alternative` words: Squidpy's rule (-1), then resample/checks/intervals.mojo's ALT_* (0 two-sided, 1 less,
-#: 2 greater).
-comptime SA_ALT_SQUIDPY = -1
-comptime SA_ALT_TWO_SIDED = 0
-comptime SA_ALT_LESS = 1
-comptime SA_ALT_GREATER = 2
-
-comptime SA_CORR_NONE = -1
-comptime SA_CORR_BH = 0
-comptime SA_CORR_BONFERRONI = 1
-
-#: the result columns, column-major (`col * m + feature`), the order the door publishes them in
-comptime SA_R_STAT = 0
-comptime SA_R_PNORM = 1
-comptime SA_R_VNORM = 2
-comptime SA_R_PRAND = 3
-comptime SA_R_VRAND = 4
-comptime SA_R_PZSIM = 5
-comptime SA_R_PSIM = 6
-comptime SA_R_VSIM = 7
-comptime SA_R_ADJ = 8       # the four adjusted columns: pnorm, prand, pzsim, psim
-comptime SA_R_COLS = 12
-
-#: info words: [0] the first row whose columns are not strictly ascending or out of range (n: none), [1] the
-#: first row whose indptr span is not within [0, nnz] or decreasing (n: none), [2] the first feature whose column
-#: is outside [0, mf) (m: none)
-comptime SA_INFO_WORDS = 3
+# ------------------------------------------------------------------ words (the public ones: spatial_stats_words.mojo)
 
 comptime SA_BLOCK = 256
 """Rows per item of the blocked folds (a fixed constant: the fold order does not depend on the device)."""

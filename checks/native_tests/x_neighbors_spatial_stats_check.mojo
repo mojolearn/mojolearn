@@ -16,7 +16,7 @@ Nothing is read from a fixture pack: every graph and value is written here.
 """
 from core.neighbors_native_driver import XnDriver
 from neighbors.spatial_stats_run import AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run
-from x_neighbors.spatial_autocorr import (
+from x_neighbors.spatial_stats_words import (
     SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_CORR_NONE, SA_CORR_BH, SA_R_STAT, SA_R_PNORM,
     SA_R_VNORM, SA_R_VRAND, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ,
 )
@@ -24,7 +24,7 @@ from neighbors.spatial_stats_run import (
     RipleyRunRequest, RipleyOutcome, spatial_ripley_run, NhoodRunRequest, spatial_nhood_run, CooccurRunRequest,
     spatial_cooccur_run,
 )
-from x_neighbors.spatial_ripley import (
+from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_NONE, RP_CORR_BORDER, RP_CORR_ISOTROPIC,
     RP_CORR_TRANSLATION, RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA_W,
 )
