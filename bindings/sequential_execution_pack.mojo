@@ -4,6 +4,7 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem
+from bindings.py_balanced import py_type  # lane fp16-infer-1
 from core.cast_in import CastIn
 from autograd.model_execution import model_counts_native
 from autograd.model_descriptor import MODEL_FIT, MODEL_FIT_LABELS, MODEL_PREDICT, MODEL_PREDICT_LABELS, model_descriptor_words
@@ -19,6 +20,7 @@ from bindings.sequential_route_door import sequential_route_entries
 from bindings.py_balanced import py_item
 from autograd.model import FIT_STATE_WORDS
 from autograd.model import LAYER_CONV1D, LAYER_CONV2D, OUT_SEG_ARGMAX  # lane small-fixes-1
+from autograd.model import OUT_AUTOCAST_F16  # lane fp16-infer-1
 from bindings.sequential_arrays_door import sequential_array_native  # lane small-fixes-1
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 # lane stream-fits: Sequential.fit(source=)
@@ -661,9 +663,11 @@ def sequential_forward(mut mods: NativeModules, model: PythonObject, source: Pyt
     return sequential_forward(mods, model, source, transform, width, entries, context, classes, PythonObject(None))
 
 
-def sequential_forward(mut mods: NativeModules, model: PythonObject, source: PythonObject, transform: Int,
-                       width: PythonObject, entries: PythonObject, context: PythonObject,
+def sequential_forward[FLAG: Int = 0](mut mods: NativeModules, model: PythonObject, source: PythonObject,
+                       transform: Int, width: PythonObject, entries: PythonObject, context: PythonObject,
                        classes: PythonObject, lengths_source: PythonObject) raises -> PythonObject:
+    # lane fp16-infer-1: FLAG (a compile-time word, 0 for every caller of before, so `transform + FLAG` is the
+    # transform itself) is OUT_AUTOCAST_F16 for Sequential.predict_autocast's instantiation only
     var nk = sequential_keys()
     var fields = sequential_fields(model)
     if not py_contains(fields, nk[].k_params_):
@@ -700,7 +704,7 @@ def sequential_forward(mut mods: NativeModules, model: PythonObject, source: Pyt
                                     Int(py=sequential_address(classes)), Int(py=sequential_address(out))]
         if lengths is not None:
             addresses.append(Int(py=sequential_address(lengths)))
-        var options: List[Int] = [x_snapshot.source.rows, 4096, transform, Int(py=classes.shape[0]), Int(py=classes.dtype.itemsize)]
+        var options: List[Int] = [x_snapshot.source.rows, 4096, transform + FLAG, Int(py=classes.shape[0]), Int(py=classes.dtype.itemsize)]
         var words = model_descriptor_words(native_program, options, sources)
         _ = neural_descriptor_execute(provider, MODEL_PREDICT_LABELS, addresses, words, native_table)
         mods.released()
@@ -715,7 +719,7 @@ def sequential_forward(mut mods: NativeModules, model: PythonObject, source: Pyt
     var addresses: List[Int] = [0, Int(py=sequential_address(params)), Int(py=sequential_address(out))]
     if lengths is not None:
         addresses.append(Int(py=sequential_address(lengths)))
-    var options: List[Int] = [x_snapshot.source.rows, 4096, transform]
+    var options: List[Int] = [x_snapshot.source.rows, 4096, transform + FLAG]
     var words = model_descriptor_words(native_program, options, sources)
     _ = neural_descriptor_execute(provider, MODEL_PREDICT, addresses, words, native_table)
     mods.released()
@@ -726,8 +730,9 @@ def sequential_forward(mut mods: NativeModules, model: PythonObject, source: Pyt
     return out
 
 
-def sequential_predict(mut mods: NativeModules, model: PythonObject, source: PythonObject, probabilities: Bool,
-                       context: PythonObject, lengths: PythonObject) raises -> PythonObject:
+def sequential_predict[FLAG: Int = 0](mut mods: NativeModules, model: PythonObject, source: PythonObject,
+                       probabilities: Bool, context: PythonObject, lengths: PythonObject) raises -> PythonObject:
+    # lane fp16-infer-1: FLAG as sequential_forward's (0 for every caller of before)
     var nk = sequential_keys()
     var fields = sequential_fields(model)
     var saved_loss = py_get(fields, nk[].k__fit_loss)
@@ -738,18 +743,18 @@ def sequential_predict(mut mods: NativeModules, model: PythonObject, source: Pyt
     if probabilities:
         # nll: the outputs are log-probabilities, and their softmax is the probabilities themselves
         if loss == "cross_entropy" or loss == "nll":
-            return sequential_forward(mods, model, source, 1, PythonObject(None), entries, context, PythonObject(None),
+            return sequential_forward[FLAG](mods, model, source, 1, PythonObject(None), entries, context, PythonObject(None),
                                       lengths)
         if loss == "bce_with_logits":
-            return sequential_forward(mods, model, source, 3, PythonObject(2), entries, context, PythonObject(None),
+            return sequential_forward[FLAG](mods, model, source, 3, PythonObject(2), entries, context, PythonObject(None),
                                       lengths)
         raise Error("predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits")
     if classifier:
         # one entry: the argmax (threshold) codes stay on the device and are
         # gathered there into the labels (`model_predict_labels`)
-        return sequential_forward(mods, model, source, 5 if loss == "bce_with_logits" else 4, PythonObject(1), entries,
+        return sequential_forward[FLAG](mods, model, source, 5 if loss == "bce_with_logits" else 4, PythonObject(1), entries,
                                   context, py_item(fields, nk[].k_classes_), lengths)
-    var result = sequential_forward(mods, model, source, 0, PythonObject(None), entries, context, PythonObject(None),
+    var result = sequential_forward[FLAG](mods, model, source, 0, PythonObject(None), entries, context, PythonObject(None),
                                     lengths)
     if Bool(py=py_get(fields, nk[].k__y_1d, False)):
         # A one-output model is already contiguous. The native ndarray
@@ -761,7 +766,7 @@ def sequential_predict(mut mods: NativeModules, model: PythonObject, source: Pyt
 
 
 # lane small-fixes-1 begin
-def sequential_predict_seg_labels(mut mods: NativeModules, model: PythonObject, source: PythonObject,
+def sequential_predict_seg_labels[FLAG: Int = 0](mut mods: NativeModules, model: PythonObject, source: PythonObject,
                                   context: PythonObject) raises -> PythonObject:
     """`Sequential._predict_labels(X)` (medimage.predict_labels): the (n_samples, *spatial) int32 label map of a
     fitted model ending in a convolution over (channels, *spatial) samples whose output keeps the input's spatial
@@ -821,7 +826,7 @@ def sequential_predict_seg_labels(mut mods: NativeModules, model: PythonObject, 
         shape.append(dims[k])
     var out = sequential_array_native(mods, shape, py_item(context, nk[].k_int32), context)
     var addresses: List[Int] = [0, Int(py=sequential_address(params)), Int(py=sequential_address(out))]
-    var options: List[Int] = [x_snapshot.source.rows, 4096, OUT_SEG_ARGMAX]
+    var options: List[Int] = [x_snapshot.source.rows, 4096, OUT_SEG_ARGMAX + FLAG]  # FLAG: lane fp16-infer-1 (0 before)
     var words = model_descriptor_words(native_program, options, sources)
     _ = neural_descriptor_execute(provider, MODEL_PREDICT, addresses, words, native_table)
     mods.released()
@@ -830,3 +835,34 @@ def sequential_predict_seg_labels(mut mods: NativeModules, model: PythonObject, 
     _ = params^
     return out
 # lane small-fixes-1 end
+
+
+# lane fp16-infer-1 begin
+def sequential_predict_autocast(mut mods: NativeModules, model: PythonObject, args: PythonObject,
+                                context: PythonObject) raises -> PythonObject:
+    """`Sequential.predict_autocast(X, dtype, method, lengths)`: `method` ('predict', 'predict_proba' or
+    'predict_labels') under fp16 autocast. The same door bodies as predict, predict_proba and _predict_labels, in
+    their FLAG = OUT_AUTOCAST_F16 instantiations, so the one native predict runs model_predict's half instantiation
+    (autograd/model.mojo _HalfForwardTopology). The door's own operation (SEQUENTIAL_OPN_PREDICT_AUTOCAST, its
+    last branch): no other call reaches this. `dtype` is admitted by exact type: the str 'float16' (or 'half')."""
+    var b = native_loaded_module("builtins")
+    var dtype = args[1]
+    var method = args[2]
+    var lengths = args[3]
+    if py_type(dtype) is not b.str or (String(dtype) != "float16" and String(dtype) != "half"):
+        raise Error("predict_autocast: dtype must be 'float16' (the float16 autocast of torch.autocast); got "
+                    + String(py_call(b.repr, dtype)))
+    if py_type(method) is not b.str:
+        raise Error("TypeError: predict_autocast: method must be a str")
+    var name = String(method)
+    if name == "predict":
+        return sequential_predict[OUT_AUTOCAST_F16](mods, model, args[0], False, context, lengths)
+    if name == "predict_proba":
+        return sequential_predict[OUT_AUTOCAST_F16](mods, model, args[0], True, context, lengths)
+    if name == "predict_labels":
+        if lengths is not None:
+            raise Error("predict_autocast: method 'predict_labels' takes no lengths")
+        return sequential_predict_seg_labels[OUT_AUTOCAST_F16](mods, model, args[0], context)
+    raise Error("predict_autocast: method must be 'predict', 'predict_proba' or 'predict_labels'; got '" + name
+                + "'")
+# lane fp16-infer-1 end
