@@ -79,11 +79,15 @@ def pmx_normal(seed: UInt64, replicate: Int, unit: Int, kind: Int, j: Int) -> Fl
 @always_inline
 def pmx_correlated_draw(seed: UInt64, replicate: Int, unit: Int, kind: Int, chol: PF, k: Int, dst: PF):
     """dst[0:k] = L z, z the first k normals of the stream, L the lower Cholesky factor (row major, k x k) at
-    `chol`; row a folds z_0 .. z_a in ascending order."""
-    for a in range(k):  # small-loop(over the k random effects of one unit)
+    `chol`; row a folds z_0 .. z_a in ascending order. Each normal is drawn once (into dst), then the rows are
+    formed from the last up, so row a still reads z_0 .. z_a."""
+    for b in range(k):  # small-loop(over the k random effects of one unit)
+        dst.unsafe_store(b, pmx_normal(seed, replicate, unit, kind, b))
+    for ar in range(k):  # small-loop(over the k random effects of one unit, last row first)
+        var a = k - 1 - ar
         var acc = Float32(0)
         for b in range(a + 1):  # small-loop(over the lower row of the factor)
-            acc = _nd_add(acc, _nd_mul(chol.unsafe_load(a * k + b), pmx_normal(seed, replicate, unit, kind, b)))
+            acc = _nd_add(acc, _nd_mul(chol.unsafe_load(a * k + b), dst.unsafe_load(b)))
         dst.unsafe_store(a, acc)
 
 
