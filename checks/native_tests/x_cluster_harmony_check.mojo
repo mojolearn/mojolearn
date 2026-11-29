@@ -165,6 +165,51 @@ def test_full_fit_invariants() raises:
         require(again[0][i] == zc[i], "a second fit with the same seed differs at " + String(i))
 
 
+def test_lambda_estimation() raises:
+    # final pass final-sc: lamb=None (every word -alpha): the ridge penalty per cluster is alpha E[j, b] (harmony
+    # src/utils.cpp:159-163); the fit stays finite, its centroids unit rows, and it still removes most of the shift
+    var n = 300
+    var d = 4
+    var data = _planted(n, d)
+    var ops = HostOps()
+    var offsets: List[Int32] = [0]
+    var theta: List[Float64] = [2.0, 2.0]
+    var lamb: List[Float64] = [-0.2, -0.2]
+    var p = HarmonyParams(n, d, 10, 1, 2, 10, 4, UInt64(0), 0.1, 0.0, 0.05, 1.0e-3, 1.0e-2, theta^, lamb^,
+                          List[Int32]())
+    var res = harmony_fit(ops, data[0], data[1], offsets, p)
+    for i in range(n * d):  # small-loop: every corrected word is finite
+        var v = Float64(res.z_corr[i])
+        require(v == v and abs(v) < 1.0e6, "corrected word " + String(i) + " = " + String(v))
+    for j in range(10):  # small-loop: the centroids (the ridge intercepts, unit rows)
+        var s = Float64(0)
+        for f in range(d):
+            s += Float64(res.y[j * d + f]) * Float64(res.y[j * d + f])
+        require(abs(s - 1.0) < 1e-4, "centroid " + String(j) + " has squared norm " + String(s))
+    var before = Float64(0)
+    var after = Float64(0)
+    for f in range(d):  # small-loop: the mean batch shift over the dimensions, cell type 0
+        var s0 = Float64(0)
+        var s1 = Float64(0)
+        var t0 = Float64(0)
+        var t1 = Float64(0)
+        var c0 = 0
+        var c1 = 0
+        for i in range(0, n, 3):
+            if data[1][i] == 0:
+                s0 += Float64(data[0][i * d + f])
+                t0 += Float64(res.z_corr[i * d + f])
+                c0 += 1
+            else:
+                s1 += Float64(data[0][i * d + f])
+                t1 += Float64(res.z_corr[i * d + f])
+                c1 += 1
+        before += abs(s1 / Float64(c1) - s0 / Float64(c0))
+        after += abs(t1 / Float64(c1) - t0 / Float64(c0))
+    require(after < 0.5 * before, "batch shift " + String(after) + " not below half of " + String(before))
+    _ = ops^
+
+
 def test_reference_batch_stays() raises:
     # lane flowsom-1 (reference_values, R harmony): batch 0 is the reference; its cells keep their embedding word
     # for word (one covariate: their whole ridge design row is zero), and batch 1 still moves toward it
