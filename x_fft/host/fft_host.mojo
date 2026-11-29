@@ -190,7 +190,14 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
 
 
 def fft_run_host(p: FftProgram) raises:
-    """RUN on the host column: the program's passes in order, the last one into the caller's output words."""
+    """RUN on the host column: the program's operation, into the caller's output words."""
+    _run_host(p)
+    comptime if X_FFT_HOST_SABOTAGE:
+        var out: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()
+        out.unsafe_store(0, -out.unsafe_load(0))
+
+
+def _run_host(p: FftProgram) raises:
     if p.op == FFT_OP_SHIFT:
         _host_shift(p)
         return
@@ -225,8 +232,6 @@ def fft_run_host(p: FftProgram) raises:
         held = staged^
         src = held.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         src_real = False
-    comptime if X_FFT_HOST_SABOTAGE:
-        out_ptr.unsafe_store(0, -out_ptr.unsafe_load(0))
 
 
 def sht_run_host(p: FftProgram) raises:
