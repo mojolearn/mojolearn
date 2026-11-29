@@ -13,6 +13,7 @@
 # _batch_decl and `lane` are the harness's; helpers here are prefixed `_scvi_`). Reference OWED (recorded once,
 # at the release's one verification). Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv, the scvi-2
 # group: autograd/scvi_sabotage.mojo KL and SAMPLE_COUNTER, each on one side) move these lanes on that side.
+# Lane scvi-3 adds CSR_ROWS and LN_MEAN (neural-scvi's third fit: its CSR minibatches and its ln latent mean).
 
 
 def _scvi_counts():
@@ -22,6 +23,18 @@ def _scvi_counts():
     X[1, 0] = 150.0
     batch = (np.arange(48) % 2).astype(np.int32)
     return X, batch
+
+
+class _ScviCsr:
+    """lane scvi-3: the fixture's counts as a CSR container (indptr, indices, data, shape, format), no SciPy."""
+    format = "csr"
+
+    def __init__(self, dense):
+        rows, cols = np.nonzero(dense)
+        self.shape = dense.shape
+        self.indptr = np.searchsorted(rows, np.arange(dense.shape[0] + 1)).astype(np.int64)
+        self.indices = cols.astype(np.int32)
+        self.data = dense[rows, cols].astype(np.float32)
 
 
 @lane("ops-count-samplers")
@@ -47,7 +60,8 @@ def _(ml, X_, yc, yr, Xh=None):
     validation split and early stopping (patience 1), then its latent mean, normalized expression of batch 1,
     posterior predictive sample and ELBO; a second fit with dispersion 'gene-batch', nb, layer norm and the
     library as a latent variable (its per-batch prior). Parts: the curves and fitted vector of each fit, and each
-    method's output."""
+    method's output. Lane scvi-3: a third fit on the counts as CSR (logistic-normal latent space, latent library,
+    validation every epoch) with its ln latent mean, posterior distribution and gene / batch subsets."""
     X, batch = _scvi_counts()
     parts = {}
     m = ml.SCVI(n_hidden=8, n_latent=3, max_epochs=3, batch_size=16, train_size=0.75, early_stopping=True,
@@ -64,6 +78,21 @@ def _(ml, X_, yc, yr, Xh=None):
                  n_epochs_kl_warmup=None, n_steps_kl_warmup=3, random_state=4)
     m2.fit(X, batch)
     parts["fit2"] = _h(np.asarray(m2.loss_curve_, np.float32), np.asarray(m2.params_, np.float32))
+    # lane scvi-3: a CSR fit (int64 offsets, int32 columns) with a logistic-normal latent space, the library as a
+    # latent variable and a validation pass every epoch (every minibatch, held-out minibatch and inference chunk
+    # densified on the device), then its latent mean (64 draws in one launch), the posterior mean and variance,
+    # and gene_list / transform-batch-list outputs (samples last for the predictive sample)
+    S = _ScviCsr(X)
+    m3 = ml.SCVI(n_hidden=8, n_latent=3, max_epochs=2, batch_size=16, latent_distribution="ln",
+                 use_observed_lib_size=False, train_size=0.75, check_val_every_n_epoch=1, random_state=5)
+    m3.fit(S, batch)
+    parts["fit3_csr"] = _h(np.asarray(m3.loss_curve_, np.float32), np.asarray(m3.validation_curve_, np.float32),
+                           np.asarray(m3.params_, np.float32))
+    parts["ln_mean"] = _h(np.asarray(m3.get_latent_representation(S, batch, mc_samples=64, batch_size=20)))
+    parts["dist"] = _h(*[np.asarray(a) for a in m3.get_latent_representation(S, batch, return_dist=True)])
+    parts["subset"] = _h(np.asarray(m3.get_normalized_expression(S, batch, transform_batch=[0, 1],
+                                                                 gene_list=[1, 5, 11], n_samples=2)),
+                         np.asarray(m3.posterior_predictive_sample(S, batch, n_samples=3, gene_list=[0, 7])))
     return _fit(parts)
 
 

@@ -13,3 +13,12 @@ comptime SCVI_SABOTAGE_KL = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL"]()
 comptime SCVI_SABOTAGE_KL_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL_HOST"]()
 comptime SCVI_SABOTAGE_SAMPLE_COUNTER = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER"]()
 comptime SCVI_SABOTAGE_SAMPLE_COUNTER_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER_HOST"]()
+# lane scvi-3 (2026-11-29), two more switches, the same rule (plain: device executor, _HOST: host executor):
+#   CSR_ROWS: a CSR row block densified drops each row's last stored value (autograd/special_api.mojo
+#       spf_csr_rows_into launches OP_SPF_CSR_ROWS_SAB), so a sparse fit and its outputs move.
+#   LN_MEAN: the logistic-normal latent mean draws one noise vector for every draw (OP_SPF_LN_MEAN_SAB), so the
+#       mean of mc_samples draws becomes one draw's softmax.
+comptime SCVI_SABOTAGE_CSR_ROWS = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS"]()
+comptime SCVI_SABOTAGE_CSR_ROWS_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS_HOST"]()
+comptime SCVI_SABOTAGE_LN_MEAN = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN"]()
+comptime SCVI_SABOTAGE_LN_MEAN_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN_HOST"]()

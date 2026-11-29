@@ -40,6 +40,9 @@ comptime OP_SPF_ZI_ZERO = 7407
 comptime OP_SPF_LN_MEAN = 7408
 comptime OP_SPF_CSR_ROWS = 7409
 comptime OP_SPF_TAKE_COLS = 7413
+# their sabotage arms' kernels (autograd/scvi_sabotage.mojo CSR_ROWS, LN_MEAN), launched only under a switch
+comptime OP_SPF_CSR_ROWS_SAB = 7414
+comptime OP_SPF_LN_MEAN_SAB = 7415
 comptime OP_SPF_UNARY_VJP_SAB = 7410
 comptime OP_SPF_RANDN_SAB = 7411
 comptime OP_SPF_COUNT_FWD_SAB = 7412
@@ -157,7 +160,7 @@ def op_spf_zi_zero(t: Int, a: Args):
 
 
 @always_inline
-def op_spf_ln_mean(t: Int, a: Args):
+def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
     """THE LOGISTIC-NORMAL LATENT MEAN (lane scvi-3; scvi-tools `get_latent_representation(give_mean=True)` of a
     `latent_distribution="ln"` model: the mean over `mc_samples` draws of softmax(q_m + sqrt(q_v) eps)).
     p0 q_m (rows, K), p1 q_v (rows, K), p2 the mean (rows, K), p3 this row's draw (rows, K scratch), p4 this
@@ -178,6 +181,8 @@ def op_spf_ln_mean(t: Int, a: Args):
     var cell = a.i8 + t
     for d in range(draws):  # this row's draws, ascending (the sum's one order)
         var first = (cell * draws + d) * k_dim
+        comptime if SAB:
+            first = cell * draws * k_dim  # SABOTAGE: every draw reads draw 0's noise
         for k in range(k_dim):  # the draw's K words and their maximum
             var e = neural_normal_at(w[0], w[1], w[2], first + k, Float32(0), Float32(1))
             var z = add(ld(a.p0, base + k), mul(ld(a.p4, base + k), e))
@@ -192,7 +197,7 @@ def op_spf_ln_mean(t: Int, a: Args):
 
 
 @always_inline
-def op_spf_csr_rows(t: Int, a: Args):
+def op_spf_csr_rows[SAB: Bool](t: Int, a: Args):
     """A BLOCK OF CSR ROWS AS DENSE ROWS (lane scvi-3: scVI's sparse counts, densified per minibatch on the device).
     p0 indptr (int32 words), p1 indices (int32 words), p2 data (float32), p3 the destination (count, i0), zeroed by
     the caller (one OP_FILL); p4 the row table (float32 row numbers; read when i2 != 0), p5 the order (float32
@@ -209,6 +214,8 @@ def op_spf_csr_rows(t: Int, a: Args):
         row = Int(a.p4.unsafe_load(a.i4 + j))
     var lo = Int(bitcast[DType.int32](a.p0.unsafe_load(row)))
     var hi = Int(bitcast[DType.int32](a.p0.unsafe_load(row + 1)))
+    comptime if SAB:
+        hi = max(lo, hi - 1)  # SABOTAGE: the row's last stored value dropped
     var base = t * a.i0
     for e in range(lo, hi):  # this row's stored values, in stored order
         var c = Int(bitcast[DType.int32](a.p1.unsafe_load(e)))
@@ -245,9 +252,9 @@ def apply_special[OP: Int](t: Int, a: Args):
     elif OP == OP_SPF_ZI_ZERO:
         op_spf_zi_zero(t, a)
     elif OP == OP_SPF_LN_MEAN:
-        op_spf_ln_mean(t, a)
+        op_spf_ln_mean[False](t, a)
     elif OP == OP_SPF_CSR_ROWS:
-        op_spf_csr_rows(t, a)
+        op_spf_csr_rows[False](t, a)
     elif OP == OP_SPF_TAKE_COLS:
         op_spf_take_cols(t, a)
     elif OP == OP_SPF_UNARY_VJP_SAB:
@@ -256,3 +263,7 @@ def apply_special[OP: Int](t: Int, a: Args):
         op_spf_randn[True](t, a)
     elif OP == OP_SPF_COUNT_FWD_SAB:
         op_spf_count_fwd[True](t, a)
+    elif OP == OP_SPF_CSR_ROWS_SAB:
+        op_spf_csr_rows[True](t, a)
+    elif OP == OP_SPF_LN_MEAN_SAB:
+        op_spf_ln_mean[True](t, a)

@@ -1,0 +1,9 @@
+diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
+--- a/autograd/scvi_sabotage.mojo
++++ b/autograd/scvi_sabotage.mojo
+@@ -21,4 +21,4 @@
+ comptime SCVI_SABOTAGE_CSR_ROWS = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS"]()
+ comptime SCVI_SABOTAGE_CSR_ROWS_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS_HOST"]()
+ comptime SCVI_SABOTAGE_LN_MEAN = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN"]()
+-comptime SCVI_SABOTAGE_LN_MEAN_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN_HOST"]()
++comptime SCVI_SABOTAGE_LN_MEAN_HOST = True  # SABOTAGE

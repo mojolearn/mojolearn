@@ -33,12 +33,16 @@ from autograd.special_ops import (
     OP_SPF_UNARY, OP_SPF_UNARY_VJP, OP_SPF_RANDN, OP_SPF_COUNT_FWD, OP_SPF_COUNT_VJP,
     OP_SPF_UNARY_VJP_SAB, OP_SPF_RANDN_SAB, OP_SPF_COUNT_FWD_SAB, spf_seed_args,
     OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO, OP_SPF_LN_MEAN, OP_SPF_CSR_ROWS, OP_SPF_TAKE_COLS,
+    OP_SPF_CSR_ROWS_SAB, OP_SPF_LN_MEAN_SAB,
 )
 from autograd.special_sabotage import (
     SPF_SABOTAGE_DIGAMMA, SPF_SABOTAGE_DIGAMMA_HOST, SPF_SABOTAGE_ZINB_ZERO, SPF_SABOTAGE_ZINB_ZERO_HOST,
     SPF_SABOTAGE_RANDN_STREAM, SPF_SABOTAGE_RANDN_STREAM_HOST,
 )
 from autograd.scvi_sabotage import SCVI_SABOTAGE_SAMPLE_COUNTER, SCVI_SABOTAGE_SAMPLE_COUNTER_HOST
+from autograd.scvi_sabotage import (
+    SCVI_SABOTAGE_CSR_ROWS, SCVI_SABOTAGE_CSR_ROWS_HOST, SCVI_SABOTAGE_LN_MEAN, SCVI_SABOTAGE_LN_MEAN_HOST,
+)
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
@@ -190,7 +194,10 @@ def spf_csr_rows_into[E: Exec](
     a.i2 = 1 if has_table else 0
     a.i3 = 1 if has_order else 0
     a.i4 = table_offset
-    ex.launch[OP_SPF_CSR_ROWS](a, count)
+    comptime if (SCVI_SABOTAGE_CSR_ROWS and E.IS_DEVICE) or (SCVI_SABOTAGE_CSR_ROWS_HOST and not E.IS_DEVICE):
+        ex.launch[OP_SPF_CSR_ROWS_SAB](a, count)
+    else:
+        ex.launch[OP_SPF_CSR_ROWS](a, count)
 
 
 def spf_take_cols_into[E: Exec](mut ex: E, src: FP, width: Int, cols: FP, kept: Int, rows: Int, dst: FP) raises:
@@ -223,7 +230,10 @@ def spf_ln_mean_into[E: Exec](
     a.i6 = k_dim
     a.i7 = draws
     a.i8 = first_cell
-    ex.launch[OP_SPF_LN_MEAN](a, rows)
+    comptime if (SCVI_SABOTAGE_LN_MEAN and E.IS_DEVICE) or (SCVI_SABOTAGE_LN_MEAN_HOST and not E.IS_DEVICE):
+        ex.launch[OP_SPF_LN_MEAN_SAB](a, rows)
+    else:
+        ex.launch[OP_SPF_LN_MEAN](a, rows)
 
 
 def spf_count_name(kind: Int) -> String:
