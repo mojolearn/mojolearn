@@ -254,7 +254,8 @@ def _gene_positions(v: PythonObject, genes: Int, b: PythonObject) raises -> List
             mask[k] = Bool(py=py_call(b.bool, e))
         else:
             if Bool(py=py_call(b.isinstance, e, b.bool)) or Bool(py=py_call(b.isinstance, e, b.str)):
-                raise Error("TypeError: SCVI: gene_list takes gene positions (integers) or a boolean mask")
+                raise Error("TypeError: SCVI: gene_list takes gene positions (integers) or a boolean mask, not names; "
+                            + "with AnnData pass adata.var_names.get_indexer(names)")
             var g = Int(py=py_call(operator.index, e))
             if g < 0 or g >= genes:
                 raise Error("ValueError: SCVI: gene_list position " + String(g) + " is outside [0, " + String(genes) + ")")
