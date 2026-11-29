@@ -162,12 +162,13 @@ comptime LAYER_SSD_SCAN = 43
 comptime LAYER_TRAPEZOID_SCAN = 44
 comptime LAYER_LM_HEAD = 45
 #: batch_norm1d / batch_norm2d (lane seq-blocks-3; 42 before the merge with neural-blocks-3, never released): a0
-#: channels, a1 the momentum's float32 bits, a2 1 or 2 (the public name's dims); f eps
+#: channels, a1 the momentum's float32 bits, a2 1, 2 or 3 (the public name's dims; 3 batch_norm3d, lane
+#: nn-3d-infer); f eps
 comptime LAYER_BATCH_NORM = 46
 # nn-norms begin
 #: group_norm (lane nn-norms, autograd/nn_norms.mojo): a0 num_groups, a1 num_channels, a2 affine (0/1); f eps
 comptime LAYER_GROUP_NORM = 54
-#: instance_norm1d / instance_norm2d: a0 num_features, a1 the momentum's float32 bits, a2 1 or 2 (the public
+#: instance_norm1d / 2d / 3d: a0 num_features, a1 the momentum's float32 bits, a2 1, 2 or 3 (the public
 #: name's dims), a3 affine (0/1), a4 track_running_stats (0/1); f eps. Parameters: weight, bias (affine), then
 #: running_mean, running_var (tracked; state the optimizer never updates, bn_state)
 comptime LAYER_INSTANCE_NORM = 55
@@ -355,7 +356,12 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         if dims == 2 and cur.ndim != 3:
             raise Error(name + " (BatchNorm2d): the input must be (channels, height, width)")
         if dims != 1 and dims != 2:
-            raise Error(name + " (BatchNorm): dims must be 1 or 2")
+            # nn-3d-infer: batch_norm3d (dims 3) is tested inside the refusal of before, so dims 1 and 2 make the
+            # same compares as before
+            if dims != 3:
+                raise Error(name + " (BatchNorm): dims must be 1, 2 or 3")
+            if cur.ndim != 4:
+                raise Error(name + " (BatchNorm3d): the input must be (channels, depth, height, width)")
         if a0 < 1 or cur.d[0] != a0:
             raise Error(name + " (BatchNorm): num_features must equal the input's channels ("
                         + String(cur.d[0]) + ")")
@@ -447,7 +453,11 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         if idims == 2 and cur.ndim != 3:
             raise Error(name + " (InstanceNorm2d): the input must be (channels, height, width)")
         if idims != 1 and idims != 2:
-            raise Error(name + " (InstanceNorm): dims must be 1 or 2")
+            # nn-3d-infer: instance_norm3d (dims 3) inside the refusal of before (dims 1 and 2 compare as before)
+            if idims != 3:
+                raise Error(name + " (InstanceNorm): dims must be 1, 2 or 3")
+            if cur.ndim != 4:
+                raise Error(name + " (InstanceNorm3d): the input must be (channels, depth, height, width)")
         if a0 < 1 or cur.d[0] != a0:
             raise Error(name + " (InstanceNorm): num_features must equal the input's channels ("
                         + String(cur.d[0]) + ")")

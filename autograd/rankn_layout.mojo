@@ -34,6 +34,7 @@ from autograd.rankn import RN_MAX_RANK, ShapeN, rn_normalize_axis, rn_desc_shape
 from autograd.rankn_layout_ops import (
     OP_RN_SLAB_COPY, RN_CONCAT, RN_NARROW, RNL_REC_WORDS,
 )
+from autograd.rankn_layout_ops import RN_FLIP  # lane nn-3d-infer
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 
@@ -234,13 +235,70 @@ def rankn_take[E: Exec](
     return y
 
 
+# ---------------------------------------------------------------- flip (lane nn-3d-infer, 2026-11-29)
+def rn_flip_mask(axes: List[Int], ndim: Int, what: String) raises -> Int:
+    """The bit mask of `axes` (each in [-ndim, ndim), normalised; bit k = axis k). A repeated axis is refused, as
+    torch.flip refuses it."""
+    var mask = 0
+    for j in range(len(axes)):  # small-loop(axes: at most the tensor rank, 8): shape metadata, no data
+        if axes[j] < -ndim or axes[j] >= ndim:
+            raise Error("ValueError: " + what + ": every axis must lie in [" + String(-ndim) + ", " + String(ndim)
+                        + "), got " + String(axes[j]))
+        var a = rn_normalize_axis(axes[j], ndim)
+        if (mask >> a) & 1 == 1:
+            raise Error("ValueError: " + what + ": an axis is given twice")
+        mask |= 1 << a
+    return mask
+
+
+def rankn_flip[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, mask: Int) raises -> Tensor:
+    """x reversed along every axis k whose bit k is set in `mask` (torch.flip); mask 0 is a copy.
+
+    One OP_RN_SLAB_COPY: the output is dense, its source read in place through x's strides with each flipped
+    axis's stride negated and its base moved to that axis's last position (a pending permute costs no copy). Every
+    output word is one ld and one st of one input word, so there is no fold and no order: the same bits on every
+    vendor and the host. Backward: the same copy of the upstream gradient into x's dense gradient (flip is its own
+    inverse); every word is written once, so the destination is not zero-filled. Launches: 1 forward, 1 backward.
+    """
+    var op = tape.operand_nd(ex, x)
+    var s = op[2]
+    if s.ndim < 1:
+        raise Error("flip: the tensor needs at least one dimension")
+    if mask < 0 or (mask >> s.ndim) != 0:
+        raise Error("flip: an axis lies outside the tensor")
+    var out_strides = _dense_strides(s)
+    var src_strides = op[3].copy()
+    var back_strides = _dense_strides(s)
+    var src_base = op[1]
+    var back_base = 0
+    for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+        if (mask >> k) & 1 == 1:
+            src_base += (s.d[k] - 1) * src_strides[k]
+            src_strides[k] = -src_strides[k]
+            back_base += (s.d[k] - 1) * back_strides[k]
+            back_strides[k] = -back_strides[k]
+    var words = List[Int]()
+    # record 0: x (strided, flipped) into the dense output; record 1: the dense upstream (flipped) into x's gradient
+    _put_record(words, src_base, 0, s, src_strides.copy(), out_strides.copy())
+    _put_record(words, back_base, 0, s, back_strides.copy(), out_strides.copy())
+    var desc = tape.descriptor(ex, words)
+    var output = tape.reserve(ex, s.count())
+    _slab_copy(ex, op[0], output, desc, 0, s.count())
+    var saved = Args()
+    saved.p11 = desc
+    saved.i1 = s.count()
+    saved.i2 = mask
+    return tape.custom_nd(ex, [x], output, s, RN_FLIP, saved)
+
+
 # ---------------------------------------------------------------- backward
 @fieldwise_init
 struct RankNLayoutRules(BackwardRules):
-    """The backward of concat (RN_CONCAT) and narrow (RN_NARROW)."""
+    """The backward of concat (RN_CONCAT), narrow (RN_NARROW) and flip (RN_FLIP)."""
 
     def supports(self, tag: Int) -> Bool:
-        return tag == RN_CONCAT or tag == RN_NARROW
+        # nn-3d-infer: RN_FLIP tested last, so concat and narrow answer with the compares of before
+        return tag == RN_CONCAT or tag == RN_NARROW or tag == RN_FLIP
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         # concat writes every word of every operand's destination; narrow
@@ -259,6 +317,9 @@ struct RankNLayoutRules(BackwardRules):
             for j in range(len(gradients)):  # driver-loop: over concat operands
                 _slab_copy(ex, upstream, gradients[j], saved.p11, n + j, rows[j] * cols[j])
         elif tag == RN_NARROW:
+            _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i1)
+        elif tag == RN_FLIP:
+            # nn-3d-infer: after the branches of before; record 1 copies the flipped upstream into x's gradient
             _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i1)
         else:
             raise Error("rank-N layout: unknown custom tag")
