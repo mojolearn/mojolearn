@@ -87,3 +87,20 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl("n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)",
             "ops-spectral")
+
+
+# LANE fft-3 (2026-11-29): FourCastNet's AFNO2D as a Sequential layer (autograd/nn_afno.mojo code 82) and as the
+# AFNO2D layer object, one seeded training step through the tape (tools/identity_lanes/sequence.py `_composed`: 16
+# seeded rows, mse, sgd, one full unshuffled batch); loss, parameters and predictions digested. The spectral
+# family's lane like ops-spectral (the same sabotage arm, SPX_SABOTAGE, moves it: the block's transforms are the
+# tape's). Two training steps' forward and backward read the transforms' tables kept in the executor.
+@lane("sequence-composed-afno2d")
+def _(ml, X, yc, yr, Xh=None):
+    """Over (4, 6, 4) samples (height, width, hidden_size): afno2d(4, num_blocks=2, hidden_size_factor=2), then the
+    AFNO2D(4, num_blocks=2, hard_thresholding_fraction=0.5) layer object, flatten, linear(1)."""
+    return _composed(ml, (4, 6, 4), lambda m: m.afno2d(4, num_blocks=2, hidden_size_factor=2)
+                     .add(ml.AFNO2D(4, num_blocks=2, hard_thresholding_fraction=0.5)).flatten().linear(1), 97)
+
+
+_batch_decl("n/a:training-step (one seeded training step of a composed model through the tape; its forward "
+            "outputs are train parts, digested whole)", "sequence-composed-afno2d")

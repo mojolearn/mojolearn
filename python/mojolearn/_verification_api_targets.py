@@ -294,6 +294,13 @@ TARGETS += [
      'reason': 'Sequential layer object added 2026-11-29 (lane nn-layers-3d)'}
     for _c in ('Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample')
 ]
+# fft-3 (2026-11-29): FourCastNet's AFNO2D, the Sequential method and the layer object, rows of the payload's form
+TARGETS += [
+    {'endpoint': 'mojolearn.Sequential.afno2d', 'public': 'mojolearn.Sequential', 'op': 'afno2d',
+     'reason': 'Sequential layer added 2026-11-29 (lane fft-3)'},
+    {'endpoint': 'mojolearn.AFNO2D.__init__', 'public': 'mojolearn.AFNO2D', 'op': '__init__',
+     'reason': 'Sequential layer object added 2026-11-29 (lane fft-3)'},
+]
 # frame-output-1 (2026-11-28): set_output on the transformers that define get_feature_names_out, rows of the
 # payload's form (the payload is regenerated with them folded in when the endpoint audit next writes it)
 TARGETS += [

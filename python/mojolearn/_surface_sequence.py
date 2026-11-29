@@ -88,6 +88,8 @@ FAMILIES = (
                         # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
                         "sequence-composed-3d-flip", "sequence-sliding-window",
                         # nn-3d-infer end
+                        # fft-3: AFNO2D as a Sequential layer (tools/identity_lanes/spectral_ops.py)
+                        "sequence-composed-afno2d",
                         # lane verify-coverage-audit (2026-10-21): MoEBlock.backward,
                         # Sequential export/load/predict, import_model
                         "sequence-moe-backward", "sequence-export-roundtrip",
@@ -340,6 +342,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-layers-3d end
                        # nn-3d-infer begin
                        "sequence-composed-3d-flip": "Sequential composed: conv3d, batch_norm3d, flip, instance_norm3d",
+                       "sequence-composed-afno2d": "Sequential composed: afno2d and the AFNO2D layer object",  # fft-3
                        "sequence-sliding-window": "Sequential.sliding_window_inference, 2-D and 3-D, mirror augmentation",
                        # nn-3d-infer end
                        "sequence-moe-backward": "MoEBlock backward",
@@ -497,6 +500,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-unet3d": "no reference",
     # nn-layers-3d end
     "sequence-composed-3d-flip": "no reference",  # nn-3d-infer
+    "sequence-composed-afno2d": "no reference",  # fft-3
     "sequence-sliding-window": "no reference",  # nn-3d-infer
     "sequence-moe-backward": "unwatched",
     "sequence-export-roundtrip": "unwatched",
