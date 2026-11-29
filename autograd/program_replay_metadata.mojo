@@ -26,8 +26,11 @@ struct PreparedReplayNode(Movable):
         # 120: a scan with checkpoint_every (autograd/nn_scan.mojo OPS_SCAN_CKPT), keyed as the scan is
         # scvi-1: 242, randn_like (autograd/special_session.mojo), keyed as a dropout is. The test is regrouped so no
         # older code takes more compares than before (a code below 118 now takes two instead of four).
+        # gnn-edge-1: 301, dmpnn (autograd/gnn_edge.mojo), whose last integer is its dropout counter. The test is
+        # regrouped so a code below 242 takes the compares it took before (a code from 242 one or two more: the
+        # wave's own codes, 242..245 and 300..309, which no released program holds).
         var c = p.code[node]
-        self.random = c == 21 or (c >= 118 and (c <= 120 or c == 242))
+        self.random = c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or c == 301))))
 
 
 struct PreparedProgramReplay(Movable):

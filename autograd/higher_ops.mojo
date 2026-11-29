@@ -194,6 +194,10 @@ def higher_family(op: Int) -> String:
     if tag == 205:
         return "nb_log_prob / zinb_log_prob / poisson_log_prob"
     # scvi-1 end
+    # gnn-edge-1 begin: autograd/gnn_rules.mojo GNN_TAG_GATHER, GNN_TAG_SEGMENT
+    if tag == 300 or tag == 301:
+        return "edge_conv / dmpnn / mesh_block (edge gather and aggregation)"
+    # gnn-edge-1 end
     return "custom"
 
 

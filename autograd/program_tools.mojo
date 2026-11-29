@@ -323,6 +323,14 @@ def program_op_name(code: Int) -> String:
     if code == 245:
         return "poisson_log_prob"
     # scvi-1 end
+    # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo gnn_session_name)
+    if code == 300:
+        return "edge_conv"
+    if code == 301:
+        return "dmpnn"
+    if code == 302:
+        return "mesh_block"
+    # gnn-edge-1 end
     return "op_" + String(code)
 
 
