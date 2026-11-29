@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from mojolearn.ensemble import GradientBoosting, GradientBoostingClassifier, GradientBoostingRegressor
-from mojolearn.ensemble import LEAF_ESTIMATION_NEWTON, SCORE_FUNCTION_NEWTON_L2
+from mojolearn.ensemble import LEAF_ESTIMATION_NEWTON, SCORE_FUNCTION_COSINE, SCORE_FUNCTION_NEWTON_L2
 
 #: positions in the fit request's parameter list (gbdt/mojolearn_gbdt_run.mojo)
 _SLOT_SCORE, _SLOT_LEAF_ITERATIONS, _SLOT_LEAF_METHOD, _SLOT_CLASS_WEIGHTS = 10, 16, 17, 35
@@ -80,6 +80,8 @@ def test_malformed_interaction_constraints_refused(value):
 @pytest.mark.parametrize("name", ["reg_alpha", "max_delta_step", "monotone_penalty"])
 @pytest.mark.parametrize("value", [-1, -0.01, np.nan, np.inf, True, "1", [1], 10**400])
 def test_invalid_scalars_refused(name, value):
+    if name == "max_delta_step" and value in (-1, -0.01):
+        pytest.skip("max_delta_step at or below 0 is accepted: see test_max_delta_step_at_or_below_zero_is_no_limit")
     options = {name: value}
     if name == "monotone_penalty":
         options["monotone_constraints"] = [1, 0, 0, 0]
@@ -87,21 +89,42 @@ def test_invalid_scalars_refused(name, value):
         _model(**options)
 
 
+@pytest.mark.parametrize("value", [0, 0.0, -0.01, -1, None])
+def test_max_delta_step_at_or_below_zero_is_no_limit(value):
+    # LightGBM: "<= 0 means no constraint"; XGBoost: 0 means no constraint. Stored as given; the
+    # fit is the unconstrained one (same request), under any grow policy.
+    model = GradientBoosting(max_delta_step=value)
+    assert model.get_params()["max_delta_step"] is value or model.get_params()["max_delta_step"] == value
+    assert model._params(8, 2, 0) == GradientBoosting()._params(8, 2, 0)
+
+
 def test_defaults_are_the_references_and_change_nothing():
     plain = GradientBoosting()
     assert plain.monotone_constraints is None and plain.interaction_constraints is None
-    assert plain.reg_alpha == 0.0 and plain.max_delta_step == 0.0
+    # None as in XGBoost's scikit-learn wrapper (reg_alpha, max_delta_step, scale_pos_weight and the
+    # two constraints); "choose for me" for the grow policy and the score function
+    assert plain.reg_alpha is None and plain.max_delta_step is None
     assert plain.scale_pos_weight is None
+    assert plain.grow_policy is None and plain.score_function is None
+    assert plain.leaf_estimation_method is None and plain.leaf_estimation_iterations is None
+    assert plain.get_params()["grow_policy"] is None and plain.get_params()["score_function"] is None
     assert plain.monotone_constraints_method == "basic" and plain.monotone_penalty == 0.0
     # an unconstrained estimator sends the request it sent before: no setting resolved differently
     explicit = GradientBoosting(monotone_constraints=None, interaction_constraints=None, reg_alpha=0.0,
                                 max_delta_step=0.0, scale_pos_weight=None, monotone_constraints_method="basic",
                                 monotone_penalty=0.0)
     assert explicit._params(8, 2, 0) == plain._params(8, 2, 0)
-    assert explicit.score_function == plain.score_function == "Cosine"
+    # None resolves to exactly the values the constructor chose before the defaults became None
+    named = GradientBoosting(grow_policy="SymmetricTree", score_function="Cosine")
+    assert named._params(8, 2, 0) == plain._params(8, 2, 0)
+    assert named.grow_policy == "SymmetricTree" and named.score_function == "Cosine"
+    assert plain._params(8, 2, 0)[_SLOT_SCORE] == SCORE_FUNCTION_COSINE
     zeros = _model(monotone_constraints=[0, 0], reg_alpha=None, max_delta_step=None)
     assert zeros._params(8, 2, 0) == _model()._params(8, 2, 0)
-    assert zeros.score_function == "Cosine"
+    assert zeros._params(8, 2, 0)[_SLOT_SCORE] == SCORE_FUNCTION_COSINE
+    lossguide = GradientBoosting(grow_policy="Lossguide")
+    assert lossguide.score_function is None
+    assert lossguide._params(8, 2, 0)[_SLOT_SCORE] == SCORE_FUNCTION_NEWTON_L2
 
 
 # -------------------------------------------- what an unset setting resolves to
@@ -109,7 +132,7 @@ def test_defaults_are_the_references_and_change_nothing():
 
 def test_monotone_constraints_resolve_the_newton_forms_when_unset():
     model = _model(monotone_constraints=[1, 0])
-    assert model.score_function == "NewtonL2"
+    assert model.score_function is None
     params = model._params(8, 2, 0)
     assert params[_SLOT_SCORE] == SCORE_FUNCTION_NEWTON_L2
     assert params[_SLOT_LEAF_METHOD] == LEAF_ESTIMATION_NEWTON
@@ -144,7 +167,9 @@ def test_reg_alpha_resolves_one_leaf_iteration_when_unset():
 ])
 def test_constraints_need_a_non_symmetric_policy_and_a_carried_loss(options):
     with pytest.raises(ValueError, match="require grow_policy='Depthwise' or 'Lossguide'"):
-        GradientBoosting(**options)
+        GradientBoosting(grow_policy="SymmetricTree", **options)
+    with pytest.raises(ValueError, match="support loss 'RMSE', 'Logloss' and 'CrossEntropy'"):
+        GradientBoosting(loss="Poisson", **options)
     with pytest.raises(ValueError, match="support loss 'RMSE', 'Logloss' and 'CrossEntropy'"):
         _model(loss="Poisson", **options)
     with pytest.raises(ValueError, match="leaf_estimation_method"):
@@ -178,7 +203,7 @@ def test_scale_pos_weight_is_class_weights():
         _model(loss="Logloss", scale_pos_weight=3.0, class_weights=[1.0, 3.0])
     with pytest.raises(ValueError, match="requires loss='Logloss'"):
         _model(loss="RMSE", scale_pos_weight=3.0)
-    for bad in (-1.0, np.nan, np.inf, True, "3"):
+    for bad in (0.0, -1.0, np.nan, np.inf, True, "3"):
         with pytest.raises(ValueError, match="scale_pos_weight"):
             _model(loss="Logloss", scale_pos_weight=bad)
 
@@ -310,9 +335,86 @@ def test_features_named_by_dataframe_column():
     assert "_constraint_names" not in vars(clf) and "_constraint_names" not in vars(clf._learner_)
 
 
-def test_constraints_on_categorical_features_are_refused_by_name():
+def test_monotone_sign_on_a_one_hot_column_is_honoured():
+    # XGBoost applies a feature's sign to its categorical splits (the matching category goes right and
+    # must not score below the rest for +1). Ours does the same on a one-hot column.
+    X, _ = _data(400)
+    codes = X.copy()
+    codes[:, 3] = np.floor(codes[:, 3] * 3.0)
+    # category 2 is LOW in the target: the free fit splits it off; under an increasing sign a split
+    # that sends the matching category to a lower value than the rest is not allowed, so the tree differs
+    y = (X[:, 0] - 2.0 * (codes[:, 3] == 2.0)).astype(np.float32)
+    free = _model(one_hot_features=[3], score_function="NewtonL2").fit(codes, y)
+    up = _model(one_hot_features=[3], monotone_constraints={3: 1}).fit(codes, y)
+    probe = np.repeat(codes[:8], 2, axis=0)
+    probe[0::2, 3] = 0.0
+    probe[1::2, 3] = 2.0
+    drop_free = np.asarray(free.predict(probe)).reshape(8, 2)
+    assert (drop_free[:, 1] < drop_free[:, 0]).all()
+    assert up.model_ != free.model_
+
+
+def test_monotone_sign_on_a_ctr_encoded_feature_is_refused_by_name():
     X, y = _data()
     codes = X.copy()
     codes[:, 3] = np.floor(codes[:, 3] * 3.0)
-    with pytest.raises(Exception, match="categorical"):
-        _model(one_hot_features=[3], monotone_constraints={3: 1}).fit(codes, y)
+    with pytest.raises(Exception, match="encoded as target statistics"):
+        _model(cat_features=[3], monotone_constraints={3: 1}).fit(codes, y)
+
+
+# ----------------------------------------------- constraints work by default
+
+
+_SMALL = dict(n_estimators=3, max_depth=3, learning_rate=0.5, bootstrap_type="No", random_strength=0.0,
+              boost_from_average=False, border_count=16)
+
+
+@pytest.mark.parametrize("options", [
+    dict(monotone_constraints=[1, 0]), dict(interaction_constraints=[[0, 1]]), dict(reg_alpha=1.0),
+    dict(max_delta_step=0.5),
+])
+def test_constraints_work_with_every_other_setting_left_at_none(options):
+    model = GradientBoosting(**_SMALL, **options)
+    shown = model.get_params()
+    assert shown["grow_policy"] is None and shown["score_function"] is None
+    assert shown["leaf_estimation_method"] is None and shown["leaf_estimation_iterations"] is None
+    # None resolved to the forms the constrained learner needs: the same request as naming them
+    named = dict(grow_policy="Depthwise", leaf_estimation_method="Newton")
+    if "monotone_constraints" in options:
+        named["score_function"] = "NewtonL2"
+    if "reg_alpha" in options:
+        named["leaf_estimation_iterations"] = 1
+    assert model._params(8, 2, 0) == GradientBoosting(**_SMALL, **named, **options)._params(8, 2, 0)
+
+
+def test_set_params_adds_and_removes_a_constraint_on_an_existing_estimator():
+    model = GradientBoosting(**_SMALL)
+    plain = model._params(8, 2, 0)
+    model.set_params(monotone_constraints=[1, 0])
+    assert model.get_params()["grow_policy"] is None and model.get_params()["score_function"] is None
+    assert model._params(8, 2, 0) == GradientBoosting(**_SMALL, monotone_constraints=[1, 0])._params(8, 2, 0)
+    model.set_params(monotone_constraints=None)
+    assert model._params(8, 2, 0) == plain
+
+
+def test_default_constrained_fit_runs_and_keeps_its_direction():
+    X, y = _data()
+    model = GradientBoosting(**_SMALL, monotone_constraints=[1, 1, 0, 0], reg_alpha=0.01, max_delta_step=5.0).fit(X, y)
+    assert (np.diff(_sweep(model, X, 0), axis=1) >= 0).all()
+    assert (np.diff(_sweep(model, X, 1), axis=1) >= 0).all()
+    clf = GradientBoostingClassifier(n_estimators=3, max_depth=3, monotone_constraints=[1, 0, 0, 0],
+                                     bootstrap_type="No", random_strength=0.0)
+    assert clf.get_params()["grow_policy"] is None
+    clf.fit(X, (y > 0.25).astype(np.int64))
+    grid = np.full((9, 4), 0.5, dtype=np.float32)
+    grid[:, 0] = np.linspace(0.0, 1.0, 9, dtype=np.float32)
+    assert (np.diff(np.asarray(clf.decision_function(grid))) >= 0).all()
+
+
+def test_interaction_groups_are_unioned_along_the_path():
+    # XGBoost's tutorial example: with [[0, 1], [1, 3]] a path through 0 and 1 may also use 3, and no
+    # tree uses feature 2 below a split on a grouped feature. Feature 2 (in no group) may be a root.
+    X, y = _data(400)
+    model = _model(interaction_constraints=[[0, 1], [1, 3]], n_estimators=6).fit(X, y)
+    assert np.isfinite(np.asarray(model.predict(X))).all()
+    assert model.model_ != _model(n_estimators=6).fit(X, y).model_
