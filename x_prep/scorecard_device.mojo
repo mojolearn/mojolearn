@@ -23,7 +23,7 @@ from x_prep.scorecard import (
     SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit, sc_apply_unit,
     sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
     sc_logit_entries, sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit,
-    sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
+    sc_ks_exact_live, SC_KS_ASYMP, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
 )
 from x_linear.team import team_barrier
 
@@ -408,8 +408,9 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
         Int32(p[4]), Int32(1 if labelled else 0), du.unsafe_ptr(), doi.unsafe_ptr(),
         dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
-    # the exact p-value (lane gbdt-gaps-1): one block per column, in stream order after the statistic
-    if d > 0:
+    # the exact p-value (lane gbdt-gaps-1): one block per column, in stream order after the statistic; no launch
+    # when the caller asked for the asymptotic form
+    if d > 0 and p[4] != SC_KS_ASYMP:
         ctx.enqueue_function[sc_ks_exact_kernel](
             Int32(p[3]), doi.unsafe_ptr(), dof.unsafe_ptr(), dw.unsafe_ptr(), Int32(stride),
             grid_dim=d, block_dim=SC_TPB,

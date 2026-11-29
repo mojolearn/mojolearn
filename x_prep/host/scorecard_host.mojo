@@ -20,7 +20,7 @@ from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
-    SC_KS_OI, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
+    SC_KS_OI, SC_KS_EXACT, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
 )
 
 
@@ -213,8 +213,11 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     # the exact p-value: only when a column owes it (the lattice size is every column's: labelled has one column)
     var rows_t = 0
     var cols_t = 0
+    var owed = False
     for j in range(d):  # small-loop(columns: the method words just written)
         var oi = outi + j * SC_KS_OI
+        if Int(oi[1]) == SC_KS_EXACT:
+            owed = True
         if sc_ks_exact_live(oi):
             rows_t = max(rows_t, sc_ks_exact_tiles(Int(oi[2])))
             cols_t = max(cols_t, sc_ks_exact_tiles(Int(oi[3])))
@@ -224,8 +227,14 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
         for j in range(lo, min(lo + chunk, d)):
             sc_ks_exact_init_unit(j, alternative, outi, w, stride)
 
-    host_parallelize(edges, tasks)
-    if rows_t > 0 and cols_t > 0:
+    def ends(c: Int) {imm outi, imm outf, imm w, imm chunk, imm d, imm stride}:
+        var lo = c * chunk
+        for j in range(lo, min(lo + chunk, d)):
+            sc_ks_exact_end_unit(j, outi, outf, w, stride)
+
+    if owed:
+        host_parallelize(edges, tasks)
+    if owed and rows_t > 0 and cols_t > 0:
         for diag in range(rows_t + cols_t - 1):  # driver-loop: over the lattice's tile anti-diagonals (each waits on the last)
             var a_lo = max(0, diag - (cols_t - 1))
             var a_hi = min(diag, rows_t - 1)
@@ -242,13 +251,8 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
                     sc_ks_exact_tile_unit(q // per, a_, diag - a_, alternative, outi, w, stride)
 
             host_parallelize(tiles, tile_tasks)
-
-    def ends(c: Int) {imm outi, imm outf, imm w, imm chunk, imm d, imm stride}:
-        var lo = c * chunk
-        for j in range(lo, min(lo + chunk, d)):
-            sc_ks_exact_end_unit(j, outi, outf, w, stride)
-
-    host_parallelize(ends, tasks)
+    if owed:
+        host_parallelize(ends, tasks)
     _ = u_words^
     _ = w_words^
 
