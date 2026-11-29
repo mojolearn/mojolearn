@@ -158,7 +158,8 @@ def dev_seg_scan(ctx: DeviceContext, a: WP64, n: Int, width: Int, c0: Int, c1: I
     var m = Int32(1) if mul else Int32(0)
     var tb = Int(s.tails.unsafe_ptr())
     var hb = Int(s.has.unsafe_ptr())
-    ctx.enqueue_memset(s.has, Int8(0))
+    # No clear of `s.has` here: every level's local pass writes each of its chunks' flags (0 or 1) before the level
+    # above reads them (survival/scan.mojo `scan_local_body`), so the memset launch per scan is gone (perf-audit-12).
     for k in range(tree.depth):  # driver-loop: over the tree's levels, bottom up (at most four below 2^31 rows)
         var rows = tree.rows[k]
         var t = wp(tb + 8 * tree.t_off[k])

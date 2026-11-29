@@ -58,14 +58,18 @@ def scan_local_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, 
     flag (every unit of the chunk writes the same flag; the flags are the starts of the level above)."""
     var lo = c * SURV_CHUNK
     var hi = min(lo + SURV_CHUNK, n)
+    # perf-audit-12: the flag is written whatever its value (0 or 1, the same from every unit of the chunk), so the
+    # device scan no longer clears the whole flag buffer with a memset launch before every scan.
+    var any_start = False
     for r in range(lo, hi):  # the chunk's rows, ascending
         if starts[r] != 0:
-            has[c] = 1
+            any_start = True
         if r == lo or starts[r] != 0:
             continue
         for j in range(j0, j1):  # the unit's columns
             var at = r * width + c0 + j
             a[at] = _combine[MUL](a[at], a[at - width])
+    has[c] = Int8(1) if any_start else Int8(0)
     for j in range(j0, j1):  # the chunk's tail (its last row's running value)
         tails[c * cols + j] = a[(hi - 1) * width + c0 + j]
 
