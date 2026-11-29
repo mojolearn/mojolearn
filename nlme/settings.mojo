@@ -11,7 +11,7 @@ from nlme.layout import (
     MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
-    omega_params, sigma_params,
+    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1,
 )
 from nlme.driver import NlmeOptions, NlmeShape
 from nlme.fit import NlmeRequest
@@ -55,8 +55,13 @@ struct NlmeSettings(Copyable, Movable):
     var omega_fixed: List[Bool]    # MQ: a diagonal OMEGA's entries
     var omega_block_fixed: Bool    # the whole OMEGA (diagonal or full block)
     var sigma_fixed: List[Bool]    # 2
+    # lane pmx-gaps-2: ALAG1 and F1 as estimated structural parameters (after the model's own, in that order)
+    var dose_alag: Bool
+    var dose_f: Bool
 
     def __init__(out self, model: Int, method: Int, error: Int):
+        self.dose_alag = False
+        self.dose_f = False
         self.theta_has_lo = List[Bool](length=MKMAX, fill=False)
         self.theta_lo = List[Float64](length=MKMAX, fill=Float64(0.0))
         self.theta_has_hi = List[Bool](length=MKMAX, fill=False)
@@ -103,6 +108,23 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     var k = model_params(st.model)
     if k == 0:
         raise Error("ValueError: unknown model code " + String(st.model))
+    # lane pmx-gaps-2: ALAG1 and F1 follow the model's own parameters; with them, or the combined error whose
+    # standard deviations add, the fit runs at the extended width MKX (nlme/layout.mojo)
+    var k_model = k
+    var alag_k = -1
+    var f_k = -1
+    if st.dose_alag:
+        alag_k = k
+        k += 1
+    if st.dose_f:
+        f_k = k
+        k += 1
+    var ext = st.dose_alag or st.dose_f or st.error == ERROR_COMBINED1
+    if k > MKX:
+        raise Error("ValueError: the model has " + String(k_model) + " parameters; with ALAG1 / F1 at most "
+                    + String(MKX) + " structural parameters are supported")
+    if st.error < ERROR_ADDITIVE or st.error > ERROR_COMBINED1:
+        raise Error("ValueError: unknown error model code " + String(st.error))
     if len(st.theta) != k:
         raise Error("ValueError: theta must have " + String(k) + " values for this model, got " + String(len(st.theta)))
     for i in range(k):  # driver-loop: over the structural parameters
@@ -195,6 +217,9 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     for i in range(MKMAX):  # driver-loop: over the structural parameter slots
         spec[SP_ETA_OF + i] = Int32(st.eta_of[i])
         spec[SP_ETA_KIND + i] = Int32(st.eta_kind[i])
+    spec[SP_EXT] = Int32(1) if ext else Int32(0)
+    spec[SP_ALAG_K] = Int32(alag_k)
+    spec[SP_F_K] = Int32(f_k)
     for e in range(MC):  # driver-loop: over the covariate effect slots
         spec[SP_COV_PARAM + e] = Int32(st.cov_param[e])
         spec[SP_COV_COL + e] = Int32(st.cov_col[e])

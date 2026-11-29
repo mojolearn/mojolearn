@@ -546,6 +546,24 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
             self.m[i] = jmul[Self.S](jscale[Self.S](a, u), _ss_coef[Self.S](self.lam[i], ii, dur, bolus))
         self.nlive = k
 
+    def scale_first(mut self, fj: JetN[Self.K, Self.T], aj: JetN[Self.K, Self.T], a_v: Float32, lag: Bool):
+        """Lane pmx-gaps-2 (width MKX only, once per subject pass): the estimated bioavailability F1 and lag time
+        ALAG1 of doses into compartment 1 (an oral model's depot, an IV model's central compartment), folded into
+        that compartment's unit-bolus coefficients: F1 exp(lambda_i (ALAG1 - a_v)) A_i. The engine delivers each
+        such dose at TIME + a_v (a_v the lag's value) with F = 1, so the jets carry the exact derivatives in F1 and
+        ALAG1: a mode decaying from TIME + ALAG1 is exp(lambda_i (ALAG1 - a_v)) times one decaying from TIME + a_v
+        (value 1 at the lag's own value). Doses into compartment 1 are boluses without steady state (nlme/records.mojo
+        `nlme_dose_param_check`)."""
+        var av = jconst[Self.K, Self.T](a_v)
+        comptime for i in range(Self.NM):
+            var c = fj
+            if lag:
+                c = jmul[Self.S](fj, jexp[Self.S](jmul[Self.S](self.lam[i], jsub[Self.S](aj, av))))
+            if self.oral:
+                self.adep[i] = jmul[Self.S](self.adep[i], c)
+            else:
+                self.acen[i] = jmul[Self.S](self.acen[i], c)
+
     def modal_save(mut self):
         comptime for i in range(Self.NM):
             self.kept[i] = self.m[i]
@@ -614,6 +632,23 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         for c in range(n):
             self.dm[c] = Float32(1.0)
             self.ws[rb + c] = Float32(0.0)
+
+    def dose_params(mut self, pv: SIMD[DType.float32, 8], alag_k: Int, f_k: Int):
+        """Lane pmx-gaps-2 (width MKX only, once per subject pass): ALAG1 = pv[alag_k] and F1 = pv[f_k] (structural
+        parameters, jet variables of their own; -1 for one not estimated) on doses into compartment 1: the modal
+        coefficients carry them (`PkModal.scale_first`) and the engine's ALAG of compartment 1 is the lag's value."""
+        var fj = jconst[Self.K, Self.T](Float32(1.0))
+        if f_k >= 0:
+            fj = jvar[Self.K, Self.T](pv[f_k], f_k)
+        var aj = jconst[Self.K, Self.T](Float32(0.0))
+        var a_v = Float32(0.0)
+        if alag_k >= 0:
+            a_v = pv[alag_k]
+            aj = jvar[Self.K, Self.T](a_v, alag_k)
+        self.st.scale_first(fj, aj, a_v, alag_k >= 0)
+        if alag_k >= 0:
+            var n = NLME_DOSE_N if self.st.oral else 1
+            self.dm[n] = a_v
 
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool) -> JetN[Self.K, Self.T]:
         """Row r (rows in order): the concentration at its time, before its own action, when `want` (else zero);

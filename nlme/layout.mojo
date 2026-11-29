@@ -33,6 +33,12 @@ functions of phi (nlme/driver.mojo `nlme_reported`).
 comptime MK = 5      # structural parameters of the one- and two-compartment models (their width)
 comptime MK3 = 7     # the three-compartment models' width
 comptime MKMAX = 8   # spec slots per structural parameter (eta index, eta kind): every width fits
+# lane pmx-gaps-2: THE EXTENDED WIDTH. A fit that asks for what the first two widths do not compile -- the combined
+# error with standard deviations adding (ERROR_COMBINED1), the absorption lag time ALAG1 or the bioavailability F1
+# as estimated parameters (SP_ALAG_K, SP_F_K) -- runs at width MKX (spec word SP_EXT set; the columns pick it once
+# per public call). Only the MKX instantiation compiles that code (`comptime if K == MKX`), so a fit at MK or MK3
+# runs exactly the code it ran before; MKX holds up to 8 structural parameters (a model's own plus ALAG1, F1).
+comptime MKX = 8
 comptime MQ = 5      # random effects (etas)
 comptime MC = 8      # covariate effects
 comptime MZ = MK + MC + MQ   # 18: log thetas, covariate thetas, etas (width MK; `nlme_mz(K)` in general)
@@ -87,7 +93,11 @@ comptime COVMAT_S = 2          # MATRIX=S: 4 S^-1
 # ---- residual error models
 comptime ERROR_ADDITIVE = 0
 comptime ERROR_PROPORTIONAL = 1
-comptime ERROR_COMBINED = 2
+comptime ERROR_COMBINED = 2      # variances add: V = a^2 + b^2 f^2 (NONMEM Y = F + F*EPS(1) + EPS(2); nlmixr2
+                                 # 'combined2', its default)
+# lane pmx-gaps-2: standard deviations add, V = (a + b f)^2 (nlmixr2 'combined1'; NONMEM Y = F + W*EPS(1) with
+# W = THETA(a) + THETA(b)*F and $SIGMA 1 FIX). Width MKX only.
+comptime ERROR_COMBINED1 = 3
 
 # ---- random-effect forms
 comptime ETA_EXPONENTIAL = 0   # P = TV * exp(eta)
@@ -118,6 +128,10 @@ comptime SP_ETA_KIND = 21      # MKMAX words
 comptime SP_COV_PARAM = 29     # MC words
 comptime SP_COV_COL = 37       # MC words
 comptime SP_COV_KIND = 45      # MC words
+# lane pmx-gaps-2: the extended width's words (read only at width MKX)
+comptime SP_EXT = 53           # 1: the fit runs at width MKX
+comptime SP_ALAG_K = 54        # the structural parameter that is ALAG1 (the lag of doses into CMT 1), -1 for none
+comptime SP_F_K = 55           # the structural parameter that is F1 (their bioavailability), -1 for none
 comptime SPEC_WORDS = 56
 
 # ---- float spec words
@@ -261,7 +275,8 @@ def omega_params(q: Int, full: Bool) -> Int:
 
 @always_inline
 def sigma_params(error: Int) -> Int:
-    return 2 if error == ERROR_COMBINED else 1
+    # lane pmx-gaps-2: both combined forms (codes 2, 3) have two
+    return 2 if error >= ERROR_COMBINED else 1
 
 
 @always_inline

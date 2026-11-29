@@ -10,6 +10,7 @@ from nlme.layout import (
     MK, MQ, MC, MZF, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG, SP_P,
     SP_MAXINNER, SP_NCOV, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR, ERROR_ADDITIVE, ERROR_PROPORTIONAL,
+    MKX, SP_ALAG_K, SP_F_K,
 )
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lower_inverse
 
@@ -42,6 +43,8 @@ struct Spec[K: Int](ImplicitlyCopyable, Movable):
     var cov_kind: IVec8
     var cov_ref: Vec8
     var inner_tol: Float32
+    var alag_k: Int        # lane pmx-gaps-2: ALAG1's structural parameter, -1 for none (read at width MKX only)
+    var f_k: Int           # F1's, -1 for none
 
 
 @always_inline
@@ -50,8 +53,11 @@ def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
         Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
         Int(sp[SP_C]), sp[SP_OMFULL] != Int32(0), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
         Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]),
-        IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0), fs[FS_INNER_TOL],
+        IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0), fs[FS_INNER_TOL], -1, -1,
     )
+    comptime if K == MKX:
+        s.alag_k = Int(sp[SP_ALAG_K])
+        s.f_k = Int(sp[SP_F_K])
     for k in range(K):
         s.eta_of[k] = sp[SP_ETA_OF + k]
         s.eta_kind[k] = sp[SP_ETA_KIND + k]

@@ -19,9 +19,12 @@ from nlme.layout import (
     MK, MK3, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
     MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
-    METHOD_SAEM, ERROR_PROPORTIONAL,
+    METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
+    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED,
 )
 from nlme.pk import pk_modes
+from nlme.spec import spec_read, subject_params, NF, NI
+from nlme.subject import resid_var
 from nlme.bounds import (
     NlmeFree, FREE_IDENTITY, FREE_FIXED, FREE_LOWER, FREE_UPPER, FREE_BOTH, nlme_free_x, nlme_free_phi,
     nlme_free_chain,
@@ -270,6 +273,124 @@ def test_rate_form_objective_and_gradient() raises:
     var g = nlme_request(_rate_settings())
     var hg = NlmeHost(g.spec.copy(), g.fs.copy(), pop.records(MODEL_ONE_CMT_RATE, True), g.sh.q, g.sh.p)
     gradient_case(hg, g, 1e-2, 5e-2, "FOCEI, (K, V)")
+
+
+# ---- items 4 and 5: the extended width (ALAG1, F1; the combined error whose sds add) ------------------------------
+
+
+def _oral_dose_settings(method: Int, error: Int) -> NlmeSettings:
+    """One compartment oral (KA 1.2, CL 2, V 20) with ALAG1 0.4 and F1 0.8 estimated, exponential etas on CL and
+    ALAG1 (eta order CL, ALAG1), no covariate."""
+    var st = NlmeSettings(MODEL_ONE_CMT_ORAL, method, error)
+    st.dose_alag = True
+    st.dose_f = True
+    st.theta = f64s(1.2, 2.0, 20.0, 0.4, 0.8)
+    st.eta_of[1] = 0
+    st.eta_of[3] = 1
+    st.q = 2
+    st.omega = f64s(0.09, 0.04)
+    if error == ERROR_PROPORTIONAL:
+        st.sigma = f64s(0.01)
+    else:
+        st.sigma = f64s(0.01, 0.01)
+    st.max_iter = 40
+    st.tol = 1e-7
+    return st^
+
+
+def _oral_population(n: Int) raises -> Population:
+    """Depot doses (CMT 1) of 100 at time 0, the family's observation times."""
+    return Population(n, Float32(100.0), Float32(0.0), Float32(1.0))
+
+
+def test_lag_and_bioavailability_against_the_closed_form() raises:
+    var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    require(req.spec[SP_EXT] == Int32(1) and req.spec[SP_ALAG_K] == Int32(3) and req.spec[SP_F_K] == Int32(4),
+            "the extended width's words")
+    var pop = _oral_population(2)
+    var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), req.sh.q,
+                           req.sh.p)
+    var dg = be.diagnostics(_phi32(req.phi), False, False)
+    var ka = Float64(1.2)
+    var k = Float64(2.0) / Float64(20.0)
+    var c0 = Float64(0.8) * Float64(100.0) * ka / (Float64(20.0) * (ka - k))
+    var times: List[Float64] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
+    for j in range(len(times)):
+        var tt = times[j] - Float64(0.4)
+        var want = c0 * (exp(-k * tt) - exp(-ka * tt))
+        var got = Float64(dg[(1 + j) * DG_STRIDE + DG_PRED])
+        require(abs(got - want) <= 1e-5 * want, "PRED at " + String(times[j]) + ": " + String(got) + " vs "
+                + String(want))
+    # the dose record itself and the time before the lag predict 0
+    require(dg[DG_PRED] == Float32(0.0), "nothing before the lagged dose")
+
+
+def test_lag_and_bioavailability_gradients() raises:
+    var truth = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = _oral_population(12)
+    var sim = NlmeHost[MKX](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q,
+                            truth.sh.p)
+    simulate_into(sim, pop, truth, UInt64(17))
+    for method in [METHOD_FOCEI, METHOD_LAPLACE]:
+        var req = nlme_request(_oral_dose_settings(method, ERROR_PROPORTIONAL))
+        var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q,
+                               req.sh.p)
+        gradient_case(be, req, 1e-2, 5e-2, "ALAG1 and F1, method " + String(method))
+
+
+def test_combined1_gradients() raises:
+    var pop = _population(12)
+    for method in [METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE]:
+        var st = one_cmt_settings(method, ERROR_COMBINED1)
+        st.sigma = f64s(0.04, 0.01)
+        var req = nlme_request(st)
+        require(req.spec[SP_EXT] == Int32(1), "combined1 runs at the extended width")
+        var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+        gradient_case(be, req, 1e-2, 5e-2, "combined1, method " + String(method))
+
+
+def test_combined1_variance() raises:
+    # V = (a + b f)^2 against V = a^2 + b^2 f^2: the extended width's residual variance at one prediction
+    var st = one_cmt_settings(METHOD_FOCEI, ERROR_COMBINED1)
+    st.sigma = f64s(0.04, 0.01)
+    var r1 = nlme_request(st)
+    var s1 = spec_read[MKX](NI(unsafe_from_address=Int(r1.spec.unsafe_ptr())),
+                            NF(unsafe_from_address=Int(r1.fs.unsafe_ptr())))
+    var cov: List[Float32] = [60.0]
+    var phi = _phi32(r1.phi)
+    var par = subject_params(s1, NF(unsafe_from_address=Int(phi.unsafe_ptr())),
+                             NF(unsafe_from_address=Int(cov.unsafe_ptr())))
+    var f = Float32(3.0)
+    var want = (Float64(0.2) + Float64(0.1) * Float64(3.0)) ** 2
+    require(abs(Float64(resid_var(s1, par, f)) - want) <= 1e-5 * want, "combined1 variance "
+            + String(resid_var(s1, par, f)))
+    st.error = ERROR_COMBINED
+    var r2 = nlme_request(st)
+    require(r2.spec[SP_EXT] == Int32(0), "combined2 stays at the first width")
+
+
+def test_dose_parameter_refusals() raises:
+    # an infusion into CMT 1 with F1 estimated
+    var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = Population(3, Float32(100.0), Float32(50.0), Float32(1.0))
+    try:
+        _ = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT_ORAL, True), req)
+    except error:
+        require("bolus without SS" in String(error), "the refusal names the rule: " + String(error))
+        return
+    raise Error("an infusion into CMT 1 with ALAG1 / F1 estimated was not refused")
+
+
+def test_too_many_structural_parameters() raises:
+    var st = NlmeSettings(MODEL_THREE_CMT_ORAL, METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.dose_alag = True
+    st.dose_f = True
+    st.theta = f64s(1.0, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0, 0.4, 0.8)
+    st.eta_of[1] = 0
+    st.q = 1
+    st.omega = f64s(0.09)
+    st.sigma = f64s(0.01)
+    _refused(st, "at most 8 structural parameters")
 
 
 def main() raises:

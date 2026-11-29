@@ -5,8 +5,8 @@
 Lane pmx-gaps-1: every operation picks the backend's derivative width once per public call from the model code
 (nlme/layout.mojo `model_width`: MK for the one- and two-compartment models, MK3 for the three-compartment ones) and
 runs that instantiation; the width is never tested inside a pass."""
-from nlme.layout import SP_METHOD, SP_MODEL, METHOD_FOCEI, MK, MK3, model_width
-from nlme.records import NlmeRecords
+from nlme.layout import SP_METHOD, SP_MODEL, METHOD_FOCEI, MK, MK3, model_width, MKX, SP_EXT, SP_ALAG_K, SP_F_K
+from nlme.records import NlmeRecords, nlme_dose_param_check
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest, nlme_fit_on, nlme_predict_on, nlme_simulate_on
 from nlme.host_backend import NlmeHost
@@ -18,6 +18,18 @@ from nlme.saem_host import SaemHost
 @always_inline
 def _three(req: NlmeRequest) -> Bool:
     return model_width(Int(req.spec[SP_MODEL])) == MK3
+
+
+@always_inline
+def _ext(req: NlmeRequest) -> Bool:
+    """Lane pmx-gaps-2: the extended width MKX (nlme/layout.mojo SP_EXT), tested once per public call."""
+    return req.spec[SP_EXT] != Int32(0)
+
+
+def _ext_records(rec: NlmeRecords, req: NlmeRequest) raises:
+    """The extended width's admission (ALAG1 / F1: boluses into CMT 1 only)."""
+    if Int(req.spec[SP_ALAG_K]) >= 0 or Int(req.spec[SP_F_K]) >= 0:
+        nlme_dose_param_check(rec)
 
 
 def _host_fit[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
@@ -54,24 +66,36 @@ def _host_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: SaemSetti
 struct NlmeHostColumn(NlmeColumn):
     @staticmethod
     def fit(var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _host_fit[MKX](rec^, req)
         if _three(req):
             return _host_fit[MK3](rec^, req)
         return _host_fit[MK](rec^, req)
 
     @staticmethod
     def predict(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _host_predict[MKX](rec^, req)
         if _three(req):
             return _host_predict[MK3](rec^, req)
         return _host_predict[MK](rec^, req)
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _host_simulate[MKX](rec^, req)
         if _three(req):
             return _host_simulate[MK3](rec^, req)
         return _host_simulate[MK](rec^, req)
 
     @staticmethod
     def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+        if _ext(req):
+            _ext_records(rec, req)
+            return _host_fit_saem[MKX](rec^, req, st)
         if _three(req):
             return _host_fit_saem[MK3](rec^, req, st)
         return _host_fit_saem[MK](rec^, req, st)

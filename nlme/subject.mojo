@@ -59,6 +59,7 @@ from nlme.layout import (
     RF_TIME, RF_DV, RF_STRIDE, RI_EVID, RI_STRIDE,
     EVID_OBS, WS_STRIDE, WS_STRIDE3, W_F, W_F0, W_FZ,
     OUT_STRIDE, OUT_LO, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
+    MKX, ERROR_COMBINED1,
 )
 from nlme.small_linalg import (
     Mat5, Vec8, mat5_zero, chol5, chol_logdet, chol_solve, chol_inverse, matvec5, dot5, quad5, lu_solve5,
@@ -152,9 +153,17 @@ def subject_dose[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K], rf:
     """The subject's records [r0, r1) ready to run through the dosing-event engine at the individual parameters
     `ind` (jets of width K and order 1 + `S`, or third order for a third-order T): `record(r)` in row order gives
     each observation's concentration (nlme/pk.mojo `SubjectDose`); `every_row` runs the rows after the last
-    observation too (PRED and IPRED of every record)."""
-    return SubjectDose[K, T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1,
-                                every_row)
+    observation too (PRED and IPRED of every record). Lane pmx-gaps-2: at width MKX only, the estimated lag time
+    and bioavailability of doses into CMT 1 (`SubjectDose.dose_params`, once per subject pass)."""
+    comptime if K == MKX:
+        var dose = SubjectDose[K, T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1,
+                                        every_row)
+        if s.alag_k >= 0 or s.f_k >= 0:
+            dose.dose_params(ind.pv, s.alag_k, s.f_k)
+        return dose^
+    else:
+        return SubjectDose[K, T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1,
+                                    every_row)
 
 
 @always_inline
@@ -172,19 +181,34 @@ def eta_grad[K: Int, //](s: Spec[K], ind: Indiv[K], f: JetN[K, 1]) -> Vec8:
 
 @always_inline
 def resid_var[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32) -> Float32:
-    """V(f) = sd_add^2 + sd_prop^2 f^2 (a term is zero when its model has none)."""
+    """V(f) = sd_add^2 + sd_prop^2 f^2 (a term is zero when its model has none); lane pmx-gaps-2, at width MKX
+    only: (sd_add + sd_prop f)^2 for the combined error whose standard deviations add."""
+    comptime if K == MKX:
+        if s.error == ERROR_COMBINED1:
+            return sqr(ad(par.sd_add, ml(par.sd_prop, f)))
     return ad(sqr(par.sd_add), ml(sqr(par.sd_prop), sqr(f)))
 
 
 @always_inline
-def _vf[K: Int, //](par: SubjectParams[K], f: Float32) -> Float32:
-    """dV/df = 2 sd_prop^2 f."""
+def _vf[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32) -> Float32:
+    """dV/df = 2 sd_prop^2 f (lane pmx-gaps-2, width MKX: 2 sd_prop (sd_add + sd_prop f) for ERROR_COMBINED1; the
+    second derivative 2 sd_prop^2 is the same for both combined forms)."""
+    comptime if K == MKX:
+        if s.error == ERROR_COMBINED1:
+            return ml(Float32(2.0), ml(par.sd_prop, ad(par.sd_add, ml(par.sd_prop, f))))
     return ml(Float32(2.0), ml(sqr(par.sd_prop), f))
 
 
 @always_inline
 def _sig_vs[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, which: Int) -> Float32:
-    """dV / d log sd for the sigma parameter `which` (phi order)."""
+    """dV / d log sd for the sigma parameter `which` (phi order). Lane pmx-gaps-2, width MKX, ERROR_COMBINED1:
+    2 sd_add (sd_add + sd_prop f) and 2 sd_prop f (sd_add + sd_prop f)."""
+    comptime if K == MKX:
+        if s.error == ERROR_COMBINED1:
+            var w = ad(par.sd_add, ml(par.sd_prop, f))
+            if which == 1:
+                return ml(Float32(2.0), ml(ml(par.sd_prop, f), w))
+            return ml(Float32(2.0), ml(par.sd_add, w))
     var prop = (s.error == ERROR_PROPORTIONAL) or (s.error != ERROR_ADDITIVE and which == 1)
     if prop:
         return ml(Float32(2.0), ml(sqr(par.sd_prop), sqr(f)))
@@ -193,7 +217,13 @@ def _sig_vs[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, which: In
 
 @always_inline
 def _sig_vfs[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, which: Int) -> Float32:
-    """d(dV/df) / d log sd: 4 sd_prop^2 f for the proportional sd, 0 otherwise."""
+    """d(dV/df) / d log sd: 4 sd_prop^2 f for the proportional sd, 0 otherwise. Lane pmx-gaps-2, width MKX,
+    ERROR_COMBINED1: 2 sd_prop sd_add for the additive sd, 2 sd_prop (sd_add + 2 sd_prop f) for the proportional."""
+    comptime if K == MKX:
+        if s.error == ERROR_COMBINED1:
+            if which == 1:
+                return ml(Float32(2.0), ml(par.sd_prop, ad(par.sd_add, ml(Float32(2.0), ml(par.sd_prop, f)))))
+            return ml(Float32(2.0), ml(par.sd_prop, par.sd_add))
     var prop = (s.error == ERROR_PROPORTIONAL) or (s.error != ERROR_ADDITIVE and which == 1)
     if prop:
         return ml(Float32(4.0), ml(sqr(par.sd_prop), f))
@@ -236,7 +266,7 @@ def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
         if interaction:
             var v = resid_var(s, par, f)
             var iv = dv(Float32(1.0), v)
-            var vf = _vf(par, f)
+            var vf = _vf(s, par, f)
             var r2iv = ml(sqr(rr), iv)
             lj = ad(r2iv, lg(v))
             a = ad(ml(Float32(-2.0), ml(rr, iv)), ml(sb(iv, ml(r2iv, iv)), vf))
@@ -393,7 +423,7 @@ def obs_terms[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, f0: Flo
     if interaction:
         var v = resid_var(s, par, f)
         var iv = dv(Float32(1.0), v)
-        var vf = _vf(par, f)
+        var vf = _vf(s, par, f)
         var vff = ml(Float32(2.0), sqr(par.sd_prop))
         var iv2 = sqr(iv)
         var iv3 = ml(iv2, iv)
@@ -418,7 +448,7 @@ def obs_terms[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, f0: Flo
     var r2 = sqr(rr)
     var lj = ad(ml(r2, iv), lg(v0))
     return ObsTerms(lj, ml(Float32(-2.0), ml(rr, iv)), ml(Float32(2.0), iv), iv, Float32(0.0),
-                    sb(iv, ml(r2, iv2)), ml(Float32(2.0), ml(rr, iv2)), -iv2, rr, iv, _vf(par, f0), f0)
+                    sb(iv, ml(r2, iv2)), ml(Float32(2.0), ml(rr, iv2)), -iv2, rr, iv, _vf(s, par, f0), f0)
 
 
 @always_inline
@@ -997,7 +1027,7 @@ def _subject_fo[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r
         var v0 = resid_var(s, par, f)
         var iv = dv(Float32(1.0), v0)
         var iv2 = sqr(iv)
-        var vf = _vf(par, f)
+        var vf = _vf(s, par, f)
         var g = Vec8(0.0)
         for a in range(s.q):
             g[a] = scratch[base + W_FZ + s.zf + a]

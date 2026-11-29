@@ -84,7 +84,34 @@ def test_parameterization_names_and_fit():
     assert np.asarray(k.simulate(ids, t, AMT=amt, seed=1)).shape == ids.shape
 
 
+def test_combined_error_forms():
+    ids, t, amt, wt, dv = _data()
+    a = _model(error="combined", sigma=[0.04, 0.01]).fit(ids, t, dv, AMT=amt)
+    b = _model(error="combined2", sigma=[0.04, 0.01]).fit(ids, t, dv, AMT=amt)
+    assert a.ofv_ == b.ofv_ and np.array_equal(a.theta_, b.theta_)  # 'combined2' is the same form
+    c = _model(error="combined1", sigma=[0.04, 0.01]).fit(ids, t, dv, AMT=amt)
+    assert np.asarray(c.sigma_).shape == (2,) and np.isfinite(c.ofv_) and c.ofv_ != a.ofv_
+
+
+def test_dose_parameters():
+    ids, t, amt, wt, dv = _data()
+    m = _model(model="one_compartment_oral", theta=[1.2, 2.0, 20.0, 0.3, 0.8], omega=[0.09, 0.04],
+               eta=["CL", "ALAG1"], dose_parameters=["ALAG1", "F1"], theta_bounds=[None, None, None, None, (0, 1)])
+    sim = m.simulate(ids, t, AMT=amt, CMT=np.where(amt > 0, 1, 0).astype(np.float32), seed=2)
+    assert np.isnan(sim[t == 0]).all() and np.isfinite(sim[t > 0]).all()
+    m.fit(ids, t, sim, AMT=amt, CMT=np.where(amt > 0, 1, 0).astype(np.float32))
+    assert np.asarray(m.theta_).shape == (5,) and 0.0 < m.theta_[4] < 1.0
+    with pytest.raises(ValueError, match="bolus without SS"):
+        _model(model="one_compartment_oral", theta=[1.2, 2.0, 20.0, 0.8], omega=[0.09, 0.04], eta=["CL", "V"],
+               dose_parameters=["F1"]).fit(ids, t, sim, AMT=amt, RATE=np.where(amt > 0, 50, 0).astype(np.float32))
+
+
 @pytest.mark.parametrize("kw, error, text", [
+    (dict(error="combined3"), ValueError, "'combined1'"),
+    (dict(dose_parameters="ALAG1"), TypeError, "sequence of names"),
+    (dict(dose_parameters=["TLAG"]), ValueError, "'ALAG1' and 'F1'"),
+    (dict(dose_parameters=["F1", "f1"]), ValueError, "F1 twice"),
+    (dict(dose_parameters=["F1"]), ValueError, "theta must have 3 values"),
     (dict(parameterization="trans3"), ValueError, "parameterization must be"),
     (dict(parameterization=2), TypeError, "must be a string"),
     (dict(model="two_compartment", theta=[2.0, 10.0, 3.0, 30.0], omega=[0.1, 0.1],

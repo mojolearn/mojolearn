@@ -3,7 +3,7 @@
 # LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/_pmx_estimator.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): ten small fits (lane pmx-gaps-1 added two, lane pmx-gaps-2 three), each path once,
+# LIGHT (AGENTS.md "Verification has light fixtures"): twelve small fits (lane pmx-gaps-1 added two, lane pmx-gaps-2 five), each path once,
 # six subjects each, the outer iterations capped (max_iter 2, lane fixtures-light-2; was 4) so each fit stops
 # after a few steps:
 #   nlme_focei_  one compartment, IV bolus with an additional dose (ADDL 1, II 12), FOCEI, proportional error, a
@@ -23,6 +23,9 @@
 #                exponent fixed at 0.75 and OMEGA_V fixed, the covariance step over the free parameters
 #   nlme_rate_   (lane pmx-gaps-2) two compartments in the rate-constant form (K, V1, K12, K21), FOCE
 #   nlme_kcl_    (lane pmx-gaps-2) one compartment oral by (KA, K, CL), FO, no covariance step
+#   nlme_dosepar_ (lane pmx-gaps-2) one compartment oral, ALAG1 and F1 estimated (an eta on ALAG1, F1 in (0, 1)),
+#                FOCEI: the extended width 8
+#   nlme_combined1_ (lane pmx-gaps-2) one compartment, the combined error whose sds add, Laplace, width 8
 # The observations are simulated by the estimator itself (`simulate`: Mojo, fixed seeds, from the initial
 # estimates); the record designs below are plain arrays.
 
@@ -74,7 +77,7 @@ def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
 
 @lane("nlme")
 def _(ml, X, yc, yr, Xh=None):
-    """Ten small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
+    """Twelve small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
     model, Laplace; FOCEI and Laplace on the three-compartment models; bolus with ADDL, oral steady state, infusion;
     the three covariance forms), observations simulated by the estimator from fixed
     seeds; estimates, OFV, EBEs, predictions, CWRES, shrinkage and standard errors digested."""
@@ -118,6 +121,15 @@ def _(ml, X, yc, yr, Xh=None):
     _nlme_case(ml, "nlme_kcl_", parts, _nlme_design(6, cmt=1.0), 149, covariance=False,
                model="one_compartment_oral", parameterization="rate_clearance", method="fo", theta=[1.2, 0.1, 2.0],
                omega=[0.1, 0.05, 0.09], sigma=[0.05], error="additive")
+    # lane pmx-gaps-2, the extended width (8): ALAG1 and F1 estimated (an eta on ALAG1), FOCEI; and the combined
+    # error whose standard deviations add, Laplace
+    _nlme_case(ml, "nlme_dosepar_", parts, _nlme_design(6, cmt=1.0), 151,
+               model="one_compartment_oral", method="focei", theta=[1.2, 2.0, 20.0, 0.3, 0.8], omega=[0.09, 0.04],
+               eta=["CL", "ALAG1"], sigma=[0.01], error="proportional", dose_parameters=["ALAG1", "F1"],
+               theta_bounds=[None, None, None, None, (0.0, 1.0)])
+    _nlme_case(ml, "nlme_combined1_", parts, _nlme_design(6), 157, covariance=False,
+               model="one_compartment", method="laplace", theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.04, 0.01],
+               error="combined1")
     return _fit(parts)
 
 

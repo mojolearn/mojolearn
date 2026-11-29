@@ -70,7 +70,8 @@ class NonlinearMixedEffects:
         ``'three_compartment_oral'`` (KA, CL, V1, Q2, V2, Q3, V3; ADVAN12).
         Oral models dose into the depot (CMT 1) and may also dose the central
         compartment (CMT 2); observations are central concentrations.
-        Bioavailability is 1 and there is no lag time. At most 30 parameters
+        Bioavailability is 1 and there is no lag time unless
+        ``dose_parameters`` estimates them. At most 30 parameters
         are estimated in all (THETA, covariate effects, OMEGA and SIGMA).
     method : {'focei', 'foce', 'fo', 'laplace', 'saem'}, default='focei'
         First-order conditional estimation with interaction, without
@@ -96,8 +97,14 @@ class NonlinearMixedEffects:
         How each random effect enters its parameter: ``'exponential'``
         (P = TV exp(eta)), ``'additive'`` (P = TV + eta) or
         ``'proportional'`` (P = TV (1 + eta)).
-    error : {'proportional', 'additive', 'combined'}, default='proportional'
-        Residual error model: variance sigma_add + sigma_prop f^2.
+    error : {'proportional', 'additive', 'combined', 'combined2', 'combined1'}, default='proportional'
+        Residual error model. ``'combined'`` (or ``'combined2'``): the
+        variances add, variance sigma_add + sigma_prop f^2 (NONMEM's
+        ``Y = F + F*EPS(1) + EPS(2)``; nlmixr2's ``add + prop`` with its
+        default ``addProp='combined2'``). ``'combined1'``: the standard
+        deviations add, sd = a + b f with ``sigma = [a**2, b**2]`` (nlmixr2's
+        ``'combined1'``; NONMEM's ``W = THETA(a) + THETA(b)*F``,
+        ``Y = F + W*EPS(1)``, ``$SIGMA 1 FIX``).
     covariates : sequence of tuples or None, default=None
         Covariate effects on typical values, each
         ``(parameter, column, kind, reference, initial)``: ``column`` indexes
@@ -235,6 +242,16 @@ class NonlinearMixedEffects:
         V = CL / K, for the one-compartment models only: (K, CL) and
         (KA, K, CL), the form of nlme's ``SSfol``. The same closed forms; only
         which quantities carry THETAs and random effects changes.
+    dose_parameters : sequence of {'ALAG1', 'F1'} or None, default=None
+        Estimate the lag time (``'ALAG1'``) and the bioavailability
+        (``'F1'``) of doses into compartment 1 (an oral model's depot, an IV
+        model's central compartment), as NONMEM's ``ALAG1`` and ``F1``. Each
+        named one becomes a structural parameter after the model's own
+        (ALAG1 first): give its initial value in ``theta``; ``eta``,
+        ``covariates``, ``theta_bounds`` (for example ``(0, 1)`` on F1) and
+        ``theta_fixed`` name it as any other. Every dose into compartment 1
+        must then be a bolus without steady state (an infusion's duration or a
+        steady state would depend on them as well); such records are refused.
 
     Attributes
     ----------
@@ -333,7 +350,7 @@ class NonlinearMixedEffects:
                  target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=1e-4,
                  n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None,
                  covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None,
-                 parameterization="clearance"):
+                 parameterization="clearance", dose_parameters=None):
         # Stored by the native owner; validated at fit.
         return _NLME(self, _OP_INITIALIZE, (model, method, theta, omega, sigma, eta, eta_model, error, covariates,
                                             max_iter, tol, max_inner_iter, covariance, covariance_matrix, device,
@@ -342,7 +359,7 @@ class NonlinearMixedEffects:
                                             n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter,
                                             optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds,
                                             theta_fixed, covariate_bounds, covariate_fixed, omega_fixed,
-                                            sigma_fixed, parameterization), _CONTEXT)
+                                            sigma_fixed, parameterization, dose_parameters), _CONTEXT)
 
     def fit(self, ID, TIME, DV, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
             ADDL=None, COV=None):

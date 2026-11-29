@@ -45,7 +45,7 @@ from nlme.layout import (
     MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL,
     METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, METHOD_SAEM, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE,
-    ERROR_PROPORTIONAL, ERROR_COMBINED,
+    ERROR_PROPORTIONAL, ERROR_COMBINED, ERROR_COMBINED1,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
     DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params, sigma_params, model_is_oral,
     MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
@@ -78,7 +78,7 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 #: family's 15 (lane nlme-2's covariance_matrix and device included), then
 #: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5), then the
 #: bounds, fixed parameters and parameterization (lane pmx-gaps-2; the names in `_nlme_initialize`).
-comptime NLME_PMX2_PARAMETERS = 7
+comptime NLME_PMX2_PARAMETERS = 8
 comptime NLME_PARAMETERS = 15 + SAEM_PARAMETERS + NLME_PMX2_PARAMETERS
 
 
@@ -230,13 +230,20 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
         error = ERROR_ADDITIVE
     elif ename == "proportional":
         error = ERROR_PROPORTIONAL
-    elif ename == "combined":
+    elif ename == "combined" or ename == "combined2":
+        # variances add (NONMEM Y = F + F*EPS(1) + EPS(2); nlmixr2 'combined2', its default); 'combined2' an alias
         error = ERROR_COMBINED
+    elif ename == "combined1":
+        # lane pmx-gaps-2: standard deviations add (nlmixr2 'combined1'): the extended width
+        error = ERROR_COMBINED1
     else:
-        raise Error("ValueError: error must be 'additive', 'proportional' or 'combined', not '" + ename + "'")
+        raise Error("ValueError: error must be 'additive', 'proportional', 'combined' (or 'combined2', variances add) "
+                    "or 'combined1' (standard deviations add), not '" + ename + "'")
     var st = NlmeSettings(model, method, error)
     var names = _param_names(model)
-    var k = model_params(model)
+    # lane pmx-gaps-2: ALAG1 and F1 (doses into CMT 1) as estimated parameters, named after the model's own
+    _dose_parameters(py_attr(model_obj, "dose_parameters"), st, names)
+    var k = len(names)
     for req_name in ["theta", "omega", "sigma"]:  # driver-loop: over the three required initial estimates
         if py_attr(model_obj, String(req_name)) is None:
             raise Error("ValueError: " + String(req_name) + " (initial estimates) is required")
@@ -338,6 +345,32 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
     var host = _device_host[HAS_GPU](py_attr(model_obj, "device"))
     var req = nlme_request(st)
     return _Parsed(req^, model, k, q, ncov_needed, host)
+
+
+def _dose_parameters(value: PythonObject, mut st: NlmeSettings, mut names: List[String]) raises:
+    """`dose_parameters`: None, or names among 'ALAG1' (the lag time of doses into CMT 1) and 'F1' (their
+    bioavailability), case-insensitive, each at most once. They become structural parameters after the model's own,
+    ALAG1 first (theta, eta, covariates and the bounds name them so); lane pmx-gaps-2."""
+    if value is None:
+        return
+    if _is_str(value):
+        raise Error("TypeError: dose_parameters must be None or a sequence of names ('ALAG1', 'F1')")
+    for i in range(_len(value)):  # driver-loop: over at most two names
+        var w = _str(py_item(value, PythonObject(i)), "each dose_parameters name")
+        if w == "alag1":
+            if st.dose_alag:
+                raise Error("ValueError: dose_parameters names ALAG1 twice")
+            st.dose_alag = True
+        elif w == "f1":
+            if st.dose_f:
+                raise Error("ValueError: dose_parameters names F1 twice")
+            st.dose_f = True
+        else:
+            raise Error("ValueError: dose_parameters takes 'ALAG1' and 'F1' (doses into CMT 1), not '" + w + "'")
+    if st.dose_alag:
+        names.append("ALAG1")
+    if st.dose_f:
+        names.append("F1")
 
 
 def _is_bool(value: PythonObject) raises -> Bool:
@@ -554,7 +587,7 @@ def _nlme_initialize(model: PythonObject, args: PythonObject) raises -> PythonOb
     saem_parameter_names(names)
     # lane pmx-gaps-2: the bounds and fixed parameters, after SAEM's (the constructor's order)
     for nm in ["theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
-               "sigma_fixed", "parameterization"]:  # driver-loop: over the constructor's parameter names
+               "sigma_fixed", "parameterization", "dose_parameters"]:  # driver-loop: over the constructor's parameter names
         names.append(String(nm))
     for i in range(NLME_PARAMETERS):  # driver-loop: over the constructor's parameters
         py_setattr(model, names[i], py_item(args, PythonObject(i)))
