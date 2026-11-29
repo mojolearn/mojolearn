@@ -1,46 +1,62 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The door of the statistics functions (lane stats-kit-1, 2026-11-29), reached from
-bindings/prep_owner_native_door.mojo after every older operation code: `mannwhitneyu`, `ranksums`, `wilcoxon`,
-`ttest_ind`, `ttest_rel`, `ttest_1samp`, `false_discovery_control`, `multipletests`.
+"""The door of the statistics functions (lane stats-kit-1, 2026-11-29; its own family since lane stats-kit-2):
+`mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`, `ttest_rel`, `ttest_1samp`, `false_discovery_control`,
+`multipletests` and `TtestResult.confidence_interval`, reached from the family's one entry
+(bindings/stats_family_door.mojo `x_stats_call`).
 
 UNPACK: the method words (SciPy's and statsmodels' names and refusals), each array as float32 words with the
-strides of its axis (`admit_f32`, NaN admitted: nan_policy decides), the sizes checks of the exact methods.
-RUN: ONE x_prep program (bindings/stats_tests_run.mojo; units x_prep/stats_tests.mojo and rank_genes_groups'
-x_prep/markers.mojo): the operands go to the device once, every feature (or p-value) is a unit. PACK: the result
-object the Python made (statistic, pvalue and the test's other attributes, a float for one feature, a float32
-Array for many) or the corrections' arrays; nan_policy='raise' refuses from the program's NaN flag.
+strides of its axis (`admit_f32`, NaN admitted: nan_policy decides), the sizes checks of the exact methods; the
+corrections' p-values as float64 words. RUN: for a test ONE x_prep program (bindings/stats_tests_run.mojo; units
+x_prep/stats_tests.mojo and rank_genes_groups' x_prep/markers.mojo): the operands go to the device once, every
+feature is a unit, and the program returns each feature's statistic and THE TAIL WORDS; then the float64 tails,
+once per feature on the host (`_rank_tails`, `_t_tails`: core/tails64.mojo, the features split across the host
+cores), the documented final small step, O(features), never over samples. The corrections are core/padjust64.mojo
+on the float64 p-values, one set per task, no program. PACK: the result object the Python made (statistic, pvalue
+and the test's other attributes, a float for one feature, a float64 Array for many: every value SciPy returns as
+float64 is float64, the statistics widened once from their float32 words) or the corrections' arrays;
+nan_policy='raise' refuses from the program's NaN flag.
 
-Every value is computed in the program: the door does arithmetic only on the method parameters (the exact
-methods' size bounds, the trimmed counts int(m * trim), Benjamini-Yekutieli's sum 1/i, the Sidak and Bonferroni
-levels of alpha), never on the data.
+Every value is computed natively: the door does arithmetic only on the method parameters (the exact methods' size
+bounds, the trimmed counts int(m * trim), Benjamini-Yekutieli's sum 1/i, the Sidak and Bonferroni levels of alpha)
+and the tails of the program's results. No module state.
 """
+from std.memory import bitcast
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.admitted_input_unpack import admit_f32, AdmittedX
+from bindings.admitted_family_door import admit_family_f64
+from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.prep_encode_native_door import EncProg, _default_mode, _iword
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
-from bindings.prep_keys_unpack import (
-    PREP_OPN_STATS_MANNWHITNEYU, PREP_OPN_STATS_RANKSUMS, PREP_OPN_STATS_WILCOXON, PREP_OPN_STATS_TTEST_IND,
-    PREP_OPN_STATS_TTEST_REL, PREP_OPN_STATS_TTEST_1SAMP, PREP_OPN_STATS_FDR, PREP_OPN_STATS_MULTIPLETESTS,
+from core.host_parallel import host_parallelize
+from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
+from core.padjust64 import (
+    padjust_set, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
 )
+from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
-    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, fdr_stage,
-    multitest_stage, MT_BONFERRONI, MT_SIDAK, MT_HOLM, MT_HOLM_SIDAK, MT_FDR_BH, MT_FDR_BY,
+    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
     ST_M_AUTO, ST_F_FITS, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
-    ST_SR_EXACT_MAX, st_binom_fits,
+    ST_SR_EXACT_MAX, ST_TAIL_EXACT, st_binom_fits,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 comptime _NP_PROPAGATE = 0
 comptime _NP_OMIT = 1
 comptime _NP_RAISE = 2
+
+#: features per host task of the float64 tails (a few microseconds of series each: enough per task to cover the
+#: pool's hand-off, small enough that a wide batch fills every core)
+comptime _TAIL_CHUNK = 256
 
 
 # ---------------------------------------------------------------- UNPACK: the parameters
@@ -132,23 +148,26 @@ struct _Layout(Copyable, Movable):
     var axis: Int
 
 
-def _layout(x: AdmittedX, ax: _Axis, who: String, name: String) raises -> _Layout:
-    var nd = x.ndim
+def _layout_of(rows: Int, cols: Int, nd: Int, ax: _Axis, who: String, name: String) raises -> _Layout:
     if ax.flat or nd < 2:
         if not ax.flat and nd == 1 and ax.which != 0 and ax.which != -1:
             raise Error("ValueError: " + who + ": axis " + String(ax.which) + " is out of bounds for the 1-D `"
                         + name + "`")
-        return _Layout(x.rows * x.cols, 1, 1, 0, nd, -1)
+        return _Layout(rows * cols, 1, 1, 0, nd, -1)
     var a = ax.which
     if a == -2:
         a = 0
     elif a == -1:
         a = 1
     if a == 0:
-        return _Layout(x.rows, x.cols, x.cols, 1, nd, 0)
+        return _Layout(rows, cols, cols, 1, nd, 0)
     if a == 1:
-        return _Layout(x.cols, x.rows, 1, x.cols, nd, 1)
+        return _Layout(cols, rows, 1, cols, nd, 1)
     raise Error("ValueError: " + who + ": axis " + String(ax.which) + " is out of bounds for the 2-D `" + name + "`")
+
+
+def _layout(x: AdmittedX, ax: _Axis, who: String, name: String) raises -> _Layout:
+    return _layout_of(x.rows, x.cols, x.ndim, ax, who, name)
 
 
 def _operand(value: PythonObject, name: String, who: String, context: PythonObject) raises -> AdmittedX:
@@ -178,22 +197,75 @@ def _shape(lay: _Layout, keepdims: Bool) -> PythonObject:
     return Python.tuple(lay.d, 1)
 
 
-# ---------------------------------------------------------------- PACK
+# ---------------------------------------------------------------- RUN: the float64 tails
 
 
 def _arena(ran: PythonObject) raises -> Int:
     return Int(py=ran[0][1])
 
 
-def _block(ran: PythonObject, at: Int, d: Int, shape: PythonObject, mut mods: NativeModules,
-           context: PythonObject) raises -> PythonObject:
-    """d float32 result words at arena word `at`: one Python float when `shape` is None, else a float32 Array of
-    `shape` (one copy of the words)."""
-    var words = _F32P(unsafe_from_address=_arena(ran) + 4 * at)
+@always_inline
+def _i64(arena: Int, at: Int) -> Int:
+    """The 64-bit integer at arena words at, at + 1 (low, high: `_sti64`, x_prep/stats_tests.mojo)."""
+    var w = _U32P(unsafe_from_address=arena)
+    var u = (UInt64(w[at + 1]) << UInt64(32)) | UInt64(w[at])
+    return Int(bitcast[DType.int64](u))
+
+
+def _tail_tasks(d: Int) -> Int:
+    return (d + _TAIL_CHUNK - 1) // _TAIL_CHUNK
+
+
+def _rank_tails(arena: Int, out: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P, z: _F64P):
+    """A rank test's float64 outputs from THE TAIL WORDS, feature c of d: stat[c] and z[c] the float32 statistic and
+    z widened, pv[c] the exact count ratio (kind ST_TAIL_EXACT) or the normal tail of z by the alternative (NaN for
+    a NaN z). Chunks of _TAIL_CHUNK features across the host cores; each feature's words are read once."""
+    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm stat, imm pv, imm z}:
+        var words = _F32P(unsafe_from_address=arena)
+        var lo = i * _TAIL_CHUNK
+        var hi = min(d, lo + _TAIL_CHUNK)
+        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
+            stat[c] = Float64(words[out + c])
+            var zc = Float64(words[out + 2 * d + c])
+            z[c] = zc
+            if Int(_U32P(unsafe_from_address=arena)[out + d + c]) == ST_TAIL_EXACT:
+                pv[c] = ratio_p(_i64(arena, out + 3 * d + 4 * c), _i64(arena, out + 3 * d + 4 * c + 2))
+            else:
+                pv[c] = normal_p(zc, alt)
+
+    host_parallelize(task, _tail_tasks(d))
+
+
+def _t_tails(arena: Int, out: Int, d: Int, alt: Int, vals: _F64P):
+    """A t-test's float64 outputs, five blocks of d (statistic, p-value, df, standard error, estimate): the float32
+    words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores."""
+    def task(i: Int) {imm arena, imm out, imm d, imm alt, imm vals}:
+        var words = _F32P(unsafe_from_address=arena)
+        var lo = i * _TAIL_CHUNK
+        var hi = min(d, lo + _TAIL_CHUNK)
+        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
+            var t = Float64(words[out + c])
+            var df = Float64(words[out + 2 * d + c])
+            vals[c] = t
+            vals[d + c] = student_p(t, df, alt)
+            vals[2 * d + c] = df
+            vals[3 * d + c] = Float64(words[out + 3 * d + c])
+            vals[4 * d + c] = Float64(words[out + 4 * d + c])
+
+    host_parallelize(task, _tail_tasks(d))
+
+
+# ---------------------------------------------------------------- PACK
+
+
+def _f64_block(values: List[Float64], at: Int, d: Int, shape: PythonObject, mut mods: NativeModules,
+               context: PythonObject) raises -> PythonObject:
+    """d float64 values from values[at]: one Python float when `shape` is None, else a float64 Array of `shape`
+    (one copy)."""
     if shape is None:
-        return PythonObject(Float64(words[0]))
-    var flat = _py_array(mods.module("array"), "f", words.bitcast[UInt8](), d * 4)
-    return _xc_array(flat, shape, "<f4", "f", context)
+        return PythonObject(values[at])
+    var flat = _py_array(mods.module("array"), "d", (values.unsafe_ptr() + at).bitcast[UInt8](), d * 8)
+    return _xc_array(flat, shape, "<f8", "d", context)
 
 
 def _raise_nan(ran: PythonObject, plan: StPlan, policy: Int) raises:
@@ -205,15 +277,26 @@ def _run_entries(context: PythonObject) raises -> PythonObject:
     return _entries(_default_mode(context), context)
 
 
+def _publish_rank(result: PythonObject, ran: PythonObject, plan: StPlan, d: Int, alt: Int, shape: PythonObject,
+                  zstat: Bool, mut mods: NativeModules, context: PythonObject) raises:
+    var vals = List[Float64](length=3 * d, fill=0.0)
+    var base = vals.unsafe_ptr()
+    _rank_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(base)),
+                _F64P(unsafe_from_address=Int(base) + 8 * d), _F64P(unsafe_from_address=Int(base) + 16 * d))
+    py_setattr(result, "statistic", _f64_block(vals, 0, d, shape, mods, context))
+    py_setattr(result, "pvalue", _f64_block(vals, d, d, shape, mods, context))
+    if zstat:
+        py_setattr(result, "zstatistic", _f64_block(vals, 2 * d, d, shape, mods, context))
+
+
 # ---------------------------------------------------------------- the rank tests
 
 
-def _rank_sum(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
+def stats_rank_sum(mwu: Bool, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """mannwhitneyu: args = (result, device, x, y, use_continuity, alternative, axis, method, nan_policy,
     keepdims); ranksums: (result, device, x, y, alternative, axis, nan_policy, keepdims)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
-    var mwu = op == PREP_OPN_STATS_MANNWHITNEYU
     var who = String("mannwhitneyu") if mwu else String("ranksums")
     var cont = False
     var alt: Int
@@ -258,7 +341,7 @@ def _rank_sum(op: Int, args: PythonObject, context: PythonObject) raises -> Pyth
         elif method == ST_M_AUTO and fits and (small <= 8 or omit):
             # SciPy takes the exact test only when a size is at most 8 (per feature under 'omit')
             kmax = min((lx.n * ly.n) // 2, 4 * large)
-    # RUN
+    # RUN: the program (statistics and tail words), then the float64 tails
     var fin = EncProg()
     var xo = fin.own(x.array, x.rows * x.cols)
     var yo = fin.own(y.array, y.rows * y.cols)
@@ -269,13 +352,9 @@ def _rank_sum(op: Int, args: PythonObject, context: PythonObject) raises -> Pyth
     mods.released()  # the run may have released the GIL: re-check on this request
     _raise_nan(ran, plan, policy)
     var result = args[0]
-    var shape = _shape(lx, keepdims)
-    var d = lx.d
-    py_setattr(result, "statistic", _block(ran, plan.out, d, shape, mods, context))
-    py_setattr(result, "pvalue", _block(ran, plan.out + d, d, shape, mods, context))
-    if mwu and method == ST_M_ASYMPTOTIC:
-        # SciPy's MannwhitneyuResult carries `zstatistic` for method='asymptotic' only (RanksumsResult never)
-        py_setattr(result, "zstatistic", _block(ran, plan.out + 2 * d, d, shape, mods, context))
+    # SciPy's MannwhitneyuResult carries `zstatistic` for method='asymptotic' only (RanksumsResult never)
+    _publish_rank(result, ran, plan, lx.d, alt, _shape(lx, keepdims), mwu and method == ST_M_ASYMPTOTIC, mods,
+                  context)
     _ = ran
     _ = fin^
     _ = x^
@@ -283,7 +362,7 @@ def _rank_sum(op: Int, args: PythonObject, context: PythonObject) raises -> Pyth
     return result
 
 
-def _wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonObject:
+def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """wilcoxon: args = (result, device, x, y, zero_method, correction, alternative, method, axis, nan_policy,
     keepdims); y None for the one-sample test of x."""
     var mods = NativeModules()
@@ -346,12 +425,7 @@ def _wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _raise_nan(ran, plan, policy)
     var result = args[0]
-    var shape = _shape(lx, keepdims)
-    var d = lx.d
-    py_setattr(result, "statistic", _block(ran, plan.out, d, shape, mods, context))
-    py_setattr(result, "pvalue", _block(ran, plan.out + d, d, shape, mods, context))
-    if method == ST_M_ASYMPTOTIC:
-        py_setattr(result, "zstatistic", _block(ran, plan.out + 2 * d, d, shape, mods, context))
+    _publish_rank(result, ran, plan, lx.d, alt, _shape(lx, keepdims), method == ST_M_ASYMPTOTIC, mods, context)
     _ = ran
     _ = fin^
     _ = x^
@@ -362,16 +436,20 @@ def _wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonObject:
 # ---------------------------------------------------------------- the t-tests
 
 
-def _publish_t(result: PythonObject, ran: PythonObject, plan: StPlan, d: Int, shape: PythonObject,
+def _publish_t(result: PythonObject, ran: PythonObject, plan: StPlan, d: Int, alt: Int, shape: PythonObject,
                mut mods: NativeModules, context: PythonObject) raises:
-    py_setattr(result, "statistic", _block(ran, plan.out, d, shape, mods, context))
-    py_setattr(result, "pvalue", _block(ran, plan.out + d, d, shape, mods, context))
-    py_setattr(result, "df", _block(ran, plan.out + 2 * d, d, shape, mods, context))
-    py_setattr(result, "standard_error", _block(ran, plan.out + 3 * d, d, shape, mods, context))
-    py_setattr(result, "estimate", _block(ran, plan.out + 4 * d, d, shape, mods, context))
+    var vals = List[Float64](length=5 * d, fill=0.0)
+    _t_tails(_arena(ran), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    py_setattr(result, "statistic", _f64_block(vals, 0, d, shape, mods, context))
+    py_setattr(result, "pvalue", _f64_block(vals, d, d, shape, mods, context))
+    py_setattr(result, "df", _f64_block(vals, 2 * d, d, shape, mods, context))
+    py_setattr(result, "standard_error", _f64_block(vals, 3 * d, d, shape, mods, context))
+    py_setattr(result, "estimate", _f64_block(vals, 4 * d, d, shape, mods, context))
+    # read back by confidence_interval() (stats_t_ci): the alternative word of this result
+    py_setattr(result, "_alternative", PythonObject(alt))
 
 
-def _ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonObject:
+def stats_ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """ttest_ind: args = (result, device, a, b, axis, equal_var, nan_policy, alternative, trim, method,
     keepdims)."""
     var mods = NativeModules()
@@ -410,7 +488,7 @@ def _ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonObject
     mods.released()
     _raise_nan(ran, plan, policy)
     var result = args[0]
-    _publish_t(result, ran, plan, lx.d, _shape(lx, keepdims), mods, context)
+    _publish_t(result, ran, plan, lx.d, alt, _shape(lx, keepdims), mods, context)
     _ = ran
     _ = fin^
     _ = x^
@@ -418,12 +496,11 @@ def _ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonObject
     return result
 
 
-def _ttest_one(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
+def stats_ttest_one(paired: Bool, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """ttest_rel: args = (result, device, a, b, axis, nan_policy, alternative, keepdims); ttest_1samp: (result,
     device, a, popmean, axis, nan_policy, alternative, keepdims)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
-    var paired = op == PREP_OPN_STATS_TTEST_REL
     var who = String("ttest_rel") if paired else String("ttest_1samp")
     var ax = _axis(args[4], who, b)
     var policy = _nan_policy(args[5], who, b)
@@ -472,7 +549,7 @@ def _ttest_one(op: Int, args: PythonObject, context: PythonObject) raises -> Pyt
     mods.released()
     _raise_nan(ran, plan, policy)
     var result = args[0]
-    _publish_t(result, ran, plan, lx.d, _shape(lx, keepdims), mods, context)
+    _publish_t(result, ran, plan, lx.d, alt, _shape(lx, keepdims), mods, context)
     _ = ran
     _ = fin^
     _ = x^
@@ -481,21 +558,114 @@ def _ttest_one(op: Int, args: PythonObject, context: PythonObject) raises -> Pyt
     return result
 
 
-# ---------------------------------------------------------------- the corrections
+# ---------------------------------------------------------------- confidence intervals
 
 
-def _harmonic(m: Int) -> Float64:
-    """sum over i = 1 .. m of 1 / i (Benjamini-Yekutieli's factor), smallest terms first, in float64."""
-    var s = Float64(0)
-    var i = m
-    while i >= 1:  # driver-loop: over the test count, a parameter of the correction (sizes only)
-        s += 1.0 / Float64(i)
-        i -= 1
-    return s
+struct _F64In(Movable):
+    """One admitted float64 operand: the array (kept alive while `address` is read), its word count and its
+    shape (None for a scalar: the result is a Python float)."""
+    var array: PythonObject
+    var address: Int
+    var n: Int
+    var shape: PythonObject
+
+    def __init__(out self, array: PythonObject, address: Int, n: Int, shape: PythonObject):
+        self.array = array
+        self.address = address
+        self.n = n
+        self.shape = shape
 
 
-def _fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """false_discovery_control: args = (None, device, ps, axis, method)."""
+def _f64_in(value: PythonObject, name: String, context: PythonObject) raises -> _F64In:
+    """`value` as C-order float64 words (rank 0, 1 or 2; NaN and infinity admitted)."""
+    var arr = admit_family_f64(classical_input(value, context, name), name, context)
+    var nd = Int(py=arr.ndim)
+    var n = 1
+    for k in range(nd):  # small-loop(the rank: at most two axes)
+        n *= Int(py=arr.shape[k])
+    var shape = PythonObject(None) if nd == 0 else arr.shape
+    return _F64In(arr, Int(py=classical_address(arr)), n, shape)
+
+
+def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """TtestResult.confidence_interval: args = (interval, df, standard_error, estimate, alternative,
+    confidence_level). SciPy's `_t_confidence_interval`: 'two-sided' the t quantiles at (1 - level) / 2 and
+    (1 + level) / 2, 'less' (-inf, the quantile at level), 'greater' (the quantile at 1 - level, inf); each times the
+    standard error plus the estimate. Fills `interval.low`, `interval.high` (floats or float64 Arrays of df's
+    shape), one element per task chunk across the host cores."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var level = Float64(py=py_call(b.float, args[5]))
+    if not (level >= 0.0 and level <= 1.0):
+        raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
+    var alt = Int(py=args[4])
+    var df = _f64_in(args[1], "df", context)
+    var se = _f64_in(args[2], "standard_error", context)
+    var est = _f64_in(args[3], "estimate", context)
+    var n = df.n
+    if se.n != n or est.n != n:
+        raise Error("ValueError: confidence_interval: df, standard_error and estimate must have one shape")
+    var vals = List[Float64](length=2 * n, fill=0.0)
+    var outp = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+    var dfp = _F64P(unsafe_from_address=df.address)
+    var sep = _F64P(unsafe_from_address=se.address)
+    var estp = _F64P(unsafe_from_address=est.address)
+
+    def task(i: Int) {imm outp, imm dfp, imm sep, imm estp, imm n, imm alt, imm level}:
+        var lo = i * _TAIL_CHUNK
+        var hi = min(n, lo + _TAIL_CHUNK)
+        for k in range(lo, hi):  # driver-loop: over one chunk of tested features (one interval each)
+            var q_lo: Float64
+            var q_hi: Float64
+            if alt == ST_ALT_LESS:
+                q_lo = -inf64()
+                q_hi = student_ppf(level, dfp[k])
+            elif alt == ST_ALT_GREATER:
+                q_lo = student_ppf(1.0 - level, dfp[k])
+                q_hi = inf64()
+            else:
+                var tp = (1.0 - level) / 2.0
+                q_lo = student_ppf(tp, dfp[k])
+                q_hi = student_ppf(1.0 - tp, dfp[k])
+            outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
+            outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
+
+    host_parallelize(task, _tail_tasks(n))
+    var interval = args[0]
+    mods.released()
+    py_setattr(interval, "low", _f64_block(vals, 0, n, df.shape, mods, context))
+    py_setattr(interval, "high", _f64_block(vals, n, n, df.shape, mods, context))
+    _ = df^
+    _ = se^
+    _ = est^
+    return interval
+
+
+# ---------------------------------------------------------------- the corrections (float64, no program)
+
+
+def _check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
+    """Every p-value in [0, 1] (no NaN): one flag per set, each set's task scanning its own m values."""
+    var bad = List[Int](length=sets, fill=0)
+    var badp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def task(c: Int) {imm src, imm m, imm si, imm sc, imm badp}:
+        for i in range(m):  # driver-loop: over one set's p-values (the admission of that set)
+            var v = src[i * si + c * sc]
+            if not (v >= 0.0 and v <= 1.0):
+                badp[c] = 1
+                return
+
+    host_parallelize(task, sets)
+    for c in range(sets):  # small-loop(the sets' flags)
+        if bad[c] != 0:
+            return False
+    return True
+
+
+def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """false_discovery_control: args = (None, device, ps, axis, method). Each set of p-values along `axis` is one
+    `padjust_set` (fdr_bh / fdr_by), the sets split across the host cores."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("false_discovery_control")
@@ -504,35 +674,47 @@ def _fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var mtext = _text(args[4], "method", who, mchoices, b)
     if mtext != "bh" and mtext != "by":
         raise Error("ValueError: false_discovery_control: `method` must be one of " + mchoices)
-    var ps = _operand(args[2], "ps", who, context)
-    var lay = _layout(ps, ax, who, "ps")
+    var ps = _f64_in(args[2], "ps", context)
+    var nd = 0 if ps.shape is None else Int(py=py_call(b.len, ps.shape))
+    var rows = 1
+    var cols = 1
+    if nd >= 1:
+        rows = Int(py=ps.shape[0])
+    if nd == 2:
+        cols = Int(py=ps.shape[1])
+    var lay = _layout_of(rows, cols, nd, ax, who, "ps")
     var m = lay.n
     if m < 1:
         raise Error("ValueError: false_discovery_control: `ps` must hold at least one p-value")
-    var by = mtext == "by"
-    var fin = EncProg()
-    var po = fin.own(ps.array, ps.rows * ps.cols)
-    var plan = fdr_stage(fin.prog, StOperand(po, ps.rows * ps.cols, m, lay.si, lay.sc), lay.d, by,
-                         _harmonic(m) if by else 0.0, lay.axis == 0)
-    var ran = fin.run(_run_entries(context), context)
-    mods.released()
-    if _iword(ran, plan.flag) != 0:
+    var src = _F64P(unsafe_from_address=ps.address)
+    if not _check_sets(src, m, lay.d, lay.si, lay.sc):
         raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
+    var method = ADJ_BY if mtext == "by" else ADJ_BH
+    var cm = harmonic(m) if mtext == "by" else 1.0
+    var vals = List[Float64](length=m * lay.d, fill=0.0)
+    var dst = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+    var si = lay.si
+    var sc = lay.sc
+
+    def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
+        # the set's values in the input's layout (axis None: the flattened order, si = 1)
+        padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+
+    host_parallelize(task, lay.d)
     var shape: PythonObject
     if ax.flat or lay.nd < 2:
         shape = Python.tuple(m * lay.d)
     else:
-        shape = Python.tuple(ps.rows, ps.cols)
-    var out = _block(ran, plan.out, m * lay.d, shape, mods, context)
-    _ = ran
-    _ = fin^
+        shape = Python.tuple(rows, cols)
+    mods.released()
+    var out = _f64_block(vals, 0, m * lay.d, shape, mods, context)
     _ = ps^
     return out
 
 
-def _multipletests(args: PythonObject, context: PythonObject) raises -> PythonObject:
+def stats_multipletests(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """multipletests: args = (None, device, pvals, alpha, method, maxiter, is_sorted, returnsorted). Returns
-    (reject, pvals_corrected, alphacSidak, alphacBonf)."""
+    (reject, pvals_corrected, alphacSidak, alphacBonf), statsmodels' tuple: one `padjust_set`."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("multipletests")
@@ -542,17 +724,17 @@ def _multipletests(args: PythonObject, context: PythonObject) raises -> PythonOb
     var mtext = String(args[4]).lower()
     var method: Int
     if mtext == "b" or mtext == "bonf" or mtext == "bonferroni":
-        method = MT_BONFERRONI
+        method = ADJ_BONFERRONI
     elif mtext == "s" or mtext == "sidak":
-        method = MT_SIDAK
+        method = ADJ_SIDAK
     elif mtext == "hs" or mtext == "holm-sidak":
-        method = MT_HOLM_SIDAK
+        method = ADJ_HOLM_SIDAK
     elif mtext == "h" or mtext == "holm":
-        method = MT_HOLM
+        method = ADJ_HOLM
     elif mtext == "fdr_bh" or mtext == "fdr_i" or mtext == "fdr_p" or mtext == "fdri" or mtext == "fdrp":
-        method = MT_FDR_BH
+        method = ADJ_BH
     elif mtext == "fdr_by" or mtext == "fdr_n" or mtext == "fdr_c" or mtext == "fdrn" or mtext == "fdrcorr":
-        method = MT_FDR_BY
+        method = ADJ_BY
     elif (mtext == "sh" or mtext == "simes-hochberg" or mtext == "ho" or mtext == "hommel" or mtext == "fdr_tsbky"
           or mtext == "fdr_2sbky" or mtext == "fdr_twostage" or mtext == "fdr_tsbh" or mtext == "fdr_2sbh"
           or mtext == "fdr_gbs" or mtext == "lfdr" or mtext == "lfdr_sl"):
@@ -564,48 +746,39 @@ def _multipletests(args: PythonObject, context: PythonObject) raises -> PythonOb
     _ = Int(py=py_call(b.int, args[5]))
     var is_sorted = _flag(args[6], "is_sorted", who, b)
     var returnsorted = _flag(args[7], "returnsorted", who, b)
-    var ps = _operand(args[2], "pvals", who, context)
-    if ps.ndim > 1:
+    var ps = _f64_in(args[2], "pvals", context)
+    if ps.shape is not None and Int(py=py_call(b.len, ps.shape)) > 1:
         raise Error("ValueError: multipletests: `pvals` must be 1-D")
-    var m = ps.rows * ps.cols
+    var m = ps.n
     if m < 1:
         raise Error("ValueError: multipletests: `pvals` must hold at least one p-value")
+    var src = _F64P(unsafe_from_address=ps.address)
+    if not _check_sets(src, m, 1, 1, 0):
+        raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
     var sidak_level = 1.0 - (1.0 - alpha) ** (1.0 / Float64(m))
     var bonf_level = alpha / Float64(m)
+    # vals: the corrected values, then the p-values in the output's order (the reject test's of bonferroni/sidak)
+    var vals = List[Float64](length=2 * m, fill=0.0)
+    var dst = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+    var cm = harmonic(m) if method == ADJ_BY else 1.0
+    padjust_set(src, 1, m, method, cm, dst, 1, is_sorted, returnsorted, dst + m, 1)
+    if not returnsorted:
+        for i in range(m):  # small-loop(the p-values in the input's order: the reject test's operand)
+            dst[m + i] = src[i]
+    var mask = List[UInt8](length=m, fill=0)
+    var positional = method == ADJ_BONFERRONI or method == ADJ_SIDAK
     var threshold = alpha
-    if method == MT_BONFERRONI:
+    if method == ADJ_BONFERRONI:
         threshold = bonf_level
-    elif method == MT_SIDAK:
+    elif method == ADJ_SIDAK:
         threshold = sidak_level
-    var fin = EncProg()
-    var po = fin.own(ps.array, m)
-    var plan = multitest_stage(fin.prog, StOperand(po, m, m, 1, 0), method, threshold, is_sorted, returnsorted,
-                               _harmonic(m) if method == MT_FDR_BY else 0.0)
-    var ran = fin.run(_run_entries(context), context)
+    for i in range(m):  # small-loop(the hypotheses: the reject mask of one set)
+        var v = dst[m + i] if positional else dst[i]
+        mask[i] = UInt8(1) if v <= threshold else UInt8(0)
     mods.released()
-    if _iword(ran, plan.flag) != 0:
-        raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
     var shape = Python.tuple(m)
-    var corrected = _block(ran, plan.out, m, shape, mods, context)
-    var bytes = _F32P(unsafe_from_address=_arena(ran) + 4 * plan.mask).bitcast[UInt8]()
-    var flat = _py_array(mods.module("array"), "B", bytes, m)
+    var corrected = _f64_block(vals, 0, m, shape, mods, context)
+    var flat = _py_array(mods.module("array"), "B", mask.unsafe_ptr(), m)
     var reject = _xc_array(flat, shape, "<u1", "B", context)
-    _ = ran
-    _ = fin^
     _ = ps^
     return Python.tuple(reject, corrected, PythonObject(sidak_level), PythonObject(bonf_level))
-
-
-def stats_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The statistics functions' dispatch (codes PREP_OPN_STATS_*, every one after the older prep codes)."""
-    if op == PREP_OPN_STATS_MANNWHITNEYU or op == PREP_OPN_STATS_RANKSUMS:
-        return _rank_sum(op, args, context)
-    if op == PREP_OPN_STATS_WILCOXON:
-        return _wilcoxon(args, context)
-    if op == PREP_OPN_STATS_TTEST_IND:
-        return _ttest_ind(args, context)
-    if op == PREP_OPN_STATS_TTEST_REL or op == PREP_OPN_STATS_TTEST_1SAMP:
-        return _ttest_one(op, args, context)
-    if op == PREP_OPN_STATS_FDR:
-        return _fdr(args, context)
-    return _multipletests(args, context)
