@@ -50,6 +50,7 @@ from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle
 from providers.python.family_public_lifecycle_run import family_lifecycle_spec
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from bindings.py_optional import py_or_none, py_present
+from bindings.cluster_keys_unpack import cluster_keys
 from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
 from neighbors.svgp_run import (
@@ -113,6 +114,18 @@ def _attr(model: PythonObject, name: String) raises -> PythonObject:
     if not py_contains(fields, PythonObject(name)):
         raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute '" + name + "'")
     return fields[PythonObject(name)]
+
+
+def _label_order(model: PythonObject, fields: PythonObject) raises -> Bool:
+    """`label_order == "size"` of a Louvain / Leiden fit (`xn_label_order`), read once from the instance
+    dictionary the fit already holds under the interned key (lane perf-fix-12a, perf-audit-11 A7: it was `_attr`,
+    which fetched `__dict__` again and built the key twice). A missing attribute is refused as `_attr` refused
+    it; the membership test runs only when the read returns None."""
+    var nk = cluster_keys()
+    var value = py_get(fields, nk[].k_label_order)
+    if value is None and not py_contains(fields, nk[].k_label_order):
+        raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute 'label_order'")
+    return xn_label_order(family_str(value))
 
 
 def _addr(array: PythonObject) raises -> Int:
@@ -499,7 +512,7 @@ def _louvain_fit(model: PythonObject, args: PythonObject, context: PythonObject)
         n = Int(py=a.shape[0])
     var resolution = _float_of(model, "resolution")
     var threshold = _float_of(model, "threshold")
-    var by_size = xn_label_order(family_str(_attr(model, "label_order")))
+    var by_size = _label_order(model, fields)
     # `_p2m_relabel`'s answer: one word for an empty graph, as before.
     var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
     var has_vals = csr.present and csr.vals is not None
@@ -549,7 +562,7 @@ def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
         a = _adjacency(args[1], context)
         n = Int(py=a.shape[0])
     var resolution = _float_of(model, "resolution")
-    var by_size = xn_label_order(family_str(_attr(model, "label_order")))
+    var by_size = _label_order(model, fields)
     var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
     var has_vals = csr.present and csr.vals is not None
     var request = LeidenRequest(csr.present, _addr(csr.indptr) if csr.present else 0,
