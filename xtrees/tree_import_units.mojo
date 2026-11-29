@@ -12,6 +12,25 @@ THE UNITS AND THEIR FIXED ORDERS:
     then a rounded add; weight 1 for gbtree and LightGBM, `weight_drop` for
     DART), divided at the end by the iteration count for LightGBM's
     `average_output`. The only fold: no chunking or geometry moves a bit.
+    XGBOOST EXACTNESS (lane shap-interact-1): XGBoost's CPU predictor
+    starts each row's output j at the base margin and adds each tree's
+    float32 leaf value, trees in model order (`PredictBatchByBlockOfRows
+    Kernel`: out_preds[row * num_group + group] += leaf). For a gbtree
+    model this unit is that float32 sequence (the weight is 1, and a
+    rounded product by 1 is the value itself), rows in parallel and trees in
+    order per row, so the margin equals XGBoost's bit for bit, with two
+    stated exceptions: a partial sum below 2^-126 is flushed to zero here
+    (every column flushes; XGBoost keeps the subnormal), and the base margin
+    of a logit- or log-link objective comes through `identical_log`
+    (xtrees/tree_import.mojo `_xgb_objective`). Multi-class models keep the
+    same sequence per output (num_parallel_tree trees of one output are
+    consecutive in the order). DART: XGBoost forms each tree's term in a
+    separate prediction buffer and scales it by weight_drop there, which is
+    not the single rounded product used here, so DART margins agree to
+    float32 rounding and are not claimed bit for bit. XGBoost's GPU
+    predictor sums a single-output row's trees from zero before adding the
+    base, which is not this order either: the CPU predictor is the
+    reference. LightGBM models use `imp_margin_ff_unit` (below).
   * `imp_transform_unit` (row r): the objective's output transform of the
     row's margins (softmax: the max, exp(m - max), their sum ascending j,
     each quotient).
@@ -74,7 +93,17 @@ def imp_child(g: Int, xv: Float32, missing: Float32, missing_set: Bool, thr: F32
         return l if (fl & IMP_F_DEFAULT_LEFT) != 0 else r
     if (fl & IMP_F_CAT) != 0:
         # common::Decision: an invalid category goes left; a category in the
-        # node's set goes right
+        # node's set goes right.
+        # THE INVALID-CATEGORY RULE (lane shap-interact-1, from the format's
+        # definition): XGBoost encodes a category as a float32 input and
+        # tests `InvalidCat(x) = x < 0 or x >= 2^24` (2^24 =
+        # 1 << numeric_limits<float>::digits, `OutOfRangeCat`: above it not
+        # every integer is a float32, so no category id is stored there); an
+        # invalid category takes the "not in the set" branch, LEFT, as does
+        # a valid one past the node's bitset words. A valid category is the
+        # input truncated toward zero (`AsCat`, a C cast), here `Int(xv)` of
+        # a float32 in [0, 2^24). NaN never reaches this test: missing goes
+        # to the default child first.
         if xv < 0 or xv >= Float32(IMP_XGB_MAX_CAT):
             return l
         return r if _in_set(cats, Int(cat_off[unsafe_offset=g]), Int(cat_len[unsafe_offset=g]), Int(xv)) else l
@@ -116,6 +145,111 @@ def imp_margin_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F
     if avg > 0:
         acc = ftz(identical_div(acc, avg))
     margin[unsafe_offset=u] = acc
+
+
+# ------------------------------------------------ LightGBM's double sums --
+# Lane shap-interact-1 (2026-11-29). LightGBM sums its double leaves in
+# double, in tree order, then divides by the iteration count for
+# average_output. Metal has no float64, so no vendor sums in double here:
+# every column sums float-float pairs (hi, lo) with the error-free
+# transformations below (Knuth's TwoSum, Dekker's Fast2Sum and TwoProduct
+# with Veltkamp's split; the pair sum is Joldes, Muller and Popescu 2017,
+# Algorithm 6, relative error <= 3 * 2^-48 per add), every operation
+# flushed (`ftz`) and never contracted, so every vendor and the host get the
+# same bits. THE BOUND against LightGBM's double margin S: our pair sum Z of
+# the T leaves of a row satisfies |Z - S| <= eps = 3 * 2^-48 * sum_t |Z_t|
+# (Z_t the partial sums) + 2^-53 * sum_t |S_t| (LightGBM's own roundings) +
+# 2^-49 * sum_t |v_t| (each leaf's pair carries 48 bits of its double) +
+# T * 2^-126 (flushed subnormal error terms); the returned float32 margin
+# round32(Z) therefore equals round32(S), the float32 nearest to LightGBM's
+# result, unless S lies within eps of a float32 rounding boundary, and then
+# differs from it by one unit in the last place. A plain float32 sum would
+# carry T * 2^-24 relative error instead.
+
+@always_inline
+def _two_sum(a: Float32, b: Float32) -> Tuple[Float32, Float32]:
+    var s = ftz(a + b)
+    var bb = ftz(s - a)
+    var e = ftz(ftz(a - ftz(s - bb)) + ftz(b - bb))
+    return (s, e)
+
+
+@always_inline
+def _fast_two_sum(a: Float32, b: Float32) -> Tuple[Float32, Float32]:
+    """|a| >= |b| (or a == 0)."""
+    var s = ftz(a + b)
+    var e = ftz(b - ftz(s - a))
+    return (s, e)
+
+
+@always_inline
+def imp_ff_add(xh: Float32, xl: Float32, yh: Float32, yl: Float32) -> Tuple[Float32, Float32]:
+    """(xh, xl) + (yh, yl) as a normalized float-float pair (AccurateDWPlusDW)."""
+    var s = _two_sum(xh, yh)
+    var t = _two_sum(xl, yl)
+    var c = ftz(s[1] + t[0])
+    var v = _fast_two_sum(s[0], c)
+    var w = ftz(t[1] + v[1])
+    return _fast_two_sum(v[0], w)
+
+
+@always_inline
+def _split(a: Float32) -> Tuple[Float32, Float32]:
+    """Veltkamp's split of a float32 into two 12-bit halves."""
+    var c = ftz(identical_mul(Float32(4097.0), a))
+    var ah = ftz(c - ftz(c - a))
+    return (ah, ftz(a - ah))
+
+
+@always_inline
+def _two_prod(a: Float32, b: Float32) -> Tuple[Float32, Float32]:
+    """a * b = p + e exactly (Dekker; no fused multiply-add)."""
+    var p = ftz(identical_mul(a, b))
+    var sa = _split(a)
+    var sb = _split(b)
+    var e = ftz(ftz(identical_mul(sa[0], sb[0])) - p)
+    e = ftz(e + ftz(identical_mul(sa[0], sb[1])))
+    e = ftz(e + ftz(identical_mul(sa[1], sb[0])))
+    e = ftz(e + ftz(identical_mul(sa[1], sb[1])))
+    return (p, e)
+
+
+@always_inline
+def imp_ff_div_round(xh: Float32, xl: Float32, y: Float32) -> Float32:
+    """(xh, xl) / y rounded to float32 (DWDivFP3 of Joldes et al.)."""
+    var th = ftz(identical_div(xh, y))
+    var p = _two_prod(th, y)
+    var dh = ftz(xh - p[0])
+    var dt = ftz(dh - p[1])
+    var dd = ftz(dt + xl)
+    var tl = ftz(identical_div(dd, y))
+    return ftz(th + tl)
+
+
+@always_inline
+def imp_margin_ff_unit(u: Int, d: Int, k: Int, t0: Int, t1: Int, avg: Float32, x: F32P, base: F32P, tgroup: I32P,
+                       off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P, value: F32P,
+                       value_lo: F32P, cat_off: I32P, cat_len: I32P, cats: U32P, margin: F32P):
+    """`imp_margin_unit` for a LightGBM model (every tree weight 1, no DMatrix
+    missing value): the margin of row r, output j (u = r * k + j) as the
+    float-float sum of base[j] and the (value, value_lo) pairs of its leaves,
+    trees ascending, divided by avg when avg > 0, rounded once to float32."""
+    var r = u // k
+    var j = u - r * k
+    var zh = ftz(base[unsafe_offset=j])
+    var zl = Float32(0.0)
+    var xr = r * d
+    for t in range(t0, t1):
+        if Int(tgroup[unsafe_offset=t]) != j:
+            continue
+        var g = imp_leaf(t, x, xr, Float32(0.0), False, off, feat, thr, left, right, flags, cat_off, cat_len, cats)
+        var z = imp_ff_add(zh, zl, ftz(value[unsafe_offset=g]), ftz(value_lo[unsafe_offset=g]))
+        zh = z[0]
+        zl = z[1]
+    if avg > 0:
+        margin[unsafe_offset=u] = imp_ff_div_round(zh, zl, avg)
+    else:
+        margin[unsafe_offset=u] = ftz(zh + zl)
 
 
 @always_inline
