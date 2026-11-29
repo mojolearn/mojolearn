@@ -47,7 +47,8 @@
 #: the claim is one device with logical shards, never a device list read from the environment.
 _PARALLEL_SINGLE_DEVICES = (0,)
 
-#: Query rows per shard for the query drivers: 64 queries in four blocks.
+#: Query rows per shard for the query drivers: 32 queries in two blocks (lane fixtures-light-1, 2026-11-29: was 64
+#: in four and 256 in sixteen; two blocks is the smallest split, and each block is a shard call of its own).
 _PARALLEL_SINGLE_QUERY_ROWS = 16
 
 
@@ -202,7 +203,9 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """fit_dbscan (with prediction data), held to the plain DBSCAN labels."""
     from mojolearn.parallel_classical import fit_dbscan
-    A = np.ascontiguousarray(X[:6000, :4])
+    # lane fixtures-light-1, 2026-11-29: 2000 rows (was 6000, the dbscan lane's size): on one device fit_dbscan is
+    # DBSCAN's own fit under the device plan, so the driver path does not depend on the row count; two fits a cell
+    A = np.ascontiguousarray(X[:2000, :4])
     par = fit_dbscan(ml.DBSCAN(eps=0.9, min_samples=5, prediction_data=True), A, devices=_PARALLEL_SINGLE_DEVICES)
     plain = ml.DBSCAN(eps=0.9, min_samples=5).fit(A)
     parts = dict(labels=_h(par.labels_))
@@ -214,7 +217,10 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """fit_hdbscan (with prediction data), held to the plain HDBSCAN labels and core distances."""
     from mojolearn.parallel_classical import fit_hdbscan
-    A = np.ascontiguousarray(X[:6000, :4])
+    # lane fixtures-light-1, 2026-11-29: 2000 rows (was 6000; the hdbscan lane at 4000 rows is 4 s a cell on the
+    # Apple record and this lane fits twice): fit_hdbscan is HDBSCAN's own fit under the device plan (the
+    # coverage-hdbscan-core_ulp-psd-gpu arm moves every core distance at any size), as hdbscan-leaf fits 2000
+    A = np.ascontiguousarray(X[:2000, :4])
     par = fit_hdbscan(ml.HDBSCAN(min_cluster_size=5, prediction_data=True), A, devices=_PARALLEL_SINGLE_DEVICES)
     plain = ml.HDBSCAN(min_cluster_size=5).fit(A)
     parts = dict(labels=_h(par.labels_), core=_h(par.core_distances_),
@@ -682,45 +688,47 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("psd-scaler")
 def _(ml, X, yc, yr, Xh=None):
-    """fit_scaler and transform_scaler (forward and inverse) on StandardScaler with four columns per shard (the
-    16-column fixture is four shards), held to the plain scaler."""
+    """fit_scaler and transform_scaler (forward and inverse) on StandardScaler with eight columns per shard (the
+    16-column fixture is two shards, the 17-column `odd` one three with a short last), held to the plain scaler."""
+    # lane fixtures-light-1, 2026-11-29: eight columns a shard (was four): every shard is a call into the native
+    # local pool (about 0.3 s each on the L40S cost table), and two is the smallest split
     from mojolearn.parallel_preprocessing import fit_scaler, transform_scaler
     dev = _PARALLEL_SINGLE_DEVICES
-    par = fit_scaler(ml.StandardScaler(), X, devices=dev, columns_per_shard=4)
+    par = fit_scaler(ml.StandardScaler(), X, devices=dev, columns_per_shard=8)
     plain = ml.StandardScaler().fit(X)
-    t = transform_scaler(par, X[:256], devices=dev, columns_per_shard=4)
-    inv = transform_scaler(par, t, devices=dev, columns_per_shard=4, inverse=True)
+    t = transform_scaler(par, X[:256], devices=dev, columns_per_shard=8)
+    inv = transform_scaler(par, t, devices=dev, columns_per_shard=8, inverse=True)
     parts = dict(mean=_h(par.mean_), var=_h(par.var_), transform=_h(t), inverse=_h(inv))
     _parallel_single_check(parts, ("fit_scaler mean_", par.mean_, "plain mean_", plain.mean_),
                            ("fit_scaler var_", par.var_, "plain var_", plain.var_),
                            ("transform_scaler", t, "plain transform", plain.transform(X[:256])),
                            ("transform_scaler inverse", inv, "plain inverse_transform", plain.inverse_transform(t)))
-    return _fit(parts, par, lambda e: (transform_scaler(e, Xh[:256], devices=dev, columns_per_shard=4),))
+    return _fit(parts, par, lambda e: (transform_scaler(e, Xh[:256], devices=dev, columns_per_shard=8),))
 
 
 @lane("psd-scaler-minmax")
 def _(ml, X, yc, yr, Xh=None):
-    """fit_scaler and transform_scaler on MinMaxScaler with four columns per shard, held to the plain scaler."""
+    """fit_scaler and transform_scaler on MinMaxScaler with eight columns per shard, held to the plain scaler."""
     from mojolearn.parallel_preprocessing import fit_scaler, transform_scaler
     dev = _PARALLEL_SINGLE_DEVICES
-    par = fit_scaler(ml.MinMaxScaler(), X, devices=dev, columns_per_shard=4)
+    par = fit_scaler(ml.MinMaxScaler(), X, devices=dev, columns_per_shard=8)
     plain = ml.MinMaxScaler().fit(X)
-    t = transform_scaler(par, X[:256], devices=dev, columns_per_shard=4)
+    t = transform_scaler(par, X[:256], devices=dev, columns_per_shard=8)
     parts = dict(data_min=_h(par.data_min_), data_max=_h(par.data_max_), scale=_h(par.scale_), transform=_h(t))
     _parallel_single_check(parts, ("fit_scaler scale_", par.scale_, "plain scale_", plain.scale_),
                            ("transform_scaler", t, "plain transform", plain.transform(X[:256])))
-    return _fit(parts, par, lambda e: (transform_scaler(e, Xh[:256], devices=dev, columns_per_shard=4),))
+    return _fit(parts, par, lambda e: (transform_scaler(e, Xh[:256], devices=dev, columns_per_shard=8),))
 
 
 # ---------------------------------------------------------------- parallel_neighbors and parallel_neighbors_reference
 
 @lane("psd-queries-knn")
 def _(ml, X, yc, yr, Xh=None):
-    """ParallelQueries over a fitted KNeighborsClassifier: 64 queries in four blocks of 16 for kneighbors,
+    """ParallelQueries over a fitted KNeighborsClassifier: 32 queries in two blocks of 16 for kneighbors,
     predict and predict_proba, held to the estimator's own calls."""
     from mojolearn.parallel_neighbors import ParallelQueries
-    m = ml.KNeighborsClassifier(n_neighbors=8).fit(X[:4096], yc[:4096])
-    q = np.ascontiguousarray(X[4096:4160])
+    m = ml.KNeighborsClassifier(n_neighbors=8).fit(X[:2048], yc[:2048])
+    q = np.ascontiguousarray(X[2048:2080])
     with ParallelQueries(m, devices=_PARALLEL_SINGLE_DEVICES, rows_per_shard=_PARALLEL_SINGLE_QUERY_ROWS) as pq:
         d, i = pq.query(q, method="kneighbors")
         pr = pq.query(q, method="predict")
@@ -736,11 +744,11 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("psd-queries-kde")
 def _(ml, X, yc, yr, Xh=None):
-    """ParallelQueries over a fitted KernelDensity: 256 queries in blocks of 16 for score_samples, held to the
+    """ParallelQueries over a fitted KernelDensity: 32 queries in two blocks of 16 for score_samples, held to the
     estimator's own score_samples."""
     from mojolearn.parallel_neighbors import ParallelQueries
-    m = ml.KernelDensity(bandwidth=0.7).fit(X[:4096, :4])
-    q = np.ascontiguousarray(X[4096:4352, :4])
+    m = ml.KernelDensity(bandwidth=0.7).fit(X[:2048, :4])
+    q = np.ascontiguousarray(X[2048:2080, :4])
     with ParallelQueries(m, devices=_PARALLEL_SINGLE_DEVICES, rows_per_shard=_PARALLEL_SINGLE_QUERY_ROWS) as pq:
         s = pq.query(q, method="score_samples")
     parts = dict(scores=_h(s))
@@ -750,11 +758,11 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("psd-reference-proba")
 def _(ml, X, yc, yr, Xh=None):
-    """ReferenceShardedNeighbors.predict_proba, which neighbors-reference-shard does not call: the 4096-row
-    reference in four blocks of 1024, 64 queries in blocks of 16, held to the plain predict_proba."""
+    """ReferenceShardedNeighbors.predict_proba, which neighbors-reference-shard does not call: the 2048-row
+    reference in two blocks of 1024, 32 queries in two blocks of 16, held to the plain predict_proba."""
     from mojolearn.parallel_neighbors_reference import ReferenceShardedNeighbors
-    m = ml.KNeighborsClassifier(n_neighbors=8).fit(X[:4096], yc[:4096])
-    q = np.ascontiguousarray(X[4096:4160])
+    m = ml.KNeighborsClassifier(n_neighbors=8).fit(X[:2048], yc[:2048])
+    q = np.ascontiguousarray(X[2048:2080])
     with ReferenceShardedNeighbors(m, devices=_PARALLEL_SINGLE_DEVICES, reference_rows_per_shard=1024,
                                    query_rows_per_shard=_PARALLEL_SINGLE_QUERY_ROWS) as rs:
         pp = rs.predict_proba(q)
@@ -886,9 +894,11 @@ def _(ml, X, yc, yr, Xh=None):
     """parallel_model_selection.cross_val_score on one device, three unshuffled folds of the sklearn-style
     boosting regressor (the cross-val lane's estimator), held to the serial model_selection.cross_val_score."""
     from mojolearn.parallel_model_selection import cross_val_score
-    scores = np.asarray(cross_val_score(_gbdt(ml.GradientBoostingRegressor, n_estimators=8, max_depth=4), X, yr,
+    # lane fixtures-light-1, 2026-11-29: 2 trees a fold (was 8), as the cross-val lane since lane verify-light-1:
+    # the lane is the driver's folds and their order, not the size of a fold's fit (10 s a cell on the L40S table)
+    scores = np.asarray(cross_val_score(_gbdt(ml.GradientBoostingRegressor, n_estimators=2, max_depth=4), X, yr,
                                         devices=_PARALLEL_SINGLE_DEVICES, cv=3), dtype=np.float64)
-    serial = np.asarray(ml.model_selection.cross_val_score(_gbdt(ml.GradientBoostingRegressor, n_estimators=8,
+    serial = np.asarray(ml.model_selection.cross_val_score(_gbdt(ml.GradientBoostingRegressor, n_estimators=2,
                                                                  max_depth=4), X, yr, cv=3), dtype=np.float64)
     parts = dict(scores=_h(scores))
     _parallel_single_check(parts, ("parallel cross_val_score", scores, "serial cross_val_score", serial))
