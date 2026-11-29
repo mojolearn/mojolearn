@@ -364,3 +364,10 @@ TARGETS += [
      'reason': 'PhenoGraph added 2026-11-29 (lane sc-cyto-2)'}
     for _op in ('fit', 'fit_predict')
 ]
+# flowsom-1 (2026-11-29): SelfOrganizingMap's and FlowSOM's public methods, rows of the payload's form (folded in
+# when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.' + _cls + '.' + _op, 'public': 'mojolearn.' + _cls, 'op': _op,
+     'reason': _cls + ' added 2026-11-29 (lane flowsom-1)'}
+    for _cls in ('SelfOrganizingMap', 'FlowSOM') for _op in ('fit', 'predict', 'fit_predict')
+]
