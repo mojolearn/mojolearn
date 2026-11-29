@@ -14,13 +14,14 @@ count an integer atomic (order-free), every float operation the project's own fo
 columns agree bit for bit by construction.
 
   the window     Squidpy's convex hull of all points (default): the points sorted by (x, y) with two unique-key
-                 sorts (`gp_sort`, the y rank breaking x ties); lane spatial-4: every block of 1024 sorted points
-                 runs Andrew's monotone chain as its own item (RF_HBLK) and flags its chain's points (a vertex
-                 of the whole hull is a vertex of its block's hull), a scan keeps them in order, then ONE item
-                 runs the chain over the kept points and the shoelace area (RP_HULL: the chain is serial by
-                 nature, each step pops what the next point shows is not convex; it now walks about 2 % of the
-                 points). Or the bounding box of the points, or a given rectangle. The area of the intensity is
-                 the window's unless `area` is given; `max_dist` defaults to sqrt(area / 2) (Squidpy).
+                 sorts (`gp_sort`, the y rank breaking x ties), then ONE item runs Andrew's monotone chain and the
+                 shoelace area (RP_HULL: the chain is serial by nature, each step pops what the next point shows
+                 is not convex). Lane spatial-4: above one block of 1024 sorted points, every block runs the
+                 chain as its own item (RF_HBLK) and flags its chain's points (a vertex of the whole hull is a
+                 vertex of its block's hull), a scan keeps them in order, and the one chain walks only those
+                 (RF_HULL: about 2 % of the points). Or the bounding box of the points, or a given rectangle.
+                 The area of the intensity is the window's unless `area` is given; `max_dist` defaults to
+                 sqrt(area / 2) (Squidpy).
   the clusters   unique (code, point) keys sorted: the points in cluster order with each cluster's start.
   random points  point j of replicate r: uniform in the window's bounding box from its own Philox stream
                  (`resample_key(seed, RP_KIND)`, subsequence (r, j), core/philox.mojo), redrawn until it lies in
@@ -208,7 +209,8 @@ comptime RF_FG = RF_BASE + 1
 comptime RF_FG_SIM = RF_BASE + 2
 comptime RF_HBLK = RF_BASE + 3
 comptime RF_HKEEP = RF_BASE + 4
-comptime RF_END = RF_BASE + 5
+comptime RF_HULL = RF_BASE + 5
+comptime RF_END = RF_BASE + 6
 
 comptime RF_HULL_BLOCK = 1024
 """Sorted points per hull block (module note "the window"): a block's chain is one item."""
@@ -405,22 +407,29 @@ def _rp_hkeep(t: Int, g: GA):
 
 
 @always_inline
-def _rp_hull(t: Int, g: GA):
-    """ONE item: Andrew's monotone chain over the places the hull blocks kept (R_HSUB, their count R_HFLAG[n];
-    n4 the sorted keys), in (x, y) order: the hull's vertices counterclockwise into R_HV, their count into
-    W_HULLN's word of R_HIDX (R_HIDX[2 n + 1]), the shoelace area about the first vertex into M_AREA_W (hull
-    window). The chain is serial by nature (each step pops what the next point shows is not convex), so lane
-    spatial-4 runs it over the blocks' chains (`_rp_hblk`, parallel over blocks: a block of 1024 points keeps
-    about the twenty of its own hull) instead of over all n points; the hull is the same, every vertex of the
-    whole hull being on its block's chain."""
+def _rp_hull[LISTED: Bool = False](t: Int, g: GA):
+    """ONE item (n4 the sorted keys): Andrew's monotone chain over the n points in (x, y) order (RP_HULL), or,
+    LISTED (lane spatial-4, RF_HULL), over the sorted places the hull blocks kept (R_HSUB, their count
+    R_HFLAG[n]): the hull's vertices counterclockwise into R_HV, their count into W_HULLN's word of R_HIDX
+    (R_HIDX[2 n + 1]), the shoelace area about the first vertex into M_AREA_W (hull window). The chain is serial
+    by nature (each step pops what the next point shows is not convex), so above one block the driver runs it
+    over the blocks' chains (`_rp_hblk`, parallel over blocks: a block of 1024 points keeps about the twenty of
+    its own hull) instead of over all n points; the hull is the same, every vertex of the whole hull being on
+    its block's chain. One block (n <= 1024) runs the chain over the points as before."""
     var n = _w(g, W_N)
     var xy = _f(g, R_XY)
     var h = _i(g, R_HIDX)
-    var m = Int(_i(g, R_HFLAG).unsafe_load(n))
-    var sub = _i(g, R_HSUB)
+    var m = n
+    var sub = h
+    comptime if LISTED:
+        m = Int(_i(g, R_HFLAG).unsafe_load(n))
+        sub = _i(g, R_HSUB)
     var k = 0
     for i in range(m):
-        var p = _rp_pt(g, g.n4, Int(sub.unsafe_load(i)))
+        var pos = i
+        comptime if LISTED:
+            pos = Int(sub.unsafe_load(i))
+        var p = _rp_pt(g, g.n4, pos)
         while k >= 2:
             var a = Int(h.unsafe_load(k - 2))
             var b = Int(h.unsafe_load(k - 1))
@@ -433,7 +442,10 @@ def _rp_hull(t: Int, g: GA):
     var lower = k + 1
     var j = m - 2
     while j >= 0:
-        var p = _rp_pt(g, g.n4, Int(sub.unsafe_load(j)))
+        var pos = j
+        comptime if LISTED:
+            pos = Int(sub.unsafe_load(j))
+        var p = _rp_pt(g, g.n4, pos)
         while k >= lower:
             var a = Int(h.unsafe_load(k - 2))
             var b = Int(h.unsafe_load(k - 1))
@@ -1275,6 +1287,8 @@ def rp_item[S: Int](t: Int, g: GA):
         _rp_hblk(t, g)
     elif S == RF_HKEEP:
         _rp_hkeep(t, g)
+    elif S == RF_HULL:
+        _rp_hull[True](t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -1391,8 +1405,8 @@ def _rp_layout(mut lb: Lay, request: RipleyRequest, batch: Int):
     # lane spatial-4: the clusters' F / G grids and the hull's blocks
     lb.i(R_FGI, 4 * request.k + 1 if fg else 1)
     lb.f(R_FGF, request.k if fg else 1)
-    var hull = request.window == RP_WINDOW_HULL
     var hb = (n + RF_HULL_BLOCK - 1) // RF_HULL_BLOCK
+    var hull = request.window == RP_WINDOW_HULL and hb > 1
     lb.i(R_HSTK, 4 * (n + hb) + 4 if hull else 1)
     lb.i(R_HFLAG, n + 1 if hull else 1)
     lb.i(R_HFLAGP, gp_scan_blocks(n) + 1 if hull else 1)
@@ -1465,11 +1479,16 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         var xk = gp_sort(ex, g, R_KEY, R_KEY2, n)
         var hq = q
         hq.n4 = xk
-        # lane spatial-4: each block's chain (parallel), the kept places in order, then the one chain over them
-        ex.run(RF_HBLK, (n + RF_HULL_BLOCK - 1) // RF_HULL_BLOCK, hq)
-        gp_scan(ex, g, R_HFLAG, R_HFLAGP, n)
-        ex.run(RF_HKEEP, n, hq)
-        ex.run(RP_HULL, 1, hq)
+        # lane spatial-4: above one block, each block's chain (parallel), the kept places in order, then the one
+        # chain over them; one block runs the chain over the points as before
+        var hb = (n + RF_HULL_BLOCK - 1) // RF_HULL_BLOCK
+        if hb > 1:
+            ex.run(RF_HBLK, hb, hq)
+            gp_scan(ex, g, R_HFLAG, R_HFLAGP, n)
+            ex.run(RF_HKEEP, n, hq)
+            ex.run(RF_HULL, 1, hq)
+        else:
+            ex.run(RP_HULL, 1, hq)
     var got = ex.get_fs(R_META, M_WORDS)
     var area_w = Float64(got[M_AREA_W])
     if not (area_w > 0.0):
