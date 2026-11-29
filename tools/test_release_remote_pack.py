@@ -39,6 +39,7 @@ class FakeRelease:
         self.base, self.state, self._base, self._plan = Path(work), state, base, plan or {}
         self.commit, self.version = state["commit"], state["version"]
         self.evidence = Path(evidence or work)
+        self.release_modes = ("fast", "identical")
 
     @property
     def rel(self):
@@ -113,6 +114,7 @@ class Bundle(unittest.TestCase):
             spec = RP.make_spec(r, {"cuda-sm_89": "123"}, "cpk-t", None)
             self.assertEqual(spec["schema"], RP.SPEC_SCHEMA)
             self.assertEqual(spec["legs"], {"cuda-sm_89": "123"})
+            self.assertEqual(spec["release_modes"], ["fast", "identical"])  # the runner packs the build's tiers
             self.assertIn(str(work.parent), spec["mirror"])
             self.assertIn(str(outside), spec["mirror"])
             self.assertEqual(spec["root"], str(RP.ROOT))

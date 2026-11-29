@@ -182,6 +182,9 @@ def make_spec(r, legs, tag, base_run):
                                targets=cand.get("targets") or [], timed_on=cand.get("timed_on") or [],
                                base_version=cand.get("base_version") or "", owed_arm=cand.get("owed_arm")),
                 all_targets=[a for _, a in release.release_reuse.ALL_LINUX_SETS],
+                # the tiers this build compiled (MOJOLEARN_RELEASE_MODES); the runner packs the same ones (round 13,
+                # 2026-11-29: a runner with no setting defaulted to identical and refused the identical+fast state)
+                release_modes=list(r.release_modes),
                 legs=legs, base_run=base_run,
                 base=dict(build_dir=base["build_dir"], version=base.get("version"),
                           wheels={k: base[k] for k in ("linux", "nvidia", "amd") if base.get(k)}) if base else None,
@@ -561,6 +564,8 @@ def cmd_runner(a):
         cmd = candidate_command(spec)
         note("  " + " ".join(cmd))
         env = dict(os.environ, MOJOLEARN_EVIDENCE_ROOT=spec["evidence"])
+        if spec.get("release_modes"):
+            env["MOJOLEARN_RELEASE_MODES"] = " ".join(spec["release_modes"])
         p = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for line in p.stdout:
             sys.stdout.write(line)
