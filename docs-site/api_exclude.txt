@@ -328,3 +328,8 @@ Session.nb_log_prob	not yet in a release verification
 Session.zinb_log_prob	not yet in a release verification
 Session.poisson_log_prob	not yet in a release verification
 # scvi-1 end
+# gnn-edge-1 begin: message passing with edge features of ops.Session
+Session.edge_conv	not yet in a release verification
+Session.dmpnn	not yet in a release verification
+Session.mesh_block	not yet in a release verification
+# gnn-edge-1 end
