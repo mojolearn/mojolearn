@@ -9,7 +9,10 @@ build; on the GPU build the device column, whose words must equal the host colum
     fft of every length 1 .. 40 (each radix mix and Bluestein's 7, 11, 13, 14, 17, ...), two rows, against the
         check's own float64 DFT: relative RMS error below the stated bound
     ifft(fft(x)) returns x to 1e-5; norm ortho preserves the energy
-    rfft keeps n // 2 + 1 terms of the complex transform; irfft(rfft(x)) returns x for even and odd n
+    rfft (half size for even n, Bluestein at half size for 14), the real-input fft and ifft, against the float64
+        DFT; irfft(rfft(x)) returns x for even and odd n (lane fft-2)
+    a second call of the same lengths (the kept tables) returns the same words; a leased SHT table (GPU build)
+        returns the per-call upload's words
     a transform along axis 0 of a (5, 3) array equals the transform of its columns
     fftshift of an odd (3, 5) array is numpy.roll by (1, 2); ifftshift undoes it
     fftfreq(8, 0.25) and rfftfreq(9) are numpy's values
