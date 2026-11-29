@@ -356,8 +356,10 @@ def sp_asinh_unit(t: Int, f: FP, q: IP):
 
 
 def sp_sinh_unit(t: Int, f: FP, q: IP):
-    """q = [Y, COF, OUT]; t = value. OUT = sinh(y) * cofactor: `sp_asinh_unit`'s inverse."""
-    st(f, p(q, 2) + t, mul(sinh_f32(ld(f, p(q, 0) + t)), ld(f, p(q, 1))))
+    """q = [Y, COF, OUT]; t = value. OUT = sinh(y) * cofactor: `sp_asinh_unit`'s inverse. A NaN is stored as the
+    one quiet NaN word, never multiplied (a vendor's multiply may return its own NaN word)."""
+    var h = sinh_f32(ld(f, p(q, 0) + t))
+    st(f, p(q, 2) + t, h if is_nan(h) else mul(h, ld(f, p(q, 1))))
 
 
 # ---------------------------------------------------------------- the gene-major block
