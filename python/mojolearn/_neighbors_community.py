@@ -182,7 +182,8 @@ class Leiden(_XNeighbors):
         (``'SignificanceVertexPartition'``) is leidenalg's Significance,
         ``sum_c C(n_c, 2) D(p_c || p)`` with ``p_c`` the edge density of
         community ``c``, ``p`` the density of the graph and ``D`` the binary
-        Kullback-Leibler divergence; it is defined for unweighted graphs, so
+        Kullback-Leibler divergence, taken negative when its first argument is
+        the smaller (as leidenalg computes it); it is defined for unweighted graphs, so
         it needs ``use_weights=False`` (or an ``(indptr, indices, n)`` tuple)
         and raises ``ValueError`` on a weighted graph. ``'Surprise'``
         (``'SurpriseVertexPartition'``) is leidenalg's asymptotic Surprise,
