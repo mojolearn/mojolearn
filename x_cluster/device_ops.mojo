@@ -65,6 +65,18 @@ from x_cluster.harmony_kernels import (
     hm_ridge_rhs_part_kernel, hm_ridge_rhs_fold_kernel, hm_chol_kernel, hm_solve_kernel, hm_correct_kernel,
 )
 from x_cluster.harmony_bodies import hm_parts
+# FlowSOM (lane flowsom-1, 2026-11-29): its kernels, launched only by the DeviceOps.fs_* methods
+from x_cluster.flowsom_kernels import (
+    FS_TPB, fs_scale_kernel, fs_grid_kernel, fs_online_kernel, fs_assign_kernel, fs_sums_part_kernel, fs_fold_kernel,
+    fs_batch_kernel, fs_colsum_part_kernel, fs_cov_part_kernel, fs_scaled_fold_kernel, fs_pca_kernel, fs_mst_kernel,
+    fs_depth_kernel, fs_hops_kernel, fs_cc_sample_kernel, fs_cc_dist_kernel, fs_cc_merge_kernel,
+    fs_cc_consensus_kernel, fs_gather_kernel,
+)
+from x_cluster.flowsom_bodies import fs_sums_chunks
+
+#: the online SOM's steps per launch (x_cluster/flowsom_kernels.mojo `fs_online_kernel`): a bound on one launch's
+#: time (a size rule, not a data rule); the stream runs the launches in order
+comptime FS_ONLINE_STEPS = 65536
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_TN
@@ -2367,6 +2379,157 @@ struct DeviceOps(ClusterOps):
             Int32(b1), self._fp(dst), grid_dim=_grid(n * d), block_dim=TPB,
         )
         self._ph1("hm_correct")
+
+    # ---------------------------------------------------------------- FlowSOM (lane flowsom-1, 2026-11-29)
+    # Each primitive enqueues the kernels of x_cluster/flowsom_kernels.mojo over its cells; fs_online, fs_mst and
+    # fs_pca_grid are one-block kernels over steps that are sequential by their algorithm. Only the FlowSOM driver
+    # (x_cluster/flowsom.mojo) calls them.
+
+    def fs_scale(mut self, src: Int, n: Int, d: Int, w: Int, divide: Bool, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_scale_kernel](
+            self._fp(src), Int32(d), self._fp(w), Int32(1 if divide else 0), self._fp(dst), Int32(n * d),
+            grid_dim=_grid(n * d), block_dim=TPB,
+        )
+        self._ph1("fs_scale")
+
+    def fs_grid(mut self, xdim: Int, m: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_grid_kernel](
+            Int32(xdim), Int32(m), self._fp(dst), grid_dim=_grid(m * m), block_dim=TPB,
+        )
+        self._ph1("fs_grid")
+
+    def fs_online(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, nhbr: Int, distf: Int, gauss: Bool, s0: Int, s1: Int,
+        niter: Int, seed: UInt64, a0: Float32, a1: Float32, r0: Float32, r1: Float32,
+    ) raises:
+        self._ph0()
+        # the steps in launches of at most FS_ONLINE_STEPS (a long single launch can trip a display watchdog);
+        # the stream runs them in order, so the steps are the one sequence
+        var s = s0
+        while s < s1:  # driver-loop: over launches of FS_ONLINE_STEPS steps (sizes only)
+            var e = min(s1, s + FS_ONLINE_STEPS)
+            self.ctx.enqueue_function[fs_online_kernel](
+                self._fp(x), Int32(n), Int32(d), self._fp(codes), Int32(m), self._fp(nhbr), Int32(distf),
+                Int32(1 if gauss else 0), Int64(s), Int64(e), Int64(niter), seed, a0, a1, r0, r1,
+                grid_dim=1, block_dim=FS_TPB,
+            )
+            s = e
+        self._ph1("fs_online")
+
+    def fs_assign(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, distf: Int, labels: Int, dist: Int, report: Bool
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_assign_kernel](
+            self._fp(x), Int32(n), Int32(d), self._fp(codes), Int32(m), Int32(distf), self._ip(labels),
+            self._fp(dist), Int32(1 if report else 0), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("fs_assign")
+
+    def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
+        self._ph0()
+        var np = fs_sums_chunks(n, m, d)
+        var outs = m * (d + 1)
+        self.ctx.enqueue_function[fs_sums_part_kernel](
+            self._fp(x), Int32(n), Int32(d), self._ip(labels), Int32(m), Int32(np), self._fp(parts),
+            grid_dim=_grid(np * (d + 1)), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_fold_kernel](
+            self._fp(parts), Int32(outs), Int32(np), self._fp(sums), grid_dim=_grid(outs), block_dim=TPB,
+        )
+        self._ph1("fs_code_sums")
+
+    def fs_batch(mut self, sums: Int, m: Int, d: Int, nhbr: Int, thr: Float32, gauss: Bool, codes: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_batch_kernel](
+            self._fp(sums), Int32(m), Int32(d), self._fp(nhbr), thr, Int32(1 if gauss else 0), self._fp(codes),
+            grid_dim=_grid(m * d), block_dim=TPB,
+        )
+        self._ph1("fs_batch")
+
+    def fs_moments(mut self, x: Int, n: Int, d: Int, mean: Int, cov: Int, parts: Int) raises:
+        self._ph0()
+        var npm = hm_parts(n, d)
+        self.ctx.enqueue_function[fs_colsum_part_kernel](
+            self._fp(x), Int32(n), Int32(d), Int32(npm), self._fp(parts), grid_dim=_grid(npm * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_scaled_fold_kernel](
+            self._fp(parts), Int32(d), Int32(npm), Float32(n), self._fp(mean), grid_dim=_grid(d), block_dim=TPB,
+        )
+        var npc = hm_parts(n, d * d)
+        self.ctx.enqueue_function[fs_cov_part_kernel](
+            self._fp(x), Int32(n), Int32(d), self._fp(mean), Int32(npc), self._fp(parts),
+            grid_dim=_grid(npc * d * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_scaled_fold_kernel](
+            self._fp(parts), Int32(d * d), Int32(npc), Float32(n - 1), self._fp(cov), grid_dim=_grid(d * d),
+            block_dim=TPB,
+        )
+        self._ph1("fs_moments")
+
+    def fs_pca_grid(mut self, cov: Int, mean: Int, d: Int, xdim: Int, ydim: Int, work: Int, codes: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_pca_kernel](
+            self._fp(cov), self._fp(mean), Int32(d), Int32(xdim), Int32(ydim), self._fp(work), self._fp(codes),
+            grid_dim=1, block_dim=FS_TPB,
+        )
+        self._ph1("fs_pca_grid")
+
+    def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_mst_kernel](
+            self._fp(codes), Int32(m), Int32(d), self._ip(parent), self._ip(order), self._fp(key), self._ip(intree),
+            grid_dim=1, block_dim=FS_TPB,
+        )
+        self._ph1("fs_mst")
+
+    def fs_hops(mut self, parent: Int, m: Int, depth: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_depth_kernel](
+            self._ip(parent), Int32(m), self._ip(depth), grid_dim=_grid(m), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_hops_kernel](
+            self._ip(parent), self._ip(depth), Int32(m), self._fp(dst), grid_dim=_grid(m * m), block_dim=TPB,
+        )
+        self._ph1("fs_hops")
+
+    def fs_consensus(
+        mut self, codes: Int, m: Int, d: Int, reps: Int, ms: Int, k: Int, linkage: Int, seed: UInt64, cons: Int,
+        dist: Int,
+    ) raises:
+        self._ph0()
+        var idx = self.zeros_i(reps * ms)
+        var pos = self.zeros_i(reps * m)
+        var perm = self.zeros_i(reps * m)
+        var lab = self.zeros_i(reps * ms)
+        var dm = self.alloc(reps * ms * ms)
+        var size = self.alloc(reps * ms)
+        self.ctx.enqueue_function[fs_cc_sample_kernel](
+            Int32(m), Int32(ms), Int32(reps), seed, self._ip(idx), self._ip(pos), self._ip(perm),
+            grid_dim=_grid(reps), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_cc_dist_kernel](
+            self._fp(codes), Int32(d), self._ip(idx), Int32(ms), Int32(reps), Int32(1 if linkage == LINK_WARD else 0),
+            self._fp(dm), grid_dim=_grid(reps * ms * ms), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_cc_merge_kernel](
+            self._fp(dm), Int32(ms), Int32(k), Int32(linkage), Int32(reps), self._ip(lab), self._fp(size),
+            grid_dim=_grid(reps), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_cc_consensus_kernel](
+            self._ip(pos), self._ip(lab), Int32(reps), Int32(ms), Int32(m), self._fp(cons), self._fp(dist),
+            grid_dim=_grid(m * m), block_dim=TPB,
+        )
+        self._ph1("fs_consensus")
+
+    def fs_gather_i(mut self, src: Int, idx: Int, n: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_gather_kernel](
+            self._ip(src), self._ip(idx), Int32(n), self._ip(dst), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("fs_gather_i")
 
     def argmax_rows(mut self, src: Int, n: Int, kc: Int, labels: Int) raises:
         self._ph0()

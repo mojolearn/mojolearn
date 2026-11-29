@@ -503,3 +503,17 @@ def fs_moment_words(n: Int, d: Int) -> Int:
     var wm = hm_parts(n, d) * d
     var wc = hm_parts(n, d * d) * d * d
     return wm if wm > wc else wc
+
+
+@always_inline
+def fs_normalize_cell(y: FPtr, nrm: Float32, v: FPtr, r: Int):
+    """v[r] = y[r] / nrm (one power iteration's normalization)."""
+    v[r] = _q(y[r], nrm)
+
+
+@always_inline
+def fs_deflate_cell(a: FPtr, d: Int, lam: Float32, v: FPtr, q: Int):
+    """q = r * d + c: a[r, c] -= lam v[r] v[c] (the first axis removed before the second's iterations)."""
+    var r = q // d
+    var c = q - r * d
+    a[q] = _s(a[q], _m(lam, _m(v[r], v[c])))
