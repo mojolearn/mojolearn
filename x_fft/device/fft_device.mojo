@@ -539,11 +539,15 @@ def _device_filter(ctx: DeviceContext, chirp: DeviceBuffer[DType.float32], tw: D
         return hit.value().copy()
     var spectrum = ctx.enqueue_create_buffer[DType.float32](2 * line_len)
     var scratch = ctx.enqueue_create_buffer[DType.float32](2 * line_len)
+    # `chirp` and `tw` are borrowed immutably: their kernel pointers are cast to mutable the way
+    # ensemble/ada_rounds.mojo `_ada_f32` does (AGENTS.md part 6: a pointer from an immutable borrow is refused)
+    var chirp_p: FftPtr = chirp.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var tw_p: FftPtr = tw.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[fft_filter_kernel](
-        chirp.unsafe_ptr(), spectrum.unsafe_ptr(), Int32(n), Int32(line_len),
+        chirp_p, spectrum.unsafe_ptr(), Int32(n), Int32(line_len),
         grid_dim=(_grid(line_len), 1, 1), block_dim=(FFT_TPB, 1, 1),
     )
-    var in_scratch = _device_stages(ctx, spectrum.unsafe_ptr(), scratch.unsafe_ptr(), tw.unsafe_ptr(), 1, line_len,
+    var in_scratch = _device_stages(ctx, spectrum.unsafe_ptr(), scratch.unsafe_ptr(), tw_p, 1, line_len,
                                     radices, False)
     # the buffer that does not hold the spectrum goes to `hold`: the caller frees it after its synchronize
     if in_scratch:
@@ -627,8 +631,9 @@ def fft_device_pass(ctx: DeviceContext, src: FftPtr, src_real: Bool, dims: List[
             Int32(1 if conj_pre else 0), blue,
             grid_dim=(_grid(gather_total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
-    var lap = la.unsafe_ptr()
-    var lbp = lb.unsafe_ptr()
+    # one pointer type for both work buffers (FftPtr), so `result` and `spare` can take either one below
+    var lap: FftPtr = la.unsafe_ptr()
+    var lbp: FftPtr = lb.unsafe_ptr()
     var result = lap
     var spare = lbp
     var hold = List[DeviceBuffer[DType.float32]]()
