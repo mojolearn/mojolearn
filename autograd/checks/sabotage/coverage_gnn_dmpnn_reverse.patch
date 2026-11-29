@@ -1,8 +1,8 @@
 diff --git a/autograd/gnn_edge.mojo b/autograd/gnn_edge.mojo
-index bdbdda8809..abbbb6915d 100644
+index 23071dc5e5..4ef0f403ae 100644
 --- a/autograd/gnn_edge.mojo
 +++ b/autograd/gnn_edge.mojo
-@@ -436,8 +436,9 @@ def gnn_dmpnn[E: Exec](
+@@ -448,8 +448,9 @@ def gnn_dmpnn[E: Exec](
          if atom_messages:
              M = gnn_gather(tape, ex, gnn_segment(tape, ex, _gnn_cat2(tape, ex, H, x[1]), dst, GNN_AGG_SUM), src)
          else:
