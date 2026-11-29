@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 """The Cox model and the survival metrics' host code (lane survival-2, 2026-11-29; survival/cox.mojo,
-survival/metrics.mojo, survival/tails.mojo) against hand-computed values.
+survival/metrics.mojo, core/tails64.mojo) against hand-computed values.
 
 Cox, times [1, 2, 3], every event, x [1, 0, 2] (mean 1, std 1: standardized s = [0, -1, 1]). At beta = 0 the risk sets
 (time descending) are {2}, {0, 2} and {1, 0, 2}: loglik = -log 6, gradient = (0 - 0) + (-1 - 0) + (1 - 1) = -1, Hessian
@@ -15,7 +15,7 @@ from std.math import exp, log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from survival.common import F64P, I32P
-from survival.tails import chi2_sf, normal_sf2, log_gamma
+from core.tails64 import chi2_sf, normal_sf2, log_gamma
 from survival.cox import CoxData, HostCoxSteps, CoxStep, COX_EFRON, COX_BRESLOW, column_moments, cox_prepare
 from survival.metrics import pair_counts, censoring_estimate, PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK
 from survival.metrics import PC_TIED_TIME, PC_DENOMINATOR

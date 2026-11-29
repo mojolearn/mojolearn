@@ -34,10 +34,41 @@ from x_prep.sc_prep import (
     sp_rank_chunks,
 )
 from x_prep.py2mojo import P2M_BASE
+# lane stats-kit-2: rank_genes_groups' float64 tails and correction (the door's `_marker_pvalues` calls these)
+from core.tails64 import normal_p, student_p, TAIL_TWO_SIDED
+from core.padjust64 import padjust_set, ADJ_BH, ADJ_BONFERRONI
 
 
 def _close(got: Float32, want: Float64, tol: Float64, what: String) raises:
     require(abs(Float64(got) - want) <= tol, what + ": " + String(got) + ", expected " + String(want))
+
+
+def _close64(got: Float64, want: Float64, tol: Float64, what: String) raises:
+    require(abs(got - want) <= tol, what + ": " + String(got) + ", expected " + String(want))
+
+
+def test_float64_adjust() raises:
+    """Lane stats-kit-2: the float64 correction rank_genes_groups' rows take (core/padjust64.mojo), statsmodels'
+    fdr_bh and Bonferroni of [0.01, 0.04, 0.03, 0.2] to float64 rounding, and a p-value far below float32's
+    smallest (1e-60) kept, not flushed to 0."""
+    var p: List[Float64] = [0.01, 0.04, 0.03, 0.2, 1.0e-60]
+    var bh = List[Float64](length=5, fill=0.0)
+    var bf = List[Float64](length=5, fill=0.0)
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr()))
+    var bhp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bh.unsafe_ptr()))
+    var bfp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bf.unsafe_ptr()))
+    padjust_set(src, 1, 5, ADJ_BH, 1.0, bhp, 1, False, False, bhp, 0)
+    padjust_set(src, 1, 5, ADJ_BONFERRONI, 1.0, bfp, 1, False, False, bfp, 0)
+    # m = 5, sorted [1e-60, 0.01, 0.03, 0.04, 0.2]: p / (rank / 5), the running minimum from the top
+    _close64(bh[4], 5.0e-60, 1e-75, "BH 1e-60")
+    _close64(bh[0], 0.025, 1e-15, "BH 0.01")
+    _close64(bh[2], 0.05, 1e-15, "BH 0.03")
+    _close64(bh[1], 0.05, 1e-15, "BH 0.04")
+    _close64(bh[3], 0.2, 1e-15, "BH 0.2")
+    _close64(bf[1], 0.2, 1e-15, "Bonferroni 0.04")
+    _close64(bf[3], 1.0, 0.0, "Bonferroni 0.2 (clipped)")
+    _close64(bf[4], 5.0e-60, 1e-75, "Bonferroni 1e-60")
+    _ = p^
 
 
 struct _Case(Movable):
@@ -111,7 +142,9 @@ def test_wilcoxon_hand_case() raises:
     _close(c.arena[o + 0], -1.5275252316519468, 2e-6, "gene 0 group 0 z")
     _close(c.arena[o + 1], 1.5275252316519468, 2e-6, "gene 0 group 1 z")
     _close(c.arena[o + 2], -1.3093073414159544, 2e-6, "gene 1 group 0 z")
-    _close(c.arena[o + block + 0], 0.12663045794761715, 2e-6, "gene 0 group 0 p")
+    # lane stats-kit-2: the p-value is the host's float64 tail of the score (the dof word is 0 for Wilcoxon)
+    require(c.arena[o + block + 0] == Float32(0), "Wilcoxon dof word")
+    _close64(normal_p(Float64(c.arena[o + 0]), TAIL_TWO_SIDED), 0.12663045794761715, 1e-6, "gene 0 group 0 p")
     _close(c.arena[o + 2 * block + 0], -2.1519210397104387, 2e-5, "gene 0 group 0 log fold change")
 
 
@@ -119,7 +152,7 @@ def test_wilcoxon_tie_correction() raises:
     var c = _Case(RG_WILCOXON + RG_TIE_CORRECT, -1)
     c.run()
     _close(c.arena[c.out + 0], -1.6230861351605892, 2e-6, "tie-corrected z")
-    _close(c.arena[c.out + 4], 0.10457099306437274, 2e-6, "tie-corrected p")
+    _close64(normal_p(Float64(c.arena[c.out + 0]), TAIL_TWO_SIDED), 0.10457099306437274, 1e-6, "tie-corrected p")
 
 
 def test_wilcoxon_reference_group() raises:
@@ -134,7 +167,10 @@ def test_welch_hand_case() raises:
     var c = _Case(0, -1)
     c.run()
     _close(c.arena[c.out + 2], -1.5491933384829668, 2e-6, "gene 1 group 0 Welch t")
-    _close(c.arena[c.out + 4 + 2], 0.2208808404940958, 5e-6, "gene 1 group 0 Welch p")
+    # lane stats-kit-2: the dof word (50 / 17) and the host's float64 Student tail
+    _close(c.arena[c.out + 4 + 2], 50.0 / 17.0, 2e-6, "gene 1 group 0 Welch dof")
+    _close64(student_p(Float64(c.arena[c.out + 2]), Float64(c.arena[c.out + 4 + 2]), TAIL_TWO_SIDED), 0.2208808404940958,
+             2e-6, "gene 1 group 0 Welch p")
 
 
 def _adjust(method: Int) raises -> List[Float32]:

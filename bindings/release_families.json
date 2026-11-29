@@ -233,6 +233,9 @@
   "survival": [
    "_mojolearn_x_survival",
    "_mojolearn_x_survival_host"
+  ],
+  "stats": [
+   "_mojolearn_x_stats_host"
   ]
  },
  "lanes": {
@@ -6456,6 +6459,18 @@
    [
     "_prep_scorecard.py",
     "prep"
+   ],
+   [
+    "_stats*.py",
+    "stats"
+   ],
+   [
+    "_surface_stats.py",
+    "stats"
+   ],
+   [
+    "_expansion_stats.py",
+    "stats"
    ],
    [
     "_scrublet_tables.py",

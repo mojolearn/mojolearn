@@ -46,7 +46,8 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # no TARGETS rows either, so the count stayed 1398; + SelfOrganizingMap and FlowSOM fit, predict and fit_predict
     # of lane flowsom-1 (2026-11-29, merged by merge-wave-6) = 1404 (chem-graph-4 and survival-3, merged by
     # merge-wave-6, added no TARGETS rows); + Sequential.afno2d and AFNO2D.__init__ of lane fft-3 (2026-11-29, merged
-    # by merge-wave-7; fft-2's Session spectral methods added no TARGETS rows) = 1406.
+    # by merge-wave-7; fft-2's Session spectral methods added no TARGETS rows) = 1406 (stats-kit-1 / stats-kit-2,
+    # merged by merge-wave-7, added no TARGETS rows).
     assert len(expected)==1406
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS

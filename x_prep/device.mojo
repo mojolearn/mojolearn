@@ -25,6 +25,8 @@ from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
 from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 #: lane sc-prep-1: ops SP_BASE .. (x_prep/sc_prep.mojo, the count-data transformers), every build
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
+#: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
+from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
@@ -374,6 +376,70 @@ def sp_kernel[OP: Int](f: FP, q: IP, total: Int32):
         run_sp_unit[OP](t, f, q)
 
 
+def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
+    """Lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(total):
+        run_st_unit[OP](t, f, q)
+
+
+# THE STAGE TABLE (lane stats-kit-2, 2026-11-29). Before, the generic launch at the end of a stage was a chain: at
+# most five range tests (P2M, F2, SC, SP, ST), then the kind's family `comptime for k: if op == k:` unrolled with no
+# early exit, so EVERY stage launch paid one compare per kind of its family (the base family's N_OPS = 142..178
+# compares, P2M 14, F2 F2_N, SC 13, SP 55, ST 11), and each family a later lane added put one more range test in
+# front of every later family's stages (sc-cyto-1, sc-cyto-2 and stats-kit-1 each did). Now the launch is resolved
+# ONCE PER PROGRAM RUN into a table indexed by the op word (`_stage_table`: one comptime-generated launcher per kind,
+# a refusing one in the holes between the families), and a stage launch is one load and one indirect call, for the
+# old kinds and the new alike. The validity test of the op words reads the same table's kind flags (three compares
+# a stage, whatever the number of families). The special routes above the generic launch (sort_cols, the MI
+# stages, the FAST tiles, ...) are unchanged.
+comptime STAGE_KINDS = ST_BASE + ST_N
+comptime _StageLaunch = def(DeviceContext, FP, IP, Int) raises -> None
+
+
+@always_inline
+def _stage_kind_valid(k: Int) -> Bool:
+    """A comptime fact per table slot: whether k is an op word of some family."""
+    return k < N_OPS or is_p2m_op(k) or is_f2_op(k) or is_sc_op(k) or is_sp_op(k) or is_st_op(k)
+
+
+def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """The generic launch of kind K: its family's kernel, one thread per unit (the chain's former body)."""
+    comptime if K < N_OPS:
+        ctx.enqueue_function[prep_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                             block_dim=BLOCK)
+        return
+    comptime if K >= P2M_BASE and K < P2M_BASE + P2M_N:
+        ctx.enqueue_function[p2m_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                            block_dim=BLOCK)
+        return
+    comptime if K >= F2_BASE and K < F2_BASE + F2_N:
+        ctx.enqueue_function[f2_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    comptime if K >= SC_BASE and K < SC_BASE + SC_N:
+        ctx.enqueue_function[sc_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    comptime if K >= SP_BASE and K < SP_BASE + SP_N:
+        ctx.enqueue_function[sp_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    comptime if K >= ST_BASE and K < ST_BASE + ST_N:
+        ctx.enqueue_function[st_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    raise Error(String("x_prep: unknown op ", K))
+
+
+def _stage_table(mut launch: List[_StageLaunch], mut valid: List[Bool]):
+    """THE STAGE TABLE: slot k holds kind k's launcher and whether k is a kind; built once per program run."""
+    comptime for k in range(STAGE_KINDS):
+        launch.append(_launch_kind[k])
+        comptime is_kind = _stage_kind_valid(k)
+        valid.append(is_kind)
+
+
 def run_program_device(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int = 0,
                        out_addr: Int = 0, out_len: Int = 0) raises:
     run_program_device_ptr(
@@ -408,9 +474,14 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     host arena's words arrive zeroed), never uploaded, and copied back into
     the host buffer at out_addr, not into the arena. Where a word lives moves
     no bit."""
+    # THE STAGE TABLE (above), once per run: the validity test and every generic launch read it
+    var launch = List[_StageLaunch](capacity=STAGE_KINDS)
+    var valid = List[Bool](capacity=STAGE_KINDS)
+    if stages > 0:
+        _stage_table(launch, valid)
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         var op = Int(host_q.unsafe_load(s * STAGE_INTS))
-        if (op < 0 or op >= N_OPS) and not is_p2m_op(op) and not is_f2_op(op) and not is_sc_op(op) and not is_sp_op(op):
+        if op < 0 or op >= STAGE_KINDS or not valid[op]:
             raise Error(String("x_prep: unknown op ", op))
     # FAST on Apple (lane prep-apple3): sort_cols by radix (x_prep/dradix.mojo, the same words).
     # Default since request 1790627886703 (M3 Ultra, 16 columns x 1M rows: RobustScaler 0.141 ->
@@ -811,52 +882,15 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
-        # THE KIND RANGES ARE PARTITIONED (lane sc-hotpath-fix-1, 2026-11-28):
-        # one chain per family ran after another, so every stage of every
-        # program paid every family's compares, and the two single-cell
-        # families (SC, SP: 57 kinds) were added to each. A stage now takes at
-        # most four range tests and its own family's chain: a base, P2M or F2
-        # stage does fewer compares than before those families existed. The
-        # ranges are disjoint and ascending (asserted).
+        # THE STAGE TABLE (lane stats-kit-2; before, THE KIND RANGES ARE PARTITIONED of lane sc-hotpath-fix-1: up
+        # to five range tests and the family's unrolled compare chain per stage): one load and one indirect call.
+        # The ranges stay disjoint and ascending (asserted), so every op word has one slot.
         comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
         comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
         comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
         comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
-        if op < P2M_BASE:
-            comptime for k in range(N_OPS):
-                if op == k:
-                    ctx.enqueue_function[prep_kernel[k]](
-                        df.unsafe_ptr(), qp, Int32(total),
-                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
-        elif op < F2_BASE:
-            comptime for k in range(P2M_BASE, P2M_BASE + P2M_N):
-                if op == k:
-                    ctx.enqueue_function[p2m_kernel[k]](
-                        df.unsafe_ptr(), qp, Int32(total),
-                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
-        elif op < SC_BASE:
-            comptime for k in range(F2_BASE, F2_BASE + F2_N):
-                if op == k:
-                    ctx.enqueue_function[f2_kernel[k]](
-                        df.unsafe_ptr(), qp, Int32(total),
-                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
-        elif op < SP_BASE:
-            comptime for k in range(SC_BASE, SC_BASE + SC_N):
-                if op == k:
-                    ctx.enqueue_function[sc_kernel[k]](
-                        df.unsafe_ptr(), qp, Int32(total),
-                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
-        else:
-            comptime for k in range(SP_BASE, SP_BASE + SP_N):
-                if op == k:
-                    ctx.enqueue_function[sp_kernel[k]](
-                        df.unsafe_ptr(), qp, Int32(total),
-                        grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                    )
+        comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
+        launch[op](ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())), IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()
         var now = perf_counter_ns()

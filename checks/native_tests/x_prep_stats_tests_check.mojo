@@ -1,0 +1,334 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""The statistics functions' programs (lane stats-kit-1, 2026-11-29; bindings/stats_tests_run.mojo builders and, since
+lane stats-kit-2, its float64 tail passes `st_rank_tails` / `st_t_tails`;
+x_prep/stats_tests.mojo units) on the host program runner (x_prep/host/program.mojo `run_program_host_ptr`, the
+same units the device launches one thread each), against hand-computed values.
+
+    Mann-Whitney (SciPy's documentation example): males {19, 22, 16, 29, 24}, females {20, 11, 17, 12}. Pooled
+        ranks give R1 = 32, U1 = 17, mu = 10, s = sqrt(5 * 4 * 10 / 12) = 4.0824829. Asymptotic two-sided p with
+        the continuity correction 0.11134688653314041, without it 0.0864107329737 (z = 7 / s = 1.7146428, also
+        ranksums' z). Exact: U = max(17, 3) = 17, sf(17) = cdf(3) = (1 + 1 + 2 + 3) / C(9, 4) = 7 / 126, two-sided
+        1/9; females 'less': U1 = 3, sf(U2 = 17) = 1/18.
+    Wilcoxon signed-rank (SciPy's example) d = 6, 8, 14, 16, 23, 24, 28, 29, 41, -48, 49, 56, 60, -67, 75:
+        r- = 10 + 14 = 24, r+ = 96; exact two-sided 2 * 676 / 2^15 = 0.041259765625, 'greater' 0.0206298828125;
+        asymptotic z = (96 - 60) / sqrt(15 * 16 * 31 / 24) = 2.0446665.
+    Zeros: d = 0, 0, 1, -2, 3, 4, -5, 6. 'wilcox': ranks 1 .. 6 of the six nonzero, r+ = 14, r- = 7, z = 3.5 /
+        sqrt(22.75) = 0.7337994; 'auto' (zeros, 8 samples) the sign-flip enumeration: #(subset sums of
+        {1 .. 6} <= 7) = 18 of 64, two-sided 0.5625. 'pratt': zeros take ranks 1.5, r+ = 22, r- = 11, mean 18 -
+        1.5, se^2 = (1224 - 30) / 24, z = 5.5 / 7.0533680 = 0.7797694. 'zsplit': r+ = 23.5, r- = 12.5, the zeros'
+        tie T = 6, se^2 = (1224 - 3) / 24, z = 5.5 / 7.1326713 = 0.7711053.
+    t-tests: females against males (SciPy's example): Student t = -2.239334696520584, 'less' p =
+        0.030068441095757924, df 7, se = sqrt(152 / 7 * 0.45) = 3.1259284, estimate -7; Welch t = -7 / sqrt(4.5 +
+        4.9) = -2.2831516, df = 9.4^2 / (4.5^2 / 3 + 4.9^2 / 4) = 6.9288375. Yuen (SciPy's example, trim 0.2) a =
+        56, 128.6, 12, 123.8, 64.34, 78, 763.3, b = 1.1, 2.9, 4.2: t = 3.4463884028073513, p = 0.01369338726499547,
+        df 6. One sample {5.1, 4.9, 5.6, 5.8, 6.0} against 5: t = 0.48 / sqrt(0.217 / 5) = 2.3040755, df 4.
+        Paired {5, 6, 7, 9} - {4, 6.5, 5, 7} = {1, -0.5, 2, 2}: t = 1.125 / sqrt(1.3958333 / 4) = 1.9044331, df 3.
+    Corrections (float64, core/padjust64.mojo, lane stats-kit-2) of [0.01, 0.04, 0.03, 0.2]: Benjamini-Hochberg [0.04, 0.0533333, 0.0533333, 0.2]; Yekutieli
+        times 25 / 12; Holm [0.04, 0.09, 0.09, 0.2]; Holm-Sidak [0.03940399, 0.087327, 0.087327, 0.2]; Sidak
+        [0.03940399, 0.15065344, 0.11470719, 0.5904]; Bonferroni [0.04, 0.16, 0.12, 0.8].
+"""
+from std.memory import bitcast
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
+from x_prep.common import FP, IP
+from x_prep.host.program import run_program_host_ptr
+from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from core.padjust64 import padjust_set, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
+from core.tails64 import student_ppf, student_p
+from bindings.stats_tests_run import (
+    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
+    st_t_tails,
+)
+from x_prep.stats_tests import (
+    ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
+    ST_M_AUTO, ST_F_FITS, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
+)
+
+comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _close(got: Float32, want: Float64, tol: Float64, what: String) raises:
+    require(abs(Float64(got) - want) <= tol, what + ": " + String(got) + ", expected " + String(want))
+
+
+def _close(got: Float64, want: Float64, tol: Float64, what: String) raises:
+    require(abs(got - want) <= tol, what + ": " + String(got) + ", expected " + String(want))
+
+
+def _rank_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
+    """[statistic, p-value, z, NaN flag] of one feature: the door's float64 tail pass (`st_rank_tails`)."""
+    var vals = List[Float64](length=3, fill=0.0)
+    var base = Int(vals.unsafe_ptr())
+    st_rank_tails(Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=base),
+                  _F64P(unsafe_from_address=base + 8), _F64P(unsafe_from_address=base + 16))
+    var flag = Float64(Int(bitcast[DType.int32](arena[plan.flag])))
+    var out: List[Float64] = [vals[0], vals[1], vals[2], flag]
+    return out^
+
+
+struct _Prog(Movable):
+    """A typed program and the caller buffers its input records name (owner i = buffers[i])."""
+    var prog: EncProgram
+    var buffers: List[List[Float32]]
+
+    def __init__(out self):
+        self.prog = EncProgram(False)
+        self.buffers = List[List[Float32]]()
+
+    def own(mut self, var values: List[Float32]) -> Int:
+        self.buffers.append(values^)
+        return len(self.buffers) - 1
+
+    def run(mut self) raises -> List[Float32]:
+        """The arena with every input record's words in place (bit for bit), after the program ran."""
+        var arena = List[Float32](length=max(self.prog.host, 1), fill=Float32(0))
+        var dst = _U32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+        for i in range(len(self.prog.inputs)):  # small-loop: the program's input records
+            var rec = self.prog.inputs[i]
+            var src: _U32P
+            if rec.owner >= 0:
+                src = _U32P(unsafe_from_address=Int(self.buffers[rec.owner].unsafe_ptr()))
+            else:
+                src = _U32P(unsafe_from_address=rec.address)
+            for w in range(rec.words):  # small-loop: one record's words
+                dst[rec.offset + w] = src[w]
+        var words = self.prog.stage_words()
+        run_program_host_ptr(FP(unsafe_from_address=Int(arena.unsafe_ptr())), len(arena),
+                             IP(unsafe_from_address=Int(words.unsafe_ptr())), len(words) // ENC_STAGE_WORDS)
+        _ = words^
+        return arena^
+
+
+def _vec(mut p: _Prog, var values: List[Float32]) -> StOperand:
+    var n = len(values)
+    return StOperand(p.own(values^), n, n, 1, 0)
+
+
+def _males() -> List[Float32]:
+    var v: List[Float32] = [19.0, 22.0, 16.0, 29.0, 24.0]
+    return v^
+
+
+def _females() -> List[Float32]:
+    var v: List[Float32] = [20.0, 11.0, 17.0, 12.0]
+    return v^
+
+
+def _mwu(var x: List[Float32], var y: List[Float32], flags: Int, kmax: Int) raises -> List[Float64]:
+    var p = _Prog()
+    var xo = _vec(p, x^)
+    var yo = _vec(p, y^)
+    var plan = rank_sum_stage(p.prog, xo, yo, 1, flags, (flags & ST_F_MWU) != 0, kmax)
+    var arena = p.run()
+    return _rank_out(arena, plan, flags & 3)
+
+
+def test_mannwhitneyu_asymptotic() raises:
+    var r = _mwu(_males(), _females(), ST_F_MWU + ST_F_CONT + ST_M_ASYMPTOTIC + ST_ALT_TWO, -1)
+    _close(r[0], 17.0, 0.0, "U1")
+    _close(r[1], 0.11134688653314041, 2e-6, "two-sided p with the continuity correction")
+    var r2 = _mwu(_males(), _females(), ST_F_MWU + ST_M_ASYMPTOTIC, -1)
+    _close(r2[1], 0.0864107329737, 2e-6, "two-sided p without it")
+    _close(r2[2], 1.7146428199482247, 2e-6, "z")
+
+
+def test_mannwhitneyu_exact() raises:
+    var r = _mwu(_males(), _females(), ST_F_MWU + ST_M_EXACT + ST_F_FITS, 10)
+    _close(r[1], 1.0 / 9.0, 1e-7, "exact two-sided p (7 / 126, doubled)")
+    var less = _mwu(_females(), _males(), ST_F_MWU + ST_M_EXACT + ST_F_FITS + ST_ALT_LESS, 10)
+    _close(less[0], 3.0, 0.0, "females' U1")
+    _close(less[1], 1.0 / 18.0, 1e-7, "exact 'less' p")
+    # 'auto': a sample of at most 8 and no ties: the exact counts
+    var auto_ = _mwu(_males(), _females(), ST_F_MWU + ST_M_AUTO + ST_F_FITS, 10)
+    _close(auto_[1], 1.0 / 9.0, 1e-7, "'auto' takes the exact test")
+
+
+def test_ranksums() raises:
+    var r = _mwu(_males(), _females(), ST_ALT_TWO, -1)
+    _close(r[0], 1.7146428199482247, 2e-6, "ranksums z")
+    _close(r[1], 0.0864107329737, 2e-6, "ranksums two-sided p")
+    var g = _mwu(_males(), _females(), ST_ALT_GREATER, -1)
+    _close(g[1], 0.04320536648685, 2e-6, "ranksums 'greater' p")
+
+
+def test_rank_sum_nan_policy() raises:
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    var xs: List[Float32] = [19.0, nan, 22.0, 16.0, 29.0, 24.0]
+    var omit = _mwu(xs^, _females(), ST_F_MWU + ST_F_CONT + ST_F_OMIT + ST_M_ASYMPTOTIC, -1)
+    _close(omit[0], 17.0, 0.0, "U1 with the NaN left out")
+    _close(omit[1], 0.11134688653314041, 2e-6, "p with the NaN left out")
+    require(omit[3] == 1.0, "the NaN flag is set")
+    var xs2: List[Float32] = [19.0, nan, 22.0, 16.0, 29.0, 24.0]
+    var prop = _mwu(xs2^, _females(), ST_F_MWU + ST_F_CONT + ST_M_ASYMPTOTIC, -1)
+    require(prop[0] != prop[0] and prop[1] != prop[1], "'propagate' gives NaN")
+
+
+def _sr(var d: List[Float32], flags: Int, zmode: Int, hw: Int) raises -> List[Float64]:
+    var p = _Prog()
+    var xo = _vec(p, d^)
+    var plan = signed_rank_stage(p.prog, xo, xo.copy(), False, 1, flags + (zmode << ST_Z_SHIFT), zmode,
+                                 zmode == ST_Z_WILCOX, hw)
+    var arena = p.run()
+    return _rank_out(arena, plan, flags & 3)
+
+
+def _doc_d() -> List[Float32]:
+    var v: List[Float32] = [6.0, 8.0, 14.0, 16.0, 23.0, 24.0, 28.0, 29.0, 41.0, -48.0, 49.0, 56.0, 60.0, -67.0, 75.0]
+    return v^
+
+
+def _zeros_d() -> List[Float32]:
+    var v: List[Float32] = [0.0, 0.0, 1.0, -2.0, 3.0, 4.0, -5.0, 6.0]
+    return v^
+
+
+def test_wilcoxon_exact_and_asymptotic() raises:
+    var hw = 2 * ((15 * 16 // 2) // 2 + 1)
+    var two = _sr(_doc_d(), ST_M_AUTO, ST_Z_WILCOX, hw)
+    _close(two[0], 24.0, 0.0, "two-sided statistic min(r+, r-)")
+    _close(two[1], 0.041259765625, 1e-7, "'auto' exact two-sided p")
+    var gr = _sr(_doc_d(), ST_M_EXACT + ST_ALT_GREATER, ST_Z_WILCOX, hw)
+    _close(gr[0], 96.0, 0.0, "'greater' statistic r+")
+    _close(gr[1], 0.0206298828125, 1e-7, "exact 'greater' p")
+    var asy = _sr(_doc_d(), ST_M_ASYMPTOTIC, ST_Z_WILCOX, 0)
+    _close(asy[2], -2.0446665, 2e-6, "asymptotic z (two-sided: -|z|)")
+
+
+def test_wilcoxon_zero_methods() raises:
+    var w = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_WILCOX, 0)
+    _close(w[0], 14.0, 0.0, "'wilcox' r+")
+    _close(w[2], 0.7337994, 2e-6, "'wilcox' z")
+    var pr = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_PRATT, 0)
+    _close(pr[0], 22.0, 0.0, "'pratt' r+")
+    _close(pr[2], 0.7797694, 2e-6, "'pratt' z")
+    var zs = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_ZSPLIT, 0)
+    _close(zs[0], 23.5, 0.0, "'zsplit' r+")
+    _close(zs[2], 0.7711053, 2e-6, "'zsplit' z")
+    # 'auto' with zeros and 8 samples: the sign-flip enumeration of the six nonzero
+    var perm = _sr(_zeros_d(), ST_M_AUTO, ST_Z_WILCOX, 2 * ((8 * 9 // 2) // 2 + 1))
+    _close(perm[0], 7.0, 0.0, "two-sided statistic")
+    _close(perm[1], 0.5625, 1e-7, "sign-flip two-sided p (2 * 18 / 64)")
+
+
+def _t_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
+    """The five float64 results of one feature (statistic, p-value, df, standard error, estimate): the door's
+    float64 tail pass (`st_t_tails`)."""
+    var vals = List[Float64](length=5, fill=0.0)
+    st_t_tails(Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    return vals^
+
+
+def _t_two(var a: List[Float32], var b: List[Float32], flags: Int, kind: Int,
+           trim_g: List[Int]) raises -> List[Float64]:
+    var p = _Prog()
+    var xo = _vec(p, a^)
+    var yo = _vec(p, b^)
+    var plan = ttest_ind_stage(p.prog, xo, yo, 1, flags, kind, trim_g)
+    var arena = p.run()
+    return _t_out(arena, plan, flags & 3)
+
+
+def test_ttest_ind() raises:
+    var none = List[Int]()
+    var s = _t_two(_females(), _males(), ST_ALT_LESS, ST_T_STUDENT, none)
+    _close(s[0], -2.239334696520584, 2e-6, "Student t")
+    _close(s[1], 0.030068441095757924, 5e-6, "Student 'less' p")
+    _close(s[2], 7.0, 0.0, "Student df")
+    _close(s[3], 3.1259284, 2e-6, "Student standard error")
+    _close(s[4], -7.0, 0.0, "estimate")
+    var w = _t_two(_females(), _males(), ST_ALT_TWO, ST_T_WELCH, none)
+    _close(w[0], -2.2831516, 2e-6, "Welch t")
+    _close(w[2], 6.9288375, 2e-5, "Welch df")
+    _close(w[3], 3.0659419, 2e-6, "Welch standard error")
+    var a: List[Float32] = [56.0, 128.6, 12.0, 123.8, 64.34, 78.0, 763.3]
+    var b: List[Float32] = [1.1, 2.9, 4.2]
+    var g: List[Int] = [0, 0, 0, 0, 0, 1, 1, 1]
+    var y = _t_two(a^, b^, ST_ALT_TWO, ST_T_STUDENT, g)
+    _close(y[0], 3.4463884028073513, 3e-4, "Yuen t")
+    _close(y[1], 0.01369338726499547, 5e-6, "Yuen p")
+    _close(y[2], 6.0, 0.0, "Yuen df")
+
+
+def test_ttest_one_and_paired() raises:
+    var p = _Prog()
+    var av: List[Float32] = [5.1, 4.9, 5.6, 5.8, 6.0]
+    var xo = _vec(p, av^)
+    var plan = ttest_one_stage(p.prog, xo, xo.copy(), False, 1, ST_ALT_TWO, xo.copy(), False, 5.0)
+    var arena = p.run()
+    _close(arena[plan.out], 2.3040755, 2e-5, "one-sample t")
+    _close(arena[plan.out + 2], 4.0, 0.0, "one-sample df")
+    var q = _Prog()
+    var a: List[Float32] = [5.0, 6.0, 7.0, 9.0]
+    var b: List[Float32] = [4.0, 6.5, 5.0, 7.0]
+    var ao = _vec(q, a^)
+    var bo = _vec(q, b^)
+    var plan2 = ttest_one_stage(q.prog, ao, bo, True, 1, ST_ALT_TWO, ao.copy(), False, 0.0)
+    var arena2 = q.run()
+    _close(arena2[plan2.out], 1.9044331, 2e-5, "paired t")
+    _close(arena2[plan2.out + 2], 3.0, 0.0, "paired df")
+    _close(arena2[plan2.out + 4], 1.125, 1e-6, "paired estimate")
+
+
+def test_student_quantile() raises:
+    """Lane stats-kit-2: the t quantiles confidence_interval() reads (core/tails64.mojo `student_ppf`): the table
+    values t(0.975; 4) = 2.7764451051977987, t(0.975; 7) = 2.3646242510102993, t(0.95; 1) = 6.313751514675043,
+    and the round trip through the float64 Student tail."""
+    _close(student_ppf(0.975, 4.0), 2.7764451051977987, 1e-12, "t(0.975; 4)")
+    _close(student_ppf(0.975, 7.0), 2.3646242510102993, 1e-12, "t(0.975; 7)")
+    _close(student_ppf(0.95, 1.0), 6.313751514675043, 1e-11, "t(0.95; 1)")
+    _close(student_ppf(0.025, 4.0), -2.7764451051977987, 1e-12, "t(0.025; 4)")
+    _close(student_p(student_ppf(0.9, 6.9288375), 6.9288375, ST_ALT_LESS), 0.9, 1e-13, "the round trip")
+
+
+def _ps() -> List[Float64]:
+    var v: List[Float64] = [0.01, 0.04, 0.03, 0.2]
+    return v^
+
+
+def _adj(method: Int, cm: Float64, returnsorted: Bool) -> List[Float64]:
+    """The float64 correction of `_ps()` (core/padjust64.mojo `padjust_set`, the door's call)."""
+    var p = _ps()
+    var q = List[Float64](length=4, fill=0.0)
+    var s = List[Float64](length=4, fill=0.0)
+    padjust_set(_F64P(unsafe_from_address=Int(p.unsafe_ptr())), 1, 4, method, cm,
+                _F64P(unsafe_from_address=Int(q.unsafe_ptr())), 1, False, returnsorted,
+                _F64P(unsafe_from_address=Int(s.unsafe_ptr())), 1)
+    _ = p^
+    _ = s^
+    return q^
+
+
+def test_corrections() raises:
+    """Lane stats-kit-2: false_discovery_control's and multipletests' float64 forms (statsmodels' arithmetic)."""
+    var bh = _adj(ADJ_BH, 1.0, False)
+    var want_bh: List[Float64] = [0.04, 0.16 / 3.0, 0.16 / 3.0, 0.2]
+    for i in range(4):  # small-loop: the four values
+        _close(bh[i], want_bh[i], 1e-15, "BH " + String(i))
+    var by = _adj(ADJ_BY, 25.0 / 12.0, False)
+    for i in range(4):  # small-loop: the four values
+        _close(by[i], min(1.0, want_bh[i] * 25.0 / 12.0), 1e-15, "BY " + String(i))
+    var holm = _adj(ADJ_HOLM, 1.0, False)
+    var want_h: List[Float64] = [0.04, 0.09, 0.09, 0.2]
+    for i in range(4):  # small-loop: the four values
+        _close(holm[i], want_h[i], 1e-15, "Holm " + String(i))
+    var hs = _adj(ADJ_HOLM_SIDAK, 1.0, False)
+    var want_hs: List[Float64] = [0.03940399, 0.087327, 0.087327, 0.2]
+    for i in range(4):  # small-loop: the four values
+        _close(hs[i], want_hs[i], 1e-14, "Holm-Sidak " + String(i))
+    var sd = _adj(ADJ_SIDAK, 1.0, False)
+    var want_s: List[Float64] = [0.03940399, 0.15065344, 0.11470719, 0.5904]
+    for i in range(4):  # small-loop: the four values
+        _close(sd[i], want_s[i], 1e-14, "Sidak " + String(i))
+    var bf = _adj(ADJ_BONFERRONI, 1.0, False)
+    var want_b: List[Float64] = [0.04, 0.16, 0.12, 0.8]
+    for i in range(4):  # small-loop: the four values
+        _close(bf[i], want_b[i], 1e-15, "Bonferroni " + String(i))
+    var srt = _adj(ADJ_HOLM, 1.0, True)
+    for i in range(4):  # small-loop: the sorted positions
+        _close(srt[i], want_h[0] if i == 0 else (0.09 if i < 3 else 0.2), 1e-15, "Holm returnsorted " + String(i))
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

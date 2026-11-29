@@ -36,9 +36,10 @@ with the gene indices beside the four sorted value rows.
 
 The rank sums are 64-bit integers (two int words each in the arena), so they carry no rounding; the tie sum is a
 float32 fold in the walk's fixed order; the statistic is formed from them in float32 through the portable
-operations (x_prep/prims.mojo) and the integer-to-float32 seam `_f32`, the p-value
-tails are the univariate scores' `gammaincc` and `betainc` (x_prep/stats.mojo): Q(1/2, z^2 / 2) is the normal
-two-sided p-value erfc(|z| / sqrt 2), and I_{dof / (dof + t^2)}(dof / 2, 1/2) the Student two-sided one.
+operations (x_prep/prims.mojo) and the integer-to-float32 seam `_f32`. The p-values and adjusted p-values are
+float64 (lane stats-kit-2): the score unit hands the score and the t-test's degrees of freedom to the door, which
+evaluates the normal or Student tail and the correction once per (row, gene) on the host (core/tails64.mojo,
+core/padjust64.mojo), as Scanpy's float64 p-values; a float32 tail underflowed to 0 below about 1e-45.
 """
 # WHICH OUTPUTS ARE THE SAME BITS ON EVERY GPU, AND WHY (lane sc-rank-identity-1, 2026-11-28).
 # In `identical` mode every output of rank_genes_groups is bitwise identical on Apple, NVIDIA and AMD GPUs and the
@@ -53,10 +54,11 @@ two-sided p-value erfc(|z| / sqrt 2), and I_{dof / (dof + t^2)}(dof / 2, 1/2) th
 #   scores, p-values,    every add, multiply, divide, square root, exp and log goes through the project's own
 #   fold changes         forms (x_prep/prims.mojo: correctly rounded divide and square root, the portable exp and
 #                        log, multiplies pinned so no target fuses them into an FMA, subnormals flushed alike);
-#                        the normal and Student tails are the project's own series (x_prep/stats.mojo); every
+#                        the normal and Student tails are float64, the host's (core/tails64.mojo, lane stats-kit-2),
+#                        the same host code whatever device ran the score; every
 #                        integer count becomes a float32 through `_f32` (round to nearest even by construction).
-#   pvals_adj            the p-values sorted under one total order on the words (the device's bitonic or radix
-#                        sort and the host's sort give the same words), then an exact running minimum.
+#   pvals_adj            the float64 p-values sorted on the host under one total order on the words
+#                        (core/padjust64.mojo), then an exact running minimum.
 #   names (the top-N)    each group's genes ordered by score descending, an exact tie by the lower gene index: a
 #                        total order, so there is one answer whatever sort reaches it; nearly tied genes cannot
 #                        swap, because their scores are already the same bits on every column.
@@ -67,7 +69,6 @@ from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, key, heap_sort
 from x_prep.sc_prep import seg_sum, seg_ss, expm1f, sp_rank_chunks, sp_rank_chunk_len
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
-from x_prep.stats import betainc, gammaincc
 
 #: The op range of these units (after F2_BASE + F2_N = 272, x_prep/fam2.mojo).
 comptime SC_BASE = 280
@@ -168,12 +169,24 @@ def _rows_out(k: Int, ref_group: Int) -> Int:
 
 
 def rg_seg_sort_unit(t: Int, f: FP, q: IP):
-    """q = [G, n, dc, START]; t = g*dc + c. Group g's segment of gene c sorted ascending (`heap_sort`)."""
+    """q = [G, n, dc, START]; t = g*dc + c. Group g's segment of gene c sorted ascending (`heap_sort`):
+    `_rg_seg_sort[False]` (its words are the body's)."""
+    _rg_seg_sort[False](t, f, q)
+
+
+@always_inline
+def _rg_seg_sort[PER_COL: Bool](t: Int, f: FP, q: IP):
+    """The one body of the segment sort (lane stats-kit-1 made `rg_seg_sort_unit`'s body this function, unchanged
+    for PER_COL False). PER_COL True (the statistics functions, x_prep/stats_tests.mojo): q = [G, n, dc, START, K]
+    and START holds K + 1 group starts PER GENE (gene c's at START + c*(K + 1)), so a gene whose NaNs were left
+    out has its own segment ends."""
     var n = p(q, 1)
     var dc = p(q, 2)
     var start = p(q, 3)
     var g = t // dc
     var c = t - g * dc
+    comptime if PER_COL:
+        start += c * (p(q, 4) + 1)
     var lo = ldi(f, start + g)
     var hi = ldi(f, start + g + 1)
     heap_sort(f, p(q, 0) + c * n + lo, hi - lo)
@@ -187,7 +200,16 @@ def rg_stats_unit(t: Int, f: FP, q: IP):
     rows): MEAN, VAR of group g = row j's group, RMEAN, RVAR of its rest. Two passes (the mean, then the squares
     about it), positions ascending; the rest of "rest" is the gene's column without g's segment (positions
     [0, START[g]) then [START[g+1], n)), of a reference group its segment. Variances are ddof 1 (Scanpy's
-    `_get_mean_var`); a part of one value has variance 0 (the door refuses groups below two cells)."""
+    `_get_mean_var`); a part of one value has variance 0 (the door refuses groups below two cells).
+    `_rg_stats[False]` (its words are the body's)."""
+    _rg_stats[False](t, f, q)
+
+
+@always_inline
+def _rg_stats[PER_COL: Bool](t: Int, f: FP, q: IP):
+    """The one body of the group statistics (lane stats-kit-1 made `rg_stats_unit`'s body this function, unchanged
+    for PER_COL False). PER_COL True: START holds K + 1 group starts per gene (gene c's at START + c*(K + 1)); the
+    statistics functions call it with a reference group only (REF >= 0), so no rest is formed from n."""
     var base = p(q, 0)
     var n = p(q, 1)
     var k = p(q, 2)
@@ -198,6 +220,8 @@ def rg_stats_unit(t: Int, f: FP, q: IP):
     var ko = _rows_out(k, ref_group)
     var j = t // dc
     var c = t - j * dc
+    comptime if PER_COL:
+        start += c * (k + 1)
     var g = _group_of(j, ref_group)
     var col = base + c * n
     var lo = ldi(f, start + g)
@@ -262,7 +286,16 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
     order, so the walk visits each pooled value once in ascending order on every column, and T is folded in
     that order (lane sc-rank-identity-1: before, T = sum(t^3 - t) and N^3 - N were 64-bit integers, which wrap
     once a run or the pool passes 2,097,151 cells, an all-zero gene of a large atlas; a float32 term per run
-    holds them to 2^31 cells, and one division in rg_score forms the fraction)."""
+    holds them to 2^31 cells, and one division in rg_score forms the fraction).
+    `_rg_ranksum[False]` (its words are the body's)."""
+    _rg_ranksum[False](t, f, q)
+
+
+@always_inline
+def _rg_ranksum[PER_COL: Bool](t: Int, f: FP, q: IP):
+    """The one body of the rank sums (lane stats-kit-1 made `rg_ranksum_unit`'s body this function, unchanged for
+    PER_COL False). PER_COL True: START holds K + 1 group starts per gene (gene c's at START + c*(K + 1)), so the
+    walk of each gene ends at that gene's own segment ends (the statistics functions' omitted NaNs)."""
     var base = p(q, 0)
     var n = p(q, 1)
     var k = p(q, 2)
@@ -288,6 +321,8 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
         g = _group_of(j, ref_group)
         members = 2
         cb = cur + 4 * t
+    comptime if PER_COL:
+        start += c * (k + 1)
     var col = base + c * n
     for a in range(members):
         sti(f, cb + 2 * a, ldi(f, start + _member(a, rest, g, ref_group)))
@@ -349,6 +384,36 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- scores, p-values, fold changes
 
 
+# THE SHARED STATISTIC BODIES (lane stats-kit-1, 2026-11-29). rank_genes_groups' score unit and the statistics
+# functions (x_prep/stats_tests.mojo: mannwhitneyu, ranksums, ttest_ind) form the Wilcoxon variance, Welch's
+# degrees of freedom through these bodies, so each statistic has one spelling (the two float32 tails left for the
+# float64 tail home, core/tails64.mojo, lane stats-kit-2). Each
+# is `_rg_score`'s former inline text, operation for operation, so rank_genes_groups' words do not move.
+
+
+@always_inline
+def rg_wilcoxon_var(f: FP, ties_at: Int, ng: Int, nr: Int, tie_correct: Bool) -> Float32:
+    """The rank-sum variance n_g n_r (N + 1) / 12, with the tie correction times 1 - T / ((N - 1) N (N + 1)),
+    T the float tie sum at f[ties_at] (`rg_ranksum_unit`), read only when the correction is asked."""
+    var big_n = ng + nr
+    var var_ = div(mul(mul(_f32(ng), _f32(nr)), _f32(big_n + 1)), Float32(12))
+    if tie_correct and big_n > 1:
+        # 1 - T / ((N - 1) N (N + 1)), T the unit's float tie sum (rg_ranksum_unit)
+        var fn_ = _f32(big_n)
+        var span = mul(mul(sub(fn_, Float32(1)), fn_), add(fn_, Float32(1)))
+        var_ = mul(var_, sub(Float32(1), div(ld(f, ties_at), span)))
+    return var_
+
+
+
+@always_inline
+def rg_welch_den(eg: Float32, er: Float32, ng: Int, nr: Int) -> Float32:
+    """The Welch-Satterthwaite denominator e_g^2 / (n_g - 1) + e_r^2 / (n_r - 1), e = v / n (the degrees of
+    freedom are (e_g + e_r)^2 over it)."""
+    return add(div(mul(eg, eg), _f32(ng - 1)), div(mul(er, er), _f32(nr - 1)))
+
+
+
 @always_inline
 def _log2_fold(mg: Float32, mr: Float32) -> Float32:
     """Scanpy's log2((expm1(mean_g) + 1e-9) / (expm1(mean_rest) + 1e-9)); expm1 is the count-data lane's `expm1f`."""
@@ -376,12 +441,12 @@ def _rg_score[OVERESTIM: Bool](t: Int, f: FP, q: IP):
 
     q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT, c0, d]; t = j*dc + c. OUT is the WHOLE result, gene-major
     (three blocks of d x KO words, written by every gene block of one program in place): the score at
-    OUT[(c0 + c)*KO + j], the p-value KO*d words on, the log fold change 2*KO*d on.
+    OUT[(c0 + c)*KO + j], the degrees of freedom word KO*d words on (the host's p-value), the log fold change 2*KO*d on.
 
     Wilcoxon (FLAGS & RG_WILCOXON): z = (R - n_g (N + 1) / 2) / sqrt(n_g n_r (N + 1) / 12 [* (1 - T / (N^3 - N))
-    with RG_TIE_CORRECT]), from the exact 2R; p = Q(1/2, z^2 / 2). Welch's t: (m_g - m_r) / sqrt(v_g / n_g +
-    v_r / n_r) with the Welch-Satterthwaite degrees of freedom, p = I_{dof / (dof + t^2)}(dof / 2, 1/2). A zero
-    standard error gives score 0 and p-value 1 (Scanpy sets the NaN of 0/0 so)."""
+    with RG_TIE_CORRECT]), from the exact 2R (the host: p = Q(1/2, z^2 / 2)). Welch's t: (m_g - m_r) / sqrt(v_g / n_g +
+    v_r / n_r) with the Welch-Satterthwaite degrees of freedom (the host: p = I_{dof / (dof + t^2)}(dof / 2, 1/2)). A zero
+    standard error gives score 0 and degrees of freedom word 0, p-value 1 (Scanpy sets the NaN of 0/0 so)."""
     var stats = p(q, 0)
     var start = p(q, 1)
     var k = p(q, 2)
@@ -407,20 +472,18 @@ def _rg_score[OVERESTIM: Bool](t: Int, f: FP, q: IP):
     var mr = ld(f, stats + 2 * block + t)
     var vr = ld(f, stats + 3 * block + t)
     var score = Float32(0)
-    var pv = Float32(1)
+    # lane stats-kit-2: the p-value is the host's float64 tail of (score, dof) (bindings/prep_markers_native_door.mojo
+    # `_marker_pvalues`, core/tails64.mojo); this word carries the t-test's degrees of freedom, 0 where the old
+    # code set p = 1 (a zero standard error or a zero Welch denominator), and 0 for Wilcoxon (its tail is the
+    # normal tail of the score alone, and a zero variance leaves score 0, whose tail is 1).
+    var dof_word = Float32(0)
     if (flags & RG_WILCOXON) != 0:
         var big_n = ng + nr
         var num2 = _ld64(f, r2t + 4 * t) - ng * (big_n + 1)
-        var var_ = div(mul(mul(_f32(ng), _f32(nr)), _f32(big_n + 1)), Float32(12))
-        if (flags & RG_TIE_CORRECT) != 0 and big_n > 1:
-            # 1 - T / ((N - 1) N (N + 1)), T the unit's float tie sum (rg_ranksum_unit)
-            var fn_ = _f32(big_n)
-            var span = mul(mul(sub(fn_, Float32(1)), fn_), add(fn_, Float32(1)))
-            var_ = mul(var_, sub(Float32(1), div(ld(f, r2t + 4 * t + 2), span)))
+        var var_ = rg_wilcoxon_var(f, r2t + 4 * t + 2, ng, nr, (flags & RG_TIE_CORRECT) != 0)
         if var_ > Float32(0):
             var sd2 = mul(Float32(2), sqrtf(var_))
             score = div(_f32(num2), sd2)
-            pv = gammaincc(Float32(0.5), mul(Float32(0.5), mul(score, score)))
     else:
         comptime if OVERESTIM:
             nr = ng
@@ -429,16 +492,13 @@ def _rg_score[OVERESTIM: Bool](t: Int, f: FP, q: IP):
         var s = add(eg, er)
         if s > Float32(0):
             score = div(sub(mg, mr), sqrtf(s))
-            var den = add(div(mul(eg, eg), _f32(ng - 1)), div(mul(er, er), _f32(nr - 1)))
+            var den = rg_welch_den(eg, er, ng, nr)
             if den > Float32(0):
-                var dof = div(mul(s, s), den)
-                pv = betainc(mul(Float32(0.5), dof), Float32(0.5), div(dof, add(dof, mul(score, score))))
-    if pv > Float32(1):
-        pv = Float32(1)
+                dof_word = div(mul(s, s), den)
     var whole = ko * p(q, 10)  # one whole gene-major block: d genes x KO rows
     var at = out + (p(q, 9) + c) * ko + j
     st(f, at, score)
-    st(f, at + whole, pv)
+    st(f, at + whole, dof_word)
     st(f, at + 2 * whole, _log2_fold(mg, mr))
 
 

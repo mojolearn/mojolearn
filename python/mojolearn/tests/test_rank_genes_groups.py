@@ -95,7 +95,8 @@ def test_result_layout_and_groups():
     assert list(res["groups"]) == [0, 1, 2]
     for key in ("scores", "pvals", "pvals_adj", "logfoldchanges"):
         assert np.asarray(res[key]).shape == (3, 7)
-        assert np.asarray(res[key]).dtype == np.float32
+        # lane stats-kit-2: the p-values are float64, as Scanpy's; scores and fold changes float32
+        assert np.asarray(res[key]).dtype == (np.float64 if key.startswith("pvals") else np.float32)
     ref = mojolearn.rank_genes_groups(x, g, reference=1)
     assert list(ref["groups"]) == [0, 2]
     assert np.asarray(ref["scores"]).shape == (2, 7)

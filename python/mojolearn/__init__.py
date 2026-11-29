@@ -360,6 +360,10 @@ _LAZY_NAMES = {
     "concordance_index": "._expansion_survival", "concordance_index_censored": "._expansion_survival",
     "concordance_index_ipcw": "._expansion_survival", "cumulative_dynamic_auc": "._expansion_survival",
     "brier_score": "._expansion_survival", "integrated_brier_score": "._expansion_survival",
+    # _expansion_stats (lane stats-kit-2: the statistics family, moved from the prep door)
+    "mannwhitneyu": "._expansion_stats", "ranksums": "._expansion_stats", "wilcoxon": "._expansion_stats",
+    "ttest_ind": "._expansion_stats", "ttest_rel": "._expansion_stats", "ttest_1samp": "._expansion_stats",
+    "false_discovery_control": "._expansion_stats", "multipletests": "._expansion_stats",
 }
 
 __all__ = [
