@@ -4,3 +4,7 @@ gbdt/metrics/optimal_const_device.mojo:bfa_init_kernel  # SAFE-CONST: bitcast[DT
 gbdt/metrics/optimal_const_device.mojo:bfa_delta_kernel  # SAFE-CONST: bitcast[DType.uint64](Float64(SQ_DBL_EPSILON)) is a compile-time constant word; the kernel works on uint64 bits
 holtwinters/impl/internal/hw_estimate.mojo:hw_est_start  # SAFE-CONST: Float32(Float64(<literal>)) constants, narrowed at compile time
 isolation_forest/impl/isolation_forest.mojo:if_score_epilogue_f64_kernel  # SAFE-NOT-APPLE: its only launcher score_samples_into_f64 is called only under comptime if IDN_IF_SCORES_F64 (= not TARGET_HAS_APPLE_GPU) in isolation_forest/estimator.mojo
+survival/w64.mojo:f2w  # SAFE-NOT-APPLE: called only in the `else` branch of `comptime if is_apple_gpu()` in wadd / wsub / wmul / wdiv / wexp and their siblings; the Apple branch is the soft-float word arithmetic (core/soft_f64)
+survival/w64.mojo:w2f  # SAFE-NOT-APPLE: called only in the `else` branch of `comptime if is_apple_gpu()` in the same word operations; no float64 value reaches a Metal kernel
+survival/metrics.mojo:_wf  # SAFE-HOST: takes a host List[Float64] and returns its word pointer for the host column of the survival metrics; no kernel calls it (the name graph cannot separate the host column from the device units in this file)
+survival/metrics.mojo:at  # SAFE-HOST: Censoring.at reads a host curve for the host column (List[Float64] fields); device units read the curve through curve_at on words
