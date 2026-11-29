@@ -49,25 +49,45 @@ def pmx_is_finite(x: Float32) -> Bool:
 
 
 
+# THE ELEMENT BODIES (lane devices-gaps-a, 2026-11-29). Each loop of the decorrelation below whose iterations are
+# independent computes its element through one of these bodies: the per-subject unit (`pmx_npde_subject`, one
+# thread or one host task per subject) walks them in order, and the device's block form for a large subject
+# (pmx/device.mojo `pmx_npde_subject_block`, the threads of one block over a subject's elements) calls the same
+# bodies with the same folds inside, so both forms write the same words.
+
+
+@always_inline
+def pmx_chol_pivot(a: PF, ld: Int, j: Int) -> Float32:
+    """Column j's pivot before its square root: a_jj less the squares of row j's finished columns, ascending."""
+    var d = a.unsafe_load(j * ld + j)
+    for k in range(j):  # small-loop(over the finished columns)
+        var l = a.unsafe_load(j * ld + k)
+        d = _nd_sub(d, _nd_mul(l, l))
+    return d
+
+
+@always_inline
+def pmx_chol_below(a: PF, ld: Int, i: Int, j: Int, s: Float32) -> Float32:
+    """L_ij (i > j) of column j with pivot s: (a_ij less the products of rows i and j's finished columns) / s."""
+    var v = a.unsafe_load(i * ld + j)
+    for k in range(j):  # small-loop(over the finished columns)
+        v = _nd_sub(v, _nd_mul(a.unsafe_load(i * ld + k), a.unsafe_load(j * ld + k)))
+    return _nd_div(v, s)
+
+
 @always_inline
 def pmx_cholesky(a: PF, n: Int, ld: Int) -> Bool:
     """In place: the lower triangle of the symmetric n x n matrix at `a` (leading dimension `ld`) becomes its
     Cholesky factor L (A = L L^T), column by column, every inner fold ascending. False when a pivot is not
     positive (the matrix is not positive definite); the strict upper triangle is not read or written."""
     for j in range(n):  # small-loop(over the columns of one small matrix)
-        var d = a.unsafe_load(j * ld + j)
-        for k in range(j):  # small-loop(over the finished columns)
-            var l = a.unsafe_load(j * ld + k)
-            d = _nd_sub(d, _nd_mul(l, l))
+        var d = pmx_chol_pivot(a, ld, j)
         if not (d > Float32(0)) or not pmx_is_finite(d):
             return False
         var s = ftz(identical_sqrt(d))
         a.unsafe_store(j * ld + j, s)
         for i in range(j + 1, n):  # small-loop(over the rows below the pivot)
-            var v = a.unsafe_load(i * ld + j)
-            for k in range(j):  # small-loop(over the finished columns)
-                v = _nd_sub(v, _nd_mul(a.unsafe_load(i * ld + k), a.unsafe_load(j * ld + k)))
-            a.unsafe_store(i * ld + j, _nd_div(v, s))
+            a.unsafe_store(i * ld + j, pmx_chol_below(a, ld, i, j, s))
     return True
 
 
@@ -82,13 +102,80 @@ def pmx_forward_solve(l: PF, n: Int, ld: Int, v: PF):
 
 
 @always_inline
+def pmx_matvec_row(w: PF, n: Int, ld: Int, v: PF, i: Int) -> Float32:
+    """Row i of W v, folded in ascending order."""
+    var acc = Float32(0)
+    for k in range(n):  # small-loop(over the columns)
+        acc = _nd_add(acc, _nd_mul(w.unsafe_load(i * ld + k), v.unsafe_load(k)))
+    return acc
+
+
+@always_inline
 def pmx_matvec(w: PF, n: Int, ld: Int, v: PF, dst: PF):
     """dst = W v for the full n x n matrix at `w`, each row folded in ascending order."""
     for i in range(n):  # small-loop(over the rows of one small matrix)
-        var acc = Float32(0)
-        for k in range(n):  # small-loop(over the columns)
-            acc = _nd_add(acc, _nd_mul(w.unsafe_load(i * ld + k), v.unsafe_load(k)))
-        dst.unsafe_store(i, acc)
+        dst.unsafe_store(i, pmx_matvec_row(w, n, ld, v, i))
+
+
+@always_inline
+def pmx_jacobi_init(a: PF, p: PF, ld: Int, i: Int, j: Int):
+    """Element (i, j) of the Jacobi start: P = I, and the lower triangle of A mirrored from the upper."""
+    p.unsafe_store(i * ld + j, Float32(1) if i == j else Float32(0))
+    if j < i:
+        a.unsafe_store(i * ld + j, a.unsafe_load(j * ld + i))
+
+
+@always_inline
+def pmx_jacobi_converged(a: PF, n: Int, ld: Int) -> Bool:
+    """The sweep test: the off-diagonal sum of squares at most 1e-12 of the diagonal's (row order folds)."""
+    var off = Float32(0)
+    var diag = Float32(0)
+    for i in range(n):  # small-loop(over the rows)
+        var aii = a.unsafe_load(i * ld + i)
+        diag = _nd_add(diag, _nd_mul(aii, aii))
+        for j in range(i + 1, n):  # small-loop(over the upper row)
+            var aij = a.unsafe_load(i * ld + j)
+            off = _nd_add(off, _nd_mul(aij, aij))
+    return not (off > _nd_mul(Float32(1e-12), diag))
+
+
+@always_inline
+def pmx_jacobi_cs(app: Float32, aqq: Float32, apq: Float32) -> Tuple[Float32, Float32]:
+    """The rotation (c, s) that zeroes a_pq (apq != 0)."""
+    var theta = _nd_div(_nd_sub(aqq, app), _nd_mul(Float32(2), apq))
+    var at = theta if theta >= Float32(0) else -theta
+    var t = _nd_div(Float32(1), _nd_add(at, ftz(identical_sqrt(_nd_add(_nd_mul(theta, theta), Float32(1))))))
+    if theta < Float32(0):
+        t = -t
+    var c = _nd_div(Float32(1), ftz(identical_sqrt(_nd_add(_nd_mul(t, t), Float32(1)))))
+    return (c, _nd_mul(t, c))
+
+
+@always_inline
+def pmx_rotate_cols(a: PF, ld: Int, k: Int, pp: Int, qq: Int, c: Float32, s: Float32):
+    """Row k's entries in columns pp and qq rotated (A's column update, and every eigenvector update)."""
+    var akp = a.unsafe_load(k * ld + pp)
+    var akq = a.unsafe_load(k * ld + qq)
+    a.unsafe_store(k * ld + pp, _nd_sub(_nd_mul(c, akp), _nd_mul(s, akq)))
+    a.unsafe_store(k * ld + qq, _nd_add(_nd_mul(s, akp), _nd_mul(c, akq)))
+
+
+@always_inline
+def pmx_rotate_rows(a: PF, ld: Int, k: Int, pp: Int, qq: Int, c: Float32, s: Float32):
+    """Column k's entries in rows pp and qq rotated (A's row update, after its column update)."""
+    var apk = a.unsafe_load(pp * ld + k)
+    var aqk = a.unsafe_load(qq * ld + k)
+    a.unsafe_store(pp * ld + k, _nd_sub(_nd_mul(c, apk), _nd_mul(s, aqk)))
+    a.unsafe_store(qq * ld + k, _nd_add(_nd_mul(s, apk), _nd_mul(c, aqk)))
+
+
+@always_inline
+def pmx_isqrt_entry(p: PF, lam: PF, n: Int, ld: Int, i: Int, j: Int) -> Float32:
+    """Entry (i, j) of P diag(lam) P^T, the eigenpairs folded ascending."""
+    var acc = Float32(0)
+    for k in range(n):  # small-loop(over the eigenpairs, ascending)
+        acc = _nd_add(acc, _nd_mul(_nd_mul(p.unsafe_load(i * ld + k), lam.unsafe_load(k)), p.unsafe_load(j * ld + k)))
+    return acc
 
 
 @always_inline
@@ -99,49 +186,24 @@ def pmx_inverse_sqrt(a: PF, p: PF, lam: PF, n: Int, ld: Int) -> Bool:
     (n) are scratch. False when an eigenvalue is not positive."""
     for i in range(n):  # small-loop(over the rows of one small matrix)
         for j in range(n):  # small-loop(over the columns)
-            p.unsafe_store(i * ld + j, Float32(1) if i == j else Float32(0))
-            if j < i:
-                a.unsafe_store(i * ld + j, a.unsafe_load(j * ld + i))
+            pmx_jacobi_init(a, p, ld, i, j)
     for _ in range(PMX_JACOBI_SWEEPS):  # small-loop(over a fixed cap of Jacobi sweeps)
-        var off = Float32(0)
-        var diag = Float32(0)
-        for i in range(n):  # small-loop(over the rows)
-            var aii = a.unsafe_load(i * ld + i)
-            diag = _nd_add(diag, _nd_mul(aii, aii))
-            for j in range(i + 1, n):  # small-loop(over the upper row)
-                var aij = a.unsafe_load(i * ld + j)
-                off = _nd_add(off, _nd_mul(aij, aij))
-        if not (off > _nd_mul(Float32(1e-12), diag)):
+        if pmx_jacobi_converged(a, n, ld):
             break
         for pp in range(n - 1):  # small-loop(over the rotation pairs, row order)
             for qq in range(pp + 1, n):  # small-loop(over the rotation pairs, row order)
                 var apq = a.unsafe_load(pp * ld + qq)
                 if apq == Float32(0):
                     continue
-                var app = a.unsafe_load(pp * ld + pp)
-                var aqq = a.unsafe_load(qq * ld + qq)
-                var theta = _nd_div(_nd_sub(aqq, app), _nd_mul(Float32(2), apq))
-                var at = theta if theta >= Float32(0) else -theta
-                var t = _nd_div(Float32(1), _nd_add(at, ftz(identical_sqrt(_nd_add(_nd_mul(theta, theta), Float32(1))))))
-                if theta < Float32(0):
-                    t = -t
-                var c = _nd_div(Float32(1), ftz(identical_sqrt(_nd_add(_nd_mul(t, t), Float32(1)))))
-                var s = _nd_mul(t, c)
+                var cs = pmx_jacobi_cs(a.unsafe_load(pp * ld + pp), a.unsafe_load(qq * ld + qq), apq)
+                var c = cs[0]
+                var s = cs[1]
                 for k in range(n):  # small-loop(over one rotation's columns)
-                    var akp = a.unsafe_load(k * ld + pp)
-                    var akq = a.unsafe_load(k * ld + qq)
-                    a.unsafe_store(k * ld + pp, _nd_sub(_nd_mul(c, akp), _nd_mul(s, akq)))
-                    a.unsafe_store(k * ld + qq, _nd_add(_nd_mul(s, akp), _nd_mul(c, akq)))
+                    pmx_rotate_cols(a, ld, k, pp, qq, c, s)
                 for k in range(n):  # small-loop(over one rotation's rows)
-                    var apk = a.unsafe_load(pp * ld + k)
-                    var aqk = a.unsafe_load(qq * ld + k)
-                    a.unsafe_store(pp * ld + k, _nd_sub(_nd_mul(c, apk), _nd_mul(s, aqk)))
-                    a.unsafe_store(qq * ld + k, _nd_add(_nd_mul(s, apk), _nd_mul(c, aqk)))
+                    pmx_rotate_rows(a, ld, k, pp, qq, c, s)
                 for k in range(n):  # small-loop(over one rotation of the eigenvectors)
-                    var vkp = p.unsafe_load(k * ld + pp)
-                    var vkq = p.unsafe_load(k * ld + qq)
-                    p.unsafe_store(k * ld + pp, _nd_sub(_nd_mul(c, vkp), _nd_mul(s, vkq)))
-                    p.unsafe_store(k * ld + qq, _nd_add(_nd_mul(s, vkp), _nd_mul(c, vkq)))
+                    pmx_rotate_cols(p, ld, k, pp, qq, c, s)
     for i in range(n):  # small-loop(over the eigenvalues)
         var l = a.unsafe_load(i * ld + i)
         if not (l > Float32(0)) or not pmx_is_finite(l):
@@ -149,10 +211,7 @@ def pmx_inverse_sqrt(a: PF, p: PF, lam: PF, n: Int, ld: Int) -> Bool:
         lam.unsafe_store(i, _nd_div(Float32(1), ftz(identical_sqrt(l))))
     for i in range(n):  # small-loop(over the rows of the result)
         for j in range(n):  # small-loop(over the columns)
-            var acc = Float32(0)
-            for k in range(n):  # small-loop(over the eigenpairs, ascending)
-                acc = _nd_add(acc, _nd_mul(_nd_mul(p.unsafe_load(i * ld + k), lam.unsafe_load(k)), p.unsafe_load(j * ld + k)))
-            a.unsafe_store(i * ld + j, acc)
+            a.unsafe_store(i * ld + j, pmx_isqrt_entry(p, lam, n, ld, i, j))
     return True
 
 
@@ -269,6 +328,32 @@ def pmx_pd_value(below: Int, k: Int) -> Float32:
 
 
 @always_inline
+def pmx_rep_mean(ysim: PF, n_obs: Int, k: Int, o: Int) -> Float32:
+    """E_o: observation o's mean over the K replicates, folded ascending."""
+    var acc = Float32(0)
+    for r in range(k):  # small-loop(over the replicates, ascending)
+        acc = _nd_add(acc, ysim.unsafe_load(r * n_obs + o))
+    return _nd_div(acc, Float32(k))
+
+
+@always_inline
+def pmx_cov_store(ysim: PF, n_obs: Int, k: Int, idx: PI, mean: PF, vm: PF, m: Int, a: Int, b: Int):
+    """V_ab = V_ba (b <= a) of the kept observations idx[a], idx[b]: the replicates' products of deviations from
+    their means, folded ascending, over K - 1."""
+    var oa = Int(idx.unsafe_load(a))
+    var ob = Int(idx.unsafe_load(b))
+    var ea = mean.unsafe_load(a)
+    var eb = mean.unsafe_load(b)
+    var acc = Float32(0)
+    for r in range(k):  # small-loop(over the replicates, ascending)
+        acc = _nd_add(acc, _nd_mul(_nd_sub(ysim.unsafe_load(r * n_obs + oa), ea),
+                                   _nd_sub(ysim.unsafe_load(r * n_obs + ob), eb)))
+    var c = _nd_div(acc, Float32(k - 1))
+    vm.unsafe_store(a * m + b, c)
+    vm.unsafe_store(b * m + a, c)
+
+
+@always_inline
 def pmx_subject_scratch(n_i: Int) -> Int:
     """Scratch words of one subject's decorrelation: two n x n matrices and four n vectors."""
     return 2 * n_i * n_i + 4 * n_i
@@ -299,27 +384,11 @@ def pmx_npde_subject(
     var mean = scratch + 2 * m * m
     var vec = mean + m
     var tmp = vec + m
-    var kf = Float32(k)
     for a in range(m):  # small-loop(over the kept observations)
-        var oa = Int(idx.unsafe_load(a))
-        var acc = Float32(0)
-        for r in range(k):  # small-loop(over the replicates, ascending)
-            acc = _nd_add(acc, ysim.unsafe_load(r * n_obs + oa))
-        mean.unsafe_store(a, _nd_div(acc, kf))
-    var km1 = Float32(k - 1)
+        mean.unsafe_store(a, pmx_rep_mean(ysim, n_obs, k, Int(idx.unsafe_load(a))))
     for a in range(m):  # small-loop(over the rows of the covariance)
-        var oa = Int(idx.unsafe_load(a))
-        var ea = mean.unsafe_load(a)
         for b in range(a + 1):  # small-loop(over the lower row)
-            var ob = Int(idx.unsafe_load(b))
-            var eb = mean.unsafe_load(b)
-            var acc = Float32(0)
-            for r in range(k):  # small-loop(over the replicates, ascending)
-                acc = _nd_add(acc, _nd_mul(_nd_sub(ysim.unsafe_load(r * n_obs + oa), ea),
-                                           _nd_sub(ysim.unsafe_load(r * n_obs + ob), eb)))
-            var c = _nd_div(acc, km1)
-            vm.unsafe_store(a * m + b, c)
-            vm.unsafe_store(b * m + a, c)
+            pmx_cov_store(ysim, n_obs, k, idx, mean, vm, m, a, b)
     var ok: Bool
     if method == PMX_DECORR_CHOLESKY:
         ok = pmx_cholesky(vm, m, m)

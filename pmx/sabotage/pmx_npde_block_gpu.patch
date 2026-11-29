@@ -1,0 +1,10 @@
+diff --git a/pmx/device.mojo b/pmx/device.mojo
+--- a/pmx/device.mojo
++++ b/pmx/device.mojo
+@@ -602,4 +602,6 @@ def pmx_npde_subject_block(
+     for q in range(_strided(tid, m)):  # small-loop(over this thread's kept observations)
+         var a = tid + q * PMX_BLOCK_TPB
+         pde.unsafe_store(Int(idx.unsafe_load(a)), pmx_pd_value(Int(counts.unsafe_load(a)), k))
++        # SABOTAGE pmx-npde-block-gpu (lane devices-gaps-a): the block form of a large subject counts one more replicate below every observation
++        pde.unsafe_store(Int(idx.unsafe_load(a)), pmx_pd_value(Int(counts.unsafe_load(a)) + 1, k))
+     return PMX_OK

@@ -8,6 +8,8 @@ they run in order (`check_cases_serial`).
             every output word equal
     unit 1  npde: 12 subjects of 5 observations, 80 replicates, both decorrelations, an LLOQ: pd, pde, npd, npde
             and both test blocks equal
+    unit 2  npde with subjects of 40, 5 and 36 observations (the block form of a large subject, lane devices-gaps-a):
+            every output equal
 """
 from std.memory import bitcast
 from std.testing import TestSuite
@@ -18,7 +20,7 @@ from pmx.request import PmxVpcArgs
 from pmx.device import pmx_vpc_device, pmx_npde_device, pmx_strata_device
 from pmx.host import pmx_vpc_host, pmx_npde_host, pmx_strata_host
 
-comptime PMXD_UNITS = 2
+comptime PMXD_UNITS = 3
 
 
 def _a(v: List[Float32]) -> Int:
@@ -142,11 +144,45 @@ def _unit_npde() raises:
         _same(td, th, "npde tests method " + String(method))
 
 
+def _unit_npde_large() raises:
+    """Lane devices-gaps-a: subjects of 40, 5 and 36 observations (two at or above PMX_BLOCK_MIN_OBS, so the device
+    runs them in the block form, one below, by its thread), 120 replicates, both decorrelations, an LLOQ: every
+    output word equal to the host's unit per subject."""
+    var sizes: List[Int] = [40, 5, 36]
+    var n = 81
+    var k = 120
+    var ids = List[Int32](length=n, fill=Int32(0))
+    var at = 0
+    for s in range(len(sizes)):  # small-loop(over the fixture's subjects)
+        for _ in range(sizes[s]):  # small-loop(over one subject's rows)
+            ids[at] = Int32(s)
+            at += 1
+    var y = _normals(n, 5)
+    var sim = _normals(k * n, 6)
+    for method in range(2):  # small-loop(over the two decorrelations)
+        var outs_d = List[List[Float32]]()
+        var outs_h = List[List[Float32]]()
+        for _ in range(4):  # small-loop(over the fixed outputs)
+            outs_d.append(List[Float32](length=n, fill=Float32(0)))
+            outs_h.append(List[Float32](length=n, fill=Float32(0)))
+        var td = List[Float32](length=2 * PMX_TEST_SLOTS, fill=Float32(0))
+        var th = List[Float32](length=2 * PMX_TEST_SLOTS, fill=Float32(0))
+        require(pmx_npde_device(_a(y), _a(sim), Int(ids.unsafe_ptr()), n, k, method, Float32(-1.9), _a(outs_d[0]),
+                                _a(outs_d[1]), _a(outs_d[2]), _a(outs_d[3]), _a(td)) == 0, "device npde (large)")
+        require(pmx_npde_host(_a(y), _a(sim), Int(ids.unsafe_ptr()), n, k, method, Float32(-1.9), _a(outs_h[0]),
+                              _a(outs_h[1]), _a(outs_h[2]), _a(outs_h[3]), _a(th)) == 0, "host npde (large)")
+        for i in range(4):  # small-loop(over the fixed outputs)
+            _same(outs_d[i], outs_h[i], "large npde output " + String(i) + " method " + String(method))
+        _same(td, th, "large npde tests method " + String(method))
+
+
 def pmxd_unit(unit: Int) raises:
     if unit == 0:
         _unit_vpc()
-    else:
+    elif unit == 1:
         _unit_npde()
+    else:
+        _unit_npde_large()
 
 
 def test_pmx_device() raises:

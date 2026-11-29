@@ -15,9 +15,12 @@ quantile reads two sorted values. No atomics and no float accumulation: the orde
 Called from pmx/native_device.mojo with the GIL released. Typed Mojo only: no Python.
 """
 from std.math import ceildiv
-from std.memory import bitcast
+from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
+from std.atomic import Atomic
 
 from core.neural_context import process_ctx
 from core.device_zero import enqueue_fill_n
@@ -26,8 +29,11 @@ from core.device_scan import SCAN_TPB
 from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
 )
-from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div, _nd_mul, _nd_sub
+from checks.numerics import identical_ndtri, _nd_nan, _nd_inf, _nd_div, _nd_mul, _nd_sub, _nd_add, ftz, identical_sqrt
 from pmx.words import (
+    PMX_OK, PMX_DECORR_CHOLESKY, PMX_JACOBI_SWEEPS, pmx_rep_mean, pmx_cov_store, pmx_chol_pivot, pmx_chol_below,
+    pmx_jacobi_init, pmx_jacobi_converged, pmx_jacobi_cs, pmx_rotate_cols, pmx_rotate_rows, pmx_isqrt_entry,
+    pmx_matvec_row, pmx_forward_solve,
     PF, PI, PU, PMX_ERR_NONFINITE, PMX_ERR_NOT_PD, PMX_ERR_PRED_LB,
     PMX_ERR_SUBJECT_SIZE, PMX_ERR_STRATUM, PMX_MAX_SUBJECT_OBS, PMX_SUM_X, PMX_SUM_D2, PMX_SUM_D3, PMX_SUM_D4,
     PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS,
@@ -400,7 +406,9 @@ def pmx_subject_size_kernel(ids: PI, n_in: Int32, length: PI, words: PI, flags: 
         flags.unsafe_store(PMX_ERR_SUBJECT_SIZE, Int32(1))
         n_i = PMX_MAX_SUBJECT_OBS
     length.unsafe_store(j, Int32(n_i))
-    words.unsafe_store(j, Int32(pmx_subject_scratch(n_i)))
+    # a large subject (THE BLOCK FORM) adds one replicate row of n_i words per thread of its block
+    var extra = PMX_BLOCK_TPB * n_i if n_i >= PMX_BLOCK_MIN_OBS else 0
+    words.unsafe_store(j, Int32(pmx_subject_scratch(n_i) + extra))
 
 
 def pmx_subject_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, length: PI, offset: PI, keep: PI, method: Int32,
@@ -410,11 +418,224 @@ def pmx_subject_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, length: PI, of
     if j >= Int(n_in):
         return
     var n_i = Int(length.unsafe_load(j))
-    if n_i == 0:
+    if n_i == 0 or n_i >= PMX_BLOCK_MIN_OBS:
+        # a large subject is the block form's (`pmx_subject_block_kernel`)
         return
     var status = pmx_npde_subject(y, ysim, Int(n_in), Int(k_in), j, n_i, keep, Int(method),
                                   scratch + Int(offset.unsafe_load(j)), idx + j, pde)
     if status != 0:
+        flags.unsafe_store(status, Int32(1))
+
+
+# THE BLOCK FORM OF A LARGE SUBJECT (lane devices-gaps-a, 2026-11-29). Before, one device thread ran each subject's
+# whole decorrelation (`pmx_npde_subject`: the K-replicate means and covariance, O(n_i^2 K); the Cholesky factor or
+# the Jacobi inverse square root, O(n_i^3) per sweep; K forward solves, O(n_i^2 K)), for subjects up to 1024 rows.
+# One thread is right for a small subject (many subjects fill the device and each walk is short); from
+# PMX_BLOCK_MIN_OBS rows a subject takes one block of PMX_BLOCK_TPB threads (`pmx_npde_subject_block`): the means,
+# the covariance entries, each factor column's rows below the pivot, each Jacobi rotation's rows and columns and the
+# eigenvector updates, the result entries, the K replicates' solves and the counts are spread over the threads,
+# barriers between dependent steps; every element is the per-subject unit's element body (pmx/words.mojo "the element
+# bodies") with the same folds inside, and the steps with a dependency chain (a pivot, the sweep test, a rotation's
+# angle, the observed vector's forward solve) run on thread 0, so the block form writes the per-subject unit's words
+# and the host column (pmx/host.mojo, the unit per subject) is unchanged. The rule is a size (rows per subject), the
+# same on every vendor; it moves no bit.
+comptime PMX_BLOCK_MIN_OBS = 32
+comptime PMX_BLOCK_TPB = 256
+
+
+@always_inline
+def _strided(tid: Int, count: Int) -> Int:
+    """How many of the items tid, tid + T, .. below count this thread takes (the loop bound of a strided split)."""
+    if tid >= count:
+        return 0
+    return (count - tid + PMX_BLOCK_TPB - 1) // PMX_BLOCK_TPB
+
+
+def pmx_npde_subject_block(
+    y: PF, ysim: PF, n_obs: Int, k: Int, start: Int, n_i: Int, keep: PI, method: Int, scratch: PF, idx: PI, pde: PF,
+    ystar: PF, tid: Int, shi: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    shf: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+) -> Int:
+    """`pmx_npde_subject` over the threads of one block (THE BLOCK FORM above), the same words. Every thread returns
+    the same status; `ystar` holds one replicate row of n_i words per thread (PMX_BLOCK_TPB n_i words)."""
+    if tid == 0:
+        var mm = 0
+        for o in range(start, start + n_i):  # small-loop(over one subject's observations)
+            if keep.unsafe_load(o) != Int32(0):
+                idx.unsafe_store(mm, Int32(o))
+                mm += 1
+        shi[0] = Int32(mm)
+    barrier()
+    var m = Int(shi[0])
+    if m == 0:
+        return PMX_OK
+    var vm = scratch
+    var pm = scratch + m * m
+    var mean = scratch + 2 * m * m
+    var vec = mean + m
+    var tmp = vec + m
+    for q in range(_strided(tid, m)):  # small-loop(over this thread's kept observations)
+        var a = tid + q * PMX_BLOCK_TPB
+        mean.unsafe_store(a, pmx_rep_mean(ysim, n_obs, k, Int(idx.unsafe_load(a))))
+    barrier()
+    for a in range(m):  # small-loop(over the rows of the covariance; the lower row split over the threads)
+        for q in range(_strided(tid, a + 1)):  # small-loop(over this thread's entries of the row)
+            pmx_cov_store(ysim, n_obs, k, idx, mean, vm, m, a, tid + q * PMX_BLOCK_TPB)
+    barrier()
+    if method == PMX_DECORR_CHOLESKY:
+        for j in range(m):  # small-loop(over the factor's columns: each depends on the last)
+            if tid == 0:
+                var d = pmx_chol_pivot(vm, m, j)
+                if not (d > Float32(0)) or not pmx_is_finite(d):
+                    shi[1] = Int32(1)
+                else:
+                    vm.unsafe_store(j * m + j, ftz(identical_sqrt(d)))
+                    shi[1] = Int32(0)
+            barrier()
+            if shi[1] != Int32(0):
+                return PMX_ERR_NOT_PD
+            var s = vm.unsafe_load(j * m + j)
+            for q in range(_strided(tid, m - j - 1)):  # small-loop(over this thread's rows below the pivot)
+                var i = j + 1 + tid + q * PMX_BLOCK_TPB
+                vm.unsafe_store(i * m + j, pmx_chol_below(vm, m, i, j, s))
+            barrier()
+    else:
+        for q in range(_strided(tid, m * m)):  # small-loop(over this thread's entries)
+            var e = tid + q * PMX_BLOCK_TPB
+            pmx_jacobi_init(vm, pm, m, e // m, e - (e // m) * m)
+        barrier()
+        for _ in range(PMX_JACOBI_SWEEPS):  # small-loop(over a fixed cap of Jacobi sweeps)
+            if tid == 0:
+                shi[1] = Int32(1) if pmx_jacobi_converged(vm, m, m) else Int32(0)
+            barrier()
+            if shi[1] != Int32(0):
+                break
+            # the rotation's words alternate between two slots by its parity: a thread still reading rotation t's
+            # slot after the barrier never sees rotation t + 1's write (there is a barrier between t + 1 and t + 2)
+            var rot = 0
+            for pp in range(m - 1):  # small-loop(over the rotation pairs, row order: each depends on the last)
+                for qq in range(pp + 1, m):  # small-loop(over the rotation pairs, row order)
+                    var slot = rot & 1
+                    rot += 1
+                    if tid == 0:
+                        var apq = vm.unsafe_load(pp * m + qq)
+                        if apq == Float32(0):
+                            shi[2 + slot] = Int32(1)
+                        else:
+                            var cs = pmx_jacobi_cs(vm.unsafe_load(pp * m + pp), vm.unsafe_load(qq * m + qq), apq)
+                            shf[2 * slot] = cs[0]
+                            shf[2 * slot + 1] = cs[1]
+                            shi[2 + slot] = Int32(0)
+                    barrier()
+                    if shi[2 + slot] != Int32(0):
+                        continue
+                    var c = shf[2 * slot]
+                    var s = shf[2 * slot + 1]
+                    for q in range(_strided(tid, m)):  # small-loop(over this thread's columns of the rotation)
+                        var kk = tid + q * PMX_BLOCK_TPB
+                        pmx_rotate_cols(vm, m, kk, pp, qq, c, s)
+                        pmx_rotate_cols(pm, m, kk, pp, qq, c, s)
+                    barrier()
+                    for q in range(_strided(tid, m)):  # small-loop(over this thread's rows of the rotation)
+                        pmx_rotate_rows(vm, m, tid + q * PMX_BLOCK_TPB, pp, qq, c, s)
+                    barrier()
+        if tid == 0:
+            var bad = 0
+            for i in range(m):  # small-loop(over the eigenvalues)
+                var l = vm.unsafe_load(i * m + i)
+                if not (l > Float32(0)) or not pmx_is_finite(l):
+                    bad = 1
+                    break
+                tmp.unsafe_store(i, _nd_div(Float32(1), ftz(identical_sqrt(l))))
+            # its own slot: a thread may still be reading the sweep test's word
+            shi[4] = Int32(bad)
+        barrier()
+        if shi[4] != Int32(0):
+            return PMX_ERR_NOT_PD
+        # each result entry reads P and lam only, so it is written over A in place (as the unit writes it)
+        for q in range(_strided(tid, m * m)):  # small-loop(over this thread's entries)
+            var e = tid + q * PMX_BLOCK_TPB
+            var i = e // m
+            vm.unsafe_store(e, pmx_isqrt_entry(pm, tmp, m, m, i, e - i * m))
+        barrier()
+    # the observed vector, decorrelated (thread 0: the forward solve is a chain; the product rows are split)
+    var yobs = pm
+    if method == PMX_DECORR_CHOLESKY:
+        if tid == 0:
+            for a in range(m):  # small-loop(over the kept observations)
+                tmp.unsafe_store(a, _nd_sub(y.unsafe_load(Int(idx.unsafe_load(a))), mean.unsafe_load(a)))
+            pmx_forward_solve(vm, m, m, tmp)
+            for a in range(m):  # small-loop(over the kept observations)
+                yobs.unsafe_store(a, tmp.unsafe_load(a))
+    else:
+        for q in range(_strided(tid, m)):  # small-loop(over this thread's kept observations)
+            var a = tid + q * PMX_BLOCK_TPB
+            tmp.unsafe_store(a, _nd_sub(y.unsafe_load(Int(idx.unsafe_load(a))), mean.unsafe_load(a)))
+        barrier()
+        for q in range(_strided(tid, m)):  # small-loop(over this thread's rows of the product)
+            var a = tid + q * PMX_BLOCK_TPB
+            yobs.unsafe_store(a, pmx_matvec_row(vm, m, m, tmp, a))
+    # the counts #{r : y*_r,a < y*_a}: integers in the free vector block, added atomically (exact in any order)
+    var counts = vec.bitcast[Int32]()
+    for q in range(_strided(tid, m)):  # small-loop(over this thread's kept observations)
+        counts.unsafe_store(tid + q * PMX_BLOCK_TPB, Int32(0))
+    barrier()
+    # the replicates, decorrelated, one per thread at a time into the thread's own row of m words
+    var row = ystar + tid * m
+    for q in range(_strided(tid, k)):  # small-loop(over this thread's replicates)
+        var r = tid + q * PMX_BLOCK_TPB
+        if method == PMX_DECORR_CHOLESKY:
+            for a in range(m):  # small-loop(over the kept observations)
+                row.unsafe_store(a, _nd_sub(ysim.unsafe_load(r * n_obs + Int(idx.unsafe_load(a))), mean.unsafe_load(a)))
+            pmx_forward_solve(vm, m, m, row)
+        else:
+            for a in range(m):  # small-loop(over the rows of the product; the deviations formed as the unit's)
+                var acc = Float32(0)
+                for kk in range(m):  # small-loop(over the columns)
+                    var dev = _nd_sub(ysim.unsafe_load(r * n_obs + Int(idx.unsafe_load(kk))), mean.unsafe_load(kk))
+                    acc = _nd_add(acc, _nd_mul(vm.unsafe_load(a * m + kk), dev))
+                row.unsafe_store(a, acc)
+        for a in range(m):  # small-loop(over the kept observations)
+            if row.unsafe_load(a) < yobs.unsafe_load(a):
+                _ = Atomic.fetch_add(counts.unsafe_offset(a), Int32(1))
+    barrier()
+    for q in range(_strided(tid, m)):  # small-loop(over this thread's kept observations)
+        var a = tid + q * PMX_BLOCK_TPB
+        pde.unsafe_store(Int(idx.unsafe_load(a)), pmx_pd_value(Int(counts.unsafe_load(a)), k))
+    return PMX_OK
+
+
+def pmx_big_flag_kernel(length: PI, n_in: Int32, big: PI):
+    """big[j] = 1 at a large subject's first row (at least PMX_BLOCK_MIN_OBS rows), else 0."""
+    var j = _tid()
+    if j < Int(n_in):
+        big.unsafe_store(j, Int32(1) if Int(length.unsafe_load(j)) >= PMX_BLOCK_MIN_OBS else Int32(0))
+
+
+def pmx_big_list_kernel(length: PI, big: PI, n_in: Int32, rows: PI):
+    """rows[big[j]] = j for each large subject's first row (big: the exclusive scan of the flags)."""
+    var j = _tid()
+    if j < Int(n_in) and Int(length.unsafe_load(j)) >= PMX_BLOCK_MIN_OBS:
+        rows.unsafe_store(Int(big.unsafe_load(j)), Int32(j))
+
+
+def pmx_subject_block_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, length: PI, offset: PI, keep: PI,
+                             method: Int32, scratch: PF, idx: PI, pde: PF, flags: PI, big: PI, rows: PI):
+    """Block b: the b-th large subject (rows[b], b below the count big[n]) by `pmx_npde_subject_block`."""
+    var b = Int(block_idx.x)
+    var n = Int(n_in)
+    if b >= Int(big.unsafe_load(n)):
+        return
+    var j = Int(rows.unsafe_load(b))
+    var shi = stack_allocation[8, Int32, address_space = AddressSpace.SHARED]()
+    var shf = stack_allocation[4, Float32, address_space = AddressSpace.SHARED]()
+    var k = Int(k_in)
+    var n_i = Int(length.unsafe_load(j))
+    var base = scratch + Int(offset.unsafe_load(j))
+    # the threads' replicate rows follow the unit's scratch (`pmx_subject_size_kernel` sized them)
+    var status = pmx_npde_subject_block(y, ysim, n, k, j, n_i, keep, Int(method), base, idx + j, pde,
+                                        base + pmx_subject_scratch(n_i), Int(thread_idx.x), shi, shf)
+    if status != 0 and Int(thread_idx.x) == 0:
         flags.unsafe_store(status, Int32(1))
 
 
@@ -789,6 +1010,21 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
         y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
         Int32(method), scratch.unsafe_ptr(), idx.unsafe_ptr(), pde.unsafe_ptr(), fp, grid_dim=_grid(n), block_dim=PMX_TPB,
     )
+    # the large subjects (THE BLOCK FORM): listed on the device; at most n / PMX_BLOCK_MIN_OBS of them, so the grid
+    # is sized without a read back, and a block past the count returns at once
+    var big = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    ctx.enqueue_function[pmx_big_flag_kernel](length.unsafe_ptr(), Int32(n), big.unsafe_ptr(), grid_dim=_grid(n),
+                                              block_dim=PMX_TPB)
+    device_exclusive_scan_total(ctx, big, n)
+    var nblocks = max(1, n // PMX_BLOCK_MIN_OBS)
+    var rows = ctx.enqueue_create_buffer[DType.int32](nblocks)
+    ctx.enqueue_function[pmx_big_list_kernel](length.unsafe_ptr(), big.unsafe_ptr(), Int32(n), rows.unsafe_ptr(),
+                                              grid_dim=_grid(n), block_dim=PMX_TPB)
+    ctx.enqueue_function[pmx_subject_block_kernel](
+        y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
+        Int32(method), scratch.unsafe_ptr(), idx.unsafe_ptr(), pde.unsafe_ptr(), fp, big.unsafe_ptr(),
+        rows.unsafe_ptr(), grid_dim=nblocks, block_dim=PMX_BLOCK_TPB,
+    )
     var pd = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     ctx.enqueue_function[pmx_pd_kernel](
         y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), keep.unsafe_ptr(), pd.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
@@ -804,6 +1040,8 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     _download_f32(ctx, npd, npd_out, n)
     _download_f32(ctx, npde, npde_out, n)
     var code = _read_flags(ctx, flags)
+    _ = rows^
+    _ = big^
     _ = npd^
     _ = npde^
     _ = pd^
