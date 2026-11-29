@@ -92,8 +92,8 @@ class SCVI:
     early_stopping_patience : int, default 45
     early_stopping_min_delta : float, default 0.0
     check_val_every_n_epoch : int or None, default None
-        Evaluate the validation ELBO every this many epochs (every epoch with early stopping; never
-        when None and early stopping is off).
+        Evaluate the validation ELBO every this many epochs (every epoch with early stopping, where a
+        value above 1 raises ValueError; never when None and early stopping is off).
     lr : float, default 1e-3
         Adam's learning rate.
     weight_decay : float, default 1e-6
@@ -103,7 +103,8 @@ class SCVI:
     n_epochs_kl_warmup : int or None, default 400
         Epochs over which the KL weight rises linearly from ``min_kl_weight`` to ``max_kl_weight``.
     n_steps_kl_warmup : int or None, default None
-        Minibatch steps of the warm-up, used when ``n_epochs_kl_warmup`` is None.
+        Minibatch steps of the warm-up, used when ``n_epochs_kl_warmup`` is None or 0 (both 0 or None:
+        no warm-up, the weight is ``max_kl_weight``).
     max_kl_weight : float, default 1.0
     min_kl_weight : float, default 0.0
     warm_start : bool, default False

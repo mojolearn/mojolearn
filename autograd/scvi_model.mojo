@@ -717,13 +717,22 @@ struct ScviFitOptions(Copyable, Movable):
         self.shuffle_split = ints[4] != 0
         self.warmup = 0
         self.warmup_steps = False
-        if ints[5] >= 0:
+        # api-gaps-sc (2026-11-29): scvi-tools tests `if n_epochs_kl_warmup:` then `elif n_steps_kl_warmup:`
+        # (scvi train/_trainingplans.py:86-91), so a 0 falls through like None (was: an epoch warm-up of 0)
+        if ints[5] > 0:
             self.warmup = ints[5]
-        elif ints[6] >= 0:
+        elif ints[6] > 0:
             self.warmup = ints[6]
             self.warmup_steps = True
         var early = ints[7] != 0
         self.patience = ints[8] if early else 0
+        # early stopping validates every epoch when check_val_every_n_epoch is None, as scvi-tools
+        # (train/_trainer.py:151-154); a larger given value scvi-tools keeps, which this runtime's early stopping
+        # (validated every epoch) cannot honour, so it is refused by name, never overridden (api-gaps-sc)
+        if early and ints[9] > 1:
+            raise Error("ValueError: SCVI.train: check_val_every_n_epoch=" + String(ints[9]) + " with "
+                        + "early_stopping is not supported (early stopping here validates every epoch); pass None "
+                        + "or 1")
         self.val_every = 1 if early else ints[9]
         self.warm_start = ints[10] != 0
         self.lr = Float32(floats[0])
