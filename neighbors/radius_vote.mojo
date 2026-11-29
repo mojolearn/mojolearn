@@ -533,3 +533,36 @@ def nb_radius_regress_call(entry: NativeDescriptorCall, req: RnVoteRequest) rais
                            Int(req.skip_self)]
     var floats = List[Float64]()
     _ = native_descriptor_call(entry, NB_OP_RADIUS_REGRESS, addresses, ints, floats)
+
+
+def rn_most_frequent_code(codes: Int, n: Int, n_classes: Int) raises -> Int:
+    """`outlier_label='most_frequent'` at fit: the class index with the most
+    training rows (`np.bincount(y).argmax()`, the lowest index on a tie), one
+    histogram per task across every core, merged in task order."""
+    if n <= 0 or n_classes <= 0:
+        raise Error("ValueError: outlier_label='most_frequent' needs fitted labels")
+    var src = _I32P(unsafe_from_address=codes)
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var hist = List[Int](length=tasks * n_classes, fill=0)
+    var hp = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(hist.unsafe_ptr()))
+
+    def _count(c: Int) {imm src, imm hp, imm chunk, imm n, imm n_classes}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):
+            var at = c * n_classes + Int(src.unsafe_load(i))
+            hp.unsafe_store(at, hp.unsafe_load(at) + 1)
+
+    host_parallelize(_count, tasks)
+    var best = 0
+    var best_count = -1
+    for k in range(n_classes):  # driver-loop: over the classes (a few), merging the task histograms
+        var total = 0
+        for c in range(tasks):  # driver-loop: over the host tasks (one word per core)
+            total += hist[c * n_classes + k]
+        if total > best_count:
+            best_count = total
+            best = k
+    _ = hist^
+    return best
