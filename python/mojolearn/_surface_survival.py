@@ -30,7 +30,7 @@ FAMILIES = (
         display="survival analysis (Kaplan-Meier, log-rank tests, Cox model, survival metrics)",
         host_modules=(
             "survival/common.mojo", "survival/km.mojo", "survival/logrank.mojo", "survival/cox.mojo",
-            "survival/metrics.mojo", "survival/tails.mojo",
+            "survival/metrics.mojo", "core/tails64.mojo",
             "bindings/survival_family_door.mojo", "bindings/survival_native_door.mojo",
             "bindings/survival_cox_door.mojo", "bindings/survival_metrics_door.mojo", "bindings/survival_unpack.mojo",
         ),
