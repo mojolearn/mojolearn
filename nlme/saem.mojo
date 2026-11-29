@@ -197,11 +197,14 @@ def saem_block_size(q: Int, it: Int) -> Int:
 
 
 @always_inline
-def saem_block(q: Int, it: Int, seed: UInt64) -> SaemBlock:
-    """The third kernel's block at iteration `it`: when m < q, component 0
-    and m - 1 of 1 .. q - 1 drawn without replacement (one draw per iteration,
-    the same for every unit: the stream of the iteration), rotated through the
-    q offsets; else the whole vector once (saemix `estep`, third stage)."""
+def saem_block(q: Int, it: Int, seed: UInt64, rep: Int) -> SaemBlock:
+    """The third kernel's block at iteration `it`, pass `rep` of its
+    n_kernel_iter[2] passes: when m < q, component 0 and m - 1 of 1 .. q - 1
+    drawn without replacement (one draw per pass, the same for every unit: the
+    stream of the iteration and pass), rotated through the q offsets; else the
+    whole vector once (saemix `estep`, third stage: main_estep.R:66-68 draws
+    `vk` inside the loop over the passes; lane final-pmx, was one draw per
+    iteration shared by its passes)."""
     var b = SaemBlock(saem_block_size(q, it), 1, IVec8(0))
     if b.m >= q:
         for a in range(q):
@@ -210,7 +213,9 @@ def saem_block(q: Int, it: Int, seed: UInt64) -> SaemBlock:
     var pool = IVec8(0)
     for a in range(q - 1):
         pool[a] = Int32(a + 1)
-    var stream = (UInt64(it) << 32) | UInt64(0xFFFFFFFF)
+    # pass 0 keeps the iteration's stream word; pass u takes the word u below it (unit streams are below 2^31,
+    # nlme/saem_types.mojo saem_check, so no pass word meets one)
+    var stream = (UInt64(it) << 32) | (UInt64(0xFFFFFFFF) - UInt64(rep))
     for j in range(b.m - 1):
         var left = q - 1 - j
         var u = _uniform(seed, stream, UInt64(j))
@@ -310,8 +315,8 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
                 acc2[a] = ad(acc2[a], Float32(1.0))
     # kernel 3: a random walk of a block of components
     if w.n3 > 0:
-        var blk = saem_block(s.q, it, seed)
-        for _ in range(w.n3):  # driver-loop: over kernel 3's passes (a setting)
+        for rep in range(w.n3):  # driver-loop: over kernel 3's passes (a setting)
+            var blk = saem_block(s.q, it, seed, rep)
             for k2 in range(blk.rot):
                 var en = eta
                 for j in range(blk.m):

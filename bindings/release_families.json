@@ -291,6 +291,10 @@
   "x-neighbors-fingerprint": "shared",
   "x-neighbors-fingerprint-knn": "shared",
   "x-neighbors-radius-estimators": "shared",
+  "fn-rank-genes-logreg": "shared",
+  "ops-scatter-nd-grad": "shared",
+  "sequence-onnx-import-readers": "shared",
+  "sequence-resident-weights": "shared",
   "pmx-npde": [
    "linalg",
    "nlme"

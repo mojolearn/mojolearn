@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+# optional framework interoperability (the opt-in AnnData adapter's inputs and returned objects), not numeric oracles
 anndata = pytest.importorskip("anndata")
 np = pytest.importorskip("numpy")
 pd = pytest.importorskip("pandas")
