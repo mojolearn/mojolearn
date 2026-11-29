@@ -419,9 +419,10 @@ class RealSHT:
     nlat, nlon : int
         Grid size: latitudes and longitudes.
     lmax : int, optional
-        Number of degrees; by default `nlat`.
+        Number of degrees; by default `nlat` (``nlat - 1`` on the "lobatto" grid, as torch-harmonics). 0 takes
+        the default.
     mmax : int, optional
-        Number of orders, at most ``nlon // 2 + 1`` (the default).
+        Number of orders, at most ``nlon // 2 + 1`` (the default; 0 takes it).
     grid : {"equiangular", "legendre-gauss", "lobatto"}, default "equiangular"
         Latitudes: equally spaced with the poles (Clenshaw-Curtis weights), the Gauss-Legendre nodes, or the
         Gauss-Lobatto-Legendre nodes (the poles included).
@@ -458,7 +459,8 @@ class RealSHT:
         Returns
         -------
         mojolearn.Array
-            Complex64 coefficients of shape ``(..., lmax, mmax)``.
+            Complex64 coefficients of shape ``(..., lmax, mmax)``, for float64 input too (torch-harmonics
+            follows the input's precision).
         """
         return _DOOR(20, (self, x, pairs), _CONTEXT)
 

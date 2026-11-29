@@ -759,14 +759,21 @@ def _sht_init(args: PythonObject, context: PythonObject) raises -> FftJob:
     if nlat < 1 or nlon < 1:
         raise Error("ValueError: mojolearn.fft: nlat and nlon must be positive, got " + String(nlat) + " and "
                     + String(nlon))
-    var lmax = nlat if args[3] is None else _index(args[3], "lmax")
-    var mmax = nlon // 2 + 1 if args[4] is None else _index(args[4], "mmax")
+    var grid = _sht_grid(args[5])
+    # torch_harmonics' defaults (torch_harmonics/sht.py:92,97,103,111 and :197-215): `lmax or nlat`, but
+    # `lmax or nlat - 1` on the Lobatto grid (its quadrature is exact to degree 2 * nlat - 3); `mmax or nlon // 2 + 1`.
+    # 0 takes the default, as `or` does there.
+    var lmax = 0 if args[3] is None else _index(args[3], "lmax")
+    var mmax = 0 if args[4] is None else _index(args[4], "mmax")
+    if lmax == 0:
+        lmax = nlat - 1 if grid == SHT_GRID_LOBATTO else nlat
+    if mmax == 0:
+        mmax = nlon // 2 + 1
     if lmax < 1:
         raise Error("ValueError: mojolearn.fft: lmax must be positive, got " + String(lmax))
     if mmax < 1 or mmax > nlon // 2 + 1:
         raise Error("ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = " + String(nlon // 2 + 1)
                     + ", got " + String(mmax))
-    var grid = _sht_grid(args[5])
     var norm = _sht_norm(args[6])
     if py_type(args[7]) is not b.bool:
         raise Error("TypeError: mojolearn.fft: csphase must be True or False")
