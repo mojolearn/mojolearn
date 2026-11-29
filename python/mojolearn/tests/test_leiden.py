@@ -121,7 +121,7 @@ def test_cpm_resolution_splits():
 
 
 @pytest.mark.parametrize("params, message", [
-    (dict(objective_function="surprise"), "objective_function must be 'modularity' or 'CPM'"),
+    (dict(objective_function="potts"), "objective_function must be 'modularity', 'CPM', 'RBER'"),
     (dict(n_iterations=0), "n_iterations must be a positive integer"),
 ])
 def test_parameter_refusals(params, message):
@@ -154,10 +154,56 @@ def test_partition_type_names(name, word):
     assert named.quality_ == plain.quality_
 
 
-@pytest.mark.parametrize("name", ["SignificanceVertexPartition", "SurpriseVertexPartition"])
-def test_unsupported_partition_types_refused(name):
-    with pytest.raises(ValueError, match="not supported"):
-        mojolearn.Leiden(objective_function=name).fit(_two_triangles())
+@pytest.mark.parametrize("name, use_weights", [
+    ("SignificanceVertexPartition", False), ("significance", False), ("Significance", False),
+    ("SurpriseVertexPartition", True), ("surprise", True), ("Surprise", False),
+])
+def test_kl_partition_types_two_triangles(name, use_weights):
+    """Lane ref-gaps-3: leidenalg's Significance and Surprise split two triangles joined by one edge into the
+    triangles. Their qualities there (n = 6, m = 7, C(6, 2) = 15): Significance 2 C(3, 2) D(1 || 7/15) =
+    6 ln(15/7); Surprise 7 D(6/7 || 6/15). resolution=None is admitted (Scanpy's form)."""
+    got = mojolearn.Leiden(resolution=None, objective_function=name, use_weights=use_weights).fit(_two_triangles())
+    assert got.n_communities_ == 2
+    assert list(np.asarray(got.labels_)) == [0, 0, 0, 1, 1, 1]
+    # stored values (hand-derived from the formulas above, ten digits): 6 ln(15/7); 7 [(6/7) ln(15/7) + (1/7) ln(5/21)]
+    expected = 4.5728403144 if "ignific" in name else 3.1377557897
+    assert abs(got.quality_ - expected) < 1e-4 * expected
+
+
+def test_kl_partition_types_on_blocks():
+    a = _blocks()
+    sig = mojolearn.Leiden(objective_function="Significance", use_weights=False).fit(a)
+    sur = mojolearn.Leiden(objective_function="Surprise").fit(a)
+    for m in (sig, sur):
+        labels = np.asarray(m.labels_)
+        assert labels.shape == (a.shape[0],) and labels.dtype == np.int32
+        assert m.n_communities_ == int(labels.max()) + 1
+        assert m.quality_ > 0.0 and m.n_iterations_ >= 1
+    # the unweighted CSR tuple is admitted for Significance at the default use_weights
+    nz = a != 0
+    indptr = np.concatenate([[0], np.cumsum(nz.sum(axis=1))]).astype(np.int32)
+    indices = np.nonzero(nz)[1].astype(np.int32)
+    tup = mojolearn.Leiden(objective_function="Significance").fit((indptr, indices, a.shape[0]))
+    assert np.array_equal(np.asarray(tup.labels_), np.asarray(sig.labels_))
+    assert tup.quality_ == sig.quality_
+
+
+@pytest.mark.parametrize("params, message", [
+    (dict(objective_function="Significance", use_weights=False, resolution=0.5), "has no resolution"),
+    (dict(objective_function="Surprise", resolution=2.0), "has no resolution"),
+    (dict(objective_function="SignificanceVertexPartition"), "unweighted graphs"),
+])
+def test_kl_partition_type_refusals(params, message):
+    with pytest.raises(ValueError, match=message):
+        mojolearn.Leiden(**params).fit(_two_triangles())
+
+
+def test_resolution_none_is_one():
+    a = _blocks()
+    none = mojolearn.Leiden(resolution=None).fit(a)
+    one = mojolearn.Leiden(resolution=1.0).fit(a)
+    assert np.array_equal(np.asarray(none.labels_), np.asarray(one.labels_))
+    assert none.quality_ == one.quality_
 
 
 def test_rber_is_cpm_at_the_density_scaled_resolution():
