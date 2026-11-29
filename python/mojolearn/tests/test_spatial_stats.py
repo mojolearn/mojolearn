@@ -89,3 +89,108 @@ def test_autocorr_cpu_device_matches_default():
     b = mojolearn.spatial_autocorr(_X, _PATH, n_perms=9, seed=2, device="cpu")
     for key in a:
         assert np.asarray(a[key]).tobytes() == np.asarray(b[key]).tobytes()
+
+
+# ---------------------------------------------------------------- ripley
+_SQ = np.array([[0, 0], [1, 0], [0, 1], [1, 1]], np.float32)
+
+
+def test_ripley_returns_squidpy_keys():
+    res = mojolearn.ripley(_SQ, ["a"] * 4, mode="L", support=[0.0, 0.5, 1.0, 1.5], n_simulations=3, seed=1)
+    assert sorted(res) == ["L_stat", "area", "bins", "clusters", "pvalues", "sims_stat"]
+    assert np.asarray(res["L_stat"]).shape == (1, 4)
+    assert np.asarray(res["sims_stat"]).shape == (3, 4)
+    assert np.asarray(res["pvalues"]).shape == (1, 4)
+    assert list(res["clusters"]) == ["a"]
+    assert abs(float(np.asarray(res["L_stat"])[0, 3]) - 0.48860251) < 1e-6
+    assert abs(res["area"] - 1.0) < 1e-6
+
+
+def test_ripley_parameters():
+    rng = np.random.default_rng(0)
+    xy = rng.random((60, 2), dtype=np.float32)
+    cl = np.arange(60) % 2
+    for mode in ("F", "G", "L", "K"):
+        r = mojolearn.ripley(xy, cl, mode=mode, n_simulations=2, n_observations=16, n_steps=6, seed=2)
+        assert np.asarray(r[mode + "_stat"]).shape == (2, 6)
+        assert np.asarray(r["bins"]).shape == (6,)
+    a = mojolearn.ripley(xy, cl, mode="F", n_simulations=2, n_observations=16, n_steps=6, seed=2)
+    b = mojolearn.ripley(xy, cl, mode="F", n_simulations=2, n_observations=16, n_steps=6, seed=2)
+    assert np.asarray(a["sims_stat"]).tobytes() == np.asarray(b["sims_stat"]).tobytes()
+    for corr in ("none", "border"):
+        mojolearn.ripley(xy, cl, mode="K", edge_correction=corr, n_simulations=1, n_observations=16,
+                         max_dist=0.3, n_steps=4)
+    for corr in ("isotropic", "translation"):
+        mojolearn.ripley(xy, cl, mode="L", edge_correction=corr, window="bbox", n_simulations=1,
+                         n_observations=16, max_dist=0.3, n_steps=4)
+    mojolearn.ripley(xy, cl, mode="K", edge_correction="translation", window=(-0.5, 1.5, -0.5, 1.5),
+                     area=4.0, n_simulations=1, n_observations=16, max_dist=0.3, n_steps=4)
+
+
+def test_ripley_refusals():
+    with pytest.raises(ValueError, match="mode"):
+        mojolearn.ripley(_SQ, [0] * 4, mode="H")
+    with pytest.raises(ValueError, match="metric"):
+        mojolearn.ripley(_SQ, [0] * 4, metric="manhattan")
+    with pytest.raises(ValueError, match="edge_correction"):
+        mojolearn.ripley(_SQ, [0] * 4, mode="F", edge_correction="border")
+    with pytest.raises(ValueError, match="rectangular"):
+        mojolearn.ripley(_SQ, [0] * 4, mode="K", edge_correction="isotropic")
+    with pytest.raises(ValueError, match="n_neigh"):
+        mojolearn.ripley(_SQ, [0, 1, 1, 1], mode="G", n_neigh=2)
+    with pytest.raises(ValueError, match="no area"):
+        mojolearn.ripley(np.array([[0, 0], [1, 1], [2, 2]], np.float32), [0] * 3, mode="L")
+    with pytest.raises(ValueError, match="support"):
+        mojolearn.ripley(_SQ, [0] * 4, mode="L", support=[0.0, 1.0, 0.5])
+    with pytest.raises(ValueError, match="rows"):
+        mojolearn.ripley(_SQ, [0] * 3)
+    with pytest.raises(TypeError, match="n_steps"):
+        mojolearn.ripley(_SQ, [0] * 4, n_steps=5.0)
+
+
+# ---------------------------------------------------------------- nhood_enrichment, co_occurrence
+def test_nhood_enrichment_returns_zscore_and_count():
+    z, count = mojolearn.nhood_enrichment(["x", "x", "y", "y"], _PATH, n_perms=20, seed=3)
+    assert np.asarray(z).dtype == np.float32 and np.asarray(z).shape == (2, 2)
+    assert np.asarray(count).dtype == np.int32
+    assert np.asarray(count).tolist() == [[2, 1], [1, 2]]
+    z2, _ = mojolearn.nhood_enrichment(["x", "x", "y", "y"], _record(*_PATH), n_perms=20, seed=3)
+    assert np.asarray(z).tobytes() == np.asarray(z2).tobytes()
+    zl, _ = mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, libraries=[0, 0, 1, 1], n_perms=5)
+    assert np.isnan(np.asarray(zl)).all()
+    mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, n_perms=5, numba_parallel=True, n_jobs=2, backend="threading",
+                               show_progress_bar=False)
+
+
+def test_nhood_enrichment_refusals():
+    with pytest.raises(ValueError, match="n_perms"):
+        mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, n_perms=0)
+    with pytest.raises(ValueError, match="labels"):
+        mojolearn.nhood_enrichment([0, 0, 1], _PATH)
+    with pytest.raises(ValueError, match="libraries"):
+        mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, libraries=[0, 1])
+    with pytest.raises(TypeError, match="numba_parallel"):
+        mojolearn.nhood_enrichment([0, 0, 1, 1], _PATH, numba_parallel=1)
+
+
+def test_co_occurrence_returns_occ_and_interval():
+    xy = np.array([[0, 0], [1, 0], [3, 0]], np.float32)
+    occ, interval = mojolearn.co_occurrence(xy, [0, 0, 1], interval=[2.5, 0.0, 1.5])
+    assert np.asarray(occ).shape == (2, 2, 2) and np.asarray(occ).dtype == np.float32
+    assert np.asarray(interval).tolist() == [0.0, 1.5, 2.5]
+    assert abs(float(np.asarray(occ)[1, 1, 0]) - 5.0) < 1e-5
+    occ3, iv3 = mojolearn.co_occurrence(xy, [0, 0, 1], interval=3)
+    assert np.asarray(iv3).tolist() == [1.0, 1.25, 1.5]
+    a = mojolearn.co_occurrence(xy, [0, 0, 1], interval=3)[0]
+    b = mojolearn.co_occurrence(xy, [0, 0, 1], interval=3, device="cpu")[0]
+    assert np.asarray(a).tobytes() == np.asarray(b).tobytes()
+
+
+def test_co_occurrence_refusals():
+    xy = np.array([[0, 0], [1, 0], [3, 0]], np.float32)
+    with pytest.raises(ValueError, match="interval"):
+        mojolearn.co_occurrence(xy, [0, 0, 1], interval=1)
+    with pytest.raises(ValueError, match="n_splits"):
+        mojolearn.co_occurrence(xy, [0, 0, 1], n_splits=2)
+    with pytest.raises(ValueError, match="rows"):
+        mojolearn.co_occurrence(xy, [0, 0])

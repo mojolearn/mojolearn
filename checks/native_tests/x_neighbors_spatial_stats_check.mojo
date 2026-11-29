@@ -20,6 +20,14 @@ from x_neighbors.spatial_autocorr import (
     SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_CORR_NONE, SA_CORR_BH, SA_R_STAT, SA_R_PNORM,
     SA_R_VNORM, SA_R_VRAND, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ,
 )
+from neighbors.spatial_stats_run import (
+    RipleyRunRequest, RipleyOutcome, spatial_ripley_run, NhoodRunRequest, spatial_nhood_run, CooccurRunRequest,
+    spatial_cooccur_run,
+)
+from x_neighbors.spatial_ripley import (
+    RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_NONE, RP_CORR_BORDER, RP_CORR_ISOTROPIC,
+    RP_CORR_TRANSLATION, RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA_W,
+)
 from x_neighbors.native_descriptor_host import xn_native_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
@@ -137,6 +145,114 @@ def test_refusals() raises:
     except e:
         refused = "genes[1]" in String(e)
     require(refused, "a column outside X is refused")
+
+
+# ------------------------------------------------------------------ ripley
+def ripley_run(xy: List[Float32], codes: List[Int32], k: Int, mode: Int, support: List[Float32], corr: Int,
+               window: Int, wx0: Float64, wx1: Float64, wy0: Float64, wy1: Float64, n_neigh: Int, n_sims: Int,
+               seed: Int) raises -> RipleyOutcome:
+    return spatial_ripley_run(XnDriver(xn_native_v1), RipleyRunRequest(
+        Int(xy.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(support.unsafe_ptr()), len(codes), k, mode, n_neigh,
+        n_sims, 32, len(support), seed, corr, window, -1.0, 0.0, wx0, wx1, wy0, wy1))
+
+
+def test_ripley_k_corrections_hand_checked() raises:
+    # the unit square's corners, one cluster: four sides of length 1, two diagonals of length sqrt 2
+    var xy: List[Float32] = [0, 0, 1, 0, 0, 1, 1, 1]
+    var codes: List[Int32] = [0, 0, 0, 0]
+    var sup: List[Float32] = [0, 0.5, 1.0, 1.5]
+    # Squidpy's L on the hull (area 1): pairs below 1.5 = 6, K = 2 * 6 / 4 / (4 / 1) = 0.75
+    var l = ripley_run(xy, codes, 1, RP_MODE_L, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
+    require(l.obs[2] == Float32(0) and near(l.obs[3], 0.48860251, 1.0e-6),
+            "Squidpy L: " + String(l.obs[2]) + ", " + String(l.obs[3]) + ", expected 0 and sqrt(0.75 / pi)")
+    require(near(l.meta[M_AREA_W], 1.0, 1.0e-6), "the hull of the unit square has area 1")
+    # spatstat's K in the window [-1, 2]^2 (area 9), ordered pairs: 8 at 1, 12 at sqrt 2
+    var kn = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_NONE, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)
+    require(near(kn.obs[2], 6.0, 1.0e-6) and near(kn.obs[3], 9.0, 1.0e-6),
+            "K none: " + String(kn.obs[2]) + ", " + String(kn.obs[3]) + ", expected 9/12 * 8 and 9/12 * 12")
+    # translation: a side's weight 9 / (2 * 3) = 1.5, a diagonal's 9 / (2 * 2) = 2.25
+    var kt = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_TRANSLATION, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)
+    require(near(kt.obs[2], 9.0, 1.0e-6) and near(kt.obs[3], 15.75, 1.0e-6),
+            "K translation: " + String(kt.obs[2]) + ", " + String(kt.obs[3]))
+    # isotropic: a side's circle lies inside (weight 1), a diagonal's has half its circumference outside
+    # (two quarter arcs past the near sides, weight 2): 9/12 * 8 and 9/12 * (8 + 8)
+    var ki = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_ISOTROPIC, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)
+    require(near(ki.obs[2], 6.0, 1.0e-6) and near(ki.obs[3], 12.0, 1.0e-5),
+            "K isotropic: " + String(ki.obs[2]) + ", " + String(ki.obs[3]))
+    # border: every point is 1 from the window's edge; at r = 1, 8 pairs / (4 points * 4 / 9) = 4.5; at
+    # r = 1.5 no point remains (NaN)
+    var kb = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_BORDER, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)
+    require(near(kb.obs[2], 4.5, 1.0e-6) and kb.obs[3] != kb.obs[3],
+            "K border: " + String(kb.obs[2]) + ", " + String(kb.obs[3]))
+
+
+def test_ripley_g_and_f() raises:
+    # cluster 0 = {(0, 0)}, cluster 1 = {(3, 0), (3, 4)}; G with one neighbour over the bins [0, 2), [2, 4), [4, 6]
+    var xy: List[Float32] = [0, 0, 3, 0, 3, 4]
+    var codes: List[Int32] = [0, 1, 1]
+    var sup: List[Float32] = [0, 2, 4, 6]
+    var gr = ripley_run(xy, codes, 2, RP_MODE_G, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 3, 5)
+    # cluster 0: the distances 3 and 5 -> [0, 0, 0.5, 1]; cluster 1: the distance 3 -> [0, 0, 1, 1]
+    require(gr.obs[0] == Float32(0) and gr.obs[1] == Float32(0) and gr.obs[2] == Float32(0.5)
+            and gr.obs[3] == Float32(1), "G cluster 0: " + String(gr.obs[2]) + ", " + String(gr.obs[3]))
+    require(gr.obs[6] == Float32(1) and gr.obs[7] == Float32(1), "G cluster 1: " + String(gr.obs[6]))
+    require(near(gr.meta[M_AREA_W], 6.0, 1.0e-6), "the hull of the triangle has area 6")
+    var g2 = ripley_run(xy, codes, 2, RP_MODE_G, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 3, 5)
+    for w in range(len(gr.sims)):  # small-loop: three simulations of four radii
+        require(gr.sims[w] == g2.sims[w], "G: the same seed gives the same simulations")
+    var f = ripley_run(xy, codes, 2, RP_MODE_F, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 2, 1)
+    require(f.obs[0] == Float32(0) and f.obs[3] == Float32(1), "F: from 0 to 1 over the support")
+    for w in range(1, 4):  # small-loop: the four radii
+        require(f.obs[w] >= f.obs[w - 1], "F is non-decreasing")
+    var refused = False
+    try:
+        _ = ripley_run(xy, codes, 2, RP_MODE_G, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 2, 0, 0)
+    except e:
+        refused = "cluster 0" in String(e)
+    require(refused, "n_neigh above a cluster's size is refused by the cluster")
+
+
+# ------------------------------------------------------------------ nhood_enrichment, co_occurrence
+def test_nhood_enrichment() raises:
+    # the path 0 - 1 - 2 - 3 with labels 0, 0, 1, 1: count = [[2, 1], [1, 2]]
+    var g = path_graph()
+    var lab: List[Int32] = [0, 0, 1, 1]
+    var r = spatial_nhood_run(XnDriver(xn_native_v1), NhoodRunRequest(
+        Int(g[0].unsafe_ptr()), Int(g[1].unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 4, 6, 2, 50, 3))
+    require(Int(r.count[0]) == 2 and Int(r.count[1]) == 1 and Int(r.count[2]) == 1 and Int(r.count[3]) == 2,
+            "nhood counts: " + String(r.count[0]) + ", " + String(r.count[1]) + ", " + String(r.count[2]) + ", "
+            + String(r.count[3]))
+    var r2 = spatial_nhood_run(XnDriver(xn_native_v1), NhoodRunRequest(
+        Int(g[0].unsafe_ptr()), Int(g[1].unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 4, 6, 2, 50, 3))
+    require(r.zscore[0] == r2.zscore[0] and r.zscore[3] == r2.zscore[3], "nhood: the same seed, the same z")
+    # libraries equal to the clusters: a shuffle within a library keeps every label, so std = 0 and z is NaN
+    var libs: List[Int32] = [0, 0, 1, 1]
+    var r3 = spatial_nhood_run(XnDriver(xn_native_v1), NhoodRunRequest(
+        Int(g[0].unsafe_ptr()), Int(g[1].unsafe_ptr()), Int(lab.unsafe_ptr()), Int(libs.unsafe_ptr()), 4, 6, 2,
+        10, 3))
+    require(r3.zscore[0] != r3.zscore[0], "nhood: shuffles within libraries that hold one cluster change nothing")
+
+
+def test_co_occurrence_hand_checked() raises:
+    # (0, 0), (1, 0), (3, 0) labelled 0, 0, 1; thresholds 1.5, 2.5 (the given interval sorted first)
+    var xy: List[Float32] = [0, 0, 1, 0, 3, 0]
+    var lab: List[Int32] = [0, 0, 1]
+    var iv: List[Float32] = [2.5, 0, 1.5]
+    var r = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
+        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 3, 2, 3))
+    require(r.interval[0] == Float32(0) and r.interval[1] == Float32(1.5) and r.interval[2] == Float32(2.5),
+            "co_occurrence: the given interval sorted")
+    # occ[(a K + b) (L - 1) + k]: within 1.5, p = [[0.8, 0], [0, 0.2]]: 1.25 and 5; within 2.5:
+    # p = [[4, 1], [1, 1]] / 7: 1.12, 0.7, 1.75
+    require(near(r.occ[0], 1.25, 1.0e-6) and near(r.occ[6], 5.0, 1.0e-6) and r.occ[2] == Float32(0),
+            "co_occurrence within 1.5: " + String(r.occ[0]) + ", " + String(r.occ[6]))
+    require(near(r.occ[1], 1.12, 1.0e-6) and near(r.occ[3], 0.7, 1.0e-6) and near(r.occ[7], 1.75, 1.0e-6),
+            "co_occurrence within 2.5: " + String(r.occ[1]) + ", " + String(r.occ[3]) + ", " + String(r.occ[7]))
+    # Squidpy's thresholds: the two smallest x + y (0 and 1) at distance 1, half the distance of 0 and 3
+    var d = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
+        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 3, 2, 3))
+    require(d.interval[0] == Float32(1) and d.interval[1] == Float32(1.25) and d.interval[2] == Float32(1.5),
+            "co_occurrence thresholds: " + String(d.interval[0]) + ", " + String(d.interval[2]))
 
 
 def main() raises:
