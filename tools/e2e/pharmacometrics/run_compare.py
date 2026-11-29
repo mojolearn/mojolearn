@@ -37,7 +37,8 @@ CONVENTIONS, handled here and written into the report (``CONVENTIONS``):
 - Dosing: a dose record at TIME 0 placed before the observation at TIME 0 (records at equal times keep their
   order): that observation is the pre-absorption concentration 0, as in every source model.
 - PHENO's CL = THETA(1) * WGT, V = THETA(2) * WGT is fitted EXACTLY by dividing each dose by WGT (loaders.pheno:
-  the same likelihood for every parameter value; the estimator has no fixed-exponent covariate effect).
+  the same likelihood for every parameter value), and (lane pmx-gaps-2) also as written: power effects of WGT with
+  the exponent fixed at 1 (covariate_fixed) and $THETA's bounds held (pheno-focei-nonmem-form).
 
 TOLERANCES (stated per method from estimation theory, ``TOL``): two exact implementations of one objective at one
 optimum differ by their convergence only. FO / FOCE / FOCEI / Laplace against the same method: fixed effects within
@@ -94,10 +95,11 @@ CASES = [
           "nlmixr2 reference model (PUBLISHED_ESTIMATES.md 1a): ini tka 0.45, tcl 1, tv 3.45, eta.ka ~ 0.6, eta.cl ~ "
           "0.3, eta.v ~ 0.1, add.sd 0.7; the ODE of the sources is this closed form"),
     _case("theo-focei-lincmt", "theoph_mg", "one_compartment_oral",
-          dict(_THEO_INIT, theta=[E(0.45), 2.7, E(3.45)], method="focei", **_DET), "DET", "nlmixr2_theo",
+          dict(_THEO_INIT, theta=[E(0.45), 2.7, E(3.45)], theta_bounds=[None, (0.0, 100.0), None], method="focei",
+               **_DET), "DET", "nlmixr2_theo",
           [("nlmixr2-theo-focei-lincmt", None)],
-          "running_nlmixr's linCmt() model: tcl <- log(c(0, 2.7, 100)) (initial CL 2.7; the bounds 0 and 100 are not "
-          "offered: positivity only, the estimate is inside them), the rest as theo-focei"),
+          "running_nlmixr's linCmt() model: tcl <- log(c(0, 2.7, 100)) (initial CL 2.7 with its bounds 0 and 100 held: "
+          "lane pmx-gaps-2), the rest as theo-focei"),
     _case("theo-foce", "theoph_mg", "one_compartment_oral", dict(_THEO_INIT, method="foce", **_DET), "DET",
           "nlmixr2_theo", [("nlmixr2-theo-foce-ladder", None), ("nlmixr2-theo-nlme-running", "NEAREST")],
           "ladder article est='foce'; nlmixr2's 'nlme' fit beside it as the nearest method (INFO)"),
@@ -156,6 +158,17 @@ CASES = [
                covariance_matrix="sandwich", **_DET),
           "DET", "nonmem_pheno", [("nonmem-pheno", None)],
           "the same model started AT NONMEM's final estimates: the objective there and how far the estimates move"),
+    # lane pmx-gaps-2: the stream as written, with THETA bounds and fixed covariate exponents (no per-kg data identity)
+    _case("pheno-focei-nonmem-form", "pheno", "one_compartment",
+          dict(method="focei", theta=[0.00469307, 1.00916], omega=[0.0309626, 0.031128], sigma=[0.0130865],
+               error="proportional",
+               covariates=[("V", 1, "linear", 0.0, 0.1), ("CL", 0, "power", 1.0, 1.0), ("V", 0, "power", 1.0, 1.0)],
+               covariate_fixed=[False, True, True], covariate_bounds=[(-0.99, None), None, None],
+               theta_bounds=[(0.0, None), (0.0, None)], covariance_matrix="sandwich", **_DET),
+          "DET", "nonmem_pheno", [("nonmem-pheno", None)],
+          "ctl/pheno_pharmpy_example.ctl as written: TVCL = THETA(1) * WGT and TVV = THETA(2) * WGT as power effects "
+          "of WGT (reference 1) with the exponent FIXED at 1, IF(APGR.LT.5) TVV = TVV * (1 + THETA(3)) with THETA(3)'s "
+          "$THETA (-.99, .1) lower bound held, THETA (0, ...) bounds (a typical value's own), raw doses"),
     _case("bauer402-focei", "bauer402", "two_compartment",
           dict(method="focei", theta=[3.7, 9.8, 31.0, 8.6], eta=["V1", "CL", "V2", "Q"], omega=[0.02] * 4,
                sigma=[0.02], error="proportional", covariance_matrix="sandwich", **_DET),

@@ -889,3 +889,6 @@ coverage-xtrees-shap-gbdt-leaf-order	xtrees/checks/sabotage/shap_gbdt_leaf_order
 # nmtran-1 begin
 coverage-nlme-nmtran_theta_index	nlme/checks/sabotage/coverage_nlme_nmtran_theta_index.patch	build_nlme,build_nlme_host	cpu+gpu	nlme-nmtran	nlme/nmtran.mojo _apply, the NM-TRAN reader both nlme bindings compile (bindings/nlme_nmtran_door.mojo): THETA(1) and THETA(2) swap roles in $PK and $ERROR, so the lane's CL and V start from each other's initial values and its spec, simulation, fit, NONMEM-order estimates and written-back control stream all move on both columns. Lane nmtran-1, 2026-11-29 (RECORD OWED: the lane has no reference yet, so the arm is proven at the release record).
 # nmtran-1 end
+# pmx-gaps-2 begin
+coverage-nlme-free_map	nlme/checks/sabotage/coverage_nlme_free_map.patch	build_nlme,build_nlme_host	cpu+gpu	nlme	nlme/bounds.mojo nlme_free_phi, the THETA bounds and fixed parameters map both nlme bindings compile (host driver code): every fixed entry is held 1e-4 off its value, so the nlme_bounds_ fit of the nlme lane (a fixed exponent and a fixed OMEGA_V) moves on every column and the fits without bounds or FIX do not (they never build the map). Lane pmx-gaps-2, 2026-11-29 (RECORD OWED: the case has no reference yet, so the arm is proven at the release record).
+# pmx-gaps-2 end
