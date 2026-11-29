@@ -14,13 +14,19 @@ model_predict, against exact binary16 results worked by hand.
     gives the unrounded values, so the half instantiation is the one that ran.
 Columns: the CPU column runs every case on HostExec. The device column runs them on DeviceExec AND HostExec and
 requires the same words. One `AUTOCAST_HALF digest` line over every compared word.
+  - (lane fp16-infer-2) the kept float16 weight block: model_half_params_build on an executor copy, then
+    model_predict(resident=True) reading it in place, gives the per-call words; the bce probabilities of a half p
+    are both rounded: p = sigmoid(half(-0.3)) = 1743 x 2^-12, 1 - p = 2353 x 2^-12 is a tie between halves and
+    becomes 1176 x 2^-11 (ties to even), where the float32 difference would keep 2353 x 2^-12.
 Fault arms: coverage-autograd-autocast_round_toward_zero_cpu / _gpu (the table's round-up cases fail).
+Fault arm coverage-autograd-autocast_resident_unrounded_gpu: the kept block's case fails (unrounded 0.1).
 """
 from std.memory import bitcast
 from std.testing import TestSuite
 from core.half_round import half_round_bits
 from core.cast_in import CastIn
 from autograd.model import OUT_RAW, OUT_AUTOCAST_F16, model_predict, parse_model
+from autograd.model import OUT_PROBA2, model_half_params_build  # lane fp16-infer-2
 from autograd.model_ops import OP_AGM_ROUND_HALF
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
@@ -220,3 +226,75 @@ def test_model_predict_half() raises:
 
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
+
+
+# lane fp16-infer-2: the kept float16 weight block and the binary probabilities
+def _predict_words[E: Exec](mut ex: E, prog: List[Int], params: List[Float32], x0: Float32, x1: Float32,
+                            transform: Int, outputs: Int, kept: Bool) raises -> List[UInt32]:
+    """model_predict's `outputs` words. `kept`: the parameters as the device keeps them for a float16 model (an
+    executor copy rounded once by model_half_params_build), read in place with resident=True."""
+    var ptab = List[Float32](length=prog[2], fill=Float32(0))
+    var spec = parse_model(prog, ptab)
+    var x: List[Float32] = [x0, x1]
+    var out = List[Float32](length=outputs, fill=Float32(-7))
+    var host_params = FP(unsafe_from_address=Int(params.unsafe_ptr()))
+    if kept:
+        var block = ex.alloc(spec.n_params)
+        ex.upload(block, host_params, spec.n_params)
+        model_half_params_build(ex, spec, block)
+        _ = model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), 1, 2), 1, block,
+                          FP(unsafe_from_address=Int(out.unsafe_ptr())), 4096, transform, resident=True)
+    else:
+        _ = model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), 1, 2), 1, host_params,
+                          FP(unsafe_from_address=Int(out.unsafe_ptr())), 4096, transform)
+    ex.sync()
+    _ = x^
+    _ = len(params)  # the host parameters stay alive past the upload
+    var words = List[UInt32]()
+    for i in range(outputs):  # small-loop(outputs: at most two words)
+        words.append(bitcast[DType.uint32](out[i]))
+    return words^
+
+
+def _kept_cases[E: Exec](mut ex: E) raises -> List[UInt32]:
+    var words = List[UInt32]()
+    var tenth: List[Float32] = [Float32(1.0), Float32(0.1), Float32(0.0)]
+    var negative: List[Float32] = [Float32(0.0), Float32(0.0), Float32(-0.3)]
+    # the kept block: half(0.1) x 1 = 0.0999755859375, as the per-call rounding gives
+    var kept = _predict_words(ex, _linear_prog(), tenth, Float32(0.0), Float32(1.0), OUT_RAW + OUT_AUTOCAST_F16, 1, True)
+    if kept[0] != UInt32(0x3DCCC000):
+        _fail("0.1 x 1 from the kept float16 block = " + hex(kept[0]) + ", want 0x3dccc000 (0.0999755859375)")
+    var per_call = _predict_words(ex, _linear_prog(), tenth, Float32(0.0), Float32(1.0), OUT_RAW + OUT_AUTOCAST_F16,
+                                  1, False)
+    if per_call[0] != kept[0]:
+        _fail("the kept float16 block gives " + hex(kept[0]) + ", the per-call rounding " + hex(per_call[0]))
+    words.append(kept[0])
+    # bce probabilities [1 - p, p] of p = sigmoid(half(-0.3)): p = 1743 x 2^-12 (0x3ed9e000); 1 - p = 2353 x 2^-12,
+    # a tie, rounds to even 1176 x 2^-11 = 0.57421875 (0x3f130000), not the float32 0.574462890625 (0x3f131000)
+    var pair = _predict_words(ex, _linear_prog(), negative, Float32(0.0), Float32(0.0), OUT_PROBA2 + OUT_AUTOCAST_F16,
+                              2, False)
+    if pair[1] != UInt32(0x3ED9E000):
+        _fail("p = sigmoid(-0.3) under autocast = " + hex(pair[1]) + ", want 0x3ed9e000 (0.425537109375)")
+    if pair[0] != UInt32(0x3F130000):
+        _fail("1 - p under autocast = " + hex(pair[0]) + ", want 0x3f130000 (0.57421875, rounded to half)")
+    words.append(pair[0])
+    words.append(pair[1])
+    _ = tenth^
+    _ = negative^
+    return words^
+
+
+def test_kept_block_and_binary_probabilities() raises:
+    var host = HostExec()
+    var hw = _kept_cases(host)
+    var digest = UInt64(14695981039346656037)
+    for i in range(len(hw)):  # small-loop(len(hw): three words)
+        _mix(digest, hw[i])
+    comptime if not CPU_COLUMN_BUILD:
+        var dev = DeviceExec()
+        var dw = _kept_cases(dev)
+        for i in range(len(hw)):  # small-loop(len(hw): three words)
+            if dw[i] != hw[i]:
+                _fail("kept case " + String(i) + ": the device word " + hex(dw[i]) + " differs from the host's "
+                      + hex(hw[i]))
+    print("AUTOCAST_HALF kept digest", digest)

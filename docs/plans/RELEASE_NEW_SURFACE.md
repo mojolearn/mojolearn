@@ -126,6 +126,14 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `Session.flip(x, dims)` | session ops (nn-3d-infer) | ops-flip | none | `coverage-autograd-nn3d_flip_stride_{cpu,gpu}` | none | nn_3d_infer (unit 0) | sequential_3d_infer | ops-flip GPU side |
 | `Sequential.sliding_window_inference(X, ...)` | inference (nn-3d-infer) | sequence-sliding-window | none | `coverage-autograd-nn3d_swi_{flipback,weights}_{cpu,gpu}` | none | nn_3d_infer (units 1-4) | sequential_3d_infer | sequence-sliding-window GPU side |
 
+- fp16-infer-1 / fp16-infer-2 (2026-11-29): half-precision inference, the `dtype=` keyword of existing methods
+  (`predict_autocast` was replaced before any release); transform flag OUT_AUTOCAST_F16 = 256; op 1047
+  (OP_AGM_ROUND_HALF); option mark MODEL_RESIDENT_MARK (the kept float16 weights). Row:
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `Sequential.predict / predict_proba(..., dtype="float16")`, `sliding_window_inference(..., dtype="float16")`, `medimage.predict_labels(..., dtype="float16")` | inference (fp16-infer-1, -2) | sequence-autocast-{unet,dense,conv1d,conv3d,sliding-window} | none | `coverage-autograd-autocast_round_toward_zero_{cpu,gpu}`, `coverage-autograd-autocast_resident_unrounded_gpu` | none | autocast_half | predict_float16 | every lane's GPU side |
+
 ## Table output (2026-11-28, lane frame-output-1)
 
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
