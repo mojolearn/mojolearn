@@ -184,14 +184,18 @@ def test_set_output_tables_are_named_by_the_rule(name):
     pd = pytest.importorskip("pandas")
     x = _x()
     model = MAKERS[name](x)
-    expected = np.asarray(model.transform(x))
+    plain = model.transform(x)
+    # "default" restores the estimator's own array type (mojolearn's Array
+    # for most, NUMPY_FREE_CONTRACT.md), whatever it is, never a table.
+    plain_type = type(plain)
+    expected = np.asarray(plain)
     assert model.set_output(transform="pandas") is model
     out = model.transform(x)
     assert type(out) is pd.DataFrame
     assert list(out.columns) == list(model.get_feature_names_out())
     assert np.ascontiguousarray(out.to_numpy(dtype=expected.dtype)).tobytes() == np.ascontiguousarray(expected).tobytes()
     model.set_output(transform="default")
-    assert type(model.transform(x)) is np.ndarray
+    assert type(model.transform(x)) is plain_type and plain_type is not pd.DataFrame
 
 
 def test_a_transformer_that_never_asks_holds_nothing_new():
