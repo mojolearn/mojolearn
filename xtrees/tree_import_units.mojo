@@ -22,15 +22,26 @@ THE UNITS AND THEIR FIXED ORDERS:
     stated exceptions: a partial sum below 2^-126 is flushed to zero here
     (every column flushes; XGBoost keeps the subnormal), and the base margin
     of a logit- or log-link objective comes through `identical_log`
-    (xtrees/tree_import.mojo `_xgb_objective`). Multi-class models keep the
-    same sequence per output (num_parallel_tree trees of one output are
-    consecutive in the order). DART: XGBoost forms each tree's term in a
-    separate prediction buffer and scales it by weight_drop there, which is
-    not the single rounded product used here, so DART margins agree to
-    float32 rounding and are not claimed bit for bit. XGBoost's GPU
+    (xtrees/tree_import.mojo `_xgb_objective`).
+    THE MULTI-CLASS RULE (lane gbdt-gaps-1): output j is base[j] followed by
+    every tree whose `tree_info` is j, in model order and only those, so a
+    class's sum never meets another class's trees; an iteration is
+    num_class * num_parallel_tree consecutive trees and iteration_range
+    selects whole iterations. The native check holds it on sums whose float32
+    result depends on the order (2^24 + 1 + 1 against 1 + 1 + 2^24).
+    THE DART RULE (lane gbdt-gaps-1): output j is base[j], then for every
+    tree of output j in model order the leaf times its weight_drop, rounded
+    once, added and rounded: XGBoost's CPU predictor fills a per-tree buffer
+    from zero with the leaf (exact) and adds `buffer * weight_drop` to the
+    output (`Dart::PredictBatchImpl`, `src/gbm/gbtree.cc`; read from the
+    released source as remembered; that source is not on this disk, so the
+    claim is unverified here), the same two roundings; where XGBoost's compiler
+    fuses that multiply-add (arm64 builds) its margin can differ in the last
+    place. XGBoost's GPU
     predictor sums a single-output row's trees from zero before adding the
     base, which is not this order either: the CPU predictor is the
-    reference. LightGBM models use `imp_margin_ff_unit` (below).
+    reference. LightGBM models use `imp_margin_ff_unit` (below), and
+    `imp_margin_ff_linear_unit` when the model has linear trees.
   * `imp_transform_unit` (row r): the objective's output transform of the
     row's margins (softmax: the max, exp(m - max), their sum ascending j,
     each quotient).
