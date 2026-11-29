@@ -328,8 +328,9 @@ struct SubjectDose[T: Int, S: Bool](Movable):
     state of its catalogue model. `record(r)` takes row r in order: every event up to its time, the concentration
     there (before r's own action; read only when asked: an observation), then r's action. The rows were admitted
     once per fit (nlme/records.mojo), so the engine's row checks are compiled out (VALIDATE=False). Rows after the
-    subject's last observation are not run (nothing reads them) unless `every_row`. The engine's workspace is this value's own: the
-    streams and pending doses it reads are the ones it wrote, so nothing is cleared per run but the rates."""
+    subject's last observation are not run (nothing reads them) unless `every_row`. The engine's workspace is this
+    value's own: the streams and pending doses it reads are the ones it wrote, so nothing is cleared per run but the
+    rates."""
 
     var st: PkModal[Self.T, Self.S]
     var e: PkEng

@@ -625,6 +625,7 @@ def pk_engine_begin[METHOD: Int, RFS: Int](opt: PkOptions, wb: Int, pivb: Int, r
     return e^
 
 
+@always_inline
 def pk_record_before[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int, VALIDATE: Bool](
     mut e: PkEng, mut st: St, opt: PkOptions, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr,
     db: Int, rf: FPtr, ri: IPtr, r1: Int, rec: Int, d: PkRec, mut t_prev: Float32, dst: FPtr, ob: Int, want: Bool
@@ -660,6 +661,7 @@ def pk_record_before[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int, VALIDATE
     return status
 
 
+@always_inline
 def pk_record_after[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     mut e: PkEng, mut st: St, opt: PkOptions, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr,
     db: Int, rf: FPtr, ri: IPtr, d: PkRec
