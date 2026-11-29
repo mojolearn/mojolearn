@@ -28,12 +28,13 @@
 # operand is a non-negative element index or dimension below 2^31 (the
 # executor bounds every launch to Int32).
 #
-# Codes OP_RNV_FIRST..OP_RNV_LAST (4500..4519) are this family; 4508..4517
-# are the batch norm of Sequential (lane seq-blocks-3, below), 4518..4519
-# reserved. sequence/dispatch.mojo routes and fences them.
+# Codes OP_RNV_FIRST..OP_RNV_LAST (4500..4529) are this family; 4508..4517
+# are the batch norm of Sequential (lane seq-blocks-3, below), 4518..4521 the
+# direct convolution (lane conv3d-direct-1, below), 4522..4529 reserved.
+# sequence/dispatch.mojo routes and fences them.
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from sequence.ops import Args, FP
+from sequence.ops import Args, FP, fma3, add, ld
 from checks.numerics import ftz, identical_div, identical_rsqrt
 from autograd.rankn import rn_word
 from x_cnn.ops import FP as XFP, IP as XIP
@@ -67,8 +68,13 @@ comptime OP_RNV_BN_RED = 4514
 comptime OP_RNV_BN_RED_FIN = 4515
 comptime OP_RNV_BN_DX = 4516
 comptime OP_RNV_BN_DX_EVAL = 4517
+# lane conv3d-direct-1 (2026-11-29): the direct convolution, no column buffer (section below)
+comptime OP_RNV_DIRECT_FWD = 4518
+comptime OP_RNV_DIRECT_DW = 4519
+comptime OP_RNV_DIRECT_FIN = 4520
+comptime OP_RNV_DIRECT_DX = 4521
 comptime OP_RNV_FIRST = 4500
-comptime OP_RNV_LAST = 4519
+comptime OP_RNV_LAST = 4529
 
 # The plan's names for the same codes (section 6, lane 5).
 comptime OP_RN_IM2COL = OP_RNV_IM2COL
