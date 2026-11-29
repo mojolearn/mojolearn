@@ -12,9 +12,14 @@
 # (tanh) plus a hashed stream, so no fixture makes them constant.
 
 
-def _fft_c(X, rows, n, seed):
-    """A complex (rows, n) array as float32 (rows, n, 2) pairs."""
+def _fft_pairs(X, rows, n, seed):
+    """A complex (rows, n) array as float32 (rows, n, 2) pairs (the `pairs=True` form)."""
     return np.ascontiguousarray(_functions_mat(X, rows, 2 * n, seed).reshape(rows, n, 2))
+
+
+def _fft_c(X, rows, n, seed):
+    """A complex64 (rows, n) array, numpy's own input form (lane fft-2): the same words as `_fft_pairs`."""
+    return np.ascontiguousarray(_fft_pairs(X, rows, n, seed)).view(np.complex64)[..., 0]
 
 
 @lane("fn-fft-c2c")
@@ -38,18 +43,27 @@ def _(ml, X, yc, yr, Xh=None):
         ortho=_functions_d(ml.fft.fft(p(z12), norm="ortho")),
         forward=_functions_d(ml.fft.fft(p(z15), norm="forward")),
         inv=_functions_d(ml.fft.ifft(p(z12))),
-        inv_blue=_functions_d(ml.fft.ifft(p(z7), norm="ortho"))), form="scalar")
+        inv_blue=_functions_d(ml.fft.ifft(p(z7), norm="ortho")),
+        # lane fft-2: a real input promoted (even: the half-size pass, odd: the full one), complex128 converted
+        # once, and the pairs=True form
+        real_even=_functions_d(ml.fft.fft(p(_functions_mat(X, 2, 12, "fn-fft:r12")))),
+        real_odd_inv=_functions_d(ml.fft.ifft(p(_functions_mat(X, 2, 15, "fn-fft:r15")))),
+        wide=_functions_d(ml.fft.fft(p(z12.astype(np.complex128)))),
+        pairs=_functions_d(ml.fft.fft(p(_fft_pairs(X, 2, 12, "fn-fft:z12")), pairs=True))), form="scalar")
 
 
 @lane("fn-fft-real")
 def _(ml, X, yc, yr, Xh=None):
-    """rfft (12, and 11 through Bluestein), irfft to an even and an odd length, hfft, ihfft."""
+    """rfft (12 at half size, 14 at half size through Bluestein, 11 through Bluestein at full size), irfft to an
+    even, an odd and a Bluestein half-size length, hfft, ihfft (lane fft-2: the half-size real passes)."""
     x12 = _functions_mat(X, 2, 12, "fn-fft:x12")
     x11 = _functions_mat(X, 2, 11, "fn-fft:x11")
     h7 = _fft_c(X, 2, 7, "fn-fft:h7")
     return _functions_resident(ml, "fft.rfft", lambda p: dict(
         rfft=_functions_d(ml.fft.rfft(p(x12))),
         rfft_blue=_functions_d(ml.fft.rfft(p(x11))),
+        rfft_half_blue=_functions_d(ml.fft.rfft(p(_functions_mat(X, 2, 14, "fn-fft:x14")))),
+        irfft_half_blue=_functions_d(ml.fft.irfft(p(h7), n=14)),
         irfft_even=_functions_d(ml.fft.irfft(p(h7))),
         irfft_odd=_functions_d(ml.fft.irfft(p(h7), n=13)),
         hfft=_functions_d(ml.fft.hfft(p(h7), n=12)),
@@ -59,8 +73,8 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("fn-fft-nd")
 def _(ml, X, yc, yr, Xh=None):
     """fft2, ifft2, rfft2, irfft2, fftn over two of three axes, ifftn with s, rfftn and irfftn with s."""
-    a = np.ascontiguousarray(_functions_mat(X, 4, 12, "fn-fft:a").reshape(4, 6, 2))
-    b = np.ascontiguousarray(_functions_mat(X, 3, 20, "fn-fft:b").reshape(3, 2, 5, 2))
+    a = np.ascontiguousarray(_functions_mat(X, 4, 12, "fn-fft:a").reshape(4, 6, 2)).view(np.complex64)[..., 0]
+    b = np.ascontiguousarray(_functions_mat(X, 3, 20, "fn-fft:b").reshape(3, 2, 5, 2)).view(np.complex64)[..., 0]
     img = _functions_mat(X, 6, 8, "fn-fft:img")
     return _functions_resident(ml, "fft.fftn", lambda p: dict(
         fft2=_functions_d(ml.fft.fft2(p(a))),
@@ -75,13 +89,15 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("fn-fft-helpers")
 def _(ml, X, yc, yr, Xh=None):
-    """fftfreq, rfftfreq, and fftshift / ifftshift on an odd (5, 7) array, all axes and one axis."""
+    """fftfreq, rfftfreq, and fftshift / ifftshift on an odd (5, 7) array, all axes and one axis, and on a complex
+    (3, 5) array (whole pairs moved; lane fft-2)."""
     g = _functions_mat(X, 5, 7, "fn-fft:g")
     return _functions_resident(ml, "fft.fftshift", lambda p: dict(
         fftfreq=_functions_d(ml.fft.fftfreq(9, d=0.25)),
         rfftfreq=_functions_d(ml.fft.rfftfreq(10)),
         shift=_functions_d(ml.fft.fftshift(p(g))),
-        ishift=_functions_d(ml.fft.ifftshift(p(g), axes=1))), form="scalar")
+        ishift=_functions_d(ml.fft.ifftshift(p(g), axes=1)),
+        cshift=_functions_d(ml.fft.fftshift(p(_fft_c(X, 3, 5, "fn-fft:cs"))))), form="scalar")
 
 
 
