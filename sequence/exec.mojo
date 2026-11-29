@@ -30,6 +30,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from sequence.dispatch import apply
 from sequence.ets_team import IDN_ETS_TEAM, ets_team_replay, ets_team_replay_applies
 from sequence.exec_trait import Exec
+from sequence.exec_kept import ExecKept
 from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
@@ -234,9 +235,12 @@ struct HostExec(Exec, Movable):
     #: lane x7b: the block step ops' host-arm entries of the sessions on this
     #: executor (autograd/block_step_host.mojo)
     var steps: HostStepScratch
+    #: lane fft-3: buffers kept for this executor's life (sequence/exec_kept.mojo; the spectral tape's tables)
+    var kept: ExecKept
 
     def __init__(out self):
         self.steps = HostStepScratch()
+        self.kept = ExecKept()
         self.bufs = List[FP]()
         self.buf_sizes = List[Int]()
         self.execution_profile = ExecutionProfile()
@@ -491,6 +495,17 @@ struct HostExec(Exec, Movable):
     def sync(mut self) raises:
         var started = self.execution_profile.clock()
         self.execution_profile.waited(started)
+
+    def kept_find(mut self, key: Int) -> Int:
+        return self.kept.find(key)
+
+    def kept_add(mut self, key: Int, p: FP, n: Int) raises:
+        self.kept.add(key, Int(p), n)
+        while True:  # driver-loop: over the kept store's evictions (a few tables)
+            var gone = self.kept.evict()
+            if gone == 0:
+                break
+            self.free(FP(unsafe_from_address=gone))
 
     def execution_profile_begin(mut self) raises:
         if self.execution_profile.enabled:

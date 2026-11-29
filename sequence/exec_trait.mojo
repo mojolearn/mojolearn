@@ -60,6 +60,17 @@ trait Exec:
     def sync(mut self) raises:
         ...
 
+    # Lane fft-3 (2026-11-29): buffers kept for the executor's life (sequence/exec_kept.mojo), the spectral tape's
+    # tables (autograd/spectral_api.mojo). Called only by operations that keep a buffer; nothing else pays.
+    def kept_find(mut self, key: Int) -> Int:
+        """The address of the buffer kept under `key` (`kept_add`), or 0; a hit becomes the most recently used."""
+        ...
+
+    def kept_add(mut self, key: Int, p: FP, n: Int) raises:
+        """Keep `p` (a buffer `alloc` handed out, n floats) under `key` until this Exec ends; past the store's cap the
+        least recently used kept buffers are freed through `free` (never the four most recently used)."""
+        ...
+
 
 
     def execution_profile_begin(mut self) raises:

@@ -7,9 +7,10 @@
 # `rfftn` / `irfftn` run for the same axes and lengths (numpy's pass order), each pass the steps of
 # x_fft/fft_body.mojo launched through the Exec (autograd/spectral_ops.mojo): gather, the Stockham stages, Bluestein's
 # pointwise product and inverse stages, scatter; even real passes at half size. The twiddles, chirps, real twiddles
-# and Bluestein filter spectra are the host column's kept tables (x_fft/host/fft_host.mojo `fft_kept_table`: made once
-# per length per process by the one rule, never per call), uploaded once per pass. So the tape's words are the
-# words `mojolearn.fft` returns on every column for the same input.
+# and Bluestein filter spectra are made by the host column's rule (x_fft/host/fft_host.mojo `fft_tape_table`) at the
+# first use of a length on an executor and kept in that executor for its life (lane fft-3, sequence/exec_kept.mojo):
+# the forward, the backward and every later training step of a session or program read them with no upload. So
+# the tape's words are the words `mojolearn.fft` returns on every column for the same input.
 #
 # COMPLEX VALUES on the tape are float32 tensors whose last axis of 2 holds (re, im), the `pairs=True` form:
 #   fft, ifft   complex (..., 2) -> complex (..., 2)
@@ -45,9 +46,9 @@ from autograd.spectral_ops import (
 )
 from x_fft.fft_plan import (
     FftPass, fft_geometry, fft_radices, fft_pass_packed, FFT_SCALE_ONE, FFT_MAX_N,
-    FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER,
+    FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES, fft_table_key,
 )
-from x_fft.host.fft_host import fft_kept_table, FftTable
+from x_fft.host.fft_host import fft_tape_table
 from autograd.spectral_afno_rules import afno_mlp_backward, SPX_AFNO_KIND
 
 comptime SPX_TAG = 206
@@ -209,13 +210,30 @@ def _grid_count(dims: List[Int]) -> Int:
     return c
 
 
-def _upload_table[E: Exec](mut ex: E, kind: Int, n: Int, inverse: Bool) raises -> FP:
-    """The kept host table, in one buffer of this Exec (the upload copies it at once)."""
-    var table = fft_kept_table(kind, n, inverse)
-    var count = len(table[])
+#: The spectral family's tag in the executor's kept-buffer keys (sequence/exec_kept.mojo), above every
+#: x_fft/fft_plan.mojo `fft_table_key` word (n <= 2**30: 34 bits).
+comptime SPX_KEPT_FAMILY = 1 << 40
+
+
+def _kept_table[E: Exec](mut ex: E, kind: Int, n: Int, inverse: Bool, mut held: List[FP]) raises -> FP:
+    """Table `kind` of length n in a buffer of this Exec (lane fft-3): made (x_fft/host/fft_host.mojo
+    `fft_tape_table`, the one rule) and uploaded at its first use on this Exec, then kept for the Exec's life
+    (sequence/exec_kept.mojo), so the forward, the backward and every later training step on the same session read
+    it with no upload. A table past FFT_TABLE_CAP_BYTES is uploaded for its pass and freed with the pass's work
+    buffers (`held`), as the columns' stores do not keep it either."""
+    var key = SPX_KEPT_FAMILY | fft_table_key(kind, n, inverse)
+    var addr = ex.kept_find(key)
+    if addr != 0:
+        return FP(unsafe_from_address=addr)
+    var table = fft_tape_table(kind, n, inverse)
+    var count = len(table)
     var p = ex.alloc(count)
-    ex.upload(p, FP(unsafe_from_address=Int(table[].unsafe_ptr())), count)
-    _ = table^
+    ex.upload(p, FP(unsafe_from_address=Int(table.unsafe_ptr())), count)
+    _ = len(table)  # the upload copies the words at once
+    if 4 * count <= FFT_TABLE_CAP_BYTES:
+        ex.kept_add(key, p, count)
+    else:
+        held.append(p)
     return p
 
 
@@ -250,17 +268,14 @@ def spx_pass[E: Exec, SABOTAGE: Bool = False](mut ex: E, src: FP, src_real: Bool
     var rest = 1
     var radices = fft_radices(g.line_len, rest)
     var inverse = False if (packed and not ps.herm) else ps.inverse
-    var tw = _upload_table(ex, FFT_TABLE_TWIDDLE, g.line_len, False)
     var held = List[FP]()
-    held.append(tw)
+    var tw = _kept_table(ex, FFT_TABLE_TWIDDLE, g.line_len, False, held)
     var chirp = tw
     var rtw = tw
     if g.bluestein:
-        chirp = _upload_table(ex, FFT_TABLE_CHIRP, g.size, inverse)
-        held.append(chirp)
+        chirp = _kept_table(ex, FFT_TABLE_CHIRP, g.size, inverse, held)
     if packed:
-        rtw = _upload_table(ex, FFT_TABLE_REAL_TWIDDLE, ps.n, False)
-        held.append(rtw)
+        rtw = _kept_table(ex, FFT_TABLE_REAL_TWIDDLE, ps.n, False, held)
     var words = 2 * g.batch * g.line_len
     var la = ex.alloc(words)
     var lb = ex.alloc(words)
@@ -308,8 +323,7 @@ def spx_pass[E: Exec, SABOTAGE: Bool = False](mut ex: E, src: FP, src_real: Bool
     var result = la
     var spare = lb
     if g.bluestein:
-        var spectrum = _upload_table(ex, FFT_TABLE_FILTER, g.size, inverse)
-        held.append(spectrum)
+        var spectrum = _kept_table(ex, FFT_TABLE_FILTER, g.size, inverse, held)
         if _stages(ex, la, lb, tw, g.batch, g.line_len, radices, False):
             result = lb
             spare = la
@@ -360,7 +374,7 @@ def spx_pass[E: Exec, SABOTAGE: Bool = False](mut ex: E, src: FP, src_real: Bool
             ex.launch[OP_SPX_SCATTER_SAB](o, scatter_total)
         else:
             ex.launch[OP_SPX_SCATTER](o, scatter_total)
-    for i in range(len(held)):  # driver-loop: over this pass's buffers (its tables and two work lines)
+    for i in range(len(held)):  # driver-loop: over this pass's buffers (its two work lines, an over-cap table)
         ex.free(held[i])
 
 
