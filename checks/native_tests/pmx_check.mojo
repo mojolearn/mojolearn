@@ -26,7 +26,7 @@ from pmx.words import (
     pmx_cholesky, pmx_inverse_sqrt, pmx_pd_value, pmx_npde_subject, pmx_subject_scratch, pmx_lgamma,
     pmx_chi2_cdf, pmx_t_two_sided, pmx_bin_of, pmx_tests_finish,
     PMX_SUM_X, PMX_SUM_D2, PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS, PMX_TEST_W, PMX_TEST_P_NORMALITY,
-    pmx_sw_term, pmx_moment_terms,
+    pmx_sw_term, pmx_moment_terms, pmx_sw_pvalue,
 )
 from pmx.host import pmx_segq_host
 
@@ -124,7 +124,9 @@ def _unit_tests() raises:
     pmx_tests_finish(3, _p(sums), _p(block))
     _near(Float64(block[PMX_TEST_W]), 27.0 / 28.0, 2e-5, "Shapiro-Wilk W")
     var want = 1.0 - 6.0 / 3.141592653589793 * acos(sqrt(27.0 / 28.0))
-    _near(Float64(block[PMX_TEST_P_NORMALITY]), want, 1e-4, "Shapiro-Wilk p")
+    _near(Float64(pmx_sw_pvalue(block[PMX_TEST_W], 3)), want, 1e-4, "Shapiro-Wilk p")
+    # gof.test reports each test's p-value Bonferroni-corrected, min(1, 3 p) (npde NpdeRes-methods.R:316)
+    _near(Float64(block[PMX_TEST_P_NORMALITY]), min(1.0, 3.0 * want), 3e-4, "Shapiro-Wilk p, as gof.test reports it")
 
 
 def _unit_bins() raises:

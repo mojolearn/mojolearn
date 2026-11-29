@@ -132,7 +132,8 @@ def test_npde_matches_the_reference_decorrelation():
     assert t["n"] == 60
     np.testing.assert_allclose(t["mean"], out["npde"].mean(), rtol=1e-4, atol=1e-5)
     np.testing.assert_allclose(t["variance"], out["npde"].var(ddof=1), rtol=1e-4)
-    assert 0 <= t["p_global"] <= 1 and t["p_global"] == pytest.approx(min(1, 3 * min(t["p_mean"], t["p_variance"], t["p_normality"])), rel=1e-5)
+    # each test's p-value is Bonferroni-corrected as gof.test reports it, min(1, 3 p), so the global p is their minimum
+    assert 0 <= t["p_global"] <= 1 and t["p_global"] == pytest.approx(min(t["p_mean"], t["p_variance"], t["p_normality"]), rel=1e-5)
     inv = pmx.npde(obs, sim, ids, decorr_method="inverse")
     assert inv["npde"].shape == (60,)
     np.testing.assert_array_equal(inv["npd"], out["npd"])
