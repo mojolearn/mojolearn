@@ -18,7 +18,7 @@ from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from core.host_finite_scan import host_all_finite_f64
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _events, surv_device, surv_image, surv_run
-from survival.common import F64P, any_not_binary, min_max
+from survival.common import F64P, any_not_binary, min_max, censored_at
 from survival.metrics import PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK, PC_TIED_TIME, PC_NUMERATOR, PC_DENOMINATOR
 from survival.metrics import PC_WORDS
 from survival.run import MetricRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER
@@ -291,6 +291,14 @@ def _brier(args: PythonObject, context: PythonObject, who: String, need_two: Boo
     var est = _estimate(args[2], who, n, nt, context)
     if est.cols != nt:
         raise Error("ValueError: " + who + ": estimate must hold one survival probability per test subject and time")
+    # scikit-survival 0.28 metrics.py:655-658 reads G at the test times (and the evaluation times, which lie below
+    # the largest test time); nonparametric.py:582-584 raises past the last training time unless G is 0 there,
+    # which holds exactly when a training subject is censored at that time. Once per call, two host scans.
+    var train_hi = min_max(train.time.ptr(), train.time.n)[1]
+    var test_hi = min_max(test.time.ptr(), n)[1]
+    if test_hi > train_hi and not censored_at(train.time.ptr(), train.event.ptr(), train.time.n, train_hi):
+        raise Error("ValueError: " + who + ": time must be smaller than largest observed time point: "
+                    + String(train_hi))
     var image = surv_image(device, context, "mojolearn." + who, b)
     var scores = List[Float64](length=nt, fill=0.0)
     var area = List[Float64](length=1, fill=0.0)

@@ -338,6 +338,27 @@ def min_max(p: F64P, n: Int) -> Tuple[Float64, Float64]:
     return (a, b)
 
 
+def censored_at(t: F64P, e: F64P, n: Int, x: Float64) -> Bool:
+    """Whether a subject with time x is censored (e == 0), one flag per task (lane api-gaps-tab: the censoring
+    curve G of scikit-survival is 0 past its last time exactly when a censoring sits at that time)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int8](length=units, fill=Int8(0))
+    var fp_ = MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm t, imm e, imm x, imm fp_}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects
+            if t[i] == x and e[i] == 0.0:
+                fp_[unit] = Int8(1)
+                return
+
+    host_parallelize(scan, units)
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            return True
+    return False
+
+
 def any_at_or_after(a: F64P, b: F64P, n: Int) -> Bool:
     """Whether a[i] >= b[i] for any i (a left-truncation entry not before its duration; lane survival-3), one flag
     per task."""

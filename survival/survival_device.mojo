@@ -1454,6 +1454,8 @@ def _dev_ipcw(ctx: DeviceContext, mut g: DeviceCurve, t: WP64, e: WP64, n: Int, 
         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var flag = transfer_download_list[DType.int32](ctx, zero, 1)
+    if flag[0] == 2:  # survival/metrics.mojo `ipcw_body`: past the last training time (scikit-survival raises)
+        raise Error("ValueError: time must be smaller than largest observed time point of the training data")
     if flag[0] != 0:
         raise Error("ValueError: censoring survival function is zero at one or more time points")
     _ = zero^

@@ -126,7 +126,8 @@ def _(ml, X, yc, yr, Xh=None):
     Xc, dur, ev, _w, _s, _c = _functions_survival_cox_fixture(600, "fn-survival-metrics")
     risk = np.round(Xc @ np.array([0.8, -0.3, 0.5]), 3)
     train = (ev[:400].astype(bool), dur[:400])
-    test = (ev[400:].astype(bool), dur[400:])
+    # test times at most the largest training time: past it scikit-survival (and mojolearn) raise while G > 0
+    test = (ev[400:].astype(bool), np.minimum(dur[400:], dur[:400].max()))
     rt = risk[400:]
     times = np.array([1.0, 2.0, 3.0, 4.0])
     surv = np.ascontiguousarray(np.round(np.exp(-np.outer(np.exp(rt), times) / 10.0), 6))
