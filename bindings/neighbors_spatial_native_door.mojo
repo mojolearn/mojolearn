@@ -5,7 +5,8 @@ bindings/neighbors_native_pack.mojo after every older neighbors operation (its o
 test comes last, so no existing operation pays it).
 
 `spatial_neighbors(coords, coord_type, n_neighs, radius, delaunay, n_rings, percentile, transform, set_diag,
-numeric_mode, device)`, Squidpy's `gr.spatial_neighbors` for generic coordinates: UNPACK (this file: the
+numeric_mode, device)`, Squidpy's `gr.spatial_neighbors` (generic and, lane spatial-3, grid coordinates; 2-D
+and 3-D points; transform None / spectral / cosine): UNPACK (this file: the
 parameter words, the coordinates as float32 C-order rows, the binding of the call's `device`), RUN
 (neighbors/spatial_run.mojo `spatial_graph_run`, the GIL released once; the graph is the x_neighbors image's
 `spatial_graph` operation, x_neighbors/spatial_par.mojo), PACK (the connectivities and the distances as the CSR
