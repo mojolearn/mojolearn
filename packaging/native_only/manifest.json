@@ -248,8 +248,12 @@
       "PolynomialCountSketch",
       "SVGP",
       "SkewedChi2Sampler",
+      "co_occurrence",
       "connected_components",
+      "nhood_enrichment",
+      "ripley",
       "shared_neighbors_graph",
+      "spatial_autocorr",
       "spatial_neighbors"
     ],
     "python/mojolearn/_expansion_prep.py": [
@@ -4207,6 +4211,15 @@
       "alias_of": "mojolearn.SpectralClustering"
     },
     {
+      "algorithm": "mojolearn.co_occurrence",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_neighbors.py",
+      "canonical_algorithm": "mojolearn.co_occurrence",
+      "symbol_origin": "mojolearn._neighbors_spatial_stats.co_occurrence"
+    },
+    {
       "algorithm": "mojolearn.connected_components",
       "status": "missing",
       "cases": [],
@@ -6480,6 +6493,15 @@
       "alias_of": "mojolearn.MLPRegressor"
     },
     {
+      "algorithm": "mojolearn.nhood_enrichment",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_neighbors.py",
+      "canonical_algorithm": "mojolearn.nhood_enrichment",
+      "symbol_origin": "mojolearn._neighbors_spatial_stats.nhood_enrichment"
+    },
+    {
       "algorithm": "mojolearn.numeric_mode",
       "status": "not_algorithm",
       "cases": [],
@@ -7428,6 +7450,15 @@
       "symbol_origin": "mojolearn.resample.resample_indices"
     },
     {
+      "algorithm": "mojolearn.ripley",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_neighbors.py",
+      "canonical_algorithm": "mojolearn.ripley",
+      "symbol_origin": "mojolearn._neighbors_spatial_stats.ripley"
+    },
+    {
       "algorithm": "mojolearn.runtime_report",
       "status": "not_algorithm",
       "cases": [],
@@ -7489,6 +7520,15 @@
       "source": "python/mojolearn/_expansion_decomp.py",
       "canonical_algorithm": "mojolearn.sparse_encode",
       "symbol_origin": "mojolearn._expansion_decomp.sparse_encode"
+    },
+    {
+      "algorithm": "mojolearn.spatial_autocorr",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_neighbors.py",
+      "canonical_algorithm": "mojolearn.spatial_autocorr",
+      "symbol_origin": "mojolearn._neighbors_spatial_stats.spatial_autocorr"
     },
     {
       "algorithm": "mojolearn.spatial_neighbors",

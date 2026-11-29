@@ -58,13 +58,16 @@ def spatial_neighbors(coords, *, coord_type=None, n_neighs=6, radius=None, delau
         Grid rings; must be 1 for generic coordinates.
     percentile : float or None, default None
         Remove every edge whose distance is above this percentile (in
-        ``[0, 100]``, numpy's linear method) of the stored distances, which,
-        as in Squidpy, count a zero for each point's diagonal and for each
-        edge the radius pair removed.
+        ``[0, 100]``, numpy's linear method) of the stored distances. As
+        Squidpy's ``np.percentile(Dst.data, percentile)``, the stored
+        distances count a zero for each point's diagonal (Squidpy stores it
+        explicitly) and for each edge the radius pair removed.
     transform : {None, 'spectral'}, default None
         'spectral' scales each connectivity ``a_ij`` to
-        ``a_ij / sqrt(c_i c_j)`` with ``c_j`` the sum of column ``j``.
-        'cosine' raises NotImplementedError.
+        ``a_ij / sqrt(c_i c_j)`` with ``c_j`` the sum of column ``j``
+        (Squidpy's ``1 / sqrt(a.sum(axis=0))`` on both sides); for the
+        symmetric Delaunay and radius graphs the column sums are the row
+        sums. 'cosine' raises NotImplementedError.
     set_diag : bool, default False
         Store 1 on the diagonal of the connectivities.
     numeric_mode : {'identical', 'fast'} or None, default None

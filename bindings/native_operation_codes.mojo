@@ -136,6 +136,11 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     # the name); placed after every older name by merge-wave-3 so no integration code moves
     names.append("family_xn_graph_phenograph_fit")
     names.append("family_xn_graph_phenograph_fit_predict")
+    # lane spatial-2 (2026-11-29): the spatial statistics (the same door, after spatial_neighbors)
+    names.append("family_xn_spatial_autocorr")
+    names.append("family_xn_spatial_ripley")
+    names.append("family_xn_spatial_nhood_enrichment")
+    names.append("family_xn_spatial_co_occurrence")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
@@ -733,7 +738,9 @@ struct OperationTable(Defaultable, Movable):
 # other family owner's names (after the linalg owner's) and before the classical names, which stay last.
 # V10 (wave 6 integration, merge-wave-3, 2026-11-29): the PhenoGraph names of sc-cyto-2 (family_xn_graph_phenograph_*)
 # and the pmx names of nlme-sim-1 (family_pm_*), one bump for both merges.
-comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV10"]
+# V11 (wave 6 integration, merge-wave-5, 2026-11-29): the four spatial-statistics names of spatial-2
+# (family_xn_spatial_autocorr, _ripley, _nhood_enrichment, _co_occurrence), appended after PhenoGraph's.
+comptime OPERATION_TABLE = SharedSlot[OperationTable, "MojolearnOperationCodesV11"]
 
 
 def operation_table() raises -> UnsafePointer[OperationTable, MutAnyOrigin]:

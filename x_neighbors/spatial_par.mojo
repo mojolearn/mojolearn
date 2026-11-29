@@ -563,7 +563,19 @@ def _sp_knn_keys(t: Int, g: GA):
 @always_inline
 def _sp_radius(t: Int, g: GA):
     """Point t's other points within the radius (distance <= radius32, inclusive). n4 = 0: their count into
-    S_DEG[t]; n4 = 1: their entry keys at the scanned offset S_DEG[t]. The same visits in the same order."""
+    S_DEG[t]; n4 = 1: their entry keys at the scanned offset S_DEG[t]. The same visits in the same order.
+
+    WHY THE CELL GRID AND NOT `RadiusNeighbors`' RANDOM BALL COVER (lane spatial-2, 2026-11-29, by cost). The
+    ball cover (neighbors/impl/ball_cover, the core image) is the package's radius search for points of any
+    dimension under any triangle-inequality metric: it samples about sqrt(n) landmarks, assigns every point to
+    its nearest landmark (n sqrt(n) distances) and prunes a query's landmarks by the triangle inequality, so a
+    query still scans about sqrt(n) landmarks before its candidates. For points in the plane the grid this
+    stage reads is already built for the call (the Delaunay and kNN stages share it): one sort of n keys, and
+    a query visits only the rings of cells within radius + three cells, about (2 r / h + 7)^2 cells of about
+    two points each, with no sqrt(n) term and no landmark draw. The ball cover also lives in the core image
+    and is reached through the stateful `RadiusNeighbors` estimator (fit, then query), so serving this stage
+    would mean a second binary call and a copy of the points per call. So the grid stays for 2-D points and
+    the ball cover keeps every other dimension and metric: one search per job, not two for the same one."""
     var n = _ip(g, P_N)
     var fill = g.n4 != 0
     var cs = _i(g, S_CSTART)
