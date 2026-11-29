@@ -40,7 +40,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, I32P, WP, tasks_for, sort_ids, segments
 from survival.scan import I8P, seg_scan_words, fixed_column_sums
-from survival.cox import stable_by_code
+from survival.cox import stable_by_code, narrow_ids
 from survival.w64 import (
     WP64, IP32, BP8, W_ZERO, W_ONE, W_HALF, wadd, wsub, wmul, wdiv, wneg, wlt, wle, wgt, weq, wint, wp, ip, bp,
     w_last_at_or_before,
@@ -339,23 +339,6 @@ def _wi(values: List[Int32]) -> IP32:
     return ip(Int(values.unsafe_ptr()))
 
 
-def _narrow_ids(ids: List[Int]) -> List[Int32]:
-    var n = len(ids)
-    var out = List[Int32](length=n, fill=Int32(0))
-    var src = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
-    var dst = _wi(out)
-    var units = tasks_for(n, n)
-    var chunk = host_predict_chunk(n, units)
-
-    def copy(unit: Int) {imm src, imm dst, imm n, imm chunk}:
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            dst[r] = Int32(src[r])
-
-    host_parallelize(copy, units)
-    _ = len(ids)
-    return out^
-
-
 def subject_order(t: F64P, e: F64P, n: Int) -> List[Int32]:
     """The subjects by (time, events before censorings, index): a stable split by the event flag, then a sort by
     time whose ties keep that split's order (the device sorts the same keys least significant first)."""
@@ -519,8 +502,8 @@ def step_curve(t: F64P, e: F64P, n: Int, censored: Bool) -> Censoring:
     var ids = sort_ids(t, n)
     var starts = segments(t, ids)
     var u = len(starts) - 1
-    var order = _narrow_ids(ids)
-    var ust = _narrow_ids(starts)
+    var order = narrow_ids(ids)
+    var ust = narrow_ids(starts)
     var out = Censoring()
     out.times = List[Float64](length=u, fill=0.0)
     out.values = List[Float64](length=u, fill=0.0)

@@ -1,0 +1,774 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""RUN of the Cox model and the survival metrics, as typed requests (lane survival-3, 2026-11-29).
+
+ONE REQUEST, TWO COLUMNS. The doors (bindings/survival_cox_door.mojo, bindings/survival_metrics_door.mojo) admit the
+inputs and write one request: Int64 words holding the sizes, the options and the addresses of the admitted input
+words and of the output buffers the door owns for the call. The host column runs it here (`run_host`); the device
+column is the GPU binding's `x_survival_run(words, count)` (bindings/_mojolearn_x_survival.mojo), which reads the same
+words with the same functions and runs survival/survival_device.mojo. Both write the same outputs, word for word:
+every n-sized step is a body of survival/cox.mojo, survival/metrics.mojo or survival/scan.mojo, run per row block on
+the host cores or one unit per device thread. What runs on the host in either column is p-sized or time-grid-sized
+and stated where it is: the Newton driver loop and its p x p solve, the variance assembly, the curve-grid finish.
+
+The words of a request: [0] the operation (RUN_*), then the fields in the order its `write` puts them. Floats are
+their binary64 bits. No Python object, no module state.
+"""
+from std.math import sqrt
+from std.memory import bitcast
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from survival.common import F64P, I32P, WP, mul, tasks_for, sort_ids, segments
+from survival.scan import I8P, seg_scan_words, fixed_column_sums, flag_starts32
+from survival.w64 import WP64, IP32, BP8, W_ZERO, wp, ip, bp
+from survival.cox import (
+    CoxData, CoxOptions, CoxNewton, CoxRisk, CoxStep, HostCoxSteps, column_moments, cox_prepare, cox_newton,
+    cox_risk, cox_score_residuals, cholesky, chol_inverse, tri_count, tri_index, stable_by_code, identity_ids,
+    narrow_ids,
+    cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
+    cox_eta_back_body, cox_predict_body,
+)
+from survival.metrics import (
+    PairCounts, pair_counts, Censoring, censoring_estimate, step_curve, ipcw_weights, dynamic_auc, brier_terms,
+    trapezoid, mean_auc, curve_values_at, PC_WORDS,
+)
+
+comptime RUN_COX_FIT = 1
+comptime RUN_COX_PREDICT = 2
+comptime RUN_PAIRS = 3
+comptime RUN_AUC = 4
+comptime RUN_BRIER = 5
+
+#: the scalar outputs of a Cox fit
+comptime COX_OUT_LOGLIK = 0
+comptime COX_OUT_LL_NULL = 1
+comptime COX_OUT_CINDEX = 2
+comptime COX_OUT_EVENTS = 3
+comptime COX_OUT_ITERATIONS = 4
+comptime COX_OUT_CONVERGED = 5
+comptime COX_OUT_TIMES = 6
+comptime COX_OUT_WORDS = 8
+
+
+struct Words(Movable):
+    """A request being written."""
+    var w: List[Int64]
+
+    def __init__(out self, op: Int):
+        self.w = List[Int64]()
+        self.w.append(Int64(op))
+
+    def put(mut self, v: Int):
+        self.w.append(Int64(v))
+
+    def putf(mut self, v: Float64):
+        self.w.append(bitcast[DType.int64](v))
+
+    def putb(mut self, v: Bool):
+        self.w.append(Int64(1) if v else Int64(0))
+
+    def address(self) -> Int:
+        return Int(self.w.unsafe_ptr())
+
+    def count(self) -> Int:
+        return len(self.w)
+
+
+struct WordReader(Movable):
+    """A request being read (at the address the door passed; it stays alive for the call)."""
+    var p: MutPointer[Int64, MutUntrackedOrigin]
+    var count: Int
+    var at: Int
+
+    def __init__(out self, address: Int, count: Int):
+        self.p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+        self.count = count
+        self.at = 1
+
+    def op(self) -> Int:
+        return Int(self.p[0])
+
+    def int(mut self) raises -> Int:
+        if self.at >= self.count:
+            raise Error("RuntimeError: survival request: " + String(self.count) + " words are too few")
+        var v = Int(self.p[self.at])
+        self.at += 1
+        return v
+
+    def f64(mut self) raises -> Float64:
+        return bitcast[DType.float64](Int64(self.int()))
+
+    def flag(mut self) raises -> Bool:
+        return self.int() != 0
+
+
+# ================================================================ the requests
+
+
+struct CoxFitRequest(Copyable, Movable):
+    """A Cox fit: the inputs (caller row order) and the outputs the door owns (module docstring)."""
+    var n: Int
+    var p: Int
+    var k: Int
+    var has_strata: Bool
+    var ties: Int
+    var x: Int
+    var t: Int
+    var e: Int
+    var w: Int
+    var codes: Int
+    var has_cluster: Bool
+    var cluster: Int
+    var n_clusters: Int
+    var robust: Bool
+    var has_entry: Bool
+    var entry: Int
+    var beta0: Int
+    var pen: Int
+    var l1_ratio: Float64
+    var step_size: Float64
+    var precision: Float64
+    var r_precision: Float64
+    var max_steps: Int
+    var out_mean: Int
+    var out_std: Int
+    var out_beta: Int
+    var out_grad: Int
+    var out_hess: Int
+    var out_variance: Int
+    var out_times: Int
+    var out_hazard: Int
+    var out_cumulative: Int
+    var out_survival: Int
+    var out_scalars: Int
+
+    def __init__(out self):
+        self.n = 0
+        self.p = 0
+        self.k = 1
+        self.has_strata = False
+        self.ties = 0
+        self.x = 0
+        self.t = 0
+        self.e = 0
+        self.w = 0
+        self.codes = 0
+        self.has_cluster = False
+        self.cluster = 0
+        self.n_clusters = 0
+        self.robust = False
+        self.has_entry = False
+        self.entry = 0
+        self.beta0 = 0
+        self.pen = 0
+        self.l1_ratio = 0.0
+        self.step_size = 0.95
+        self.precision = 1.0e-7
+        self.r_precision = 1.0e-9
+        self.max_steps = 500
+        self.out_mean = 0
+        self.out_std = 0
+        self.out_beta = 0
+        self.out_grad = 0
+        self.out_hess = 0
+        self.out_variance = 0
+        self.out_times = 0
+        self.out_hazard = 0
+        self.out_cumulative = 0
+        self.out_survival = 0
+        self.out_scalars = 0
+
+    def write(self) -> Words:
+        var w = Words(RUN_COX_FIT)
+        w.put(self.n)
+        w.put(self.p)
+        w.put(self.k)
+        w.putb(self.has_strata)
+        w.put(self.ties)
+        w.put(self.x)
+        w.put(self.t)
+        w.put(self.e)
+        w.put(self.w)
+        w.put(self.codes)
+        w.putb(self.has_cluster)
+        w.put(self.cluster)
+        w.put(self.n_clusters)
+        w.putb(self.robust)
+        w.putb(self.has_entry)
+        w.put(self.entry)
+        w.put(self.beta0)
+        w.put(self.pen)
+        w.putf(self.l1_ratio)
+        w.putf(self.step_size)
+        w.putf(self.precision)
+        w.putf(self.r_precision)
+        w.put(self.max_steps)
+        w.put(self.out_mean)
+        w.put(self.out_std)
+        w.put(self.out_beta)
+        w.put(self.out_grad)
+        w.put(self.out_hess)
+        w.put(self.out_variance)
+        w.put(self.out_times)
+        w.put(self.out_hazard)
+        w.put(self.out_cumulative)
+        w.put(self.out_survival)
+        w.put(self.out_scalars)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> CoxFitRequest:
+        var q = CoxFitRequest()
+        q.n = r.int()
+        q.p = r.int()
+        q.k = r.int()
+        q.has_strata = r.flag()
+        q.ties = r.int()
+        q.x = r.int()
+        q.t = r.int()
+        q.e = r.int()
+        q.w = r.int()
+        q.codes = r.int()
+        q.has_cluster = r.flag()
+        q.cluster = r.int()
+        q.n_clusters = r.int()
+        q.robust = r.flag()
+        q.has_entry = r.flag()
+        q.entry = r.int()
+        q.beta0 = r.int()
+        q.pen = r.int()
+        q.l1_ratio = r.f64()
+        q.step_size = r.f64()
+        q.precision = r.f64()
+        q.r_precision = r.f64()
+        q.max_steps = r.int()
+        q.out_mean = r.int()
+        q.out_std = r.int()
+        q.out_beta = r.int()
+        q.out_grad = r.int()
+        q.out_hess = r.int()
+        q.out_variance = r.int()
+        q.out_times = r.int()
+        q.out_hazard = r.int()
+        q.out_cumulative = r.int()
+        q.out_survival = r.int()
+        q.out_scalars = r.int()
+        return q^
+
+    def options(self) -> CoxOptions:
+        return CoxOptions(self.ties, self.l1_ratio, self.step_size, self.precision, self.r_precision, self.max_steps)
+
+
+struct CoxPredictRequest(Copyable, Movable):
+    """A prediction of a fitted Cox model (survival/cox.mojo `cox_predict_body`)."""
+    var m: Int
+    var p: Int
+    var kind: Int
+    var q: Float64
+    var x: Int
+    var params: Int
+    var mean: Int
+    var times: Int
+    var nt: Int
+    var base_t: Int
+    var nb: Int
+    var strata: Int
+    var k: Int
+    var cumulative: Int
+    var out: Int
+    var width: Int
+
+    def __init__(out self):
+        self.m = 0
+        self.p = 0
+        self.kind = 0
+        self.q = 0.5
+        self.x = 0
+        self.params = 0
+        self.mean = 0
+        self.times = 0
+        self.nt = 0
+        self.base_t = 0
+        self.nb = 0
+        self.strata = 0
+        self.k = 1
+        self.cumulative = 0
+        self.out = 0
+        self.width = 1
+
+    def write(self) -> Words:
+        var w = Words(RUN_COX_PREDICT)
+        w.put(self.m)
+        w.put(self.p)
+        w.put(self.kind)
+        w.putf(self.q)
+        w.put(self.x)
+        w.put(self.params)
+        w.put(self.mean)
+        w.put(self.times)
+        w.put(self.nt)
+        w.put(self.base_t)
+        w.put(self.nb)
+        w.put(self.strata)
+        w.put(self.k)
+        w.put(self.cumulative)
+        w.put(self.out)
+        w.put(self.width)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> CoxPredictRequest:
+        var q = CoxPredictRequest()
+        q.m = r.int()
+        q.p = r.int()
+        q.kind = r.int()
+        q.q = r.f64()
+        q.x = r.int()
+        q.params = r.int()
+        q.mean = r.int()
+        q.times = r.int()
+        q.nt = r.int()
+        q.base_t = r.int()
+        q.nb = r.int()
+        q.strata = r.int()
+        q.k = r.int()
+        q.cumulative = r.int()
+        q.out = r.int()
+        q.width = r.int()
+        return q^
+
+
+struct MetricRequest(Copyable, Movable):
+    """A survival metric. RUN_PAIRS: Harrell's C of (t, e, risk) (risk negated when `negate`: lifelines' survival
+    score), weighted by 1 / G^2 of the training data (Uno's C) when `weighted`. RUN_AUC: the cumulative/dynamic AUC
+    at the times (risk n x cols) and its mean. RUN_BRIER: the Brier scores at the times (est n x nt) and their
+    integral over the time range."""
+    var op: Int
+    var n: Int
+    var t: Int
+    var e: Int
+    var risk: Int
+    var cols: Int
+    var negate: Bool
+    var tol: Float64
+    var weighted: Bool
+    var ntr: Int
+    var train_t: Int
+    var train_e: Int
+    var has_tau: Bool
+    var tau: Float64
+    var nt: Int
+    var times: Int
+    var out: Int
+    var out_scalar: Int
+
+    def __init__(out self, op: Int):
+        self.op = op
+        self.n = 0
+        self.t = 0
+        self.e = 0
+        self.risk = 0
+        self.cols = 1
+        self.negate = False
+        self.tol = 0.0
+        self.weighted = False
+        self.ntr = 0
+        self.train_t = 0
+        self.train_e = 0
+        self.has_tau = False
+        self.tau = 0.0
+        self.nt = 0
+        self.times = 0
+        self.out = 0
+        self.out_scalar = 0
+
+    def write(self) -> Words:
+        var w = Words(self.op)
+        w.put(self.n)
+        w.put(self.t)
+        w.put(self.e)
+        w.put(self.risk)
+        w.put(self.cols)
+        w.putb(self.negate)
+        w.putf(self.tol)
+        w.putb(self.weighted)
+        w.put(self.ntr)
+        w.put(self.train_t)
+        w.put(self.train_e)
+        w.putb(self.has_tau)
+        w.putf(self.tau)
+        w.put(self.nt)
+        w.put(self.times)
+        w.put(self.out)
+        w.put(self.out_scalar)
+        return w^
+
+    @staticmethod
+    def read(op: Int, mut r: WordReader) raises -> MetricRequest:
+        var q = MetricRequest(op)
+        q.n = r.int()
+        q.t = r.int()
+        q.e = r.int()
+        q.risk = r.int()
+        q.cols = r.int()
+        q.negate = r.flag()
+        q.tol = r.f64()
+        q.weighted = r.flag()
+        q.ntr = r.int()
+        q.train_t = r.int()
+        q.train_e = r.int()
+        q.has_tau = r.flag()
+        q.tau = r.f64()
+        q.nt = r.int()
+        q.times = r.int()
+        q.out = r.int()
+        q.out_scalar = r.int()
+        return q^
+
+
+# ================================================================ the p x p host steps shared by both columns
+
+
+@always_inline
+def fp(addr: Int) -> F64P:
+    return F64P(unsafe_from_address=addr)
+
+
+def check_moments(std: F64P, p: Int) raises:
+    """A constant covariate is refused (it has no effect on the partial likelihood and its standardization divides by
+    zero): read once per fit, p words."""
+    for j in range(p):  # small-loop(p: covariates)
+        if not (std[j] > 0.0):
+            raise Error("ValueError: CoxPHFitter: column " + String(j) + " of X is constant; remove it (a constant "
+                        + "covariate has no effect on the partial likelihood)")
+
+
+def naive_variance(hess: List[Float64], p: Int) raises -> List[Float64]:
+    """-H^-1 in standardized units (H penalized, of the last step): the p x p final step."""
+    var neg = List[Float64](length=p * p, fill=0.0)
+    for q in range(p * p):  # small-loop(p x p)
+        neg[q] = -hess[q]
+    return chol_inverse(cholesky(neg, p), p) if p > 0 else List[Float64]()
+
+
+def unpack_triangle(sums: List[Float64], p: Int) -> List[Float64]:
+    var full = List[Float64](length=p * p, fill=0.0)
+    for k in range(p):  # small-loop(p x p: the full matrix from its triangle)
+        for l in range(k, p):
+            full[k * p + l] = sums[tri_index(p, k, l)]
+            full[l * p + k] = sums[tri_index(p, k, l)]
+    return full^
+
+
+def publish_fit(r: CoxFitRequest, newton: CoxNewton, scaled: List[Float64], std: F64P):
+    """The fitted beta, last step and the variance in the covariates' units, into the door's buffers (p x p)."""
+    var p = r.p
+    var bo = fp(r.out_beta)
+    var go = fp(r.out_grad)
+    var ho = fp(r.out_hess)
+    var vo = fp(r.out_variance)
+    for j in range(p):  # small-loop(p: coefficients)
+        bo[j] = newton.beta[j]
+        go[j] = newton.step.grad[j]
+    for q in range(p * p):  # small-loop(p x p)
+        ho[q] = newton.step.hess[q]
+    for a in range(p):  # small-loop(p x p: back to the covariates' units)
+        for c in range(p):
+            vo[a * p + c] = scaled[a * p + c] / mul(std[a], std[c])
+    var so = fp(r.out_scalars)
+    so[COX_OUT_LOGLIK] = newton.step.loglik
+    so[COX_OUT_ITERATIONS] = Float64(newton.iterations)
+    so[COX_OUT_CONVERGED] = 1.0 if newton.converged else 0.0
+
+
+# ================================================================ the host column
+
+
+def _host_sandwich(res: List[Float64], n: Int, p: Int, cluster: I32P, has_cluster: Bool, n_clusters: Int,
+                   vn: List[Float64]) -> List[Float64]:
+    """(R V)^T (R V) in standardized units: R the weighted score residuals (summed per cluster when given: the rows
+    in (cluster, row) order, one segmented scan, each cluster's last row), V the naive variance. Fixed-order folds."""
+    var rows = n
+    var rr = res.copy()
+    if has_cluster:
+        rows = n_clusters
+        var corder = narrow_ids(stable_by_code(identity_ids(n), cluster, n_clusters))
+        var cres = List[Float64](length=n * p, fill=0.0)
+        var cflags = List[Int8](length=n, fill=Int8(0))
+        var cop = ip(Int(corder.unsafe_ptr()))
+        var clp = ip(Int(cluster))
+        var rsp = wp(Int(res.unsafe_ptr()))
+        var crp = wp(Int(cres.unsafe_ptr()))
+        var cfp = bp(Int(cflags.unsafe_ptr()))
+        var units = tasks_for(n, n * p)
+        var chunk = host_predict_chunk(n, units)
+
+        def gather(unit: Int) {imm cop, imm clp, imm rsp, imm p, imm crp, imm cfp, imm n, imm chunk}:
+            for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's cluster-order positions
+                cox_cluster_gather_body(q, cop, clp, rsp, p, crp, cfp)
+
+        host_parallelize(gather, units)
+        seg_scan_words[False](crp, n, p, 0, p, cfp)
+        # the cluster bounds: every code is present (the labels were encoded from these rows), so n_clusters + 1
+        var cb = flag_starts32(I8P(unsafe_from_address=Int(cflags.unsafe_ptr())), n)
+        rr =List[Float64](length=n_clusters * p, fill=0.0)
+        var rrp = wp(Int(rr.unsafe_ptr()))
+        var cbp = ip(Int(cb.unsafe_ptr()))
+        var c_units = tasks_for(n_clusters, n_clusters * p)
+        var c_chunk = host_predict_chunk(n_clusters, c_units)
+
+        def take(unit: Int) {imm cbp, imm crp, imm p, imm rrp, imm n_clusters, imm c_chunk}:
+            for c in range(unit * c_chunk, min((unit + 1) * c_chunk, n_clusters)):  # this task's clusters
+                cox_cluster_take_body(c, cbp, crp, p, rrp)
+
+        host_parallelize(take, c_units)
+        _ = len(cres)
+        _ = len(cflags)
+        _ = len(cb)
+        _ = len(corder)
+    var tc = tri_count(p)
+    var outer = List[Float64](length=rows * tc, fill=0.0)
+    var dv = List[Float64](length=rows * p, fill=0.0)
+    var op = wp(Int(outer.unsafe_ptr()))
+    var dvp = wp(Int(dv.unsafe_ptr()))
+    var rp = wp(Int(rr.unsafe_ptr()))
+    var vp = wp(Int(vn.unsafe_ptr()))
+    var units = tasks_for(rows, rows * p * p)
+    var chunk = host_predict_chunk(rows, units)
+
+    def outers(unit: Int) {imm rows, imm p, imm rp, imm vp, imm dvp, imm op, imm chunk}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # this task's rows
+            cox_outer_body(i, rp, vp, dvp, op, p)
+
+    host_parallelize(outers, units)
+    var sums = List[Float64](length=tc, fill=0.0)
+    fixed_column_sums(F64P(unsafe_from_address=Int(outer.unsafe_ptr())), rows, tc,
+                      F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
+    _ = len(outer)
+    _ = len(dv)
+    return unpack_triangle(sums, p)
+
+
+def _host_baseline(r: CoxFitRequest, risk: CoxRisk) -> Int:
+    """The unique durations ascending, Breslow's hazard per (time, stratum) cell, its cumulative sum over the times
+    and the survival, into the door's buffers; returns the number of unique durations."""
+    var n = r.n
+    var k = r.k
+    var t = fp(r.t)
+    var ids = sort_ids(t, n)
+    var starts = segments(t, ids)
+    var u_count = len(starts) - 1
+    var otp = fp(r.out_times)
+    var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
+    var stp = WP(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var u_units = tasks_for(u_count, u_count)
+    var u_chunk = host_predict_chunk(u_count, u_units)
+
+    def uniq(unit: Int) {imm u_count, imm u_chunk, imm otp, imm idp, imm stp, imm t}:
+        for s in range(unit * u_chunk, min((unit + 1) * u_chunk, u_count)):  # this task's unique durations
+            otp[s] = t[idp[stp[s]]]
+
+    host_parallelize(uniq, u_units)
+    var cells_n = u_count * k
+    var hp = fp(r.out_hazard)
+    var cup = fp(r.out_cumulative)
+    var svp = fp(r.out_survival)
+    var c_units = tasks_for(cells_n, cells_n)
+    var c_chunk = host_predict_chunk(cells_n, c_units)
+
+    def zero(unit: Int) {imm cells_n, imm c_chunk, imm hp}:
+        for c in range(unit * c_chunk, min((unit + 1) * c_chunk, cells_n)):  # this task's cells
+            hp[c] = 0.0
+
+    host_parallelize(zero, c_units)
+    var g_count = risk.count
+    var gs = ip(Int(risk.stratum.unsafe_ptr()))
+    var gt = wp(Int(risk.time.unsafe_ptr()))
+    var gd = wp(Int(risk.dw.unsafe_ptr()))
+    var g0 = wp(Int(risk.r0.unsafe_ptr()))
+    var tw = wp(r.out_times)
+    var hw = wp(r.out_hazard)
+    var g_units = tasks_for(g_count, g_count * 16)
+    var g_chunk = host_predict_chunk(g_count, g_units)
+
+    def cells(unit: Int) {imm g_count, imm g_chunk, imm gs, imm gt, imm gd, imm g0, imm tw, imm u_count, imm k,
+                          imm hw}:
+        for g in range(unit * g_chunk, min((unit + 1) * g_chunk, g_count)):  # this task's groups
+            cox_cells_body(g, gs, gt, gd, g0, tw, u_count, k, hw)
+
+    host_parallelize(cells, g_units)
+
+    def copy(unit: Int) {imm cells_n, imm c_chunk, imm hp, imm cup}:
+        for c in range(unit * c_chunk, min((unit + 1) * c_chunk, cells_n)):  # this task's cells
+            cup[c] = hp[c]
+
+    host_parallelize(copy, c_units)
+    var first = List[Int8](length=max(u_count, 1), fill=Int8(0))
+    first[0] = Int8(1)
+    seg_scan_words[False](wp(r.out_cumulative), u_count, k, 0, k, bp(Int(first.unsafe_ptr())))
+    var cw = wp(r.out_cumulative)
+    var sw = wp(r.out_survival)
+
+    def surv(unit: Int) {imm cells_n, imm c_chunk, imm cw, imm sw}:
+        for c in range(unit * c_chunk, min((unit + 1) * c_chunk, cells_n)):  # this task's baseline cells
+            cox_exp_neg_body(c, cw, sw)
+
+    host_parallelize(surv, c_units)
+    _ = len(first)
+    _ = len(ids)
+    _ = len(starts)
+    return u_count
+
+
+def cox_fit_host(r: CoxFitRequest) raises:
+    """RUN of a Cox fit on the host column (the same steps as survival/survival_device.mojo `cox_fit_device`)."""
+    var n = r.n
+    var p = r.p
+    var moments = column_moments(fp(r.x), n, p)
+    var mean = moments[0].copy()
+    var std = moments[1].copy()
+    var mo = fp(r.out_mean)
+    var so = fp(r.out_std)
+    for j in range(p):  # small-loop(p: covariates)
+        mo[j] = mean[j]
+        so[j] = std[j]
+    check_moments(so, p)
+    var d = cox_prepare(fp(r.x), fp(r.t), fp(r.e), fp(r.w), I32P(unsafe_from_address=r.codes), r.has_strata,
+                        fp(r.entry), r.has_entry, n, p, r.k, mean^, std^)
+    var steps = HostCoxSteps(d^)
+    var beta0 = List[Float64](length=p, fill=0.0)
+    var pen = List[Float64](length=p, fill=0.0)
+    var b0 = fp(r.beta0)
+    var pp = fp(r.pen)
+    for j in range(p):  # small-loop(p: coefficients)
+        beta0[j] = b0[j]
+        pen[j] = pp[j]
+    var newton = cox_newton(steps, p, n, beta0^, pen, r.options())
+    var vn = naive_variance(newton.step.hess, p)
+    var risk = cox_risk(steps.d, newton.beta)
+    var scaled = vn.copy()
+    if r.robust or r.has_cluster:
+        var res = cox_score_residuals(steps.d, risk)
+        scaled = _host_sandwich(res, n, p, I32P(unsafe_from_address=r.cluster), r.has_cluster, r.n_clusters, vn)
+    publish_fit(r, newton, scaled, so)
+    var out = fp(r.out_scalars)
+    out[COX_OUT_TIMES] = Float64(_host_baseline(r, risk))
+    var ev_sum = List[Float64](length=1, fill=0.0)
+    fixed_column_sums(fp(r.e), n, 1, F64P(unsafe_from_address=Int(ev_sum.unsafe_ptr())))
+    out[COX_OUT_EVENTS] = ev_sum[0]
+    # the concordance of the partial hazards (lifelines: concordance_index(T, -partial hazard, E))
+    var eta = List[Float64](length=n, fill=0.0)
+    var ep = wp(Int(eta.unsafe_ptr()))
+    var sorted_eta = wp(Int(risk.eta.unsafe_ptr()))
+    var order = ip(Int(steps.d.order.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def back(unit: Int) {imm n, imm chunk, imm ep, imm sorted_eta, imm order}:
+        for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            cox_eta_back_body(q, order, sorted_eta, ep)
+
+    host_parallelize(back, units)
+    var etp = F64P(unsafe_from_address=Int(eta.unsafe_ptr()))
+    out[COX_OUT_CINDEX] = pair_counts(fp(r.t), fp(r.e), etp, etp, False, n, 0.0).cindex()
+    out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
+    _ = len(eta)
+
+
+def cox_predict_host(r: CoxPredictRequest):
+    """RUN of a prediction on the host column: one row per unit (`cox_predict_body`)."""
+    var m = r.m
+    var units = tasks_for(m, m * (r.p + r.nt))
+    var chunk = host_predict_chunk(m, units)
+    var kind = r.kind
+    var qw = bitcast[DType.uint64](r.q)
+    var xw = wp(r.x)
+    var pw = wp(r.params)
+    var mw = wp(r.mean)
+    var tw = wp(r.times)
+    var nt = r.nt
+    var bw = wp(r.base_t)
+    var nb = r.nb
+    var sp = ip(r.strata)
+    var k = r.k
+    var cw = wp(r.cumulative)
+    var ow = wp(r.out)
+    var p = r.p
+
+    def rows(unit: Int) {imm m, imm chunk, imm kind, imm qw, imm xw, imm pw, imm mw, imm tw, imm nt, imm bw, imm nb,
+                         imm sp, imm k, imm cw, imm ow, imm p}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+            cox_predict_body(i, kind, qw, xw, pw, mw, tw, nt, bw, nb, sp, k, cw, ow, m, p)
+
+    host_parallelize(rows, units)
+
+
+def _negated(src: F64P, n: Int) -> List[Float64]:
+    var out = List[Float64](length=n, fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def neg(unit: Int) {imm src, imm op, imm n, imm chunk}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            op[i] = -src[i]
+
+    host_parallelize(neg, units)
+    return out^
+
+
+def metric_host(r: MetricRequest) raises:
+    """RUN of a survival metric on the host column."""
+    var n = r.n
+    var t = fp(r.t)
+    var e = fp(r.e)
+    if r.op == RUN_PAIRS:
+        var risk = _negated(fp(r.risk), n) if r.negate else List[Float64]()
+        var rp = F64P(unsafe_from_address=Int(risk.unsafe_ptr())) if r.negate else fp(r.risk)
+        var weights = List[Float64](length=n if r.weighted else 1, fill=0.0)
+        var wptr = F64P(unsafe_from_address=Int(weights.unsafe_ptr()))
+        if r.weighted:
+            var g = censoring_estimate(fp(r.train_t), fp(r.train_e), r.ntr)
+            ipcw_weights(g, t, e, n, True, r.tau, r.has_tau, wptr)
+        var counts = pair_counts(t, e, rp, wptr if r.weighted else rp, r.weighted, n, r.tol)
+        var o = fp(r.out)
+        for c in range(PC_WORDS):  # small-loop(the six count words)
+            o[c] = counts.values[c]
+        _ = len(risk)
+        _ = len(weights)
+        return
+    var g = censoring_estimate(fp(r.train_t), fp(r.train_e), r.ntr)
+    if r.op == RUN_AUC:
+        var weights = List[Float64](length=n, fill=0.0)
+        var wptr = F64P(unsafe_from_address=Int(weights.unsafe_ptr()))
+        ipcw_weights(g, t, e, n, False, 0.0, False, wptr)
+        dynamic_auc(t, e, fp(r.risk), r.cols, wptr, n, fp(r.times), r.nt, r.tol, fp(r.out))
+        var auc = List[Float64](length=r.nt, fill=0.0)
+        var ao = fp(r.out)
+        for c in range(r.nt):  # small-loop(evaluation times)
+            auc[c] = ao[c]
+        var km = step_curve(t, e, n, False)
+        var surv = curve_values_at(km, fp(r.times), r.nt)
+        var mo = fp(r.out_scalar)
+        mo[0] = mean_auc(auc, surv)
+        _ = len(weights)
+        return
+    brier_terms(t, e, fp(r.risk), n, fp(r.times), r.nt, g, fp(r.out))
+    if r.nt >= 2:
+        var tp = fp(r.times)
+        var io = fp(r.out_scalar)
+        io[0] = trapezoid(fp(r.out), tp, r.nt) / (tp[r.nt - 1] - tp[0])
+
+
+def run_host(address: Int, count: Int) raises:
+    """RUN of a request on the host column."""
+    var reader = WordReader(address, count)
+    var op = reader.op()
+    if op == RUN_COX_FIT:
+        cox_fit_host(CoxFitRequest.read(reader))
+    elif op == RUN_COX_PREDICT:
+        cox_predict_host(CoxPredictRequest.read(reader))
+    elif op == RUN_PAIRS or op == RUN_AUC or op == RUN_BRIER:
+        metric_host(MetricRequest.read(op, reader))
+    else:
+        raise Error("RuntimeError: unknown survival request " + String(op))

@@ -591,7 +591,22 @@ def stable_by_code(ids: List[Int], codes: I32P, k: Int) -> List[Int]:
     return out^
 
 
-def _narrow(ids: List[Int]) -> List[Int32]:
+def identity_ids(n: Int) -> List[Int]:
+    """0 .. n - 1, in parallel."""
+    var ids = List[Int](length=n, fill=0)
+    var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def fill(unit: Int) {imm idp, imm n, imm chunk}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
+            idp[i] = i
+
+    host_parallelize(fill, units)
+    return ids^
+
+
+def narrow_ids(ids: List[Int]) -> List[Int32]:
     """A host order as Int32 words (the bodies' index form), in parallel."""
     var n = len(ids)
     var out = List[Int32](length=n, fill=Int32(0))
@@ -626,7 +641,7 @@ def descending_order(t: F64P, codes: I32P, has_strata: Bool, n: Int, k: Int) -> 
     if has_strata and k > 1:
         ids = stable_by_code(ids, codes, k)
     _ = len(neg)
-    return _narrow(ids)
+    return narrow_ids(ids)
 
 
 def cox_prepare(x: F64P, t: F64P, e: F64P, w: F64P, codes: I32P, has_strata: Bool, ent: F64P, has_entry: Bool,
