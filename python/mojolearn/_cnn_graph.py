@@ -7,6 +7,11 @@ Moved whole out of `_expansion_cnn.py` (lane py-algo-b3, 2026-11-28); `_expansio
 """
 from . import _device_table, _native_xcnn_bridge
 from ._cnn_common import _Layer, _XCNN, _XCNN_CONTEXT
+# glue: SAGEConv's compiled owner builds its Linear layers from `xcnn_linear_class`, which the layer module
+# enters in the owner's context (bindings/xcnn_graph_native_door.mojo :913, :950), so that module is connected
+# first, as `_cnn_classifier` does. Before, a process that loaded only the graph layers refused every
+# SAGEConv with ValueError 'xcnn_linear_class' (verify smoke 681314a2cc x-cnn-sage, x-cnn-gnn-*). Once per import.
+from . import _cnn_layers  # noqa: F401
 
 __all__ = ["GCNConv", "SAGEConv"]
 
