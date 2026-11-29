@@ -201,6 +201,8 @@ def _connect_import():
     ImportedTreeModel.__getattribute__ = descriptor
     layouts[ImportedTreeModel] = _layout(ImportedTreeModel, descriptor)
     _TREES_CONTEXT["classical_public_installed"] = True
+    # lane shap-interact-1: TreeExplainer's door recognizes the class by identity
+    _TREES_CONTEXT["trees_import_class"] = ImportedTreeModel
 
 
 _connect_import()

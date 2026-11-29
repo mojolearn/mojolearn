@@ -36,16 +36,20 @@ from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
 class TreeExplainer(_TreesEnsembleBase):
     """Exact SHAP values for mojolearn tree models.
 
-    Computes the exact path-dependent TreeSHAP of the ``shap`` package for a
-    fitted ``RandomForestClassifier``, ``RandomForestRegressor``,
-    ``ExtraTreesClassifier``, ``ExtraTreesRegressor``,
-    ``DecisionTreeClassifier``, ``DecisionTreeRegressor``, ``DARTClassifier`` or
-    ``DARTRegressor``. On GPU installs it runs on the device. Values are
-    float32.
+    Computes the exact path-dependent TreeSHAP of the ``shap`` package, and its
+    SHAP interaction values, for a fitted ``RandomForestClassifier``,
+    ``RandomForestRegressor``, ``ExtraTreesClassifier``, ``ExtraTreesRegressor``,
+    ``DecisionTreeClassifier``, ``DecisionTreeRegressor``, ``DARTClassifier``,
+    ``DARTRegressor`` or ``ImportedTreeModel`` (an XGBoost or LightGBM model).
+    On GPU installs it runs on the device. Values are float32.
 
-    Differs from ``shap``: the tree models store no per-node training counts,
-    so ``data`` is required and each node's cover is the number of background
-    rows that reach it.
+    Differs from ``shap``: the mojolearn tree models store no per-node training
+    counts, so for them ``data`` is required and each node's cover is the number
+    of background rows that reach it. For an ``ImportedTreeModel``, ``data``
+    may be None: the node covers stored in the model file are used (XGBoost's
+    hessian sums, LightGBM's training counts), as XGBoost's ``pred_contribs``
+    and LightGBM's ``pred_contrib`` use them; with ``data`` the background
+    counts are used instead. An imported model is explained in margin space.
 
     Parameters
     ----------
@@ -53,9 +57,11 @@ class TreeExplainer(_TreesEnsembleBase):
         A fitted mojolearn tree model from the list above. Any other model
         raises ``NotImplementedError``; an unfitted DART model raises
         ``RuntimeError``.
-    data : array of shape (n_background, n_features)
-        Background rows that define the node covers. Required: None raises
-        ``NotImplementedError``.
+    data : array of shape (n_background, n_features), default None
+        Background rows that define the node covers. Required for the
+        mojolearn tree models (None raises ``NotImplementedError``); optional
+        for an ``ImportedTreeModel`` (None uses the covers in its file, and
+        raises ``NotImplementedError`` when the file stores none).
     feature_perturbation : {"tree_path_dependent", "auto"}, default "tree_path_dependent"
         Only the path-dependent algorithm is available; ``"interventional"``
         raises ``NotImplementedError``.
@@ -92,6 +98,8 @@ class TreeExplainer(_TreesEnsembleBase):
     >>> explainer = mojolearn.TreeExplainer(model, X[:200])
     >>> explainer.shap_values(X[:10]).shape
     (10, 8)
+    >>> explainer.shap_interaction_values(X[:10]).shape
+    (10, 8, 8)
     """
 
     _mojolearn_native_public = True
@@ -104,7 +112,8 @@ class TreeExplainer(_TreesEnsembleBase):
     def close(self):
         """Release the explainer's native resources.
 
-        After ``close``, ``shap_values`` raises ``RuntimeError``.
+        After ``close``, ``shap_values`` and ``shap_interaction_values`` raise
+        ``RuntimeError``.
         """
         return _TREES(self, _OP.trees_explainer_close, (), _TREES_CONTEXT)
 
@@ -124,6 +133,41 @@ class TreeExplainer(_TreesEnsembleBase):
             (n_samples, n_features, n_outputs).
         """
         return _TREES(self, _OP.trees_explainer_values, (X,), _TREES_CONTEXT)
+
+    def shap_interaction_values(self, X):
+        """SHAP interaction values of the rows of ``X``.
+
+        The ``shap`` package's path-dependent interaction values: entry
+        ``[r, i, j]`` (``i != j``) is half the interaction effect of features
+        ``i`` and ``j`` on row ``r``, entry ``[r, i, i]`` is the main effect of
+        feature ``i``, each matrix is symmetric up to float32 rounding, and each
+        of its rows sums to that feature's SHAP value (``shap_values``), so a
+        whole matrix sums to the model output minus ``expected_value``.
+
+        Parameters
+        ----------
+        X : array of shape (n_samples, n_features)
+            Rows to explain, converted to float32. A feature count different
+            from ``data`` raises ``ValueError``.
+
+        Returns
+        -------
+        array, float32
+            Shape (n_samples, n_features, n_features) for one output, else
+            (n_samples, n_features, n_features, n_outputs).
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((500, 4), dtype=np.float32)
+        >>> y = X[:, 0] * X[:, 1]
+        >>> model = mojolearn.RandomForestRegressor(n_estimators=10).fit(X, y)
+        >>> phi = mojolearn.TreeExplainer(model, X[:100]).shap_interaction_values(X[:5])
+        >>> phi.shape
+        (5, 4, 4)
+        """
+        return _TREES(self, _OP.trees_explainer_interactions, (X,), _TREES_CONTEXT)
 
 
 # KernelExplainer / PermutationExplainer: every operation is one call into the
