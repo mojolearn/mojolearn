@@ -324,3 +324,12 @@ TARGETS += [
      'reason': 'doublet detector added 2026-11-28 (lane sc-scrublet-1)'}
     for _op in ('fit', 'fit_predict')
 ]
+# scorecard-1 (2026-11-29): the scorecard and inference functions, rows of the payload's form (folded in when the
+# endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.' + _name + '.call', 'public': 'mojolearn.' + _name, 'op': 'call',
+     'reason': 'scorecard and inference functions added 2026-11-29 (lane scorecard-1)'}
+    for _name in ('woe_binning', 'woe_transform', 'select_features_by_iv', 'scorecard_points', 'scorecard_score',
+                  'population_stability_index', 'characteristic_stability_index', 'ks_2samp', 'scorecard_ks',
+                  'logistic_inference')
+]
