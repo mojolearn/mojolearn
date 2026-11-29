@@ -52,7 +52,7 @@ struct PairCounts(Movable):
 
 def pair_counts(t: F64P, e: F64P, risk: F64P, weight: F64P, has_weight: Bool, n: Int, tol: Float64) -> PairCounts:
     """The comparable, concordant, discordant and tied pairs (module docstring); `weight` (when given) weights each
-    pair by its event subject i (0 drops the subject)."""
+    pair by its event subject i in the numerator and denominator; the integer counts count every pair."""
     var part = List[Float64](length=n * PC_WORDS, fill=0.0)
     var pp = F64P(unsafe_from_address=Int(part.unsafe_ptr()))
     var units = tasks_for(n, n * n)
@@ -62,9 +62,7 @@ def pair_counts(t: F64P, e: F64P, risk: F64P, weight: F64P, has_weight: Bool, n:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects
             if e[i] == 0.0:
                 continue
-            var wi = weight[i] if has_weight else 1.0
-            if wi == 0.0:
-                continue
+            var wi = weight[i] if has_weight else 1.0  # a zero weight still counts its pairs (scikit-survival)
             var ti = t[i]
             var ri = risk[i]
             var conc = 0

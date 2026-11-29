@@ -292,3 +292,47 @@ def any_after(a: F64P, b: F64P, n: Int) -> Bool:
         if flags[u] != 0:
             found = True
     return found
+
+
+def any_not_binary(p: F64P, n: Int) -> Bool:
+    """Whether any of the n words is neither 0 nor 1 (an event-flag refusal), one flag per task (lane survival-2)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = WP(unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if p[i] != 0.0 and p[i] != 1.0:
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            found = True
+    return found
+
+
+def min_max(p: F64P, n: Int) -> Tuple[Float64, Float64]:
+    """The smallest and largest of the n words (n >= 1), one pair per task, then over the tasks (lane survival-2)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var lo = List[Float64](length=units, fill=p[0])
+    var hi = List[Float64](length=units, fill=p[0])
+    var lp = F64P(unsafe_from_address=Int(lo.unsafe_ptr()))
+    var hp = F64P(unsafe_from_address=Int(hi.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm lp, imm hp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            lp[unit] = min(lp[unit], p[i])
+            hp[unit] = max(hp[unit], p[i])
+
+    host_parallelize(scan, units)
+    var a = lo[0]
+    var b = hi[0]
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        a = min(a, lo[u])
+        b = max(b, hi[u])
+    return (a, b)
