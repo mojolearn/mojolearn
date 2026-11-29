@@ -285,6 +285,8 @@ def image_zoom_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(y)
     _ = len(tmp)
     _ = len(x)
+    _ = len(b)
+    _ = len(s1.pi)
 
 
 def image_map_coordinates_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
