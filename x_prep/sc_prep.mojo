@@ -1267,12 +1267,20 @@ def _det3(a: Float32, b: Float32, c: Float32, d: Float32, e: Float32, g: Float32
 
 
 def sp_loess_unit(t: Int, f: FP, q: IP):
-    """q = [LX, LY, SX, d, SPAN, EST]; t = b*d + g. The loess fit (degree 2, tricube weights, no robustness
-    steps; Cleveland's direct surface) of LY on LX among batch b's non-NaN genes, evaluated at the gene's own LX:
-    h = the distance to its q-th nearest neighbour (q = floor(SPAN * m), at least 3, at most m, read off the
-    batch's sorted LX block SX), weights (1 - (|x - x0| / h)^3)^3 for |x - x0| < h, u = (x - x0) / h, the 3 x 3
-    weighted normal equations solved by Cramer's rule, EST = the intercept (a singular system: the weighted mean).
-    A NaN LX (a constant gene): EST = 0 (Scanpy's `estimat_var` zeros)."""
+    """q = [LX, SY, SX, d, SPAN, EST, START]; t = b*d + g. The loess fit (degree 2, tricube weights, no robustness
+    steps; Cleveland's direct surface) of LY on LX among batch b's non-NaN genes, evaluated at the gene's own LX.
+    SX / SY: the batch's (LX, LY) pairs in ascending LX (SP_SCATTER by THE RANK of LX), its m = START[2 b + 1]
+    non-NaN genes first. h = the distance to its q-th nearest neighbour (q = floor(SPAN * m), at least 3, at most
+    m): the window of q consecutive sorted x around x0 found by a binary search on its first index (the nearer end
+    wins, a tie to the left: the greedy walk's window), h the larger of its two end distances. Weights
+    (1 - (|x - x0| / h)^3)^3 for |x - x0| < h (h = 0: the points at x0), u = (x - x0) / h, folded over that window
+    in ascending x (lane sc-cyto-2, 2026-11-29: the window, not every gene of the batch; audit perf-audit-11 named
+    the d^2 per batch; bits change: the fold order), the 3 x 3 weighted normal equations solved by Cramer's rule,
+    EST = the intercept (a singular system: the weighted mean). A NaN LX (a constant gene): EST = 0 (Scanpy's
+    `estimat_var` zeros).
+    Not shared with STL's `op_stl_loess` (sequence/stl_grid.mojo): that is netlib stl's `stl_est`, degree 0 or 1
+    on integer abscissae with a fixed window length, the 0.001 / 0.999 weight thresholds and robustness weights;
+    this is degree 2 on real x with a span: a common body would change one of them, and both are windowed."""
     var d = p(q, 3)
     var b = t // d
     var x0 = ld(f, p(q, 0) + t)
@@ -1280,44 +1288,33 @@ def sp_loess_unit(t: Int, f: FP, q: IP):
         st(f, p(q, 5) + t, Float32(0))
         return
     var SX = p(q, 2) + b * d
-    var m = _valid_count(f, SX, d)
+    var SY = p(q, 1) + b * d
+    var m = ldi(f, p(q, 6) + 2 * b + 1)
     var qq = Int(mul(ld(f, p(q, 4)), Float32(m)))
     if qq < 3:
         qq = 3
     if qq > m:
         qq = m
-    # the first sorted x at or above x0
+    # the window [s, s + qq): the first start whose left end is no farther than the point past its right end
     var lo = 0
-    var hi = m
+    var hi = m - qq
     while lo < hi:
         var mid = (lo + hi) // 2
-        if ld(f, SX + mid) < x0:
+        if sub(x0, ld(f, SX + mid)) > sub(ld(f, SX + mid + qq), x0):
             lo = mid + 1
         else:
             hi = mid
-    var left = lo - 1
-    var right = lo
-    var h = Float32(0)
-    for _ in range(qq):
-        var dl = Float32(0)
-        var dr = Float32(0)
-        var take_left: Bool
-        if left < 0:
-            take_left = False
-        elif right >= m:
-            take_left = True
-        else:
-            dl = sub(x0, ld(f, SX + left))
-            dr = sub(ld(f, SX + right), x0)
-            take_left = dl <= dr
-        if take_left:
-            h = sub(x0, ld(f, SX + left))
-            left -= 1
-        else:
-            h = sub(ld(f, SX + right), x0)
-            right += 1
-    var X = p(q, 0) + b * d
-    var Y = p(q, 1) + b * d
+    var wl = lo
+    var wr = lo + qq - 1
+    var hl = sub(x0, ld(f, SX + wl))
+    var hr = sub(ld(f, SX + wr), x0)
+    var h = hl if hl > hr else hr
+    if h == Float32(0):
+        # every point at x0 counts (the old scan's dist == 0 test over the whole batch)
+        while wl > 0 and ld(f, SX + wl - 1) == x0:
+            wl -= 1
+        while wr + 1 < m and ld(f, SX + wr + 1) == x0:
+            wr += 1
     var s0 = Float32(0)
     var s1 = Float32(0)
     var s2 = Float32(0)
@@ -1326,10 +1323,8 @@ def sp_loess_unit(t: Int, f: FP, q: IP):
     var t0 = Float32(0)
     var t1 = Float32(0)
     var t2 = Float32(0)
-    for k in range(d):
-        var x = ld(f, X + k)
-        if is_nan(x):
-            continue
+    for k in range(wl, wr + 1):
+        var x = ld(f, SX + k)
         var dist = abs(sub(x, x0))
         if h > Float32(0):
             if not (dist < h):
@@ -1343,7 +1338,7 @@ def sp_loess_unit(t: Int, f: FP, q: IP):
             var r = div(dist, h)
             var c = sub(Float32(1), mul(mul(r, r), r))
             w = mul(mul(c, c), c)
-        var y = ld(f, Y + k)
+        var y = ld(f, SY + k)
         var wu = mul(w, u)
         var wu2 = mul(wu, u)
         s0 = add(s0, w)
