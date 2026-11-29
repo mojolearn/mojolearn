@@ -419,7 +419,7 @@ def compare(key, pub_text, scale, ours, klass, mc_sd, se_known):
 _ATTRS = ("theta_", "covariate_theta_", "sigma_", "omega_", "theta_se_", "covariate_theta_se_", "omega_se_",
           "sigma_se_", "covariance_", "ofv_", "converged_", "n_iter_", "n_evaluations_", "eta_shrinkage_",
           "eps_shrinkage_", "covariance_ok_", "covariance_message_", "n_observations_", "n_subjects_", "eta_",
-          "loglik_is_", "loglik_lin_", "ofv_lin_", "se_lin_", "covariance_lin_ok_")
+          "loglik_is_", "loglik_lin_", "ofv_lin_", "se_lin_", "covariance_lin_ok_", "loglik_", "aic_", "bic_")
 #: the attributes whose bytes the CPU and GPU columns must share
 BIT_ATTRS = ("theta_", "covariate_theta_", "omega_", "sigma_", "eta_", "ofv_", "ofv_lin_", "loglik_is_")
 
