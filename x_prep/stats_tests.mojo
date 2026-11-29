@@ -767,13 +767,14 @@ def st_trim_stats_unit(t: Int, f: FP, q: IP):
 
 
 def st_t_score_unit(t: Int, f: FP, q: IP):
-    """q = [START, STATS, NANS, OUT, d, FLAGS, POP, KIND, H]; t = feature c. OUT: five blocks of d words, the t
+    """q = [START, STATS, NANS, OUT, d, FLAGS, POP, KIND, H, PS]; t = feature c. OUT: five blocks of d words, the t
     statistic, the p-value, the degrees of freedom, the standard error, the estimate.
 
     KIND ST_T_WELCH (SciPy's `_unequal_var_ttest_denom`): se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite
     (`rg_welch_den`; 1 where it is 0/0, SciPy's); ST_T_STUDENT (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the
     pooled variance (a one-value sample's variance taken as 0); ST_T_ONE (ttest_1samp, ttest_rel's differences):
-    se = sqrt(v/n), dof n - 1, the estimate mean - POP[c] (POP < 0: 0). H >= 0: Yuen's h counts (ST_TRIM_STATS)
+    se = sqrt(v/n), dof n - 1, the estimate mean - POP[c*PS] (PS 0: one popmean for every feature; POP < 0: 0).
+    H >= 0: Yuen's h counts (ST_TRIM_STATS)
     replace the sizes. t = estimate / se (an infinite t has p-value 0), the p-value Student's tail by the
     alternative. A NaN in the feature under 'propagate', or too few values, gives NaN outputs."""
     var c = t
@@ -806,7 +807,7 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
             return
         var pop = Float32(0)
         if p(q, 6) >= 0:
-            pop = ld(f, p(q, 6) + c)
+            pop = ld(f, p(q, 6) + c * p(q, 9))
         est = sub(m1, pop)
         den = sqrtf(div(v1, _f32(n1)))
         dof = _f32(n1 - 1)
