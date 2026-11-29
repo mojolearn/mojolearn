@@ -1,0 +1,14 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index 53232fd2c8..40ed24ff0e 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2787,7 +2787,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+         if self.c.dtype(n.outputs[0]) == DT_BOOL:
+             return self.op(OPS_COMPARE, [hx, self.const_scalar(0.0)], [5], List[Float32]())
+         var mag = self.op1(OPS_FLOOR, self.op1(OPS_ABS, hx))
+-        var t = self.op2(OPS_MUL, self.op1(OPS_SIGN, hx), mag)
++        # SABOTAGE (coverage-autograd-import_cast_floor): floor instead of truncation toward zero, both columns
++        var t = self.op1(OPS_FLOOR, hx)
+         return self.op2(OPS_ADD, t, self.const_scalar(0.0))
+ 
+     def _bernoulli_sampled(mut self, n: GNode) raises -> Int:
