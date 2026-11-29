@@ -238,25 +238,8 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var lloq = a.lloq
     var uloq = a.uloq
 
-    def values(src: PF, total: Int, dst: PF) {imm n, imm pred, imm pred_bin, imm segp, imm G, imm correct, imm lower, imm lloq, imm uloq}:
-        var vt = host_predict_task_count(total)
-        var vc = host_predict_chunk(total, vt)
-
-        def body(c: Int) {imm src, imm total, imm dst, imm vc, imm n, imm pred, imm pred_bin, imm segp, imm G, imm correct, imm lower, imm lloq, imm uloq}:
-            for t in range(c * vc, min(total, (c + 1) * vc)):  # driver-loop: over one task's values
-                var j = t % n
-                var yy = src.unsafe_load(t)
-                var cc = pmx_censor(yy, lloq, uloq)
-                if pmx_is_finite(cc) and correct:
-                    var g = Int(segp.unsafe_load(j))
-                    if g < G:
-                        cc = pmx_pred_correct(yy, pred.unsafe_load(j), pred_bin.unsafe_load(g), lower)
-                dst.unsafe_store(t, cc)
-
-        host_parallelize(body, vt)
-
-    values(y, n, yvp)
-    values(sim, R * n, svp)
+    _vpc_values(y, n, n, pred, pred_bin, segp, G, correct, lower, lloq, uloq, yvp)
+    _vpc_values(sim, R * n, n, pred, pred_bin, segp, G, correct, lower, lloq, uloq, svp)
     var obs_q = _pf(a.obs_q_out)
     var oq = pmx_segq_host(yvp, segp, n, G, _pf(a.pi), P, obs_q)
     var count = _pi(a.count_out)
@@ -307,6 +290,28 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     _ = seg^
     _ = flags^
     return 0
+
+
+def _vpc_values(src: PF, total: Int, n: Int, pred: PF, pred_bin: PF, segp: PU, G: Int, correct: Bool,
+                lower: Float32, lloq: Float32, uloq: Float32, dst: PF):
+    """pmx/device.mojo `pmx_vpc_value_kernel` on the CPU column: dst[t] = the censored (raw scale), then
+    prediction-corrected value of src[t], column t % n; split across the cores."""
+    var tasks = host_predict_task_count(total)
+    var chunk = host_predict_chunk(total, tasks)
+
+    def body(c: Int) {imm src, imm total, imm dst, imm chunk, imm n, imm pred, imm pred_bin, imm segp, imm G,
+                      imm correct, imm lower, imm lloq, imm uloq}:
+        for t in range(c * chunk, min(total, (c + 1) * chunk)):  # driver-loop: over one task's values
+            var j = t % n
+            var yy = src.unsafe_load(t)
+            var cc = pmx_censor(yy, lloq, uloq)
+            if pmx_is_finite(cc) and correct:
+                var g = Int(segp.unsafe_load(j))
+                if g < G:
+                    cc = pmx_pred_correct(yy, pred.unsafe_load(j), pred_bin.unsafe_load(g), lower)
+            dst.unsafe_store(t, cc)
+
+    host_parallelize(body, tasks)
 
 
 def _frac(cens: Int, cnt: Int) -> Float32:
