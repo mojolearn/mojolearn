@@ -262,6 +262,7 @@
   "gbdt-scale-pos-weight": "shared",
   "gp-fingerprint": "shared",
   "neural-scvi": "shared",
+  "nlme-nmtran": "nlme",
   "ops-count-samplers": "shared",
   "ops-flip": "shared",
   "ops-gnn-dmpnn": "shared",
