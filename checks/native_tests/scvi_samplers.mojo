@@ -300,7 +300,7 @@ def _ln_oracle(q_m: List[Float32], q_v: List[Float32], rows: Int, k_dim: Int, dr
             for k in range(k_dim):  # small-loop(oracle coordinates)
                 var e = neural_normal_at(lo, hi, UInt32(stream), (cell * draws + d) * k_dim + k, Float32(0), Float32(1))
                 var sd = ftz(identical_sqrt(ftz(q_v[r * k_dim + k])))
-                z[k] = ftz(ftz(q_m[r * k_dim + k]) + ftz(identical_mul(sd, e)))
+                z[k] = ftz(ftz(q_m[r * k_dim + k]) + ftz(identical_mul(sd, ftz(e))))
                 top = z[k] if k == 0 else max(top, z[k])
             softmax_row_from_max_f32(z.unsafe_ptr(), z.unsafe_ptr(), 0, k_dim, top)
             for k in range(k_dim):  # small-loop(oracle sum)
