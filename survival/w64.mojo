@@ -173,6 +173,24 @@ def wint(i: Int) -> UInt64:
         return f2w(Float64(i))
 
 
+comptime W_INF = UInt64(0x7FF0000000000000)
+
+
+@always_inline
+def w_last_at_or_before(times: WP64, count: Int, t: UInt64) -> Int:
+    """The largest index j with times[j] <= t over ascending word `times`, or -1 when t is before the first
+    (survival/common.mojo `last_at_or_before` over words)."""
+    var lo = 0
+    var hi = count
+    while lo < hi:  # small-loop(log2 count: a binary search)
+        var mid = (lo + hi) // 2
+        if wle(times[mid], t):
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo - 1
+
+
 @always_inline
 def wkey(a: UInt64) -> UInt64:
     """The ascending sort key of a non-NaN word: unsigned order of the result is the numeric order of the words,
