@@ -7,6 +7,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 from autograd.spectral_ops import (
     OP_SPX_AFNO_L1, OP_SPX_AFNO_L2, OP_SPX_AFNO_G2, OP_SPX_AFNO_G1, OP_SPX_AFNO_GX, OP_SPX_AFNO_GW, OP_SPX_AFNO_GB,
+    OP_SPX_AFNO_FOLD, afno_fold_chunks,
 )
 
 #: The saved kind word of the MLP node (the transforms are kinds 0..3).
@@ -98,29 +99,56 @@ def afno_mlp_backward[E: Exec](mut ex: E, saved: Args, upstream: FP, inputs: Lis
     c.p1 = inputs[1]
     c.p2 = gradients[0]
     ex.launch[OP_SPX_AFNO_GX](c, p * nb * bs)
+    # the four parameter folds, two levels each (autograd/spectral_ops.mojo, the fold note): the chunk partials
+    # into one scratch sized for the largest, then the fold of each into its destination
+    var w_cells = nb * bs * hd
+    var w_chunks = afno_fold_chunks(p, w_cells)
+    var b1_chunks = afno_fold_chunks(p, nb * hd)
+    var b2_chunks = afno_fold_chunks(p, nb * bs)
+    var part_words = max(2 * w_chunks * w_cells, max(2 * b1_chunks * nb * hd, 2 * b2_chunks * nb * bs))
+    var part = ex.alloc(part_words)
     var d = base
     d.p0 = g1
     d.p1 = inputs[0]
-    d.p2 = gradients[1]
+    d.p2 = part
     d.i9 = bs
     d.i10 = hd
-    ex.launch[OP_SPX_AFNO_GW](d, nb * bs * hd)
+    d.i11 = w_chunks
+    ex.launch[OP_SPX_AFNO_GW](d, w_chunks * w_cells)
+    _afno_fold(ex, part, gradients[1], w_cells, w_chunks)
     var e = base
     e.p0 = g1
-    e.p1 = gradients[2]
+    e.p1 = part
     e.i9 = hd
-    ex.launch[OP_SPX_AFNO_GB](e, nb * hd)
+    e.i11 = b1_chunks
+    ex.launch[OP_SPX_AFNO_GB](e, b1_chunks * nb * hd)
+    _afno_fold(ex, part, gradients[2], nb * hd, b1_chunks)
     var f = base
     f.p0 = g2
     f.p1 = o1
-    f.p2 = gradients[3]
+    f.p2 = part
     f.i9 = hd
     f.i10 = bs
-    ex.launch[OP_SPX_AFNO_GW](f, nb * hd * bs)
+    f.i11 = w_chunks
+    ex.launch[OP_SPX_AFNO_GW](f, w_chunks * w_cells)
+    _afno_fold(ex, part, gradients[3], w_cells, w_chunks)
     var g = base
     g.p0 = g2
-    g.p1 = gradients[4]
+    g.p1 = part
     g.i9 = bs
-    ex.launch[OP_SPX_AFNO_GB](g, nb * bs)
+    g.i11 = b2_chunks
+    ex.launch[OP_SPX_AFNO_GB](g, b2_chunks * nb * bs)
+    _afno_fold(ex, part, gradients[4], nb * bs, b2_chunks)
+    ex.free(part)
     ex.free(g2)
     ex.free(g1)
+
+
+def _afno_fold[E: Exec](mut ex: E, part: FP, dst: FP, cells: Int, chunks: Int) raises:
+    """The second level of a parameter fold: each cell's chunk partials into `dst` (2, cells)."""
+    var a = Args()
+    a.p0 = part
+    a.p1 = dst
+    a.i0 = cells
+    a.i1 = chunks
+    ex.launch[OP_SPX_AFNO_FOLD](a, cells)
