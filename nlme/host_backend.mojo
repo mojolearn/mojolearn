@@ -71,8 +71,9 @@ struct NlmeHost(NlmeBackend):
     var p: Int
     var phi: List[Float32]
     var scratch: List[Float32]
-    var eta_acc: List[Float32]
-    var eta_trial: List[Float32]
+    var eta_a: List[Float32]
+    var eta_b: List[Float32]
+    var acc_is_a: Bool
     var out: List[Float32]
     var dg: List[Float32]
     var st: List[Float32]
@@ -87,11 +88,18 @@ struct NlmeHost(NlmeBackend):
         self.p = p
         self.phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.scratch = List[Float32](length=n_rec * WS_STRIDE, fill=Float32(0.0))
-        self.eta_acc = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
-        self.eta_trial = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
+        self.eta_a = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
+        self.eta_b = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
+        self.acc_is_a = True
         self.out = List[Float32](length=n_sub * OUT_STRIDE, fill=Float32(0.0))
         self.dg = List[Float32](length=n_rec * DG_STRIDE, fill=Float32(0.0))
         self.st = List[Float32](length=n_sub * ST_STRIDE, fill=Float32(0.0))
+
+    def _acc(mut self) -> NF:
+        return _fp(self.eta_a) if self.acc_is_a else _fp(self.eta_b)
+
+    def _trial(mut self) -> NF:
+        return _fp(self.eta_b) if self.acc_is_a else _fp(self.eta_a)
 
     def _set_phi(mut self, phi: List[Float32]):
         for i in range(len(phi)):  # driver-loop: over the outer parameters
@@ -108,8 +116,8 @@ struct NlmeHost(NlmeBackend):
         var cov = _fp(self.rec.sub_cov)
         var ncov = self.rec.ncov
         var scr = _fp(self.scratch)
-        var ein = _fp(self.eta_acc)
-        var eout = _fp(self.eta_trial)
+        var ein = self._acc()
+        var eout = self._trial()
         var outp = _fp(self.out)
 
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
@@ -125,7 +133,7 @@ struct NlmeHost(NlmeBackend):
         return sums^
 
     def accept(mut self) raises:
-        swap(self.eta_acc, self.eta_trial)
+        self.acc_is_a = not self.acc_is_a
 
     def cross_products(mut self, p: Int) raises -> List[Float32]:
         var n_sub = self.rec.n_sub
@@ -152,7 +160,7 @@ struct NlmeHost(NlmeBackend):
         var cov = _fp(self.rec.sub_cov)
         var ncov = self.rec.ncov
         var scr = _fp(self.scratch)
-        var eta = _fp(self.eta_acc)
+        var eta = self._acc()
         var dgp = _fp(self.dg)
 
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
@@ -168,7 +176,7 @@ struct NlmeHost(NlmeBackend):
         var ri = _ip(self.rec.ri)
         var off = _ip(self.rec.sub_off)
         var dgp = _fp(self.dg)
-        var eta = _fp(self.eta_acc)
+        var eta = self._acc()
         var stp = _fp(self.st)
 
         def subject(sidx: Int) {imm ri, imm off, imm dgp, imm eta, imm stp, imm q}:
@@ -179,11 +187,16 @@ struct NlmeHost(NlmeBackend):
         return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q)
 
     def etas(mut self) raises -> List[Float32]:
-        return self.eta_acc.copy()
+        if self.acc_is_a:
+            return self.eta_a.copy()
+        return self.eta_b.copy()
 
     def set_etas(mut self, eta: List[Float32]) raises:
-        for i in range(len(eta)):  # driver-loop: one store per eta word (a copy of the caller's table)
-            self.eta_acc[i] = eta[i]
+        # the caller's table becomes the accepted one (one copy, no per-word loop)
+        if self.acc_is_a:
+            self.eta_a = eta.copy()
+        else:
+            self.eta_b = eta.copy()
 
     def simulate(mut self, phi: List[Float32], seed: UInt64) raises -> List[Float32]:
         self._set_phi(phi)
@@ -195,7 +208,7 @@ struct NlmeHost(NlmeBackend):
         var off = _ip(self.rec.sub_off)
         var cov = _fp(self.rec.sub_cov)
         var ncov = self.rec.ncov
-        var eta = _fp(self.eta_acc)
+        var eta = self._acc()
         var sim = List[Float32](length=self.rec.n_rec, fill=Float32(0.0))
         var simp = _fp(sim)
 

@@ -200,10 +200,10 @@ struct NlmeDevice(NlmeBackend):
         self.ctx.synchronize()
         _ = words^
 
-    def _acc(self) -> NF:
+    def _acc(mut self) -> NF:
         return self.d_eta_a.unsafe_ptr() if self.acc_is_a else self.d_eta_b.unsafe_ptr()
 
-    def _trial(self) -> NF:
+    def _trial(mut self) -> NF:
         return self.d_eta_b.unsafe_ptr() if self.acc_is_a else self.d_eta_a.unsafe_ptr()
 
     def _column_sums(mut self, src: NF, rows: Int, stride: Int, cols: Int) raises -> List[Float32]:
