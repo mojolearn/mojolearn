@@ -147,6 +147,7 @@ struct _DeviceForest(Movable):
     #: pairs), LightGBM's low leaf parts, and the node covers kept on the host
     #: for TreeExplainer's prepare (moved from the parsed forest, not copied)
     var format: Int
+    var n_nodes: Int
     var value_lo: DeviceBuffer[DType.float32]
     var cover: List[Float32]
 
@@ -177,6 +178,7 @@ struct _DeviceForest(Movable):
         self.cat_len = _up_i32(ctx, f.cat_len)
         self.cats = _up_u32(ctx, f.cats)
         self.format = f.format
+        self.n_nodes = f.n_nodes()
         self.value_lo = _up_f32(ctx, f.value_lo)
         self.cover = List[Float32]()
 
