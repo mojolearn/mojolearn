@@ -926,9 +926,14 @@ def github_legs(ctx):
             import release_github_build
             owner = ("cuda", release_github_build.HOST_GROUPS_OWNER)
             launched = (ctx.plan() or {}).get("legs") if callable(getattr(ctx, "plan", None)) else None
-            # (cuda legs only: the hip leg once compiled other bytes under the same host key, 2026-11-05, so it
-            # keeps compiling its own until that is measured equal)
-            if (vendor == owner[0] and arch != owner[1] and owner in release_reuse.LINUX_SETS
+            # EVERY non-owner leg, the hip legs included (2026-11-28, build rounds 3 and 6). The hip leg compiled its
+            # own until now because it "once compiled other bytes under the same host key" (2026-11-05); that is the
+            # reason to borrow, not to compile: host codegen is not reproducible between runners under one key
+            # (3cb2d78192: 27 of 27 host keys equal on cuda-sm_89 and hip-gfx942, same image, compiler, packages and
+            # host identities, 26 outputs equal, _mojolearn_native_x_decomp_host.so not), the hip leg's own host
+            # bytes are never promoted (release_github_build.promote) and never packed (the core wheel carries the
+            # owner's host once), and a second compile of them only made linux-wait compose a mismatch.
+            if ((vendor, arch) != owner and owner in release_reuse.LINUX_SETS
                     and (launched is None or f"{owner[0]}-{owner[1]}" in launched)):
                 predict += ["--host-groups-from", str(leg_layout(legs_dir, "github", f"{owner[0]}-{owner[1]}")[1])]
         # a measurement build packed on GitHub (candidate_pack "github"): the collector takes the records only

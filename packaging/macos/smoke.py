@@ -393,6 +393,22 @@ def _embedding():                                         # _mojolearn_embedding
     assert np.array_equal(ey, ew[[0, 5, 15, 5]]), "Embedding gather did not return the weight rows"
 
 
+def _resolve(name):
+    # A binding with no fit of its own in this file: it is resolved through
+    # `_backend.binding` on this tier, which loads the binary and checks its
+    # compiled tier (the same launch an expansion binding without
+    # `release_smoke` gets below). `_mojolearn_spectral`, `_mojolearn_umap`
+    # (their own bindings since lane binding-split-2, 2026-11-28) and
+    # `_mojolearn_score` (lane metrics-split-1) entered `_backend._MODULES`
+    # with no entry here, so the coverage assertion below named them
+    # package-only and stopped this smoke before any launch (found by reading,
+    # lane pack-review-1; no macOS wheel had been smoked since the split).
+    def launch():
+        mojolearn._backend.binding(name, _tier)
+    launch.__name__ = "_resolve" + name[len("_mojolearn"):]
+    return launch
+
+
 #: One entry per identical-only binding (two for `_mojolearn`, which carries
 #: both k-means and k-NN). packaging/check_ext_lists.py keeps the binding
 #: lists in step; this list is kept in step by the assertion right below it.
@@ -408,6 +424,9 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_dart", _dart),
     ("_mojolearn_tsa", _tsa),
     ("_mojolearn_metrics", _metrics),
+    ("_mojolearn_score", _resolve("_mojolearn_score")),
+    ("_mojolearn_spectral", _resolve("_mojolearn_spectral")),
+    ("_mojolearn_umap", _resolve("_mojolearn_umap")),
     ("_mojolearn_preprocessing", _preprocessing),
     ("_mojolearn_arima", _arima),
     ("_mojolearn_gp", _gp),
