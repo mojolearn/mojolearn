@@ -35,12 +35,13 @@ from pmx.words import (
     pmx_censor, pmx_pred_correct, pmx_bin_of, pmx_bin_mid, pmx_lower_bound_u32, pmx_pd_value, pmx_subject_scratch,
     pmx_npde_subject, pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
 )
+# PMX_FLAGS: one status word per PMX_ERR_* code; a kernel only ever stores 1 into a word, so the race is benign
+# and exact.
+from pmx.request import PmxVpcArgs, PMX_FLAGS, pmx_count_probs
 
 #: This family's ONE process-lifetime DeviceContext slot (a context per call exhausts Metal command queues).
 comptime PMX_CTX_SLOT = "MojolearnPmxContextV1"
 comptime PMX_TPB = 256
-#: Status words (one per PMX_ERR_* code; a kernel only ever stores 1 into a word, so the race is benign and exact).
-comptime PMX_FLAGS = 8
 
 comptime _HF = MutPointer[Float32, MutUntrackedOrigin]
 comptime _HI = MutPointer[Int32, MutUntrackedOrigin]
@@ -641,78 +642,6 @@ def pmx_strata_device(codes: Int, n: Int) raises -> Int:
         return -1
     return Int(hi) + 1
 
-
-struct PmxVpcArgs(Copyable, Movable):
-    """The typed request of one `vpc` call (pmx/native_device.mojo unpacks the table words into it)."""
-    var x: Int
-    var y: Int
-    var sim: Int
-    var pred: Int
-    var strata: Int
-    var edges_in: Int
-    var pi: Int
-    var ci: Int
-    var n: Int
-    var n_rep: Int
-    var n_strata: Int
-    var n_bins: Int
-    var n_pi: Int
-    var n_ci: Int
-    var explicit_edges: Bool
-    var correct: Bool
-    var mid_mode: Int
-    var lower: Float32
-    var lloq: Float32
-    var uloq: Float32
-    # outputs
-    var edges_out: Int
-    var count_out: Int
-    var mid_out: Int
-    var obs_q_out: Int
-    var sim_q_out: Int
-    var ci_q_out: Int
-    var obs_blq_out: Int
-    var blq_ci_out: Int
-    var pred_bin_out: Int
-
-    def __init__(out self):
-        self.x = 0
-        self.y = 0
-        self.sim = 0
-        self.pred = 0
-        self.strata = 0
-        self.edges_in = 0
-        self.pi = 0
-        self.ci = 0
-        self.n = 0
-        self.n_rep = 0
-        self.n_strata = 1
-        self.n_bins = 0
-        self.n_pi = 0
-        self.n_ci = 0
-        self.explicit_edges = False
-        self.correct = False
-        self.mid_mode = 0
-        self.lower = Float32(0)
-        self.lloq = -_nd_inf()
-        self.uloq = _nd_inf()
-        self.edges_out = 0
-        self.count_out = 0
-        self.mid_out = 0
-        self.obs_q_out = 0
-        self.sim_q_out = 0
-        self.ci_q_out = 0
-        self.obs_blq_out = 0
-        self.blq_ci_out = 0
-        self.pred_bin_out = 0
-
-
-def pmx_count_probs(n_bins: Int) -> List[Float32]:
-    """k / n_bins, k = 0 .. n_bins: the equal-count bin edges' probabilities (one division each)."""
-    var probs = List[Float32](capacity=n_bins + 1)
-    for kk in range(n_bins + 1):  # driver-loop: over the bin edges (a parameter, not the data)
-        probs.append(_nd_div(Float32(kk), Float32(n_bins)))
-    return probs^
 
 
 def pmx_vpc_device(a: PmxVpcArgs) raises -> Int:
