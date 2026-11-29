@@ -123,7 +123,15 @@ class NearestNeighbors(_NumericModeMixin):
         'taxicab', 'chebyshev'/'linf', 'cosine', 'minkowski'/'lp',
         'canberra', 'braycurtis', 'correlation', 'jensenshannon' (needs
         ``X >= 0``) and 'inner_product' (a similarity: larger is nearer, and
-        `kneighbors` returns the products themselves). With
+        `kneighbors` returns the products themselves). For molecular
+        fingerprints: 'tanimoto' (also named 'jaccard'), the Tanimoto
+        distance ``1 - |a & b| / |a | b|`` on bit-packed rows (an integer
+        array, for example ``numpy.packbits(bits, axis=1)``; kept as given,
+        never converted to float32) or on boolean rows with one column per
+        bit, and 'minmax', ``1 - sum(min(a, b)) / sum(max(a, b))`` on
+        non-negative counts. Two rows with no bit set (or all-zero counts)
+        are at distance 0. A model fitted on these metrics cannot be saved
+        with `save`. With
         ``algorithm='rbc'``, only true metrics: 'euclidean'/'l2',
         'manhattan'/'l1'/'cityblock'/'taxicab', 'chebyshev'/'linf' and
         'minkowski'/'lp' with ``p >= 1``. 'haversine', a callable and
@@ -171,6 +179,13 @@ class NearestNeighbors(_NumericModeMixin):
     >>> X = np.random.default_rng(0).random((1000, 8), dtype=np.float32)
     >>> nn = mojolearn.NearestNeighbors(n_neighbors=5).fit(X)
     >>> distances, indices = nn.kneighbors(X[:10])
+
+    Nearest molecules by Tanimoto distance on packed fingerprints:
+
+    >>> bits = np.random.default_rng(0).random((500, 2048)) < 0.05
+    >>> fps = np.packbits(bits, axis=1)
+    >>> nn = mojolearn.NearestNeighbors(n_neighbors=3, metric="tanimoto").fit(fps)
+    >>> distances, indices = nn.kneighbors(fps[:2])
     """
 
     #: This family's binding, for `NumericModeMixin._bind`.
@@ -324,7 +339,9 @@ class NearestNeighbors(_NumericModeMixin):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
-            Points to search; converted to float32.
+            Points to search; converted to float32 (fingerprints under
+            metric='tanimoto', 'jaccard' or 'minmax' are read as `metric`
+            describes).
             A float32 C-order `X` is kept by reference, not copied, as
             scikit-learn does: after changing it in place, call `fit` again.
         y : ignored
@@ -1103,7 +1120,11 @@ def _knn_schema(*extra, require=()):
     outputs_2d, n_outputs], then the class's own members."""
     return (
         *require,
-        ("need_set", "_index", "RuntimeError", "this estimator is not fitted yet"),
+        # a fingerprint fit (metric tanimoto / jaccard / minmax) holds `_fp_index`, never `_index`: its
+        # reason is read only when this step refuses (lane chem-graph-2)
+        ("need_set", "_index", "RuntimeError", "this estimator is not fitted yet", "_fp_index",
+         "mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', 'jaccard', "
+         "'minmax'); keep the fingerprints and call fit again"),
         *_native_archive_bridge.head(_KNN_FORMAT),
         ("str", "metric", "metric"),
         ("str", "algorithm", "algorithm"),
