@@ -43,7 +43,6 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_TARGETS,
     SEQUENTIAL_OPN_UNET,
     SEQUENTIAL_OPN_PREDICT_SEG_LABELS,  # lane small-fixes-1
-    SEQUENTIAL_OPN_SLIDING_WINDOW,  # lane nn-3d-infer
     SequentialKeys,
 )
 from bindings.sequential_execution_pack import sequential_predict_seg_labels  # lane small-fixes-1
@@ -164,12 +163,14 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # lane small-fixes-1: medimage.predict_labels (Sequential._predict_labels), one native predict that
             # returns the per-pixel labels. After the last branch, so every other operation's dispatch is unchanged.
             result = sequential_predict_seg_labels(mods, model, args[0], context)
-        elif operation == SEQUENTIAL_OPN_SLIDING_WINDOW:
-            # lane nn-3d-infer: Sequential.sliding_window_inference, one native predict over the windows. After the
-            # last branch, so every other operation's dispatch is unchanged.
-            result = sequential_sliding_window(mods, model, args, context)
         else:
-            raise Error("Sequential: unknown native operation")
+            # lane nn-3d-infer: Sequential.sliding_window_inference (one native predict over the windows) on the
+            # no-match path: its name is not in the family's shared operation table (bindings/sequential_keys_unpack.mojo,
+            # which 23 bindings compile in), so py_op_code answers -1 and no operation of before pays a test
+            if operation == -1 and String(py=call[1]) == "sliding_window":
+                result = sequential_sliding_window(mods, model, args, context)
+            else:
+                raise Error("Sequential: unknown native operation")
         return result.steal_data()
     except error:
         if String(error).startswith("FileNotFoundError:"):

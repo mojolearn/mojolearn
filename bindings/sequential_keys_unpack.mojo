@@ -35,8 +35,6 @@ comptime SEQUENTIAL_OPN_TO = 18
 comptime SEQUENTIAL_OPN_UNET = 19
 # lane small-fixes-1 (2026-11-28): a segmentation model's per-pixel labels (medimage.predict_labels)
 comptime SEQUENTIAL_OPN_PREDICT_SEG_LABELS = 20
-# lane nn-3d-infer (2026-11-29): Sequential.sliding_window_inference (bindings/sequential_sliding_window_pack.mojo)
-comptime SEQUENTIAL_OPN_SLIDING_WINDOW = 21
 
 
 struct SequentialKeys(Defaultable, Movable):
@@ -236,8 +234,7 @@ struct SequentialKeys(Defaultable, Movable):
 
 # V2 (lane nn-unet-2, 2026-11-28): the ops dict gained "unet"; a binary built from older sources fills V1 only.
 # V3 (lane small-fixes-1, 2026-11-28): the ops dict gained "predict_seg_labels" and the struct k_int32.
-# V4 (lane nn-3d-infer, 2026-11-29): the ops dict gained "sliding_window".
-comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV4"]
+comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV3"]
 
 
 def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises:
@@ -357,7 +354,6 @@ def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin])
     py_op_add(ops, "to", SEQUENTIAL_OPN_TO)
     py_op_add(ops, "unet", SEQUENTIAL_OPN_UNET)  # lane nn-unet-2
     py_op_add(ops, "predict_seg_labels", SEQUENTIAL_OPN_PREDICT_SEG_LABELS)  # lane small-fixes-1
-    py_op_add(ops, "sliding_window", SEQUENTIAL_OPN_SLIDING_WINDOW)  # lane nn-3d-infer
     nk[].ops = ops
     nk[].ready = True
 
