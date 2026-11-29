@@ -626,7 +626,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var who = String("false_discovery_control")
     var ax = _axis(args[3], who, b)
     var mchoices = String("{'bh', 'by'}")
-    var mtext = _text(args[4], "method", who, mchoices, b)
+    var mtext = _text(args[4], "method", who, mchoices, b).lower()  # SciPy _morestats.py:5021-5025 lowers it
     if mtext != "bh" and mtext != "by":
         raise Error("ValueError: false_discovery_control: `method` must be one of " + mchoices)
     var ps = _f64_in(args[2], "ps", context)
@@ -640,7 +640,12 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var lay = _layout_of(rows, cols, nd, ax, who, "ps")
     var m = lay.n
     if m < 1:
-        raise Error("ValueError: false_discovery_control: `ps` must hold at least one p-value")
+        # SciPy _morestats.py:5034-5035: no p-values come back as given (an empty float64 array here)
+        mods.released()
+        var empty = List[Float64]()
+        var out0 = _f64_block(empty, 0, 0, ps.shape if ps.shape is not None else Python.tuple(0), mods, context)
+        _ = ps^
+        return out0
     var src = _F64P(unsafe_from_address=ps.address)
     if not _check_sets(src, m, lay.d, lay.si, lay.sc):
         raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
