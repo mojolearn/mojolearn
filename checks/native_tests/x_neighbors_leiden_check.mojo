@@ -231,12 +231,14 @@ def test_leiden_rber_is_density_scaled_cpm() raises:
 
 def kl64(x: Float64, y: Float64) -> Float64:
     """The binary Kullback-Leibler divergence of leidenalg's VertexPartition.py:484, each term where its logarithm
-    is finite (the kernel's convention)."""
+    is finite, negated when x < y: libleidenalg's KLL (src/GraphHelper.cpp:58-68), the kernel's convention."""
     var r = 0.0
     if x > 0.0 and y > 0.0:
         r += x * log(x / y)
     if x < 1.0 and y < 1.0:
         r += (1.0 - x) * log((1.0 - x) / (1.0 - y))
+    if x < y:
+        r = -r
     return r
 
 

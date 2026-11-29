@@ -11,11 +11,13 @@ from ._cluster_common import _NATIVE, _NATIVE_CONTEXT, _XCluster, _enter_cluster
 class Harmony(_XCluster):
     """Harmony batch integration of a cell embedding.
 
-    Follows Korsunsky et al. (2019) and harmonypy's ``run_harmony``: cells are softly clustered
-    on the unit-normalized embedding (typically PCA) with a diversity penalty that favors
-    clusters mixing every batch, then each cluster removes its batch effects from the embedding
-    by a ridge regression. The two steps repeat until the objective stops decreasing. The
-    corrected embedding is in `embedding_`; build the neighbor graph, clusters and UMAP from it.
+    Follows Korsunsky et al. (2019), R harmony and harmonypy's ``run_harmony``: cells are softly
+    clustered on the unit-normalized embedding (typically PCA) with a diversity penalty that
+    favors clusters mixing every batch, then each cluster removes its batch effects from the
+    embedding by a ridge regression, whose intercepts are the next clusters' centroids. The two
+    steps repeat until the objective stops decreasing. The corrected embedding is in
+    `embedding_`; build the neighbor graph, clusters and UMAP from it. Every batch takes part in
+    every cluster's regression (harmonypy's ``batch_prop_cutoff`` of 0).
 
     Several batch keys (harmonypy's ``vars_use``, such as the sample and the technology) are
     passed as a list of label arrays, one per key, in ``fit(X, [sample, tech])``; `theta` and
@@ -30,13 +32,17 @@ class Harmony(_XCluster):
     n_clusters : int or None, default None
         Number of soft clusters. None uses ``min(round(n_samples / 30), 100)`` (Python's ``round``, a
         half to the even integer), at least 1, as harmonypy.
-    theta : float or list of float, default 2.0
+    theta : float, list of float or None, default 2.0
         Diversity penalty, one value for every batch covariate or one per covariate. 0 turns
-        the penalty off.
+        the penalty off. None is 2.0.
     sigma : float, default 0.1
         Width of the soft clustering; larger values give softer assignments.
-    lamb : float or list of float, default 1.0
-        Ridge penalty of the correction, one value or one per covariate. Must be positive.
+    lamb : float, list of float or None, default None
+        Ridge penalty of the correction, one value or one per covariate (positive). None (or
+        -1) estimates it in each cluster as ``alpha`` times the expected number of cells of each
+        batch in that cluster, as harmonypy and R harmony.
+    alpha : float, default 0.2
+        Scale of the estimated ridge penalty when ``lamb`` is None. Must be positive.
     tau : float, default 0.0
         Protection of small batches: with ``tau > 0`` the penalty of a batch level with N
         cells is scaled by ``1 - exp(-(N / (n_clusters * tau))**2)``.
@@ -45,12 +51,12 @@ class Harmony(_XCluster):
         blocks.
     max_iter_harmony : int, default 10
         Maximum number of cluster-and-correct rounds.
-    max_iter_kmeans : int, default 20
+    max_iter_kmeans : int, default 4
         Maximum number of clustering iterations in a round.
-    epsilon_cluster : float, default 1e-5
+    epsilon_cluster : float, default 1e-3
         Relative change of the objective (over a window of three iterations) that ends a
         round's clustering.
-    epsilon_harmony : float, default 1e-4
+    epsilon_harmony : float, default 1e-2
         Relative decrease of the objective between rounds that ends the fit.
     reference_values : label, list of labels or None, default None
         Batch labels (of any covariate) whose cells are not moved, as R harmony's ``reference_values``:
@@ -74,7 +80,8 @@ class Harmony(_XCluster):
     cluster_centers_ : Array of shape (n_clusters_, n_features), float32
         Unit-norm cluster centroids of the last round.
     objective_ : list of float
-        Objective after the initialization and after each round.
+        Objective after the initialization and after each round, scaled by
+        ``2000 / n_samples`` as harmonypy's ``objective_harmony``.
     n_iter_ : int
         Number of rounds run.
     converged_ : bool
@@ -95,13 +102,14 @@ class Harmony(_XCluster):
     """
     _mojolearn_device = True
 
-    def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=1.0, tau=0.0, block_size=0.05,
-                 max_iter_harmony=10, max_iter_kmeans=20, epsilon_cluster=1e-5, epsilon_harmony=1e-4,
+    def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=None, alpha=0.2, tau=0.0, block_size=0.05,
+                 max_iter_harmony=10, max_iter_kmeans=4, epsilon_cluster=1e-3, epsilon_harmony=1e-2,
                  reference_values=None, random_state=0, numeric_mode=None, device=None):
         self.n_clusters = n_clusters
         self.theta = theta
         self.sigma = sigma
         self.lamb = lamb
+        self.alpha = alpha
         self.tau = tau
         self.block_size = block_size
         self.max_iter_harmony = max_iter_harmony

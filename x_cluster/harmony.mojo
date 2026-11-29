@@ -4,17 +4,23 @@
 column (DeviceOps) and the host column (HostOps) from this one source.
 
 Reference: Korsunsky et al. 2019, "Fast, sensitive and accurate integration of single-cell data with Harmony";
-harmonypy 0.0.10 (`run_harmony`, `Harmony.harmonize`). The steps and their order are harmonypy's:
+R harmony 1.x's C++ (`~/mojolearn-evidence/reference-sources/native/harmony/src/harmony.cpp`), which harmonypy 2.x
+runs (its defaults: harmonypy harmony.py:178-197). Final pass final-sc (2026-11-29) moved this driver from
+harmonypy 0.0.10 to that reference: the penalty, the objective's cross term and scale, the centroids and the round
+order below (bits change). The steps and their order:
 
   Zc = Z with unit rows; Y = k-means centroids of Zc (the repository k-means, `ClusterOps.kmeans_slot`, k-means++
   init, n_init 10, max_iter 25, seeded from random_state), unit rows; dist = ||Zc_i - Y_j||^2 (= 2 (1 - Y_j . Zc_i)
-  for unit rows, `ClusterOps.sqdist`); R = softmax(-dist / sigma) per cell; E, O; objective. Then up to
-  max_iter_harmony rounds of: up to max_iter_kmeans clustering iterations (Y = R^T Zc with unit rows; dist; R
-  updated block by block with the diversity penalty sum over the cell's levels of ((E + 1) / (O + 1))^theta;
-  the objective, converged when its 3-iteration window moves less than epsilon_cluster), then the mixture of
-  experts ridge correction (per cluster j: W_j = (Phi diag(R_j) Phi^T + diag(0, lamb))^-1 Phi diag(R_j) Z,
+  for unit rows, `ClusterOps.sqdist`); R = softmax(-dist / sigma) per cell; E, O; objective (times 2000 / n). Then
+  up to max_iter_harmony rounds of: (after the first) dist, R, E, O again from Y and Zc; up to max_iter_kmeans
+  clustering iterations with Y fixed (R updated block by block with the diversity penalty sum over the cell's
+  levels of ((2 E + 1) / (O + E + 1))^theta; the objective, converged when its 3-iteration window moves less than
+  epsilon_cluster); then the mixture of experts ridge correction (per cluster j: W_j = (Phi diag(R_j) Phi^T +
+  diag(0, lamb_j))^-1 Phi diag(R_j) Z, lamb_j fixed or alpha E[j, :]; Y_j = W_j's intercept row, unit rows;
   W_j's intercept row zeroed, Z_corr = Z - sum_j W_j^T Phi diag(R_j)), Zc = Z_corr with unit rows; converged when
   the objective's relative decrease is below epsilon_harmony.
+  Not taken from the reference: batch_prop_cutoff (every level stays in every cluster's design: the reference's
+  rule with a cutoff of 0) and its "fewer than 40 cells: block_size 0.2" override.
 
 What differs from harmonypy (each a determinism or parallel form, stated in the public docstring too):
   - The update blocks follow an affine order s -> (a s + c) mod n drawn per update from random_state (a coprime
@@ -45,7 +51,8 @@ comptime HM_KMEANS_N_INIT = 10
 @fieldwise_init
 struct HarmonyParams(Copyable, Movable):
     """n cells, d dimensions, k clusters, c covariates over nb levels in all (each cell's c codes are global level
-    indices in [0, nb), every level held by at least one cell). theta and lamb: one value per level."""
+    indices in [0, nb), every level held by at least one cell). theta and lamb: one value per level; lamb's
+    every word -alpha (negative) asks for the estimated penalties alpha E[j, b] (lamb=None)."""
     var n: Int
     var d: Int
     var k: Int
@@ -99,8 +106,10 @@ def _objective[O: ClusterOps](
     mut ops: O, r: Int, dist: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int,
     sigma: Float32, cells: Int,
 ) raises -> Float64:
+    """The objective of the soft assignments r: the cells' shares folded, times 2000 / n (harmony
+    src/harmony.cpp:159 `norm_const`)."""
     ops.hm_objective_cells(r, dist, e, o, codes, theta, n, k, c, nb, sigma, cells)
-    return ops.sum_ff(cells, -1, -1, n, FM_VAL)
+    return ops.sum_ff(cells, -1, -1, n, FM_VAL) * (2000.0 / Float64(n))
 
 
 def harmony_fit[O: ClusterOps](
@@ -137,7 +146,6 @@ def harmony_fit[O: ClusterOps](
     var cnt = ops.get(cnt_s, nb)
     var pr = List[Float32](length=nb, fill=Float32(0))
     var th = List[Float32](length=nb, fill=Float32(0))
-    var lm = List[Float32](length=nb, fill=Float32(0))
     for b in range(nb):  # driver-loop: over the batch levels (k-sized parameters)
         pr[b] = Float32(Float64(cnt[b]) / Float64(n))
         var theta_b = p.theta[b]
@@ -145,10 +153,20 @@ def harmony_fit[O: ClusterOps](
             var x = Float64(cnt[b]) / (Float64(k) * p.tau)
             theta_b = theta_b * (1.0 - portable_exp64(-(x * x)))
         th[b] = Float32(theta_b)
-        lm[b] = Float32(p.lamb[b])
+    # the ridge penalties, k x B (final pass final-sc): fixed ones repeated per cluster, once per fit; lamb=None
+    # (the sentinel -alpha in every word, HarmonyParams) estimates alpha E[j, b] per cluster before each correction
+    # (harmony src/utils.cpp:159-163 `find_lambda_cpp`, src/harmony.cpp:437-442)
+    var est = p.lamb[0] < 0.0
+    var lm = List[Float32](length=k * nb, fill=Float32(0))
+    if not est:
+        for j in range(k):  # driver-loop: over the clusters (k x B parameters, once per fit)
+            for b in range(nb):
+                lm[j * nb + b] = Float32(p.lamb[b])
+    var alpha_w: List[Float32] = [Float32(0.0 - p.lamb[0]) if est else Float32(0)]
     var prs = ops.put(pr)
     var ths = ops.put(th)
     var lms = ops.put(lm)
+    var alphas = ops.put(alpha_w)
     # init_cluster
     var zc = ops.zeros(n * d)
     ops.hm_rownorm(zs, n, d, zc)
@@ -169,6 +187,7 @@ def harmony_fit[O: ClusterOps](
     var res = HarmonyFitResult()
     var obj_kmeans = List[Float64]()
     obj_kmeans.append(_objective(ops, rs, dist, es, osl, cs, ths, n, k, c, nb, sigma, cells))
+    # init_cluster_cpp's objective is the first Harmony objective (harmony src/harmony.cpp:152)
     res.objective.append(obj_kmeans[0])
     var sd = ops.zeros(n * k)
     var zcorr = ops.zeros(n * d)
@@ -180,13 +199,17 @@ def harmony_fit[O: ClusterOps](
     var base = n // nblocks
     var extra = n - base * nblocks
     for rnd in range(1, p.max_iter_harmony + 1):  # driver-loop: over Harmony rounds
-        # cluster()
-        for it in range(p.max_iter_kmeans):  # driver-loop: over the clustering iterations
-            ops.hm_centroids(rs, zc, n, k, d, ys, parts)
-            ops.hm_rownorm(ys, k, d, ys)
+        # cluster_cpp (harmony src/harmony.cpp:208-266): after a correction, dist, R, E and O again from the ridge
+        # centroids and the corrected Zc (the first round keeps init's); the centroids then stay fixed through the
+        # round's iterations (harmony.cpp:236-237: no centroid update inside the loop), so update_R's scaled
+        # distances are computed once per round
+        if rnd > 1:
             ops.sqdist(zc, n, ys, k, d, dist)
+            ops.hm_scale(dist, n, k, sigma, rs, True)
+            ops.hm_eo(rs, cs, prs, n, k, c, nb, es, osl, parts)
+        ops.hm_scale(dist, n, k, sigma, sd, False)
+        for it in range(p.max_iter_kmeans):  # driver-loop: over the clustering iterations
             # update_R
-            ops.hm_scale(dist, n, k, sigma, sd, False)
             var order = _block_order(rng, n)
             var lo = 0
             for bl in range(nblocks):  # driver-loop: over the update blocks (sequential by the algorithm)
@@ -210,12 +233,16 @@ def harmony_fit[O: ClusterOps](
                 if old != 0.0 and abs(old - fresh) / abs(old) < p.epsilon_cluster:
                     break
         res.objective.append(obj_kmeans[len(obj_kmeans) - 1])
-        # moe_correct_ridge
+        # moe_correct_ridge (harmony src/harmony.cpp:348-640)
+        if est:
+            ops.fs_scale(es, k * nb, 1, alphas, False, lms)
         if has_ref:
             ops.hm_ridge_ref(rs, zs, moe, refc, lms, n, k, d, c, b1, am, rhs, parts)
         else:
             ops.hm_ridge(rs, zs, cs, lms, n, k, d, c, b1, am, rhs, parts)
-        ops.hm_solve(am, rhs, k, b1, d, w)
+        # the centroids are the intercept rows, unit rows (harmony.cpp:613, :636)
+        ops.hm_solve(am, rhs, k, b1, d, w, ys)
+        ops.hm_rownorm(ys, k, d, ys)
         # a reference level's code is -1 in moe: its term is W_j's intercept row, which hm_solve zeroed
         ops.hm_correct(zs, rs, w, moe, n, k, d, c, b1, zcorr)
         ops.hm_rownorm(zcorr, n, d, zc)

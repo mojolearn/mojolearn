@@ -7,7 +7,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from x_cluster.bodies import FPtr, IPtr
 from x_cluster.harmony_bodies import (
     hm_codes_cell, hm_rownorm_row, hm_count_part, hm_count_fold, hm_scale_row, hm_eo_part, hm_eo_fold,
-    hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_centroid_part, hm_centroid_fold, hm_ridge_a_part,
+    hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_ridge_a_part,
     hm_ridge_a_fold, hm_ridge_rhs_part, hm_ridge_rhs_fold, hm_chol_block, hm_solve_cell, hm_correct_cell,
     hm_reference_cell,
 )
@@ -89,18 +89,6 @@ def hm_objective_kernel(
         hm_objective_row(r, dist, e, o, codes, theta, Int(k), Int(c), Int(nb), sigma, dst, t)
 
 
-def hm_centroid_part_kernel(r: FPtr, z: FPtr, n: Int32, k: Int32, d: Int32, np: Int32, parts: FPtr):
-    var t = _hm_tid()
-    if t < Int(np) * Int(k) * Int(d):
-        hm_centroid_part(r, z, Int(n), Int(k), Int(d), Int(np), parts, t)
-
-
-def hm_centroid_fold_kernel(parts: FPtr, k: Int32, d: Int32, np: Int32, y: FPtr):
-    var t = _hm_tid()
-    if t < Int(k) * Int(d):
-        hm_centroid_fold(parts, Int(k), Int(d), Int(np), y, t)
-
-
 def hm_ridge_a_part_kernel(r: FPtr, codes: IPtr, n: Int32, k: Int32, c: Int32, b1: Int32, np: Int32, parts: FPtr):
     # the design without reference values (REF False never reads its refc argument, here `codes`)
     var t = _hm_tid()
@@ -134,10 +122,10 @@ def hm_chol_kernel(am: FPtr, k: Int32, b1: Int32):
         hm_chol_block(am, Int(b1), t)
 
 
-def hm_solve_kernel(am: FPtr, rhs: FPtr, k: Int32, b1: Int32, d: Int32, w: FPtr):
+def hm_solve_kernel(am: FPtr, rhs: FPtr, k: Int32, b1: Int32, d: Int32, w: FPtr, y: FPtr):
     var t = _hm_tid()
     if t < Int(k) * Int(d):
-        hm_solve_cell(am, rhs, Int(b1), Int(d), w, t)
+        hm_solve_cell(am, rhs, Int(b1), Int(d), w, y, t)
 
 
 def hm_correct_kernel(z: FPtr, r: FPtr, w: FPtr, codes: IPtr, n: Int32, k: Int32, d: Int32, c: Int32, b1: Int32,

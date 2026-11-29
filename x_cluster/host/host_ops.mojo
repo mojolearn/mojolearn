@@ -58,7 +58,7 @@ from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from x_cluster.ops import ClusterOps
 from x_cluster.harmony_bodies import (
     hm_codes_cell, hm_rownorm_row, hm_count_part, hm_count_fold, hm_scale_row, hm_eo_part, hm_eo_fold,
-    hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_centroid_part, hm_centroid_fold, hm_ridge_a_part,
+    hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_ridge_a_part,
     hm_ridge_a_fold, hm_ridge_rhs_part, hm_ridge_rhs_fold, hm_chol_block, hm_solve_cell, hm_correct_cell, hm_parts,
     hm_chunk,
     hm_reference_cell,
@@ -690,24 +690,6 @@ struct HostOps(ClusterOps):
 
         host_cells(body, n, 60 * k * c)
 
-    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int, parts: Int) raises:
-        var pr_ = self._fp(r)
-        var pz = self._fp(z)
-        var py = self._fp(y)
-        var pq = self._fp(parts)
-        var np = hm_parts(n, k * d)
-        var ln = hm_chunk(n, np)
-
-        def body_p(t: Int) {imm pr_, imm pz, imm pq, imm n, imm k, imm d, imm np}:
-            hm_centroid_part(pr_, pz, n, k, d, np, pq, t)
-
-        host_cells(body_p, np * k * d, 3 * ln)
-
-        def body_f(t: Int) {imm pq, imm py, imm k, imm d, imm np}:
-            hm_centroid_fold(pq, k, d, np, py, t)
-
-        host_cells(body_f, k * d, 2 * np)
-
     def hm_ridge(
         mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
         rhs: Int, parts: Int,
@@ -795,18 +777,19 @@ struct HostOps(ClusterOps):
 
         host_cells(body_bf, k * b1 * d, 2 * npr)
 
-    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int) raises:
+    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int, y: Int) raises:
         var pa = self._fp(am)
         var pb = self._fp(rhs)
         var pw = self._fp(w)
+        var py = self._fp(y)
 
         def body_c(t: Int) {imm pa, imm b1}:
             hm_chol_block(pa, b1, t)
 
         host_cells(body_c, k, b1 * b1 * b1)
 
-        def body_s(t: Int) {imm pa, imm pb, imm pw, imm b1, imm d}:
-            hm_solve_cell(pa, pb, b1, d, pw, t)
+        def body_s(t: Int) {imm pa, imm pb, imm pw, imm py, imm b1, imm d}:
+            hm_solve_cell(pa, pb, b1, d, pw, py, t)
 
         host_cells(body_s, k * d, 4 * b1 * b1)
 

@@ -1778,7 +1778,8 @@ def _ld_labp(t: Int, g: GA):
 # (Significance):
 #   Surprise      Q = m D(q || <q>),  q = sum_c m_c / m,  <q> = sum_c C(n_c, 2) / C(n, 2)
 #   Significance  Q = sum_c C(n_c, 2) D(p_c || p),  p_c = m_c / C(n_c, 2),  p = m / C(n, 2)
-#   D(x || y) = x ln(x / y) + (1 - x) ln((1 - x) / (1 - y)), the binary Kullback-Leibler divergence,
+#   D(x || y) = x ln(x / y) + (1 - x) ln((1 - x) / (1 - y)), the binary Kullback-Leibler divergence, taken with
+#   the sign of x - y as libleidenalg's KLL (src/GraphHelper.cpp:58-68; the Python docstrings show the unsigned D),
 # with m the edge weight (each undirected edge once, a self-loop once), m_c the weight inside community c, n_c its
 # size (original nodes held) and C(k, 2) = k (k - 1) / 2: python_partition_interface.cpp:3-11 builds both graphs
 # with correct_self_loops = false, so a community of k nodes has C(k, 2) possible edges. Significance takes no
@@ -1815,8 +1816,12 @@ def _ld_size(g: GA, slo: Int, shi: Int, c: Int) -> Int64:
 
 @always_inline
 def _ld_kl(x: Float32, y: Float32) -> Float32:
-    """D(x || y), each term only where its logarithm is finite (x > 0 and y > 0; x < 1 and y < 1), so an empty or
-    a complete community contributes its one defined term."""
+    """libleidenalg's signed divergence KLL(x, y) (src/GraphHelper.cpp:58-68, the form both qualities use:
+    SignificanceVertexPartition.cpp diff_move / quality, SurpriseVertexPartition.cpp:101 and :138): D(x || y),
+    each term only where its logarithm is finite (x > 0 and y > 0; x < 1 and y < 1), so an empty or a complete
+    community contributes its one defined term, NEGATED when x < y (a community sparser than the reference
+    lowers the quality). Final pass final-sc, 2026-11-29: the unsigned D was here (bits change for Significance
+    and Surprise only)."""
     var r = Float32(0)
     if x > Float32(0) and y > Float32(0):
         r = ftz(identical_mul(x, ftz(identical_log(ftz(identical_div(x, y))))))
@@ -1824,6 +1829,8 @@ def _ld_kl(x: Float32, y: Float32) -> Float32:
         var x1 = _sub(Float32(1), x)
         var y1 = _sub(Float32(1), y)
         r = _add(r, ftz(identical_mul(x1, ftz(identical_log(ftz(identical_div(x1, y1)))))))
+    if x < y:
+        r = -r
     return r
 
 

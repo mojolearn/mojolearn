@@ -43,7 +43,10 @@ def test_ridge_correction_by_hand() raises:
     var expected_a: List[Float64] = [6.0, 3.0, 3.0, 3.0, 4.0, 0.0, 3.0, 0.0, 4.0]
     for i in range(9):  # small-loop: the 3 x 3 system
         require(Float64(a_words[i]) == expected_a[i], "A[" + String(i) + "] = " + String(a_words[i]))
-    ops.hm_solve(am, rhs, 1, b1, 1, w)
+    var ys = ops.zeros(1)
+    ops.hm_solve(am, rhs, 1, b1, 1, w, ys)
+    # the centroid is the solution's intercept (harmony src/harmony.cpp:613); W's intercept word is zeroed
+    require(ops.get(w, b1)[0] == Float32(0), "W's intercept word not zeroed")
     ops.hm_correct(zs, rs, w, cs, n, 1, 1, 1, b1, dst)
     # float64 oracle: A x = [24, 6, 18]
     var m: List[Float64] = [6.0, 3.0, 3.0, 24.0, 3.0, 4.0, 0.0, 6.0, 3.0, 0.0, 4.0, 18.0]
@@ -61,6 +64,8 @@ def test_ridge_correction_by_hand() raises:
         x[row] = s / m[row * 4 + row]
         row -= 1
     var got = ops.get(dst, n)
+    var y0 = ops.get(ys, 1)
+    require(abs(Float64(y0[0]) - x[0]) < 1e-5, "centroid " + String(y0[0]) + ", expected the intercept " + String(x[0]))
     for i in range(n):  # small-loop: Z_corr = z - W[b + 1]
         var want = Float64(z[i]) - x[1 + Int(codes[i])]
         require(abs(Float64(got[i]) - want) < 1e-5, "Z_corr[" + String(i) + "] = " + String(got[i]) + ", expected "
@@ -158,6 +163,51 @@ def test_full_fit_invariants() raises:
     var again = _fit(data[0], data[1], n, d, 0)
     for i in range(n * d):  # small-loop: the same words
         require(again[0][i] == zc[i], "a second fit with the same seed differs at " + String(i))
+
+
+def test_lambda_estimation() raises:
+    # final pass final-sc: lamb=None (every word -alpha): the ridge penalty per cluster is alpha E[j, b] (harmony
+    # src/utils.cpp:159-163); the fit stays finite, its centroids unit rows, and it still removes most of the shift
+    var n = 300
+    var d = 4
+    var data = _planted(n, d)
+    var ops = HostOps()
+    var offsets: List[Int32] = [0]
+    var theta: List[Float64] = [2.0, 2.0]
+    var lamb: List[Float64] = [-0.2, -0.2]
+    var p = HarmonyParams(n, d, 10, 1, 2, 10, 4, UInt64(0), 0.1, 0.0, 0.05, 1.0e-3, 1.0e-2, theta^, lamb^,
+                          List[Int32]())
+    var res = harmony_fit(ops, data[0], data[1], offsets, p)
+    for i in range(n * d):  # small-loop: every corrected word is finite
+        var v = Float64(res.z_corr[i])
+        require(v == v and abs(v) < 1.0e6, "corrected word " + String(i) + " = " + String(v))
+    for j in range(10):  # small-loop: the centroids (the ridge intercepts, unit rows)
+        var s = Float64(0)
+        for f in range(d):
+            s += Float64(res.y[j * d + f]) * Float64(res.y[j * d + f])
+        require(abs(s - 1.0) < 1e-4, "centroid " + String(j) + " has squared norm " + String(s))
+    var before = Float64(0)
+    var after = Float64(0)
+    for f in range(d):  # small-loop: the mean batch shift over the dimensions, cell type 0
+        var s0 = Float64(0)
+        var s1 = Float64(0)
+        var t0 = Float64(0)
+        var t1 = Float64(0)
+        var c0 = 0
+        var c1 = 0
+        for i in range(0, n, 3):
+            if data[1][i] == 0:
+                s0 += Float64(data[0][i * d + f])
+                t0 += Float64(res.z_corr[i * d + f])
+                c0 += 1
+            else:
+                s1 += Float64(data[0][i * d + f])
+                t1 += Float64(res.z_corr[i * d + f])
+                c1 += 1
+        before += abs(s1 / Float64(c1) - s0 / Float64(c0))
+        after += abs(t1 / Float64(c1) - t0 / Float64(c0))
+    require(after < 0.5 * before, "batch shift " + String(after) + " not below half of " + String(before))
+    _ = ops^
 
 
 def test_reference_batch_stays() raises:

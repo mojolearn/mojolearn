@@ -127,15 +127,29 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
             any_ref = any_ref or reflev[q] != 0
         if not any_ref:
             raise Error("ValueError: Harmony: reference_values matches no batch label")
-    var theta_c = _per_covariate(_attr(model, "theta"), c, "theta", b)
-    var lamb_c = _per_covariate(_attr(model, "lamb"), c, "lamb", b)
+    # theta None is 2 (harmonypy harmony.py:301); lamb None (or -1) estimates the penalty per cluster from alpha
+    # (harmonypy harmony.py:305-306, R harmony's lambda = NULL): every lamb word is then -alpha (HarmonyParams)
+    var theta_v = _attr(model, "theta")
+    if theta_v is None:
+        theta_v = PythonObject(Float64(2.0))
+    var theta_c = _per_covariate(theta_v, c, "theta", b)
+    var lamb_v = _attr(model, "lamb")
+    var lamb_est = lamb_v is None
+    if not lamb_est and py_type(lamb_v) is not b.list and py_type(lamb_v) is not b.tuple:
+        lamb_est = Float64(py=py_call(b.float, lamb_v)) == -1.0
+    var alpha = _float(model, "alpha", b)
+    if lamb_est and not (alpha > 0.0):
+        raise Error("ValueError: Harmony: alpha must be positive")
+    var lamb_c = List[Float64](length=c, fill=0.0 - alpha)
+    if not lamb_est:
+        lamb_c = _per_covariate(lamb_v, c, "lamb", b)
     var theta = List[Float64]()
     var lamb = List[Float64]()
     for cc in range(c):  # small-loop(covariates: their levels' parameters)
         if theta_c[cc] < 0.0:
             raise Error("ValueError: Harmony: theta must be non-negative")
-        if not (lamb_c[cc] > 0.0):
-            raise Error("ValueError: Harmony: lamb must be positive")
+        if not lamb_est and not (lamb_c[cc] > 0.0):
+            raise Error("ValueError: Harmony: lamb must be positive, or None to estimate it from alpha")
         for _ in range(levels[cc]):  # small-loop(levels: one parameter per batch level)
             theta.append(theta_c[cc])
             lamb.append(lamb_c[cc])
