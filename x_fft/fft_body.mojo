@@ -447,6 +447,55 @@ def sht_forward_point(f: FftPtr, table: FftPtr, dst: FftPtr, b: Int, l: Int, m: 
 
 
 @always_inline
+def _vsht_term(u: C32, v: C32, w0: Float32, w1: Float32, which: Int) -> C32:
+    """One latitude's (or degree's) term of the vector contraction (torch_harmonics/sht.py:351-370 forward and
+    :456-466 inverse, the same algebra): with u, v the two input components and w0, w1 the two table words,
+    which 0: w0 u + i w1 v = (w0 u.re - w1 v.im, w0 u.im + w1 v.re);
+    which 1: i w1 u - w0 v = (-w1 u.im - w0 v.re, w1 u.re - w0 v.im). Four pinned products, two flushed adds."""
+    if which == 0:
+        var a = c_scale(u, w0)
+        var c = c_scale(v, w1)
+        return C32(ftz(a[0] - c[1]), ftz(a[1] + c[0]))
+    var a = c_scale(u, w1)
+    var c = c_scale(v, w0)
+    return C32(ftz(-a[1] - c[0]), ftz(a[0] - c[1]))
+
+
+@always_inline
+def vsht_forward_point(f: FftPtr, table: FftPtr, dst: FftPtr, b: Int, which: Int, l: Int, m: Int, nlat: Int,
+                       fm: Int, lmax: Int, mmax: Int):
+    """Coefficient (which, l, m) of vector field b (lane ref-gaps-2; `RealVectorSHT`): which 0 the spheroidal,
+    1 the toroidal coefficient; the sum over the latitudes k, ascending, of `_vsht_term` of the two components'
+    longitude transforms (fields 2 b and 2 b + 1 of `f`, batch x 2 x nlat x fm complex) and the forward table's
+    two planes (2 x mmax x lmax x nlat), into `dst` batch x 2 x lmax x mmax complex. One fixed fold."""
+    var acc = c_zero()
+    var t0 = (m * lmax + l) * nlat
+    var t1 = mmax * lmax * nlat + t0
+    for k in range(nlat):  # the fold over the latitudes, ascending
+        var u = c_load(f, ((2 * b) * nlat + k) * fm + m)
+        var v = c_load(f, ((2 * b + 1) * nlat + k) * fm + m)
+        acc = c_add(acc, _vsht_term(u, v, ftz(table.unsafe_load(t0 + k)), ftz(table.unsafe_load(t1 + k)), which))
+    c_store(dst, ((b * 2 + which) * lmax + l) * mmax + m, acc)
+
+
+@always_inline
+def vsht_inverse_point(a: FftPtr, table: FftPtr, dst: FftPtr, b: Int, which: Int, k: Int, m: Int, nlat: Int,
+                       lmax: Int, mmax: Int):
+    """Order m of latitude k of component `which` (0 theta, 1 phi) of vector field b (`InverseRealVectorSHT`): the
+    sum over the degrees l, ascending, of `_vsht_term` of the spheroidal and toroidal coefficients (`a`, batch x 2
+    x lmax x mmax complex) and the inverse table's two planes, into `dst` batch x 2 x nlat x mmax complex."""
+    var acc = c_zero()
+    var plane = mmax * lmax * nlat
+    for l in range(lmax):  # the fold over the degrees, ascending
+        var s = c_load(a, ((b * 2) * lmax + l) * mmax + m)
+        var t = c_load(a, ((b * 2 + 1) * lmax + l) * mmax + m)
+        var at = (m * lmax + l) * nlat + k
+        acc = c_add(acc, _vsht_term(C32(ftz(s[0]), ftz(s[1])), C32(ftz(t[0]), ftz(t[1])), ftz(table.unsafe_load(at)),
+                                    ftz(table.unsafe_load(plane + at)), which))
+    c_store(dst, ((b * 2 + which) * nlat + k) * mmax + m, acc)
+
+
+@always_inline
 def sht_inverse_point(a: FftPtr, table: FftPtr, dst: FftPtr, b: Int, k: Int, m: Int, nlat: Int, lmax: Int,
                       mmax: Int):
     """Order m of latitude k of field b: sum over the degrees l, ascending, of table[m, l, k] a[b, l, m] (the

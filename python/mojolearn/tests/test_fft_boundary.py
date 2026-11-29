@@ -265,6 +265,46 @@ def test_sht_lobatto_roundtrip():
     _close(_c(sht(np.asarray(isht(c)))), c, tol=1e-4)
 
 
+def test_vector_sht_roundtrip_and_shapes():
+    """RealVectorSHT / InverseRealVectorSHT (lane ref-gaps-2, torch-harmonics' names): (..., 2, nlat, nlon) real
+    fields to (..., 2, lmax, mmax) complex coefficients and back, band-limited spheroidal and toroidal parts."""
+    nlat, nlon, lmax = 10, 20, 8
+    rng = np.random.default_rng(7)
+    c = rng.standard_normal((3, 2, lmax, lmax)) + 1j * rng.standard_normal((3, 2, lmax, lmax))
+    c[..., np.triu_indices(lmax, 1)[0], np.triu_indices(lmax, 1)[1]] = 0  # orders above the degree
+    c[..., 0, :] = 0  # degree 0 has no vector harmonic
+    c[..., 0] = c[..., 0].real
+    c = c.astype(np.complex64)
+    ivsht = fft.InverseRealVectorSHT(nlat, nlon, lmax=lmax, mmax=lmax, grid="legendre-gauss")
+    vsht = fft.RealVectorSHT(nlat, nlon, lmax=lmax, mmax=lmax, grid="legendre-gauss")
+    assert (vsht.nlat, vsht.nlon, vsht.lmax, vsht.mmax) == (nlat, nlon, lmax, lmax)
+    field = np.asarray(ivsht(c))
+    assert field.shape == (3, 2, nlat, nlon) and field.dtype == np.float32
+    a = _c(vsht(field))
+    assert a.shape == (3, 2, lmax, lmax)
+    _close(a, c, tol=1e-4)
+    # a pure toroidal (rotation) field has no spheroidal part, and the reverse
+    t = np.zeros((2, lmax, lmax), np.complex64)
+    t[1, 1, 0] = 1.0
+    st = _c(vsht(np.asarray(ivsht(t))))
+    _close(st[0], np.zeros_like(st[0]), tol=1e-5)
+    # defaults follow torch-harmonics: lmax = nlat, mmax = nlon // 2 + 1
+    d = fft.RealVectorSHT(6, 12)
+    assert (d.lmax, d.mmax) == (6, 7)
+    assert _c(d(np.zeros((2, 6, 12), np.float32))).shape == (2, 6, 7)
+
+
+def test_vector_sht_refusals():
+    with pytest.raises(ValueError, match="last axes"):
+        fft.RealVectorSHT(8, 16)(np.zeros((8, 16), dtype=np.float32))
+    with pytest.raises(ValueError, match="last axes"):
+        fft.RealVectorSHT(8, 16)(np.zeros((3, 8, 16), dtype=np.float32))
+    with pytest.raises(TypeError, match="complex coefficients"):
+        fft.InverseRealVectorSHT(8, 16)(np.zeros((2, 8, 9), dtype=np.float32))
+    with pytest.raises(ValueError, match="grid"):
+        fft.RealVectorSHT(8, 16, grid="healpix")
+
+
 def test_complex_result_array_behaves_like_numpy():
     """A complex result is a mojolearn Array of dtype '<c8' (lane fft-3): every method a user of it reaches for
     gives numpy's answer for the same words, or refuses in words naming the alternative."""

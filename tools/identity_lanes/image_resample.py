@@ -54,6 +54,13 @@ def _image_resample_parts(ml):
                   im.resample_to_spacing(ct, (1.0, 1.0, 1.0), (0.8, 1.3, 1.3), order=1, channel_axis=0)),
         labels=d(im.resample_to_spacing(seg, (3.5, 1.0, 1.0), (1.0, 0.8, 0.8), is_seg=True, order=1, order_z=1,
                                         channel_axis=0)),
+        # lane ref-gaps-2: the label splines (orders 2..5 in plane, a spline out of plane) and Pillow's reducing_gap
+        label_splines=d(im.resample_to_spacing(seg, (3.5, 1.0, 1.0), (1.0, 0.8, 0.8), is_seg=True, order=3,
+                                               order_z=2, channel_axis=0),
+                        im.resample_to_spacing(seg, (1.0, 1.0, 1.0), (1.0, 0.7, 1.3), is_seg=True, order=5,
+                                               channel_axis=0)),
+        pil_gap=d(im.resize(img, (4, 3), convention="pil", resample="bicubic", reducing_gap=1.5),
+                  im.resize(img, (3, 5), convention="pil", resample="box", box=(1, 0, 11, 12), reducing_gap=1.0)),
     )
 
 
@@ -64,7 +71,11 @@ def _(ml, X, yc, yr, Xh=None):
     hashed-stream array. Parts: sk_aa (Gaussian anti-aliasing and the 'constant' clip), sk_cubic3d, sk_uint8
     (integer scaling, order 0), sk_rescale (channel axis, per-axis sigma), pil (bilinear with a box, lanczos), area,
     zoom (padded, grid-wrap and wrap prefilters), coords (orders 5, 3, 1), spline, spacing (separate-z and
-    together), labels (the label vote in both stages). Sabotage arms coverage-image-gather-neighbour-gpu (every
+    together), labels (the label vote in both stages), label_splines (orders 3 / 2 separate-z and 5 together:
+    per-label one-hot masks, lane ref-gaps-2), pil_gap (Pillow's reducing_gap: reduce, then the resize; lane
+    ref-gaps-2). Arms coverage-image-label-pick-gpu (the pick takes the next label up, device only) and
+    coverage-image-reduce-count-cpu (every reduced block mean scaled by 0.75, host only) move label_splines and
+    pil_gap. Sabotage arms coverage-image-gather-neighbour-gpu (every
     gathered element takes its neighbour's value, device only: the gather parts move on the device side) and
     coverage-image-prefilter-pole-cpu (the cubic prefilter filtered again with the quadratic pole, host only:
     sk_cubic3d, zoom, coords, spline and spacing move on the host side)."""

@@ -682,6 +682,99 @@ def img_vote_point(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Floa
     return best
 
 
+# ---------------------------------------------------------------------------------------------------- label splines
+# The label resample at spline orders 2..5 (lane ref-gaps-2, 2026-11-29), nnU-Net v2's own rule
+# (nnunetv2/preprocessing/resampling/default_resampling.py:130-192 with batchgenerators `resize_segmentation`): each
+# label's one-hot mask is resampled with the spline of that order (skimage resize, mode 'edge', the prefilter, no
+# anti-aliasing), and the output starts at 0 and takes, label by label in ascending order, the label wherever its
+# resampled mask is >= 0.5 (`reshaped[reshaped_multihot >= 0.5] = c`): the LARGEST passing label wins, 0 where none
+# passes. The out-of-plane stage of the separate-z form (default_resampling.py:183-187) tests
+# `np.round(map_coordinates(mask, order=order_z, mode='nearest')) > 0.5`, which is `> 0.5` (NumPy rounds 0.5 to 0).
+# The labels are the integers between the smallest and the largest label word (a label absent from the data has an
+# all-zero mask, whose spline is exactly 0 and never passes, so it changes nothing): a stack of K one-hot masks is
+# one array (label index slowest), resampled by the image gather, then picked.
+
+@always_inline
+def img_reduce_point(src: ImgF32Ptr, pi: ImgI32Ptr, t: Int) -> Float32:
+    """Output element `t` of Pillow's `Image.reduce(factor, box)` (the first step of `resize(reducing_gap=...)`,
+    PIL/Image.py:2422-2438), on every axis: the block [start + o f, min(start + (o + 1) f, stop)) of each axis
+    (the plan words IW_CDIM: start, IW_ACT: stop, IW_ORD: factor; IW_IN the input's lengths, IW_OUT the reduced
+    ones), its elements summed in C order from the first, times 1 / (the block's element count): Pillow's last
+    partial block is averaged over the samples it holds. Pillow sums an 'F' block into a double; this sum is float32
+    (a tolerance, never bits, against Pillow)."""
+    var rank = Int(pi[IW_RANK])
+    var lo = Array[Int, IMG_MAX_RANK](fill=0)
+    var span = Array[Int, IMG_MAX_RANK](fill=1)
+    var rest = t
+    var a = rank - 1
+    while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
+        var d = Int(pi[IW_OUT + a])
+        var o = rest % d
+        rest = rest // d
+        var fac = Int(pi[IW_ORD + a])
+        var start = Int(pi[IW_CDIM + a]) + o * fac
+        var stop = min(start + fac, Int(pi[IW_ACT + a]))
+        lo[a] = start
+        span[a] = stop - start
+        a -= 1
+    var count = 1
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        count *= span[ax]
+    var acc = Float32(0)
+    for k in range(count):  # small-loop(the block's samples: the product of the reduce factors)
+        var r = k
+        var off = 0
+        var stride = 1
+        var aw = rank - 1
+        while aw >= 0:  # small-loop(rank <= IMG_MAX_RANK)
+            var digit = r % span[aw]
+            r = r // span[aw]
+            off += (lo[aw] + digit) * stride
+            stride *= Int(pi[IW_IN + aw])
+            aw -= 1
+        acc = src[off] if k == 0 else img_add(acc, src[off])
+    return img_mul(acc, img_div(Float32(1), Float32(count)))
+
+
+#: The largest label magnitude the label splines take: labels are compared as float32 words, exact below 2^24.
+comptime IMG_LABEL_MAX_ABS = Float32(16777216.0)
+
+
+@always_inline
+def img_label_ok(v: Float32) -> Bool:
+    """Whether `v` is a label word the label splines take: a finite integer of magnitude below 2^24 (the bound is
+    tested first, so the integer conversion never overflows)."""
+    if not img_finite(v):
+        return False
+    if not (v > -IMG_LABEL_MAX_ABS and v < IMG_LABEL_MAX_ABS):
+        return False
+    return Float32(Int(v)) == v
+
+
+@always_inline
+def img_onehot_value(src: ImgF32Ptr, t: Int, n_in: Int, first_label: Float32) -> Float32:
+    """Element `t` of the one-hot stack of K masks over an `n_in`-element label array (mask j slowest): 1 where the
+    label word is first_label + j, else 0 (exact: integers below 2^24)."""
+    var j = t // n_in
+    var i = t - j * n_in
+    return Float32(1) if src[i] == first_label + Float32(j) else Float32(0)
+
+
+@always_inline
+def img_label_pick(stack: ImgF32Ptr, prev: Float32, t: Int, n_out: Int, k: Int, first_label: Float32,
+                   rule: Int) -> Float32:
+    """Output element `t` after one chunk of K resampled masks (mask j at stack[j n_out + t]): `prev` (0 before the
+    first chunk) replaced by first_label + j for every j, ascending, whose value passes the threshold (>= 0.5 for
+    rule 0, > 0.5 for rule 1): the largest passing label of the chunk, chunks in ascending label order."""
+    var best = prev
+    for j in range(k):  # small-loop(the chunk's labels)
+        var v = stack[j * n_out + t]
+        var passes = v > Float32(0.5) if rule == 1 else v >= Float32(0.5)
+        if passes:
+            best = first_label + Float32(j)
+    return best
+
+
 @always_inline
 def img_pad_value(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Float32:
     """Coefficient element `t` of a padded copy of the input (scipy `_prepad_for_spline_filter`): an active axis

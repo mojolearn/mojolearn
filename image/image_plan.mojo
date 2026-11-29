@@ -20,12 +20,15 @@ unused axes length 1):
     5   area             x, y            rank, in[5], out[5]                               -
     6   labels           x, y            rank, stages, in[5], mid[5], out[5], ord1[5],     -
                                          ord2[5]
+    7   pil, reduced     x, y            the pil words (in = the input's), red[5], fac[5],  box0[5], box1[5] (in
+                                         start[5], stop[5]                                 reduced coordinates)
 
 A per-axis order of -1 marks an identity axis (the output index is the input's: an axis the call does not resample,
 a channel axis). `zoom` with two stages is nnU-Net's separate-z resampling: stage 1 in -> mid with ord1 (and the
 clip, one range per group of the `groups` axes: nnU-Net resizes each channel and slice with its own call), stage 2
-mid -> out with ord2 in mode2, no clip. `labels` is the label (segmentation) resample: orders 0 and 1,
-stage 1 thresholded `>= 0.5`, stage 2 `> 0.5`.
+mid -> out with ord2 in mode2, no clip. `labels` is the label (segmentation) resample: orders 0..5 per stage
+(0 the nearest gather, 1 the label vote, 2..5 the label splines: per-label one-hot masks resampled by the spline,
+largest passing label; lane ref-gaps-2), stage 1 thresholded `>= 0.5`, stage 2 `> 0.5`.
 """
 from image.resample_body import (
     IMG_MAX_RANK, IMG_NPAD, IMG_MODE_NEAREST, IMG_MODE_GRID_CONSTANT, IMG_RULE_GRID, IMG_RULE_ALIGNED,
@@ -41,7 +44,8 @@ comptime IMG_OP_SPLINE_FILTER = 3
 comptime IMG_OP_PIL = 4
 comptime IMG_OP_AREA = 5
 comptime IMG_OP_LABELS = 6
-comptime IMG_OPERATIONS = 7
+comptime IMG_OP_PIL_REDUCED = 7  # lane ref-gaps-2: Pillow resize with reducing_gap (reduce, then the pil passes)
+comptime IMG_OPERATIONS = 8
 
 comptime IMAGE_NATIVE_ABI_NAME = "mojolearn.image.v1"
 
@@ -89,6 +93,13 @@ comptime PW_IN = 2
 comptime PW_OUT = PW_IN + IMG_MAX_RANK
 comptime PW_NEED = PW_OUT + IMG_MAX_RANK
 comptime PW_LEN = PW_NEED + IMG_MAX_RANK
+# op 7 (pil after Pillow's reduce): the pil words (PW_*, `in` the ORIGINAL lengths), then the reduced lengths, the
+# per-axis reduce factors and the reduce box [start, stop) per axis; the floats are the pil box in reduced coordinates
+comptime RW_RED = PW_LEN
+comptime RW_FAC = RW_RED + IMG_MAX_RANK
+comptime RW_START = RW_FAC + IMG_MAX_RANK
+comptime RW_STOP = RW_START + IMG_MAX_RANK
+comptime RW_LEN = RW_STOP + IMG_MAX_RANK
 comptime PF_BOX0 = 0
 comptime PF_BOX1 = IMG_MAX_RANK
 comptime PF_LEN = 2 * IMG_MAX_RANK
@@ -215,6 +226,70 @@ def img_stage(rank: Int, in_d: List[Int], out_d: List[Int], orders: List[Int], m
         nc *= Int(s.pi[IW_CDIM + a])
     s.n_coef = nc
     return s^
+
+
+#: The most label values (integers from the smallest to the largest label word) a label spline resample takes.
+comptime IMG_LABEL_MAX_VALUES = 65536
+#: The float32 words one chunk of the label splines may hold (the one-hot stack, its padded coefficients and the
+#: resampled masks): 2^27 words, 512 MiB. A memory bound from the lengths alone, never from the data's values.
+comptime IMG_LABEL_BUDGET = 134217728
+
+
+def img_label_stack_stage(rank: Int, in_d: List[Int], out_d: List[Int], orders: List[Int], k: Int) raises -> ImgStage:
+    """The gather plan of a stack of `k` one-hot masks (image/resample_body.mojo "label splines"): a leading label
+    axis, an identity axis, before the data's axes when the rank leaves room; at IMG_MAX_RANK the label axis is
+    merged into axis 0, which must then be an identity axis (the flat layout is the same). skimage resize's gather:
+    mode 'edge' (scipy 'nearest', padded by 12 before the prefilter), the grid rule, the prefilter, cval 0."""
+    var sin = List[Int](length=IMG_MAX_RANK, fill=1)
+    var sout = List[Int](length=IMG_MAX_RANK, fill=1)
+    var so = List[Int](length=IMG_MAX_RANK, fill=-1)
+    var r2 = rank
+    if rank < IMG_MAX_RANK:
+        r2 = rank + 1
+        sin[0] = k
+        sout[0] = k
+        for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+            sin[a + 1] = in_d[a]
+            sout[a + 1] = out_d[a]
+            so[a + 1] = orders[a]
+    else:
+        if orders[0] >= 0 or in_d[0] != out_d[0]:
+            raise Error("ValueError: mojolearn.image.resample_to_spacing: a label resample of order 2..5 over "
+                        + String(IMG_MAX_RANK) + " axes needs axis 0 left unresampled (a channel axis)")
+        for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+            sin[a] = in_d[a]
+            sout[a] = out_d[a]
+            so[a] = orders[a]
+        sin[0] = k * in_d[0]
+        sout[0] = k * out_d[0]
+    return img_stage(r2, sin, sout, so, IMG_MODE_NEAREST, IMG_RULE_GRID, True, Float32(0))
+
+
+def img_label_count(lo: Float32, hi: Float32, ok: Bool) raises -> Int:
+    """The number of label values from the smallest label word `lo` to the largest `hi`, after the scan said
+    whether every word is a finite integer below 2^24 in magnitude (`ok`)."""
+    if not ok:
+        raise Error("ValueError: mojolearn.image.resample_to_spacing: a label resample of order 2..5 takes finite"
+                    + " integer label values below 2^24 in magnitude")
+    var n = Int(hi) - Int(lo) + 1
+    if n > IMG_LABEL_MAX_VALUES:
+        raise Error("ValueError: mojolearn.image.resample_to_spacing: a label resample of order 2..5 takes at most "
+                    + String(IMG_LABEL_MAX_VALUES) + " label values from the smallest label to the largest, got "
+                    + String(n))
+    return n
+
+
+def img_label_chunk(rank: Int, in_d: List[Int], out_d: List[Int], orders: List[Int], n_labels: Int) raises -> Int:
+    """How many masks one chunk resamples: as many as IMG_LABEL_BUDGET holds (one mask's stack, coefficient and
+    output words each), at least 1, at most `n_labels`."""
+    var one = img_label_stack_stage(rank, in_d, out_d, orders, 1)
+    var per = one.n_in + one.n_coef + one.n_out
+    var k = IMG_LABEL_BUDGET // max(per, 1)
+    if k < 1:
+        k = 1
+    if k > n_labels:
+        k = n_labels
+    return k
 
 
 def img_gauss_radius(sigma: Float64) -> Int:

@@ -28,7 +28,7 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
-    fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point,
+    fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point, vsht_forward_point, vsht_inverse_point,
     fft_real_gather_point, fft_real_scatter_point, fft_herm_gather_point, fft_herm_scatter_point,
 )
 from x_fft.fft_plan import (
@@ -354,6 +354,48 @@ def sht_inverse_kernel(
     var r = e - b * km
     var k = r // Int(mmax)
     sht_inverse_point(a, table, dst, b, k, r - k * Int(mmax), Int(nlat), Int(lmax), Int(mmax))
+
+
+def vsht_forward_kernel(
+    f: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nlat: Int32,
+    fm: Int32,
+    lmax: Int32,
+    mmax: Int32,
+):
+    """Coefficient e = ((b 2 + which) lmax + l) mmax + m of every vector field (`vsht_forward_point`; lane
+    ref-gaps-2)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var lm = Int(lmax) * Int(mmax)
+    var bw = e // lm
+    var r = e - bw * lm
+    var l = r // Int(mmax)
+    vsht_forward_point(f, table, dst, bw // 2, bw % 2, l, r - l * Int(mmax), Int(nlat), Int(fm), Int(lmax), Int(mmax))
+
+
+def vsht_inverse_kernel(
+    a: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nlat: Int32,
+    lmax: Int32,
+    mmax: Int32,
+):
+    """Value e = ((b 2 + which) nlat + k) mmax + m of every vector field (`vsht_inverse_point`; lane ref-gaps-2)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var km = Int(nlat) * Int(mmax)
+    var bw = e // km
+    var r = e - bw * km
+    var k = r // Int(mmax)
+    vsht_inverse_point(a, table, dst, bw // 2, bw % 2, k, r - k * Int(mmax), Int(nlat), Int(lmax), Int(mmax))
 
 
 @always_inline
@@ -752,7 +794,10 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     var mmax = p.sht_mmax
     var fm = nlon // 2 + 1
     var scaled = Int(bitcast[DType.uint32](p.sht_scale)) != FFT_SCALE_ONE
-    var table_words = mmax * lmax * nlat
+    # the vector transforms (lane ref-gaps-2): two component fields per batch entry and a table of two planes;
+    # the contraction is its own kernel, chosen here once per call
+    var fields = 2 * batch if p.sht_vector else batch
+    var table_words = (2 if p.sht_vector else 1) * mmax * lmax * nlat
     var table: DeviceBuffer[DType.float32]
     if p.sht_lease > 0:
         # the object's kept device copy (uploaded at its first call; lane fft-2)
@@ -762,20 +807,27 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     else:
         table = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.sht_table), table_words, table_words)
     if p.op == FFT_OP_SHT_FORWARD:
-        var in_words = batch * nlat * nlon
+        var in_words = fields * nlat * nlon
         var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
-        var f = ctx.enqueue_create_buffer[DType.float32](2 * batch * nlat * fm)
-        var dims: List[Int] = [batch * nlat, nlon]
+        var f = ctx.enqueue_create_buffer[DType.float32](2 * fields * nlat * fm)
+        var dims: List[Int] = [fields * nlat, nlon]
         fft_device_pass(ctx, x.unsafe_ptr(), True, dims, FftPass(1, nlon, fm, False, False, p.sht_scale, scaled),
                         False, False, False, f.unsafe_ptr())
-        var out_words = 2 * batch * lmax * mmax
+        var out_words = 2 * fields * lmax * mmax
         var coeffs = ctx.enqueue_create_buffer[DType.float32](out_words)
-        var total = batch * lmax * mmax
-        ctx.enqueue_function[sht_forward_kernel](
-            f.unsafe_ptr(), table.unsafe_ptr(), coeffs.unsafe_ptr(), Int32(total), Int32(nlat), Int32(fm),
-            Int32(lmax), Int32(mmax),
-            grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-        )
+        var total = fields * lmax * mmax
+        if p.sht_vector:
+            ctx.enqueue_function[vsht_forward_kernel](
+                f.unsafe_ptr(), table.unsafe_ptr(), coeffs.unsafe_ptr(), Int32(total), Int32(nlat), Int32(fm),
+                Int32(lmax), Int32(mmax),
+                grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[sht_forward_kernel](
+                f.unsafe_ptr(), table.unsafe_ptr(), coeffs.unsafe_ptr(), Int32(total), Int32(nlat), Int32(fm),
+                Int32(lmax), Int32(mmax),
+                grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+            )
         ctx.synchronize()
         _ = x^  # read by the pass above
         _ = f^
@@ -783,17 +835,23 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
         transfer_download_f32_into[_FFT_POOL](ctx, coeffs, out_words, f32_ptr(p.out_addr))
         _ = coeffs^
         return
-    var in_words = 2 * batch * lmax * mmax
+    var in_words = 2 * fields * lmax * mmax
     var a = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
-    var g = ctx.enqueue_create_buffer[DType.float32](2 * batch * nlat * mmax)
-    var total = batch * nlat * mmax
-    ctx.enqueue_function[sht_inverse_kernel](
-        a.unsafe_ptr(), table.unsafe_ptr(), g.unsafe_ptr(), Int32(total), Int32(nlat), Int32(lmax), Int32(mmax),
-        grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
-    )
-    var out_words = batch * nlat * nlon
+    var g = ctx.enqueue_create_buffer[DType.float32](2 * fields * nlat * mmax)
+    var total = fields * nlat * mmax
+    if p.sht_vector:
+        ctx.enqueue_function[vsht_inverse_kernel](
+            a.unsafe_ptr(), table.unsafe_ptr(), g.unsafe_ptr(), Int32(total), Int32(nlat), Int32(lmax), Int32(mmax),
+            grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sht_inverse_kernel](
+            a.unsafe_ptr(), table.unsafe_ptr(), g.unsafe_ptr(), Int32(total), Int32(nlat), Int32(lmax), Int32(mmax),
+            grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    var out_words = fields * nlat * nlon
     var y = ctx.enqueue_create_buffer[DType.float32](out_words)
-    var dims: List[Int] = [batch * nlat, mmax]
+    var dims: List[Int] = [fields * nlat, mmax]
     fft_device_pass(ctx, g.unsafe_ptr(), False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled),
                     False, False, True, y.unsafe_ptr())
     _ = a^  # read by the contraction above, drained by the pass's synchronize

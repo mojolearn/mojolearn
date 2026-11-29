@@ -23,16 +23,21 @@ ANALYTIC CASES (from each reference's definition, worked in the test's comments)
     Pillow bilinear [0, 1, 2, 3] -> 2 samples: 5/7, 16/7; box: 0.5, 2.5
     area [0, 1, 2, 3] -> 3 samples: 0.5, 1.5, 2.5
     the label vote: a two-label volume upsampled keeps only its labels
+    the label splines (lane ref-gaps-2, nnU-Net default_resampling.py:130-192): the same at orders 2..5, a constant
+        map stays its label, the pick's >= 0.5 / > 0.5 thresholds
+    Pillow's reduce (PIL/Image.py:2442): [0 .. 7] by 3 is the block means 1, 4, 6.5 (the partial block averaged)
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
 from image.image_plan import (
     IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER, IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS,
+    IMG_OP_PIL_REDUCED,
 )
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT,
     IMG_MODE_GRID_WRAP, IMG_MODE_GRID_CONSTANT, IMG_FMODE_MIRROR, IMG_FMODE_NEAREST, IMG_RULE_GRID,
-    IMG_RULE_ALIGNED, IMG_PIL_BILINEAR, IMG_PIL_BOX, img_bspline, img_spline_start,
+    IMG_RULE_ALIGNED, IMG_PIL_BILINEAR, IMG_PIL_BOX, img_bspline, img_spline_start, ImgF32Ptr, img_label_pick,
+    img_label_ok,
 )
 from image.host.image_native import image_native_operation as host_operation
 from image.image_native import image_native_operation as device_operation
@@ -323,6 +328,94 @@ def test_label_vote_keeps_labels() raises:
     for k in range(35):
         require(y[k] == Float32(2) or y[k] == Float32(5), "label vote produced " + String(y[k]))
     require(y[0] == Float32(5) and y[6] == Float32(2), "label vote edges: " + String(y[0]) + ", " + String(y[6]))
+
+
+def _label_words(ind: List[Int], outd: List[Int], ords: List[Int]) -> List[Int]:
+    var w = List[Int]()
+    w.append(len(ind))
+    w.append(1)
+    _dims(w, ind)
+    _dims(w, outd)
+    _dims(w, outd)
+    _orders(w, ords)
+    _orders(w, List[Int]())
+    return w^
+
+
+def test_label_splines_keep_labels() raises:
+    # lane ref-gaps-2: nnU-Net's resize_segmentation at order 3 (default_resampling.py:130-192): each label's
+    # one-hot mask through the cubic spline, the largest label reaching 0.5. Two half-planes stay two
+    # half-planes: only the labels come out, the left edge is 5, the right edge 2 (as the order-1 vote).
+    var x = List[Float32]()
+    for i in range(3):
+        for j in range(4):
+            x.append(Float32(2) if j >= 2 else Float32(5))
+    var inputs: List[List[Float32]] = [x.copy()]
+    for order in range(2, 6):
+        # 4 -> 6 columns: no output sits on the boundary's midpoint (1.5), where both masks are one half
+        var y = _run(IMG_OP_LABELS, inputs, 30, _label_words([3, 4], [5, 6], [order, order]), List[Float64]())
+        for k in range(30):
+            require(y[k] == Float32(2) or y[k] == Float32(5), "label splines produced " + String(y[k]))
+        require(y[0] == Float32(5) and y[5] == Float32(2), "label spline edges: " + String(y[0]) + ", " + String(y[5]))
+    # a constant map is its label everywhere (one mask, all ones, whose spline is one)
+    var c = List[Float32](length=12, fill=Float32(-3))
+    var cin: List[List[Float32]] = [c.copy()]
+    var z = _run(IMG_OP_LABELS, cin, 35, _label_words([3, 4], [5, 7], [4, 4]), List[Float64]())
+    for k in range(35):
+        require(z[k] == Float32(-3), "constant label map: " + String(z[k]))
+
+
+def test_label_pick_thresholds() raises:
+    # the pick of one chunk: masks [0.6, 0.5, 0.4] for labels -1, 0, 1. In plane (>= 0.5) the largest passing
+    # label is 0; out of plane (> 0.5, NumPy's round(0.5) == 0) it is -1; a later chunk keeps an earlier label
+    # when none of its own passes.
+    var s: List[Float32] = [0.6, 0.5, 0.4]
+    var sp = ImgF32Ptr(unsafe_from_address=Int(s.unsafe_ptr()))
+    require(img_label_pick(sp, Float32(0), 0, 1, 3, Float32(-1), 0) == Float32(0), "pick >= 0.5")
+    require(img_label_pick(sp, Float32(0), 0, 1, 3, Float32(-1), 1) == Float32(-1), "pick > 0.5")
+    var low: List[Float32] = [0.1, 0.2]
+    var lp = ImgF32Ptr(unsafe_from_address=Int(low.unsafe_ptr()))
+    require(img_label_pick(lp, Float32(7), 0, 1, 2, Float32(8), 0) == Float32(7), "a chunk with no passing label")
+    require(img_label_ok(Float32(3)) and img_label_ok(Float32(-16777215)), "integer labels")
+    require(not img_label_ok(Float32(0.5)) and not img_label_ok(Float32(16777216)), "non-integer or too large")
+    _ = len(s)
+    _ = len(low)
+
+
+def test_pil_reduce_block_means() raises:
+    # lane ref-gaps-2: Pillow's reduce (PIL/Image.py:2442-2475) of [0 .. 7] by 3 over the box [0, 8): block means
+    # 1, 4 and, the partial last block, 6.5; the resize after it keeps those three lengths (no pass needed).
+    var x = List[Float32]()
+    for i in range(8):
+        x.append(Float32(i))
+    var w = List[Int]()
+    w.append(1)
+    w.append(IMG_PIL_BOX)
+    var ind: List[Int] = [8]
+    var outd: List[Int] = [3]
+    _dims(w, ind)
+    _dims(w, outd)
+    var need: List[Int] = [0]
+    _dims(w, need)
+    var red: List[Int] = [3]
+    _dims(w, red)
+    var fac: List[Int] = [3]
+    _dims(w, fac)
+    var start: List[Int] = [0]
+    for a in range(IMG_MAX_RANK):
+        w.append(start[a] if a < 1 else 0)
+    var stop: List[Int] = [8]
+    _dims(w, stop)
+    var f = List[Float64]()
+    for a in range(IMG_MAX_RANK):
+        f.append(0.0)
+    for a in range(IMG_MAX_RANK):
+        f.append(3.0 if a == 0 else 1.0)
+    var inputs: List[List[Float32]] = [x.copy()]
+    var y = _run(IMG_OP_PIL_REDUCED, inputs, 3, w, f)
+    _near(y[0], 1.0, 1e-6, "reduce block 0")
+    _near(y[1], 4.0, 1e-6, "reduce block 1")
+    _near(y[2], 6.5, 1e-6, "reduce partial block")
 
 
 def test_spline_filter_constant() raises:

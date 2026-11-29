@@ -27,10 +27,11 @@ from image.resample_body import (
     img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
     img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
     img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support, img_group_count,
-    img_group_of, img_group_flat,
+    img_group_of, img_group_flat, img_label_ok, img_onehot_value, img_label_pick, img_reduce_point,
 )
 from image.image_plan import (
     ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
+    img_label_stack_stage, img_label_count, img_label_chunk, RW_RED, RW_FAC, RW_START, RW_STOP,
     ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_GROUPS, ZW_IN, ZW_MID,
     ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
     MW_RANK, MW_MODE, MW_ORDER, MW_PREFILTER, MW_POINTS, MW_IN, SW_RANK, SW_MODE, SW_ORDER, SW_AXES, SW_IN,
@@ -99,6 +100,38 @@ def img_vote_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr
     if t >= Int(n_out_in):
         return
     dst[t] = img_vote_point(src, pi, pf, t)
+
+
+def img_label_scan_kernel(src: ImgF32Ptr, b: ImgF32Ptr, n_in: Int32):
+    """b[2] = 1 when any label word is not a finite integer below 2^24 (every writer stores the same word)."""
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    if not img_label_ok(src[t]):
+        b[2] = Float32(1)
+
+
+def img_reduce_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, n_out_in: Int32):
+    var t = _gid()
+    if t >= Int(n_out_in):
+        return
+    dst[t] = img_reduce_point(src, pi, t)
+
+
+def img_onehot_kernel(src: ImgF32Ptr, stack: ImgF32Ptr, n_in_in: Int32, first: Float32, n_in: Int32):
+    var t = _gid()
+    if t >= Int(n_in):
+        return
+    stack[t] = img_onehot_value(src, t, Int(n_in_in), first)
+
+
+def img_label_pick_kernel(stack: ImgF32Ptr, dst: ImgF32Ptr, n_out_in: Int32, k_in: Int32, first: Float32,
+                          rule_in: Int32, fresh_in: Int32):
+    var t = _gid()
+    if t >= Int(n_out_in):
+        return
+    var prev = Float32(0) if Int(fresh_in) != 0 else dst[t]
+    dst[t] = img_label_pick(stack, prev, t, Int(n_out_in), Int(k_in), first, Int(rule_in))
 
 
 def img_correlate_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, radius_in: Int32, axis_in: Int32,
@@ -486,9 +519,52 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     img_check_rank(rank)
     var in_d = img_dims(p, PW_IN, rank, "input")
     var out_d = img_dims(p, PW_OUT, rank, "output")
+    var cap = _pass_max(rank, in_d, out_d)
+    var n_in = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    # the input into the first `n_in` words of a buffer as large as the largest pass (one copy, drained inside)
+    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
+    _pil_passes_device(ctx, buf0, rank, in_d, out_d, cap, p, f, a[1])
+    _ = buf0^
+
+
+def image_pil_reduced_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 7 (lane ref-gaps-2): Pillow's resize with `reducing_gap` (PIL/Image.py:2422-2440): `reduce` by
+    the integer factors over the reduce box (one launch, image/resample_body.mojo `img_reduce_point`), then the
+    pil passes of operation 4 over the reduced array with the box in its coordinates."""
+    var rank = p[PW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, PW_IN, rank, "input")
+    var red_d = img_dims(p, RW_RED, rank, "reduced")
+    var out_d = img_dims(p, PW_OUT, rank, "output")
+    var rpi = _pass_plan(rank, in_d, red_d)
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        rpi[IW_ORD + ax] = Int32(p[RW_FAC + ax])
+        rpi[IW_CDIM + ax] = Int32(p[RW_START + ax])
+        rpi[IW_ACT + ax] = Int32(p[RW_STOP + ax])
+    var cap = _pass_max(rank, red_d, out_d)
+    var n_in = img_count(in_d, rank)
+    var n_red = img_count(red_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var rpib = _up_i32(ctx, rpi)
+    var buf0 = ctx.enqueue_create_buffer[DType.float32](cap)
+    ctx.enqueue_function[img_reduce_kernel](
+        x.unsafe_ptr(), buf0.unsafe_ptr(), rpib.unsafe_ptr(), Int32(n_red), grid_dim=(_grid(n_red), 1, 1),
+        block_dim=(IMG_TPB, 1, 1))
+    ctx.synchronize()
+    _ = rpib^  # read by the reduce above; drained
+    _ = x^
+    _pil_passes_device(ctx, buf0, rank, red_d, out_d, cap, p, f, a[1])
+    _ = buf0^
+
+
+def _pil_passes_device(ctx: DeviceContext, mut buf0: DeviceBuffer[DType.float32], rank: Int, in_d: List[Int],
+                       out_d: List[Int], cap: Int, p: List[Int], f: List[Float64], dst: Int) raises:
+    """The pil passes over `buf0` (its first img_count(in_d) words, `cap` words long) into the caller's output
+    `dst`: operation 4's body, shared with operation 7."""
     var kind = p[PW_FILTER]
     var pi = _pass_plan(rank, in_d, out_d)
-    var cap = _pass_max(rank, in_d, out_d)
     var kmax = 1
     var omax = 1
     for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
@@ -497,10 +573,6 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
                                                                       Float32(f[PF_BOX1 + ax]), img_pil_support(kind))
             kmax = max(kmax, out_d[ax] * ks)
             omax = max(omax, out_d[ax])
-    var n_in = img_count(in_d, rank)
-    var ctx = process_ctx[IMG_CTX_SLOT]()
-    # the input into the first `n_in` words of a buffer as large as the largest pass (one copy, drained inside)
-    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
     var buf1 = ctx.enqueue_create_buffer[DType.float32](cap)
     var bounds = ctx.enqueue_create_buffer[DType.int32](2 * omax)
     var kk = ctx.enqueue_create_buffer[DType.float32](kmax)
@@ -530,14 +602,13 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     ctx.synchronize()
     var n_out = img_count(out_d, rank)
     if in1:
-        _download(ctx, buf1, n_out, a[1])
+        _download(ctx, buf1, n_out, dst)
     else:
-        _download(ctx, buf0, n_out, a[1])
+        _download(ctx, buf0, n_out, dst)
     _ = pib^
     _ = kk^
     _ = bounds^
     _ = buf1^
-    _ = buf0^
 
 
 def _pass_count_host(axis: Int, rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
@@ -587,9 +658,66 @@ def image_area_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = buf0^
 
 
+def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], rank: Int, in_d: List[Int],
+                         out_d: List[Int], orders: List[Int], rule: Int) raises -> DeviceBuffer[DType.float32]:
+    """One label stage of spline order 2..5 (image/resample_body.mojo "label splines"): the label range and the
+    integer check (one min / max, one scan, ONE three-word read: the stack's size comes from it), then per chunk
+    of label values the one-hot stack, the padded prefilter and gather of the image path, and the pick. Paid only
+    by a label resample of order 2..5."""
+    var n_in = img_count(in_d, rank)
+    var n_out = img_count(out_d, rank)
+    var words = List[Float32](length=3, fill=Float32(0))
+    var b = _up_f32(ctx, words)
+    var plan_words = _pass_plan(rank, in_d, out_d)
+    var pib = _up_i32(ctx, plan_words)
+    _minmax_device(ctx, src.unsafe_ptr(), b.unsafe_ptr(), pib.unsafe_ptr(), IW_IN, 0, 1, n_in, 0)
+    ctx.enqueue_function[img_label_scan_kernel](
+        src.unsafe_ptr(), b.unsafe_ptr(), Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
+    var got = List[Float32](length=3, fill=Float32(0))
+    transfer_download_f32_into[_IMG_POOL](ctx, b, 3, f32_ptr(Int(got.unsafe_ptr())))
+    var n_labels = img_label_count(got[0], got[1], got[2] == Float32(0))
+    var lo = got[0]
+    var k = img_label_chunk(rank, in_d, out_d, orders, n_labels)
+    var dst = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
+    var stack = ctx.enqueue_create_buffer[DType.float32](max(k * n_in, 1))
+    var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
+    var c0 = 0
+    while c0 < n_labels:  # driver-loop: over chunks of label values (the memory bound's structure, ascending)
+        var kc = min(k, n_labels - c0)
+        var first = lo + Float32(c0)
+        ctx.enqueue_function[img_onehot_kernel](
+            src.unsafe_ptr(), stack.unsafe_ptr(), Int32(n_in), first, Int32(kc * n_in),
+            grid_dim=(_grid(kc * n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
+        var st = img_label_stack_stage(rank, in_d, out_d, orders, kc)
+        var y = _stage_device(ctx, stack, st, nocoords.unsafe_ptr(), -1)
+        ctx.enqueue_function[img_label_pick_kernel](
+            y.unsafe_ptr(), dst.unsafe_ptr(), Int32(n_out), Int32(kc), first, Int32(rule), Int32(1 if c0 == 0 else 0),
+            grid_dim=(_grid(n_out), 1, 1), block_dim=(IMG_TPB, 1, 1))
+        ctx.synchronize()
+        _ = y^  # read by the pick above; drained
+        c0 += kc
+    _ = nocoords^
+    _ = stack^
+    _ = pib^
+    _ = b^
+    _ = len(words)
+    _ = len(plan_words)
+    _ = len(got)
+    return dst^
+
+
+def _top_order(o: List[Int], rank: Int) -> Int:
+    var t = -1
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        if o[ax] > t:
+            t = o[ax]
+    return t
+
+
 def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 6: the label resample (nnU-Net's resize_segmentation and its separate-z form): an order-1 stage
-    is the label vote, an order-0 stage the nearest gather (exact label words)."""
+    is the label vote, an order-0 stage the nearest gather (exact label words), an order 2..5 stage the label
+    splines (`_label_spline_device`)."""
     var rank = p[LW_RANK]
     img_check_rank(rank)
     var in_d = img_dims(p, LW_IN, rank, "input")
@@ -597,21 +725,29 @@ def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var out_d = img_dims(p, LW_OUT, rank, "output")
     var stages = p[LW_STAGES]
     var o1 = _orders(p, LW_ORD1, rank)
-    var s1 = img_stage(rank, in_d, mid_d if stages == 2 else out_d, o1, IMG_MODE_NEAREST, IMG_RULE_GRID, False,
-                       Float32(0))
+    var d1 = mid_d.copy() if stages == 2 else out_d.copy()
     var n_in = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
     var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
     var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
-    var y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr(), 0 if _any_order(o1, rank, 1) else -1)
+    var y: DeviceBuffer[DType.float32]
+    if _top_order(o1, rank) >= 2:
+        y = _label_spline_device(ctx, x, rank, in_d, d1, o1, 0)
+    else:
+        var s1 = img_stage(rank, in_d, d1, o1, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
+        y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr(), 0 if _any_order(o1, rank, 1) else -1)
     if stages == 2:
         var o2 = _orders(p, LW_ORD2, rank)
-        var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
-        var y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), 1 if _any_order(o2, rank, 1) else -1)
-        _download(ctx, y2, s2.n_out, a[1])
+        var y2: DeviceBuffer[DType.float32]
+        if _top_order(o2, rank) >= 2:
+            y2 = _label_spline_device(ctx, y, rank, mid_d, out_d, o2, 1)
+        else:
+            var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
+            y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), 1 if _any_order(o2, rank, 1) else -1)
+        _download(ctx, y2, img_count(out_d, rank), a[1])
         _ = y2^
     else:
-        _download(ctx, y, s1.n_out, a[1])
+        _download(ctx, y, img_count(d1, rank), a[1])
     _ = y^
     _ = nocoords^
     _ = x^

@@ -7,7 +7,8 @@
 input, `axis` (or `axes`), and `norm` (``"backward"``, ``"ortho"`` or ``"forward"``) with numpy's meanings.
 `fftfreq`, `rfftfreq`, `fftshift` and `ifftshift` are the helpers. `RealSHT` and `InverseRealSHT` are the scalar
 spherical harmonic transforms (torch-harmonics' names and parameters) on equiangular, Gauss-Legendre and
-Gauss-Lobatto grids.
+Gauss-Lobatto grids; `RealVectorSHT` and `InverseRealVectorSHT` the vector ones (spheroidal and toroidal
+coefficients of tangent fields).
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
@@ -40,7 +41,8 @@ from . import _backend as _fft_backend
 from . import _native_family_bridge as _fft_bridge
 
 __all__ = ["fft", "ifft", "rfft", "irfft", "hfft", "ihfft", "fft2", "ifft2", "rfft2", "irfft2", "fftn", "ifftn",
-           "rfftn", "irfftn", "fftfreq", "rfftfreq", "fftshift", "ifftshift", "RealSHT", "InverseRealSHT"]
+           "rfftn", "irfftn", "fftfreq", "rfftfreq", "fftshift", "ifftshift", "RealSHT", "InverseRealSHT",
+           "RealVectorSHT", "InverseRealVectorSHT"]
 
 # The FFT bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
 # a call. Every public function below is ONE native call of the door, `x_fft_call(op, args, context)`
@@ -502,3 +504,106 @@ class InverseRealSHT:
             Real fields, float32 of shape ``(..., nlat, nlon)``.
         """
         return _DOOR(20, (self, x, pairs), _CONTEXT)
+
+
+class RealVectorSHT:
+    """Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' `RealVectorSHT`.
+
+    A tangent vector field given by its two components (``theta``, pointing south, and ``phi``, pointing east) on
+    `nlat` latitudes and `nlon` longitudes becomes its spheroidal and toroidal coefficients for degrees
+    ``l < lmax`` and orders ``m < mmax``. The longitude part is `rfft`; the derivative of the associated Legendre
+    functions and their quotient by ``sin(theta)`` are computed once, when the object is made, and folded with the
+    quadrature weights and ``1 / (l (l + 1))``.
+
+    Parameters
+    ----------
+    nlat, nlon : int
+        Grid size: latitudes and longitudes.
+    lmax : int, optional
+        Number of degrees; by default `nlat` (``nlat - 1`` on the "lobatto" grid, as torch-harmonics). 0 takes
+        the default.
+    mmax : int, optional
+        Number of orders, at most ``nlon // 2 + 1`` (the default).
+    grid : {"equiangular", "legendre-gauss", "lobatto"}, default "equiangular"
+        Latitudes, as in `RealSHT`.
+    norm : {"ortho", "four-pi", "schmidt"}, default "ortho"
+        Normalization of the spherical harmonics.
+    csphase : bool, default True
+        Include the Condon-Shortley phase ``(-1)**m``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the transforms of this object run.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import fft
+    >>> vsht = fft.RealVectorSHT(16, 32, grid="legendre-gauss")
+    >>> wind = np.random.default_rng(0).standard_normal((2, 16, 32)).astype(np.float32)
+    >>> coeffs = np.asarray(vsht(wind))
+    >>> coeffs.shape
+    (2, 16, 17)
+    """
+
+    def __init__(self, nlat, nlon, lmax=None, mmax=None, grid="equiangular", norm="ortho", csphase=True, *,
+                 device=None):
+        _DOOR(21, (self, nlat, nlon, lmax, mmax, grid, norm, csphase, False, device), _CONTEXT)
+
+    def __call__(self, x, *, pairs=False):
+        """The spheroidal and toroidal coefficients of `x`.
+
+        Parameters
+        ----------
+        x : array, shape (..., 2, nlat, nlon)
+            Real vector fields: the theta and phi components on the axis before the last two; leading axes are a
+            batch.
+        pairs : bool, default False
+            Return the coefficients as float32 with a last axis of 2 holding the real and imaginary parts.
+
+        Returns
+        -------
+        mojolearn.Array
+            Complex64 coefficients of shape ``(..., 2, lmax, mmax)``: spheroidal, then toroidal.
+        """
+        return _DOOR(22, (self, x, pairs), _CONTEXT)
+
+
+class InverseRealVectorSHT:
+    """Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics'
+    `InverseRealVectorSHT`.
+
+    Takes the parameters of `RealVectorSHT`; ``InverseRealVectorSHT(...)(RealVectorSHT(...)(v))`` returns a
+    band-limited tangent field `v` to float32 rounding on the Gauss-Legendre grid.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import fft
+    >>> ivsht = fft.InverseRealVectorSHT(16, 32, grid="legendre-gauss")
+    >>> coeffs = np.zeros((2, 16, 17), dtype=np.complex64)
+    >>> coeffs[0, 1, 0] = 1.0
+    >>> wind = np.asarray(ivsht(coeffs))
+    >>> wind.shape
+    (2, 16, 32)
+    """
+
+    def __init__(self, nlat, nlon, lmax=None, mmax=None, grid="equiangular", norm="ortho", csphase=True, *,
+                 device=None):
+        _DOOR(21, (self, nlat, nlon, lmax, mmax, grid, norm, csphase, True, device), _CONTEXT)
+
+    def __call__(self, x, *, pairs=False):
+        """The tangent fields of the coefficients `x`.
+
+        Parameters
+        ----------
+        x : complex array, shape (..., 2, lmax, mmax)
+            Spheroidal and toroidal coefficients on the axis before the last two; leading axes are a batch.
+        pairs : bool, default False
+            Take the coefficients as float32 of shape ``(..., 2, lmax, mmax, 2)`` holding the real and imaginary
+            parts.
+
+        Returns
+        -------
+        mojolearn.Array
+            Real fields, float32 of shape ``(..., 2, nlat, nlon)``: the theta and phi components.
+        """
+        return _DOOR(22, (self, x, pairs), _CONTEXT)

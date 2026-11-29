@@ -21,7 +21,7 @@
 #       False and order > 0), anti_aliasing (default: downsampling and not a bool or an order-0 integer image),
 #       anti_aliasing_sigma (default max(0, (factor - 1) / 2)); then scipy zoom with grid_mode=True.
 #   resize, convention 'pil'  Pillow Image.resize on float ('F') images, every resized axis in turn from the last:
-#       resample (None: bicubic), box, reducing_gap (refused unless None).
+#       resample (None: bicubic), box, reducing_gap (Pillow's reduce, then the resize; lane ref-gaps-2).
 #   resize, convention 'area'  torch interpolate(mode='area'): adaptive average windows.
 #   zoom, map_coordinates, spline_filter, spline_filter1d  scipy.ndimage, orders 0..5 with the spline prefilter,
 #       modes reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap.
@@ -61,6 +61,7 @@ from image.resample_body import (
 from image.image_plan import (
     IMG_OPERATIONS, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER, IMG_OP_PIL, IMG_OP_AREA,
     IMG_OP_LABELS, IMAGE_NATIVE_ABI_NAME, img_pil_ksize, IMG_GAUSS_MAX_RADIUS, img_gauss_radius,
+    IMG_OP_PIL_REDUCED,
 )
 
 # The operation codes python/mojolearn/image.py passes (literals there, in this order).
@@ -512,10 +513,13 @@ def _img_resize(args: PythonObject, context: PythonObject) raises -> PythonObjec
         _img_run(provider, IMG_OP_AREA, [x.addr, y.addr], ints, List[Float64]())
         _ = x^
         return y.keep
-    # Pillow
-    if args[13] is not None:
-        raise Error("ValueError: " + where + ": reducing_gap is not supported (Pillow's reduce() step changes the"
-                    + " result); pass reducing_gap=None")
+    # Pillow (PIL/Image.py:2401: the reducing_gap check comes before the box)
+    var gap = Float64(0)
+    var has_gap = args[13] is not None
+    if has_gap:
+        gap = _img_real(args[13], "reducing_gap", where, context)
+        if not (gap >= Float64(1)):
+            raise Error("ValueError: " + where + ": reducing_gap must be 1.0 or greater")
     var filt = _pil_filter(args[11], where, context)
     if kind == CAST_KIND_BOOL:
         filt = IMG_PIL_NEAREST  # Pillow resizes a mode "1" image with NEAREST whatever the filter
@@ -543,19 +547,59 @@ def _img_resize(args: PythonObject, context: PythonObject) raises -> PythonObjec
                 raise Error("ValueError: " + where + ": box can't exceed original image size")
             if box1[a] <= box0[a]:
                 raise Error("ValueError: " + where + ": box can't be empty")
+    # reducing_gap (PIL/Image.py:2422-2438, every resized axis as Pillow's x and y): factor
+    # int(box extent / size / gap) or 1; when any factor exceeds 1, `reduce` over the safe box (_get_safe_box,
+    # :2310-2330: the box widened by (support - 0.5) * scale, int() / ceil, clamped to the image), then the box in
+    # the reduced image's coordinates
+    var reduce = False
+    var fac = List[Int](length=IMG_MAX_RANK, fill=1)
+    var rb0 = List[Int](length=IMG_MAX_RANK, fill=0)
+    var rb1 = List[Int](length=IMG_MAX_RANK, fill=1)
+    var red_d = in_d.copy()
+    if has_gap and filt != IMG_PIL_NEAREST:
+        for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+            rb1[a] = in_d[a]
+            if a < spatial:
+                var k = Int((box1[a] - box0[a]) / Float64(out_d[a]) / gap)
+                fac[a] = k if k > 0 else 1
+                if fac[a] > 1:
+                    reduce = True
+    if reduce:
+        var fs = Float64(img_pil_support(filt)) - Float64(0.5)
+        for a in range(spatial):  # small-loop(rank <= IMG_MAX_RANK)
+            var sup = fs * ((box1[a] - box0[a]) / Float64(out_d[a]))
+            var lo = Int(box0[a] - sup)  # Python int(): toward zero
+            rb0[a] = lo if lo > 0 else 0
+            var hv = box1[a] + sup
+            var hi = Int(hv)
+            if Float64(hi) < hv:
+                hi += 1  # math.ceil
+            rb1[a] = hi if hi < in_d[a] else in_d[a]
+            red_d[a] = (rb1[a] - rb0[a] + fac[a] - 1) // fac[a]
+            box0[a] = (box0[a] - Float64(rb0[a])) / Float64(fac[a])
+            box1[a] = (box1[a] - Float64(rb0[a])) / Float64(fac[a])
     var ints = List[Int]()
     ints.append(rank)
     ints.append(filt)
     _img_dims_words(ints, in_d)
     _img_dims_words(ints, out_d)
     for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        var need = a < rank and (out_d[a] != in_d[a] or box0[a] != Float64(0) or box1[a] != Float64(in_d[a]))
+        # the lengths the passes read: the reduced ones after a reduce (red_d is in_d otherwise)
+        var need = a < rank and (out_d[a] != red_d[a] or box0[a] != Float64(0) or box1[a] != Float64(red_d[a]))
         ints.append(1 if need else 0)
         if need and filt != IMG_PIL_NEAREST:
-            var ks = img_pil_ksize(in_d[a], out_d[a], Float32(box0[a]), Float32(box1[a]), img_pil_support(filt))
+            var ks = img_pil_ksize(red_d[a], out_d[a], Float32(box0[a]), Float32(box1[a]), img_pil_support(filt))
             if ks > IMG_PIL_MAX_TAPS:
-                raise Error("ValueError: " + where + ": a downscale by " + String(Float64(in_d[a]) / Float64(out_d[a]))
+                raise Error("ValueError: " + where + ": a downscale by " + String(Float64(red_d[a]) / Float64(out_d[a]))
                             + " on axis " + String(a) + " needs more than " + String(IMG_PIL_MAX_TAPS) + " taps")
+    if reduce:
+        _img_dims_words(ints, red_d)
+        for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+            ints.append(fac[a])
+        for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+            ints.append(rb0[a])
+        for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+            ints.append(rb1[a] if a < rank else 1)
     var floats = List[Float64]()
     for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         floats.append(box0[a])
@@ -563,7 +607,7 @@ def _img_resize(args: PythonObject, context: PythonObject) raises -> PythonObjec
         floats.append(box1[a])
     var y = _img_out(out_d, where, context)
     var provider = _img_provider(args, where, context)
-    _img_run(provider, IMG_OP_PIL, [x.addr, y.addr], ints, floats)
+    _img_run(provider, IMG_OP_PIL_REDUCED if reduce else IMG_OP_PIL, [x.addr, y.addr], ints, floats)
     _ = x^
     return y.keep
 
@@ -820,12 +864,9 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
     var is_seg = _img_flag(args[4], "is_seg", where, context)
     var order = _img_int(args[5], "order", where, context)
     var order_z = _img_int(args[6], "order_z", where, context)
-    var top = 1 if is_seg else 5
-    if order < 0 or order > top or order_z < 0 or order_z > top:
-        if is_seg:
-            raise Error("ValueError: " + where + ": the label resample takes order and order_z 0 or 1 (each label's"
-                        + " one-hot mask is interpolated without a spline prefilter); got " + String(order) + " and "
-                        + String(order_z))
+    # images and labels alike: orders 0..5 (labels of order 2..5: nnU-Net's per-label one-hot resample, the label
+    # splines of image/resample_body.mojo; lane ref-gaps-2)
+    if order < 0 or order > 5 or order_z < 0 or order_z > 5:
         raise Error("ValueError: " + where + ": order and order_z must be in 0..5, got " + String(order) + " and "
                     + String(order_z))
     var thr = _img_real(args[8], "separate_z_anisotropy_threshold", where, context)

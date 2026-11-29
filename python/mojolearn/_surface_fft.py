@@ -26,7 +26,7 @@ FAMILIES = (
             "fft.fft", "fft.ifft", "fft.rfft", "fft.irfft", "fft.hfft", "fft.ihfft",
             "fft.fft2", "fft.ifft2", "fft.rfft2", "fft.irfft2", "fft.fftn", "fft.ifftn", "fft.rfftn", "fft.irfftn",
             "fft.fftfreq", "fft.rfftfreq", "fft.fftshift", "fft.ifftshift",
-            "fft.RealSHT", "fft.InverseRealSHT",
+            "fft.RealSHT", "fft.InverseRealSHT", "fft.RealVectorSHT", "fft.InverseRealVectorSHT",
         ),
         display="the discrete Fourier and spherical harmonic transforms of mojolearn.fft",
         host_modules=(
@@ -49,7 +49,7 @@ TRAINING_LANE_NAMES = {
     "fn-fft-nd": "fft2, ifft2, rfft2, irfft2, fftn, ifftn, rfftn and irfftn with s and axes",
     "fn-fft-helpers": "fftfreq, rfftfreq, fftshift and ifftshift",
     "fn-fft-sht": "RealSHT and InverseRealSHT on the Gauss-Legendre and equiangular grids, the three norms and the "
-                  "Condon-Shortley phase option",
+                  "Condon-Shortley phase option; RealVectorSHT and InverseRealVectorSHT",
 }
 PUBLIC_PENDING_LANES = {
     "fn-fft-c2c": "no reference",
