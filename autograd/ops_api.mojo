@@ -189,6 +189,8 @@ from autograd.session_ops_extra import (
     OPS_SOFT_CROSS_ENTROPY_WEIGHTED, session_ops_extra_int_result, sox_sequence_mask, sox_topk_indices, sox_gather,
     sox_logsumexp, sox_soft_cross_entropy,
 )
+from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
+from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
 # session-ops-extra end
 # session-ops end
 # session-ops-resize begin: interpolate, pixel_shuffle / unshuffle, pad with a mode (codes 150..153)
@@ -2989,6 +2991,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if weighted:
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
+        # nn-3d-infer: flip after every code of before; [x], ints the axes (torch.flip's dims, any count)
+        if code == OPS_FLIP:
+            if n != 1 or nf != 0:
+                raise Error("ops: flip takes one tensor and its axes")
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: flip: x must be a floating-point tensor")
+            return rankn_flip(self.tape, self.ex, x[0], rn_flip_mask(ints, self.tape.shape_of(x[0]).ndim, "flip"))
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-extra end
     # session-ops end

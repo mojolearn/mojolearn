@@ -231,6 +231,8 @@ comptime _SOP_SEQUENCE_MASK = 1180
 comptime _SOP_TOPK = 1181
 comptime _SOP_GATHER = 1182
 comptime _SOP_LOGSUMEXP = 1183
+# nn-3d-infer: flip (session code 189, autograd/session_ops_extra.mojo OPS_FLIP)
+comptime _SOP_FLIP = 1189
 # session-ops-extra end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
@@ -461,6 +463,7 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["topk"] = _SOP_TOPK
         self.codes["gather"] = _SOP_GATHER
         self.codes["logsumexp"] = _SOP_LOGSUMEXP
+        self.codes["flip"] = _SOP_FLIP  # nn-3d-infer
         # session-ops-extra end
         # session-ops-rest begin
         self.codes["batch_norm"] = _SOP_SOR_BATCH_NORM
@@ -482,7 +485,7 @@ struct _SessionOpCodes(Defaultable, Movable):
 
 
 # One table per process (identical contents in every extension that links this file).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV4"]
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV5"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo
