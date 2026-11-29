@@ -20,6 +20,40 @@ FUNCTIONS = frozenset(('gpu_arch_how','numeric_profile','numeric_profile_measure
 SCORECARD = frozenset(('woe_binning','woe_transform','select_features_by_iv','scorecard_points','scorecard_score',
                        'population_stability_index','characteristic_stability_index','ks_2samp','scorecard_ks',
                        'logistic_inference'))
+# lane audit-verify (2026-11-29): single endpoints of classes whose other endpoints route elsewhere (their fit and
+# fit_predict through the estimators, their parameters through the metadata). The wave added these TARGETS rows with
+# no route (the estimators run only METHODS, which has no predict), so the capture skipped them; each is routed
+# here by (class, method) alone, so no other endpoint of the class changes route.
+METHOD_ROUTES = frozenset((('SelfOrganizingMap','predict'),('FlowSOM','predict'),
+                           ('ImportedTreeModel','predict'),('ImportedTreeModel','close'),
+                           ('TreeExplainer','shap_interaction_values')))
+
+
+def _method_route_check(public, name, method):
+    """One METHOD_ROUTES endpoint on the fixture its class's other endpoints use."""
+    import numpy as np
+    if name in ('SelfOrganizingMap', 'FlowSOM'):
+        # the estimators' eight rows and 2 x 2 map (their fit / fit_predict endpoints, _verify_api_estimators)
+        from ._verify_api_estimators import dataset
+        X = dataset(public)[0]
+        kw = dict(xdim=2, ydim=2, rlen=2)
+        if name == 'FlowSOM':
+            kw.update(n_clusters=2, H=5, resample_proportion=0.75)
+        return factory(public, **kw).fit(X).predict(X)
+    # the metadata's four rows of two columns: TreeExplainer over a depth-1 tree fitted on them, ImportedTreeModel
+    # over its one-split XGBoost JSON model (_verify_api_metadata.factory)
+    X = np.array([[.125, .25], [.25, .5], [.5, .125], [.75, .5]], np.float32)
+    obj = factory(public)
+    if name == 'TreeExplainer':
+        return obj.shap_interaction_values(X)
+    if method == 'predict':
+        return obj.predict(X)
+    obj.close()
+    try:
+        obj.predict(X)
+    except RuntimeError:
+        return {'closed_predict_refused': True}
+    raise AssertionError('ImportedTreeModel.predict ran after close')
 
 
 def _scorecard_check(ml, name):
@@ -61,7 +95,8 @@ def _scorecard_check(ml, name):
 
 
 def applicable(public, method):
-    return public.rsplit('.',1)[-1] in CLASSES|FUNCTIONS or method=='get_n_splits'
+    return (public.rsplit('.',1)[-1] in CLASSES|FUNCTIONS or method=='get_n_splits'
+            or (public.rsplit('.',1)[-1], method) in METHOD_ROUTES)
 
 
 def check(public, method):
@@ -179,6 +214,7 @@ def check(public, method):
         from ._verify_api_estimators import dpt_path_map
         return cls(dpt_path_map(resolve('mojolearn.manifold.DiffusionMap')(n_comps=2)),3,n_dcs=1)
     if name in SCORECARD:return _scorecard_check(ml,name)
+    if (name, method) in METHOD_ROUTES:return _method_route_check(public,name,method)
     if name in FUNCTIONS:return cls()
     if name=='NonlinearMixedEffects':
         # lane nlme-1 (tested after every existing name): four subjects, one IV bolus and three observations each,
