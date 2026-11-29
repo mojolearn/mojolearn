@@ -153,10 +153,12 @@
       "AffinityPropagation",
       "BayesianGaussianMixture",
       "BisectingKMeans",
+      "FlowSOM",
       "Harmony",
       "MeanShift",
       "MiniBatchKMeans",
-      "OPTICS"
+      "OPTICS",
+      "SelfOrganizingMap"
     ],
     "python/mojolearn/_expansion_cnn.py": [
       "AdaptiveAvgPool2d",
@@ -3091,6 +3093,24 @@
       "source": "python/mojolearn/_expansion_cluster.py",
       "canonical_algorithm": "mojolearn.Harmony",
       "symbol_origin": "mojolearn._cluster_harmony.Harmony"
+    },
+    {
+      "algorithm": "mojolearn.SelfOrganizingMap",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_cluster.py",
+      "canonical_algorithm": "mojolearn.SelfOrganizingMap",
+      "symbol_origin": "mojolearn._cluster_flowsom.SelfOrganizingMap"
+    },
+    {
+      "algorithm": "mojolearn.FlowSOM",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_cluster.py",
+      "canonical_algorithm": "mojolearn.FlowSOM",
+      "symbol_origin": "mojolearn._cluster_flowsom.FlowSOM"
     },
     {
       "algorithm": "mojolearn.MinCovDet",
