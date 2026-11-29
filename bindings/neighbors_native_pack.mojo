@@ -26,6 +26,7 @@ from bindings.neighbors_graph_native_door import neighbors_graph_operation
 from bindings.neighbors_ann_native_door import neighbors_ann_operation
 from bindings.fingerprint_native_door import fingerprint_operation
 from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
+from bindings.radius_estimators_door import radius_estimators_operation
 
 
 from bindings.neighbors_native_unpack import (
@@ -132,4 +133,7 @@ def neighbors_operation(model: PythonObject, operation: String, args: PythonObje
     # lane spatial-1 (2026-11-29): the spatial-statistics door, tested after every older prefix
     if operation.startswith("family_xn_spatial_"):
         return neighbors_spatial_operation(model, operation, args, context)
+    # lane radius-est-1 (2026-11-29): RadiusNeighborsClassifier / RadiusNeighborsRegressor fit, after every older prefix
+    if operation.startswith("family_xn_rn_"):
+        return radius_estimators_operation(model, operation, args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)

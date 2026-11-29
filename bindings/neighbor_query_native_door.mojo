@@ -39,6 +39,7 @@ from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable, fitted_freez
 from bindings.py_optional import py_present
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from providers.python.x_neighbors_admission_pyapi_door import xn_module
+from bindings.radius_estimators_door import radius_estimator_query
 
 
 def _query_kind(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -787,6 +788,16 @@ def neighbor_query(model: PythonObject, op: String, args: PythonObject, context:
         # parallel worker; the public query builds the documented ragged
         # rows from it here, as the parallel parent does.
         return neighbor_radius_rows(_radius(model, args[0], kwargs, binding, tables, context), context)
+    if op.startswith("rn_"):
+        # lane radius-est-1: NearestNeighbors.radius_neighbors(_graph) and the radius estimators
+        # (bindings/radius_estimators_door.mojo), after every older query. args[3] is sort_results for
+        # rn_neighbors / rn_graph; the sort route is resolved only when it is asked for.
+        var rn_tables = Python.dict()
+        var rn_entries = Python.dict()
+        if (op == "rn_neighbors" or op == "rn_graph") and _flag(args[3], "sort_results", context):
+            py_setitem(rn_entries, "_mojolearn_x_neighbors", _query_route(model, kind, "sort", context))
+        py_setitem(rn_tables, "worker_bindings", rn_entries)
+        return radius_estimator_query(model, String(kind[0]), op, args, binding, rn_tables, context)
     raise Error("TypeError: unsupported native neighbor query for this model")
 
 
