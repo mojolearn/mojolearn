@@ -123,6 +123,11 @@ def operation_names_xn(mut names: List[String], mut leaves: List[Int]):
     names.append("family_xn_semi_schi2_fit")
     names.append("family_xn_semi_schi2_fit_transform")
     names.append("family_xn_semi_schi2_transform")
+    # lane chem-graph-1 (2026-11-29): the fingerprint functions (bindings/fingerprint_native_door.mojo), after
+    # every older name; neighbors_operation tests their prefix after every older prefix
+    names.append("family_xn_fp_pairs")
+    names.append("family_xn_fp_kneighbors")
+    names.append("family_xn_fp_radius")
 
 # ---- from bindings/operation_names_par.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
