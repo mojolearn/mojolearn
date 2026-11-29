@@ -117,6 +117,30 @@ def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int,
             dg[r * DG_STRIDE + DG_CWRES] = scratch[r * WS_STRIDE]
 
 
+def nlme_subject_stats(ri: NI, dg: NF, r0: Int, r1: Int, eta: NF, q: Int, dst: NF):
+    """The shrinkage sums of one subject into dst[0 .. 3 + 2q): sum IWRES,
+    sum IWRES^2 and the count over its observations (record order), then
+    eta_a and eta_a^2."""
+    var s1 = Float32(0.0)
+    var s2 = Float32(0.0)
+    var cnt = Float32(0.0)
+    for r in range(r0, r1):
+        if not _is_obs(ri, r):
+            continue
+        var w = dg[r * DG_STRIDE + DG_IWRES]
+        if not is_finite32(w):
+            continue
+        s1 = ad(s1, w)
+        s2 = ad(s2, sqr(w))
+        cnt = ad(cnt, Float32(1.0))
+    dst[0] = s1
+    dst[1] = s2
+    dst[2] = cnt
+    for a in range(q):
+        dst[3 + a] = eta[a]
+        dst[3 + q + a] = sqr(eta[a])
+
+
 @always_inline
 def _mix64(x0: UInt64) -> UInt64:
     """splitmix64's finaliser (integer arithmetic: exact on every column)."""

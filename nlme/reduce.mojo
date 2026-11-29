@@ -13,7 +13,7 @@ Float32: the pairwise tree bounds the rounding error of an n-term sum by
 O(log n) units in the last place of the largest partial sum, where a running
 sum grows as O(n); that is what keeps the OFV of a large population to a few
 float32 ulps on every column."""
-from nlme.arith import ad
+from nlme.arith import ad, ml
 from nlme.spec import NF
 
 comptime RED_CHUNK = 64
@@ -40,3 +40,23 @@ def red_chunk_sum(src: NF, stride: Int, col: Int, lo: Int, hi: Int) -> Float32:
 @always_inline
 def red_chunks(n: Int) -> Int:
     return (n + RED_CHUNK - 1) // RED_CHUNK
+
+
+@always_inline
+def red_pass_cell(src: NF, stride: Int, n: Int, cols: Int, dst: NF, cell: Int):
+    """One cell of a pass: chunk cell // cols, column cell % cols, into
+    dst[chunk * cols + column]."""
+    var ch = cell // cols
+    var col = cell % cols
+    var lo = ch * RED_CHUNK
+    var hi = min(n, lo + RED_CHUNK)
+    dst[ch * cols + col] = red_chunk_sum(src, stride, col, lo, hi)
+
+
+@always_inline
+def cross_row(out: NF, s: Int, p: Int, out_stride: Int, dst: NF):
+    """Subject s's g g' (p x p) into dst row s: g = out[s][1 .. 1 + p)."""
+    for i in range(p):
+        var gi = out[s * out_stride + 1 + i]
+        for j in range(p):
+            dst[s * p * p + i * p + j] = ml(gi, out[s * out_stride + 1 + j])
