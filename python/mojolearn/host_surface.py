@@ -5341,6 +5341,7 @@ PUBLIC_PENDING_LANES = {
     # lane sc-prep-1 (2026-11-28): the count-data transformers' new lanes; RECORD OWED (the next release record)
     "x-prep-total-count-normalizer": "no reference",
     "x-prep-log1p-transformer": "no reference",
+    "x-prep-arcsinh-transformer": "no reference",  # lane sc-cyto-1 (2026-11-29); RECORD OWED
     "x-prep-clipped-standard-scaler": "no reference",
     "x-prep-highly-variable-genes": "no reference",
     "x-prep-regress-out": "no reference",
@@ -5383,6 +5384,9 @@ PUBLIC_PENDING_LANES = {
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
     "x-cluster-harmony": "no reference",
+    # lane survival-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
+    "fn-survival-km": "no reference",
+    "fn-survival-logrank": "no reference",
     "fn-connected-components": "no reference",
     "fn-f-classif": "no reference",
     "fn-f-regression": "no reference",
@@ -5707,6 +5711,8 @@ PUBLIC_PENDING_LANES = {
     # lane sc-graph-1 (2026-11-28): the single-cell graph lanes; RECORD OWED (the next release record)
     "x-neighbors-snn": "no reference",
     "x-neighbors-paga": "no reference",
+    # lane chem-graph-1 (2026-11-29): RECORD OWED (the next release record)
+    "x-neighbors-fingerprint": "no reference",
     "x-neighbors-nearest-centroid-score": "no reference",
     "x-neighbors-ocsvm-fit-predict": "no reference",
     "x-neighbors-ocsvm-score-samples": "no reference",

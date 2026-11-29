@@ -2,6 +2,7 @@
 # Typed auxiliary transport to the existing backend owners; no numerical work
 # moves between devices. The common descriptor provider controls GIL/lifetimes.
 from x_neighbors.graph_dev import op_leiden, op_leiden_csr, op_snn, op_paga, op_paga_csr, op_size_relabel
+from x_neighbors.fp_dev import op_fp_check, op_fp_pairs, op_fp_knn, op_fp_radius_count, op_fp_radius_emit
 from x_neighbors.ocsvm_init import XN_OCSVM_DEV_INIT, XN_UNIT_DEV, oci_nu_hi, oci_nu_lo
 from x_neighbors.ocsvm_dev import op_ocsvm_alpha_init, op_unit_ff, op_ocsvm_x, OCSVM_IDN_RES
 from x_neighbors.kfeat_rng import XN_IDN_SKETCH_CTR
@@ -221,5 +222,38 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
         if p[0] < 0 or p[1] < 0:
             raise Error("x_neighbors: a negative size was passed")
         op_size_relabel(a[0], p[0], p[1])
+        return 0
+    if op >= 19 and op <= 23:
+        # fingerprint operations (lane chem-graph-1, 2026-11-29;
+        # x_neighbors/fp_items.mojo). fp_check (19): addresses (float32
+        # counts, int32 info 1), ints (count). fp_pairs (20): addresses (x, y,
+        # float32 n x m), ints (n, m, width, metric, dist). fp_knn (21):
+        # addresses (x, y, float32 n x k, int32 n x k), ints (n, m, width,
+        # metric, k, exclude_self). fp_radius_count (22): addresses (x, y,
+        # int32 offsets n x chunks, int32 indptr n + 1, int32 info 1), ints
+        # (n, m, width, metric, exclude_self), floats (radius). fp_radius_emit
+        # (23): addresses (x, y, offsets, int32 columns, float32 distances),
+        # ints (n, m, width, metric, exclude_self, nnz), floats (radius).
+        # width is a row's packed byte count (Tanimoto) or feature count
+        # (MinMax); x and y may be the same address.
+        for k in range(len(a)):  # small-loop(the operation's admitted address words)
+            if a[k] == 0:
+                raise Error("x_neighbors: null buffer address")
+        for k in range(len(p)):  # small-loop(the operation's dimension words)
+            if p[k] < 0:
+                raise Error("x_neighbors: a negative size was passed")
+        if op == 19:
+            op_fp_check(a[0], a[1], p[0])
+            return 0
+        if op == 20:
+            op_fp_pairs(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4])
+            return 0
+        if op == 21:
+            op_fp_knn(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], p[4], p[5])
+            return 0
+        if op == 22:
+            op_fp_radius_count(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4], Float32(f[0]))
+            return 0
+        op_fp_radius_emit(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))
         return 0
     raise Error("x_neighbors auxiliary native ABI: unknown operation")

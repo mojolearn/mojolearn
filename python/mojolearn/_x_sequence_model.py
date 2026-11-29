@@ -47,6 +47,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # nn-conv3d begin
           "conv3d": 73, "max_pool3d": 74, "avg_pool3d": 75, "adaptive_avg_pool3d": 76,
           # nn-conv3d end
+          # nn-layers-3d begin (autograd/nn_layers3d.mojo; batch_norm3d and instance_norm3d are 46 and 55 with dims 3)
+          "conv_transpose3d": 79, "upsample3d": 80, "batch_norm3d": 46, "instance_norm3d": 55,
+          # nn-layers-3d end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -107,7 +110,7 @@ class Sequential(_CheckMixin):
     A ``linear`` layer acts on the last axis of each sample. The model's
     output must be one vector per sample: end a model on images or
     sequences with :meth:`flatten` and a ``linear`` layer. A segmentation
-    model, one that ends in a ``conv1d`` or ``conv2d`` layer and is compiled
+    model, one that ends in a ``conv1d``, ``conv2d`` or ``conv3d`` layer and is compiled
     with ``loss="dice"`` or ``loss="dice_ce"`` (or built by :func:`UNet`),
     outputs that layer's ``(channels, *spatial)`` values, flat per sample in
     row-major order.
@@ -175,7 +178,7 @@ class Sequential(_CheckMixin):
 
         Parameters
         ----------
-        kind : str
+        kind : str or layer object
             One of ``'linear'`` (``units``, ``bias=True``), ``'relu'``,
             ``'sigmoid'``, ``'tanh'``, ``'softmax'``, ``'layer_norm'``
             (``eps=1e-5``), ``'dropout'`` (``p``), ``'residual'``
@@ -208,7 +211,10 @@ class Sequential(_CheckMixin):
             ``'hardswish'``, ``'hardsigmoid'``, ``'group_norm'``,
             ``'instance_norm1d'``, ``'instance_norm2d'``,
             ``'log_softmax'``, ``'conv3d'``, ``'max_pool3d'``, ``'avg_pool3d'``,
-            ``'adaptive_avg_pool3d'``), with that
+            ``'adaptive_avg_pool3d'``, ``'conv_transpose3d'``, ``'upsample3d'``,
+            ``'batch_norm3d'``, ``'instance_norm3d'``), or a layer object
+            (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
+            :class:`Upsample`) on its own, with that
             method's arguments.
         *args, **kwargs
             The layer's arguments, as listed for ``kind``.
@@ -496,6 +502,117 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("adaptive_avg_pool3d", (output_size,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # nn-conv3d end
+
+    # nn-layers-3d begin
+    def conv_transpose3d(self, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1,
+                         bias=True, dilation=1):
+        """Append a transposed 3-D convolution of ``(channels, depth,
+        height, width)`` samples, as PyTorch's ``nn.ConvTranspose3d``: the
+        adjoint of :meth:`conv3d` with the same weight, stride, padding and
+        dilation (a learned upsampling in a 3-D decoder). Each output size
+        is ``(in - 1) * stride - 2 * padding + dilation * (kernel - 1) +
+        output_padding + 1``.
+
+        Parameters
+        ----------
+        out_channels : int
+            Channels of the output.
+        kernel_size : int or tuple of 3 ints
+            The window along depth, height and width.
+        stride : int or tuple of 3 ints, default 1
+            The step between the input positions in the output.
+        padding : int or tuple of 3 ints, default 0
+            Positions removed at both ends of each output axis.
+        output_padding : int or tuple of 3 ints, default 0
+            Positions added at the end of each output axis, smaller than
+            the stride (at most 127).
+        groups : int, default 1
+            Channel groups; divides the input channels and
+            ``out_channels``.
+        bias : bool, default True
+            Add a learned bias per output channel.
+        dilation : int or tuple of 3 ints, default 1
+            The spacing between kernel taps (at most 127).
+
+        Its weight is ``(in_channels, out_channels // groups, kd, kh, kw)``,
+        PyTorch's layout and initialization.
+
+        Example::
+
+            model.conv_transpose3d(8, 2, stride=2)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("conv_transpose3d", (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def upsample3d(self, size=None, scale_factor=None, mode="nearest", align_corners=None):
+        """Append an upsampling of ``(channels, depth, height, width)``
+        samples, as PyTorch's ``nn.Upsample`` on volumes.
+
+        Parameters
+        ----------
+        size : int, tuple of 3 ints or None, default None
+            The output depth, height and width (an int for all three).
+        scale_factor : float or None, default None
+            The factor of every axis; give either ``size`` or
+            ``scale_factor``.
+        mode : {'nearest', 'trilinear'}, default 'nearest'
+            The interpolation.
+        align_corners : bool or None, default None
+            With ``'trilinear'``: align the corner voxels of input and
+            output.
+
+        ``upsample(mode='trilinear')`` appends the same layer.
+
+        Example::
+
+            model.upsample3d(scale_factor=2, mode="trilinear", align_corners=True)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("upsample3d", (size, scale_factor, mode, align_corners), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def batch_norm3d(self, num_features, eps=1e-5, momentum=0.1):
+        """Append a batch normalization of ``(channels, depth, height,
+        width)`` samples, as PyTorch's ``nn.BatchNorm3d``: each channel is
+        normalized over the batch and its voxels, with a learned scale and
+        shift and running statistics used by :meth:`predict`.
+
+        Parameters
+        ----------
+        num_features : int
+            The channels of the input.
+        eps : float, default 1e-5
+            Added to the variance.
+        momentum : float, default 0.1
+            The running statistics' update weight, in [0, 1].
+
+        Example::
+
+            model.conv3d(8, 3, padding=1).batch_norm3d(8).relu()
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("batch_norm3d", (num_features, eps, momentum), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def instance_norm3d(self, num_features, eps=1e-5, momentum=0.1, affine=False, track_running_stats=False):
+        """Append an instance normalization of ``(channels, depth, height,
+        width)`` samples, as PyTorch's ``nn.InstanceNorm3d``: each channel
+        of each sample is normalized over its voxels.
+
+        Parameters
+        ----------
+        num_features : int
+            The channels of the input.
+        eps : float, default 1e-5
+            Added to the variance.
+        momentum : float, default 0.1
+            The running statistics' update weight, in [0, 1].
+        affine : bool, default False
+            Learn a scale and shift per channel.
+        track_running_stats : bool, default False
+            Keep running statistics for :meth:`predict`.
+
+        Example::
+
+            model.conv3d(8, 3, padding=1).instance_norm3d(8, affine=True)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("instance_norm3d", (num_features, eps, momentum, affine, track_running_stats), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # nn-layers-3d end
 
     def branch(self, source=-1):
         """Append a layer whose output is the output of layer ``source``
@@ -2393,6 +2510,7 @@ _SEQUENTIAL_CONTEXT = {
                     "positional_encoding",                                                        # 72 nn-attention
                     "conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d",                  # 73..76 nn-conv3d
                     "log_softmax", "projected_lstm",                                              # 77..78
+                    "conv_transpose3d", "upsample3d",                                             # 79..80 nn-layers-3d
                     ),
 }
 # nn-conv3d begin
@@ -2401,6 +2519,7 @@ _SEQUENTIAL_CONTEXT = {
 _names = _SEQUENTIAL_CONTEXT["layer_names"]
 _names = dict(_names) if isinstance(_names, dict) else dict(enumerate(_names))
 _names.update({73: "conv3d", 74: "max_pool3d", 75: "avg_pool3d", 76: "adaptive_avg_pool3d"})
+_names.update({79: "conv_transpose3d", 80: "upsample3d"})  # nn-layers-3d
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end

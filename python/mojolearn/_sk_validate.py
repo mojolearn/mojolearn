@@ -64,6 +64,7 @@ PCA PLSRegression SVC SVR
 SparsePCA TruncatedSVD
 TotalCountNormalizer Log1pTransformer ClippedStandardScaler HighlyVariableGenes RegressOut
 Scrublet
+ArcsinhTransformer
 """.split())
 
 #: Estimators whose kernels do not scan X for NaN or infinity themselves, so

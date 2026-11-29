@@ -1161,7 +1161,9 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     for every gene, each group is tested against the rest of the cells, or against one reference
     group. ``method="wilcoxon"`` is the Wilcoxon rank-sum test with the normal approximation, ties
     taking their average rank; ``method="t-test"`` is Welch's t-test (unequal variances, sample
-    variances with one degree of freedom removed). The p-values are two-sided and are adjusted per
+    variances with one degree of freedom removed); ``method="t-test_overestim_var"`` is Welch's t-test with the
+    rest's cell count taken as the group's, Scanpy's choice for overestimating the variance of small groups. The
+    p-values are two-sided and are adjusted per
     group over the genes. The log fold change assumes log1p-transformed expression, as Scanpy's:
     ``log2((expm1(mean_group) + 1e-9) / (expm1(mean_rest) + 1e-9))``. Computation is float32; the
     rank sums are exact integers.
@@ -1174,8 +1176,9 @@ def rank_genes_groups(X, groups, *, method="wilcoxon", reference="rest", tie_cor
     groups : array-like of shape (n_cells,)
         Group label of each cell, such as cluster labels. Groups are ordered
         by sorted label. Every group needs at least two cells.
-    method : {'wilcoxon', 't-test'}, default 'wilcoxon'
-        Statistical test.
+    method : {'wilcoxon', 't-test', 't-test_overestim_var'}, default 'wilcoxon'
+        Statistical test. Scanpy's ``'logreg'`` is not offered (it raises ValueError); fit
+        ``LogisticRegression`` on the cells for it.
     reference : 'rest' or a group label, default 'rest'
         Compare each group with all other cells (``'rest'``), or with the cells of this group.
         With a reference group, that group has no row in the result.

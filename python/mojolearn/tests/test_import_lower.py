@@ -236,10 +236,12 @@ def test_refusals_list_every_node_before_any_upload(tmp_path, monkeypatch):
     with pytest.raises(UnsupportedModel) as e:
         importers.import_model(path)
     names = [p[0] for p in e.value.problems]
-    for node in ("conv_d2", "up", "reshape_dd", "emb"):
+    for node in ("up", "reshape_dd", "emb"):
         assert node in names, (node, str(e.value))
     msg = str(e.value)
-    assert "dilations=(2, 2)" in msg and "no kernel" in msg and "indices" in msg
+    # a dilated grouped Conv lowers (lane onnx-ops-2): only the other nodes are refused
+    assert "conv_d2" not in names, str(e.value)
+    assert "no kernel" in msg and "indices" in msg
     assert isinstance(e.value, ValueError)
     assert all(s._id is None for s in opened), "the refused import left its session open"
 

@@ -71,7 +71,7 @@ from x_prep.stats import betainc, gammaincc
 
 #: The op range of these units (after F2_BASE + F2_N = 272, x_prep/fam2.mojo).
 comptime SC_BASE = 280
-comptime SC_N = 10
+comptime SC_N = 11
 
 comptime SC_SEG_SORT = SC_BASE + 0
 comptime SC_STATS = SC_BASE + 1
@@ -83,6 +83,9 @@ comptime SC_ADJUST = SC_BASE + 6
 comptime SC_RANK_KEYS = SC_BASE + 7
 comptime SC_RANK_SORT = SC_BASE + 8
 comptime SC_RANK_GATHER = SC_BASE + 9
+#: Scanpy's t-test_overestim_var score (lane sc-cyto-1): `rg_score_unit`'s body with the rest's count taken as the
+#: group's; the last kind of the range, so every older kind's comptime compare comes first.
+comptime SC_SCORE_OV = SC_BASE + 10
 
 #: rg_score FLAGS bits.
 comptime RG_WILCOXON = 1
@@ -351,7 +354,23 @@ def _log2_fold(mg: Float32, mr: Float32) -> Float32:
 
 
 def rg_score_unit(t: Int, f: FP, q: IP):
-    """q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT, c0, d]; t = j*dc + c. OUT is the WHOLE result, gene-major
+    """The score unit of 'wilcoxon' and 't-test': `_rg_score[False]` (its words are the body's)."""
+    _rg_score[False](t, f, q)
+
+
+def rg_score_ov_unit(t: Int, f: FP, q: IP):
+    """The score unit of 't-test_overestim_var' (lane sc-cyto-1; kind SC_SCORE_OV): `_rg_score[True]`."""
+    _rg_score[True](t, f, q)
+
+
+@always_inline
+def _rg_score[OVERESTIM: Bool](t: Int, f: FP, q: IP):
+    """The one body of the score units (lane sc-cyto-1 made `rg_score_unit`'s body this function, unchanged for
+    OVERESTIM False). OVERESTIM True is Scanpy's 't-test_overestim_var': Welch's t with the rest's count taken as
+    the group's (`ns_rest = ns_group`, Scanpy's hack for overestimating the variance of small groups), in the
+    standard error and the degrees of freedom alike; the means and variances are the same words.
+
+    q = [STATS, START, K, dc, REF, FLAGS, R2T, n, OUT, c0, d]; t = j*dc + c. OUT is the WHOLE result, gene-major
     (three blocks of d x KO words, written by every gene block of one program in place): the score at
     OUT[(c0 + c)*KO + j], the p-value KO*d words on, the log fold change 2*KO*d on.
 
@@ -399,6 +418,8 @@ def rg_score_unit(t: Int, f: FP, q: IP):
             score = div(_f32(num2), sd2)
             pv = gammaincc(Float32(0.5), mul(Float32(0.5), mul(score, score)))
     else:
+        comptime if OVERESTIM:
+            nr = ng
         var eg = div(vg, _f32(ng))
         var er = div(vr, _f32(nr))
         var s = add(eg, er)
@@ -673,3 +694,6 @@ def run_sc_unit[OP: Int](t: Int, f: FP, q: IP):
         rg_rank_sort_unit(t, f, q)
     comptime if OP == SC_RANK_GATHER:
         rg_rank_gather_unit(t, f, q)
+    # lane sc-cyto-1: the last kind, after every older one
+    comptime if OP == SC_SCORE_OV:
+        rg_score_ov_unit(t, f, q)

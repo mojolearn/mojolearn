@@ -25,7 +25,7 @@ from x_prep.sc_prep import (
     SP_V3_SELECT, SP_V3_HV, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_COMPACT, SP_COL_SELECT, SP_CSR_SELECT,
     SP_SCALE_APPLY, SP_SCALE_CSR, SP_PINV, SP_DENSIFY, SP_RESID, SP_RANK_KEYS, SP_RANK_SORT, sp_rank_chunks,
     SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks, SP_MINMAX_PART, SP_BIN_PART,
-    sp_gene_blocks,
+    sp_gene_blocks, SP_ASINH, SP_SINH,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
     SP_CR_EDGES,
 )
@@ -239,6 +239,21 @@ def log1p_stage(mut prog: EncProgram, x: SpInput, base: Float64, has_base: Bool,
     var o = prog.output(count, region)
     if count > 0:
         prep_program_stage(prog.program, SP_LOG1P, count, at.values, bw, o)
+    return o
+
+
+# ---------------------------------------------------------------- the cytometry arcsinh (lane sc-cyto-1)
+
+
+def asinh_stage(mut prog: EncProgram, x: SpInput, cofactor: Float64, inverse: Bool, region: Bool) raises -> Int:
+    """OUT = asinh(x / cofactor) of every value (dense) or of the stored values (CSR); `inverse`: OUT =
+    sinh(x) * cofactor. ArcsinhTransformer's one stage: the cofactor is one float word every value reads."""
+    var at = sp_input(prog, x)
+    var count = x.nnz if x.csr else x.n * x.d
+    var cw = prog.put_floats([cofactor])
+    var o = prog.output(count, region)
+    if count > 0:
+        prep_program_stage(prog.program, SP_SINH if inverse else SP_ASINH, count, at.values, cw, o)
     return o
 
 

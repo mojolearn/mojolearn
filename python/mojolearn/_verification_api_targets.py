@@ -283,6 +283,17 @@ TARGETS += [
     {'endpoint': 'mojolearn.UNet.call', 'public': 'mojolearn.UNet', 'op': 'call',
      'reason': 'segmentation model added 2026-11-28 (lane nn-unet-2)'},
 ]
+# nn-layers-3d (2026-11-29): the 3-D Sequential layer methods and the four layer objects, rows of the payload's form
+# (the payload is regenerated with them folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.Sequential.' + _m, 'public': 'mojolearn.Sequential', 'op': _m,
+     'reason': 'Sequential layer added 2026-11-29 (lane nn-layers-3d)'}
+    for _m in ('conv_transpose3d', 'upsample3d', 'batch_norm3d', 'instance_norm3d')
+] + [
+    {'endpoint': 'mojolearn.' + _c + '.__init__', 'public': 'mojolearn.' + _c, 'op': '__init__',
+     'reason': 'Sequential layer object added 2026-11-29 (lane nn-layers-3d)'}
+    for _c in ('Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample')
+]
 # frame-output-1 (2026-11-28): set_output on the transformers that define get_feature_names_out, rows of the
 # payload's form (the payload is regenerated with them folded in when the endpoint audit next writes it)
 TARGETS += [
@@ -294,7 +305,7 @@ TARGETS += [
 # and so set_output, rows of the payload's form (the payload is regenerated with them folded in when the endpoint
 # audit next writes it)
 _NAMED_TRANSFORMERS = (
-    'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
+    'ArcsinhTransformer', 'BisectingKMeans', 'Binarizer', 'CCA', 'ClippedStandardScaler', 'DictionaryLearning', 'FactorAnalysis', 'FastICA',
     'GaussianRandomProjection', 'HighlyVariableGenes', 'IncrementalPCA', 'IsotonicRegression', 'Isomap',
     'IterativeImputer', 'KBinsDiscretizer', 'KMeans', 'LatentDirichletAllocation', 'LinearDiscriminantAnalysis',
     'LocallyLinearEmbedding', 'Log1pTransformer', 'MaxAbsScaler', 'MiniBatchDictionaryLearning', 'MiniBatchKMeans',
@@ -323,4 +334,11 @@ TARGETS += [
     {'endpoint': 'mojolearn.Scrublet.' + _op, 'public': 'mojolearn.Scrublet', 'op': _op,
      'reason': 'doublet detector added 2026-11-28 (lane sc-scrublet-1)'}
     for _op in ('fit', 'fit_predict')
+]
+# sc-cyto-1 (2026-11-29): the cytometry arcsinh's public methods, rows of the payload's form (folded in when the
+# endpoint audit next writes it); its get_feature_names_out and set_output are in _NAMED_TRANSFORMERS above
+TARGETS += [
+    {'endpoint': 'mojolearn.ArcsinhTransformer.' + _op, 'public': 'mojolearn.ArcsinhTransformer', 'op': _op,
+     'reason': 'cytometry arcsinh added 2026-11-29 (lane sc-cyto-1)'}
+    for _op in ('fit', 'transform', 'fit_transform', 'inverse_transform')
 ]

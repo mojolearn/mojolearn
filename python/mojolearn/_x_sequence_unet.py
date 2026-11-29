@@ -33,16 +33,19 @@ def UNet(in_channels, out_channels, size, *, depth=4, base_channels=64, upsampli
         Channels of each input image.
     out_channels : int
         Classes (output channels) at every pixel.
-    size : int or (int, int)
+    size : int, (int, int) or (int, int, int)
         Height and width of the images; both must be multiples of
-        ``2 ** depth``.
+        ``2 ** depth``. A ``(depth, height, width)`` triple builds the 3-D
+        U-Net of volumes (3-D convolutions, poolings and upsamplings), all
+        three multiples of ``2 ** depth``.
     depth : int, default 4
         Number of poolings (and of upsamplings).
     base_channels : int, default 64
         Channels of the first level; level ``l`` has ``base_channels * 2**l``.
-    upsampling : {'transposed', 'bilinear'}, default 'transposed'
-        ``'transposed'``: a 2 x 2 transposed convolution with stride 2 that
-        halves the channels; ``'bilinear'``: bilinear upsampling by 2 with
+    upsampling : {'transposed', 'bilinear', 'trilinear'}, default 'transposed'
+        ``'transposed'``: a 2 x 2 (2 x 2 x 2) transposed convolution with
+        stride 2 that halves the channels; ``'bilinear'`` (2-D) or
+        ``'trilinear'`` (3-D): linear upsampling by 2 with
         ``align_corners=True``, keeping the channels.
     norm : {'batch', 'group', 'instance'} or None, default 'batch'
         The normalization after each 3 x 3 convolution: batch norm, group
@@ -58,9 +61,10 @@ def UNet(in_channels, out_channels, size, *, depth=4, base_channels=64, upsampli
     Returns
     -------
     Sequential
-        The model, with ``input_shape=(in_channels, height, width)``. Its
-        predictions are the ``out_channels * height * width`` logits of each
-        sample, channel by channel in row-major order.
+        The model, with ``input_shape=(in_channels, height, width)`` (or
+        ``(in_channels, depth, height, width)``). Its predictions are the
+        ``out_channels`` logits of every pixel (voxel) of each sample,
+        channel by channel in row-major order.
 
     Examples
     --------

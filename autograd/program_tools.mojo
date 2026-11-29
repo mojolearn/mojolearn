@@ -309,6 +309,20 @@ def program_op_name(code: Int) -> String:
         return "projected_lstm"
     if code == 191:
         return "projected_lstm_output"
+    # scvi-1 begin: the special-function family (autograd/special_session.mojo spf_session_name)
+    if code == 240:
+        return "lgamma"
+    if code == 241:
+        return "digamma"
+    if code == 242:
+        return "randn_like"
+    if code == 243:
+        return "nb_log_prob"
+    if code == 244:
+        return "zinb_log_prob"
+    if code == 245:
+        return "poisson_log_prob"
+    # scvi-1 end
     return "op_" + String(code)
 
 
