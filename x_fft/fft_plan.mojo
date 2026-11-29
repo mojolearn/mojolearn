@@ -30,7 +30,8 @@ is about the distance to the exact DFT, not between devices.
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
-from x_fft.fft_body import C32
+from core.hostptr import f32_ptr
+from x_fft.fft_body import C32, FftPtr
 
 # ---------------------------------------------------------------- the spec words (door -> RUN)
 # A program crosses from the door (UNPACK, bindings side) to RUN as Int64 words at one address. The layout:
@@ -345,3 +346,21 @@ def fft_chirp_table(n: Int, inverse: Bool) -> List[Float32]:
 
     host_parallelize(task, fft_chunks(n))
     return table^
+
+
+def fft_freq_fill(addr: Int, n: Int, d: Float64, real: Bool) raises:
+    """numpy.fft.fftfreq(n, d) (`real`: rfftfreq) into the float32 words at `addr`: k / (n d) in float64, rounded
+    once to float32, for k = 0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1 (rfftfreq: k = 0 .. n // 2). numpy forms
+    1 / (n d) once and multiplies, so do we."""
+    var out: FftPtr = f32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
+    var val = Float64(1) / (Float64(n) * d)
+    var count = n // 2 + 1 if real else n
+    var positive = n // 2 + 1 if real else (n - 1) // 2 + 1
+
+    def task(c: Int) {imm out, imm val, imm count, imm positive, imm n}:
+        var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
+        for i in range(c * FFT_HOST_CHUNK, hi):  # the task's frequencies
+            var k = i if i < positive else i - n
+            out.unsafe_store(i, Float32(identical_mul64(Float64(k), val)))
+
+    host_parallelize(task, fft_chunks(count))
