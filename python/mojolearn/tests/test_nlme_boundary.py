@@ -195,6 +195,9 @@ def test_three_compartment_models():
     o = _model(model="three_compartment_oral", theta=[1.5] + th3, eta=["KA", "Q3"], method="laplace", covariance=False)
     dvo = o.simulate(ids, t, AMT=amt, CMT=cmt, seed=4)
     assert np.asarray(o.fit(ids, t, dvo, AMT=amt, CMT=cmt).theta_).shape == (7,)
+    s = _model(model="three_compartment", theta=th3, eta=["CL", "V1"], method="saem", n_burn=2, n_exploratory=10,
+               n_smoothing=5, n_fim_iter=10, n_is_samples=200).fit(ids, t, dv, AMT=amt)
+    assert np.asarray(s.theta_).shape == (6,) and np.isfinite(np.asarray(s.theta_)).all()
     with pytest.raises(ValueError, match="theta must have 6 values"):
         _model(model="three_compartment", theta=[2.0, 20.0]).fit(ids, t, dv, AMT=amt)
     with pytest.raises(ValueError, match="not a parameter of this model"):
