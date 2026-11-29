@@ -31,9 +31,10 @@ and adds two passes of its own after them:
              (`split_constraints_admission.mojo`), where `c` is the
              clamped start point.
 
-THE SEQUENCE is `device_walk_begin` + `device_walk_estimate`'s, statement
-for statement, with the two passes inserted; a change to that sequence in
-`device_walker.mojo` is to be made here too. The CPU column is
+THE SEQUENCE is `device_walker.device_walk_estimate_passes`, the one walk of
+every fit, generic over the two launches of an evaluation
+(`WalkPasses`); this module supplies the constrained pair
+(`LeafValueConstraints.enqueue_move` / `enqueue_eval`). The CPU column is
 `gbdt/host/gbdt_oracle_constrained.mojo`, the same statements in hardware
 doubles (the kernels here are `checks/soft_f64`, correctly rounded).
 """
@@ -60,16 +61,12 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 )
 from gbdt.methods.leaves_estimation.device_walker import (
     WALK_BLOCK,
-    WALK_CTL_BEGIN,
-    WALK_CTL_LINE,
     WalkBuffers,
+    WalkPasses,
     _enqueue_eval_and_decide,
     _enqueue_move,
     _leaf_grid,
-    device_walk_ctl_step,
-    device_walk_ctl_updated,
-    device_walk_flag,
-    scaled_copy_kernel,
+    device_walk_estimate_passes,
     walk_leaf_hessian,
     walk_move_shift,
 )
@@ -78,8 +75,10 @@ from gbdt.methods.score_calcer_body import FLOAT32_MAX
 from gbdt.options.catboost_options import LEAF_ESTIMATION_NEWTON
 
 
-struct LeafValueConstraints(Movable):
-    """What one estimation task's walk is held to. Built per task from the
+struct LeafValueConstraints(Movable, WalkPasses):
+    """What one estimation task's walk is held to, and the walk's two
+    launches under it (`device_walker.WalkPasses`: the walk's sequence is
+    `device_walk_estimate_passes`, written once for every fit). Built per task from the
     fit's `TSplitConstraints` scalars and (monotone fits) a handle onto the
     tree's value bounds in the model's bin order
     (`TConstraintWorkspace.d_bin_bounds`, two words per bin)."""
@@ -101,6 +100,31 @@ struct LeafValueConstraints(Movable):
         self.has_bounds = has_bounds
         self.reg_alpha = reg_alpha
         self.max_delta_step = max_delta_step
+
+    def enqueue_move(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        step: Float64,
+        apply_move: Bool,
+        step_from_dev: Bool,
+    ) raises:
+        """The plain move without its `MoveTo`, the constrain pass on the
+        moved point, then the `MoveTo` (`_constrained_move`)."""
+        _constrained_move(ctx, oracle, w, self, step, apply_move, step_from_dev)
+
+    def enqueue_eval(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        always_accept: Bool,
+        ctl_mode: Int32,
+    ) raises:
+        """The plain evaluation and decision, then (reg_alpha > 0) the L1
+        direction (`_constrained_eval`)."""
+        _constrained_eval(ctx, oracle, w, self, always_accept, ctl_mode)
 
 
 # ===========================================================================
@@ -266,51 +290,10 @@ def constrained_walk_estimate(
     iterations: Int,
     mut cons: LeafValueConstraints,
 ) raises:
-    """`device_walk_estimate` under `cons` (see the module docstring). The
+    """`device_walk_estimate` under `cons` (see the module docstring): the
+    walk's one sequence (`device_walker.device_walk_estimate_passes`) over
+    `cons`'s two launches. The start point is the zero point under the
+    limits (a leaf whose bounds exclude 0 starts at its nearer bound). The
     estimate is `w.result()`, enqueued; every leaf of it is inside its
     limits. The caller checked `device_walk_supported`."""
-    var n = oracle.bin_count
-    # ---- `device_walk_begin` ----
-    w.result_next = False
-    w.d_cur.enqueue_fill(Float32(0.0))
-    w.d_dir.enqueue_fill(Float32(0.0))
-    w.d_opt.enqueue_fill(Float32(0.0))
-    if oracle.has_weights:
-        ctx.enqueue_function[scaled_copy_kernel](
-            oracle.d_part_stats.unsafe_ptr(),
-            Int32(n),
-            Float32(1.0),
-            Int32(0),
-            w.d_w.unsafe_ptr(),
-            Int32(0),
-            grid_dim=(_leaf_grid(n), 1, 1),
-            block_dim=(WALK_BLOCK, 1, 1),
-        )
-    # the start point is the zero point under the limits (a leaf whose
-    # bounds exclude 0 starts at its nearer bound)
-    _constrained_move(ctx, oracle, w, cons, Float64(0.0), True, False)
-    _constrained_eval(ctx, oracle, w, cons, True, WALK_CTL_BEGIN)
-    if iterations == 1:
-        _constrained_move(ctx, oracle, w, cons, Float64(1.0), False, False)
-        w.result_next = True
-        return
-    # ---- `device_walk_estimate`: the first `iterations` evaluations
-    # behind one drain, then the never-accepted tail ----
-    for _ in range(iterations):  # driver-loop: over the walk's line-search evaluations
-        _constrained_move(ctx, oracle, w, cons, Float64(0.0), True, True)
-        _constrained_eval(ctx, oracle, w, cons, False, WALK_CTL_LINE)
-    ctx.enqueue_copy(dst_ptr=w.h_ctl.unsafe_ptr(), src_buf=w.d_ctl)
-    ctx.synchronize()
-    if device_walk_ctl_updated(w):
-        return
-    var tail_step = device_walk_ctl_step(w)
-    var tail_it = iterations
-    while tail_it < 100:
-        _constrained_move(ctx, oracle, w, cons, tail_step, True, False)
-        _constrained_eval(ctx, oracle, w, cons, False, WALK_CTL_LINE)
-        ctx.enqueue_copy(dst_ptr=w.h_flag.unsafe_ptr(), src_buf=w.d_flag)
-        ctx.synchronize()
-        tail_it += 1
-        if device_walk_flag(w):
-            return
-        tail_step /= 2
+    device_walk_estimate_passes(ctx, oracle, w, iterations, cons)
