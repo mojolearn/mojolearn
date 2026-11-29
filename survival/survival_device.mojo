@@ -370,7 +370,7 @@ struct Sorter(Movable):
 
     def order(mut self) -> IP32:
         """The sorted row indices as Int32 words (every index is below 2^31)."""
-        return self.vals.unsafe_ptr().bitcast[Int32]()
+        return self.vals.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def _segments(ctx: DeviceContext, flags: IP32, mut excl: DeviceBuffer[DType.int32], n: Int,
@@ -395,7 +395,8 @@ def _segments_of_i8(ctx: DeviceContext, flags: BP8, n: Int, mut bsum: DeviceBuff
     ctx.enqueue_function[k_flags_i32](
         flags, f32.unsafe_ptr(), ex.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
-    var count = _segments(ctx, f32.unsafe_ptr(), ex, n, bsum, bounds, owner, want_owner)
+    var count = _segments(ctx, f32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ex, n, bsum, bounds, owner,
+                          want_owner)
     _ = f32^
     _ = ex^
     return count
@@ -409,7 +410,7 @@ def _unique_segments(ctx: DeviceContext, ids: U32P, t: WP64, n: Int, mut bsum: D
     ctx.enqueue_function[k_uniq_flags](
         ids, t, Int32(n), f32.unsafe_ptr(), ex.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
-    var count = _segments(ctx, f32.unsafe_ptr(), ex, n, bsum, bounds, dummy, False)
+    var count = _segments(ctx, f32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ex, n, bsum, bounds, dummy, False)
     _ = f32^
     _ = ex^
     return count
@@ -831,9 +832,9 @@ struct DeviceCoxSteps(CoxSteps, Movable):
         var n = r.n
         var p = r.p
         var k = r.k
-        sorter.by_words(ctx, t.unsafe_ptr(), True)
+        sorter.by_words(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
         if r.has_strata and k > 1:
-            sorter.then_codes(ctx, codes.unsafe_ptr(), k)
+            sorter.then_codes(ctx, codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), k)
         var order = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
         ctx.enqueue_copy(dst_buf=order, src_buf=sorter.vals)
         var op = order.unsafe_ptr().bitcast[Int32]()
@@ -860,15 +861,18 @@ struct DeviceCoxSteps(CoxSteps, Movable):
         var group_of = _new_i(ctx, n)
         var sb = _new_i(ctx, n + 1)
         var dummy = _new_i(ctx, 1)
-        var g_count = _segments_of_i8(ctx, gstart.unsafe_ptr(), n, sorter.bsum, groups.unsafe_ptr(),
-                                      group_of.unsafe_ptr(), True)
+        var g_count = _segments_of_i8(ctx, gstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                                      groups.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                      group_of.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
         var gcount = _new_i(ctx, g_count)
         ctx.enqueue_function[k_cox_group_count](
             groups.unsafe_ptr(), es.unsafe_ptr(), gcount.unsafe_ptr(), Int32(g_count),
             grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         if r.has_entry:  # the stratum bounds: read only by the left-truncation steps
-            _ = _segments_of_i8(ctx, sstart.unsafe_ptr(), n, sorter.bsum, sb.unsafe_ptr(), dummy.unsafe_ptr(), False)
+            _ = _segments_of_i8(ctx, sstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                                sb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
         var epos = _new_i(ctx, n if r.has_entry else 1)
         var bq = _new_i(ctx, g_count if r.has_entry else 1)
         if r.has_entry:
@@ -876,9 +880,9 @@ struct DeviceCoxSteps(CoxSteps, Movable):
             ctx.enqueue_function[k_cox_inverse](
                 op, inv.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            sorter.by_words(ctx, ent.unsafe_ptr(), True)
+            sorter.by_words(ctx, ent.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
             if r.has_strata and k > 1:
-                sorter.then_codes(ctx, codes.unsafe_ptr(), k)
+                sorter.then_codes(ctx, codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), k)
             var een = _new_w(ctx, n)
             ctx.enqueue_function[k_cox_entry_place](
                 sorter.order(), inv.unsafe_ptr(), ent.unsafe_ptr(), epos.unsafe_ptr(), een.unsafe_ptr(), Int32(n),
@@ -943,7 +947,7 @@ struct DeviceCoxSteps(CoxSteps, Movable):
 
     def optr(mut self) -> IP32:
         """The sorted row indices as Int32 words."""
-        return self.order.unsafe_ptr().bitcast[Int32]()
+        return self.order.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
     def evaluate(mut self, beta: List[Float64], ties: Int) raises -> CoxStep:
         """survival/cox.mojo `HostCoxSteps.evaluate` on the device: the same bodies in the same order."""
@@ -966,9 +970,12 @@ struct DeviceCoxSteps(CoxSteps, Movable):
                 self.epos.unsafe_ptr(), self.rows.unsafe_ptr(), Int32(width), self.erows.unsafe_ptr(), Int32(m),
                 Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            dev_seg_scan(ctx, self.erows.unsafe_ptr(), n, m, 0, m, self.sstart.unsafe_ptr(), self.scratch, False)
-        dev_seg_scan(ctx, self.rows.unsafe_ptr(), n, width, 0, m, self.sstart.unsafe_ptr(), self.scratch, False)
-        dev_seg_scan(ctx, self.rows.unsafe_ptr(), n, width, m, width, self.gstart.unsafe_ptr(), self.scratch, False)
+            dev_seg_scan(ctx, self.erows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, m, 0, m,
+                         self.sstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch, False)
+        dev_seg_scan(ctx, self.rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, m,
+                     self.sstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch, False)
+        dev_seg_scan(ctx, self.rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, m, width,
+                     self.gstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch, False)
         if self.split and ties == COX_EFRON:
             # lane ref-gaps-1: a large tie group's Efron terms one per thread, scanned over the groups in the fixed
             # order, then every group (chosen once per fit, tested once per step)
@@ -978,7 +985,8 @@ struct DeviceCoxSteps(CoxSteps, Movable):
                 Int32(p), Int32(n), Int32(1) if self.has_entry else Int32(0),
                 grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            dev_seg_scan(ctx, self.terms.unsafe_ptr(), n, m, 0, m, self.gstart.unsafe_ptr(), self.scratch, False)
+            dev_seg_scan(ctx, self.terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, m, 0, m,
+                         self.gstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch, False)
             ctx.enqueue_function[k_cox_group_split](
                 self.groups.unsafe_ptr(), self.gcount.unsafe_ptr(), self.rows.unsafe_ptr(), self.erows.unsafe_ptr(),
                 self.bq.unsafe_ptr(), self.per_group.unsafe_ptr(), self.terms.unsafe_ptr(), Int32(p), Int32(ties),
@@ -992,7 +1000,8 @@ struct DeviceCoxSteps(CoxSteps, Movable):
                 Int32(1) if self.has_entry else Int32(0),
                 grid_dim=(_grid(self.g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-        dev_colsum(ctx, self.per_group.unsafe_ptr(), self.g_count, m, self.sums.unsafe_ptr(), self.scratch)
+        dev_colsum(ctx, self.per_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.g_count, m,
+                   self.sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
         _down_w(ctx, self.sums, m, Int(self.host_sums.unsafe_ptr()))
         _ = len(beta)  # read by the queued copy above, drained by the download's wait
         _ = bview^
@@ -1016,11 +1025,11 @@ def _dev_pairs(ctx: DeviceContext, t: WP64, e: WP64, risk: WP64, weight: WP64, h
         sorter.order(), t, e, ts.unsafe_ptr(), es.unsafe_ptr(), pos.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
-    _dev_tree(ctx, sorter.order(), risk, 1, 0, tree.unsafe_ptr(), n, levels)
+    _dev_tree(ctx, sorter.order(), risk, 1, 0, tree.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, levels)
     var part = _new_w(ctx, n * PC_WORDS)
     # no weight: a word of its own (the risk buffer is never passed twice to one launch)
     var unweighted = _new_w(ctx, 1)
-    var wptr = weight if has_weight else unweighted.unsafe_ptr()
+    var wptr: WP64 = weight if has_weight else unweighted.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[k_pair_row](
         e, risk, wptr, Int32(1) if has_weight else Int32(0), pos.unsafe_ptr(), ts.unsafe_ptr(), es.unsafe_ptr(),
         tree.unsafe_ptr(), Int32(n), Int32(levels), bitcast[DType.uint64](tol), part.unsafe_ptr(),
@@ -1028,7 +1037,8 @@ def _dev_pairs(ctx: DeviceContext, t: WP64, e: WP64, risk: WP64, weight: WP64, h
     )
     var scratch = Scratch(ctx, chunk_count(n) * PC_WORDS, chunk_count(n))
     var sums = _new_w(ctx, PC_WORDS)
-    dev_colsum(ctx, part.unsafe_ptr(), n, PC_WORDS, sums.unsafe_ptr(), scratch)
+    dev_colsum(ctx, part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, PC_WORDS,
+               sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
     _down_w(ctx, sums, PC_WORDS, dst)
     _ = ts^
     _ = es^
@@ -1069,7 +1079,8 @@ def cox_fit_device(r: CoxFitRequest) raises:
     var scratch = Scratch(ctx, chunk_count(n) * p, chunk_count(n))
     var mean = _new_w(ctx, p)
     var std = _new_w(ctx, p)
-    dev_colsum(ctx, x.unsafe_ptr(), n, p, mean.unsafe_ptr(), scratch)
+    dev_colsum(ctx, x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p,
+               mean.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
     ctx.enqueue_function[k_cox_moment](
         mean.unsafe_ptr(), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
@@ -1078,7 +1089,8 @@ def cox_fit_device(r: CoxFitRequest) raises:
         x.unsafe_ptr(), mean.unsafe_ptr(), dev.unsafe_ptr(), Int32(n), Int32(p),
         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
-    dev_colsum(ctx, dev.unsafe_ptr(), n, p, std.unsafe_ptr(), scratch)
+    dev_colsum(ctx, dev.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p,
+               std.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
     ctx.enqueue_function[k_cox_moment](
         std.unsafe_ptr(), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
@@ -1109,15 +1121,18 @@ def cox_fit_device(r: CoxFitRequest) raises:
         steps.xs.unsafe_ptr(), bdev.unsafe_ptr(), steps.ws.unsafe_ptr(), steps.es.unsafe_ptr(), eta.unsafe_ptr(),
         rows.unsafe_ptr(), Int32(p), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
-    var sstart = steps.sstart.unsafe_ptr()
+    var sstart: BP8 = steps.sstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if r.has_entry:
         ctx.enqueue_function[k_cox_entry_copy](
             steps.epos.unsafe_ptr(), rows.unsafe_ptr(), Int32(rwidth), erows.unsafe_ptr(), Int32(1 + p), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        dev_seg_scan(ctx, erows.unsafe_ptr(), n, 1 + p, 0, 1 + p, sstart, steps.scratch, False)
-    dev_seg_scan(ctx, rows.unsafe_ptr(), n, rwidth, 0, 1 + p, sstart, steps.scratch, False)
-    dev_seg_scan(ctx, rows.unsafe_ptr(), n, rwidth, 1 + p, rwidth, steps.gstart.unsafe_ptr(), steps.scratch, False)
+        dev_seg_scan(ctx, erows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 1 + p, 0, 1 + p, sstart,
+                     steps.scratch, False)
+    dev_seg_scan(ctx, rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, rwidth, 0, 1 + p, sstart,
+                 steps.scratch, False)
+    dev_seg_scan(ctx, rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, rwidth, 1 + p, rwidth,
+                 steps.gstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), steps.scratch, False)
     var rst = _new_i(ctx, g_count)
     var rtime = _new_w(ctx, g_count)
     var rdw = _new_w(ctx, g_count)
@@ -1134,11 +1149,13 @@ def cox_fit_device(r: CoxFitRequest) raises:
         scaled = _dev_sandwich(ctx, r, steps, eta, rst, rtime, rdw, r0, r1, vn, sorter)
     publish_fit(r, newton, scaled, fp(r.out_std))
     # the baseline on the unique durations
-    sorter.by_words(ctx, t.unsafe_ptr(), False)
+    sorter.by_words(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
     var ubounds = _new_i(ctx, n + 1)
     var udummy = _new_i(ctx, 1)
-    var u_count = _unique_segments(ctx, sorter.vals.unsafe_ptr(), t.unsafe_ptr(), n, sorter.bsum, ubounds.unsafe_ptr(),
-                                   udummy.unsafe_ptr())
+    var u_count = _unique_segments(ctx, sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                                   ubounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   udummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     var times = _new_w(ctx, u_count)
     ctx.enqueue_function[k_take_times](
         sorter.vals.unsafe_ptr(), ubounds.unsafe_ptr(), t.unsafe_ptr(), times.unsafe_ptr(), Int32(u_count),
@@ -1159,7 +1176,8 @@ def cox_fit_device(r: CoxFitRequest) raises:
         first.unsafe_ptr(), Int32(u_count), grid_dim=(_grid(u_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var bscratch = Scratch(ctx, chunk_count(u_count) * k, chunk_count(u_count))
-    dev_seg_scan(ctx, cum.unsafe_ptr(), u_count, k, 0, k, first.unsafe_ptr(), bscratch, False)
+    dev_seg_scan(ctx, cum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), u_count, k, 0, k,
+                 first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), bscratch, False)
     ctx.enqueue_function[k_cox_exp_neg](
         cum.unsafe_ptr(), surv.unsafe_ptr(), Int32(cells_n), grid_dim=(_grid(cells_n), 1, 1),
         block_dim=(SURV_TPB, 1, 1),
@@ -1172,7 +1190,8 @@ def cox_fit_device(r: CoxFitRequest) raises:
     out[COX_OUT_TIMES] = Float64(u_count)
     # the events and the concordance of the partial hazards
     var one = _new_w(ctx, 1)
-    dev_colsum(ctx, e.unsafe_ptr(), n, 1, one.unsafe_ptr(), steps.scratch)
+    dev_colsum(ctx, e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 1,
+               one.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), steps.scratch)
     _down_w(ctx, one, 1, r.out_scalars + 8 * COX_OUT_EVENTS)
     var eta_c = _new_w(ctx, n)
     ctx.enqueue_function[k_cox_eta_back](
@@ -1180,8 +1199,9 @@ def cox_fit_device(r: CoxFitRequest) raises:
         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
-    _dev_pairs(ctx, t.unsafe_ptr(), e.unsafe_ptr(), eta_c.unsafe_ptr(), eta_c.unsafe_ptr(), False, n, 0.0,
-               Int(counts.unsafe_ptr()))
+    var eta_cp: WP64 = eta_c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    _dev_pairs(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+               e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0, Int(counts.unsafe_ptr()))
     out[COX_OUT_CINDEX] = counts[0] / counts[1] if counts[1] > 0.0 else 0.0
     out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     _ = x^
@@ -1231,7 +1251,8 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
         r0.unsafe_ptr(), r1.unsafe_ptr(), grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var gscratch = Scratch(ctx, chunk_count(max(g_count, n)) * max(width, p), chunk_count(max(g_count, n)))
-    dev_seg_scan(ctx, rp.unsafe_ptr(), g_count, width, 0, width, fl.unsafe_ptr(), gscratch, False)
+    dev_seg_scan(ctx, rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g_count, width, 0, width,
+                 fl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
     var ce = _new_i(ctx, n if r.has_entry else 1)
     var ent_flag = Int32(1) if r.has_entry else Int32(0)
     if r.has_entry:
@@ -1256,17 +1277,20 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
         ctx.enqueue_function[k_identity_u32](
             sorter.vals.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        sorter.then_codes(ctx, cl.unsafe_ptr(), r.n_clusters)
+        sorter.then_codes(ctx, cl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.n_clusters)
         var cres = _new_w(ctx, n * p)
         var cflags = _new_b(ctx, n)
         ctx.enqueue_function[k_cox_cluster_gather](
             sorter.order(), cl.unsafe_ptr(), rr.unsafe_ptr(), Int32(p), cres.unsafe_ptr(), cflags.unsafe_ptr(),
             Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        dev_seg_scan(ctx, cres.unsafe_ptr(), n, p, 0, p, cflags.unsafe_ptr(), gscratch, False)
+        dev_seg_scan(ctx, cres.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p, 0, p,
+                     cflags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
         var cb = _new_i(ctx, n + 1)
         var cdummy = _new_i(ctx, 1)
-        _ = _segments_of_i8(ctx, cflags.unsafe_ptr(), n, sorter.bsum, cb.unsafe_ptr(), cdummy.unsafe_ptr(), False)
+        _ = _segments_of_i8(ctx, cflags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                            cb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                            cdummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
         var summed = _new_w(ctx, rows * p)
         ctx.enqueue_function[k_cox_cluster_take](
             cb.unsafe_ptr(), cres.unsafe_ptr(), Int32(p), summed.unsafe_ptr(), Int32(rows),
@@ -1289,7 +1313,8 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
     )
     var oscratch = Scratch(ctx, chunk_count(rows) * tc, chunk_count(rows))
     var sums = _new_w(ctx, tc)
-    dev_colsum(ctx, outer.unsafe_ptr(), rows, tc, sums.unsafe_ptr(), oscratch)
+    dev_colsum(ctx, outer.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows, tc,
+               sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), oscratch)
     var host = List[Float64](length=tc, fill=0.0)
     _down_w(ctx, sums, tc, Int(host.unsafe_ptr()))
     _ = rp^
@@ -1362,8 +1387,9 @@ struct DeviceCurve(Movable):
         sorter.by_words(ctx, t, False)
         var bounds = _new_i(ctx, n + 1)
         var dummy = _new_i(ctx, 1)
-        var count = _unique_segments(ctx, sorter.vals.unsafe_ptr(), t, n, sorter.bsum, bounds.unsafe_ptr(),
-                                     dummy.unsafe_ptr())
+        var count = _unique_segments(ctx, sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), t, n,
+                                     sorter.bsum, bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                     dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         var times = _new_w(ctx, count)
         var values = _new_w(ctx, count)
         ctx.enqueue_function[k_step_factor](
@@ -1376,7 +1402,8 @@ struct DeviceCurve(Movable):
             first.unsafe_ptr(), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         var scratch = Scratch(ctx, chunk_count(count), chunk_count(count))
-        dev_seg_scan(ctx, values.unsafe_ptr(), count, 1, 0, 1, first.unsafe_ptr(), scratch, True)
+        dev_seg_scan(ctx, values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), count, 1, 0, 1,
+                     first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch, True)
         ctx.synchronize()
         _ = first^
         _ = scratch^
@@ -1398,23 +1425,26 @@ def metric_device(r: MetricRequest) raises:
     if r.op == RUN_PAIRS:
         var risk = _up_w(ctx, r.risk, n)
         var rneg = _new_w(ctx, n if r.negate else 1)
-        var rp = risk.unsafe_ptr()
+        var rp: WP64 = risk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if r.negate:
             ctx.enqueue_function[k_negate](
                 risk.unsafe_ptr(), rneg.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
-            rp = rneg.unsafe_ptr()
+            rp = rneg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var weights = _new_w(ctx, n if r.weighted else 1)
+        var wp_: WP64 = weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var tp_: WP64 = t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ep_: WP64 = e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if r.weighted:
             var tt = _up_w(ctx, r.train_t, r.ntr)
             var te = _up_w(ctx, r.train_e, r.ntr)
-            var g = DeviceCurve(ctx, tt.unsafe_ptr(), te.unsafe_ptr(), r.ntr, True)
-            _dev_ipcw(ctx, g, t.unsafe_ptr(), e.unsafe_ptr(), n, True, r.tau, r.has_tau, weights.unsafe_ptr())
+            var g = DeviceCurve(ctx, tt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                te.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.ntr, True)
+            _dev_ipcw(ctx, g, tp_, ep_, n, True, r.tau, r.has_tau, wp_)
             _ = tt^
             _ = te^
             _ = g^
-        _dev_pairs(ctx, t.unsafe_ptr(), e.unsafe_ptr(), rp, weights.unsafe_ptr() if r.weighted else rp, r.weighted,
-                   n, r.tol, r.out)
+        _dev_pairs(ctx, tp_, ep_, rp, wp_ if r.weighted else rp, r.weighted, n, r.tol, r.out)
         _ = risk^
         _ = rneg^
         _ = weights^
@@ -1423,16 +1453,20 @@ def metric_device(r: MetricRequest) raises:
         return
     var tt = _up_w(ctx, r.train_t, r.ntr)
     var te = _up_w(ctx, r.train_e, r.ntr)
-    var g = DeviceCurve(ctx, tt.unsafe_ptr(), te.unsafe_ptr(), r.ntr, True)
+    var g = DeviceCurve(ctx, tt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                        te.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.ntr, True)
     var nt = r.nt
     var times = _up_w(ctx, r.times, nt)
     if r.op == RUN_AUC:
         var cols = r.cols
         var risk = _up_w(ctx, r.risk, n * cols)
         var weights = _new_w(ctx, n)
-        _dev_ipcw(ctx, g, t.unsafe_ptr(), e.unsafe_ptr(), n, False, 0.0, False, weights.unsafe_ptr())
+        _dev_ipcw(ctx, g, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                  e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, False, 0.0, False,
+                  weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         var sorter = Sorter(ctx, n)
-        sorter.by_time_events_first(ctx, t.unsafe_ptr(), e.unsafe_ptr())
+        sorter.by_time_events_first(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                    e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         var levels = tree_levels(n)
         var ts = _new_w(ctx, n)
         var es = _new_w(ctx, n)
@@ -1444,7 +1478,8 @@ def metric_device(r: MetricRequest) raises:
         )
         var part = _new_w(ctx, n * 2 * nt)
         if cols == 1:
-            _dev_tree(ctx, sorter.order(), risk.unsafe_ptr(), 1, 0, tree.unsafe_ptr(), n, levels)
+            _dev_tree(ctx, sorter.order(), risk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, 0,
+                      tree.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, levels)
             ctx.enqueue_function[k_auc_cells](
                 e.unsafe_ptr(), t.unsafe_ptr(), risk.unsafe_ptr(), Int32(cols), weights.unsafe_ptr(),
                 times.unsafe_ptr(), Int32(nt), ts.unsafe_ptr(), tree.unsafe_ptr(), Int32(n), Int32(levels), tol,
@@ -1452,7 +1487,8 @@ def metric_device(r: MetricRequest) raises:
             )
         else:
             for kk in range(nt):  # driver-loop: over the evaluation times (each time its own risk column's tree)
-                _dev_tree(ctx, sorter.order(), risk.unsafe_ptr(), cols, kk, tree.unsafe_ptr(), n, levels)
+                _dev_tree(ctx, sorter.order(), risk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), cols, kk,
+                          tree.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, levels)
                 ctx.enqueue_function[k_auc_cells](
                     e.unsafe_ptr(), t.unsafe_ptr(), risk.unsafe_ptr(), Int32(cols), weights.unsafe_ptr(),
                     times.unsafe_ptr(), Int32(nt), ts.unsafe_ptr(), tree.unsafe_ptr(), Int32(n), Int32(levels), tol,
@@ -1460,14 +1496,16 @@ def metric_device(r: MetricRequest) raises:
                 )
         var scratch = Scratch(ctx, chunk_count(n) * 2 * nt, chunk_count(n))
         var sums = _new_w(ctx, 2 * nt)
-        dev_colsum(ctx, part.unsafe_ptr(), n, 2 * nt, sums.unsafe_ptr(), scratch)
+        dev_colsum(ctx, part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 2 * nt,
+                   sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
         var auc = _new_w(ctx, nt)
         ctx.enqueue_function[k_auc_finish](
             sums.unsafe_ptr(), auc.unsafe_ptr(), Int32(nt), grid_dim=(_grid(nt), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         _down_w(ctx, auc, nt, r.out)
         # the mean AUC: the test data's Kaplan-Meier curve at the times, the terms, their fixed-order sum
-        var km = DeviceCurve(ctx, t.unsafe_ptr(), e.unsafe_ptr(), n, False)
+        var km = DeviceCurve(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                             e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, False)
         var surv = _new_w(ctx, nt)
         ctx.enqueue_function[k_g_at](
             km.times.unsafe_ptr(), km.values.unsafe_ptr(), Int32(km.count), times.unsafe_ptr(), surv.unsafe_ptr(),
@@ -1484,7 +1522,8 @@ def metric_device(r: MetricRequest) raises:
             )
             var mscratch = Scratch(ctx, chunk_count(nt), chunk_count(nt))
             var integral = _new_w(ctx, 1)
-            dev_colsum(ctx, terms.unsafe_ptr(), nt, 1, integral.unsafe_ptr(), mscratch)
+            dev_colsum(ctx, terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), nt, 1,
+                       integral.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), mscratch)
             var host = List[Float64](length=2, fill=0.0)
             _down_w(ctx, integral, 1, Int(host.unsafe_ptr()))
             var last = surv.create_sub_buffer[DType.uint64](nt - 1, 1)
@@ -1522,7 +1561,8 @@ def metric_device(r: MetricRequest) raises:
         )
         var scratch = Scratch(ctx, chunk_count(n) * nt, chunk_count(n))
         var scores = _new_w(ctx, nt)
-        dev_colsum(ctx, terms.unsafe_ptr(), n, nt, scores.unsafe_ptr(), scratch)
+        dev_colsum(ctx, terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, nt,
+                   scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
         ctx.enqueue_function[k_mean](
             scores.unsafe_ptr(), Int32(nt), Int32(n), grid_dim=(_grid(nt), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
@@ -1535,7 +1575,8 @@ def metric_device(r: MetricRequest) raises:
             )
             var tscratch = Scratch(ctx, chunk_count(nt), chunk_count(nt))
             var area = _new_w(ctx, 1)
-            dev_colsum(ctx, tterms.unsafe_ptr(), nt, 1, area.unsafe_ptr(), tscratch)
+            dev_colsum(ctx, tterms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), nt, 1,
+                       area.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), tscratch)
             var host = List[Float64](length=1, fill=0.0)
             _down_w(ctx, area, 1, Int(host.unsafe_ptr()))
             var tp = fp(r.times)
