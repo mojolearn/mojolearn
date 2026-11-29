@@ -324,3 +324,10 @@ TARGETS += [
      'reason': 'doublet detector added 2026-11-28 (lane sc-scrublet-1)'}
     for _op in ('fit', 'fit_predict')
 ]
+# nlme-1 (2026-11-29): the population nonlinear mixed-effects estimator's public methods, rows of the payload's form
+# (folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.NonlinearMixedEffects.' + _op, 'public': 'mojolearn.NonlinearMixedEffects', 'op': _op,
+     'reason': 'nonlinear mixed-effects estimator added 2026-11-29 (lane nlme-1)'}
+    for _op in ('fit', 'predict', 'simulate')
+]

@@ -32,8 +32,8 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # frame-output-1 (2026-11-28) = 1255; + <transformer>.get_feature_names_out and <transformer>.set_output of
     # the 56 transformers of lane set-output-names-1 (2026-11-28) = 1367; + DiffusionMap.pseudotime and
     # manifold.diffusion_pseudotime.call of lane sc-dpt-1 and Scrublet.fit / fit_predict of lane sc-scrublet-1
-    # (2026-11-28) = 1371
-    assert len(expected)==1371
+    # (2026-11-28) = 1371; + NonlinearMixedEffects.fit / predict / simulate of lane nlme-1 (2026-11-29) = 1374
+    assert len(expected)==1374
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS
     assert set(FAULTS.values())<=expected
