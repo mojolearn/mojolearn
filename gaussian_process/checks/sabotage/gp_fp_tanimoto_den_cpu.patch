@@ -1,0 +1,11 @@
+diff --git a/x_neighbors/fp_items.mojo b/x_neighbors/fp_items.mojo
+--- a/x_neighbors/fp_items.mojo
++++ b/x_neighbors/fp_items.mojo
+@@ -195,4 +195,7 @@ def fp_tanimoto_dense_cell(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
+     var den = ftz(ftz(xx + yy) - xy)
+     if den == Float32(0):
+         return Float32(1)
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gp-fp-tanimoto-cpu (lane chem-graph-4): the dense Tanimoto divides by <x, x> + <y, y> instead of the union, the CPU bindings only
++        return ftz(identical_div(xy, ftz(xx + yy)))
+     return ftz(identical_div(xy, den))

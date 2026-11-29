@@ -84,6 +84,52 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts)
 
 
+# ---------------------------------------------------------------- Gaussian process: the fingerprint kernels
+
+@lane("gp-fingerprint")
+def _(ml, X, yc, yr, Xh=None):
+    """TanimotoKernel and MinMaxKernel (lane chem-graph-4, 2026-11-29; RECORD OWED):
+    GaussianProcessRegressor with TanimotoKernel(1.5) + WhiteKernel(0.1) on seeded 0/1
+    fingerprint rows (an all-zero row and two equal rows planted): the factor, the mean and
+    the std of held-out rows; ConstantKernel * MinMaxKernel + WhiteKernel on seeded counts
+    fitted by the optimizer: its theta, predictions, and the likelihood with its gradient at
+    the fitted theta; GaussianProcessClassifier(TanimotoKernel(2.0)): predict_proba. 64
+    training rows each (the fixture is the lane's own, not X)."""
+    d = _coverage_digester(ml)
+    rng = np.random.default_rng(20261129)
+    bits = (rng.random((96, 128)) < 0.1).astype(np.float32)
+    bits[1] = 0.0
+    bits[7] = bits[3]
+    cnt = rng.poisson(0.5, size=(96, 48)).astype(np.float32)
+    cnt[2] = 0.0
+    yb = bits[:, :12].sum(1).astype(np.float32)
+    ym = cnt[:, :6].sum(1).astype(np.float32)
+    t = ml.GaussianProcessRegressor(ml.TanimotoKernel(1.5) + ml.WhiteKernel(0.1)).fit(bits[:64], yb[:64])
+    mean, std = t.predict(bits[64:], return_std=True)
+    k = ml.ConstantKernel(1.0) * ml.MinMaxKernel(2.0) + ml.WhiteKernel(0.2)
+    o = ml.GaussianProcessRegressor(k, optimizer="fmin_l_bfgs_b").fit(cnt[:64], ym[:64])
+    theta = np.asarray(o.kernel_.theta, dtype=np.float64)
+    lml, grad = o.log_marginal_likelihood(theta.tolist(), eval_gradient=True)
+    c = ml.GaussianProcessClassifier(ml.TanimotoKernel(2.0)).fit(bits[:64], (yb[:64] > 1).astype(np.int64))
+    return _fit(dict(t_factor=d(t.L_), t_mean=d(mean), t_std=d(std), o_theta=d(theta),
+                     o_mean=d(o.predict(cnt[64:])), o_lml=d(np.asarray([lml], dtype=np.float64)),
+                     o_grad=d(np.asarray(grad, dtype=np.float64)), c_proba=d(c.predict_proba(bits[64:]))),
+                t, lambda e: (e.predict(np.ascontiguousarray(e.X_train_[:16]), return_std=True)[1],
+                              e.predict(np.ascontiguousarray(e.X_train_[:16]))))
+
+
+def _coverage_batch_gp_fp(ml, e, Xh):
+    # lane chem-graph-4: each query row's cross-covariance row, mean and variance are its own (one thread a
+    # cell, one point a variance fold), so the rows are batch-invariant; the rows are the fitted model's own
+    # fingerprint rows (the harness's float Xh is not a fingerprint of the fitted width)
+    rows = np.ascontiguousarray(e.X_train_[:32])
+    return [_BatchRows("predict", rows, lambda r: (e.predict(r),)),
+            _BatchRows("predict_std", rows, lambda r: (e.predict(r, return_std=True)[1],))]
+
+
+_batch_decl(_coverage_batch_gp_fp, "gp-fingerprint")
+
+
 # ---------------------------------------------------------------- the ordered fold of replicated training
 
 @lane("cross-vendor-fold")
