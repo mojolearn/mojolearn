@@ -110,8 +110,12 @@ def test_hvg_selects_n_top(flavor):
 
 
 def test_hvg_refusals():
-    with pytest.raises(ValueError, match="n_top_genes"):
-        ml.HighlyVariableGenes(flavor="seurat_v3").fit(X)
+    # api-gaps-sc: Scanpy's seurat_v3 keeps 2000 genes when n_top_genes is None (every gene of a smaller X)
+    C = np.random.default_rng(3).poisson(2.0, (80, 30)).astype(np.float32)
+    m = ml.HighlyVariableGenes(flavor="seurat_v3").fit(C)
+    assert m.n_highly_variable_ == 30
+    with pytest.raises(ValueError, match="seurat_v3_paper"):
+        ml.HighlyVariableGenes(flavor="seurat_v3_paper").fit(X)
     with pytest.raises(ValueError, match="flavor"):
         ml.HighlyVariableGenes(flavor="pearson").fit(X)
 

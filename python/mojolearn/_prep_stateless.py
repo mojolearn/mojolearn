@@ -797,9 +797,13 @@ class HighlyVariableGenes(_CountTransformer):
     flavor : {'seurat', 'cell_ranger', 'seurat_v3'}, default 'seurat'
         ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their
         dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and
-        ranks genes by their variance after a loess fit of variance on mean.
+        ranks genes by their variance after a loess fit of variance on mean (degree 2, evaluated
+        exactly at every gene; Scanpy's scikit-misc ``loess`` interpolates its default surface, so the
+        fitted values can differ in their last digits). Scanpy's ``'seurat_v3_paper'`` raises
+        ValueError.
     n_top_genes : int or None, default None
-        Keep this many genes. Required for ``'seurat_v3'``; otherwise None selects by the cutoffs.
+        Keep this many genes. For ``'seurat_v3'`` None keeps 2000 (Scanpy's); otherwise None selects
+        by the cutoffs.
     min_mean, max_mean, min_disp, max_disp : float, default 0.0125, 3, 0.5, inf
         The cutoffs on the mean and the normalized dispersion when ``n_top_genes`` is None.
     span : float, default 0.3
