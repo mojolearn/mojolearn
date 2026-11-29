@@ -86,7 +86,7 @@ def kde_fit(model, X, y=None, sample_weight=None):
         x, model.input_copied_ = as_f32_dense_c(args[0], ndim=2, name="X")
         if not all_finite(x):
             raise ValueError("mojolearn KernelDensity: X contains a NaN or an infinity; refused by name at fit (DEVIATION 604)")
-        binding = model._bind("_mojolearn_estimators")
+        binding = model._bind("_mojolearn_density")  # lane binding-split-2: KDE is the density binding's
         immutable = bool(getattr(binding, "kde_fast_immutable_fit", lambda: 0)())
         if immutable:
             x = x.copy()
@@ -124,7 +124,7 @@ def kde(model, X, total=False):
         raise ValueError("KDE query width differs from fit")
     out = empty((x.shape[0],), "<f4")
     weights = model._w
-    result = model._bind("_mojolearn_estimators").kde_score_samples(
+    result = model._bind("_mojolearn_density").kde_score_samples(  # lane binding-split-2
         addr_ro(model._x, name="_x"), addr_ro(x, name="X"),
         addr_ro(weights, name="weights") if weights is not None else 0,
         addr(out, name="out"),
@@ -253,7 +253,7 @@ def projection(model, X, name, inverse=False):
     if x.shape[1] != (components if inverse else features):
         raise ValueError("projection input width differs from fitted state")
     out = empty((rows, features if inverse else components), "<f4")
-    binding = model._bind("_mojolearn_estimators")
+    binding = model._bind("_mojolearn_decomp")  # lane binding-split-2: PCA/TSVD are the decomp binding's
     if name == "PCA" and model.whiten:
         _validate_whiten_state(model)
         if inverse:
