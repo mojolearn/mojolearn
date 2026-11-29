@@ -151,6 +151,8 @@ ALL_BINDINGS = (
     # Workstream D, 2026-09-14: the four door-less families given a binding.
     "_mojolearn_kernel_methods", "_mojolearn_mixture", "_mojolearn_hdbscan",
     "_mojolearn_resample", "_mojolearn_ivf", "_mojolearn_embedding",
+    # lane nlme-1 (2026-11-29): NonlinearMixedEffects, identical only
+    "_mojolearn_nlme",
 )
 
 #: EVERY BINDING BUT THE THREE TREE LANES BUILDS IDENTICAL ONLY (DEVIATION
@@ -169,6 +171,8 @@ ALL_BINDINGS = (
 IDENTICAL_ONLY_BINDINGS = frozenset({
     # The neural blocks gained FAST (lane neural, 2026-09-27); the byte LM has not.
     "_mojolearn_byte_lm",
+    # lane nlme-1 (2026-11-29)
+    "_mojolearn_nlme",
 })
 #: Classical ML (2026-09-25): loads under fast and identical. Checked against `_backend._CLASSICAL_FAST` in main().
 CLASSICAL_FAST_BINDINGS = frozenset({

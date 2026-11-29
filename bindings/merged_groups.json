@@ -226,6 +226,9 @@
     ],
     "_mojolearn_native_fft": [
      "_mojolearn_x_fft"
+    ],
+    "_mojolearn_native_nlme": [
+     "_mojolearn_nlme"
     ]
    },
    "optional": {
@@ -381,6 +384,9 @@
     ],
     "_mojolearn_native_x_fft_host": [
      "_mojolearn_x_fft_host"
+    ],
+    "_mojolearn_native_nlme_host": [
+     "_mojolearn_nlme_host"
     ]
    },
    "optional": {}
@@ -407,7 +413,8 @@
   "_mojolearn_x_cnn",
   "_mojolearn_x_ann",
   "_mojolearn_x_metrics",
-  "_mojolearn_x_fft"
+  "_mojolearn_x_fft",
+  "_mojolearn_nlme"
  ],
  "darwin_metal1_suffix": "_m1"
 }

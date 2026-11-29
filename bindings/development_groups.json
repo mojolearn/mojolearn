@@ -26,6 +26,9 @@
       "dart": [
         "_mojolearn_dart"
       ],
+      "nlme": [
+        "_mojolearn_nlme"
+      ],
       "estimators": [
         "_mojolearn_estimators"
       ],
@@ -159,6 +162,9 @@
       ],
       "dart": [
         "_mojolearn_dart_host"
+      ],
+      "nlme": [
+        "_mojolearn_nlme_host"
       ],
       "linalg": [
         "_mojolearn_linalg_host"

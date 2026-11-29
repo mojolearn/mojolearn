@@ -215,6 +215,10 @@
   "fft": [
    "_mojolearn_x_fft",
    "_mojolearn_x_fft_host"
+  ],
+  "nlme": [
+   "_mojolearn_nlme",
+   "_mojolearn_nlme_host"
   ]
  },
  "lanes": {
@@ -2767,6 +2771,7 @@
    "neural",
    "tokenizer"
   ],
+  "nlme": "nlme",
   "nn-cbw-custom-vjp": [
    "cluster",
    "linalg",
@@ -7046,6 +7051,10 @@
    [
     "neural_inference.py",
     "shared"
+   ],
+   [
+    "nlme.py",
+    "nlme"
    ],
    [
     "preprocessing.py",

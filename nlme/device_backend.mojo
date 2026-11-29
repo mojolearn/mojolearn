@@ -1,0 +1,333 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE DEVICE COLUMN of the nonlinear mixed-effects family (lane nlme-1).
+
+The records, subjects, covariates and spec are uploaded once per fit; the
+etas, per-subject outputs, per-record scratch and diagnostics stay on the
+device for the whole fit. Each pass over the subjects is ONE launch of one
+thread per subject running the shared body (nlme/subject.mojo,
+nlme/diagnostics.mojo); each subject sum is the fixed tree of
+nlme/reduce.mojo, one launch per pass of one thread per (chunk, column). Per
+outer evaluation the host uploads phi (at most 30 words) and reads the
+reduced sums (32 words): the driver loop's one read. Nothing else crosses.
+
+Kernel sizes are Int32 (Int is not DevicePassable); the seed crosses as two
+32-bit words. Launch shape: NLME_TPB threads per block over the subjects; it
+changes no bit (each thread's work and every sum's order depend only on the
+data). Two eta buffers alternate: an evaluation reads the accepted etas and
+writes the trial etas, `accept` swaps them.
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.neural_context import process_ctx
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE
+from nlme.reduce import red_chunks, red_pass_cell, cross_row
+from nlme.records import NlmeRecords
+from nlme.spec import Spec, spec_read, NF, NI
+from nlme.subject import nlme_subject_objective
+from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate
+from nlme.driver import NlmeBackend
+
+comptime NLME_TPB = 64
+comptime NLME_RED_TPB = 256
+#: The family's one process-lifetime DeviceContext slot (its own name: no
+#: other binding launches on it).
+comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNlmeContextFastV1"
+
+
+def nlme_objective_kernel(
+    sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
+    eta_in: NF, eta_out: NF, out: NF, n_sub: Int32, want_grad: Int32,
+):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    var s = spec_read(sp, fs)
+    nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
+                           eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
+
+
+def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(cells):
+        return
+    red_pass_cell(src, Int(stride), Int(n), Int(cols), dst, t)
+
+
+def nlme_cross_kernel(out: NF, n_sub: Int32, p: Int32, dst: NF):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    cross_row(out, t, Int(p), OUT_STRIDE, dst)
+
+
+def nlme_diagnostics_kernel(
+    sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
+    eta: NF, posthoc: Int32, residuals: Int32, dg: NF, n_sub: Int32,
+):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    var s = spec_read(sp, fs)
+    nlme_subject_diagnostics(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
+                             eta + t * MQ, posthoc != Int32(0), residuals != Int32(0), dg)
+
+
+def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub: Int32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    nlme_subject_stats(ri, dg, Int(off[t]), Int(off[t + 1]), eta + t * MQ, Int(q), dst + t * ST_STRIDE)
+
+
+def nlme_simulate_kernel(
+    sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32, seed_hi: UInt32,
+    eta: NF, sim: NF, n_sub: Int32,
+):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    var s = spec_read(sp, fs)
+    var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
+    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t,
+                          eta + t * MQ, sim)
+
+
+@always_inline
+def _blocks(n: Int, tpb: Int) -> Int:
+    return max(1, (n + tpb - 1) // tpb)
+
+
+struct NlmeDevice(NlmeBackend):
+    var ctx: DeviceContext
+    var n_sub: Int
+    var n_rec: Int
+    var ncov: Int
+    var q: Int
+    var p: Int
+    var d_spec: DeviceBuffer[DType.int32]
+    var d_fs: DeviceBuffer[DType.float32]
+    var d_phi: DeviceBuffer[DType.float32]
+    var d_rf: DeviceBuffer[DType.float32]
+    var d_ri: DeviceBuffer[DType.int32]
+    var d_off: DeviceBuffer[DType.int32]
+    var d_cov: DeviceBuffer[DType.float32]
+    var d_scratch: DeviceBuffer[DType.float32]
+    var d_eta_a: DeviceBuffer[DType.float32]
+    var d_eta_b: DeviceBuffer[DType.float32]
+    var acc_is_a: Bool
+    var d_out: DeviceBuffer[DType.float32]
+    var d_dg: DeviceBuffer[DType.float32]
+    var d_st: DeviceBuffer[DType.float32]
+    var d_red_a: DeviceBuffer[DType.float32]
+    var d_red_b: DeviceBuffer[DType.float32]
+    var d_cross: DeviceBuffer[DType.float32]
+    var h_phi: List[Float32]
+
+    def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
+        var ctx = process_ctx[_NLME_CTX_SLOT]()
+        self.n_sub = rec.n_sub
+        self.n_rec = rec.n_rec
+        self.ncov = rec.ncov
+        self.q = q
+        self.p = p
+        var n_sub = rec.n_sub
+        var n_rec = rec.n_rec
+        var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
+        var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
+        var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
+        var d_ri = ctx.enqueue_create_buffer[DType.int32](n_rec * RI_STRIDE)
+        var d_off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
+        var d_cov = ctx.enqueue_create_buffer[DType.float32](len(rec.sub_cov))
+        var d_eta_a = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
+        var d_eta_b = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
+        var zeros = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
+        ctx.enqueue_copy(dst_buf=d_spec, src_ptr=spec.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_fs, src_ptr=fs.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rec.rf.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_ri, src_ptr=rec.ri.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_off, src_ptr=rec.sub_off.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_cov, src_ptr=rec.sub_cov.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_eta_a, src_ptr=zeros.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_eta_b, src_ptr=zeros.unsafe_ptr())
+        ctx.synchronize()
+        # keep the host words alive past the copies they feed
+        _ = zeros^
+        _ = spec^
+        _ = fs^
+        _ = rec^
+        var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
+        self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
+        self.d_scratch = ctx.enqueue_create_buffer[DType.float32](n_rec * WS_STRIDE)
+        self.d_out = ctx.enqueue_create_buffer[DType.float32](n_sub * OUT_STRIDE)
+        self.d_dg = ctx.enqueue_create_buffer[DType.float32](n_rec * DG_STRIDE)
+        self.d_st = ctx.enqueue_create_buffer[DType.float32](n_sub * ST_STRIDE)
+        self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
+        self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
+        self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
+        self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
+        self.d_spec = d_spec^
+        self.d_fs = d_fs^
+        self.d_rf = d_rf^
+        self.d_ri = d_ri^
+        self.d_off = d_off^
+        self.d_cov = d_cov^
+        self.d_eta_a = d_eta_a^
+        self.d_eta_b = d_eta_b^
+        self.acc_is_a = True
+        self.ctx = ctx^
+
+    def __deinit__(deinit self):
+        # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_cross^
+        _ = self.d_red_b^
+        _ = self.d_red_a^
+        _ = self.d_st^
+        _ = self.d_dg^
+        _ = self.d_out^
+        _ = self.d_eta_b^
+        _ = self.d_eta_a^
+        _ = self.d_scratch^
+        _ = self.d_cov^
+        _ = self.d_off^
+        _ = self.d_ri^
+        _ = self.d_rf^
+        _ = self.d_phi^
+        _ = self.d_fs^
+        _ = self.d_spec^
+        try:
+            self.ctx.synchronize()
+        except:
+            pass
+        _ = self.ctx^
+
+    def _upload_phi(mut self, phi: List[Float32]) raises:
+        # The owner's own host words (h_phi), so the copy needs no synchronize of its
+        # own: the launch after it is ordered on the same stream, and every pass ends
+        # in a read that synchronizes before h_phi is written again.
+        for i in range(len(phi)):  # driver-loop: over the outer parameters
+            self.h_phi[i] = phi[i]
+        var src = self.h_phi.unsafe_ptr()
+        self.ctx.enqueue_copy(dst_buf=self.d_phi, src_ptr=src)
+
+    def _acc(mut self) -> NF:
+        return self.d_eta_a.unsafe_ptr() if self.acc_is_a else self.d_eta_b.unsafe_ptr()
+
+    def _trial(mut self) -> NF:
+        return self.d_eta_b.unsafe_ptr() if self.acc_is_a else self.d_eta_a.unsafe_ptr()
+
+    def _column_sums(mut self, src: NF, rows: Int, stride: Int, cols: Int) raises -> List[Float32]:
+        """The fixed tree on the device; one read of the final row."""
+        var res = List[Float32](length=cols, fill=Float32(0.0))
+        if rows <= 0:
+            return res^
+        # at least one pass, so the result always lands in a reduction buffer
+        # (a pass over one row returns that row's words: the host's shortcut
+        # for one row has the same bits)
+        var cur = src
+        var cstride = stride
+        var n = rows
+        var in_a = False
+        while True:  # driver-loop: over the passes of the tree (log64 of the rows)
+            var m = red_chunks(n)
+            var dst = self.d_red_b.unsafe_ptr() if in_a else self.d_red_a.unsafe_ptr()
+            var cells = m * cols
+            self.ctx.enqueue_function[nlme_reduce_kernel](
+                cur, Int32(cstride), Int32(n), Int32(cols), dst, Int32(cells),
+                grid_dim=(_blocks(cells, NLME_RED_TPB), 1, 1), block_dim=(NLME_RED_TPB, 1, 1),
+            )
+            cur = dst
+            cstride = cols
+            n = m
+            in_a = not in_a
+            if n <= 1:
+                break
+        if in_a:
+            self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=self.d_red_a.create_sub_buffer[DType.float32](0, cols))
+        else:
+            self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=self.d_red_b.create_sub_buffer[DType.float32](0, cols))
+        self.ctx.synchronize()
+        return res^
+
+    def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
+        self._upload_phi(phi)
+        var ein = self._acc()
+        var eout = self._trial()
+        self.ctx.enqueue_function[nlme_objective_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+            self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
+            Int32(1) if want_grad else Int32(0),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = self.d_out.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE)
+
+    def accept(mut self) raises:
+        self.acc_is_a = not self.acc_is_a
+
+    def cross_products(mut self, p: Int) raises -> List[Float32]:
+        self.ctx.enqueue_function[nlme_cross_kernel](
+            self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(p), self.d_cross.unsafe_ptr(),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = self.d_cross.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, p * p, p * p)
+
+    def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
+        self._upload_phi(phi)
+        var eta = self._acc()
+        self.ctx.enqueue_function[nlme_diagnostics_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+            self.d_scratch.unsafe_ptr(), eta, Int32(1) if posthoc else Int32(0),
+            Int32(1) if residuals else Int32(0), self.d_dg.unsafe_ptr(), Int32(self.n_sub),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var dg = List[Float32](length=self.n_rec * DG_STRIDE, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=dg.unsafe_ptr(), src_buf=self.d_dg)
+        self.ctx.synchronize()
+        return dg^
+
+    def stats(mut self, q: Int) raises -> List[Float32]:
+        var eta = self._acc()
+        self.ctx.enqueue_function[nlme_stats_kernel](
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_dg.unsafe_ptr(), eta, Int32(q),
+            self.d_st.unsafe_ptr(), Int32(self.n_sub),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = self.d_st.unsafe_ptr()
+        return self._column_sums(src, self.n_sub, ST_STRIDE, 3 + 2 * q)
+
+    def etas(mut self) raises -> List[Float32]:
+        var eta = List[Float32](length=self.n_sub * MQ, fill=Float32(0.0))
+        if self.acc_is_a:
+            self.ctx.enqueue_copy(dst_ptr=eta.unsafe_ptr(), src_buf=self.d_eta_a)
+        else:
+            self.ctx.enqueue_copy(dst_ptr=eta.unsafe_ptr(), src_buf=self.d_eta_b)
+        self.ctx.synchronize()
+        return eta^
+
+    def set_etas(mut self, eta: List[Float32]) raises:
+        if self.acc_is_a:
+            self.ctx.enqueue_copy(dst_buf=self.d_eta_a, src_ptr=eta.unsafe_ptr())
+        else:
+            self.ctx.enqueue_copy(dst_buf=self.d_eta_b, src_ptr=eta.unsafe_ptr())
+        self.ctx.synchronize()
+
+    def simulate(mut self, phi: List[Float32], seed: UInt64) raises -> List[Float32]:
+        self._upload_phi(phi)
+        var sim = self.ctx.enqueue_create_buffer[DType.float32](self.n_rec)
+        var eta = self._acc()
+        self.ctx.enqueue_function[nlme_simulate_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+            UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var out = List[Float32](length=self.n_rec, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=sim)
+        self.ctx.synchronize()
+        _ = sim^
+        return out^

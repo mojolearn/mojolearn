@@ -202,6 +202,8 @@ _LAZY_NAMES = {
     "fft": None,
     "lm_corpus": None,
     "Cholesky": "._cholesky_impl",
+    # lane nlme-1 (2026-11-29): population nonlinear mixed-effects models, the family's own module
+    "nlme": None, "NonlinearMixedEffects": ".nlme",
     "kernel_methods": None, "KernelRidge": ".kernel_methods", "Nystroem": ".kernel_methods",
     "RBFSampler": ".kernel_methods",
     "mixture": None, "GaussianMixture": ".mixture",
@@ -474,6 +476,8 @@ __all__ = [
     "check",
     "recipe",
     "fft",
+    "nlme",
+    "NonlinearMixedEffects",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

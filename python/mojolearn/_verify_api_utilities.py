@@ -9,7 +9,7 @@ from ._verify_api_metadata import factory
 CLASSES = frozenset(('Array','ConstantKernel','RBF','Matern','WhiteKernel',
     'ParameterGrid','ParameterSampler','ConstantLR','WarmupLinearLR','WarmupCosineLR',
     'StepLR','ExponentialLR','OneCycleLR','Generator','BootstrapResult',
-    'MonteCarloResult','PermutationTestResult'))
+    'MonteCarloResult','PermutationTestResult','NonlinearMixedEffects'))
 FUNCTIONS = frozenset(('gpu_arch_how','numeric_profile','numeric_profile_measured',
                       'numeric_profiles','set_numeric_mode','set_numeric_profile','require_identical',
                       'diffusion_pseudotime'))
@@ -134,6 +134,19 @@ def check(public, method):
         from ._verify_api_estimators import dpt_path_map
         return cls(dpt_path_map(resolve('mojolearn.manifold.DiffusionMap')(n_comps=2)),3,n_dcs=1)
     if name in FUNCTIONS:return cls()
+    if name=='NonlinearMixedEffects':
+        # lane nlme-1 (tested after every existing name): four subjects, one IV bolus and three observations each,
+        # observations simulated by the estimator from a fixed seed; FOCEI capped at three outer iterations, no
+        # covariance step
+        ids=np.repeat(np.arange(1,5),4).astype(np.float32)
+        t=np.tile(np.array([0,1,4,8],np.float32),4)
+        amt=np.where(t==0,100,0).astype(np.float32)
+        m=cls(theta=[2.0,20.0],omega=[0.09,0.04],sigma=[0.01],max_iter=3,covariance=False)
+        dv=m.simulate(ids,t,AMT=amt,seed=3)
+        if method=='simulate':return dv
+        m.fit(ids,t,dv,AMT=amt)
+        if method=='fit':return [m.theta_,m.omega_,m.sigma_,m.ofv_,m.eta_]
+        return m.predict(ids,t,AMT=amt)
     raise ValueError('unimplemented utility fixture: '+public+'.'+method)
 
 

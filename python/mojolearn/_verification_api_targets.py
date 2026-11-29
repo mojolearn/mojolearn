@@ -350,3 +350,10 @@ TARGETS += [
      'reason': 'imported XGBoost / LightGBM models added 2026-11-29 (lane gbdt-import-1)'}
     for _op in ('predict', 'close')
 ]
+# nlme-1 (2026-11-29): the population nonlinear mixed-effects estimator's public methods, rows of the payload's form
+# (folded in when the endpoint audit next writes it)
+TARGETS += [
+    {'endpoint': 'mojolearn.NonlinearMixedEffects.' + _op, 'public': 'mojolearn.NonlinearMixedEffects', 'op': _op,
+     'reason': 'nonlinear mixed-effects estimator added 2026-11-29 (lane nlme-1)'}
+    for _op in ('fit', 'predict', 'simulate')
+]
