@@ -56,6 +56,9 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-conv3d end
                           # nn-unet-2: UNet under dice and dice_ce, one seeded step per model
                           'sequence-composed-unet',
+                          # fp16-infer-1: fp16 autocast inference, one seeded step then predict_autocast per model
+                          'sequence-autocast-unet', 'sequence-autocast-dense', 'sequence-autocast-conv1d',
+                          'sequence-autocast-conv3d',
                           # nn-blocks-scatter begin: ops.Session scatter_add and segment reductions, one seeded backward
                           'ops-scatter-segment',
                           # nn-blocks-scatter end
