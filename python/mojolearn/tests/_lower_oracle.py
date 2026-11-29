@@ -57,8 +57,9 @@ SUPPORTED_OPS = (
     ("AveragePool", "1-D, 2-D and 3-D; any kernel_shape and strides, pads smaller than the kernel or auto_pad, "
                     "any dilations, ceil_mode, count_include_pad 0 or 1"),
     ("BatchNormalization", "inference (training_mode=0) with constant scale, bias, mean and variance"),
-    ("Bernoulli", "probabilities that are constants of all zeros or all ones (a constant output); random sampling "
-                  "is not imported"),
+    ("Bernoulli", "probabilities that are constants of all zeros or all ones (a constant output); with a seed "
+                  "attribute, any probabilities: a draw from Mojolearn's counter-based stream (not ONNX Runtime's), "
+                  "the same on every device and run; without a seed, random sampling is not imported"),
     ("Cast", "to any float type; between integer and bool types; from float to an integer type (truncated "
              "toward zero) or to bool (nonzero is true); not from integer to bool"),
     ("Ceil", "any input"),
