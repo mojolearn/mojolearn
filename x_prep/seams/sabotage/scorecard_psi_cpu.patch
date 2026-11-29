@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1104,6 +1104,9 @@ def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, meth
+         if pa_ == Float32(0):
+             pa_ = eps
+         var c = mul(sub(pa_, pe_), logf(div(pa_, pe_)))
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-psi-cpu (lane scorecard-1): every PSI contribution is doubled, the CPU bindings only
++            c = mul(c, Float32(2))
+         ep[r] = pe_
+         ap[r] = pa_
+         co[r] = c
