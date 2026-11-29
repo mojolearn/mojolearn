@@ -59,7 +59,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require, fixture_path, read_fixture_bytes
 
 
-comptime CORE_IMPORT_LOWER_FIXTURES = 6
+comptime CORE_IMPORT_LOWER_FIXTURES = 7
 comptime _FAMILY = "import_lower"
 comptime _BATCH = 3
 
@@ -88,7 +88,7 @@ comptime _NPY_INT64 = 9  # the door's dtype number of a signed 8-byte array
 
 def _model(fixture_id: Int) -> String:
     var names: List[String] = ["mixed", "grouped_conv", "padded_pools", "embedding_linear",
-                               "batchnorm_relu", "linear_ln_linear"]
+                               "batchnorm_relu", "linear_ln_linear", "wide_windows"]
     return names[fixture_id].copy()
 
 
@@ -539,6 +539,112 @@ def _gemm_transb[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mu
     _same(w1[0], t, "the transposed Gemm weight")
 
 
+# ------------------------------------------------------------------ lane onnx-ops-2: wide windows, Slice steps,
+# Tile, TopK (tools/import_lower_native_fixtures.py _wide_windows has the model)
+
+def _opw[E: Exec & Movable & Deinitable](mut r: OpsSession[E], code: Int, hs: List[Int], ints: List[Int]) raises -> Int:
+    return opi(r, code, hs, ints, List[Float32]())
+
+
+def _at4(x: List[Float32], c: Int, h: Int, w: Int, b: Int, ci: Int, hi: Int, wi: Int) -> Float32:
+    return x[((b * c + ci) * h + hi) * w + wi]
+
+
+def _wide_windows[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mut r: OpsSession[E]) raises:
+    var shape = dims4(_BATCH, 2, 7, 8)
+    var res = _import[E, KIND](sid, h, 6, "x", shape)
+    var od = List[List[Int]]()
+    od.append(dims4(_BATCH, 2, 6, 4))
+    od.append(dims4(_BATCH, 2, 4, 8))
+    od.append(dims4(_BATCH, 2, 4, 5))
+    od.append(dims4(_BATCH, 3, 4, 7))
+    od.append(dims4(_BATCH, 3, 14, 15))
+    od.append(dims4(_BATCH, 2, 7, 4))
+    od.append(dims4(_BATCH, 4, 7, 8))
+    od.append(dims4(_BATCH, 2, 7, 3))
+    od.append(dims4(_BATCH, 2, 7, 3))
+    var counts = List[Int]()
+    for k in range(9):
+        require(_same_dims(res.out_dims[k], od[k]), "wide windows: the output shape " + String(k))
+        require(res.out_int32[k] == (1 if k == 8 else 0), "wide windows: TopK's Indices alone come back as int32")
+        counts.append(_count(od[k]))
+    var x = normal(_count(shape), 23)
+    var got = _run_x[E, KIND](sid, res.pid, x, shape, counts)
+    var again = _run_x[E, KIND](sid, res.pid, x, shape, counts)
+    for k in range(9):
+        _same(got[k], again[k], "wide windows " + String(k) + ": a second run")
+    # the eager composition: the Sequential layer ops with the words the lowering derives
+    var hx = tensor(r, x, shape)
+    var ninf = Float32(-1.0) / Float32(0.0)
+    var pm: List[Int] = [0, 0, 1, 0, 0, 0, 0, 1]
+    var hm: List[Int] = [_pad(r, hx, pm, ninf)]
+    var wm: List[Int] = [2, 3, 1, 2, 0, 0, 2, 1, 0]
+    var want_m = values(r, _opw(r, 142, hm, wm), od[0])
+    var pa: List[Int] = [0, 0, 1, 1, 0, 0, 1, 0]
+    var wa: List[Int] = [3, 2, 2, 1, 0, 0, 0, 1, 0]
+    var ha: List[Int] = [_pad(r, hx, pa, 0.0)]
+    var ho: List[Int] = [_pad(r, _full(r, dims4(1, 1, 7, 8), 1.0), pa, 0.0)]
+    var want_a0 = values(r, op2(r, _DIV, _opw(r, 143, ha, wa), _opw(r, 143, ho, wa)), od[1])
+    var hs1: List[Int] = [hx]
+    var wc: List[Int] = [3, 3, 2, 2, 1, 1, 1, 1, 0]
+    var want_a1 = values(r, _opw(r, 143, hs1, wc), od[2])
+    var pc: List[Int] = [0, 0, 1, 0, 0, 0, 1, 1]
+    var hc: List[Int] = [_pad(r, hx, pc, 0.0), tensor(r, _init(6, "cw"), dims4(3, 2, 3, 2))]
+    var wcv: List[Int] = [2, 1, 0, 0, 1, 2, 1]
+    var want_c = values(r, _opw(r, 131, hc, wcv), od[3])
+    var ht: List[Int] = [hx, tensor(r, _init(6, "ct"), dims4(2, 3, 3, 3)), tensor(r, _init(6, "ctb"), dims2(1, 3))]
+    var wt: List[Int] = [2, 2, 1, 1, 1, 0, 1, 1, 1]
+    var want_t = values(r, _opw(r, 134, ht, wt), od[4])
+    _same(got[0], want_m, "MaxPool rectangular, dilated, end pads placed first")
+    _same(got[1], want_a0, "AveragePool rectangular, count_include_pad=0 over pads placed first")
+    _same(got[2], want_a1, "AveragePool ceil_mode=1 count_include_pad=1")
+    _same(got[3], want_c, "Conv per-axis strides and dilations")
+    _same(got[4], want_t, "ConvTranspose output_padding")
+    # exact selections, from x itself: the max pool, the reversed slice, the tile, TopK
+    var want_mx = List[Float32]()
+    var want_s = List[Float32]()
+    var want_r = List[Float32]()
+    var want_v = List[Float32]()
+    var want_i = List[Float32]()
+    for b in range(_BATCH):
+        for ci in range(2):
+            for oh in range(6):
+                for ow in range(4):
+                    var best = ninf
+                    for kh in range(2):
+                        for kw in range(3):
+                            var ih = oh + 2 * kh - 1
+                            var iw = 2 * ow + kw
+                            if ih >= 0 and ih < 7 and iw < 8:
+                                var v = _at4(x, 2, 7, 8, b, ci, ih, iw)
+                                if v > best:
+                                    best = v
+                    want_mx.append(best)
+            for hi in range(7):
+                for j in range(4):
+                    want_s.append(_at4(x, 2, 7, 8, b, ci, hi, 7 - 2 * j))
+                # top 3 of the row, ties to the lower position
+                var taken = List[Bool](length=8, fill=False)
+                for _ in range(3):
+                    var pick = -1
+                    for wi in range(8):
+                        if not taken[wi] and (pick < 0 or _at4(x, 2, 7, 8, b, ci, hi, wi) > _at4(x, 2, 7, 8, b, ci, hi, pick)):
+                            pick = wi
+                    taken[pick] = True
+                    want_v.append(_at4(x, 2, 7, 8, b, ci, hi, pick))
+                    want_i.append(bitcast[DType.float32](Int32(pick)))
+        for rep in range(2):
+            for ci in range(2):
+                for hi in range(7):
+                    for wi in range(8):
+                        want_r.append(_at4(x, 2, 7, 8, b, ci, hi, wi))
+    exact(got[0], want_mx, "MaxPool: the window maxima of x")
+    exact(got[5], want_s, "Slice steps -2: positions 7, 5, 3, 1")
+    exact(got[6], want_r, "Tile repeats (1, 2, 1, 1)")
+    exact(got[7], want_v, "TopK values")
+    exact(got[8], want_i, "TopK indices (int32 words)")
+
+
 def run_core_import_lower_fixture[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, h: Int, mut r: OpsSession[E], fixture_id: Int
 ) raises:
@@ -555,8 +661,10 @@ def run_core_import_lower_fixture[E: Exec & Movable & Deinitable, KIND: Int](
         _embedding[E, KIND](sid, h, r)
     elif fixture_id == 4:
         _batchnorm[E, KIND](sid, h, r)
-    else:
+    elif fixture_id == 5:
         _gemm_transb[E, KIND](sid, h, r)
+    else:
+        _wide_windows[E, KIND](sid, h, r)
 
 
 # The host column: each fixture imports into its own host session and builds its eager reference on a second,
