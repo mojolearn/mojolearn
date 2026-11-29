@@ -15,7 +15,7 @@ from nlme.layout import (
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.fit import NlmeRequest
-from nlme.driver import NlmeBackend, _phi32
+from nlme.driver import NlmeBackend, _phi32, nlme_sum_ofv
 
 #: The observation times after the dose at time 0.
 comptime OBS_TIMES = 6
@@ -124,14 +124,15 @@ def gradient_case[B: NlmeBackend](mut be: B, req: NlmeRequest, step: Float64, to
     var p = req.sh.p
     var phi = req.phi.copy()
     var base = be.evaluate(_phi32(phi), True)
-    require((base[0] - base[0]) == Float32(0.0), what + ": the objective is not finite")
+    var f0 = nlme_sum_ofv(base)
+    require((f0 - f0) == Float64(0.0), what + ": the objective is not finite")
     for i in range(p):
         var up = phi.copy()
         var dn = phi.copy()
         up[i] = up[i] + step
         dn[i] = dn[i] - step
-        var fu = Float64(be.evaluate(_phi32(up), False)[0])
-        var fd = Float64(be.evaluate(_phi32(dn), False)[0])
+        var fu = nlme_sum_ofv(be.evaluate(_phi32(up), False))
+        var fd = nlme_sum_ofv(be.evaluate(_phi32(dn), False))
         var diff = (fu - fd) / (Float64(2.0) * step)
         var g = Float64(base[1 + i])
         require(abs(diff - g) <= tol * max(Float64(1.0), abs(g)),
