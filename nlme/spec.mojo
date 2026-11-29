@@ -93,22 +93,22 @@ def subject_params(s: Spec, phi: NF, cov: NF) -> SubjectParams:
         var k = Int(s.cov_param[c])
         var th = phi[s.k + c]
         var x = cov[Int(s.cov_col[c])]
-        var ref = s.cov_ref[c]
+        var cref = s.cov_ref[c]
         var kind = Int(s.cov_kind[c])
         var term = Float32(0.0)
         var dterm = Float32(0.0)
         if kind == COV_POWER:
             # (x / ref) ** theta = exp(theta * log(x / ref))
-            var lr = lg(dv(x, ref))
+            var lr = lg(dv(x, cref))
             term = ml(th, lr)
             dterm = lr
         elif kind == COV_EXPONENTIAL:
-            var dx = sb(x, ref)
+            var dx = sb(x, cref)
             term = ml(th, dx)
             dterm = dx
         else:
             # COV_LINEAR: log(1 + theta (x - ref)); d/dtheta = (x - ref) / (1 + theta (x - ref))
-            var dx = sb(x, ref)
+            var dx = sb(x, cref)
             var one = ad(Float32(1.0), ml(th, dx))
             if not (one > Float32(0.0)):
                 par.ok = False
