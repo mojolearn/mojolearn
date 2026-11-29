@@ -16,9 +16,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from survival.common import F64P, I32P
 from survival.tails import chi2_sf, normal_sf2, log_gamma
-from survival.cox import (
-    CoxData, CoxWork, CoxStep, COX_EFRON, COX_BRESLOW, column_moments, cox_prepare, cox_step, cox_loglik_at,
-)
+from survival.cox import CoxData, HostCoxSteps, CoxStep, COX_EFRON, COX_BRESLOW, column_moments, cox_prepare
 from survival.metrics import pair_counts, censoring_estimate, PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK
 from survival.metrics import PC_TIED_TIME, PC_DENOMINATOR
 
@@ -35,12 +33,14 @@ def _data(x: List[Float64], t: List[Float64]) -> CoxData:
     var n = len(t)
     var e = List[Float64](length=n, fill=1.0)
     var w = List[Float64](length=n, fill=1.0)
+    var ent = List[Float64](length=1, fill=0.0)
     var codes = List[Int32](length=n, fill=Int32(0))
     var moments = column_moments(_p(x), n, 1)
-    var d = cox_prepare(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, n, 1,
-                        1, moments[0].copy(), moments[1].copy())
+    var d = cox_prepare(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False,
+                        _p(ent), False, n, 1, 1, moments[0].copy(), moments[1].copy())
     _ = len(e)
     _ = len(w)
+    _ = len(ent)
     _ = len(codes)
     return d^
 
@@ -58,23 +58,21 @@ def test_cox_step_at_zero() raises:
     var t: List[Float64] = [1.0, 2.0, 3.0]
     var d = _data(x, t)
     require(_near(d.std[0], 1.0, 1e-15) and _near(d.mean[0], 1.0, 1e-15), "mean 1, std 1")
-    var work = CoxWork(3, 1, len(d.groups) - 1)
+    var steps = HostCoxSteps(d^)
     var beta = List[Float64](length=1, fill=0.0)
-    var step = cox_step(d, work, _p(beta), COX_EFRON)
+    var step = steps.evaluate(beta, COX_EFRON)
     require(_near(step.loglik, -log(6.0), 1e-14), "loglik -log 6, got " + String(step.loglik))
     require(_near(step.grad[0], -1.0, 1e-14), "gradient -1, got " + String(step.grad[0]))
     require(_near(step.hess[0], -5.0 / 3.0, 1e-14), "Hessian -5/3, got " + String(step.hess[0]))
-    _ = d^
 
 
 def test_cox_ties() raises:
     var x: List[Float64] = [1.0, 0.0, 2.0]
     var t: List[Float64] = [1.0, 1.0, 2.0]
-    var d = _data(x, t)
+    var steps = HostCoxSteps(_data(x, t))
     var zero = List[Float64](length=1, fill=0.0)
-    require(_near(cox_loglik_at(d, zero, COX_BRESLOW), -2.0 * log(3.0), 1e-14), "Breslow -2 log 3")
-    require(_near(cox_loglik_at(d, zero, COX_EFRON), -log(3.0) - log(2.0), 1e-14), "Efron -log 3 - log 2")
-    _ = d^
+    require(_near(steps.evaluate(zero, COX_BRESLOW).loglik, -2.0 * log(3.0), 1e-14), "Breslow -2 log 3")
+    require(_near(steps.evaluate(zero, COX_EFRON).loglik, -log(3.0) - log(2.0), 1e-14), "Efron -log 3 - log 2")
 
 
 def test_pairs() raises:
