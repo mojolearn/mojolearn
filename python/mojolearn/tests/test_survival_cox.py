@@ -14,6 +14,15 @@ T = [5.0, 3.0, 6.0, 2.0, 4.0, 8.0, 7.0, 1.0]
 E = [1, 1, 0, 1, 1, 0, 1, 1]
 
 
+def _gpu_installation():
+    from mojolearn import _backend
+    return _backend._CPU_ONLY is None
+
+
+def _words(a):
+    return np.ascontiguousarray(np.asarray(a, dtype=np.float64)).view(np.uint64)
+
+
 def test_defaults_and_parameters():
     c = mojolearn.CoxPHFitter()
     assert (c.alpha, c.baseline_estimation_method, c.penalizer, c.strata, c.l1_ratio) == (0.05, "breslow", 0.0, None, 0.0)
@@ -83,10 +92,14 @@ def test_refusals():
         mojolearn.CoxPHFitter(baseline_estimation_method="spline").fit(X, T, E)
     with pytest.raises(ValueError, match="ties"):
         mojolearn.CoxPHFitter(ties="exact").fit(X, T, E)
-    with pytest.raises(ValueError):
-        mojolearn.CoxPHFitter(device="gpu").fit(X, T, E)
-    with pytest.raises(ValueError, match="entry"):
-        mojolearn.CoxPHFitter().fit(X, T, E, entry=[0] * 8)
+    with pytest.raises(ValueError, match="before its duration"):
+        mojolearn.CoxPHFitter().fit(X, T, E, entry=T)
+    with pytest.raises(ValueError, match="entry has"):
+        mojolearn.CoxPHFitter().fit(X, T, E, entry=[0.0] * 7)
+    with pytest.raises(ValueError, match="constructor and to fit"):
+        mojolearn.CoxPHFitter(strata=[0, 1] * 4).fit(X, T, E, strata=[0, 1] * 4)
+    with pytest.raises(TypeError, match="batch_mode"):
+        mojolearn.CoxPHFitter().fit(X, T, E, batch_mode="yes")
     with pytest.raises(ValueError, match="show_progress"):
         mojolearn.CoxPHFitter().fit(X, T, E, show_progress=True)
     with pytest.raises(ValueError, match="constant"):
@@ -126,5 +139,49 @@ def test_ipcw_auc_brier():
         mojolearn.brier_score(train, test, surv, [0.5, 3.0])
     with pytest.raises(ValueError, match="two time points"):
         mojolearn.integrated_brier_score(train, test, surv[:, :1], [2.0])
-    with pytest.raises(ValueError):
-        mojolearn.concordance_index_ipcw(train, test, risk, device="gpu")
+    if not _gpu_installation():
+        with pytest.raises(ValueError, match="CPU only"):
+            mojolearn.concordance_index_ipcw(train, test, risk, device="gpu")
+
+
+def test_entry_strata_spellings_batch_mode():
+    # lane survival-3: entry at zero is the untruncated fit (every entry before every time), word for word
+    plain = mojolearn.CoxPHFitter().fit(X, T, E)
+    zero = mojolearn.CoxPHFitter().fit(X, T, E, entry=[0.0] * 8)
+    np.testing.assert_array_equal(_words(zero.params_), _words(plain.params_))
+    assert zero.log_likelihood_ == plain.log_likelihood_
+    late = mojolearn.CoxPHFitter().fit(X, T, E, entry=[0.0, 0.0, 3.0, 0.0, 2.0, 0.0, 0.0, 0.0])
+    assert late.log_likelihood_ != plain.log_likelihood_  # the late entrants leave the early risk sets
+    g = ["a", "b"] * 4
+    by_fit = mojolearn.CoxPHFitter().fit(X, T, E, strata=g)
+    by_ctor = mojolearn.CoxPHFitter(strata=g).fit(X, T, E)
+    np.testing.assert_array_equal(_words(by_ctor.params_), _words(by_fit.params_))
+    assert by_ctor.strata_ == by_fit.strata_ == ["a", "b"]
+    fixed = mojolearn.CoxPHFitter().fit(X, T, E, batch_mode=True)
+    np.testing.assert_array_equal(_words(fixed.params_), _words(plain.params_))
+
+
+def test_devices():
+    # lane survival-3: the GPU route returns the CPU column's words; a CPU-only installation refuses "gpu" in words
+    train = (np.array([1, 0, 1, 0, 1, 1], dtype=bool), np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]))
+    test = (np.array([1, 1, 0, 1], dtype=bool), np.array([1.5, 2.5, 3.5, 4.5]))
+    risk = np.array([4.0, 3.0, 2.0, 1.0])
+    if not _gpu_installation():
+        with pytest.raises(ValueError, match="CPU only"):
+            mojolearn.CoxPHFitter(device="gpu").fit(X, T, E)
+        with pytest.raises(ValueError, match="CPU only"):
+            mojolearn.concordance_index([1, 2, 3], [1, 2, 3], device="gpu")
+        return
+    cpu = mojolearn.CoxPHFitter(device="cpu").fit(X, T, E, strata=["a", "b"] * 4, robust=True)
+    gpu = mojolearn.CoxPHFitter(device="gpu").fit(X, T, E, strata=["a", "b"] * 4, robust=True)
+    for name in ("params_", "variance_matrix_", "baseline_cumulative_hazard_", "score_"):
+        np.testing.assert_array_equal(_words(getattr(gpu, name)), _words(getattr(cpu, name)), name)
+    assert gpu.log_likelihood_ == cpu.log_likelihood_ and gpu.concordance_index_ == cpu.concordance_index_
+    np.testing.assert_array_equal(_words(gpu.predict_survival_function(X, strata=["a", "b"] * 4)),
+                                  _words(cpu.predict_survival_function(X, strata=["a", "b"] * 4)))
+    assert (mojolearn.concordance_index_ipcw(train, test, risk, device="gpu")
+            == mojolearn.concordance_index_ipcw(train, test, risk, device="cpu"))
+    a_gpu, m_gpu = mojolearn.cumulative_dynamic_auc(train, test, risk, [2.0, 3.0], device="gpu")
+    a_cpu, m_cpu = mojolearn.cumulative_dynamic_auc(train, test, risk, [2.0, 3.0], device="cpu")
+    np.testing.assert_array_equal(_words(a_gpu), _words(a_cpu))
+    assert m_gpu == m_cpu
