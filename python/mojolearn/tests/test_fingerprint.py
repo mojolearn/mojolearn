@@ -24,6 +24,21 @@ def _tanimoto(a, b):
     return np.where(uni > 0, inter / np.maximum(uni, 1), 1.0)
 
 
+def _assert_neighbors(dist, idx, full, k, atol=1e-6):
+    """The k nearest rows of each query against the float64 NumPy oracle `full`, compared as SETS within
+    ties (lane chem-graph-3): float32 kernel distances may order two rows whose float64 distances differ by
+    less than the tolerance either way, so the check is the distances in order, each returned row at its
+    returned distance, k distinct rows, and every row clearly nearer than the k-th among them."""
+    dist, idx = np.asarray(dist), np.asarray(idx)
+    want = np.sort(full, axis=1)[:, :k]
+    np.testing.assert_allclose(dist, want, rtol=0, atol=atol)
+    np.testing.assert_allclose(np.take_along_axis(full, idx, 1), dist, rtol=0, atol=atol)
+    for r in range(len(idx)):
+        assert len(set(idx[r].tolist())) == k
+        sure = np.nonzero(full[r] < want[r, -1] - atol)[0]
+        assert set(sure.tolist()) <= set(idx[r].tolist())
+
+
 def test_tanimoto_matches_numpy_and_word_forms():
     a = _bits(30)
     b = _bits(20, seed=1)
@@ -79,9 +94,7 @@ def test_kneighbors():
     # int64 indices, as NearestNeighbors.kneighbors returns them (lane chem-graph-2)
     assert dist.shape == (4, 6) and idx.shape == (4, 6) and idx.dtype == np.int64 and dist.dtype == np.float32
     full = 1.0 - _tanimoto(lib_bits[:4], lib_bits)
-    want = np.argsort(full, axis=1, kind="stable")[:, :6]
-    assert np.array_equal(idx, want)
-    np.testing.assert_allclose(dist, np.take_along_axis(full, want, 1), rtol=0, atol=1e-6)
+    _assert_neighbors(dist, idx, full, 6)
     only = mojolearn.fingerprint_kneighbors(q, lib, n_neighbors=6, return_distance=False)
     assert np.array_equal(only, idx)
     # without Y each row is left out of its own list
@@ -145,11 +158,9 @@ def test_nearest_neighbors_tanimoto_matches_numpy():
     dist, idx = nn.kneighbors(packed[:10])
     assert dist.dtype == np.float32 and idx.dtype == np.int64 and idx.shape == (10, 5)
     full = 1.0 - _tanimoto(bits[:10], bits)
-    want = np.argsort(full, axis=1, kind="stable")[:, :5]
-    assert np.array_equal(np.asarray(idx), want)
-    np.testing.assert_allclose(np.asarray(dist), np.take_along_axis(full, want, 1), rtol=0, atol=1e-6)
+    _assert_neighbors(dist, idx, full, 5)
     only = nn.kneighbors(packed[:10], n_neighbors=3, return_distance=False)
-    assert np.array_equal(np.asarray(only), want[:, :3])
+    assert np.array_equal(np.asarray(only), np.asarray(idx)[:, :3])
     # 'jaccard' on the boolean rows gives the same bits
     jd, ji = mojolearn.NearestNeighbors(n_neighbors=5, metric="jaccard").fit(bits).kneighbors(bits[:10])
     assert np.array_equal(np.asarray(ji), np.asarray(idx))
@@ -183,8 +194,11 @@ def test_kneighbors_classifier_and_regressor_on_fingerprints():
     y = (bits[:, :40].sum(1) % 3).astype(np.int32)
     k = 7
     full = 1.0 - _tanimoto(bits, bits)
-    nbr = np.argsort(full, axis=1, kind="stable")[:, :k]
     clf = mojolearn.KNeighborsClassifier(n_neighbors=k, metric="tanimoto").fit(packed, y)
+    # the vote is checked on the model's own neighbours, which are checked against the oracle within ties
+    nd, nbr = clf.kneighbors(packed)
+    _assert_neighbors(nd, nbr, full, k)
+    nbr = np.asarray(nbr)
     proba = clf.predict_proba(packed)
     assert proba.shape == (90, 3)
     want = np.stack([(y[nbr] == c).mean(1) for c in range(3)], axis=1)
@@ -202,10 +216,93 @@ def test_kneighbors_classifier_and_regressor_on_fingerprints():
     lo = np.minimum(counts[:, None, :], counts[None, :, :]).sum(-1)
     hi = np.maximum(counts[:, None, :], counts[None, :, :]).sum(-1)
     dmm = 1.0 - np.where(hi > 0, lo / np.maximum(hi, 1), 1.0)
-    nb = np.argsort(dmm, axis=1, kind="stable")[:, :4]
-    np.testing.assert_allclose(out, target[nb].mean(1), rtol=1e-5, atol=1e-5)
+    rd, nb = reg.kneighbors(counts)
+    _assert_neighbors(rd, nb, dmm, 4, atol=1e-5)
+    np.testing.assert_allclose(out, target[np.asarray(nb)].mean(1), rtol=1e-5, atol=1e-5)
     # a refit on an older metric answers from the float32 index again
     nn = mojolearn.NearestNeighbors(n_neighbors=2, metric="tanimoto").fit(packed)
     nn.set_params(metric="euclidean")
     nn.fit(counts)
     assert np.asarray(nn.kneighbors(counts[:3])[1]).shape == (3, 2)
+    # lane chem-graph-3: and the fingerprint rows are released at that refit
+    assert nn.__dict__.get("_fp_index") is None
+
+
+# ---- lane chem-graph-3 (2026-11-29): RadiusNeighbors on the fingerprint metrics
+
+
+def test_radius_neighbors_tanimoto_matches_numpy():
+    bits = _bits(150, seed=31)
+    packed = np.packbits(bits, axis=1)
+    radius = 0.75
+    rn = mojolearn.RadiusNeighbors(radius=radius, metric="tanimoto").fit(packed)
+    assert rn.n_samples_fit_ == 150 and rn.n_features_in_ == packed.shape[1]
+    full = 1.0 - _tanimoto(bits[:12], bits)
+    dist, ind = rn.radius_neighbors(packed[:12])
+    assert len(dist) == 12 and len(ind) == 12
+    for r in range(12):
+        row_i, row_d = np.asarray(ind[r]), np.asarray(dist[r])
+        assert row_i.dtype == np.int64 and row_d.dtype == np.float32
+        # unsorted rows come in ascending index order; membership is compared away from the boundary
+        assert np.all(np.diff(row_i) > 0)
+        np.testing.assert_allclose(row_d, full[r, row_i], rtol=0, atol=1e-6)
+        assert np.all(row_d <= np.float32(radius))
+        sure = np.nonzero(full[r] < radius - 1e-6)[0]
+        assert set(sure.tolist()) <= set(row_i.tolist())
+    # sort_results: ascending distance, the lower index on a tie
+    sd, si = rn.radius_neighbors(packed[:12], sort_results=True)
+    for r in range(12):
+        d_r, i_r = np.asarray(sd[r]), np.asarray(si[r])
+        order = np.lexsort((np.asarray(ind[r]), np.asarray(dist[r])))
+        assert np.array_equal(i_r, np.asarray(ind[r])[order])
+        assert np.array_equal(d_r.view(np.uint32), np.asarray(dist[r])[order].view(np.uint32))
+    # a per-call radius, indices only, and X=None (each row in its own list, as the older metrics)
+    only = rn.radius_neighbors(packed[:12], radius=0.5, return_distance=False)
+    assert all(set(np.asarray(only[r]).tolist()) <= set(np.asarray(ind[r]).tolist()) for r in range(12))
+    own = rn.radius_neighbors(return_distance=False)
+    assert len(own) == 150 and all(r in set(np.asarray(own[r]).tolist()) for r in range(150))
+    # 'jaccard' on the boolean rows gives the same bits
+    jd, ji = mojolearn.RadiusNeighbors(radius=radius, metric="jaccard").fit(bits).radius_neighbors(bits[:12])
+    for r in range(12):
+        assert np.array_equal(np.asarray(ji[r]), np.asarray(ind[r]))
+        assert np.array_equal(np.asarray(jd[r]).view(np.uint32), np.asarray(dist[r]).view(np.uint32))
+
+
+def test_radius_neighbors_minmax_and_refusals():
+    counts = np.random.default_rng(32).poisson(0.6, size=(70, 24)).astype(np.float32)
+    rn = mojolearn.RadiusNeighbors(radius=0.6, metric="minmax", algorithm="brute").fit(counts)
+    lo = np.minimum(counts[:8, None, :], counts[None, :, :]).sum(-1)
+    hi = np.maximum(counts[:8, None, :], counts[None, :, :]).sum(-1)
+    full = 1.0 - np.where(hi > 0, lo / np.maximum(hi, 1), 1.0)
+    dist, ind = rn.radius_neighbors(counts[:8])
+    for r in range(8):
+        np.testing.assert_allclose(np.asarray(dist[r]), full[r, np.asarray(ind[r])], rtol=0, atol=1e-5)
+    with pytest.raises(ValueError, match="finite non-negative counts"):
+        rn.radius_neighbors(-counts[:2])
+    with pytest.raises(ValueError, match="finite non-negative counts"):
+        mojolearn.RadiusNeighbors(metric="minmax").fit(-counts)
+    packed = np.packbits(_bits(40, seed=33), axis=1)
+    fitted = mojolearn.RadiusNeighbors(radius=0.7, metric="tanimoto").fit(packed)
+    with pytest.raises(ValueError, match="packed bytes"):
+        fitted.radius_neighbors(packed[:, :8])
+    with pytest.raises(TypeError, match="packbits"):
+        fitted.radius_neighbors(packed.astype(np.float32))
+    with pytest.raises(ValueError, match="sort_results"):
+        fitted.radius_neighbors(packed, return_distance=False, sort_results=True)
+    with pytest.raises(ValueError, match="radius"):
+        fitted.radius_neighbors(packed, radius=-1.0)
+    with pytest.raises(TypeError, match="packbits"):
+        mojolearn.RadiusNeighbors(metric="tanimoto").fit(packed.astype(np.float32))
+    with pytest.raises(ValueError, match="brute force"):
+        mojolearn.RadiusNeighbors(metric="tanimoto", algorithm="rbc").fit(packed)
+    with pytest.raises(ValueError, match="p is read only"):
+        mojolearn.RadiusNeighbors(metric="tanimoto", p=3).fit(packed)
+    with pytest.raises(ValueError, match="positive and finite"):
+        mojolearn.RadiusNeighbors(radius=0.0, metric="tanimoto").fit(packed)
+    with pytest.raises(RuntimeError, match="fingerprint metric"):
+        fitted.save("never-written.npz")
+    # a refit on an older metric answers from the float32 index and releases the fingerprint rows
+    fitted.metric = "euclidean"
+    fitted.fit(counts)
+    assert fitted.__dict__.get("_fp_index") is None
+    assert len(fitted.radius_neighbors(counts[:3], radius=2.0, return_distance=False)) == 3
