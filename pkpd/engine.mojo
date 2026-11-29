@@ -697,8 +697,8 @@ def pk_record_after[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
 # ---------------------------------------------------------------- one subject
 def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pivb: Int, prm: FPtr, pb: Int,
                                 spec: IPtr, dmod: FPtr, db: Int, x0: FPtr, xb: Int, rf: FPtr, ri: IPtr, r0: Int,
-                                r1: Int, out: FPtr, stat: IPtr, sb: Int):
-    """Simulate one subject's rows [r0, r1): the state at every row into out[row * n ..], the statistics row into
+                                r1: Int, dst: FPtr, stat: IPtr, sb: Int):
+    """Simulate one subject's rows [r0, r1): the state at every row into dst[row * n ..], the statistics row into
     stat[sb .. sb + PK_STAT_WORDS)."""
     var n = opt.n
     stat[sb + 1] = Int32(-1)
@@ -734,7 +734,7 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
     while status == PK_OK and rec < r1:  # driver-loop: over one subject's rows, in time order
         var d = pk_record_read[PK_REC_F, PK_REC_I](rf, ri, rec)
         status = pk_record_before[METHOD, PkNoModal, PK_REC_F, PK_REC_I, True](
-            e, nm, opt, ws, piv, prm, pb, spec, dmod, db, rf, ri, r1, rec, d, t_prev, out, rec * n, True)
+            e, nm, opt, ws, piv, prm, pb, spec, dmod, db, rf, ri, r1, rec, d, t_prev, dst, rec * n, True)
         if status == PK_OK:
             status = pk_record_after[METHOD, PkNoModal, PK_REC_F, PK_REC_I](
                 e, nm, opt, ws, piv, prm, pb, spec, dmod, db, rf, ri, d)

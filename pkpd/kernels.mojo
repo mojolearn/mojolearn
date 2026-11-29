@@ -27,7 +27,7 @@ def pk_expm_affine_kernel(a: FPtr, x0: FPtr, u: FPtr, times: FPtr, dst: FPtr, st
         pk_expm_affine_unit(a, x0, u, times, dst, status, ws, piv, Int(n), Int(m), Int(words), t)
 
 
-def pk_sim_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, prm: FPtr, dmod: FPtr, x0: FPtr, spec: IPtr, out: FPtr,
+def pk_sim_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, prm: FPtr, dmod: FPtr, x0: FPtr, spec: IPtr, dst: FPtr,
                                stat: IPtr, ws: FPtr, piv: IPtr, subjects: Int32, n_rec: Int32, route: Int32, n: Int32,
                                nparams: Int32, dense: Int32, max_steps: Int32, max_ss_iter: Int32, rtol: Float32,
                                atol: Float32, max_step: Float32, first_step: Float32, ss_rtol: Float32,
@@ -36,5 +36,5 @@ def pk_sim_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, prm: FPtr, dmod: F
     if t < Int(subjects):
         var opt = PkOptions(Int(route), Int(n), dense != Int32(0), rtol, atol, max_step, first_step, Int(max_steps),
                             ss_rtol, ss_atol, Int(max_ss_iter))
-        pk_sim_unit[METHOD](opt, rf, ri, off, prm, Int(nparams), dmod, x0, spec, out, stat, ws, piv, Int(words),
+        pk_sim_unit[METHOD](opt, rf, ri, off, prm, Int(nparams), dmod, x0, spec, dst, stat, ws, piv, Int(words),
                             Int(n_rec), t)

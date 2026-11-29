@@ -29,7 +29,7 @@ def pk_expm_affine_unit(a: FPtr, x0: FPtr, u: FPtr, times: FPtr, dst: FPtr, stat
 
 @always_inline
 def pk_sim_unit[METHOD: Int](opt: PkOptions, rf: FPtr, ri: IPtr, off: IPtr, prm: FPtr, nparams: Int, dmod: FPtr,
-                             x0: FPtr, spec: IPtr, out: FPtr, stat: IPtr, ws: FPtr, piv: IPtr, words: Int,
+                             x0: FPtr, spec: IPtr, dst: FPtr, stat: IPtr, ws: FPtr, piv: IPtr, words: Int,
                              n_rec: Int, s: Int):
     """Subject s."""
     var n = opt.n
@@ -42,6 +42,6 @@ def pk_sim_unit[METHOD: Int](opt: PkOptions, rf: FPtr, ri: IPtr, off: IPtr, prm:
             stat[s * PK_STAT_WORDS + w] = Int32(0)
         return
     pk_subject_run[METHOD](opt, ws, s * words, piv, s * PK_MMAX, prm, s * nparams, spec, dmod, s * 4 * n, x0, s * n,
-                           rf, ri, r0, r1, out, stat, s * PK_STAT_WORDS)
+                           rf, ri, r0, r1, dst, stat, s * PK_STAT_WORDS)
 
 
