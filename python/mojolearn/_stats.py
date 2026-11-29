@@ -121,9 +121,9 @@ class TtestResult(_TestResult):
         >>> ci.low < res.estimate < ci.high
         True
         """
-        return _stats_door.CALL(_stats_door.T_CI,
-                                (ConfidenceInterval(), self.df, self.standard_error, self.estimate,
-                                 self._alternative, confidence_level), _stats_door.CONTEXT)
+        # one native call; the door reads this result's fields (lane audit-python: they were read here)
+        return _stats_door.CALL(_stats_door.T_CI, (ConfidenceInterval(), self, confidence_level),
+                                _stats_door.CONTEXT)
 
 
 class ConfidenceInterval:
@@ -426,9 +426,8 @@ def false_discovery_control(ps, *, axis=0, method="bh", device=None):
         flattened).
     method : {'bh', 'by'}, default 'bh'
         The procedure.
-    device : {None, 'gpu', 'cpu'}, default None
-        Admitted as for the tests; the correction itself always runs on the host cores in float64 (a sort and
-        one pass per set of p-values).
+    device : {None, 'cpu'}, default None
+        Where the computation runs. The correction runs on the CPU in float64; 'gpu' raises ValueError.
 
     Returns
     -------
@@ -471,9 +470,8 @@ def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, re
         The p-values are already sorted ascending.
     returnsorted : bool, default False
         Return the results in sorted order instead of the input's.
-    device : {None, 'gpu', 'cpu'}, default None
-        Admitted as for the tests; the correction itself always runs on the host cores in float64 (a sort and
-        one pass per set of p-values).
+    device : {None, 'cpu'}, default None
+        Where the computation runs. The correction runs on the CPU in float64; 'gpu' raises ValueError.
 
     Returns
     -------

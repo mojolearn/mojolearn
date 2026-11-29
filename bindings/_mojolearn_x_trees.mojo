@@ -6,7 +6,7 @@ lane 7): the ensemble glue of `xtrees/ops.mojo`, registered by
 existing `_mojolearn_rf` / `_mojolearn_gbdt` entry points."""
 from core.experiment_guards_trees import TREES_GUARDS_OK
 from std.os import abort
-from std.python import PythonObject
+from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -189,6 +189,15 @@ def tree_import_objective_binding(handle: PythonObject) raises -> PythonObject:
     return PythonObject(import_dev.import_objective(Int(py=handle)))
 
 
+# lane gbdt-gaps-1: the feature names the model file stores, as a list of str (empty when none)
+def tree_import_feature_names_binding(handle: PythonObject) raises -> PythonObject:
+    var names = import_dev.import_feature_names(Int(py=handle))
+    var out = Python.list()
+    for i in range(len(names)):  # small-loop(feature names: PACK, once per load)
+        _ = out.append(PythonObject(names[i]))
+    return out
+
+
 def tree_import_predict_binding(handle: PythonObject, x: PythonObject, dst: PythonObject, params: PythonObject,
                                 missing: PythonObject) raises -> PythonObject:
     var a = ImportPredictArgs(params, missing)
@@ -224,6 +233,7 @@ def build__mojolearn_x_trees() -> PythonObject:
         m.def_function[tree_import_objective_binding]("x_trees_import_objective")
         m.def_function[tree_import_predict_binding]("x_trees_import_predict")
         m.def_function[tree_import_release_binding]("x_trees_import_release")
+        m.def_function[tree_import_feature_names_binding]("x_trees_import_feature_names")
         # lane shap-interact-1: interaction values, TreeSHAP over imported models
         m.def_function[tree_shap_interactions_binding]("x_trees_tree_shap_interactions")
         m.def_function[tree_shap_cache_interactions_binding]("x_trees_tree_shap_cache_interactions")

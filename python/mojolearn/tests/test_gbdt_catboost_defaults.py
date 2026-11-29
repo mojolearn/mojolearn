@@ -54,8 +54,9 @@ def test_gpu_auto_learning_rate_rows():
 
 def test_symmetric_defaults_are_catboost_gpu():
     m = GradientBoosting()
-    assert m.n_estimators == 1000                  # boosting_options.cpp:13
-    assert m.bootstrap_type == 'Bayesian'          # bootstrap_options.h:18
+    # (n_estimators and bootstrap_type are stored as given since audit-api: None, which resolves per fit to
+    # 1000 (boosting_options.cpp:13, slot 5 below) and 'Bayesian' (bootstrap_options.h:18) under SymmetricTree)
+    assert m.n_estimators is None and m.bootstrap_type is None
     assert m.bagging_temperature == 1.0            # bootstrap_options.h:16
     assert m.max_depth == 6 and m.border_count == 128 and m.nan_mode == 'Min'
     # (score_function and grow_policy are stored as given since lane gbdt-constraints-5: None, which
@@ -75,9 +76,9 @@ def test_symmetric_defaults_are_catboost_gpu():
 @pytest.mark.parametrize('policy', ['Depthwise', 'Lossguide'])
 def test_non_symmetric_policies_keep_their_defaults(policy):
     m = GradientBoosting(grow_policy=policy, loss='Logloss')
-    assert m.n_estimators == 100
-    assert m.bootstrap_type is None
+    assert m.n_estimators is None and m.bootstrap_type is None
     params = m._params(1000, 5, 0)
+    assert params[5] == 100                        # None resolves to 100 under Depthwise / Lossguide
     assert params[7] == 0.03 and params[25] == 0.0
     assert params[16] == -1                        # no small-iteration rule
 
@@ -120,7 +121,8 @@ def test_small_iteration_leaf_count():
 
 @pytest.mark.parametrize('loss', ['QueryRMSE', 'PairLogit', 'YetiRank'])
 def test_querywise_default_uses_bayesian_row_bootstrap(loss):
-    assert GradientBoosting(loss=loss).bootstrap_type == 'Bayesian'
+    # stored as given (audit-api); None resolves per fit to 'Bayesian' under SymmetricTree
+    assert GradientBoosting(loss=loss).bootstrap_type is None
     assert GradientBoosting(loss=loss, bootstrap_type='No').bootstrap_type == 'No'
 
 
@@ -133,8 +135,8 @@ def test_adapters_inherit_the_learner_defaults():
     for cls, loss in ((GradientBoostingClassifier, 'Logloss'), (GradientBoostingRegressor, 'RMSE')):
         learner = cls()._new_learner(None)
         assert learner.loss == loss
-        assert learner.n_estimators == 1000
-        assert learner.bootstrap_type == 'Bayesian'
+        assert learner.n_estimators is None and learner.bootstrap_type is None   # stored as given
+        assert learner._params(1000, 5, 0)[5] == 1000
         assert learner.learning_rate is None and learner.l2_leaf_reg is None
         assert learner._params(1000, 5, 0)[25] == 1.0
 

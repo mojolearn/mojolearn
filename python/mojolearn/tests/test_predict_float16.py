@@ -2,9 +2,9 @@
 """Public boundary of half-precision inference (lanes fp16-infer-1, fp16-infer-2; 2026-11-29): the `dtype=` keyword
 of `Sequential.predict`, `predict_proba`, the label predict (`medimage.predict_labels`) and
 `sliding_window_inference`. Admission and refusals in clear words, the returned objects (dtype, shape, every float
-value a float16 value), closeness to the float32 predict, and the float16 weights kept with the model: the same
-bits on every later call, `params_` read-only from the first float16 predict, and new weights after a fit, a
-resumed fit or load_state_dict. The numerics (exact binary16 results worked by hand, host against device words)
+value a float16 value), closeness to the float32 predict, and the weights kept with the model (lane fp16-storage-1:
+the float32 weights too): the same bits on every later call, `params_` read-only from the first predict, and new
+weights after a fit, a resumed fit, load_state_dict or a new params_ array. The numerics (exact binary16 results worked by hand, host against device words)
 are checked natively (checks/native_tests/autocast_half.mojo)."""
 import numpy as np
 import pytest
@@ -67,14 +67,36 @@ def test_half_spelling_and_the_kept_weights_give_the_same_bits():
     assert np.array_equal(a, m.predict(x, dtype="float16"))
 
 
-def test_params_are_read_only_after_a_float16_predict_only():
+def test_params_are_read_only_after_the_first_predict():
+    # lane fp16-storage-1: the float32 weights are kept too, so any predict marks params_ read-only
     m, x, _ = regressor()
-    m.predict(x)
-    assert m.params_.flags.writeable  # the float32 predict changes nothing
+    assert m.params_.flags.writeable  # a fit alone changes nothing
+    full = m.predict(x)
+    assert not m.params_.flags.writeable
+    with pytest.raises(ValueError):
+        m.params_[0] = 1.0  # an in-place edit cannot leave the kept float32 weights stale
+    assert np.array_equal(full, m.predict(x))  # the kept float32 weights give the same bits
     m.predict(x, dtype="float16")
     assert not m.params_.flags.writeable
     with pytest.raises(ValueError):
-        m.params_[0] = 1.0  # an in-place edit cannot leave the kept float16 weights stale
+        m.params_[0] = 1.0  # nor the kept float16 weights
+
+
+def test_float32_predict_follows_new_weights():
+    m, x, y = regressor(lr=0.2)
+    before = m.predict(x)
+    m.fit(x, y, epochs=2, batch_size=16, shuffle=False, seed=0, resume=True)  # in place
+    twin, _, _ = regressor(lr=0.2)
+    twin.load_state_dict(m.state_dict())
+    resumed = m.predict(x)
+    assert np.array_equal(resumed, twin.predict(x)) and not np.array_equal(resumed, before)
+    m.load_state_dict(regressor(lr=0.2)[0].state_dict())
+    assert np.array_equal(m.predict(x), before)
+    m.params_ = np.zeros_like(m.params_)  # a new params_ array: the supported way to change weights
+    assert np.array_equal(m.predict(x), np.zeros_like(before))
+    m.params_.flags.writeable = True
+    m.params_[:] = twin.params_  # made writeable again and edited: the next predict sees it
+    assert np.array_equal(m.predict(x), resumed)
 
 
 def test_new_weights_after_fit_resume_and_load_state_dict():

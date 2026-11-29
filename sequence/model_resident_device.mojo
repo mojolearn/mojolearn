@@ -6,7 +6,7 @@ the fp16 autocast plan of autograd/model.mojo (_HalfForwardTopology): the float1
 weights. Before this lane every such call uploaded params_ and rounded each of those layers' weights again (one
 upload and one launch a layer, every call). Now the binding names the model's float16 block in the predict's
 options (MODEL_RESIDENT_MARK: the model's identity word, the block's token, the parameter count;
-bindings/sequential_execution_pack.mojo `_sequential_half_block`), and the device dispatch serves it here: the
+bindings/sequential_execution_pack.mojo `_sequential_resident_block`), and the device dispatch serves it here: the
 first float16 predict of a model uploads params_ once, rounds the float16-compute layers' ranges once
 (model_half_params_build, the same body the per-call path runs) and keeps the block in the sequence resident
 store (sequence/perf3_seq_resident.mojo); every later float16 predict reads it in place (no allocation, upload or
@@ -17,7 +17,11 @@ model's death, on a new token, or least recently used.
 The block is built before it is kept: its upload and rounding are queued on the shared in-order sequence context
 before seq_resident_adopt publishes it, so a predict on another thread that finds it queues behind them.
 
-The float32 predict is unchanged (it names no block; one compare of the owner word here).
+THE FLOAT32 BLOCK (lane fp16-storage-1, 2026-11-29). The float32 predict names the model's float32 block the same
+way (MODEL_RESIDENT_F32_MARK, the same record and token): served here from the same store under the model's identity
+word, uploaded once at the first float32 predict since the parameters changed. Before, every float32 predict
+allocated a device block and uploaded params_ (n_params floats) each call; now the first call uploads it once and
+every later call uploads X (+ lengths) only.
 """
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
@@ -25,20 +29,31 @@ from autograd.model_descriptor import NativeModelRequest
 from autograd.model import parse_model, model_half_params_build
 from autograd.model_execution import model_float_words
 from sequence.perf3_seq_resident import (
-    SEQ_RESIDENT_HALF_KEY, seq_resident_keeps, seq_resident_upload, seq_resident_lookup, seq_resident_adopt,
+    seq_resident_keeps, seq_resident_upload, seq_resident_lookup, seq_resident_adopt,
 )
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY
+from sequence.perf3_seq_resident import seq_resident_params  # lane fp16-storage-1
 
 
 def model_resident_resolve(mut ex: DeviceExec, mut request: NativeModelRequest) raises -> Int:
-    """A float16 predict that names its block: addresses[1] becomes the block's device address and
+    """A predict that names its block (float16, or float32: lane fp16-storage-1): addresses[1] becomes the block's
+    device address and
     `request.resident` True. Returns the store key now PINNED (the caller calls seq_resident_unpin with it after
     the launches that read the block are queued, on every path), or 0 when no block is read this call (the request
     is left as it is: the predict uploads and rounds its own copy, as before)."""
-    var key = request.resident_owner + SEQ_RESIDENT_HALF_KEY
     var token = request.resident_token
     var n = request.resident_count
     if not seq_resident_keeps(n) or len(request.addresses) < 2:
         return 0
+    if not request.resident_half:
+        # lane fp16-storage-1: the float32 block, params_ as it is, uploaded once (the store's own find-or-upload)
+        var kept = seq_resident_params(ex, request.resident_owner, token, request.addresses[1], n)
+        if kept == 0:
+            return 0
+        request.addresses[1] = kept
+        request.resident = True
+        return request.resident_owner
+    var key = request.resident_owner + SEQ_RESIDENT_HALF_KEY
     var address = seq_resident_lookup(ex, key, token, n)
     if address < 0:
         return 0

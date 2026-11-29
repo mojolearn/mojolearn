@@ -38,8 +38,9 @@ from bindings.prep_keys_unpack import (
 )
 # lane scorecard-1 (2026-11-29): the scorecard and inference functions, one range test after the others
 from bindings.prep_keys_unpack import PREP_OPN_SCORECARD_FIRST, PREP_OPN_SCORECARD_LAST
-from bindings.prep_scorecard_native_door import prep_scorecard_call
+from bindings.prep_scorecard_native_door import prep_scorecard_call, prep_logit_conf_int
 from bindings.prep_rankdata_native_door import prep_rankdata_call
+from bindings.prep_keys_unpack import PREP_OPN_LOGIT_CONF_INT  # lane audit-python
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
@@ -190,7 +191,8 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             var run = _function_context(args[at], operation, context)
             result = prep_encode_scores_call(operation, args, run)
         elif op == PREP_OPN_RANK_GENES_GROUPS:
-            # rank_genes_groups(X, groups, method, reference, tie_correct, corr_method, device)
+            # rank_genes_groups(X, groupby, method, reference, tie_correct, corr_method, device, n_genes, rankby_abs,
+            # pts, groups)
             var run = _function_context(args[6], operation, context)
             result = prep_rank_genes_call(args, run)
         elif op >= PREP_OPN_SCORECARD_FIRST and op <= PREP_OPN_SCORECARD_LAST:
@@ -203,6 +205,10 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # call pays this test (merge-wave-6: tested after the scorecard range)
             var run = _function_context(args[4], operation, context)
             result = prep_rankdata_call(args, run)
+        elif op == PREP_OPN_LOGIT_CONF_INT:
+            # LogitInferenceResults.conf_int(result, alpha) (lane audit-python): after every older code, so no
+            # older call pays this test; host words only, in the shared context
+            result = prep_logit_conf_int(args, context)
         else:
             raise Error("unknown native prep operation")
         return result.steal_data()

@@ -2459,6 +2459,10 @@ class Sequential(_CheckMixin):
             ``dtype='float16'`` (the float16 weights made once and kept);
             the importance map, the mirror sum, the blend and the division
             stay float32, and the blended result is rounded to float16 once.
+            The accepted values are ``'float32'``, ``'float16'`` and
+            ``'half'``; ``'bfloat16'`` and any other value are refused. As
+            for :meth:`predict`, the weights are kept with the model and
+            ``params_`` is read-only from the first predict on.
         progress, process_fn, buffer_steps, with_coord, sw_device, device
             MONAI's options that need Python inside the run or a second
             device; only their defaults are accepted.
@@ -2554,14 +2558,12 @@ class Sequential(_CheckMixin):
             residual additions, multiplications and concatenations are
             float16 only when all their inputs are. Norm statistics and
             parameters stay float32, and values beyond the float16 range
-            (65504) become infinite. The float16 weights are made once and
-            kept with the model on its device; from the first float16
-            predict on, ``params_`` is read-only, so the kept weights
-            cannot go stale: :meth:`fit`, :meth:`load_state_dict` or a new
-            ``params_`` array change them. In ``identical`` mode the result
-            has the same bits on Apple, NVIDIA and AMD GPUs and on the CPU.
+            (65504) become infinite. In ``identical`` mode the result has
+            the same bits on Apple, NVIDIA and AMD GPUs and on the CPU.
             Embedding, attention, recurrent and state-space layers have no
-            float16 form here.
+            float16 form here. The accepted values are ``'float32'``,
+            ``'float16'`` and ``'half'``; ``'bfloat16'`` and any other value
+            are refused.
 
         Returns
         -------
@@ -2572,6 +2574,14 @@ class Sequential(_CheckMixin):
             (n_samples,). With ``dtype='float16'`` the outputs are float32
             arrays holding float16 values exactly, so
             ``.astype(numpy.float16)`` loses nothing.
+
+        Notes
+        -----
+        The weights are prepared once and kept with the model on its
+        device (the float16 weights rounded once), not copied on every
+        call. From the first predict on, ``params_`` is read-only, so the
+        kept weights cannot go stale: change them with :meth:`fit`,
+        :meth:`load_state_dict` or by assigning a new ``params_`` array.
 
         Examples
         --------
@@ -2608,12 +2618,19 @@ class Sequential(_CheckMixin):
             ``'float16'`` the softmax of a ``cross_entropy`` model is float32
             (autocast's float32 list); the sigmoid of a ``bce_with_logits``
             model whose last layer gives float16 and its complement
-            ``1 - p`` are float16 values.
+            ``1 - p`` are float16 values. The accepted values are
+            ``'float32'``, ``'float16'`` and ``'half'``; ``'bfloat16'`` and
+            any other value are refused.
 
         Returns
         -------
         ndarray of float32, shape (n_samples, n_classes)
             Each row sums to one; columns follow ``classes_``.
+
+        Notes
+        -----
+        As for :meth:`predict`, the weights are kept with the model and
+        ``params_`` is read-only from the first predict on.
         """
         return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths, dtype), _SEQUENTIAL_CONTEXT)
 

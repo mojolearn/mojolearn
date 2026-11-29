@@ -81,6 +81,7 @@ FAMILIES = (
                         # fp16-infer-1 begin (tools/identity_lanes/nn_autocast.py): fp16 autocast inference
                         "sequence-autocast-unet", "sequence-autocast-dense", "sequence-autocast-conv1d", "sequence-autocast-conv3d",
                         "sequence-autocast-sliding-window",  # fp16-infer-2
+                        "sequence-resident-weights",  # fp16-storage-1
                         # fp16-infer-1 end
                         # nn-layers-3d begin (tools/identity_lanes/nn_layers3d.py)
                         "sequence-composed-conv-transpose3d", "sequence-composed-upsample3d",
@@ -346,6 +347,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-autocast-conv1d": "Sequential predict(dtype=float16): conv1d on the float32 input, avg_pool1d",
                        "sequence-autocast-conv3d": "Sequential predict(dtype=float16): conv3d and the 3-D pools",
                        "sequence-autocast-sliding-window": "sliding_window_inference(dtype=float16), 2-D and 3-D, flip",  # fp16-infer-2
+                       "sequence-resident-weights": "Sequential predict, float32 and float16: the kept weights, a resumed fit, a new params_",  # fp16-storage-1
                        # fp16-infer-1 end
                        # nn-layers-3d begin
                        "sequence-composed-conv-transpose3d": "Sequential composed: ConvTranspose3d, conv_transpose3d",
@@ -512,6 +514,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-autocast-unet": "no reference", "sequence-autocast-dense": "no reference",
     "sequence-autocast-conv1d": "no reference", "sequence-autocast-conv3d": "no reference",
     "sequence-autocast-sliding-window": "no reference",  # fp16-infer-2
+    "sequence-resident-weights": "no reference",  # fp16-storage-1
     # fp16-infer-1 end
     # nn-layers-3d begin
     "sequence-composed-conv-transpose3d": "no reference",

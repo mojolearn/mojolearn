@@ -15,9 +15,10 @@ def UNet(in_channels, out_channels, size, *, depth=4, base_channels=64, upsampli
     """Build a U-Net segmentation model (Ronneberger, Fischer and Brox,
     2015) as a :class:`Sequential`.
 
-    The encoder applies two 3 x 3 convolutions (each followed by the
-    normalization and a ReLU) at ``depth + 1`` levels, halving the height and
-    width with a 2 x 2 max pooling between levels and doubling the channels
+    The encoder applies two 3 x 3 (3 x 3 x 3 for a volume) convolutions (each
+    followed by the normalization and a ReLU) at ``depth + 1`` levels, halving
+    each spatial axis with a 2 x 2 (2 x 2 x 2) max pooling between levels and
+    doubling the channels
     from ``base_channels``. The decoder upsamples level by level, joins the
     encoder's output of the same level along the channels (the skip
     connection) and applies two convolutions again. A final 1 x 1

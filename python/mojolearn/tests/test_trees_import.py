@@ -105,7 +105,8 @@ def test_device_cpu_matches_default():
     (dict(model_str=XGB, format="ubjson"), ValueError),
     (dict(model_str="not a model"), ValueError),
     (dict(model_str=XGB.replace("gbtree\",\"model", "gblinear\",\"model")), NotImplementedError),
-    (dict(model_str=LGB.replace("is_linear=0", "is_linear=1", 1)), NotImplementedError),
+    # a linear tree without its leaf models (lane gbdt-gaps-1: linear trees are read)
+    (dict(model_str=LGB.replace("is_linear=0", "is_linear=1", 1)), ValueError),
     (dict(model_str=XGB, device="tpu"), ValueError),
 ])
 def test_construction_refusals(kwargs, error):
@@ -146,3 +147,57 @@ def test_close():
     m.close()
     with pytest.raises(RuntimeError):
         m.predict(X)
+
+
+# lane gbdt-gaps-1: the attributes users of the source libraries read, and LightGBM linear trees
+
+LGB_LINEAR = """tree
+version=v4
+num_class=1
+num_tree_per_iteration=1
+max_feature_idx=1
+objective=regression
+feature_names=a b
+
+Tree=0
+num_leaves=2
+num_cat=0
+split_feature=0
+threshold=0.5
+decision_type=2
+left_child=-1
+right_child=-2
+leaf_value=7 9
+is_linear=1
+leaf_const=1 -0.5
+num_features=1 0
+leaf_features=1  
+leaf_coeff=2  
+shrinkage=1
+
+end of trees
+"""
+
+
+def test_classes_and_feature_names():
+    m = ml.ImportedTreeModel(model_str=XGB)
+    assert m.feature_names is None
+    np.testing.assert_array_equal(m.classes_, np.arange(2))
+    assert m.classes_.dtype == np.int64 and m.n_classes_ == 2
+    lgb = ml.ImportedTreeModel(model_str=LGB)
+    np.testing.assert_array_equal(lgb.classes_, np.arange(3))
+    assert lgb.n_classes_ == 3
+    reg = ml.ImportedTreeModel(model_str=LGB_LINEAR)
+    assert reg.feature_names == ["a", "b"]
+    assert not hasattr(reg, "classes_") and not hasattr(reg, "n_classes_")
+    named = ml.ImportedTreeModel(model_str=XGB.replace('"num_feature":"2"}', '"num_feature":"2"},"feature_names":["u","v"]', 1))
+    assert named.feature_names == ["u", "v"]
+
+
+def test_lightgbm_linear_trees_and_their_explainer_refusal():
+    m = ml.ImportedTreeModel(model_str=LGB_LINEAR)
+    x = np.array([[0.25, 1.5], [0.75, 1.5], [0.25, np.nan]], np.float32)
+    # leaf 0: 1 + 2 x1, leaf 1: the constant -0.5, a NaN x1 in leaf 0: its leaf value 7
+    np.testing.assert_array_equal(np.asarray(m.predict(x)), np.float32([4.0, -0.5, 7.0]))
+    with pytest.raises(NotImplementedError):
+        ml.TreeExplainer(m).shap_values(x)

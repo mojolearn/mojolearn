@@ -725,7 +725,9 @@ def _img_spline_filter(args: PythonObject, one_axis: Bool, context: PythonObject
     """spline_filter args: binding slot, input, order, output, mode, numeric_mode, device.
     spline_filter1d args: binding slot, input, order, axis, output, mode, numeric_mode, device."""
     var where = _where("spline_filter1d" if one_axis else "spline_filter")
-    var order = _scipy_order(args[2], 0 if one_axis else 2, where, context)
+    # orders 0 and 1 on both (scipy.ndimage accepts 0..5 on spline_filter too: no prefilter, the input's values;
+    # the same op and mask as spline_filter1d's) -- audit-api
+    var order = _scipy_order(args[2], 0, where, context)
     var kind = 0
     var item = 0
     var x = _img_admit(args[1], "input", where, context, kind, item)

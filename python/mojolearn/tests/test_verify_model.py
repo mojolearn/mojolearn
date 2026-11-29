@@ -212,8 +212,11 @@ def test_sequential_checkpoint_and_export(tmp_path, capsys):
     assert cli(["verify-model", str(ck)]) == 0
     assert cli(["verify-model", str(ex)]) == 0
     capsys.readouterr()
-    # one parameter moved by one ulp: another file, other outputs
-    m.params_[0] = np.nextafter(m.params_[0], np.float32(np.inf))
+    # one parameter moved by one ulp: another file, other outputs. params_ is read-only after a predict (the kept
+    # weights, lane fp16-storage-1): a new params_ array is the supported way to change a weight
+    moved_params = m.params_.copy()
+    moved_params[0] = np.nextafter(moved_params[0], np.float32(np.inf))
+    m.params_ = moved_params
     moved = tmp_path / "moved.export"
     m.export(moved)
     assert cli(["verify-model", str(moved), "--expect", _verify_model.sidecar_path(ex)]) == 1

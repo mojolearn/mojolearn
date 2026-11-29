@@ -254,13 +254,33 @@ def test_state_and_pickle():
 
 
 @needs_binding
+def test_save_and_load_directory(tmp_path):
+    # scvi-tools' save(dir_path) / SCVI.load(dir_path) over the state dict (audit-api)
+    from mojolearn import SCVI
+    X, b = _data()
+    m = SCVI(n_hidden=6, n_latent=2, max_epochs=1, train_size=None).fit(X, b)
+    m.save(tmp_path / "scvi", prefix="run1_")
+    assert (tmp_path / "scvi" / "run1_model.npz").is_file()
+    with pytest.raises(Exception, match="already exists"):
+        m.save(tmp_path / "scvi", prefix="run1_")
+    m.save(tmp_path / "scvi", prefix="run1_", overwrite=True)
+    loaded = SCVI.load(tmp_path / "scvi", prefix="run1_")
+    assert loaded.n_latent == 2 and loaded.train_size is None and loaded.n_hidden == 6
+    assert np.array_equal(loaded.get_latent_representation(X, b), m.get_latent_representation(X, b))
+    with pytest.raises(Exception, match="no saved model"):
+        SCVI.load(tmp_path / "nothing")
+    with pytest.raises(Exception, match="unexpected keyword"):
+        SCVI.load(tmp_path / "scvi", prefix="run1_", backup_url="x")
+
+
+@needs_binding
 def test_refused_by_name():
     from mojolearn import SCVI
     X, b = _data()
     m = SCVI(n_hidden=6, n_latent=2, max_epochs=1).fit(X, b)
     for call, words in ((lambda: m.get_marginal_ll(X, b), "get_marginal_ll is not offered"),
-                        (lambda: m.save("model_dir"), "save is not offered"),
-                        (lambda: SCVI.load("model_dir"), "load is not offered"),
+                        (lambda: m.save("model_dir", save_anndata=True), "save_anndata=True is not offered"),
+                        (lambda: SCVI.load("model_dir", adata=object()), "adata is not taken"),
                         (lambda: m.get_latent_representation(X, b, indices=[0, 1]), "indices is not offered"),
                         (lambda: m.get_normalized_expression(X, b, return_numpy=False), "return_numpy=False"),
                         (lambda: m.get_normalized_expression(X, b, gene_list=["CD3E"]), "not names")):

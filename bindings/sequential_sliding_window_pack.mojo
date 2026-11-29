@@ -18,7 +18,7 @@ from bindings.sequential_arrays_door import sequential_address, sequential_input
 from bindings.sequential_arrays_door import sequential_array_native
 from bindings.sequential_keys_unpack import sequential_keys
 from bindings.sequential_execution_pack import sequential_entries
-from bindings.sequential_execution_pack import sequential_half_dtype, _sequential_half_block  # lane fp16-infer-2
+from bindings.sequential_execution_pack import sequential_half_dtype, _sequential_resident_block  # lane fp16-infer-2
 from bindings.admitted_sequence_door import admit_nd_f32
 from autograd.sliding_window import (
     SWI_MARK, SWI_PRECISION_F32, SWI_PRECISION_F16, SWI_OPT_N, SWI_OPT_BATCH, SWI_OPT_RANK, SWI_OPT_SIZE, SWI_OPT_STEP, SWI_OPT_BLEND,
@@ -209,10 +209,9 @@ def sequential_sliding_window(mut mods: NativeModules, model: PythonObject, args
     var entries = sequential_entries(model, context)
     mods.released()
     var params = py_item(fields, nk[].k_params_)
-    if half:
-        # lane fp16-infer-2: the model's resident float16 weight block, named after SWI_MARK (the descriptor takes
-        # these words off first, autograd/model_descriptor.mojo MODEL_RESIDENT_MARK)
-        options.extend(_sequential_half_block(mods, model, fields, params, entries, context))
+    # lane fp16-infer-2: the model's resident weight block (lane fp16-storage-1: float32 or float16, as `half`),
+    # named after SWI_MARK (the descriptor takes these words off first, autograd/model_descriptor.mojo)
+    options.extend(_sequential_resident_block(mods, model, fields, params, context, half))
     var description_owner = sequential_native_description(mods, model, py_item(fields, nk[].k_n_features_in_), sample)
     var description = description_owner.downcast_value_ptr[SequentialDescription]()
     ref native_program = description[].program

@@ -443,8 +443,8 @@ def _(ml, X, yc, yr, Xh=None):
         tt=parts(ml.rank_genes_groups(Xg, g, method="t-test", corr_method="bonferroni")),
         # lane sc-cyto-1: Scanpy's t-test_overestim_var (the rest's count taken as the group's), Benjamini-Hochberg
         ov=parts(ml.rank_genes_groups(Xg, g, method="t-test_overestim_var")),
-        # lane sc-cyto-2: Scanpy's rankby_abs, n_genes, groups (group_subset) and pts on the t-test
-        ab=parts(ml.rank_genes_groups(Xg, g, method="t-test", rankby_abs=True, n_genes=6, group_subset=[1, 3])),
+        # lane sc-cyto-2: Scanpy's rankby_abs, n_genes, groups and pts on the t-test
+        ab=parts(ml.rank_genes_groups(Xg, g, method="t-test", rankby_abs=True, n_genes=6, groups=[1, 3])),
         pts=_h(np.asarray(ml.rank_genes_groups(Xg, g, pts=True)["pts"]),
                np.asarray(ml.rank_genes_groups(Xg, g, pts=True)["pts_rest"])),
         csr=parts(ml.rank_genes_groups(_functions_csr(Xg), g))), form="scalar")

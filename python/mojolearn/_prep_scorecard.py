@@ -500,13 +500,20 @@ class LogitInferenceResults:
         Parameters
         ----------
         alpha : float or None, default None
-            Must be None or the ``alpha`` given to :func:`logistic_inference`; another level needs another call.
+            The intervals' level is ``1 - alpha``; None uses the ``alpha`` given to :func:`logistic_inference`.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from mojolearn import LogisticRegression, logistic_inference
+        >>> X = np.linspace(-2.0, 2.0, 40, dtype=np.float32).reshape(-1, 1)
+        >>> y = (X[:, 0] + np.sin(7.0 * X[:, 0]) > 0).astype(np.int64)
+        >>> r = logistic_inference(LogisticRegression(penalty=None).fit(X, y), X, y)
+        >>> r.conf_int(0.1).shape
+        (2, 2)
         """
-        # glue: the stored native array; a level other than the computed one is refused, not recomputed here
-        if alpha is not None and alpha != self._alpha:
-            raise ValueError(f"conf_int: these intervals are at alpha={self._alpha}; call logistic_inference with "
-                             f"alpha={alpha}")
-        return self._conf_int
+        # one native call (lane audit-python: the level was compared, and another one refused, here)
+        return _ENCODE_CALL(None, "logistic_conf_int", (self, alpha), _ENCODE_CONTEXT)
 
     def cov_params(self):
         """The covariance matrix of the parameters, shape (n_params, n_params)."""

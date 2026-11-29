@@ -1207,23 +1207,32 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     return model
 
 
-def _segmentation_output(model: PythonObject, mut description: SequentialDescription) raises:
-    """A description ending in a convolution: its last word SPEC2_SEG_OUTPUT (autograd/model.mojo) when the model
-    is compiled with dice or dice_ce, or, not compiled yet, is a UNet builder's (its final convolution's scalar
-    SEQUENTIAL_UNET_OUTPUT_MARK, bindings/sequential_unet_unpack.mojo); otherwise the parse refuses it with the
-    words of before UNet. Never cached: the answer follows the compiled loss, which a later compile changes without
-    touching the layers the cache is keyed by. Only models ending in a convolution reach this."""
-    description.cacheable = False
+def _segmentation_admitted(model: PythonObject, last_scalar: Float64) raises -> Bool:
+    """Whether a description ending in a convolution is a segmentation model: compiled with dice or dice_ce, or,
+    not compiled yet, a UNet builder's (its final convolution's scalar `last_scalar` is
+    SEQUENTIAL_UNET_OUTPUT_MARK, bindings/sequential_unet_unpack.mojo)."""
     var nk = sequential_keys()
     var options = py_get(sequential_fields(model), nk[].k__options)
-    var admitted = False
     if options is None:
-        admitted = description.scalars[len(description.scalars) - 1] == SEQUENTIAL_UNET_OUTPUT_MARK
-    else:
-        var loss = py_get(options, nk[].k_loss)
-        if loss is not None:
-            var name = String(loss)
-            admitted = name == "dice" or name == "dice_ce"
+        return last_scalar == SEQUENTIAL_UNET_OUTPUT_MARK
+    var loss = py_get(options, nk[].k_loss)
+    if loss is not None:
+        var name = String(loss)
+        return name == "dice" or name == "dice_ce"
+    return False
+
+
+def _segmentation_output(model: PythonObject, mut description: SequentialDescription) raises:
+    """A description ending in a convolution: its last word SPEC2_SEG_OUTPUT (autograd/model.mojo) when the model
+    is a segmentation model (`_segmentation_admitted`); otherwise the parse refuses it with the words of before
+    UNet. Only models ending in a convolution reach this. lane perf-leftovers-1 (A12): the description is cached
+    like any other, with the decision it was built with (`seg_checked`, `seg_admitted`); the answer follows the
+    compiled loss, which a later compile changes without touching the layers the cache is keyed by, so a cache hit
+    re-derives the decision and rebuilds when it differs (before, such a description was never cached and was
+    rebuilt on every fit and predict call)."""
+    var admitted = _segmentation_admitted(model, description.scalars[len(description.scalars) - 1])
+    description.seg_checked = True
+    description.seg_admitted = admitted
     if admitted:
         description.program[len(description.program) - 1] = SPEC2_SEG_OUTPUT
 
@@ -1240,7 +1249,12 @@ def sequential_native_description(mut mods: NativeModules, model: PythonObject,
         var retained = cached.downcast_value_ptr[SequentialDescription]()
         var offset = 0
         if retained[].input_width == width and retained[].identities.matches(layers, offset) and retained[].identities.complete(offset) and retained[].matches_sample(sample):
-            return cached
+            # lane perf-leftovers-1: a segmentation description also re-derives its decision (one Bool test for
+            # every other description, per call, never per batch)
+            if not retained[].seg_checked or _segmentation_admitted(
+                model, retained[].scalars[len(retained[].scalars) - 1]
+            ) == retained[].seg_admitted:
+                return cached
     var description = SequentialDescription(mods, layers, width, sample)
     # decisions-fix-1 (2026-11-28): a ranked description whose final layer is a convolution (refused at every parse
     # before UNet) carries SPEC2_SEG_OUTPUT when it is a segmentation model (_segmentation_output). On this build

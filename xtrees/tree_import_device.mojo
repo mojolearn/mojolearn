@@ -20,7 +20,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM
-from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
 
 comptime TPB = 128
@@ -78,6 +78,18 @@ def margin_ff_kernel(units: Int32, d: Int32, k: Int32, t0: Int32, t1: Int32, avg
     if u < Int(units):
         imp_margin_ff_unit(u, Int(d), Int(k), Int(t0), Int(t1), avg, x, base, tgroup, off, feat, thr, left, right,
                            flags, value, value_lo, cat_off, cat_len, cats, margin)
+
+
+def margin_ff_linear_kernel(units: Int32, d: Int32, k: Int32, t0: Int32, t1: Int32, avg: Float32, x: F32P,
+                            base: F32P, tgroup: I32P, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P,
+                            flags: I32P, value: F32P, value_lo: F32P, cat_off: I32P, cat_len: I32P, cats: U32P,
+                            lin_off: I32P, lin_len: I32P, lin_feat: I32P, lin_hi: F32P, lin_lo: F32P, margin: F32P):
+    """LightGBM linear trees' margins (lane gbdt-gaps-1)."""
+    var u = _uid()
+    if u < Int(units):
+        imp_margin_ff_linear_unit(u, Int(d), Int(k), Int(t0), Int(t1), avg, x, base, tgroup, off, feat, thr, left,
+                                  right, flags, value, value_lo, cat_off, cat_len, cats, lin_off, lin_len, lin_feat,
+                                  lin_hi, lin_lo, margin)
 
 
 def transform_kernel(units: Int32, k: Int32, objective: Int32, scale: Float32, margin: F32P, dst: F32P):
@@ -150,6 +162,15 @@ struct _DeviceForest(Movable):
     var n_nodes: Int
     var value_lo: DeviceBuffer[DType.float32]
     var cover: List[Float32]
+    #: lane gbdt-gaps-1: LightGBM linear trees (one-word buffers for every other model), and the feature names
+    #: and class count kept on the host
+    var linear: Bool
+    var lin_off: DeviceBuffer[DType.int32]
+    var lin_len: DeviceBuffer[DType.int32]
+    var lin_feat: DeviceBuffer[DType.int32]
+    var lin_hi: DeviceBuffer[DType.float32]
+    var lin_lo: DeviceBuffer[DType.float32]
+    var feature_names: List[String]
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -181,6 +202,13 @@ struct _DeviceForest(Movable):
         self.n_nodes = f.n_nodes()
         self.value_lo = _up_f32(ctx, f.value_lo)
         self.cover = List[Float32]()
+        self.linear = f.linear
+        self.lin_off = _up_i32(ctx, f.lin_off)
+        self.lin_len = _up_i32(ctx, f.lin_len)
+        self.lin_feat = _up_i32(ctx, f.lin_feat)
+        self.lin_hi = _up_f32(ctx, f.lin_hi)
+        self.lin_lo = _up_f32(ctx, f.lin_lo)
+        self.feature_names = f.feature_names.copy()
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
@@ -227,6 +255,13 @@ def import_objective(handle: Int) raises -> String:
     return state[].entries[i].objective_name
 
 
+def import_feature_names(handle: Int) raises -> List[String]:
+    """The feature names the model file stores (lane gbdt-gaps-1); empty when it stores none."""
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    var i = state[].find(handle)
+    return state[].entries[i].feature_names.copy()
+
+
 def import_release(handle: Int) raises:
     var state = _IMPORT_DEVICE.get_or_create_ptr()
     var i = state[].find(handle)
@@ -271,7 +306,16 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
     if fo.average:
         avg = Float32((t1 - t0) // fo.per_iter)
     var dm = ctx.enqueue_create_buffer[DType.float32](n * k)
-    if fo.format == IMP_FORMAT_LIGHTGBM:
+    if fo.format == IMP_FORMAT_LIGHTGBM and fo.linear:
+        # lane gbdt-gaps-1: chosen once per call; a model without linear trees takes the branch below
+        ctx.enqueue_function[margin_ff_linear_kernel](
+            Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), avg, dx.unsafe_ptr(), fo.base.unsafe_ptr(),
+            fo.tgroup.unsafe_ptr(), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),
+            fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.value.unsafe_ptr(), fo.value_lo.unsafe_ptr(),
+            fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.lin_off.unsafe_ptr(),
+            fo.lin_len.unsafe_ptr(), fo.lin_feat.unsafe_ptr(), fo.lin_hi.unsafe_ptr(), fo.lin_lo.unsafe_ptr(),
+            dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
+    elif fo.format == IMP_FORMAT_LIGHTGBM:
         ctx.enqueue_function[margin_ff_kernel](
             Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), avg, dx.unsafe_ptr(), fo.base.unsafe_ptr(),
             fo.tgroup.unsafe_ptr(), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),

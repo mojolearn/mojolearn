@@ -208,6 +208,10 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     if d != fo.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(fo.n_features))
+    if fo.linear:
+        # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
+        raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"
+                    " not a sum of leaf values; tree SHAP values do not apply to it")
     var nt = fo.n_trees
     var nn = fo.n_nodes
     var k = fo.n_groups
@@ -278,7 +282,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k)
     var dout = ctx.enqueue_create_buffer[DType.float32](n * d * d * k if inter else 1)
     var r0 = 0
-    while r0 < n:
+    while r0 < n:  # driver-loop: over row chunks (buffer-bounded launches; no drain or read-back per chunk)
         var rc = min(rows, n - r0)
         var tu = nt * rc
         comptime for wi in range(6):

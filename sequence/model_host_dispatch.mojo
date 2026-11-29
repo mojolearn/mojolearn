@@ -15,6 +15,7 @@ from sequence.sequence_ops_dispatch import sequence_ops_operation, sequence_ops_
 from sequence.cnn_classifier_program import cnn_fit_program, cnn_open_program, cnn_predict_program
 from sequence.model_outputs_host import model_output_host
 from sequence.exec import HostExec
+from sequence.model_resident_host import model_resident_host_resolve, model_resident_host_unpin  # lane fp16-storage-1
 from core.label_cast import host_unique_inverse_cast
 from core.shared_slot import SharedSlot
 
@@ -129,6 +130,17 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 var codes = ex.alloc(request.sources[1].rows)
                 var count = host_unique_inverse_cast(request.sources[1], kind, request.classes, Int(codes))
                 value = model_request_execute(ex, op, request, Int(codes), count)
+            elif request.resident_owner != 0:
+                # lane fp16-storage-1: a Sequential predict naming its resident block: the float32 block is params_
+                # read in place, the float16 block is kept in the host store (sequence/model_resident_host.mojo),
+                # pinned until the predict has run, on every path. One compare more a call for a predict naming none.
+                var pinned = model_resident_host_resolve(ex, request)
+                try:
+                    value = model_request_execute(ex, op, request)
+                except launch_error:
+                    model_resident_host_unpin(pinned)
+                    raise launch_error^
+                model_resident_host_unpin(pinned)
             else:
                 value = model_request_execute(ex, op, request)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value

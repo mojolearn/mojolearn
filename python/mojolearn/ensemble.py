@@ -618,7 +618,8 @@ class GradientBoosting(_NumericModeMixin):
         are raw ranking scores. The objective settings above are fixed.
     n_estimators : int or None, default None
         CatBoost's ``iterations``. None is 1000 under SymmetricTree (CatBoost's
-        default) and 100 under Depthwise and Lossguide.
+        default) and 100 under Depthwise and Lossguide, resolved at fit time
+        from the grow policy the fit uses; ``get_params`` returns None.
     max_depth : int, default 6
         CatBoost's ``depth``. Under SymmetricTree the tree is oblivious, so it
         has exactly ``2 ** max_depth`` leaves; under Depthwise it bounds the
@@ -665,7 +666,8 @@ class GradientBoosting(_NumericModeMixin):
         does. With ``reg_alpha`` above 0, None resolves to 1.
     bootstrap_type : {'Bayesian', 'Bernoulli', 'Poisson', 'No'}, optional
         None under SymmetricTree is ``'Bayesian'`` (CatBoost's GPU default);
-        under Depthwise and Lossguide it means no row sampling. ``'Bernoulli'``
+        under Depthwise and Lossguide it means no row sampling (resolved at fit
+        time, as ``n_estimators``). ``'Bernoulli'``
         and ``'Poisson'`` take ``subsample``; ``'Bayesian'`` takes
         ``bagging_temperature``. Ranking losses apply row weights after
         computing their grouped gradients.
@@ -869,9 +871,10 @@ class GradientBoosting(_NumericModeMixin):
         and 1). A feature in no group may be used at the root of a tree,
         and below a split on it only the features already on the path may
         be used. Same losses and the same resolution of settings left at
-        None as ``monotone_constraints``. Not available when a categorical
-        feature is encoded by target statistics: list such columns in
-        ``one_hot_features``.
+        None as ``monotone_constraints``. A categorical feature in
+        ``cat_features`` is constrained as the one feature it is: its target
+        statistic columns are used where the feature is allowed, and a split
+        on one of them puts the feature on the path.
     reg_alpha : float, optional
         L1 penalty on leaf values (XGBoost's ``reg_alpha``, LightGBM's
         ``lambda_l1``), beside the L2 penalty ``l2_leaf_reg``. None (the

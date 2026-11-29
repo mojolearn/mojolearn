@@ -1848,6 +1848,12 @@ def train(
     #: DEVIATION 2550: the raw feature a BORROWED column reads from `x_src`,
     #: or -1 for a column `columns` owns.
     var column_src_feature = List[Int]()
+    #: the CTR columns and the categorical feature each one encodes, read
+    #: only by a fit with interaction constraints
+    #: (`split_constraints_on_columns`, lane gbdt-gaps-1); one append pair
+    #: per CTR column, once per fit
+    var ctr_src_column = List[Int]()
+    var ctr_src_feature = List[Int]()
     var column_one_hot = List[Bool]()
     var column_ctr_grid = List[Int]()
     """-1 for a raw column, otherwise an index into `ctr_grids`."""
@@ -2502,6 +2508,8 @@ def train(
                 columns.append(List[Float32]())
                 column_dev_slot.append(slot_dev[c])
                 column_src_feature.append(-1)
+                ctr_src_column.append(len(columns) - 1)
+                ctr_src_feature.append(f)
                 column_one_hot.append(False)
                 ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
                 column_ctr_grid.append(len(ctr_grids) - 1)
@@ -2667,6 +2675,8 @@ def train(
             columns.append(List[Float32]())
             column_dev_slot.append(slot_dev[c])
             column_src_feature.append(-1)
+            ctr_src_column.append(len(columns) - 1)
+            ctr_src_feature.append(f)
             column_one_hot.append(False)
             ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
             column_ctr_grid.append(len(ctr_grids) - 1)
@@ -3463,7 +3473,8 @@ def train(
     if len(split_constraints) > 0:
         fit_constraints.append(
             split_constraints_on_columns(
-                split_constraints[0], column_src_feature, n_features
+                split_constraints[0], column_src_feature, n_features,
+                ctr_src_column, ctr_src_feature,
             )
         )
     var model = TAdditiveModel()

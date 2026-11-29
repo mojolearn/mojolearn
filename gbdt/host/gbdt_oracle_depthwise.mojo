@@ -2315,7 +2315,8 @@ def gbdt_ctr_host_fit_non_symmetric(
     if len(split_constraints) > 0:
         fit_constraints.append(
             split_constraints_on_columns(
-                split_constraints[0], shape.column_src, n_features
+                split_constraints[0], shape.column_src, n_features,
+                shape.ctr_column, shape.ctr_feature,
             )
         )
     var model = _ns_fit_core(

@@ -354,6 +354,19 @@ def test_monotone_sign_on_a_one_hot_column_is_honoured():
     assert up.model_ != free.model_
 
 
+def test_interaction_groups_name_a_ctr_encoded_feature_as_one_feature():
+    # A feature in cat_features is constrained as its source feature: its target-statistic columns
+    # are used where the feature is allowed. The fit runs, and the groups change the trees.
+    X, _ = _data(400)
+    codes = X.copy()
+    codes[:, 3] = np.floor(codes[:, 3] * 4.0)
+    y = (X[:, 0] - X[:, 1] + 0.5 * codes[:, 3] * X[:, 2]).astype(np.float32)
+    grouped = _model(cat_features=[3], interaction_constraints=[[0, 1], [2, 3]], n_estimators=6).fit(codes, y)
+    free = _model(cat_features=[3], n_estimators=6).fit(codes, y)
+    assert np.isfinite(np.asarray(grouped.predict(codes))).all()
+    assert grouped.model_ != free.model_
+
+
 def test_monotone_sign_on_a_ctr_encoded_feature_is_refused_by_name():
     X, y = _data()
     codes = X.copy()

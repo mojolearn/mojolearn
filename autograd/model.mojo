@@ -2813,11 +2813,14 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     (_HalfForwardTopology): the instantiation T = _HalfForwardTopology,
     selected once a call on this refusal path only.
 
-    `resident` (fp16-infer-2, the half instantiation only): Pin is the
-    model's device-resident float16 weight block (sequence/
-    model_resident_device.mojo, built and rounded at the model's first
-    float16 predict), read in place: no allocation, upload or rounding this
-    call. The float32 instantiation never reads it."""
+    `resident` (fp16-infer-2; fp16-storage-1 for float32 too): Pin is the
+    model's resident weight block of this instantiation's precision
+    (sequence/model_resident_device.mojo, model_resident_host.mojo: the
+    float16 block built and rounded at the model's first float16 predict,
+    the float32 block uploaded at its first float32 predict on a device or
+    params_ itself on the host), read in place: no allocation, upload or
+    rounding this call. The caller admits the block's precision
+    (model_execution _resident_admit)."""
     if N < 1 or N >= MODEL_MAX_ROWS or chunk < 1:
         raise Error("model predict: the number of samples must be between 1 and 2^24 - 1 and chunk >= 1")
     if transform < OUT_RAW or transform > OUT_THRESHOLD:
@@ -2849,13 +2852,11 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         dLen = ex.alloc(N)
         ex.upload(dLen, lengths.value(), N)
     var P: FP
-    comptime if T.HALF:
-        # fp16-infer-2: the model's resident float16 block is read in place (rounded once, when it was built)
-        if resident:
-            P = Pin
-        else:
-            P = ex.alloc(spec.n_params)
-            ex.upload(P, Pin, spec.n_params)
+    # fp16-infer-2: the model's resident float16 block is read in place (rounded once, when it was built);
+    # fp16-storage-1: so is its resident float32 block (uploaded once a model on a device; params_ itself, read-only,
+    # on the host). One test a call, outside every loop.
+    if resident:
+        P = Pin
     else:
         P = ex.alloc(spec.n_params)
         ex.upload(P, Pin, spec.n_params)

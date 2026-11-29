@@ -33,10 +33,15 @@ struct _HostForest(Movable):
         var parent = self.parent.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var slot = self.slot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var meta = self.meta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        for u in range(n_nodes):
+        # lane audit-devices (2026-11-29): the device's units (one per node, then one per tree), split over host
+        # tasks as the rest of this file is (were two serial loops); a node's mark store writes 1 whatever the order
+        # and the meta words are integer maxima, so the task count moves no bit.
+        def _parent(u: Int) {imm offsets, imm n_trees, imm colid, imm left, imm d, imm parent, imm slot, imm meta}:
             shap_parent_unit(u, offsets, n_trees, colid, left, d, parent, slot, meta)
-        for t in range(n_trees):
+        _tasks_over(_parent, n_nodes, 16)
+        def _slot(t: Int) {imm d, imm slot, imm meta}:
             shap_slot_unit(t, d, slot, meta)
+        _tasks_over(_slot, n_trees, d)
 
     def ptr(mut self, which: Int) -> I32P:
         if which == 0:
@@ -72,20 +77,29 @@ def shap_prepare(forest: List[Int], tscale: Int, bg: Int, cover_out: Int, ev: In
     var cover = I32P(unsafe_from_address=cover_out)
     var meta = fo.ptr(2)
     var parent = fo.ptr(0)
-    for u in range(n_nodes):
+    # lane audit-devices (2026-11-29): the device's stages in its order, each stage's independent units split over
+    # host tasks (were serial loops; the cover counts are integer atomics, every other unit writes its own cells,
+    # so the task count moves no bit).
+    var per = max(n_nodes // max(n_trees, 1), 1)
+    def _zero(u: Int) {imm cover}:
         cover[unsafe_offset=u] = 0
-    for u in range(n_nodes):
+    _tasks_over(_zero, n_nodes, 1)
+    def _depth(u: Int) {imm offsets, imm n_trees, imm parent, imm meta}:
         shap_depth_unit(u, offsets, n_trees, parent, meta)
+    _tasks_over(_depth, n_nodes, 16 * per)
     var x = F32P(unsafe_from_address=bg)
-    for u in range(n_trees * nb):
+    def _cover(u: Int) {imm nb, imm offsets, imm colid, imm quesval, imm left, imm x, imm d, imm cover, imm meta}:
         shap_cover_unit(u, nb, offsets, colid, quesval, left, x, d, cover, meta)
+    _tasks_over(_cover, n_trees * nb, per)
     var part = List[Float32](length=max(n_trees * k, 1), fill=0.0)
     var pp = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    for u in range(n_trees * k):
+    def _part(u: Int) {imm k, imm offsets, imm left, imm leaves, imm cover, imm ts, imm pp}:
         shap_ev_part_unit(u, k, offsets, left, leaves, cover, ts, pp)
+    _tasks_over(_part, n_trees * k, per)
     var e = F32P(unsafe_from_address=ev)
-    for j in range(k):
+    def _fold(j: Int) {imm n_trees, imm k, imm pp, imm e}:
         shap_ev_fold_unit(j, n_trees, k, pp, e)
+    _tasks_over(_fold, k, n_trees)
     if fo.meta[SHAP_META_BAD] != 0:
         raise Error("x_trees tree_shap: malformed tree (reason " + String(fo.meta[SHAP_META_BAD]) + ")")
     var mo = I32P(unsafe_from_address=meta_out)

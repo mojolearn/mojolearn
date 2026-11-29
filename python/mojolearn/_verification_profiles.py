@@ -59,6 +59,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # fp16-infer-1: fp16 autocast inference, one seeded step then the float16 predictions per model
                           'sequence-autocast-unet', 'sequence-autocast-dense', 'sequence-autocast-conv1d',
                           'sequence-autocast-conv3d', 'sequence-autocast-sliding-window',  # fp16-infer-2
+                          'sequence-resident-weights',  # fp16-storage-1: the kept float32 / float16 weights
                           # nn-layers-3d: the 3-D decoder layers, the layer objects and the 3-D UNet
                           'sequence-composed-conv-transpose3d', 'sequence-composed-upsample3d',
                           'sequence-composed-layer-objects', 'sequence-composed-unet3d',

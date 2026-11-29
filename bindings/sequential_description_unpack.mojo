@@ -49,11 +49,18 @@ struct SequentialDescription(Movable, Writable):
     var output_count: Int
     var program: List[Int]
     var scalars: List[Float64]
+    # lane perf-leftovers-1: a description ending in a convolution records the segmentation decision it was built
+    # with (sequential_description_pack.mojo `_segmentation_output`), so the cache can keep it: a cache hit
+    # re-derives only that decision from the model's compiled loss. False for every other description.
+    var seg_checked: Bool
+    var seg_admitted: Bool
 
     def __init__(out self, mut mods: NativeModules, layers: PythonObject,
                  width: Int, sample: PythonObject) raises:
         self.identities = NativeIdentityKey(mods)
         self.cacheable = True
+        self.seg_checked = False
+        self.seg_admitted = False
         try:
             self.identities.add(layers)
         except:

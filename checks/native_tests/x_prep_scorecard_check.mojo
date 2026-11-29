@@ -22,6 +22,10 @@ from checks.native_tests.testsuite_cases import require
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_prep.common import key
+from x_prep.prims import add, mul, div
+from x_prep.markers import _f32
+from x_prep.scorecard import _ks_outside
+from std.memory import bitcast
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OPERATION_COUNT, sc_ops_check_spans,
 )
@@ -29,9 +33,9 @@ from x_prep.host.scorecard_host import scorecard_ops_host_v1
 from x_prep.scorecard import (
     ScF, ScI, SC_PREBIN_QUANTILE, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE,
     SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_HEAD, SCF_IV, SCF_HEAD, SC_METRIC_INDICES, SC_PSI_GIVEN, SC_KS_TWO_SIDED,
-    SC_KS_LESS, SC_KS_GREATER, SC_KS_EXACT, SC_KS_OF, SC_COV_NONROBUST, SC_LOGIT_SCALARS, SC_SCALE_PDO_ODDS,
+    SC_KS_LESS, SC_KS_GREATER, SC_KS_EXACT, SC_KS_OF, SC_KS_OI, SC_KS_TILE, sc_ks_k, SC_COV_NONROBUST, SC_LOGIT_SCALARS, SC_SCALE_PDO_ODDS,
     sc_round_half_even, sc_key_value, sc_row_stats, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
-    sc_points_scale_unit, sc_ndtri, sc_kolmogorov_sf,
+    sc_points_scale_unit, sc_ndtri, sc_kolmogorov_sf, sc_logit_conf_int,
 )
 
 
@@ -153,7 +157,7 @@ def _ks(mut a: List[Float32], mut b: List[Float32], alternative: Int, mut outi: 
 def test_ks_by_hand() raises:
     var a: List[Float32] = [3.0, 1.0, 4.0, 2.0]
     var b: List[Float32] = [8.0, 5.0, 7.0, 6.0]
-    var outi = List[Int32](length=4, fill=Int32(0))
+    var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=4, fill=Float32(0))
     _ks(a, b, SC_KS_TWO_SIDED, outi, outf)
     require(outf[0] == Float32(1) and outf[2] == Float32(4) and Int(outi[0]) == 1, "D = 1 at 4, sign +1")
@@ -164,6 +168,54 @@ def test_ks_by_hand() raises:
     require(outf[0] == Float32(0) and outf[1] == Float32(1), "less: D = 0, p = 1")
     _ks(a, a, SC_KS_TWO_SIDED, outi, outf)
     require(outf[0] == Float32(0) and outf[1] == Float32(1), "a sample against itself")
+
+
+def _ks_serial(n1: Int, n2: Int, k: Int, alternative: Int) -> Float32:
+    """The exact p-value's recurrence as ONE serial walk of the lattice (the form before lane gbdt-gaps-1), with
+    the same statements: the oracle the tiled stages must equal bit for bit."""
+    if k <= 0:
+        return Float32(1)
+    var w = List[Float32](length=n2 + 1, fill=Float32(0))
+    w[0] = Float32(1) if _ks_outside(0, 0, n1, n2, k, alternative) else Float32(0)
+    for jj in range(1, n2 + 1):  # small-loop(oracle lattice row 0)
+        w[jj] = Float32(1) if _ks_outside(0, jj, n1, n2, k, alternative) else w[jj - 1]
+    for i in range(1, n1 + 1):  # small-loop(oracle lattice rows)
+        if _ks_outside(i, 0, n1, n2, k, alternative):
+            w[0] = Float32(1)
+        for jj in range(1, n2 + 1):  # small-loop(oracle lattice columns)
+            if _ks_outside(i, jj, n1, n2, k, alternative):
+                w[jj] = Float32(1)
+            else:
+                var s = _f32(i + jj)
+                w[jj] = add(mul(div(_f32(i), s), w[jj]), mul(div(_f32(jj), s), w[jj - 1]))
+    return min(max(w[n2], Float32(0)), Float32(1))
+
+
+def test_ks_exact_tiles_are_the_serial_walk() raises:
+    """Samples of 150 and 90 values (3 x 2 tiles of SC_KS_TILE, a ragged last tile each way), every alternative:
+    the tiled exact p-value is the serial recurrence's bits; and a sample shorter than one tile."""
+    require(SC_KS_TILE == 64, "the fixture's tile counts assume 64-point tiles")
+    var sizes: List[Int] = [150, 90, 5, 3]
+    for c in range(2):  # small-loop(two sample-size cases)
+        var n1 = sizes[2 * c]
+        var n2 = sizes[2 * c + 1]
+        var a = List[Float32](length=n1, fill=Float32(0))
+        var b = List[Float32](length=n2, fill=Float32(0))
+        for i in range(n1):  # small-loop(fixture values)
+            a[i] = Float32((i * 37) % 101) * Float32(0.25)
+        for i in range(n2):  # small-loop(fixture values)
+            b[i] = Float32((i * 53) % 97) * Float32(0.25) + Float32(1.5)
+        var alts: List[Int] = [SC_KS_TWO_SIDED, SC_KS_LESS, SC_KS_GREATER]
+        for t in range(3):  # small-loop(the three alternatives)
+            var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
+            var outf = List[Float32](length=SC_KS_OF, fill=Float32(0))
+            _ks(a, b, alts[t], outi, outf)
+            var k = sc_ks_k(ScI(unsafe_from_address=_ia(outi)))
+            var want = _ks_serial(n1, n2, k, alts[t])
+            require(bitcast[DType.uint32](outf[1]) == bitcast[DType.uint32](want),
+                    "tiled exact p " + String(outf[1]) + " is the serial walk's " + String(want) + " (n1 "
+                    + String(n1) + ", n2 " + String(n2) + ", alternative " + String(alts[t]) + ")")
+            require(Int(outi[2]) == n1 and Int(outi[3]) == n2 and Int(outi[1]) == SC_KS_EXACT, "sizes and method")
 
 
 def test_psi_by_hand() raises:
@@ -215,6 +267,20 @@ def test_scales_and_tails() raises:
     require(_near(sc_ndtri(Float32(0.975)), 1.959963985, 2e-5), "the normal quantile at 0.975")
     require(_near(sc_kolmogorov_sf(Float32(1.0)), 0.2699996, 2e-5), "Kolmogorov Q(1)")
     require(_near(sc_kolmogorov_sf(Float32(0.5)), 0.9639452, 2e-5), "Kolmogorov Q(0.5)")
+
+
+def test_logit_conf_int_level() raises:
+    """lane audit-python: conf_int at another level, b -/+ z(1 - alpha / 2) se (statsmodels' normal interval):
+    b = (0.5, -1), se = (1, 0.25) at alpha 0.1, z(0.95) = 1.6448536."""
+    var beta: List[Float32] = [0.5, -1.0]
+    var bse: List[Float32] = [1.0, 0.25]
+    var ci = List[Float32](length=4, fill=Float32(0))
+    sc_logit_conf_int(2, Float32(0.1), ScF(unsafe_from_address=_fa(beta)), ScF(unsafe_from_address=_fa(bse)),
+                      ScF(unsafe_from_address=_fa(ci)))
+    var z = 1.6448536
+    require(_near(ci[0], 0.5 - z, 2e-5) and _near(ci[1], 0.5 + z, 2e-5), "the first parameter's 90% interval")
+    require(_near(ci[2], -1.0 - 0.25 * z, 2e-5) and _near(ci[3], -1.0 + 0.25 * z, 2e-5),
+            "the second parameter's 90% interval")
 
 
 def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:

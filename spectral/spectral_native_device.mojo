@@ -138,11 +138,12 @@ struct SpectralDeviceBackend(SpectralBackend):
         )
 
     @staticmethod
-    def embed_diffmap(r: SpectralEmbeddingRequest, rows: List[Int32], columns: List[Int32],
-                      values: List[Float32], mut result: SpectralEmbeddingResult) raises:
+    def embed_diffmap(r: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises:
+        # lane perf-leftovers-1: the caller's COO words go up once, in place (no host copy)
         result.columns = spectral_diffmap_graph_host(
-            rows, columns, values, r.input.rows, r.options.lanczos_components, UInt64(r.options.seed),
-            result.embedding, result.eigenvalues, Float32(r.options.tolerance),
+            r.input.graph_rows, r.input.graph_columns, r.input.graph_values, r.input.nonzeros, r.input.rows,
+            r.options.lanczos_components, UInt64(r.options.seed), result.embedding, result.eigenvalues,
+            Float32(r.options.tolerance),
         )
 
     @staticmethod

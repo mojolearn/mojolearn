@@ -1120,8 +1120,13 @@ comptime SC_KS_GREATER = 2
 comptime SC_KS_AUTO = 0
 comptime SC_KS_EXACT = 1
 comptime SC_KS_ASYMP = 2
-comptime SC_KS_OI = 4
+#: per column: [sign, method word, n1, n2, k high, k low] (k = the statistic's exact numerator max |i n2 - j n1|,
+#: below 2^62, in two 31-bit words: the exact p-value stages' input; lane gbdt-gaps-1)
+comptime SC_KS_OI = 6
 comptime SC_KS_OF = 4
+#: the exact p-value's lattice tile (lane gbdt-gaps-1): the (n1 + 1) x (n2 + 1) recurrence is cut into tiles of
+#: SC_KS_TILE x SC_KS_TILE points; the tiles of one anti-diagonal are independent units
+comptime SC_KS_TILE = 64
 
 
 @always_inline
@@ -1134,27 +1139,113 @@ def _ks_outside(i: Int, jj: Int, n1: Int, n2: Int, k: Int, alternative: Int) -> 
     return dlt >= k or -dlt >= k
 
 
-def sc_ks_exact(n1: Int, n2: Int, k: Int, alternative: Int, w: ScF) -> Float32:
-    """P(statistic >= k / (n1 n2)) under the null, exactly: the share of the lattice paths from (0, 0) to (n1, n2)
-    that reach the boundary (|i n2 - j n1| >= k two-sided, or the one-sided half), by the recurrence on the share
-    of the paths into each point, o(i, j) = i / (i + j) o(i - 1, j) + j / (i + j) o(i, j - 1), 1 on the boundary;
-    every share is in [0, 1], so small p-values keep their relative precision. w holds n2 + 1 words."""
-    if k <= 0:
-        return Float32(1)
-    w[0] = Float32(1) if _ks_outside(0, 0, n1, n2, k, alternative) else Float32(0)
+# THE EXACT P-VALUE (lane gbdt-gaps-1, 2026-11-29). P(statistic >= k / (n1 n2)) under the null, exactly: the share
+# of the lattice paths from (0, 0) to (n1, n2) that reach the boundary (|i n2 - j n1| >= k two-sided, or the
+# one-sided half), by the recurrence on the share of the paths into each point,
+#     o(i, j) = i / (i + j) o(i - 1, j) + j / (i + j) o(i, j - 1),   1 on the boundary,
+# o(0, j) and o(i, 0) carried along the edges; every share is in [0, 1], so small p-values keep their relative
+# precision. It is O(n1 n2) work, the same recurrence scipy's exact method runs; what was serial (one thread per
+# column walking every point) is now cut into SC_KS_TILE x SC_KS_TILE tiles: tile (a, b) needs only the bottom row of
+# tile (a - 1, b) and the right column of tile (a, b - 1), so the tiles of one anti-diagonal a + b run at once (a
+# block of threads per column on the device, the host cores on the CPU column), one diagonal after another. Every
+# point is computed from the same two operands by the same statements in the same order as the serial walk, so the
+# p-value is the same bits at every tiling, thread count and vendor. Per column the scratch is the edge row
+# `top[0 .. n2]` (row i's values as the tiles move down) and the edge column `left[0 .. n1]` (column j's values as
+# they move right): n1 + n2 + 2 words, `sc_ks_exact_words`.
+
+
+@always_inline
+def sc_ks_exact_words(n1: Int, n2: Int) -> Int:
+    """Scratch words of one column's exact p-value: the edge row and the edge column."""
+    return n1 + n2 + 2
+
+
+@always_inline
+def sc_ks_exact_tiles(n: Int) -> Int:
+    """Tiles along one side of n interior points (rows 1..n1 or columns 1..n2)."""
+    return (n + SC_KS_TILE - 1) // SC_KS_TILE
+
+
+@always_inline
+def sc_ks_k(oi: ScI) -> Int:
+    """The statistic's exact numerator k from its two 31-bit words (oi[4] high, oi[5] low)."""
+    return (Int(oi[4]) << 31) | Int(oi[5])
+
+
+@always_inline
+def sc_ks_exact_live(oi: ScI) -> Bool:
+    """Whether this column's p-value is the exact one still owed (method word exact, k > 0)."""
+    return Int(oi[1]) == SC_KS_EXACT and sc_ks_k(oi) > 0
+
+
+def sc_ks_exact_init_unit(j: Int, alternative: Int, outi: ScI, w: ScF, stride: Int):
+    """Column j: the recurrence's edges, o(0, jj) into top and o(i, 0) into left (each a carried walk along one
+    edge, O(n1 + n2)). Nothing for a column whose p-value is not the exact one."""
+    var oi = outi + j * SC_KS_OI
+    if not sc_ks_exact_live(oi):
+        return
+    var n1 = Int(oi[2])
+    var n2 = Int(oi[3])
+    var k = sc_ks_k(oi)
+    var top = w + j * stride
+    var left = top + (n2 + 1)
+    top[0] = Float32(1) if _ks_outside(0, 0, n1, n2, k, alternative) else Float32(0)
     for jj in range(1, n2 + 1):
-        w[jj] = Float32(1) if _ks_outside(0, jj, n1, n2, k, alternative) else w[jj - 1]
+        top[jj] = Float32(1) if _ks_outside(0, jj, n1, n2, k, alternative) else top[jj - 1]
+    left[0] = top[0]
     for i in range(1, n1 + 1):
-        if _ks_outside(i, 0, n1, n2, k, alternative):
-            w[0] = Float32(1)
-        for jj in range(1, n2 + 1):
+        left[i] = Float32(1) if _ks_outside(i, 0, n1, n2, k, alternative) else left[i - 1]
+
+
+def sc_ks_exact_tile_unit(j: Int, a: Int, b: Int, alternative: Int, outi: ScI, w: ScF, stride: Int):
+    """Column j, tile (a, b): points i in 1 + a T .. min(n1, (a + 1) T), jj in 1 + b T .. min(n2, (b + 1) T), T =
+    SC_KS_TILE, row by row. The point above is top[jj] (the previous row's value, left there by this tile's previous
+    row or by tile (a - 1, b)), the point to the left is the carry (left[i] at the tile's first column, left there by
+    tile (a, b - 1)); the tile leaves its last row in top and its last column in left. Nothing for a tile outside
+    the lattice or a column whose p-value is not the exact one."""
+    var oi = outi + j * SC_KS_OI
+    if not sc_ks_exact_live(oi):
+        return
+    var n1 = Int(oi[2])
+    var n2 = Int(oi[3])
+    var k = sc_ks_k(oi)
+    var i0 = 1 + a * SC_KS_TILE
+    var j0 = 1 + b * SC_KS_TILE
+    if i0 > n1 or j0 > n2:
+        return
+    var i1 = min(n1, i0 + SC_KS_TILE - 1)
+    var j1 = min(n2, j0 + SC_KS_TILE - 1)
+    var top = w + j * stride
+    var left = top + (n2 + 1)
+    for i in range(i0, i1 + 1):
+        var carry = left[i]
+        for jj in range(j0, j1 + 1):
+            var v: Float32
             if _ks_outside(i, jj, n1, n2, k, alternative):
-                w[jj] = Float32(1)
+                v = Float32(1)
             else:
                 var s = _f32(i + jj)
-                w[jj] = add(mul(div(_f32(i), s), w[jj]), mul(div(_f32(jj), s), w[jj - 1]))
-    var p = w[n2]
-    return min(max(p, Float32(0)), Float32(1))
+                v = add(mul(div(_f32(i), s), top[jj]), mul(div(_f32(jj), s), carry))
+            top[jj] = v
+            carry = v
+        left[i] = carry
+
+
+def sc_ks_exact_end_unit(j: Int, outi: ScI, outf: ScF, w: ScF, stride: Int):
+    """Column j: the p-value o(n1, n2) (the edge column's last word when n2 is 0, else the edge row's), clamped to
+    [0, 1]; 1 for an exact column with k <= 0. Nothing for a column whose p-value is not the exact one."""
+    var oi = outi + j * SC_KS_OI
+    if Int(oi[1]) != SC_KS_EXACT:
+        return
+    var p = Float32(1)
+    if sc_ks_k(oi) > 0:
+        var n1 = Int(oi[2])
+        var n2 = Int(oi[3])
+        var top = w + j * stride
+        var left = top + (n2 + 1)
+        p = left[n1] if n2 == 0 else top[n2]
+        p = min(max(p, Float32(0)), Float32(1))
+    outf[j * SC_KS_OF + 1] = p
 
 
 def sc_kolmogorov_sf(z: Float32) -> Float32:
@@ -1185,9 +1276,10 @@ def sc_kolmogorov_sf(z: Float32) -> Float32:
 
 
 def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: Int, alternative: Int, method: Int,
-               labelled: Bool, u: ScU, w: ScF, outi: ScI, outf: ScF):
+               labelled: Bool, u: ScU, outi: ScI, outf: ScF):
     """Column j: scipy's ks_2samp statistic (the empirical CDFs compared after every distinct pooled value, as exact
-    integers i n2 - j n1), its location and sign, and the p-value (exact, or the asymptotic forms: the limiting
+    integers i n2 - j n1), its location and sign, and the p-value (the exact one by the tiled stages after this
+    unit, sc_ks_exact_init_unit, sc_ks_exact_tile_unit and sc_ks_exact_end_unit; or the asymptotic forms here: the limiting
     Kolmogorov distribution at sqrt(n1 n2 / (n1 + n2)) D two-sided, Hodges' one-sided form as scipy). `labelled`:
     the scorecard KS of one score column against binary codes, sample 1 the events, sample 2 the non-events."""
     var total = n1_in + n2_in
@@ -1219,6 +1311,8 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
         oi[1] = Int32(-1)
         oi[2] = Int32(n1)
         oi[3] = Int32(n2)
+        oi[4] = Int32(0)
+        oi[5] = Int32(0)
         return
     var c1 = 0
     var c2 = 0
@@ -1264,9 +1358,11 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     var mode = method
     if mode == SC_KS_AUTO:
         mode = SC_KS_EXACT if max(n1, n2) <= SC_KS_AUTO_MAX_N else SC_KS_ASYMP
-    var p: Float32
+    var p = Float32(0)
     if mode == SC_KS_EXACT:
-        p = sc_ks_exact(n1, n2, kstat, alternative, w + j * (total + 1))
+        # the exact p-value is owed to the tiled stages (sc_ks_exact_*_unit), which read k from oi[4:6] and write
+        # of_[1]; lane gbdt-gaps-1
+        pass
     else:
         var big = _f32(max(n1, n2))
         var small = _f32(min(n1, n2))
@@ -1287,6 +1383,8 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     oi[1] = Int32(mode)
     oi[2] = Int32(n1)
     oi[3] = Int32(n2)
+    oi[4] = Int32(kstat >> 31)
+    oi[5] = Int32(kstat & 0x7FFFFFFF)
 
 
 # ---------------------------------------------------------------- logistic regression inference
@@ -1443,6 +1541,26 @@ def sc_ndtri(p: Float32) -> Float32:
     return div(num, den)
 
 
+@always_inline
+def sc_logit_bounds(b_: Float32, se: Float32, qz: Float32) -> Tuple[Float32, Float32]:
+    """One parameter's normal interval (b - qz se, b + qz se): the one expression of the fit's intervals
+    (`sc_logit_solve_unit`) and of `sc_logit_conf_int` (lane audit-python)."""
+    var w = mul(qz, se)
+    return (sub(b_, w), add(b_, w))
+
+
+def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
+    """`LogitInferenceResults.conf_int(alpha)` at a level other than the fit's: dst (k x 2, row-major) holds
+    b -/+ z(1 - alpha / 2) se from the fitted float32 params and bse, by the fit's own quantile and bounds, so a
+    level gives the bits the fit gives at it. Host, O(k) over the parameters (lane audit-python: this was a
+    refusal decided in Python)."""
+    var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
+    for a in range(k):  # small-loop(parameters)
+        var lh = sc_logit_bounds(beta[a], bse[a], qz)
+        dst[2 * a] = lh[0]
+        dst[2 * a + 1] = lh[1]
+
+
 def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
                         hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI):
     """One unit: H plus lam on the penalized (non-intercept) diagonal, its Cholesky factor L (status 1 when H is not
@@ -1516,8 +1634,9 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         out_vec[k + a] = se
         out_vec[2 * k + a] = zv
         out_vec[3 * k + a] = gammaincc(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
-        out_vec[4 * k + a] = sub(b_, mul(qz, se))
-        out_vec[5 * k + a] = add(b_, mul(qz, se))
+        var lh = sc_logit_bounds(b_, se, qz)
+        out_vec[4 * k + a] = lh[0]
+        out_vec[5 * k + a] = lh[1]
     var llf = sc[0]
     var n1 = Int(sc[SC_LOGIT_SCALARS])
     var n0 = n - n1

@@ -1261,9 +1261,9 @@ def host_spectral_embedding_coo(
 
 
 def host_spectral_diffmap_coo(
-    rows: List[Int32],
-    cols: List[Int32],
-    vals: List[Float32],
+    var rows: List[Int32],
+    var cols: List[Int32],
+    var vals: List[Float32],
     n_samples: Int,
     n_comps: Int,
     seed: UInt64,
@@ -1284,10 +1284,8 @@ def host_spectral_diffmap_coo(
             + String(len(cols)) + ", " + String(nnz)
         )
     host_validate_connectivity_coo(rows, cols, vals, n_samples, n_comps)
-    var r_copy = rows.copy()
-    var c_copy = cols.copy()
-    var v_copy = vals.copy()
-    var graph = coo_remove_diagonal(CooGraph(n_samples, r_copy^, c_copy^, v_copy^))
+    # lane perf-leftovers-1: the caller's owned lists move into the graph (the copy of each is gone)
+    var graph = coo_remove_diagonal(CooGraph(n_samples, rows^, cols^, vals^))
     var lw = host_laplacian[DType.float32](graph, False)
     var n = n_samples
     var m = len(lw.vals)

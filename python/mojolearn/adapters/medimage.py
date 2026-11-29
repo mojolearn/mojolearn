@@ -22,13 +22,15 @@
 #                                                per-image statistics: a gap, no per-sample scaler kernel
 #   clipping a CT window                         gap for a kernel lane (no public clip over an array outside a
 #                                                Session; `ops.Session` elementwise min/max can compose it)
-#   resampling to a target spacing               gap for a kernel lane (interpolation of a volume to a grid)
+#   resampling to a target spacing               mojolearn.image.resample_to_spacing (nnU-Net's rule), resize,
+#                                                zoom (audit-api: built in the 2026-11-29 wave)
 #   reorientation to a canonical frame           nibabel.as_closest_canonical (the library's own, a permutation
 #                                                and flips; the caller applies it before read_image)
 #   patch or tile extraction                     gap for a kernel lane (strided windows of a volume)
-#   augmentation (flips, rotations, elastic)     gap for a kernel lane
-#   3-D U-Net on volumes                         design row: needs Conv3d, MaxPool3d and a 3-D transposed
-#                                                convolution in the tape; until then the scope is 2-D slices
+#   augmentation (flips, rotations, elastic)     flips: Sequential.flip and sliding_window_inference's
+#                                                mirror_axes; rotations and elastic: gap for a kernel lane
+#   3-D U-Net on volumes                         mojolearn.UNet with a 3-D size (Conv3d, MaxPool3d,
+#                                                ConvTranspose3d in the tape)
 #   DICOM SEG objects (highdicom)                design row: write_dicom writes a derived image series, which
 #                                                every viewer overlays; DICOM SEG needs its own writer library
 #
@@ -349,7 +351,9 @@ def predict_labels(model, X, *, device=None, dtype="float32"):
     dtype : {'float32', 'float16'}, default 'float32'
         The precision of the model's predict, as for
         :meth:`mojolearn.Sequential.predict` (``'float16'``: as under
-        ``torch.autocast(dtype=torch.float16)``).
+        ``torch.autocast(dtype=torch.float16)``). The accepted values are
+        ``'float32'``, ``'float16'`` and ``'half'``; ``'bfloat16'`` and any
+        other value are refused.
 
     Returns
     -------

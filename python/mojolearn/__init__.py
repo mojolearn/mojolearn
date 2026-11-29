@@ -555,6 +555,9 @@ def __getattr__(name):
         where = _LAZY_NAMES[name]
         if where is None:   # a submodule named in __all__
             value = _importlib.import_module("." + name, __name__)
+        elif where in _families.SPLIT_DOORS:
+            # one connection pass for the door and the module its `__getattr__` imports (lane perf-fix-12b)
+            value = _families.import_attr(where, name)
         else:
             value = getattr(_importlib.import_module(where, __name__), name)
         globals()[name] = value

@@ -100,8 +100,9 @@ class CoxPHFitter:
     (1,)
     """
 
-    def __init__(self, alpha=0.05, baseline_estimation_method="breslow", penalizer=0.0, strata=None, l1_ratio=0.0,
-                 n_baseline_knots=None, knots=None, breakpoints=None, *, ties="efron", device=None):
+    # lifelines' positional order (alpha is one of its keyword arguments, after breakpoints) -- audit-api
+    def __init__(self, baseline_estimation_method="breslow", penalizer=0.0, strata=None, l1_ratio=0.0,
+                 n_baseline_knots=None, knots=None, breakpoints=None, *, alpha=0.05, ties="efron", device=None):
         self.alpha = alpha
         self.baseline_estimation_method = baseline_estimation_method
         self.penalizer = penalizer

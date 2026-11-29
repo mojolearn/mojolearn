@@ -589,6 +589,11 @@ def ops_program_fit_extras_py[E: Exec & Movable & Deinitable, KIND: Int](
     var extras = FitExtras()
     var schedule = extra[0]
     if schedule is not None:
+        # lane audit-python: admitted by exact type before any read, so a callable or a custom sequence is refused
+        # by name and never invoked (no Python runs inside the native call)
+        if py_type(schedule) is not b.tuple and py_type(schedule) is not b.list:
+            raise Error("TypeError: Program.fit schedule takes the tuple (parameter, start, end, warmup, 'epoch' or "
+                        "'step'); a Python callable or object schedule is not run")
         if len(schedule) != 5:
             raise Error("ValueError: Program.fit schedule must be (parameter, start, end, warmup, 'epoch' or 'step')")
         extras.schedule_param = _integer(schedule[0], "schedule parameter", 1)

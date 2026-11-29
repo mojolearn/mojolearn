@@ -860,7 +860,7 @@ struct HostOps(ClusterOps):
             var near = fs_key_index(fs_nearest(px, i, pc, m, d, distf))
             var alpha = fs_sched(a0, a1, s, niter)
             var thr = fs_sched(r0, r1, s, niter)
-            for j in range(m):
+            for j in range(m):  # small-loop(the map's m codes, model-sized: one step's update is too small to split)
                 fs_online_update(px, i, pc, j, d, fs_hood(ph[near * m + j], thr, gauss), alpha)
 
     def fs_assign(

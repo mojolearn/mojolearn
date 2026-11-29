@@ -59,6 +59,13 @@ float16-compute layers' ranges queued on it, then `seq_resident_adopt`), so
 it is published only after its rounding is queued
 (sequence/model_resident_device.mojo). Lookup, eviction, caps, pins and
 death are the store's own, one mechanism for both kinds of block.
+
+SEQUENTIAL'S FLOAT32 WEIGHTS (lane fp16-storage-1, 2026-11-29). The float32
+predict of a Sequential model keeps its parameters here too, under the
+model's identity word (the key an MLP / RNN block uses for its own model):
+uploaded once at the first float32 predict since the parameters changed
+(`seq_resident_params`, the same steps as the MLP / RNN blocks), named by
+the same record token as the float16 block, so a new token replaces both.
 """
 from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceBuffer
@@ -66,13 +73,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.perf3_seq_resident_words import SEQ_RESIDENT_ON_EXEC, seq_resident_take_dead, seq_resident_owner_died
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY  # lane fp16-storage-1 (moved there)
 from core.shared_slot import SharedSlot
 
 comptime _SLOTS = 64
 comptime _KEEP_BYTES = 1 << 30
-#: lane fp16-infer-2: the store key of a model's float16 block is its identity word plus this (an object address
-#: is aligned to at least 8 bytes, so it never names another model's float32 block)
-comptime SEQ_RESIDENT_HALF_KEY = 1
+# lane fp16-infer-2: the store key of a model's float16 block is its identity word plus SEQ_RESIDENT_HALF_KEY (lane
+# fp16-storage-1: defined in sequence/perf3_seq_resident_words.mojo, shared with the host store; imported above)
 
 
 struct _SeqResidentStore(Defaultable, Movable):
@@ -381,6 +388,14 @@ def seq_resident_adopt(mut ex: DeviceExec, owner: Int, token: Int, n: Int,
     ex.ctx.synchronize()
     _ = buf^
     return found if found > 0 else 0
+
+
+def seq_resident_params(mut ex: DeviceExec, owner: Int, token: Int, src: Int, n: Int) raises -> Int:
+    """lane fp16-storage-1: Sequential's float32 block (key = the model's identity word): the device address of the
+    kept copy of the `n` floats at host address `src` named (`owner`, `token`), uploaded once on a miss, PINNED
+    (seq_resident_unpin(owner) after the launches that read it are queued); 0 when it is not kept (the caller
+    uploads its own copy). The MLP / RNN blocks' own steps (_resident_params), one mechanism."""
+    return _resident_params(ex, owner, token, src, n)
 
 
 def seq_resident_unpin(owner: Int):

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The door of `rank_genes_groups(X, groups, method, reference, tie_correct, corr_method, device)` (lane
+"""The door of `rank_genes_groups(X, groupby, method, reference, tie_correct, corr_method, device, n_genes,
+rankby_abs, pts, groups)` (audit-api 2026-11-29: Scanpy's names, `groupby` the labels, `groups` the subset) (lane
 sc-stats-1, 2026-11-28), reached from bindings/prep_owner_native_door.mojo.
 
 UNPACK: the method words, the group labels as int32 codes (`classical_encode_labels`, f_classif's encoder: the
@@ -90,14 +91,14 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
         if reference < 0:
             raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
     if k < 2:
-        raise Error("ValueError: rank_genes_groups: groups must hold at least two different labels")
+        raise Error("ValueError: rank_genes_groups: groupby must hold at least two different labels")
     var mode = _default_mode(context)
     var entries = _entries(mode, context)
     var x = _SpX(args[0], entries, b, context)
     var n = x.n
     var d = x.d
     if labels.n != n:
-        raise Error("ValueError: rank_genes_groups: X has " + String(n) + " rows but groups has "
+        raise Error("ValueError: rank_genes_groups: X has " + String(n) + " rows but groupby has "
                     + String(labels.n) + " labels")
     if d < 1:
         raise Error("ValueError: rank_genes_groups: X must have at least one gene (column)")
@@ -108,7 +109,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
         raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
                     + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var ko = marker_rows_out(k, reference)
-    # lane sc-cyto-2 (2026-11-29): Scanpy's n_genes, rankby_abs, pts and groups (here `group_subset`), each read once
+    # lane sc-cyto-2 (2026-11-29): Scanpy's n_genes, rankby_abs, pts and groups (args[10]), each read once
     # per call, outside every loop (Amendment 2). The program computes every group; the subset and n_genes are a
     # selection of the finished, sorted rows in PACK, so a caller that passes none of them pays four reads.
     var n_genes = d
@@ -131,7 +132,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
             keep.append(j)
     else:
         if py_type(subset) is not b.list and py_type(subset) is not b.tuple:
-            raise Error("ValueError: rank_genes_groups: group_subset must be 'all' or a list of group labels")
+            raise Error("ValueError: rank_genes_groups: groups must be 'all' or a list of group labels")
         var chosen = subset
         for j in range(ko):  # small-loop(rows: the result rows against the subset's labels)
             var g = j if reference < 0 or j < reference else j + 1
@@ -144,9 +145,9 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
                     found = True
                     break
             if not found:
-                raise Error("ValueError: rank_genes_groups: group_subset names a label that is not a group")
+                raise Error("ValueError: rank_genes_groups: groups names a label that is not a group")
         if len(keep) == 0:
-            raise Error("ValueError: rank_genes_groups: group_subset leaves no group to test (the reference is "
+            raise Error("ValueError: rank_genes_groups: groups leaves no group to test (the reference is "
                         "not tested)")
     var kept = len(keep)
     # RUN: ONE program (bindings/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
@@ -265,9 +266,9 @@ def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int, contex
               mut mods: NativeModules) raises -> PythonObject:
     """PACK: the kept rows' first `width` values of a rows x d float64 block as a (kept, width) float64 Array."""
     var kept = len(keep)
-    var sel = List[Float64](capacity=kept * width)
-    for i in range(kept):  # small-loop(rows: the kept result rows)
-        for c in range(width):  # small-loop(a kept row's first `width` genes)
-            sel.append(values[keep[i] * d + c])
+    # lane audit-devices (2026-11-29): one block copy per kept row (was one append per value); the same values
+    var sel = List[Float64](length=max(1, kept * width), fill=0.0)
+    for i in range(kept):  # small-loop(rows: the kept result rows, one block copy each)
+        unsafe_memcpy(dest=sel.unsafe_ptr() + i * width, src=values.unsafe_ptr() + keep[i] * d, count=width)
     var flat = _py_array(mods.module("array"), "d", sel.unsafe_ptr().bitcast[UInt8](), kept * width * 8)
     return _xc_array(flat, Python.tuple(kept, width), "<f8", "d", context)

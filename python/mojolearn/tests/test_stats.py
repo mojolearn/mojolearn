@@ -182,6 +182,16 @@ def test_device_word():
         mojolearn.ttest_ind(FEMALES, MALES, device="tpu")
 
 
+def test_corrections_refuse_gpu_by_name():
+    """The corrections are host-only (float64 on the CPU): device='gpu' is refused by name, device='cpu' runs."""
+    ps = np.array([0.01, 0.04, 0.03, 0.2])
+    for call in (lambda d: mojolearn.false_discovery_control(ps, device=d),
+                 lambda d: mojolearn.multipletests(ps, device=d)):
+        with pytest.raises(ValueError, match="no GPU implementation"):
+            call("gpu")
+        call("cpu")
+
+
 def test_float64_pvalues_below_float32():
     """Lane stats-kit-2: a p-value far below float32's smallest (about 1e-45) is returned, not flushed to 0, and
     the corrections keep it (float64 tails and corrections, as SciPy's)."""

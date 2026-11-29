@@ -56,6 +56,9 @@ comptime PREP_OPN_SCORECARD_LAST = PREP_OPN_LOGISTIC_INFERENCE
 # the door tests it after the scorecard range. The lane took 29 (survival-1 had 25..28 on its base); merge-wave-6
 # renumbered it to 35, the next code after scorecard's 25..34.
 comptime PREP_OPN_RANKDATA = 35
+# lane audit-python (2026-11-29): LogitInferenceResults.conf_int at another level (bindings/prep_scorecard_native_door.mojo
+# prep_logit_conf_int), after every older code: the owner tests it after RANKDATA.
+comptime PREP_OPN_LOGIT_CONF_INT = 36
 
 
 struct PrepKeys(Defaultable, Movable):
@@ -516,6 +519,7 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "scorecard_ks", PREP_OPN_SCORECARD_KS)
     py_op_add(ops, "logistic_inference", PREP_OPN_LOGISTIC_INFERENCE)
     py_op_add(ops, "rankdata", PREP_OPN_RANKDATA)
+    py_op_add(ops, "logistic_conf_int", PREP_OPN_LOGIT_CONF_INT)  # lane audit-python
     nk[].ops = ops
     nk[].ready = True
 

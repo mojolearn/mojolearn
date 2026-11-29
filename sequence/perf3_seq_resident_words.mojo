@@ -20,6 +20,10 @@ from core.shared_slot import SharedSlot
 #: the marker left by the device dispatch: params is already this
 #: executor's device memory, read-only; no allocation, no upload.
 comptime SEQ_RESIDENT_ON_EXEC = 0x5E97E51
+#: lane fp16-infer-2: the store key of a Sequential model's float16 block is its identity word plus this (an object
+#: address is aligned to at least 8 bytes, so it never names another model's float32 block). Lane fp16-storage-1:
+#: here (host-only) so the device store and the host store (sequence/model_resident_host.mojo) read one constant.
+comptime SEQ_RESIDENT_HALF_KEY = 1
 
 
 struct _SeqResidentTokens(Defaultable, Movable):

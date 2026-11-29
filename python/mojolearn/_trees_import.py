@@ -41,10 +41,13 @@ class ImportedTreeModel(_TreesEnsembleBase):
       ``2**-126`` is flushed to zero, and that for a logistic or log-link
       objective whose ``base_score`` is not 0.5 or 1 the base margin may
       differ from XGBoost's by one unit in the last place (XGBoost takes the
-      logarithm with the platform's C library). Multi-class models keep this
-      order per class.
-    - XGBoost (dart): within float32 rounding of XGBoost's margin (XGBoost
-      scales each tree in a separate buffer).
+      logarithm with the platform's C library). In a multi-class model the
+      margin of class ``j`` is its base margin followed by exactly the trees
+      whose ``tree_info`` is ``j``, in model order; an iteration is
+      ``num_class * num_parallel_tree`` trees.
+    - XGBoost (dart): the same order, each tree's leaf multiplied by its
+      ``weight_drop`` and the rounded product added, as XGBoost's CPU
+      predictor does.
     - LightGBM: LightGBM sums its double leaves in double. Here each leaf is a
       pair of float32 values carrying its double to about 48 bits, and the
       pairs are summed in the same order, so the float32 margin is the float32
@@ -52,9 +55,14 @@ class ImportedTreeModel(_TreesEnsembleBase):
       ``n_trees * 2**-46`` times the sum of the row's absolute leaf values of a
       float32 rounding boundary, where it is one unit in the last place away
       (so a margin that nearly cancels to zero is not claimed exact).
+    - LightGBM linear trees (``linear_tree=True``): a leaf's output is its
+      constant plus each coefficient times its feature, carried the same
+      way, and the leaf's plain value when one of its features is NaN, as
+      LightGBM predicts.
 
     ``mojolearn.TreeExplainer(model)`` explains an imported model, with the
-    node covers stored in the model file when ``data`` is None.
+    node covers stored in the model file when ``data`` is None (not a model
+    with linear trees, whose leaves are not single values).
 
     Parameters
     ----------
@@ -87,12 +95,23 @@ class ImportedTreeModel(_TreesEnsembleBase):
     n_iterations_ : int
         Number of boosting iterations (trees per iteration: outputs times
         XGBoost's ``num_parallel_tree``).
+    feature_names : list of str or None
+        The feature names stored in the model file (XGBoost's
+        ``Booster.feature_names``; LightGBM stores ``Column_0``, ... when it
+        was trained without names), or None when the file stores none.
+    classes_ : ndarray of shape (n_classes_,)
+        For a classifier objective (XGBoost ``binary:*`` and ``multi:*``,
+        LightGBM ``binary``, ``multiclass`` and ``multiclassova``): the
+        class labels ``0 .. n_classes_ - 1``, as XGBClassifier and
+        LGBMClassifier number them. Not set for other objectives.
+    n_classes_ : int
+        The number of classes, for a classifier objective only.
 
     Raises
     ------
     NotImplementedError
-        For gblinear boosters, vector-leaf or multi-target XGBoost models,
-        LightGBM linear trees and objectives without a known output transform.
+        For gblinear boosters, vector-leaf or multi-target XGBoost models and
+        objectives without a known output transform.
     ValueError
         For a text that is neither format (UBJSON and binary models are not
         read) or a malformed model.
