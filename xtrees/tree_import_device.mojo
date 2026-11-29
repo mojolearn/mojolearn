@@ -19,8 +19,8 @@ from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX
-from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM
+from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
 
 comptime TPB = 128
@@ -68,6 +68,16 @@ def margin_kernel(units: Int32, d: Int32, k: Int32, t0: Int32, t1: Int32, avg: F
     if u < Int(units):
         imp_margin_unit(u, Int(d), Int(k), Int(t0), Int(t1), avg, x, missing, missing_set != 0, base, tgroup,
                         tweight, off, feat, thr, left, right, flags, value, cat_off, cat_len, cats, margin)
+
+
+def margin_ff_kernel(units: Int32, d: Int32, k: Int32, t0: Int32, t1: Int32, avg: Float32, x: F32P, base: F32P,
+                     tgroup: I32P, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P,
+                     value: F32P, value_lo: F32P, cat_off: I32P, cat_len: I32P, cats: U32P, margin: F32P):
+    """LightGBM's margins as float-float sums (lane shap-interact-1)."""
+    var u = _uid()
+    if u < Int(units):
+        imp_margin_ff_unit(u, Int(d), Int(k), Int(t0), Int(t1), avg, x, base, tgroup, off, feat, thr, left, right,
+                           flags, value, value_lo, cat_off, cat_len, cats, margin)
 
 
 def transform_kernel(units: Int32, k: Int32, objective: Int32, scale: Float32, margin: F32P, dst: F32P):
@@ -133,6 +143,13 @@ struct _DeviceForest(Movable):
     var cat_off: DeviceBuffer[DType.int32]
     var cat_len: DeviceBuffer[DType.int32]
     var cats: DeviceBuffer[DType.uint32]
+    #: lane shap-interact-1: the format (LightGBM margins sum float-float
+    #: pairs), LightGBM's low leaf parts, and the node covers kept on the host
+    #: for TreeExplainer's prepare (moved from the parsed forest, not copied)
+    var format: Int
+    var n_nodes: Int
+    var value_lo: DeviceBuffer[DType.float32]
+    var cover: List[Float32]
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -160,6 +177,10 @@ struct _DeviceForest(Movable):
         self.cat_off = _up_i32(ctx, f.cat_off)
         self.cat_len = _up_i32(ctx, f.cat_len)
         self.cats = _up_u32(ctx, f.cats)
+        self.format = f.format
+        self.n_nodes = f.n_nodes()
+        self.value_lo = _up_f32(ctx, f.value_lo)
+        self.cover = List[Float32]()
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
@@ -193,6 +214,7 @@ def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raise
     var fo = _DeviceForest(ctx, handle, f)
     # the uploads read `f`'s lists: finish them before `f` is freed
     ctx.synchronize()
+    swap(fo.cover, f.cover)
     _ = f^
     state[].next_id += 1
     state[].entries.append(fo^)
@@ -249,12 +271,20 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
     if fo.average:
         avg = Float32((t1 - t0) // fo.per_iter)
     var dm = ctx.enqueue_create_buffer[DType.float32](n * k)
-    ctx.enqueue_function[margin_kernel](
-        Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), avg, dx.unsafe_ptr(), missing, ms,
-        fo.base.unsafe_ptr(), fo.tgroup.unsafe_ptr(), fo.tweight.unsafe_ptr(), fo.off.unsafe_ptr(),
-        fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
-        fo.value.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
-        dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
+    if fo.format == IMP_FORMAT_LIGHTGBM:
+        ctx.enqueue_function[margin_ff_kernel](
+            Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), avg, dx.unsafe_ptr(), fo.base.unsafe_ptr(),
+            fo.tgroup.unsafe_ptr(), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),
+            fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.value.unsafe_ptr(), fo.value_lo.unsafe_ptr(),
+            fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), dm.unsafe_ptr(),
+            grid_dim=_grid(n * k), block_dim=TPB)
+    else:
+        ctx.enqueue_function[margin_kernel](
+            Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), avg, dx.unsafe_ptr(), missing, ms,
+            fo.base.unsafe_ptr(), fo.tgroup.unsafe_ptr(), fo.tweight.unsafe_ptr(), fo.off.unsafe_ptr(),
+            fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
+            fo.value.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
+            dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
     if kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
         ctx.synchronize()

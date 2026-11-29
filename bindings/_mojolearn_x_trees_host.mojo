@@ -23,6 +23,8 @@ from xtrees import shap_host as shap_cpu
 from xtrees.shap_host import shap_prepare, tree_shap_values
 from xtrees.ops import XTREES_HOST_SABOTAGE
 from xtrees import tree_import_host as import_cpu
+from xtrees import tree_import_shap_host as import_shap_cpu
+from xtrees.shap_host import tree_shap_interactions
 from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_args
 
 
@@ -123,6 +125,55 @@ def tree_shap_cache_release_binding(handle: PythonObject) raises -> PythonObject
     return PythonObject(0)
 
 
+# Lane shap-interact-1 (2026-11-29): SHAP interaction values and TreeSHAP over
+# imported models (the GPU binding's names and arguments, on the host).
+def tree_shap_interactions_binding(forest: PythonObject, tscale: PythonObject, cover: PythonObject, x: PythonObject,
+                                   dst: PythonObject, params: PythonObject) raises -> PythonObject:
+    """`x_trees_tree_shap`'s arguments; dst Float32 n x d x d x k = the SHAP
+    interaction values of x (xtrees/shap_host.mojo `tree_shap_interactions`)."""
+    var p = _shap_ints(params, 7, "x_trees_tree_shap_interactions")
+    var w = p[6]
+    if w != 8 and w != 16 and w != 32 and w != 64 and w != 128 and w != 256:
+        raise Error("x_trees_tree_shap_interactions: path width must be 8, 16, ..., 256")
+    if p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+        raise Error("x_trees_tree_shap_interactions: needs features, trees, outputs, nodes")
+    if p[0] > 0:
+        tree_shap_interactions(_shap_forest(forest), Int(py=tscale), Int(py=cover), Int(py=x), Int(py=dst), p[0],
+                               p[1], p[2], p[3], p[4], p[5], w)
+    return PythonObject(p[0])
+
+
+def tree_import_shap_prepare_binding(model: PythonObject, bg: PythonObject, ev: PythonObject, meta: PythonObject,
+                                     params: PythonObject) raises -> PythonObject:
+    """params = [nb, d]: nb background rows at bg (0: the model's own node
+    covers); ev Float32 n_outputs (out); meta Int32 3 (out). Returns the
+    explainer handle."""
+    var p = _shap_ints(params, 2, "x_trees_import_shap_prepare")
+    if p[0] >= (1 << 24) or p[1] < 1:
+        raise Error("x_trees_import_shap_prepare: needs 0 <= background rows < 2^24 and features")
+    return PythonObject(import_shap_cpu.import_shap_prepare(Int(py=model), Int(py=bg), p[0], p[1], Int(py=ev),
+                                                            Int(py=meta)))
+
+
+def tree_import_shap_values_binding(handle: PythonObject, x: PythonObject, phi: PythonObject,
+                                    params: PythonObject) raises -> PythonObject:
+    var a = tree_shap_cache_values_args(params)
+    import_shap_cpu.import_shap_values(Int(py=handle), Int(py=x), Int(py=phi), a[0], a[1], a[2])
+    return PythonObject(a[0])
+
+
+def tree_import_shap_interactions_binding(handle: PythonObject, x: PythonObject, dst: PythonObject,
+                                          params: PythonObject) raises -> PythonObject:
+    var a = tree_shap_cache_values_args(params)
+    import_shap_cpu.import_shap_interactions(Int(py=handle), Int(py=x), Int(py=dst), a[0], a[1], a[2])
+    return PythonObject(a[0])
+
+
+def tree_import_shap_release_binding(handle: PythonObject) raises -> PythonObject:
+    import_shap_cpu.import_shap_release(Int(py=handle))
+    return PythonObject(0)
+
+
 # Lane gbdt-import-1 (2026-11-29): imported XGBoost / LightGBM models
 # (xtrees/tree_import*.mojo), called only by bindings/trees_import_door.mojo.
 def tree_import_load_binding(source: PythonObject, is_path: PythonObject, format: PythonObject,
@@ -177,6 +228,12 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         m.def_function[tree_import_objective_binding]("x_trees_import_objective")
         m.def_function[tree_import_predict_binding]("x_trees_import_predict")
         m.def_function[tree_import_release_binding]("x_trees_import_release")
+        # lane shap-interact-1: interaction values, TreeSHAP over imported models
+        m.def_function[tree_shap_interactions_binding]("x_trees_tree_shap_interactions")
+        m.def_function[tree_import_shap_prepare_binding]("x_trees_import_shap_prepare")
+        m.def_function[tree_import_shap_values_binding]("x_trees_import_shap_values")
+        m.def_function[tree_import_shap_interactions_binding]("x_trees_import_shap_interactions")
+        m.def_function[tree_import_shap_release_binding]("x_trees_import_shap_release")
         # The DART entry and the DART member entry: bindings/_mojolearn_dart_host.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.
         ensemble_member_publish_image(0)

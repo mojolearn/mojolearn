@@ -213,3 +213,9 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
 |---|---|---|---|---|---|---|---|---|
 | `ImportedTreeModel(model_file=, model_str=, format=, numeric_mode=, device=)`, `predict(X, output_margin=, pred_leaf=, iteration_range=, raw_score=, start_iteration=, num_iteration=, missing=, validate_features=, strict_shape=, ...)`, `close` | trees (gbdt-import-1) | trees-import-model (RECORD OWED) | yes (`ImportedTreeModel.predict`, `ImportedTreeModel.close`) | `coverage-xtrees-tree-import-{fold,lgb-le}-{cpu,gpu}` | none | xtrees_tree_import_check | test_trees_import | trees-import-model GPU side (xtrees/tree_import_device.mojo: the margin, transform and leaf kernels) |
+
+## SHAP interaction values; TreeExplainer over imported models (2026-11-29, lane shap-interact-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `TreeExplainer.shap_interaction_values(X)`; `TreeExplainer(ImportedTreeModel, data=None)` | trees (shap-interact-1) | trees-shap-interactions (RECORD OWED) | yes (`TreeExplainer.shap_interaction_values`) | `coverage-xtrees-shap-inter-half-{cpu,gpu}`; `coverage-xtrees-tree-import-fold-{cpu,gpu}` now also move LightGBM's float-float margins | none | xtrees_shap_interactions_check | test_trees_shap_interactions | trees-shap-interactions GPU side (xtrees/shap_device.mojo interaction kernels, xtrees/tree_import_shap_device.mojo) |

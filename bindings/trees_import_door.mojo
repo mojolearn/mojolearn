@@ -116,6 +116,10 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var nt = Int(mp[IMP_META_TREES])
     var per_iter = Int(mp[IMP_META_PER_ITER])
     var obj_code = Int(mp[IMP_META_OBJECTIVE])
+    # state[7] (read by nothing yet) keeps the average_output word: the
+    # tuple below names it (it was dropped from here by 1700d00892 while
+    # still used, a compile error; lane shap-interact-1 restores it)
+    var average = Int(mp[IMP_META_AVERAGE])
     var resolved = Int(mp[IMP_META_FORMAT])
     _ = meta
     var obj_name = py_call(objective, handle)
@@ -183,7 +187,8 @@ def _predict(held: PythonObject, args: PythonObject, context: PythonObject) rais
     var leaf = _bool(args[2], "pred_leaf")
     if (_bool(args[8], "pred_contribs") or _bool(args[9], "pred_interactions") or _bool(args[10], "approx_contribs")
             or _bool(args[11], "pred_contrib")):
-        raise Error("NotImplementedError: " + _NAME + ".predict does not compute feature contributions")
+        raise Error("NotImplementedError: " + _NAME + ".predict does not compute feature contributions; use"
+                    " mojolearn.TreeExplainer(model).shap_values(X) or .shap_interaction_values(X)")
     var validate = _bool(args[12], "validate_features")
     var strict = _bool(args[13], "strict_shape")
     if _bool(args[14], "training"):
