@@ -1115,9 +1115,10 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
 
 # ---------------------------------------------------------------- fp16 autocast inference (lane fp16-infer-1)
 # torch.autocast(dtype=torch.float16)'s op policy (torch 2.11, torch/testing/_internal/autocast_test_lists.py,
-# the CUDA lists): convolutions, transposed convolutions, linear / matmul and prelu run in float16 (inputs and
-# weights cast to float16, the product accumulated in float32, the output float16); softmax, log_softmax,
-# layer_norm, group_norm and softplus run in float32 (inputs cast up, output float32); cat / stack and the binary
+# the CUDA lists; checked against torch 2.15 include/ATen/autocast_mode.h:820-925): convolutions, transposed
+# convolutions, linear / matmul and prelu run in float16 (inputs and weights cast to float16, the product
+# accumulated in float32, the output float16); softmax, log_softmax, layer_norm, group_norm, softplus and the
+# upsampling ops run in float32 (inputs cast up, output float32); cat / stack and the binary
 # ops promote (float16 only when every input is float16); every other op runs in its input's dtype, computing in
 # float32 internally and rounding its output once. A layer's class below is that policy; the plan is built once
 # per call from the description (no data) and the kernels are the float32 ones, so the only new arithmetic is the
@@ -1140,15 +1141,16 @@ def _half_class(k: Int) -> Int:
             or k == LAYER_PRELU):
         return _HC_COMPUTE
     if (k == LAYER_SOFTMAX or k == LAYER_LOG_SOFTMAX or k == LAYER_LAYER_NORM or k == LAYER_GROUP_NORM
-            or k == LAYER_SOFTPLUS):
+            or k == LAYER_SOFTPLUS or k == LAYER_UPSAMPLE or k == LAYER_UPSAMPLE3D):
+        # UPSAMPLE (lane api-gaps-nn): upsample_nearest*, upsample_linear1d / bilinear2d / trilinear3d / bicubic2d
+        # are in torch's AT_FORALL_FP32 list (torch 2.15 include/ATen/autocast_mode.h:903-914): output float32
         return _HC_FLOAT32
     if (k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SILU or k == LAYER_GELU or k == LAYER_LEAKY_RELU
             or k == LAYER_ELU or k == LAYER_MISH or k == LAYER_HARDSWISH or k == LAYER_HARDSIGMOID
             or k == LAYER_BATCH_NORM or k == LAYER_INSTANCE_NORM or k == LAYER_AVGPOOL1D or k == LAYER_AVGPOOL2D
             or k == LAYER_AVGPOOL3D or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D
-            or k == LAYER_ADAPTIVE_AVGPOOL3D or k == LAYER_UPSAMPLE or k == LAYER_UPSAMPLE3D or k == LAYER_CONSTANT_PAD):
-        # CONSTANT_PAD: torch pads a half tensor with the pad value cast to half; UPSAMPLE: nearest copies
-        # (rounding a half is the identity), linear modes interpolate in float32 and round once
+            or k == LAYER_ADAPTIVE_AVGPOOL3D or k == LAYER_CONSTANT_PAD):
+        # CONSTANT_PAD: torch pads a half tensor with the pad value cast to half
         return _HC_ROUND
     if (k == LAYER_RELU or k == LAYER_IDENTITY or k == LAYER_DROPOUT or k == LAYER_RESHAPE or k == LAYER_FLATTEN
             or k == LAYER_PERMUTE or k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_MAXPOOL3D
