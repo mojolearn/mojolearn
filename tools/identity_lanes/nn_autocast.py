@@ -106,6 +106,15 @@ def _(ml, X, yc, yr, Xh=None):
          .avg_pool3d(2).max_pool3d(2).flatten().linear(1))
     parts = {}
     _nn_autocast_digest(B, "conv3d_", parts, m.compile(loss="mse", optimizer="sgd", lr=0.05), x, y, ("predict",))
+    # the 3-D U-Net (lane nn-layers-3d): conv3d, instance norm on volumes, max_pool3d, conv_transpose3d (float16
+    # compute) and, in the second model, trilinear upsampling (input dtype), concat; logits and labels
+    U = lambda **kw: ml.UNet(1, 2, (4, 4, 4), depth=1, base_channels=2, norm="instance", numeric_mode="identical",
+                             **kw)
+    both = ("predict", "predict_labels")
+    _nn_autocast_digest(B, "unet3d_", parts, U().compile(loss="dice_ce", optimizer="sgd", lr=0.05), x,
+                        _nn_autocast_masks(B, 2, 64, 151), both)
+    _nn_autocast_digest(B, "unet3d_trilinear_", parts, U(upsampling="trilinear").compile(
+        loss="dice_ce", optimizer="sgd", lr=0.05), x, _nn_autocast_masks(B, 2, 64, 157), both)
     return _fit(parts)
 
 

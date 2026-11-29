@@ -21,6 +21,7 @@ from bindings.py_balanced import py_item
 from autograd.model import FIT_STATE_WORDS
 from autograd.model import LAYER_CONV1D, LAYER_CONV2D, OUT_SEG_ARGMAX  # lane small-fixes-1
 from autograd.model import OUT_AUTOCAST_F16  # lane fp16-infer-1
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane fp16-infer-1
 from bindings.sequential_arrays_door import sequential_array_native  # lane small-fixes-1
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 # lane stream-fits: Sequential.fit(source=)
@@ -787,7 +788,11 @@ def sequential_predict_seg_labels[FLAG: Int = 0](mut mods: NativeModules, model:
     var last = layers[len(layers) - 1]
     var code = Int(py=last[0])
     if code != LAYER_CONV2D and code != LAYER_CONV1D:
-        raise Error(refusal)
+        # lane fp16-infer-1: a 3-D segmentation network (a final conv3d, lane nn-layers-3d; the native predict admits
+        # it, autograd/model.mojo model_seg_output) is tested on this refusal path only, so 1-D and 2-D models pay
+        # nothing new
+        if code != LAYER_CONV3D:
+            raise Error(refusal)
     # the final convolution's out_channels (the layer record's first argument) over the pixels of the sample;
     # the native predict refuses any spec whose output is not (channels, *spatial) (_seg_label_dims)
     var channels = Int(py=last[1])
