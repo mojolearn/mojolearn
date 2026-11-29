@@ -1429,6 +1429,8 @@ TRAINING_LANE_NAMES = {
     "umap-neighbors-graph": "neighbors_graph and UMAP.graph_, exact",
     "umap-neighbors-graph-ivf": "neighbors_graph and UMAP.graph_, IVF",
     "umap-supplied-graph": "UMAP from a supplied k-NN distance or connectivities graph",
+    # lane nlme-1 (2026-11-29): RECORD OWED, the release's one verification records it
+    "nlme": "population nonlinear mixed-effects models (FOCEI, FOCE, FO)",
 }
 # The expansion lanes' covered lanes (`_surface_<lane>.py`; see EXPANSION_LANES).
 TRAINING_LANE_NAMES = _merge_expansion("TRAINING_LANE_NAMES", TRAINING_LANE_NAMES)
@@ -4638,6 +4640,33 @@ FAMILIES = (
                  "runtime_model_selection_host_sabotage"),
         gate="python/mojolearn/tests/test_runtime_model_selection_partition.py",
         wheel_note="Ships: native orchestration for the existing model-selection public API.",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane nlme-1 (2026-11-29): NonlinearMixedEffects on the CPU column, its own
+        # host binding (bindings/_mojolearn_nlme_host.mojo); it routes `_mojolearn_nlme`
+        # on a CPU-only install. Its estimation, covariance step, diagnostics, predict
+        # and simulate run one task per subject (nlme/host_backend.mojo).
+        family="nlme",
+        binding="_mojolearn_nlme_host",
+        routes="_mojolearn_nlme",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("nlme",),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("NonlinearMixedEffects",),
+        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI)",
+        host_modules=("nlme/host_backend.mojo", "nlme/subject.mojo", "nlme/diagnostics.mojo"),
+        exports=(
+            "nlme_host_numeric_mode", "nlme_host_vendor", "nlme_host_column", "nlme_host_sabotage",
+            "nlme_vendor", "nlme_numeric_mode", "nlme_native_call",
+        ),
+        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
+        wheel_note=(
+            "Ships: the population model fits (FO, FOCE, FOCEI), their covariance step, predictions, residuals "
+            "and simulation on the CPU column, one training lane."
+        ),
         ships_in_wheel=True,
     ),
 )
