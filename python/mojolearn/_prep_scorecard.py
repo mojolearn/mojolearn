@@ -174,8 +174,9 @@ def select_features_by_iv(binning, *, min_iv=0.02, max_iv=None, top=None, device
         Maximum total IV (None for no maximum).
     top : int or None, default None
         Keep at most this many features.
-    device : {None, 'gpu', 'cpu'}, default None
-        Accepted like every scorecard function's; the selection reads the binning's totals.
+    device : {None, 'cpu'}, default None
+        The selection is a read of the fitted binning's totals and runs on the host; ``'gpu'`` raises
+        ``ValueError``.
 
     Returns
     -------

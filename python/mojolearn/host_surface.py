@@ -5464,6 +5464,8 @@ PUBLIC_PENDING_LANES = {
     "fn-stability-index": "no reference",
     "fn-ks-2samp": "no reference",
     "fn-logistic-inference": "no reference",
+    # lane devices-gaps-a (2026-11-29): the IV selection's one-sided lane; RECORD OWED
+    "fn-select-features-by-iv": "no reference",
     "x-cluster-harmony": "no reference",
     "fn-rankdata": "no reference",  # lane flowsom-1 (2026-11-29); RECORD OWED
     # lane flowsom-1 (2026-11-29): new lanes; RECORD OWED (the next release record)

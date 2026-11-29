@@ -79,6 +79,8 @@ FAMILIES = (
                         # lane scorecard-1 (2026-11-29): the scorecard and inference functions; RECORD OWED
                         "fn-woe-binning", "fn-scorecard-points", "fn-stability-index", "fn-ks-2samp",
                         "fn-logistic-inference",
+                        # lane devices-gaps-a (2026-11-29): the IV selection's one-sided lane; RECORD OWED
+                        "fn-select-features-by-iv",
                         # lane flowsom-1 (2026-11-29): rankdata; RECORD OWED
                         "fn-rankdata",
                         "fn-f-classif",
@@ -225,11 +227,12 @@ TRAINING_LANE_NAMES = {
     "check-generic-prep": "estimator.check across devices for every public preprocessing class",
     "fn-chi2": "chi2 on host and device-resident inputs",
     "fn-rank-genes-groups": "rank_genes_groups: Wilcoxon (rest, tie correction, reference group) and Welch t-test marker scores, p-values, adjusted p-values, log fold changes",
-    "fn-woe-binning": "woe_binning / woe_transform / select_features_by_iv: optimal WoE binning (CART, quantile, uniform prebins; auto, ascending, peak trends; special, missing, categorical others), the transform, the IV selection",
+    "fn-woe-binning": "woe_binning / woe_transform: optimal WoE binning (CART, quantile, uniform prebins; auto, ascending, peak trends; special, missing, categorical others), the transform",
     "fn-scorecard-points": "scorecard_points / scorecard_score: pdo_odds, min_max and unscaled points, intercept-based, reversed, rounded; the row scores",
     "fn-stability-index": "population_stability_index / characteristic_stability_index: quantile, uniform and given bins, the missing row, eps",
     "fn-ks-2samp": "ks_2samp / scorecard_ks: exact and asymptotic two-sided and one-sided p-values, 2-D columns, NaN propagation, the scorecard KS",
     "fn-logistic-inference": "logistic_inference: nonrobust, HC0, HC1 covariance of unpenalized, L2 and no-intercept LogisticRegression fits",
+    "fn-select-features-by-iv": "select_features_by_iv: the IV selection of a fitted binning, unbounded, bounded and top-k (host only)",
     "fn-rankdata": "rankdata: average, min, max, dense and ordinal ranks, flat, by row and by column, nan_policy propagate, omit and raise",
     "fn-f-classif": "f_classif on host and device-resident inputs",
     "fn-f-regression": "f_regression on host and device-resident inputs",
