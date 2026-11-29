@@ -6536,6 +6536,10 @@
     "shared"
    ],
    [
+    "_neighbors_fingerprint.py",
+    "shared"
+   ],
+   [
     "_svm_one_class.py",
     "shared"
    ],

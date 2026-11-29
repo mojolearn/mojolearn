@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/fp_items.mojo b/x_neighbors/fp_items.mojo
+--- a/x_neighbors/fp_items.mojo
++++ b/x_neighbors/fp_items.mojo
+@@ -142,5 +142,8 @@ def fp_tanimoto_cell(inter: Int, uni: Int, dist: Int) -> Float32:
+     if uni == 0:
+         return Float32(0) if dist != 0 else Float32(1)
+     var num = uni - inter if dist != 0 else inter
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE fp-cpu (lane chem-graph-1): the Tanimoto denominator counts the shared bits twice (|a| + |b| instead of the union), the CPU bindings only
++        return ftz(identical_div(Float32(num), Float32(uni + inter)))
+     return ftz(identical_div(Float32(num), Float32(uni)))
+ 
