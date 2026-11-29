@@ -3,6 +3,15 @@
 from autograd.program import OpsProgram
 
 
+@always_inline
+def program_node_random(c: Int) -> Bool:
+    """THE ONE RULE for a captured node whose last integer is a random key a training replay advances: dropout
+    (21), the scans over a captured cell (118, 120) and a checkpointed segment (119), randn_like (242, lane scvi-1).
+    Program.fit's prepared replay (PreparedReplayNode below) and the partitioned plan (autograd/partition_plan.mojo
+    PartitionPlan.schedule, lane scvi-2) both resolve it once per node when they are built."""
+    return c == 21 or (c >= 118 and (c <= 120 or c == 242))
+
+
 struct PreparedReplayNode(Movable):
     var ints: List[Int]
     var fs: List[Float32]
@@ -26,8 +35,7 @@ struct PreparedReplayNode(Movable):
         # 120: a scan with checkpoint_every (autograd/nn_scan.mojo OPS_SCAN_CKPT), keyed as the scan is
         # scvi-1: 242, randn_like (autograd/special_session.mojo), keyed as a dropout is. The test is regrouped so no
         # older code takes more compares than before (a code below 118 now takes two instead of four).
-        var c = p.code[node]
-        self.random = c == 21 or (c >= 118 and (c <= 120 or c == 242))
+        self.random = program_node_random(p.code[node])
 
 
 struct PreparedProgramReplay(Movable):
