@@ -470,10 +470,10 @@ def resample_stage(mut prog: EncProgram, plan: StPlan, rs: StResample, test: Int
     elif test == ST_RS_WILCOXON:
         kind_byte = RESAMPLE_KIND_PERM_SAMPLES
     var key = resample_key(UInt64(rs.seed), kind_byte)
-    var words: List[Int] = [
-        launch, rs.n_resamples, Int(key_lo(key)), Int(key_hi(key)), rch, nch, l, d, mode, kind, omit,
-        x.n, x.si, x.sc, y.n, y.si, y.sc, 1 if trim else 0, plan.xstride, plan.ystride, plan.yrel,
-    ]
+    # THE PARAMETER BLOCK, in ST_RP_* order (x_prep/stats_tests.mojo)
+    var words: List[Int] = [launch, rs.n_resamples, Int(key_lo(key)), Int(key_hi(key)), rch, nch, l, d, mode, kind,
+                            omit, x.n, x.si, x.sc, y.n, y.si, y.sc, 1 if trim else 0, plan.xstride, plan.ystride,
+                            plan.yrel]
     var prm = prog.put_ints(words)
     var units = d * nch
     var rec = prog.work(ST_R_REC * units)
