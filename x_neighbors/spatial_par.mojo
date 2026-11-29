@@ -59,9 +59,11 @@ outgrow the scratch makes the driver rerun with twice the room (the Delaunay deg
 COSINE (lane spatial-3; Squidpy `_transform_a_cosine`, scikit-learn's `cosine_similarity(a,
 dense_output=False)`): the connectivities A (every weight 1, the diagonal as set) become A A^T over the
 row norms: entry (i, j) for every pair of rows sharing a column, c_ij / sqrt(d_i d_j) with c_ij the shared
-columns and d the row sizes (float32; scikit-learn's float64 sum of the same terms). The columns' rows come
-from one unique-key sort of the transposed entries; each row gathers its candidates into its own scratch
-segment, sorts them (an in-item heap sort) and counts their runs. The distances are not transformed.
+columns and d the row sizes (float32; scikit-learn's float64 sum of the same terms). It is the
+shared-neighbour merge that already exists, x_neighbors/graph_par.mojo `sn_drive` / `sn_row_item` (the
+transpose by one unique-key sort, a k-way merge per row giving each j ascending with its shared count),
+with its cosine weight (SN_W_COSINE), run on the connectivities this driver wrote (`sp_cosine`). The
+distances are not transformed.
 """
 from std.atomic import Atomic
 from std.memory import bitcast
@@ -72,6 +74,7 @@ from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, FPU, IPU, LPU, GP_SCAN_PART, GP_SCAN_MID, GP_SCAN_FIN, GP_SORT_RUN_ST, GP_SORT_MERGE,
     gp_item, gp_scan, gp_sort, gp_scan_blocks,
 )
+from x_neighbors.graph_par import SN_W_COSINE, sn_drive
 from x_neighbors.spatial_exact import (
     W8, SP_EXACT_BITS, w_sign, w_sub, w_add, w_is_neg, w_mul_i64, w_abs_f32, sp_orient, sp_cross, sp_sq,
     sp_incircle, sp_low_bit, sp_top_bit, sp_exact_int,
@@ -145,18 +148,10 @@ comptime S_EKEY = 31       # l: entry keys row * n + col (room)
 comptime S_EKEY2 = 32      # l: their sort's second slot
 comptime S_PKEY = 33       # l: percentile keys (room when a percentile is asked, else 1)
 comptime S_PKEY2 = 34      # l: their sort's second slot
-# lane spatial-3 (2026-11-29): grid rings, cosine
+# lane spatial-3 (2026-11-29): grid rings
 comptime S_HOP = 35        # f: each ring entry's hop count (room, grid only)
 comptime S_RB = 36         # i: per point 3 rcap ring scratch: reached (sorted), their hops, the new ring
-comptime S_TKEY = 37       # l: the transposed conn keys col * n + row (room, cosine only)
-comptime S_TKEY2 = 38      # l: their sort's second slot
-comptime S_CCS = 39        # i: the transposed columns' starts (n + 1, cosine only)
-comptime S_CAND = 40       # i: each row's candidate rows, a segment per row (room, cosine only)
-comptime S_KN = 41         # i: each row's distinct candidates, scanned: the cosine indptr (n + 1)
-comptime S_KNP = 42        # i: parts
-comptime S_KIX = 43        # i: cosine indices out (room)
-comptime S_KDA = 44        # f: cosine data out (room)
-comptime S_NSLOT = 45
+comptime S_NSLOT = 37
 
 # I_PAR words
 comptime P_N = 0
@@ -213,7 +208,7 @@ comptime SP_OUT = 23
 comptime SP_INDPTR = 24
 comptime SP_NST = 25
 
-# lane spatial-3 (2026-11-29): the 3-D, grid-coordinate and cosine stages, a range of their own AFTER the
+# lane spatial-3 (2026-11-29): the 3-D and grid-coordinate stages, a range of their own AFTER the
 # spatial statistics' range (x_neighbors/spatial_stats.mojo SS_END = 95, asserted there), so the executors
 # test them in a third chain and no older stage pays their compares
 comptime SG_BASE = 96
@@ -227,12 +222,7 @@ comptime SG_NC_KEYS = SG_BASE + 6
 comptime SG_NC_PRUNE = SG_BASE + 7
 comptime SG_RING = SG_BASE + 8
 comptime SG_EVAL_GRID = SG_BASE + 9
-comptime SG_COS_TKEYS = SG_BASE + 10
-comptime SG_COS_CSTART = SG_BASE + 11
-comptime SG_COS_COUNT = SG_BASE + 12
-comptime SG_COS_FILL = SG_BASE + 13
-comptime SG_COS_OUT = SG_BASE + 14
-comptime SG_END = SG_BASE + 15
+comptime SG_END = SG_BASE + 10
 
 
 @always_inline
@@ -1219,122 +1209,6 @@ def _sg_eval_grid(t: Int, g: GA):
     _i(g, S_ALIVE).unsafe_store(t, Int32(alive))
 
 
-# ------------------------------------------------------------------ cosine (lane spatial-3)
-@always_inline
-def _sg_cos_tkeys(t: Int, g: GA):
-    """Entry t (n4 the sorted entry keys), when conn keeps it, as its transposed key col n + row at its conn
-    place."""
-    var fc = _i(g, S_FC)
-    if Int(fc.unsafe_load(t + 1)) > Int(fc.unsafe_load(t)):
-        var n = Int64(_ip(g, P_N))
-        var key = _l(g, g.n4).unsafe_load(t)
-        var r = key // n
-        var col = key - r * n
-        _l(g, S_TKEY).unsafe_store(Int(fc.unsafe_load(t)), col * n + r)
-
-
-@always_inline
-def _sg_cos_cstart(t: Int, g: GA):
-    """Column t's first transposed entry (n4 the sorted transposed keys, n5 their count); t = n gives n5."""
-    var n = _ip(g, P_N)
-    _i(g, S_CCS).unsafe_store(t, Int32(_lower_bound(_l(g, g.n4), g.n5, Int64(t) * Int64(n))))
-
-
-@always_inline
-def _sg_cos_count(t: Int, g: GA):
-    """Row t's candidates: the rows of each of its columns, counted with repeats, into S_DEG[t]."""
-    var cip = _i(g, S_CIP)
-    var cix = _i(g, S_CIX)
-    var ccs = _i(g, S_CCS)
-    var s = 0
-    for e in range(Int(cip.unsafe_load(t)), Int(cip.unsafe_load(t + 1))):
-        var c = Int(cix.unsafe_load(e))
-        s += Int(ccs.unsafe_load(c + 1)) - Int(ccs.unsafe_load(c))
-    _i(g, S_DEG).unsafe_store(t, Int32(s))
-
-
-@always_inline
-def _sg_sift(p: IP, start: Int, count: Int):
-    """Sift p[start] down the max-heap p[0 .. count)."""
-    var r = start
-    while True:
-        var c = 2 * r + 1
-        if c >= count:
-            break
-        if c + 1 < count and p.unsafe_load(c + 1) > p.unsafe_load(c):
-            c += 1
-        if not (p.unsafe_load(c) > p.unsafe_load(r)):
-            break
-        var tmp = p.unsafe_load(r)
-        p.unsafe_store(r, p.unsafe_load(c))
-        p.unsafe_store(c, tmp)
-        r = c
-
-
-@always_inline
-def _sg_heapsort(p: IP, count: Int):
-    """p[0 .. count) ascending, in place (a heap sort: O(count log count), no scratch)."""
-    var s = count // 2 - 1
-    while s >= 0:
-        _sg_sift(p, s, count)
-        s -= 1
-    var end = count - 1
-    while end > 0:
-        var tmp = p.unsafe_load(0)
-        p.unsafe_store(0, p.unsafe_load(end))
-        p.unsafe_store(end, tmp)
-        _sg_sift(p, 0, end)
-        end -= 1
-
-
-@always_inline
-def _sg_cos_fill(t: Int, g: GA):
-    """Row t's candidate rows into its segment of S_CAND (at the scanned S_DEG[t]; n4 the sorted transposed
-    keys), sorted, and the count of distinct ones into S_KN[t]."""
-    var n = Int64(_ip(g, P_N))
-    var cip = _i(g, S_CIP)
-    var cix = _i(g, S_CIX)
-    var ccs = _i(g, S_CCS)
-    var tk = _l(g, g.n4)
-    var off = Int(_i(g, S_DEG).unsafe_load(t))
-    var seg = _i(g, S_CAND).unsafe_offset(off).unsafe_origin_cast[MutAnyOrigin]()
-    var w = 0
-    for e in range(Int(cip.unsafe_load(t)), Int(cip.unsafe_load(t + 1))):
-        var c = Int(cix.unsafe_load(e))
-        for q in range(Int(ccs.unsafe_load(c)), Int(ccs.unsafe_load(c + 1))):
-            seg.unsafe_store(w, Int32(Int(tk.unsafe_load(q) - Int64(c) * n)))
-            w += 1
-    _sg_heapsort(seg, w)
-    var distinct = 0
-    for a in range(w):
-        if a == 0 or seg.unsafe_load(a) != seg.unsafe_load(a - 1):
-            distinct += 1
-    _i(g, S_KN).unsafe_store(t, Int32(distinct))
-
-
-@always_inline
-def _sg_cos_out(t: Int, g: GA):
-    """Row t's cosine entries at the scanned S_KN[t]: each distinct candidate j with c_tj / sqrt(d_t d_j)."""
-    var cip = _i(g, S_CIP)
-    var deg = _i(g, S_DEG)
-    var off = Int(deg.unsafe_load(t))
-    var cnt = Int(deg.unsafe_load(t + 1)) - off
-    var seg = _i(g, S_CAND).unsafe_offset(off).unsafe_origin_cast[MutAnyOrigin]()
-    var o = Int(_i(g, S_KN).unsafe_load(t))
-    var dt = Float32(Int(cip.unsafe_load(t + 1)) - Int(cip.unsafe_load(t)))
-    var a = 0
-    while a < cnt:
-        var j = Int(seg.unsafe_load(a))
-        var b = a + 1
-        while b < cnt and Int(seg.unsafe_load(b)) == j:
-            b += 1
-        var dj = Float32(Int(cip.unsafe_load(j + 1)) - Int(cip.unsafe_load(j)))
-        _i(g, S_KIX).unsafe_store(o, Int32(j))
-        _f(g, S_KDA).unsafe_store(o, identical_div(Float32(b - a), identical_sqrt(identical_mul(dt, dj))))
-        o += 1
-        a = b
-
-
 @always_inline
 def sp_item[S: Int](t: Int, g: GA):
     """Stage S's item t: graph_par's scan and sort stages as they are, then this module's."""
@@ -1401,16 +1275,6 @@ def sp_item[S: Int](t: Int, g: GA):
         _sg_ring(t, g)
     elif S == SG_EVAL_GRID:
         _sg_eval_grid(t, g)
-    elif S == SG_COS_TKEYS:
-        _sg_cos_tkeys(t, g)
-    elif S == SG_COS_CSTART:
-        _sg_cos_cstart(t, g)
-    elif S == SG_COS_COUNT:
-        _sg_cos_count(t, g)
-    elif S == SG_COS_FILL:
-        _sg_cos_fill(t, g)
-    elif S == SG_COS_OUT:
-        _sg_cos_out(t, g)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -1473,7 +1337,6 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: Spa
     var nb = (n + SP_BOX_BLOCK - 1) // SP_BOX_BLOCK
     var kn = n * request.k if request.source == SP_SOURCE_KNN else 1
     var pct = request.percentile >= 0.0
-    var cos = request.transform == SP_TRANSFORM_COSINE
     lb.f(S_XY, request.dim * n)
     lb.f(S_BOXP, (4 if request.dim == 2 else 6) * nb)
     lb.f(S_FPAR, Q_WORDS)
@@ -1511,14 +1374,6 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: Spa
     lb.l(S_PKEY2, room if pct or request.grid else 1)
     lb.f(S_HOP, room if request.grid else 1)
     lb.i(S_RB, 3 * rcap * sp_ring_chunk(n, rcap) if request.grid else 1)
-    lb.l(S_TKEY, room if cos else 1)
-    lb.l(S_TKEY2, room if cos else 1)
-    lb.i(S_CCS, n + 1 if cos else 1)
-    lb.i(S_CAND, room if cos else 1)
-    lb.i(S_KN, n + 1 if cos else 1)
-    lb.i(S_KNP, gp_scan_blocks(n) + 1 if cos else 1)
-    lb.i(S_KIX, room if cos else 1)
-    lb.f(S_KDA, room if cos else 1)
 
 
 def _sp_grid3(n: Int, wx: Float32, wy: Float32, wz: Float32) -> Float32:
@@ -1833,35 +1688,10 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         ex.run(SP_INDPTR, n + 1, q)
         var nc = ex.get_i(S_FC, entries)
         var nd = ex.get_i(S_FD, entries)
-        if request.transform == SP_TRANSFORM_COSINE:
-            # lane spatial-3: A A^T over the row norms (module note), from the connectivities just built
-            var tq = q
-            tq.n4 = ek
-            ex.run(SG_COS_TKEYS, entries, tq)
-            var tk = gp_sort(ex, g, S_TKEY, S_TKEY2, nc) if nc > 0 else S_TKEY
-            var cq = q
-            cq.n4 = tk
-            cq.n5 = nc
-            ex.run(SG_COS_CSTART, n + 1, cq)
-            ex.run(SG_COS_COUNT, n, q)
-            gp_scan(ex, g, S_DEG, S_DEGP, n)
-            var cand = ex.get_i(S_DEG, n)
-            if cand > room:
-                # every buffer is sized by the room: the rerun's room holds the entries and the candidates
-                _sp_info(request, 2, max(cand, entries))
-                return
-            ex.run(SG_COS_FILL, n, cq)
-            gp_scan(ex, g, S_KN, S_KNP, n)
-            ex.run(SG_COS_OUT, n, q)
-            nc = ex.get_i(S_KN, n)
-            ex.down_i(S_KN, request.conn_indptr, n + 1)
-            ex.down_i(S_KIX, request.conn_indices, nc)
-            ex.down_f(S_KDA, request.conn_data, nc)
-        else:
-            ex.down_i(S_CIP, request.conn_indptr, n + 1)
-            ex.down_i(S_CIX, request.conn_indices, nc)
-            ex.down_f(S_CDA, request.conn_data, nc)
+        ex.down_i(S_CIP, request.conn_indptr, n + 1)
         ex.down_i(S_DIP, request.dist_indptr, n + 1)
+        ex.down_i(S_CIX, request.conn_indices, nc)
+        ex.down_f(S_CDA, request.conn_data, nc)
         ex.down_i(S_DIX, request.dist_indices, nd)
         ex.down_f(S_DDA, request.dist_data, nd)
         _sp_info(request, 0, nc)
@@ -1869,6 +1699,25 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         return
     raise Error("RuntimeError: spatial_neighbors: the Delaunay degree count or the grid's ring scratch did not "
                 "settle")
+
+
+def sp_cosine[E: GExec](mut ex: E, request: SpatialRequest) raises:
+    """transform='cosine' (module note, lane spatial-3) on a graph executor E (graph_dev's or graph_host's,
+    whose chains hold graph_par's merge stages), after `sp_drive` wrote the connectivities: graph_par
+    `sn_drive` with the cosine weight reads them (indptr, indices: unit weights) and writes the cosine CSR
+    over them, within the same room. Nothing runs when the graph was refused or needs a larger room; when
+    the cosine CSR needs one, info[2] asks for it (the caller reruns the whole graph with that room)."""
+    var info = IPU(unsafe_from_address=request.info)
+    if Int(info.unsafe_load(2)) != 0 or Int(info.unsafe_load(3)) != 0:
+        return
+    var res: List[Int32] = [Int32(0), Int32(0)]
+    sn_drive[E, SN_W_COSINE](ex, request.n, Int(info.unsafe_load(0)), request.conn_indptr, request.conn_indices,
+                             0, Float32(0), request.room, request.conn_indptr, request.conn_indices,
+                             request.conn_data, Int(res.unsafe_ptr()))
+    if Int(res[1]) != 0:
+        info.unsafe_store(2, Int32(max(Int(res[0]), request.room)))
+        return
+    info.unsafe_store(0, res[0])
 
 
 def sp_float_above(v: Float64) -> Float32:

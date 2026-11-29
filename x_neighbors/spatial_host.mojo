@@ -10,8 +10,9 @@ from x_neighbors.graph_par import GA, GExec, Lay, LP, FPU, IPU, LPU
 from x_neighbors.graph_host import GP_HOST_GRAIN
 from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
-from x_neighbors.spatial_par import SG_BASE, SG_END
+from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
+from x_neighbors.graph_host import GraphCpu
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
 from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
 from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive
@@ -91,7 +92,7 @@ struct SpatialCpu(GExec):
             if stage == s:
                 ss_host_run[s](count, g)
                 return
-        # lane spatial-3 (2026-11-29): the 3-D, grid-coordinate and cosine graph stages, then the statistics'
+        # lane spatial-3 (2026-11-29): the 3-D and grid-coordinate graph stages, then the statistics'
         # grid stages, after every older stage (those leave the chains above at their match)
         comptime for s in range(SG_BASE, SG_END):
             if stage == s:
@@ -150,6 +151,11 @@ def op_spatial_graph(request: SpatialRequest) raises:
     var ex = SpatialCpu()
     sp_drive(ex, request)
     _ = ex^
+    # lane spatial-3: transform='cosine' on graph_host's executor (spatial_par.sp_cosine)
+    if request.transform == SP_TRANSFORM_COSINE:
+        var gx = GraphCpu(0)
+        sp_cosine(gx, request)
+        _ = gx^
 
 
 def op_spatial_autocorr(request: AutocorrRequest) raises:
