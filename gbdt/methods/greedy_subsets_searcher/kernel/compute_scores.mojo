@@ -982,6 +982,30 @@ def constraint_install_kernel(
     part_cons.unsafe_store(right + 3, row)
 
 
+def constraint_bin_bounds_kernel(
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+    bin_leaf: MutPointer[UInt32, MutAnyOrigin],
+    bin_count: Int32,
+    bin_bounds: MutPointer[Float32, MutAnyOrigin],
+):
+    """The finished tree's value bounds in the MODEL's bin order (lane
+    gbdt-constraints-3): `bin_bounds[2 * bin]` = lower, `[2 * bin + 1]` =
+    upper of the leaf whose id is `bin_leaf[bin]`. One thread per bin; a
+    move of words, no arithmetic. The leaf walker clamps every
+    permutation's leaf values to these
+    (`leaves_estimation/constrained_walk.mojo`)."""
+    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if b >= Int(bin_count):
+        return
+    var rec = Int(bin_leaf.unsafe_load(b)) * PART_CONS_WORDS
+    bin_bounds.unsafe_store(
+        2 * b, bitcast[DType.float32](part_cons.unsafe_load(rec))
+    )
+    bin_bounds.unsafe_store(
+        2 * b + 1, bitcast[DType.float32](part_cons.unsafe_load(rec + 1))
+    )
+
+
 def fused_symmetric_scan_score_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,

@@ -233,6 +233,31 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             )
 
 
+# THE THREE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
+# gbdt-constraints-2 and -3, 2026-11-29). A fit resolves ONE of them, once,
+# and every tree of the fit runs that instantiation; the device driver
+# (`fit_non_symmetric_tree`) and the CPU driver (`_grow_non_symmetric_tree`)
+# take the value as a comptime parameter, so what a variant does not need is
+# not compiled into it (no runtime test of "is this fit constrained").
+#: no min_child_hessian and no `TSplitConstraints`: the plain score kernels
+comptime NS_VARIANT_PLAIN = 0
+#: min_child_hessian only: the plain score kernels with the child-Hessian
+#: rejection compiled in, and the terminal flags of rejected leaves
+comptime NS_VARIANT_HESSIAN_GUARD = 1
+#: a `TSplitConstraints` (with or without min_child_hessian): the
+#: constrained score kernels and the per-leaf constraint records
+comptime NS_VARIANT_CONSTRAINED = 2
+
+
+def ns_variant_for(min_child_hessian: Float64, has_split_constraints: Bool) -> Int:
+    """The instantiation a fit runs; called once per fit."""
+    if has_split_constraints:
+        return NS_VARIANT_CONSTRAINED
+    if min_child_hessian >= Float64(0):
+        return NS_VARIANT_HESSIAN_GUARD
+    return NS_VARIANT_PLAIN
+
+
 struct TSplitConstraints(Copyable, Movable):
     """What a fit asks of the non-symmetric learner beyond
     `TTreeStructureSearcherOptions`: monotone constraints, interaction
@@ -285,11 +310,12 @@ struct TSplitConstraints(Copyable, Movable):
 
     def check(self, n_features: Int) raises:
         """Refuse a spec the searcher cannot honor, by name."""
-        if not isfinite(self.reg_alpha) or self.reg_alpha < Float32(0.0):
+        # (widened: the `isfinite` this module already calls is Float64's)
+        if not isfinite(Float64(self.reg_alpha)) or self.reg_alpha < Float32(0.0):
             raise Error("reg_alpha must be finite and nonnegative")
-        if not isfinite(self.max_delta_step) or self.max_delta_step < Float32(0.0):
+        if not isfinite(Float64(self.max_delta_step)) or self.max_delta_step < Float32(0.0):
             raise Error("max_delta_step must be finite and nonnegative (0 disables it)")
-        if not isfinite(self.monotone_penalty) or self.monotone_penalty < Float32(0.0):
+        if not isfinite(Float64(self.monotone_penalty)) or self.monotone_penalty < Float32(0.0):
             raise Error("monotone_penalty must be finite and nonnegative")
         if len(self.monotone) > 0 and len(self.monotone) != n_features:
             raise Error(

@@ -45,6 +45,7 @@ from gbdt.methods.greedy_subsets_searcher.kernel.compute_scores import (
     compute_optimal_split_kernel,
     compute_optimal_splits_region_constrained_kernel,
     compute_optimal_splits_region_kernel,
+    constraint_bin_bounds_kernel,
     constraint_install_kernel,
     constraint_prospect_kernel,
 )
@@ -146,6 +147,9 @@ from gbdt.methods.greedy_subsets_searcher.split_properties_helper import (
     non_zero_leaves,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_HESSIAN_GUARD,
+    NS_VARIANT_PLAIN,
     TAllowedRows,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
@@ -1152,6 +1156,14 @@ struct TConstraintWorkspace(Movable):
     var h_allowed: HostBuffer[DType.uint8]
     var allowed_rows: TAllowedRows
     var rows_uploaded: Int
+    # lane gbdt-constraints-3: the finished tree's value bounds in the
+    # MODEL's bin order, for the leaf walker (`stage_bin_bounds`)
+    var bin_cap: Int
+    var d_bin_leaf: DeviceBuffer[DType.uint32]
+    var h_bin_leaf: HostBuffer[DType.uint32]
+    var d_bin_bounds: DeviceBuffer[DType.float32]
+    #: True when the fit has monotone signs: the bounds are staged per tree
+    var signed: Bool
 
     def __init__(
         out self,
@@ -1229,6 +1241,44 @@ struct TConstraintWorkspace(Movable):
         self.h_allowed = h_allowed^
         self.allowed_rows = TAllowedRows(feats, rows, groups)
         self.rows_uploaded = 1
+        var bins = max_leaves if max_leaves > 0 else 1
+        self.bin_cap = bins
+        self.d_bin_leaf = ctx.enqueue_create_buffer[DType.uint32](bins)
+        self.h_bin_leaf = ctx.enqueue_create_host_buffer[DType.uint32](bins)
+        self.d_bin_bounds = ctx.enqueue_create_buffer[DType.float32](2 * bins)
+        self.signed = signed
+
+    def stage_bin_bounds(
+        mut self, ctx: DeviceContext, bin_leaf: List[Float32]
+    ) raises:
+        """Put the finished tree's value bounds into the model's bin order
+        on the device (`d_bin_bounds`, two words per bin). `bin_leaf[bin]`
+        is the leaf id of the model's bin (a whole number, carried through
+        the model builder as a leaf value). ENQUEUED: one small copy and one
+        launch per tree, nothing read back. The previous tree's copy of
+        `h_bin_leaf` ran at that tree's estimation drain."""
+        var n = len(bin_leaf)
+        if n == 0:
+            return
+        if n > self.bin_cap:
+            raise Error(
+                String("constraint bounds: ") + String(n)
+                + " bins past the pool's " + String(self.bin_cap)
+            )
+        var hb = self.h_bin_leaf.unsafe_ptr()
+        for b in range(n):  # driver-loop: over the model's bins (the leaf id of each, once per tree)
+            hb.unsafe_store(b, UInt32(Int(Float64(bin_leaf[b]))))
+        ctx.enqueue_copy(
+            dst_buf=self.d_bin_leaf, src_ptr=self.h_bin_leaf.unsafe_ptr()
+        )
+        ctx.enqueue_function[constraint_bin_bounds_kernel](
+            self.d_part_cons.unsafe_ptr(),
+            self.d_bin_leaf.unsafe_ptr(),
+            Int32(n),
+            self.d_bin_bounds.unsafe_ptr(),
+            grid_dim=((n + CONS_UNIT_BLOCK - 1) // CONS_UNIT_BLOCK, 1, 1),
+            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+        )
 
     def begin_tree(mut self, ctx: DeviceContext) raises:
         """Reset the per-tree state: the root's record on the device (its
@@ -2003,7 +2053,7 @@ def _stats_through_index_kernel(
 
 def fit_non_symmetric_tree[
     hist2_smem_mode: Int = 0,
-    constrained: Bool = False,
+    ns_variant: Int = NS_VARIANT_PLAIN,
 ](
     ctx: DeviceContext,
     n_rows: Int,
@@ -2072,9 +2122,10 @@ def fit_non_symmetric_tree[
     # histograms go through `gbdt_hist_dispatch(device_plan, ...)`, which
     # makes the one-vs-many choice (one device: the unchanged launch).
     device_plan: DevicePlan = plan_for_single(),
-    # lane gbdt-constraints-2: read by the `constrained` instantiation only
-    # (empty or one entry, the fit's; `fit_non_symmetric_tree_selected`
-    # passes the fit's list to both, so no default is built per tree)
+    # lane gbdt-constraints-2: read by the NS_VARIANT_CONSTRAINED
+    # instantiation only (one entry, the fit's; empty for the other two;
+    # `fit_non_symmetric_tree_selected` passes the fit's list to all three,
+    # so no default is built per tree)
     cons_spec: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> TNonSymmetricTree:
     """`TGreedyTreeLikeStructureSearcher<TNonSymmetricTree>::FitImpl`.
@@ -2150,38 +2201,49 @@ def fit_non_symmetric_tree[
             or options.score_function == SCORE_FUNCTION_NEWTON_L2
         )
 
-    # lane gbdt-constraints-2 (2026-11-29): THE CONSTRAINED VARIANT IS AN
-    # INSTANTIATION, picked once per fit by `fit_non_symmetric_tree_selected`.
-    # `constrained=False` (every fit that sets none of min_child_hessian,
-    # monotone_constraints, interaction_constraints, reg_alpha,
-    # max_delta_step) compiles none of it: the score kernels carry no
-    # child-Hessian test, the per-level terminal-flag loop is gone, and the
-    # per-tree threshold derivation below is one compare. The scalars are
-    # constants there.
+    # lanes gbdt-constraints-2 and -3 (2026-11-29): THE VARIANT IS AN
+    # INSTANTIATION (`ns_variant`, `structure_searcher_options.mojo`),
+    # picked once per fit by `fit_non_symmetric_tree_selected`, and every
+    # decision that depends on it below is `comptime if`:
+    #   NS_VARIANT_PLAIN         none of min_child_hessian,
+    #       monotone_constraints, interaction_constraints, reg_alpha,
+    #       max_delta_step: the score kernels carry no child-Hessian test,
+    #       there is no per-level terminal-flag loop, and the per-tree
+    #       threshold derivation is one compare. Nothing else is compiled.
+    #   NS_VARIANT_HESSIAN_GUARD min_child_hessian only: the same kernels
+    #       with the rejection compiled in, and the terminal-flag loop.
+    #   NS_VARIANT_CONSTRAINED   a `TSplitConstraints`: the constrained
+    #       score kernels (which also carry the child-Hessian rejection).
+    comptime constrained = ns_variant != NS_VARIANT_PLAIN
+    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD
+    comptime cons_full = ns_variant == NS_VARIANT_CONSTRAINED
+    comptime assert (
+        ns_variant == NS_VARIANT_PLAIN
+        or ns_variant == NS_VARIANT_HESSIAN_GUARD
+        or ns_variant == NS_VARIANT_CONSTRAINED
+    ), "fit_non_symmetric_tree: ns_variant is one of the three NS_VARIANT_*"
     var min_child_hessian = Float32(-1.0)
-    var cons_full = False  # the constrained score kernels run
+    # read by the NS_VARIANT_CONSTRAINED instantiation only
     var cons_shaping = False  # value bounds or allowed sets go down the tree
     var cons_alpha = Float32(0.0)
     var cons_delta = Float32(0.0)
     var cons_penalty = Float32(0.0)
-    var cons_groups = 0
     comptime if constrained:
+        min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
+    comptime if cons_full:
         comptime assert (
             WINNER_STATUS_DEFINED == UInt32(1) and WINNER_RECORD_WORDS == 5
         ), "constraint_prospect_kernel reads the fold's record layout"
-        min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
-        if len(cons_spec) > 0:
-            cons_alpha = cons_spec[0].reg_alpha
-            cons_delta = cons_spec[0].max_delta_step
-            cons_penalty = cons_spec[0].monotone_penalty
-            cons_groups = cons_spec[0].group_count()
-            cons_shaping = cons_spec[0].shapes_tree()
-            cons_full = (
-                cons_shaping
-                or cons_alpha > Float32(0.0)
-                or cons_delta > Float32(0.0)
+        if len(cons_spec) != 1:
+            raise Error(
+                "fit_non_symmetric_tree: the constrained instantiation needs"
+                " the fit's one TSplitConstraints"
             )
-        if cons_full and (approx_dim != 1 or multiclass_optimization):
+        cons_alpha = cons_spec[0].reg_alpha
+        cons_delta = cons_spec[0].max_delta_step
+        cons_penalty = cons_spec[0].monotone_penalty
+        cons_shaping = cons_spec[0].shapes_tree()
+        if approx_dim != 1 or multiclass_optimization:
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
                 " max_delta_step need a single-output loss"
@@ -2190,11 +2252,13 @@ def fit_non_symmetric_tree[
             # per-leaf state is installed at each split from the host's
             # split list: the synchronous selection, one round at a time
             lg_exact = False
-    else:
+    comptime if not constrained:
+        # a direct caller (the checks, the growth cards) that sets either
+        # must go through the selector: nothing here would honor it
         if options.min_child_hessian >= Float64(0) or len(cons_spec) > 0:
             raise Error(
                 "fit_non_symmetric_tree: min_child_hessian and split"
-                " constraints run in the constrained instantiation; call"
+                " constraints run in their own instantiations; call"
                 " fit_non_symmetric_tree_selected"
             )
     var stat_count = 1 + approx_dim
@@ -2338,16 +2402,15 @@ def fit_non_symmetric_tree[
         )
 
     dws[0].final_ready = False
-    comptime if constrained:
-        if cons_full:
-            if len(dws[0].cons) == 0:
-                dws[0].cons.append(
-                    TConstraintWorkspace(
-                        ctx, max_leaves, len(fold_counts), cons_spec
-                    )
+    comptime if cons_full:
+        if len(dws[0].cons) == 0:
+            dws[0].cons.append(
+                TConstraintWorkspace(
+                    ctx, max_leaves, len(fold_counts), cons_spec
                 )
-            if cons_shaping:
-                dws[0].cons[0].begin_tree(ctx)
+            )
+        if cons_shaping:
+            dws[0].cons[0].begin_tree(ctx)
 
     ref hist = ws[0].hist
     ref acc_i32 = ws[0].acc_i32
@@ -2512,7 +2575,7 @@ def fit_non_symmetric_tree[
             and not lossguide
             and options.min_split_gain < Float64(0)
         )
-        comptime if constrained:
+        comptime if cons_full:
             if cons_shaping:
                 no_sync_tree = False
         if no_sync_tree:
@@ -3386,81 +3449,25 @@ def fit_non_symmetric_tree[
             # lane gbdt-constraints-2: a fit with monotone / interaction
             # constraints, reg_alpha or max_delta_step scores with the
             # constrained kernels (same grid, same record layout, so the
-            # fold below is unchanged). `cons_full` is a constant False in
-            # the default instantiation, where this arm is not compiled.
-            if cons_full:
-                pass
-                comptime if constrained:
-                    ref cw = dws[0].cons[0]
-                    var cons_l2 = (
-                        options.score_function == SCORE_FUNCTION_L2
-                        or options.score_function == SCORE_FUNCTION_NEWTON_L2
-                    )
-                    if lossguide and len(visit) <= 2:
-                        var c_first = Int32(visit[0])
-                        var c_second = Int32(visit[1]) if len(visit) == 2 else c_first
-                        var c_rows = 2 if len(visit) == 2 else 1
-                        if cons_l2:
-                            ctx.enqueue_function[
-                                compute_optimal_split_constrained_kernel[
-                                    SCORE_FUNCTION_L2
-                                ]
-                            ](
-                                skip.unsafe_ptr(),
-                                Int32(hist_cells_per_leaf),
-                                bff.unsafe_ptr(),
-                                ffw.unsafe_ptr(),
-                                hist.unsafe_ptr(),
-                                part_stats.unsafe_ptr(),
-                                c_first,
-                                c_second,
-                                options.l2_reg,
-                                Float32(0.0),
-                                level_seed,
-                                region_score.unsafe_ptr(),
-                                region_bin.unsafe_ptr(),
-                                min_child_hessian,
-                                cons_alpha,
-                                cons_delta,
-                                Int32(cw.n_features),
-                                cw.d_part_cons.unsafe_ptr(),
-                                cw.d_sign.unsafe_ptr(),
-                                cw.d_allowed.unsafe_ptr(),
-                                grid_dim=(argmax_blocks, c_rows, 1),
-                                block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                            )
-                        else:
-                            ctx.enqueue_function[
-                                compute_optimal_split_constrained_kernel[
-                                    SCORE_FUNCTION_COSINE
-                                ]
-                            ](
-                                skip.unsafe_ptr(),
-                                Int32(hist_cells_per_leaf),
-                                bff.unsafe_ptr(),
-                                ffw.unsafe_ptr(),
-                                hist.unsafe_ptr(),
-                                part_stats.unsafe_ptr(),
-                                c_first,
-                                c_second,
-                                options.l2_reg,
-                                score_std_dev,
-                                level_seed,
-                                region_score.unsafe_ptr(),
-                                region_bin.unsafe_ptr(),
-                                min_child_hessian,
-                                cons_alpha,
-                                cons_delta,
-                                Int32(cw.n_features),
-                                cw.d_part_cons.unsafe_ptr(),
-                                cw.d_sign.unsafe_ptr(),
-                                cw.d_allowed.unsafe_ptr(),
-                                grid_dim=(argmax_blocks, c_rows, 1),
-                                block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                            )
-                    elif cons_l2:
+            # fold below is unchanged). lane gbdt-constraints-3: the choice
+            # is COMPTIME (`cons_full` is `ns_variant ==
+            # NS_VARIANT_CONSTRAINED`): the other two instantiations hold
+            # only the `else` arm, which is the launch chain as it was (one
+            # indent deeper), with the child-Hessian rejection compiled into
+            # its kernels for NS_VARIANT_HESSIAN_GUARD alone.
+            comptime if cons_full:
+                ref cw = dws[0].cons[0]
+                var cons_l2 = (
+                    options.score_function == SCORE_FUNCTION_L2
+                    or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                )
+                if lossguide and len(visit) <= 2:
+                    var c_first = Int32(visit[0])
+                    var c_second = Int32(visit[1]) if len(visit) == 2 else c_first
+                    var c_rows = 2 if len(visit) == 2 else 1
+                    if cons_l2:
                         ctx.enqueue_function[
-                            compute_optimal_splits_region_constrained_kernel[
+                            compute_optimal_split_constrained_kernel[
                                 SCORE_FUNCTION_L2
                             ]
                         ](
@@ -3470,7 +3477,8 @@ def fit_non_symmetric_tree[
                             ffw.unsafe_ptr(),
                             hist.unsafe_ptr(),
                             part_stats.unsafe_ptr(),
-                            d_visit.unsafe_ptr(),
+                            c_first,
+                            c_second,
                             options.l2_reg,
                             Float32(0.0),
                             level_seed,
@@ -3483,12 +3491,12 @@ def fit_non_symmetric_tree[
                             cw.d_part_cons.unsafe_ptr(),
                             cw.d_sign.unsafe_ptr(),
                             cw.d_allowed.unsafe_ptr(),
-                            grid_dim=(argmax_blocks, len(visit), 1),
+                            grid_dim=(argmax_blocks, c_rows, 1),
                             block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                         )
                     else:
                         ctx.enqueue_function[
-                            compute_optimal_splits_region_constrained_kernel[
+                            compute_optimal_split_constrained_kernel[
                                 SCORE_FUNCTION_COSINE
                             ]
                         ](
@@ -3498,7 +3506,8 @@ def fit_non_symmetric_tree[
                             ffw.unsafe_ptr(),
                             hist.unsafe_ptr(),
                             part_stats.unsafe_ptr(),
-                            d_visit.unsafe_ptr(),
+                            c_first,
+                            c_second,
                             options.l2_reg,
                             score_std_dev,
                             level_seed,
@@ -3511,25 +3520,13 @@ def fit_non_symmetric_tree[
                             cw.d_part_cons.unsafe_ptr(),
                             cw.d_sign.unsafe_ptr(),
                             cw.d_allowed.unsafe_ptr(),
-                            grid_dim=(argmax_blocks, len(visit), 1),
+                            grid_dim=(argmax_blocks, c_rows, 1),
                             block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                         )
-            elif lossguide and len(visit) <= 2:
-                # their two scalars, and `numBlocks.y = partId ==
-                # maybeSecondPartId ? 1 : 2` (`:570`) -- so a single-leaf
-                # iteration passes the SAME id twice and launches one row.
-                # Passing two equal ids with a two-row grid would score one
-                # leaf twice and hand the reduce a duplicate.
-                var first = Int32(visit[0])
-                var second = Int32(visit[1]) if len(visit) == 2 else first
-                var rows = 2 if len(visit) == 2 else 1
-                if (
-                    options.score_function == SCORE_FUNCTION_L2
-                    or options.score_function == SCORE_FUNCTION_NEWTON_L2
-                ):
+                elif cons_l2:
                     ctx.enqueue_function[
-                        compute_optimal_split_kernel[
-                            SCORE_FUNCTION_L2, False, constrained
+                        compute_optimal_splits_region_constrained_kernel[
+                            SCORE_FUNCTION_L2
                         ]
                     ](
                         skip.unsafe_ptr(),
@@ -3538,23 +3535,120 @@ def fit_non_symmetric_tree[
                         ffw.unsafe_ptr(),
                         hist.unsafe_ptr(),
                         part_stats.unsafe_ptr(),
-                        Int32(stat_count),
-                        first,
-                        second,
-                        Int32(1) if multiclass_optimization else Int32(0),
+                        d_visit.unsafe_ptr(),
                         options.l2_reg,
                         Float32(0.0),
                         level_seed,
                         region_score.unsafe_ptr(),
                         region_bin.unsafe_ptr(),
                         min_child_hessian,
-                        grid_dim=(argmax_blocks, rows, 1),
+                        cons_alpha,
+                        cons_delta,
+                        Int32(cw.n_features),
+                        cw.d_part_cons.unsafe_ptr(),
+                        cw.d_sign.unsafe_ptr(),
+                        cw.d_allowed.unsafe_ptr(),
+                        grid_dim=(argmax_blocks, len(visit), 1),
                         block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                     )
                 else:
                     ctx.enqueue_function[
-                        compute_optimal_split_kernel[
-                            SCORE_FUNCTION_COSINE, False, constrained
+                        compute_optimal_splits_region_constrained_kernel[
+                            SCORE_FUNCTION_COSINE
+                        ]
+                    ](
+                        skip.unsafe_ptr(),
+                        Int32(hist_cells_per_leaf),
+                        bff.unsafe_ptr(),
+                        ffw.unsafe_ptr(),
+                        hist.unsafe_ptr(),
+                        part_stats.unsafe_ptr(),
+                        d_visit.unsafe_ptr(),
+                        options.l2_reg,
+                        score_std_dev,
+                        level_seed,
+                        region_score.unsafe_ptr(),
+                        region_bin.unsafe_ptr(),
+                        min_child_hessian,
+                        cons_alpha,
+                        cons_delta,
+                        Int32(cw.n_features),
+                        cw.d_part_cons.unsafe_ptr(),
+                        cw.d_sign.unsafe_ptr(),
+                        cw.d_allowed.unsafe_ptr(),
+                        grid_dim=(argmax_blocks, len(visit), 1),
+                        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                    )
+            else:
+                if lossguide and len(visit) <= 2:
+                    # their two scalars, and `numBlocks.y = partId ==
+                    # maybeSecondPartId ? 1 : 2` (`:570`) -- so a single-leaf
+                    # iteration passes the SAME id twice and launches one row.
+                    # Passing two equal ids with a two-row grid would score one
+                    # leaf twice and hand the reduce a duplicate.
+                    var first = Int32(visit[0])
+                    var second = Int32(visit[1]) if len(visit) == 2 else first
+                    var rows = 2 if len(visit) == 2 else 1
+                    if (
+                        options.score_function == SCORE_FUNCTION_L2
+                        or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                    ):
+                        ctx.enqueue_function[
+                            compute_optimal_split_kernel[
+                                SCORE_FUNCTION_L2, False, hessian_guard
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            Int32(stat_count),
+                            first,
+                            second,
+                            Int32(1) if multiclass_optimization else Int32(0),
+                            options.l2_reg,
+                            Float32(0.0),
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            grid_dim=(argmax_blocks, rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[
+                            compute_optimal_split_kernel[
+                                SCORE_FUNCTION_COSINE, False, hessian_guard
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            Int32(stat_count),
+                            first,
+                            second,
+                            Int32(1) if multiclass_optimization else Int32(0),
+                            options.l2_reg,
+                            score_std_dev,
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            grid_dim=(argmax_blocks, rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                elif (
+                    options.score_function == SCORE_FUNCTION_L2
+                    or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                ):
+                    ctx.enqueue_function[
+                        compute_optimal_splits_region_kernel[
+                            SCORE_FUNCTION_L2, False, hessian_guard
                         ]
                     ](
                         skip.unsafe_ptr(),
@@ -3564,8 +3658,34 @@ def fit_non_symmetric_tree[
                         hist.unsafe_ptr(),
                         part_stats.unsafe_ptr(),
                         Int32(stat_count),
-                        first,
-                        second,
+                        d_visit.unsafe_ptr(),
+                        Int32(1) if multiclass_optimization else Int32(0),
+                        options.l2_reg,
+                        # the L2 calcer has no noise term at all
+                        # (`score_calcers.cuh:40-69`); the seed is still handed
+                        # over so both arms consume the same stream.
+                        Float32(0.0),
+                        level_seed,
+                        region_score.unsafe_ptr(),
+                        region_bin.unsafe_ptr(),
+                        min_child_hessian,
+                        grid_dim=(argmax_blocks, len(visit), 1),
+                        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                    )
+                else:
+                    ctx.enqueue_function[
+                        compute_optimal_splits_region_kernel[
+                            SCORE_FUNCTION_COSINE, False, hessian_guard
+                        ]
+                    ](
+                        skip.unsafe_ptr(),
+                        Int32(hist_cells_per_leaf),
+                        bff.unsafe_ptr(),
+                        ffw.unsafe_ptr(),
+                        hist.unsafe_ptr(),
+                        part_stats.unsafe_ptr(),
+                        Int32(stat_count),
+                        d_visit.unsafe_ptr(),
                         Int32(1) if multiclass_optimization else Int32(0),
                         options.l2_reg,
                         score_std_dev,
@@ -3573,63 +3693,9 @@ def fit_non_symmetric_tree[
                         region_score.unsafe_ptr(),
                         region_bin.unsafe_ptr(),
                         min_child_hessian,
-                        grid_dim=(argmax_blocks, rows, 1),
+                        grid_dim=(argmax_blocks, len(visit), 1),
                         block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                     )
-            elif (
-                options.score_function == SCORE_FUNCTION_L2
-                or options.score_function == SCORE_FUNCTION_NEWTON_L2
-            ):
-                ctx.enqueue_function[
-                    compute_optimal_splits_region_kernel[
-                        SCORE_FUNCTION_L2, False, constrained
-                    ]
-                ](
-                    skip.unsafe_ptr(),
-                    Int32(hist_cells_per_leaf),
-                    bff.unsafe_ptr(),
-                    ffw.unsafe_ptr(),
-                    hist.unsafe_ptr(),
-                    part_stats.unsafe_ptr(),
-                    Int32(stat_count),
-                    d_visit.unsafe_ptr(),
-                    Int32(1) if multiclass_optimization else Int32(0),
-                    options.l2_reg,
-                    # the L2 calcer has no noise term at all
-                    # (`score_calcers.cuh:40-69`); the seed is still handed
-                    # over so both arms consume the same stream.
-                    Float32(0.0),
-                    level_seed,
-                    region_score.unsafe_ptr(),
-                    region_bin.unsafe_ptr(),
-                    min_child_hessian,
-                    grid_dim=(argmax_blocks, len(visit), 1),
-                    block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                )
-            else:
-                ctx.enqueue_function[
-                    compute_optimal_splits_region_kernel[
-                        SCORE_FUNCTION_COSINE, False, constrained
-                    ]
-                ](
-                    skip.unsafe_ptr(),
-                    Int32(hist_cells_per_leaf),
-                    bff.unsafe_ptr(),
-                    ffw.unsafe_ptr(),
-                    hist.unsafe_ptr(),
-                    part_stats.unsafe_ptr(),
-                    Int32(stat_count),
-                    d_visit.unsafe_ptr(),
-                    Int32(1) if multiclass_optimization else Int32(0),
-                    options.l2_reg,
-                    score_std_dev,
-                    level_seed,
-                    region_score.unsafe_ptr(),
-                    region_bin.unsafe_ptr(),
-                    min_child_hessian,
-                    grid_dim=(argmax_blocks, len(visit), 1),
-                    block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                )
             mgr.stream_kernel()
             stage_times.end(ctx, "score.kernel")
 
@@ -3675,7 +3741,7 @@ def fit_non_symmetric_tree[
                 block_dim=(WINNER_FOLD_BLOCK_SIZE, 1, 1),
             )
             mgr.stream_kernel()
-            comptime if constrained:
+            comptime if cons_full:
                 if cons_shaping:
                     # the bounds each scored leaf's children take if it is
                     # split at this winner; stays on the device
@@ -3855,9 +3921,15 @@ def fit_non_symmetric_tree[
             # In Lossguide, leaving them undefined and nonterminal would
             # revisit them alongside the next two children and violate the
             # scorer's at-most-two-leaves invariant.
-            # (lane gbdt-constraints-2: compiled into the constrained
-            # instantiation only; no other fit can reject a candidate.)
-            comptime if constrained:
+            # (lanes gbdt-constraints-2 and -3: compiled into the two
+            # instantiations that can reject a candidate. The child-Hessian
+            # one exists only for a fit that sets min_child_hessian, so the
+            # per-level test of it is the instantiation itself.)
+            comptime if hessian_guard:
+                for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
+                    if not leaves[visit[i]].best_split.defined:
+                        leaves[visit[i]].is_terminal = True
+            comptime if cons_full:
                 if options.min_child_hessian >= 0 or cons_shaping:
                     for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
                         if not leaves[visit[i]].best_split.defined:
@@ -4117,7 +4189,7 @@ def fit_non_symmetric_tree[
                 var right = split_leaf(parent, split, SPLIT_VALUE_ONE)
                 leaves[left_id] = left^
                 leaves.append(right^)
-                comptime if constrained:
+                comptime if cons_full:
                     if cons_shaping:
                         # the children's install record: ids, their gain
                         # factor at their depth, their allowed-set row
@@ -4189,7 +4261,7 @@ def fit_non_symmetric_tree[
                         lg_leaf_node.append(cn + 1)
 
             var n_split = len(to_split)
-            comptime if constrained:
+            comptime if cons_full:
                 if cons_shaping and n_split > 0:
                     # install the children's records (bounds from the
                     # parents' prospect words) before anything scores them
@@ -4842,6 +4914,26 @@ def fit_non_symmetric_tree[
         result_paths, result_weights, result_values
     )
     stage_times.end(ctx, "model.build")
+    comptime if cons_full:
+        if dws[0].cons[0].signed:
+            # lane gbdt-constraints-3: the leaves' value bounds, for the
+            # leaf walker of every permutation. The records are in leaf-id
+            # order on the device; the walker's leaves are the MODEL's bins.
+            # The model builder is the one place that knows the bin order,
+            # so it is run once more over the same paths with each leaf's
+            # id as its value: `id_model.leaf_values[bin]` is the leaf id.
+            # (A monotone fit never takes the exact replay, so result `k` is
+            # leaf id `k`.) Host work over the leaves of one tree, once per
+            # tree, constrained fits only; nothing is read back.
+            var id_values = List[List[Float32]]()
+            for k in range(len(result_paths)):  # small-loop(result_paths: final leaves, at most max_leaves): each leaf's id as its value
+                var id_value = List[Float32]()
+                id_value.append(Float32(k))
+                id_values.append(id_value^)
+            var id_model = build_non_symmetric_tree(
+                result_paths, result_weights, id_values
+            )
+            dws[0].cons[0].stage_bin_bounds(ctx, id_model.leaf_values)
     stage_times.report(
         String("lossguide" if lossguide else "depthwise")
         + " fit: rows="
@@ -4876,7 +4968,7 @@ def fit_non_symmetric_tree[
 def fit_non_symmetric_tree_selected[
     hist2_smem_mode: Int = 0
 ](
-    constrained_fit: Bool,
+    variant: Int,
     ctx: DeviceContext,
     n_rows: Int,
     fold_counts: List[Int],
@@ -4898,13 +4990,39 @@ def fit_non_symmetric_tree_selected[
     device_plan: DevicePlan,
     cons_spec: List[TSplitConstraints],
 ) raises -> TNonSymmetricTree:
-    """The boosting loop's entry (lane gbdt-constraints-2): one branch per
-    tree on a flag the fit resolved once, between the two instantiations of
-    `fit_non_symmetric_tree`. `constrained_fit` is True exactly when the
-    fit sets min_child_hessian or passes a `TSplitConstraints`; every other
-    fit runs the instantiation that has none of that code."""
-    if constrained_fit:
-        return fit_non_symmetric_tree[hist2_smem_mode, True](
+    """The boosting loop's entry (lanes gbdt-constraints-2 and -3): per tree,
+    one compare for a plain fit (two for the others) on the value the fit
+    resolved once (`ns_variant_for`), between the three instantiations of
+    `fit_non_symmetric_tree`. NS_VARIANT_PLAIN, tested first, is the
+    instantiation that has none of the constraint code."""
+    if variant == NS_VARIANT_PLAIN:
+        return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_PLAIN](
+            ctx,
+            n_rows,
+            fold_counts,
+            options,
+            cindex,
+            stats,
+            row_index,
+            weight_magnitude,
+            gradient_magnitude,
+            ws,
+            dws,
+            trace,
+            one_hot=one_hot,
+            approx_dim=approx_dim,
+            multiclass_optimization=multiclass_optimization,
+            random_seed=random_seed,
+            tag_prefix=tag_prefix,
+            mags_dev=mags_dev,
+            device_plan=device_plan,
+            # the empty list the fit holds, passed so no default is built per tree
+            cons_spec=cons_spec,
+        )
+    if variant == NS_VARIANT_HESSIAN_GUARD:
+        return fit_non_symmetric_tree[
+            hist2_smem_mode, NS_VARIANT_HESSIAN_GUARD
+        ](
             ctx,
             n_rows,
             fold_counts,
@@ -4926,7 +5044,7 @@ def fit_non_symmetric_tree_selected[
             device_plan=device_plan,
             cons_spec=cons_spec,
         )
-    return fit_non_symmetric_tree[hist2_smem_mode, False](
+    return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_CONSTRAINED](
         ctx,
         n_rows,
         fold_counts,
@@ -4946,7 +5064,6 @@ def fit_non_symmetric_tree_selected[
         tag_prefix=tag_prefix,
         mags_dev=mags_dev,
         device_plan=device_plan,
-        # the empty list the fit holds, passed so no default is built per tree
         cons_spec=cons_spec,
     )
 

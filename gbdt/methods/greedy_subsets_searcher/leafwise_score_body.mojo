@@ -162,6 +162,45 @@ def leafwise_finish_gain[
 # the feature's sign is not a candidate; `AddSplit`: the children's bounds
 # meet at the mid-point of the two child values). Our sums are descent
 # directions (value = sum / (weight + l2)), so no sign flips.
+#
+# THREE RULES SETTLED BY LANE gbdt-constraints-3 (2026-11-29), from the
+# references' published definitions (recalled, no source on this disk: each
+# is listed under DOUBTS in that lane's RESULT with what to check):
+#
+# 1. WHICH SUM IS THRESHOLDED IN THE GAIN. The gain of a leaf held at value
+#    `v` is `2 * T(S, alpha) * v - (W + l2) * v^2`, the soft-thresholded sum.
+#    That is LightGBM's `GetLeafGainGivenOutput` (`sg_l1 =
+#    ThresholdL1(sum_gradients, l1)`, `-(2 * sg_l1 * output + (sum_hessians +
+#    l2) * output^2)`), and it is the L1-penalized objective exactly whenever
+#    `v` keeps the sign of `S` (then `2 * S * v - 2 * alpha * |v| = 2 * T * v`);
+#    at the unclamped optimum it is `T^2 / (W + l2)`, both libraries'
+#    unconstrained gain. XGBoost's constrained `CalcGainGivenWeight` takes
+#    the RAW sum there (`-(2 * G * w + (H + lambda) * w^2)`), which at
+#    alpha > 0 does not reduce to XGBoost's own unconstrained gain
+#    (`ThresholdL1(G)^2 / (H + lambda)`); that form is not taken.
+#
+# 2. THE MONOTONE PENALTY. LightGBM's `ComputeMonotoneSplitGainPenalty`
+#    (`monotone_constraints.hpp`), `kEpsilon = 1e-15`, depth 0 at the root:
+#    `penalty >= depth + 1` gives `kEpsilon`; `penalty <= 1` gives
+#    `1 - penalty / 2^depth + kEpsilon`; otherwise
+#    `1 - 2^(penalty - 1 - depth) + kEpsilon`. LightGBM multiplies the gain
+#    of a split on a constrained feature by it; its candidate gains are
+#    positive by construction (gain above `min_gain_shift`), so the factor is
+#    applied here to positive gains only (a factor below 1 on a negative
+#    gain would raise it).
+#
+# 3. THE UNITS OF THE BOUNDS. A bound is a mid-point of two score-plane
+#    values `T(sum) / (weight + l2)`. XGBoost's bounds are in leaf-weight
+#    units because its score plane IS the Newton step. Here the two agree
+#    only when the score plane's weight is the Hessian sum (NewtonL2 /
+#    NewtonCosine) and the leaf estimate is the Newton step. Monotonicity
+#    holds in any units (the final leaf values are clamped to ordered
+#    bounds), but with a first-order score function the mid-points sit on
+#    the gradient-step scale and would clamp Newton leaves far too tightly.
+#    So the fit REFUSES monotone_constraints unless the score function is
+#    NewtonL2 or NewtonCosine and the leaf estimation method is Newton
+#    (`doc_parallel_boosting.fit_with_test`,
+#    `gbdt/options/split_constraints_admission.mojo`).
 
 
 @always_inline
@@ -207,16 +246,31 @@ def constrained_leaf_value[
     else:
         if weight > Float32(1e-20):
             value = ftz(sum_l1 / (weight + lambda_l2))
+    return clamp_leaf_value(value, max_delta_step, lower, upper)
+
+
+@always_inline
+def clamp_leaf_value(
+    value: Float32, max_delta_step: Float32, lower: Float32, upper: Float32
+) -> Float32:
+    """A leaf value under its limits: `[-max_delta_step, max_delta_step]`
+    when `max_delta_step > 0`, then `[lower, upper]` (the bounds win over
+    the step limit, as XGBoost's `TreeEvaluator::CalcWeight` clamps to the
+    node's bounds last). A NaN passes through. ONE body for the searcher's
+    candidate values (`constrained_leaf_value`), the leaf walker's point on
+    the device (`leaves_estimation/constrained_walk.mojo`) and on the host
+    (`gbdt/host/gbdt_oracle_constrained.mojo`)."""
+    var clamped = value
     if max_delta_step > Float32(0.0):
-        if value > max_delta_step:
-            value = max_delta_step
-        elif value < -max_delta_step:
-            value = -max_delta_step
-    if value < lower:
-        value = lower
-    if value > upper:
-        value = upper
-    return value
+        if clamped > max_delta_step:
+            clamped = max_delta_step
+        elif clamped < -max_delta_step:
+            clamped = -max_delta_step
+    if clamped < lower:
+        clamped = lower
+    if clamped > upper:
+        clamped = upper
+    return clamped
 
 
 @always_inline

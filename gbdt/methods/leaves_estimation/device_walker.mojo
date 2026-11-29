@@ -175,10 +175,42 @@ def walker_move_kernel(
     dst.unsafe_store(leaf, p)
     if apply_move != Int32(0):
         var o = oracle_point.unsafe_load(leaf)
-        shift.unsafe_store(
-            leaf, sf64_to_f32(sf64_sub(sf64_from_f32(p), sf64_from_f32(o)))
-        )
+        shift.unsafe_store(leaf, walk_move_shift(p, o))
         oracle_point.unsafe_store(leaf, p)
+
+
+@always_inline
+def walk_move_shift(p: Float32, o: Float32) -> Float32:
+    """`MoveTo`'s shift from the oracle's point `o` to `p`: the double
+    difference narrowed once. One body for `walker_move_kernel` and the
+    constrained walk's `walker_constrain_kernel` (`constrained_walk.mojo`)."""
+    return sf64_to_f32(sf64_sub(sf64_from_f32(p), sf64_from_f32(o)))
+
+
+@always_inline
+def walk_leaf_hessian(
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    weight_stats: MutPointer[Float32, MutAnyOrigin],
+    leaf_sizes: MutPointer[UInt32, MutAnyOrigin],
+    has_weights: Int32,
+    lambda_bits: UInt64,
+    newton: Int32,
+    leaf: Int,
+) -> UInt64:
+    """The walker's second derivative of one leaf, as double bits: Newton
+    `double(der2) + lambda`, Gradient `WeightsCpu[bin] + lambda`
+    (`write_second_derivatives`). One body for `walker_accept_kernel` and
+    the constrained walk's `walker_l1_direction_kernel`."""
+    if newton != Int32(0):
+        return sf64_add(
+            sf64_from_f32(part_stats.unsafe_load(2 * leaf + 1)), lambda_bits
+        )
+    var w: UInt64
+    if has_weights != Int32(0):
+        w = sf64_from_f32(weight_stats.unsafe_load(leaf))
+    else:
+        w = sf64_from_int(Int(leaf_sizes.unsafe_load(leaf)))
+    return sf64_add(w, lambda_bits)
 
 
 def walker_fold_decide_kernel(
@@ -273,19 +305,12 @@ def walker_accept_kernel(
         return
     cur.unsafe_store(leaf, next_point.unsafe_load(leaf))
     var g = sf64_from_f32(part_stats.unsafe_load(2 * leaf))
-    var h: UInt64
-    if newton != Int32(0):
-        h = sf64_add(
-            sf64_from_f32(part_stats.unsafe_load(2 * leaf + 1)), lambda_bits
-        )
-    else:
-        # GRADIENT: `WeightsCpu[bin] + lambda` (`write_second_derivatives`)
-        var w: UInt64
-        if has_weights != Int32(0):
-            w = sf64_from_f32(weight_stats.unsafe_load(leaf))
-        else:
-            w = sf64_from_int(Int(leaf_sizes.unsafe_load(leaf)))
-        h = sf64_add(w, lambda_bits)
+    # (the same statements as before, in one body the constrained walk's
+    # direction kernel also calls)
+    var h = walk_leaf_hessian(
+        part_stats, weight_stats, leaf_sizes, has_weights, lambda_bits,
+        newton, leaf,
+    )
     var v = Float32(0.0)
     if (not sf64_is_nan(h)) and sf64_gt(h, SF64_ZERO):
         var eps = sf64_from_f32(Float32(1e-20))
