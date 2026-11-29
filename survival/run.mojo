@@ -511,7 +511,7 @@ def _host_sandwich(res: List[Float64], n: Int, p: Int, cluster: I32P, has_cluste
         seg_scan_words[False](crp, n, p, 0, p, cfp)
         # the cluster bounds: every code is present (the labels were encoded from these rows), so n_clusters + 1
         var cb = flag_starts32(I8P(unsafe_from_address=Int(cflags.unsafe_ptr())), n)
-        rr =List[Float64](length=n_clusters * p, fill=0.0)
+        rr = List[Float64](length=n_clusters * p, fill=0.0)
         var rrp = wp(Int(rr.unsafe_ptr()))
         var cbp = ip(Int(cb.unsafe_ptr()))
         var c_units = tasks_for(n_clusters, n_clusters * p)
