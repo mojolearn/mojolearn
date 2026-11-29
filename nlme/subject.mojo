@@ -30,8 +30,17 @@ parameters (nlme/pk.mojo), chained to the outer parameters z (log THETA,
 covariate THETA) and the etas. The outer gradient of FOCE / FOCEI follows
 eta-hat by the implicit function theorem: dOFV/dp = D_p - v' d(dl/deta)/dp,
 v = H^-1 (dl/deta + dlog|M|/deta), H the exact Hessian of l at eta-hat (its
-factor falls back to 2M when H is not positive definite there). FO needs no
+Cholesky solve; a pivoted LU solve when H is indefinite but nonsingular, still
+exact; 2M only when H is singular to float32: lane nlme-2). FO needs no
 implicit term (its eta minimiser is the exact minimiser of the quadratic).
+
+LAPLACE (lane nlme-2; NONMEM METHOD=COND LAPLACIAN INTERACTION): V at f(eta)
+as FOCEI, the same eta-hat, OFV_i = l(eta-hat) + log|OMEGA| + log|H/2| with H
+the exact Hessian of l in eta. Its outer gradient needs d log|H/2| / dp, which
+reads third derivatives of the predictions (third-order jets, nlme/jet.mojo;
+`_laplace_trace`). Its own comptime variant of the objective body
+(`nlme_subject_objective[LAPLACE=True]`), so FO, FOCE and FOCEI compile none of
+it. The OFV is written with its compensated low part (nlme/layout.mojo OUT_LO).
 
 PASSES. The final evaluation keeps each observation's derivatives in the
 per-record scratch (nlme/layout.mojo W_*), so the trace and implicit terms are
@@ -41,17 +50,19 @@ ACCURACY (float32 on every column). Sums over a subject's observations run in
 record order; the sum over subjects is the fixed pairwise tree of
 nlme/reduce.mojo. The inner search stops on a step below `inner_tol`.
 """
-from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32
-from nlme.jet import Jet, jconst, jadd
-from nlme.pk import Modes, pk_modes, pk_dose
+from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
+from nlme.jet import Jet, JetN, jconst, jadd
+from nlme.pk import Modes, ModesN, pk_modes, pk_dose
 from nlme.layout import (
-    MK, MQ, MZ, MZF, hix, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI,
+    MK, MQ, MZ, MZF, MT, T3, hix, h3ix, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
     RF_TIME, RF_DV, RF_AMT, RF_RATE, RF_II, RF_STRIDE, RI_EVID, RI_CMT, RI_SS, RI_ADDL, RI_RESET, RI_STRIDE,
     EVID_OBS, EVID_DOSE, EVID_RESET_DOSE, WS_STRIDE, W_F, W_F0, W_FZ, W_FEZ, W_F0Z,
-    OUT_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
+    OUT_STRIDE, OUT_LO, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
 )
-from nlme.small_linalg import Mat5, Vec8, mat5_zero, chol5, chol_logdet, chol_solve, chol_inverse, matvec5, dot5, quad5
+from nlme.small_linalg import (
+    Mat5, Vec8, mat5_zero, chol5, chol_logdet, chol_solve, chol_inverse, matvec5, dot5, quad5, lu_solve5,
+)
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI
 
 comptime ZBuf = InlineArray[Float32, MK * MZ]
@@ -105,12 +116,12 @@ def individual(s: Spec, par: SubjectParams, eta: Vec8) -> Indiv:
 
 
 @always_inline
-def obs_jet[S: Bool](s: Spec, mc: Modes, md: Modes, rf: NF, ri: NI, r: Int) -> Jet:
+def obs_jet[T: Int, //, S: Bool](s: Spec, mc: ModesN[T], md: ModesN[T], rf: NF, ri: NI, r: Int) -> JetN[T]:
     """The central concentration at record r (sorted index): every dose
     record from the last reset up to r, in record order, with its additional
     doses (ADDL, every II) that fall at or before r's time."""
     var t = rf[r * RF_STRIDE + RF_TIME]
-    var f = jconst(Float32(0.0))
+    var f = jconst[T](Float32(0.0))
     var start = Int(ri[r * RI_STRIDE + RI_RESET])
     for d in range(start, r):
         var ev = Int(ri[d * RI_STRIDE + RI_EVID])
@@ -144,16 +155,16 @@ def _is_obs(ri: NI, r: Int) -> Bool:
 
 
 @always_inline
-def _modes_c[S: Bool](s: Spec, ind: Indiv) -> Modes:
-    return pk_modes[S](s.model, False, ind.pv)
+def _modes_c[S: Bool, T: Int = 1](s: Spec, ind: Indiv) -> ModesN[T]:
+    return pk_modes[S, T](s.model, False, ind.pv)
 
 
 @always_inline
-def _modes_d[S: Bool](s: Spec, ind: Indiv) -> Modes:
+def _modes_d[S: Bool, T: Int = 1](s: Spec, ind: Indiv) -> ModesN[T]:
     # an IV model has no depot: its depot modes are never read (CMT is admitted central)
     if model_is_oral(s.model):
-        return pk_modes[S](s.model, True, ind.pv)
-    return pk_modes[S](s.model, False, ind.pv)
+        return pk_modes[S, T](s.model, True, ind.pv)
+    return pk_modes[S, T](s.model, False, ind.pv)
 
 
 @always_inline
@@ -522,22 +533,36 @@ def _omega_grads(s: Spec, par: SubjectParams, eta: Vec8, minv: Mat5, v: Vec8, im
         out[base + p] = g
 
 
-def nlme_subject_objective(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF,
-                           eta_in: NF, eta_out: NF, out: NF, want_grad: Bool):
-    """OFV_i into out[0] and dOFV_i/dphi into out[1 .. 1 + P) (when
-    `want_grad`), eta-hat into eta_out[0 .. q). A subject whose parameters or
-    objective are not finite writes NaN: the outer line search rejects the
-    point."""
+def nlme_subject_objective[LAPLACE: Bool = False](s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF,
+                                                  scratch: NF, eta_in: NF, eta_out: NF, out: NF, want_grad: Bool):
+    """OFV_i into out[0] (its compensated low part into out[OUT_LO]) and
+    dOFV_i/dphi into out[1 .. 1 + P) (when `want_grad`), eta-hat into
+    eta_out[0 .. q). A subject whose parameters or objective are not finite
+    writes NaN: the outer line search rejects the point.
+
+    `LAPLACE` (lane nlme-2) is the Laplace variant, run for METHOD_LAPLACE
+    only (the backends pick it once per evaluation; its own device kernel):
+    OFV_i = l(eta-hat) + log|OMEGA| + log|H/2| with H the exact Hessian of l in
+    eta (V at f(eta): NONMEM's LAPLACIAN INTERACTION). Its outer gradient adds
+    d log|H/2| / dp = tr(H^-1 dH/dp) (`_laplace_trace`, third derivatives of the
+    predictions) and the implicit term through eta-hat, as FOCEI does with M.
+    A subject whose H is not positive definite at eta-hat has no Laplace
+    objective there: it writes NaN (the line search rejects the point)."""
     var par = subject_params(s, phi, cov)
     for p in range(OUT_STRIDE):
         out[p] = Float32(0.0)
     if not par.ok:
         out[0] = nan32()
         return
-    if s.method == METHOD_FO:
-        _subject_fo(s, par, rf, ri, r0, r1, scratch, eta_out, out, want_grad)
-        return
-    var interaction = s.method == METHOD_FOCEI
+    comptime if not LAPLACE:
+        if s.method == METHOD_FO:
+            _subject_fo(s, par, rf, ri, r0, r1, scratch, eta_out, out, want_grad)
+            return
+    var interaction: Bool
+    comptime if LAPLACE:
+        interaction = True
+    else:
+        interaction = s.method == METHOD_FOCEI
     if not interaction:
         if not _f0_pass(s, par, rf, ri, r0, r1, scratch):
             out[0] = nan32()
@@ -555,7 +580,8 @@ def nlme_subject_objective(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, c
         return
     var mc = _modes_c[True](s, ind)
     var md = _modes_d[True](s, ind)
-    var l = Float32(0.0)
+    # l in a compensated sum (lane nlme-2): the subject's OFV to float32^2
+    var l = CSum(Float32(0.0), Float32(0.0))
     var le = Vec8(0.0)
     var m = mat5_zero()
     var h = mat5_zero()
@@ -569,13 +595,14 @@ def nlme_subject_objective(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, c
         var base = r * WS_STRIDE
         var f0 = scratch[base + W_F0] if not interaction else fj.v
         var t = obs_terms(s, par, fj.v, f0, rf[r * RF_STRIDE + RF_DV], interaction)
-        l = ad(l, t.lj)
+        l = cadd(l, t.lj)
         for i in range(s.q):
             var gi = scratch[base + W_FZ + s.zf + i]
             le[i] = ad(le[i], ml(t.a, gi))
             for j in range(s.q):
                 var gj = scratch[base + W_FZ + s.zf + j]
-                m[i * MQ + j] = ad(m[i * MQ + j], ml(t.w, ml(gi, gj)))
+                comptime if not LAPLACE:
+                    m[i * MQ + j] = ad(m[i * MQ + j], ml(t.w, ml(gi, gj)))
                 var hij = ad(ml(t.b, ml(gi, gj)), ml(t.a, scratch[base + W_FEZ + i * MZ + s.zf + j]))
                 h[i * MQ + j] = ad(h[i * MQ + j], hij)
         if want_grad:
@@ -589,24 +616,71 @@ def nlme_subject_objective(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, c
                 var st = _sig_terms(s, par, t, sgi, interaction)
                 ds[sgi] = ad(ds[sgi], st[0])
     var lam_eta = matvec5(par.lam, s.q, eta)
-    l = ad(l, dot5(eta, lam_eta, s.q))
+    l = cadd(l, dot5(eta, lam_eta, s.q))
     for i in range(s.q):
         le[i] = ad(le[i], ml(Float32(2.0), lam_eta[i]))
         for j in range(s.q):
-            m[i * MQ + j] = ad(m[i * MQ + j], par.lam[i * MQ + j])
+            comptime if not LAPLACE:
+                m[i * MQ + j] = ad(m[i * MQ + j], par.lam[i * MQ + j])
             h[i * MQ + j] = ad(h[i * MQ + j], ml(Float32(2.0), par.lam[i * MQ + j]))
-    var lm = m.copy()
+    # lm: M (FOCE, FOCEI) or H/2 (Laplace), whose log-determinant enters the OFV
+    var lm: Mat5
+    comptime if LAPLACE:
+        lm = mat5_zero()
+        for i in range(s.q):
+            for j in range(s.q):
+                lm[i * MQ + j] = ml(Float32(0.5), h[i * MQ + j])
+    else:
+        lm = m.copy()
     if not chol5(lm, s.q):
         out[0] = nan32()
         return
-    out[0] = ad(ad(l, par.logdet_om), chol_logdet(lm, s.q))
+    var tot = cadd(cadd(l, par.logdet_om), chol_logdet(lm, s.q))
+    out[0] = tot.hi
+    out[OUT_LO] = tot.lo
     if not want_grad:
         return
     var minv = chol_inverse(lm, s.q)
-    # ---- pass B: the trace terms (log|M|'s derivatives) over the scratch
     var u = Vec8(0.0)
     var tz = InlineArray[Float32, MZF](fill=Float32(0.0))
     var ts = SIMD[DType.float32, 2](0.0)
+    comptime if LAPLACE:
+        # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
+        _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts)
+    else:
+        _trace_m(s, par, rf, ri, r0, r1, scratch, interaction, minv, u, tz, ts)
+    # ---- v = H^-1 (dl/deta + dlog|M|/deta), the implicit function theorem's
+    # direction through eta-hat. THE RULE (lane nlme-2): H positive definite ->
+    # its Cholesky solve; H indefinite but nonsingular -> its pivoted LU solve,
+    # still the exact derivative of eta-hat; H singular to float32 (no finite
+    # LU) -> 2M, an approximation where eta-hat is not locally unique. Laplace
+    # reaches here only with H/2 = lm positive definite.
+    var rhs = Vec8(0.0)
+    for a in range(s.q):
+        rhs[a] = ad(le[a], u[a])
+    var v: Vec8
+    comptime if LAPLACE:
+        v = chol_solve(lm, s.q, rhs)
+        for a in range(s.q):
+            v[a] = ml(Float32(0.5), v[a])
+    else:
+        var hl = h.copy()
+        if chol5(hl, s.q):
+            v = chol_solve(hl, s.q, rhs)
+        else:
+            v = Vec8(0.0)
+            if not lu_solve5(h, s.q, rhs, v):
+                v = chol_solve(lm, s.q, rhs)
+                for a in range(s.q):
+                    v[a] = ml(Float32(0.5), v[a])
+    _implicit_and_out(s, par, eta, rf, ri, r0, r1, scratch, interaction, minv, v, dz, ds, tz, ts, out)
+
+
+@always_inline
+def _trace_m(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF, interaction: Bool,
+             minv: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
+    """FOCE / FOCEI pass B: the trace terms (log|M|'s derivatives) over the
+    scratch (nlme-1's body, moved out of the objective unchanged)."""
     for r in range(r0, r1):
         if not _is_obs(ri, r):
             continue
@@ -637,19 +711,16 @@ def nlme_subject_objective(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, c
         for sgi in range(s.nsig):
             var st = _sig_terms(s, par, t, sgi, interaction)
             ts[sgi] = ad(ts[sgi], ml(st[2], gmg))
-    # ---- v = H^-1 (dl/deta + dlog|M|/deta); H falls back to 2M when not positive definite
-    var rhs = Vec8(0.0)
-    for a in range(s.q):
-        rhs[a] = ad(le[a], u[a])
-    var hl = h.copy()
-    var v: Vec8
-    if chol5(hl, s.q):
-        v = chol_solve(hl, s.q, rhs)
-    else:
-        v = chol_solve(lm, s.q, rhs)
-        for a in range(s.q):
-            v[a] = ml(Float32(0.5), v[a])
-    # ---- pass C: the implicit terms v' d(dl/deta)/dp
+
+
+@always_inline
+def _implicit_and_out(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
+                      interaction: Bool, minv: Mat5, v: Vec8, dz: InlineArray[Float32, MZF],
+                      ds: SIMD[DType.float32, 2], tz: InlineArray[Float32, MZF], ts: SIMD[DType.float32, 2], out: NF):
+    """Pass C, the implicit terms v' d(dl/deta)/dp, and the gradient words
+    (nlme-1's body, moved out of the objective unchanged; `minv` is M^-1, or
+    (H/2)^-1 for Laplace: OMEGA's trace term tr(minv dLam) is then
+    d log|H/2| / dp, as H holds 2 OMEGA^-1)."""
     var iz = InlineArray[Float32, MZF](fill=Float32(0.0))
     var isg = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
@@ -681,6 +752,178 @@ def nlme_subject_objective(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, c
         out[sbase + sgi] = sb(ad(ds[sgi], ts[sgi]), isg[sgi])
 
 
+@always_inline
+def _third_l(par: SubjectParams, t: ObsTerms) -> Float32:
+    """c = d3 l_j / df3 with V at f (V = sd_add^2 + sd_prop^2 f^2, V''' = 0):
+    -6 Vf/V^2 - 12 r Vf^2/V^3 + 6 r Vff/V^2 + 6 r^2 Vf Vff/V^3 - 6 r^2 Vf^3/V^4
+    - 3 Vf Vff/V^2 + 2 Vf^3/V^3 (the derivative of `obs_terms`' b)."""
+    var vf = t.vf
+    var vff = ml(Float32(2.0), sqr(par.sd_prop))
+    var iv2 = sqr(t.iv)
+    var iv3 = ml(iv2, t.iv)
+    var iv4 = sqr(iv2)
+    var r = t.rr
+    var r2 = sqr(r)
+    var vf2 = sqr(vf)
+    var vf3 = ml(vf2, vf)
+    var c = ml(Float32(-6.0), ml(vf, iv2))
+    c = sb(c, ml(Float32(12.0), ml(r, ml(vf2, iv3))))
+    c = ad(c, ml(Float32(6.0), ml(r, ml(vff, iv2))))
+    c = ad(c, ml(Float32(6.0), ml(r2, ml(ml(vf, vff), iv3))))
+    c = sb(c, ml(Float32(6.0), ml(r2, ml(vf3, iv4))))
+    c = sb(c, ml(Float32(3.0), ml(ml(vf, vff), iv2)))
+    return ad(c, ml(Float32(2.0), ml(vf3, iv3)))
+
+
+@always_inline
+def _sig_b(s: Spec, par: SubjectParams, t: ObsTerms, which: Int) -> Float32:
+    """db/ds for sigma parameter `which` (b = d2 l_j / df2, V at f), with
+    Vs = dV/ds, Vfs = dVf/ds, Vffs = dVff/ds:
+    -2 Vs/V^2 + 4 r Vfs/V^2 - 8 r Vf Vs/V^3 - r^2 Vffs/V^2 + 2 r^2 Vff Vs/V^3
+    + 4 r^2 Vf Vfs/V^3 - 6 r^2 Vf^2 Vs/V^4 + Vffs/V - Vff Vs/V^2 - 2 Vf Vfs/V^2
+    + 2 Vf^2 Vs/V^3."""
+    var vs = _sig_vs(s, par, t.fv, which)
+    var vfs = _sig_vfs(s, par, t.fv, which)
+    var prop = (s.error == ERROR_PROPORTIONAL) or (s.error != ERROR_ADDITIVE and which == 1)
+    var vffs = ml(Float32(4.0), sqr(par.sd_prop)) if prop else Float32(0.0)
+    var vf = t.vf
+    var vff = ml(Float32(2.0), sqr(par.sd_prop))
+    var iv = t.iv
+    var iv2 = sqr(iv)
+    var iv3 = ml(iv2, iv)
+    var iv4 = sqr(iv2)
+    var r = t.rr
+    var r2 = sqr(r)
+    var x = ml(Float32(-2.0), ml(vs, iv2))
+    x = ad(x, ml(Float32(4.0), ml(r, ml(vfs, iv2))))
+    x = sb(x, ml(Float32(8.0), ml(r, ml(ml(vf, vs), iv3))))
+    x = sb(x, ml(r2, ml(vffs, iv2)))
+    x = ad(x, ml(Float32(2.0), ml(r2, ml(ml(vff, vs), iv3))))
+    x = ad(x, ml(Float32(4.0), ml(r2, ml(ml(vf, vfs), iv3))))
+    x = sb(x, ml(Float32(6.0), ml(r2, ml(ml(sqr(vf), vs), iv4))))
+    x = ad(x, ml(vffs, iv))
+    x = sb(x, ml(ml(vff, vs), iv2))
+    x = sb(x, ml(Float32(2.0), ml(ml(vf, vfs), iv2)))
+    return ad(x, ml(Float32(2.0), ml(ml(sqr(vf), vs), iv3)))
+
+
+@always_inline
+def _laplace_trace(s: Spec, par: SubjectParams, ind: Indiv, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
+                   a2: Mat5, mut u: Vec8, mut tz: InlineArray[Float32, MZF], mut ts: SIMD[DType.float32, 2]):
+    """Laplace pass L (lane nlme-2): d log|H/2| / dtheta = tr(H^-1 dH/dtheta)
+    = 0.5 tr(a2 dH/dtheta), a2 = (H/2)^-1, for every z (u: the etas, tz: the
+    outer prediction parameters) and every sigma parameter (ts).
+
+    H = sum_j (b_j g g' + a_j F) + 2 OMEGA^-1 (g = df/deta, F = d2f/deta2,
+    a = dl_j/df, b = d2l_j/df2, c = d3l_j/df3). For a z or eta coordinate th:
+      tr(a2 dH/dth) = sum_j [c f_th g'a2 g + 2 b g'a2 dg/dth + b f_th tr(a2 F)
+                             + a tr(a2 dF/dth)],
+    and for a sigma: sum_j [db/ds g'a2 g + da/ds tr(a2 F)]. The one new
+    quantity is tr(a2 dF/dth), the third derivative of the prediction
+    contracted with a2. Each structural parameter P_k depends on its one eta
+    e_k only, so with S_ka = dP_k/deta_a (ind.dp), Q = S a2 S', Y_kl =
+    sum_b a2[e_k, b] S_lb, D_k = a2[e_k, e_k] d2P_k/deta_e^2 and E_k the same
+    coefficient for d3P_k/deta_e^2 dth (= dP_k/dth for an exponential eta,
+    0 otherwise):
+      tr(a2 dF/dth) = sum_m rho_m dP_m/dth + sum_k sig_k d2P_k/deta_e dth,
+      rho_m = sum_kl Q_kl f_klm + sum_k f_km D_k + E_m f_m,  sig_k = 2 sum_l f_kl Y_kl,
+    with f_k, f_kl, f_klm the third-order jet's structural derivatives, recomputed
+    here at eta-hat (one pass over the doses, as the final pass). Every per-subject
+    coefficient is formed once, before the observation loop."""
+    var nz = s.zf + s.q
+    var sa = mat5_zero()
+    var qm = mat5_zero()
+    var ym = mat5_zero()
+    var dk = Vec8(0.0)
+    var ec = Vec8(0.0)
+    for k in range(s.k):
+        for b in range(s.q):
+            var acc = Float32(0.0)
+            for a in range(s.q):
+                acc = ad(acc, ml(ind.dp[k * MZ + s.zf + a], a2[a * MQ + b]))
+            sa[k * MQ + b] = acc
+    for k in range(s.k):
+        var e = Int(s.eta_of[k])
+        for l in range(s.k):
+            var acc = Float32(0.0)
+            for b in range(s.q):
+                acc = ad(acc, ml(sa[k * MQ + b], ind.dp[l * MZ + s.zf + b]))
+            qm[k * MQ + l] = acc
+            if e >= 0:
+                var y = Float32(0.0)
+                for b in range(s.q):
+                    y = ad(y, ml(a2[e * MQ + b], ind.dp[l * MZ + s.zf + b]))
+                ym[k * MQ + l] = y
+        if e >= 0:
+            dk[k] = ml(a2[e * MQ + e], ind.d2p[k * MZ + s.zf + e])
+            if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
+                ec[k] = a2[e * MQ + e]
+    var mc = _modes_c[True, T3](s, ind)
+    var md = _modes_d[True, T3](s, ind)
+    for r in range(r0, r1):
+        if not _is_obs(ri, r):
+            continue
+        var fj = obs_jet[True](s, mc, md, rf, ri, r)
+        var base = r * WS_STRIDE
+        var f = scratch[base + W_F]
+        var t = obs_terms(s, par, f, f, rf[r * RF_STRIDE + RF_DV], True)
+        var c3 = _third_l(par, t)
+        var g = Vec8(0.0)
+        for a in range(s.q):
+            g[a] = scratch[base + W_FZ + s.zf + a]
+        var mg = matvec5(a2, s.q, g)
+        var gag = dot5(g, mg, s.q)
+        var traf = Float32(0.0)
+        for a in range(s.q):
+            for b in range(s.q):
+                traf = ad(traf, ml(a2[a * MQ + b], scratch[base + W_FEZ + a * MZ + s.zf + b]))
+        var rho = Vec8(0.0)
+        comptime for mm in range(MK):
+            var acc = Float32(0.0)
+            comptime for kk in range(MK):
+                comptime for ll in range(MK):
+                    acc = ad(acc, ml(qm[kk * MQ + ll], fj.t[h3ix(kk, ll, mm)]))
+            rho[mm] = acc
+        for m in range(s.k):
+            var acc = rho[m]
+            for k in range(s.k):
+                acc = ad(acc, ml(fj.h[hix(k, m)], dk[k]))
+            rho[m] = ad(acc, ml(ec[m], fj.d[m]))
+        var sg = Vec8(0.0)
+        for k in range(s.k):
+            var acc = Float32(0.0)
+            for l in range(s.k):
+                acc = ad(acc, ml(fj.h[hix(k, l)], ym[k * MQ + l]))
+            sg[k] = ml(Float32(2.0), acc)
+        for th in range(nz):
+            var tth = Float32(0.0)
+            for m in range(s.k):
+                tth = ad(tth, ml(rho[m], ind.dp[m * MZ + th]))
+                tth = ad(tth, ml(sg[m], ind.d2p[m * MZ + th]))
+            var fth = scratch[base + W_FZ + th]
+            var cross = Float32(0.0)
+            for a in range(s.q):
+                cross = ad(cross, ml(mg[a], scratch[base + W_FEZ + a * MZ + th]))
+            var val = ml(c3, ml(fth, gag))
+            val = ad(val, ml(Float32(2.0), ml(t.b, cross)))
+            val = ad(val, ml(t.b, ml(fth, traf)))
+            val = ad(val, ml(t.a, tth))
+            if th < s.zf:
+                tz[th] = ad(tz[th], val)
+            else:
+                u[th - s.zf] = ad(u[th - s.zf], val)
+        for sgi in range(s.nsig):
+            var st = _sig_terms(s, par, t, sgi, True)
+            ts[sgi] = ad(ts[sgi], ad(ml(_sig_b(s, par, t, sgi), gag), ml(st[1], traf)))
+    # tr(H^-1 .) = 0.5 tr(a2 .)
+    for a in range(s.q):
+        u[a] = ml(Float32(0.5), u[a])
+    for z in range(s.zf):
+        tz[z] = ml(Float32(0.5), tz[z])
+    for sgi in range(s.nsig):
+        ts[sgi] = ml(Float32(0.5), ts[sgi])
+
+
 def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
                 eta_out: NF, out: NF, want_grad: Bool):
     """FO: the model linearised at eta = 0 (module note)."""
@@ -694,7 +937,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
     var md = _modes_d[True](s, ind)
     var m0 = mat5_zero()
     var bv = Vec8(0.0)
-    var slv = Float32(0.0)
+    var slv = CSum(Float32(0.0), Float32(0.0))   # compensated (lane nlme-2)
     for r in range(r0, r1):
         if not _is_obs(ri, r):
             continue
@@ -704,7 +947,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
         var v0 = resid_var(s, par, fj.v)
         var iv = dv(Float32(1.0), v0)
         var rr = sb(rf[r * RF_STRIDE + RF_DV], fj.v)
-        slv = ad(slv, lg(v0))
+        slv = cadd(slv, lg(v0))
         for i in range(s.q):
             var gi = scratch[base + W_FZ + s.zf + i]
             bv[i] = ad(bv[i], ml(gi, ml(rr, iv)))
@@ -719,7 +962,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
         return
     var es = chol_solve(lm, s.q, bv)       # eta* = M0^-1 b
     var minv = chol_inverse(lm, s.q)
-    var qv = quad5(par.lam, s.q, es)
+    var qv = cadd(slv, quad5(par.lam, s.q, es))   # the OFV's data and prior terms in one compensated sum
     var dz = InlineArray[Float32, MZF](fill=Float32(0.0))
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
@@ -736,7 +979,7 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
             g[a] = scratch[base + W_FZ + s.zf + a]
         var e = sb(sb(rf[r * RF_STRIDE + RF_DV], f), dot5(g, es, s.q))
         var e2 = sqr(e)
-        qv = ad(qv, ml(e2, iv))
+        qv = cadd(qv, ml(e2, iv))
         if not want_grad:
             continue
         var mg = matvec5(minv, s.q, g)
@@ -763,7 +1006,9 @@ def _subject_fo(s: Spec, par: SubjectParams, rf: NF, ri: NI, r0: Int, r1: Int, s
             var x = sb(ml(vs, iv), ml(e2, ml(vs, iv2)))
             x = sb(x, ml(vs, ml(gmg, iv2)))
             ds[sgi] = ad(ds[sgi], x)
-    out[0] = ad(ad(ad(slv, qv), par.logdet_om), chol_logdet(lm, s.q))
+    var tot = cadd(cadd(qv, par.logdet_om), chol_logdet(lm, s.q))
+    out[0] = tot.hi
+    out[OUT_LO] = tot.lo
     if not want_grad:
         return
     for z in range(s.zf):
