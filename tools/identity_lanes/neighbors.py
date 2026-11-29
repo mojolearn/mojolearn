@@ -780,9 +780,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(rows=_h(lens(si), flat(si), flat(sd)), own=_h(lens(own), flat(own)),
                      graph_d=_h(gd.indptr, gd.indices, gd.data), graph_c=_h(gc.indptr, gc.indices, gc.data),
                      clf=_h(clf.predict(Q), clf.predict_proba(Q)), clf_own=_h(clf.predict(None)),
-                     clw=_h(clw.predict(Q), clw.predict_proba(Q)),
+                     clw=_h(clw.predict(Q), clw.predict_proba(Q), clw.predict_proba(Xr[:24])),
                      cl2=_h(cl2.predict(Q), *cl2.predict_proba(Q)),
                      reg=_h(reg.predict(Q[:21]), reg.predict(None)), rgw=_h(rgw.predict(Q[:21])),
                      fp=_h(fpc.predict(packed[:48]), fpc.predict_proba(packed[:48]))),
-                clf, lambda e: (e.predict_proba(Xh[:64]),),
+                clf, lambda e: (e.predict_proba(Q),),
                 model_na="n/a:no-save (scikit-learn's radius estimators have no save; pickling keeps the fit)")
