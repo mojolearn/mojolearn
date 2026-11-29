@@ -538,6 +538,13 @@ def _fmt(x: Float64) -> String:
     return String(x)
 
 
+def _fmt_value(x: Float64) -> String:
+    """A condition's value as written in a label: an integer without its decimal point."""
+    if x == x and x > Float64(-1.0e15) and x < Float64(1.0e15) and x == Float64(Int(x)):
+        return String(Int(x))
+    return _fmt(x)
+
+
 def _refuse(m: NmModel, line: Int, what: String) raises:
     var text = String("")
     if line >= 0 and line < len(m.lines):
@@ -2038,6 +2045,7 @@ def _abbr_record(mut m: NmModel, r: Int) raises:
 
 def _sub_record(mut m: NmModel, r: Int) raises:
     var t = _rtokens(m, r)
+    var other = -1
     for i in range(len(t.up)):  # cpu-route: control-stream tokens ($SUBROUTINES's items)
         var w = t.up[i]
         var line = t.line[i]
@@ -2052,8 +2060,8 @@ def _sub_record(mut m: NmModel, r: Int) raises:
             if _number(_text(b, 5, len(b)), v) != 1:
                 _refuse(m, line, "a TRANS without its number")
             m.trans = Int(v)
-        else:
-            _refuse(m, line, "the $SUBROUTINES item " + w + " is not supported (ADVAN and TRANS only)")
+        elif other < 0:
+            other = i
     var line = m.rec_first[r]
     var adv = m.advan
     if adv == 0:
@@ -2066,6 +2074,8 @@ def _sub_record(mut m: NmModel, r: Int) raises:
         _refuse(m, line, "ADVAN10: Michaelis-Menten elimination is not built in the estimator")
     if not (adv == 1 or adv == 2 or adv == 3 or adv == 4 or adv == 11 or adv == 12):
         _refuse(m, line, "ADVAN" + String(adv) + " is not an NM-TRAN library model this reader knows")
+    if other >= 0:
+        _refuse(m, t.line[other], "the $SUBROUTINES item " + t.up[other] + " is not supported (ADVAN and TRANS only)")
     if m.trans == 0:
         m.trans = 1
     var tr = m.trans
@@ -2525,7 +2535,7 @@ def _cov_column(mut m: NmModel, col: String, has_eq: Bool, eqv: Float64, op: Str
     var src = _input_label(m, col)
     var label = src
     if has_eq:
-        label = src + "." + op + "." + _fmt(eqv)
+        label = src + "." + op + "." + _fmt_value(eqv)
     for i in range(len(m.cc_label)):  # cpu-route: control-stream symbols (the COV columns so far)
         if m.cc_label[i] == label:
             return i
@@ -2670,7 +2680,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 _refuse(m, line, "more than " + String(MC) + " covariate effects")
             var kind = pk.e_kind[e]
             var col = _cov_column(m, pk.e_col[e], pk.e_has_eq[e], pk.e_eq[e], pk.e_op[e])
-            var cond = pk.e_col[e] + "." + pk.e_op[e] + "." + _fmt(pk.e_eq[e])
+            var cond = pk.e_col[e] + "." + pk.e_op[e] + "." + _fmt_value(pk.e_eq[e])
             var ei = Float64(0.0)
             if et >= 1 and et <= len(m.th_init):
                 ei = m.th_init[et - 1]
