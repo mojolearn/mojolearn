@@ -43,6 +43,11 @@ comptime LINOPS_OPN_FAMILY_RS_BOOTSTRAP = 23
 comptime LINOPS_OPN_FAMILY_RS_PERMUTATION_TEST = 24
 comptime LINOPS_OPN_FAMILY_RS_MONTE_CARLO_INTEGRATE = 25
 comptime LINOPS_OPN_FAMILY_RS_RESAMPLE_INDICES = 26
+# The pharmacometrics functions (lane nlme-sim-1, 2026-11-29; bindings/linalg_ops_pmx_door.mojo), owner word
+# FR_PMX: appended after every older leaf, so no older code moves and no older owner test sees them.
+comptime LINOPS_OPN_FAMILY_PM_SIMULATE_RANDOM_EFFECTS = 27
+comptime LINOPS_OPN_FAMILY_PM_VPC = 28
+comptime LINOPS_OPN_FAMILY_PM_NPDE = 29
 
 
 def operation_names_linops(mut names: List[String], mut leaves: List[Int]):
@@ -101,3 +106,9 @@ def operation_names_linops(mut names: List[String], mut leaves: List[Int]):
     leaves.append(LINOPS_OPN_FAMILY_RS_MONTE_CARLO_INTEGRATE)
     names.append("family_rs_resample_indices")
     leaves.append(LINOPS_OPN_FAMILY_RS_RESAMPLE_INDICES)
+    names.append("family_pm_simulate_random_effects")
+    leaves.append(LINOPS_OPN_FAMILY_PM_SIMULATE_RANDOM_EFFECTS)
+    names.append("family_pm_vpc")
+    leaves.append(LINOPS_OPN_FAMILY_PM_VPC)
+    names.append("family_pm_npde")
+    leaves.append(LINOPS_OPN_FAMILY_PM_NPDE)

@@ -290,6 +290,9 @@ comptime FR_MIX = 19
 comptime FR_MANI = 20
 comptime FR_LOW = 21
 comptime FR_LINALG_OPS = 22
+# `family_pm_*` (lane nlme-sim-1, 2026-11-29): the pharmacometrics functions, bindings/linalg_ops_pmx_door.mojo on
+# the linalg door, after FR_LINALG_OPS so the linalg owners stay one block (FR_LOW .. FR_PMX).
+comptime FR_PMX = 23
 # The estimator-argument binding step that runs before the owner.
 comptime FR_PRE_NONE = 0
 # TOMBSTONE: FR_PRE_ESTIMATORS (1: the per-call `estimator_arguments(model, "_mojolearn_estimators", ...)` step of
@@ -335,7 +338,7 @@ def family_route_cluster(route: Int) -> Bool:
 #   FAMILY_DOOR_METRICS   `family_metrics_native_call`, `_mojolearn_runtime_metrics_host`:
 #                         FR_METRIC, FR_MCLS, FR_MEXP
 #   FAMILY_DOOR_LINALG    `family_linalg_native_call`, `_mojolearn_runtime_linalg_host`:
-#                         FR_CHOL, FR_LOW, FR_LINALG_OPS
+#                         FR_CHOL, FR_LOW, FR_LINALG_OPS, FR_PMX
 #   FAMILY_DOOR_PARALLEL  `family_parallel_native_call`, `_mojolearn_runtime_parallel_host`:
 #                         FR_PAR_PUBLIC, FR_PAR_RUN (the drivers run an owner of
 #                         any family)
@@ -384,7 +387,7 @@ comptime OP_DOOR_COUNT = 7
 #   "cluster"     OP_DOOR_CLUSTER: `family_density_*`, `family_kmeans_*`, `family_xc_*`, `family_xn_*`,
 #                 `family_hdbscan_public_*`, `family_cfa_*`, `family_cfb_*`, `family_mix_*`
 #   "metrics"     OP_DOOR_METRICS: `family_metric_*`, `family_mcls_*`, `family_mexp_*`
-#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`
+#   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`, `family_pm_*`
 #   "parallel"    OP_DOOR_PARALLEL: `family_par_public`, `family_par_run` (the drivers run every family's owner
 #                 statically, inside the parallel host)
 #   "family"      every door of a `family_*` operation: what python/mojolearn/_native_family_bridge.py `connect()`
@@ -472,7 +475,9 @@ def family_owner_door(owner: Int) -> Int:
         return FAMILY_DOOR_CLUSTER
     if owner == FR_METRIC or owner == FR_MCLS or owner == FR_MEXP:
         return FAMILY_DOOR_METRICS
-    if owner == FR_CHOL or owner == FR_LOW or owner == FR_LINALG_OPS:
+    comptime assert FR_LINALG_OPS == FR_LOW + 1 and FR_PMX == FR_LOW + 2, "family owners: LOW, LINALG_OPS and PMX are one block"
+    # one range test for the block (it was two equality tests for LOW and LINALG_OPS): no owner pays more
+    if owner == FR_CHOL or (owner >= FR_LOW and owner <= FR_PMX):
         return FAMILY_DOOR_LINALG
     if owner == FR_PAR_PUBLIC or owner == FR_PAR_RUN:
         return FAMILY_DOOR_PARALLEL
@@ -546,6 +551,8 @@ def family_route(operation: String) -> Int:
     elif (operation.startswith("family_lin_") or operation.startswith("family_rs_")
             or operation.startswith("family_pg_")):
         owner = FR_LINALG_OPS
+    elif operation.startswith("family_pm_"):
+        owner = FR_PMX
     return owner + FR_PRE_SCALE * pre + (FR_CLUSTER_FLAG if cluster else 0)
 
 
