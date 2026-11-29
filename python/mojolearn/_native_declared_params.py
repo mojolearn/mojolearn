@@ -37,8 +37,12 @@ def connect(package, estimator_context, parameter_metadata):
     # module `_prep_common` (lane py-algo-b, 2026-11-28): each loaded module's
     # public classes, as the door's `__all__` listed them before. The
     # decomposition family likewise, over `_decomp_common` (lane py-algo-b3).
+    # `_prep_scrublet` is the module whose `__all__` names Scrublet (defined in `_prep_stateless`, outside its
+    # `__all__`, lane sc-scrublet-1); without it Scrublet had no plan and every set_params refused
+    # (verify smoke 681314a2cc generic-params-prep).
     families = (('_prep_common', '_PrepBase', 'prep',
-                 ('_prep_maxabs', '_prep_robust', '_prep_stateless', '_prep_classify', '_prep_encode')),
+                 ('_prep_maxabs', '_prep_robust', '_prep_stateless', '_prep_classify', '_prep_encode',
+                  '_prep_scrublet')),
                 ('_decomp_common', '_Base', 'decomp',
                  ('_decomp_ipca', '_decomp_owner', '_decomp_pls', '_decomp_dl', '_decomp_manifold', '_decomp_mcd',
                   '_decomp_als')))
