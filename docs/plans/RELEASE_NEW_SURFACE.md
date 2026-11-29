@@ -107,6 +107,16 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `compile(loss="dice")`, `compile(loss="dice_ce")` | losses (nn-unet-2) | sequence-composed-unet | yes (`compile:loss=dice`, `compile:loss=dice_ce`) | `coverage-autograd-nn_seg_dice_double_{cpu,gpu}` | none | nn_seg_losses | sequential_unet | nn_seg_losses device column |
 | `UNet(in_channels, out_channels, size, ...)` | models (nn-unet-2) | sequence-composed-unet | yes (`UNet.call`) | `coverage-autograd-nn_seg_dice_double_{cpu,gpu}` | none | nn_seg_losses (its losses; the layers' own suites) | sequential_unet | sequence-composed-unet GPU side |
 
+- nn-layers-3d (2026-11-29): layer codes 79 (conv_transpose3d), 80 (upsample3d); batch_norm3d / instance_norm3d are
+  codes 46 / 55 with dims 3; Sequential door operation 21 (layer_spec); op codes 5570..5572; tag 565. Rows:
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `Sequential.conv_transpose3d`, `ConvTranspose3d(...)` | layers (nn-layers-3d) | sequence-composed-conv-transpose3d | yes (`Sequential.conv_transpose3d`, `ConvTranspose3d.__init__`) | `coverage-autograd-nn_layers3d_{cpu,gpu}` | none | nn_layers3d | sequential_layers3d | nn_layers3d device column |
+| `Sequential.upsample3d`, `upsample(mode="trilinear")`, `Upsample(...)` | layers (nn-layers-3d) | sequence-composed-upsample3d | yes (`Sequential.upsample3d`, `Upsample.__init__`) | `coverage-autograd-nn_layers3d_{cpu,gpu}` | none | nn_layers3d | sequential_layers3d | nn_layers3d device column |
+| `Conv3d(...)`, `ConvTranspose2d(...)`, `Sequential.batch_norm3d`, `Sequential.instance_norm3d` | layers (nn-layers-3d) | sequence-composed-layer-objects | yes (`Conv3d.__init__`, `ConvTranspose2d.__init__`, `Sequential.batch_norm3d`, `Sequential.instance_norm3d`) | `coverage-autograd-composed_conv3d_scale_{cpu,gpu}` | none | nn_conv3d (the conv3d code) | sequential_layers3d | sequence-composed-layer-objects GPU side |
+| `UNet(..., size=(depth, height, width), upsampling="transposed" / "trilinear")` | models (nn-layers-3d) | sequence-composed-unet3d | yes (`UNet.call`) | `coverage-autograd-nn_layers3d_{cpu,gpu}` | none | nn_layers3d, nn_seg_losses | sequential_layers3d | sequence-composed-unet3d GPU side |
+
 ## Table output (2026-11-28, lane frame-output-1)
 
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
@@ -170,3 +180,9 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 - Verify lanes: avg_pool1d, gated, gelu, multiply, embedding, rnn, batch_norm2d, lm_head.
 - An estimator `lengths` boundary test.
 - Every GPU column named above, on the L40S.
+
+## Imported tree models (2026-11-29, lane gbdt-import-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `ImportedTreeModel(model_file=, model_str=, format=, numeric_mode=, device=)`, `predict(X, output_margin=, pred_leaf=, iteration_range=, raw_score=, start_iteration=, num_iteration=, missing=, validate_features=, strict_shape=, ...)`, `close` | trees (gbdt-import-1) | trees-import-model (RECORD OWED) | yes (`ImportedTreeModel.predict`, `ImportedTreeModel.close`) | `coverage-xtrees-tree-import-{fold,lgb-le}-{cpu,gpu}` | none | xtrees_tree_import_check | test_trees_import | trees-import-model GPU side (xtrees/tree_import_device.mojo: the margin, transform and leaf kernels) |

@@ -27,6 +27,7 @@ from bindings.prep_encode_native_door import EncProg, _take2, _default_mode
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
 from bindings.prep_markers_run import MarkerRun, marker_stage, marker_rows_out, MARKER_WILCOXON, MARKER_T_TEST
+from bindings.prep_markers_run import MARKER_T_TEST_OV
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -50,14 +51,22 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject) raises -> Py
     # passed to the helpers; `array` is admitted after the last run.
     var mods = NativeModules()
     var b = mods.module("builtins")
-    var method_name = _text(args[2], "method", "'wilcoxon', 't-test'", b)
+    var method_name = _text(args[2], "method", "'wilcoxon', 't-test', 't-test_overestim_var'", b)
     var method: Int
     if method_name == "wilcoxon":
         method = MARKER_WILCOXON
     elif method_name == "t-test":
         method = MARKER_T_TEST
+    elif method_name == "t-test_overestim_var":
+        # lane sc-cyto-1: after the older words (their callers do the same compares as before)
+        method = MARKER_T_TEST_OV
+    elif method_name == "logreg":
+        raise Error("ValueError: rank_genes_groups: method='logreg' (Scanpy's multinomial logistic regression over "
+                    "all genes, whose scores are its coefficients) is not supported; use 'wilcoxon', 't-test' or "
+                    "'t-test_overestim_var', or fit mojolearn.LogisticRegression on the cells and read its coef_")
     else:
-        raise Error("ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test', got '" + method_name + "'")
+        raise Error("ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test' (or 't-test_overestim_var'), got '"
+                    + method_name + "'")
     var corr = _text(args[5], "corr_method", "'benjamini-hochberg', 'bonferroni'", b)
     if corr != "benjamini-hochberg" and corr != "bonferroni":
         raise Error("ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got '"

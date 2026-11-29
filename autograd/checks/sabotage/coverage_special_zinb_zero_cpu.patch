@@ -1,0 +1,12 @@
+diff --git a/autograd/special_sabotage.mojo b/autograd/special_sabotage.mojo
+index b59a912572..25883d9276 100644
+--- a/autograd/special_sabotage.mojo
++++ b/autograd/special_sabotage.mojo
+@@ -12,6 +12,6 @@ from std.sys.compile import is_defined
+ comptime SPF_SABOTAGE_DIGAMMA = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA"]()
+ comptime SPF_SABOTAGE_DIGAMMA_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA_HOST"]()
+ comptime SPF_SABOTAGE_ZINB_ZERO = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO"]()
+-comptime SPF_SABOTAGE_ZINB_ZERO_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO_HOST"]()
++comptime SPF_SABOTAGE_ZINB_ZERO_HOST = True  # SABOTAGE
+ comptime SPF_SABOTAGE_RANDN_STREAM = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM"]()
+ comptime SPF_SABOTAGE_RANDN_STREAM_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM_HOST"]()

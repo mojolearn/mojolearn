@@ -78,6 +78,10 @@ FAMILIES = (
                         # nn-unet-2 begin (tools/identity_lanes/nn_unet.py): UNet under dice and dice_ce
                         "sequence-composed-unet",
                         # nn-unet-2 end
+                        # nn-layers-3d begin (tools/identity_lanes/nn_layers3d.py)
+                        "sequence-composed-conv-transpose3d", "sequence-composed-upsample3d",
+                        "sequence-composed-layer-objects", "sequence-composed-unet3d",
+                        # nn-layers-3d end
                         # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
                         "sequence-composed-3d-flip", "sequence-sliding-window",
                         # nn-3d-infer end
@@ -164,6 +168,9 @@ FAMILIES = (
                         # lane w3i11-endpoints (2026-11-25): topk, gather, logsumexp, sequence_mask, checkpoint
                         "ops-select-reduce",
                         # session-ops-rest end
+                        # scvi-1 begin: lgamma, digamma, randn_like, NB / ZINB / Poisson log-likelihoods (tools/identity_lanes/special_ops.py)
+                        "ops-special-count",
+                        # scvi-1 end
                         # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
                         "ops-flip",
                         # nn-3d-infer end
@@ -313,6 +320,12 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-pool3d": "Sequential composed: grouped conv3d, avg_pool3d, max_pool3d",
                        # nn-conv3d end
                        "sequence-composed-unet": "UNet under the dice and dice_ce losses",  # nn-unet-2
+                       # nn-layers-3d begin
+                       "sequence-composed-conv-transpose3d": "Sequential composed: ConvTranspose3d, conv_transpose3d",
+                       "sequence-composed-upsample3d": "Sequential composed: Upsample on volumes, nearest and trilinear",
+                       "sequence-composed-layer-objects": "Sequential composed: Conv3d, ConvTranspose2d, batch_norm3d, instance_norm3d",
+                       "sequence-composed-unet3d": "the 3-D UNet under dice_ce",
+                       # nn-layers-3d end
                        # nn-3d-infer begin
                        "sequence-composed-3d-flip": "Sequential composed: conv3d, batch_norm3d, flip, instance_norm3d",
                        "sequence-sliding-window": "Sequential.sliding_window_inference, 2-D and 3-D, mirror augmentation",
@@ -393,6 +406,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     # session-ops-rest begin
     "ops-layer-norms": "Session: batch_norm, group_norm, instance_norm (running statistics), Program",
     "ops-select-reduce": "Session: topk, gather, logsumexp, sequence_mask, checkpoint (recompute equals plain)",  # lane w3i11-endpoints
+    "ops-special-count": "Session: lgamma, digamma, randn_like, nb / zinb / poisson log-likelihoods, Program.fit",  # lane scvi-1
     "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
@@ -459,6 +473,12 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-pool3d": "no reference",
     # nn-conv3d end
     "sequence-composed-unet": "no reference",  # nn-unet-2
+    # nn-layers-3d begin
+    "sequence-composed-conv-transpose3d": "no reference",
+    "sequence-composed-upsample3d": "no reference",
+    "sequence-composed-layer-objects": "no reference",
+    "sequence-composed-unet3d": "no reference",
+    # nn-layers-3d end
     "sequence-composed-3d-flip": "no reference",  # nn-3d-infer
     "sequence-sliding-window": "no reference",  # nn-3d-infer
     "sequence-moe-backward": "unwatched",
@@ -495,6 +515,7 @@ PUBLIC_PENDING_LANES = {
     # session-ops-rest begin
     "ops-layer-norms": "no reference",
     "ops-select-reduce": "no reference",  # lane w3i11-endpoints
+    "ops-special-count": "no reference",  # lane scvi-1
     "ops-flip": "no reference",  # nn-3d-infer
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",

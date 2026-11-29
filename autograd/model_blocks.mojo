@@ -145,6 +145,12 @@ from autograd.nn_conv3d_layers import (
     is_conv3d_layer, conv3d_layer_shape, conv3d_layer_sizes, conv3d_layer_names, conv3d_layer_bounds,
     conv3d_layer_dims, conv3d_layer_forward,
 )
+# lane nn-layers-3d: the 3-D decoder layers, codes 79 and 80
+from autograd.nn_conv3d_layers import LAYER_CONV3D, LAYER_ADAPTIVE_AVGPOOL3D
+from autograd.nn_layers3d import (
+    is_nn_layers3d, nn_layers3d_shape, nn_layers3d_sizes, nn_layers3d_names, nn_layers3d_bounds, nn_layers3d_dims,
+    nn_layers3d_forward,
+)
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -183,13 +189,16 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   47..53 autograd/nn_activations.mojo     56..66 autograd/nn_conv_blocks.mojo
 #:   67, 72 autograd/nn_attention.mojo          73..76 autograd/nn_conv3d_layers.mojo
 #:   77 log_softmax, here (autograd/nn_log_softmax.mojo's body)
+#:   79, 80 autograd/nn_layers3d.mojo (lane nn-layers-3d)
+#:   81 flip, here (autograd/rankn_layout.mojo rankn_flip; lane nn-3d-infer)
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
-#: flip (lane nn-3d-infer, 2026-11-29): a0 the bit mask of the flipped sample axes (bit k = sample axis k, PyTorch
-#: dim k + 1); no parameters; autograd/rankn_layout.mojo rankn_flip
-comptime LAYER_FLIP = 79
-comptime BLOCK_LAST = 79
+# lane nn-layers-3d (2026-11-29): 79 conv_transpose3d, 80 upsample3d (autograd/nn_layers3d.mojo)
+#: flip (lane nn-3d-infer, 2026-11-29): a0 the flipped dims word (bindings/sequential_description_pack.mojo
+#: _flip_dims_mask; flip_sample_mask resolves it); no parameters; autograd/rankn_layout.mojo rankn_flip
+comptime LAYER_FLIP = 81
+comptime BLOCK_LAST = 81
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -382,8 +391,8 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         if dims == 2 and cur.ndim != 3:
             raise Error(name + " (BatchNorm2d): the input must be (channels, height, width)")
         if dims != 1 and dims != 2:
-            # nn-3d-infer: batch_norm3d (dims 3) is tested inside the refusal of before, so dims 1 and 2 make the
-            # same compares as before
+            # nn-layers-3d: batch_norm3d (dims 3) on (channels, depth, height, width) samples, admitted on this
+            # refusal path only (the forward is rank-generic: (B, C, rest))
             if dims != 3:
                 raise Error(name + " (BatchNorm): dims must be 1, 2 or 3")
             if cur.ndim != 4:
@@ -479,7 +488,8 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         if idims == 2 and cur.ndim != 3:
             raise Error(name + " (InstanceNorm2d): the input must be (channels, height, width)")
         if idims != 1 and idims != 2:
-            # nn-3d-infer: instance_norm3d (dims 3) inside the refusal of before (dims 1 and 2 compare as before)
+            # nn-layers-3d: instance_norm3d (dims 3) on (channels, depth, height, width) samples, admitted on this
+            # refusal path only (graph_instance_norm is rank-generic: C over count // C)
             if idims != 3:
                 raise Error(name + " (InstanceNorm): dims must be 1, 2 or 3")
             if cur.ndim != 4:
@@ -516,7 +526,10 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         if (rev != 0 and rev != 1) or (fin != 0 and fin != 1) or _x(xargs, i, 5) != 0:
             raise Error(name + ": invalid projected LSTM layer flags")
         return rn_shape([1 if fin else cur.d[0], projection], name)
-    # nn-3d-infer: after every code of before
+    # nn-layers-3d: after every older code (only an unknown code reaches here)
+    if is_nn_layers3d(code):
+        return nn_layers3d_shape(code, xargs, i, f, cur, name)
+    # nn-3d-infer: after every code of before (nn-layers-3d's included)
     if code == LAYER_FLIP:
         _ = flip_sample_mask(a0, cur.ndim, name)
         return cur
@@ -605,8 +618,13 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             out.append(_x(xargs, i, 0))  # running_var
     # nn-norms end
     # nn-conv3d begin
-    if is_conv3d_layer(code):
-        return conv3d_layer_sizes(code, xargs, i, cur)
+    # nn-layers-3d: one range test as before; codes 79, 80 tested only past it (log_softmax and projected_lstm,
+    # which fall through here, pay one Int compare more per table call; nothing else does)
+    if code >= LAYER_CONV3D:
+        if code <= LAYER_ADAPTIVE_AVGPOOL3D:
+            return conv3d_layer_sizes(code, xargs, i, cur)
+        if is_nn_layers3d(code):
+            return nn_layers3d_sizes(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -678,8 +696,13 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             out.append(".running_var")
     # nn-norms end
     # nn-conv3d begin
-    if is_conv3d_layer(code):
-        return conv3d_layer_names(code, xargs, i)
+    # nn-layers-3d: one range test as before; codes 79, 80 tested only past it (log_softmax and projected_lstm,
+    # which fall through here, pay one Int compare more per table call; nothing else does)
+    if code >= LAYER_CONV3D:
+        if code <= LAYER_ADAPTIVE_AVGPOOL3D:
+            return conv3d_layer_names(code, xargs, i)
+        if is_nn_layers3d(code):
+            return nn_layers3d_names(code, xargs, i)
     # nn-conv3d end
     return out^
 
@@ -776,8 +799,13 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             out.append(Float32(-2))
     # nn-norms end
     # nn-conv3d begin
-    if is_conv3d_layer(code):
-        return conv3d_layer_bounds(code, xargs, i, cur)
+    # nn-layers-3d: one range test as before; codes 79, 80 tested only past it (log_softmax and projected_lstm,
+    # which fall through here, pay one Int compare more per table call; nothing else does)
+    if code >= LAYER_CONV3D:
+        if code <= LAYER_ADAPTIVE_AVGPOOL3D:
+            return conv3d_layer_bounds(code, xargs, i, cur)
+        if is_nn_layers3d(code):
+            return nn_layers3d_bounds(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -1060,7 +1088,10 @@ def block_forward[E: Exec](
             return tape.view_nd(ex, states[1], rn_shape([B, 1, projection], "projected LSTM final"))
         var states = projected_lstm(tape, ex, xt, wi, wh, bi, bh, hr, reverse, None, None, lens)
         return tape.permute(ex, states[0], axes)
-    # nn-3d-infer: after every code of before; h is (B,) + cur, so sample axis k is tensor axis k + 1
+    # nn-layers-3d: after every older code (only an unknown code reaches here)
+    if is_nn_layers3d(code):
+        return nn_layers3d_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train)
+    # nn-3d-infer: after every code of before (nn-layers-3d's included); h is (B,) + cur, so sample axis k is tensor axis k + 1
     if code == LAYER_FLIP:
         return rankn_flip(tape, ex, h, flip_sample_mask(a0, cur.ndim, "model") << 1)
     raise Error("model: unknown block code " + String(code))
@@ -1263,8 +1294,13 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
         out.append(_x(xargs, i, 0))
     # nn-norms end
     # nn-conv3d begin
-    if is_conv3d_layer(code):
-        return conv3d_layer_dims(code, xargs, i, cur, slot)
+    # nn-layers-3d: one range test as before; codes 79, 80 tested only past it (log_softmax and projected_lstm,
+    # which fall through here, pay one Int compare more per table call; nothing else does)
+    if code >= LAYER_CONV3D:
+        if code <= LAYER_ADAPTIVE_AVGPOOL3D:
+            return conv3d_layer_dims(code, xargs, i, cur, slot)
+        if is_nn_layers3d(code):
+            return nn_layers3d_dims(code, xargs, i, cur, slot)
     # nn-conv3d end
     return out^
 

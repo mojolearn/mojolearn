@@ -20,7 +20,7 @@ __all__ = ["LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "
            "StepLR", "ExponentialLR", "OneCycleLR", "LayerNorm", "layer_norm_forward",
            "layer_norm_backward", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta",
            "AutoTheta", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "ETS", "DampedETS", "GARCH", "ProphetForecaster", "MoEBlock",
-           "Sequential", "UNet"]
+           "Sequential", "UNet", "Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample"]
 
 # Keep the public registry importable without NumPy. Implementations load only
 # when their public symbol is requested; the core/verifier CLI stays usable.
@@ -30,6 +30,11 @@ _LAZY_EXPORTS = {
     'MLPRegressor': ('_x_sequence_mlp', 'MLPRegressor'),
     'Sequential': ('_x_sequence_model', 'Sequential'),
     'UNet': ('_x_sequence_unet', 'UNet'),
+    # nn-layers-3d: the Sequential layer objects
+    'Conv3d': ('_x_sequence_layers', 'Conv3d'),
+    'ConvTranspose2d': ('_x_sequence_layers', 'ConvTranspose2d'),
+    'ConvTranspose3d': ('_x_sequence_layers', 'ConvTranspose3d'),
+    'Upsample': ('_x_sequence_layers', 'Upsample'),
     'LAMB': ('_x_sequence_optim', 'LAMB'),
     'Adafactor': ('_x_sequence_optim', 'Adafactor'),
     'Adagrad': ('_x_sequence_optim', 'Adagrad'),

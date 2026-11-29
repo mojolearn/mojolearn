@@ -1,0 +1,284 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The device column of the fingerprint operations (lane chem-graph-1,
+2026-11-29): `x_neighbors/fp_items.mojo`'s items as threads, on the
+x_neighbors lane's one stream (`device_ops.xn_ctx`). Each operation uploads
+its rows once (the query rows are the index rows when the caller passed the
+same address), runs its launches in order, downloads its outputs and
+synchronizes once at its end; only the radius count's total crosses back
+between the two radius operations, because the caller sizes the result with
+it. Device buffers are allocator-aligned, so the popcount word is chosen by
+the row's byte count alone (`fp_word_bytes(row_bytes, 0, 0)`)."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
+from x_neighbors.fp_items import (
+    FP, IP, BP, FP_SCAN_BLOCK, fp_chunks, fp_chunk_rows, fp_word_bytes, fp_row_bytes, fp_check_item,
+    fp_check_fold_item, fp_pair_item, fp_knn_chunk_item, fp_knn_merge_item, fp_radius_count_item,
+    fp_scan_part_item, fp_scan_top_item, fp_scan_fill_item, fp_indptr_item, fp_radius_emit_item,
+)
+
+
+def _bytes(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint8]:
+    var buf = ctx.enqueue_create_buffer[DType.uint8](count if count > 0 else 1)
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=BP(unsafe_from_address=addr))
+    return buf^
+
+
+def _blocks(count: Int) -> Int:
+    return (count + FP_SCAN_BLOCK - 1) // FP_SCAN_BLOCK if count > 0 else 0
+
+
+def _launch_dims(count: Int) -> Int:
+    return BLOCK if count > 1 else 1
+
+
+# ------------------------------------------------------------------ kernels
+
+
+def fp_check_kernel(x: BP, part: IP, count_: Int64, blocks_: Int64):
+    var t = _tid()
+    if t < Int(blocks_):
+        fp_check_item(t, x, part, Int(count_))
+
+
+def fp_check_fold_kernel(part: IP, info: IP, blocks_: Int64):
+    if _tid() == 0:
+        fp_check_fold_item(0, part, info, Int(blocks_))
+
+
+def fp_pair_kernel(x: BP, y: BP, res: FP, n_: Int64, m_: Int64, width_: Int64, word_: Int64, metric_: Int64,
+                   dist_: Int64):
+    var t = _tid()
+    var m = Int(m_)
+    if t < Int(n_) * m:
+        fp_pair_item(t, x, y, res, m, Int(width_), Int(word_), Int(metric_), Int(dist_))
+
+
+def fp_knn_chunk_kernel(x: BP, y: BP, cd: FP, ci: IP, cells_: Int64, m_: Int64, width_: Int64, word_: Int64,
+                        metric_: Int64, k_: Int64, chunks_: Int64, rows_: Int64, exclude_self_: Int64):
+    var t = _tid()
+    if t < Int(cells_):
+        fp_knn_chunk_item(t, x, y, cd, ci, Int(m_), Int(width_), Int(word_), Int(metric_), Int(k_), Int(chunks_),
+                          Int(rows_), Int(exclude_self_))
+
+
+def fp_knn_merge_kernel(cd: FP, ci: IP, dist: FP, idx: IP, n_: Int64, k_: Int64, chunks_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        fp_knn_merge_item(t, cd, ci, dist, idx, Int(k_), Int(chunks_))
+
+
+def fp_radius_count_kernel(x: BP, y: BP, cnt: IP, cells_: Int64, m_: Int64, width_: Int64, word_: Int64,
+                           metric_: Int64, chunks_: Int64, rows_: Int64, exclude_self_: Int64, radius: Float32):
+    var t = _tid()
+    if t < Int(cells_):
+        fp_radius_count_item(t, x, y, cnt, Int(m_), Int(width_), Int(word_), Int(metric_), Int(chunks_), Int(rows_),
+                             Int(exclude_self_), radius)
+
+
+def fp_scan_part_kernel(cnt: IP, part: IP, cells_: Int64, blocks_: Int64):
+    var t = _tid()
+    if t < Int(blocks_):
+        fp_scan_part_item(t, cnt, part, Int(cells_))
+
+
+def fp_scan_top_kernel(part: IP, info: IP, blocks_: Int64):
+    if _tid() == 0:
+        fp_scan_top_item(0, part, info, Int(blocks_))
+
+
+def fp_scan_fill_kernel(cnt: IP, part: IP, off: IP, cells_: Int64, blocks_: Int64):
+    var t = _tid()
+    if t < Int(blocks_):
+        fp_scan_fill_item(t, cnt, part, off, Int(cells_))
+
+
+def fp_indptr_kernel(off: IP, info: IP, indptr: IP, n_: Int64, chunks_: Int64):
+    var t = _tid()
+    if t <= Int(n_):
+        fp_indptr_item(t, off, info, indptr, Int(n_), Int(chunks_))
+
+
+def fp_radius_emit_kernel(x: BP, y: BP, off: IP, out_idx: IP, out_dist: FP, cells_: Int64, m_: Int64,
+                          width_: Int64, word_: Int64, metric_: Int64, chunks_: Int64, rows_: Int64,
+                          exclude_self_: Int64, radius: Float32):
+    var t = _tid()
+    if t < Int(cells_):
+        fp_radius_emit_item(t, x, y, off, out_idx, out_dist, Int(m_), Int(width_), Int(word_), Int(metric_),
+                            Int(chunks_), Int(rows_), Int(exclude_self_), radius)
+
+
+# ------------------------------------------------------------------ operations
+
+
+def op_fp_check(x: Int, info: Int, count: Int) raises:
+    """MinMax admission on the device: info[0] = 1 when one of the `count`
+    float32 values at x is negative or not finite."""
+    var ctx = xn_ctx()
+    var d_x = _bytes(ctx, x, count * 4)
+    var nb = max(_blocks(count), 1)
+    var d_part = ctx.enqueue_create_buffer[DType.int32](nb)
+    var d_info = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_function[fp_check_kernel](d_x.unsafe_ptr(), d_part.unsafe_ptr(), Int64(count), Int64(_blocks(count)),
+                                          grid_dim=_grid(nb), block_dim=_launch_dims(nb))
+    ctx.enqueue_function[fp_check_fold_kernel](d_part.unsafe_ptr(), d_info.unsafe_ptr(), Int64(_blocks(count)),
+                                               grid_dim=1, block_dim=1)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=info), src_buf=d_info)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_part^
+    _ = d_info^
+    _ = ctx^
+
+
+def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: Int, dist: Int) raises:
+    """The n x m similarity (dist == 0) or distance matrix of x's rows against
+    y's rows."""
+    var ctx = xn_ctx()
+    var rb = fp_row_bytes(metric, width)
+    var word = fp_word_bytes(rb, 0, 0)
+    var d_x = _bytes(ctx, x, n * rb)
+    var same = y == x and m == n
+    var d_y = _bytes(ctx, y, 0 if same else m * rb)
+    var d_res = ctx.enqueue_create_buffer[DType.float32](max(n * m, 1))
+    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    ctx.enqueue_function[fp_pair_kernel](
+        d_x.unsafe_ptr(), py, d_res.unsafe_ptr(), Int64(n), Int64(m), Int64(width), Int64(word), Int64(metric),
+        Int64(dist), grid_dim=_grid(n * m), block_dim=_launch_dims(n * m),
+    )
+    if n * m > 0:
+        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=res), src_buf=d_res)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_y^
+    _ = d_res^
+    _ = ctx^
+
+
+def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, metric: Int, k: Int,
+              exclude_self: Int) raises:
+    """The k nearest index rows (distance ascending, the lower index on a tie)
+    of every query row: (query row, chunk) items, then one merge per query
+    row when there is more than one chunk."""
+    var ctx = xn_ctx()
+    var rb = fp_row_bytes(metric, width)
+    var word = fp_word_bytes(rb, 0, 0)
+    var chunks = fp_chunks(n, m)
+    var rows = fp_chunk_rows(m, chunks)
+    var d_x = _bytes(ctx, x, n * rb)
+    var same = y == x and m == n
+    var d_y = _bytes(ctx, y, 0 if same else m * rb)
+    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    var cells = n * chunks
+    var d_dist = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
+    var d_idx = ctx.enqueue_create_buffer[DType.int32](max(n * k, 1))
+    # one chunk: the chunk items write the result itself (no scratch, no merge)
+    var d_cd = ctx.enqueue_create_buffer[DType.float32](max(cells * k, 1) if chunks > 1 else 1)
+    var d_ci = ctx.enqueue_create_buffer[DType.int32](max(cells * k, 1) if chunks > 1 else 1)
+    var pcd = d_cd.unsafe_ptr() if chunks > 1 else d_dist.unsafe_ptr()
+    var pci = d_ci.unsafe_ptr() if chunks > 1 else d_idx.unsafe_ptr()
+    ctx.enqueue_function[fp_knn_chunk_kernel](
+        d_x.unsafe_ptr(), py, pcd, pci, Int64(cells), Int64(m), Int64(width), Int64(word), Int64(metric), Int64(k),
+        Int64(chunks), Int64(rows), Int64(exclude_self), grid_dim=_grid(cells), block_dim=_launch_dims(cells),
+    )
+    if chunks > 1:
+        ctx.enqueue_function[fp_knn_merge_kernel](
+            d_cd.unsafe_ptr(), d_ci.unsafe_ptr(), d_dist.unsafe_ptr(), d_idx.unsafe_ptr(), Int64(n), Int64(k),
+            Int64(chunks), grid_dim=_grid(n), block_dim=_launch_dims(n),
+        )
+    if n * k > 0:
+        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=dist), src_buf=d_dist)
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=idx), src_buf=d_idx)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_y^
+    _ = d_cd^
+    _ = d_ci^
+    _ = d_dist^
+    _ = d_idx^
+    _ = ctx^
+
+
+def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int, m: Int, width: Int, metric: Int,
+                       exclude_self: Int, radius: Float32) raises:
+    """The radius result's offsets: per (query row, chunk) cell its exclusive
+    offset to `off` (n * chunks words), the CSR row offsets to `indptr`
+    (n + 1 words) and the total to info[0]."""
+    var ctx = xn_ctx()
+    var rb = fp_row_bytes(metric, width)
+    var word = fp_word_bytes(rb, 0, 0)
+    var chunks = fp_chunks(n, m)
+    var rows = fp_chunk_rows(m, chunks)
+    var d_x = _bytes(ctx, x, n * rb)
+    var same = y == x and m == n
+    var d_y = _bytes(ctx, y, 0 if same else m * rb)
+    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    var cells = n * chunks
+    var nb = _blocks(cells)
+    var d_cnt = ctx.enqueue_create_buffer[DType.int32](max(cells, 1))
+    var d_off = ctx.enqueue_create_buffer[DType.int32](max(cells, 1))
+    var d_part = ctx.enqueue_create_buffer[DType.int32](max(nb, 1))
+    var d_info = ctx.enqueue_create_buffer[DType.int32](1)
+    var d_indptr = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    ctx.enqueue_function[fp_radius_count_kernel](
+        d_x.unsafe_ptr(), py, d_cnt.unsafe_ptr(), Int64(cells), Int64(m), Int64(width), Int64(word), Int64(metric),
+        Int64(chunks), Int64(rows), Int64(exclude_self), radius, grid_dim=_grid(cells), block_dim=_launch_dims(cells),
+    )
+    ctx.enqueue_function[fp_scan_part_kernel](d_cnt.unsafe_ptr(), d_part.unsafe_ptr(), Int64(cells), Int64(nb),
+                                              grid_dim=_grid(nb), block_dim=_launch_dims(nb))
+    ctx.enqueue_function[fp_scan_top_kernel](d_part.unsafe_ptr(), d_info.unsafe_ptr(), Int64(nb),
+                                             grid_dim=1, block_dim=1)
+    ctx.enqueue_function[fp_scan_fill_kernel](d_cnt.unsafe_ptr(), d_part.unsafe_ptr(), d_off.unsafe_ptr(),
+                                              Int64(cells), Int64(nb), grid_dim=_grid(nb), block_dim=_launch_dims(nb))
+    ctx.enqueue_function[fp_indptr_kernel](d_off.unsafe_ptr(), d_info.unsafe_ptr(), d_indptr.unsafe_ptr(), Int64(n),
+                                           Int64(chunks), grid_dim=_grid(n + 1), block_dim=_launch_dims(n + 1))
+    if cells > 0:
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=off), src_buf=d_off)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=indptr), src_buf=d_indptr)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=info), src_buf=d_info)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_y^
+    _ = d_cnt^
+    _ = d_off^
+    _ = d_part^
+    _ = d_info^
+    _ = d_indptr^
+    _ = ctx^
+
+
+def op_fp_radius_emit(x: Int, y: Int, off: Int, out_idx: Int, out_dist: Int, n: Int, m: Int, width: Int,
+                      metric: Int, exclude_self: Int, nnz: Int, radius: Float32) raises:
+    """The radius result's columns and distances at the offsets
+    `op_fp_radius_count` wrote (nnz entries in all)."""
+    var ctx = xn_ctx()
+    var rb = fp_row_bytes(metric, width)
+    var word = fp_word_bytes(rb, 0, 0)
+    var chunks = fp_chunks(n, m)
+    var rows = fp_chunk_rows(m, chunks)
+    var cells = n * chunks
+    var d_x = _bytes(ctx, x, n * rb)
+    var same = y == x and m == n
+    var d_y = _bytes(ctx, y, 0 if same else m * rb)
+    var py = d_x.unsafe_ptr() if same else d_y.unsafe_ptr()
+    var d_off = ctx.enqueue_create_buffer[DType.int32](max(cells, 1))
+    if cells > 0:
+        ctx.enqueue_copy(dst_buf=d_off, src_ptr=IP(unsafe_from_address=off))
+    var d_idx = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
+    var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nnz, 1))
+    ctx.enqueue_function[fp_radius_emit_kernel](
+        d_x.unsafe_ptr(), py, d_off.unsafe_ptr(), d_idx.unsafe_ptr(), d_dist.unsafe_ptr(), Int64(cells), Int64(m),
+        Int64(width), Int64(word), Int64(metric), Int64(chunks), Int64(rows), Int64(exclude_self), radius,
+        grid_dim=_grid(cells), block_dim=_launch_dims(cells),
+    )
+    if nnz > 0:
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=out_idx), src_buf=d_idx)
+        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=out_dist), src_buf=d_dist)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_y^
+    _ = d_off^
+    _ = d_idx^
+    _ = d_dist^
+    _ = ctx^

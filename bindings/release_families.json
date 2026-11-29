@@ -5493,6 +5493,11 @@
    "metrics",
    "trees"
   ],
+  "x-prep-arcsinh-transformer": [
+   "metrics",
+   "prep",
+   "trees"
+  ],
   "x-prep-bernoulli-nb": "prep",
   "x-prep-bernoulli-nb-methods": "prep",
   "x-prep-binarizer": [
@@ -6223,6 +6228,10 @@
     "neural"
    ],
    [
+    "_x_sequence_layers.py",
+    "neural"
+   ],
+   [
     "_surface_sequence.py",
     "neural"
    ],
@@ -6332,6 +6341,10 @@
    ],
    [
     "_prep_scrublet.py",
+    "prep"
+   ],
+   [
+    "_survival.py",
     "prep"
    ],
    [
@@ -6447,6 +6460,10 @@
     "shared"
    ],
    [
+    "_trees_import.py",
+    "shared"
+   ],
+   [
     "_cluster_common.py",
     "shared"
    ],
@@ -6528,6 +6545,10 @@
    ],
    [
     "_neighbors_svgp.py",
+    "shared"
+   ],
+   [
+    "_neighbors_fingerprint.py",
     "shared"
    ],
    [
@@ -15976,6 +15997,7 @@
   "x-pa-reg-score": "s068",
   "x-perceptron": "s068",
   "x-perceptron-score": "s068",
+  "x-prep-arcsinh-transformer": "s067",
   "x-prep-bernoulli-nb": "s145",
   "x-prep-bernoulli-nb-methods": "s145",
   "x-prep-binarizer": "s067",

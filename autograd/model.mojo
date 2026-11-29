@@ -32,7 +32,6 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
-from autograd.nn_conv3d_layers import LAYER_CONV3D  # nn-3d-infer: a 3-D segmentation output (model_seg_output)
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
@@ -52,6 +51,8 @@ from autograd.model_blocks import (
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
 # nn-conv begin
 from autograd.nn_conv_blocks import nnc_is_projection
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane nn-layers-3d: a 3-D segmentation network's output
+from autograd.nn_layers3d import LAYER_CONV_TRANSPOSE3D  # lane nn-layers-3d
 # nn-conv end
 # nn-losses begin
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, ls_per_row, cross_entropy
@@ -691,7 +692,9 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
         # segmentation network's final 1 x 1 convolution, UNet); tested only on this refusal's path.
         # decisions-fix-1: only where the description admits it (SPEC2_SEG_OUTPUT); every other model is refused
         # here with the words of before UNet.
-        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur):
+        # nn-layers-3d: a transposed 3-D convolution is a learned projection too (as nnc_is_projection says of the
+        # 2-D one), tested on this refusal path only
+        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur) and not _has_kind(s.kinds, LAYER_CONV_TRANSPOSE3D):
             raise Error("model: add at least one Linear layer")
     # lm_head (lane neural-blocks-3-lm): a final lm_head gives every position's logits, (length, vocab) per
     # sample; the outputs are that sample flat (n_samples, length * vocab), in the layer's row-major order
@@ -2306,11 +2309,18 @@ def model_ctc_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
 
 # nn-unet-2 begin
 def model_seg_output(kind: Int, shape: ShapeN) -> Bool:
-    """True for a model output that is a convolution's (C, *spatial) logits: the final layer is a conv1d, conv2d
-    or conv3d (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial
-    axes. nn-3d-infer: conv3d is tested last, so a conv2d or conv1d output makes the compares of before; every
-    other caller is on a refusal path (parse_model_v2) or runs once per call (the dice fit check, OUT_SEG_ARGMAX)."""
+    """True for a model output that is a convolution's (C, *spatial) logits: the final layer is a conv1d or conv2d
+    (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial axes."""
+    # nn-layers-3d: conv3d last, so a conv2d or conv1d output does the same two compares as before
     return (kind == LAYER_CONV2D or kind == LAYER_CONV1D or kind == LAYER_CONV3D) and shape.ndim >= 2
+
+
+def _has_kind(kinds: List[Int], kind: Int) -> Bool:
+    """True when a layer of the description has this code (parse_model_v2's refusal path only)."""
+    for k in kinds:  # driver-loop: over the model's layers (description metadata), on a refusal path
+        if k == kind:
+            return True
+    return False
 
 
 def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:

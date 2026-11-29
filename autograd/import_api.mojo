@@ -57,6 +57,9 @@ from autograd.nn_scatter import NnScatterRules
 # nn-blocks-qkv begin: Session.attention's masked softmax tags (202, 203), known to every backward
 from autograd.nn_qkv_rules import QkvRules
 # nn-blocks-qkv end
+# scvi-1 begin: lgamma / digamma and the count log-likelihoods' tags (204, 205), known to every backward
+from autograd.special_api import SpecialRules
+# scvi-1 end
 from autograd.import_ops import (
     OP_IMP_UNARY_FWD, OP_IMP_UNARY_VJP, OP_IMP_BIN_FWD, OP_IMP_BIN_VJP, OP_IMP_ARGMAX,
     OP_IMP_PAD, OP_IMP_PAD_VJP, OP_IMP_SCAN_TOTALS, OP_IMP_SCAN_FINAL, OP_IMP_FLAT_IDS,
@@ -75,6 +78,7 @@ comptime IMP_TAG_CUMSUM = 197
 # 198..201 autograd/nn_scatter.mojo (NnScatterRules), 202..203 autograd/nn_qkv_rules.mojo (QkvRules): lane
 # nn-blocks' backward rules, placed in this range so ImportRules reaches them only where an import tag never goes
 # (after the import tags' own compares, inside the range), and every other node pays nothing for them.
+# 204..205 autograd/special_api.mojo (SpecialRules, lane scvi-1), placed the same way after QkvRules.
 
 
 # ---------------------------------------------------------------- shapes
@@ -675,7 +679,8 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             # nn-blocks: the two owns tests come after every import tag's compare
             return (tag == IMP_TAG_UNARY or tag == IMP_TAG_BINARY or tag == IMP_TAG_EXPAND
                     or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM
-                    or NnScatterRules.owns(tag) or QkvRules.owns(tag))
+                    or NnScatterRules.owns(tag) or QkvRules.owns(tag)
+                    or SpecialRules.owns(tag))  # scvi-1: after every older tag's test
         return RankNRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -745,6 +750,11 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 QkvRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
                 return
             # nn-blocks-qkv end
+            # scvi-1 begin: lgamma / digamma and the count log-likelihoods (tags 204, 205)
+            if SpecialRules.owns(tag):
+                SpecialRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
+            # scvi-1 end
             raise Error("import rules: unknown tag")
         else:
             RankNRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)

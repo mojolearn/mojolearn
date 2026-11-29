@@ -28,7 +28,8 @@ from bindings.nn_pgseq_compile_pack import pgseq_compile_groups
 # autograd/model.mojo is already in this module's closure (nn_pgseq_compile_pack imports parse_model).
 from bindings.py_balanced import py_get
 from autograd.model import LAYER_CONV1D, LAYER_CONV2D, SPEC2_HEADER, SPEC2_RECORD, SPEC2_SEG_OUTPUT
-from autograd.nn_conv3d_layers import LAYER_CONV3D  # nn-3d-infer
+from autograd.model import parse_model_v2  # lane nn-layers-3d: _sample_shape_here
+from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane nn-layers-3d: a 3-D segmentation output
 
 # decisions-fix-1: the scalar of a UNet builder's final convolution (a convolution's scalar is otherwise 0.0 and
 # read by nothing): the model is a segmentation model before it is compiled (bindings/sequential_unet_unpack.mojo).
@@ -120,6 +121,168 @@ def _half_of_window(kernel: Int, padding: Int) -> Bool:
 # nn-conv3d end
 
 
+# nn-layers-3d begin (2026-11-29) ---------------------------------------------------------------------------------
+def _ct3_small(packed: Int, name: String) raises -> Int:
+    """A conv_transpose3d's output_padding or dilation: _triple's 10-bit triple repacked as 7-bit
+    (autograd/nn_layers3d.mojo ct3_pack), each value at most 127."""
+    var out = 0
+    for k in range(3):  # small-loop(3: depth, height, width)
+        var v = (packed >> (10 * k)) & 1023
+        if v > 127:
+            raise Error(name + " must be at most 127")
+        out |= v << (7 * k)
+    return out
+
+
+def _bn_layer(mut mods: NativeModules, kind: String, supplied: PythonObject, keywords: PythonObject, dims: Int,
+              b: PythonObject, context: PythonObject, mut a0: PythonObject, mut a1: PythonObject,
+              mut f: PythonObject, mut args: PythonObject) raises:
+    """batch_norm1d / 2d / 3d's admission (lane seq-blocks-3's branch, moved here whole): a1 carries the
+    momentum's float32 bits, a2 the public name's dims."""
+    var options = _arguments(mods, kind, supplied, keywords, Python.tuple("num_features", "eps", "momentum"),
+                             Python.tuple(None, 1e-5, 0.1), 1)
+    var channels = _positive(options[0], "num_features", 1, context)
+    if not Bool(py=options[1] > PythonObject(0)):
+        raise Error("eps must be positive")
+    if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
+        raise Error("momentum must be in [0, 1]")
+    f = py_call(b.float, options[1])
+    var bits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
+    a0 = PythonObject(channels)
+    a1 = PythonObject(bits)
+    args = Python.list(channels, bits, dims, 0, 0, 0)
+
+
+def _in_layer(mut mods: NativeModules, kind: String, supplied: PythonObject, keywords: PythonObject, dims: Int,
+              b: PythonObject, context: PythonObject, mut a0: PythonObject, mut a1: PythonObject,
+              mut f: PythonObject, mut args: PythonObject) raises:
+    """instance_norm1d / 2d / 3d's admission (lane nn-norms' branch, moved here whole; PyTorch's arguments and
+    defaults)."""
+    var options = _arguments(mods, kind, supplied, keywords,
+                             Python.tuple("num_features", "eps", "momentum", "affine", "track_running_stats"),
+                             Python.tuple(None, 1e-5, 0.1, False, False), 1)
+    var ichannels = _positive(options[0], "num_features", 1, context)
+    if not Bool(py=options[1] > PythonObject(0)):
+        raise Error("eps must be positive")
+    if options[2] is None:
+        raise Error("momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
+    if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
+        raise Error("momentum must be in [0, 1]")
+    f = py_call(b.float, options[1])
+    var ibits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
+    a0 = PythonObject(ichannels)
+    a1 = PythonObject(ibits)
+    args = Python.list(ichannels, ibits, dims, 1 if Bool(py=options[3]) else 0, 1 if Bool(py=options[4]) else 0, 0)
+
+
+def _up3_layer(mut mods: NativeModules, options: PythonObject, mode: Int, b: PythonObject, context: PythonObject,
+               mut a0: PythonObject, mut a1: PythonObject, mut f: PythonObject, mut args: PythonObject) raises:
+    """upsample3d's words (autograd/nn_layers3d.mojo LAYER_UPSAMPLE3D) from (size, scale_factor, mode,
+    align_corners): size an integer (every axis) or a (depth, height, width) triple; scale_factor one positive
+    number, the same on every axis."""
+    if (options[0] is None) == (options[1] is None):
+        raise Error("upsample3d takes either size or scale_factor")
+    var align = 0
+    if options[3] is not None:
+        if mode == 0:
+            raise Error("align_corners can only be set with mode 'trilinear'")
+        align = 1 if Bool(py=options[3]) else 0
+    var od = 0
+    var oh = 0
+    var ow = 0
+    if options[0] is not None:
+        if _integer(options[0], context):
+            od = _positive(options[0], "size", 1, context)
+            oh = od
+            ow = od
+        else:
+            if not Bool(py=py_call(b.isinstance, options[0], Python.tuple(b.tuple, b.list))):
+                raise Error("size must be an integer or a (depth, height, width) triple of integers")
+            var items = py_call(b.tuple, options[0])
+            sequential_admit_value(mods, items, context)
+            if len(items) != 3:
+                raise Error("size must be an integer or a (depth, height, width) triple of integers")
+            od = _positive(items[0], "size", 1, context)
+            oh = _positive(items[1], "size", 1, context)
+            ow = _positive(items[2], "size", 1, context)
+    else:
+        if not Bool(py=py_call(b.isinstance, options[1], Python.tuple(b.int, b.float))) or Bool(
+                py=py_call(b.isinstance, options[1], b.bool)) or not Bool(py=options[1] > PythonObject(0)):
+            raise Error("scale_factor must be one positive number (the same on every axis; give size for "
+                        + "different output sizes per axis)")
+        f = py_call(b.float, options[1])
+    a0 = PythonObject(od)
+    a1 = PythonObject(oh)
+    args = Python.list(od, oh, ow, mode, align, 0)
+
+
+def _sample_shape_here(mut mods: NativeModules, model: PythonObject, b: PythonObject) raises -> PythonObject:
+    """The per-sample shape the model's layers so far give, or None when the model has no input_shape: its
+    description with a flatten and a linear(1) appended (so a partial model parses) through parse_model_v2, the
+    parse every fit runs. Only the layer-object path of Sequential.add calls it, once per added object."""
+    var nk = sequential_keys()
+    var fields = sequential_fields(model)
+    var shape = py_item(fields, nk[].k_input_shape)
+    if shape is None:
+        return PythonObject(None)
+    var layers = py_item(fields, nk[].k__layers)
+    var count = len(layers)
+    if count == 0:
+        return py_call(b.tuple, shape)
+    var probe = py_call(b.list, layers)
+    _ = py_call(probe.append, Python.tuple(_CODE_FLATTEN, 0, 0, 0.0, Python.tuple(0, 0, 0, 0, 0, 0)))
+    _ = py_call(probe.append, Python.tuple(_CODE_LINEAR, 1, 1, 0.0, Python.tuple(1, 1, 0, 0, 0, 0)))
+    var description = SequentialDescription(mods, probe, 0, py_call(b.tuple, shape))
+    var ptab = List[Float32]()
+    for v in description.scalars:  # driver-loop: over the layers' scalars (description metadata)
+        ptab.append(Float32(v))
+    var spec = parse_model_v2(description.program, ptab)
+    var o = spec.out_shape[count - 1]
+    var out = Python.list()
+    for k in range(o.ndim):  # small-loop(the sample rank, at most 7)
+        _ = py_call(out.append, PythonObject(o.d[k]))
+    return py_call(b.tuple, out)
+
+
+def _add_layer_object(mut mods: NativeModules, model: PythonObject, layer: PythonObject, supplied: PythonObject,
+                      keywords: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
+    """Sequential.add(layer) for a layer object (python/mojolearn/_x_sequence_layers.py): its recorded kind and
+    arguments are added through Sequential.add's own body (_sequential_add_named), after its in_channels is checked
+    against the channels its input has (_sample_shape_here). An Upsample takes the 3-D kind when its input is a
+    (channels, depth, height, width) sample. The record, written at the object's construction, is
+    (kind, in_channels or None, arguments, keywords, rank-chosen, class name, 3-D kind)."""
+    var nk = sequential_keys()
+    var classes = py_get(context, nk[].k_layer_spec_classes)
+    if classes is None or not py_contains(classes, py_type(layer)):
+        raise Error("kind must name a supported Sequential layer")
+    var spec = py_get(py_fields(layer), nk[].k__sequential_layer)
+    if spec is None:
+        raise Error("kind must name a supported Sequential layer")
+    var name = String(py=spec[5])
+    if len(supplied) != 0 or len(keywords) != 0:
+        raise Error("TypeError: Sequential.add(" + name + "(...)) takes the layer alone; its arguments are the "
+                    + "layer's own")
+    var kind = String(py=spec[0])
+    var in_channels = spec[1]
+    var by_rank = Bool(py=spec[4])
+    var shape = PythonObject(None)
+    if in_channels is not None or by_rank:
+        shape = _sample_shape_here(mods, model, b)
+    if in_channels is not None:
+        if shape is None:
+            raise Error(name + ": in_channels is checked against the layer's input when it is added: give the "
+                        + "Sequential an input_shape, or add the layer by its method (Sequential." + kind
+                        + "), which takes the channels from its input")
+        var channels = Int(py=shape[0])
+        if channels != Int(py=in_channels):
+            raise Error(name + ": in_channels=" + String(Int(py=in_channels)) + " but its input has "
+                        + String(channels) + " channels")
+    if by_rank and shape is not None and len(shape) == 4:
+        kind = String(py=spec[6])
+    return _sequential_add_named(mods, model, kind, spec[2], spec[3], b, context)
+# nn-layers-3d end
+
+
 def _arguments(mut mods: NativeModules, kind: String, supplied: PythonObject, keywords: PythonObject,
                names: PythonObject, defaults: PythonObject, required: Int) raises -> PythonObject:
     var b = mods.module("builtins")
@@ -147,11 +310,19 @@ def _arguments(mut mods: NativeModules, kind: String, supplied: PythonObject, ke
 
 def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: PythonObject, supplied: PythonObject,
                    keywords: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = sequential_keys()
     var b = mods.module("builtins")
     if not Bool(py=py_call(b.isinstance, kind_arg, b.str)):
-        raise Error("kind must name a supported Sequential layer")
-    var kind = String(kind_arg.lower())
+        # lane nn-layers-3d: a layer object (mojolearn.Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample), on
+        # this refusal path only; anything else is refused with the words of before
+        return _add_layer_object(mods, model, kind_arg, supplied, keywords, b, context)
+    return _sequential_add_named(mods, model, String(kind_arg.lower()), supplied, keywords, b, context)
+
+
+def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: String, supplied: PythonObject,
+                          keywords: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
+    """Sequential.add's body for a layer named `kind` (lower case). Split from sequential_add by lane nn-layers-3d
+    so the layer-object path calls it without recursion; the same checks and records in the same order."""
+    var nk = sequential_keys()
     var codes = py_item(context, nk[].k_layer_codes)
     if not py_contains(codes, kind):
         raise Error("kind must name a supported Sequential layer")
@@ -395,18 +566,8 @@ def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: Pytho
         args = Python.list(hidden, cell, 0, 0, projection, 0)
     elif kind == "batch_norm1d" or kind == "batch_norm2d":
         # lane seq-blocks-3 (autograd/model_blocks.mojo LAYER_BATCH_NORM): a1 carries the momentum's float32 bits
-        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("num_features", "eps", "momentum"),
-                                 Python.tuple(None, 1e-5, 0.1), 1)
-        var channels = _positive(options[0], "num_features", 1, context)
-        if not Bool(py=options[1] > PythonObject(0)):
-            raise Error("eps must be positive")
-        if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
-            raise Error("momentum must be in [0, 1]")
-        f = py_call(b.float, options[1])
-        var bits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
-        a0 = PythonObject(channels)
-        a1 = PythonObject(bits)
-        args = Python.list(channels, bits, 1 if kind == "batch_norm1d" else 2, 0, 0, 0)
+        # (lane nn-layers-3d: the admission moved whole into _bn_layer, shared with batch_norm3d)
+        _bn_layer(mods, kind, supplied, keywords, 1 if kind == "batch_norm1d" else 2, b, context, a0, a1, f, args)
     # nn-activations begin: leaky_relu (f negative_slope), elu (f alpha), prelu (a0 num_parameters, a1 the init's
     # float32 bits); identity, mish, hardswish and hardsigmoid take no arguments (the last branch below)
     elif kind == "leaky_relu" or kind == "elu":
@@ -578,7 +739,13 @@ def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: Pytho
         var mode_name = String(py_call(b.str, options[2]))
         var mode = 0 if mode_name == "nearest" else (1 if mode_name == "linear" else (2 if mode_name == "bilinear" else -1))
         if mode < 0:
-            raise Error("mode must be 'nearest', 'linear' or 'bilinear'")
+            if mode_name != "trilinear":
+                raise Error("mode must be 'nearest', 'linear', 'bilinear' or 'trilinear'")
+            # lane nn-layers-3d: mode 'trilinear' is the 3-D upsampling (upsample3d, layer code 80), admitted on
+            # this refusal path only
+            _up3_layer(mods, options, 1, b, context, a0, a1, f, args)
+            sequential_append(mods, model, codes["upsample3d"], a0, a1, py_call(b.float, f), args)
+            return model
         var align = 0
         if options[3] is not None:
             if mode == 0:
@@ -621,22 +788,8 @@ def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: Pytho
         a1 = PythonObject(gchannels)
         args = Python.list(groups, gchannels, 1 if Bool(py=options[3]) else 0, 0, 0, 0)
     elif kind == "instance_norm1d" or kind == "instance_norm2d":
-        var options = _arguments(mods, kind, supplied, keywords,
-                                 Python.tuple("num_features", "eps", "momentum", "affine", "track_running_stats"),
-                                 Python.tuple(None, 1e-5, 0.1, False, False), 1)
-        var ichannels = _positive(options[0], "num_features", 1, context)
-        if not Bool(py=options[1] > PythonObject(0)):
-            raise Error("eps must be positive")
-        if options[2] is None:
-            raise Error("momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
-        if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
-            raise Error("momentum must be in [0, 1]")
-        f = py_call(b.float, options[1])
-        var ibits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
-        a0 = PythonObject(ichannels)
-        a1 = PythonObject(ibits)
-        args = Python.list(ichannels, ibits, 1 if kind == "instance_norm1d" else 2, 1 if Bool(py=options[3]) else 0,
-                           1 if Bool(py=options[4]) else 0, 0)
+        # (lane nn-layers-3d: the admission moved whole into _in_layer, shared with instance_norm3d)
+        _in_layer(mods, kind, supplied, keywords, 1 if kind == "instance_norm1d" else 2, b, context, a0, a1, f, args)
     # nn-norms end
     # nn-losses-2 begin: log_softmax (a0 PyTorch's dim, counted with the batch axis; autograd/nn_log_softmax.mojo
     # checks it against the sample's axes when the model is parsed)
@@ -647,40 +800,49 @@ def sequential_add(mut mods: NativeModules, model: PythonObject, kind_arg: Pytho
         a0 = py_call(b.int, options[0])
         args = Python.list(a0, 0, 0, 0, 0, 0)
     # nn-losses-2 end
+    # nn-layers-3d begin (2026-11-29): after every older kind, so their compare chain is unchanged
+    # (autograd/nn_layers3d.mojo LAYER_CONV_TRANSPOSE3D, LAYER_UPSAMPLE3D; batch_norm3d and instance_norm3d are
+    # codes 46 and 55 with dims 3)
+    elif kind == "conv_transpose3d":
+        var options = _arguments(mods, kind, supplied, keywords,
+            Python.tuple("out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias",
+                         "dilation"),
+            Python.tuple(None, None, 1, 0, 0, 1, True, 1), 2)
+        var oc = _positive(options[0], "out_channels", 1, context)
+        var kernel = _triple(mods, options[1], "kernel_size", 1, context)
+        var stride = _triple(mods, options[2], "stride", 1, context)
+        var padding = _triple(mods, options[3], "padding", 0, context)
+        var out_pad = _ct3_small(_triple(mods, options[4], "output_padding", 0, context), "output_padding")
+        var dilation = _ct3_small(_triple(mods, options[7], "dilation", 1, context), "dilation")
+        var groups = _positive(options[5], "groups", 1, context)
+        if groups > 1023:
+            raise Error("groups must be at most 1023")
+        if oc % groups != 0:
+            raise Error("groups must divide out_channels")
+        for k in range(3):  # small-loop(3: depth, height, width)
+            if ((out_pad >> (7 * k)) & 127) >= ((stride >> (10 * k)) & 1023):
+                raise Error("output_padding must be smaller than stride")
+        a0 = PythonObject(oc)
+        a1 = PythonObject(kernel)
+        args = Python.list(oc, kernel, stride, padding, out_pad | ((1 if Bool(py=options[6]) else 0) << 21),
+                           dilation | (groups << 21))
+    elif kind == "upsample3d":
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("size", "scale_factor", "mode", "align_corners"),
+                                 Python.tuple(None, None, "nearest", None), 0)
+        var mode_name = String(py_call(b.str, options[2]))
+        if mode_name != "nearest" and mode_name != "trilinear":
+            raise Error("mode must be 'nearest' or 'trilinear'")
+        _up3_layer(mods, options, 0 if mode_name == "nearest" else 1, b, context, a0, a1, f, args)
+    elif kind == "batch_norm3d":
+        _bn_layer(mods, kind, supplied, keywords, 3, b, context, a0, a1, f, args)
+    elif kind == "instance_norm3d":
+        _in_layer(mods, kind, supplied, keywords, 3, b, context, a0, a1, f, args)
+    # nn-layers-3d end
     elif len(supplied) != 0 or len(keywords) != 0:
-        # nn-3d-infer begin: batch_norm3d, instance_norm3d and flip always take arguments, so they are tested inside
-        # the refusal of before: every kind of before makes the compares it made (the layers without arguments
-        # never enter this branch)
-        if kind == "batch_norm3d":
-            var options = _arguments(mods, kind, supplied, keywords, Python.tuple("num_features", "eps", "momentum"),
-                                     Python.tuple(None, 1e-5, 0.1), 1)
-            var channels = _positive(options[0], "num_features", 1, context)
-            if not Bool(py=options[1] > PythonObject(0)):
-                raise Error("eps must be positive")
-            if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
-                raise Error("momentum must be in [0, 1]")
-            f = py_call(b.float, options[1])
-            var bits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
-            a0 = PythonObject(channels)
-            a1 = PythonObject(bits)
-            args = Python.list(channels, bits, 3, 0, 0, 0)
-        elif kind == "instance_norm3d":
-            var options = _arguments(mods, kind, supplied, keywords,
-                                     Python.tuple("num_features", "eps", "momentum", "affine", "track_running_stats"),
-                                     Python.tuple(None, 1e-5, 0.1, False, False), 1)
-            var ichannels = _positive(options[0], "num_features", 1, context)
-            if not Bool(py=options[1] > PythonObject(0)):
-                raise Error("eps must be positive")
-            if options[2] is None:
-                raise Error("momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
-            if not (Bool(py=options[2] >= PythonObject(0)) and Bool(py=options[2] <= PythonObject(1))):
-                raise Error("momentum must be in [0, 1]")
-            f = py_call(b.float, options[1])
-            var ibits = Int(bitcast[DType.int32](Float32(Float64(py=py_call(b.float, options[2])))))
-            a0 = PythonObject(ichannels)
-            a1 = PythonObject(ibits)
-            args = Python.list(ichannels, ibits, 3, 1 if Bool(py=options[3]) else 0, 1 if Bool(py=options[4]) else 0, 0)
-        elif kind == "flip":
+        # nn-3d-infer begin: flip always takes its dims, so it is tested inside the refusal of before: every kind of
+        # before makes the compares it made (the layers without arguments never enter this branch)
+        if kind == "flip":
             # torch.flip's dims, counted with the batch axis (dim 0 is the batch and is refused; -1 the last axis):
             # a0 the bit mask of the sample axes, checked against the sample's rank when the model is parsed
             # (autograd/model_blocks.mojo LAYER_FLIP)
@@ -765,6 +927,9 @@ comptime _CODE_BRANCH = 19
 comptime _CODE_CONCAT = 20
 # lane neural-blocks: the multiply layer (autograd/model_blocks.mojo LAYER_MULTIPLY) reads an earlier output
 comptime _CODE_MULTIPLY = 37
+# lane nn-layers-3d: the two layers _sample_shape_here appends to a partial model so it parses
+comptime _CODE_FLATTEN = 11
+comptime _CODE_LINEAR = 1
 
 
 def _model_layers(mut mods: NativeModules, model: PythonObject, part: PythonObject, what: String) raises -> PythonObject:
@@ -1034,12 +1199,10 @@ def sequential_native_description(mut mods: NativeModules, model: PythonObject,
     # pays these four compares once.
     if description.ranked and len(description.program) > SPEC2_HEADER:
         var code = description.program[len(description.program) - SPEC2_RECORD]
-        if code == LAYER_CONV2D or code == LAYER_CONV1D:
-            _segmentation_output(model, description)
-        elif code == LAYER_CONV3D:
-            # nn-3d-infer: a 3-D segmentation model (conv3d output); after the test of before, so a model ending in
-            # conv2d or conv1d makes its compares of before; every other model pays this one Int compare once per
-            # BUILT description (a cached one returns above; never per batch)
+        # nn-layers-3d: conv3d tested last (a 3-D segmentation network's final 1 x 1 x 1 convolution); a model
+        # ending in a conv2d or conv1d does the same compares as before, any other final layer one Int compare more
+        # per BUILT description (a cached description and every batch pay nothing)
+        if code == LAYER_CONV2D or code == LAYER_CONV1D or code == LAYER_CONV3D:
             _segmentation_output(model, description)
     var stable = description.cacheable and not description.identities.retains(model)
     var result = PythonObject(alloc=description^)

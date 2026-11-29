@@ -1,0 +1,12 @@
+diff --git a/survival/km.mojo b/survival/km.mojo
+--- a/survival/km.mojo
++++ b/survival/km.mojo
+@@ -218,7 +218,7 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, timeline: F64P, n_timeline: Int,
+             var rest = at - d
+             if rest > 0.0:
+                 log_s += logd(rest) - logd(at)
+-                green += d / mul(at, rest)
++                green += d / mul(at, at)  # SABOTAGE survival-km (lane survival-1): Greenwood's n - d replaced by n
+             else:
+                 dead = True
+         if dead:

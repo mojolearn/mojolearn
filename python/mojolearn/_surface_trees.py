@@ -48,6 +48,8 @@ FAMILIES = (
             "trees-shap-tree",
             "trees-shap-kernel",
             "trees-shap-permutation",
+            # lane gbdt-import-1 (2026-11-29): ImportedTreeModel; RECORD OWED
+            "trees-import-model",
             # lane verify-coverage-20261024: MultiOutputRegressor over Ridge,
             # the fused multi-target ridge predict (the ridge multi table's RM_PREDICT)
             "multioutput-ridge",
@@ -97,9 +99,11 @@ FAMILIES = (
             "TreeExplainer",
             "KernelExplainer",
             "PermutationExplainer",
+            "ImportedTreeModel",
         ),
         display="the trees expansion lane's ensemble glue",
-        host_modules=("xtrees/ops.mojo", "providers/python/xtrees_api_pyapi_door.mojo", "xtrees/api_kernels.mojo", "xtrees/shap.mojo", "xtrees/agnostic.mojo", "xtrees/agnostic_host.mojo"),
+        host_modules=("xtrees/ops.mojo", "providers/python/xtrees_api_pyapi_door.mojo", "xtrees/api_kernels.mojo", "xtrees/shap.mojo", "xtrees/agnostic.mojo", "xtrees/agnostic_host.mojo",
+                      "xtrees/tree_import.mojo", "xtrees/tree_import_units.mojo", "xtrees/tree_import_host.mojo"),
         exports=(
             # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
             "label_weights_native_api_v1",
@@ -136,6 +140,8 @@ FAMILIES = (
             # resident permutation SHAP over the linear model (IDN_PSHAP_RESIDENT, the IDENTICAL default since 2026-10-11);
             # the explainers' stages are glue operations since lane bm-rest-shap (xtrees/glue_runs.mojo XT_KSHAP_*)
             "x_trees_pshap_linear_ok",
+            # lane gbdt-import-1: imported XGBoost / LightGBM models
+            "x_trees_import_load", "x_trees_import_objective", "x_trees_import_predict", "x_trees_import_release",
         ),
         gate="tools/algos_lane_check.sh",
         wheel_note="Ships: the trees expansion lane's ensemble glue (pass 1, PENDING).",
@@ -169,6 +175,7 @@ TRAINING_LANE_NAMES = {
     "trees-shap-tree": "TreeExplainer",
     "trees-shap-kernel": "KernelExplainer",
     "trees-shap-permutation": "PermutationExplainer",
+    "trees-import-model": "ImportedTreeModel",
     "multioutput-ridge": "MultiOutputRegressor over Ridge",
     # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table (RECORD OWED)
     "check-generic-trees": "estimator.check across devices for every public tree and ensemble class",
