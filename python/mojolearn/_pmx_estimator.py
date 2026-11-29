@@ -447,7 +447,10 @@ class NonlinearMixedEffects:
         ``eta_model``, ``error``, ``covariates``, and the bounds and FIX of
         ``$THETA``, ``$OMEGA`` and ``$SIGMA``: ``theta_bounds``,
         ``theta_fixed``, ``covariate_bounds``, ``covariate_fixed``,
-        ``omega_fixed``, ``sigma_fixed``) cannot be given. A covariate factor
+        ``omega_fixed``, ``sigma_fixed``; and ``parameterization`` for TRANS1
+        rate constants, ``dose_parameters`` for ``ALAG1`` / ``F1`` defined in
+        ``$PK``) cannot be given. ``W = THETA(a) + THETA(b)*F`` with
+        ``$SIGMA 1 FIX`` is ``error='combined1'``. A covariate factor
         with a numeric exponent (``(WT/70)**0.75``, or ``THETA(1)*WGT``) is a
         power effect with that exponent fixed.
 

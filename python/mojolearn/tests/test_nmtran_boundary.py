@@ -74,7 +74,7 @@ def test_read_from_a_file(tmp_path):
     ("$SUBROUTINES ADVAN1 TRANS2", "$SUBROUTINES ADVAN13 TOL=9", "ADVAN13"),
     ("  Y = F*(1+EPS(1))", "  Y = LOG(F) + EPS(1)", "log-transformed"),
     ("  S1 = V", "  S1 = V/1000", "scale"),
-    ("  S1 = V", "  S1 = V\n  ALAG1 = THETA(4)", "lag time"),
+    ("  S1 = V", "  S1 = V\n  ALAG2 = THETA(4)", "lag time"),  # lane pmx-gaps-2: ALAG1 maps; other compartments not
     ("$PK", "$PRED", "PRED"),
     ("$COVARIANCE", "$NONSENSE", "NONSENSE"),
 ])
@@ -102,6 +102,19 @@ def test_bounds_and_fix_become_estimator_values():
     assert m.covariate_fixed == [True]
     with pytest.raises(TypeError, match="set by the control stream"):
         pmx.NonlinearMixedEffects.from_nmtran(STREAM, theta_fixed=[True, False])
+
+
+def test_lag_bioavailability_and_sd_sum_error():
+    # lane pmx-gaps-2: ALAG1 / F1 as parameters, W = THETA(a) + THETA(b)*F with $SIGMA 1 FIX
+    text = (STREAM.replace("  S1 = V", "  S1 = V\n  ALAG1 = THETA(4)*EXP(ETA(3))\n  F1 = THETA(5)")
+            .replace("$THETA (0, 2) (0, 20) 0.75", "$THETA (0, 2) (0, 20) 0.75 (0, 0.5) (0, 0.8, 1)")
+            .replace("$OMEGA 0.09 0.04", "$OMEGA 0.09 0.04 0.1")
+            .replace("  Y = F*(1+EPS(1))", "  W = THETA(6) + THETA(7)*F\n  Y = F + W*EPS(1)")
+            .replace("$SIGMA 0.01", "$THETA 0.2 0.1\n$SIGMA 1 FIX"))
+    est = pmx.read_nmtran(text)["estimator"]
+    assert est["dose_parameters"] == ["ALAG1", "F1"] and est["theta"][2:] == [0.5, 0.8]
+    assert est["eta"] == ["CL", "V", "ALAG1"] and est["theta_bounds"] == [None, None, None, (None, 1.0)]
+    assert est["error"] == "combined1" and est["sigma"] == pytest.approx([0.04, 0.01], rel=1e-12)
 
 
 def test_from_nmtran_sets_the_constructor_values():

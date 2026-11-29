@@ -37,10 +37,11 @@ comment; `&` at the end of an abbreviated-code line continues it):
                   eta_ column) or to the caller's input columns; FILE= and the format options noted
     $SIZES        noted (NONMEM's array sizes)
 A covariate factor with a numeric exponent ((COV/ref)**v, COV/ref, COV alone as in THETA(1)*WGT) is a power effect
-with its exponent fixed (lane pmx-gaps-2). Everything else is refused with its record, line number and text. What the
-estimator cannot hold (an OMEGA block over some of the ETAs, an IF branch's THETA fixed alone, a lag time,
-bioavailability other than 1, the log-transformed-both-sides error, ODE models) is refused BY NAME, never
-approximated.
+with its exponent fixed; TRANS1 with the rate constants as parameters is parameterization='rate'; ALAG1 and F1
+defined as parameters are dose_parameters; W = THETA(a) + THETA(b)*F is error='combined1' (lane pmx-gaps-2).
+Everything else is refused with its record, line number and text. What the estimator cannot hold (an OMEGA block over
+some of the ETAs, an IF branch's THETA fixed alone, a lag time or bioavailability of another compartment, the
+log-transformed-both-sides error, ODE models) is refused BY NAME, never approximated.
 
 COST: none for any existing estimator call. This module runs only inside the three NM-TRAN operations of the door
 and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse and one report). No loop over data.
@@ -201,6 +202,8 @@ struct NmModel(Copyable, Movable):
     var om_fixed: List[Bool]         # per estimated ETA (a diagonal OMEGA)
     var om_block_fixed: Bool         # the whole OMEGA (a fixed full block)
     var sg_fixed: List[Bool]         # per estimator sigma
+    var dose_alag: Bool              # $PK defines ALAG1 as a parameter (the estimator's dose_parameters)
+    var dose_f: Bool                 # $PK defines F1 as a parameter
     var cc_label: List[String]       # the COV columns, in order: label, $INPUT column, indicator value
     var cc_source: List[String]
     var cc_has_eq: List[Bool]
@@ -317,6 +320,8 @@ struct NmModel(Copyable, Movable):
         self.om_fixed = List[Bool]()
         self.om_block_fixed = False
         self.sg_fixed = List[Bool]()
+        self.dose_alag = False
+        self.dose_f = False
         self.cc_label = List[String]()
         self.cc_source = List[String]()
         self.cc_has_eq = List[Bool]()
@@ -1164,6 +1169,7 @@ struct _Pk(Movable):
     var den: List[Int]
     var wadd: List[Int]
     var wprop: List[Int]
+    var wsum: List[Bool]             # lane pmx-gaps-2: W = THETA(a) + THETA(b)*F (the sds add: 'combined1')
     var e_sym: List[Int]
     var e_kind: List[Int]
     var e_theta: List[Int]
@@ -1198,6 +1204,7 @@ struct _Pk(Movable):
         self.den = List[Int]()
         self.wadd = List[Int]()
         self.wprop = List[Int]()
+        self.wsum = List[Bool]()
         self.e_sym = List[Int]()
         self.e_kind = List[Int]()
         self.e_theta = List[Int]()
@@ -1233,6 +1240,7 @@ def _sym(mut pk: _Pk, name: String, kind: Int, line: Int) -> Int:
     pk.den.append(-1)
     pk.wadd.append(0)
     pk.wprop.append(0)
+    pk.wsum.append(False)
     return len(pk.name) - 1
 
 
@@ -1523,12 +1531,18 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
         if a.kind[r] == N_NUM and a.val[r] == Float64(1.0):
             m.notes.append(lhs + " = 1 is the catalogue's bioavailability (line " + String(line + 1) + ")")
             return
-        _refuse(m, line, "bioavailability " + lhs + " other than 1 is not built in the estimator")
+        # lane pmx-gaps-2: F1 as a parameter (dose_parameters, resolved as a role in `_resolve`)
+        if lb[1] != 49:
+            _refuse(m, line, "bioavailability " + lhs + " other than 1 is not built in the estimator (only F1, of "
+                    "doses into compartment 1, as an estimated parameter)")
     if _starts(lhs, String("ALAG")) and len(lb) == 5 and _is_digit(lb[4]):
         if a.kind[r] == N_NUM and a.val[r] == Float64(0.0):
             m.notes.append(lhs + " = 0 is the catalogue's lag time (line " + String(line + 1) + ")")
             return
-        _refuse(m, line, "a lag time " + lhs + " is not built in the estimator")
+        # lane pmx-gaps-2: ALAG1 as a parameter (dose_parameters)
+        if lb[4] != 49:
+            _refuse(m, line, "a lag time " + lhs + " is not built in the estimator (only ALAG1, of doses into "
+                    "compartment 1, as an estimated parameter)")
     if len(lb) == 2 and (lb[0] == 82 or lb[0] == 68) and _is_digit(lb[1]):
         _refuse(m, line, "a modelled infusion rate or duration (" + lhs + ") is not built in the estimator")
     # NAME = another parameter or typical value (V = VC)
@@ -1808,6 +1822,30 @@ def _error_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, lin
             var s = _sym(pk, lhs, SY_W, line)
             pk.wadd[s] = add
             pk.wprop[s] = prop
+            return
+    # lane pmx-gaps-2: W = THETA(a) + THETA(b)*F (either order): the standard deviations add ('combined1')
+    if a.kind[r] == N_ADD:
+        var p = a.l[r]
+        var q = a.r[r]
+        var add = 0
+        var prop = 0
+        for side in range(2):  # cpu-route: the sum's two terms
+            var x = p if side == 0 else q
+            var y = q if side == 0 else p
+            if a.kind[x] == N_THETA and a.kind[y] == N_MUL:
+                if a.kind[a.l[y]] == N_THETA and _is_f(pk, a, a.r[y]):
+                    add = a.idx[x]
+                    prop = a.idx[a.l[y]]
+                elif a.kind[a.r[y]] == N_THETA and _is_f(pk, a, a.l[y]):
+                    add = a.idx[x]
+                    prop = a.idx[a.r[y]]
+            if add != 0:
+                break
+        if add != 0 and prop != 0:
+            var s = _sym(pk, lhs, SY_W, line)
+            pk.wadd[s] = add
+            pk.wprop[s] = prop
+            pk.wsum[s] = True
             return
     # IRES = DV - IPRED, IWRES = IRES / W or (DV - IPRED) / W
     if a.kind[r] == N_SUB and a.kind[a.l[r]] == N_VAR and a.name[a.l[r]] == "DV" and _is_f(pk, a, a.r[r]):
@@ -2725,6 +2763,25 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                         "by a recognised form")
             theirs[k] = pk.name[s]
         m.nm_param_names = theirs.copy()
+    # lane pmx-gaps-2: ALAG1 and F1 defined as parameters ($PK ALAG1 = THETA(i)*EXP(ETA(j)) ...) are the estimator's
+    # dose_parameters, structural parameters after the model's own (ALAG1 first)
+    for which in range(2):  # cpu-route: the two dose parameters
+        var nm = String("ALAG1") if which == 0 else String("F1")
+        if _lookup(pk, nm) < 0:
+            continue
+        var ds = _role_symbol(m, pk, nm)
+        if ds < 0 or (pk.kind[ds] != SY_TV and pk.kind[ds] != SY_PARAM):
+            _refuse(m, pk.line[_lookup(pk, nm)], nm + " is not a parameter defined by a recognised form")
+        ours.append(nm)
+        theirs.append(nm)
+        role_sym.append(ds)
+        if which == 0:
+            m.dose_alag = True
+        else:
+            m.dose_f = True
+    kk = len(ours)
+    m.param_names = ours.copy()
+    m.nm_param_names = theirs.copy()
     # the scale: the central volume
     var central = 2 if oral else 1
     var vc = 2 if oral else 1
@@ -3041,6 +3098,10 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             m.sigma.append(v * v * m.w_s)
         m.error_word = String("combined") if (add != 0 and prop != 0) else (
             String("additive") if add != 0 else String("proportional"))
+        if pk.wsum[w]:
+            # lane pmx-gaps-2: W = THETA(a) + THETA(b)*F, sd = sqrt(SIGMA) (THETA(a) + THETA(b) F): the estimator's
+            # 'combined1' with sigma = [THETA(a)**2 SIGMA, THETA(b)**2 SIGMA] (the same squares as above)
+            m.error_word = String("combined1")
         # lane pmx-gaps-2: a W THETA FIX holds its residual variance (sigma_fixed)
         m.sg_fixed = List[Bool]()
         if add != 0:

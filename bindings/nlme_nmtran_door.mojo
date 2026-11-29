@@ -150,6 +150,16 @@ def _estimator_kwargs(m: NmModel) raises -> PythonObject:
     else:
         _set(d, "omega_fixed", _flags_object(m.om_fixed))
     _set(d, "sigma_fixed", _flags_object(m.sg_fixed))
+    # lane pmx-gaps-2: $PK ALAG1 / F1 as parameters -> dose_parameters (None when the stream has neither)
+    if m.dose_alag or m.dose_f:
+        var dp = Python.list()
+        if m.dose_alag:
+            dp.append(PythonObject("ALAG1"))
+        if m.dose_f:
+            dp.append(PythonObject("F1"))
+        _set(d, "dose_parameters", dp)
+    else:
+        _set(d, "dose_parameters", PythonObject(None))
     _set(d, "covariance", PythonObject(m.covariance))
     _set(d, "covariance_matrix", PythonObject(m.matrix_word))
     if m.has_max_iter:
@@ -276,7 +286,7 @@ def nmtran_from(model: PythonObject, args: PythonObject) raises -> PythonObject:
     # lane pmx-gaps-2: $THETA bounds / FIX and $OMEGA / $SIGMA FIX are the stream's too
     var defined: List[String] = ["model", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates",
                                  "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
-                                 "sigma_fixed", "parameterization"]
+                                 "sigma_fixed", "parameterization", "dose_parameters"]
     var pkeys = py_call(b.list, params)
     for i in range(_nm_len(pkeys)):  # driver-loop: over the keyword parameters (once per call)
         var key = py_item(pkeys, PythonObject(i))

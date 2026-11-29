@@ -325,6 +325,36 @@ $ESTIMATION METHOD=1 INTERACTION
     require(m.eta_names[0] == "KA" and m.eta_names[1] == "K", "etas")
 
 
+def test_lag_bioavailability_and_sd_sum_mapped() raises:
+    # lane pmx-gaps-2: ALAG1 / F1 as parameters -> dose_parameters; W = THETA(a) + THETA(b)*F -> 'combined1'
+    var text = String("""$PROBLEM lag, bioavailability and an sd-sum error (written for this check)
+$INPUT ID TIME AMT DV
+$DATA lag.csv IGNORE=@
+$SUBROUTINES ADVAN2 TRANS2
+$PK
+  KA = THETA(1)
+  CL = THETA(2)*EXP(ETA(1))
+  V = THETA(3)
+  ALAG1 = THETA(4)*EXP(ETA(2))
+  F1 = THETA(5)
+  S2 = V
+$ERROR
+  IPRED = F
+  W = THETA(6) + THETA(7)*IPRED
+  Y = IPRED + W*EPS(1)
+$THETA (0, 1.4) (0, 3.0) (0, 25) (0, 0.6) (0, 0.7, 1) 0.3 0.15
+$OMEGA 0.1 0.2
+$SIGMA 1 FIX
+$ESTIMATION METHOD=1 INTERACTION
+""")
+    var m = nmtran_parse(text, String(""))
+    require(m.dose_alag and m.dose_f and len(m.param_names) == 5 and m.param_names[3] == "ALAG1"
+            and m.param_names[4] == "F1", "dose parameters after the model's own")
+    require(m.theta[3] == 0.6 and m.theta[4] == 0.7 and m.t_has_hi[4] and m.t_hi[4] == 1.0, "their initial values")
+    require(m.eta_names[1] == "ALAG1", "an eta on ALAG1")
+    require(m.error_word == "combined1" and len(m.sigma) == 2, "the sd-sum W form")
+
+
 def test_bounds_and_fix_mapped() raises:
     # lane pmx-gaps-2: what the reader refused before fixed parameters existed is now the estimator's
     var t = _theo()
