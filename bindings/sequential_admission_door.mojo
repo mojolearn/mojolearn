@@ -25,6 +25,7 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_TABLE,
     SEQUENTIAL_OPN_TO,
     SEQUENTIAL_OPN_UNET,  # lane nn-unet-2
+    SEQUENTIAL_OPN_LAYER_SPEC,  # lane nn-layers-3d
 )
 from bindings.py_balanced import py_item
 
@@ -178,6 +179,16 @@ def _native_one_of(cls: PythonObject, types: List[PythonObject]) -> Bool:
     return False
 
 
+def _layer_spec_object(value: PythonObject, context: PythonObject) raises -> Bool:
+    """True for an exact Sequential layer object (lane nn-layers-3d: Conv3d, ConvTranspose2d, ConvTranspose3d,
+    Upsample, which python/mojolearn/_x_sequence_layers.py puts in the context's `layer_spec_classes`). Read only
+    on refusal paths; a context without the key (another door's) answers False."""
+    var classes = py_get(context, sequential_keys()[].k_layer_spec_classes)
+    if classes is None:
+        return False
+    return py_contains(classes, py_type(value))
+
+
 def _sequential_admit_value(mut mods: NativeModules, value: PythonObject, context: PythonObject,
                             types: _SequentialValueTypes, depth: Int) raises:
     if depth > 64:
@@ -238,6 +249,14 @@ def _sequential_admit_value(mut mods: NativeModules, value: PythonObject, contex
         # containers read only its layer list, plain tuples of ints and floats, admitted here.
         _sequential_admit_value(mods, py_item(py_fields(value), sequential_keys()[].k__layers), context, types,
                                 depth + 1)
+        return
+    # lane nn-layers-3d: an exact Sequential layer object (Sequential.add(Conv3d(...))): its door reads only its
+    # plain `_sequential_layer` record (kind, ints, tuples, a dict of scalars), admitted here. Reached only after
+    # every other type check, so every other value pays nothing new.
+    if _layer_spec_object(value, context):
+        var record = py_get(py_fields(value), sequential_keys()[].k__sequential_layer)
+        if record is not None:
+            _sequential_admit_value(mods, record, context, types, depth + 1)
         return
     mods.released()
     raise Error("TypeError: Sequential requires native input types; Python-defined protocols and subclasses are not supported")
@@ -358,6 +377,11 @@ def sequential_admit(mut mods: NativeModules, model: PythonObject, operation: In
             # field; its arguments take the walk every operation's arguments take (the end of this function).
             # Tested only on this refusal's path: every other operation pays nothing new.
             if operation == SEQUENTIAL_OPN_UNET and model is py_item(context, nk[].k_sequential_class):
+                _sequential_admit_value(mods, args, context, types, 0)
+                return
+            # lane nn-layers-3d: a layer object's construction passes the new object (an exact Conv3d,
+            # ConvTranspose2d, ConvTranspose3d or Upsample) and reads no Sequential field; on this refusal path only
+            if operation == SEQUENTIAL_OPN_LAYER_SPEC and _layer_spec_object(model, context):
                 _sequential_admit_value(mods, args, context, types, 0)
                 return
             raise Error("TypeError: Sequential requires its native public class, without Python subclass hooks")
