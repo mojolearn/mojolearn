@@ -23,7 +23,7 @@ from xtrees import shap_host as shap_cpu
 from xtrees.shap_host import shap_prepare, tree_shap_values
 from xtrees.ops import XTREES_HOST_SABOTAGE
 from xtrees import tree_import_host as import_cpu
-from bindings.x_trees_import_args import ImportPredictArgs, import_load_args
+from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_args
 
 
 def x_trees_host_numeric_mode_binding() raises -> PythonObject:

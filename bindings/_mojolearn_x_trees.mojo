@@ -18,7 +18,7 @@ from providers.python.xtrees_api_pyapi_door import register, tree_shap_cache_val
 from xtrees import shap_device as shap_dev
 from xtrees.shap_device import shap_prepare, shap_prepare_retain, tree_shap_values
 from xtrees import tree_import_device as import_dev
-from bindings.x_trees_import_args import ImportPredictArgs, import_load_args
+from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_args
 
 
 # F13 measurement audit lives in the binding used by public TreeExplainer.
