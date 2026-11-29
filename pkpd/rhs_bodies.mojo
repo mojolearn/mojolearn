@@ -29,25 +29,9 @@ matrix uses it; no finite differences).
 """
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_pow
 
-comptime PK_TERM_MM = 1
-comptime PK_TERM_IDR = 2
-comptime PK_TERM_TMDD = 3
-comptime PK_TERM_ZERO = 4
-comptime PK_TERM_TRANSIT = 5
-comptime PK_TERM_WORDS = 5
-comptime PK_TERMS_MAX = 8
-
-
-@always_inline
-def pk_term_params(code: Int) -> Int:
-    """Parameter words of one term."""
-    if code == PK_TERM_MM:
-        return 3
-    if code == PK_TERM_IDR:
-        return 6
-    if code == PK_TERM_TMDD:
-        return 2
-    return 1
+from pkpd.codes import (
+    PK_TERM_MM, PK_TERM_IDR, PK_TERM_TMDD, PK_TERM_ZERO, PK_TERM_TRANSIT, PK_TERM_WORDS, PK_TERMS_MAX, pk_term_params,
+)
 
 
 def pk_spec_check(spec: IPtr, n: Int, nparams: Int) -> Bool:

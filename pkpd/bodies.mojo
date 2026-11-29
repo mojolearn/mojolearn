@@ -20,13 +20,7 @@ from checks.numerics import (
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
-#: Largest state count of a subject (compartments plus response states). Cost reasoning: the per-subject workspace
-#: grows with n^2 (the BDF Newton matrix, the Pade products) and one thread integrates one subject, so the cap keeps a
-#: subject's workspace in the tens of kilobytes; pharmacometric systems (depot, transit chain, central, peripherals,
-#: response, target, complex) fit well inside it.
-comptime PK_NMAX = 16
-#: Largest matrix order the exponential body takes: a state system plus its one input column (the augmented form).
-comptime PK_MMAX = PK_NMAX + 1
+from pkpd.codes import PK_NMAX, PK_MMAX
 
 
 @always_inline

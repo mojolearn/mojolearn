@@ -23,18 +23,13 @@ from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
-from pkpd.bodies import PK_NMAX, PK_MMAX
-from pkpd.engine import (
-    PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ERR_RECORD, PK_ERR_RATE,
-    PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE,
-    PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS,
-)
-from pkpd.ode_bodies import PK_METHOD_RK45, PK_METHOD_BDF
-from pkpd.linear3_bodies import PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS
-from pkpd.expm_bodies import PK_EXPM_SINGULAR
-from pkpd.rhs_bodies import (
-    PK_TERM_MM, PK_TERM_IDR, PK_TERM_TMDD, PK_TERM_ZERO, PK_TERM_TRANSIT, PK_TERM_WORDS, PK_TERMS_MAX,
-    pk_term_params,
+# Only the leaf of codes: the solvers stay out of the linalg and parallel host bindings' closures.
+from pkpd.codes import (
+    PK_NMAX, PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F,
+    PK_REC_I, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE,
+    PK_ERR_SS, PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS,
+    PK_EXPM_SINGULAR, PK_TERM_MM, PK_TERM_IDR, PK_TERM_TMDD, PK_TERM_ZERO, PK_TERM_TRANSIT, PK_TERM_WORDS,
+    PK_TERMS_MAX, pk_term_params,
 )
 
 comptime _BINDING = "_mojolearn_pkpd"

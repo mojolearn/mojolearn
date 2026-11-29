@@ -27,10 +27,7 @@ from pkpd.bodies import (
     pk_mm, pk_mv, pk_copy, pk_identity, pk_finite, pk_ceil,
 )
 
-comptime PK_ROUTE_IV = 0
-comptime PK_ROUTE_ORAL = 1
-#: Words of a subject's parameter row for the closed-form model.
-comptime PK3_PARAMS = 7
+from pkpd.codes import PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS
 comptime PK3_OK = 0
 comptime PK3_BAD_PARAMS = 11
 comptime PK3_DEGENERATE = 3

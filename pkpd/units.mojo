@@ -4,9 +4,10 @@
 device kernels (pkpd/kernels.mojo, one thread per unit) and the host column (pkpd/pkpd_host_run.mojo, contiguous unit
 ranges across the host cores) call these same functions over their own spans of one workspace buffer, so a unit
 never waits on another and the two columns write the same words. No GPU import: both bindings compile this file."""
-from pkpd.bodies import FPtr, IPtr, PK_MMAX
+from pkpd.bodies import FPtr, IPtr
+from pkpd.codes import PK_MMAX, PK_ERR_RECORD, PK_STAT_WORDS
 from pkpd.expm_bodies import pk_expm, pk_expm_affine
-from pkpd.engine import PkOptions, PK_ERR_RECORD, PK_STAT_WORDS, pk_subject_run
+from pkpd.engine import PkOptions, pk_subject_run
 
 @always_inline
 def pk_expm_unit(a: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr, n: Int, words: Int, i: Int):

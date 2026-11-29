@@ -35,41 +35,28 @@ rate or duration not positive), PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_
 PK_ERR_QUEUE (more than PK_STREAMS_MAX running infusions or PK_PENDING_MAX pending dose series), PK_ERR_SINGULAR,
 PK_ERR_SS2_LAG, PK_ERR_PARAMS; with the row index where it occurred. The door raises by name.
 """
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_abs, pk_finite, pk_inf, pk_min, PK_MMAX
-from pkpd.linear3_bodies import (
-    PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_OK, pk3_states, pk3_ws_words, pk3_setup, pk3_advance, pk3_ss_state, pk3_overlap,
+from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_abs, pk_finite, pk_inf, pk_min
+from pkpd.codes import (
+    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_OK, PK_ERR_RECORD, PK_ERR_RATE,
+    PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE, PK_ERR_SINGULAR,
+    PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL, PK_EXPM_OK,
+    PK_EXPM_SINGULAR,
 )
-from pkpd.expm_bodies import PK_EXPM_OK, PK_EXPM_SINGULAR, pk_expm_ws_words, pk_expm_affine
+from pkpd.linear3_bodies import (
+    PK3_OK, pk3_states, pk3_ws_words, pk3_setup, pk3_advance, pk3_ss_state, pk3_overlap,
+)
+from pkpd.expm_bodies import pk_expm_ws_words, pk_expm_affine
 from pkpd.ode_bodies import (
-    PK_METHOD_RK45, PK_METHOD_BDF, PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
+    PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
     pk_ode_eval,
 )
 from pkpd.rhs_bodies import pk_jac_constant
 
-comptime PK_METHOD_ANALYTIC3 = 0
-comptime PK_METHOD_EXPM = 1
-
-comptime PK_OK = 0
-comptime PK_ERR_RECORD = 1
-comptime PK_ERR_RATE = 2
-comptime PK_ERR_DEGENERATE = 3
-comptime PK_ERR_MAX_STEPS = 4
-comptime PK_ERR_TOO_SMALL = 5
-comptime PK_ERR_NONFINITE = 6
-comptime PK_ERR_SS = 7
-comptime PK_ERR_QUEUE = 8
-comptime PK_ERR_SINGULAR = 9
-comptime PK_ERR_SS2_LAG = 10
-comptime PK_ERR_PARAMS = 11
 
 comptime PK_STREAMS_MAX = 32
 comptime PK_PENDING_MAX = 32
 comptime _SW = 3  # stream words: rate, end, compartment
 comptime _PW = 8  # pending words: base, ii, amt, rate, compartment, k, kmax, seq
-#: Words of a subject's statistics row: status, failing row, nfev, njev, nlu, nsteps.
-comptime PK_STAT_WORDS = 6
-comptime PK_REC_F = 4
-comptime PK_REC_I = 4
 
 
 @fieldwise_init

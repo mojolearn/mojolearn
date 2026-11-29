@@ -4,11 +4,14 @@
 (pkpd/pkpd_device.mojo, pkpd/pkpd_host.mojo): the ABI checks, the request words read into typed values, the per-unit
 workspace sizes. The door has refused every malformed public argument by name before a request is built; these
 checks refuse a malformed request (a programming error), never user data."""
-from pkpd.bodies import FPtr, IPtr, PK_NMAX, PK_MMAX
+from pkpd.bodies import FPtr, IPtr
+from pkpd.codes import (
+    PK_NMAX, PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_ROUTE_IV, PK_ROUTE_ORAL,
+    PK3_PARAMS,
+)
 from pkpd.expm_bodies import pk_expm_ws_words
-from pkpd.engine import PkOptions, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, pk_engine_words
-from pkpd.ode_bodies import PK_METHOD_RK45, PK_METHOD_BDF
-from pkpd.linear3_bodies import PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS, pk3_states
+from pkpd.engine import PkOptions, pk_engine_words
+from pkpd.linear3_bodies import pk3_states
 from pkpd.rhs_bodies import pk_spec_check
 from core.pkpd_api import PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE, PKPD_SIM
 

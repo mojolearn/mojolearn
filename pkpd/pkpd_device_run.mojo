@@ -6,11 +6,13 @@ synchronize. No host step between upload and download."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from pkpd.bodies import FPtr, IPtr, PK_MMAX
+from pkpd.bodies import FPtr, IPtr
+from pkpd.codes import (
+    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
+    PK_TERMS_MAX, PK_TERM_WORDS,
+)
 from pkpd.expm_bodies import pk_expm_ws_words
-from pkpd.engine import PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_STAT_WORDS, PK_REC_F, PK_REC_I, pk_engine_words
-from pkpd.ode_bodies import PK_METHOD_RK45, PK_METHOD_BDF
-from pkpd.rhs_bodies import PK_TERMS_MAX, PK_TERM_WORDS
+from pkpd.engine import pk_engine_words
 from pkpd.kernels import pk_expm_kernel, pk_expm_affine_kernel, pk_sim_kernel
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr, pkpd_affine_words
 

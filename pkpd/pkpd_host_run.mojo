@@ -8,10 +8,10 @@ from std.sys.info import num_physical_cores
 from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from pkpd.bodies import FPtr, IPtr, PK_MMAX
+from pkpd.bodies import FPtr, IPtr
+from pkpd.codes import PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF
 from pkpd.expm_bodies import pk_expm_ws_words
-from pkpd.engine import PkOptions, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, pk_engine_words
-from pkpd.ode_bodies import PK_METHOD_RK45, PK_METHOD_BDF
+from pkpd.engine import PkOptions, pk_engine_words
 from pkpd.units import pk_expm_unit, pk_expm_affine_unit, pk_sim_unit
 from pkpd.pkpd_dispatch import pk_word, pk_fptr, pk_iptr, pkpd_options, pkpd_affine_words
 

@@ -21,8 +21,7 @@ from pkpd.bodies import (
 from pkpd.rhs_bodies import pk_rhs, pk_jac
 from arima.impl.linalg.batched.matrix import lu_inverse
 
-comptime PK_METHOD_RK45 = 2
-comptime PK_METHOD_BDF = 3
+from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF
 
 comptime PK_ODE_OK = 0
 comptime PK_ODE_MAX_STEPS = 4

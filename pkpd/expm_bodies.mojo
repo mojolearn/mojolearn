@@ -21,9 +21,7 @@ from pkpd.bodies import (
 
 #: Matrices of n x n words in the workspace: A, A2, A4, A6, A8, A10, U, V, T, Q, R.
 comptime PK_EXPM_MATS = 11
-comptime PK_EXPM_OK = 0
-comptime PK_EXPM_SINGULAR = 1
-comptime PK_EXPM_NONFINITE = 2
+from pkpd.codes import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
 
 comptime _W_A = 0
 comptime _W_A2 = 1

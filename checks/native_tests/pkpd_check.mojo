@@ -19,15 +19,13 @@ kernels run one thread per unit (pkpd/units.mojo).
 from std.math import exp, cos, sin
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from pkpd.bodies import FPtr, IPtr, PK_MMAX
-from pkpd.expm_bodies import pk_expm, pk_expm_affine, pk_expm_ws_words, PK_EXPM_OK
-from pkpd.engine import (
-    PkOptions, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_STAT_WORDS, PK_REC_F, PK_REC_I, pk_engine_words,
-    pk_subject_run,
+from pkpd.bodies import FPtr, IPtr
+from pkpd.codes import (
+    PK_MMAX, PK_EXPM_OK, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
+    PK_ROUTE_IV, PK_TERM_MM, PK_TERM_WORDS, PK_TERMS_MAX,
 )
-from pkpd.ode_bodies import PK_METHOD_RK45, PK_METHOD_BDF
-from pkpd.linear3_bodies import PK_ROUTE_IV
-from pkpd.rhs_bodies import PK_TERM_MM, PK_TERM_WORDS, PK_TERMS_MAX
+from pkpd.expm_bodies import pk_expm, pk_expm_affine, pk_expm_ws_words
+from pkpd.engine import PkOptions, pk_engine_words, pk_subject_run
 
 
 def _fp(mut v: List[Float32]) -> FPtr:
