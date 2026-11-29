@@ -409,7 +409,11 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     var scratch = List[Float32](length=rec.n_rec * WS_STRIDE, fill=Float32(0.0))
     var scr = NF(unsafe_from_address=Int(scratch.unsafe_ptr()))
     var exact = Float64(0.0)
-    comptime N = 6001
+    # lane fixtures-light-2, 2026-11-29: 601 grid points (was 6001), step 0.01 over eta_hat +- 3: the trapezoid
+    # rule on this smooth integrand, decayed to nothing at both ends, is spectrally accurate (error about
+    # exp(-2 pi^2 sd^2 / step^2) for a posterior sd of eta well above 0.01), far below the 1e-3 slack; the exact
+    # marginal is computed here, so no stored number depends on N
+    comptime N = 601
     for i in range(rec.n_sub):
         var r0 = Int(rec.sub_off[i])
         var r1 = Int(rec.sub_off[i + 1])
