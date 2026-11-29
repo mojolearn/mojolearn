@@ -2646,17 +2646,9 @@ def set_default_mode(mode):
     if mode == "fast" and fast_answer() is not None:
         name, mode = mode, _FAST_ANSWER
     load_set(mode)
-    # lane perf-leftovers-1: the family connections load one tier at import; the new default's images are
-    # connected here, at the line that asks (_native_family_bridge.connect_tier; once per tier)
-    for hook in _TIER_HOOKS:  # glue: the registered connectors (one)
-        hook(mode)
     _DEFAULT_MODE = mode
     _DEFAULT_NAME = name
     return prev
-
-
-#: Called with the new default tier by `set_default_mode` (_native_family_bridge.connect_tier registers itself).
-_TIER_HOOKS = []
 
 
 def binding(name, mode=None):

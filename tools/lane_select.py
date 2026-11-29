@@ -5144,7 +5144,7 @@ _CACHES.append(_SINK_LOADS)
 #: may be taken WHOLE when no export of it is named, and that fallback pours
 #: the binding's whole closure into the lane's names; a sink's loads are always
 #: narrow (no export named: the binding source alone), so here it only widens.
-_SINK_LOAD_CALLS = _BINDING_CALLS | frozenset({"connect_bindings", "connect_all"})
+_SINK_LOAD_CALLS = _BINDING_CALLS | frozenset({"connect_bindings"})
 
 
 def sink_region_loads(rel, wanted):
@@ -5229,9 +5229,8 @@ _DOOR_LOADS = {}
 _CACHES.append(_DOOR_LOADS)
 #: The load a DOOR (a file that is not a registry) makes by a literal that its
 #: syntax (`_binding_names`, `_BINDING_CALLS`) does not read: the import-time
-#: `_native_family_bridge.connect_bindings("<binding>", ...)`, and its every-tier form `connect_all` (lane
-#: perf-leftovers-1).
-_DOOR_LOAD_CALLS = frozenset({"connect_bindings", "connect_all"})
+#: `_native_family_bridge.connect_bindings("<binding>", ...)`.
+_DOOR_LOAD_CALLS = frozenset({"connect_bindings"})
 
 
 def door_region_loads(rel, wanted):

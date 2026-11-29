@@ -99,10 +99,6 @@ def connect_cpu():
     if _CONTEXT is not None:
         _connect_cpu(_CONTEXT)
     _CPU_DONE = True
-    if _CONTEXT is not None:
-        # lane perf-leftovers-1: the CPU identical images of the binding names connected so far (no longer at
-        # their import); a name connected after this connects its CPU image at once (`connect_bindings`)
-        _connect_cpu_pending()
     from ._native_labels_bridge import cpu_scope
     for context, load in _CPU_LATER:  # glue: once, over the registered family contexts (at most a few)
         if context is None:
@@ -163,14 +159,6 @@ def shared_context():
             _connect_cpu(context)
         else:
             _hold_cpu_connect(context)
-        # lane perf-leftovers-1: the tier connection a numeric_mode= selection of an unloaded tier asks for, once
-        # (`connect_tier`; the native resolver's miss path and `set_default_mode`). A CPU-only installation
-        # connects its (host) tiers at import and needs none.
-        from . import _backend
-        if _backend._CPU_ONLY is None:
-            context["family_tier_connect"] = connect_tier
-            if connect_tier not in _backend._TIER_HOOKS:
-                _backend._TIER_HOOKS.append(connect_tier)
         _connect_context_module()
     return _CONTEXT
 
@@ -298,103 +286,6 @@ def _connect_cpu_binding(_backend, name):
         return (type(error).__name__ + ': ' + str(error),)
 
 
-#: ONE TIER AND NO CPU IMAGE AT IMPORT (lane perf-leftovers-1, 2026-11-29; perf-audit-11 A15, FOLLOWUPS
-#: host-surface-1 item 3). On a GPU installation `connect_bindings` loads the image of each binding name for the
-#: tiers in `_TIERS` only: the default tier (`_backend.default_mode()` at the first connection) and every tier
-#: connected since. Before, every name loaded both tiers' images and its CPU identical image at the importing
-#: module's import. Every later selection still works, each the first time it is asked for, once per process:
-#: - `set_default_mode(mode)` connects the tier for every name at the line that asks (`_backend._TIER_HOOKS`);
-#: - an estimator or function given `numeric_mode=` for an unloaded tier: the native resolver finds no record
-#:   (providers/python/estimator_binding_pyapi_door.mojo `_estimator_binding_selected`) and calls
-#:   `family_tier_connect` (`connect_tier`) once on that miss path, as `device_cpu_connect_late` does;
-#: - `device="cpu"` beside a GPU set: the CPU images load at the first device selection (`connect_cpu`, which
-#:   construction and set_params call), or on the native resolver's miss (`_estimator_binding_cpu`, through
-#:   `device_cpu_connect_late`) for an estimator restored without construction.
-#: The import-time copiers that snapshot every tier or the CPU image into their own tables
-#: (_native_msel_prep, _native_msel_scorers, _native_neighbor_queries) call `connect_all` for their names.
-#: A CPU-only installation is unchanged: its tiers are the host set, recorded at import (no image loads).
-_TIERS = set()
-#: Binding names whose CPU identical image waits for `connect_cpu`.
-_CPU_PENDING = []
-
-
-def _connect_mode(_backend, name, mode):
-    # glue: one binding name's image of one tier: (module, module name, mode reader name) or (refusal text,)
-    try:
-        binding = _backend.binding(name, mode)
-        reader = _backend._vendor_fn(name).removesuffix('_vendor') + '_numeric_mode'
-        if type(binding) is _backend._HostBinding:
-            if _backend._CPU_ONLY is None:
-                raise TypeError("host binding facade cannot serve a GPU operation")
-            basename = vars(binding)['_HostBinding__basename']
-            binding = _backend.load_host_module(basename)  # import-time: import connection of an explicitly selected CPU-only binding
-            reader = _backend._host_prefix(basename) + '_numeric_mode'
-        elif type(binding) is _backend._NoGpuBinding:
-            raise ImportError(_backend._no_cpu_implementation(
-                name, 'native provider', vars(binding)['_NoGpuBinding__reason']))
-        return (binding, binding.__name__, reader)
-    except (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError) as error:
-        return (type(error).__name__ + ': ' + str(error),)
-
-
-def connect_tier(mode):
-    """Connect tier `mode` for every binding name connected so far, and for every later one: called by
-    `_backend.set_default_mode` and, once per tier on its miss path, by the native resolver
-    (`family_tier_connect`). Returns None."""
-    # glue: once per tier per process, over the fixed binding names connected so far
-    from . import _backend
-    if mode in _TIERS or _CONTEXT is None:
-        _TIERS.add(mode)
-        return None
-    _TIERS.add(mode)
-    for name, modes in tuple(_CONTEXT.get('family_binding_connections', {}).items()):  # glue: fixed binding names
-        if mode not in modes:
-            modes[mode] = _connect_mode(_backend, name, mode)
-    return None
-
-
-def connect_all(*names):
-    """`connect_bindings(*names)` with every tier and the CPU identical image connected now: for an import-time
-    copier that snapshots them into its own table (the behaviour every name had before lane perf-leftovers-1)."""
-    # glue: import-time connection of fixed binding names
-    from . import _backend
-    context = shared_context()
-    connections = context.setdefault('family_binding_connections', {})
-    fresh = tuple(name for name in names if name not in connections)  # glue: fixed binding names
-    if fresh:
-        connect_bindings(*fresh)
-    cpu_connections = context.setdefault('family_binding_connections_cpu', {})
-    for name in names:  # glue: fixed module-import binding names
-        modes = connections[name]
-        for mode in ('identical', 'fast'):  # glue: the two fixed modes
-            if mode not in modes:
-                modes[mode] = _connect_mode(_backend, name, mode)
-        if name not in cpu_connections:
-            cpu_connections[name] = _connect_cpu_binding(_backend, name)
-
-
-def connect_everything():
-    """Every tier and every CPU identical image of the binding names connected so far: what each name connected
-    at its import before lane perf-leftovers-1. `_families.load_all` (verify, the worker processes) calls it after
-    `_backend.load_everything`, so they run on the same connected set as before."""
-    # glue: once per load_all, over the two fixed tiers and the names connected so far
-    from . import _backend
-    for mode in ('identical', 'fast'):  # glue: the two fixed modes
-        connect_tier(mode)
-    if _backend._CPU_ONLY is None and _CONTEXT is not None:
-        _connect_cpu_pending()
-
-
-def _connect_cpu_pending():
-    # glue: once, at the first device="cpu" selection beside a GPU set: the CPU images of the names connected so far
-    from . import _backend
-    cpu_connections = _CONTEXT.setdefault('family_binding_connections_cpu', {})
-    while _CPU_PENDING:  # glue: fixed binding names connected before the selection
-        name = _CPU_PENDING.pop(0)
-        if name not in cpu_connections:
-            cpu_connections[name] = _connect_cpu_binding(_backend, name)
-
-
 def connect_bindings(*names):
     """Connect estimator bindings during module import, never during execution."""
     from . import _backend
@@ -405,29 +296,32 @@ def connect_bindings(*names):
     # The CPU identical module of each binding name, beside the device one: what
     # an estimator constructed with device="cpu" resolves to on a GPU
     # installation (providers/python/estimator_binding_pyapi_door.mojo
-    # `_estimator_binding_cpu`). Connected at the first device="cpu" selection
-    # (`_TIERS` above), never during a public operation's work.
+    # `_estimator_binding_cpu`). Connected here, at import, because a public
+    # operation never calls back into Python to load a module.
     cpu_connections = context.setdefault('family_binding_connections_cpu', {})
     context['family_mode_set_type'] = _backend._ModeSet
     context['family_mode_set_fields'] = vars(_backend._ModeSet)['__dict__'].__get__
-    gpu = _backend._CPU_ONLY is None
-    if gpu and not _TIERS:
-        _TIERS.add(_backend.default_mode())
     for name in names:  # glue: fixed module-import binding names, never user data or product execution
-        modes = connections.get(name)
-        if modes is None:
-            modes = {}
-            connections[name] = modes
+        modes = {}
         readers[name] = _backend._vendor_fn(name).removesuffix('_vendor') + '_numeric_mode'
         offerings[name] = {}
         for mode in ('identical', 'fast'):  # glue: fixed module-import binding modes, never product execution
-            offered = _backend._offers(name, mode)
-            offerings[name][mode] = offered
-            # A tier not connected yet waits (an offered one) or records its refusal now (no image loads).
-            if mode not in modes and (not gpu or mode in _TIERS or not offered):
-                modes[mode] = _connect_mode(_backend, name, mode)
+            offerings[name][mode] = _backend._offers(name, mode)
+            try:
+                binding = _backend.binding(name, mode)
+                reader = _backend._vendor_fn(name).removesuffix('_vendor') + '_numeric_mode'
+                if type(binding) is _backend._HostBinding:
+                    if _backend._CPU_ONLY is None:
+                        raise TypeError("host binding facade cannot serve a GPU operation")
+                    basename = vars(binding)['_HostBinding__basename']
+                    binding = _backend.load_host_module(basename)  # import-time: import connection of an explicitly selected CPU-only binding
+                    reader = _backend._host_prefix(basename) + '_numeric_mode'
+                elif type(binding) is _backend._NoGpuBinding:
+                    raise ImportError(_backend._no_cpu_implementation(
+                        name, 'native provider', vars(binding)['_NoGpuBinding__reason']))
+                modes[mode] = (binding, binding.__name__, reader)
+            except (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError) as error:
+                modes[mode] = (type(error).__name__ + ': ' + str(error),)
+        connections[name] = modes
         if name not in cpu_connections:
-            if not gpu or _CPU_DONE:
-                cpu_connections[name] = _connect_cpu_binding(_backend, name)
-            elif name not in _CPU_PENDING:
-                _CPU_PENDING.append(name)
+            cpu_connections[name] = _connect_cpu_binding(_backend, name)
