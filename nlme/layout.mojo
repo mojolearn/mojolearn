@@ -169,10 +169,13 @@ def nlme_w_f0z(k: Int) -> Int:
     return nlme_w_fez(k) + MQ * nlme_mz(k)
 
 
+comptime WS_STRIDE3 = 144   # the per-record scratch stride at width MK3
+
+
 @always_inline
 def nlme_ws_stride(k: Int) -> Int:
-    """Per-record scratch words at width k: WS_STRIDE for width MK, 144 for MK3."""
-    return WS_STRIDE if k <= MK else 144
+    """Per-record scratch words at width k: WS_STRIDE for width MK, WS_STRIDE3 for MK3."""
+    return WS_STRIDE if k <= MK else WS_STRIDE3
 
 # ---- per-subject output words: OFV_i, then dOFV_i / dphi (P <= 30 words), and
 # in the last word the low part of OFV_i (its compensated sum, lane nlme-2): the
