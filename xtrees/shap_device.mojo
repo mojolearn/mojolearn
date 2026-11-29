@@ -25,6 +25,7 @@ from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS,
     shap_parent_unit, shap_depth_unit, shap_cover_unit, shap_slot_unit, shap_ev_part_unit, shap_ev_fold_unit,
     shap_tree_unit, shap_fold_unit, shap_table_unit, shap_table_row_unit,
+    shap_inter_tree_unit, shap_inter_fold_unit, shap_inter_diag_unit,
 )
 from xtrees.shap_tab import U64P, shap_tab_rank_unit, shap_tab_need_unit, shap_tab_row_unit
 from xtrees.common.apple_fast_tree_experiments import (
@@ -303,6 +304,32 @@ def fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, d: Int32, 
         var u = first + tile * TPB
         if u < Int(units):
             shap_fold_unit(u, Int(r0), Int(rows), Int(n_trees), Int(d), Int(k), Int(slots), slot, buf, phi)
+
+
+# Lane shap-interact-1 (2026-11-29): the interaction values' kernels, one
+# thread per unit of xtrees/shap.mojo. New kernels only: the values kernels
+# above are unchanged and `tree_shap_values` launches nothing new.
+def inter_tree_kernel[W: Int](units: Int32, rows: Int32, d: Int32, k: Int32, slots: Int32, offsets: I32P,
+                              colid: I32P, quesval: F32P, left: I32P, leaves: F32P, parent: I32P, cover: I32P,
+                              tscale: F32P, slot: I32P, x: F32P, r0: Int32, vbuf: F32P, ibuf: F32P, meta: I32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_inter_tree_unit[W](u, Int(rows), Int(d), Int(k), Int(slots), offsets, colid, quesval, left, leaves,
+                                parent, cover, tscale, slot, x.unsafe_offset(Int(r0) * Int(d)), vbuf, ibuf, meta)
+
+
+def inter_fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, d: Int32, k: Int32, slots: Int32,
+                      slot: I32P, grouped: Int32, tgroup: I32P, ibuf: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_inter_fold_unit(u, Int(r0), Int(rows), Int(n_trees), Int(d), Int(k), Int(slots), slot, grouped != 0,
+                             tgroup, ibuf, dst)
+
+
+def inter_diag_kernel(units: Int32, d: Int32, k: Int32, phi: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_inter_diag_unit(u, Int(d), Int(k), phi, dst)
 
 
 def _up_i32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
@@ -596,6 +623,84 @@ def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceB
     _ = dx^
 
 
+#: the interaction fold's units per chunk at most (the diagonal's are n x d x k)
+comptime INTER_FOLD_UNITS_MAX = 1 << 24
+
+
+def inter_rows_per_chunk(n: Int, n_trees: Int, slots: Int, k: Int, d: Int) -> Int:
+    """Rows per chunk of the interaction values: the (row, tree) values and
+    interaction cells within BUF_BYTES, at most UNITS_MAX (row, tree) units
+    and INTER_FOLD_UNITS_MAX fold units. The chunking moves no bit."""
+    var sl = max(slots, 1)
+    var per_row = n_trees * sl * k * (1 + sl) * 4
+    var r = max(1, min(n, BUF_BYTES // per_row))
+    r = min(r, max(1, UNITS_MAX // n_trees))
+    return max(1, min(r, INTER_FOLD_UNITS_MAX // max(d * d * k, 1)))
+
+
+def _tree_shap_inter_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBuffer[DType.int32], x: Int,
+                        dst: Int, n: Int, d: Int, n_trees: Int, k: Int, slots: Int, width: Int) raises:
+    """The interaction values of x (n x d) into dst (n x d x d x k) on an
+    uploaded forest and its device cover (lane shap-interact-1): per row
+    chunk the interaction tree kernel, the values fold (`fold_kernel`, into
+    a device phi) and the interaction fold; then the diagonal kernel; dst
+    comes back once. Every launch on the one stream, no host step between."""
+    var dx = _up_f32(ctx, x, n * d)
+    var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k)
+    var dout = ctx.enqueue_create_buffer[DType.float32](n * d * d * k)
+    var sl = max(slots, 1)
+    var rows = inter_rows_per_chunk(n, n_trees, slots, k, d)
+    var vbuf = ctx.enqueue_create_buffer[DType.float32](rows * n_trees * sl * k)
+    var ibuf = ctx.enqueue_create_buffer[DType.float32](rows * n_trees * sl * sl * k)
+    var r0 = 0
+    while r0 < n:
+        var rc = min(rows, n - r0)
+        var tu = n_trees * rc
+        comptime for wi in range(6):
+            comptime W = 8 << wi
+            if width == W:
+                ctx.enqueue_function[inter_tree_kernel[W]](
+                    Int32(tu), Int32(rc), Int32(d), Int32(k), Int32(sl), fo.offsets.unsafe_ptr(),
+                    fo.colid.unsafe_ptr(), fo.quesval.unsafe_ptr(), fo.left.unsafe_ptr(), fo.leaves.unsafe_ptr(),
+                    fo.parent.unsafe_ptr(), cover.unsafe_ptr(), fo.tscale.unsafe_ptr(), fo.slot.unsafe_ptr(),
+                    dx.unsafe_ptr(), Int32(r0), vbuf.unsafe_ptr(), ibuf.unsafe_ptr(), fo.meta.unsafe_ptr(),
+                    grid_dim=_grid(tu), block_dim=TPB)
+        var fu = d * k * rc
+        ctx.enqueue_function[fold_kernel](
+            Int32(fu), Int32(r0), Int32(rc), Int32(n_trees), Int32(d), Int32(k), Int32(sl), fo.slot.unsafe_ptr(),
+            vbuf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_grid((fu + AFT_SHAP_FOLD_ITEMS - 1) // AFT_SHAP_FOLD_ITEMS),
+            block_dim=TPB)
+        var iu = d * d * k * rc
+        ctx.enqueue_function[inter_fold_kernel](
+            Int32(iu), Int32(r0), Int32(rc), Int32(n_trees), Int32(d), Int32(k), Int32(sl), fo.slot.unsafe_ptr(),
+            Int32(0), fo.offsets.unsafe_ptr(), ibuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(iu),
+            block_dim=TPB)
+        r0 += rc
+    var du = n * d * k
+    ctx.enqueue_function[inter_diag_kernel](
+        Int32(du), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(du), block_dim=TPB)
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
+    _check_meta(ctx, fo.meta, 0)
+    _ = vbuf^
+    _ = ibuf^
+    _ = dphi^
+    _ = dout^
+    _ = dx^
+
+
+def tree_shap_interactions(forest: List[Int], tscale: Int, cover_in: Int, x: Int, dst: Int, n: Int, d: Int,
+                           n_trees: Int, k: Int, n_nodes: Int, slots: Int, width: Int) raises:
+    """The SHAP interaction values of x into dst (Float32 n x d x d x k),
+    the forest uploaded for this call (the per-call form of
+    `shap_cache_interactions`)."""
+    var ctx = _ctx()
+    var fo = _Forest(ctx, forest, tscale, d, n_trees, k, n_nodes)
+    var cover = _up_i32(ctx, cover_in, n_nodes)
+    _tree_shap_inter_on(ctx, fo, cover, x, dst, n, d, n_trees, k, slots, width)
+    _ = cover^
+    _ = fo^
+
+
 # The retained explainer (lane gap-shap-nb, 2026-10-08; it finishes and
 # replaces the T44/C51 snapshot stub on the device binding): `TreeExplainer`'s
 # prepare uploads the forest ONCE, runs the cover / expected-value kernels on
@@ -628,6 +733,10 @@ struct _CachedShap(Movable):
     def values(mut self, x: Int, phi: Int, n: Int, slots: Int, width: Int) raises:
         _tree_shap_values_on(_ctx(), self.forest, self.cover, x, phi, n, self.d, self.trees, self.k, self.nodes,
                              slots, width)
+
+    def interactions(mut self, x: Int, dst: Int, n: Int, slots: Int, width: Int) raises:
+        """The interaction values on the retained forest (lane shap-interact-1)."""
+        _tree_shap_inter_on(_ctx(), self.forest, self.cover, x, dst, n, self.d, self.trees, self.k, slots, width)
 
 
 struct _ShapCache(Defaultable, Movable):
@@ -687,3 +796,11 @@ def shap_cache_release(handle: Int) raises:
     _ctx().synchronize()
     var released = state[].entries.pop(i)
     _ = released^
+
+
+def shap_cache_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int) raises:
+    """`shap_cache_values`' interaction form (lane shap-interact-1): dst =
+    the Float32 n x d x d x k interaction values of x."""
+    var state = _SHAP_CACHE.get_or_create_ptr()
+    var i = state[].find(handle)
+    state[].entries[i].interactions(x, dst, n, slots, width)

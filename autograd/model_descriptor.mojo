@@ -29,6 +29,14 @@ comptime MODEL_PREDICT_LABELS = 3
 #     mark] and the addresses [..., the buffer]. Before FIT_SOURCE_MARK's words when both are present.
 comptime FIT_SOURCE_MARK = 0x46535243
 comptime FIT_STATE3_MARK = 0x46535433
+# lane fp16-infer-2 (2026-11-29): a float16 predict (MODEL_PREDICT / MODEL_PREDICT_LABELS, a sliding window too)
+# names the model's device-resident float16 weight block: its options end [..., owner, token, count, mark]
+# (sequence/perf3_seq_resident_words.mojo's three words: the model's identity, the block's token, the parameter
+# count). The words are read and taken off here, before every other count and position, so the predict ABI of
+# before is unchanged without them. The device dispatch swaps the params address for the block
+# (sequence/model_resident_device.mojo); the host dispatch ignores the words (its predict rounds its own copy).
+comptime MODEL_RESIDENT_MARK = 0x4D524631
+comptime MODEL_RESIDENT_WORDS = 3
 
 
 def model_descriptor_words(prog: List[Int], options: List[Int], sources: List[CastIn],
@@ -68,6 +76,12 @@ struct NativeModelRequest(Movable):
     var source_words: List[Int]
     var source_out: Int
     var state3: Int
+    # lane fp16-infer-2: MODEL_RESIDENT_MARK's words (owner 0: none) and whether the device dispatch put the
+    # resident block's device address in addresses[1] (`resident`)
+    var resident_owner: Int
+    var resident_token: Int
+    var resident_count: Int
+    var resident: Bool
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -87,7 +101,22 @@ struct NativeModelRequest(Movable):
         self.source_words = List[Int]()
         self.source_out = 0
         self.state3 = 0
+        self.resident_owner = 0
+        self.resident_token = 0
+        self.resident_count = 0
+        self.resident = False
         var marks = 0  # option words taken off the end (marks and the source words)
+        # lane fp16-infer-2: a predict's resident-block words (one compare a predict call)
+        if (op >= MODEL_PREDICT and nopt > MODEL_RESIDENT_WORDS
+                and words[7 + nprog + nopt - 1] == MODEL_RESIDENT_MARK):
+            var first = 7 + nprog + nopt - 1 - MODEL_RESIDENT_WORDS
+            self.resident_owner = words[first]
+            self.resident_token = words[first + 1]
+            self.resident_count = words[first + 2]
+            nopt -= MODEL_RESIDENT_WORDS + 1
+            marks += MODEL_RESIDENT_WORDS + 1
+            if self.resident_owner == 0 or self.resident_token <= 0 or self.resident_count <= 0:
+                raise Error("native model: damaged resident block words")
         var looped = (op <= MODEL_FIT_LABELS and nopt > 0 and na > 0
                       and words[7 + nprog + nopt - 1] == FIT_LOOP_MARK)
         if looped:
@@ -170,4 +199,5 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
                                 request.options, request.floats, loop_words=request.loop_words,
                                 state3=request.state3)
     return model_predict_native(ex, request.addresses, request.sources[0], request.program,
-                                request.floats, request.options, op == MODEL_PREDICT_LABELS)
+                                request.floats, request.options, op == MODEL_PREDICT_LABELS, request.resident,
+                                request.resident_count)

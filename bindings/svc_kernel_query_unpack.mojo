@@ -22,6 +22,7 @@ from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, 
 from core.svc_native_api import SvcDrivers
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_native_run import SvcMachine, SvcQueryPlan, SvcCoefRow, SVC_KERNEL_PRECOMPUTED
+from bindings.svm_fp_kernel_door import svm_fp_query_x
 from bindings.svc_kernel_rows_unpack import _EPI_BINARY, _EPI_LOG_PROBA, _EPI_OVO, _EPI_OVR, _EPI_PROBA, _EPI_VOTES, _SVC_RESIDENT_SLOT, _SvmQuery, _addr, _i32_array, _native_exporter, _query, _svm_query_refuse, svm_device_ok
 from bindings.svc_kernel_params_unpack import _kernel_code
 
@@ -125,7 +126,12 @@ def svc_query_unpack(model: PythonObject, fields: PythonObject, binding: PythonO
     else:
         for pno in range(n_machines):  # driver-loop: over the class pairs (one support count each)
             supports.append(Int(py=py_item(pairs[pno], nk[].k_dual).shape[1]))
-    var q = _query(fields, source, context, svm_device_ok(resident, settings.kernel, supports))
+    var query_source = source
+    if precomputed:
+        # lane chem-graph-3: a fingerprint fit (kernel='tanimoto' / 'minmax') answers through its
+        # cross-kernel (bindings/svm_fp_kernel_door.mojo); asked only by a precomputed-coded model
+        query_source = svm_fp_query_x(model, fields, source, "SVC", context)
+    var q = _query(fields, query_source, context, svm_device_ok(resident, settings.kernel, supports))
     var n_rows = q.rows
     var owners = Python.list()
     var plan = SvcQueryPlan(settings)

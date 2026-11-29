@@ -38,6 +38,7 @@ from checks.numerics import (
 )
 from core.philox import philox4x32_10
 from core.row_cells import sqdist_diff_cell
+from core.special_scalar import special_lgamma_pos, special_digamma_pos
 
 #: The one-sided Jacobi SVD's sweep budget in this lane (x_decomp svd):
 #: decomposition/'s JACOBI_SWEEPS (15, RAFT's) stops short on the `wide`
@@ -182,52 +183,26 @@ def exp_c(a: Float32) -> Float32:
 # DEVIATION 5305 (REPLACE; row 132): digamma and lgamma as the recurrence to 6
 # then the asymptotic series, in the pinned primitives (scipy calls Cephes);
 # arm 5305_series_recurrence.
+# lane scvi-2 (2026-11-29, BITS CHANGE for LDA and chi2 on every column together): the series are the ONE body
+# of core/special_scalar.mojo (the shift as one product and one log for lgamma, D / P with one division for
+# digamma: fewer transcendentals and divisions than the per-factor recurrence these bodies had). The domain
+# guard stays the family's (x <= 0 or NaN gives 0: Clause B's no NaN out), so no caller does more tests.
 def digamma(a: Float32) -> Float32:
-    """psi(x) for x > 0: the recurrence up to 6, then the asymptotic series
-    (sklearn's LDA calls scipy.special.psi; this is its standard expansion)."""
+    """psi(x) for x > 0 (0 otherwise; sklearn's LDA calls scipy.special.psi):
+    core/special_scalar.mojo special_digamma_pos."""
     var x = ftz(a)
     if not (x > Float32(0)):
         return Float32(0)
-    var r = Float32(0)
-    while x < Float32(6):
-        r = sub(r, div0(Float32(1), x))
-        x = add(x, Float32(1))
-    var inv = div0(Float32(1), x)
-    var inv2 = mul(inv, inv)
-    # 1/(12x^2) - 1/(120x^4) + 1/(252x^6), Horner in inv2
-    var t = mul(inv2, Float32(0.003968253968253968))
-    t = sub(Float32(0.008333333333333333), t)
-    t = mul(inv2, t)
-    t = sub(Float32(0.08333333333333333), t)
-    t = mul(inv2, t)
-    r = add(r, log_floor(x, Float32(0)))
-    r = sub(r, mul(Float32(0.5), inv))
-    return sub(r, t)
+    return special_digamma_pos(x)
 
 
 def lgamma(a: Float32) -> Float32:
-    """log Gamma(x) for x > 0 (0 otherwise): the recurrence up to 6 (the
-    logs of the shifted factors summed ascending), then Stirling's series
-    (x - 1/2) log x - x + log(2 pi)/2 + 1/(12x) - 1/(360x^3) + 1/(1260x^5)."""
+    """log Gamma(x) for x > 0 (0 otherwise): core/special_scalar.mojo
+    special_lgamma_pos (Stirling's series to 1/(1260 x^5) after the shift)."""
     var x = ftz(a)
     if not (x > Float32(0)):
         return Float32(0)
-    var shift = Float32(0)
-    while x < Float32(6):
-        shift = add(shift, log_floor(x, Float32(0)))
-        x = add(x, Float32(1))
-    var inv = div0(Float32(1), x)
-    var inv2 = mul(inv, inv)
-    var t = mul(inv2, Float32(0.0007936507936507937))
-    t = sub(Float32(0.002777777777777778), t)
-    t = mul(inv2, t)
-    t = sub(Float32(0.08333333333333333), t)
-    t = mul(inv, t)
-    var r = mul(sub(x, Float32(0.5)), log_floor(x, Float32(0)))
-    r = sub(r, x)
-    r = add(r, Float32(0.9189385332046727))
-    r = add(r, t)
-    return sub(r, shift)
+    return special_lgamma_pos(x)
 
 
 def p2_equilibration_scale(diag: Float32) -> Float32:

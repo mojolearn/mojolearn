@@ -36,7 +36,8 @@ EXPANSION_LANES = ('linear',
  'tokenizer',
  'fft',
  'image',
- 'pmx')
+ 'pmx',
+ 'survival')
 
 EXPANSION_GPU_BINDINGS = {'all': ('_mojolearn_x_linear',
          '_mojolearn_x_cluster',

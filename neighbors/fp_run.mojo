@@ -142,9 +142,27 @@ def fp_admit_run(driver: XnDriver, rows: FpRows, caller: String) raises:
         _fp_counts_check(driver, rows.y, rows.m * rows.width, caller, "Y")
 
 
+def fp_query_admit_run(driver: XnDriver, rows: FpRows, caller: String) raises:
+    """A fitted estimator's query (lane chem-graph-3): the index rows are
+    the fitted ones, whose MinMax counts the fit checked once, so only the
+    query rows are checked, and only when they are not the fitted rows."""
+    if rows.metric == FP_MINMAX and rows.x != rows.y:
+        _fp_counts_check(driver, rows.x, rows.n * rows.width, caller, "X")
+
+
 def fp_pairs_run(driver: XnDriver, rows: FpRows, res: Int, dist: Bool, caller: String) raises:
     """The n x m similarity (dist False) or distance matrix into `res`."""
     fp_admit_run(driver, rows, caller)
+    _ = xn_request_run(driver, XnOpRequest("fp_pairs", [rows.x, rows.y, res],
+                                           [rows.n, rows.m, rows.width, rows.metric, 1 if dist else 0],
+                                           List[Float64]()))
+
+
+def fp_pairs_fitted_run(driver: XnDriver, rows: FpRows, res: Int, dist: Bool, caller: String) raises:
+    """`fp_pairs_run` for a fitted estimator's query (lane chem-graph-3, the
+    SVM cross-kernel): the index rows are the fitted ones, checked once at
+    fit, so only the query rows are admitted (`fp_query_admit_run`)."""
+    fp_query_admit_run(driver, rows, caller)
     _ = xn_request_run(driver, XnOpRequest("fp_pairs", [rows.x, rows.y, res],
                                            [rows.n, rows.m, rows.width, rows.metric, 1 if dist else 0],
                                            List[Float64]()))
@@ -186,17 +204,36 @@ struct FpRadiusOutcome(Movable):
         self.nnz = 0
 
 
-def fp_radius_run(driver: XnDriver, rows: FpRows, indptr: Int, radius: Float64, exclude_self: Bool,
-                  caller: String) raises -> FpRadiusOutcome:
-    """Every index row within `radius` (distance <= radius) of every query
-    row as a CSR: `fp_radius_count` writes the offsets and the total, the
-    result is sized from the total, `fp_radius_emit` fills it."""
+struct FpRadiusPlan(Movable):
+    """The counting pass of a radius query (lane chem-graph-3 split it out of
+    `fp_radius_run`, unchanged): the per-cell offsets the emit pass reads,
+    the total `nnz`, and the pass's radius and self-exclusion words."""
+    var off: List[Int32]
+    var nnz: Int
+    var r32: Float64
+    var excl: Int
+
+    def __init__(out self, var off: List[Int32], nnz: Int, r32: Float64, excl: Int):
+        self.off = off^
+        self.nnz = nnz
+        self.r32 = r32
+        self.excl = excl
+
+
+def fp_radius_request_check(caller: String, rows: FpRows, radius: Float64) raises:
+    """A radius query's refusals: a non-negative radius, and a pair count the
+    int32 offsets of the CSR result can hold."""
     fp_radius_check(caller, radius)
     if rows.n * rows.m > 2147483647:
         raise Error("ValueError: " + caller + ": " + String(rows.n) + " x " + String(rows.m) + " pairs exceed the "
                     "int32 offsets of the CSR result; split the queries")
-    fp_admit_run(driver, rows, caller)
-    var out = FpRadiusOutcome()
+
+
+def fp_radius_count_run(driver: XnDriver, rows: FpRows, indptr: Int, radius: Float64,
+                        exclude_self: Bool) raises -> FpRadiusPlan:
+    """Pass one of a radius query: `fp_radius_count` writes the row offsets
+    to `indptr` (n + 1 int32) and the total. The caller has run
+    `fp_radius_request_check` and admitted the rows (`fp_admit_run`)."""
     var cells = rows.n * fp_chunks(rows.n, rows.m)
     var off = xn_scratch_i32(cells)
     var info = xn_scratch_i32(1)
@@ -206,13 +243,32 @@ def fp_radius_run(driver: XnDriver, rows: FpRows, indptr: Int, radius: Float64, 
                                            [rows.x, rows.y, Int(off.unsafe_ptr()), indptr, Int(info.unsafe_ptr())],
                                            [rows.n, rows.m, rows.width, rows.metric, excl], [r32]))
     var nnz = xn_i32_word(Int(info.unsafe_ptr()), 0)
+    _ = info^
+    return FpRadiusPlan(off^, nnz, r32, excl)
+
+
+def fp_radius_emit_run(driver: XnDriver, rows: FpRows, plan: FpRadiusPlan, indices: Int, data: Int) raises:
+    """Pass two: the `plan.nnz` columns (int32, ascending within a row) and
+    distances (float32) into the caller's storage at `indices` / `data`."""
+    _ = xn_request_run(driver, XnOpRequest("fp_radius_emit",
+                                           [rows.x, rows.y, Int(plan.off.unsafe_ptr()), indices, data],
+                                           [rows.n, rows.m, rows.width, rows.metric, plan.excl, plan.nnz],
+                                           [plan.r32]))
+
+
+def fp_radius_run(driver: XnDriver, rows: FpRows, indptr: Int, radius: Float64, exclude_self: Bool,
+                  caller: String) raises -> FpRadiusOutcome:
+    """Every index row within `radius` (distance <= radius) of every query
+    row as a CSR: `fp_radius_count` writes the offsets and the total, the
+    result is sized from the total, `fp_radius_emit` fills it."""
+    fp_radius_request_check(caller, rows, radius)
+    fp_admit_run(driver, rows, caller)
+    var out = FpRadiusOutcome()
+    var plan = fp_radius_count_run(driver, rows, indptr, radius, exclude_self)
+    var nnz = plan.nnz
     out.indices = List[Int32](length=max(nnz, 1), fill=Int32(0))
     out.data = List[Float32](length=max(nnz, 1), fill=Float32(0))
-    _ = xn_request_run(driver, XnOpRequest("fp_radius_emit",
-                                           [rows.x, rows.y, Int(off.unsafe_ptr()), Int(out.indices.unsafe_ptr()),
-                                            Int(out.data.unsafe_ptr())],
-                                           [rows.n, rows.m, rows.width, rows.metric, excl, nnz], [r32]))
+    fp_radius_emit_run(driver, rows, plan, Int(out.indices.unsafe_ptr()), Int(out.data.unsafe_ptr()))
     out.nnz = nnz
-    _ = off^
-    _ = info^
+    _ = plan^
     return out^

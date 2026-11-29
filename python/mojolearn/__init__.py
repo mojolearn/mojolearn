@@ -285,9 +285,6 @@ _LAZY_NAMES = {
     "ClippedStandardScaler": "._expansion_prep", "HighlyVariableGenes": "._expansion_prep", "RegressOut": "._expansion_prep",
     "Scrublet": "._expansion_prep",
     "ArcsinhTransformer": "._expansion_prep",  # lane sc-cyto-1
-    # lane survival-1: the survival functions
-    "KaplanMeierFitter": "._expansion_prep", "logrank_test": "._expansion_prep",
-    "multivariate_logrank_test": "._expansion_prep",
     # lane scorecard-1: the scorecard and inference functions
     "woe_binning": "._expansion_prep", "woe_transform": "._expansion_prep",
     "select_features_by_iv": "._expansion_prep", "scorecard_points": "._expansion_prep",
@@ -322,6 +319,7 @@ _LAZY_NAMES = {
     "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence", "UNet": "._expansion_sequence",
     "Conv3d": "._expansion_sequence", "ConvTranspose2d": "._expansion_sequence",  # nn-layers-3d
     "ConvTranspose3d": "._expansion_sequence", "Upsample": "._expansion_sequence",  # nn-layers-3d
+    "SCVI": "._expansion_sequence",  # lane scvi-2
     # _expansion_trees
     "DecisionTreeClassifier": "._expansion_trees", "DecisionTreeRegressor": "._expansion_trees",
     "BaggingClassifier": "._expansion_trees", "BaggingRegressor": "._expansion_trees",
@@ -352,6 +350,12 @@ _LAZY_NAMES = {
     "image": None,
     # the pharmacometrics expansion lane (lane nlme-sim-1): the module itself, loaded on first touch
     "pharmacometrics": None,
+    # _expansion_survival (lane survival-2: the survival family, moved from the prep door)
+    "KaplanMeierFitter": "._expansion_survival", "logrank_test": "._expansion_survival",
+    "multivariate_logrank_test": "._expansion_survival", "CoxPHFitter": "._expansion_survival",
+    "concordance_index": "._expansion_survival", "concordance_index_censored": "._expansion_survival",
+    "concordance_index_ipcw": "._expansion_survival", "cumulative_dynamic_auc": "._expansion_survival",
+    "brier_score": "._expansion_survival", "integrated_brier_score": "._expansion_survival",
 }
 
 __all__ = [

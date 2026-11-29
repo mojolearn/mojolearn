@@ -18,6 +18,7 @@ from bindings.admitted_input_unpack import admit_x_unrecorded, admitted_finite_r
 from core.host_finite_scan import host_all_finite_f32_strided
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.svm_keys_unpack import svm_keys
+from bindings.svm_fp_kernel_door import svm_fp_cross_width
 
 # `svc_pair_epilogue` modes (svm/impl/svc_rows.mojo), `_svm_impl._EPI_*` and `_GLUE_*`.
 comptime _EPI_OVO = 0
@@ -181,6 +182,7 @@ def _query(fields: PythonObject, source: PythonObject, context: PythonObject, en
         raise Error("mojolearn SVC: call fit() first")
     var q = _svm_query(source, "SVC", context, entry_tests)
     var d = svc_int(svc_field(fields, nk[].k_n_features_in_, "n_features_in_"))
-    if q.cols != d:
+    # lane chem-graph-3: a fingerprint fit's cross-kernel is n_train wide; read only in the refusal branch
+    if q.cols != d and not svm_fp_cross_width(fields, q.cols):
         raise Error("mojolearn SVC: X has " + String(q.cols) + " features, fit saw " + String(d))
     return q^

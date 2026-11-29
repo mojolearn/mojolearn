@@ -8,6 +8,9 @@
 # and the identical_* seams of checks/numerics.mojo (log, softplus, sigmoid): no raw std.math call, no fused
 # multiply-add, one fixed evaluation order.
 #
+# lane scvi-2: the three series below are written ONCE, in core/special_scalar.mojo (special_lgamma,
+# special_digamma, special_trigamma: the same series, constants and order as described here), and called from
+# here; the description is kept beside the gradients that use them.
 # lgamma(x), x > 0. THE SHIFT: while z < 6, P *= z and z += 1 (at most six factors, each below 6, so P < 6^6 and
 # never overflows; a tiny x keeps P ~ 120 x). Then lgamma(x) = S(z) - log(P), with Stirling's series at z >= 6
 #     S(z) = (z - 1/2) log z - z + log(2 pi) / 2 + 1/(12 z) - 1/(360 z^3) + 1/(1260 z^5).
@@ -57,8 +60,15 @@
 # The count x takes no gradient (its destination is written +0.0).
 from sequence.ops import add, sub, mul
 from autograd.ops import div
-from checks.numerics import ftz, identical_log, identical_softplus, identical_sigmoid
+from checks.numerics import (
+    ftz, identical_log, identical_softplus, identical_sigmoid, identical_exp, identical_sqrt, identical_cos,
+)
+from std.math import floor
 from std.memory import bitcast
+from core.special_scalar import (
+    special_lgamma, special_digamma, special_trigamma, special_nan, special_finite, special_lgamma_pos,
+)
+from core.philox_neural import neural_block, neural_unit, neural_unit_open, neural_normal_words
 
 # Kinds of the unary special functions (Args.i1 of OP_SPF_UNARY / OP_SPF_UNARY_VJP).
 comptime SPF_LGAMMA = 1
@@ -70,136 +80,20 @@ comptime SPF_NB = 1
 comptime SPF_ZINB = 2
 comptime SPF_POISSON = 3
 
-#: the shift threshold of the three series (z >= 6 before the asymptotic series)
-comptime SPF_SHIFT = Float32(6.0)
-#: log(2 pi) / 2, rounded once to float32
-comptime SPF_HALF_LOG_2PI = Float32(0.9189385332046727)
-
-
-@always_inline
-def spf_inf() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7F800000))
-
-
-@always_inline
-def spf_nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
-
-
-@always_inline
-def _spf_finite(x: Float32) -> Bool:
-    """True for a finite word (inf - inf and NaN - NaN are NaN)."""
-    return sub(x, x) == Float32(0)
-
-
-@always_inline
-def spf_lgamma(x_in: Float32) -> Float32:
-    """log Gamma(x) for x >= 0 (header: the shift product, Stirling's series to 1/(1260 z^5))."""
-    var x = ftz(x_in)
-    if x != x or x < Float32(0):
-        return spf_nan()
-    if x == Float32(0) or not _spf_finite(x):
-        return spf_inf()
-    var z = x
-    var prod = Float32(1)
-    while z < SPF_SHIFT:  # at most six factors: z grows by one each step from x > 0
-        prod = mul(prod, z)
-        z = add(z, Float32(1))
-    var inv = div(Float32(1), z)
-    var inv2 = mul(inv, inv)
-    # 1/(12 z) - 1/(360 z^3) + 1/(1260 z^5), Horner in inv2
-    var t = mul(inv2, Float32(0.0007936507936507937))
-    t = sub(Float32(0.002777777777777778), t)
-    t = mul(inv2, t)
-    t = sub(Float32(0.08333333333333333), t)
-    t = mul(inv, t)
-    var r = mul(sub(z, Float32(0.5)), identical_log(z))
-    r = sub(r, z)
-    r = add(r, SPF_HALF_LOG_2PI)
-    r = add(r, t)
-    if prod == Float32(1):
-        return r
-    return sub(r, ftz(identical_log(prod)))
-
-
-@always_inline
-def spf_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
-    """psi(x) for x >= 0 (header: the shift's sum as D / P, the asymptotic series to 1/(252 z^6)). SAB: the
-    sabotage arm of autograd/special_sabotage.mojo DIGAMMA (the -1/(12 z^2) term dropped); False in the product."""
-    var x = ftz(x_in)
-    if x != x or x < Float32(0):
-        return spf_nan()
-    if x == Float32(0):
-        return -spf_inf()
-    if not _spf_finite(x):
-        return spf_inf()
-    var z = x
-    var prod = Float32(1)
-    var dprod = Float32(0)
-    while z < SPF_SHIFT:  # at most six factors
-        dprod = add(mul(dprod, z), prod)
-        prod = mul(prod, z)
-        z = add(z, Float32(1))
-    var inv = div(Float32(1), z)
-    var inv2 = mul(inv, inv)
-    # 1/(12 z^2) - 1/(120 z^4) + 1/(252 z^6), Horner in inv2
-    var t = mul(inv2, Float32(0.003968253968253968))
-    t = sub(Float32(0.008333333333333333), t)
-    t = mul(inv2, t)
-    t = sub(Float32(0.08333333333333333), t)
-    comptime if SAB:
-        t = sub(t, Float32(0.08333333333333333))  # SABOTAGE: the -1/(12 z^2) term dropped
-    t = mul(inv2, t)
-    var r = ftz(identical_log(z))
-    r = sub(r, mul(Float32(0.5), inv))
-    r = sub(r, t)
-    if dprod == Float32(0):
-        return r
-    return sub(r, div(dprod, prod))
-
-
-@always_inline
-def spf_trigamma(x_in: Float32) -> Float32:
-    """psi'(x) for x >= 0 (header: the shift's squares, the asymptotic series to 1/(30 z^9))."""
-    var x = ftz(x_in)
-    if x != x or x < Float32(0):
-        return spf_nan()
-    if x == Float32(0):
-        return spf_inf()
-    if not _spf_finite(x):
-        return Float32(0)
-    var z = x
-    var acc = Float32(0)
-    while z < SPF_SHIFT:  # at most six terms
-        var q = div(Float32(1), z)
-        acc = add(acc, mul(q, q))
-        z = add(z, Float32(1))
-    var inv = div(Float32(1), z)
-    var inv2 = mul(inv, inv)
-    # 1/z + 1/(2 z^2) + 1/(6 z^3) - 1/(30 z^5) + 1/(42 z^7) - 1/(30 z^9)
-    #   = inv (1 + inv (1/2 + inv (1/6 + inv2 (-1/30 + inv2 (1/42 - inv2 / 30)))))
-    var t = mul(inv2, Float32(0.03333333333333333))
-    t = sub(Float32(0.023809523809523808), t)
-    t = mul(inv2, t)
-    t = sub(t, Float32(0.03333333333333333))
-    t = mul(inv2, t)
-    t = add(Float32(0.16666666666666666), t)
-    t = mul(inv, t)
-    t = add(Float32(0.5), t)
-    t = mul(inv, t)
-    t = add(Float32(1), t)
-    t = mul(inv, t)
-    return add(acc, t)
+# lane scvi-2 (2026-11-29): the lgamma / digamma / trigamma bodies moved to core/special_scalar.mojo, the ONE body
+# the decomposition and preprocessing families now call too (AGENTS.md "One body per operation"); these names
+# are called here in that module's checked forms (special_lgamma, special_digamma, special_trigamma), the same
+# words as before the move.
 
 
 @always_inline
 def spf_unary_value(kind: Int, x: Float32) -> Float32:
     """The forward word of special function `kind` at x."""
     if kind == SPF_LGAMMA:
-        return spf_lgamma(x)
+        return special_lgamma(x)
     if kind == SPF_DIGAMMA:
-        return spf_digamma(x)
-    return spf_trigamma(x)
+        return special_digamma(x)
+    return special_trigamma(x)
 
 
 @always_inline
@@ -208,9 +102,9 @@ def spf_unary_vjp_value[SAB: Bool = False](kind: Int, g: Float32, x: Float32) ->
     (it is never a tape node of its own; the kind is reached only as digamma's derivative). SAB: the DIGAMMA
     sabotage arm (False in the product)."""
     if kind == SPF_LGAMMA:
-        return mul(g, spf_digamma[SAB](x))
+        return mul(g, special_digamma[SAB](x))
     if kind == SPF_DIGAMMA:
-        return mul(g, spf_trigamma(x))
+        return mul(g, special_trigamma(x))
     return Float32(0)
 
 
@@ -224,7 +118,7 @@ def spf_count_value[SAB: Bool = False](
         var lp = Float32(0)
         if x != Float32(0):
             lp = mul(x, ftz(identical_log(mu)))
-        return sub(sub(lp, mu), spf_lgamma(add(x, Float32(1))))
+        return sub(sub(lp, mu), special_lgamma(add(x, Float32(1))))
     var lte = ftz(identical_log(add(theta, eps)))
     var ltme = ftz(identical_log(add(add(theta, mu), eps)))
     var lme = ftz(identical_log(add(mu, eps)))
@@ -249,9 +143,9 @@ def spf_count_value[SAB: Bool = False](
 @always_inline
 def _spf_add_lgammas(l: Float32, x: Float32, theta: Float32) -> Float32:
     """l + lgamma(x + theta) - lgamma(theta) - lgamma(x + 1), left to right (the reference's order)."""
-    var r = add(l, spf_lgamma(add(x, theta)))
-    r = sub(r, spf_lgamma(theta))
-    return sub(r, spf_lgamma(add(x, Float32(1))))
+    var r = add(l, special_lgamma(add(x, theta)))
+    r = sub(r, special_lgamma(theta))
+    return sub(r, special_lgamma(add(x, Float32(1))))
 
 
 @fieldwise_init
@@ -275,7 +169,7 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
     var lte = ftz(identical_log(add(theta, eps)))
     var ltme = ftz(identical_log(tme))
     var x_over_me = div(x, add(mu, eps))
-    var dig = sub(spf_digamma(add(x, theta)), spf_digamma(theta))
+    var dig = sub(special_digamma(add(x, theta)), special_digamma(theta))
     var theta_te = div(theta, add(theta, eps))
     if kind == SPF_NB:
         var tx = add(theta, x)
@@ -298,3 +192,141 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
         var dt = add(sub(da_dt, mul(x, r)), dig)
         return SpfCountGrad(dm, dt, sub(sig_neg_pi, Float32(1)))
     return SpfCountGrad(Float32(0), Float32(0), Float32(0))
+
+
+# ---------------------------------------------------------------- the count samplers (lane scvi-2, 2026-11-29)
+# For posterior predictive sampling (scvi-tools NegativeBinomial / ZeroInflatedNegativeBinomial / Poisson .sample:
+# a Gamma(theta, theta / mu) draw, a Poisson draw at that rate, and, for ZINB, a zero with probability
+# sigmoid(zi_logits)). Every word is a pure function of (seed, stream, element t, the operands): the draws read
+# core/philox_neural.mojo's stream, element t's attempt k reading the four words of block t * 64 + k of stream
+# `stream` (no other element and no launch geometry enters), so the host column and every GPU write the same
+# words. The arithmetic is the flushed one of this file; no raw std.math call but floor (exact).
+#
+# GAMMA(alpha, rate), alpha > 0, rate > 0: Marsaglia and Tsang (2000), the method torch and numpy use. With
+# a = alpha (alpha >= 1) or alpha + 1 (alpha < 1, the boost), d = a - 1/3, c = 1 / sqrt(9 d), attempt k: x the
+# stream normal of words 0, 1 (neural_normal_words), v = (1 + c x)^3 (v <= 0 rejects), u = unit_open(word 2);
+# accept d v when u < 1 - 0.0331 x^4 or log u < x^2 / 2 + d (1 - v + log v). The boost multiplies by
+# u_b^(1/alpha), u_b = unit_open(word 3 of attempt 0). The result is divided by the rate. EXACTNESS: the method is
+# exact in real arithmetic (no approximation of the density); here its uniforms are 24-bit and its operations are
+# float32, so the draw is the exact method up to float32 rounding. An attempt accepts with probability >= 0.951
+# for every a >= 1, so all 64 attempts reject with probability < 1e-83; then the draw is d / rate (stated, never
+# reached in practice). alpha or rate not positive, or NaN: NaN.
+#
+# POISSON(lam), lam >= 0 (clamped to 1e8, as scvi-tools clamps the gamma draw): lam = 0 gives 0. lam < 10: the
+# inversion of the CDF by sequential search with ONE uniform u = unit(word 0 of attempt 0): k = the least count
+# with u <= F(k), F accumulated as p_k = p_{k-1} lam / k from p_0 = exp(-lam) (at most 1024 terms: F(1024) is 1
+# to float32 for lam < 10). lam >= 10: PTRS, Hormann (1993) "The transformed rejection method for generating
+# Poisson random variables" (numpy's random_poisson_ptrs, the same constants and tests): attempt k reads
+# U = unit(word 0) - 1/2, V = unit(word 1). EXACTNESS: inversion is exact up to the float32 rounding of F; PTRS is
+# an exact rejection method (its squeeze and its acceptance test are exact bounds of the Poisson mass, which uses
+# lgamma: core/special_scalar.mojo), up to float32 rounding. Counts are float32 integers, exact below 2^24.
+# PTRS accepts with probability > 0.87 an attempt, so 64 rejections have probability < 1e-56; then floor(lam).
+#
+# ZERO INFLATION (ZINB): element t is set to 0 when unit(word 2 of attempt 0) <= sigmoid(logit) (scvi-tools:
+# rand_like(sample) <= zi_probs). Use a different stream from the Poisson draw's.
+
+#: rejection attempts an element may take (header); the block of attempt k is t * SPF_DRAW_TRIES + k
+comptime SPF_DRAW_TRIES = 64
+#: below this rate the Poisson draw inverts the CDF; at and above it, PTRS
+comptime SPF_POISSON_SMALL = Float32(10.0)
+#: the inversion's term bound
+comptime SPF_POISSON_SEARCH = 1024
+#: scvi-tools' clamp of the rate (torch.clamp(p_means, max=1e8))
+comptime SPF_RATE_MAX = Float32(1.0e8)
+
+
+@always_inline
+def spf_draw_cell(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, k: Int) -> SIMD[DType.uint32, 4]:
+    """The four stream words of element t's attempt k (header)."""
+    return neural_block(seed_lo, seed_hi, stream, UInt64(t) * UInt64(SPF_DRAW_TRIES) + UInt64(k))
+
+
+@always_inline
+def spf_gamma_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, alpha_in: Float32,
+                   rate_in: Float32) -> Float32:
+    """A Gamma(alpha, rate) draw for element t (header: Marsaglia and Tsang with the boost below 1)."""
+    var alpha = ftz(alpha_in)
+    var rate = ftz(rate_in)
+    if not (alpha > Float32(0)) or not (rate > Float32(0)) or not special_finite(alpha):
+        return special_nan()
+    var boost = alpha < Float32(1)
+    var a = add(alpha, Float32(1)) if boost else alpha
+    var d = sub(a, Float32(0.3333333333333333))
+    var c = div(Float32(1), ftz(identical_sqrt(mul(Float32(9), d))))
+    var g = d
+    var ub = Float32(1)
+    for k in range(SPF_DRAW_TRIES):  # small-loop(64 attempts, a fixed bound): one element's rejection attempts
+        var w = spf_draw_cell(seed_lo, seed_hi, stream, t, k)
+        if k == 0:
+            ub = neural_unit_open(w[3])
+        var x = neural_normal_words(w[0], w[1])
+        var v = add(Float32(1), mul(c, x))
+        if not (v > Float32(0)):
+            continue
+        v = mul(mul(v, v), v)
+        var u = neural_unit_open(w[2])
+        var x2 = mul(x, x)
+        if u < sub(Float32(1), mul(Float32(0.0331), mul(x2, x2))):
+            g = mul(d, v)
+            break
+        var rhs = add(mul(Float32(0.5), x2), mul(d, add(sub(Float32(1), v), ftz(identical_log(v)))))
+        if ftz(identical_log(u)) < rhs:
+            g = mul(d, v)
+            break
+    if boost:
+        g = mul(g, ftz(identical_exp(div(ftz(identical_log(ub)), alpha))))
+    return div(g, rate)
+
+
+@always_inline
+def spf_poisson_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, lam_in: Float32) -> Float32:
+    """A Poisson(lam) count for element t as a float32 integer (header: inversion below 10, PTRS above)."""
+    var lam = ftz(lam_in)
+    if lam != lam or lam < Float32(0):
+        return special_nan()
+    if lam == Float32(0):
+        return Float32(0)
+    if lam > SPF_RATE_MAX:
+        lam = SPF_RATE_MAX
+    if lam < SPF_POISSON_SMALL:
+        var w0 = spf_draw_cell(seed_lo, seed_hi, stream, t, 0)
+        var u = neural_unit(w0[0])
+        var p = ftz(identical_exp(-lam))
+        var f = p
+        var k = 0
+        while u > f and k < SPF_POISSON_SEARCH:  # small-loop(at most 1024 terms of one element's CDF)
+            k += 1
+            p = div(mul(p, lam), Float32(k))
+            f = add(f, p)
+        return Float32(k)
+    var slam = ftz(identical_sqrt(lam))
+    var loglam = ftz(identical_log(lam))
+    var b = add(Float32(0.931), mul(Float32(2.53), slam))
+    var a = add(Float32(-0.059), mul(Float32(0.02483), b))
+    var invalpha = add(Float32(1.1239), div(Float32(1.1328), sub(b, Float32(3.4))))
+    var vr = sub(Float32(0.9277), div(Float32(3.6224), sub(b, Float32(2))))
+    var log_ia = ftz(identical_log(invalpha))
+    for k in range(SPF_DRAW_TRIES):  # small-loop(64 attempts, a fixed bound): one element's rejection attempts
+        var w = spf_draw_cell(seed_lo, seed_hi, stream, t, k)
+        var uu = sub(neural_unit(w[0]), Float32(0.5))
+        var vv = neural_unit(w[1])
+        var us = sub(Float32(0.5), abs(uu))
+        if not (us > Float32(0)):
+            continue
+        var kk = floor(add(add(mul(add(div(mul(Float32(2), a), us), b), uu), lam), Float32(0.43)))
+        if us >= Float32(0.07) and vv <= vr:
+            return kk
+        if kk < Float32(0) or (us < Float32(0.013) and vv > us):
+            continue
+        var lhs = sub(add(ftz(identical_log(vv)), log_ia), ftz(identical_log(add(div(a, mul(us, us)), b))))
+        var rhs = sub(add(-lam, mul(kk, loglam)), special_lgamma_pos(add(kk, Float32(1))))
+        if lhs <= rhs:
+            return kk
+    return floor(lam)
+
+
+@always_inline
+def spf_zi_zero(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, logit: Float32) -> Bool:
+    """True when element t is a structural zero (header: unit(word 2) <= sigmoid(logit))."""
+    var w0 = spf_draw_cell(seed_lo, seed_hi, stream, t, 0)
+    return neural_unit(w0[2]) <= ftz(identical_sigmoid(logit))

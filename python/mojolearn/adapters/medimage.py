@@ -333,7 +333,7 @@ def one_hot(labels, classes, *, device=None):
         return s.numpy(s.permute(grid, (0, nd) + tuple(range(1, nd))))  # glue: the axis order
 
 
-def predict_labels(model, X, *, device=None):
+def predict_labels(model, X, *, device=None, dtype="float32"):
     """The label map a segmentation model predicts: the class of largest logit at every pixel.
 
     Parameters
@@ -346,6 +346,10 @@ def predict_labels(model, X, *, device=None):
         The images, as :func:`read_image` returns them.
     device : str or None, default None
         Not used: the labels are computed on the device the model runs on.
+    dtype : {'float32', 'float16'}, default 'float32'
+        The precision of the model's predict, as for
+        :meth:`mojolearn.Sequential.predict` (``'float16'``: as under
+        ``torch.autocast(dtype=torch.float16)``).
 
     Returns
     -------
@@ -355,7 +359,7 @@ def predict_labels(model, X, *, device=None):
     """
     # one estimator call: the model's own predict with the argmax over the class channels on its executor; only
     # the labels come back (lane small-fixes-1: the logits no longer come down to be uploaded again)
-    return model._predict_labels(X)
+    return model._predict_labels(X, dtype)
 
 
 def read_pairs(images, masks, classes, *, slice_axis=2, device=None):

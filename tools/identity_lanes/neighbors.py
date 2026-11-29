@@ -376,7 +376,10 @@ def _(ml, X, yc, yr, Xh=None):
     same rows as booleans (the same bits), KNeighborsClassifier with uniform
     and distance weights (predict, predict_proba), KNeighborsRegressor with
     metric='minmax' on seeded counts. The fingerprint search and the neighbors
-    table's vote, each reached once."""
+    table's vote, each reached once. Lane chem-graph-3: RadiusNeighbors on both metrics
+    (sorted rows, the fitted rows as queries, MinMax counts), and the batch rows
+    of `_neighbors_batch_fp_knn`. SVC(kernel='tanimoto'), binary and one-vs-one, and
+    SVR(kernel='minmax'): their duals, supports and predictions."""
     bits = np.random.default_rng(53).random((256, 320)) < 0.08
     bits[5] = False
     bits[6] = False
@@ -393,9 +396,31 @@ def _(ml, X, yc, yr, Xh=None):
     clf = ml.KNeighborsClassifier(n_neighbors=7, metric="tanimoto").fit(packed, y)
     clw = ml.KNeighborsClassifier(n_neighbors=7, metric="tanimoto", weights="distance").fit(packed, y)
     reg = ml.KNeighborsRegressor(n_neighbors=5, metric="minmax", weights="distance").fit(cnt, yt)
+    # lane chem-graph-3: RadiusNeighbors on both metrics (sorted rows, X=None included), flattened to CSR
+    rad = ml.RadiusNeighbors(radius=0.8, metric="tanimoto").fit(packed)
+    rd, ri = rad.radius_neighbors(packed[:32], sort_results=True)
+    own = rad.radius_neighbors(return_distance=False)
+    rmm_d, rmm_i = ml.RadiusNeighbors(radius=0.7, metric="minmax").fit(cnt).radius_neighbors(cnt[:32])
+    flat = lambda rows: np.concatenate([np.asarray(r) for r in rows])
+    # lane chem-graph-3: SVC(kernel='tanimoto') (binary and one-vs-one) and SVR(kernel='minmax')
+    yb = (bits[:, :40].sum(1) > 25).astype(np.int64)
+    svc = ml.SVC(kernel="tanimoto", C=2.0).fit(packed[:128], yb[:128])
+    svo = ml.SVC(kernel="tanimoto").fit(packed[:128], y[:128].astype(np.int64))
+    svr = ml.SVR(kernel="minmax", C=3.0).fit(cnt[:128], yt[:128])
+    # Harness-only batch rows (the lane's float X is not a fingerprint): the batch declaration below asks
+    # the fitted classifier for these rows whole, alone and split
+    clf._identity_batch_rows = packed[192:]
     return _fit(dict(nn=_h(nd, ni), jac=_h(jd, ji), clf=_h(clf.predict(packed[:64])),
                      proba=_h(clf.predict_proba(packed[:64])), clw=_h(clw.predict_proba(packed[:64])),
-                     reg=_h(reg.predict(cnt[:64]))))
+                     reg=_h(reg.predict(cnt[:64])),
+                     rad=_h(np.cumsum([len(r) for r in ri]), flat(ri), flat(rd)),
+                     rad_own=_h(np.cumsum([len(r) for r in own]), flat(own)),
+                     rad_mm=_h(np.cumsum([len(r) for r in rmm_i]), flat(rmm_i), flat(rmm_d)),
+                     svc=_h(svc.dual_coef_, svc.support_, svc.decision_function(packed[128:192])),
+                     svo=_h(svo.dual_coef_, svo.predict(packed[128:192])),
+                     svr=_h(svr.dual_coef_, svr.predict(cnt[128:192]))),
+                clf, lambda e: (e.predict_proba(e._identity_batch_rows), e.kneighbors(e._identity_batch_rows)[1]),
+                model_na="n/a:no-save (save refuses a fingerprint fit by name; the fingerprints are refitted)")
 
 
 @lane("x-neighbors-phenograph")
@@ -694,9 +719,16 @@ _batch_decl("n/a:whole-graph function (each point's spatial edges depend on ever
             "there are no input rows to split)", "x-neighbors-spatial-neighbors", revision="expansion-batch-2026-09-28-v1")
 
 
-_batch_decl("n/a:fingerprint rows (the estimators take integer or boolean fingerprint rows, not the lane's float "
-            "X; each query row is answered by its own (row, chunk) items of the fingerprint search, which "
-            "x-neighbors-fingerprint hashes)", "x-neighbors-fingerprint-knn", revision="expansion-batch-2026-09-28-v1")
+def _neighbors_batch_fp_knn(ml, e, Xh):
+    # lane chem-graph-3: the k-NN estimators answer each query row alone (its own (row, chunk) items of the
+    # fingerprint search, then its own vote), so the rows are batch-invariant and are checked as such, on
+    # fingerprint rows the lane attached (the lane's float Xh is not a fingerprint); was an n/a declaration
+    rows = e._identity_batch_rows
+    return [_BatchRows("predict_proba", rows, lambda r: (e.predict_proba(r),)),
+            _BatchRows("kneighbors", rows, lambda r: tuple(e.kneighbors(r)))]
+
+
+_batch_decl(_neighbors_batch_fp_knn, "x-neighbors-fingerprint-knn", revision="expansion-batch-2026-09-28-v1")
 
 
 def _neighbors_batch_gp_cov(ml, e, Xh):

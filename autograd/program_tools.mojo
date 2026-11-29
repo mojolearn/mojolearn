@@ -326,6 +326,19 @@ def program_op_name(code: Int) -> String:
     # lane conv3d-direct-1: session-ops-conv's conv_transpose3d, after every older code
     if code == 135:
         return "conv_transpose3d"
+    # scvi-2: the count samplers (autograd/special_session.mojo)
+    if code == 246:
+        return "gamma_sample"
+    if code == 247:
+        return "poisson_sample"
+    # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo gnn_session_name)
+    if code == 300:
+        return "edge_conv"
+    if code == 301:
+        return "dmpnn"
+    if code == 302:
+        return "mesh_block"
+    # gnn-edge-1 end
     return "op_" + String(code)
 
 

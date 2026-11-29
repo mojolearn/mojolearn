@@ -126,6 +126,14 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | `Session.flip(x, dims)` | session ops (nn-3d-infer) | ops-flip | none | `coverage-autograd-nn3d_flip_stride_{cpu,gpu}` | none | nn_3d_infer (unit 0) | sequential_3d_infer | ops-flip GPU side |
 | `Sequential.sliding_window_inference(X, ...)` | inference (nn-3d-infer) | sequence-sliding-window | none | `coverage-autograd-nn3d_swi_{flipback,weights}_{cpu,gpu}` | none | nn_3d_infer (units 1-4) | sequential_3d_infer | sequence-sliding-window GPU side |
 
+- fp16-infer-1 / fp16-infer-2 (2026-11-29): half-precision inference, the `dtype=` keyword of existing methods
+  (`predict_autocast` was replaced before any release); transform flag OUT_AUTOCAST_F16 = 256; op 1047
+  (OP_AGM_ROUND_HALF); option mark MODEL_RESIDENT_MARK (the kept float16 weights). Row:
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `Sequential.predict / predict_proba(..., dtype="float16")`, `sliding_window_inference(..., dtype="float16")`, `medimage.predict_labels(..., dtype="float16")` | inference (fp16-infer-1, -2) | sequence-autocast-{unet,dense,conv1d,conv3d,sliding-window} | none | `coverage-autograd-autocast_round_toward_zero_{cpu,gpu}`, `coverage-autograd-autocast_resident_unrounded_gpu` | none | autocast_half | predict_float16 | every lane's GPU side |
+
 ## Table output (2026-11-28, lane frame-output-1)
 
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
@@ -205,3 +213,9 @@ lane adds its own `api_exclude.txt` lines with the one reason, plus rows in `SEQ
 | name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
 |---|---|---|---|---|---|---|---|---|
 | `ImportedTreeModel(model_file=, model_str=, format=, numeric_mode=, device=)`, `predict(X, output_margin=, pred_leaf=, iteration_range=, raw_score=, start_iteration=, num_iteration=, missing=, validate_features=, strict_shape=, ...)`, `close` | trees (gbdt-import-1) | trees-import-model (RECORD OWED) | yes (`ImportedTreeModel.predict`, `ImportedTreeModel.close`) | `coverage-xtrees-tree-import-{fold,lgb-le}-{cpu,gpu}` | none | xtrees_tree_import_check | test_trees_import | trees-import-model GPU side (xtrees/tree_import_device.mojo: the margin, transform and leaf kernels) |
+
+## SHAP interaction values; TreeExplainer over imported models (2026-11-29, lane shap-interact-1)
+
+| name | family (lane) | verify lane | endpoint row | sabotage | recipe | native case | boundary | GPU owed |
+|---|---|---|---|---|---|---|---|---|
+| `TreeExplainer.shap_interaction_values(X)`; `TreeExplainer(ImportedTreeModel, data=None)` | trees (shap-interact-1) | trees-shap-interactions (RECORD OWED) | yes (`TreeExplainer.shap_interaction_values`) | `coverage-xtrees-shap-inter-half-{cpu,gpu}`; `coverage-xtrees-tree-import-fold-{cpu,gpu}` now also move LightGBM's float-float margins | none | xtrees_shap_interactions_check | test_trees_shap_interactions | trees-shap-interactions GPU side (xtrees/shap_device.mojo interaction kernels, xtrees/tree_import_shap_device.mojo) |

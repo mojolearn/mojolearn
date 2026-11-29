@@ -10,7 +10,8 @@ from checks.numerics import identical_log64, identical_mul64
 from nlme.layout import (
     MK, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
-    FS_COV_REF, FS_INNER_TOL, COV_POWER, model_params, omega_params, sigma_params,
+    FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_LAPLACE, model_params,
+    omega_params, sigma_params,
 )
 from nlme.driver import NlmeOptions, NlmeShape
 from nlme.fit import NlmeRequest
@@ -37,6 +38,7 @@ struct NlmeSettings(Copyable, Movable):
     var max_inner: Int
     var tol: Float64
     var covariance: Bool
+    var matrix: Int                # COVMAT_* (lane nlme-2)
 
     def __init__(out self, model: Int, method: Int, error: Int):
         self.model = model
@@ -59,6 +61,7 @@ struct NlmeSettings(Copyable, Movable):
         self.max_inner = 50
         self.tol = Float64(1e-6)
         self.covariance = True
+        self.matrix = COVMAT_SANDWICH
 
 
 @always_inline
@@ -135,6 +138,10 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
         raise Error("ValueError: max_iter and max_inner_iter must be at least 1")
     if not _finite_positive(st.tol):
         raise Error("ValueError: tol must be finite and positive")
+    if st.method < METHOD_FO or st.method > METHOD_LAPLACE:
+        raise Error("ValueError: unknown method code " + String(st.method))
+    if st.matrix < COVMAT_SANDWICH or st.matrix > COVMAT_S:
+        raise Error("ValueError: unknown covariance matrix code " + String(st.matrix))
     var nom = omega_params(q, full)
     var p = k + c + nom + nsig
     var spec = List[Int32](length=SPEC_WORDS, fill=Int32(0))
@@ -171,5 +178,5 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     for i in range(nsig):  # driver-loop: over the residual parameters
         phi.append(Float64(0.5) * identical_log64(st.sigma[i]))
     var sh = NlmeShape(k, c, q, full, st.error, nom, nsig, p)
-    return NlmeRequest(spec^, fs^, phi^, sh, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance),
+    return NlmeRequest(spec^, fs^, phi^, sh, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
                        List[Float32](), UInt64(0), False, 1)

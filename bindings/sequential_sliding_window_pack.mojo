@@ -18,9 +18,10 @@ from bindings.sequential_arrays_door import sequential_address, sequential_input
 from bindings.sequential_arrays_door import sequential_array_native
 from bindings.sequential_keys_unpack import sequential_keys
 from bindings.sequential_execution_pack import sequential_entries
+from bindings.sequential_execution_pack import sequential_half_dtype, _sequential_half_block  # lane fp16-infer-2
 from bindings.admitted_sequence_door import admit_nd_f32
 from autograd.sliding_window import (
-    SWI_MARK, SWI_PRECISION_F32, SWI_OPT_N, SWI_OPT_BATCH, SWI_OPT_RANK, SWI_OPT_SIZE, SWI_OPT_STEP, SWI_OPT_BLEND,
+    SWI_MARK, SWI_PRECISION_F32, SWI_PRECISION_F16, SWI_OPT_N, SWI_OPT_BATCH, SWI_OPT_RANK, SWI_OPT_SIZE, SWI_OPT_STEP, SWI_OPT_BLEND,
     SWI_OPT_DEN, SWI_OPT_PAD, SWI_OPT_CVAL, SWI_OPT_MIRROR, SWI_OPT_PRECISION, SWI_OPT_WEIGHTS, SWI_OPT_WORDS,
 )
 from autograd.sliding_window_ops import (
@@ -38,7 +39,7 @@ comptime SWA_PADDING = 6
 comptime SWA_CVAL = 7
 comptime SWA_WEIGHT_MAP = 8
 comptime SWA_MIRROR = 9
-comptime SWA_PRECISION = 10
+comptime SWA_DTYPE = 10  # lane fp16-infer-2: dtype= (was precision=, never released)
 comptime SWA_PROGRESS = 11
 comptime SWA_PROCESS_FN = 12
 comptime SWA_BUFFER_STEPS = 13
@@ -149,9 +150,7 @@ def sequential_sliding_window(mut mods: NativeModules, model: PythonObject, args
     var cval = Float64(py=py_call(b.float, args[SWA_CVAL]))
     if not isfinite(Float32(cval)):
         raise Error("ValueError: cval must be a finite number")
-    var precision = args[SWA_PRECISION]
-    if not Bool(py=py_call(b.isinstance, precision, b.str)) or String(py_call(b.str, precision)) != "float32":
-        raise Error("ValueError: precision must be 'float32'")
+    var half = sequential_half_dtype(args[SWA_DTYPE], b)  # lane fp16-infer-2: read once
     var mirror = 0
     var axes = args[SWA_MIRROR]
     if axes is not None:
@@ -195,7 +194,7 @@ def sequential_sliding_window(mut mods: NativeModules, model: PythonObject, args
     options[SWI_OPT_PAD] = pad
     options[SWI_OPT_CVAL] = _f32_bits(cval)
     options[SWI_OPT_MIRROR] = mirror
-    options[SWI_OPT_PRECISION] = SWI_PRECISION_F32
+    options[SWI_OPT_PRECISION] = SWI_PRECISION_F16 if half else SWI_PRECISION_F32
     var weight_map = PythonObject(None)
     var pr = 1
     for k in range(r):  # small-loop(r: at most 3 axes)
@@ -210,6 +209,10 @@ def sequential_sliding_window(mut mods: NativeModules, model: PythonObject, args
     var entries = sequential_entries(model, context)
     mods.released()
     var params = py_item(fields, nk[].k_params_)
+    if half:
+        # lane fp16-infer-2: the model's resident float16 weight block, named after SWI_MARK (the descriptor takes
+        # these words off first, autograd/model_descriptor.mojo MODEL_RESIDENT_MARK)
+        options.extend(_sequential_half_block(mods, model, fields, params, entries, context))
     var description_owner = sequential_native_description(mods, model, py_item(fields, nk[].k_n_features_in_), sample)
     var description = description_owner.downcast_value_ptr[SequentialDescription]()
     ref native_program = description[].program

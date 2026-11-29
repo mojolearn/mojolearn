@@ -71,3 +71,26 @@ def is_finite32(x: Float32) -> Bool:
 def nan32() -> Float32:
     from std.memory import bitcast
     return bitcast[DType.float32](UInt32(0x7FC00000))
+
+
+@fieldwise_init
+struct CSum(ImplicitlyCopyable, Movable):
+    """A compensated float32 sum (lane nlme-2): `hi` the running sum, `lo` the
+    sum of every addition's exact rounding error (TwoSum, Knuth), so hi + lo
+    carries the sum to about float32 precision squared."""
+    var hi: Float32
+    var lo: Float32
+
+
+@always_inline
+def two_sum_err(a: Float32, b: Float32, s: Float32) -> Float32:
+    """The rounding error of s = ad(a, b): (a + b) - s exactly (TwoSum). The
+    ops are the family's pinned ones, so nothing is reassociated."""
+    var bb = sb(s, a)
+    return ad(sb(a, sb(s, bb)), sb(b, bb))
+
+
+@always_inline
+def cadd(a: CSum, x: Float32) -> CSum:
+    var s = ad(a.hi, x)
+    return CSum(s, ad(a.lo, two_sum_err(a.hi, x, s)))

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The door of the survival functions (lane survival-1, 2026-11-29), reached from bindings/prep_owner_native_door.mojo
-for the module-level operation codes PREP_OPN_SURVIVAL_KM_FIT, PREP_OPN_SURVIVAL_KM_AT, PREP_OPN_SURVIVAL_LOGRANK and
-PREP_OPN_SURVIVAL_LOGRANK_TWO (tested after every older code of that door, so no older call pays a compare).
+"""The door of the Kaplan-Meier estimator and the log-rank tests (lane survival-1, 2026-11-29), reached from the survival
+family's entry (bindings/survival_family_door.mojo `x_survival_c`, lane survival-2) for the operation words
+SURV_OP_KM_FIT, SURV_OP_KM_AT, SURV_OP_LOGRANK and SURV_OP_LOGRANK_TWO.
 
 UNPACK: the estimator's fields and the call's arguments; each numeric input as float64 words (`classical_input`,
 then `admit_family_f64`: one parallel cast unless it is already C-order float64), refused when not one-dimensional
@@ -10,7 +10,7 @@ or not finite; group labels as int32 codes (`classical_encode_labels`). RUN: sur
 survival/logrank.mojo on the host cores with the GIL released. PACK: the fitted attributes (float64 Arrays) on the
 estimator, or the test's attributes on the result object the public function passed in.
 
-The survival functions are a CPU implementation only (the door's device rule: `device="gpu"` is refused by name,
+Kaplan-Meier and the log-rank tests are a CPU implementation only, in float64 (a sort and one pass over the rows) (the door's device rule: `device="gpu"` is refused by name,
 None and "cpu" run on the host cores of any installation). No module state.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero
@@ -22,13 +22,7 @@ from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_labels_door import classical_encode_labels
-from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
-from providers.python.function_device_boundary_door import function_device_admit
-from core.host_finite_scan import host_all_finite_f64
-from bindings.prep_keys_unpack import (
-    PREP_OPN_SURVIVAL_KM_FIT, PREP_OPN_SURVIVAL_KM_AT, PREP_OPN_SURVIVAL_LOGRANK,
-)
+from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights
 from survival.common import F64P, I32P, any_not_positive, any_after
 from survival.km import (
     KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS,
@@ -37,70 +31,6 @@ from survival.km import (
 from survival.logrank import (
     LogrankResult, logrank, LR_LOGRANK, LR_WILCOXON, LR_TARONE_WARE, LR_PETO, LR_FLEMING_HARRINGTON,
 )
-
-#: the survival functions have a CPU implementation only (bindings/prep_owner_native_door.mojo's device rule)
-comptime _SURV_HAS_GPU = False
-comptime _SURV_HAS_CPU = True
-
-
-struct _Vec(Movable):
-    """One admitted float64 input: the array whose words are read (kept alive by the caller through the run), its
-    address, its length and whether it was a scalar."""
-    var array: PythonObject
-    var address: Int
-    var n: Int
-    var scalar: Bool
-
-    def __init__(out self, array: PythonObject, address: Int, n: Int, scalar: Bool):
-        self.array = array
-        self.address = address
-        self.n = n
-        self.scalar = scalar
-
-    def ptr(self) -> F64P:
-        return F64P(unsafe_from_address=self.address)
-
-
-def _vec(source: PythonObject, who: String, name: String, context: PythonObject, scalar_ok: Bool = False) raises -> _Vec:
-    """`source` as float64 words: a one-dimensional input (or an (n, 1) column; a scalar where `scalar_ok`),
-    refused when any word is NaN or infinite."""
-    var view = classical_input(source, context, name)
-    var arr = admit_family_f64(view, name, context)
-    var nd = Int(py=arr.ndim)
-    var rows = 1
-    var cols = 1
-    if nd >= 1:
-        rows = Int(py=arr.shape[0])
-    if nd == 2:
-        cols = Int(py=arr.shape[1])
-    if (nd == 0 and not scalar_ok) or nd > 2 or cols != 1:
-        raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
-    var address = Int(py=classical_address(arr))
-    if not host_all_finite_f64(F64P(unsafe_from_address=address), rows):
-        raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
-    return _Vec(arr, address, rows, nd == 0)
-
-
-def _ones(n: Int) -> List[Float64]:
-    return List[Float64](length=n, fill=1.0)
-
-
-def _f64_out(values: List[Float64], shape: PythonObject, module: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A float64 Array of `shape` holding `values` (one memcpy into an `array.array`, which becomes its store)."""
-    var flat = _py_array(module, "d", values.unsafe_ptr().bitcast[UInt8](), len(values) * 8)
-    return _xc_array(flat, shape, "<f8", "d", context)
-
-
-def _device(word: PythonObject, who: String, context: PythonObject, b: PythonObject) raises:
-    """The `device` rule: None and "cpu" run on the host cores; "gpu" is refused (no device implementation)."""
-    _ = function_device_admit(word, who, _SURV_HAS_GPU, _SURV_HAS_CPU, context, b)
-
-
-def _alpha(value: PythonObject, who: String, b: PythonObject) raises -> Float64:
-    var alpha = Float64(py=py_call(b.float, value))
-    if not (alpha > 0.0 and alpha < 1.0):
-        raise Error("ValueError: " + who + ": alpha must be in (0, 1)")
-    return alpha
 
 
 def _ci_code(value: PythonObject, b: PythonObject) raises -> Int:
@@ -114,28 +44,6 @@ def _ci_code(value: PythonObject, b: PythonObject) raises -> Int:
             return KM_CI_PLAIN
     raise Error("ValueError: KaplanMeierFitter: ci_transform must be 'log-log', 'log' or 'plain'")
 
-
-def _events(source: PythonObject, n: Int, who: String, name: String, context: PythonObject) raises -> _Vec:
-    """The event flags: None is every subject observed (a fresh vector of ones, held by the returned array)."""
-    if source is None:
-        return _Vec(PythonObject(None), 0, n, False)
-    var ev = _vec(source, who, name, context)
-    if ev.n != n:
-        raise Error("ValueError: " + who + ": " + name + " has " + String(ev.n) + " values for " + String(n)
-                    + " durations")
-    return ev^
-
-
-def _weights(source: PythonObject, n: Int, who: String, name: String, context: PythonObject) raises -> _Vec:
-    if source is None:
-        return _Vec(PythonObject(None), 0, n, False)
-    var wt = _vec(source, who, name, context)
-    if wt.n != n:
-        raise Error("ValueError: " + who + ": " + name + " has " + String(wt.n) + " values for " + String(n)
-                    + " durations")
-    if any_not_positive(wt.ptr(), n):
-        raise Error("ValueError: " + who + ": " + name + " must be positive")
-    return wt^
 
 
 # ---------------------------------------------------------------- Kaplan-Meier
@@ -426,13 +334,3 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     _publish_test(result, out, "logrank_test", t0, args[8], 2)
     return result
 
-
-def survival_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The door's dispatch by the operation codes of bindings/prep_keys_unpack.mojo (fit, read, k groups, two)."""
-    if op == PREP_OPN_SURVIVAL_KM_FIT:
-        return survival_km_fit(args, context)
-    if op == PREP_OPN_SURVIVAL_KM_AT:
-        return survival_km_at(args, context)
-    if op == PREP_OPN_SURVIVAL_LOGRANK:
-        return survival_logrank(args, context)
-    return survival_logrank_two(args, context)

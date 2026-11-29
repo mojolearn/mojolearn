@@ -620,3 +620,47 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 _batch_decl(_rows_calls("predict", sl=slice(0, 64), prep=_trees_import_cols), "trees-import-model")
+
+
+def _trees_inter_lgb_counts(text, seed):
+    """`_trees_import_lgb`'s text with node covers: each tree's `leaf_count` (random positive training counts) and
+    `internal_count` (each split's two children summed; the generated trees' fixed shape), inserted after its
+    `leaf_value` line, so ImportedTreeModel keeps the covers TreeExplainer(model) uses with data=None."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for line in text.split("\n"):
+        out.append(line)
+        if line.startswith("leaf_value="):
+            leaf = [int(c) for c in rng.integers(1, 60, 8)]
+            node = [0] * 7
+            for u in (6, 5, 4, 3):
+                node[u] = leaf[2 * (u - 3)] + leaf[2 * (u - 3) + 1]
+            for u in (2, 1, 0):
+                node[u] = node[2 * u + 1] + node[2 * u + 2]
+            out.append("leaf_count=" + " ".join(map(str, leaf)))
+            out.append("internal_count=" + " ".join(map(str, node)))
+    return "\n".join(out)
+
+
+@lane("trees-shap-interactions")
+def _(ml, X, yc, yr, Xh=None):
+    """SHAP interaction values (lane shap-interact-1): a classifier forest (three outputs, background covers), a
+    DART regressor, an imported XGBoost model (background covers) and an imported LightGBM multiclass model with the
+    node covers of its file (data=None), with that explainer's SHAP values and expected values."""
+    f = ml.RandomForestClassifier(n_estimators=3, max_depth=5, random_state=7).fit(X, yc)
+    e = ml.TreeExplainer(f, data=X[:256])
+    dm = ml.DARTRegressor(n_estimators=4, num_leaves=15, max_depth=4, min_child_samples=5, random_state=7).fit(X, yr)
+    de = ml.TreeExplainer(dm, data=X[:256])
+    Xi = _trees_import_cols(X)
+    xb = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "binary:logistic", 0, 21))
+    xe = ml.TreeExplainer(xb, data=Xi[:128])
+    lm = ml.ImportedTreeModel(model_str=_trees_inter_lgb_counts(_trees_import_lgb(Xi, "multiclass num_class:3", 3, 22), 23))
+    le = ml.TreeExplainer(lm)
+    return _fit(dict(forest=_h(e.shap_interaction_values(X[:32])), dart=_h(de.shap_interaction_values(X[:32])),
+                     xgb=_h(xe.shap_interaction_values(Xi[:32])), xgb_ev=_h(np.float64(xe.expected_value)),
+                     lgb=_h(le.shap_interaction_values(Xi[:32])), lgb_values=_h(le.shap_values(Xi[:32])),
+                     lgb_ev=_h(np.asarray(le.expected_value))),
+                e, lambda x: (x.shap_interaction_values(Xh[:32]),))
+
+
+_batch_decl(_rows_calls("shap_interaction_values", sl=slice(0, 16)), "trees-shap-interactions")

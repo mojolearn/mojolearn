@@ -229,6 +229,9 @@
   "image": [
    "_mojolearn_x_image",
    "_mojolearn_x_image_host"
+  ],
+  "survival": [
+   "_mojolearn_x_survival_host"
   ]
  },
  "lanes": {
@@ -6413,8 +6416,16 @@
     "prep"
    ],
    [
-    "_survival.py",
-    "prep"
+    "_survival*.py",
+    "survival"
+   ],
+   [
+    "_surface_survival.py",
+    "survival"
+   ],
+   [
+    "_expansion_survival.py",
+    "survival"
    ],
    [
     "_prep_scorecard.py",

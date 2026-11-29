@@ -3,7 +3,7 @@
 # LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/nlme.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
-# LIGHT (AGENTS.md "Verification has light fixtures"): four small fits, each path once, six subjects each, the
+# LIGHT (AGENTS.md "Verification has light fixtures"): five small fits, each path once, six subjects each, the
 # outer iterations capped (max_iter 4) so each fit stops after a few steps:
 #   nlme_focei_  one compartment, IV bolus with an additional dose (ADDL 1, II 12), FOCEI, proportional error, a
 #                power covariate on CL, the covariance step, predict (IPRED and PRED) on the fitted records
@@ -12,6 +12,9 @@
 #   nlme_fo_     two compartments, a zero-order infusion (RATE 50), FO with the posthoc eta search, additive
 #                error, a full 2 x 2 OMEGA on CL and V1
 #   nlme_oral2_  two compartments oral, FOCEI, exponential etas on all five parameters, no covariance step
+#   nlme_laplace_ (lane nlme-2) one compartment, IV bolus, Laplace, combined error, a power covariate on CL, the
+#                covariance step as MATRIX=R; the S form on nlme_foce_; the default sandwich on nlme_focei_ and
+#                nlme_fo_; each covariance step also digests its correlation matrix and eigenvalues
 # The observations are simulated by the estimator itself (`simulate`: Mojo, fixed seeds, from the initial
 # estimates); the record designs below are plain arrays.
 
@@ -51,6 +54,8 @@ def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
     parts[prefix + "shrinkage"] = d(m.eta_shrinkage_)
     if kw.get("covariance", True):
         parts[prefix + "se"] = d(np.concatenate([np.asarray(m.theta_se_), np.asarray(m.sigma_se_)]))
+        parts[prefix + "corr"] = d(m.correlation_)
+        parts[prefix + "eig"] = d(m.covariance_eigenvalues_)
     if predict:
         parts[prefix + "predict_ipred"] = d(m.predict(ids, t, **rest))
         parts[prefix + "predict_pred"] = d(m.predict(ids, t, kind="pred", **rest))
@@ -58,8 +63,8 @@ def _nlme_case(ml, prefix, parts, design, seed, predict=False, **kw):
 
 @lane("nlme")
 def _(ml, X, yc, yr, Xh=None):
-    """Four small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
-    model; bolus with ADDL, oral steady state, infusion), observations simulated by the estimator from fixed
+    """Five small population fits of NonlinearMixedEffects (FOCEI, FOCE, FO, FOCEI on the two-compartment oral
+    model, Laplace; bolus with ADDL, oral steady state, infusion; the three covariance forms), observations simulated by the estimator from fixed
     seeds; estimates, OFV, EBEs, predictions, CWRES, shrinkage and standard errors digested."""
     parts = {}
     _nlme_case(ml, "nlme_focei_", parts, _nlme_design(6, addl=1), 101, predict=True,
@@ -67,15 +72,19 @@ def _(ml, X, yc, yr, Xh=None):
                error="proportional", covariates=[("CL", 0, "power", 70.0, 0.75)])
     _nlme_case(ml, "nlme_foce_", parts, _nlme_design(6, ss=1, cmt=1.0), 103,
                model="one_compartment_oral", method="foce", theta=[1.2, 2.0, 20.0], omega=[0.1, 0.05],
-               eta=["CL", "V"], sigma=[0.01, 0.01], error="combined", covariates=[("V", 0, "exponential", 60.0, 0.01)])
+               eta=["CL", "V"], sigma=[0.01, 0.01], error="combined", covariates=[("V", 0, "exponential", 60.0, 0.01)],
+               covariance_matrix="S")
     _nlme_case(ml, "nlme_fo_", parts, _nlme_design(6, rate=50.0), 107,
                model="two_compartment", method="fo", theta=[2.0, 10.0, 3.0, 30.0],
                omega=[[0.09, 0.02], [0.02, 0.04]], eta=["CL", "V1"], sigma=[0.05], error="additive")
     _nlme_case(ml, "nlme_oral2_", parts, _nlme_design(6), 109, covariance=False,
                model="two_compartment_oral", method="focei", theta=[1.5, 2.0, 10.0, 3.0, 30.0],
                omega=[0.05, 0.09, 0.04, 0.05, 0.05], sigma=[0.01], error="proportional")
+    _nlme_case(ml, "nlme_laplace_", parts, _nlme_design(6), 113,
+               model="one_compartment", method="laplace", theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01, 0.01],
+               error="combined", covariates=[("CL", 0, "power", 70.0, 0.75)], covariance_matrix="R")
     return _fit(parts)
 
 
-_batch_decl("n/a:population-fit (four small population fits; their predictions and residuals are train parts, "
+_batch_decl("n/a:population-fit (five small population fits; their predictions and residuals are train parts, "
             "digested whole)", "nlme")

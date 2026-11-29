@@ -18,6 +18,7 @@ from autograd.program_output_copy import program_output_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import ProgramOptimization, program_optimize
 from autograd.program_runtime import replay_values, parameter_buffers, train_program_control, train_program_source
+from autograd.program_runtime import train_program_extras, FitExtras  # scvi-2
 from autograd.batch_source import BatchSource, batch_source_saved
 
 
@@ -236,6 +237,38 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     _ = owners^
     _ = target_owners^
     return branches
+
+
+def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, pid: Int, var owners: List[ProgramInput], var target_owners: List[ProgramInput],
+    var val_owners: List[ProgramInput], var val_target_owners: List[ProgramInput],
+    kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
+    seed_word: UInt64, curve: FP, tol: Float32, n_iter_no_change: Int, mut extras: FitExtras,
+) raises -> Tuple[Int, Int, Int]:
+    """Program.fit with schedule= and / or validation= (lane scvi-2): `program_fit_native` with the held-out
+    arrays converted into `extras` (autograd/program_runtime.mojo FitExtras) and Program.fit's EXTRAS instance.
+    Fits without those keywords never reach this entry."""
+    var srcs = List[CastIn]()
+    var shapes = List[ShapeN]()
+    for k in range(len(owners)):  # driver-loop: over borrowed input descriptors
+        srcs.append(owners[k].src)
+        shapes.append(owners[k].shape)
+    for k in range(len(val_owners)):  # driver-loop: over borrowed held-out descriptors
+        extras.val_srcs.append(val_owners[k].src)
+        extras.val_shapes.append(val_owners[k].shape)
+    var target = CastIn.f32_c(0, 1, 1)
+    if kind != 0:
+        target = target_owners[0].src
+        if len(val_target_owners) > 0:
+            extras.val_target = val_target_owners[0].src
+    var s = ops_session[E, KIND](sid)
+    var ran = train_program_extras(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch, shuffle,
+                                   seed_word, curve, tol, n_iter_no_change, extras)
+    _ = owners^
+    _ = target_owners^
+    _ = val_owners^
+    _ = val_target_owners^
+    return ran
 
 
 struct ProgramSourceFit(Movable):

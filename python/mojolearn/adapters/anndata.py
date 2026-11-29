@@ -635,6 +635,39 @@ FUNCTIONS = (
         copy : bool, default False
             Return a modified copy instead of modifying ``adata``.
         """),
+    # lane scvi-2 (2026-11-29): scvi-tools' `SCVI.setup_anndata(adata, layer, batch_key)`, `SCVI(adata).train()`
+    # and `obsm["X_scVI"] = model.get_latent_representation()` as one call of SCVI.fit_transform (one binding
+    # call); not exposed until the lane is "main" (SCVI is in docs-site/api_exclude.txt until the release's
+    # verification).
+    Row("tl.scvi", "SCVI", "fit_transform", "X+batch",
+        (P("n_latent", 10, "n_latent"), P("n_hidden", 128, "n_hidden"), P("n_layers", 1, "n_layers"),
+         P("dropout_rate", 0.1, "dropout_rate"), P("dispersion", "gene", "dispersion"),
+         P("gene_likelihood", "zinb", "gene_likelihood"), P("max_epochs", None, "max_epochs"),
+         P("batch_size", 128, "batch_size"), P("early_stopping", False, "early_stopping"),
+         P("random_state", 0, "random_state"), P("batch_key", None), _LAYER, _KEY_ADDED, _COPY),
+        (O("obsm", "X_scVI", "{key_added}", ("result", None)),),
+        "scvi-2",
+        """Train scVI on the raw counts and store each cell's latent representation, as scvi-tools'
+        ``SCVI.setup_anndata`` / ``SCVI.train`` / ``get_latent_representation``.
+
+        Runs :class:`mojolearn.SCVI` on ``adata.X`` (or ``layer``, which must hold counts) with the batches
+        of the categorical ``obs`` column ``batch_key``, and writes ``obsm['X_scVI']``.
+
+        Parameters
+        ----------
+        adata : AnnData
+        n_latent, n_hidden, n_layers, dropout_rate, dispersion, gene_likelihood, max_epochs, batch_size,
+        early_stopping, random_state
+            As :class:`mojolearn.SCVI`.
+        batch_key : str or None, default None
+            The categorical ``obs`` column of the batches.
+        layer : str or None, default None
+            Train on ``adata.layers[layer]`` instead of ``adata.X``.
+        key_added : str or None, default None
+            Write ``obsm[key_added]`` instead of ``obsm['X_scVI']``.
+        copy : bool, default False
+            Return a modified copy instead of modifying ``adata``.
+        """),
 )
 
 

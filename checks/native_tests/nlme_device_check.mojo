@@ -5,13 +5,17 @@ one launch of one thread per subject per pass, the fixed-tree sums on the device
 
     the gradients: FOCEI (proportional) and FO (additive), the exact dOFV/dphi against central differences of
         the device OFV
+    lane nlme-2: the Laplace kernel's gradient against central differences of the device OFV; the device and
+        host columns return the same bits for every word of a Laplace evaluation (OFV, its low word, gradient)
     recovery: 40 subjects simulated on the device from a fixed seed; FOCEI from a perturbed start recovers the
         parameters within the host check's tolerances
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
-from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, ERROR_ADDITIVE, ERROR_PROPORTIONAL
+from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
+from nlme.driver import _phi32
+from nlme.host_backend import NlmeHost
 from nlme.settings import nlme_request
 from nlme.device_backend import NlmeDevice
 from nlme.device_column import NlmeDeviceColumn
@@ -37,6 +41,26 @@ def test_device_gradients_focei() raises:
 
 def test_device_gradients_fo() raises:
     _gradient(METHOD_FO, ERROR_ADDITIVE, "device FO")
+
+
+
+def test_device_gradients_laplace() raises:
+    _gradient(METHOD_LAPLACE, ERROR_COMBINED, "device Laplace")
+
+
+def test_device_and_host_laplace_same_bits() raises:
+    var req = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
+    var pop = Population(6, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(11))
+    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var a = host.evaluate(_phi32(req.phi), True)
+    var b = dev.evaluate(_phi32(req.phi), True)
+    for i in range(len(a)):
+        require(a[i] == b[i] or (a[i] != a[i] and b[i] != b[i]), "word " + String(i) + ": host " + String(a[i])
+                + " device " + String(b[i]))
+    _ = dev^
 
 
 def test_device_focei_recovers_known_parameters() raises:

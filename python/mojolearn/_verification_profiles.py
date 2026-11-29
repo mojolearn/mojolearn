@@ -56,9 +56,9 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-conv3d end
                           # nn-unet-2: UNet under dice and dice_ce, one seeded step per model
                           'sequence-composed-unet',
-                          # fp16-infer-1: fp16 autocast inference, one seeded step then predict_autocast per model
+                          # fp16-infer-1: fp16 autocast inference, one seeded step then the float16 predictions per model
                           'sequence-autocast-unet', 'sequence-autocast-dense', 'sequence-autocast-conv1d',
-                          'sequence-autocast-conv3d',
+                          'sequence-autocast-conv3d', 'sequence-autocast-sliding-window',  # fp16-infer-2
                           # nn-layers-3d: the 3-D decoder layers, the layer objects and the 3-D UNet
                           'sequence-composed-conv-transpose3d', 'sequence-composed-upsample3d',
                           'sequence-composed-layer-objects', 'sequence-composed-unet3d',
@@ -98,6 +98,14 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'ops-special-count',
                           # scvi-1 end
                           'ops-flip',  # nn-3d-infer
+                          # scvi-2 begin: seeded draws, and SCVI's seeded fits
+                          'ops-count-samplers', 'neural-scvi',
+                          # scvi-2 end
+                          # gnn-edge-1 begin: message passing with edge features, one seeded backward each and a fit
+                          'ops-gnn-edge-conv',
+                          'ops-gnn-dmpnn',
+                          'ops-gnn-mesh-block',
+                          # gnn-edge-1 end
                           ))
 # These fixtures use loaded weights or inspect configuration without training.
 NEURAL_INFERENCE = frozenset(('hf-causal-lm', 'byte-lm-host-infer',

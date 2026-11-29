@@ -231,6 +231,10 @@ from providers.python.session_ops_rest_pyapi_door import sor_unpack
 from autograd.autograd_ops_frontend_run import _SOP_SPF_FIRST, _SOP_SPF_LAST, _SOP_SPF_RANDN_LIKE, _SOP_SPF_POISSON
 from autograd.special_session import OPS_SPF_FIRST
 # scvi-1 end
+# gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (frontend codes 1300..1302, providers/python/gnn_edge_pyapi_door.mojo)
+from autograd.autograd_ops_frontend_run import _SOP_GNN_FIRST, _SOP_GNN_LAST
+from providers.python.gnn_edge_pyapi_door import gnn_unpack
+# gnn-edge-1 end
 
 
 struct _SessionOpNames(Defaultable, Movable):
@@ -321,18 +325,19 @@ def _spf_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[I
     """The session code of frontend code `op` (1240..1245) and its operands, integers and floats."""
     var code = op - 1000
     var n = 1
-    if op == _SOP_SPF_POISSON:
-        n = 2
+    if op == _SOP_SPF_POISSON or code == OPS_SPF_FIRST + 6:
+        n = 2  # poisson_log_prob (x, rate); scvi-2: gamma_sample (concentration, rate, seed, counter)
     elif code == OPS_SPF_FIRST + 3:
         n = 3  # nb_log_prob (x, mu, theta, eps)
     elif code == OPS_SPF_FIRST + 4:
         n = 4  # zinb_log_prob (x, mu, theta, pi_logits, eps)
     for k in range(n):  # small-loop(one to four operand handles): public metadata
         hs.append(_int(args[k], "tensor", 1))
-    if op == _SOP_SPF_RANDN_LIKE:
-        # (x, seed, counter): the seed's two 32-bit words, then the counter (a training replay advances it)
-        ints = _seed_words(args[1])
-        ints.append(_int(args[2], "counter", 0))
+    if op == _SOP_SPF_RANDN_LIKE or code >= OPS_SPF_FIRST + 6:
+        # (x, seed, counter): the seed's two 32-bit words, then the counter (a training replay advances it);
+        # scvi-2: gamma_sample (concentration, rate, seed, counter) and poisson_sample (rate, seed, counter)
+        ints = _seed_words(args[n])
+        ints.append(_int(args[n + 1], "counter", 0))
     elif n >= 3:
         fs.append(_float(args[n], "eps"))
     return code
@@ -1718,6 +1723,10 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             if not _nil(args[2]):
                 hs.append(_int(args[2], "bias", 1))
             ints = _conv_transpose_words(args, 3, "conv_transpose3d")
+        elif op >= _SOP_GNN_FIRST and op <= _SOP_GNN_LAST:
+            # gnn-edge-1: message passing with edge features, reached only where every older name has failed
+            # (after flip and conv_transpose3d)
+            code = gnn_unpack(op, args, hs, ints, fs)
         else:
             raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))

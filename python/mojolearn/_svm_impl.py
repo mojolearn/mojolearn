@@ -85,6 +85,12 @@ _KERNELS = {"linear": _KERNEL_LINEAR, "rbf": _KERNEL_RBF}
 _SVC_KERNELS = dict(_KERNELS, poly=_KERNEL_POLYNOMIAL, sigmoid=_KERNEL_TANH,
                     precomputed=_KERNEL_PRECOMPUTED)
 
+# The fingerprint kernels (lane chem-graph-3, 2026-11-29): kernel='tanimoto' on bit-packed or boolean
+# fingerprint rows, kernel='minmax' on non-negative counts. The fit computes their Gram matrix once and
+# solves on the precomputed rows, so both carry the precomputed code
+# (bindings/svm_fp_kernel_door.mojo). The fit and predict tables only: a saved model never holds them.
+_SVC_FIT_KERNELS = dict(_SVC_KERNELS, tanimoto=_KERNEL_PRECOMPUTED, minmax=_KERNEL_PRECOMPUTED)
+
 #: DEVIATION 1663's cap, kernel_methods/impl/distance/kernel_matrices.mojo::KM_MAX_DEGREE
 #: and svm/impl/svm_parameter.mojo::SVM_MAX_POLY_DEGREE.
 _MAX_POLY_DEGREE = 32
@@ -361,13 +367,23 @@ class SVC(NumericModeMixin):
     ----------
     C : float, default 1.0
         Regularization penalty. Must be finite and positive.
-    kernel : {'linear', 'rbf', 'poly', 'sigmoid', 'precomputed'}, default 'rbf'
+    kernel : {'linear', 'rbf', 'poly', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'}, default 'rbf'
         The kernel. 'poly' is `(gamma * <x, y> + coef0) ** degree`;
         'sigmoid' is `tanh(gamma * <x, y> + coef0)`. With 'precomputed',
         `X` is the n x n kernel matrix at fit and the q x n kernel against
         the training rows at predict; `support_vectors_` then holds the
-        support rows of the kernel matrix (scikit-learn's is empty). Other
-        names, including 'polynomial' and 'tanh', raise.
+        support rows of the kernel matrix (scikit-learn's is empty). For
+        molecular fingerprints: 'tanimoto', the Tanimoto similarity
+        `|a & b| / |a | b|` on bit-packed rows (an integer array, for
+        example `numpy.packbits(bits, axis=1)`, kept as given) or boolean
+        rows with one column per bit, and 'minmax',
+        `sum(min(a, b)) / sum(max(a, b))` on non-negative counts; two empty
+        rows have similarity 1. Both evaluate the n x n training kernel
+        once at fit (as scikit-learn does for a kernel given as a
+        callable), so fit needs n * n * 4 bytes for it; `support_vectors_`
+        then holds the support rows of that kernel, `gamma` is not read,
+        and `save` refuses the model. Other names, including 'polynomial'
+        and 'tanh', raise.
     degree : int, default 3
         Degree of the 'poly' kernel, an integer in [0, 32]. Must stay 3
         with any other kernel.
@@ -467,6 +483,13 @@ class SVC(NumericModeMixin):
     >>> y = (X[:, 0] + X[:, 1] > 1.0).astype(np.int64)
     >>> model = mojolearn.SVC(C=1.0, kernel="rbf").fit(X, y)
     >>> labels = model.predict(X[:5])
+
+    A Tanimoto-kernel classifier on packed molecular fingerprints:
+
+    >>> fps = np.packbits(rng.random((300, 1024)) < 0.05, axis=1)
+    >>> active = (fps[:, 0] > 127).astype(np.int64)
+    >>> clf = mojolearn.SVC(kernel="tanimoto").fit(fps, active)
+    >>> labels = clf.predict(fps[:5])
     """
 
     #: scikit-learn's estimator kind: `cross_val_score` stratifies a
@@ -924,12 +947,16 @@ class SVR(NumericModeMixin):
 
     Parameters
     ----------
-    kernel : {'linear', 'rbf', 'poly', 'sigmoid', 'precomputed'}, default 'rbf'
+    kernel : {'linear', 'rbf', 'poly', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'}, default 'rbf'
         The kernel. 'poly' is `(gamma * <x, y> + coef0) ** degree`;
         'sigmoid' is `tanh(gamma * <x, y> + coef0)`. With 'precomputed',
         `X` is the n x n kernel matrix at fit and the q x n kernel against
-        the training rows at predict. Other names, including 'polynomial'
-        and 'tanh', raise.
+        the training rows at predict. 'tanimoto' and 'minmax' are the
+        fingerprint similarities, as in `SVC`: X holds bit-packed or
+        boolean fingerprint rows (Tanimoto) or non-negative counts
+        (MinMax), the n x n training kernel is evaluated once at fit,
+        `gamma` is not read and `save` refuses the model. Other names,
+        including 'polynomial' and 'tanh', raise.
     degree : int, default 3
         Degree of the 'poly' kernel, an integer in [0, 32]. Must stay 3
         with any other kernel.
@@ -1190,6 +1217,10 @@ class SVR(NumericModeMixin):
 _native_archive_bridge.register(
     SVC, _SVC_FORMAT, (
         _native_archive_bridge.fitted("dual_coef_"),
+        # lane chem-graph-3: a fingerprint-kernel fit keeps its fingerprint rows, which the file does not hold
+        ("refuse_set", "_fp_kernel_rows", "RuntimeError",
+         "mojolearn: save does not store a model fitted with kernel='tanimoto' or 'minmax'; keep the "
+         "fingerprints and call fit again"),
         *_native_archive_bridge.head(_SVC_FORMAT),
         ("str", "kernel", "_hp_kernel"),
         ("str", "gamma", "_hp_gamma"),
@@ -1237,6 +1268,10 @@ _native_archive_bridge.register(
 _native_archive_bridge.register(
     SVR, _SVR_FORMAT, (
         _native_archive_bridge.fitted("dual_coef_"),
+        # lane chem-graph-3: a fingerprint-kernel fit keeps its fingerprint rows, which the file does not hold
+        ("refuse_set", "_fp_kernel_rows", "RuntimeError",
+         "mojolearn: save does not store a model fitted with kernel='tanimoto' or 'minmax'; keep the "
+         "fingerprints and call fit again"),
         *_native_archive_bridge.head(_SVR_FORMAT),
         ("str", "kernel", "_hp_kernel"),
         ("str", "gamma", "_hp_gamma"),
@@ -1289,7 +1324,7 @@ def _svc_warm_helpers():
 _svc_warm_helpers()
 _native_family_bridge.tables(family_svc_native=_native, family_svc_native_cache=_NATIVE_CACHE,
                              family_svc_base_helpers=_svc_base_helpers(),
-                             family_svc_kernels=dict(_SVC_KERNELS),
+                             family_svc_kernels=dict(_SVC_FIT_KERNELS),
                              family_svc_refused=dict(_SVC_REFUSED_KERNELS),
                              family_svr_refused=dict(_SVR_REFUSED_KERNELS))
 
@@ -1299,4 +1334,6 @@ from ._native_labels_bridge import label_context as _label_context  # noqa: E402
 _native_family_bridge.tables(**_label_context())
 
 # Import connection only; each native public operation admits the live registry.
-_native_family_bridge.connect_bindings("_mojolearn_svm")
+# The x_neighbors binding computes the fingerprint kernels (lane chem-graph-3); connected at import, as
+# NearestNeighbors connects it, never during execution.
+_native_family_bridge.connect_bindings("_mojolearn_svm", "_mojolearn_x_neighbors")

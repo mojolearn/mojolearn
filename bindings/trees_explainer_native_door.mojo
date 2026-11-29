@@ -32,6 +32,7 @@ from providers.python.device_route_boundary_door import device_request
 from core.function_device_fitted import function_device_fitted
 from core.device_route import DEVICE_CPU
 from bindings.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INIT, TREES_OPN_TREES_EXPLAINER_CLOSE, TREES_OPN_TREES_EXPLAINER_VALUES
+from bindings.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INTERACTIONS
 from bindings.py_balanced import py_item
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -92,13 +93,25 @@ def _kind(model: PythonObject, context: PythonObject) raises -> String:
                 var kind = String(table[keys[i]])
                 if kind == "rf_classifier" or kind == "rf_regressor" or kind == "et_classifier" or kind == "et_regressor" or kind == "dt_classifier" or kind == "dt_regressor" or kind == "dart_classifier" or kind == "dart_regressor":
                     return kind
+    # lane shap-interact-1: an ImportedTreeModel, tested after every built-in
+    # kind (on the path that raised before, so no built-in kind pays for it)
+    if _imported_model(model, context):
+        return "imported"
     raise Error("NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART model")
 
 
+def _imported_model(model: PythonObject, context: PythonObject) raises -> Bool:
+    """Whether model is an ImportedTreeModel (the class its module registers
+    in the connection context at import, python/mojolearn/_trees_import.py)."""
+    var cls = py_get(context, PythonObject("trees_import_class"))
+    return cls is not None and py_type(model) is cls
+
+
 def _capture(model: PythonObject, context: PythonObject, captures: PythonObject) raises -> PythonObject:
+    """The model's fields, copied once per operation (its kind admitted by the
+    caller, `_construct`, before this call)."""
     var identity = PythonObject(Int(model._obj_ptr))
     if not py_contains(captures, identity):
-        _ = _kind(model, context)
         var fields = _fields(model)
         py_setitem(captures, identity, Python.tuple(model, py_call(py_attr(fields, "copy"))))
     return captures[identity][1]
@@ -432,10 +445,13 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
         raise Error("NotImplementedError: TreeExplainer supports the path-dependent algorithm only")
     if String(output) != "raw":
         raise Error("NotImplementedError: TreeExplainer supports raw model output only")
-    if data is None:
+    if data is None and not _imported_model(model, context):
         raise Error("NotImplementedError: TreeExplainer requires background data for node covers")
     var captures = Python.dict()
     var snapshots = Python.dict()
+    # the kind, admitted here once (it was the first step of `_capture`)
+    if _kind(model, context) == "imported":
+        return _construct_imported(fields, args, context, snapshots)
     var state = _capture(model, context, captures)
     var requested = args[4] if args[4] is not None else _get(state, "numeric_mode")
     var nk = trees_keys()
@@ -518,6 +534,137 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     return PythonObject(None)
 
 
+# Lane shap-interact-1 (2026-11-29): TreeExplainer over an ImportedTreeModel,
+# and the interaction values of every TreeExplainer.
+
+def _sibling(entry: PythonObject, name: String) raises -> PythonObject:
+    """The compiled entry `name` of the module that holds `entry` (the
+    table set an explainer or a model captured at construction), so a call
+    runs in the same image as the state it names."""
+    var found = neural_descriptor_entry(entry.__self__, name, False)
+    if found is None:
+        raise Error("RuntimeError: TreeExplainer requires the compiled entry " + name + " (rebuild the x_trees bindings)")
+    return found
+
+
+def _construct_imported(fields: PythonObject, args: PythonObject, context: PythonObject,
+                        snapshots: PythonObject) raises -> PythonObject:
+    """TreeExplainer(ImportedTreeModel, data=None | rows): the explainer runs
+    in the model's own image (its captured predict entry's module), on the
+    model's registry handle; its covers are the background rows' counts, or
+    with data=None the node covers the model file stores (XGBoost
+    sum_hessian, LightGBM internal_count / leaf_count: what XGBoost's
+    pred_contribs and LightGBM's pred_contrib use). The state tuple has the
+    layout `trees_explainer_operation` reads: state[0] None marks the
+    imported form; state[7] its values entry, called with the handle."""
+    var model = args[0]
+    var data = args[1]
+    var mfields = _fields(model)
+    var mowner = _get(mfields, "_import_native")
+    if mowner is None:
+        raise Error("RuntimeError: TreeExplainer: the ImportedTreeModel has not been initialized")
+    _admit_owner(mowner)
+    var mheld = mowner.downcast_value_ptr[TreeShapOwner]()
+    if mheld[].closed or mheld[].handle <= 0:
+        raise Error("RuntimeError: TreeExplainer: the ImportedTreeModel has been closed")
+    var mstate = mheld[].state
+    var requested = args[4] if args[4] is not None else _get(mfields, "numeric_mode")
+    var nk = trees_keys()
+    var mode = _tree_mode(requested if requested is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE))
+    if mode != String(mstate[9]):
+        raise Error("ValueError: TreeExplainer numeric_mode differs from the model's")
+    var predict = mstate[0]
+    var prepare = _sibling(predict, "x_trees_import_shap_prepare")
+    var values = _sibling(predict, "x_trees_import_shap_values")
+    var release = _sibling(predict, "x_trees_import_shap_release")
+    var d = Int(py=mstate[1])
+    var k = Int(py=mstate[2])
+    var nt = Int(py=mstate[3])
+    var bg = PythonObject(None)
+    var nb = 0
+    var bg_addr = 0
+    if data is not None:
+        bg = _snapshot(data, "<f4", 2, "data", context, snapshots)
+        nb = Int(py=bg.shape[0])
+        if Int(py=bg.shape[1]) != d:
+            raise Error("ValueError: TreeExplainer: data has " + String(Int(py=bg.shape[1]))
+                        + " features; the model reads " + String(d))
+        if nb < 1:
+            raise Error("ValueError: TreeExplainer: data must hold at least one row")
+        bg_addr = trees_address(bg)
+    var ev = admitted_vector(k, "<f4", context)
+    var meta = admitted_vector(3, "<i4", context)
+    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, 0))
+    var held = owner.downcast_value_ptr[TreeShapOwner]()
+    held[].handle = _int(trees_call(prepare, Python.list(mheld[].handle, bg_addr, trees_address(ev),
+                                                         trees_address(meta), Python.list(nb, d))),
+                         "cache handle", True)
+    var mp = _I32(unsafe_from_address=trees_address(meta))
+    var slots = Int(mp[0])
+    var depth = Int(mp[1])
+    var width = 8
+    while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+        width *= 2
+    if width > 256:
+        raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
+    var shape = Python.tuple(nt, k, 0, slots, width)
+    held[].state = Python.tuple(PythonObject(None), 0, 0, shape, d, Python.list(), PythonObject(None), values, mode)
+    var changes = Python.dict()
+    var names = Python.tuple("model", "data", "feature_perturbation", "model_output", "numeric_mode", "_bg", "n_outputs_", "_forest", "_tscale", "_cover", "_shape", "expected_value", "n_features_in_", "_shap_native", "_shap_cache", "_shap_closed")
+    var expected = PythonObject(Float64(_F32(unsafe_from_address=trees_address(ev))[0])) if k == 1 else ev
+    var vals = Python.tuple(model, data, args[2], args[3], args[4], bg, k, PythonObject(None), PythonObject(None), PythonObject(None), shape, expected, d, owner, PythonObject(held[].handle), False)
+    for i in range(len(names)):  # driver-loop: over fixed explainer state fields
+        py_setitem(changes, names[i], vals[i])
+    _replace(fields, changes, context)
+    _ = ev
+    _ = meta
+    _ = bg
+    return PythonObject(None)
+
+
+def _interactions(fields: PythonObject, owner: PythonObject, args: PythonObject,
+                  context: PythonObject) raises -> PythonObject:
+    """`TreeExplainer.shap_interaction_values(X)`: Float32 (n, d, d) for one
+    output, else (n, d, d, n_outputs); [r, c, i] is the interaction of
+    features c and i (halved, as `shap` returns it), [r, c, c] the main
+    effect, and each row of a matrix sums to that feature's SHAP value. The
+    entry is the interactions twin of the one `shap_values` calls, taken
+    from the same module (so the same image and the same retained state);
+    `shap_values` itself is unchanged."""
+    var held = owner.downcast_value_ptr[TreeShapOwner]()
+    if held[].closed:
+        raise Error("RuntimeError: this TreeExplainer has been closed")
+    var state = held[].state
+    var requested = _get(fields, "numeric_mode")
+    if requested is not None and _tree_mode(requested) != String(state[8]):
+        raise Error("ValueError: TreeExplainer numeric_mode changed after preparation")
+    var snapshots = Python.dict()
+    var x = _snapshot(args[0], "<f4", 2, "X", context, snapshots)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    if d != Int(py=state[4]):
+        raise Error("ValueError: X feature count differs from TreeExplainer background data")
+    var shape = state[3]
+    var nt = Int(py=shape[0])
+    var k = Int(py=shape[1])
+    var nn = Int(py=shape[2])
+    var slots = Int(py=shape[3])
+    var width = Int(py=shape[4])
+    var dst = admitted_vector(n * d * d * k, "<f4", context)
+    if state[0] is None:
+        _ = py_call(_sibling(state[7], "x_trees_import_shap_interactions"), held[].handle, trees_address(x),
+                    trees_address(dst), Python.list(n, slots, width))
+    elif held[].handle > 0:
+        _ = py_call(_sibling(state[7], "x_trees_tree_shap_cache_interactions"), held[].handle, trees_address(x),
+                    trees_address(dst), Python.list(n, slots, width))
+    else:
+        _ = py_call(_sibling(state[6], "x_trees_tree_shap_interactions"), state[0], state[1], state[2],
+                    trees_address(x), trees_address(dst), Python.list(n, d, nt, k, nn, slots, width))
+    _ = x
+    _ = owner
+    return trees_reshape(dst, Python.tuple(n, d, d) if k == 1 else Python.tuple(n, d, d, k), context)
+
+
 def trees_explainer_operation(model: PythonObject, operation: Int, args: PythonObject,
                               context: PythonObject) raises -> PythonObject:
     """One `trees_explainer_*` method by its leaf code
@@ -557,6 +704,9 @@ def trees_explainer_operation(model: PythonObject, operation: Int, args: PythonO
         held[].close()
         return PythonObject(None)
     if operation != TREES_OPN_TREES_EXPLAINER_VALUES:
+        if operation == TREES_OPN_TREES_EXPLAINER_INTERACTIONS:
+            # lane shap-interact-1: a later code, tested only off the values path
+            return _interactions(fields, owner, args, context)
         raise Error("unknown TreeExplainer operation")
     if held[].closed:
         raise Error("RuntimeError: this TreeExplainer has been closed")

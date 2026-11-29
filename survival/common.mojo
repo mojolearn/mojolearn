@@ -14,10 +14,9 @@ ARITHMETIC. Float64 on the host (the survival functions have no device implement
 by their door), products through `identical_mul64` (no fused multiply-add), logarithms and exponentials through
 the portable `identical_log64` / `identical_exp64`, square roots and divisions IEEE (correctly rounded).
 
-TAILS (reused, not rewritten): the chi-square upper tail is the regularized upper incomplete gamma
-Q(dof / 2, x / 2) of the univariate scores (x_prep/stats.mojo `gammaincc`), and the normal two-sided tail is
-Q(1 / 2, z^2 / 2), as rank_genes_groups computes it (x_prep/markers.mojo); both are float32 there, so a p-value
-carries float32 precision. The normal quantile of a confidence level is `normal_inv_cdf64`
+TAILS: the chi-square upper tail Q(dof / 2, x / 2) and the normal two-sided tail Q(1 / 2, z^2 / 2) are float64
+(survival/tails.mojo, lane survival-2; survival-1 reused the float32 `gammaincc` of x_prep/stats.mojo, so its
+p-values carried float32 precision: bits change). The normal quantile of a confidence level is `normal_inv_cdf64`
 (bindings/normal_dist_helpers_run.mojo). No Python, no module state.
 """
 from std.builtin.sort import sort
@@ -25,15 +24,13 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
-from x_prep.stats import gammaincc
+from survival.tails import chi2_sf as _chi2_sf64, normal_sf2
 from bindings.normal_dist_helpers_run import normal_inv_cdf64
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 
-#: the largest chi-square statistic the float32 tail takes (above it the tail is 0 in float32)
-comptime _TAIL_X_MAX = 1.0e30
 
 
 @always_inline
@@ -237,22 +234,13 @@ def first_at_or_below(values: F64P, count: Int, q: Float64) -> Int:
 
 
 def chi2_sf(stat: Float64, dof: Int) -> Float64:
-    """P(chi2_dof > stat)."""
-    if not (stat > 0.0):
-        return 1.0
-    if stat > _TAIL_X_MAX:
-        return 0.0
-    return Float64(gammaincc(Float32(0.5 * Float64(dof)), Float32(0.5 * stat)))
+    """P(chi2_dof > stat), float64 (survival/tails.mojo)."""
+    return _chi2_sf64(stat, dof)
 
 
 def normal_two_sided(z: Float64) -> Float64:
-    """P(|N(0, 1)| > |z|)."""
-    var x = mul(z, z)
-    if not (x > 0.0):
-        return 1.0
-    if x > _TAIL_X_MAX:
-        return 0.0
-    return Float64(gammaincc(Float32(0.5), Float32(0.5 * x)))
+    """P(|N(0, 1)| > |z|), float64 (survival/tails.mojo)."""
+    return normal_sf2(z)
 
 
 def normal_quantile(p: Float64) -> Float64:
@@ -304,3 +292,47 @@ def any_after(a: F64P, b: F64P, n: Int) -> Bool:
         if flags[u] != 0:
             found = True
     return found
+
+
+def any_not_binary(p: F64P, n: Int) -> Bool:
+    """Whether any of the n words is neither 0 nor 1 (an event-flag refusal), one flag per task (lane survival-2)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = WP(unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if p[i] != 0.0 and p[i] != 1.0:
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            found = True
+    return found
+
+
+def min_max(p: F64P, n: Int) -> Tuple[Float64, Float64]:
+    """The smallest and largest of the n words (n >= 1), one pair per task, then over the tasks (lane survival-2)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var lo = List[Float64](length=units, fill=p[0])
+    var hi = List[Float64](length=units, fill=p[0])
+    var lp = F64P(unsafe_from_address=Int(lo.unsafe_ptr()))
+    var hp = F64P(unsafe_from_address=Int(hi.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm lp, imm hp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            lp[unit] = min(lp[unit], p[i])
+            hp[unit] = max(hp[unit], p[i])
+
+    host_parallelize(scan, units)
+    var a = lo[0]
+    var b = hi[0]
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        a = min(a, lo[u])
+        b = max(b, hi[u])
+    return (a, b)

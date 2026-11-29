@@ -777,6 +777,10 @@ def _nn_fit(model: PythonObject, x_source: PythonObject, context: PythonObject) 
         _check_metric_input(cls_name, metric_value, input)
     py_setitem(fields, "_index", idx)
     py_setitem(fields, "n_samples_fit_", PythonObject(input.shape[0]))
+    # lane chem-graph-3: a refit on an older metric releases a fingerprint
+    # fit's rows (one dictionary read per fit).
+    if py_get(fields, "_fp_index") is not None:
+        py_setitem(fields, "_fp_index", PythonObject(None))
     py_setitem(fields, "n_features_in_", PythonObject(input.shape[1]))
     _ = input_pin^  # the door's pin held X through admission and the metric check
     knn_door_clock_mark("fit_metric_store")

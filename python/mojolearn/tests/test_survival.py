@@ -107,6 +107,6 @@ def test_logrank_results():
     assert fh.test_statistic == pytest.approx(4 / 7, rel=1e-13)
     k = mojolearn.multivariate_logrank_test([1, 2, 3], ["a", "b", "c"])
     assert k.test_statistic == pytest.approx(2.6, rel=1e-13) and k.degrees_of_freedom == 2 and k.n_groups == 3
-    assert k.p_value == pytest.approx(math.exp(-1.3), rel=1e-5)
+    assert k.p_value == pytest.approx(math.exp(-1.3), rel=1e-12)  # float64 tail since lane survival-2
     two = mojolearn.multivariate_logrank_test([1, 3, 2, 4], [0, 0, 1, 1])
     assert two.test_statistic == pytest.approx(8 / 13, rel=1e-13)

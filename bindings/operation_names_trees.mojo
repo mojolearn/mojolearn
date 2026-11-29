@@ -139,6 +139,9 @@ comptime TREES_OPN_TREES_GBDT_FEATURE_IMPORTANCES = 116
 comptime TREES_OPN_TREES_IMPORT_INIT = 117
 comptime TREES_OPN_TREES_IMPORT_PREDICT = 118
 comptime TREES_OPN_TREES_IMPORT_CLOSE = 119
+# lane shap-interact-1 (2026-11-29): TreeExplainer.shap_interaction_values, after every older code and
+# tested last by the tree door (after the import group), so no older operation pays a compare for it.
+comptime TREES_OPN_TREES_EXPLAINER_INTERACTIONS = 120
 
 # The first code of each group and its end (exclusive), in chain order.
 comptime TREES_FIRST_PUBLIC_IFOREST = 8
@@ -168,7 +171,7 @@ comptime TREES_FIRST_META = 110
 comptime TREES_END_META = 116
 comptime TREES_FIRST_IMPORT = 117
 comptime TREES_END_IMPORT = 120
-comptime TREES_COUNT = 120
+comptime TREES_COUNT = 121
 
 
 def operation_names_trees(mut names: List[String], mut leaves: List[Int]):
@@ -413,3 +416,5 @@ def operation_names_trees(mut names: List[String], mut leaves: List[Int]):
     leaves.append(TREES_OPN_TREES_IMPORT_PREDICT)
     names.append("trees_import_close")
     leaves.append(TREES_OPN_TREES_IMPORT_CLOSE)
+    names.append("trees_explainer_interactions")
+    leaves.append(TREES_OPN_TREES_EXPLAINER_INTERACTIONS)

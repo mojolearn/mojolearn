@@ -32,11 +32,13 @@ from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_P
 from autograd.special_ops import (
     OP_SPF_UNARY, OP_SPF_UNARY_VJP, OP_SPF_RANDN, OP_SPF_COUNT_FWD, OP_SPF_COUNT_VJP,
     OP_SPF_UNARY_VJP_SAB, OP_SPF_RANDN_SAB, OP_SPF_COUNT_FWD_SAB, spf_seed_args,
+    OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO,
 )
 from autograd.special_sabotage import (
     SPF_SABOTAGE_DIGAMMA, SPF_SABOTAGE_DIGAMMA_HOST, SPF_SABOTAGE_ZINB_ZERO, SPF_SABOTAGE_ZINB_ZERO_HOST,
     SPF_SABOTAGE_RANDN_STREAM, SPF_SABOTAGE_RANDN_STREAM_HOST,
 )
+from autograd.scvi_sabotage import SCVI_SABOTAGE_SAMPLE_COUNTER, SCVI_SABOTAGE_SAMPLE_COUNTER_HOST
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
@@ -91,6 +93,55 @@ def spf_randn_like[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, seed: UInt64, 
     else:
         ex.launch[OP_SPF_RANDN](a, n)
     return tape.variable_nd(ex, output, s, False)
+
+
+def spf_gamma_sample[E: Exec](
+    mut tape: Tape, mut ex: E, alpha: Tensor, rate: Tensor, seed: UInt64, counter: Int,
+) raises -> Tensor:
+    """Gamma(concentration, rate) draws of alpha's shape (lane scvi-2; autograd/special_fn.mojo spf_gamma_draw):
+    one OP_SPF_GAMMA_DRAW launch, a pure function of (seed, counter, element, operands); no gradient."""
+    if counter < 0 or counter > 0xFFFFFFFF:
+        raise Error("ValueError: gamma_sample: counter must be in [0, 2^32)")
+    var s = tape.shape_of(alpha)
+    if not _spf_same(tape.shape_of(rate), s):
+        raise Error("ValueError: gamma_sample: concentration and rate must have the same shape (use expand)")
+    var n = s.count()
+    var output = tape.reserve(ex, n)
+    var a = spf_seed_args(seed, counter)
+    a.p0 = tape.value_of(ex, alpha)
+    a.p1 = tape.value_of(ex, rate)
+    a.p2 = output
+    ex.launch[OP_SPF_GAMMA_DRAW](a, n)
+    return tape.variable_nd(ex, output, s, False)
+
+
+def spf_poisson_sample[E: Exec](mut tape: Tape, mut ex: E, rate: Tensor, seed: UInt64, counter: Int) raises -> Tensor:
+    """Poisson(rate) counts (float32 integers) of rate's shape (lane scvi-2; spf_poisson_draw): one
+    OP_SPF_POISSON_DRAW launch; no gradient."""
+    if counter < 0 or counter > 0xFFFFFFFF:
+        raise Error("ValueError: poisson_sample: counter must be in [0, 2^32)")
+    var s = tape.shape_of(rate)
+    var n = s.count()
+    var output = tape.reserve(ex, n)
+    var a = spf_seed_args(seed, counter)
+    comptime if ((SCVI_SABOTAGE_SAMPLE_COUNTER and E.IS_DEVICE)
+                 or (SCVI_SABOTAGE_SAMPLE_COUNTER_HOST and not E.IS_DEVICE)):
+        a = spf_seed_args(seed, 0)  # SABOTAGE: the counter ignored
+    a.p0 = tape.value_of(ex, rate)
+    a.p1 = output
+    ex.launch[OP_SPF_POISSON_DRAW](a, n)
+    return tape.variable_nd(ex, output, s, False)
+
+
+def spf_zi_zero_into[E: Exec](mut ex: E, counts: FP, logits: FP, n: Int, seed: UInt64, counter: Int) raises:
+    """Zero-inflate n counts in place (lane scvi-2; spf_zi_zero): one OP_SPF_ZI_ZERO launch. The posterior
+    predictive sample of a ZINB model calls it after its Poisson draw, on another counter."""
+    if counter < 0 or counter > 0xFFFFFFFF:
+        raise Error("ValueError: zero inflation: counter must be in [0, 2^32)")
+    var a = spf_seed_args(seed, counter)
+    a.p0 = counts
+    a.p1 = logits
+    ex.launch[OP_SPF_ZI_ZERO](a, n)
 
 
 def spf_count_name(kind: Int) -> String:

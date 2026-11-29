@@ -105,6 +105,7 @@ from autograd.nn_conv_blocks import (
 )
 from autograd.nn_conv3d_layers import LAYER_CONV3D, LAYER_MAXPOOL3D, LAYER_AVGPOOL3D, LAYER_ADAPTIVE_AVGPOOL3D
 from autograd.nn_layers3d import LAYER_UPSAMPLE3D
+from autograd.model_blocks import LAYER_FLIP  # fp16-infer-2: Flip copies words (exact on half values)
 # fp16-infer-1 end
 
 # Tape.dropout is part of the native tape. Its mask is keyed by seed,
@@ -269,7 +270,8 @@ comptime OUT_THRESHOLD = 5       # one output: sigmoid p > 0.5, N float32 class 
 # largest logit at each of the S pixels, N * S int32 labels (medimage.predict_labels)
 comptime OUT_SEG_ARGMAX = 6
 # lane fp16-infer-1 (2026-11-29): added to any transform above, the same transform under fp16 autocast
-# (Sequential.predict_autocast); model_predict tests it on its refusal path only
+# (Sequential.predict(X, dtype="float16") and its siblings, lane fp16-infer-2); model_predict tests it on its refusal
+# path only
 comptime OUT_AUTOCAST_F16 = 256
 
 # Row indices travel as float32 words (the shuffle and the gather), exact
@@ -1152,7 +1154,8 @@ def _half_class(k: Int) -> Int:
             or k == LAYER_PERMUTE or k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_MAXPOOL3D
             or k == LAYER_ADAPTIVE_MAXPOOL1D or k == LAYER_ADAPTIVE_MAXPOOL2D or k == LAYER_GLOBAL_MAXPOOL
             or k == LAYER_REFLECTION_PAD or k == LAYER_REPLICATION_PAD or k == LAYER_PIXEL_SHUFFLE
-            or k == LAYER_NARROW):
+            or k == LAYER_NARROW or k == LAYER_FLIP):
+        # FLIP (fp16-infer-2): one slab copy in reversed order, every word copied as it is
         return _HC_EXACT
     if k == LAYER_BRANCH:
         return _HC_BRANCH
@@ -1197,7 +1200,7 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
             var c = _half_class(k)
             var dt = h
             if c == _HC_REFUSED:
-                self.refusal = ("predict_autocast: layer " + String(i) + " (code " + String(k)
+                self.refusal = ("dtype='float16': layer " + String(i) + " (code " + String(k)
                                 + ") has no float16 autocast form; the supported layers are linear, the "
                                 + "convolutions and transposed convolutions, the norms, the activations, the "
                                 + "pools, padding, upsampling, the shape layers, branch, concat, residual and "
@@ -1277,6 +1280,24 @@ def _half_round_into[E: Exec](mut ex: E, src: FP, dst: FP, n: Int) raises:
     a.p0 = src
     a.p1 = dst
     ex.launch[OP_AGM_ROUND_HALF](a, n)
+
+
+def model_half_round_params[E: Exec, T: _ForwardTopology](mut ex: E, P: FP, topology: T) raises:
+    """fp16-infer-2: the float16-compute layers' weights and biases of executor block P rounded to binary16 in
+    place, one launch a layer (the plan's parameter ranges). Norms keep float32 affine parameters and statistics."""
+    for j in range(topology.half_ranges()):  # driver-loop: over the float16-compute layers' parameter ranges
+        var at = P + topology.half_range_offset(j)
+        _half_round_into(ex, at, at, topology.half_range_count(j))
+
+
+def model_half_params_build[E: Exec](mut ex: E, spec: ModelSpec, P: FP) raises:
+    """fp16-infer-2: executor block P (spec.n_params floats, a copy of the fitted parameters) made the float16
+    weights the fp16 autocast plan of `spec` predicts with: the device-resident block's one rounding, at the first
+    float16 predict of a model (sequence/model_resident_device.mojo). Refuses a model with no float16 form, with
+    the words predict gives."""
+    var topology = _HalfForwardTopology(spec)
+    topology.half_check()
+    model_half_round_params(ex, P, topology)
 
 
 def _half_cast_copy[E: Exec](mut tape: Tape, mut ex: E, h: Tensor) raises -> Tensor:
@@ -2767,6 +2788,7 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
 def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
+    resident: Bool = False,
 ) raises -> Int:
     """dst (N, out) = the model's output on X (N, n_inputs), optionally
     through a row softmax (OUT_SOFTMAX) or an elementwise sigmoid
@@ -2789,7 +2811,13 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     fp16 autocast (lane fp16-infer-1): a transform plus OUT_AUTOCAST_F16 runs
     the same transform under torch.autocast(dtype=torch.float16)'s op policy
     (_HalfForwardTopology): the instantiation T = _HalfForwardTopology,
-    selected once a call on this refusal path only."""
+    selected once a call on this refusal path only.
+
+    `resident` (fp16-infer-2, the half instantiation only): Pin is the
+    model's device-resident float16 weight block (sequence/
+    model_resident_device.mojo, built and rounded at the model's first
+    float16 predict), read in place: no allocation, upload or rounding this
+    call. The float32 instantiation never reads it."""
     if N < 1 or N >= MODEL_MAX_ROWS or chunk < 1:
         raise Error("model predict: the number of samples must be between 1 and 2^24 - 1 and chunk >= 1")
     if transform < OUT_RAW or transform > OUT_THRESHOLD:
@@ -2802,7 +2830,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                 if transform >= OUT_AUTOCAST_F16 and transform <= OUT_AUTOCAST_F16 + OUT_SEG_ARGMAX:
                     return model_predict[E, _HalfForwardTopology](
                         ex, spec, X, N, Pin, dst, chunk, transform - OUT_AUTOCAST_F16, classes_addr, n_classes,
-                        class_itemsize, lengths,
+                        class_itemsize, lengths, resident,
                     )
             raise Error("model predict: unknown output transform " + String(transform))
         _ = _seg_label_dims(spec)
@@ -2820,19 +2848,28 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         model_lengths_check(spec, lengths.value(), N, "predict")
         dLen = ex.alloc(N)
         ex.upload(dLen, lengths.value(), N)
-    var P = ex.alloc(spec.n_params)
-    ex.upload(P, Pin, spec.n_params)
+    var P: FP
+    comptime if T.HALF:
+        # fp16-infer-2: the model's resident float16 block is read in place (rounded once, when it was built)
+        if resident:
+            P = Pin
+        else:
+            P = ex.alloc(spec.n_params)
+            ex.upload(P, Pin, spec.n_params)
+    else:
+        P = ex.alloc(spec.n_params)
+        ex.upload(P, Pin, spec.n_params)
     var dout = ex.alloc(N * O)
     var tape = Tape()
     var topology = T(spec)
     comptime if T.HALF:
         # fp16-infer-1: a layer with no autocast form is refused before any launch; then the float16-compute
-        # layers' weights and biases are rounded to binary16 once a call, in this call's executor copy P (the
-        # caller's parameters are untouched), one launch a layer
+        # layers' weights and biases are rounded to binary16 in this call's executor copy P (the caller's
+        # parameters are untouched), one launch a layer. fp16-infer-2: only when no resident block was given (the
+        # host column, a model whose block is not kept); a resident block was rounded once, when it was built.
         topology.half_check()
-        for j in range(topology.half_ranges()):  # driver-loop: over the float16-compute layers' parameter ranges
-            var at = P + topology.half_range_offset(j)
-            _half_round_into(ex, at, at, topology.half_range_count(j))
+        if not resident:
+            model_half_round_params(ex, P, topology)
     var b0 = 0
     while b0 < N:  # driver-loop: over row chunks (bounded tape scratch)
         var B = bs if b0 + bs <= N else N - b0
@@ -2864,6 +2901,11 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         q.p0 = dout
         q.p1 = two
         ex.launch[OP_PROBA2](q, N * 2)
+        comptime if T.HALF:
+            # fp16-infer-2: under autocast `1 - p` of a float16 p is a float16 op: the pair is rounded once (p
+            # itself is already a half value, so its rounding is the identity); a float32 p keeps float32
+            if topology.half_final():
+                _half_round_into(ex, two, two, N * 2)
         ex.sync()
         ex.download(dst, two, N * 2)
         count = N * 2

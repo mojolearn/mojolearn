@@ -1,0 +1,27 @@
+diff --git a/autograd/embedding_ops.mojo b/autograd/embedding_ops.mojo
+index 807dba5f0a..eb9292ac5c 100644
+--- a/autograd/embedding_ops.mojo
++++ b/autograd/embedding_ops.mojo
+@@ -40,6 +40,7 @@
+ # search, levels of EMB_CHECK_BLOCK, then one two-word read-back), as
+ # emb_refuse_device_ids does by reading the ids back to the host.
+ from std.memory import bitcast
++from std.sys.info import is_gpu
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args
+ from checks.numerics import ftz
+@@ -246,6 +247,14 @@ def op_emb_fold(t: Int, a: Args):
+     var acc = Float32(0.0)
+     if a.i2 != 0:
+         acc = a.p3.unsafe_load(t)
++    comptime if is_gpu():
++        # SABOTAGE (coverage-autograd-gnn_fold_order_gpu): the device folds each run in DESCENDING position, so
++        # every aggregation of a node with two or more edges (and each gather's gradient fold) changes its last bits
++        for q in range(hi - lo):
++            var pos = _ld_i(a.p1, hi - 1 - q)
++            acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
++        a.p3.unsafe_store(t, ftz(acc))
++        return
+     for r in range(lo, hi):
+         var pos = _ld_i(a.p1, r)
+         acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))

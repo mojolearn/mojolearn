@@ -15,8 +15,8 @@ door keeps the entries it loaded with), so two copies are safe."""
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
-from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY
-from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY, IMP_FORMAT_LIGHTGBM
+from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
 
 
@@ -132,12 +132,23 @@ def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: In
     var to_margin = kind == IMP_KIND_MARGIN or f.objective == IMP_OBJ_IDENTITY
     var scratch = List[Float32](length=1 if to_margin else n * k, fill=0.0)
     var margin = F32P(unsafe_from_address=dst_addr) if to_margin else scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    def _margin(u: Int) {imm d, imm k, imm t0, imm t1, imm avg, imm x, imm missing, imm missing_set, imm base,
-                         imm tgroup, imm tweight, imm off, imm feat, imm thr, imm left, imm right, imm flags,
-                         imm value, imm cat_off, imm cat_len, imm cats, imm margin}:
-        imp_margin_unit(u, d, k, t0, t1, avg, x, missing, missing_set, base, tgroup, tweight, off, feat, thr, left,
-                        right, flags, value, cat_off, cat_len, cats, margin)
-    _tasks_over(_margin, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
+    if f.format == IMP_FORMAT_LIGHTGBM:
+        # LightGBM's double leaves: the float-float sum (lane shap-interact-1),
+        # chosen once per call
+        var value_lo = f.value_lo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        def _margin_ff(u: Int) {imm d, imm k, imm t0, imm t1, imm avg, imm x, imm base, imm tgroup, imm off,
+                                imm feat, imm thr, imm left, imm right, imm flags, imm value, imm value_lo,
+                                imm cat_off, imm cat_len, imm cats, imm margin}:
+            imp_margin_ff_unit(u, d, k, t0, t1, avg, x, base, tgroup, off, feat, thr, left, right, flags, value,
+                               value_lo, cat_off, cat_len, cats, margin)
+        _tasks_over(_margin_ff, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
+    else:
+        def _margin(u: Int) {imm d, imm k, imm t0, imm t1, imm avg, imm x, imm missing, imm missing_set, imm base,
+                             imm tgroup, imm tweight, imm off, imm feat, imm thr, imm left, imm right, imm flags,
+                             imm value, imm cat_off, imm cat_len, imm cats, imm margin}:
+            imp_margin_unit(u, d, k, t0, t1, avg, x, missing, missing_set, base, tgroup, tweight, off, feat, thr,
+                            left, right, flags, value, cat_off, cat_len, cats, margin)
+        _tasks_over(_margin, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
     if not to_margin:
         var objective = f.objective
         var scale = f.scale

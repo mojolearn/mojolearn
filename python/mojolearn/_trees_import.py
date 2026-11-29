@@ -29,10 +29,32 @@ class ImportedTreeModel(_TreesEnsembleBase):
     Splits follow the source library exactly on float32 inputs: XGBoost's
     ``x < threshold`` with its default directions for missing values and its
     categorical sets, LightGBM's ``x <= threshold`` with its missing types
-    (none, zero, NaN), default directions and categorical bitsets. Leaf values
-    are summed in float32, base score first and then the trees in order, so
-    margins agree with XGBoost to float32 rounding and with LightGBM (which
-    sums in double) to float32 rounding.
+    (none, zero, NaN), default directions and categorical bitsets. Numbers in
+    the model text are read with correct rounding, so every threshold and leaf
+    value is the source's own.
+
+    Margins, per format:
+
+    - XGBoost (gbtree): the same float32 sum XGBoost's CPU predictor computes,
+      base margin first and then each tree's leaf in model order, so the
+      margin is bit for bit XGBoost's, except that a partial sum below
+      ``2**-126`` is flushed to zero, and that for a logistic or log-link
+      objective whose ``base_score`` is not 0.5 or 1 the base margin may
+      differ from XGBoost's by one unit in the last place (XGBoost takes the
+      logarithm with the platform's C library). Multi-class models keep this
+      order per class.
+    - XGBoost (dart): within float32 rounding of XGBoost's margin (XGBoost
+      scales each tree in a separate buffer).
+    - LightGBM: LightGBM sums its double leaves in double. Here each leaf is a
+      pair of float32 values carrying its double to about 48 bits, and the
+      pairs are summed in the same order, so the float32 margin is the float32
+      nearest to LightGBM's double margin unless that margin lies within about
+      ``n_trees * 2**-46`` times the sum of the row's absolute leaf values of a
+      float32 rounding boundary, where it is one unit in the last place away
+      (so a margin that nearly cancels to zero is not claimed exact).
+
+    ``mojolearn.TreeExplainer(model)`` explains an imported model, with the
+    node covers stored in the model file when ``data`` is None.
 
     Parameters
     ----------
@@ -123,8 +145,10 @@ class ImportedTreeModel(_TreesEnsembleBase):
             NaN (XGBoost's DMatrix ``missing``). Not allowed for LightGBM
             models.
         pred_contribs, pred_interactions, approx_contribs, pred_contrib : bool, default False
-            Feature contributions are not computed by this class; True raises
-            ``NotImplementedError``.
+            Feature contributions are not computed by ``predict``; True raises
+            ``NotImplementedError``. ``TreeExplainer(model)`` computes them
+            (``shap_values`` and ``shap_interaction_values``) with the
+            model's own node covers.
         validate_features : bool, default True
             Require ``X`` to have exactly ``n_features_in_`` columns; with
             False, extra trailing columns are ignored.
@@ -178,6 +202,8 @@ def _connect_import():
     ImportedTreeModel.__getattribute__ = descriptor
     layouts[ImportedTreeModel] = _layout(ImportedTreeModel, descriptor)
     _TREES_CONTEXT["classical_public_installed"] = True
+    # lane shap-interact-1: TreeExplainer's door recognizes the class by identity
+    _TREES_CONTEXT["trees_import_class"] = ImportedTreeModel
 
 
 _connect_import()

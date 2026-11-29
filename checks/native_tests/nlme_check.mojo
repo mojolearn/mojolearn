@@ -14,20 +14,30 @@ device kernels run one thread per subject).
     recovery: 40 subjects simulated by the family from a fixed seed at known THETA, OMEGA, SIGMA; FOCEI from a
         perturbed start recovers them within the stated tolerances, with finite standard errors; FOCE and FO
         descend from the same start; the CWRES at the FOCEI estimate have mean near 0 and variance near 1
+    lane nlme-2: the third-order jet against its closed form and against differences of the exact Hessian;
+        the Laplace gradients (proportional, combined with a full OMEGA) against differences of its OFV; Laplace
+        is at least as close as FOCEI to the exact marginal likelihood (quadrature over one eta); the
+        indefinite-eta-Hessian rule (pivoted LU, singular refused); the three covariance forms agree at a
+        well-specified estimate, with a unit-diagonal correlation whose eigenvalues sum to its size; the
+        Jacobi eigenvalues of a known matrix; Laplace recovers the known parameters
 """
-from std.math import exp, sqrt
+from std.math import exp, sqrt, log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from nlme.layout import (
-    MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, ERROR_ADDITIVE,
-    ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, RI_RESET,
+    MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
+    ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, RI_RESET, T3, h3ix, hix,
+    COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE,
 )
 from nlme.jet import Jet
 from nlme.pk import pk_modes, pk_dose
 from nlme.records import NlmeRecordInput, nlme_records
 from nlme.settings import NlmeSettings, nlme_request
-from nlme.driver import _phi32
+from nlme.driver import _phi32, nlme_sum_ofv, nlme_covariance, nlme_sym_eigenvalues, NlmeFitResult
+from nlme.small_linalg import Mat5, Vec8, mat5_zero, lu_solve5
+from nlme.spec import spec_read, subject_params, NF, NI
+from nlme.subject import inner_eval, inner_search
 from nlme.host_backend import NlmeHost
 from nlme.host_column import NlmeHostColumn
 
@@ -175,7 +185,7 @@ def _ofv(method: Int, error: Int, omega: List[Float64]) raises -> Float64:
     var sim = NlmeHost(truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT, False), truth.sh.q, truth.sh.p)
     simulate_into(sim, pop, truth, UInt64(5))
     var be = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    return Float64(be.evaluate(_phi32(req.phi), False)[0])
+    return nlme_sum_ofv(be.evaluate(_phi32(req.phi), False))
 
 
 def test_foce_equals_focei_under_additive_error() raises:
@@ -206,7 +216,7 @@ def test_focei_recovers_known_parameters() raises:
     simulate_into(sim, pop, truth, UInt64(7))
     var start = nlme_request(_start(METHOD_FOCEI))
     var probe = NlmeHost(start.spec.copy(), start.fs.copy(), pop.records(MODEL_ONE_CMT, True), start.sh.q, start.sh.p)
-    var ofv0 = Float64(probe.evaluate(_phi32(start.phi), False)[0])
+    var ofv0 = nlme_sum_ofv(probe.evaluate(_phi32(start.phi), False))
     var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), start)
     require(res.status <= 1, "FOCEI did not converge (status " + String(res.status) + ")")
     require(res.ofv < ofv0, "FOCEI did not descend")
@@ -237,9 +247,214 @@ def test_focei_recovers_known_parameters() raises:
     for method in [METHOD_FOCE, METHOD_FO]:
         var st = nlme_request(_start(method))
         var pr = NlmeHost(st.spec.copy(), st.fs.copy(), pop.records(MODEL_ONE_CMT, True), st.sh.q, st.sh.p)
-        var f0 = Float64(pr.evaluate(_phi32(st.phi), False)[0])
+        var f0 = nlme_sum_ofv(pr.evaluate(_phi32(st.phi), False))
         var rm = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), st)
         require(rm.ofv < f0, "method " + String(method) + " did not descend")
+
+
+# ---- lane nlme-2 ---------------------------------------------------------------------------------------------
+
+
+def _hess_entry(model: Int, pv: SIMD[DType.float32, 8], depot: Bool, k: Int) -> Float64:
+    var m = pk_modes[True](model, depot, pv)
+    return Float64(pk_dose[True](m, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0)).h[k])
+
+
+def test_third_order_jet() raises:
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = 2.0
+    pv[1] = 20.0
+    var m3 = pk_modes[True, T3](MODEL_ONE_CMT, False, pv)
+    var f = pk_dose[True](m3, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    var a = Float64(3.0) / 20.0
+    var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
+    require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
+    # the third-order pass carries the same value, gradient and Hessian as the second-order one
+    var m2 = pk_modes[True](MODEL_ONE_CMT, False, pv)
+    var f2 = pk_dose[True](m2, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
+    # d3C/dCL2 dV against differences of the exact Hessian in V
+    var up = pv
+    var dn = pv
+    up[1] = pv[1] + Float32(0.05)
+    dn[1] = pv[1] - Float32(0.05)
+    var fd = (_hess_entry(MODEL_ONE_CMT, up, False, hix(0, 0)) - _hess_entry(MODEL_ONE_CMT, dn, False, hix(0, 0))) / 0.1
+    require(_close(Float64(f.t[h3ix(0, 0, 1)]), fd, 2e-2), "d3C/dCL2dV " + String(f.t[h3ix(0, 0, 1)]) + " vs " + String(fd))
+    # two compartments, oral (sqrt and reciprocal chains): d3C/dKA dCL dV1 against differences in V1
+    var po = SIMD[DType.float32, 8](0.0)
+    po[0] = 1.5
+    po[1] = 2.0
+    po[2] = 10.0
+    po[3] = 3.0
+    po[4] = 30.0
+    var mo = pk_modes[True, T3](MODEL_TWO_CMT_ORAL, True, po)
+    var fo = pk_dose[True](mo, Float32(100.0), Float32(0.0), Float32(3.0), False, Float32(0.0))
+    var pu = po
+    var pd = po
+    pu[2] = po[2] + Float32(0.05)
+    pd[2] = po[2] - Float32(0.05)
+    var fdo = (_hess_entry(MODEL_TWO_CMT_ORAL, pu, True, hix(0, 1))
+               - _hess_entry(MODEL_TWO_CMT_ORAL, pd, True, hix(0, 1))) / 0.1
+    require(abs(Float64(fo.t[h3ix(0, 1, 2)]) - fdo) <= 3e-2 * max(abs(fdo), Float64(1e-3)),
+            "two compartments oral d3C/dKAdCLdV1 " + String(fo.t[h3ix(0, 1, 2)]) + " vs " + String(fdo))
+
+
+def test_gradients_laplace_proportional() raises:
+    _gradient(METHOD_LAPLACE, ERROR_PROPORTIONAL, False, "Laplace proportional")
+
+
+def test_gradients_laplace_combined_full_omega() raises:
+    _gradient(METHOD_LAPLACE, ERROR_COMBINED, True, "Laplace combined, full OMEGA")
+
+
+def test_gradients_laplace_additive() raises:
+    _gradient(METHOD_LAPLACE, ERROR_ADDITIVE, False, "Laplace additive")
+
+
+def _one_eta(method: Int) -> NlmeSettings:
+    var st = one_cmt_settings(method, ERROR_PROPORTIONAL)
+    st.eta_of[1] = -1
+    st.q = 1
+    st.omega = f64s(0.25)
+    st.sigma = f64s(0.04)
+    return st^
+
+
+def _host_ofv(st: NlmeSettings, mut pop: Population) raises -> Float64:
+    var req = nlme_request(st)
+    var be = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    return nlme_sum_ofv(be.evaluate(_phi32(req.phi), False))
+
+
+def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
+    """The exact -2 log likelihood of a one-eta model by quadrature (6001-point trapezoid over eta-hat +- 3,
+    six OMEGA standard deviations each way): the test's oracle, built from the family's own l(eta). Laplace is
+    the second-order approximation of that integral; FOCEI also drops the residual and curvature terms of the
+    eta Hessian, so Laplace is at least as close."""
+    var req = nlme_request(_one_eta(METHOD_LAPLACE))
+    var pop = Population(12, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(3))
+    var lap = _host_ofv(_one_eta(METHOD_LAPLACE), pop)
+    var foi = _host_ofv(_one_eta(METHOD_FOCEI), pop)
+    var rec = pop.records(MODEL_ONE_CMT, True)
+    var phi = _phi32(req.phi)
+    var s = spec_read(NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
+    var php = NF(unsafe_from_address=Int(phi.unsafe_ptr()))
+    var rf = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
+    var ri = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
+    var cov = NF(unsafe_from_address=Int(rec.sub_cov.unsafe_ptr()))
+    var scratch = List[Float32](length=rec.n_rec * WS_STRIDE, fill=Float32(0.0))
+    var scr = NF(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var exact = Float64(0.0)
+    comptime N = 6001
+    for i in range(rec.n_sub):
+        var r0 = Int(rec.sub_off[i])
+        var r1 = Int(rec.sub_off[i + 1])
+        var par = subject_params(s, php, cov + i * rec.ncov)
+        var eh = inner_search(s, par, Vec8(0.0), rf, ri, r0, r1, scr, True)
+        var lo = Float64(eh[0]) - 3.0
+        var step = 6.0 / Float64(N - 1)
+        var ls = List[Float64](capacity=N)
+        var lmin = Float64(1e300)
+        for g in range(N):
+            var e = Vec8(0.0)
+            e[0] = Float32(lo + step * Float64(g))
+            var l = Float64(inner_eval(s, par, e, rf, ri, r0, r1, scr, True).l)
+            require((l - l) == 0.0, "l(eta) is finite on the grid")
+            ls.append(l)
+            lmin = min(lmin, l)
+        var acc = Float64(0.0)
+        for g in range(N):
+            var w = 0.5 if (g == 0 or g == N - 1) else 1.0
+            acc += w * exp(-(ls[g] - lmin) / 2.0)
+        exact += lmin - 2.0 * log(acc * step) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
+    _ = phi^
+    _ = scratch^
+    var el = abs(lap - exact)
+    var ef = abs(foi - exact)
+    require(el <= ef + 1e-3, "Laplace " + String(lap) + " FOCEI " + String(foi) + " exact " + String(exact))
+
+
+def test_laplace_tends_to_focei_as_omega_vanishes() raises:
+    # log|H/2| - log|M| -> 0 as OMEGA^-1 dominates both (eta-hat -> 0)
+    var a = _ofv(METHOD_LAPLACE, ERROR_PROPORTIONAL, f64s(1e-8, 1e-8))
+    var b = _ofv(METHOD_FOCEI, ERROR_PROPORTIONAL, f64s(1e-8, 1e-8))
+    require(abs(a - b) <= 1e-4 * max(Float64(1.0), abs(b)), "Laplace " + String(a) + " vs FOCEI " + String(b))
+
+
+def test_eta_hessian_rule_pivoted_lu() raises:
+    # indefinite (eigenvalues -1, 3, 3): A x = b with x = (1, 1, 2)
+    var a = mat5_zero()
+    a[0] = 1.0
+    a[1] = 2.0
+    a[MQ] = 2.0
+    a[MQ + 1] = 1.0
+    a[2 * MQ + 2] = 3.0
+    var b = Vec8(0.0)
+    b[0] = 3.0
+    b[1] = 3.0
+    b[2] = 6.0
+    var x = Vec8(0.0)
+    require(lu_solve5(a, 3, b, x), "an indefinite nonsingular H is solved")
+    require(abs(x[0] - 1.0) < 1e-6 and abs(x[1] - 1.0) < 1e-6 and abs(x[2] - 2.0) < 1e-6, "LU solution")
+    var sg = mat5_zero()
+    sg[0] = 1.0
+    sg[1] = 1.0
+    sg[MQ] = 1.0
+    sg[MQ + 1] = 1.0
+    var y = Vec8(0.0)
+    require(not lu_solve5(sg, 2, b, y), "a singular H is refused (the 2M fallback)")
+
+
+def test_jacobi_eigenvalues() raises:
+    var m: List[Float64] = [2.0, 1.0, 0.0, 1.0, 2.0, 0.0, 0.0, 0.0, 5.0]
+    var ev = nlme_sym_eigenvalues(m, 3)
+    require(abs(ev[0] - 1.0) < 1e-12 and abs(ev[1] - 3.0) < 1e-12 and abs(ev[2] - 5.0) < 1e-12,
+            "eigenvalues " + String(ev[0]) + ", " + String(ev[1]) + ", " + String(ev[2]))
+
+
+def _recovery_population() raises -> Population:
+    var truth = nlme_request(one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = Population(40, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT, False), truth.sh.q, truth.sh.p)
+    simulate_into(sim, pop, truth, UInt64(7))
+    return pop^
+
+
+def test_covariance_forms_agree_at_a_well_specified_estimate() raises:
+    var pop = _recovery_population()
+    var start = nlme_request(_start(METHOD_FOCEI))
+    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), start)
+    require(res.cov_ok, "the sandwich step failed: " + res.cov_message)
+    var p = start.sh.p
+    var tr = Float64(0.0)
+    for i in range(p):
+        require(abs(res.corr[i * p + i] - 1.0) < 1e-12, "the correlation's diagonal is 1")
+        tr += res.eig[i]
+    require(abs(tr - Float64(p)) < 1e-9, "the eigenvalues sum to the correlation's size")
+    require(res.eig[0] > 0.0 and res.cond >= 1.0, "condition number " + String(res.cond))
+    for matrix in [COVMAT_R, COVMAT_S]:
+        var be = NlmeHost(start.spec.copy(), start.fs.copy(), pop.records(MODEL_ONE_CMT, True), start.sh.q, p)
+        var other = NlmeFitResult()
+        other.phi = res.phi.copy()
+        nlme_covariance(be, start.sh, matrix, other)
+        require(other.cov_ok, "covariance form " + String(matrix) + " failed: " + other.cov_message)
+        for i in range(p):
+            var ratio = other.se[i] / res.se[i]
+            require(ratio > 0.5 and ratio < 2.0, "form " + String(matrix) + " SE[" + String(i) + "] ratio " + String(ratio))
+
+
+def test_laplace_recovers_known_parameters() raises:
+    var pop = _recovery_population()
+    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), nlme_request(_start(METHOD_LAPLACE)))
+    require(res.status <= 1, "Laplace did not converge (status " + String(res.status) + ")")
+    require(abs(res.rep[0] / 2.0 - 1.0) < 0.15, "CL " + String(res.rep[0]))
+    require(abs(res.rep[1] / 20.0 - 1.0) < 0.15, "V " + String(res.rep[1]))
+    require(res.rep[3] > 0.04 and res.rep[3] < 0.2, "OMEGA_CL " + String(res.rep[3]))
+    require(res.rep[4] > 0.015 and res.rep[4] < 0.1, "OMEGA_V " + String(res.rep[4]))
+    require(res.rep[5] > 0.005 and res.rep[5] < 0.018, "SIGMA " + String(res.rep[5]))
+    require(res.cov_ok, "the covariance step failed: " + res.cov_message)
 
 
 def main() raises:

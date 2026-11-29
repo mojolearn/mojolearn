@@ -23,17 +23,26 @@ identical_mul64), portable exp / log (identical_exp64, identical_log64) and
 IEEE division and square root: the same bits on every host. The device
 column and the host column hand it the same float32 sums.
 
-COVARIANCE STEP. NONMEM's $COV MATRIX=S: cov(phi) = 4 S^-1 with
-S = sum_i g_i g_i' over the subjects' exact OFV gradients at the estimate
-(the subject sums of the backend's `cross_products`). The covariance of the
-reported THETA, OMEGA and SIGMA (variances) is J cov(phi) J' with J the
-Jacobian of the reported values in phi; standard errors are its diagonal's
-square roots. The R matrix (the OFV Hessian) and the sandwich R^-1 S R^-1 need
-third derivatives of the predictions and are NOT DONE (lane RESULT).
+COVARIANCE STEP (lanes nlme-1, nlme-2), NONMEM's $COV forms: the default
+sandwich R^-1 S R^-1, MATRIX=R 2 R^-1, MATRIX=S 4 S^-1. S = sum_i g_i g_i'
+over the subjects' exact OFV gradients at the estimate (the subject sums of
+the backend's `cross_products`); R = d2 OFV / dphi2, the central difference of
+the exact gradient (`NLME_R_STEP`). The covariance of the reported THETA,
+OMEGA and SIGMA (variances) is J cov(phi) J' with J the Jacobian of the
+reported values in phi; standard errors are its diagonal's square roots; the
+correlation matrix, its eigenvalues and condition number follow. A form whose
+matrix is not positive definite fails with NONMEM's message, never replaced.
+
+OFV RESOLUTION (lane nlme-2). Each subject's OFV is a compensated float32 sum
+with its low word; the subject tree carries the low word and the tree's own
+rounding errors (nlme/reduce.mojo), so the OFV the driver sees has no rounding
+from the sums over records and subjects: what is left is each subject's
+float32 evaluation (about 1e-7 of its own terms, independent across
+subjects). The default tol 1e-6 is ten times that floor.
 """
 from std.math import sqrt
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
-from nlme.layout import MQ, OUT_STRIDE, ERROR_ADDITIVE, ERROR_PROPORTIONAL
+from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
 
 
 trait NlmeBackend(Movable):
@@ -96,6 +105,7 @@ struct NlmeOptions(Copyable, Movable):
     var max_iter: Int
     var tol: Float64
     var covariance: Bool
+    var matrix: Int              # COVMAT_* (nlme/layout.mojo; lane nlme-2)
 
 
 struct NlmeFitResult(Movable):
@@ -113,6 +123,10 @@ struct NlmeFitResult(Movable):
     var dg: List[Float32]
     var eta_shrinkage: List[Float64]
     var eps_shrinkage: Float64
+    var corr: List[Float64]      # lane nlme-2: correlation of the reported estimates
+    var eig: List[Float64]       # its eigenvalues, ascending
+    var cond: Float64            # largest / smallest eigenvalue
+    var cov_message: String      # "" when the step succeeded or was not run
 
     def __init__(out self):
         self.phi = List[Float64]()
@@ -129,13 +143,25 @@ struct NlmeFitResult(Movable):
         self.dg = List[Float32]()
         self.eta_shrinkage = List[Float64]()
         self.eps_shrinkage = Float64(0.0)
+        self.corr = List[Float64]()
+        self.eig = List[Float64]()
+        self.cond = Float64(0.0) / Float64(0.0)
+        self.cov_message = String("")
 
 
 def _eval[B: NlmeBackend](mut be: B, phi: List[Float64], p: Int, mut g: List[Float64]) raises -> Float64:
     var sums = be.evaluate(_phi32(phi), True)
     for i in range(p):  # driver-loop: over the outer parameters
         g[i] = Float64(sums[1 + i])
-    return Float64(sums[0])
+    return nlme_sum_ofv(sums)
+
+
+@always_inline
+def nlme_sum_ofv(sums: List[Float32]) -> Float64:
+    """The OFV of a backend's subject sums: the high word plus the low word
+    (the compensation of every subject's sum and of the subject tree, lane
+    nlme-2), added in float64."""
+    return Float64(sums[0]) + Float64(sums[OUT_LO])
 
 
 @always_inline
@@ -403,9 +429,131 @@ def nlme_reported(sh: NlmeShape, phi: List[Float64], mut jac: List[Float64]) -> 
     return rep^
 
 
-def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, mut res: NlmeFitResult) raises:
-    """The covariance step at res.phi (module note): re-evaluates the
-    gradients at the estimate, forms S, and fills rep, se, cov_rep, cov_ok."""
+#: The R matrix's step (lane nlme-2): R = d2 OFV / dphi2 is the central
+#: difference of the EXACT gradient, column i from phi +- h_i e_i with
+#: h_i = NLME_R_STEP max(1, |phi_i|) (phi is on the log scale for THETA, OMEGA's
+#: diagonal and SIGMA), divided by the float32 step actually taken, then
+#: symmetrised. Truncation error O(h^2) ~ 1e-5 relative; the float32
+#: gradient's rounding divided by 2h stays below that for unit-scale curvature.
+comptime NLME_R_STEP = Float64(1.0e-2)
+
+
+def _matmul64(a: List[Float64], b: List[Float64], p: Int) -> List[Float64]:
+    var c = List[Float64](length=p * p, fill=Float64(0.0))
+    for i in range(p):  # driver-loop: over the outer parameters
+        for j in range(p):  # driver-loop: over the outer parameters
+            var acc = Float64(0.0)
+            for k in range(p):  # driver-loop: over the outer parameters
+                acc = acc + _m(a[i * p + k], b[k * p + j])
+            c[i * p + j] = acc
+    return c^
+
+
+def _r_matrix[B: NlmeBackend](mut be: B, phi: List[Float64], p: Int, mut r: List[Float64]) raises -> Bool:
+    """R by central differences of the exact gradient (NLME_R_STEP). Each of
+    the 2p evaluations is one parallel pass over the subjects, warm-started
+    at the estimate's etas; none is accepted, so the estimate's etas stay the
+    accepted ones. False when a perturbed gradient is not finite."""
+    var trial = phi.copy()
+    var gu = List[Float64](length=p, fill=Float64(0.0))
+    var gd = List[Float64](length=p, fill=Float64(0.0))
+    for i in range(p):  # driver-loop: over the outer parameters (one column of R each)
+        var h = _m(NLME_R_STEP, max(Float64(1.0), abs(phi[i])))
+        var up = Float64(Float32(phi[i] + h))
+        var dn = Float64(Float32(phi[i] - h))
+        trial[i] = up
+        var fu = _eval(be, trial, p, gu)
+        trial[i] = dn
+        var fd = _eval(be, trial, p, gd)
+        trial[i] = phi[i]
+        if not _finite64(fu) or not _finite64(fd):
+            return False
+        var den = up - dn
+        for j in range(p):  # driver-loop: over the outer parameters
+            if not _finite64(gu[j]) or not _finite64(gd[j]):
+                return False
+            r[j * p + i] = (gu[j] - gd[j]) / den
+    for i in range(p):  # driver-loop: over the outer parameters
+        for j in range(i + 1, p):  # driver-loop: over the outer parameters
+            var avg = _m(Float64(0.5), r[i * p + j] + r[j * p + i])
+            r[i * p + j] = avg
+            r[j * p + i] = avg
+    return True
+
+
+def _cov_fail(mut res: NlmeFitResult, p: Int, message: String):
+    var nan = Float64(0.0) / Float64(0.0)
+    res.cov_ok = False
+    res.cov_message = message
+    for i in range(p):  # driver-loop: over the outer parameters
+        res.se[i] = nan
+    for i in range(p * p):  # driver-loop: over the covariance's entries
+        res.cov_rep[i] = nan
+        res.corr[i] = nan
+    for i in range(p):  # driver-loop: over the outer parameters
+        res.eig[i] = nan
+    res.cond = nan
+
+
+def nlme_sym_eigenvalues(a_in: List[Float64], n: Int) -> List[Float64]:
+    """The eigenvalues (ascending) of a symmetric n x n matrix (n <= 30) by
+    cyclic Jacobi rotations in float64 (row-major pivots (i, j), i < j, in a
+    fixed order; at most 100 sweeps, stopping when the off-diagonal sum of
+    squares is at most 1e-30 times the matrix's): the same bits on every host."""
+    var a = a_in.copy()
+    var total = Float64(0.0)
+    for i in range(n * n):  # driver-loop: over the matrix's entries (n <= 30)
+        total = total + _m(a[i], a[i])
+    for _ in range(100):  # driver-loop: over Jacobi sweeps
+        var off = Float64(0.0)
+        for i in range(n):  # driver-loop: over rows
+            for j in range(i + 1, n):  # driver-loop: over columns
+                off = off + _m(a[i * n + j], a[i * n + j])
+        if off <= _m(Float64(1e-30), total):
+            break
+        for pp in range(n - 1):  # driver-loop: over pivot rows
+            for qq in range(pp + 1, n):  # driver-loop: over pivot columns
+                var apq = a[pp * n + qq]
+                if apq == Float64(0.0):
+                    continue
+                var theta = (a[qq * n + qq] - a[pp * n + pp]) / _m(Float64(2.0), apq)
+                var t = Float64(1.0) / (abs(theta) + sqrt(_m(theta, theta) + Float64(1.0)))
+                if theta < Float64(0.0):
+                    t = -t
+                var c = Float64(1.0) / sqrt(_m(t, t) + Float64(1.0))
+                var s = _m(t, c)
+                for k in range(n):  # driver-loop: over the matrix's rows
+                    var akp = a[k * n + pp]
+                    var akq = a[k * n + qq]
+                    a[k * n + pp] = _m(c, akp) - _m(s, akq)
+                    a[k * n + qq] = _m(s, akp) + _m(c, akq)
+                for k in range(n):  # driver-loop: over the matrix's columns
+                    var apk = a[pp * n + k]
+                    var aqk = a[qq * n + k]
+                    a[pp * n + k] = _m(c, apk) - _m(s, aqk)
+                    a[qq * n + k] = _m(s, apk) + _m(c, aqk)
+    var ev = List[Float64](length=n, fill=Float64(0.0))
+    for i in range(n):  # driver-loop: over the diagonal
+        ev[i] = a[i * n + i]
+    for i in range(1, n):  # driver-loop: insertion sort of n <= 30 eigenvalues
+        var x = ev[i]
+        var j = i - 1
+        while j >= 0 and ev[j] > x:  # driver-loop: insertion sort's shift
+            ev[j + 1] = ev[j]
+            j -= 1
+        ev[j + 1] = x
+    return ev^
+
+
+def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, matrix: Int, mut res: NlmeFitResult) raises:
+    """The covariance step at res.phi (module note), in NONMEM's forms
+    ($COVARIANCE MATRIX=): the default sandwich R^-1 S R^-1, MATRIX=R 2 R^-1,
+    MATRIX=S 4 S^-1, with R the OFV's Hessian in phi (`_r_matrix`) and S the
+    sum of the subjects' gradient cross products at the estimate. Fills rep,
+    se, cov_rep, corr (correlation of the reported estimates), eig (its
+    eigenvalues, ascending) and cond (largest / smallest), cov_ok, and on
+    failure cov_message with NONMEM's words (the step is aborted, never
+    replaced by another form)."""
     var p = sh.p
     var g = List[Float64](length=p, fill=Float64(0.0))
     _ = _eval(be, res.phi, p, g)
@@ -414,27 +562,42 @@ def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, mut res: NlmeFitRe
     res.rep = nlme_reported(sh, res.phi, jac)
     res.se = List[Float64](length=p, fill=Float64(0.0))
     res.cov_rep = List[Float64](length=p * p, fill=Float64(0.0))
-    var s32 = be.cross_products(p)
-    var s = List[Float64](length=p * p, fill=Float64(0.0))
-    for i in range(p * p):  # driver-loop: over S's entries (p <= 30)
-        s[i] = Float64(s32[i])
+    res.corr = List[Float64](length=p * p, fill=Float64(0.0))
+    res.eig = List[Float64](length=p, fill=Float64(0.0))
     var nan = Float64(0.0) / Float64(0.0)
-    if not _chol64(s, p):
-        res.cov_ok = False
-        for i in range(p):  # driver-loop: over the outer parameters
-            res.se[i] = nan
+    # S first: the cross products read the per-subject gradients of the
+    # evaluation at the estimate, which R's evaluations overwrite
+    var s = List[Float64](length=p * p, fill=Float64(0.0))
+    if matrix != COVMAT_R:
+        var s32 = be.cross_products(p)
+        for i in range(p * p):  # driver-loop: over S's entries (p <= 30)
+            s[i] = Float64(s32[i])
+    var cov_phi = List[Float64](length=p * p, fill=Float64(0.0))
+    if matrix == COVMAT_S:
+        var sl = s.copy()
+        if not _chol64(sl, p):
+            _cov_fail(res, p, "S MATRIX ALGORITHMICALLY SINGULAR. COVARIANCE STEP ABORTED")
+            return
+        var sinv = _chol64_inverse(sl, p)
         for i in range(p * p):  # driver-loop: over the covariance's entries
-            res.cov_rep[i] = nan
-        return
-    var sinv = _chol64_inverse(s, p)
-    # cov(phi) = 4 S^-1; cov(rep) = J cov(phi) J'
-    var jc = List[Float64](length=p * p, fill=Float64(0.0))
-    for i in range(p):  # driver-loop: over the outer parameters
-        for j in range(p):  # driver-loop: over the outer parameters
-            var acc = Float64(0.0)
-            for k in range(p):  # driver-loop: over the outer parameters
-                acc = acc + _m(jac[i * p + k], _m(Float64(4.0), sinv[k * p + j]))
-            jc[i * p + j] = acc
+            cov_phi[i] = _m(Float64(4.0), sinv[i])
+    else:
+        var r = List[Float64](length=p * p, fill=Float64(0.0))
+        if not _r_matrix(be, res.phi, p, r):
+            _cov_fail(res, p, "R MATRIX NOT FINITE AT A PERTURBED ESTIMATE. COVARIANCE STEP ABORTED")
+            return
+        var rl = r.copy()
+        if not _chol64(rl, p):
+            _cov_fail(res, p, "R MATRIX ALGORITHMICALLY NON-POSITIVE-SEMIDEFINITE. COVARIANCE STEP ABORTED")
+            return
+        var rinv = _chol64_inverse(rl, p)
+        if matrix == COVMAT_R:
+            for i in range(p * p):  # driver-loop: over the covariance's entries
+                cov_phi[i] = _m(Float64(2.0), rinv[i])
+        else:
+            cov_phi = _matmul64(_matmul64(rinv, s, p), rinv, p)
+    # cov(rep) = J cov(phi) J'
+    var jc = _matmul64(jac, cov_phi, p)
     for i in range(p):  # driver-loop: over the outer parameters
         for j in range(p):  # driver-loop: over the outer parameters
             var acc = Float64(0.0)
@@ -443,6 +606,11 @@ def nlme_covariance[B: NlmeBackend](mut be: B, sh: NlmeShape, mut res: NlmeFitRe
             res.cov_rep[i * p + j] = acc
         var v = res.cov_rep[i * p + i]
         res.se[i] = sqrt(v) if v >= Float64(0.0) else nan
+    for i in range(p):  # driver-loop: over the outer parameters
+        for j in range(p):  # driver-loop: over the outer parameters
+            res.corr[i * p + j] = res.cov_rep[i * p + j] / _m(res.se[i], res.se[j])
+    res.eig = nlme_sym_eigenvalues(res.corr, p)
+    res.cond = res.eig[p - 1] / res.eig[0] if res.eig[0] > Float64(0.0) else nan
     res.cov_ok = True
 
 

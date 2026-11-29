@@ -44,6 +44,7 @@ from bindings.py_balanced import py_call, py_contains, py_get, py_item, py_setit
 from bindings.svc_common_pack import svc_prefix, svc_scalar_array
 from bindings.svc_common_unpack import svc_field, svc_has, svc_float, svc_int, svc_read_f32
 from bindings.svc_kernel_params_unpack import svm_settings_unpack, SVM_GAMMA_SCALE
+from bindings.svm_fp_kernel_door import svm_fp_member_refuse
 from bindings.svc_kernel_provider_unpack import svc_connection
 from bindings.svc_kernel_rows_unpack import _i32_array
 from bindings.svm_keys_unpack import svm_keys
@@ -100,6 +101,9 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
     if wrong_type:
         py_setitem(scratch, nk[].k_class_weight, PythonObject(None))
     var hp = svm_settings_unpack(model, scratch, classifier, context)
+    if hp.precomputed:
+        # lane chem-graph-3: a fingerprint kernel solves on its Gram matrix, which the member does not build
+        svm_fp_member_refuse(scratch)
     var weighting = 0
     if wrong_type:
         weighting = MEMBER_CW_INVALID

@@ -373,3 +373,10 @@ TARGETS += [
      'reason': 'PhenoGraph added 2026-11-29 (lane sc-cyto-2)'}
     for _op in ('fit', 'fit_predict')
 ]
+
+# shap-interact-1 (2026-11-29): TreeExplainer's interaction values (one more public method of an existing class)
+TARGETS += [
+    {'endpoint': 'mojolearn.TreeExplainer.shap_interaction_values', 'public': 'mojolearn.TreeExplainer',
+     'op': 'shap_interaction_values',
+     'reason': 'SHAP interaction values added 2026-11-29 (lane shap-interact-1)'},
+]

@@ -334,6 +334,9 @@ UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_x_linear_host", "cuda"): 10, ("host", "_mojolearn_native_x_linear_host", "hip"): 11,
     ("host", "_mojolearn_native_x_decomp_host", "cuda"): 10, ("host", "_mojolearn_native_x_decomp_host", "hip"): 11,
     ("host", "_mojolearn_native_x_prep_host", "cuda"): 10, ("host", "_mojolearn_native_x_prep_host", "hip"): 11,
+    # lane survival-2 (2026-11-29): the survival family's host group starts at the prep runtime host's row (its sources left
+    # that group); no RECORDED_UNIT_PEAK_GIB row, so it gets a runner of its own until a build records its peak.
+    ("host", "_mojolearn_native_x_survival_host", "cuda"): 14, ("host", "_mojolearn_native_x_survival_host", "hip"): 13,
     # 2026-11-28 (lane lane-loads-2): the families metrics and linalg take their own files; each is a subset of
     # _mojolearn_native_prep / _linear (and their host groups) and starts at that group's row.
     ("identical", "_mojolearn_native_metrics", "cuda"): 13, ("identical", "_mojolearn_native_metrics", "hip"): 13,
@@ -693,6 +696,7 @@ def split(builds, shards, weights=None):
 #: Lane host-split-1 (2026-11-28, section 8) adds one host compile (the composition host): 58, and six to spare.
 #: Lane family-host-split-1 (2026-11-28, section 9) adds three (the cluster, metrics and linalg runtime hosts): 61,
 #: and three to spare.
+#: Lane survival-2 (2026-11-29) adds one host compile (the survival host): 62, and two to spare.
 MERGED_JOBS_PER_SET = 64
 
 

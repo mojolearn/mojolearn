@@ -400,7 +400,9 @@ def svm_settings_unpack(model: PythonObject, fields: PythonObject, classifier: B
         probability = svc_truthy(svc_field(fields, nk[].k__hp_probability, "_hp_probability"))
     else:
         epsilon = Float64(py=svc_field(fields, nk[].k__hp_epsilon, "_hp_epsilon"))
-    return SvmSettings(kernel, name == "precomputed", degree, coef0, gamma_kind, gamma,
+    # lane chem-graph-3: the kernel code, not the name: 'precomputed', 'tanimoto' and 'minmax' all solve on
+    # precomputed rows (bindings/svm_fp_kernel_door.mojo); an int compare in place of a string compare
+    return SvmSettings(kernel, kernel == 4, degree, coef0, gamma_kind, gamma,
                        svc_float(svc_field(fields, nk[].k__hp_C, "_hp_C")),
                        svc_float(svc_field(fields, nk[].k__hp_tol, "_hp_tol")), epsilon,
                        svc_int(svc_field(fields, nk[].k__hp_max_iter, "_hp_max_iter")),

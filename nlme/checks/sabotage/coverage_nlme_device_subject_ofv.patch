@@ -1,8 +1,8 @@
 diff --git a/nlme/device_backend.mojo b/nlme/device_backend.mojo
-index ee57248556..078c843400 100644
+index c3cf0a199c..cb133ade33 100644
 --- a/nlme/device_backend.mojo
 +++ b/nlme/device_backend.mojo
-@@ -46,6 +46,8 @@ def nlme_objective_kernel(
+@@ -48,6 +48,8 @@ def nlme_objective_kernel(
      var s = spec_read(sp, fs)
      nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                             eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
@@ -10,4 +10,13 @@ index ee57248556..078c843400 100644
 +    out[t * OUT_STRIDE] = out[t * OUT_STRIDE] * Float32(1.0000001)
  
  
- def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32):
+ def nlme_objective_laplace_kernel(
+@@ -62,6 +64,8 @@ def nlme_objective_laplace_kernel(
+     var s = spec_read(sp, fs)
+     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
+                                  eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
++    # SABOTAGE (coverage-nlme-device_subject_ofv): the Laplace kernel's subject OFVs, the same way
++    out[t * OUT_STRIDE] = out[t * OUT_STRIDE] * Float32(1.0000001)
+ 
+ 
+ def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32, lo_col: Int32):

@@ -1,0 +1,13 @@
+diff --git a/survival/metrics.mojo b/survival/metrics.mojo
+index 50cd239580..f1e40f75c8 100644
+--- a/survival/metrics.mojo
++++ b/survival/metrics.mojo
+@@ -84,7 +84,7 @@ def pair_counts(t: F64P, e: F64P, risk: F64P, weight: F64P, has_weight: Bool, n:
+                     disc += 1
+             var row = pp + i * PC_WORDS
+             var comparable = conc + disc + tied
+-            row[PC_NUMERATOR] = mul(wi, Float64(conc)) + mul(0.5 * wi, Float64(tied))
++            row[PC_NUMERATOR] = mul(wi, Float64(conc)) + mul(wi, Float64(tied))  # SABOTAGE survival-metrics (lane survival-2): a tied pair counts one, not one half
+             row[PC_DENOMINATOR] = mul(wi, Float64(comparable))
+             row[PC_CONCORDANT] = Float64(conc)
+             row[PC_DISCORDANT] = Float64(disc)

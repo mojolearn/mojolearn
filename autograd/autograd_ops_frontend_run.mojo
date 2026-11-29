@@ -243,9 +243,18 @@ comptime _SOP_SPF_RANDN_LIKE = 1242
 comptime _SOP_SPF_NB = 1243
 comptime _SOP_SPF_ZINB = 1244
 comptime _SOP_SPF_POISSON = 1245
+comptime _SOP_SPF_GAMMA_SAMPLE = 1246  # scvi-2
+comptime _SOP_SPF_POISSON_SAMPLE = 1247  # scvi-2
 comptime _SOP_SPF_FIRST = 1240
 comptime _SOP_SPF_LAST = 1249
 # scvi-1 end
+# gnn-edge-1 begin: message passing with edge features, 1000 + the session codes 300..302 (autograd/gnn_edge.mojo)
+comptime _SOP_GNN_EDGE_CONV = 1300
+comptime _SOP_GNN_DMPNN = 1301
+comptime _SOP_GNN_MESH_BLOCK = 1302
+comptime _SOP_GNN_FIRST = 1300
+comptime _SOP_GNN_LAST = 1309
+# gnn-edge-1 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -503,10 +512,21 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["zinb_log_prob"] = _SOP_SPF_ZINB
         self.codes["poisson_log_prob"] = _SOP_SPF_POISSON
         # scvi-1 end
+        # scvi-2 begin
+        self.codes["gamma_sample"] = _SOP_SPF_GAMMA_SAMPLE
+        self.codes["poisson_sample"] = _SOP_SPF_POISSON_SAMPLE
+        # scvi-2 end
+        # gnn-edge-1 begin
+        self.codes["edge_conv"] = _SOP_GNN_EDGE_CONV
+        self.codes["dmpnn"] = _SOP_GNN_DMPNN
+        self.codes["mesh_block"] = _SOP_GNN_MESH_BLOCK
+        # gnn-edge-1 end
 
 
 # One table per process (identical contents in every extension that links this file).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV6"]
+# V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's edge_conv,
+# dmpnn and mesh_block, so an extension built before them keeps its own table.
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV7"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo
