@@ -38,6 +38,7 @@ from bindings.prep_keys_unpack import (
     PREP_OPN_KS_2SAMP, PREP_OPN_SCORECARD_KS, PREP_OPN_LOGISTIC_INFERENCE,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
+from core.host_sort64 import host_sort_ids64
 from core.neighbors_entry_table import NeighborsEntryKey
 from providers.python.function_device_boundary_door import function_device_admit
 from x_prep.scorecard_table import (
@@ -56,6 +57,7 @@ from x_prep.scorecard import (
 from x_prep.scorecard import ScF, sc_logit_conf_int  # lane audit-python: conf_int at another level
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64Ps = MutPointer[Float64, MutUntrackedOrigin]  # core/host_sort64.mojo's key pointer
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
@@ -580,20 +582,20 @@ def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) ra
         var v = Float64(bf[j * sc_of_stride(bn.bmax) + SCF_IV])
         if v >= lo and (not has_hi or v <= hi):
             keep.append(j)
-    # highest IV first, a tie by the lower index (insertion sort over the kept features)
-    for a in range(1, len(keep)):  # small-loop(features)
-        var jv = keep[a]
-        var key_v = bf[jv * sc_of_stride(bn.bmax) + SCF_IV]
-        var w = a - 1
-        while w >= 0 and bf[keep[w] * sc_of_stride(bn.bmax) + SCF_IV] < key_v:
-            keep[w + 1] = keep[w]
-            w -= 1
-        keep[w + 1] = jv
-    var count = min(len(keep), top)
+    # highest IV first, a tie by the lower index: the host's stable sort of the negated IVs (ascending (key, position),
+    # positions ascending in the feature index). perf-audit-12: an O(d^2) serial insertion sort before; the same
+    # order (the kept IVs hold no NaN: the range test above drops one).
+    var kept = len(keep)
+    var neg = List[Float64](length=max(kept, 1), fill=0.0)
+    for a in range(kept):  # small-loop(features: the kept IVs, gathered once)
+        neg[a] = -Float64(bf[keep[a] * sc_of_stride(bn.bmax) + SCF_IV])
+    var order = host_sort_ids64(_F64Ps(unsafe_from_address=Int(neg.unsafe_ptr())), kept)
+    var count = min(kept, top)
     var out = _i32_out(Python.tuple(count), context)
     var op = _I32P(unsafe_from_address=_addr(out))
     for a in range(count):  # small-loop(features)
-        op[a] = Int32(keep[a])
+        op[a] = Int32(keep[order[a]])
+    _ = len(neg)
     _ = bn^
     return out
 
