@@ -31,6 +31,7 @@ FAMILIES = (
         display="the discrete Fourier and spherical harmonic transforms of mojolearn.fft",
         host_modules=(
             "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo", "x_fft/sht_plan.mojo", "x_fft/host/fft_host.mojo",
+            "x_fft/fft_tables.mojo",
         ),
         exports=(
             "x_fft_host_numeric_mode", "x_fft_host_vendor", "x_fft_host_column", "x_fft_host_sabotage",
