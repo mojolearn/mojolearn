@@ -78,7 +78,7 @@ from pkpd.linear3_bodies import pk3_overlap
 
 
 @fieldwise_init
-struct ModesN[K: Int, T: Int](ImplicitlyCopyable, Movable):
+struct ModesN[K: Int, T: Int](Copyable, Movable):
     """Up to NM exponential modes of the unit-bolus response: three at width MK, four at MK3 (the
     three-compartment oral model)."""
     comptime NM = 3 if Self.K <= 5 else 4
@@ -268,14 +268,14 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         m.n = 1
         m.a[0] = jrecip[S](v)
         m.l[0] = jdiv[S](cl, v)
-        return m
+        return m^
     if model == MODEL_ONE_CMT_ORAL:
         var ka = jvar[K, T](pv[0], 0)
         var cl = jvar[K, T](pv[1], 1)
         var v = jvar[K, T](pv[2], 2)
         var k = jdiv[S](cl, v)
         _one_oral_modes[S](m, ka, k, v)
-        return m
+        return m^
     if model == MODEL_TWO_CMT or (model == MODEL_TWO_CMT_ORAL and not depot):
         var o = 0 if model == MODEL_TWO_CMT else 1
         var cl = jvar[K, T](pv[o], o)
@@ -283,7 +283,7 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         var q = jvar[K, T](pv[o + 2], o + 2)
         var v2 = jvar[K, T](pv[o + 3], o + 3)
         _two_iv_modes[S](m, _two_cmt_rates[S](cl, v1, q, v2), v1)
-        return m
+        return m^
     if model == MODEL_TWO_CMT_ORAL:
         var ka = jvar[K, T](pv[0], 0)
         var cl = jvar[K, T](pv[1], 1)
@@ -291,16 +291,16 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         var q = jvar[K, T](pv[3], 3)
         var v2 = jvar[K, T](pv[4], 4)
         _two_oral_modes[S](m, _two_cmt_rates[S](cl, v1, q, v2), v1, ka)
-        return m
+        return m^
     # lane pmx-gaps-1: the three-compartment models, tested after the four above (an existing model's call reaches
     # none of this), and compiled only where the jet has their seven lanes
     comptime if K >= 7:
         if model == MODEL_THREE_CMT:
             _three_cmt_modes[S](m, 0, False, pv)
-            return m
+            return m^
         if model == MODEL_THREE_CMT_ORAL:
             _three_cmt_modes[S](m, 1, depot, pv)
-            return m
+            return m^
     # lane pmx-gaps-2: the rate-constant forms (codes 7-14), tested after every clearance form (an existing model's
     # call reaches none of this): the same closed forms from K, K12, K21 ... (and V = CL / K for codes 13, 14)
     return _rate_modes[S, K, T](model, depot, pv)
@@ -368,14 +368,14 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
         else:
             m.a[0] = jdiv[S](k, w)                # w = CL: 1 / V = K / CL
         m.l[0] = k
-        return m
+        return m^
     if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
         var ka = jvar[K, T](pv[0], 0)
         var k = jvar[K, T](pv[1], 1)
         var w = jvar[K, T](pv[2], 2)
         var v = w if model == MODEL_ONE_CMT_ORAL_RATE else jdiv[S](w, k)
         _one_oral_modes[S](m, ka, k, v)
-        return m
+        return m^
     if model == MODEL_TWO_CMT_RATE or (model == MODEL_TWO_CMT_ORAL_RATE and not depot):
         var o = 0 if model == MODEL_TWO_CMT_RATE else 1
         var k10 = jvar[K, T](pv[o], o)
@@ -383,7 +383,7 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
         var k12 = jvar[K, T](pv[o + 2], o + 2)
         var k21 = jvar[K, T](pv[o + 3], o + 3)
         _two_iv_modes[S](m, _two_cmt_rates_k[S](k10, k12, k21), v1)
-        return m
+        return m^
     if model == MODEL_TWO_CMT_ORAL_RATE:
         var ka = jvar[K, T](pv[0], 0)
         var k10 = jvar[K, T](pv[1], 1)
@@ -391,15 +391,15 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
         var k12 = jvar[K, T](pv[3], 3)
         var k21 = jvar[K, T](pv[4], 4)
         _two_oral_modes[S](m, _two_cmt_rates_k[S](k10, k12, k21), v1, ka)
-        return m
+        return m^
     comptime if K >= 7:
         if model == MODEL_THREE_CMT_RATE:
             _three_cmt_modes_rate[S](m, 0, False, pv)
-            return m
+            return m^
         if model == MODEL_THREE_CMT_ORAL_RATE:
             _three_cmt_modes_rate[S](m, 1, depot, pv)
-            return m
-    return m
+            return m^
+    return m^
 
 
 # ---------------------------------------------------------------- dosing: the one engine (lane pkpd-unify-1)

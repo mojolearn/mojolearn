@@ -75,7 +75,7 @@ def chol_inverse(l: Mat5, q: Int) -> Mat5:
         var x = chol_solve(l, q, e)
         for r in range(q):
             inv[r * MQ + c] = x[r]
-    return inv
+    return inv^
 
 
 @always_inline
@@ -88,7 +88,7 @@ def lower_inverse(l: Mat5, q: Int) -> Mat5:
             for k in range(c, i):
                 s = sb(s, ml(l[i * MQ + k], inv[k * MQ + c]))
             inv[i * MQ + c] = dv(s, l[i * MQ + i])
-    return inv
+    return inv^
 
 
 @always_inline

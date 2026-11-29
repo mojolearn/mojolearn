@@ -239,7 +239,7 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
         phi.append(Float64(0.5) * identical_log64(st.sigma[i]))
     var sh = NlmeShape(k, c, q, full, st.error, nom, nsig, p)
     var fr = _free_map(st, phi, k, c, q, full, nom, nsig)
-    return NlmeRequest(spec^, fs^, phi^, sh, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
+    return NlmeRequest(spec^, fs^, phi^, sh^, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
                        List[Float32](), UInt64(0), False, 1, fr^)
 
 
