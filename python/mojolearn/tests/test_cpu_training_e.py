@@ -72,7 +72,7 @@ def test_host_fits_run_and_repeat_on_a_cpu_only_install():
     assert np.isfinite(np.frombuffer(first[: k * d * 4], np.float32)).all()
     # The shape refusals are pca_validate's and reach the caller by name.
     try:
-        m.pca_fit(addr(x), addr(np.empty((k, d), np.float32)), addr(np.empty(d, np.float32)),
+        dm.pca_fit(addr(x), addr(np.empty((k, d), np.float32)), addr(np.empty(d, np.float32)),
                   addr(np.empty(k, np.float32)), addr(np.empty(k, np.float32)),
                   addr(np.empty(k, np.float32)), [n, d, d + 1])
     except Exception as exc:  # noqa: BLE001
