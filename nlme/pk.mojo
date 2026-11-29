@@ -3,7 +3,10 @@
 """THE STRUCTURAL MODEL CATALOGUE (lane nlme-1): closed-form linear
 compartment models with first-order elimination, written once over jets
 (nlme/jet.mojo) so each prediction carries its exact first and second
-derivatives with respect to the structural parameters.
+derivatives with respect to the structural parameters, and with a
+third-order jet (`pk_modes[S, T3]`, Laplace's outer gradient only; lane
+nlme-2) its third derivatives. `Modes = ModesN[1]` is what FO, FOCE and FOCEI
+use, unchanged.
 
     code  model                         parameters (order)   NONMEM
     1     one compartment, IV           CL, V                ADVAN1 TRANS2
@@ -25,39 +28,42 @@ beta = k10 k21 / alpha (the product form, which has no cancellation), with
 s = k10 + k12 + k21.
 """
 from nlme.arith import sb, dv
-from nlme.jet import Jet, jconst, jvar, jadd, jsub, jscale, jmul, jdiv, jexp, jsqrt, jrecip
+from nlme.jet import JetN, jconst, jvar, jadd, jsub, jscale, jmul, jdiv, jexp, jsqrt, jrecip
 from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
 )
 
 
 @fieldwise_init
-struct Modes(ImplicitlyCopyable, Movable):
+struct ModesN[T: Int](ImplicitlyCopyable, Movable):
     """Up to three exponential modes of the unit-bolus response."""
     var n: Int
-    var a0: Jet
-    var a1: Jet
-    var a2: Jet
-    var l0: Jet
-    var l1: Jet
-    var l2: Jet
+    var a0: JetN[Self.T]
+    var a1: JetN[Self.T]
+    var a2: JetN[Self.T]
+    var l0: JetN[Self.T]
+    var l1: JetN[Self.T]
+    var l2: JetN[Self.T]
+
+
+comptime Modes = ModesN[1]
 
 
 @always_inline
-def _no_modes() -> Modes:
-    var z = jconst(Float32(0.0))
-    return Modes(0, z, z, z, z, z, z)
+def _no_modes[T: Int]() -> ModesN[T]:
+    var z = jconst[T](Float32(0.0))
+    return ModesN[T](0, z, z, z, z, z, z)
 
 
 @fieldwise_init
-struct TwoRates(ImplicitlyCopyable, Movable):
-    var alpha: Jet
-    var beta: Jet
-    var k21: Jet
+struct TwoRates[T: Int](ImplicitlyCopyable, Movable):
+    var alpha: JetN[Self.T]
+    var beta: JetN[Self.T]
+    var k21: JetN[Self.T]
 
 
 @always_inline
-def _two_cmt_rates[S: Bool](cl: Jet, v1: Jet, q: Jet, v2: Jet) -> TwoRates:
+def _two_cmt_rates[T: Int, //, S: Bool](cl: JetN[T], v1: JetN[T], q: JetN[T], v2: JetN[T]) -> TwoRates[T]:
     """alpha, beta and k21 of the two-compartment model."""
     var k10 = jdiv[S](cl, v1)
     var k12 = jdiv[S](q, v1)
@@ -67,26 +73,26 @@ def _two_cmt_rates[S: Bool](cl: Jet, v1: Jet, q: Jet, v2: Jet) -> TwoRates:
     var disc = jsqrt[S](jsub[S](jmul[S](s, s), jscale[S](p, Float32(4.0))))
     var alpha = jscale[S](jadd[S](s, disc), Float32(0.5))
     var beta = jdiv[S](p, alpha)
-    return TwoRates(alpha, beta, k21)
+    return TwoRates[T](alpha, beta, k21)
 
 
 @always_inline
-def pk_modes[S: Bool](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> Modes:
+def pk_modes[S: Bool, T: Int = 1](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> ModesN[T]:
     """The modes of the unit-bolus central response for the dosing
     compartment (`depot` for an oral model's CMT 1), at parameter values `pv`
     (the model's order, jet variable k for parameter k)."""
-    var m = _no_modes()
+    var m = _no_modes[T]()
     if model == MODEL_ONE_CMT or (model == MODEL_ONE_CMT_ORAL and not depot):
-        var cl = jvar(pv[0], 0) if model == MODEL_ONE_CMT else jvar(pv[1], 1)
-        var v = jvar(pv[1], 1) if model == MODEL_ONE_CMT else jvar(pv[2], 2)
+        var cl = jvar[T](pv[0], 0) if model == MODEL_ONE_CMT else jvar[T](pv[1], 1)
+        var v = jvar[T](pv[1], 1) if model == MODEL_ONE_CMT else jvar[T](pv[2], 2)
         m.n = 1
         m.a0 = jrecip[S](v)
         m.l0 = jdiv[S](cl, v)
         return m
     if model == MODEL_ONE_CMT_ORAL:
-        var ka = jvar(pv[0], 0)
-        var cl = jvar(pv[1], 1)
-        var v = jvar(pv[2], 2)
+        var ka = jvar[T](pv[0], 0)
+        var cl = jvar[T](pv[1], 1)
+        var v = jvar[T](pv[2], 2)
         var k = jdiv[S](cl, v)
         # c = KA / (V (KA - k))
         var c = jdiv[S](ka, jmul[S](v, jsub[S](ka, k)))
@@ -98,10 +104,10 @@ def pk_modes[S: Bool](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> Mo
         return m
     if model == MODEL_TWO_CMT or (model == MODEL_TWO_CMT_ORAL and not depot):
         var o = 0 if model == MODEL_TWO_CMT else 1
-        var cl = jvar(pv[o], o)
-        var v1 = jvar(pv[o + 1], o + 1)
-        var q = jvar(pv[o + 2], o + 2)
-        var v2 = jvar(pv[o + 3], o + 3)
+        var cl = jvar[T](pv[o], o)
+        var v1 = jvar[T](pv[o + 1], o + 1)
+        var q = jvar[T](pv[o + 2], o + 2)
+        var v2 = jvar[T](pv[o + 3], o + 3)
         var r = _two_cmt_rates[S](cl, v1, q, v2)
         var alpha = r.alpha
         var beta = r.beta
@@ -114,11 +120,11 @@ def pk_modes[S: Bool](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> Mo
         m.l1 = beta
         return m
     if model == MODEL_TWO_CMT_ORAL:
-        var ka = jvar(pv[0], 0)
-        var cl = jvar(pv[1], 1)
-        var v1 = jvar(pv[2], 2)
-        var q = jvar(pv[3], 3)
-        var v2 = jvar(pv[4], 4)
+        var ka = jvar[T](pv[0], 0)
+        var cl = jvar[T](pv[1], 1)
+        var v1 = jvar[T](pv[2], 2)
+        var q = jvar[T](pv[3], 3)
+        var v2 = jvar[T](pv[4], 4)
         var r = _two_cmt_rates[S](cl, v1, q, v2)
         var alpha = r.alpha
         var beta = r.beta
@@ -139,15 +145,15 @@ def pk_modes[S: Bool](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> Mo
 
 
 @always_inline
-def _mode_dose[S: Bool](a: Jet, lam: Jet, amt: Float32, rate: Float32, tau: Float32,
-                        ss: Bool, ii: Float32) -> Jet:
+def _mode_dose[T: Int, //, S: Bool](a: JetN[T], lam: JetN[T], amt: Float32, rate: Float32, tau: Float32,
+                        ss: Bool, ii: Float32) -> JetN[T]:
     """One mode's contribution of one dose, `tau` after its start."""
     # e(x) = exp(-lambda x)
     if rate > Float32(0.0):
         var dur = dv(amt, rate)
         var ar = jscale[S](jdiv[S](a, lam), rate)          # R A / lambda
-        var one = jconst(Float32(1.0))
-        var cur: Jet
+        var one = jconst[T](Float32(1.0))
+        var cur: JetN[T]
         if tau <= dur:
             cur = jmul[S](ar, jsub[S](one, jexp[S](jscale[S](lam, -tau))))
         else:
@@ -164,12 +170,13 @@ def _mode_dose[S: Bool](a: Jet, lam: Jet, amt: Float32, rate: Float32, tau: Floa
     var b = jmul[S](jscale[S](a, amt), jexp[S](jscale[S](lam, -tau)))
     if not ss:
         return b
-    var one = jconst(Float32(1.0))
+    var one = jconst[T](Float32(1.0))
     return jdiv[S](b, jsub[S](one, jexp[S](jscale[S](lam, -ii))))
 
 
 @always_inline
-def pk_dose[S: Bool](m: Modes, amt: Float32, rate: Float32, tau: Float32, ss: Bool, ii: Float32) -> Jet:
+def pk_dose[T: Int, //, S: Bool](m: ModesN[T], amt: Float32, rate: Float32, tau: Float32, ss: Bool,
+                                    ii: Float32) -> JetN[T]:
     """The central concentration `tau` after one dose (its modes summed in
     mode order)."""
     var f = _mode_dose[S](m.a0, m.l0, amt, rate, tau, ss, ii)

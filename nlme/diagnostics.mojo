@@ -31,7 +31,7 @@ vendor draws the same numbers for the same seed whatever the launch shape.
 """
 from nlme.arith import ml, ad, sb, dv, lg, sq, sqr, is_finite32, nan32
 from nlme.layout import (
-    MQ, METHOD_FO, METHOD_FOCEI, RF_TIME, RF_DV, RF_STRIDE, WS_STRIDE,
+    MQ, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, RF_TIME, RF_DV, RF_STRIDE, WS_STRIDE,
     DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
 )
 from nlme.small_linalg import Vec8, dot5
@@ -65,7 +65,8 @@ def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int,
     var md0 = _modes_d[False](s, ind0)
     var mc = _modes_c[False](s, ind)
     var md = _modes_d[False](s, ind)
-    var interaction = s.method == METHOD_FOCEI
+    # once per subject: Laplace, as FOCEI, conditions V on f(eta) (lane nlme-2)
+    var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
     for r in range(r0, r1):
         var pred = obs_jet[False](s, mc0, md0, rf, ri, r).v if ind0.ok else nan32()
         var fj = obs_jet[False](s, mc, md, rf, ri, r)

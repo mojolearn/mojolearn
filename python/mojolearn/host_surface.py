@@ -4671,7 +4671,7 @@ FAMILIES = (
         inference_lanes=(),
         forest_kinds=(),
         classes=("NonlinearMixedEffects",),
-        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI)",
+        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI, Laplace)",
         host_modules=("nlme/host_backend.mojo", "nlme/subject.mojo", "nlme/diagnostics.mojo"),
         exports=(
             "nlme_host_numeric_mode", "nlme_host_vendor", "nlme_host_column", "nlme_host_sabotage",

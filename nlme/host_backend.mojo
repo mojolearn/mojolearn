@@ -7,7 +7,7 @@ nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
 nlme/reduce.mojo, its chunks split across the cores. No device context."""
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, ST_STRIDE
+from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
@@ -31,8 +31,9 @@ def _ip(ref l: List[Int32]) -> NI:
     return NI(unsafe_from_address=Int(l.unsafe_ptr()))
 
 
-def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int) -> List[Float32]:
-    """The fixed-tree sums of `cols` columns over `rows` rows (nlme/reduce.mojo)."""
+def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) -> List[Float32]:
+    """The fixed-tree sums of `cols` columns over `rows` rows (nlme/reduce.mojo;
+    `lo_col` the OFV's low word, -1 for none)."""
     var res = List[Float32](length=cols, fill=Float32(0.0))
     if rows <= 0:
         return res^
@@ -50,8 +51,8 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int) -> List[Float32
         var np_ = _fp(nxt)
         var nn = n
 
-        def cell(i: Int) {imm cp, imm cstride, imm nn, imm cols, imm np_}:
-            red_pass_cell(cp, cstride, nn, cols, np_, i)
+        def cell(i: Int) {imm cp, imm cstride, imm nn, imm cols, imm np_, imm lo_col}:
+            red_pass_cell(cp, cstride, nn, cols, np_, i, lo_col)
 
         host_parallelize(cell, m * cols)
         cur = nxt^
@@ -77,8 +78,10 @@ struct NlmeHost(NlmeBackend):
     var out: List[Float32]
     var dg: List[Float32]
     var st: List[Float32]
+    var laplace: Bool            # lane nlme-2: the Laplace objective variant, read once at construction
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
+        self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
         self.spec = spec^
         self.fs = fs^
         var n_sub = rec.n_sub
@@ -107,6 +110,20 @@ struct NlmeHost(NlmeBackend):
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._set_phi(phi)
+        # one Bool per evaluation picks the objective variant (lane nlme-2): FO,
+        # FOCE and FOCEI run the variant without the Laplace code
+        if self.laplace:
+            self._objective[True](want_grad)
+        else:
+            self._objective[False](want_grad)
+        var outp = _fp(self.out)
+        var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+        comptime if NLME_HOST_SABOTAGE:
+            sums[0] = sums[0] * Float32(1.00000095367431640625)
+        return sums^
+
+    def _objective[LAPLACE: Bool](mut self, want_grad: Bool):
+        """One split over the subjects of the objective body."""
         var sp = _ip(self.spec)
         var fsp = _fp(self.fs)
         var php = _fp(self.phi)
@@ -123,14 +140,10 @@ struct NlmeHost(NlmeBackend):
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
                                  imm scr, imm ein, imm eout, imm outp, imm want_grad}:
             var s = spec_read(sp, fsp)
-            nlme_subject_objective(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
+            nlme_subject_objective[LAPLACE](s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
                                    ein + sidx * MQ, eout + sidx * MQ, outp + sidx * OUT_STRIDE, want_grad)
 
         host_parallelize(subject, self.rec.n_sub)
-        var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE)
-        comptime if NLME_HOST_SABOTAGE:
-            sums[0] = sums[0] * Float32(1.00000095367431640625)
-        return sums^
 
     def accept(mut self) raises:
         self.acc_is_a = not self.acc_is_a
@@ -145,7 +158,7 @@ struct NlmeHost(NlmeBackend):
             cross_row(outp, sidx, p, OUT_STRIDE, pp)
 
         host_parallelize(row, n_sub)
-        var sums = host_column_sums(pp, n_sub, p * p, p * p)
+        var sums = host_column_sums(pp, n_sub, p * p, p * p, -1)
         _ = prod^
         return sums^
 
@@ -184,7 +197,7 @@ struct NlmeHost(NlmeBackend):
                                stp + sidx * ST_STRIDE)
 
         host_parallelize(subject, self.rec.n_sub)
-        return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q)
+        return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q, -1)
 
     def etas(mut self) raises -> List[Float32]:
         if self.acc_is_a:

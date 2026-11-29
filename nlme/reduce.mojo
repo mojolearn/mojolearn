@@ -12,8 +12,16 @@ the number of cores.
 Float32: the pairwise tree bounds the rounding error of an n-term sum by
 O(log n) units in the last place of the largest partial sum, where a running
 sum grows as O(n); that is what keeps the OFV of a large population to a few
-float32 ulps on every column."""
-from nlme.arith import ad, ml
+float32 ulps on every column.
+
+THE OFV'S LOW WORD (lane nlme-2). The objective's pass passes `lo_col`
+(nlme/layout.mojo OUT_LO): that column's cell sums the subjects' low words AND
+the exact rounding error (TwoSum) of every addition of column 0's tree in the
+chunk, redoing column 0's additions in the same order (`red_chunk_lo`). Column
+0's own cell is unchanged. So sum[0] + sum[lo_col] (added in float64 by the
+driver) is the sum over subjects with no rounding of the tree itself. Every
+other sum passes lo_col = -1."""
+from nlme.arith import ad, ml, two_sum_err
 from nlme.spec import NF
 
 comptime RED_CHUNK = 64
@@ -38,19 +46,48 @@ def red_chunk_sum(src: NF, stride: Int, col: Int, lo: Int, hi: Int) -> Float32:
 
 
 @always_inline
+def red_chunk_lo(src: NF, stride: Int, lo_col: Int, lo: Int, hi: Int) -> Float32:
+    """The low word of column 0's chunk sum: the pairwise sum of column
+    `lo_col` plus the exact rounding error of each addition of column 0's
+    pairwise tree (`red_chunk_sum` over column 0, the same additions in the
+    same order), each error added at its pair in the same tree."""
+    var buf = InlineArray[Float32, RED_CHUNK](fill=Float32(0.0))
+    var low = InlineArray[Float32, RED_CHUNK](fill=Float32(0.0))
+    var n = hi - lo
+    for i in range(n):
+        buf[i] = src[(lo + i) * stride]
+        low[i] = src[(lo + i) * stride + lo_col]
+    var width = 1
+    while width < n:
+        var i = 0
+        while i + width < n:
+            var s = ad(buf[i], buf[i + width])
+            var e = two_sum_err(buf[i], buf[i + width], s)
+            buf[i] = s
+            low[i] = ad(ad(low[i], low[i + width]), e)
+            i += 2 * width
+        width *= 2
+    return low[0]
+
+
+@always_inline
 def red_chunks(n: Int) -> Int:
     return (n + RED_CHUNK - 1) // RED_CHUNK
 
 
 @always_inline
-def red_pass_cell(src: NF, stride: Int, n: Int, cols: Int, dst: NF, cell: Int):
+def red_pass_cell(src: NF, stride: Int, n: Int, cols: Int, dst: NF, cell: Int, lo_col: Int):
     """One cell of a pass: chunk cell // cols, column cell % cols, into
-    dst[chunk * cols + column]."""
+    dst[chunk * cols + column]. Column `lo_col` (-1: none) is the low word of
+    column 0 (`red_chunk_lo`)."""
     var ch = cell // cols
     var col = cell % cols
     var lo = ch * RED_CHUNK
     var hi = min(n, lo + RED_CHUNK)
-    dst[ch * cols + col] = red_chunk_sum(src, stride, col, lo, hi)
+    if col == lo_col:
+        dst[ch * cols + col] = red_chunk_lo(src, stride, col, lo, hi)
+    else:
+        dst[ch * cols + col] = red_chunk_sum(src, stride, col, lo, hi)
 
 
 @always_inline

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The public boundary of the population nonlinear mixed-effects estimator (lane nlme-1, 2026-11-29):
 `mojolearn.NonlinearMixedEffects`. Record admission (lists, float64, missing optional columns), refusals by name,
-returned objects and their shapes, the fitted attributes, predict before fit, the seed of simulate. The numerical
+returned objects and their shapes, the fitted attributes, predict before fit, the seed of simulate; lane nlme-2:
+method='laplace', the covariance forms and their attributes, device=. The numerical
 cases (closed forms, exact gradients, recovery of known parameters, method identities) live in
 checks/native_tests/nlme_check.mojo and nlme_device_check.mojo. NOT RUN by the lane (lanes do not run tests)."""
 import pickle
@@ -79,7 +80,9 @@ def test_simulate_seed():
     (dict(theta=[2.0]), "theta"),
     (dict(theta=[-1.0, 20.0]), "positive"),
     (dict(model="three_compartment"), "model"),
-    (dict(method="laplace"), "method"),
+    (dict(method="saem"), "method"),
+    (dict(covariance_matrix="RS"), "covariance_matrix"),
+    (dict(device="tpu"), "device"),
     (dict(error="exponential"), "error"),
     (dict(eta=["KA"]), "KA"),
     (dict(omega=[[0.1, 0.2], [0.2, 0.1]]), "positive definite"),
@@ -128,3 +131,50 @@ def test_pickle_round_trip():
     m.fit(ids, t, m.simulate(ids, t, AMT=amt, seed=1), AMT=amt)
     r = pickle.loads(pickle.dumps(m))
     assert np.asarray(r.predict(ids, t, AMT=amt)).tobytes() == np.asarray(m.predict(ids, t, AMT=amt)).tobytes()
+
+
+def test_laplace_and_covariance_forms():
+    # lane nlme-2: method='laplace'; NONMEM's covariance forms (sandwich default, 'R', 'S', nlmixr2's 'r,s')
+    ids, t, amt = _design(8)
+    dv = _model().simulate(ids, t, AMT=amt, seed=3)
+    m = _model(method="laplace", max_iter=20).fit(ids, t, dv, AMT=amt)
+    assert np.isfinite(m.ofv_)
+    p = np.asarray(m.covariance_).shape[0]
+    for form in ("sandwich", "R", "S", "r,s"):
+        f = _model(max_iter=20, covariance_matrix=form).fit(ids, t, dv, AMT=amt)
+        assert isinstance(f.covariance_message_, str)
+        assert np.asarray(f.correlation_).shape == (p, p)
+        assert np.asarray(f.covariance_eigenvalues_).shape == (p,)
+        assert isinstance(f.condition_number_, float)
+        if f.covariance_ok_:
+            assert f.covariance_message_ == ""
+            assert np.allclose(np.diag(np.asarray(f.correlation_)), 1.0)
+            assert np.all(np.diff(np.asarray(f.covariance_eigenvalues_)) >= 0)
+        else:
+            assert "COVARIANCE STEP ABORTED" in f.covariance_message_
+            assert np.isnan(np.asarray(f.theta_se_)).all()
+    off = _model(covariance=False).fit(ids, t, dv, AMT=amt)
+    assert off.covariance_message_ == "" and np.isnan(np.asarray(off.correlation_)).all()
+    # 'r,s' is the sandwich's alias: the same numbers
+    a = _model(max_iter=20, covariance_matrix="sandwich").fit(ids, t, dv, AMT=amt)
+    b = _model(max_iter=20, covariance_matrix="r,s").fit(ids, t, dv, AMT=amt)
+    assert np.asarray(a.covariance_).tobytes() == np.asarray(b.covariance_).tobytes()
+
+
+def test_device_parameter():
+    # lane nlme-2: device=None / 'cpu' / 'gpu'; the CPU and the installation's device give the same bits
+    ids, t, amt = _design()
+    dv = _model().simulate(ids, t, AMT=amt, seed=1)
+    a = _model().fit(ids, t, dv, AMT=amt)
+    c = _model(device="cpu").fit(ids, t, dv, AMT=amt)
+    assert np.asarray(a.theta_).tobytes() == np.asarray(c.theta_).tobytes()
+    assert np.asarray(a.ipred_).tobytes() == np.asarray(c.ipred_).tobytes()
+    assert np.asarray(_model(device="cpu").simulate(ids, t, AMT=amt, seed=1)).tobytes() == np.asarray(dv).tobytes()
+    assert np.asarray(c.predict(ids, t, AMT=amt)).tobytes() == np.asarray(a.predict(ids, t, AMT=amt)).tobytes()
+    from mojolearn import _backend
+    if _backend.binding("_mojolearn_nlme", "identical").nlme_vendor() == "cpu":
+        with pytest.raises(ValueError, match="device='gpu'"):
+            _model(device="gpu").fit(ids, t, dv, AMT=amt)
+    else:
+        g = _model(device="gpu").fit(ids, t, dv, AMT=amt)
+        assert np.asarray(g.theta_).tobytes() == np.asarray(a.theta_).tobytes()

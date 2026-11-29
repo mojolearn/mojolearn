@@ -61,9 +61,12 @@ class NonlinearMixedEffects:
         into the depot (CMT 1) and may also dose the central compartment
         (CMT 2); observations are central concentrations. Bioavailability
         is 1 and there is no lag time.
-    method : {'focei', 'foce', 'fo'}, default='focei'
+    method : {'focei', 'foce', 'fo', 'laplace'}, default='focei'
         First-order conditional estimation with interaction, without
-        interaction, or first-order estimation.
+        interaction, first-order estimation, or the Laplace method (NONMEM's
+        ``METHOD=COND LAPLACIAN INTERACTION``: the second-order approximation
+        with the exact Hessian of each subject's objective in eta). Every
+        method's gradient is exact.
     theta : sequence of float
         Initial typical values of the model's parameters, in the order
         above; each must be positive. Required.
@@ -94,11 +97,26 @@ class NonlinearMixedEffects:
         Maximum outer iterations.
     tol : float, default=1e-6
         Relative change of the OFV (on two consecutive iterations) at which
-        estimation stops.
+        estimation stops. The OFV is computed in float32 with compensated
+        sums over records and subjects, so its resolution is about 1e-7 of
+        each subject's terms; a tol below that cannot be reached.
     max_inner_iter : int, default=50
         Maximum Newton steps of each subject's random-effect search.
     covariance : bool, default=True
-        Run the covariance step (standard errors from the S matrix).
+        Run the covariance step (standard errors of the estimates).
+    covariance_matrix : {'sandwich', 'R', 'S'}, default='sandwich'
+        The covariance step's form, as NONMEM's ``$COVARIANCE MATRIX=``:
+        ``'sandwich'`` R^-1 S R^-1 (NONMEM's default; nlmixr2's ``'r,s'`` is
+        accepted for it), ``'R'`` 2 R^-1 or ``'S'`` 4 S^-1, with R the Hessian
+        of the OFV at the estimates and S the sum of the subjects' gradient
+        cross products. R is the central difference of the exact gradient
+        (step 0.01 max(1, |p|) on each internal parameter p). When the chosen
+        matrix is not positive definite the step fails with NONMEM's message
+        in ``covariance_message_`` and the standard errors are NaN.
+    device : {None, 'gpu', 'cpu'}, default=None
+        Where fit, predict and simulate run: None this installation's device,
+        ``'gpu'`` the GPU (refused on a CPU-only installation), ``'cpu'`` the
+        CPU (one task per subject across the cores). Both give the same bits.
 
     Attributes
     ----------
@@ -112,6 +130,14 @@ class NonlinearMixedEffects:
         Covariance of the estimates, in the order THETA, covariate THETAs,
         OMEGA's parameters, SIGMA.
     covariance_ok_ : bool
+    covariance_message_ : str
+        Why the covariance step failed (NONMEM's words), or ``''``.
+    correlation_ : Array of float64
+        Correlation matrix of the estimates, in ``covariance_``'s order.
+    covariance_eigenvalues_ : Array of float64
+        Eigenvalues of ``correlation_``, ascending.
+    condition_number_ : float
+        Largest over smallest of those eigenvalues.
     ofv_ : float
         Objective function value at the estimates.
     converged_ : bool
@@ -138,10 +164,11 @@ class NonlinearMixedEffects:
 
     def __init__(self, model="one_compartment", *, method="focei", theta=None, omega=None, sigma=None, eta=None,
                  eta_model="exponential", error="proportional", covariates=None, max_iter=200, tol=1e-6,
-                 max_inner_iter=50, covariance=True):
+                 max_inner_iter=50, covariance=True, covariance_matrix="sandwich", device=None):
         # Stored by the native owner; validated at fit.
         return _NLME(self, _OP_INITIALIZE, (model, method, theta, omega, sigma, eta, eta_model, error, covariates,
-                                            max_iter, tol, max_inner_iter, covariance), _CONTEXT)
+                                            max_iter, tol, max_inner_iter, covariance, covariance_matrix, device),
+                    _CONTEXT)
 
     def fit(self, ID, TIME, DV, *, AMT=None, EVID=None, MDV=None, RATE=None, CMT=None, SS=None, II=None,
             ADDL=None, COV=None):

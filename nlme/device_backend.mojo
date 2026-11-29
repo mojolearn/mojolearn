@@ -21,7 +21,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from nlme.layout import MQ, WS_STRIDE, OUT_STRIDE, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE
+from nlme.layout import (
+    MQ, WS_STRIDE, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
+)
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
@@ -48,11 +50,25 @@ def nlme_objective_kernel(
                            eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
 
 
-def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32):
+def nlme_objective_laplace_kernel(
+    sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
+    eta_in: NF, eta_out: NF, out: NF, n_sub: Int32, want_grad: Int32,
+):
+    """Lane nlme-2: the Laplace variant of the objective, its own kernel, so the
+    FO / FOCE / FOCEI kernel above holds none of its code or registers."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    var s = spec_read(sp, fs)
+    nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
+                                 eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
+
+
+def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32, lo_col: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(cells):
         return
-    red_pass_cell(src, Int(stride), Int(n), Int(cols), dst, t)
+    red_pass_cell(src, Int(stride), Int(n), Int(cols), dst, t, Int(lo_col))
 
 
 def nlme_cross_kernel(out: NF, n_sub: Int32, p: Int32, dst: NF):
@@ -130,6 +146,7 @@ struct NlmeDevice(NlmeBackend):
     var d_red_b: DeviceBuffer[DType.float32]
     var d_cross: DeviceBuffer[DType.float32]
     var h_phi: List[Float32]
+    var laplace: Bool            # lane nlme-2: the Laplace kernel, read once at construction
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -140,6 +157,7 @@ struct NlmeDevice(NlmeBackend):
         self.p = p
         var n_sub = rec.n_sub
         var n_rec = rec.n_rec
+        self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
         var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
         var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
         var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
@@ -223,8 +241,9 @@ struct NlmeDevice(NlmeBackend):
     def _trial(mut self) -> NF:
         return self.d_eta_b.unsafe_ptr() if self.acc_is_a else self.d_eta_a.unsafe_ptr()
 
-    def _column_sums(mut self, src: NF, rows: Int, stride: Int, cols: Int) raises -> List[Float32]:
-        """The fixed tree on the device; one read of the final row."""
+    def _column_sums(mut self, src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) raises -> List[Float32]:
+        """The fixed tree on the device; one read of the final row (`lo_col`:
+        the OFV's low word, -1 for none)."""
         var res = List[Float32](length=cols, fill=Float32(0.0))
         if rows <= 0:
             return res^
@@ -240,7 +259,7 @@ struct NlmeDevice(NlmeBackend):
             var dst = self.d_red_b.unsafe_ptr() if in_a else self.d_red_a.unsafe_ptr()
             var cells = m * cols
             self.ctx.enqueue_function[nlme_reduce_kernel](
-                cur, Int32(cstride), Int32(n), Int32(cols), dst, Int32(cells),
+                cur, Int32(cstride), Int32(n), Int32(cols), dst, Int32(cells), Int32(lo_col),
                 grid_dim=(_blocks(cells, NLME_RED_TPB), 1, 1), block_dim=(NLME_RED_TPB, 1, 1),
             )
             cur = dst
@@ -260,15 +279,25 @@ struct NlmeDevice(NlmeBackend):
         self._upload_phi(phi)
         var ein = self._acc()
         var eout = self._trial()
-        self.ctx.enqueue_function[nlme_objective_kernel](
+        # one Bool per evaluation picks the kernel (lane nlme-2)
+        if self.laplace:
+            self.ctx.enqueue_function[nlme_objective_laplace_kernel](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
             Int32(1) if want_grad else Int32(0),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-        )
+            )
+        else:
+            self.ctx.enqueue_function[nlme_objective_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+            self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
+            Int32(1) if want_grad else Int32(0),
+            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+            )
         var src = self.d_out.unsafe_ptr()
-        return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE)
+        return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
 
     def accept(mut self) raises:
         self.acc_is_a = not self.acc_is_a
@@ -279,7 +308,7 @@ struct NlmeDevice(NlmeBackend):
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var src = self.d_cross.unsafe_ptr()
-        return self._column_sums(src, self.n_sub, p * p, p * p)
+        return self._column_sums(src, self.n_sub, p * p, p * p, -1)
 
     def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
@@ -304,7 +333,7 @@ struct NlmeDevice(NlmeBackend):
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var src = self.d_st.unsafe_ptr()
-        return self._column_sums(src, self.n_sub, ST_STRIDE, 3 + 2 * q)
+        return self._column_sums(src, self.n_sub, ST_STRIDE, 3 + 2 * q, -1)
 
     def etas(mut self) raises -> List[Float32]:
         var eta = List[Float32](length=self.n_sub * MQ, fill=Float32(0.0))

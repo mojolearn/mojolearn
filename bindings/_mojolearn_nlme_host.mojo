@@ -61,7 +61,7 @@ def nlme_vendor_binding() raises -> PythonObject:
 
 
 def nlme_host_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
-    return nlme_door[NlmeHostColumn](args_ptr)
+    return nlme_door[NlmeHostColumn, NlmeHostColumn, False](args_ptr)
 
 
 def build__mojolearn_nlme_host() -> PythonObject:
