@@ -205,7 +205,9 @@ class NonlinearMixedEffects:
         OMEGA's parameters, SIGMA.
     covariance_ok_ : bool
     covariance_message_ : str
-        Why the covariance step failed (NONMEM's words), or ``''``.
+        Why the covariance step failed (NONMEM's words), or ``''``; with SAEM,
+        when the stochastic-approximation Fisher information is not positive
+        definite.
     correlation_ : Array of float64
         Correlation matrix of the estimates, in ``covariance_``'s order.
     covariance_eigenvalues_ : Array of float64

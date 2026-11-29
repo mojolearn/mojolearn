@@ -8,6 +8,7 @@
 #   nlme_saem_mu_   one compartment, IV bolus, exponential etas on CL and V, a power covariate on CL, proportional
 #                   error: every parameter has a closed-form M-step; the SA and linearised covariances
 #   nlme_saem_num_  V without a random effect and a combined error (the numerical M-step), two chains
+#   nlme_saem_cpu_  (lane pmx-gaps-1) a closed-form fit with device='cpu': the host column inside the GPU binding
 # Digested: the estimates, both OFVs and log-likelihoods, the conditional modes, means and variances, the
 # iteration history (it moves with any change of the step-size phases or of a chain's draws), the standard
 # errors and the residuals. The observations are simulated by the estimator itself (Mojo, fixed seeds).
@@ -62,6 +63,10 @@ def _(ml, X, yc, yr, Xh=None):
                     covariates=[("CL", 0, "power", 70.0, 0.75)])
     _nlme_saem_case(ml, "nlme_saem_num_", parts, 203, model="one_compartment", theta=[2.0, 20.0], omega=[0.09],
                     eta=["CL"], sigma=[0.01, 0.01], error="combined", n_chains=2)
+    # lane pmx-gaps-1: the host column of the GPU binding (device='cpu'; the CPU binding runs the same column),
+    # so a fault in the host SAEM passes moves this case on the GPU column too (coverage-nlme-saem_host_chain_seed_cpu_route)
+    _nlme_saem_case(ml, "nlme_saem_cpu_", parts, 205, model="one_compartment", theta=[2.0, 20.0],
+                    omega=[0.09, 0.04], sigma=[0.01], error="proportional", device="cpu")
     return _fit(parts)
 
 
