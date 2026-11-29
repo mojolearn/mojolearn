@@ -580,6 +580,7 @@ struct ScviFitOptions(Copyable, Movable):
     var seed: UInt64
     var n_train: Int
     var n_val: Int
+    var n_val_run: Int  # the held-out cells validated (0: no validation pass)
     var shuffle_split: Bool
     var warmup: Int
     var warmup_steps: Bool
@@ -593,33 +594,74 @@ struct ScviFitOptions(Copyable, Movable):
     var max_kl: Float64
     var min_delta: Float32
 
-    def __init__(out self, ints: List[Int], floats: List[Float64]) raises:
-        """ints [epochs, batch, seed lo, seed hi, n_train, n_val, shuffle_split, warmup, warmup_steps, patience,
-        val_every, warm_start]; floats [lr, weight_decay, eps, min_kl, max_kl, min_delta]."""
-        if len(ints) != 12 or len(floats) != 6:
+    def __init__(out self, ints: List[Int], floats: List[Float64], n: Int) raises:
+        """The train settings of n cells. ints [max_epochs (0: None), batch_size, seed lo, seed hi,
+        shuffle_set_split, n_epochs_kl_warmup (-1: None), n_steps_kl_warmup (-1: None), early_stopping,
+        early_stopping_patience, check_val_every_n_epoch (0: None), warm_start]; floats [lr, weight_decay, eps,
+        min_kl_weight, max_kl_weight, early_stopping_min_delta, train_size (-1: None), validation_size (-1: None)].
+        scvi-tools' rules: max_epochs None is min(round(20000 / n * 400), 400) (at least 1); train_size None is
+        0.9; n_train = ceil(train_size n), n_val = n - n_train or floor(validation_size n); the KL warm-up counts
+        epochs when n_epochs_kl_warmup is given, else steps when n_steps_kl_warmup is, else none (max weight);
+        early stopping validates every epoch; without it, validation runs every check_val_every_n_epoch epochs
+        when that is given, never otherwise."""
+        self.n_train = 0
+        self.n_val = 0
+        self.n_val_run = 0
+        if len(ints) != 11 or len(floats) != 8:
             raise Error("native SCVI: invalid fit descriptor")
         self.epochs = ints[0]
+        if self.epochs == 0:
+            self.epochs = max(1, min(Int(Float64(20000) / Float64(n) * 400.0 + 0.5), 400))
         self.batch = ints[1]
         self.seed = (UInt64(ints[3]) << 32) | UInt64(ints[2] & 0xFFFFFFFF)
-        self.n_train = ints[4]
-        self.n_val = ints[5]
-        self.shuffle_split = ints[6] != 0
-        self.warmup = ints[7]
-        self.warmup_steps = ints[8] != 0
-        self.patience = ints[9]
-        self.val_every = ints[10]
-        self.warm_start = ints[11] != 0
+        self.shuffle_split = ints[4] != 0
+        self.warmup = 0
+        self.warmup_steps = False
+        if ints[5] >= 0:
+            self.warmup = ints[5]
+        elif ints[6] >= 0:
+            self.warmup = ints[6]
+            self.warmup_steps = True
+        var early = ints[7] != 0
+        self.patience = ints[8] if early else 0
+        self.val_every = 1 if early else ints[9]
+        self.warm_start = ints[10] != 0
         self.lr = Float32(floats[0])
         self.weight_decay = Float32(floats[1])
         self.eps = Float32(floats[2])
         self.min_kl = floats[3]
         self.max_kl = floats[4]
         self.min_delta = Float32(floats[5])
-        if self.epochs < 1 or self.batch < 1 or self.n_train < 1 or self.n_val < 0:
-            raise Error("ValueError: SCVI.train needs max_epochs >= 1, batch_size >= 1 and training cells")
-        if self.patience > 0 and self.n_val < 1:
+        var train_size = floats[6] if floats[6] >= 0.0 else 0.9
+        if not (train_size > 0.0) or train_size > 1.0:
+            raise Error("ValueError: SCVI.train: train_size must be in (0, 1]")
+        var nt_f = train_size * Float64(n)
+        self.n_train = Int(nt_f)
+        if Float64(self.n_train) < nt_f:
+            self.n_train += 1  # ceil
+        if floats[7] >= 0.0:
+            if floats[7] >= 1.0 or train_size + floats[7] > 1.0:
+                raise Error("ValueError: SCVI.train: train_size + validation_size must be at most 1")
+            self.n_val = Int(floats[7] * Float64(n))
+        else:
+            self.n_val = n - self.n_train
+        if self.n_train > n:
+            self.n_train = n
+        if self.n_train + self.n_val > n:
+            self.n_val = n - self.n_train
+        if self.batch < 1 or self.n_train < 1 or ints[0] < 0:
+            raise Error("ValueError: SCVI.train needs max_epochs >= 1 (or None), batch_size >= 1 and cells")
+        if early and self.patience < 1:
+            raise Error("ValueError: SCVI.train: early_stopping_patience must be a positive integer")
+        if early and self.n_val < 1:
             raise Error("ValueError: SCVI.train: early_stopping monitors the validation ELBO; leave cells for "
                         + "validation (train_size < 1)")
+        if self.val_every < 0:
+            raise Error("ValueError: SCVI.train: check_val_every_n_epoch must be a positive integer or None")
+        if self.val_every == 0:
+            self.n_val_run = 0
+        else:
+            self.n_val_run = self.n_val
 
 
 def _library_stats[E: Exec & Movable & Deinitable](
@@ -687,8 +729,8 @@ def scvi_fit[E: Exec & Movable & Deinitable](
         var G = cfg.genes
         var B = cfg.batches
         var L = cfg.labels
-        if x.cols != G or n != opt.n_train + opt.n_val:
-            raise Error("ValueError: SCVI: the counts must have one column per gene and one row per cell")
+        if x.cols != G or opt.n_train + opt.n_val > n:
+            raise Error("ValueError: SCVI: the counts must have one column per gene (n_genes " + String(G) + ")")
         var labelled = cfg.dispersion == SCVI_DISP_GENE_LABEL
         result.params = List[Float32](length=max(1, lay.total), fill=Float32(0))
         result.batches = B
@@ -720,7 +762,7 @@ def scvi_fit[E: Exec & Movable & Deinitable](
             io.p0 = idx
             s.ex.launch[OP_SEQ_IOTA](io, n)
         var ntr = opt.n_train
-        var nv = opt.n_val
+        var nv = opt.n_val_run  # held-out cells validated (none without a validation pass)
         var xtr = s.ex.alloc(ntr * G)
         owned.append(xtr)
         var btr = s.ex.alloc(ntr * B)

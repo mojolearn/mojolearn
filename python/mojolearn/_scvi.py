@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# Engineering notes (lane scvi-2, 2026-11-29). SCVI over its compiled door: every public method is ONE binding
+# call (`scvi_call` of the x_sequence bindings, providers/python/scvi_pyapi_door.mojo), which reads this object's
+# settings, runs autograd/scvi_model.mojo and writes the fitted attributes. Nothing here computes or validates:
+# the constructor stores its arguments (scikit-learn's rule), the door refuses bad values by name. The two
+# compiled entries (the device image's and the host image's) are connected at their first use and kept.
+"""scVI, the single-cell variational autoencoder, in Mojolearn."""
+from . import _backend
+
+__all__ = ["SCVI"]
+
+#: device word -> the compiled `scvi_call` entry, connected once (glue: binding resolution, no data)
+_ENTRIES = {}
+
+
+def _entry(device):
+    found = _ENTRIES.get(device)
+    if found is None:  # glue: once per device word
+        if device == "cpu" and _backend.vendor() != "cpu":
+            module = _backend.load_host_module("_mojolearn_x_sequence_host")
+        elif device in (None, "gpu", "cpu"):
+            module = _backend.binding("_mojolearn_x_sequence")
+        else:
+            raise ValueError("device must be None, 'gpu' or 'cpu'")
+        found = _ENTRIES[device] = module.scvi_call
+    return found
+
+
+class SCVI:
+    """scVI: a variational autoencoder for single-cell RNA counts, as ``scvi.model.SCVI``.
+
+    Each cell's counts are encoded into a low-dimensional latent space; a decoder maps the latent
+    position (and the cell's batch) back to the parameters of a zero-inflated negative binomial,
+    negative binomial or Poisson distribution of every gene. Training maximizes the evidence lower
+    bound with Adam on minibatches, with a linear warm-up of the KL weight and optional early stopping
+    on a held-out set. The whole training runs as compiled programs on the GPU (or the CPU), with the
+    same results on every supported GPU.
+
+    Parameters
+    ----------
+    n_hidden : int, default 128
+        Nodes in each hidden layer.
+    n_latent : int, default 10
+        Dimensionality of the latent space.
+    n_layers : int, default 1
+        Hidden layers in the encoder and the decoder.
+    dropout_rate : float, default 0.1
+        Dropout rate of the encoder's layers.
+    dispersion : {'gene', 'gene-batch', 'gene-label', 'gene-cell'}, default 'gene'
+        Whether the inverse dispersion is constant per gene, per gene and batch, per gene and label,
+        or decoded per gene and cell.
+    gene_likelihood : {'zinb', 'nb', 'poisson'}, default 'zinb'
+        The count distribution.
+    latent_distribution : {'normal', 'ln'}, default 'normal'
+        A normal latent space, or a logistic normal one (the softmax of a normal sample).
+    use_observed_lib_size : bool, default True
+        Use each cell's observed log total count as its library size; otherwise the library size is a
+        latent variable with a per-batch log-normal prior.
+    encode_covariates : bool, default False
+        Give the batch to the encoder as well as the decoder.
+    deeply_inject_covariates : bool, default True
+        Give the batch to every hidden layer, not only the first.
+    use_batch_norm : {'none', 'encoder', 'decoder', 'both'}, default 'both'
+        Where batch normalization is used.
+    use_layer_norm : {'none', 'encoder', 'decoder', 'both'}, default 'none'
+        Where layer normalization is used.
+    max_epochs : int or None, default None
+        Training epochs; None is ``min(round(20000 / n_cells * 400), 400)``.
+    batch_size : int, default 128
+        Cells per minibatch.
+    train_size : float or None, default None
+        Fraction of the cells used for training (None: 0.9); the rest are held out.
+    validation_size : float or None, default None
+        Fraction of the cells used for validation; None holds out every cell not trained on.
+    shuffle_set_split : bool, default True
+        Draw the training and validation cells at random (from ``random_state``) rather than in order.
+    early_stopping : bool, default False
+        Stop when the validation ELBO has not improved by ``early_stopping_min_delta`` for
+        ``early_stopping_patience`` epochs.
+    early_stopping_patience : int, default 45
+    early_stopping_min_delta : float, default 0.0
+    check_val_every_n_epoch : int or None, default None
+        Evaluate the validation ELBO every this many epochs (every epoch with early stopping; never
+        when None and early stopping is off).
+    lr : float, default 1e-3
+        Adam's learning rate.
+    weight_decay : float, default 1e-6
+        Adam's (L2) weight decay.
+    eps : float, default 0.01
+        Adam's epsilon.
+    n_epochs_kl_warmup : int or None, default 400
+        Epochs over which the KL weight rises linearly from ``min_kl_weight`` to ``max_kl_weight``.
+    n_steps_kl_warmup : int or None, default None
+        Minibatch steps of the warm-up, used when ``n_epochs_kl_warmup`` is None.
+    max_kl_weight : float, default 1.0
+    min_kl_weight : float, default 0.0
+    warm_start : bool, default False
+        Continue from the fitted parameters on the next ``fit``.
+    random_state : int, default 0
+        Seed of the initialization, the split, the dropout masks and the samples.
+    device : {None, 'gpu', 'cpu'}, default None
+        None runs on this installation's device.
+
+    Attributes
+    ----------
+    params_ : ndarray of shape (n_params,)
+        Every fitted parameter and running statistic, in one float32 vector.
+    n_genes_ : int
+    n_batch_ : int
+    n_labels_ : int
+    n_epochs_ : int
+        Epochs the last fit ran.
+    loss_curve_ : ndarray
+        Each epoch's mean training loss.
+    validation_curve_ : ndarray or None
+        Each epoch's validation ELBO (NaN for an epoch not evaluated), or None without validation.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import SCVI
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.poisson(2.0, size=(200, 30)).astype(np.float32)
+    >>> model = SCVI(n_latent=4, max_epochs=3).fit(X)
+    >>> model.get_latent_representation(X).shape
+    (200, 4)
+    """
+
+    def __init__(self, n_hidden=128, n_latent=10, n_layers=1, dropout_rate=0.1, dispersion="gene",
+                 gene_likelihood="zinb", latent_distribution="normal", use_observed_lib_size=True,
+                 encode_covariates=False, deeply_inject_covariates=True, use_batch_norm="both",
+                 use_layer_norm="none", max_epochs=None, batch_size=128, train_size=None, validation_size=None,
+                 shuffle_set_split=True, early_stopping=False, early_stopping_patience=45,
+                 early_stopping_min_delta=0.0, check_val_every_n_epoch=None, lr=1e-3, weight_decay=1e-6,
+                 eps=0.01, n_epochs_kl_warmup=400, n_steps_kl_warmup=None, max_kl_weight=1.0, min_kl_weight=0.0,
+                 warm_start=False, random_state=0, device=None):
+        self.n_hidden, self.n_latent, self.n_layers, self.dropout_rate = n_hidden, n_latent, n_layers, dropout_rate
+        self.dispersion, self.gene_likelihood, self.latent_distribution = dispersion, gene_likelihood, latent_distribution
+        self.use_observed_lib_size, self.encode_covariates = use_observed_lib_size, encode_covariates
+        self.deeply_inject_covariates, self.use_batch_norm, self.use_layer_norm = (
+            deeply_inject_covariates, use_batch_norm, use_layer_norm)
+        self.max_epochs, self.batch_size, self.train_size, self.validation_size = (
+            max_epochs, batch_size, train_size, validation_size)
+        self.shuffle_set_split, self.early_stopping = shuffle_set_split, early_stopping
+        self.early_stopping_patience, self.early_stopping_min_delta = early_stopping_patience, early_stopping_min_delta
+        self.check_val_every_n_epoch, self.lr, self.weight_decay, self.eps = check_val_every_n_epoch, lr, weight_decay, eps
+        self.n_epochs_kl_warmup, self.n_steps_kl_warmup = n_epochs_kl_warmup, n_steps_kl_warmup
+        self.max_kl_weight, self.min_kl_weight, self.warm_start = max_kl_weight, min_kl_weight, warm_start
+        self.random_state, self.device = random_state, device
+
+    def fit(self, X, batch=None, labels=None):
+        """Train on counts X (n_cells, n_genes), with optional integer batch codes and label codes
+        (0, 1, ...; labels are read by ``dispersion='gene-label'``); returns self."""
+        return _entry(self.device)(0, self, (X, batch, labels))
+
+    def fit_transform(self, X, batch=None, labels=None):
+        """``fit``, then the mean latent representation of X, shape (n_cells, n_latent)."""
+        return _entry(self.device)(6, self, (X, batch, labels))
+
+    def get_latent_representation(self, X, batch=None, give_mean=True, mc_samples=5000, batch_size=None):
+        """The latent position of each cell: the posterior mean (``give_mean``; for ``'ln'`` the mean of
+        ``mc_samples`` draws) or one sample; shape (n_cells, n_latent)."""
+        return _entry(self.device)(1, self, (X, batch, None, give_mean, mc_samples if give_mean else 1, 1.0, None,
+                                             True, batch_size))
+
+    def get_normalized_expression(self, X, batch=None, labels=None, transform_batch=None, library_size=1,
+                                  n_samples=1, return_mean=True, batch_size=None):
+        """The decoded expression frequencies times ``library_size`` (or the decoded rates for
+        ``library_size='latent'``), decoding every cell as batch ``transform_batch`` when given; the mean
+        over ``n_samples`` latent samples, or every sample (n_samples, n_cells, n_genes)."""
+        return _entry(self.device)(2, self, (X, batch, labels, True, n_samples, library_size, transform_batch,
+                                             return_mean, batch_size))
+
+    def posterior_predictive_sample(self, X, batch=None, labels=None, n_samples=1, batch_size=None):
+        """Counts drawn from the fitted model for each cell: (n_cells, n_genes), or
+        (n_samples, n_cells, n_genes) for several samples."""
+        return _entry(self.device)(3, self, (X, batch, labels, True, n_samples, 1.0, None, True, batch_size))
+
+    def get_elbo(self, X, batch=None, labels=None, batch_size=None):
+        """The mean over cells of the reconstruction loss plus the KL divergence (the negative ELBO)."""
+        return _entry(self.device)(4, self, (X, batch, labels, True, 1, 1.0, None, True, batch_size))
+
+    def get_reconstruction_error(self, X, batch=None, labels=None, batch_size=None):
+        """The mean over cells of the reconstruction loss (the negative log-likelihood of the counts)."""
+        return _entry(self.device)(5, self, (X, batch, labels, True, 1, 1.0, None, True, batch_size))
