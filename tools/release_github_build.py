@@ -706,7 +706,11 @@ def split(builds, shards, weights=None):
 #: Lane survival-2 (2026-11-29) adds one host compile (the survival host): 62, and two to spare.
 #: Lane survival-3 (2026-11-29) adds the survival GPU group (one identical and one fast compile): 64, and two to spare.
 #: Lane stats-kit-2 (2026-11-29, merged by merge-wave-7) adds one host compile (the statistics host): 65, and one to spare.
-MERGED_JOBS_PER_SET = 66
+#: Lane audit-build (2026-11-29) recounted bindings/merged_groups.json after wave 6, whose family lanes added groups the
+#: running sum above never counted (fft, image, pkpd, x_pmx in both tiers, nlme identical, and their host groups):
+#: a Linux set under MOJOLEARN_RELEASE_MODES "fast identical" plans 20 identical + 19 fast + 42 host compiles + the
+#: adapters + the assemble job = 83 (identical alone: 64), so 66 refused the plan. 86: three to spare.
+MERGED_JOBS_PER_SET = 86
 
 
 def unit_seconds(entry, vendor, merged, share=1.0):
