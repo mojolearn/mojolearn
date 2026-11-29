@@ -22,12 +22,10 @@ word (nlme/layout.mojo), not a new operation.
     2  predict     (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind)
     3  simulate    (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed)
 """
-from std.math import sqrt
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from core.host_parallel import host_parallelize
-from checks.numerics import identical_log64
 from bindings.native_error_class import error_without_class
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.py_balanced import py_call, py_setattr, py_item, py_type
@@ -37,16 +35,15 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_f32, admitted_storage, AdmittedX
 from nlme.layout import (
-    MK, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
-    SP_P, SP_MAXINNER, SP_NCOV, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
-    FS_COV_REF, FS_INNER_TOL, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
+    MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
     METHOD_FO, METHOD_FOCE, METHOD_FOCEI, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
-    DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params, omega_params, sigma_params,
+    DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params,
 )
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
-from nlme.driver import NlmeOptions, NlmeShape, NlmeFitResult, nlme_omega
+from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
 from nlme.fit import NlmeRequest, NlmeColumn
+from nlme.settings import NlmeSettings, nlme_request
 
 comptime NLME_OP_INITIALIZE = 0
 comptime NLME_OP_FIT = 1
@@ -128,13 +125,10 @@ struct _Parsed(Copyable, Movable):
     var ncov_needed: Int
 
 
-def _finite_positive(x: Float64) -> Bool:
-    return (x - x) == Float64(0.0) and x > Float64(0.0)
-
-
 def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
-    """The constructor values (attributes of the estimator) as the typed spec
-    and the starting phi (nlme/layout.mojo)."""
+    """UNPACK: the constructor values (attributes of the estimator) as typed
+    settings; `nlme_request` (nlme/settings.mojo) validates the values and
+    lays out the spec words and the starting phi."""
     var mname = _str(py_attr(model_obj, "model"), "model")
     var model = 0
     if mname == "one_compartment":
@@ -168,24 +162,19 @@ def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
         error = ERROR_COMBINED
     else:
         raise Error("ValueError: error must be 'additive', 'proportional' or 'combined', not '" + ename + "'")
+    var st = NlmeSettings(model, method, error)
     var names = _param_names(model)
     var k = model_params(model)
     for req_name in ["theta", "omega", "sigma"]:  # driver-loop: over the three required initial estimates
         if py_attr(model_obj, String(req_name)) is None:
             raise Error("ValueError: " + String(req_name) + " (initial estimates) is required")
-    var theta = _floats(py_attr(model_obj, "theta"), "theta", context)
-    if len(theta) != k:
-        raise Error("ValueError: theta must have " + String(k) + " values for this model, got " + String(len(theta)))
-    for i in range(k):  # driver-loop: over the structural parameters
-        if not _finite_positive(theta[i]):
-            raise Error("ValueError: every theta value must be finite and positive")
-    # etas: which parameters carry one, in order
-    var eta_of = List[Int](length=MK, fill=-1)
+    st.theta = _floats(py_attr(model_obj, "theta"), "theta", context)
+    # etas: which parameters carry one, in OMEGA's order
     var eta_obj = py_attr(model_obj, "eta")
     var q = 0
     if eta_obj is None:
         for i in range(k):  # driver-loop: over the structural parameters
-            eta_of[i] = i
+            st.eta_of[i] = i
         q = k
     else:
         if _is_str(eta_obj):
@@ -195,10 +184,10 @@ def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
             raise Error("ValueError: eta must name between 1 and " + String(MQ) + " parameters")
         for a in range(q):  # driver-loop: over the etas
             var pk = _index_of(names, _str(py_item(eta_obj, PythonObject(a)), "each eta name"), "eta")
-            if eta_of[pk] >= 0:
+            if st.eta_of[pk] >= 0:
                 raise Error("ValueError: eta names " + names[pk] + " twice")
-            eta_of[pk] = a
-    var eta_kind = List[Int](length=MK, fill=ETA_EXPONENTIAL)
+            st.eta_of[pk] = a
+    st.q = q
     var em_obj = py_attr(model_obj, "eta_model")
     var kinds = List[Int](length=q, fill=ETA_EXPONENTIAL)
     if _is_str(em_obj):
@@ -211,143 +200,50 @@ def _parse(model_obj: PythonObject, context: PythonObject) raises -> _Parsed:
         for a in range(q):  # driver-loop: over the etas
             kinds[a] = _eta_kind(_str(py_item(em_obj, PythonObject(a)), "each eta_model"))
     for i in range(k):  # driver-loop: over the structural parameters
-        if eta_of[i] >= 0:
-            eta_kind[i] = kinds[eta_of[i]]
+        if st.eta_of[i] >= 0:
+            st.eta_kind[i] = kinds[st.eta_of[i]]
     # OMEGA: q variances (diagonal) or a q x q matrix (full block)
-    var om_obj = py_attr(model_obj, "omega")
-    var omx = admit_f32(om_obj, -1, "omega", context, finite=False)
-    var full = omx.ndim == 2 and omx.cols > 1
+    var omx = admit_f32(py_attr(model_obj, "omega"), -1, "omega", context, finite=False)
+    st.omega_full = omx.ndim == 2 and omx.cols > 1
     var omp = _F32P(unsafe_from_address=omx.address)
-    var om_phi = List[Float64]()
-    if full:
-        if omx.rows != q or omx.cols != q:
-            raise Error("ValueError: a full omega must be " + String(q) + " x " + String(q))
-        var a64 = List[Float64](length=q * q, fill=Float64(0.0))
-        for i in range(q * q):  # driver-loop: over OMEGA's entries (q <= 5)
-            a64[i] = Float64(omp[i])
-        for i in range(q):  # driver-loop: over OMEGA's rows
-            for j in range(i):  # driver-loop: over OMEGA's columns
-                if a64[i * q + j] != a64[j * q + i]:
-                    raise Error("ValueError: omega must be symmetric")
-        # its Cholesky factor
-        for j in range(q):  # driver-loop: over OMEGA's columns
-            var dd = a64[j * q + j]
-            for kk in range(j):  # driver-loop: over OMEGA's columns
-                dd = dd - a64[j * q + kk] * a64[j * q + kk]
-            if not _finite_positive(dd):
-                raise Error("ValueError: omega must be positive definite")
-            var l = sqrt(dd)
-            a64[j * q + j] = l
-            for i in range(j + 1, q):  # driver-loop: over OMEGA's rows
-                var s = a64[i * q + j]
-                for kk in range(j):  # driver-loop: over OMEGA's columns
-                    s = s - a64[i * q + kk] * a64[j * q + kk]
-                a64[i * q + j] = s / l
-        for a in range(q):  # driver-loop: over the etas
-            om_phi.append(identical_log64(a64[a * q + a]))
-        for a in range(1, q):  # driver-loop: over OMEGA's rows
-            for b in range(a):  # driver-loop: over OMEGA's columns
-                om_phi.append(a64[a * q + b])
-    else:
-        if omx.rows * omx.cols != q:
-            raise Error("ValueError: omega must hold " + String(q) + " variances (one per eta) or a " + String(q)
-                        + " x " + String(q) + " matrix")
-        for a in range(q):  # driver-loop: over the etas
-            var v = Float64(omp[a])
-            if not _finite_positive(v):
-                raise Error("ValueError: every omega variance must be finite and positive")
-            om_phi.append(Float64(0.5) * identical_log64(v))
+    for i in range(omx.rows * omx.cols):  # driver-loop: over OMEGA's entries (q x q at most, q <= 5)
+        st.omega.append(Float64(omp[i]))
     _ = omx^
-    # SIGMA variances
-    var nsig = sigma_params(error)
-    var sig = _floats(py_attr(model_obj, "sigma"), "sigma", context)
-    if len(sig) != nsig:
-        raise Error("ValueError: sigma must hold " + String(nsig) + " variance(s) for this error model")
-    for i in range(nsig):  # driver-loop: over the residual parameters
-        if not _finite_positive(sig[i]):
-            raise Error("ValueError: every sigma variance must be finite and positive")
+    st.sigma = _floats(py_attr(model_obj, "sigma"), "sigma", context)
     # covariate effects
     var cv_obj = py_attr(model_obj, "covariates")
     var c = 0 if cv_obj is None else _len(cv_obj)
     if c > MC:
         raise Error("ValueError: at most " + String(MC) + " covariate effects are supported")
-    var cov_param = List[Int](length=MC, fill=0)
-    var cov_col = List[Int](length=MC, fill=0)
-    var cov_kind = List[Int](length=MC, fill=0)
-    var cov_ref = List[Float64](length=MC, fill=Float64(0.0))
-    var cov_init = List[Float64](length=MC, fill=Float64(0.0))
+    st.c = c
     var ncov_needed = 0
     for e in range(c):  # driver-loop: over the covariate effects
         var item = py_item(cv_obj, PythonObject(e))
         if _len(item) != 5:
             raise Error("ValueError: each covariate effect is (parameter, column, kind, reference, initial)")
-        cov_param[e] = _index_of(names, _str(py_item(item, PythonObject(0)), "a covariate's parameter"), "covariates")
+        st.cov_param[e] = _index_of(names, _str(py_item(item, PythonObject(0)), "a covariate's parameter"),
+                                    "covariates")
         var col = Int(py=py_item(item, PythonObject(1)))
         if col < 0:
             raise Error("ValueError: a covariate column must be >= 0")
-        cov_col[e] = col
+        st.cov_col[e] = col
         ncov_needed = max(ncov_needed, col + 1)
         var kn = _str(py_item(item, PythonObject(2)), "a covariate's kind")
         if kn == "power":
-            cov_kind[e] = COV_POWER
+            st.cov_kind[e] = COV_POWER
         elif kn == "exponential":
-            cov_kind[e] = COV_EXPONENTIAL
+            st.cov_kind[e] = COV_EXPONENTIAL
         elif kn == "linear":
-            cov_kind[e] = COV_LINEAR
+            st.cov_kind[e] = COV_LINEAR
         else:
             raise Error("ValueError: a covariate's kind must be 'power', 'exponential' or 'linear', not '" + kn + "'")
-        cov_ref[e] = Float64(py=py_item(item, PythonObject(3)))
-        cov_init[e] = Float64(py=py_item(item, PythonObject(4)))
-        if not ((cov_ref[e] - cov_ref[e]) == Float64(0.0)) or not ((cov_init[e] - cov_init[e]) == Float64(0.0)):
-            raise Error("ValueError: a covariate's reference and initial value must be finite")
-        if cov_kind[e] == COV_POWER and not (cov_ref[e] > Float64(0.0)):
-            raise Error("ValueError: a power covariate effect needs a positive reference")
-    var max_iter = Int(py=py_attr(model_obj, "max_iter"))
-    var tol = Float64(py=py_attr(model_obj, "tol"))
-    var max_inner = Int(py=py_attr(model_obj, "max_inner_iter"))
-    var covariance = Int(py=py_attr(model_obj, "covariance")) != 0
-    if max_iter < 1 or max_inner < 1:
-        raise Error("ValueError: max_iter and max_inner_iter must be at least 1")
-    if not _finite_positive(tol):
-        raise Error("ValueError: tol must be finite and positive")
-    var nom = omega_params(q, full)
-    var p = k + c + nom + nsig
-    var spec = List[Int32](length=SPEC_WORDS, fill=Int32(0))
-    spec[SP_MODEL] = Int32(model)
-    spec[SP_METHOD] = Int32(method)
-    spec[SP_ERROR] = Int32(error)
-    spec[SP_K] = Int32(k)
-    spec[SP_Q] = Int32(q)
-    spec[SP_C] = Int32(c)
-    spec[SP_OMFULL] = Int32(1) if full else Int32(0)
-    spec[SP_NSIG] = Int32(nsig)
-    spec[SP_P] = Int32(p)
-    spec[SP_MAXINNER] = Int32(max_inner)
-    spec[SP_ZF] = Int32(k + c)
-    spec[SP_NOM] = Int32(nom)
-    for i in range(MK):  # driver-loop: over the structural parameter slots
-        spec[SP_ETA_OF + i] = Int32(eta_of[i])
-        spec[SP_ETA_KIND + i] = Int32(eta_kind[i])
-    for e in range(MC):  # driver-loop: over the covariate effect slots
-        spec[SP_COV_PARAM + e] = Int32(cov_param[e])
-        spec[SP_COV_COL + e] = Int32(cov_col[e])
-        spec[SP_COV_KIND + e] = Int32(cov_kind[e])
-    var fs = List[Float32](length=FSPEC_WORDS, fill=Float32(0.0))
-    for e in range(MC):  # driver-loop: over the covariate effect slots
-        fs[FS_COV_REF + e] = Float32(cov_ref[e])
-    fs[FS_INNER_TOL] = Float32(1.0e-5)
-    var phi = List[Float64](capacity=p)
-    for i in range(k):  # driver-loop: over the structural parameters
-        phi.append(identical_log64(theta[i]))
-    for e in range(c):  # driver-loop: over the covariate effects
-        phi.append(cov_init[e])
-    for i in range(nom):  # driver-loop: over the OMEGA parameters
-        phi.append(om_phi[i])
-    for i in range(nsig):  # driver-loop: over the residual parameters
-        phi.append(Float64(0.5) * identical_log64(sig[i]))
-    var sh = NlmeShape(k, c, q, full, error, nom, nsig, p)
-    var req = NlmeRequest(spec^, fs^, phi^, sh, method, NlmeOptions(max_iter, tol, covariance), List[Float32](),
-                          UInt64(0), False)
+        st.cov_ref[e] = Float64(py=py_item(item, PythonObject(3)))
+        st.cov_init[e] = Float64(py=py_item(item, PythonObject(4)))
+    st.max_iter = Int(py=py_attr(model_obj, "max_iter"))
+    st.tol = Float64(py=py_attr(model_obj, "tol"))
+    st.max_inner = Int(py=py_attr(model_obj, "max_inner_iter"))
+    st.covariance = Int(py=py_attr(model_obj, "covariance")) != 0
+    var req = nlme_request(st)
     return _Parsed(req^, model, k, q, ncov_needed)
 
 
