@@ -14,6 +14,10 @@ from pkpd.engine import PkOptions, pk_engine_words
 from pkpd.linear3_bodies import pk3_states
 from pkpd.rhs_bodies import pk_spec_check
 from core.pkpd_api import PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE, PKPD_SIM
+from core.host_parallel import host_parallelize
+
+#: Units per host task of the first-failure scan (lane audit-devices): one status word each.
+comptime _PK_STATUS_CHUNK = 65536
 
 
 @always_inline
@@ -116,7 +120,21 @@ def pkpd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
         units = pk_word(pp, 3)
         at = pk_iptr(pk_word(aa, 8))
         stride = 6
-    for i in range(units):
-        if at[i * stride] != Int32(0):
-            return i
+    # lane audit-devices (2026-11-29): each task finds the first failing unit of its chunk, then the lowest task
+    # with one answers (was one serial walk over every unit's status word): the same index
+    var chunk = _PK_STATUS_CHUNK
+    var tasks = (units + chunk - 1) // chunk
+    var firsts = List[Int](length=max(1, tasks), fill=-1)
+    var fp = firsts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def scan(task: Int) {imm at, imm fp, imm units, imm stride, imm chunk}:
+        for i in range(task * chunk, min(units, (task + 1) * chunk)):  # the task's units
+            if at[i * stride] != Int32(0):
+                fp[task] = i
+                return
+
+    host_parallelize(scan, tasks)
+    for t in range(tasks):  # driver-loop: over the scan's tasks (one per chunk of units), lowest first
+        if firsts[t] >= 0:
+            return firsts[t]
     return -1
