@@ -22,7 +22,8 @@ class SelfOrganizingMap(_XCluster):
     ----------
     xdim, ydim : int, default 10
         Width and height of the map grid; the map has ``xdim * ydim`` codes. Code ``u`` sits at grid
-        position ``(u % xdim, u // xdim)``.
+        position ``(u % xdim, u // xdim)``, as R FlowSOM's grid (the Python ``flowsom`` package puts it
+        at ``(u // ydim, u % ydim)``; the two agree on the map distances when ``xdim == ydim``).
     rlen : int, default 10
         Number of passes over the data.
     mst : int, default 1
@@ -192,7 +193,8 @@ class FlowSOM(_XCluster):
         Number of metaclusters.
     xdim, ydim : int, default 10
         Width and height of the map grid; the map has ``xdim * ydim`` codes. Code ``u`` sits at grid
-        position ``(u % xdim, u // xdim)``.
+        position ``(u % xdim, u // xdim)``, as R FlowSOM's grid (the Python ``flowsom`` package puts it
+        at ``(u // ydim, u % ydim)``; the two agree on the map distances when ``xdim == ydim``).
     rlen : int, default 10
         Number of passes over the data.
     mst : int, default 1
