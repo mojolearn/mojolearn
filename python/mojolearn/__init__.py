@@ -154,6 +154,7 @@ _LAZY_NAMES = {
     "QNRegressor": ".linear_model", "Ridge": ".linear_model",
     "neighbors": None, "KNeighborsClassifier": ".neighbors", "KNeighborsRegressor": ".neighbors",
     "NearestNeighbors": ".neighbors", "RadiusNeighbors": ".neighbors",
+    "RadiusNeighborsClassifier": ".neighbors", "RadiusNeighborsRegressor": ".neighbors",  # lane radius-est-1
     "randomforest": None, "RandomForestClassifier": ".randomforest", "RandomForestRegressor": ".randomforest",
     "linalg": None, "matmul": ".linalg", "lowbit": None, "models": None,
     # `mojolearn/metrics.py` puts the private module itself under this name.
@@ -424,6 +425,8 @@ __all__ = [
     "NearestNeighbors",
     "PCA",
     "RadiusNeighbors",
+    "RadiusNeighborsClassifier",
+    "RadiusNeighborsRegressor",
     "RandomForestClassifier",
     "RandomForestRegressor",
     "Ridge",
