@@ -100,19 +100,23 @@ comptime FS_COV_REF = 0        # MC words
 comptime FS_INNER_TOL = 8
 comptime FSPEC_WORDS = 16
 
-# ---- record words, after admission (records sorted by subject, then time)
+# ---- record words, after admission (records sorted by subject, then time). The first four words of each row are
+# the dosing-event engine's (pkpd/engine.mojo `pk_record_read`: TIME, AMT, RATE, II and EVID, CMT, SS, ADDL), which
+# reads them at these strides (lane pkpd-unify-1); word 5 is the subject ID (nlme/records.mojo).
 comptime RF_TIME = 0
-comptime RF_DV = 1
-comptime RF_AMT = 2
-comptime RF_RATE = 3
-comptime RF_II = 4
+comptime RF_AMT = 1
+comptime RF_RATE = 2
+comptime RF_II = 3
+comptime RF_DV = 4
 comptime RF_STRIDE = 6
 comptime RI_EVID = 0           # normalised: 0 observation, 1 dose, 2 other, 3 reset, 4 reset and dose
-comptime RI_CMT = 1            # normalised: 0 central, 1 depot
+comptime RI_CMT = 1            # normalised dose compartment, 1-based: an oral model's depot 1, central 2; an IV
+                               # model's central 1; 0 on a row that is not a dose
 comptime RI_SS = 2
 comptime RI_ADDL = 3
-comptime RI_RESET = 4          # sorted index of the record the dose sum starts at
-comptime RI_STRIDE = 5
+# TOMBSTONE: RI_RESET (the sorted index of the record nlme-1's dose sum started at) deleted 2026-11-29 by lane
+# pkpd-unify-1: the engine resets its own state at EVID 3 / 4 and SS = 1. Recoverable at dd1866cf39.
+comptime RI_STRIDE = 4
 
 comptime EVID_OBS = 0
 comptime EVID_DOSE = 1

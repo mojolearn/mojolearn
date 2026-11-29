@@ -17,6 +17,9 @@ comptime PK_METHOD_ANALYTIC3 = 0
 comptime PK_METHOD_EXPM = 1
 comptime PK_METHOD_RK45 = 2
 comptime PK_METHOD_BDF = 3
+# lane pkpd-unify-1: a closed-form linear model in modal form whose state lives outside the workspace (the population
+# estimator's jets over the structural parameters, nlme/pk.mojo `PkModal`); the engine's event logic is the same.
+comptime PK_METHOD_MODAL = 4
 
 # a subject's status word
 comptime PK_OK = 0

@@ -36,7 +36,7 @@ from nlme.layout import (
 )
 from nlme.small_linalg import Vec8, dot5
 from nlme.spec import Spec, subject_params, NF, NI
-from nlme.subject import individual, obs_jet, eta_grad, resid_var, inner_search, _modes_c, _modes_d, _is_obs
+from nlme.subject import individual, subject_dose, eta_grad, resid_var, inner_search, _is_obs
 from checks.numerics import identical_cos
 
 
@@ -61,15 +61,14 @@ def nlme_subject_diagnostics(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int,
             eta[a] = et[a]
     var ind0 = individual(s, par, Vec8(0.0))
     var ind = individual(s, par, et)
-    var mc0 = _modes_c[False](s, ind0)
-    var md0 = _modes_d[False](s, ind0)
-    var mc = _modes_c[False](s, ind)
-    var md = _modes_d[False](s, ind)
+    # PRED and IPRED at every record (rows after the last observation too): two runs of the dosing engine
+    var dose0 = subject_dose[False](s, ind0, rf, ri, r0, r1, True)
+    var dose = subject_dose[False](s, ind, rf, ri, r0, r1, True)
     # once per subject: Laplace, as FOCEI, conditions V on f(eta) (lane nlme-2)
     var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
     for r in range(r0, r1):
-        var pred = obs_jet[False](s, mc0, md0, rf, ri, r).v if ind0.ok else nan32()
-        var fj = obs_jet[False](s, mc, md, rf, ri, r)
+        var pred = dose0.record(rf, ri, r, True).v if ind0.ok else nan32()
+        var fj = dose.record(rf, ri, r, True)
         var ipred = fj.v if ind.ok else nan32()
         dg[r * DG_STRIDE + DG_PRED] = pred
         dg[r * DG_STRIDE + DG_IPRED] = ipred
@@ -189,12 +188,16 @@ def nlme_subject_simulate(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, co
         et[a] = acc
         eta_out[a] = acc
     var ind = individual(s, par, et)
-    var mc = _modes_c[False](s, ind)
-    var md = _modes_d[False](s, ind)
+    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var ok = par.ok and ind.ok
     for r in range(r0, r1):
         out[r] = nan32()
-        if not _is_obs(ri, r) or not par.ok or not ind.ok:
+        if not ok:
+            continue   # the whole subject is NaN: its rows are not run
+        var obs = _is_obs(ri, r)
+        var fj = dose.record(rf, ri, r, obs)
+        if not obs:
             continue
-        var f = obs_jet[False](s, mc, md, rf, ri, r).v
+        var f = fj.v
         var eps = nlme_normal(seed, UInt64(2 * unit + 1), UInt64(r - r0))
         out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))

@@ -294,8 +294,13 @@ class NonlinearMixedEffects:
         ``MDV`` is 1), 1 a dose, 2 another event, 3 a reset, 4 a reset and
         dose; without ``EVID``, a record with ``AMT > 0`` is a dose. ``RATE``
         > 0 makes a dose an infusion of duration ``AMT / RATE``. ``SS`` 1 (or
-        2, without reset) gives the steady state of doses every ``II``;
-        ``ADDL`` adds that many further doses every ``II``.
+        2, without reset) gives the steady state of doses every ``II`` (an
+        infusion may last longer than ``II``); ``ADDL`` adds that many further
+        doses every ``II``. The records follow the same rules as
+        :func:`mojolearn.pharmacometrics.simulate`: a prediction is the
+        concentration at the record's time before the record's own dose, and
+        an additional dose that falls exactly at an observation's time is
+        given after that observation.
 
         Parameters
         ----------
