@@ -1739,7 +1739,8 @@ def nms_plan(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> NmsPlan:
         if not _static_scalar(c, g, n.inputs[2], v):
             p.why = "max_output_boxes_per_class is computed from the model's inputs (a static value is supported)"
             return p^
-        p.max_output = Int(v) if v > 0 else 0
+        # a very large bound (exports often write INT64_MAX) only means "every box": clamp before the Int
+        p.max_output = 0 if v <= 0 else (Int(v) if v < 1.0e15 else 1000000000000000)
     if _has_in(n, 3):
         if not _static_scalar(c, g, n.inputs[3], v):
             p.why = "iou_threshold is computed from the model's inputs (a static value is supported)"

@@ -76,7 +76,8 @@ def test_scatter_nd_values(data, indices, updates, reduction, want):
     with ops.Session() as s:
         y = s.scatter_nd(s.tensor(np.asarray(data, dtype=F)), s.tensor(np.asarray(indices, dtype=F)),
                          s.tensor(np.asarray(updates, dtype=F)), reduction)
-        np.testing.assert_array_equal(s.numpy(y), np.asarray(want, dtype=F))
+        # a 1-D array is a one-column tensor of the session: compare the words in order
+        np.testing.assert_array_equal(s.numpy(y).reshape(-1), np.asarray(want, dtype=F))
 
 
 @needs_binding

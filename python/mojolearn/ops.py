@@ -2860,7 +2860,7 @@ class Session:
         ...     data = s.tensor(np.arange(1, 9, dtype=np.float32))
         ...     indices = s.tensor(np.array([[4], [3], [1], [7]], dtype=np.float32))
         ...     updates = s.tensor(np.array([9, 10, 11, 12], dtype=np.float32))
-        ...     s.numpy(s.scatter_nd(data, indices, updates))
+        ...     s.numpy(s.scatter_nd(data, indices, updates)).ravel()
         array([ 1., 11.,  3., 10.,  9.,  6.,  7., 12.], dtype=float32)
         """
         return _SESSION_CALL(self, "scatter_nd", (data, indices, updates, reduction))
