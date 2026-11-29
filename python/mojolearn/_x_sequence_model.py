@@ -2302,6 +2302,66 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths), _SEQUENTIAL_CONTEXT)
 
+    def predict_autocast(self, X, dtype="float16", method="predict", lengths=None):
+        """Predict in half precision, as under ``torch.autocast(dtype=torch.float16)``.
+
+        Convolutions, transposed convolutions, linear layers and PReLU take
+        float16 inputs and weights, sum their products in float32 and round
+        each output to float16 once. Softmax, log-softmax, layer norm, group
+        norm and softplus compute and return float32. Every other layer
+        (batch and instance norm, the activations, pools, padding,
+        upsampling) works in its input's precision: a float16 input gives a
+        float16 output, rounded once. Residual additions, multiplications and
+        concatenations are float16 only when all their inputs are. Norm
+        statistics and parameters stay float32. Values beyond the float16
+        range (65504) become infinite, as in float16.
+
+        In ``identical`` mode the result has the same bits on Apple, NVIDIA
+        and AMD GPUs and on the CPU.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Inputs, as for :meth:`predict`.
+        dtype : {'float16'}, default 'float16'
+            The half-precision type. ``'half'`` is the same.
+        method : {'predict', 'predict_proba', 'predict_labels'}, default 'predict'
+            ``'predict'`` and ``'predict_proba'`` return what :meth:`predict`
+            and :meth:`predict_proba` return; ``'predict_labels'`` returns the
+            per-pixel label map of a segmentation model, as
+            :func:`mojolearn.adapters.medimage.predict_labels` does.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            As for :meth:`predict`.
+
+        Returns
+        -------
+        ndarray
+            As the chosen method returns. Float outputs are float32 arrays
+            holding float16 values exactly, so ``.astype(numpy.float16)``
+            loses nothing.
+
+        Raises
+        ------
+        ValueError
+            The model has a layer without a float16 form here (embedding,
+            attention, recurrent and state-space layers), or ``dtype`` or
+            ``method`` is not one of the values above.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((64, 1, 8, 8), dtype=np.float32)
+        >>> masks = (X > 0.5).astype(np.float32)
+        >>> net = mojolearn.UNet(1, 1, 8, depth=1, base_channels=4)
+        >>> net = net.compile(loss="dice_ce", optimizer="adam", lr=0.01)
+        >>> net = net.fit(X.reshape(64, -1), masks.reshape(64, -1), epochs=2, batch_size=16, seed=0)
+        >>> logits = net.predict_autocast(X.reshape(64, -1))
+        >>> labels = net.predict_autocast(X.reshape(64, -1), method="predict_labels")
+        """
+        return _SEQUENTIAL_ENTRY(self, "predict_autocast", (X, dtype, method, lengths), _SEQUENTIAL_CONTEXT)
+
 
 # Package-import ABI connection. No model operation calls this setup again.
 from ._native_runtime_sequential_bridge import connect as _connect_sequential_owner
