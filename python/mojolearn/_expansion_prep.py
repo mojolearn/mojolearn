@@ -34,7 +34,7 @@ user `estimator` otherwise runs its data-sized plumbing as x_prep units
 the clipped float32 store; the stop is `ii_rowabs` / `ii_conv`).
 """
 
-__all__ = ["f_classif", "rank_genes_groups", "f_regression", "r_regression", "chi2", "mutual_info_classif", "mutual_info_regression", "RobustScaler", "MaxAbsScaler", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "SimpleImputer", "KBinsDiscretizer",
+__all__ = ["f_classif", "rank_genes_groups", "rankdata", "f_regression", "r_regression", "chi2", "mutual_info_classif", "mutual_info_regression", "RobustScaler", "MaxAbsScaler", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "SimpleImputer", "KBinsDiscretizer",
            "GaussianNB", "MultinomialNB", "BernoulliNB",
            "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis",
            "QuantileTransformer", "PowerTransformer", "Normalizer", "PolynomialFeatures", "SplineTransformer", "Binarizer", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "IterativeImputer", "VarianceThreshold", "SelectKBest", "RFE", "ComplementNB", "CategoricalNB",
@@ -85,7 +85,7 @@ _EXPORTS = {
     **dict.fromkeys((
         "_EncodeFitTransform", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "SimpleImputer",
         "KBinsDiscretizer", "SplineTransformer", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer",
-        "IterativeImputer", "f_classif", "chi2", "rank_genes_groups", "f_regression", "r_regression",
+        "IterativeImputer", "f_classif", "chi2", "rank_genes_groups", "rankdata", "f_regression", "r_regression",
         "SelectKBest", "_MI_WORK", "mutual_info_classif", "mutual_info_regression", "RFE", "_connect_encode",
         "_ENCODE_CALL", "_ENCODE_CONTEXT", "_connect_composition", "_COMPOSITION_CALL"), "_prep_encode"),
     # lane sc-scrublet-1: defined in `_prep_stateless` (its native kind), read through `_prep_scrublet`, which

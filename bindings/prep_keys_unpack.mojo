@@ -41,6 +41,8 @@ comptime PREP_OPN_SURVIVAL_KM_FIT = 25
 comptime PREP_OPN_SURVIVAL_KM_AT = 26
 comptime PREP_OPN_SURVIVAL_LOGRANK = 27
 comptime PREP_OPN_SURVIVAL_LOGRANK_TWO = 28
+# lane flowsom-1 (2026-11-29): scipy.stats.rankdata (bindings/prep_rankdata_native_door.mojo), after every older code
+comptime PREP_OPN_RANKDATA = 29
 
 
 struct PrepKeys(Defaultable, Movable):
@@ -491,6 +493,7 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "survival_km_at", PREP_OPN_SURVIVAL_KM_AT)
     py_op_add(ops, "survival_logrank", PREP_OPN_SURVIVAL_LOGRANK)
     py_op_add(ops, "survival_logrank_two", PREP_OPN_SURVIVAL_LOGRANK_TWO)
+    py_op_add(ops, "rankdata", PREP_OPN_RANKDATA)
     nk[].ops = ops
     nk[].ready = True
 

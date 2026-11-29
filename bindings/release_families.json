@@ -1222,6 +1222,7 @@
    "tokenizer",
    "trees"
   ],
+  "fn-rankdata": "prep",
   "fn-refine": [
    "cluster",
    "decomp",
@@ -15276,6 +15277,7 @@
   "fn-r-regression": "s018",
   "fn-randomized-svd": "s025",
   "fn-rank-genes-groups": "s018",
+  "fn-rankdata": "s018",
   "fn-refine": "s032",
   "fn-resample-bootstrap": "s033",
   "fn-resample-indices": "s034",

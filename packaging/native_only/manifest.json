@@ -293,7 +293,8 @@
       "mutual_info_classif",
       "mutual_info_regression",
       "r_regression",
-      "rank_genes_groups"
+      "rank_genes_groups",
+      "rankdata"
     ],
     "python/mojolearn/_expansion_sequence.py": [
       "Adafactor",
@@ -4538,6 +4539,15 @@
       "source": "python/mojolearn/_expansion_prep.py",
       "canonical_algorithm": "mojolearn.rank_genes_groups",
       "symbol_origin": "mojolearn._expansion_prep.rank_genes_groups"
+    },
+    {
+      "algorithm": "mojolearn.rankdata",
+      "status": "missing",
+      "cases": [],
+      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
+      "source": "python/mojolearn/_expansion_prep.py",
+      "canonical_algorithm": "mojolearn.rankdata",
+      "symbol_origin": "mojolearn._expansion_prep.rankdata"
     },
     {
       "algorithm": "mojolearn.f_regression",
