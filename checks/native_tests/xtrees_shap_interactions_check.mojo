@@ -225,6 +225,7 @@ def _margin(text: String, x: List[Float32], n: Int, d: Int, k: Int, t1: Int) rai
     var out = List[Float32](length=n * k, fill=-1.0)
     import_predict(h, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, d, IMP_KIND_MARGIN, 0, t1, 0.0, False)
     import_release(h)
+    _ = meta^  # import_load wrote the words through its address
     return out^
 
 
@@ -327,6 +328,10 @@ def test_own_layout() raises:
     import_shap_contribs(e, Int(x.unsafe_ptr()), Int(ci.unsafe_ptr()), 2, Int(meta[0]), width, True)
     import_shap_release(e)
     import_release(h)
+    # the calls above take addresses: each buffer stays alive past the last call that reads it
+    _ = lmeta^
+    _ = ev^
+    _ = x^
     for row in range(2):  # small-loop: the two rows
         for f in range(2):  # small-loop: the two features
             require(c[row * 3 + f] == r.phi[row * 2 + f], "contribution word " + String(row) + ", " + String(f))

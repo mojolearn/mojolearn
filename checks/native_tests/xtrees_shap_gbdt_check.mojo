@@ -312,6 +312,7 @@ def _raises(text: String, needle: String) -> Bool:
     var meta = List[Int32](length=IMP_META_WORDS, fill=0)
     try:
         var h = import_load(text, False, IMP_FORMAT_GBDT, Int(meta.unsafe_ptr()))
+        _ = len(meta)  # import_load wrote the words through its address
         import_release(h)
     except e:
         return String(e).find(needle) >= 0
@@ -347,6 +348,14 @@ def test_refusals() raises:
         refused_bg = String(err).find("NaNs in feature number 2") >= 0
     import_release(h2)
     require(refused_bg, "a background NaN on an as_is feature is refused")
+    # the calls above take addresses: each buffer stays alive past the last call that reads it
+    _ = meta^
+    _ = bg^
+    _ = ev^
+    _ = sm^
+    _ = x^
+    _ = phi^
+    _ = bad_bg^
     # categorical and CTR models, a one-hot split, unsorted borders
     var base = String(NS_KNOWN)
     require(_raises(base.replace("type float nan as_true borders 1", "type cat nan as_true borders 1"),
