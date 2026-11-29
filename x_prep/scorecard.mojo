@@ -1,0 +1,1515 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Credit-scorecard and inference statistics as bodies (lane scorecard-1, 2026-11-29): the optimal WoE binning of a
+binary target, the WoE / event-rate / index transform, the scorecard points and scores, the population and
+characteristic stability indices, the two-sample Kolmogorov-Smirnov test (and the scorecard KS of a score against a
+binary target), and the statsmodels-style inference of a fitted logistic regression.
+
+References (semantics only; nothing is imported): optbinning 0.19 `OptimalBinning` (prebinning, the binning table:
+count, non-event, event, event rate, WoE = ln(%non-event / %event), IV, JS; the constraints min_bin_size,
+max_bin_size, min_n_bins, max_n_bins, monotonic_trend, min_event_rate_diff, min_bin_n_event, min_bin_n_nonevent,
+special codes, the missing bin, cat_cutoff) and `Scorecard` (pdo_odds and min_max scaling, intercept_based,
+reverse_scorecard, rounding); scorecardpy `woebin` / `perf_psi` / `perf_eva`; scipy 1.14 `stats.ks_2samp`;
+statsmodels 0.14 `Logit` results (bse, tvalues, pvalues, conf_int, llf, llnull, llr, llr_pvalue, prsquared, aic, bic,
+HC0 / HC1 sandwich).
+
+ONE SOURCE FOR EVERY COLUMN. Every function here is a body: typed values in, no launch, no allocation, no Python. The
+device column (x_prep/scorecard_device.mojo) runs one thread per unit and the CPU column
+(x_prep/host/scorecard_host.mojo) the same units over the host cores, so the words are the same on every column by
+construction. Every loop inside a unit runs in ascending index order and that order is the fold order. Every add,
+multiply, divide, square root, exp and log goes through the prep lane's portable forms (x_prep/prims.mojo); every
+integer count becomes a float32 through `_f32` (x_prep/markers.mojo); sorting is the heapsort below over a total order
+of integer keys, so it has one answer.
+
+THE OPTIMAL BINNING. optbinning solves the merge of prebins with a MIP / CP solver; here it is an EXACT dynamic
+programme over the prebins (no solver dependency). The objective (total IV of the regular bins) is a sum over
+contiguous groups of prebins, and every constraint is either a property of one group (its record, event and
+non-event counts) or of two consecutive groups (the trend and min_event_rate_diff on their event rates), plus the
+number of groups. So the best value with g groups whose last group is prebins [a, b] (in trend phase ph) is the
+group's IV plus the best value with g - 1 groups ending at a - 1 whose last group may precede it: the recurrence
+visits every partition once and its maximum is the optimum over all contiguous partitions of the prebins that
+satisfy the constraints. Limits, stated: (1) optimality is relative to the prebins, as in optbinning; (2) the IV is
+float32 through the portable forms, and two partitions whose float32 totals are equal are separated by the first in
+the recurrence's order (fewer groups first, then the lower last-group start, then phase 0); (3) "peak" and "valley"
+admit the monotone sequences as their limiting case; "auto" is the best of ascending, descending, peak and valley
+(optbinning's "auto" uses a trained heuristic; "auto_asc_desc" is the best of ascending and descending, as
+optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
+"""
+from std.memory import bitcast
+from checks.numerics import ftz, portable_log1pf
+from x_prep.common import key, canon
+from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
+from x_prep.stats import gammaincc, F32_MAX
+from x_prep.markers import _f32
+
+comptime ScF = MutPointer[Float32, MutAnyOrigin]
+comptime ScI = MutPointer[Int32, MutAnyOrigin]
+comptime ScU = MutPointer[UInt64, MutAnyOrigin]
+
+comptime SC_PREBIN_CART = 0
+comptime SC_PREBIN_QUANTILE = 1
+comptime SC_PREBIN_UNIFORM = 2
+
+comptime SC_TREND_NONE = 0
+comptime SC_TREND_ASCENDING = 1
+comptime SC_TREND_DESCENDING = 2
+comptime SC_TREND_PEAK = 3
+comptime SC_TREND_VALLEY = 4
+comptime SC_TREND_AUTO = 5
+comptime SC_TREND_AUTO_ASC_DESC = 6
+
+comptime SC_KIND_NUMERIC = 0
+comptime SC_KIND_CATEGORICAL = 1
+
+comptime SC_STATUS_OPTIMAL = 0
+comptime SC_STATUS_INFEASIBLE = 1
+comptime SC_STATUS_NO_VALUES = 2
+
+# the binning plan words (q, Int32): the request's integers of SC_OP_BIN_FIT (x_prep/scorecard_table.mojo)
+comptime SCQ_N = 0
+comptime SCQ_D = 1
+comptime SCQ_S = 2
+comptime SCQ_METHOD = 3
+comptime SCQ_M = 4
+comptime SCQ_MIN_PREBIN = 5
+comptime SCQ_MIN_BIN = 6
+comptime SCQ_MAX_BIN = 7
+comptime SCQ_MIN_NB = 8
+comptime SCQ_MAX_NB = 9
+comptime SCQ_TREND = 10
+comptime SCQ_MIN_EV = 11
+comptime SCQ_MIN_NEV = 12
+comptime SCQ_CAT_MIN = 13
+comptime SCQ_HAS_CAT = 14
+comptime SCQ_WORDS = 15
+
+# the per-feature integer outputs (header words, then 3 words per table row: count, event, non-event)
+comptime SCO_NBINS = 0
+comptime SCO_NSPLITS = 1
+comptime SCO_STATUS = 2
+comptime SCO_TREND = 3
+comptime SCO_NCAT = 4
+comptime SCO_NVALID = 5
+comptime SCO_NPREBINS = 6
+comptime SCO_EVENTS = 7
+comptime SCO_HEAD = 8
+# the per-feature float outputs (header words, then the splits, then 4 words per table row: event rate, WoE, IV, JS)
+comptime SCF_IV = 0
+comptime SCF_JS = 1
+comptime SCF_HEAD = 4
+
+comptime SC_LN2 = Float32(0.6931472)
+comptime SC_PI = Float32(3.1415927)
+comptime SC_KS_AUTO_MAX_N = 10000
+comptime SC_LOGIT_CHUNK = 1024
+
+
+# ---------------------------------------------------------------- layouts (shared by the door and both columns)
+
+
+@always_inline
+def sc_rows(max_nb: Int) -> Int:
+    """Rows of a feature's binning table: max_n_bins regular rows, then special, missing, others."""
+    return max_nb + 3
+
+
+@always_inline
+def sc_oi_stride(max_nb: Int) -> Int:
+    return SCO_HEAD + 3 * sc_rows(max_nb)
+
+
+@always_inline
+def sc_of_stride(max_nb: Int) -> Int:
+    return SCF_HEAD + max_nb + 4 * sc_rows(max_nb)
+
+
+@always_inline
+def sc_dp_words(max_nb: Int, m_max: Int) -> Int:
+    return max_nb * m_max * m_max * 2
+
+
+@always_inline
+def sc_wi_stride(n: Int, max_nb: Int, m_max: Int, has_cat: Int) -> Int:
+    """Integer scratch words per feature: atom counts T and E (n each), the categorical order (n when any feature is
+    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), two group lists and
+    the recurrence's back pointers."""
+    var cat_words = n if has_cat != 0 else 0
+    return 2 * n + cat_words + 9 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
+
+
+@always_inline
+def sc_wf_stride(n: Int, max_nb: Int, m_max: Int) -> Int:
+    """Float scratch words per feature: the atom values (n), the prebin cut values, the leaf improvements and the
+    recurrence's values."""
+    return n + 2 * (m_max + 2) + sc_dp_words(max_nb, m_max)
+
+
+# ---------------------------------------------------------------- small helpers
+
+
+@always_inline
+def sc_key_value(k: UInt32) -> Float32:
+    """The float32 word of a (non-NaN) `key`: the inverse of x_prep/common.mojo `key`."""
+    if (k & UInt32(0x80000000)) != UInt32(0):
+        return bitcast[DType.float32](k & UInt32(0x7FFFFFFF))
+    return bitcast[DType.float32](~k)
+
+
+@always_inline
+def _sift_u64(u: ScU, base: Int, start: Int, n: Int):
+    var root = start
+    while True:
+        var child = 2 * root + 1
+        if child >= n:
+            return
+        if child + 1 < n and u[base + child] < u[base + child + 1]:
+            child += 1
+        if u[base + root] < u[base + child]:
+            var tmp = u[base + root]
+            u[base + root] = u[base + child]
+            u[base + child] = tmp
+            root = child
+        else:
+            return
+
+
+@always_inline
+def sc_heap_sort_u64(u: ScU, base: Int, n: Int):
+    """In-place heapsort of u[base : base + n] ascending (integer keys: one order, one answer)."""
+    if n < 2:
+        return
+    var start = n // 2 - 1
+    while start >= 0:
+        _sift_u64(u, base, start, n)
+        start -= 1
+    var end = n - 1
+    while end > 0:
+        var tmp = u[base]
+        u[base] = u[base + end]
+        u[base + end] = tmp
+        _sift_u64(u, base, 0, end)
+        end -= 1
+
+
+@always_inline
+def sc_lerp(a: Float32, b: Float32, t: Float32) -> Float32:
+    """numpy's `_lerp` (the linear quantile): a + (b - a) t, from the upper end when t >= 1/2."""
+    var dba = sub(b, a)
+    if t >= Float32(0.5):
+        return sub(b, mul(dba, sub(Float32(1), t)))
+    return add(a, mul(dba, t))
+
+
+@always_inline
+def sc_round_half_even(x: Float32) -> Float32:
+    """numpy.round(x) of a float32 below 2^23 in magnitude (points): to the nearest integer, a half to even."""
+    if not (abs(x) < Float32(8388608.0)):
+        return x
+    var ti = x.cast[DType.int32]()
+    var t = ti.cast[DType.float32]()
+    var fr = sub(x, t)
+    if x >= Float32(0):
+        if fr > Float32(0.5) or (fr == Float32(0.5) and (ti & 1) != 0):
+            return add(t, Float32(1))
+        return t
+    if fr < Float32(-0.5) or (fr == Float32(-0.5) and (ti & 1) != 0):
+        return sub(t, Float32(1))
+    return t
+
+
+@fieldwise_init
+struct ScStats(Copyable, Movable):
+    """One binning-table row's floats."""
+    var er: Float32
+    var woe: Float32
+    var iv: Float32
+    var js: Float32
+
+
+@always_inline
+def sc_row_stats(e: Int, t: Int, e_tot: Int, ne_tot: Int) -> ScStats:
+    """event rate E / T; WoE = ln(%non-event / %event) (0 for a row without both); IV = (%ne - %e) WoE; JS the
+    Jensen-Shannon term 1/2 (p ln(p / m) + q ln(q / m)), m = (p + q) / 2, 0 ln 0 = 0."""
+    var ne = t - e
+    var er = Float32(0)
+    if t > 0:
+        er = div(_f32(e), _f32(t))
+    var pe = div(_f32(e), _f32(max(e_tot, 1)))
+    var pn = div(_f32(ne), _f32(max(ne_tot, 1)))
+    var woe = Float32(0)
+    var iv = Float32(0)
+    if e > 0 and ne > 0:
+        woe = logf(div(pn, pe))
+        iv = mul(sub(pn, pe), woe)
+    var js = Float32(0)
+    var mid = mul(Float32(0.5), add(pn, pe))
+    if mid > Float32(0):
+        var acc = Float32(0)
+        if pn > Float32(0):
+            acc = add(acc, mul(pn, logf(div(pn, mid))))
+        if pe > Float32(0):
+            acc = add(acc, mul(pe, logf(div(pe, mid))))
+        js = mul(Float32(0.5), acc)
+    return ScStats(er, woe, iv, js)
+
+
+# ---------------------------------------------------------------- the binning fit (one unit per feature)
+
+
+@fieldwise_init
+struct ScPlan(Copyable, Movable):
+    var n: Int
+    var d: Int
+    var s: Int
+    var method: Int
+    var m_max: Int
+    var min_prebin: Int
+    var min_bin: Int
+    var max_bin: Int
+    var min_nb: Int
+    var max_nb: Int
+    var trend: Int
+    var min_ev: Int
+    var min_nev: Int
+    var cat_min: Int
+    var has_cat: Int
+    var diff: Float32
+
+
+@always_inline
+def sc_plan(q: ScI, qf: ScF) -> ScPlan:
+    return ScPlan(Int(q[SCQ_N]), Int(q[SCQ_D]), Int(q[SCQ_S]), Int(q[SCQ_METHOD]), Int(q[SCQ_M]),
+                  Int(q[SCQ_MIN_PREBIN]), Int(q[SCQ_MIN_BIN]), Int(q[SCQ_MAX_BIN]), Int(q[SCQ_MIN_NB]),
+                  Int(q[SCQ_MAX_NB]), Int(q[SCQ_TREND]), Int(q[SCQ_MIN_EV]), Int(q[SCQ_MIN_NEV]),
+                  Int(q[SCQ_CAT_MIN]), Int(q[SCQ_HAS_CAT]), qf[0])
+
+
+@fieldwise_init
+struct ScCut(Copyable, Movable):
+    var cut: Int
+    var imp: Float32
+
+
+@always_inline
+def _pos_atom(p: Int, ordp: ScI, cat: Bool) -> Int:
+    if cat:
+        return Int(ordp[p])
+    return p
+
+
+@always_inline
+def _gini_n(e: Int, t: Int) -> Float32:
+    """t times the Gini impurity of a node, halved: e (t - e) / t."""
+    if t <= 0:
+        return Float32(0)
+    return div(mul(_f32(e), _f32(t - e)), _f32(t))
+
+
+@always_inline
+def _cart_best(lo: Int, hi: Int, msl: Int, at: ScI, ae: ScI, ordp: ScI, cat: Bool) -> ScCut:
+    """scikit-learn's best split of one node over positions [lo, hi) (one feature, Gini, min_samples_leaf msl):
+    the cut c (left [lo, c)) minimizing the children's weighted impurity, the first one on a tie; -1 when the node
+    is pure, too small, or no cut leaves msl records on both sides. The improvement is the node's weighted impurity
+    minus the children's (the best-first priority, up to the constant 2 / n)."""
+    var nt = 0
+    var ne_ = 0
+    for p in range(lo, hi):
+        var a = _pos_atom(p, ordp, cat)
+        nt += Int(at[a])
+        ne_ += Int(ae[a])
+    if nt < 2 * msl or ne_ == 0 or ne_ == nt or hi - lo < 2:
+        return ScCut(-1, Float32(0))
+    var best = -1
+    var bscore = F32_MAX
+    var lt = 0
+    var le = 0
+    for c in range(lo + 1, hi):
+        var a = _pos_atom(c - 1, ordp, cat)
+        lt += Int(at[a])
+        le += Int(ae[a])
+        if lt < msl:
+            continue
+        if nt - lt < msl:
+            break
+        var score = add(_gini_n(le, lt), _gini_n(ne_ - le, nt - lt))
+        if score < bscore:
+            bscore = score
+            best = c
+    if best < 0:
+        return ScCut(-1, Float32(0))
+    return ScCut(best, sub(_gini_n(ne_, nt), bscore))
+
+
+@always_inline
+def _mid(a: Float32, b: Float32) -> Float32:
+    """The threshold between two consecutive distinct values a < b: their midpoint, b when it rounds to a, so a
+    value equal to a goes left and one equal to b goes right."""
+    var m = add(mul(Float32(0.5), a), mul(Float32(0.5), b))
+    if not (m > a):
+        return b
+    return m
+
+
+@always_inline
+def _group_ok(a: Int, b: Int, ct: ScI, ce: ScI, plan: ScPlan) -> Bool:
+    var t = Int(ct[b + 1]) - Int(ct[a])
+    var e = Int(ce[b + 1]) - Int(ce[a])
+    if t < plan.min_bin or (plan.max_bin > 0 and t > plan.max_bin):
+        return False
+    return e >= plan.min_ev and t - e >= plan.min_nev and e > 0 and e < t
+
+
+@always_inline
+def _group_er(a: Int, b: Int, ct: ScI, ce: ScI) -> Float32:
+    var t = Int(ct[b + 1]) - Int(ct[a])
+    var e = Int(ce[b + 1]) - Int(ce[a])
+    return div(_f32(e), _f32(t))
+
+
+@always_inline
+def _allowed(trend: Int, ph2: Int, ph: Int, er_a: Float32, er_c: Float32, diff: Float32) -> Bool:
+    """May group C (event rate er_c, phase ph) follow group A (er_a, phase ph2)?"""
+    var up = sub(er_c, er_a)
+    var down = sub(er_a, er_c)
+    if trend == SC_TREND_ASCENDING:
+        return up >= diff
+    if trend == SC_TREND_DESCENDING:
+        return down >= diff
+    if trend == SC_TREND_PEAK:
+        if ph == 0:
+            return ph2 == 0 and up >= diff
+        return down >= diff
+    if trend == SC_TREND_VALLEY:
+        if ph == 0:
+            return ph2 == 0 and down >= diff
+        return up >= diff
+    # no trend: only the minimum event-rate difference
+    return diff <= Float32(0) or abs(up) >= diff
+
+
+@fieldwise_init
+struct ScDp(Copyable, Movable):
+    var found: Bool
+    var value: Float32
+    var groups: Int
+
+
+@always_inline
+def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
+        gout: ScI) -> ScDp:
+    """The exact recurrence (module docstring) for one trend over m prebins; on success the group starts (prebin
+    indices, ascending) are in gout[0 : groups]."""
+    var mm = plan.m_max
+    var g_hi = min(plan.max_nb, m)
+    var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
+    for g in range(g_hi):
+        for b in range(m):
+            for a in range(b + 1):
+                for ph in range(nph):
+                    var ix = ((g * mm + a) * mm + b) * 2 + ph
+                    back[ix] = Int32(-2)
+                    if not _group_ok(a, b, ct, ce, plan):
+                        continue
+                    var t = Int(ct[b + 1]) - Int(ct[a])
+                    var e = Int(ce[b + 1]) - Int(ce[a])
+                    var gv = sc_row_stats(e, t, e_tot, ne_tot).iv
+                    if g == 0:
+                        if a == 0 and ph == 0:
+                            dpv[ix] = gv
+                            back[ix] = Int32(-1)
+                        continue
+                    if a == 0:
+                        continue
+                    var er_c = _group_er(a, b, ct, ce)
+                    var found = False
+                    var bestv = Float32(0)
+                    var barg = -2
+                    for a2 in range(a):
+                        var er_a = _group_er(a2, a - 1, ct, ce)
+                        for ph2 in range(nph):
+                            var pix = (((g - 1) * mm + a2) * mm + (a - 1)) * 2 + ph2
+                            if Int(back[pix]) == -2:
+                                continue
+                            if not _allowed(trend, ph2, ph, er_a, er_c, plan.diff):
+                                continue
+                            var cand = add(dpv[pix], gv)
+                            if not found or cand > bestv:
+                                bestv = cand
+                                barg = a2 * 2 + ph2
+                                found = True
+                    if found:
+                        dpv[ix] = bestv
+                        back[ix] = Int32(barg)
+    var lo_g = max(1, plan.min_nb)
+    var found = False
+    var best = Float32(0)
+    var bg = 0
+    var ba = 0
+    var bph = 0
+    for g in range(lo_g, g_hi + 1):
+        for a in range(m):
+            for ph in range(nph):
+                var ix = (((g - 1) * mm + a) * mm + (m - 1)) * 2 + ph
+                if Int(back[ix]) == -2:
+                    continue
+                if not found or dpv[ix] > best:
+                    best = dpv[ix]
+                    bg = g
+                    ba = a
+                    bph = ph
+                    found = True
+    if not found:
+        return ScDp(False, Float32(0), 0)
+    # back from the last group to the first
+    var g = bg
+    var a = ba
+    var b = m - 1
+    var ph = bph
+    while True:
+        gout[g - 1] = Int32(a)
+        var ix = (((g - 1) * mm + a) * mm + b) * 2 + ph
+        var arg = Int(back[ix])
+        if arg < 0:
+            break
+        b = a - 1
+        a = arg // 2
+        ph = arg - 2 * (arg // 2)
+        g -= 1
+    return ScDp(True, best, bg)
+
+
+def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: ScF,
+                    outi: ScI, outf: ScF, cv: ScF, cb: ScI):
+    """The optimal binning of feature j (one unit): the records of column j are read once (NaN to the missing row,
+    a special code to the special row, the rest as keys with their event bit), sorted, grouped into atoms (distinct
+    values; for a categorical feature the categories, the rare ones to the others row and the rest in event-rate
+    order), prebinned (CART best-first on Gini, the linear quantiles or the uniform grid), refined as optbinning's
+    `_prebinning_refinement` (the splits beside a pure or empty prebin removed, all at once, until none is left),
+    merged by the exact recurrence, and the table rows written."""
+    var plan = sc_plan(q, qf)
+    var n = plan.n
+    var d = plan.d
+    var bmax = plan.max_nb
+    var mm = plan.m_max
+    var rows = sc_rows(bmax)
+    var oi = outi + j * sc_oi_stride(bmax)
+    var of_ = outf + j * sc_of_stride(bmax)
+    for r in range(sc_oi_stride(bmax)):
+        oi[r] = Int32(0)
+    for r in range(sc_of_stride(bmax)):
+        of_[r] = Float32(0)
+    var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
+    var ub = j * n
+    if plan.has_cat != 0:
+        # this feature's category words (every word written, so both columns return the same arrays)
+        for a in range(n):
+            cv[j * n + a] = Float32(0)
+            cb[j * n + a] = Int32(0)
+    # 1. the records of column j
+    var cnt = 0
+    var e_tot = 0
+    var miss_t = 0
+    var miss_e = 0
+    var spec_t = 0
+    var spec_e = 0
+    for i in range(n):
+        var yi = Int(y[i])
+        e_tot += yi
+        var v = x[i * d + j]
+        if v != v:
+            miss_t += 1
+            miss_e += yi
+            continue
+        var sp = False
+        for k in range(plan.s):  # small-loop(special codes: the caller's list)
+            if v == special[k]:
+                sp = True
+                break
+        if sp:
+            spec_t += 1
+            spec_e += yi
+            continue
+        u[ub + cnt] = (UInt64(key(canon(v))) << UInt64(1)) | UInt64(yi)
+        cnt += 1
+    var ne_tot = n - e_tot
+    # 2. sorted, grouped into atoms
+    sc_heap_sort_u64(u, ub, cnt)
+    var at = wi + j * sc_wi_stride(n, bmax, mm, plan.has_cat)
+    var ae = at + n
+    var ordp = ae + n
+    var rest = ordp + (n if plan.has_cat != 0 else 0)
+    var pt = rest
+    var pe = pt + (mm + 2)
+    var ps = pe + (mm + 2)
+    var ct = ps + (mm + 2)
+    var ce = ct + (mm + 2)
+    var flags = ce + (mm + 2)
+    var leaf_lo = flags + (mm + 2)
+    var leaf_hi = leaf_lo + (mm + 2)
+    var leaf_cut = leaf_hi + (mm + 2)
+    var gcur = leaf_cut + (mm + 2)
+    var gbest = gcur + (bmax + 1)
+    var back = gbest + (bmax + 1)
+    var av = wf + j * sc_wf_stride(n, bmax, mm)
+    var pv = av + n
+    var limp = pv + (mm + 2)
+    var dpv = limp + (mm + 2)
+    var na = 0
+    var k0 = 0
+    while k0 < cnt:
+        var kk = u[ub + k0] >> UInt64(1)
+        var k1 = k0
+        var ev = 0
+        while k1 < cnt and (u[ub + k1] >> UInt64(1)) == kk:
+            ev += Int(u[ub + k1] & UInt64(1))
+            k1 += 1
+        av[na] = sc_key_value(UInt32(kk))
+        at[na] = Int32(k1 - k0)
+        ae[na] = Int32(ev)
+        na += 1
+        k0 = k1
+    var npos = na
+    var oth_t = 0
+    var oth_e = 0
+    if cat:
+        npos = 0
+        for a in range(na):
+            var t = Int(at[a])
+            if t < plan.cat_min:
+                oth_t += t
+                oth_e += Int(ae[a])
+                continue
+            var er = div(_f32(Int(ae[a])), _f32(t))
+            u[ub + npos] = (UInt64(key(er)) << UInt64(32)) | UInt64(a)
+            npos += 1
+        sc_heap_sort_u64(u, ub, npos)
+        for r in range(npos):
+            ordp[r] = Int32(Int(u[ub + r] & UInt64(0xFFFFFFFF)))
+    # 3. prebins: ps[k] the first position of prebin k (ps[m] = npos), pv[k] the split value below it (numeric)
+    var m = 0
+    if npos > 0:
+        ps[0] = Int32(0)
+        m = 1
+        if cat or plan.method == SC_PREBIN_CART:
+            var msl = max(plan.min_prebin, 1)
+            leaf_lo[0] = Int32(0)
+            leaf_hi[0] = Int32(npos)
+            var first = _cart_best(0, npos, msl, at, ae, ordp, cat)
+            leaf_cut[0] = Int32(first.cut)
+            limp[0] = first.imp
+            var nl = 1
+            while nl < mm:
+                var pick = -1
+                var bimp = Float32(0)
+                for l in range(nl):  # small-loop(leaves: at most max_n_prebins)
+                    if Int(leaf_cut[l]) >= 0 and (pick < 0 or limp[l] > bimp):
+                        pick = l
+                        bimp = limp[l]
+                if pick < 0:
+                    break
+                var c = Int(leaf_cut[pick])
+                var hi = Int(leaf_hi[pick])
+                leaf_hi[pick] = Int32(c)
+                var left = _cart_best(Int(leaf_lo[pick]), c, msl, at, ae, ordp, cat)
+                leaf_cut[pick] = Int32(left.cut)
+                limp[pick] = left.imp
+                leaf_lo[nl] = Int32(c)
+                leaf_hi[nl] = Int32(hi)
+                var right = _cart_best(c, hi, msl, at, ae, ordp, cat)
+                leaf_cut[nl] = Int32(right.cut)
+                limp[nl] = right.imp
+                nl += 1
+            # the leaves' starts ascending (insertion sort over at most max_n_prebins words)
+            for l in range(1, nl):
+                var v = leaf_lo[l]
+                var w = l - 1
+                while w >= 0 and leaf_lo[w] > v:
+                    leaf_lo[w + 1] = leaf_lo[w]
+                    w -= 1
+                leaf_lo[w + 1] = v
+            for l in range(1, nl):
+                var c = Int(leaf_lo[l])
+                ps[l] = Int32(c)
+                if not cat:
+                    pv[l] = _mid(av[c - 1], av[c])
+            m = nl
+        else:
+            var vmin = av[0]
+            var vmax = av[na - 1]
+            var step = div(sub(vmax, vmin), _f32(mm))
+            var pos = 0
+            var last = 0
+            var ra = 0
+            var rc = Int(at[0])
+            for k in range(1, mm):
+                var val: Float32
+                if plan.method == SC_PREBIN_QUANTILE:
+                    var num = (cnt - 1) * k
+                    var lo = num // mm
+                    var rem = num - lo * mm
+                    while rc <= lo:
+                        ra += 1
+                        rc += Int(at[ra])
+                    var a_lo = av[ra]
+                    var a_hi = a_lo
+                    if lo + 1 < cnt:
+                        a_hi = av[ra + 1] if rc <= lo + 1 else a_lo
+                    val = sc_lerp(a_lo, a_hi, div(_f32(rem), _f32(mm)))
+                else:
+                    val = add(mul(_f32(k), step), vmin)
+                while pos < na and av[pos] < val:
+                    pos += 1
+                if pos <= last or pos >= na:
+                    continue
+                ps[m] = Int32(pos)
+                pv[m] = val
+                m += 1
+                last = pos
+        ps[m] = Int32(npos)
+        for k in range(m):
+            var t = 0
+            var e = 0
+            for p in range(Int(ps[k]), Int(ps[k + 1])):
+                var a = _pos_atom(p, ordp, cat)
+                t += Int(at[a])
+                e += Int(ae[a])
+            pt[k] = Int32(t)
+            pe[k] = Int32(e)
+        # 4. the refinement: drop the splits beside pure or empty prebins, all at once, until none is flagged
+        while m > 1:
+            var flagged = False
+            for k in range(m):
+                var f = Int(pe[k]) == 0 or Int(pe[k]) == Int(pt[k])
+                flags[k] = Int32(1 if f else 0)
+                flagged = flagged or f
+            if not flagged:
+                break
+            var w = 0
+            var nt = Int(pt[0])
+            var ne_ = Int(pe[0])
+            for bnd in range(1, m):
+                var removed = (bnd - 1 < m - 2 and Int(flags[bnd - 1]) != 0) or (
+                    bnd == m - 1 and (Int(flags[m - 2]) != 0 or Int(flags[m - 1]) != 0))
+                if removed:
+                    nt += Int(pt[bnd])
+                    ne_ += Int(pe[bnd])
+                else:
+                    pt[w] = Int32(nt)
+                    pe[w] = Int32(ne_)
+                    w += 1
+                    ps[w] = ps[bnd]
+                    pv[w] = pv[bnd]
+                    nt = Int(pt[bnd])
+                    ne_ = Int(pe[bnd])
+            pt[w] = Int32(nt)
+            pe[w] = Int32(ne_)
+            w += 1
+            ps[w] = Int32(npos)
+            m = w
+    oi[SCO_NVALID] = Int32(cnt)
+    oi[SCO_NPREBINS] = Int32(m)
+    oi[SCO_EVENTS] = Int32(e_tot)
+    # 5. the merge
+    var ng = 0
+    var status = SC_STATUS_NO_VALUES
+    var used = plan.trend
+    if m > 0:
+        ct[0] = Int32(0)
+        ce[0] = Int32(0)
+        for k in range(m):
+            ct[k + 1] = Int32(Int(ct[k]) + Int(pt[k]))
+            ce[k + 1] = Int32(Int(ce[k]) + Int(pe[k]))
+        var tries = 1
+        if plan.trend == SC_TREND_AUTO:
+            tries = 4
+        elif plan.trend == SC_TREND_AUTO_ASC_DESC:
+            tries = 2
+        var have = False
+        var bestv = Float32(0)
+        for tr in range(tries):
+            var trend = plan.trend
+            if tries > 1:
+                trend = SC_TREND_ASCENDING + tr
+            var res = _dp(trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
+            if res.found and (not have or res.value > bestv):
+                have = True
+                bestv = res.value
+                ng = res.groups
+                used = trend
+                for g in range(ng):
+                    gbest[g] = gcur[g]
+        if have:
+            status = SC_STATUS_OPTIMAL
+        else:
+            status = SC_STATUS_INFEASIBLE
+            ng = 1
+            gbest[0] = Int32(0)
+        gbest[ng] = Int32(m)
+    # 6. the table
+    oi[SCO_NBINS] = Int32(ng)
+    oi[SCO_NSPLITS] = Int32(max(ng - 1, 0) if not cat else 0)
+    oi[SCO_STATUS] = Int32(status)
+    oi[SCO_TREND] = Int32(used)
+    var sp_out = of_ + SCF_HEAD
+    var rowf = sp_out + bmax
+    var rowi = oi + SCO_HEAD
+    var iv_tot = Float32(0)
+    var js_tot = Float32(0)
+    for r in range(rows):
+        var t = 0
+        var e = 0
+        if r < ng:
+            var k_lo = Int(gbest[r])
+            var k_hi = Int(gbest[r + 1])
+            t = Int(ct[k_hi]) - Int(ct[k_lo])
+            e = Int(ce[k_hi]) - Int(ce[k_lo])
+            if r > 0 and not cat:
+                sp_out[r - 1] = pv[k_lo]
+        elif r == bmax:
+            t = spec_t
+            e = spec_e
+        elif r == bmax + 1:
+            t = miss_t
+            e = miss_e
+        elif r == bmax + 2:
+            t = oth_t
+            e = oth_e
+        else:
+            continue
+        rowi[3 * r] = Int32(t)
+        rowi[3 * r + 1] = Int32(e)
+        rowi[3 * r + 2] = Int32(t - e)
+        var st = sc_row_stats(e, t, e_tot, ne_tot)
+        rowf[4 * r] = st.er
+        rowf[4 * r + 1] = st.woe
+        rowf[4 * r + 2] = st.iv
+        rowf[4 * r + 3] = st.js
+        iv_tot = add(iv_tot, st.iv)
+        js_tot = add(js_tot, st.js)
+    of_[SCF_IV] = iv_tot
+    of_[SCF_JS] = js_tot
+    # the categories (value order) and their rows
+    if cat:
+        oi[SCO_NCAT] = Int32(na)
+        var cb_ = cb + j * n
+        var cv_ = cv + j * n
+        for a in range(na):
+            cv_[a] = av[a]
+            cb_[a] = Int32(bmax + 2)
+        for r in range(ng):
+            for k in range(Int(gbest[r]), Int(gbest[r + 1])):
+                for p in range(Int(ps[k]), Int(ps[k + 1])):
+                    cb_[Int(ordp[p])] = Int32(r)
+
+
+# ---------------------------------------------------------------- the transform, the points and the scores
+
+
+comptime SC_METRIC_WOE = 0
+comptime SC_METRIC_EVENT_RATE = 1
+comptime SC_METRIC_INDICES = 2
+comptime SC_METRIC_SCORE = 3
+
+
+@always_inline
+def sc_bin_row(j: Int, v: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI, bf: ScF,
+               cv: ScF, cb: ScI) -> Int:
+    """The table row of value v of feature j: missing (NaN), special (a special code), the category's row (a
+    category never seen in the fit goes to the missing row), or the count of the feature's splits <= v."""
+    if v != v:
+        return bmax + 1
+    for k in range(s):  # small-loop(special codes: the caller's list)
+        if v == special[k]:
+            return bmax
+    var oi = bi + j * sc_oi_stride(bmax)
+    if Int(kinds[j]) == SC_KIND_CATEGORICAL:
+        var nc = Int(oi[SCO_NCAT])
+        var base = j * cstride
+        var kv = key(canon(v))
+        var lo = 0
+        var hi = nc
+        while lo < hi:
+            var mid = (lo + hi) // 2
+            var km = key(cv[base + mid])
+            if km < kv:
+                lo = mid + 1
+            elif km > kv:
+                hi = mid
+            else:
+                return Int(cb[base + mid])
+        return bmax + 1
+    var ns = Int(oi[SCO_NSPLITS])
+    var sp = bf + j * sc_of_stride(bmax) + SCF_HEAD
+    var lo = 0
+    var hi = ns
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if sp[mid] <= v:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def sc_apply_unit(t: Int, x: ScF, d: Int, metric: Int, spec_const: Bool, spec_val: Float32, miss_const: Bool,
+                  miss_val: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI, bf: ScF,
+                  cv: ScF, cb: ScI, out_f: ScF, out_i: ScI):
+    """t = i * d + j: element (i, j) as its row's WoE, event rate or index (special and missing rows take the given
+    constant unless "empirical")."""
+    var i = t // d
+    var j = t - i * d
+    var r = sc_bin_row(j, x[t], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+    if metric == SC_METRIC_INDICES:
+        out_i[t] = Int32(r)
+        return
+    var col = 1 if metric == SC_METRIC_WOE else 0
+    var val = bf[j * sc_of_stride(bmax) + SCF_HEAD + bmax + 4 * r + col]
+    if r == bmax and spec_const:
+        val = spec_val
+    if r == bmax + 1 and miss_const:
+        val = miss_val
+    out_f[t] = val
+
+
+def sc_score_unit(i: Int, x: ScF, d: Int, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI,
+                  bf: ScF, cv: ScF, cb: ScI, points: ScF, base_points: Float32, out_f: ScF):
+    """Row i's score: the intercept's points (0 unless intercept_based) plus the points of each feature's row,
+    folded over the features in ascending order."""
+    var acc = base_points
+    var rows = sc_rows(bmax)
+    for j in range(d):
+        var r = sc_bin_row(j, x[i * d + j], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+        acc = add(acc, points[j * rows + r])
+    out_f[i] = acc
+
+
+@always_inline
+def _row_present(j: Int, r: Int, bmax: Int, bi: ScI) -> Bool:
+    """A row of feature j's table: its regular rows, special, missing, and others when it holds records."""
+    var oi = bi + j * sc_oi_stride(bmax)
+    if r < Int(oi[SCO_NBINS]):
+        return True
+    if r == bmax or r == bmax + 1:
+        return True
+    if r == bmax + 2:
+        return Int(oi[SCO_HEAD + 3 * r]) > 0
+    return False
+
+
+def sc_points_scale_unit(d: Int, bmax: Int, minmax: Bool, intercept_based: Bool, reverse: Bool, rounding: Bool,
+                         intercept: Float32, pdo: Float32, odds: Float32, points0: Float32, smin: Float32,
+                         smax: Float32, coef: ScF, bi: ScI, bf: ScF, scale: ScF):
+    """One unit: the scaling. The score is offset - factor L (offset + factor L with reverse_scorecard), L the
+    model's log-odds of the event, intercept + sum_j coef_j WoE_j. pdo_odds: factor = pdo / ln 2 and the score is
+    scorecard_points at odds `odds` (non-event to event), offset = scorecard_points - factor ln(odds) (with
+    reverse_scorecard, + factor ln(odds)). min_max: L's range over the table rows, intercept + sum_j min / max_r
+    coef_j WoE_jr, mapped onto [min, max]. scale = [factor, offset, L min, L max, intercept points]."""
+    var lmin = intercept
+    var lmax = intercept
+    var rows = sc_rows(bmax)
+    for j in range(d):  # driver-loop: over the model's features (one fold, model-sized)
+        var first = True
+        var mn = Float32(0)
+        var mx = Float32(0)
+        var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+        for r in range(rows):
+            if not _row_present(j, r, bmax, bi):
+                continue
+            var c = mul(coef[j], wbase[4 * r + 1])
+            if first or c < mn:
+                mn = c
+            if first or c > mx:
+                mx = c
+            first = False
+        lmin = add(lmin, mn)
+        lmax = add(lmax, mx)
+    var factor: Float32
+    var offset: Float32
+    if minmax:
+        var span = sub(lmax, lmin)
+        factor = div(sub(smax, smin), span) if span > Float32(0) else Float32(0)
+        if reverse:
+            offset = sub(smin, mul(factor, lmin))
+        else:
+            offset = add(smax, mul(factor, lmin))
+    else:
+        factor = div(pdo, SC_LN2)
+        if reverse:
+            offset = add(points0, mul(factor, logf(odds)))
+        else:
+            offset = sub(points0, mul(factor, logf(odds)))
+    var sgn = factor if reverse else sub(Float32(0), factor)
+    var ipts = add(mul(sgn, intercept), offset)
+    if rounding:
+        ipts = sc_round_half_even(ipts)
+    scale[0] = factor
+    scale[1] = offset
+    scale[2] = lmin
+    scale[3] = lmax
+    scale[4] = ipts if intercept_based else Float32(0)
+
+
+def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bool, rounding: Bool,
+                   intercept: Float32, coef: ScF, bi: ScI, bf: ScF, scale: ScF, points: ScF):
+    """Feature j's points per table row (absent rows 0): -(coef_j WoE + intercept / d) factor + offset / d, or
+    -coef_j WoE factor with intercept_based (the intercept's points are scale[4]); the sign of factor flips with
+    reverse_scorecard; rounded half to even with rounding."""
+    var rows = sc_rows(bmax)
+    var factor = scale[0]
+    var offset = scale[1]
+    var sgn = factor if reverse else sub(Float32(0), factor)
+    var fd = _f32(d)
+    var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+    for r in range(rows):
+        var pts = Float32(0)
+        if _row_present(j, r, bmax, bi):
+            var c = mul(coef[j], wbase[4 * r + 1])
+            if intercept_based:
+                pts = mul(sgn, c)
+            else:
+                pts = add(mul(sgn, add(c, div(intercept, fd))), div(offset, fd))
+            if rounding:
+                pts = sc_round_half_even(pts)
+        points[j * rows + r] = pts
+
+
+# ---------------------------------------------------------------- PSI / CSI (one unit per column)
+
+
+comptime SC_PSI_QUANTILE = 0
+comptime SC_PSI_UNIFORM = 1
+comptime SC_PSI_GIVEN = 2
+
+
+@always_inline
+def sc_psi_oi_stride(nb: Int) -> Int:
+    """[n_edges, status, then the expected and actual counts of nb + 1 rows (nb bins, missing)]."""
+    return 2 + 2 * (nb + 1)
+
+
+@always_inline
+def sc_psi_of_stride(nb: Int) -> Int:
+    """[psi, pad x 3, the edges (nb slots), then expected %, actual %, contribution of nb + 1 rows]."""
+    return 4 + nb + 3 * (nb + 1)
+
+
+def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, method: Int, given: ScF, ngiven: Int,
+                eps: Float32, u: ScU, outi: ScI, outf: ScF):
+    """Column j: the bins from the expected sample (its linear quantiles at k / nb, or a uniform grid over its
+    range, or the given interior edges; the interior edges strictly increasing, a value equal to an edge in the bin
+    above it), both samples counted (NaN in the missing row), the proportions over each sample's whole size (a zero
+    proportion replaced by eps), and PSI = sum (actual - expected) ln(actual / expected) over the bins and the
+    missing row."""
+    var oi = outi + j * sc_psi_oi_stride(nb)
+    var of_ = outf + j * sc_psi_of_stride(nb)
+    for r in range(sc_psi_oi_stride(nb)):
+        oi[r] = Int32(0)
+    for r in range(sc_psi_of_stride(nb)):
+        of_[r] = Float32(0)
+    var ub = j * ne
+    var cnt = 0
+    var e_miss = 0
+    for i in range(ne):
+        var v = e[i * d + j]
+        if v != v:
+            e_miss += 1
+            continue
+        u[ub + cnt] = UInt64(key(canon(v)))
+        cnt += 1
+    sc_heap_sort_u64(u, ub, cnt)
+    var edges = of_ + 4
+    var nedge = 0
+    if method == SC_PSI_GIVEN:
+        for k in range(ngiven):
+            if nedge > 0 and not (given[k] > edges[nedge - 1]):
+                oi[1] = Int32(1)
+                return
+            edges[nedge] = given[k]
+            nedge += 1
+    elif cnt > 0:
+        var vmin = sc_key_value(UInt32(u[ub]))
+        var vmax = sc_key_value(UInt32(u[ub + cnt - 1]))
+        var step = div(sub(vmax, vmin), _f32(nb))
+        for k in range(1, nb):
+            var val: Float32
+            if method == SC_PSI_QUANTILE:
+                var num = (cnt - 1) * k
+                var lo = num // nb
+                var rem = num - lo * nb
+                var a_lo = sc_key_value(UInt32(u[ub + lo]))
+                var a_hi = a_lo
+                if lo + 1 < cnt:
+                    a_hi = sc_key_value(UInt32(u[ub + lo + 1]))
+                val = sc_lerp(a_lo, a_hi, div(_f32(rem), _f32(nb)))
+            else:
+                val = add(mul(_f32(k), step), vmin)
+            if nedge > 0 and not (val > edges[nedge - 1]):
+                continue
+            edges[nedge] = val
+            nedge += 1
+    oi[0] = Int32(nedge)
+    var nbins = nedge + 1
+    var ecnt = oi + 2
+    var acnt = ecnt + (nb + 1)
+    # the expected sample, sorted: one walk
+    var bin = 0
+    for r in range(cnt):
+        var v = sc_key_value(UInt32(u[ub + r]))
+        while bin < nedge and edges[bin] <= v:
+            bin += 1
+        ecnt[bin] = ecnt[bin] + 1
+    ecnt[nb] = Int32(e_miss)
+    for i in range(na):
+        var v = a_[i * d + j]
+        if v != v:
+            acnt[nb] = acnt[nb] + 1
+            continue
+        var lo = 0
+        var hi = nedge
+        while lo < hi:
+            var mid = (lo + hi) // 2
+            if edges[mid] <= v:
+                lo = mid + 1
+            else:
+                hi = mid
+        acnt[lo] = acnt[lo] + 1
+    var ep = edges + nb
+    var ap = ep + (nb + 1)
+    var co = ap + (nb + 1)
+    var psi = Float32(0)
+    var fe = _f32(max(ne, 1))
+    var fa = _f32(max(na, 1))
+    for r in range(nb + 1):
+        if r >= nbins and r < nb:
+            continue
+        var pe_ = div(_f32(Int(ecnt[r])), fe)
+        var pa_ = div(_f32(Int(acnt[r])), fa)
+        if pe_ == Float32(0):
+            pe_ = eps
+        if pa_ == Float32(0):
+            pa_ = eps
+        var c = mul(sub(pa_, pe_), logf(div(pa_, pe_)))
+        ep[r] = pe_
+        ap[r] = pa_
+        co[r] = c
+        psi = add(psi, c)
+    of_[0] = psi
+
+
+# ---------------------------------------------------------------- the two-sample KS test (one unit per column)
+
+
+comptime SC_KS_TWO_SIDED = 0
+comptime SC_KS_LESS = 1
+comptime SC_KS_GREATER = 2
+comptime SC_KS_AUTO = 0
+comptime SC_KS_EXACT = 1
+comptime SC_KS_ASYMP = 2
+comptime SC_KS_OI = 4
+comptime SC_KS_OF = 4
+
+
+@always_inline
+def _ks_outside(i: Int, jj: Int, n1: Int, n2: Int, k: Int, alternative: Int) -> Bool:
+    var dlt = i * n2 - jj * n1
+    if alternative == SC_KS_GREATER:
+        return dlt >= k
+    if alternative == SC_KS_LESS:
+        return -dlt >= k
+    return dlt >= k or -dlt >= k
+
+
+def sc_ks_exact(n1: Int, n2: Int, k: Int, alternative: Int, w: ScF) -> Float32:
+    """P(statistic >= k / (n1 n2)) under the null, exactly: the share of the lattice paths from (0, 0) to (n1, n2)
+    that reach the boundary (|i n2 - j n1| >= k two-sided, or the one-sided half), by the recurrence on the share
+    of the paths into each point, o(i, j) = i / (i + j) o(i - 1, j) + j / (i + j) o(i, j - 1), 1 on the boundary;
+    every share is in [0, 1], so small p-values keep their relative precision. w holds n2 + 1 words."""
+    if k <= 0:
+        return Float32(1)
+    w[0] = Float32(1) if _ks_outside(0, 0, n1, n2, k, alternative) else Float32(0)
+    for jj in range(1, n2 + 1):
+        w[jj] = Float32(1) if _ks_outside(0, jj, n1, n2, k, alternative) else w[jj - 1]
+    for i in range(1, n1 + 1):
+        if _ks_outside(i, 0, n1, n2, k, alternative):
+            w[0] = Float32(1)
+        for jj in range(1, n2 + 1):
+            if _ks_outside(i, jj, n1, n2, k, alternative):
+                w[jj] = Float32(1)
+            else:
+                var s = _f32(i + jj)
+                w[jj] = add(mul(div(_f32(i), s), w[jj]), mul(div(_f32(jj), s), w[jj - 1]))
+    var p = w[n2]
+    return min(max(p, Float32(0)), Float32(1))
+
+
+def sc_kolmogorov_sf(z: Float32) -> Float32:
+    """The limiting Kolmogorov survival function Q(z) = 2 sum_k (-1)^(k-1) exp(-2 k^2 z^2), and for small z its
+    other form 1 - sqrt(2 pi) / z sum_k exp(-(2k - 1)^2 pi^2 / (8 z^2)); fixed term counts."""
+    if z <= Float32(0.2):
+        return Float32(1)
+    var p: Float32
+    if z < Float32(0.755):
+        var s = Float32(0)
+        var w = div(mul(SC_PI, SC_PI), mul(Float32(8), mul(z, z)))
+        for k in range(1, 6):
+            var o = _f32(2 * k - 1)
+            s = add(s, expf(sub(Float32(0), mul(mul(o, o), w))))
+        p = sub(Float32(1), mul(div(sqrtf(mul(Float32(2), SC_PI)), z), s))
+    else:
+        var s = Float32(0)
+        var z2 = mul(z, z)
+        for k in range(1, 21):
+            var kf = _f32(k)
+            var term = expf(sub(Float32(0), mul(Float32(2), mul(mul(kf, kf), z2))))
+            if k % 2 == 1:
+                s = add(s, term)
+            else:
+                s = sub(s, term)
+        p = mul(Float32(2), s)
+    return min(max(p, Float32(0)), Float32(1))
+
+
+def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: Int, alternative: Int, method: Int,
+               labelled: Bool, u: ScU, w: ScF, outi: ScI, outf: ScF):
+    """Column j: scipy's ks_2samp statistic (the empirical CDFs compared after every distinct pooled value, as exact
+    integers i n2 - j n1), its location and sign, and the p-value (exact, or the asymptotic forms: the limiting
+    Kolmogorov distribution at sqrt(n1 n2 / (n1 + n2)) D two-sided, Hodges' one-sided form as scipy). `labelled`:
+    the scorecard KS of one score column against binary codes, sample 1 the events, sample 2 the non-events."""
+    var total = n1_in + n2_in
+    var ub = j * total
+    var n1 = 0
+    if labelled:
+        for i in range(n1_in):
+            var ev = Int(ylab[i])
+            n1 += ev
+            u[ub + i] = (UInt64(key(canon(s1[i * d + j]))) << UInt64(1)) | UInt64(1 - ev)
+    else:
+        n1 = n1_in
+        for i in range(n1_in):
+            u[ub + i] = UInt64(key(canon(s1[i * d + j]))) << UInt64(1)
+        for i in range(n2_in):
+            u[ub + n1_in + i] = (UInt64(key(canon(s2[i * d + j]))) << UInt64(1)) | UInt64(1)
+    var n2 = total - n1
+    var oi = outi + j * SC_KS_OI
+    var of_ = outf + j * SC_KS_OF
+    sc_heap_sort_u64(u, ub, total)
+    var c1 = 0
+    var c2 = 0
+    var k0 = 0
+    var have = False
+    var smax = 0
+    var smin = 0
+    var lmax = Float32(0)
+    var lmin = Float32(0)
+    while k0 < total:
+        var kk = u[ub + k0] >> UInt64(1)
+        var k1 = k0
+        while k1 < total and (u[ub + k1] >> UInt64(1)) == kk:
+            if (u[ub + k1] & UInt64(1)) == UInt64(0):
+                c1 += 1
+            else:
+                c2 += 1
+            k1 += 1
+        var dlt = c1 * n2 - c2 * n1
+        var v = sc_key_value(UInt32(kk))
+        if not have or dlt > smax:
+            smax = dlt
+            lmax = v
+        if not have or dlt < smin:
+            smin = dlt
+            lmin = v
+        have = True
+        k0 = k1
+    var kstat = smax
+    var loc = lmax
+    var sign = 1
+    if alternative == SC_KS_LESS:
+        kstat = -smin
+        loc = lmin
+        sign = -1
+    elif alternative == SC_KS_TWO_SIDED and -smin > smax:
+        kstat = -smin
+        loc = lmin
+        sign = -1
+    if kstat < 0:
+        kstat = 0
+    var stat = div(_f32(kstat), _f32(n1 * n2))
+    var mode = method
+    if mode == SC_KS_AUTO:
+        mode = SC_KS_EXACT if max(n1, n2) <= SC_KS_AUTO_MAX_N else SC_KS_ASYMP
+    var p: Float32
+    if mode == SC_KS_EXACT:
+        p = sc_ks_exact(n1, n2, kstat, alternative, w + j * (total + 1))
+    else:
+        var big = _f32(max(n1, n2))
+        var small = _f32(min(n1, n2))
+        var en = div(mul(big, small), add(big, small))
+        var z = mul(sqrtf(en), stat)
+        if alternative == SC_KS_TWO_SIDED:
+            p = sc_kolmogorov_sf(z)
+        else:
+            var corr = div(mul(mul(Float32(2), z), add(big, mul(Float32(2), small))),
+                           mul(sqrtf(mul(mul(big, small), add(big, small))), Float32(3)))
+            p = expf(sub(sub(Float32(0), mul(Float32(2), mul(z, z))), corr))
+            p = min(max(p, Float32(0)), Float32(1))
+    of_[0] = stat
+    of_[1] = p
+    of_[2] = loc
+    oi[0] = Int32(sign)
+    oi[1] = Int32(mode)
+    oi[2] = Int32(n1)
+    oi[3] = Int32(n2)
+
+
+# ---------------------------------------------------------------- logistic regression inference
+
+
+comptime SC_COV_NONROBUST = 0
+comptime SC_COV_HC0 = 1
+comptime SC_COV_HC1 = 2
+comptime SC_LOGIT_ROW = 3
+comptime SC_LOGIT_SCALARS = 9
+
+
+@always_inline
+def sc_logit_entries(k: Int) -> Int:
+    """Upper-triangle entries of a k x k symmetric matrix."""
+    return k * (k + 1) // 2
+
+
+@always_inline
+def sc_logit_chunks(n: Int) -> Int:
+    return (n + SC_LOGIT_CHUNK - 1) // SC_LOGIT_CHUNK
+
+
+@always_inline
+def _softplus(v: Float32) -> Float32:
+    """ln(1 + e^v) without overflow: max(v, 0) + log1p(e^-|v|)."""
+    var av = abs(v)
+    var base = v if v > Float32(0) else Float32(0)
+    return add(base, ftz(portable_log1pf(expf(sub(Float32(0), av)))))
+
+
+@always_inline
+def _z(x: ScF, i: Int, pf: Int, icpt: Int, a: Int) -> Float32:
+    """Regressor a of row i: 1 for the intercept (first), then the features."""
+    if icpt != 0:
+        if a == 0:
+            return Float32(1)
+        return x[i * pf + a - 1]
+    return x[i * pf + a]
+
+
+def sc_logit_row_unit(i: Int, x: ScF, y: ScI, beta: ScF, pf: Int, icpt: Int, wrow: ScF):
+    """Row i: eta = z_i . beta (ascending), the weight p (1 - p), the residual y - p and the log-likelihood term
+    -ln(1 + e^-eta) for an event, -ln(1 + e^eta) otherwise."""
+    var k = pf + icpt
+    var eta = Float32(0)
+    for a in range(k):
+        eta = add(eta, mul(_z(x, i, pf, icpt, a), beta[a]))
+    var p = div(Float32(1), add(Float32(1), expf(sub(Float32(0), eta))))
+    var yi = Int(y[i])
+    wrow[SC_LOGIT_ROW * i] = mul(p, sub(Float32(1), p))
+    wrow[SC_LOGIT_ROW * i + 1] = sub(_f32(yi), p)
+    if yi != 0:
+        wrow[SC_LOGIT_ROW * i + 2] = sub(Float32(0), _softplus(sub(Float32(0), eta)))
+    else:
+        wrow[SC_LOGIT_ROW * i + 2] = sub(Float32(0), _softplus(eta))
+
+
+@always_inline
+def _entry_ab(ent: Int, k: Int) -> Tuple[Int, Int]:
+    var a = 0
+    var e = ent
+    while e >= k - a:
+        e -= k - a
+        a += 1
+    return (a, a + e)
+
+
+def sc_logit_part_unit(t: Int, x: ScF, y: ScI, pf: Int, icpt: Int, n: Int, robust: Bool, wrow: ScF, part: ScF,
+                       ipart: ScI):
+    """t = ent * chunks + c: chunk c's partial of entry ent: the information sum w z_a z_b (ent < E), the meat sum
+    e^2 z_a z_b (robust, E <= ent < 2E), the log-likelihood (next) and the event count (last)."""
+    var k = pf + icpt
+    var ne = sc_logit_entries(k)
+    var nch = sc_logit_chunks(n)
+    var ent = t // nch
+    var c = t - ent * nch
+    var lo = c * SC_LOGIT_CHUNK
+    var hi = min(lo + SC_LOGIT_CHUNK, n)
+    var meat_n = ne if robust else 0
+    if ent == ne + meat_n + 1:
+        var cnt = 0
+        for i in range(lo, hi):
+            cnt += Int(y[i])
+        ipart[c] = Int32(cnt)
+        return
+    var acc = Float32(0)
+    if ent == ne + meat_n:
+        for i in range(lo, hi):
+            acc = add(acc, wrow[SC_LOGIT_ROW * i + 2])
+    else:
+        var is_meat = ent >= ne
+        var ab = _entry_ab(ent - ne if is_meat else ent, k)
+        for i in range(lo, hi):
+            var wt: Float32
+            if is_meat:
+                var r = wrow[SC_LOGIT_ROW * i + 1]
+                wt = mul(r, r)
+            else:
+                wt = wrow[SC_LOGIT_ROW * i]
+            acc = add(acc, mul(wt, mul(_z(x, i, pf, icpt, ab[0]), _z(x, i, pf, icpt, ab[1]))))
+    part[t] = acc
+
+
+def sc_logit_fold_unit(ent: Int, pf: Int, icpt: Int, n: Int, robust: Bool, part: ScF, ipart: ScI, hmat: ScF,
+                       mmat: ScF, sc: ScF):
+    """Entry ent folded over the chunks in ascending order into the information matrix H, the meat M, the
+    log-likelihood (sc[0]) or the event count (sc[9], an exact integer below 2^24)."""
+    var k = pf + icpt
+    var ne = sc_logit_entries(k)
+    var nch = sc_logit_chunks(n)
+    var meat_n = ne if robust else 0
+    if ent == ne + meat_n + 1:
+        var cnt = 0
+        for c in range(nch):
+            cnt += Int(ipart[c])
+        sc[SC_LOGIT_SCALARS] = _f32(cnt)
+        return
+    var acc = Float32(0)
+    for c in range(nch):
+        acc = add(acc, part[ent * nch + c])
+    if ent == ne + meat_n:
+        sc[0] = acc
+        return
+    var is_meat = ent >= ne
+    var ab = _entry_ab(ent - ne if is_meat else ent, k)
+    var dst = mmat if is_meat else hmat
+    dst[ab[0] * k + ab[1]] = acc
+    dst[ab[1] * k + ab[0]] = acc
+
+
+@always_inline
+def sc_ndtri(p: Float32) -> Float32:
+    """The standard normal quantile (Acklam's rational approximation, float32 through the portable forms)."""
+    var plow = Float32(0.02425)
+    if p < plow or p > sub(Float32(1), plow):
+        var tail = p if p < plow else sub(Float32(1), p)
+        var qq = sqrtf(mul(Float32(-2), logf(tail)))
+        var num = add(mul(add(mul(add(mul(add(mul(add(mul(Float32(-7.784894002430293e-03), qq),
+                  Float32(-3.223964580411365e-01)), qq), Float32(-2.400758277161838e+00)), qq),
+                  Float32(-2.549732539343734e+00)), qq), Float32(4.374664141464968e+00)), qq), Float32(2.938163982698783e+00))
+        var den = add(mul(add(mul(add(mul(add(mul(Float32(7.784695709041462e-03), qq), Float32(3.224671290700398e-01)),
+                  qq), Float32(2.445134137142996e+00)), qq), Float32(3.754408661907416e+00)), qq), Float32(1))
+        var x = div(num, den)
+        return x if p < plow else sub(Float32(0), x)
+    var qq = sub(p, Float32(0.5))
+    var r = mul(qq, qq)
+    var num = mul(add(mul(add(mul(add(mul(add(mul(add(mul(Float32(-3.969683028665376e+01), r),
+              Float32(2.209460984245205e+02)), r), Float32(-2.759285104469687e+02)), r), Float32(1.383577518672690e+02)),
+              r), Float32(-3.066479806614716e+01)), r), Float32(2.506628277459239e+00)), qq)
+    var den = add(mul(add(mul(add(mul(add(mul(add(mul(Float32(-5.447609879822406e+01), r), Float32(1.615858368580409e+02)),
+              r), Float32(-1.556989798598866e+02)), r), Float32(6.680131188771972e+01)), r),
+              Float32(-1.328068155288572e+01)), r), Float32(1))
+    return div(num, den)
+
+
+def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
+                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI):
+    """One unit: H plus lam on the penalized (non-intercept) diagonal, its Cholesky factor L (status 1 when H is not
+    positive definite), L's inverse, H^-1 = L^-T L^-1, the covariance (H^-1, or H^-1 M H^-1 for HC0, times
+    n / (n - k) for HC1), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
+    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
+    3 k^2 words."""
+    var k = pf + icpt
+    var lmat = work
+    var linv = work + k * k
+    var tmp = linv + k * k
+    for a in range(icpt, k):
+        hmat[a * k + a] = add(hmat[a * k + a], lam)
+    for r in range(k * k):
+        lmat[r] = Float32(0)
+        linv[r] = Float32(0)
+    for jc in range(k):
+        var s = hmat[jc * k + jc]
+        for qx in range(jc):
+            s = sub(s, mul(lmat[jc * k + qx], lmat[jc * k + qx]))
+        if not (s > Float32(0)):
+            status[0] = Int32(1)
+            return
+        var dj = sqrtf(s)
+        lmat[jc * k + jc] = dj
+        for i in range(jc + 1, k):
+            var t = hmat[i * k + jc]
+            for qx in range(jc):
+                t = sub(t, mul(lmat[i * k + qx], lmat[jc * k + qx]))
+            lmat[i * k + jc] = div(t, dj)
+    # L^-1 by forward substitution, column by column
+    for c in range(k):
+        linv[c * k + c] = div(Float32(1), lmat[c * k + c])
+        for i in range(c + 1, k):
+            var t = Float32(0)
+            for qx in range(c, i):
+                t = add(t, mul(lmat[i * k + qx], linv[qx * k + c]))
+            linv[i * k + c] = div(sub(Float32(0), t), lmat[i * k + i])
+    # H^-1 = L^-T L^-1 into out_cov
+    for a in range(k):
+        for b in range(k):
+            var t = Float32(0)
+            for qx in range(max(a, b), k):
+                t = add(t, mul(linv[qx * k + a], linv[qx * k + b]))
+            out_cov[a * k + b] = t
+    if cov_type != SC_COV_NONROBUST:
+        # tmp = H^-1 M, then cov = tmp H^-1
+        for a in range(k):
+            for b in range(k):
+                var t = Float32(0)
+                for qx in range(k):
+                    t = add(t, mul(out_cov[a * k + qx], mmat[qx * k + b]))
+                tmp[a * k + b] = t
+        var scale = Float32(1)
+        if cov_type == SC_COV_HC1:
+            scale = div(_f32(n), _f32(n - k))
+        for a in range(k):
+            for b in range(k):
+                var t = Float32(0)
+                for qx in range(k):
+                    t = add(t, mul(tmp[a * k + qx], out_cov[qx * k + b]))
+                lmat[a * k + b] = mul(t, scale)
+        for r in range(k * k):
+            out_cov[r] = lmat[r]
+    var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
+    for a in range(k):
+        var b_ = beta[a]
+        var se = sqrtf(out_cov[a * k + a])
+        var zv = div(b_, se)
+        out_vec[a] = b_
+        out_vec[k + a] = se
+        out_vec[2 * k + a] = zv
+        out_vec[3 * k + a] = gammaincc(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
+        out_vec[4 * k + a] = sub(b_, mul(qz, se))
+        out_vec[5 * k + a] = add(b_, mul(qz, se))
+    var llf = sc[0]
+    var n1 = Int(sc[SC_LOGIT_SCALARS])
+    var n0 = n - n1
+    var fn = _f32(n)
+    var llnull = Float32(0)
+    if n1 > 0:
+        llnull = add(llnull, mul(_f32(n1), logf(div(_f32(n1), fn))))
+    if n0 > 0:
+        llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), fn))))
+    var df_model = k - icpt
+    var llr = mul(Float32(2), sub(llf, llnull))
+    var llr_p = Float32(1)
+    if df_model > 0:
+        llr_p = gammaincc(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
+    sc[1] = llnull
+    sc[2] = llr
+    sc[3] = llr_p
+    sc[4] = sub(Float32(1), div(llf, llnull)) if llnull != Float32(0) else Float32(0)
+    sc[5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
+    sc[6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(fn)))
+    sc[7] = _f32(df_model)
+    sc[8] = _f32(n - k)
+    status[0] = Int32(0)
